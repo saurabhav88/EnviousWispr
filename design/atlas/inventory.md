@@ -10,9 +10,9 @@ Light pictures show Sunlit: a still lavender and peach sunlight picture behind t
 
 ## page-aiPolish-egOne
 **AI Polish > EG-1 on this Mac.** Turns AI Polish on and picks the polish model. In this picture EG-1 runs on this Mac and you pick its size.
-- **Top to bottom:** Enable AI Polish row, MODEL ("Changes apply to the next recording") with the EG-1 summary card, "EG-1 · choose a size" ("This Mac: 64 GB memory") with three size cards, "Unload polish model after" row below the size cards, and WHY USE EG-1 help text.
-- **Controls:** Enable AI Polish: switch (on). Size cards: EG-1 ("Best quality", badge "Best for this Mac", selected), EG-1 Mini ("Fast all-rounder"), EG-1 Micro ("Smallest and fastest"), each "Not downloaded". Unload polish model after: dropdown (`SettingsMenuPicker`, set to "Never").
-- **Buttons:** Change (outlined, up/down chevrons), Download (filled, on EG-1), Download (outlined, on EG-1 Mini and EG-1 Micro).
+- **Top to bottom:** Enable AI Polish row, MODEL ("Changes apply to the next recording") with the EG-1 summary card, "CHOOSE AN EG-1 MODEL" ("This Mac · 64 GB memory") with three size cards, "Unload polish model after" row below the size cards, and WHY USE EG-1 help text.
+- **Controls:** Enable AI Polish: switch (on). Size cards: EG-1 ("Best quality", pill "Best for this Mac", selected), EG-1 Mini ("Balanced speed and quality"), EG-1 Micro ("Smallest and fastest"), each "Not downloaded" at the bottom left. This fixture has no exam numbers or memory figure, so the cards show no number rows, memory bar or key. Unload polish model after: dropdown (`SettingsMenuPicker`, set to "Never").
+- **Buttons:** Change (outlined, up/down chevrons), Download (filled, on EG-1), Download (outlined, on EG-1 Mini and EG-1 Micro), each at the card's bottom right. An installed card shows a More button (ellipsis) there instead, with Refresh (card in use only) and Remove.
 - **Parts:** BrandedSection, BrandedToggleStyle, SettingsRow, SettingsMenuPicker, SettingsInfoButton, SettingsHelpText (AIPolishProviderPicker, EGOneSizeCard, PolishSectionHeading, PolishSectionCard).
 - **Fixture state:** EG-1 chosen with a "Recommended" badge, "Not installed", no size downloaded.
 

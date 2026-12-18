@@ -120,9 +120,7 @@ struct EGOneSizeCard: Equatable, Identifiable, Sendable {
   let englishPercent: Int?
   let internationalPercent: Int?
   let polishMilliseconds: Int?
-  let isFastest: Bool
   let memory: Memory?
-  let isLightest: Bool
 }
 
 /// Projects install states, the preference, the recommendation and the measured facts into
@@ -153,15 +151,6 @@ enum EGOneSizeCardPresenter {
   static let order: [EGOneSize] = [.full, .mini, .micro]
 
   static func cards(_ inputs: Inputs) -> [EGOneSizeCard] {
-    let speeds = order.compactMap { size in
-      inputs.facts.facts(for: size).polishMilliseconds.map { (size, $0.value) }
-    }
-    let memories = order.compactMap { size in
-      inputs.facts.facts(for: size).memoryBytes.map { (size, $0.value) }
-    }
-    // A "fastest" or "lightest" mark compares sizes, so it needs every size measured.
-    let fastest = speeds.count == order.count ? speeds.min { $0.1 < $1.1 }?.0 : nil
-    let lightest = memories.count == order.count ? memories.min { $0.1 < $1.1 }?.0 : nil
     // The coordinator runs one bundled helper at a time. A saved preference or an installed
     // download alone releases no memory when the user switches sizes.
     let resident = inputs.modelFootprint
@@ -189,14 +178,12 @@ enum EGOneSizeCardPresenter {
         englishPercent: facts.englishPercent.map { Int($0.value) },
         internationalPercent: facts.internationalPercent.map { Int($0.value) },
         polishMilliseconds: facts.polishMilliseconds.map { Int($0.value) },
-        isFastest: size == fastest,
         memory: facts.memoryBytes.map {
           EGOneSizeCard.Memory(
             bytes: $0.value, macBytes: inputs.physicalMemoryBytes,
             systemUsedBytes: inputs.systemUsedBytes,
             activity: activity, residentBytes: residentBytes)
-        },
-        isLightest: size == lightest)
+        })
     }
   }
 

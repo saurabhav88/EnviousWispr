@@ -251,12 +251,11 @@ struct EGOneSizeCardTests {
     #expect(try !inUse(preferred: .mini, install: .installed(version: nil), surface: false))
   }
 
-  // A user would see a made-up number, or a "fastest" mark that compares nothing.
-  @Test func nullFactsGiveNilNumbersAndFastestNeedsAllThree() throws {
+  // A user would see a made-up number.
+  @Test func nullFactsGiveNilNumbers() throws {
     let none = EGOneSizeCardPresenter.cards(Self.inputs())
     for card in none {
       #expect(card.englishPercent == nil && card.polishMilliseconds == nil && card.memory == nil)
-      #expect(!card.isFastest && !card.isLightest)
     }
 
     let all = EGOneSizeFacts(
@@ -266,18 +265,12 @@ struct EGOneSizeCardTests {
         .micro: Self.size(polish: 46),
       ])
     let cards = EGOneSizeCardPresenter.cards(Self.inputs(facts: all))
-    #expect(cards.filter(\.isFastest).map(\.size) == [.micro])
     #expect(cards.first { $0.size == .full }?.englishPercent == 95)
     #expect(cards.first { $0.size == .full }?.polishMilliseconds == 107)
-
-    let missingOne = EGOneSizeFacts(
-      measuredOn: "Mac", sizes: [.full: Self.size(polish: 107), .micro: Self.size(polish: 46)])
-    #expect(
-      EGOneSizeCardPresenter.cards(Self.inputs(facts: missingOne)).allSatisfy { !$0.isFastest })
   }
 
-  // A user would see a "lightest" mark that compares nothing, or a wrong memory warning.
-  @Test func lightestNeedsAllThreeAndTightMeansMoreThanHalfTheMac() throws {
+  // A user would see a wrong memory warning.
+  @Test func tightMeansMoreThanHalfTheMac() throws {
     let facts = EGOneSizeFacts(
       measuredOn: "Mac",
       sizes: [
@@ -286,16 +279,11 @@ struct EGOneSizeCardTests {
       ])
     let small = EGOneSizeCardPresenter.cards(
       Self.inputs(facts: facts, physicalMemoryBytes: 8 << 30))
-    #expect(small.filter(\.isLightest).map(\.size) == [.micro])
     #expect(small.first { $0.size == .full }?.memory?.warning == .tight)
     #expect(small.first { $0.size == .micro }?.memory?.warning == nil)
 
     let big = EGOneSizeCardPresenter.cards(Self.inputs(facts: facts, physicalMemoryBytes: 64 << 30))
     #expect(big.allSatisfy { $0.memory?.warning == nil })
-
-    let partial = EGOneSizeFacts(
-      measuredOn: "Mac", sizes: [.full: Self.size(memory: 4_900_000_000)])
-    #expect(EGOneSizeCardPresenter.cards(Self.inputs(facts: partial)).allSatisfy { !$0.isLightest })
   }
 
   // MARK: - Live memory bar (#4525)
@@ -383,8 +371,7 @@ struct EGOneSizeCardTests {
     let micro = try #require(Self.card(.micro, inputs).memory)
     #expect(micro.usedFraction == mini.peakStart && micro.peakStart == mini.peakStart)
     #expect(abs(micro.peakStart + micro.peakFraction - 0.7625) < 0.000001)
-    let key = try #require(EGOneSizeCardCopy.memoryKey(micro, size: .micro))
-    #expect(key == .init(inUse: "Other apps", size: "EG-1 Micro", percent: "76% with this size"))
+    #expect(EGOneSizeCardCopy.memoryLine(micro) == "76% of memory in use with this model")
 
     // A sleeping helper still reports ready but has freed almost all its weights.
     inputs.modelFootprint = (.egOne(.mini), UInt64(gib / 8))
@@ -420,19 +407,20 @@ struct EGOneSizeCardTests {
     #expect(EGOneSizeCardCopy.byteCount(805_133_748) == "805 MB")
   }
 
-  private func card(version: String?, bytes: Int64?) -> EGOneSizeCard {
+  private func card(
+    version: String?, bytes: Int64?, state: EGOneSizeCard.State = .installed
+  ) -> EGOneSizeCard {
     EGOneSizeCard(
-      size: .full, isRecommended: false, isSelected: false, state: .installed, isInUse: false,
+      size: .full, isRecommended: false, isSelected: false, state: state, isInUse: false,
       actions: [], displayVersion: version, downloadBytes: bytes, englishPercent: nil,
-      internationalPercent: nil, polishMilliseconds: nil, isFastest: false, memory: nil,
-      isLightest: false)
+      internationalPercent: nil, polishMilliseconds: nil, memory: nil)
   }
 
   // A user would see a stray separator when the version or size is unknown.
   @Test func versionAndSizeJoinsAndDropsMissingParts() {
     let both = EGOneSizeCardCopy.versionAndSize(card(version: "1.3", bytes: 805_133_748))
-    #expect(both == "V1.3 · 805 MB")
-    #expect(EGOneSizeCardCopy.versionAndSize(card(version: "1.3", bytes: nil)) == "V1.3")
+    #expect(both == "v1.3 · 805 MB")
+    #expect(EGOneSizeCardCopy.versionAndSize(card(version: "1.3", bytes: nil)) == "v1.3")
     #expect(EGOneSizeCardCopy.versionAndSize(card(version: nil, bytes: 805_133_748)) == "805 MB")
     #expect(EGOneSizeCardCopy.versionAndSize(card(version: nil, bytes: nil)) == "")
   }
@@ -441,7 +429,7 @@ struct EGOneSizeCardTests {
   @Test func thisMacNamesTheMemory() {
     #expect(
       EGOneSizeCardCopy.thisMac(physicalMemoryBytes: 64 << 30, usedBytes: nil)
-        == "This Mac: 64 GB memory")
+        == "This Mac · 64 GB memory")
   }
 
   // #4525: a user would read a memory figure in a different unit from Activity Monitor.
@@ -455,29 +443,19 @@ struct EGOneSizeCardTests {
   @Test func thisMacAddsTheMemoryInUseAndItsPercentWhenKnown() {
     let used = UInt64(36.1 * Double(1 << 30))
     let line = EGOneSizeCardCopy.thisMac(physicalMemoryBytes: 64 << 30, usedBytes: used)
-    #expect(line.hasPrefix("This Mac: 64 GB memory"))
-    #expect(line.contains("\(EGOneSizeCardCopy.memoryGigabytes(used)) GB in use"))
-    #expect(line.hasSuffix("56%"))
+    #expect(line == "This Mac · \(EGOneSizeCardCopy.memoryGigabytes(used)) of 64 GB in use (56%)")
   }
 
-  // #4525: a user would see the wrong key under the bar, or a warning where none is due.
-  @Test func memoryKeyNamesEachPartAndTheWarningStandsAlone() throws {
+  // #4525: a user would read the wrong line under the bar, or a warning where none is due.
+  @Test func memoryLineSaysWithThisModelOrNowAndTheWarningStandsAlone() throws {
     typealias Copy = EGOneSizeCardCopy
     let gib: UInt64 = 1 << 30
-    let adds = try #require(
-      Copy.memoryKey(Self.memory(peak: Int64(gib * 3), mac: 64 * gib, used: 32 * gib), size: .mini))
-    #expect(adds.inUse == "In use now")
-    #expect(adds.size == "EG-1 Mini adds \(Copy.memoryGigabytes(3 * gib)) GB")
-    #expect(adds.percent == "55% with this size")
-    let running = try #require(
-      Copy.memoryKey(
-        Self.memory(peak: Int64(gib * 3), mac: 64 * gib, used: 32 * gib, activity: .ready),
-        size: .mini))
-    #expect(running == .init(inUse: "Other apps", size: "EG-1 Mini, running", percent: "50% in use"))
-    let starting = Copy.memoryKey(
-      Self.memory(peak: 1, mac: 64 * gib, used: 32 * gib, activity: .starting), size: .micro)
-    #expect(starting?.size == "EG-1 Micro, starting")
-    #expect(Copy.memoryKey(Self.memory(peak: 1, mac: 100, used: nil), size: .full) == nil)
+    let other = Self.memory(peak: Int64(gib * 3), mac: 64 * gib, used: 32 * gib)
+    #expect(Copy.memoryLine(other) == "55% of memory in use with this model")
+    #expect(Copy.modelMemory(other) == "\(Copy.memoryGigabytes(3 * gib)) GB")
+    let running = Self.memory(peak: Int64(gib * 3), mac: 64 * gib, used: 32 * gib, activity: .ready)
+    #expect(Copy.memoryLine(running) == "50% of memory in use now")
+    #expect(Copy.memoryLine(Self.memory(peak: 1, mac: 100, used: nil)) == nil)
 
     #expect(Copy.memoryNote(Self.memory(peak: 6, mac: 8, used: nil)) == Copy.tightOnThisMac)
     #expect(Copy.memoryNote(Self.memory(peak: 10, mac: 100, used: 81)) == Copy.wontFitRightNow)
@@ -489,24 +467,26 @@ struct EGOneSizeCardTests {
   @Test func voiceOverReadsTheNeedAndTheUseSeparately() {
     let gib: UInt64 = 1 << 30
     let value = EGOneSizeCardCopy.memoryAccessibilityValue(
-      Self.memory(peak: Int64(6 * gib), mac: 64 * gib, used: 48 * gib), size: .full)
+      Self.memory(peak: Int64(6 * gib), mac: 64 * gib, used: 48 * gib))
     let need = EGOneSizeCardCopy.memoryGigabytes(6 * gib)
     let used = EGOneSizeCardCopy.memoryGigabytes(48 * gib)
     #expect(
-      value == "Needs about \(need) GB. Mac is using \(used) GB of 64 GB now. 84% with this size.")
+      value
+        == "Needs about \(need) GB. Mac is using \(used) GB of 64 GB now. 84% of memory in use with this model."
+    )
   }
 
-  // A user would not be able to tell the size in use from one that is merely downloaded.
-  @Test func statusTellsInUseFromInstalledAndShowsDownloadPercent() {
-    func status(_ state: EGOneSizeCard.State, inUse: Bool = false) -> String {
-      EGOneSizeCardCopy.status(
-        EGOneSizeCard(
-          size: .full, isRecommended: false, isSelected: inUse, state: state, isInUse: inUse,
-          actions: [], displayVersion: nil, downloadBytes: nil, englishPercent: nil,
-          internationalPercent: nil, polishMilliseconds: nil, isFastest: false, memory: nil,
-          isLightest: false))
-    }
-    #expect(status(.installed, inUse: true) != status(.installed, inUse: false))
-    #expect(status(.downloading(fraction: 0.42)).contains("42"))
+  // A user would read a status line with a missing size, a stray separator, or no download
+  // percent.
+  @Test func statusLineCarriesVersionAndSizeOrDownloadPercent() {
+    typealias Copy = EGOneSizeCardCopy
+    #expect(Copy.statusLine(card(version: "1.3", bytes: 805_133_748)) == "Installed · v1.3 · 805 MB")
+    #expect(Copy.statusLine(card(version: nil, bytes: nil)) == "Installed")
+    #expect(
+      Copy.statusLine(card(version: "1.3", bytes: 805_133_748, state: .notDownloaded))
+        == "Not downloaded · 805 MB")
+    #expect(
+      Copy.statusLine(card(version: "1.3", bytes: 805_133_748, state: .downloading(fraction: 0.42)))
+        == "Downloading · 42%")
   }
 }

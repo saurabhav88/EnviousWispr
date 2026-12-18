@@ -883,11 +883,11 @@ struct ProviderSetupSection: View {
   var body: some View {
     if let entry = PolishRailCatalog.entry(for: provider) {
       VStack(alignment: .leading, spacing: SettingsPR1Layout.headingGap) {
-        // #4473: above EG-1's size cards the heading reads "EG-1 · choose a size" and names
+        // #4473: above EG-1's size cards the heading reads "Choose an EG-1 model" and names
         // this Mac's memory, which the "Best for this Mac" pill is based on.
         if provider == .egOne {
           PolishSectionHeading(
-            provider: provider, detail: EGOneSizeCardCopy.chooseASize,
+            provider: provider, title: EGOneSizeCardCopy.chooseAModel,
             trailing: EGOneSizeCardCopy.thisMac(
               physicalMemoryBytes: ProcessInfo.processInfo.physicalMemory,
               usedBytes: memorySampler?.usedBytes))

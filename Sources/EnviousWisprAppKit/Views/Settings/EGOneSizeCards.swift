@@ -39,7 +39,8 @@ enum EGOneSizeCardCopy {
       String(localized: "Best quality", comment: "AI Polish, EG-1 size card: the largest size.")
     case .mini:
       String(
-        localized: "Fast all-rounder", comment: "AI Polish, EG-1 size card: the middle size.")
+        localized: "Balanced speed and quality",
+        comment: "AI Polish, EG-1 size card: the middle size.")
     case .micro:
       String(
         localized: "Smallest and fastest",
@@ -47,39 +48,33 @@ enum EGOneSizeCardCopy {
     }
   }
 
-  static func summary(_ size: EGOneSize) -> String {
-    switch size {
-    case .full:
-      String(
-        localized:
-          "The most accurate. Pick it for long dictations, email and languages other than English.",
-        comment: "AI Polish, EG-1 size card: what the largest size is for.")
-    case .mini:
-      String(
-        localized:
-          "Close to EG-1 on short dictation, at about half the memory. Weaker on long dictations.",
-        comment: "AI Polish, EG-1 size card: what the middle size is for.")
-    case .micro:
-      String(
-        localized:
-          "The lightest. Good for short English dictation on Macs with little memory to spare. Weaker in other languages.",
-        comment: "AI Polish, EG-1 size card: what the smallest size is for.")
-    }
-  }
-
-  static let chooseASize = String(
-    localized: "· choose a size",
-    comment:
-      "AI Polish: after the name EG-1 above its three size cards, as in \"EG-1 · choose a size\".")
+  static let chooseAModel = String(
+    localized: "Choose an EG-1 model",
+    comment: "AI Polish: the heading above the three EG-1 size cards.")
 
   static let bestForThisMac = String(
     localized: "Best for this Mac",
     comment: "AI Polish, EG-1 size card: the pill on the size recommended for this Mac's memory.")
 
-  /// "V1.3 · 4.7 GB", or the part that exists.
+  static let inUse = String(
+    localized: "In use", comment: "AI Polish, EG-1 size card: this size polishes now.")
+
+  static let refresh = String(
+    localized: "Refresh",
+    comment:
+      "AI Polish, EG-1 size card, More menu: checks that the model in use still answers.")
+
+  static let remove = String(
+    localized: "Remove",
+    comment: "AI Polish, EG-1 size card: deletes this size's download.")
+
+  static let moreActions = String(
+    localized: "More actions", comment: "History dictation card: opens the More menu.")
+
+  /// "v1.3 · 4.7 GB", or the part that exists.
   static func versionAndSize(_ card: EGOneSizeCard) -> String {
     [
-      card.displayVersion.map { "V\($0)" },
+      card.displayVersion.map { "v\($0)" },
       card.downloadBytes.map { byteCount($0) },
     ].compactMap { $0 }.joined(separator: " · ")
   }
@@ -97,23 +92,23 @@ enum EGOneSizeCardCopy {
       localized: "\(megabytes) MB", comment: "A file size in megabytes. %lld is a whole number.")
   }
 
-  /// "This Mac: 64 GB memory", and "· 48.1 GB in use · 75%" when the live figure is known
-  /// (#4525). Macs report whole binary gigabytes.
+  /// "This Mac · 64 GB memory", or "This Mac · 43.3 of 64 GB in use (68%)" when the live
+  /// figure is known (#4525). Macs report whole binary gigabytes.
   static func thisMac(physicalMemoryBytes: UInt64, usedBytes: UInt64?) -> String {
     let gigabytes = Int((Double(physicalMemoryBytes) / Double(1 << 30)).rounded())
     guard let usedBytes else {
       return String(
-        localized: "This Mac: \(gigabytes) GB memory",
-        comment: "AI Polish, above the EG-1 size cards. %lld is the Mac's installed memory in GB.")
+        localized: "This Mac · \(gigabytes) GB memory",
+        comment: "AI Polish, beside the EG-1 heading. %lld is the Mac's installed memory in GB.")
     }
     let used = memoryGigabytes(usedBytes)
     let percent =
       physicalMemoryBytes == 0
       ? 0 : Int((Double(usedBytes) / Double(physicalMemoryBytes) * 100).rounded())
     return String(
-      localized: "This Mac: \(gigabytes) GB memory · \(used) GB in use · \(percent)%",
+      localized: "This Mac · \(used) of \(gigabytes) GB in use (\(percent)%)",
       comment:
-        "AI Polish, above the EG-1 size cards. %1$lld is the Mac's installed memory in GB; %2$@ is the memory in use right now, such as 48.1; %3$lld is that as a percent of the Mac's memory."
+        "AI Polish, beside the EG-1 heading. %1$@ is the memory in use right now, such as 43.3; %2$lld is the Mac's installed memory in GB; %3$lld is the memory in use as a percent of the Mac's memory."
     )
   }
 
@@ -122,6 +117,14 @@ enum EGOneSizeCardCopy {
   static func memoryGigabytes(_ bytes: UInt64, locale: Locale = .current) -> String {
     (Double(bytes) / Double(1 << 30)).formatted(
       .number.precision(.fractionLength(1)).locale(locale))
+  }
+
+  /// The "Model memory" value: the size's measured peak alone, "5.5 GB".
+  static func modelMemory(_ memory: EGOneSizeCard.Memory) -> String {
+    let gigabytes = memoryGigabytes(UInt64(max(0, memory.bytes)))
+    return String(
+      localized: "\(gigabytes) GB",
+      comment: "A file size in gigabytes. %@ is a number such as 4.7.")
   }
 
   static let tightOnThisMac = String(
@@ -133,62 +136,46 @@ enum EGOneSizeCardCopy {
     comment:
       "AI Polish, EG-1 size card: the memory in use now plus this size is more than 90% of the Mac's memory.")
 
-  /// #4525: the key under the memory bar, one entry per colour. Nil with no live figure (the
-  /// bar is then today's single purple part and needs no key).
-  struct MemoryKey: Equatable {
-    /// The gray part: "Other apps" when a running model is accounted for, else "In use now".
-    let inUse: String
-    /// The purple part: "EG-1 adds 5.5 GB", or "EG-1 Mini, running".
-    let size: String
-    /// Where the bar ends: "65% with this size" or "56% in use".
-    let percent: String
-  }
-
-  static func memoryKey(_ memory: EGOneSizeCard.Memory, size: EGOneSize) -> MemoryKey? {
+  /// #4525: the line under the memory bar, where the bar ends. Nil with no live figure (the bar
+  /// is then the size's need alone).
+  static func memoryLine(_ memory: EGOneSizeCard.Memory) -> String? {
     guard let percent = memory.projectedPercent else { return nil }
-    let name = title(size)
-    let otherApps = String(
-      localized: "Other apps",
-      comment:
-        "AI Polish, EG-1 size card, key under the memory bar of the running size: the gray part, memory everything else uses.")
     switch memory.activity {
     case .inactive:
-      let adds = memoryGigabytes(UInt64(max(0, memory.bytes)))
-      return MemoryKey(
-        inUse: memory.replacesModel ? otherApps : String(
-          localized: "In use now",
-          comment: "AI Polish, EG-1 size card, key under the memory bar: the gray part, memory the Mac uses now."),
-        size: memory.replacesModel ? name : String(
-          localized: "\(name) adds \(adds) GB",
-          comment:
-            "AI Polish, EG-1 size card, key under the memory bar: the purple part. %1$@ is the size's name, such as EG-1 Mini; %2$@ its memory, such as 2.9."
-        ),
-        percent: String(
-          localized: "\(percent)% with this size",
-          comment:
-            "AI Polish, EG-1 size card, under the memory bar: memory in use now plus this size, as a percent of the Mac's memory."
-        ))
+      return String(
+        localized: "\(percent)% of memory in use with this model",
+        comment:
+          "AI Polish, EG-1 size card, under the memory bar: memory in use now plus this size, as a percent of the Mac's memory."
+      )
     case .starting, .ready:
-      let inUsePercent = String(
-        localized: "\(percent)% in use",
+      return String(
+        localized: "\(percent)% of memory in use now",
         comment:
           "AI Polish, EG-1 size card, under the memory bar of the running size: memory in use now, this size included, as a percent of the Mac's memory."
       )
-      let sizeLabel =
-        memory.activity == .ready
-        ? String(
-          localized: "\(name), running",
-          comment: "AI Polish, EG-1 size card, key under the memory bar: the purple part is this size, running now. %@ is its name.")
-        : String(
-          localized: "\(name), starting",
-          comment: "AI Polish, EG-1 size card, key under the memory bar: the purple part is this size, starting now. %@ is its name.")
-      return MemoryKey(inUse: otherApps, size: sizeLabel, percent: inUsePercent)
     }
+  }
+
+  /// The shared key under the cards: the bar's two colours.
+  static let otherApps = String(
+    localized: "Other apps",
+    comment:
+      "AI Polish, key under the EG-1 size cards: the gray part of each memory bar, memory everything else uses.")
+  static let model = String(
+    localized: "Model",
+    comment:
+      "AI Polish, key under the EG-1 size cards: the purple part of each memory bar, the size's own memory.")
+
+  static func measuredOn(_ mac: String) -> String {
+    String(
+      localized: "Polish time measured on an \(mac) with a short dictation.",
+      comment:
+        "AI Polish, footnote under the EG-1 size cards. %@ is a Mac model, such as Apple M5 Max.")
   }
 
   /// What VoiceOver reads for the memory row: the size's need and the Mac's memory in use now,
   /// as separate sentences, then where the bar ends and any warning.
-  static func memoryAccessibilityValue(_ memory: EGOneSizeCard.Memory, size: EGOneSize) -> String {
+  static func memoryAccessibilityValue(_ memory: EGOneSizeCard.Memory) -> String {
     let need = memoryGigabytes(UInt64(max(0, memory.bytes)))
     var parts = [
       String(
@@ -205,7 +192,7 @@ enum EGOneSizeCardCopy {
             "AI Polish, EG-1 size card, VoiceOver: memory in use now (%1$@, such as 48.1) of the Mac's memory (%2$lld GB)."
         ))
     }
-    if let key = memoryKey(memory, size: size) { parts.append(key.percent + ".") }
+    if let line = memoryLine(memory) { parts.append(line + ".") }
     if let note = memoryNote(memory) { parts.append(note) }
     return parts.joined(separator: " ")
   }
@@ -241,18 +228,30 @@ enum EGOneSizeCardCopy {
         localized: "Download did not finish",
         comment: "AI Polish, EG-1 size card: status line after a failed download.")
     case .installed:
-      if card.isInUse {
-        return String(
-          localized: "In use", comment: "AI Polish, EG-1 size card: this size polishes now.")
-      }
+      // The size in use says so in its pill at the top; its status line reads like the others.
       return String(
         localized: "Installed", comment: "AI Polish, EG-1 size card: downloaded, not in use.")
     }
   }
+
+  /// The card's bottom line: "Installed · v1.3 · 4.7 GB", "Not downloaded · 2.1 GB", or the
+  /// download's state alone while it runs.
+  static func statusLine(_ card: EGOneSizeCard) -> String {
+    let detail: String? =
+      switch card.state {
+      case .installed: versionAndSize(card)
+      case .notDownloaded: card.downloadBytes.map { byteCount($0) }
+      case .downloading, .verifying, .paused, .updatePaused, .failed: nil
+      }
+    return [status(card), detail].compactMap { $0 }.filter { !$0.isEmpty }
+      .joined(separator: " · ")
+  }
 }
 
-/// #4473: the three EG-1 size cards (founder's design, 2026-11). One row of cards; the size in
-/// use is outlined. Every card is usable on every Mac: the "Best for this Mac" pill is advice.
+/// #4473: the three EG-1 size cards (founder's design, 2026-11; redrawn 2026-12-18 to the
+/// founder's lighter card: name and pill, tagline, four numbers, the memory bar, status and a
+/// More menu). One row of cards; the size in use is outlined. Every card is usable on every Mac:
+/// the "Best for this Mac" pill is advice.
 ///
 /// The view draws `EGOneSizeCardPresenter`'s values and forwards button presses; it decides
 /// nothing. A click anywhere on a card chooses that size, like the speech engine cards (founder
@@ -280,6 +279,13 @@ struct EGOneSizeCards: View {
   /// why a background `GeometryReader` and not `onGeometryChange`, which is macOS 15).
   @State private var availableWidth: CGFloat = 0
 
+  /// The shared key under the cards: shown when the bars have their two colours (a live
+  /// figure); with none, each bar is the size's need alone and needs no key.
+  private var showsKey: Bool { cards.contains { $0.memory?.projectedPercent != nil } }
+  private var showsFootnote: Bool {
+    !measuredOn.isEmpty && cards.contains { $0.polishMilliseconds != nil || $0.memory != nil }
+  }
+
   var body: some View {
     VStack(alignment: .leading, spacing: 10) {
       // Side by side while each card keeps a readable width; one under the other in a narrow
@@ -304,22 +310,47 @@ struct EGOneSizeCards: View {
             .onAppear { availableWidth = geo.size.width }
             .onChange(of: geo.size.width) { _, width in availableWidth = width }
         })
-      if cards.contains(where: { $0.polishMilliseconds != nil || $0.memory != nil }),
-        !measuredOn.isEmpty
-      {
-        Text(
-          String(
-            localized: "Polish time is for a short dictation, measured on an \(measuredOn).",
-            comment:
-              "AI Polish, footnote under the EG-1 size cards. %@ is a Mac model, such as Apple M5 Max."
-          )
-        )
-        .font(.stRowHelper)
-        .foregroundStyle(Color.stTextTertiary)
+      if showsKey || showsFootnote {
+        keyAndFootnote
       }
     }
     .padding(.horizontal, PolishSectionLayout.rowPaddingH)
     .padding(.vertical, PolishSectionLayout.rowPaddingV)
+  }
+
+  /// One line when it fits: the bar's key on the left, the footnote on the right; the footnote
+  /// under the key when it does not.
+  private var keyAndFootnote: some View {
+    let footnote = Text(EGOneSizeCardCopy.measuredOn(measuredOn))
+      .font(.stRowHelper)
+      .foregroundStyle(Color.stTextTertiary)
+    return ViewThatFits(in: .horizontal) {
+      HStack(alignment: .firstTextBaseline, spacing: 12) {
+        if showsKey { key }
+        Spacer(minLength: 12)
+        if showsFootnote { footnote.lineLimit(1).fixedSize() }
+      }
+      VStack(alignment: .leading, spacing: 6) {
+        if showsKey { key }
+        if showsFootnote { footnote.fixedSize(horizontal: false, vertical: true) }
+      }
+    }
+  }
+
+  private var key: some View {
+    HStack(spacing: 14) {
+      keyEntry(EGOneSizeCardCopy.otherApps, color: .stGraphicQuiet)
+      keyEntry(EGOneSizeCardCopy.model, color: .stAccent)
+    }
+    .fixedSize()
+  }
+
+  /// One entry of the memory bars' key: a small swatch of the bar's colour, then its label.
+  private func keyEntry(_ label: String, color: Color) -> some View {
+    HStack(spacing: 4) {
+      Circle().fill(color).frame(width: 7, height: 7).accessibilityHidden(true)
+      Text(label).font(.stRowHelper).foregroundStyle(Color.stTextSecondary).lineLimit(1)
+    }
   }
 }
 
@@ -327,15 +358,21 @@ private struct EGOneSizeCardView: View {
   let card: EGOneSizeCard
   let perform: (EGOneSizeCard.Action) -> Void
 
+  /// The app's own action menu, the one History's More button opens (#4611). Optional: a
+  /// surface hosted without it (a preview, a test) draws the button and opens nothing.
+  @Environment(HistoryMenuPresenter.self) private var menuPresenter: HistoryMenuPresenter?
+  @State private var moreAnchor = HistoryMenuAnchorHolder()
+
   private static let radius: CGFloat = 10
-  /// Height of `actionArea` as drawn over the card's bottom edge.
-  @State private var actionAreaHeight: CGFloat = 0
+  /// Size of `actionArea` as drawn over the card's bottom edge.
+  @State private var actionAreaSize: CGSize = .zero
 
   var body: some View {
     // The selection area is the WHOLE card (founder 2026-11-11: a bottom strip that does not
     // answer a click looks broken). The card's own buttons are laid over its bottom edge as
-    // siblings, never children, so a press on Download or Remove does not also choose; the
-    // label keeps their room with a hidden copy, and every other point of the card chooses.
+    // siblings, never children, so a press on Download or More does not also choose; the
+    // label keeps their room with an empty frame of their measured size, and every other point
+    // of the card chooses.
     Button {
       perform(.use)
     } label: {
@@ -347,12 +384,7 @@ private struct EGOneSizeCardView: View {
         }
         Spacer(minLength: 0)
         Divider().overlay(Color.stDivider)
-        statusLine
-        if hasActionArea {
-          // The room the buttons laid over the bottom edge take. Their measured height, not a
-          // hidden copy: a copy would register its buttons with the Settings Map a second time.
-          Color.clear.frame(height: actionAreaHeight).accessibilityHidden(true)
-        }
+        bottomRow
       }
       .padding(14)
       .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -362,19 +394,20 @@ private struct EGOneSizeCardView: View {
       .contentShape(Rectangle())
     }
     .buttonStyle(.plain)
-    // The combined children are the label: VoiceOver reads everything the card shows, facts
-    // and warnings included, with no second copy of it to keep in step.
+    // The combined children are the label: VoiceOver reads everything the card shows (name,
+    // the In use or Best for this Mac pill, the numbers, the memory line and any warning),
+    // with no second copy of it to keep in step.
     .accessibilityElement(children: .combine)
     .accessibilityValue(card.isSelected ? SettingsCopy.selectedValue : "")
     .accessibilityAddTraits(card.isSelected ? [.isButton, .isSelected] : .isButton)
-    .overlay(alignment: .bottom) {
+    .overlay(alignment: .bottomTrailing) {
       if hasActionArea {
         actionArea
           .background(
             GeometryReader { geo in
               Color.clear
-                .onAppear { actionAreaHeight = geo.size.height }
-                .onChange(of: geo.size.height) { _, height in actionAreaHeight = height }
+                .onAppear { actionAreaSize = geo.size }
+                .onChange(of: geo.size) { _, size in actionAreaSize = size }
             }
           )
           .padding(14)
@@ -406,19 +439,14 @@ private struct EGOneSizeCardView: View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
           titleText
           Spacer(minLength: 6)
-          if card.isRecommended { recommendedPill }
+          pill
         }
         VStack(alignment: .leading, spacing: 6) {
           titleText
-          if card.isRecommended { recommendedPill }
+          pill
         }
       }
       Text(EGOneSizeCardCopy.tagline(card.size))
-        .font(.stHelper)
-        .fontWeight(.semibold)
-        .foregroundStyle(Color.stAccent)
-        .fixedSize(horizontal: false, vertical: true)
-      Text(EGOneSizeCardCopy.summary(card.size))
         .font(.stHelper)
         .foregroundStyle(Color.stTextSecondary)
         .fixedSize(horizontal: false, vertical: true)
@@ -433,15 +461,20 @@ private struct EGOneSizeCardView: View {
       .fixedSize()
   }
 
-  private var recommendedPill: some View {
-    Text(EGOneSizeCardCopy.bestForThisMac)
-      .font(.stRowLabel)
-      .foregroundStyle(Color.white)
-      .lineLimit(1)
-      .fixedSize()
-      .padding(.horizontal, 8)
-      .padding(.vertical, 2)
-      .background(Capsule().fill(Color.stAccentSolid))
+  /// "In use" on the size that polishes now; otherwise "Best for this Mac" on the recommended
+  /// size. One pill at most.
+  @ViewBuilder
+  private var pill: some View {
+    if card.isInUse {
+      HStack(spacing: 4) {
+        Image(systemName: "checkmark").accessibilityHidden(true)
+        Text(EGOneSizeCardCopy.inUse)
+      }
+      .cardPill(tint: .stSuccess, fill: Color.stSuccess.opacity(0.15))
+    } else if card.isRecommended {
+      Text(EGOneSizeCardCopy.bestForThisMac)
+        .cardPill(tint: .white, fill: .stAccentSolid)
+    }
   }
 
   private var hasFacts: Bool {
@@ -453,16 +486,16 @@ private struct EGOneSizeCardView: View {
   private var facts: some View {
     VStack(alignment: .leading, spacing: 8) {
       if let percent = card.englishPercent {
-        scoreRow(
+        factRow(
           String(localized: "English", comment: "AI Polish, EG-1 size card: exam score row."),
-          percent: percent)
+          value: "\(percent)%")
       }
       if let percent = card.internationalPercent {
-        scoreRow(
+        factRow(
           String(
             localized: "International",
             comment: "AI Polish, EG-1 size card: exam score in languages other than English."),
-          percent: percent)
+          value: "\(percent)%")
       }
       if let milliseconds = card.polishMilliseconds {
         factRow(
@@ -472,11 +505,7 @@ private struct EGOneSizeCardView: View {
           ),
           value: String(
             localized: "\(milliseconds) ms",
-            comment: "AI Polish, EG-1 size card: a time in milliseconds."),
-          mark: card.isFastest
-            ? String(
-              localized: "fastest", comment: "AI Polish, EG-1 size card: marks the fastest size.")
-            : nil)
+            comment: "AI Polish, EG-1 size card: a time in milliseconds."))
       }
       if let memory = card.memory {
         memoryRow(memory)
@@ -484,23 +513,19 @@ private struct EGOneSizeCardView: View {
     }
   }
 
-  private func factRow(_ label: String, value: String, mark: String?, tint: Color = .stTextPrimary)
+  /// A label on the left, its number on the right. The number under the label when a longer
+  /// translation does not leave room for both.
+  private func factRow(_ label: String, value: String, tint: Color = .stTextPrimary)
     -> some View
   {
     let title = Text(label).font(.stHelper).foregroundStyle(Color.stTextSecondary)
-    let detail = HStack(alignment: .firstTextBaseline, spacing: 6) {
-      Text(value).font(.stHelper).fontWeight(.semibold).monospacedDigit().foregroundStyle(tint)
-        .lineLimit(1).fixedSize()
-      if let mark {
-        Text(verbatim: "· \(mark)").font(.stHelper).foregroundStyle(Color.stSuccess)
-      }
-    }
-
+    let detail = Text(verbatim: value).font(.stHelper).fontWeight(.semibold).monospacedDigit()
+      .foregroundStyle(tint).lineLimit(1).fixedSize()
     return ViewThatFits(in: .horizontal) {
       HStack(alignment: .firstTextBaseline, spacing: 6) {
         title.fixedSize()
         Spacer(minLength: 6)
-        detail.fixedSize()
+        detail
       }
       VStack(alignment: .leading, spacing: 4) {
         title
@@ -510,47 +535,16 @@ private struct EGOneSizeCardView: View {
     }
   }
 
-  private func scoreRow(_ label: String, percent: Int) -> some View {
-    HStack(alignment: .center, spacing: 8) {
-      Text(label).font(.stHelper).foregroundStyle(Color.stTextSecondary)
-      Spacer(minLength: 6)
-      Text(verbatim: "\(percent)%")
-        .font(.stHelper).fontWeight(.semibold).monospacedDigit()
-        .foregroundStyle(Color.stTextPrimary)
-      HStack(spacing: 3) {
-        ForEach(0..<5, id: \.self) { index in
-          Capsule()
-            .fill(percent >= 60 + index * 8 ? Color.stAccent : Color.stDivider)
-            .frame(width: 12, height: 4)
-        }
-      }
-      .accessibilityHidden(true)
-    }
-  }
-
   private func memoryRow(_ memory: EGOneSizeCard.Memory) -> some View {
     let warned = memory.warning != nil
-    let tint = warned ? Color.stWarning : Color.stTextPrimary
     let sizeColor = warned ? Color.stGraphicWarning : Color.stAccent
-    let need = EGOneSizeCardCopy.memoryGigabytes(UInt64(max(0, memory.bytes)))
-    let mac = Int((Double(memory.macBytes) / Double(1 << 30)).rounded())
-    let key = EGOneSizeCardCopy.memoryKey(memory, size: card.size)
-    return VStack(alignment: .leading, spacing: 6) {
+    let modelMemory = String(
+      localized: "Model memory",
+      comment: "AI Polish, EG-1 size card: the memory the size itself uses.")
+    return VStack(alignment: .leading, spacing: 8) {
       factRow(
-        String(localized: "Memory", comment: "AI Polish, EG-1 size card: memory the size uses."),
-        value: String(
-          localized: "\(need) of \(mac) GB",
-          comment:
-            "AI Polish, EG-1 size card: memory the size uses, of the Mac's memory. First %@ is a number such as 4.9, then %lld the Mac's GB."
-        ),
-        mark: warned
-          ? nil
-          : (card.isLightest
-            ? String(
-              localized: "lightest",
-              comment: "AI Polish, EG-1 size card: marks the size that uses the least memory.")
-            : nil),
-        tint: tint)
+        modelMemory, value: EGOneSizeCardCopy.modelMemory(memory),
+        tint: warned ? Color.stWarning : Color.stTextPrimary)
       // #4525: gray = the Mac's memory in use now; purple (orange when warned) = this size,
       // after gray for a size that is not running, over the end of gray for the running one.
       // Decorative: VoiceOver reads the row's label.
@@ -566,114 +560,93 @@ private struct EGOneSizeCardView: View {
       }
       .frame(height: 6)
       .accessibilityHidden(true)
-      if let key {
-        let percent = Text(key.percent)
+      if let line = EGOneSizeCardCopy.memoryLine(memory) {
+        Text(line)
           .font(.stRowHelper)
           .monospacedDigit()
           .foregroundStyle(warned ? Color.stWarning : Color.stTextSecondary)
-          .lineLimit(1)
-          .fixedSize()
-        // One line when the card is wide enough, then the percent on its own line, then every
-        // entry on its own line, so no label is cut short.
-        ViewThatFits(in: .horizontal) {
-          HStack(spacing: 10) {
-            keyEntry(key.inUse, color: .stGraphicQuiet)
-            keyEntry(key.size, color: sizeColor)
-            Spacer(minLength: 6)
-            percent
-          }
-          VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 10) {
-              keyEntry(key.inUse, color: .stGraphicQuiet)
-              keyEntry(key.size, color: sizeColor)
-            }
-            percent
-          }
-          // Narrowest cards (side by side near the stacking breakpoint): one entry per line.
-          VStack(alignment: .leading, spacing: 4) {
-            keyEntry(key.inUse, color: .stGraphicQuiet)
-            keyEntry(key.size, color: sizeColor)
-            percent
-          }
-        }
+          .fixedSize(horizontal: false, vertical: true)
       }
       if let note = EGOneSizeCardCopy.memoryNote(memory) {
         Text(note)
           .font(.stRowHelper)
           .foregroundStyle(Color.stWarning)
+          .fixedSize(horizontal: false, vertical: true)
       }
     }
     // One label, not label + value: the card is a Button, and a Button's VoiceOver label joins
-    // its children's labels but drops their values (seen in UAT: it read only "Memory").
+    // its children's labels but drops their values (seen in UAT: a card read only its row label).
     .accessibilityElement(children: .ignore)
     .accessibilityLabel(
-      String(localized: "Memory", comment: "AI Polish, EG-1 size card: memory the size uses.")
-        + ", " + EGOneSizeCardCopy.memoryAccessibilityValue(memory, size: card.size))
+      modelMemory + ", " + EGOneSizeCardCopy.memoryAccessibilityValue(memory))
   }
 
-  /// One entry of the memory bar's key: a small swatch of the bar's colour, then its label.
-  private func keyEntry(_ label: String, color: Color) -> some View {
-    HStack(spacing: 4) {
-      Circle().fill(color).frame(width: 7, height: 7)
-      Text(label).font(.stRowHelper).foregroundStyle(Color.stTextSecondary).lineLimit(1)
-        .fixedSize()
-    }
-  }
-
-  private var statusLine: some View {
-    // One line when it fits; the version under the status when it does not. No piece breaks.
-    ViewThatFits(in: .horizontal) {
-      HStack(alignment: .firstTextBaseline, spacing: 6) {
-        statusText
-        Spacer(minLength: 6)
-        versionText
+  /// Status on the left; on the right, the room the buttons laid over the card's bottom edge
+  /// take, so the status never runs under them. Their measured size, not a hidden copy: a copy
+  /// would register its buttons with the Settings Map a second time. Under the status when the
+  /// buttons do not fit beside it (a narrow card, a running download's bar).
+  @ViewBuilder
+  private var bottomRow: some View {
+    let room = Color.clear
+      .frame(width: actionAreaSize.width, height: actionAreaSize.height)
+      .accessibilityHidden(true)
+    if hasActionArea {
+      ViewThatFits(in: .horizontal) {
+        HStack(alignment: .center, spacing: 8) {
+          statusText
+          Spacer(minLength: 8)
+          room
+        }
+        VStack(alignment: .leading, spacing: 10) {
+          statusText
+          room
+        }
       }
-      VStack(alignment: .leading, spacing: 4) {
-        statusText
-        versionText
-      }
+    } else {
+      statusText
     }
   }
 
   private var statusText: some View {
-    HStack(alignment: .firstTextBaseline, spacing: 6) {
-      if card.isInUse {
-        Image(systemName: "checkmark.circle").foregroundStyle(Color.stSuccess)
-          .accessibilityHidden(true)
-      }
-      Text(EGOneSizeCardCopy.status(card))
-        .font(.stHelper)
-        .fontWeight(card.isInUse ? .semibold : .regular)
-        .foregroundStyle(card.isInUse ? Color.stSuccess : Color.stTextSecondary)
-        .lineLimit(1)
-    }
-    .fixedSize()
-  }
-
-  private var versionText: some View {
-    Text(verbatim: EGOneSizeCardCopy.versionAndSize(card))
+    Text(verbatim: EGOneSizeCardCopy.statusLine(card))
       .font(.stHelper)
-      .foregroundStyle(Color.stTextTertiary)
+      .foregroundStyle(Color.stTextSecondary)
       .lineLimit(1)
       .fixedSize()
   }
 
+  /// The buttons that show on the card. Refresh and Remove live in the More menu.
+  private var buttons: [EGOneSizeCard.Action] {
+    card.actions.filter { !Self.menuActions.contains($0) }
+  }
+  private static let menuActions: [EGOneSizeCard.Action] = [.testLive, .remove]
+  private var hasMenu: Bool { card.actions.contains { Self.menuActions.contains($0) } }
+
   private var hasActionArea: Bool {
     if case .downloading = card.state { return true }
-    return !card.actions.isEmpty
+    return !buttons.isEmpty || hasMenu
   }
 
+  @ViewBuilder
   private var actionArea: some View {
-    VStack(alignment: .leading, spacing: 10) {
-      if case .downloading(let fraction) = card.state {
+    if case .downloading(let fraction) = card.state {
+      // The bar takes the card's width; the buttons sit under it on the right.
+      VStack(alignment: .trailing, spacing: 10) {
         PolishProgressBar(fraction: fraction)
+        buttonRow
       }
-      HStack(spacing: 10) {
-        ForEach(Array(card.actions.enumerated()), id: \.offset) { _, action in
-          if action == .remove { Spacer(minLength: 6) }
-          button(action).fixedSize()
-        }
-        if !card.actions.contains(.remove) { Spacer(minLength: 0) }
+    } else {
+      buttonRow.fixedSize()
+    }
+  }
+
+  private var buttonRow: some View {
+    HStack(spacing: 10) {
+      ForEach(Array(buttons.enumerated()), id: \.offset) { _, action in
+        button(action).fixedSize()
+      }
+      if hasMenu {
+        moreButton
       }
     }
   }
@@ -723,25 +696,68 @@ private struct EGOneSizeCardView: View {
         title: SettingsMapRef.id(.localModelCancel).title, tint: .stTextPrimary
       ) { perform(.cancel) }
       .settingsMapRegistration(registration(.localModelCancel))
-    case .use:
-      // Never in a card's button list: the card itself is the control that chooses a size.
+    case .use, .testLive, .remove:
+      // Never a card button: the card itself chooses a size; Refresh and Remove are in the
+      // More menu.
       EmptyView()
-    case .testLive:
-      PolishIconButton(
-        systemName: "arrow.clockwise",
-        help: SettingsMapRef.dynamic(
-          .localModelTestLive, .localEngine(name: EGOneSizeCardCopy.title(card.size))
-        ).title
-      ) { perform(.testLive) }
-      .settingsMapRegistration(registration(.localModelTestLive))
-    case .remove:
-      PolishTextAction(
-        title: String(
-          localized: "Remove",
-          comment: "AI Polish, EG-1 size card: deletes this size's download.")
-      ) { perform(.remove) }
-      .settingsMapRegistration(.exempt(.bundledModelRemove))
     }
+  }
+
+  /// The History card's More button (#4611): the same face, label and menu. The Settings Map
+  /// target for testing the model in use is this button, the way into Refresh.
+  @ViewBuilder
+  private var moreButton: some View {
+    let face = Button {
+      guard let anchor = moreAnchor.view else { return }
+      menuPresenter?.toggle(items: moreItems, from: anchor)
+    } label: {
+      Image(systemName: "ellipsis")
+        .fontWeight(.bold)
+        .frame(width: 16, height: 16)
+    }
+    .settingsButton(.quiet, size: .medium, isEnabled: true)
+    .background(HistoryMenuAnchor(holder: moreAnchor))
+    .help(Text(EGOneSizeCardCopy.moreActions))
+    .accessibilityLabel(Text(EGOneSizeCardCopy.moreActions))
+    if card.actions.contains(.testLive) {
+      face.settingsMapRegistration(registration(.localModelTestLive))
+    } else {
+      face.settingsMapRegistration(.exempt(.bundledModelRemove))
+    }
+  }
+
+  /// Refresh on the size in use (it checks the loaded model still answers), then Remove, red
+  /// and last, on every downloaded size (DESIGN.md "Menus and drop-downs").
+  private var moreItems: [HistoryMenuItem] {
+    var items: [HistoryMenuItem] = []
+    if card.actions.contains(.testLive) {
+      items.append(
+        .init(
+          id: "refresh", title: EGOneSizeCardCopy.refresh, systemImage: "arrow.clockwise",
+          kind: .action { perform(.testLive) }))
+    }
+    if card.actions.contains(.remove) {
+      if !items.isEmpty { items.append(.divider("divider")) }
+      items.append(
+        .init(
+          id: "remove", title: EGOneSizeCardCopy.remove, systemImage: "trash",
+          isDestructive: true, kind: .action { perform(.remove) }))
+    }
+    return items
+  }
+}
+
+extension View {
+  /// A size card's pill: one line, a capsule of `fill` behind `tint` text.
+  fileprivate func cardPill(tint: Color, fill: Color) -> some View {
+    self
+      .font(.stRowLabel)
+      .foregroundStyle(tint)
+      .lineLimit(1)
+      .fixedSize()
+      .padding(.horizontal, 8)
+      .padding(.vertical, 2)
+      .background(Capsule().fill(fill))
   }
 }
 

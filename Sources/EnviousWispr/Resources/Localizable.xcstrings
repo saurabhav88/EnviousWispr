@@ -1724,35 +1724,6 @@
         }
       }
     },
-    "%@ adds %@ GB" : {
-      "comment" : "AI Polish, EG-1 size card, key under the memory bar: the purple part. %1$@ is the size's name, such as EG-1 Mini; %2$@ its memory, such as 2.9.",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@ adds %2$@ GB"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@: +%2$@ GB"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ ajoute %2$@ Go"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ añade %2$@ GB"
-          }
-        }
-      }
-    },
     "%@ already knows \"%@\"" : {
       "comment" : "Quick Add panel: the word already has that spelling. The first %@ is the word, the second the misheard text; use this language's quotation marks.",
       "localizations" : {
@@ -3506,35 +3477,6 @@
         }
       }
     },
-    "%@ of %lld GB" : {
-      "comment" : "AI Polish, EG-1 size card: memory the size uses, of the Mac's memory. First %@ is a number such as 4.9, then %lld the Mac's GB.",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@ of %2$lld GB"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ von %2$lld GB"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ sur %2$lld Go"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ de %2$lld GB"
-          }
-        }
-      }
-    },
     "%@ recordings were saved by a newer version of EnviousWispr. Update the app to open them." : {
       "comment" : "History, Meetings: how many meetings this version cannot open because a newer version saved them. Never 1.",
       "localizations" : {
@@ -4485,52 +4427,6 @@
         }
       }
     },
-    "%@, running" : {
-      "comment" : "AI Polish, EG-1 size card, key under the memory bar: the purple part is this size, running now. %@ is its name.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@, läuft"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@, en cours d’exécution"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@, en ejecución"
-          }
-        }
-      }
-    },
-    "%@, starting" : {
-      "comment" : "AI Polish, EG-1 size card, key under the memory bar: the purple part is this size, starting now. %@ is its name.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@, wird gestartet"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@, démarrage en cours"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@, iniciándose"
-          }
-        }
-      }
-    },
     "%@. %@" : {
       "comment" : "Recording Pill settings, style picker, VoiceOver: a design card. The first %@ is the design's name, the second one sentence about it.\nSettings sidebar, VoiceOver: a row's value. The first %@ is Selected or Not selected; the second says what is running on that page.",
       "localizations" : {
@@ -5110,48 +5006,48 @@
         }
       }
     },
-    "%lld%% in use" : {
+    "%lld%% of memory in use now" : {
       "comment" : "AI Polish, EG-1 size card, under the memory bar of the running size: memory in use now, this size included, as a percent of the Mac's memory.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld%% belegt"
+            "value" : "%lld%% des Arbeitsspeichers aktuell belegt"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld%% utilisés"
+            "value" : "%lld%% de mémoire utilisée actuellement"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld%% en uso"
+            "value" : "%lld%% de la memoria en uso actualmente"
           }
         }
       }
     },
-    "%lld%% with this size" : {
+    "%lld%% of memory in use with this model" : {
       "comment" : "AI Polish, EG-1 size card, under the memory bar: memory in use now plus this size, as a percent of the Mac's memory.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld%% mit dieser Größe"
+            "value" : "%lld%% des Arbeitsspeichers mit diesem Modell belegt"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld%% avec cette taille"
+            "value" : "%lld%% de mémoire utilisée avec ce modèle"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld%% con este tamaño"
+            "value" : "%lld%% de la memoria en uso con este modelo"
           }
         }
       }
@@ -13068,6 +12964,29 @@
         }
       }
     },
+    "Balanced speed and quality" : {
+      "comment" : "AI Polish, EG-1 size card: the middle size.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ausgewogene Geschwindigkeit und Qualität"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un équilibre entre vitesse et qualité"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Equilibrio entre velocidad y calidad"
+          }
+        }
+      }
+    },
     "Barely-there tick." : {
       "comment" : "Chimes settings: describes how a recording chime sounds.",
       "localizations" : {
@@ -16482,6 +16401,29 @@
         }
       }
     },
+    "Choose an EG-1 model" : {
+      "comment" : "AI Polish: the heading above the three EG-1 size cards.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EG-1-Modell wählen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisir un modèle EG-1"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elige un modelo EG-1"
+          }
+        }
+      }
+    },
     "Choose an Ollama model to use AI polish." : {
       "comment" : "AI Polish, leave pop-up reason. Ollama is a product name; keep it.",
       "localizations" : {
@@ -18215,29 +18157,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cerrar el aviso de configuración del Pulido con IA"
-          }
-        }
-      }
-    },
-    "Close to EG-1 on short dictation, at about half the memory. Weaker on long dictations." : {
-      "comment" : "AI Polish, EG-1 size card: what the middle size is for.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bei kurzen Diktaten fast so gut wie EG-1, braucht aber nur etwa halb so viel Arbeitsspeicher. Schwächer bei langen Diktaten."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Proche de EG-1 pour les dictées courtes, avec environ deux fois moins de mémoire. Moins performant pour les dictées longues."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ofrece resultados similares a EG-1 en dictados cortos y usa aproximadamente la mitad de memoria. Rinde peor en dictados largos."
           }
         }
       }
@@ -27272,7 +27191,7 @@
       }
     },
     "Fast all-rounder" : {
-      "comment" : "AI Polish, EG-1 size card: the middle size.\nSetup AI polish See all: EG-1 Mini tile, 2-3 words.",
+      "comment" : "Setup AI polish See all: EG-1 Mini tile, 2-3 words.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -32036,29 +31955,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "En uso"
-          }
-        }
-      }
-    },
-    "In use now" : {
-      "comment" : "AI Polish, EG-1 size card, key under the memory bar: the gray part, memory the Mac uses now.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Jetzt belegt"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Utilisé actuellement"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "En uso ahora"
           }
         }
       }
@@ -38110,29 +38006,6 @@
         }
       }
     },
-    "Memory" : {
-      "comment" : "AI Polish, EG-1 size card: memory the size uses.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Arbeitsspeicher"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mémoire"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Memoria"
-          }
-        }
-      }
-    },
     "Menu bar" : {
       "comment" : "Dictionary settings, Quick Add teaching card: label of the menu bar callout.",
       "localizations" : {
@@ -38567,7 +38440,7 @@
       }
     },
     "Model" : {
-      "comment" : "AI Polish, Ollama setup: the third step.\nAI Polish: heading above the provider card.\nAI Polish: the model row's title.\nSpeech engine settings, engine card: a row label in the card's spec table.\nSpeech model table: column heading over the model names.",
+      "comment" : "AI Polish, Ollama setup: the third step.\nAI Polish, key under the EG-1 size cards: the purple part of each memory bar, the size's own memory.\nAI Polish: heading above the provider card.\nAI Polish: the model row's title.\nSpeech engine settings, engine card: a row label in the card's spec table.\nSpeech model table: column heading over the model names.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -38675,6 +38548,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Modelo listo"
+          }
+        }
+      }
+    },
+    "Model memory" : {
+      "comment" : "AI Polish, EG-1 size card: the memory the size itself uses.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arbeitsspeicher des Modells"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mémoire du modèle"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Memoria del modelo"
           }
         }
       }
@@ -45473,7 +45369,7 @@
       }
     },
     "Other apps" : {
-      "comment" : "AI Polish, EG-1 size card, key under the memory bar of the running size: the gray part, memory everything else uses.",
+      "comment" : "AI Polish, key under the EG-1 size cards: the gray part of each memory bar, memory everything else uses.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -47417,25 +47313,25 @@
         }
       }
     },
-    "Polish time is for a short dictation, measured on an %@." : {
+    "Polish time measured on an %@ with a short dictation." : {
       "comment" : "AI Polish, footnote under the EG-1 size cards. %@ is a Mac model, such as Apple M5 Max.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Die Nachbearbeitungszeit gilt für ein kurzes Diktat, gemessen auf einem %@."
+            "value" : "Nachbearbeitungszeit bei einem kurzen Diktat auf einem %@ gemessen."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La durée de la retouche correspond à une courte dictée, mesurée sur un %@."
+            "value" : "Durée de la retouche mesurée sur un %@ avec une courte dictée."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "El tiempo de pulido se mide con un dictado corto en un %@."
+            "value" : "Tiempo de pulido medido en un %@ con un dictado corto."
           }
         }
       }
@@ -50797,6 +50693,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Recuperando tu última grabación…"
+          }
+        }
+      }
+    },
+    "Refresh" : {
+      "comment" : "AI Polish, EG-1 size card, More menu: checks that the model in use still answers.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aktualisieren"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actualiser"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actualizar"
           }
         }
       }
@@ -62206,29 +62125,6 @@
         }
       }
     },
-    "The lightest. Good for short English dictation on Macs with little memory to spare. Weaker in other languages." : {
-      "comment" : "AI Polish, EG-1 size card: what the smallest size is for.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Am sparsamsten. Gut für kurze englische Diktate auf Macs mit wenig freiem Arbeitsspeicher. Schwächer in anderen Sprachen."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Le plus léger. Idéal pour les dictées courtes en anglais sur les Mac disposant de peu de mémoire. Moins performant dans les autres langues."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "El más ligero. Adecuado para dictados cortos en inglés en un Mac con poca memoria disponible. Es menos eficaz en otros idiomas."
-          }
-        }
-      }
-    },
     "The list shows the models your ChatGPT plan offers here. Use an API key for other OpenAI models." : {
       "comment" : "AI Polish, Why use OpenAI: why a model may be missing on a ChatGPT plan.",
       "localizations" : {
@@ -62523,29 +62419,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "La façon la plus précise de dicter."
-          }
-        }
-      }
-    },
-    "The most accurate. Pick it for long dictations, email and languages other than English." : {
-      "comment" : "AI Polish, EG-1 size card: what the largest size is for.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Am genauesten. Ideal für lange Diktate, E-Mails und Diktate in anderen Sprachen als Englisch."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Le plus précis. Choisissez-le pour les longues dictées, les e-mails et les langues autres que l’anglais."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "El más preciso. Elígelo para dictados largos, correos electrónicos o dictados en idiomas distintos del inglés."
           }
         }
       }
@@ -63823,54 +63696,54 @@
         }
       }
     },
-    "This Mac: %lld GB memory" : {
-      "comment" : "AI Polish, above the EG-1 size cards. %lld is the Mac's installed memory in GB.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dieser Mac: %lld GB Arbeitsspeicher"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ce Mac : %lld Go de mémoire"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Este Mac: %lld GB de memoria"
-          }
-        }
-      }
-    },
-    "This Mac: %lld GB memory · %@ GB in use · %lld%%" : {
-      "comment" : "AI Polish, above the EG-1 size cards. %1$lld is the Mac's installed memory in GB; %2$@ is the memory in use right now, such as 48.1; %3$lld is that as a percent of the Mac's memory.",
+    "This Mac · %@ of %lld GB in use (%lld%%)" : {
+      "comment" : "AI Polish, beside the EG-1 heading. %1$@ is the memory in use right now, such as 43.3; %2$lld is the Mac's installed memory in GB; %3$lld is the memory in use as a percent of the Mac's memory.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "This Mac: %1$lld GB memory · %2$@ GB in use · %3$lld%%"
+            "value" : "This Mac · %1$@ of %2$lld GB in use (%3$lld%%)"
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dieser Mac: %1$lld GB Arbeitsspeicher · %2$@ GB belegt · %3$lld%%"
+            "value" : "Dieser Mac · %1$@ von %2$lld GB belegt (%3$lld%%)"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ce Mac : %1$lld Go de mémoire · %2$@ Go utilisés · %3$lld%%"
+            "value" : "Ce Mac · %1$@ sur %2$lld Go utilisés (%3$lld%%)"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Este Mac: %1$lld GB de memoria · %2$@ GB en uso · %3$lld%%"
+            "value" : "Este Mac · %1$@ de %2$lld GB en uso (%3$lld%%)"
+          }
+        }
+      }
+    },
+    "This Mac · %lld GB memory" : {
+      "comment" : "AI Polish, beside the EG-1 heading. %lld is the Mac's installed memory in GB.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieser Mac · %lld GB Arbeitsspeicher"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce Mac · %lld Go de mémoire"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este Mac · %lld GB de memoria"
           }
         }
       }
@@ -75293,29 +75166,6 @@
         }
       }
     },
-    "fastest" : {
-      "comment" : "AI Polish, EG-1 size card: marks the fastest size.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "am schnellsten"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "le plus rapide"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "el más rápido"
-          }
-        }
-      }
-    },
     "feedback.category.typingOrShortcut" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
@@ -77823,29 +77673,6 @@
         }
       }
     },
-    "lightest" : {
-      "comment" : "AI Polish, EG-1 size card: marks the size that uses the least memory.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "am sparsamsten"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "le plus léger"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "más ligero"
-          }
-        }
-      }
-    },
     "livePreview.languagePackNotDownloaded" : {
       "comment" : "Recording pill and Live Preview: a language pack is missing. %@ is the language's name.",
       "extractionState" : "extracted_with_value",
@@ -79435,29 +79262,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "· %@"
-          }
-        }
-      }
-    },
-    "· choose a size" : {
-      "comment" : "AI Polish: after the name EG-1 above its three size cards, as in \"EG-1 · choose a size\".",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "· Größe wählen"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "· choisir une taille"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "· elige un tamaño"
           }
         }
       }
