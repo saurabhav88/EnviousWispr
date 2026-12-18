@@ -49,7 +49,6 @@ struct SnippetsView: View {
   /// #5268: where focus goes after the switching card's Dismiss button removes the card.
   @FocusState private var importFocused: Bool
   @AccessibilityFocusState private var importVoiceOverFocused: Bool
-  @State private var measuredSearchMinWidth: CGFloat = 150
 
   var body: some View {
     SettingsContentView {
@@ -326,18 +325,18 @@ struct SnippetsView: View {
     }
   }
 
-  /// Single row when the placeholder sizer and actions fit, otherwise search above wrapping buttons.
+  /// The shared library toolbar (#5472) when there is a list to search; otherwise the
+  /// buttons alone, at the trailing edge.
   private var toolbar: some View {
     Group {
       if !coordinator.storeUnreadable, !coordinator.snippets.isEmpty {
-        SearchActionToolbarLayout(minSearchWidth: measuredSearchMinWidth) {
+        LibraryToolbar(
+          placeholder: String(localized: SettingsItemCopy.Snippets.search),
+          searchFocused: $searchFocused
+        ) {
           searchField
-          WrappingHStack(spacing: 8) {
-            actionButtons
-          }
-        }
-        .background(alignment: .topLeading) {
-          searchPlaceholderSizer
+        } actions: {
+          actionButtons
         }
       } else {
         ViewThatFits(in: .horizontal) {
@@ -360,20 +359,18 @@ struct SnippetsView: View {
   private var actionButtons: some View {
     // Enabled even when the store is unreadable, like Export: the import itself then
     // refuses with the coordinator's own sentence rather than the button going dark.
-    Button {
+    LibraryToolbarButton(
+      title: SettingsItemCopy.Snippets.importSnippets, systemImage: "square.and.arrow.down"
+    ) {
       sheetRoute = .importSnippets
-    } label: {
-      EnviousButtonLabel(
-        SettingsItemCopy.Snippets.importSnippets,
-        size: .medium,
-        systemImage: "square.and.arrow.down")
     }
-    .settingsButton(shape: .roundedRect, size: .medium, isEnabled: true)
-    .fixedSize()
     .focused($importFocused)
     .accessibilityFocused($importVoiceOverFocused)
     .settingsMapRegistration(.snippetsImport)
-    Button {
+    LibraryToolbarButton(
+      title: SettingsItemCopy.Snippets.exportSnippets, systemImage: "square.and.arrow.up",
+      isEnabled: !coordinator.snippets.isEmpty
+    ) {
       let vocabulary = coordinator.vocabulary
       Task {
         let outcome = await SnippetsExportAction.run(
@@ -381,22 +378,11 @@ struct SnippetsView: View {
           currentVocabulary: { await coordinator.admitRefresh().result() })
         SnippetsExportAction.applyMessage(for: outcome, to: &exportMessage)
       }
-    } label: {
-      EnviousButtonLabel(
-        SettingsItemCopy.Snippets.exportSnippets,
-        size: .medium,
-        systemImage: "square.and.arrow.up")
     }
-    .settingsButton(shape: .roundedRect, size: .medium, isEnabled: !coordinator.snippets.isEmpty)
-    .fixedSize()
     .settingsMapRegistration(.snippetsExport)
-    Button {
+    LibraryToolbarButton(title: SettingsItemCopy.Snippets.add, systemImage: "plus", isPrimary: true) {
       sheetRoute = .edit(SnippetDraft(snippet: nil))
-    } label: {
-      EnviousButtonLabel(SettingsItemCopy.Snippets.add, size: .medium, systemImage: "plus")
     }
-    .settingsButton(.filled, shape: .roundedRect, size: .medium, isEnabled: true)
-    .fixedSize()
     .settingsMapRegistration(.snippetsAdd)
   }
 
@@ -421,52 +407,17 @@ struct SnippetsView: View {
         comment: "Snippets: count above the list. %@ is the number of snippets, never 1.")
   }
 
+  /// The page's own search text field; `LibraryToolbar` draws the box around it.
   private var searchField: some View {
-    HStack(spacing: 8) {
-      Image(systemName: "magnifyingglass")
-        .foregroundStyle(.stTextTertiary)
-        .accessibilityHidden(true)
-      TextField(String(localized: SettingsItemCopy.Snippets.search), text: $query)
-        .textFieldStyle(.plain)
-        // #4545: a placeholder alone gives the field no accessible name.
-        .accessibilityLabel(Text(SettingsItemCopy.Snippets.search))
-        .focused($searchFocused)
-        .settingsArrivalFocusControl(textEntry: true) {
-          searchFocused = true
-        }
-        .settingsMapRegistration(.snippetsSearch)
-    }
-    .frame(maxWidth: .infinity, alignment: .leading)
-    .settingsFieldChrome(focused: $searchFocused)
-  }
-
-  private var searchPlaceholderSizer: some View {
-    HStack(spacing: 8) {
-      Image(systemName: "magnifyingglass")
-      Text(String(localized: SettingsItemCopy.Snippets.search))
-        .lineLimit(1)
-    }
-    .font(.stBody)
-    .padding(.horizontal, 10)
-    .padding(.vertical, 7)
-    .fixedSize()
-    .background(
-      GeometryReader { geo in
-        Color.clear
-          .onAppear { updateMeasuredSearchMinWidth(geo.size.width) }
-          .onChange(of: geo.size.width) { _, width in
-            updateMeasuredSearchMinWidth(width)
-          }
+    TextField(String(localized: SettingsItemCopy.Snippets.search), text: $query)
+      .textFieldStyle(.plain)
+      // #4545: a placeholder alone gives the field no accessible name.
+      .accessibilityLabel(Text(SettingsItemCopy.Snippets.search))
+      .focused($searchFocused)
+      .settingsArrivalFocusControl(textEntry: true) {
+        searchFocused = true
       }
-    )
-    .hidden()
-    .accessibilityHidden(true)
-    .allowsHitTesting(false)
-  }
-
-  private func updateMeasuredSearchMinWidth(_ width: CGFloat) {
-    guard width.isFinite, width > 0, width != measuredSearchMinWidth else { return }
-    measuredSearchMinWidth = width
+      .settingsMapRegistration(.snippetsSearch)
   }
 
   @ViewBuilder

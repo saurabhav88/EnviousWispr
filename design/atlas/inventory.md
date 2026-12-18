@@ -153,9 +153,9 @@ Light pictures show Sunlit: a still lavender and peach sunlight picture behind t
 
 ## page-dictionary-yourWords-withWords
 **Dictionary > Your Words (with words).** Lists, searches and edits the words you added to the dictionary.
-- **Top to bottom:** the tab strip (Your Words selected, Vocabulary Packs, Self-Learning, Contacts, Help), fixed while the tab content scrolls. Below: "Switching from another dictation app?" card, then one card: the Enable Dictionary row (title, "?", switch; no grey line), 13 WORDS with toolbar (`SearchActionToolbarLayout`), category filter buttons, the column header (Word, Category, Edit) and the word table.
-- **Controls:** Enable Dictionary: switch (on), with no grey line under its name. With it off, a paused notice sits above the card, with no button: the switch is in the card. Search field "Search words" (via `SearchActionToolbarLayout`). Category filter buttons (`EnviousButtonFace.roundedRectangle`): All categories (selected), General, Person, Brand, Acronym, Domain, Auto-learned. Word table rows (word, category). From a 640pt content width a "Fixes when you say" column appears between Category and Edit with each word's misheard forms; the 578pt picture is narrower, so it is absent.
-- **Buttons:** Add word (filled), Import (outlined), Export your words (outlined), Mass edit (outlined), Edit (outlined) per row, Dismiss (quiet) on the switching card.
+- **Top to bottom:** the tab strip (Your Words selected, Vocabulary Packs, Self-Learning, Contacts, Help), fixed while the tab content scrolls. Below: "Switching from another dictation app?" card, then one card: the Enable Dictionary row (title, "?", switch; no grey line), the shared library toolbar (`LibraryToolbar`: search, Import, Export, Add word), category filter buttons with "13 words" at the row's right end, the column header (Word, Category, Mass edit) and the word table.
+- **Controls:** Enable Dictionary: switch (on), with no grey line under its name. With it off, a paused notice sits above the card, with no button: the switch is in the card. Search field "Search words" (via `LibraryToolbar`). With Mass edit on (not pictured), rows show tick boxes and the column header ends in Select All, Delete N… (destructive) and Cancel (quiet). Category filter buttons (`EnviousButtonFace.roundedRectangle`): All categories (selected), General, Person, Brand, Acronym, Domain, Auto-learned. Word table rows (word, category). From a 640pt content width a "Fixes when you say" column appears between Category and Edit with each word's misheard forms; the 578pt picture is narrower, so it is absent.
+- **Buttons:** Import (outlined rounded-rect), Export (outlined rounded-rect), Add word (filled rounded-rect), all medium, as on Snippets; Mass edit (outlined) in the column header, Edit (outlined) per row, Dismiss (quiet) on the switching card.
 - **Parts:** SettingsRow, SettingsInfoButton, SettingsTabStrip, BrandedToggleStyle, WrappingHStack, .settingsFieldChrome, .settingsButton.
 - **Fixture state:** 13 sample words (API, ChatGPT, Claude, CLI, EG-1, Envious, Envious Labs, EnviousWispr, GitHub, iOS, macOS, OpenAI, VS Code).
 
@@ -206,7 +206,7 @@ Light pictures show Sunlit: a still lavender and peach sunlight picture behind t
 
 ## page-snippets
 **Snippets.** Saves text you paste often and inserts it when you say a keyword and trigger.
-- **Top to bottom:** "Switching from another dictation app?" card, "Paste the text you type over and over, by voice" card with Keyword row, YOUR SNIPPETS ("6 snippets") with `SearchActionToolbarLayout` toolbar and list.
+- **Top to bottom:** "Switching from another dictation app?" card, "Paste the text you type over and over, by voice" card with Keyword row, YOUR SNIPPETS ("6 snippets") with the shared library toolbar (`LibraryToolbar`) and list.
 - **Controls:** Keyword: field "backslash". Search snippets: field. Snippet list rows with "Example" tag and chevron: my email, my phone, my address, my calendar, my signature, my intro.
 - **Buttons:** Import (outlined rounded-rect), Export (outlined rounded-rect), Add snippet (filled rounded-rect), Dismiss (quiet) on the switching card.
 - **Parts:** BrandedSection, SettingsSectionHeading, SettingsInfoButton, .settingsFieldChrome, .settingsButton, WrappingHStack.

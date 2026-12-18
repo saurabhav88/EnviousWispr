@@ -3968,12 +3968,12 @@
       }
     },
     "%@ words" : {
-      "comment" : "Transcribe a File, Done step: chip. %@ is the transcript's word count, never 1.\nYour Words: list heading, shown in capitals. %@ is the number of words, never 1.",
+      "comment" : "Transcribe a File, Done step: chip. %@ is the transcript's word count, never 1.\nYour Words: the word count at the end of the category filter row. %@ is the number of words, never 1.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ WÖRTER"
+            "value" : "%@ Wörter"
           }
         },
         "fr" : {
@@ -4972,28 +4972,6 @@
         }
       }
     },
-    "%lld selected" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld ausgewählt"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld sélectionnés"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld seleccionados"
-          }
-        }
-      }
-    },
     "%lld settings found" : {
       "comment" : "Settings search, VoiceOver: how many results the search shows.",
       "localizations" : {
@@ -5730,24 +5708,24 @@
       }
     },
     "1 word" : {
-      "comment" : "Your Words: list heading, shown in capitals.",
+      "comment" : "Your Words: the word count at the end of the category filter row.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "1 WORT"
+            "value" : "1 Wort"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "1 MOT"
+            "value" : "1 mot"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "1 PALABRA"
+            "value" : "1 palabra"
           }
         }
       }
@@ -21042,6 +21020,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "¿Eliminar %@ palabras?"
+          }
+        }
+      }
+    },
+    "Delete %@…" : {
+      "comment" : "Your Words, Mass edit: button that deletes the ticked words after a confirmation. %@ is how many are ticked.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ löschen…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eliminar %@…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprimer %@…"
           }
         }
       }
@@ -43802,6 +43803,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Activado"
+          }
+        }
+      }
+    },
+    "On Your Words, press Export to save a JSON or CSV file. On the other Mac, press Import on Your Words and choose the file." : {
+      "comment" : "Dictionary Help answer. Export and Import are button names; Your Words is a tab name.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Klicke unter „Deine Wörter“ auf „Exportieren“, um eine JSON- oder CSV-Datei zu speichern. Klicke auf dem anderen Mac unter „Deine Wörter“ auf „Importieren“ und wähle die Datei aus."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En Tus palabras, pulsa Exportar para guardar un archivo JSON o CSV. En el otro Mac, pulsa Importar en Tus palabras y elige el archivo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dans Vos mots, cliquez sur Exporter pour enregistrer un fichier JSON ou CSV. Sur l’autre Mac, cliquez sur Importer dans Vos mots et choisissez le fichier."
           }
         }
       }
@@ -96345,29 +96369,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cliquez sur Ajouter un mot"
-          }
-        }
-      }
-    },
-    "On Your Words, press Export your words to save a JSON or CSV file. On the other Mac, press Import on Your Words and choose the file." : {
-      "comment" : "Dictionary Help answer. Export and Import are button names; Your Words is a tab name.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Klicke unter „Deine Wörter“ auf „Deine Wörter exportieren“, um eine JSON- oder CSV-Datei zu speichern. Klicke auf dem anderen Mac unter „Deine Wörter“ auf „Importieren“ und wähle die Datei aus."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dans Vos mots, cliquez sur Exporter vos mots pour enregistrer un fichier JSON ou CSV. Sur l’autre Mac, cliquez sur Importer dans Vos mots et choisissez le fichier."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "En Tus palabras, pulsa Exportar tus palabras para guardar un archivo JSON o CSV. En el otro Mac, pulsa Importar en Tus palabras y elige el archivo."
           }
         }
       }

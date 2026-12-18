@@ -94,7 +94,7 @@
       "fontSize" : 1
     },
     "Sources\/EnviousWisprAppKit\/Views\/Settings\/CustomTermsSection.swift" : {
-      "fontSize" : 3
+      "fontSize" : 1
     },
     "Sources\/EnviousWisprAppKit\/Views\/Settings\/CustomWordEditSheet.swift" : {
       "fontSize" : 2,
@@ -250,7 +250,7 @@
   },
   "total" : {
     "color" : 88,
-    "fontSize" : 203,
+    "fontSize" : 201,
     "radius" : 166
   }
 }
