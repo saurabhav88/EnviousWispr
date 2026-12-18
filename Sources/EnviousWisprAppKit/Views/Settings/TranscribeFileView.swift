@@ -155,7 +155,7 @@ struct TranscribeFileView: View {
         .padding(.horizontal, SettingsLayout.contentH)
         .padding(.bottom, SettingsLayout.contentBottom)
         .frame(maxWidth: .infinity)
-        .background(Color.stPageBg)
+        .sunlitBackground(.page, base: .stPageBg)
         if !pinsPrivacyFooter {
           privacyFooter
         }
