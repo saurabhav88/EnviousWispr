@@ -10,7 +10,8 @@ public struct MacProfile: Sendable, Equatable {
   /// Installed memory in whole binary gigabytes (Macs report whole GiB).
   public let memoryGiB: Int
   /// The chip name as the Mac reports it (for example "Apple M4 Pro"), or nil when it could not be
-  /// read. Kept raw: there is no hardware catalogue, and no rule reads it today.
+  /// read. Kept raw: there is no hardware catalogue; only `CohereSizeAdvice` (Services) reads it,
+  /// to tell an M1-family chip.
   public let chipName: String?
   /// The macOS major version (14, 15, 26, 27).
   public let macOSMajor: Int

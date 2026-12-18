@@ -889,7 +889,7 @@ struct MeetingTranscriptEngineCard: View {
       languageName: language.map { LanguageCatalog.entry(for: $0).nameInSentence } ?? "",
       heldPick: model.heldPick, acceptedAnyway: model.acceptedAnyway,
       lastDownloadPick: model.lastDownloadPick, languageNote: model.languageNote,
-      memoryGiB: Double(settings.physicalMemoryBytes) / 1_073_741_824,
+      suggestsSmall: SetupAdvice.suggestsCohereSmall,
       meetingModel: model.selectedEngine.modelID, dictationModel: settings.selectedSpeechModel,
       leftovers: live.leftovers, stillServes: live.stillServes,
       upgrade: SpeechModelPage.liveUpgrade(delivery: modelDelivery))

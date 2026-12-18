@@ -36,7 +36,7 @@ struct SetupSpeechScreenLayoutTests {
     let catalog = try SpeechModelPickTableTests.catalog()
     let keys =
       SpeechModelTable.rows().map(\.strength.key) + [
-        "Recommended", "Not enough space", "May slow down this Mac",
+        "Recommended", "Not enough space", "Slower on this Mac",
       ]
     var lines: [String] = []
     for key in keys {

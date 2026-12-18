@@ -43,7 +43,13 @@ struct TranscribeFileModelStepTests {
     let items = Step.items(facts())
     #expect(item(items, .parakeet)?.install == .inUse)
     #expect(item(items, .cohereLarge)?.install == .ready)
-    #expect(items.allSatisfy { $0.warning == nil || $0.warning == .slowOnThisMac })
+    #expect(items.allSatisfy { $0.warning == nil })
+    // #5414: where Small is suggested, only Large says so, and it stays a model the file can use.
+    var suggesting = facts()
+    suggesting.suggestsSmall = true
+    let suggested = Step.items(suggesting)
+    #expect(suggested.filter { $0.warning == .slowOnThisMac }.map(\.row.model) == [.cohereLarge])
+    #expect(item(suggested, .cohereLarge)?.install == .ready)
     // 3,720 s of audio on the M6: Parakeet at 404x is 9.2 s; Cohere Large at 78.7x is 47.3 s;
     // Cohere Small at 184x is 20.2 s; Whisper at 48.5x is 76.7 s.
     #expect(item(items, .parakeet)?.cells[.time]?.text == "9 s")

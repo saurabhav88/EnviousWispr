@@ -124,7 +124,7 @@ struct SpeechModelPickTableTests {
     #expect(
       line(.paused(percent: 34), .doesNotKnow(languageName: "Hindi")) == "Does not know Hindi")
     #expect(line(.ready, .doesNotKnow(languageName: "Hindi")) == "Does not know Hindi")
-    #expect(line(.ready, .slowOnThisMac) == "May slow down this Mac")
+    #expect(line(.ready, .slowOnThisMac) == "Slower on this Mac")
     #expect(line(.failed(.noInternet, saved: nil)) == "No internet connection.")
     #expect(line(.failed(.noInternet, saved: 12)) == "No internet connection. 12% is saved.")
     #expect(line(.failed(.connectionLost, saved: 47)) == "Connection lost. 47% is saved.")
@@ -348,7 +348,7 @@ struct SpeechModelPickTableTests {
         .parakeet: .downloading(percent: 7), .cohereLarge: .ready,
         .cohereSmall: .failed(.needsSpace(bytes: 400_000_000), saved: nil),
         .whisper: .paused(percent: 30),
-      ], language: "de", languageName: "German", memoryGiB: 8)
+      ], language: "de", languageName: "German", suggestsSmall: true)
     for place in [SpeechModelPage.Place.dictation, .meetings] {
       facts.place = place
       for mode in [Choice.Mode.choose, .remove] {

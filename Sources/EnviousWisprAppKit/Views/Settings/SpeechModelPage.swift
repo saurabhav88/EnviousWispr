@@ -44,8 +44,9 @@ enum SpeechModelPage {
     var lastDownloadPick: SpeechModelID? = nil
     /// A held pick that finished but does not know the language chosen since.
     var languageNote: SpeechModelID? = nil
-    /// This Mac's memory, for "May slow down this Mac" under Cohere Large.
-    var memoryGiB: Double = 16
+    /// Cohere Small is suggested over Large on this Mac (`SetupAdvice.suggestsCohereSmall`), for
+    /// "Slower on this Mac" under Cohere Large.
+    var suggestsSmall: Bool = false
     /// The model EnviousMeet transcribes with.
     var meetingModel: SpeechModelID? = nil
     /// The model dictation uses, for the meetings' card.
@@ -320,8 +321,8 @@ enum SpeechModelPage {
   }
 
   /// "Does not know {lang}" for a model that cannot write the language (a paused or failed
-  /// download that will be used anyway keeps its own status), else "May slow down this Mac" for
-  /// Cohere Large at 8 GB or less.
+  /// download that will be used anyway keeps its own status), else "Slower on this Mac" for
+  /// Cohere Large where Small is suggested.
   static func warning(
     _ model: SpeechModelID, _ install: Install, _ facts: Facts
   ) -> SpeechModelChoice.Warning? {
@@ -333,7 +334,7 @@ enum SpeechModelPage {
     if !facts.knows(model), !(stopped && facts.will(model)) {
       return .doesNotKnow(languageName: facts.languageName)
     }
-    if model == .cohereLarge, facts.memoryGiB <= 8 { return .slowOnThisMac }
+    if model == .cohereLarge, facts.suggestsSmall { return .slowOnThisMac }
     return nil
   }
 
