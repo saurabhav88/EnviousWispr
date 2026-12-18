@@ -153,9 +153,9 @@ Light pictures show Sunlit: a still lavender and peach sunlight picture behind t
 
 ## page-dictionary-yourWords-withWords
 **Dictionary > Your Words (with words).** Lists, searches and edits the words you added to the dictionary.
-- **Top to bottom:** the tab strip (Your Words selected, Vocabulary Packs, Self-Learning, Contacts, Help), fixed while the tab content scrolls. Below: "Switching from another dictation app?" card, then one card: the Enable Dictionary row (title, "?", switch; no grey line), 13 WORDS with toolbar (`SearchActionToolbarLayout`), category filter buttons, the column header (Word, Category, Edit) and the word table.
-- **Controls:** Enable Dictionary: switch (on), with no grey line under its name. With it off, a paused notice sits above the card, with no button: the switch is in the card. Search field "Search words" (via `SearchActionToolbarLayout`). Category filter buttons (`EnviousButtonFace.roundedRectangle`): All categories (selected), General, Person, Brand, Acronym, Domain, Auto-learned. Word table rows (word, category). From a 640pt content width a "Fixes when you say" column appears between Category and Edit with each word's misheard forms; the 578pt picture is narrower, so it is absent.
-- **Buttons:** Add word (filled), Import (outlined), Export your words (outlined), Mass edit (outlined), Edit (outlined) per row, Dismiss (quiet) on the switching card.
+- **Top to bottom:** the tab strip (Your Words selected, Vocabulary Packs, Self-Learning, Contacts, Help), fixed while the tab content scrolls. Below: "Switching from another dictation app?" card, then one card: the Enable Dictionary row (title, "?", switch; no grey line), the shared library toolbar (`LibraryToolbar`: search, Import, Export, Add word), category filter buttons with "13 words" at the row's right end, the column header (Word, Category, Mass edit) and the word table.
+- **Controls:** Enable Dictionary: switch (on), with no grey line under its name. With it off, a paused notice sits above the card, with no button: the switch is in the card. Search field "Search words" (via `LibraryToolbar`). With Mass edit on (not pictured), rows show tick boxes and the column header ends in Select All, Delete N… (destructive) and Cancel (quiet). Category filter buttons (`EnviousButtonFace.roundedRectangle`): All categories (selected), General, Person, Brand, Acronym, Domain, Auto-learned. Word table rows (word, category). From a 640pt content width a "Fixes when you say" column appears between Category and Edit with each word's misheard forms; the 578pt picture is narrower, so it is absent.
+- **Buttons:** Import (outlined rounded-rect), Export (outlined rounded-rect), Add word (filled rounded-rect), all medium, as on Snippets; Mass edit (outlined) in the column header, Edit (outlined) per row, Dismiss (quiet) on the switching card.
 - **Parts:** SettingsRow, SettingsInfoButton, SettingsTabStrip, BrandedToggleStyle, WrappingHStack, .settingsFieldChrome, .settingsButton.
 - **Fixture state:** 13 sample words (API, ChatGPT, Claude, CLI, EG-1, Envious, Envious Labs, EnviousWispr, GitHub, iOS, macOS, OpenAI, VS Code).
 
@@ -168,21 +168,21 @@ Light pictures show Sunlit: a still lavender and peach sunlight picture behind t
 
 ## page-meetings-callApps
 **EnviousMeet > Call Apps.** Chooses which call apps EnviousMeet watches for calls.
-- **Top to bottom:** "EnviousMeet" title with BETA badge, two-row tab strip (General, Models, Summaries, Call Apps / Permissions; Call Apps selected), Notice calls in card, footnote "EnviousMeet checks for calls on your Mac and never sends this anywhere."
+- **Top to bottom:** two-row tab strip (General, Models, Summaries, Call Apps / Permissions; Call Apps selected), Notice calls in card, footnote "EnviousMeet checks for calls on your Mac and never sends this anywhere."
 - **Controls:** Notice calls in: list of apps with switches (all on): Zoom, Microsoft Teams, FaceTime, Slack, Meetings in a browser.
 - **Buttons:** none besides the ? help button.
 - **Parts:** SettingsTabStrip, BrandedSection, SettingsRow, SettingsRowIcon, SettingsInfoButton, BrandedToggleStyle.
 
 ## page-meetings-general
 **EnviousMeet > General.** Sets what happens when a call starts and how meetings are recorded.
-- **Top to bottom:** EnviousMeet title with BETA badge, tab strip (General selected), settings card, recording notes text, recording laws notice, footer text.
+- **Top to bottom:** tab strip (General selected), settings card, recording notes text, recording laws notice, footer text.
 - **Controls:** When a call starts: choice bar (Off, Ask, Start by itself; Ask selected). Record only my voice: switch (off). Turn off dictation during meetings: switch (off). Leave my voice out when I'm muted: switch (on). Name meetings from my calendar: switch (off).
 - **Buttons:** Show recordings (link).
 - **Parts:** SettingsTabStrip, BrandedSection, SettingsRow, SettingsRowIcon, SettingsInfoButton, BrandedSegmentedPicker, BrandedToggleStyle, InsetNotice.
 
 ## page-meetings-models
 **EnviousMeet > Models.** Picks the engines and languages for meeting Live Preview, transcripts and speaker labels.
-- **Top to bottom:** EnviousMeet title with BETA badge, two-row tab strip (Models selected), LIVE PREVIEW, TRANSCRIPT ENGINE, TRANSCRIPT LANGUAGE, SPEAKER LABELS.
+- **Top to bottom:** two-row tab strip (Models selected), LIVE PREVIEW, TRANSCRIPT ENGINE, TRANSCRIPT LANGUAGE, SPEAKER LABELS.
 - **Controls:** Choose an engine: engine cards Apple (dimmed, "Not on this Mac. Needs macOS 26.") and Universal (Whisper Small, 270 MB, 100 languages, Apple GPU). Transcript engine summary card: Parakeet ("Checking model status..."). Auto-detect language: switch (on). Transcript language: "Auto". Speaker labels: "Needs a download".
 - **Buttons:** Keep current Live Preview engine (link), Change (outlined, on Transcript engine), Change (outlined, disabled, on Transcript language), Download (filled rounded-rect `.settingsButton`, on Speaker labels).
 - **Parts:** SettingsTabStrip, SettingsSectionHeading, EngineCard, SettingsSummaryCard, BrandedSection, SettingsRow, SettingsRowIcon, SettingsInfoButton, BrandedToggleStyle, .settingsButton.
@@ -190,15 +190,15 @@ Light pictures show Sunlit: a still lavender and peach sunlight picture behind t
 
 ## page-meetings-permissions
 **EnviousMeet > Permissions.** Shows and fixes the permissions EnviousMeet needs.
-- **Top to bottom:** EnviousMeet title with BETA badge, two-row tab strip (Permissions selected), one permissions card.
-- **Controls:** Microphone ("Allowed"), Call sound permission, Calendar ("Not asked yet. Turn on Name meetings from my calendar to ask."), Accessibility ("Not allowed. EnviousMeet can't notice calls until you allow it.").
-- **Buttons:** Open System Settings and Allow Accessibility (outlined Settings buttons).
-- **Parts:** SettingsTabStrip, BrandedSection, SettingsRow, SettingsRowIcon, SettingsInfoButton, .settingsButton.
+- **Top to bottom:** two-row tab strip (Permissions selected), one permissions card.
+- **Controls:** the same row shape as App Settings > Permissions (#5470): name, "Needed to ..." line, and on the right the green Allowed badge or one button. Microphone ("Needed to record your voice in meetings."), Call sound ("Needed to record the other people on a call."), Calendar ("Needed to name meetings after your calendar events."), Accessibility ("Needed to notice when a call starts.").
+- **Buttons:** Request Access (microphone, call sound, calendar) and Open System Settings (Accessibility), outlined Settings buttons; broken rows add the App Settings line under the purpose line ("Call sound access denied", "Calendar access denied").
+- **Parts:** SettingsTabStrip, BrandedSection, SettingsRow, SettingsRowIcon, SettingsInfoButton, .settingsButton, PermissionAllowedBadge.
 - **Fixture state:** Accessibility not allowed, Calendar not asked.
 
 ## page-meetings-summaries
 **EnviousMeet > Summaries.** Turns meeting summaries on and picks the engine that writes them.
-- **Top to bottom:** EnviousMeet title, tab strip (Summaries selected), Write a summary card, summary engine card.
+- **Top to bottom:** tab strip (Summaries selected), Write a summary card, summary engine card.
 - **Controls:** Write a summary when a meeting ends: switch (on). Engine cards with radio circles: EG-1 (On this Mac), Apple Intelligence (On this Mac), Ollama (Your own setup), OpenAI (Cloud), Google Gemini (Cloud), Claude (Cloud).
 - **Buttons:** Keep current summary engine (link).
 - **Parts:** SettingsTabStrip, BrandedSection, SettingsRow, SettingsRowIcon, SettingsInfoButton, BrandedToggleStyle, EngineCard.
@@ -206,7 +206,7 @@ Light pictures show Sunlit: a still lavender and peach sunlight picture behind t
 
 ## page-snippets
 **Snippets.** Saves text you paste often and inserts it when you say a keyword and trigger.
-- **Top to bottom:** "Switching from another dictation app?" card, "Paste the text you type over and over, by voice" card with Keyword row, YOUR SNIPPETS ("6 snippets") with `SearchActionToolbarLayout` toolbar and list.
+- **Top to bottom:** "Switching from another dictation app?" card, "Paste the text you type over and over, by voice" card with Keyword row, YOUR SNIPPETS ("6 snippets") with the shared library toolbar (`LibraryToolbar`) and list.
 - **Controls:** Keyword: field "backslash". Search snippets: field. Snippet list rows with "Example" tag and chevron: my email, my phone, my address, my calendar, my signature, my intro.
 - **Buttons:** Import (outlined rounded-rect), Export (outlined rounded-rect), Add snippet (filled rounded-rect), Dismiss (quiet) on the switching card.
 - **Parts:** BrandedSection, SettingsSectionHeading, SettingsInfoButton, .settingsFieldChrome, .settingsButton, WrappingHStack.

@@ -44,7 +44,7 @@ If you use a cloud provider for AI Polish, your custom words are sent to it alon
 
 Exporting creates a file holding your whole custom word list.
 
-1. **Start the export.** On the **Your Words** tab, click **Export your words**.
+1. **Start the export.** On the **Your Words** tab, click **Export**.
 2. **Choose the format.** Next to **File format:**, choose **Complete copy for another Mac (.json)** to keep the exported words' settings and learning dates, or **Spreadsheet to edit (.csv)** to work on your words in Numbers or Excel.
 3. **Save the file.** Choose where on your Mac to store it, then click **Export**.
 
@@ -86,6 +86,6 @@ To put a semicolon inside a spelling, write `\;`. To put a backslash inside a sp
 
 You can select a group of words instead of deleting them one at a time.
 
-1. **Turn on selection.** Click **Mass edit**, beside the search box above your list of words.
+1. **Turn on selection.** Click **Mass edit**, at the right end of the line of column names above your list of words.
 2. **Choose the words.** Tick the box next to every word you want to remove.
-3. **Delete them.** Click **Delete…** to remove all the ticked words at once.
+3. **Delete them.** Click **Delete**, which shows how many words are ticked, to remove them all at once.

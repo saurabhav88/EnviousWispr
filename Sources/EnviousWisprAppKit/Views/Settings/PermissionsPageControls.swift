@@ -1,4 +1,5 @@
 import AVFoundation
+import EnviousWisprAudio
 import EnviousWisprServices
 
 /// #5230: which control each Permissions row draws. `PermissionsSettingsView` and Settings search
@@ -35,9 +36,70 @@ enum PermissionsPageControls {
     return .openSystemSettings
   }
 
-  /// "Request Access" shows until access is granted, including before the first read.
+  /// #5470: what a microphone or calendar row draws, on App Settings and on EnviousMeet.
+  enum Access: Equatable {
+    /// The green "Allowed" badge; no button.
+    case granted
+    /// "Request Access" with no status line: never asked, or not read yet.
+    case request
+    /// "<X> access denied" and "Request Access", which opens System Settings.
+    case denied
+    /// Blocked by a device profile: the plain line "Not available on this Mac." and no button.
+    case unavailable
+  }
+
+  /// `nil` is the first read still on its way: the button shows, so the row is never empty.
+  static func microphone(_ status: AVAuthorizationStatus?) -> Access {
+    switch status {
+    case .authorized: return .granted
+    case .denied: return .denied
+    case .restricted: return .unavailable
+    default: return .request
+    }
+  }
+
+  static func calendar(_ status: CalendarAccess.Status) -> Access {
+    switch status {
+    case .granted: return .granted
+    case .denied: return .denied
+    case .notAsked: return .request
+    case .unavailable: return .unavailable
+    }
+  }
+
+  /// #5470: what the EnviousMeet call sound row draws.
+  enum CallSound: Equatable {
+    case granted
+    /// "Request Access", which makes macOS ask.
+    case request
+    /// "Call sound access denied" and "Request Access", which opens System Settings.
+    case denied
+    /// The permission cannot be read or asked on this macOS: "macOS asks the first time you
+    /// record the call sound." and "Request Access", which opens System Settings.
+    case cannotAsk
+    /// "Record only my voice" is on: a plain line, no button.
+    case notUsed
+    /// Below macOS 14.2: a plain line, no button.
+    case olderMac
+  }
+
+  /// `status` nil is the first read still on its way. An unknown answer never reads allowed.
+  static func callSound(
+    supported: Bool, captureOn: Bool, canAsk: Bool, status: SystemAudioPermission.Status?
+  ) -> CallSound {
+    guard supported else { return .olderMac }
+    guard captureOn else { return .notUsed }
+    switch status {
+    case .granted: return .granted
+    case .denied: return .denied
+    case .unknown, nil: return canAsk ? .request : .cannotAsk
+    }
+  }
+
+  /// "Request Access" shows until access is granted, including before the first read, except
+  /// when a device profile blocks the microphone and no button can help (#5470).
   static func microphoneRequestShown(_ status: AVAuthorizationStatus?) -> Bool {
-    status != .authorized
+    [.request, .denied].contains(microphone(status))
   }
 
   /// The search entries whose button is not on the page.

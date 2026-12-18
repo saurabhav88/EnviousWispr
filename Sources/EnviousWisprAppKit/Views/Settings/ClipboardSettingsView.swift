@@ -19,7 +19,7 @@ struct ClipboardSettingsView: View {
     SettingsContentView {
       VStack(alignment: .leading, spacing: SettingsPR1Layout.headingGap) {
       SettingsSectionHeading(
-        map: .id(.sectionClipboard), casing: .localizedUppercase) {
+        map: .id(.sectionClipboard)) {
         Text(DictationSettingsCopy.Engine.nextRecordingNote)
           .font(.stHelper)
           .foregroundStyle(.stTextSecondary)
@@ -131,7 +131,7 @@ struct ClipboardSettingsView: View {
       // above, and Quick Add still applies on the next press.
       VStack(alignment: .leading, spacing: SettingsPR1Layout.headingGap) {
       SettingsSectionHeading(
-        map: .id(.sectionQuickAddClipboard), casing: .localizedUppercase)
+        map: .id(.sectionQuickAddClipboard))
 
       BrandedSection {
         BrandedRow(showDivider: false) {

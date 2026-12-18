@@ -7,8 +7,9 @@ import Testing
 @testable import EnviousWisprAppKit
 @testable import EnviousWisprPostProcessing
 
-/// #4901: protects Snippets and Dictionary toolbars at 750 pt through 1100 pt, search field
-/// identity across reflow and Mass edit transitions, and `SearchActionToolbarLayout` contracts.
+/// #4901, #5472: protects the shared library toolbar (`LibraryToolbar`) on Snippets and
+/// Dictionary at 750 pt through 1100 pt, search field identity across reflow and Mass edit
+/// transitions, the Your Words column line, and `SearchActionToolbarLayout` contracts.
 @MainActor
 @Suite("Snippets and Dictionary toolbar layout (#4901)", .tags(.productOutcome))
 struct SnippetsAndDictionaryToolbarLayoutTests {
@@ -219,45 +220,59 @@ struct SnippetsAndDictionaryToolbarLayoutTests {
     #expect(NSHostingView(rootView: ProposalProbe(width: 0) { toolbar }).fittingSize == CGSize(width: 180, height: 70))
   }
 
-  @Test("Dictionary Your Words Row 2 keeps single-line buttons and 200 pt search at 750 pt and 1 row at 1100 pt")
+  @Test("Dictionary Your Words uses the Snippets toolbar: Import, Export, Add word after the search, medium, Mass edit on the column line")
   func dictionaryToolbarGeometry() async throws {
     let (home, words) = try SettingsMapRenderingTests.dictionaryHome()
     try await #require(words.add(CustomWord(canonical: "AlphaCustomTerm")) == nil)
     try await #require(words.add(CustomWord(canonical: "BetaCustomTerm")) == nil)
-    let lineH = lineHeight("Mass edit", size: .regular)
+    let lineH = lineHeight("Import", size: .medium, image: "square.and.arrow.down")
+    let massLineH = lineHeight("Mass edit", size: .regular)
     let dictPlaceholderW = ceil(NSAttributedString(
       string: "Search words",
       attributes: [.font: NSFont.systemFont(ofSize: 14, weight: .regular)]).size().width)
-    // #5007 removed the 232 pt side rail, so at the 750 pt minimum window the toolbar fits one row
-    // (checked below). `w750` is the narrow pane the rail used to leave, so the two-row reflow,
-    // the 163.5 pt search and the Mass edit transitions stay covered for longer translations.
-    let w750 = SettingsRenderGeometry.pageWidth(window: 750) - Self.removedRailWidth
-    let window750 = SettingsRenderGeometry.pageWidth(window: 750)
+    let ids: [SettingsMapID] = [.yourWordsImport, .yourWordsExport, .yourWordsAdd]
+    // #5007 removed the 232 pt side rail; `wNarrow` is the narrow pane the rail used to leave,
+    // so the stacked toolbar stays covered for longer translations.
+    let wNarrow = SettingsRenderGeometry.pageWidth(window: 750) - Self.removedRailWidth
     let w1100 = SettingsRenderGeometry.pageWidth(window: 1100)
+    let page = DictionaryPageView(selection: .constant(.yourWords), helpTourWay: .constant(.learns))
+      .environment(home.settings).environment(words)
+    let allIDs = ids + [.yourWordsSearch, .yourWordsMassEdit, .yourWordsCategoryFilter]
 
-    try await withObservedPage(DictionaryPageView(selection: .constant(.yourWords), helpTourWay: .constant(.learns)).environment(home.settings).environment(words), width: window750) { host, window, state in
-      try await pumpUntil(host, window: window, state: state, width: window750) {
-        state.anchors.rects[.yourWordsSearch] != nil && state.anchors.rects[.yourWordsMassEdit] != nil
+    try await withObservedPage(page, width: w1100) { host, window, state in
+      try await pumpUntil(host, window: window, state: state, width: w1100) {
+        allIDs.allSatisfy { state.anchors.rects[$0] != nil }
       }
-      let srMin = try #require(state.anchors.rects[.yourWordsSearch]), massMin = try #require(state.anchors.rects[.yourWordsMassEdit])
-      let tfMin = try #require(searchField(in: host, matching: "Search words"))
-      #expect(abs(massMin.midY - srMin.midY) < 6 && massMin.minX > srMin.maxX && frameInHost(tfMin, host: host).width >= 200)
+      let sr = try #require(state.anchors.rects[.yourWordsSearch])
+      let tf = try #require(searchField(in: host, matching: "Search words"))
+      #expect(frameInHost(tf, host: host).width >= dictPlaceholderW)
+      let b = try ids.map { try #require(state.anchors.rects[$0]) }
+      for r in b {
+        #expect(r.height <= lineH + 1.5 && abs(r.midY - sr.midY) < 6 && r.minX > sr.maxX)
+        #expect(r.maxX <= w1100 - SettingsLayout.contentH + 1)
+      }
+      // Snippets' order: Import, Export, then the filled Add word last.
+      #expect(b[0].maxX < b[1].minX && b[1].maxX < b[2].minX)
+      // Mass edit sits on the column-name line under the filters, at the trailing end.
+      let mass = try #require(state.anchors.rects[.yourWordsMassEdit])
+      let cat = try #require(state.anchors.rects[.yourWordsCategoryFilter])
+      #expect(mass.height <= massLineH + 1.5 && mass.minY > cat.maxY)
+      #expect(abs(mass.maxX - b[2].maxX) < 2)
     }
 
-    // #5268: the real 750 and 1100 pt windows keep the default (card shown). For the synthetic
-    // 276 pt pane below, the switching card is closed (its Dismiss button), a real user state: there its
-    // wrapped text pushed this toolbar 68 pt lower, below the part of the test window that takes
-    // clicks. This test is about the toolbar; the card has its own render states.
+    // #5268: the switching card is closed (its Dismiss button), a real user state: in this
+    // narrow pane its wrapped text pushed the toolbar below the part of the test window that
+    // takes clicks.
     home.settings.switchingCardHiddenOnYourWords = true
-    try await withObservedPage(DictionaryPageView(selection: .constant(.yourWords), helpTourWay: .constant(.learns)).environment(home.settings).environment(words), width: w750) { host, window, state in
-      try await pumpUntil(host, window: window, state: state, width: w750, height: Self.narrowPaneHeight) {
-        state.anchors.rects[.yourWordsSearch] != nil && state.anchors.rects[.yourWordsMassEdit] != nil && state.anchors.rects[.yourWordsCategoryFilter] != nil
+    try await withObservedPage(page, width: wNarrow) { host, window, state in
+      try await pumpUntil(host, window: window, state: state, width: wNarrow, height: Self.narrowPaneHeight) {
+        allIDs.allSatisfy { state.anchors.rects[$0] != nil }
       }
-      let tf750 = try #require(searchField(in: host, matching: "Search words"))
-      let sr750 = try #require(state.anchors.rects[.yourWordsSearch]), mass750 = try #require(state.anchors.rects[.yourWordsMassEdit])
+      let tf = try #require(searchField(in: host, matching: "Search words"))
+      let sr = try #require(state.anchors.rects[.yourWordsSearch])
       let catIdle = try #require(state.anchors.rects[.yourWordsCategoryFilter])
-      let tfW750 = frameInHost(tf750, host: host).width
-      #expect(tf750.placeholderString == "Search words" && tfW750 >= dictPlaceholderW && abs(tfW750 - 163.5) <= 2)
+      let tfW = frameInHost(tf, host: host).width
+      #expect(tf.placeholderString == "Search words" && tfW >= dictPlaceholderW)
       let catalog = RepoRoot.url.appending(path: "Sources/EnviousWispr/Resources/Localizable.xcstrings")
       let root = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: catalog)) as? [String: Any])
       let locs = try #require(((root["strings"] as? [String: Any])?["Search words"] as? [String: Any])?["localizations"] as? [String: Any])
@@ -265,37 +280,72 @@ struct SnippetsAndDictionaryToolbarLayoutTests {
       for lang in ["en", "de", "es", "fr"] {
         let text = lang == "en" ? "Search words" : try #require(((locs[lang] as? [String: Any])?["stringUnit"] as? [String: String])?["value"])
         let width = ceil(NSAttributedString(string: text, attributes: [.font: bodyFont]).size().width)
-        #expect(width <= tfW750, "Dictionary \(lang) placeholder \(width) pt exceeds \(tfW750) pt")
+        #expect(width <= tfW, "Dictionary \(lang) placeholder \(width) pt exceeds \(tfW) pt")
       }
-      #expect(mass750.height <= lineH + 1.5 && mass750.midY > sr750.midY + 12)
-      #expect(mass750.maxX <= w750 - SettingsLayout.contentH + 1)
-
-      click(at: CGPoint(x: mass750.midX, y: mass750.midY), in: host, window: window, state: state)
-      try await pumpUntil(host, window: window, state: state, width: w750, height: Self.narrowPaneHeight) {
-        state.anchors.rects[.yourWordsMassEdit] == nil && state.anchors.rects[.yourWordsCategoryFilter] != nil && state.headerHeight > 0
+      // Too narrow for one row: the buttons sit under the search, each on one line, inside the card.
+      let b = try ids.map { try #require(state.anchors.rects[$0]) }
+      for r in b {
+        #expect(r.height <= lineH + 1.5 && r.midY > sr.midY + 12)
+        #expect(r.minX >= SettingsLayout.contentH - 1 && r.maxX <= wNarrow - SettingsLayout.contentH + 1)
       }
-      let tfSel = try #require(searchField(in: host, matching: "Search words")), catSel = try #require(state.anchors.rects[.yourWordsCategoryFilter])
-      #expect(frameInHost(tfSel, host: host).width >= dictPlaceholderW && abs(frameInHost(tfSel, host: host).width - 163.5) <= 2 && abs(catSel.minY - catIdle.minY) <= 2)
+      #expect(!b[0].intersects(b[1]) && !b[1].intersects(b[2]) && !b[0].intersects(b[2]))
 
+      let mass = try #require(state.anchors.rects[.yourWordsMassEdit])
+      #expect(mass.maxX <= wNarrow - SettingsLayout.contentH + 1 && mass.minY > catIdle.maxY)
       let idleH = state.headerHeight
-      click(at: CGPoint(x: sr750.minX + 36, y: sr750.maxY + 21), in: host, window: window, state: state)
-      try await pumpUntil(host, window: window, state: state, width: w750, height: Self.narrowPaneHeight) { state.headerHeight > idleH + 10 }
-      let catDeselect = try #require(state.anchors.rects[.yourWordsCategoryFilter])
-      #expect(abs(catDeselect.minY - catIdle.minY) <= 2)
-    }
-
-    home.settings.switchingCardHiddenOnYourWords = false
-    try await withObservedPage(DictionaryPageView(selection: .constant(.yourWords), helpTourWay: .constant(.learns)).environment(home.settings).environment(words), width: w1100) { host, window, state in
-      try await pumpUntil(host, window: window, state: state, width: w1100) {
-        state.anchors.rects[.yourWordsSearch] != nil && state.anchors.rects[.yourWordsMassEdit] != nil
+      click(at: CGPoint(x: mass.midX, y: mass.midY), in: host, window: window, state: state)
+      try await pumpUntil(host, window: window, state: state, width: wNarrow, height: Self.narrowPaneHeight) {
+        state.anchors.rects[.yourWordsMassEdit] == nil && state.anchors.rects[.yourWordsCategoryFilter] != nil
+          && state.headerHeight > 0
       }
-      let sr1100 = try #require(state.anchors.rects[.yourWordsSearch]), mass1100 = try #require(state.anchors.rects[.yourWordsMassEdit])
-      let tf1100 = try #require(searchField(in: host, matching: "Search words"))
-      #expect(abs(mass1100.midY - sr1100.midY) < 6 && mass1100.minX > sr1100.maxX && frameInHost(tf1100, host: host).width >= 200)
+      // The bulk actions replace Mass edit on the same line: nothing above it moves, and the
+      // pinned header grows only when the actions need a line of their own.
+      let catSel = try #require(state.anchors.rects[.yourWordsCategoryFilter])
+      #expect(abs(catSel.minY - catIdle.minY) <= 2)
+      #expect(state.headerHeight >= idleH - 1)
     }
   }
 
-  @Test("Dictionary search preserves mounted NSTextField identity across breakpoint resize and Mass edit show/hide")
+  @Test("Dictionary toolbar at 815 to 875 pt windows: one row or search above the buttons, never past the card")
+  func dictionaryToolbarNarrowWindows() async throws {
+    let (home, words) = try SettingsMapRenderingTests.dictionaryHome()
+    try await #require(words.add(CustomWord(canonical: "AlphaCustomTerm")) == nil)
+    let ids: [SettingsMapID] = [.yourWordsImport, .yourWordsExport, .yourWordsAdd]
+    let page = DictionaryPageView(selection: .constant(.yourWords), helpTourWay: .constant(.learns))
+      .environment(home.settings).environment(words)
+    let start = SettingsRenderGeometry.pageWidth(window: 815)
+    try await withObservedPage(page, width: start) { host, window, state in
+      var rows: [String] = []
+      for winW in stride(from: 815 as CGFloat, through: 875, by: 10) {
+        let pw = SettingsRenderGeometry.pageWidth(window: winW)
+        try await pumpUntil(host, window: window, state: state, width: pw) {
+          (ids + [.yourWordsSearch]).allSatisfy { state.anchors.rects[$0] != nil }
+        }
+        let sr = try #require(state.anchors.rects[.yourWordsSearch])
+        let b = try ids.map { try #require(state.anchors.rects[$0]) }
+        let inline = b.allSatisfy { abs($0.midY - sr.midY) < 6 }
+        let stacked = b.allSatisfy { $0.midY > sr.midY + 12 }
+        #expect(inline || stacked, "window \(winW): buttons split across rows")
+        for r in b { #expect(r.maxX <= pw - SettingsLayout.contentH + 1, "window \(winW): button past the card") }
+        rows.append("\(Int(winW)): \(inline ? "one row" : "search above buttons"), search \(Int(sr.width)) pt")
+      }
+      print("Your Words toolbar by window width: " + rows.joined(separator: "; "))
+    }
+  }
+
+  @Test("Your Words column line: Mass edit controls beside the names when they fit, on their own line above when not")
+  func wordTableHeaderLayoutStacksWhenCrowded() {
+    func box(_ w: CGFloat, _ h: CGFloat) -> some View { Color.blue.frame(width: w, height: h).fixedSize() }
+    func header(controls: CGFloat) -> some View {
+      WordTableHeaderLayout { box(60, 16); box(60, 16); box(58, 22); box(controls, 28) }
+    }
+    // Text columns: 600 - 58 - 2 * 12 = 518, split 1.4 : 1 = 302.2 + 215.8; the second name
+    // ends at 302.2 + 12 + 60 = 374.2, so controls up to 600 - 374.2 - 12 = 213.8 pt fit beside it.
+    #expect(NSHostingView(rootView: header(controls: 213).frame(width: 600)).fittingSize == CGSize(width: 600, height: 28))
+    #expect(NSHostingView(rootView: header(controls: 215).frame(width: 600)).fittingSize == CGSize(width: 600, height: 28 + 8 + 22))
+  }
+
+  @Test("Dictionary search preserves mounted NSTextField identity across toolbar reflow and Mass edit show/hide")
   func searchFieldPreservesIdentityAcrossReflowAndZeroMatches() async throws {
     let (home, words) = try SettingsMapRenderingTests.dictionaryHome()
     try await #require(words.add(CustomWord(canonical: "AlphaCustomTerm")) == nil)
@@ -316,8 +366,8 @@ struct SnippetsAndDictionaryToolbarLayoutTests {
       let editor = try #require(initial.currentEditor() as? NSTextView)
 
       try await pumpUntil(host, window: window, state: state, width: w750) {
-        guard let m = state.anchors.rects[.yourWordsMassEdit], let s = state.anchors.rects[.yourWordsSearch] else { return false }
-        return m.midY > s.midY + 12
+        guard let a = state.anchors.rects[.yourWordsAdd], let s = state.anchors.rects[.yourWordsSearch] else { return false }
+        return a.midY > s.midY + 12
       }
       #expect(ObjectIdentifier(try #require(searchField(in: host, matching: "Search words"))) == id)
 
@@ -328,8 +378,9 @@ struct SnippetsAndDictionaryToolbarLayoutTests {
 
       editor.selectAll(nil); editor.delete(nil)
       try await pumpUntil(host, window: window, state: state, width: w1100) {
-        guard let m = state.anchors.rects[.yourWordsMassEdit], let s = state.anchors.rects[.yourWordsSearch] else { return false }
-        return abs(m.midY - s.midY) < 6
+        guard let a = state.anchors.rects[.yourWordsAdd], let s = state.anchors.rects[.yourWordsSearch],
+          state.anchors.rects[.yourWordsMassEdit] != nil else { return false }
+        return abs(a.midY - s.midY) < 6
       }
       let restored = try #require(searchField(in: host, matching: "Search words"))
       #expect(ObjectIdentifier(restored) == id && window.firstResponder === restored.currentEditor())

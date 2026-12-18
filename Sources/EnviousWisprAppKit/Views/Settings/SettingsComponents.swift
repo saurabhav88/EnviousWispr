@@ -623,22 +623,10 @@ struct SettingsInfoButton<Content: View>: View {
 /// The accent capitals heading above a group of rows ("INPUT & BEHAVIOR"),
 /// with an optional decorative icon and an optional trailing note or link.
 /// A heading for assistive technology too: it carries the header trait.
-/// How a heading shows its map title in capitals: as written (the copy is already capitals),
-/// `uppercased()`, or `localizedUppercase` (each heading keeps the casing it shipped with).
-enum SettingsHeadingCasing: Sendable {
-  case asWritten
-  case uppercased
-  case localizedUppercase
-
-  func apply(_ text: String) -> String {
-    switch self {
-    case .asWritten: text
-    case .uppercased: text.uppercased()
-    case .localizedUppercase: text.localizedUppercase
-    }
-  }
-}
-
+/// The heading owns its capitals (#5468): it always shows its title in the interface
+/// language's capitals (`localizedUppercase`), so the catalog text may be written in any
+/// case and no page can draw a mixed-case heading. Before #5468 each call site chose
+/// its own casing and Recordings shipped "Recordings" beside "PRIVACY".
 struct SettingsSectionHeading<Trailing: View>: View {
   /// The heading's Settings Map identity (#3482); its title comes from the map node.
   let registration: SettingsMapRegistration
@@ -648,12 +636,11 @@ struct SettingsSectionHeading<Trailing: View>: View {
 
   init(
     map: SettingsMapRef,
-    casing: SettingsHeadingCasing = .asWritten,
     icon: String? = nil,
     @ViewBuilder trailing: () -> Trailing
   ) {
     self.registration = .mapped(map.id)
-    self.title = casing.apply(map.title)
+    self.title = map.title.localizedUppercase
     self.icon = icon
     self.trailing = trailing()
   }
@@ -683,8 +670,8 @@ struct SettingsSectionHeading<Trailing: View>: View {
 }
 
 extension SettingsSectionHeading where Trailing == EmptyView {
-  init(map: SettingsMapRef, casing: SettingsHeadingCasing = .asWritten, icon: String? = nil) {
-    self.init(map: map, casing: casing, icon: icon) { EmptyView() }
+  init(map: SettingsMapRef, icon: String? = nil) {
+    self.init(map: map, icon: icon) { EmptyView() }
   }
 }
 
@@ -693,7 +680,7 @@ extension SettingsSectionHeading {
   // periphery:ignore - test-host render fixture (#3482); shipped code may not use it
   init(fixtureTitle: String, icon: String? = nil, @ViewBuilder trailing: () -> Trailing) {
     self.registration = .exempt(.renderFixture)
-    self.title = fixtureTitle
+    self.title = fixtureTitle.localizedUppercase
     self.icon = icon
     self.trailing = trailing()
   }

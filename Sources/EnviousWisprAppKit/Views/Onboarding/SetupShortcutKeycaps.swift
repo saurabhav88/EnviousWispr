@@ -182,7 +182,8 @@ enum SetupShortcutKey: CaseIterable {
   }
 
   /// `hovering`: #5459, the pointer is over a key that is not chosen: accent symbol, soft accent
-  /// face and an accent rim, so the row reads as clickable. The chosen key does not change.
+  /// face, a full accent rim and a soft accent glow, so the row reads as clickable (founder
+  /// 2026-12-18: the earlier 72% rim alone was too faint). The chosen key does not change.
   func face(selected: Bool, hovering: Bool = false) -> some View {
     let shape = RoundedRectangle(cornerRadius: DesignRadius.md, style: .continuous)
     let lit = hovering && !selected && code != nil
@@ -208,11 +209,12 @@ enum SetupShortcutKey: CaseIterable {
       }
       .overlay {
         shape.strokeBorder(
-          selected ? Color.obAccent : (lit ? Color.obAccent.opacity(0.72) : Color.firstRunRule),
+          selected || lit ? Color.obAccent : Color.firstRunRule,
           lineWidth: DesignSpacing.xxs
         )
         .allowsHitTesting(false)
       }
+      .shadow(color: Color.obAccent.opacity(lit ? 0.28 : 0), radius: DesignRadius.md, y: 2)
       .overlay(alignment: .topTrailing) { if selected { Self.checkBadge } }
       .contentShape(shape)
   }

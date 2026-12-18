@@ -3968,12 +3968,12 @@
       }
     },
     "%@ words" : {
-      "comment" : "Transcribe a File, Done step: chip. %@ is the transcript's word count, never 1.\nYour Words: list heading, shown in capitals. %@ is the number of words, never 1.",
+      "comment" : "Transcribe a File, Done step: chip. %@ is the transcript's word count, never 1.\nYour Words: the word count at the end of the category filter row. %@ is the number of words, never 1.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ WÖRTER"
+            "value" : "%@ Wörter"
           }
         },
         "fr" : {
@@ -4972,28 +4972,6 @@
         }
       }
     },
-    "%lld selected" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld ausgewählt"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld sélectionnés"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld seleccionados"
-          }
-        }
-      }
-    },
     "%lld settings found" : {
       "comment" : "Settings search, VoiceOver: how many results the search shows.",
       "localizations" : {
@@ -5730,24 +5708,24 @@
       }
     },
     "1 word" : {
-      "comment" : "Your Words: list heading, shown in capitals.",
+      "comment" : "Your Words: the word count at the end of the category filter row.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "1 WORT"
+            "value" : "1 Wort"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "1 MOT"
+            "value" : "1 mot"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "1 PALABRA"
+            "value" : "1 palabra"
           }
         }
       }
@@ -10085,29 +10063,6 @@
         }
       }
     },
-    "Allow Accessibility" : {
-      "comment" : "EnviousMeet: asks macOS for Accessibility access for call detection.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bedienungshilfen erlauben"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Autoriser l’accès à l’accessibilité"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Permitir acceso a Accesibilidad"
-          }
-        }
-      }
-    },
     "Allow Accessibility access so a modifier key used on its own works as a keybind and EnviousWispr can paste your dictation into other apps." : {
       "localizations" : {
         "de" : {
@@ -10245,7 +10200,7 @@
       }
     },
     "Allowed" : {
-      "comment" : "EnviousMeet page: calendar access is allowed.\nEnviousMeet page: macOS lets EnviousWispr use the microphone.\nPermissions settings: the pill shown when a permission is granted.",
+      "comment" : "Permissions settings: the pill shown when a permission is granted.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -10263,29 +10218,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Permitido"
-          }
-        }
-      }
-    },
-    "Allowed. EnviousMeet can notice when a call starts." : {
-      "comment" : "EnviousMeet page: Accessibility is allowed, so calls are noticed.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Erlaubt. EnviousMeet kann erkennen, wenn ein Anruf beginnt."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Autorisé. EnviousMeet peut détecter le début d’un appel."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Permitido. EnviousMeet puede detectar cuándo comienza una llamada."
           }
         }
       }
@@ -14186,6 +14118,52 @@
         }
       }
     },
+    "Calendar access denied" : {
+      "comment" : "EnviousMeet page: macOS does not let EnviousWispr read the calendar.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kalenderzugriff verweigert"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Accès au calendrier refusé"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Acceso al calendario denegado"
+          }
+        }
+      }
+    },
+    "Calendar access granted" : {
+      "comment" : "EnviousMeet page: status when calendar access is granted.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kalenderzugriff erlaubt"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Accès au calendrier autorisé"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Acceso al calendario permitido"
+          }
+        }
+      }
+    },
     "Call" : {
       "comment" : "History, Live Preview of a recording meeting: words heard in the sound the Mac plays.",
       "localizations" : {
@@ -14255,7 +14233,7 @@
       }
     },
     "Call sound" : {
-      "comment" : "EnviousMeet setup: a permission name.\nEnviousMeet: the level meter for the sound the Mac plays.",
+      "comment" : "EnviousMeet page: the permission row for recording the sound the Mac plays.\nEnviousMeet setup: a permission name.\nEnviousMeet: the level meter for the sound the Mac plays.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -14273,6 +14251,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sonido de la llamada"
+          }
+        }
+      }
+    },
+    "Call sound access denied" : {
+      "comment" : "EnviousMeet page: macOS does not let EnviousWispr record the call sound.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zugriff auf den Ton vom Mac verweigert"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Accès au son de l’appel refusé"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Acceso al sonido de la llamada denegado"
+          }
+        }
+      }
+    },
+    "Call sound access granted" : {
+      "comment" : "EnviousMeet page: status when the call sound permission is granted.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zugriff auf den Ton vom Mac erlaubt"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Accès au son de l’appel autorisé"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Acceso al sonido de la llamada permitido"
           }
         }
       }
@@ -14319,29 +14343,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No se graba el sonido de la llamada"
-          }
-        }
-      }
-    },
-    "Call sound permission" : {
-      "comment" : "EnviousMeet page: the permission row for recording the sound the Mac plays.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Berechtigung für den Ton vom Mac"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Autorisation pour le son de l’appel"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Permiso para grabar el audio de la llamada"
           }
         }
       }
@@ -21065,6 +21066,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "¿Eliminar %@ palabras?"
+          }
+        }
+      }
+    },
+    "Delete %@…" : {
+      "comment" : "Your Words, Mass edit: button that deletes the ticked words after a confirmation. %@ is how many are ticked.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ löschen…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eliminar %@…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprimer %@…"
           }
         }
       }
@@ -39257,6 +39281,52 @@
         }
       }
     },
+    "Needed to name meetings after your calendar events." : {
+      "comment" : "EnviousMeet page: what the calendar permission is for.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nötig, um Meetings nach deinen Kalenderterminen zu benennen."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nécessaire pour nommer les réunions d’après les événements de votre calendrier."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se necesita para nombrar las reuniones según los eventos de tu calendario."
+          }
+        }
+      }
+    },
+    "Needed to notice when a call starts." : {
+      "comment" : "EnviousMeet page: what the Accessibility permission is for.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nötig, um zu erkennen, wann ein Anruf beginnt."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nécessaire pour détecter le début d’un appel."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se necesita para detectar cuándo empieza una llamada."
+          }
+        }
+      }
+    },
     "Needed to paste text into other apps." : {
       "localizations" : {
         "de" : {
@@ -39275,6 +39345,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Se necesita para pegar texto en otras apps."
+          }
+        }
+      }
+    },
+    "Needed to record the other people on a call." : {
+      "comment" : "EnviousMeet page: what the call sound permission is for.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nötig, um die anderen Personen bei einem Anruf aufzunehmen."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nécessaire pour enregistrer les autres participants à l’appel."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se necesita para grabar a las demás personas que participan en la llamada."
+          }
+        }
+      }
+    },
+    "Needed to record your voice in meetings." : {
+      "comment" : "EnviousMeet page: what the microphone permission is for.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nötig, um deine Stimme in Meetings aufzunehmen."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nécessaire pour enregistrer votre voix pendant les réunions."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se necesita para grabar tu voz en las reuniones."
           }
         }
       }
@@ -39435,6 +39551,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Necesita audio"
+          }
+        }
+      }
+    },
+    "Needs macOS 14.2 or later." : {
+      "comment" : "EnviousMeet page: this Mac cannot record the call sound.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erfordert macOS 14.2 oder neuer."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nécessite macOS 14.2 ou une version ultérieure."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Requiere macOS 14.2 o una versión posterior."
           }
         }
       }
@@ -41878,75 +42017,6 @@
         }
       }
     },
-    "Not allowed. Allow it to record meetings." : {
-      "comment" : "EnviousMeet page: macOS does not let EnviousWispr use the microphone.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nicht erlaubt. Erlaube den Zugriff, um Meetings aufzunehmen."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Non autorisé. Autorisez l’accès pour enregistrer des réunions."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sin permiso. Permite el acceso al micrófono para grabar reuniones."
-          }
-        }
-      }
-    },
-    "Not allowed. EnviousMeet can't notice calls until you allow it." : {
-      "comment" : "EnviousMeet page: without Accessibility, calls are not noticed.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nicht erlaubt. EnviousMeet kann Anrufe erst erkennen, wenn du den Zugriff erlaubst."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Non autorisé. EnviousMeet ne peut pas détecter les appels tant que vous n’avez pas autorisé l’accès."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sin permiso. EnviousMeet no puede detectar llamadas hasta que le des acceso."
-          }
-        }
-      }
-    },
-    "Not asked yet. Turn on Name meetings from my calendar to ask." : {
-      "comment" : "EnviousMeet page: macOS has not asked for calendar access yet.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Noch nicht angefragt. Schalte „Meetings nach meinem Kalender benennen“ ein, um anzufragen."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pas encore demandé. Activez « Nommer les réunions d’après mon calendrier » pour faire la demande."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aún no se ha solicitado acceso al calendario. Activa “Nombrar reuniones según mi calendario” para solicitarlo."
-          }
-        }
-      }
-    },
     "Not available in this version of EnviousWispr." : {
       "comment" : "EnviousMeet Models page, Speaker labels: the model is missing from this build.",
       "localizations" : {
@@ -42017,7 +42087,7 @@
       }
     },
     "Not available on this Mac." : {
-      "comment" : "EnviousMeet page: calendar access is blocked by a device profile.\nEnviousMeet setup: a permission a profile blocks.",
+      "comment" : "EnviousMeet setup: a permission a profile blocks.\nPermissions: the line under a permission a device profile blocks.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -42701,6 +42771,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No lo hemos probado"
+          }
+        }
+      }
+    },
+    "Not used while Record only my voice is on." : {
+      "comment" : "EnviousMeet page: the call sound is not recorded, so its permission is not needed.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wird nicht verwendet, solange „Nur meine Stimme aufnehmen“ aktiviert ist."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non utilisé tant que « Enregistrer uniquement ma voix » est activé."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se usa mientras “Grabar solo mi voz” está activado."
           }
         }
       }
@@ -43829,6 +43922,29 @@
         }
       }
     },
+    "On Your Words, press Export to save a JSON or CSV file. On the other Mac, press Import on Your Words and choose the file." : {
+      "comment" : "Dictionary Help answer. Export and Import are button names; Your Words is a tab name.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Klicke unter „Deine Wörter“ auf „Exportieren“, um eine JSON- oder CSV-Datei zu speichern. Klicke auf dem anderen Mac unter „Deine Wörter“ auf „Importieren“ und wähle die Datei aus."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En Tus palabras, pulsa Exportar para guardar un archivo JSON o CSV. En el otro Mac, pulsa Importar en Tus palabras y elige el archivo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dans Vos mots, cliquez sur Exporter pour enregistrer un fichier JSON ou CSV. Sur l’autre Mac, cliquez sur Importer dans Vos mots et choisissez le fichier."
+          }
+        }
+      }
+    },
     "On device" : {
       "comment" : "Transcribe a File, Polish step: the line under an engine's name.",
       "localizations" : {
@@ -44629,7 +44745,7 @@
       }
     },
     "Open System Settings" : {
-      "comment" : "AI Polish, leave pop-up button. System Settings is the name of the macOS app.\nEnviousMeet: opens the macOS privacy setting for calendar access.\nEnviousMeet: opens the macOS privacy setting for recording the Mac's sound.",
+      "comment" : "AI Polish, leave pop-up button. System Settings is the name of the macOS app.\nEnviousMeet: opens the macOS privacy setting for recording the Mac's sound.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -51478,6 +51594,75 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Solicitar acceso"
+          }
+        }
+      }
+    },
+    "Request calendar access" : {
+      "comment" : "EnviousMeet page: what VoiceOver says for the calendar's Request Access button.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kalenderzugriff anfordern"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demander l’accès au calendrier"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solicitar acceso al calendario"
+          }
+        }
+      }
+    },
+    "Request call sound access" : {
+      "comment" : "EnviousMeet page: what VoiceOver says for the call sound's Request Access button.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zugriff auf den Ton vom Mac anfordern"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demander l’accès au son de l’appel"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solicitar acceso al sonido de la llamada"
+          }
+        }
+      }
+    },
+    "Request microphone access" : {
+      "comment" : "Permissions: what VoiceOver says for the microphone's Request Access button.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mikrofonzugriff anfordern"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demander l’accès au micro"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solicitar acceso al micrófono"
           }
         }
       }
@@ -67069,7 +67254,7 @@
       }
     },
     "Turned off. Allow it in System Settings." : {
-      "comment" : "EnviousMeet page: calendar access was refused.\nEnviousMeet setup: a refused permission.",
+      "comment" : "EnviousMeet setup: a refused permission.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -77804,7 +77989,7 @@
       }
     },
     "macOS asks the first time you record the call sound." : {
-      "comment" : "EnviousMeet setup: this Mac cannot ask for the call sound ahead of a recording.",
+      "comment" : "EnviousMeet page: the call sound permission cannot be read on this Mac.\nEnviousMeet setup: this Mac cannot ask for the call sound ahead of a recording.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -77822,52 +78007,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "macOS te pide permiso la primera vez que grabas el audio de una llamada."
-          }
-        }
-      }
-    },
-    "macOS asks the first time you record the call sound. If you said no, allow it in System Settings." : {
-      "comment" : "EnviousMeet page: how the permission to record the Mac's sound works.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "macOS fragt beim ersten Aufnehmen des Tons vom Mac nach deiner Erlaubnis. Falls du abgelehnt hast, erlaube den Zugriff in den Systemeinstellungen."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "macOS vous demande votre autorisation la première fois que vous enregistrez le son de l’appel. Si vous l’avez refusée, autorisez-la dans Réglages Système."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "macOS te pide permiso la primera vez que grabas el audio de una llamada. Si lo denegaste, concédelo en Ajustes del Sistema."
-          }
-        }
-      }
-    },
-    "macOS asks when you start your first recording." : {
-      "comment" : "EnviousMeet page: the microphone was never asked for yet.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "macOS fragt beim Start deiner ersten Aufnahme nach deiner Erlaubnis."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "macOS vous demande votre autorisation au démarrage de votre premier enregistrement."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "macOS te pide permiso para usar el micrófono al iniciar tu primera grabación."
           }
         }
       }
@@ -96368,29 +96507,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cliquez sur Ajouter un mot"
-          }
-        }
-      }
-    },
-    "On Your Words, press Export your words to save a JSON or CSV file. On the other Mac, press Import on Your Words and choose the file." : {
-      "comment" : "Dictionary Help answer. Export and Import are button names; Your Words is a tab name.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Klicke unter „Deine Wörter“ auf „Deine Wörter exportieren“, um eine JSON- oder CSV-Datei zu speichern. Klicke auf dem anderen Mac unter „Deine Wörter“ auf „Importieren“ und wähle die Datei aus."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dans Vos mots, cliquez sur Exporter vos mots pour enregistrer un fichier JSON ou CSV. Sur l’autre Mac, cliquez sur Importer dans Vos mots et choisissez le fichier."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "En Tus palabras, pulsa Exportar tus palabras para guardar un archivo JSON o CSV. En el otro Mac, pulsa Importar en Tus palabras y elige el archivo."
           }
         }
       }

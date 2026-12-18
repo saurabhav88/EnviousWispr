@@ -10,22 +10,15 @@ private struct BulkDeleteRequest: Identifiable {
   let ids: Set<UUID>
 }
 
-private enum CustomTermsToolbarMetrics {
-  static let searchMinWidth: CGFloat = 200
-}
-
 /// Phase 4 (#634) — Custom Terms section. Search + pagination + per-term Edit.
 /// Reads `frequencyUsed` from Phase 3a/b for "used N times" subtitle (omitted
 /// when frequency is 0 to avoid the "0 times" looks-like-a-bug case). Bible §10.2.
 /// Bulk select/delete (#1703): a "Mass edit" mode lets several of the user's own
 /// words be checked off and removed in one action.
 struct CustomTermsSection<Actions: View>: View {
-  /// The page-level actions (Add word / Import / Export), rendered on the same
-  /// line as the word count instead of in a band above this card. Passed in
-  /// rather than built here because they belong to `YourWordsTab` — they open
-  /// its sheets and use its export plumbing — while the count they sit beside
-  /// is the list's own projection. Taking them as a view keeps that ownership
-  /// and still puts them on one line.
+  /// The page-level actions (Import / Export / Add word), drawn after the search field in
+  /// the shared library toolbar (#5472). Passed in rather than built here because they
+  /// belong to `YourWordsTab`: they open its sheets and use its export plumbing.
   @ViewBuilder let actions: Actions
   /// Enable Dictionary, drawn as the card's first row (founder 2026-12-07). `YourWordsTab`
   /// binds it to `settings.wordCorrectionEnabled`.
@@ -108,90 +101,47 @@ struct CustomTermsSection<Actions: View>: View {
     }
   }
 
-  /// Top half of the card: Enable Dictionary, count and page actions, search, category
-  /// filters, and the bulk-delete bar. Everything that acts on the list, so all of it
-  /// stays reachable while the words scroll.
+  /// Top half of the card: Enable Dictionary, the search-and-actions toolbar, the category
+  /// filters with the count, and the column names with Mass edit. Everything that acts on
+  /// the list, so all of it stays reachable while the words scroll.
   private var headerCard: some View {
     // #2492: no "Your Words" repeated here — the selected tab in the strip
-    // already says it. The count moved INSIDE the card, beside the actions, so the
-    // eyebrow above the card is gone too. Since founder 2026-12-07 it is the second row,
-    // under Enable Dictionary.
+    // already says it. The count lives inside the card, at the end of the filter row (#5472).
     CardHalf(edge: .top) {
       // Founder 2026-12-07: the switch lives with the words it turns on, as on Dictation.
       BrandedRow(showDivider: true) {
         DictionaryEnableRow(isEnabled: $dictionaryEnabled)
       }
 
-      // The top bar: what you have on the left, what you can do on the right,
-      // one line. Founder, 2026-08-29 — the count and the three buttons "should
-      // all be on one line to create a cleaner UI".
+      // #5472: the Snippets toolbar, shared: search, then Import, Export and the filled
+      // Add word last, on one row (search above the buttons when the pane is too narrow).
+      // It replaced a count-and-buttons row above a search-and-Mass-edit row.
       BrandedRow(showDivider: true) {
-        // ViewThatFits: in a narrow pane (or with a longer translation) a count
-        // plus three labelled buttons cannot share a line. The one-line form is
-        // tried first and is what the founder's window gets.
-        ViewThatFits(in: .horizontal) {
-          HStack(spacing: 10) {
-            wordCountLabel
-            Spacer(minLength: 12)
-            actions
-          }
-          VStack(alignment: .leading, spacing: 10) {
-            wordCountLabel
-            // `WrappingHStack`, not a second `HStack` — `ViewThatFits` uses its
-            // LAST candidate whether or not that one fits either, so a fallback
-            // that can still overflow is not a fallback. This one wraps onto as
-            // many lines as the width needs, so there is no width at which the
-            // buttons run off the card.
-            WrappingHStack(spacing: 8) { actions }
-              .frame(maxWidth: .infinity, alignment: .leading)
-          }
-        }
-      }
-
-      // Search + selection controls
-      BrandedRow(showDivider: true) {
-        SearchActionToolbarLayout(minSearchWidth: CustomTermsToolbarMetrics.searchMinWidth) {
+        LibraryToolbar(placeholder: Self.searchPlaceholder, searchFocused: $searchFocused) {
           searchField
-          WrappingHStack(spacing: 8) {
-            selectionControls
-          }
+        } trailing: {
+          clearSearchButton
+        } actions: {
+          actions
         }
       }
 
-      // #2494: category filter pills, directly under search. Wraps to a
-      // second line rather than scrolling sideways — this row is short
-      // (7 pills) and the pane narrows with the window.
+      // #2494: category filter pills, directly under search, with the word count at the
+      // row's end (#5472). Wraps to a second line rather than scrolling sideways: this row
+      // is short (7 pills) and the pane narrows with the window.
       BrandedRow(showDivider: true) {
-        categoryFilterRow
-      }
-
-      // Bulk-delete action row, shown only once something is selected.
-      // Rendered directly under the search/selection row — above the term
-      // list and pagination — so it never requires scrolling past a full
-      // page of results to reach (founder feedback 2026-07-24).
-      if isSelecting, !list.selectedIDs.isEmpty {
-        BrandedRow(showDivider: true) {
-          HStack {
-            Text("\(list.selectedIDs.count) selected")
-              .font(.stHelper)
-              .foregroundStyle(.stTextSecondary)
-            Spacer()
-            // The one irreversible action on this page. The system destructive
-            // role renders as ordinary grey here, so the control that deletes a
-            // word list looked exactly like the control that cancels.
-            Button(role: .destructive) {
-              pendingBulkDelete = BulkDeleteRequest(ids: list.selectedIDs)
-            } label: {
-              EnviousButtonLabel("Delete…")
-            }
-            .settingsButton(isEnabled: true)
-          }
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
+          categoryFilterRow
+            .frame(maxWidth: .infinity, alignment: .leading)
+          wordCountLabel
         }
       }
 
       // #5007: the table's column names, last in the pinned half so they stay
-      // above the words they name.
-      if list.hasLibrary, !filteredWords.isEmpty {
+      // above the words they name. #5472: this line also carries Mass edit and, while it
+      // is on, the bulk actions, so it stays while selecting even when a search shows no
+      // words: Cancel must stay reachable.
+      if list.hasLibrary, !filteredWords.isEmpty || isSelecting {
         BrandedRow(showDivider: true) {
           columnHeader
         }
@@ -309,10 +259,10 @@ struct CustomTermsSection<Actions: View>: View {
     }
   }
 
-  /// The column names (#5007), laid out by the same `WordTableLayout` and the same
-  /// alias decision as every row, so each name sits over its column.
+  /// The column names (#5007), at the places `WordTableLayout` gives every row's columns,
+  /// and at the trailing end the list's Mass edit controls (#5472).
   private var columnHeader: some View {
-    WordTableLayout {
+    WordTableHeaderLayout {
       columnTitle(WordTableCopy.word)
       columnTitle(WordTableCopy.category)
       if showsAliasColumn {
@@ -320,7 +270,9 @@ struct CustomTermsSection<Actions: View>: View {
       }
       // The Edit column is exactly as wide as a row's Edit button, in every language.
       editColumnPlaceholder
-        .overlay { columnTitle(WordTableCopy.edit) }
+      WrappingHStack(spacing: 8) {
+        selectionControls
+      }
     }
   }
 
@@ -414,24 +366,21 @@ struct CustomTermsSection<Actions: View>: View {
     }
   }
 
-  /// The count, in the card's own eyebrow treatment — the same accent
-  /// uppercase `BrandedSection` used to draw above the card, kept so moving it
-  /// inside changed the POSITION and not the voice.
   /// Whole phrases chosen by count, never "word" or "words" spliced in (#3142).
   static func wordCountLabel(_ count: Int) -> String {
     count == 1
-      ? String(localized: "1 word", comment: "Your Words: list heading, shown in capitals.")
+      ? String(localized: "1 word", comment: "Your Words: the word count at the end of the category filter row.")
       : String(
         localized: "\(String(count)) words",
         comment:
-          "Your Words: list heading, shown in capitals. %@ is the number of words, never 1.")
+          "Your Words: the word count at the end of the category filter row. %@ is the number of words, never 1.")
   }
 
+  /// The count of words showing, drawn as Snippets draws its count (#5472).
   private var wordCountLabel: some View {
-    Text(Self.wordCountLabel(filteredWords.count).uppercased())
-      .font(.stSectionHeader)
-      .tracking(0.6)
-      .foregroundStyle(.stAccent)
+    Text(Self.wordCountLabel(filteredWords.count))
+      .font(.stHelper)
+      .foregroundStyle(.stTextSecondary)
       .lineLimit(1)
       .fixedSize(horizontal: true, vertical: false)
   }
@@ -495,50 +444,45 @@ struct CustomTermsSection<Actions: View>: View {
     .accessibilityAddTraits(isSelected ? [.isSelected] : [])
   }
 
-  /// A real input box styled via `settingsFieldChrome`. The field used to be
-  /// bare text on the card, the same colour as everything around it, so nothing
-  /// said where to type (founder, 2026-08-29: "making it unclear where people
-  /// need to type").
-  @ViewBuilder
-  private var searchField: some View {
-    HStack(spacing: 6) {
-      Image(systemName: "magnifyingglass")
-        .foregroundStyle(.stTextSecondary)
-        .font(.system(size: 12))
-        .accessibilityHidden(true)
-      TextField(
-        String(localized: "Search words", comment: "Dictionary page, search field placeholder"),
-        text: Bindable(list).query)
-        .textFieldStyle(.plain)
-        // #4545: a placeholder alone gives the field no accessible name.
-        .accessibilityLabel(Text(SettingsItemCopy.Dictionary.searchWords))
-        .focused($searchFocused)
-        .settingsArrivalFocusControl(textEntry: true) {
-          searchFocused = true
-        }
-        .settingsMapRegistration(.yourWordsSearch)
-      if !list.query.isEmpty {
-        Button {
-          list.query = ""
-        } label: {
-          Image(systemName: "xmark.circle.fill")
-            .foregroundStyle(.stTextSecondary)
-            .font(.system(size: 12))
-            .settingsHoverQuiet(inset: 3)
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(Text(SettingsItemCopy.Dictionary.clearSearch))
-        .settingsArrivalFocusControl()
-        .settingsMapRegistration(.yourWordsClearSearch)
-      }
-    }
-    .frame(maxWidth: .infinity, alignment: .leading)
-    .settingsFieldChrome(focused: $searchFocused)
+  /// The visible placeholder of the search field.
+  static var searchPlaceholder: String {
+    String(localized: "Search words", comment: "Dictionary page, search field placeholder")
   }
 
-  /// Trailing controls in the search row: "Mass edit" when idle (only offered
-  /// if there is anything selectable in the current filtered set), or
-  /// "Select All"/"Deselect All" + "Cancel" while selecting.
+  /// The search text field; `LibraryToolbar` draws the box around it (founder, 2026-08-29: a
+  /// field drawn as bare text on the card left it "unclear where people need to type").
+  private var searchField: some View {
+    TextField(Self.searchPlaceholder, text: Bindable(list).query)
+      .textFieldStyle(.plain)
+      // #4545: a placeholder alone gives the field no accessible name.
+      .accessibilityLabel(Text(SettingsItemCopy.Dictionary.searchWords))
+      .focused($searchFocused)
+      .settingsArrivalFocusControl(textEntry: true) {
+        searchFocused = true
+      }
+      .settingsMapRegistration(.yourWordsSearch)
+  }
+
+  @ViewBuilder
+  private var clearSearchButton: some View {
+    if !list.query.isEmpty {
+      Button {
+        list.query = ""
+      } label: {
+        Image(systemName: "xmark.circle.fill")
+          .foregroundStyle(.stTextSecondary)
+          .settingsHoverQuiet(inset: 3)
+      }
+      .buttonStyle(.plain)
+      .accessibilityLabel(Text(SettingsItemCopy.Dictionary.clearSearch))
+      .settingsArrivalFocusControl()
+      .settingsMapRegistration(.yourWordsClearSearch)
+    }
+  }
+
+  /// The trailing end of the column-name line (#5472): "Mass edit" when idle (only offered
+  /// if there is anything selectable in the current filtered set), or Select All / Deselect
+  /// All, Delete and Cancel while selecting. With nothing selectable, the Edit column's name.
   @ViewBuilder
   private var selectionControls: some View {
     if isSelecting {
@@ -553,13 +497,30 @@ struct CustomTermsSection<Actions: View>: View {
       .settingsButton(isEnabled: !filteredSelectableIDs.isEmpty)
       .fixedSize()
 
+      // The one irreversible action on this page, so it carries the destructive role and
+      // look, and says how many words it will delete. It used to sit on its own bar under
+      // the search row, shown once something was selected (founder 2026-07-24: never below
+      // a page of words); this line is pinned above the words, so it is never below them.
+      let selectedCount = list.selectedIDs.count
+      Button(role: .destructive) {
+        pendingBulkDelete = BulkDeleteRequest(ids: list.selectedIDs)
+      } label: {
+        if selectedCount > 0 {
+          EnviousButtonLabel(verbatim: Self.deleteSelectedLabel(selectedCount))
+        } else {
+          EnviousButtonLabel("Delete…")
+        }
+      }
+      .settingsButton(isEnabled: selectedCount > 0)
+      .fixedSize()
+
       Button {
         list.selectedIDs = []
         isSelecting = false
       } label: {
         EnviousButtonLabel("Cancel")
       }
-      .settingsButton(isEnabled: true)
+      .settingsButton(.quiet, isEnabled: true)
       .fixedSize()
     } else if !filteredSelectableIDs.isEmpty {
       // "Mass edit", not "Select": founder, 2026-10-04, people did not read
@@ -572,7 +533,19 @@ struct CustomTermsSection<Actions: View>: View {
       .settingsButton(isEnabled: true)
       .fixedSize()
       .settingsMapRegistration(.yourWordsMassEdit)
+    } else {
+      editColumnPlaceholder
+        .overlay { columnTitle(WordTableCopy.edit) }
     }
+  }
+
+  /// The bulk Delete button's label with the number of words it deletes; the confirmation
+  /// that follows names them.
+  static func deleteSelectedLabel(_ count: Int) -> String {
+    String(
+      localized: "Delete \(String(count))…",
+      comment:
+        "Your Words, Mass edit: button that deletes the ticked words after a confirmation. %@ is how many are ticked.")
   }
 
   /// "<Category> · used N times" when frequencyUsed > 0; just the category
@@ -662,6 +635,87 @@ struct WordTableLayout: Layout {
     action.place(
       at: CGPoint(x: bounds.maxX, y: bounds.midY), anchor: .trailing,
       proposal: ProposedViewSize(actionSize))
+  }
+}
+
+/// The Your Words table's header line (#5472). Subviews: the column names, then a view as
+/// wide as the Edit column, then the trailing controls (Mass edit, or the bulk actions).
+/// The names sit where `WordTableLayout` puts every row's columns for that Edit width, so
+/// they stay over their columns; the controls end at the trailing edge, over the Edit
+/// buttons. When the controls would cover the last name, they take a line of their own
+/// above the names instead, and wrap if even that line is too narrow.
+struct WordTableHeaderLayout: Layout {
+  static var lineGap: CGFloat { 8 }
+
+  private struct Plan {
+    var titleWidths: [CGFloat]
+    var titlesHeight: CGFloat
+    var controls: CGSize
+    var stacked: Bool
+    var size: CGSize
+  }
+
+  private func plan(width proposed: CGFloat?, subviews: Subviews) -> Plan? {
+    guard subviews.count >= 2 else { return nil }
+    let titles = subviews.dropLast(2)
+    let column = subviews[subviews.count - 2]
+    let controls = subviews[subviews.count - 1]
+    let columnSize = column.sizeThatFits(.unspecified)
+    let controlsIdeal = controls.sizeThatFits(.unspecified)
+    let width =
+      proposed.flatMap { $0.isFinite ? $0 : nil }
+      ?? titles.reduce(controlsIdeal.width) { $0 + $1.sizeThatFits(.unspecified).width + WordTableLayout.spacing }
+    let widths = WordTableLayout.textColumnWidths(
+      width: width, actionWidth: columnSize.width, textColumns: titles.count)
+    var x: CGFloat = 0
+    var lastTitleEnd: CGFloat = 0
+    var titlesHeight = columnSize.height
+    for (title, columnWidth) in zip(titles, widths) {
+      let ideal = title.sizeThatFits(.unspecified)
+      lastTitleEnd = x + min(ideal.width, columnWidth)
+      titlesHeight = max(
+        titlesHeight, title.sizeThatFits(ProposedViewSize(width: columnWidth, height: nil)).height)
+      x += columnWidth + WordTableLayout.spacing
+    }
+    let stacked = lastTitleEnd + WordTableLayout.spacing > width - controlsIdeal.width
+    if stacked {
+      let controlsSize = controls.sizeThatFits(
+        ProposedViewSize(width: min(controlsIdeal.width, width), height: nil))
+      return Plan(
+        titleWidths: widths, titlesHeight: titlesHeight, controls: controlsSize, stacked: true,
+        size: CGSize(width: width, height: controlsSize.height + Self.lineGap + titlesHeight))
+    }
+    return Plan(
+      titleWidths: widths, titlesHeight: titlesHeight, controls: controlsIdeal, stacked: false,
+      size: CGSize(width: width, height: max(titlesHeight, controlsIdeal.height)))
+  }
+
+  func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+    plan(width: proposal.width, subviews: subviews)?.size ?? .zero
+  }
+
+  func placeSubviews(
+    in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()
+  ) {
+    guard let plan = plan(width: bounds.width, subviews: subviews) else { return }
+    let titles = subviews.dropLast(2)
+    let column = subviews[subviews.count - 2]
+    let controls = subviews[subviews.count - 1]
+    let titlesMidY =
+      plan.stacked ? bounds.maxY - plan.titlesHeight / 2 : bounds.midY
+    var x = bounds.minX
+    for (title, width) in zip(titles, plan.titleWidths) {
+      title.place(
+        at: CGPoint(x: x, y: titlesMidY), anchor: .leading,
+        proposal: ProposedViewSize(width: width, height: nil))
+      x += width + WordTableLayout.spacing
+    }
+    column.place(
+      at: CGPoint(x: bounds.maxX, y: titlesMidY), anchor: .trailing, proposal: .unspecified)
+    let controlsY = plan.stacked ? bounds.minY + plan.controls.height / 2 : bounds.midY
+    controls.place(
+      at: CGPoint(x: bounds.maxX, y: controlsY), anchor: .trailing,
+      proposal: ProposedViewSize(plan.controls))
   }
 }
 

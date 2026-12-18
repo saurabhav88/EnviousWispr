@@ -363,6 +363,19 @@ struct MeetingTurnsOffDictationRow: View {
   }
 }
 
+/// #5470: the one way calendar names are turned on, from the switch below and from the
+/// EnviousMeet Calendar permission row's Request Access. It asks macOS; the switch stays on only
+/// when macOS allows it. A cancelled or unanswered ask changes nothing.
+enum MeetingCalendarNames {
+  @MainActor
+  static func turnOn(settings: SettingsManager, permissions: PermissionsService) async {
+    let outcome = await permissions.requestCalendarAccess()
+    if case .value(let status) = outcome {
+      settings.meetingUseCalendarForNames = status == .granted
+    }
+  }
+}
+
 /// "Name meetings from my calendar" (#4017 R5): read when a meeting starts. Turning it on asks
 /// macOS for calendar access when it was never asked; a refusal leaves it off.
 struct MeetingCalendarNamesRow: View {
@@ -390,10 +403,7 @@ struct MeetingCalendarNamesRow: View {
             guard !asking else { return }
             asking = true
             Task {
-              let outcome = await permissions.requestCalendarAccess()
-              if case .value(let status) = outcome {
-                settings.meetingUseCalendarForNames = status == .granted
-              }
+              await MeetingCalendarNames.turnOn(settings: settings, permissions: permissions)
               asking = false
             }
           })

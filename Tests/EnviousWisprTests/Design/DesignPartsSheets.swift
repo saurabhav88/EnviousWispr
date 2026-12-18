@@ -28,7 +28,7 @@ import SwiftUI
 /// Every symbol used here exists unchanged at the PR 1 baseline revision (c80a4b958), so the same
 /// sheets render on both sides of the before/after comparison. Later additions name their own
 /// issue: `DictionaryHelpTour` and `HelpQuestionRow` (#5268), `OpenAIAuthModeRow` and
-/// `PolishWhyBlock` (#5394).
+/// `PolishWhyBlock` (#5394), `LibraryToolbar` and `LibraryToolbarButton` (#5472).
 enum DesignPartsSheets {
   /// DESIGN.md "Approved parts" names, mapped to where each appears in the sheets below.
   /// `DesignRenderHarness.partsSheetsCoverTheBook` compares this list with DESIGN.md.
@@ -59,6 +59,8 @@ enum DesignPartsSheets {
     "EnviousButtonFace": "controls",
     "EnviousCloseGlyph": "controls",
     ".settingsFieldChrome(focused:)": "controls",
+    "LibraryToolbar": "cards",
+    "LibraryToolbarButton": "cards",
     "OnboardingButtonStyle": "controls",
     "SettingsSummaryCard": "cards",
     "EngineCard": "cards",
@@ -377,6 +379,7 @@ enum DesignPartsSheets {
         PolishPartsSample()
         LearnedPillFaceSample()
         HelpPartsSample()
+        LibraryToolbarSample()
         SunlitPartsSample()
       }
     }
@@ -469,6 +472,30 @@ enum DesignPartsSheets {
         )
         .fixedSize()
         .allowsHitTesting(false)
+      }
+    }
+  }
+
+  /// `LibraryToolbar` with `LibraryToolbarButton`s: outlined, outlined self-disabled, filled (#5472).
+  private struct LibraryToolbarSample: View {
+    @FocusState private var searchFocused: Bool
+
+    var body: some View {
+      VStack(alignment: .leading, spacing: 6) {
+        DesignPartsSheets.label("LibraryToolbar, LibraryToolbarButton")
+        BrandedSection {
+          BrandedRow(showDivider: false) {
+            LibraryToolbar(placeholder: "Search words", searchFocused: $searchFocused) {
+              TextField("Search words", text: .constant("")).textFieldStyle(.plain)
+            } actions: {
+              LibraryToolbarButton(title: "Import", systemImage: "square.and.arrow.down") {}
+              LibraryToolbarButton(
+                title: "Export", systemImage: "square.and.arrow.up", isEnabled: false
+              ) {}
+              LibraryToolbarButton(title: "Add word", systemImage: "plus", isPrimary: true) {}
+            }
+          }
+        }
       }
     }
   }

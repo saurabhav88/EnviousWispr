@@ -16,7 +16,7 @@ struct PillSettingsView: View {
     SettingsContentView {
       // #3385: the tab's own name, in capitals, heads its one section, as on the
       // other Dictation tabs; no second "Recording Pill" string.
-      SettingsSectionHeading(map: .id(.sectionPill), casing: .localizedUppercase)
+      SettingsSectionHeading(map: .id(.sectionPill))
 
       BrandedSection {
         BrandedRow {

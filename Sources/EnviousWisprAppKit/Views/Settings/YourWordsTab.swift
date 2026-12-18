@@ -50,12 +50,9 @@ struct YourWordsTab: View {
     ) {
       yourWordsBanners
       // The three page actions are handed to the list card rather than drawn
-      // above it. They used to be their own right-aligned row, with the word
-      // count on a third row below that, so the pane opened as three stacked
-      // bands and the buttons belonged to nothing (founder, 2026-08-29: they
-      // "push the whole UI down, making it look disjointed and not unified").
-      // Count and actions are one bar now: what you have, and what you can do
-      // to it.
+      // above it (founder, 2026-08-29: a separate band of buttons pushed "the whole UI
+      // down, making it look disjointed and not unified"). Since #5472 they share the
+      // search row, as on Snippets.
       // Not wrapped in a stack: the section inside must be a direct child of
       // the pane's `LazyVStack` for its header to pin.
       CustomTermsSection(list: list, dictionaryEnabled: $settings.wordCorrectionEnabled) { actionButtons }
@@ -149,33 +146,19 @@ struct YourWordsTab: View {
     .padding(.bottom, hasBanner ? SettingsLayout.sectionSpacing : 0)
   }
 
-  /// The Your Words tab's three page-level actions, factored out so
-  /// `ViewThatFits` can try them in a row and fall back to a column without
-  /// duplicating each button's title, icon, and action closure.
+  /// The Your Words tab's three page-level actions, drawn by the list card's shared library
+  /// toolbar (#5472) in the Snippets order: Import, Export, then the filled Add word last.
   @ViewBuilder
   private var actionButtons: some View {
-    // Three page-level actions that were on the system default style, which
-    // on this dark surface renders as the same grey as a disabled control
-    // and gives no hover of its own. Add word is the primary, so it is the
-    // one that fills.
-    Button {
-      sheetRoute = .addTerm
-    } label: {
-      EnviousButtonLabel(SettingsItemCopy.Dictionary.addWord, systemImage: "plus")
-    }
-    .settingsButton(.filled, isEnabled: true)
-    .settingsMapRegistration(.yourWordsAdd)
     // The ONLY doorway into Custom Words import (epic #1619). Shipped to
     // release users from v2.4.1 by founder decision, 2026-07-24; every
     // import PR still carries "adds no second entry point" in its
     // definition of done, so this stays the single doorway.
-    Button {
+    LibraryToolbarButton(
+      title: SettingsItemCopy.Dictionary.importWords, systemImage: "square.and.arrow.down"
+    ) {
       sheetRoute = .importWords
-    } label: {
-      EnviousButtonLabel(
-        SettingsItemCopy.Dictionary.importWords, systemImage: "square.and.arrow.down")
     }
-    .settingsButton(isEnabled: true)
     .focused($importFocused)
     .accessibilityFocused($importVoiceOverFocused)
     .settingsMapRegistration(.yourWordsImport)
@@ -188,14 +171,17 @@ struct YourWordsTab: View {
     // #5007: prepared once per library revision by the projection, over the whole
     // library (never the searched, filtered or paged list), so no redraw re-filters it.
     let proposed = list.exportableWords
-    Button {
+    LibraryToolbarButton(
+      title: SettingsItemCopy.Dictionary.exportButton, systemImage: "square.and.arrow.up"
+    ) {
       exportWords(proposed: proposed)
-    } label: {
-      EnviousButtonLabel(
-        SettingsItemCopy.Dictionary.exportWords, systemImage: "square.and.arrow.up")
     }
-    .settingsButton(isEnabled: true)
     .settingsMapRegistration(.yourWordsExport)
+    // Add word is the page's primary action, so it is the one that fills.
+    LibraryToolbarButton(title: SettingsItemCopy.Dictionary.addWord, systemImage: "plus", isPrimary: true) {
+      sheetRoute = .addTerm
+    }
+    .settingsMapRegistration(.yourWordsAdd)
   }
 
   /// Export the user's own words (#1680).

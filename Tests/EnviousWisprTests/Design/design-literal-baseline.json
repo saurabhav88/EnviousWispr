@@ -94,7 +94,7 @@
       "fontSize" : 1
     },
     "Sources\/EnviousWisprAppKit\/Views\/Settings\/CustomTermsSection.swift" : {
-      "fontSize" : 3
+      "fontSize" : 1
     },
     "Sources\/EnviousWisprAppKit\/Views\/Settings\/CustomWordEditSheet.swift" : {
       "fontSize" : 2,
@@ -144,7 +144,7 @@
     },
     "Sources\/EnviousWisprAppKit\/Views\/Settings\/MeetingRainbowLogo.swift" : {
       "color" : 3,
-      "fontSize" : 1
+      "fontSize" : 2
     },
     "Sources\/EnviousWisprAppKit\/Views\/Settings\/MeetingSetupHowTo.swift" : {
       "color" : 4,
@@ -250,7 +250,7 @@
   },
   "total" : {
     "color" : 88,
-    "fontSize" : 203,
+    "fontSize" : 202,
     "radius" : 166
   }
 }

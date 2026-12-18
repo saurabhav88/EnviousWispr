@@ -190,6 +190,34 @@ struct SetupShortcutTests {
       let data = try #require(rep.representation(using: .png, properties: [:]))
       try data.write(to: folder.appending(path: "setup-shortcut-\(name).png"))
     }
+    // The key row's three faces side by side (at rest, under the pointer, chosen), so the
+    // hover can be judged without a live pointer.
+    for scheme in [ColorScheme.light, .dark] {
+      let size = CGSize(width: 220, height: 80)
+      let host = NSHostingView(
+        rootView: HStack(spacing: 16) {
+          SetupShortcutKey.control.face(selected: false)
+          SetupShortcutKey.control.face(selected: false, hovering: true)
+          SetupShortcutKey.rightOption.face(selected: true)
+        }
+        .frame(width: size.width, height: size.height)
+        .background(Color.obCardBg)
+        .environment(\.colorScheme, scheme)
+      )
+      host.frame = NSRect(origin: .zero, size: size)
+      host.appearance = NSAppearance(named: scheme == .dark ? .darkAqua : .aqua)
+      let window = NSWindow(
+        contentRect: host.frame, styleMask: [.borderless], backing: .buffered, defer: false)
+      window.appearance = host.appearance
+      window.contentView = host
+      host.layoutSubtreeIfNeeded()
+      window.displayIfNeeded()
+      let rep = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+      host.cacheDisplay(in: host.bounds, to: rep)
+      let data = try #require(rep.representation(using: .png, properties: [:]))
+      let name = scheme == .dark ? "dark" : "light"
+      try data.write(to: folder.appending(path: "setup-shortcut-key-faces-\(name).png"))
+    }
   }
 
   private func modifier(_ code: UInt16, _ flags: NSEvent.ModifierFlags, _ time: TimeInterval)

@@ -244,12 +244,14 @@ enum FilmScript {
     static let nextTime = FilmTrack(.soft, (0, 0), (3.6, 0), (4.0, 1))  // fLrnNext
   }
 
-  /// MORE: feature tiles rise one after another, then the wall drifts up.
+  /// MORE: feature tiles rise one after another, then the wall drifts up. The drift waits for
+  /// the last tile to land (0.15 + 11 x 0.11 + 0.45 = 1.81 s), so no row moves under the top
+  /// fade while tiles are still rising in.
   enum More {
     static func tile(_ i: Int) -> FilmTrack {
       .entrance(at: 0.15 + Double(i) * 0.11, lasting: 0.45)
     }
-    static let drift = FilmTrack(.linear, (0, 0), (4.5, 1))
+    static let drift = FilmTrack(.linear, (0, 0), (1.85, 0), (4.5, 1))
   }
 
   /// YOURS (founder 2026-11-13): the menu bar picture, then its pointer and line, then the
