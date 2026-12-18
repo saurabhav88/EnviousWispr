@@ -76,4 +76,36 @@ struct SetupLanguageTests {
     let catalog = Set(LanguageCatalog.all.map(\.code))
     #expect(Set(SetupLanguage.aliases.keys).isSubset(of: catalog))
   }
+
+  // MARK: - #5456 lips
+
+  /// The greeting code the field's text matches, as the screen reads it.
+  private func greetingCode(_ input: String) -> String? {
+    SetupLanguage.match(input)?.greetingCode
+  }
+
+  @Test("the prefilled language stays calm; only a change to another language greets, once")
+  func lipsGreetOnlyAChange() throws {
+    // Entering on an English Mac: the prefill is the baseline, so matching it stays calm.
+    var lips = SetupLanguageLips()
+    lips.start(baseline: greetingCode("English"))
+    lips.matched(try #require(greetingCode("English")), beats: 2)
+    #expect(lips.state == .calm, "the prefill greeted on entry")
+
+    // Back to a saved language: the same, calm.
+    var back = SetupLanguageLips()
+    back.start(baseline: greetingCode("Deutsch"))
+    back.matched(try #require(greetingCode("Deutsch")), beats: 3)
+    #expect(back.state == .calm, "the saved language greeted on return")
+
+    // Typing a different language greets once.
+    lips.matched(try #require(greetingCode("Français")), beats: 3)
+    #expect(lips.state == .greeting(beats: 3, take: 1))
+    // Matching the same language again (an edit that drops and regains the match) stays put.
+    lips.matched(try #require(greetingCode("francais")), beats: 3)
+    #expect(lips.state == .greeting(beats: 3, take: 1), "the same language greeted twice")
+    // Another change greets again, with a new take.
+    lips.matched(try #require(greetingCode("English")), beats: 2)
+    #expect(lips.state == .greeting(beats: 2, take: 2))
+  }
 }

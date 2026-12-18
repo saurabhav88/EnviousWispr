@@ -261,8 +261,14 @@ final class RainbowLipsLayerView: NSView {
       prepareGlow()
     case .softRail(reduceMotion: false):
       startSoftRail()
-    case .oneShot(let routine, _, reduceMotion: false):
-      startOneShot(routine, from: onScreen)
+    case .oneShot(let routine, let take, reduceMotion: false):
+      // #5456: only the motion setting changed. The take was already played (or skipped
+      // under Reduce Motion), so it stays consumed: rest on the soft rail.
+      if case .oneShot(routine, take, reduceMotion: true) = oldMode {
+        startSoftRail()
+      } else {
+        startOneShot(routine, from: onScreen)
+      }
     }
   }
 

@@ -14,9 +14,8 @@ struct SetupLanguageScreen: View {
   @State private var guessed = false
   @State private var started = false
   @State private var greeting: SetupLanguage.Greeting?
-  /// #5456: each greeting the bubble shows plays the lips' greeting once; they then settle
-  /// back into the calm wave by themselves, so the bubble clearing changes nothing here.
-  @State private var lips: SetupLipsState = .calm
+  /// #5456: the lips greet only a language the person changes to (see `SetupLanguageLips`).
+  @State private var lips = SetupLanguageLips()
   @FocusState private var fieldFocused: Bool
 
   @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
@@ -28,7 +27,7 @@ struct SetupLanguageScreen: View {
   var body: some View {
     VStack(spacing: 0) {
       ZStack(alignment: .topLeading) {
-        SetupLipsView(state: lips)
+        SetupLipsView(state: lips.state)
         if let greeting {
           SetupGreetingBubble(text: greeting.text, reduceMotion: reduceMotion)
             .offset(x: SetupMetrics.screenLips + DesignSpacing.xxs, y: SetupMetrics.bubbleTop)
@@ -96,6 +95,7 @@ struct SetupLanguageScreen: View {
       committed: model.state.choices.languageMode, macCode: SetupAdvice.macLanguageCode)
     text = initial.text
     guessed = initial.guessed
+    lips.start(baseline: SetupLanguage.match(initial.text)?.greetingCode)
     fieldFocused = true
     model.screenMounted(.language, epoch: epoch)
   }
@@ -122,10 +122,29 @@ struct SetupLanguageScreen: View {
     guard !Task.isCancelled else { return }
     // Mockup: the bubble pops in (obPop 0.35 s from 60% and clear).
     withAnimation(reduceMotion ? nil : SetupMotion.rise(0.35)) { greeting = next }
-    lips = .greeting(beats: next.beats, take: lips.take + 1)
+    lips.matched(code, beats: next.beats)
     try? await Task.sleep(for: .seconds(next.seconds))
     guard !Task.isCancelled else { return }
     greeting = nil
+  }
+}
+
+/// #5456: the Language page's lips. The prefilled language (the Mac's, or the saved one on a
+/// return) is the baseline and stays calm. A match to a different language says its greeting
+/// once, then the lips settle back into the calm wave by themselves; matching the language
+/// last spoken for again stays calm. The greeting bubble keeps its own timing.
+struct SetupLanguageLips: Equatable {
+  private(set) var state: SetupLipsState = .calm
+  private var spokenFor: String?
+
+  /// The page opened with `baseline` already matched (nil: nothing prefilled).
+  mutating func start(baseline: String?) { spokenFor = baseline }
+
+  /// The field now matches the language with greeting code `code`.
+  mutating func matched(_ code: String, beats: Int) {
+    guard code != spokenFor else { return }
+    spokenFor = code
+    state = .greeting(beats: beats, take: state.take + 1)
   }
 }
 

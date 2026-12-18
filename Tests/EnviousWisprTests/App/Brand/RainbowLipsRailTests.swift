@@ -320,6 +320,23 @@ struct RainbowLipsRailTests {
     #expect(view.upperBars[0].animation(forKey: RainbowLipsLayerView.softKey) != nil)
   }
 
+  @Test("Reduce Motion on then off keeps a played take consumed: only the soft rail returns")
+  func reduceMotionToggleDoesNotReplay() {
+    for routine in [Self.ripple, RainbowLipsRoutine([(.bigGrin, 1.2)])] {
+      let view = RainbowLipsLayerView(size: 64)
+      view.apply(motion: .oneShot(routine, take: 1), reduceMotion: false)
+      view.apply(motion: .oneShot(routine, take: 1), reduceMotion: true)
+      view.apply(motion: .oneShot(routine, take: 1), reduceMotion: false)
+      #expect(view.oneShotArmCount == 1, "the same take played again")
+      for bar in view.upperBars + view.lowerBars {
+        #expect(Self.keys(bar) == [RainbowLipsLayerView.softKey], "\(Self.keys(bar))")
+      }
+      // A new pick still plays.
+      view.apply(motion: .oneShot(routine, take: 2), reduceMotion: false)
+      #expect(view.oneShotArmCount == 2)
+    }
+  }
+
   @Test("the greeting and the big grin play once: no move repeats, only the soft rail")
   func oneShotsInstallNoLoop() throws {
     let states: [SetupLipsState] = [
