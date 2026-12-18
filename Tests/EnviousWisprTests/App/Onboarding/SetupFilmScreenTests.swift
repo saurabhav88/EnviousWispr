@@ -106,6 +106,10 @@ struct SetupFilmScreenTests {
       ("4-copied-paste", FilmScript.start(of: 3) + 4.4),
       ("5-learn-fix", FilmScript.start(of: 4) + 3.0),
     ]
+    // The feature wall while tiles still rise, as the drift starts, and mid-drift: its top row
+    // must stay whole (Skydive saw it cut while tiles slid in, 2026-12-18).
+    let more = try #require(FilmScript.scenes.firstIndex { $0.scene == .more })
+    moments += [1.0, 1.9, 3.2].map { ("more-at-\($0)", FilmScript.start(of: more) + $0) }
     for (name, time) in moments {
       for dark in [false, true] {
         let png = try Self.png(Self.host(Self.film(frozenAt: time), dark: dark))

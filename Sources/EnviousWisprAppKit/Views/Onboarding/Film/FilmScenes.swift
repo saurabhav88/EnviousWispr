@@ -874,22 +874,37 @@ struct FilmMoreScene: View {
     ),
   ]
 
+  static let driftDistance: CGFloat = 24
+  /// Space above the top row once the drift has ended; it starts `driftDistance` lower.
+  static let topInset: CGFloat = 6
+
   var body: some View {
-    let drift = frame.still ? 0 : frame.value(FilmScript.More.drift)
-    Grid(horizontalSpacing: DesignSpacing.lg, verticalSpacing: DesignSpacing.lg) {
-      ForEach(0..<(Self.features.count / 2), id: \.self) { row in
-        GridRow {
-          ForEach(0..<2, id: \.self) { column in
-            tile(row * 2 + column)
+    // Reduce Motion draws the final position, like every other scene's still frame, so the
+    // last row is on stage there too.
+    let drift = frame.value(FilmScript.More.drift)
+    // The wall is a little taller than the stage. An overlay pinned to the top keeps the top
+    // row at `topInset + driftDistance` (a plain frame centres a taller child, which pushed the
+    // top row up under the edge). Only the bottom fades, so the top row stays whole for the
+    // whole scene. Rows are packed (8 pt gaps and padding) so that after the drift the last
+    // row is readable just above the faded bottom edge, which still reads as "there is more".
+    Color.clear
+      .overlay(alignment: .top) {
+        Grid(horizontalSpacing: DesignSpacing.lg, verticalSpacing: DesignSpacing.md) {
+          ForEach(0..<(Self.features.count / 2), id: \.self) { row in
+            GridRow {
+              ForEach(0..<2, id: \.self) { column in
+                tile(row * 2 + column)
+              }
+            }
           }
         }
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(.top, Self.topInset + Self.driftDistance)
+        .padding(.horizontal, 22)
+        .offset(y: -Self.driftDistance * drift)
       }
-    }
-    .padding(.vertical, 26)
-    .padding(.horizontal, 22)
-    .offset(y: -36 * drift)
-    .frame(maxHeight: .infinity, alignment: .top)
-    .mask(FilmEdgeFade(top: 0.1, bottom: 0.9))
+      .clipped()
+      .mask(FilmEdgeFade(top: 0, bottom: 0.95))
   }
 
   private func tile(_ i: Int) -> some View {
@@ -910,9 +925,9 @@ struct FilmMoreScene: View {
           .fixedSize(horizontal: false, vertical: true)
         Spacer(minLength: 0)
       }
-      .padding(.vertical, DesignSpacing.lg)
+      .padding(.vertical, DesignSpacing.md)
       .padding(.horizontal, DesignSpacing.xl)
-      .frame(minHeight: 50)
+      .frame(minHeight: 46)
       .background(
         RoundedRectangle(cornerRadius: DesignRadius.xl, style: .continuous).fill(Color.obCardBg)
       )
