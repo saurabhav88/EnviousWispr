@@ -85,7 +85,8 @@ struct SetupCloudPanel: View {
           .frame(maxWidth: .infinity)
           .padding(.vertical, DesignSpacing.lg)
           .background(
-            selected ? Color.firstRunAccentSoft : Color.obSurface,
+            selected
+              ? AnyShapeStyle(Color.firstRunAccentSoft) : AnyShapeStyle(.sunlitCard(.obSurface)),
             in: RoundedRectangle(cornerRadius: DesignRadius.xl)
           )
           .contentShape(Rectangle())

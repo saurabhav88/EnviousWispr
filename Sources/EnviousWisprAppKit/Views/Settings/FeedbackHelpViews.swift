@@ -138,7 +138,7 @@ private struct FeedbackSkeletonCard: View {
       .padding(.horizontal, 16)
       .padding(.vertical, 14)
       .frame(maxWidth: .infinity, alignment: .leading)
-      .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.stSectionBg))
+      .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(.sunlitCard(.stSectionBg)))
     }
     .accessibilityHidden(true)
   }
@@ -265,7 +265,7 @@ struct FeedbackHelpResultsView: View {
           .font(.system(size: 11, weight: .bold))
           .foregroundStyle(.stTextSecondary)
           .frame(width: 26, height: 26)
-          .background(Circle().fill(Color.stSectionBg))
+          .background(Circle().fill(.sunlitCard(.stSectionBg)))
           .contentShape(Circle())
       }
       .buttonStyle(.plain)
@@ -371,7 +371,7 @@ struct FeedbackHelpResultsView: View {
       .frame(maxWidth: .infinity)
       .padding(.horizontal, 14)
       .padding(.vertical, 10)
-      .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(Color.stSectionBg))
+      .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(.sunlitCard(.stSectionBg)))
       .overlay(
         RoundedRectangle(cornerRadius: 11, style: .continuous)
           .strokeBorder(Color.stInputBorder, lineWidth: 1)
@@ -475,7 +475,7 @@ struct FeedbackHelpCard: View {
     .padding(.horizontal, 16)
     .padding(.vertical, 14)
     .frame(maxWidth: .infinity, alignment: .leading)
-    .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.stSectionBg))
+    .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(.sunlitCard(.stSectionBg)))
     .overlay(
       RoundedRectangle(cornerRadius: 14, style: .continuous)
         .strokeBorder(

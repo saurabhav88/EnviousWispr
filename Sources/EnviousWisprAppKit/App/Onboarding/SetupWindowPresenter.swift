@@ -18,6 +18,8 @@ import SwiftUI
 @MainActor
 final class SetupWindowPresenter: NSObject, NSWindowDelegate {
   private var window: NSWindow?
+  /// #5452: keeps the titlebar see-through in Sunlit light mode.
+  private var sunlitTitlebar: SunlitTitlebar?
   private var model: SetupScreenModel?
   var onClose: (() -> Void)?
   /// #4845: every on-screen transition, so a Skip ahead card that comes into view is counted
@@ -75,11 +77,17 @@ final class SetupWindowPresenter: NSObject, NSWindowDelegate {
     window.isReleasedWhenClosed = false
     window.contentViewController = NSHostingController(rootView: SetupWindowRoot(model: model))
     window.delegate = self
+    // #5452: the Sunlit picture runs up under the titlebar; the size below adds the titlebar back.
+    let titlebar = SunlitTitlebar(window: window)
+    sunlitTitlebar = titlebar
     // Assigning the hosting controller shrinks the window to the hosting view's not-yet-laid-out
     // size (zero), and `center()` reads the frame as it is: a zero-size window centers on the
     // screen's midpoint, then grows right and up to 460 by 734 (seen on a fresh launch, its left
     // edge at the screen's middle). Set the real size first, as QuickAddPanelHost does.
-    window.setContentSize(NSSize(width: SetupLayout.windowWidth, height: SetupLayout.contentHeight))
+    window.setContentSize(
+      NSSize(
+        width: SetupLayout.windowWidth,
+        height: SetupLayout.contentHeight + titlebar.titlebarHeight))
     window.center()
     self.model = model
     self.window = window

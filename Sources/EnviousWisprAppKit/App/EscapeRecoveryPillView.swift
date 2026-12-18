@@ -191,7 +191,7 @@ struct EscapeRecoveryPillFace: View {
     // which reads as cramped at the top.
     .padding(.horizontal, EscapeRecoveryPillMetrics.sidePadding)
     .padding(.vertical, EscapeRecoveryPillMetrics.verticalPadding)
-    .background(Capsule().fill(palette.fill))
+    .background(Capsule().fill(palette.surfaceStyle))
     // Both overlays sit IN FRONT of the button and are pure decoration, so both
     // opt out of hit testing. A stroked shape is hit-testable by default and its
     // stroke region overlaps the pill's rim, which is exactly where a click
@@ -281,6 +281,9 @@ enum PillMetrics {
 /// `lightGround` and these fills are pinned to each other by a test.
 struct PillPalette {
   var fill: Color
+  /// #5452 Sunlit: the top-right end of a gentle sunrise gradient from `fill`; nil draws `fill`
+  /// alone. Opaque, like `fill`, and measured against the countdown colors the same way.
+  var fillSun: Color? = nil
   var rim: Color
   var text: Color
   var actionFill: Color
@@ -296,6 +299,13 @@ struct PillPalette {
   var accentWash: Color
   /// The hover fill of a quiet round button such as ×.
   var quietHover: Color
+
+  /// The pill's ground: `fill`, or the sunrise gradient to `fillSun` (light comes from the top right).
+  var surfaceStyle: AnyShapeStyle {
+    guard let fillSun else { return AnyShapeStyle(fill) }
+    return AnyShapeStyle(
+      LinearGradient(colors: [fill, fillSun], startPoint: .bottomLeading, endPoint: .topTrailing))
+  }
 
   static func forScheme(_ scheme: ColorScheme) -> PillPalette {
     scheme == .dark ? .dark : .light
@@ -317,7 +327,8 @@ struct PillPalette {
   )
 
   static let light = PillPalette(
-    fill: Color(red: 0.98, green: 0.98, blue: 0.99),
+    fill: .pillSunlitShade,
+    fillSun: .pillSunlitSun,
     rim: .black.opacity(0.10),
     text: Color(red: 0.10, green: 0.10, blue: 0.13),
     actionFill: .black.opacity(0.075),
@@ -343,7 +354,9 @@ enum PillSpectrum {
   /// floor below is a claim about the PAIR, and a fill that moves without its
   /// spectrum moving is exactly the change that would break it silently.
   static let darkGround = (red: 0.078, green: 0.078, blue: 0.11)
-  static let lightGround = (red: 0.98, green: 0.98, blue: 0.99)
+  static let lightGround = (red: 0.973, green: 0.961, blue: 0.996)
+  /// The light pill's other gradient end (#5452 Sunlit); the countdown is drawn on both.
+  static let lightGroundSun = (red: 0.996, green: 0.957, blue: 0.937)
 
   /// The shipped brand line, which lives on dark pills and is bright by design.
   static let dark: [Color] = [

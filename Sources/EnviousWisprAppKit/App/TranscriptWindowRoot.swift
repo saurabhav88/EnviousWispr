@@ -38,7 +38,8 @@ struct TranscriptWindowRoot: View {
       }
     )
     .frame(minWidth: 520, minHeight: 420)
-    .background(Color.stPageBg)
+    .sunlitBackground(.page, base: .stPageBg)
+    .sunlitSurfaceRoot()
     // The brand tint the main window sets (`SettingsView`), so controls here are not system blue.
     .tint(.stAccentSolid)
     // The transcript's own window is History too: rounded-rectangle buttons (founder #4611).

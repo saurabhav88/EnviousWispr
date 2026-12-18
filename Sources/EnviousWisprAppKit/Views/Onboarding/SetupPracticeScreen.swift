@@ -365,7 +365,7 @@ struct SetupPracticeScreen: View {
       .scrollContentBackground(.hidden)
       .padding(DesignSpacing.md)
       .frame(height: 116)
-      .background(Color.obSurface, in: shape)
+      .background(.sunlitCard(.obSurface), in: shape)
       .overlay(alignment: .topLeading) {
         if text.isEmpty {
           Text("Your words land here")

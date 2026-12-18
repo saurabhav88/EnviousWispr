@@ -91,7 +91,7 @@ struct HistorySelectionToolbar: View {
     }
     .onChange(of: result?.key) { _, _ in allMatchingIDs = nil }
     .padding(12)
-    .background(Color.stSectionBg, in: RoundedRectangle(cornerRadius: DesignRadius.xl))
+    .background(.sunlitCard(.stSectionBg), in: RoundedRectangle(cornerRadius: DesignRadius.xl))
     .alert(
       pendingKind.map { HistorySelectionCopy.confirmTitle(tab: tab, kind: $0, count: count) } ?? "",
       isPresented: Binding(

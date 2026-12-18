@@ -324,7 +324,7 @@ struct MeetingSummaryEngineCard: View {
       .frame(maxWidth: .infinity, minHeight: 104, alignment: .topLeading)
       .background(
         RoundedRectangle(cornerRadius: 10)
-          .fill(isSelected ? Color.stAccentLight : Color.stSectionBg)
+          .fill(isSelected ? AnyShapeStyle(Color.stAccentLight) : AnyShapeStyle(.sunlitCard(.stSectionBg)))
       )
       .overlay(
         RoundedRectangle(cornerRadius: 10)

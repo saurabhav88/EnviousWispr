@@ -266,7 +266,7 @@ struct SetupSpeechScreen: View {
     .padding(.vertical, DesignSpacing.xl)
     .padding(.horizontal, DesignSpacing.md)
     .background(
-      RoundedRectangle(cornerRadius: DesignRadius.xl, style: .continuous).fill(Color.obCardBg)
+      RoundedRectangle(cornerRadius: DesignRadius.xl, style: .continuous).fill(.sunlitCard(.obCardBg))
     )
     .accessibilityElement(children: .combine)
   }

@@ -206,7 +206,7 @@ struct MeetingSummaryView: View {
         .scrollContentBackground(.hidden)
         .padding(8)
         .frame(minHeight: 240)
-        .background(Color.stSectionBg, in: RoundedRectangle(cornerRadius: 10))
+        .background(.sunlitCard(.stSectionBg), in: RoundedRectangle(cornerRadius: 10))
         .disabled(!documents.canEdit(meetingID))
         .accessibilityLabel(Text("Summary", comment: "History, a meeting: the summary box."))
         .accessibilityIdentifier("history.meeting.summary")

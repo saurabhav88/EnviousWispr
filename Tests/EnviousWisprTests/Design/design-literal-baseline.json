@@ -12,10 +12,10 @@
     "Sources\/EnviousWisprAppKit\/App\/CallPromptView.swift" : {
       "color" : 2,
       "fontSize" : 4,
-      "radius" : 5
+      "radius" : 4
     },
     "Sources\/EnviousWisprAppKit\/App\/EscapeRecoveryPillView.swift" : {
-      "color" : 24
+      "color" : 23
     },
     "Sources\/EnviousWisprAppKit\/App\/Overlay\/Views\/AccessibilityToastView.swift" : {
       "fontSize" : 3

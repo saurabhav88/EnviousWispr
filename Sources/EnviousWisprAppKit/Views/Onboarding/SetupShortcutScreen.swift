@@ -145,7 +145,7 @@ struct SetupShortcutScreen: View {
     .padding(ShortcutLayout.cardInset)
     .frame(maxWidth: ShortcutLayout.cardWidth)
     .background(
-      RoundedRectangle(cornerRadius: DesignRadius.xxl, style: .continuous).fill(Color.obCardBg)
+      RoundedRectangle(cornerRadius: DesignRadius.xxl, style: .continuous).fill(.sunlitCard(.obCardBg))
     )
     .overlay {
       RoundedRectangle(cornerRadius: DesignRadius.xxl, style: .continuous)

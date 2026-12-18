@@ -204,7 +204,7 @@ struct HistoryTranscriptView: View {
         Color.clear
       }
     }
-    .background(Color.stPageBg)
+    .sunlitBackground(.page, base: .stPageBg)
     .task(id: CatalogDetailKey(id: rowID, revision: transcripts.catalogSession?.revision)) {
       _ = await transcripts.loadCatalogDetail(rowID)
       guard !Task.isCancelled else { return }
@@ -722,7 +722,7 @@ struct HistoryTranscriptView: View {
         }
       }
       .background(
-        Color.stSectionBg, in: RoundedRectangle(cornerRadius: SettingsLayout.sectionRadius))
+        .sunlitCard(.stSectionBg), in: RoundedRectangle(cornerRadius: SettingsLayout.sectionRadius))
       .clipShape(RoundedRectangle(cornerRadius: SettingsLayout.sectionRadius))
       .overlay(alignment: .bottom) {
         if canFollow(row), follow == .suspended, activePlayer?.state == .playing {

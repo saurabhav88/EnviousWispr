@@ -193,6 +193,7 @@ private struct TurnRowView: View {
   let renameSuggestions: SpeakerRenameSuggestions
   let timeFont: Font
   @Environment(\.historyHighlightQuery) private var searchQuery
+  @Environment(\.colorScheme) private var colorScheme
   @State private var isRenaming = false
   @State private var draftName = ""
   @State private var renameFailure: RenameFailure?
@@ -300,7 +301,9 @@ private struct TurnRowView: View {
       } label: {
         Text(displayName)
           .font(.stRowLabel)
-          .foregroundStyle(accent ?? Color.stTextPrimary)
+          // #5452: no light speaker color reaches 4.5:1 on Sunlit cards, so in light the name
+          // is dark text and the bar beside the words keeps the speaker's color.
+          .foregroundStyle(colorScheme == .dark ? (accent ?? Color.stTextPrimary) : Color.stTextPrimary)
       }
       .buttonStyle(.plain)
       .accessibilityLabel("Rename speaker")

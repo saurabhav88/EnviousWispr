@@ -561,7 +561,7 @@ struct RecordingPillPreviewTile: View {
       // Before `.buttonStyle(.plain)`: the reserved tick slot is otherwise dead
       // space rather than part of the hit target.
       .contentShape(Rectangle())
-      .background(Color.stSectionBg)
+      .background(.sunlitCard(.stSectionBg))
       .clipShape(RoundedRectangle(cornerRadius: SettingsLayout.sectionRadius))
       // **An unselected card needs a border you can actually see** (founder,
       // 2026-08-26). At `stDivider` and one point it disappeared against the card's

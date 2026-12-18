@@ -162,7 +162,7 @@ struct DictionaryPageView: View {
     .padding(.horizontal, SettingsLayout.contentH)
     .padding(.bottom, SettingsLayout.contentBottom)
     .frame(maxWidth: .infinity, maxHeight: .infinity)
-    .background(Color.stPageBg)
+    .sunlitBackground(.page, base: .stPageBg)
     .tint(.stAccent)
     // 14pt floor for the whole page, matching `SettingsContentView` (founder
     // directive 2026-07-03) — this page opts out of that container's ONE

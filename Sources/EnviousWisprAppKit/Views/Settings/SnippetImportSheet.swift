@@ -47,6 +47,7 @@ struct SnippetImportSheet: View {
     // dialog below on every macOS version (as `CustomWordsImportSheet` records, #1700).
     if #available(macOS 15.0, *) {
       sheetContent
+        .sunlitSheet()
         .dismissalConfirmationDialog(
           "You've entered snippets. This will discard them.",
           shouldPresent: model.hasDiscardableDraft
@@ -55,7 +56,7 @@ struct SnippetImportSheet: View {
           Button("Keep editing", role: .cancel) { model.keepEditingDiscardableDraft() }
         }
     } else {
-      sheetContent
+      sheetContent.sunlitSheet()
     }
   }
 
@@ -426,7 +427,7 @@ private struct SnippetImportPasteScreen: View {
         .scrollContentBackground(.hidden)
         .padding(8)
         .frame(height: 180)
-        .background(Color.stSectionBg, in: RoundedRectangle(cornerRadius: 10))
+        .background(.sunlitCard(.stSectionBg), in: RoundedRectangle(cornerRadius: 10))
         .overlay(
           RoundedRectangle(cornerRadius: 10).strokeBorder(Color.stDivider, lineWidth: 1)
         )
@@ -714,7 +715,7 @@ private struct SnippetImportReviewRowView: View {
     .padding(.horizontal, 14)
     .padding(.vertical, 10)
     .frame(maxWidth: .infinity, alignment: .leading)
-    .background(Color.stSectionBg, in: RoundedRectangle(cornerRadius: 10))
+    .background(.sunlitCard(.stSectionBg), in: RoundedRectangle(cornerRadius: 10))
     .overlay(
       RoundedRectangle(cornerRadius: 10).strokeBorder(Color.stDivider, lineWidth: 1)
     )

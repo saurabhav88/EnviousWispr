@@ -233,7 +233,7 @@ struct SetupGateScreen: View {
     .padding(DesignSpacing.xxl)
     .frame(maxWidth: .infinity)
     .background(
-      RoundedRectangle(cornerRadius: DesignRadius.xxl, style: .continuous).fill(Color.obSurface)
+      RoundedRectangle(cornerRadius: DesignRadius.xxl, style: .continuous).fill(.sunlitCard(.obSurface))
     )
     .accessibilityElement(children: .contain)
   }
@@ -278,7 +278,7 @@ struct SetupGateScreen: View {
     .padding(.vertical, DesignSpacing.xl)
     .padding(.horizontal, DesignSpacing.xxl)
     .background(
-      RoundedRectangle(cornerRadius: DesignRadius.xl, style: .continuous).fill(Color.obSurface)
+      RoundedRectangle(cornerRadius: DesignRadius.xl, style: .continuous).fill(.sunlitCard(.obSurface))
     )
     .accessibilityElement(children: .combine)
   }

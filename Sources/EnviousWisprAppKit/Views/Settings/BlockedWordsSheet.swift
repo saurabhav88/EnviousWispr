@@ -184,7 +184,8 @@ struct BlockedWordsSheet: View {
       if confirmingForget { confirm } else { footer }
     }
     .frame(minWidth: 460, minHeight: 420)
-    .background(Color.stPageBg)
+    .sunlitBackground(.page, base: .stPageBg)
+    .sunlitSurfaceRoot()
     .onAppear {
       model.store = customWords
       customWords.requestLearnMemoryRefresh()

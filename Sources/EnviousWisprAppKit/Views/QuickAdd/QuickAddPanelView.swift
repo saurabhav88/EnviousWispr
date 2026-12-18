@@ -527,6 +527,8 @@ struct QuickAddPanelView: View {
       legend
     }
     .frame(width: 360)
+    // #5452: the Sunlit page picture in light; dark keeps the panel's system background.
+    .sunlitSheet()
     // NO `.onExitCommand`. It sat here and never fired: the search field takes focus on open and its
     // field editor claims `cancelOperation(_:)` first. Escape is handled on the panel itself, where
     // nothing can intercept it — and leaving it here as well would give one keypress two dismissal
@@ -690,7 +692,7 @@ struct QuickAddPanelView: View {
     }
     .padding(.horizontal, 12)
     .frame(height: 38)
-    .background(RoundedRectangle(cornerRadius: 8).fill(Color.stSectionBg))
+    .background(RoundedRectangle(cornerRadius: 8).fill(.sunlitCard(.stSectionBg)))
     .overlay(
       RoundedRectangle(cornerRadius: 8)
         .strokeBorder(composeFocused ? Color.stAccentSolid : Color.stDivider, lineWidth: 1)
@@ -798,7 +800,7 @@ struct QuickAddPanelView: View {
     .padding(.horizontal, 12)
     .frame(height: 38)
     .background(
-      RoundedRectangle(cornerRadius: 8).fill(Color.stSectionBg)
+      RoundedRectangle(cornerRadius: 8).fill(.sunlitCard(.stSectionBg))
     )
     .overlay(
       RoundedRectangle(cornerRadius: 8)
@@ -934,7 +936,7 @@ struct QuickAddPanelView: View {
     }
     .padding(.horizontal, 16)
     .padding(.vertical, 9)
-    .background(Color.stSectionBg)
+    .background(.sunlitCard(.stSectionBg))
   }
 
   /// What Escape says, and what it does. Derived together so they cannot disagree.

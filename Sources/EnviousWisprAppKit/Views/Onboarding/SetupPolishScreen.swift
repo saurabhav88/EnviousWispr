@@ -34,7 +34,7 @@ struct SetupPolishIntroScreen: View {
           .padding(.horizontal, DesignSpacing.xxl)
           .background(
             RoundedRectangle(cornerRadius: DesignRadius.xl, style: .continuous)
-              .fill(Color.obSurface)
+              .fill(.sunlitCard(.obSurface))
           )
           .accessibilityElement(children: .combine)
           .modifier(SetupRise(delay: 0.08 + Double(index) * 0.09, reduceMotion: reduceMotion))

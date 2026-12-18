@@ -45,7 +45,7 @@ struct MeetingNotesBlockEditor: View {
       )
       .frame(minHeight: 240)
       .background(
-        Color.stSectionBg, in: RoundedRectangle(cornerRadius: DesignRadius.lg)
+        .sunlitCard(.stSectionBg), in: RoundedRectangle(cornerRadius: DesignRadius.lg)
       )
       .overlay(alignment: .topLeading) {
         if snapshot.canEdit, snapshot.document.markdown.isEmpty {

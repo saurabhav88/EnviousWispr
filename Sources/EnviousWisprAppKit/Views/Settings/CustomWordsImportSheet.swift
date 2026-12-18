@@ -54,6 +54,7 @@ struct CustomWordsImportSheet: View {
     // dialog below on every macOS version.
     if #available(macOS 15.0, *) {
       sheetContent
+        .sunlitSheet()
         .dismissalConfirmationDialog(
           "You've entered words. This will discard them.",
           shouldPresent: model.hasDiscardableDraft
@@ -64,7 +65,7 @@ struct CustomWordsImportSheet: View {
           }
         }
     } else {
-      sheetContent
+      sheetContent.sunlitSheet()
     }
   }
 
@@ -443,7 +444,7 @@ private struct ImportReviewRowView: View {
     .padding(.horizontal, 14)
     .padding(.vertical, 10)
     .frame(maxWidth: .infinity, alignment: .leading)
-    .background(Color.stSectionBg, in: RoundedRectangle(cornerRadius: 10))
+    .background(.sunlitCard(.stSectionBg), in: RoundedRectangle(cornerRadius: 10))
     .overlay(
       RoundedRectangle(cornerRadius: 10).strokeBorder(Color.stDivider, lineWidth: 1)
     )
@@ -483,7 +484,7 @@ private struct ImportPasteScreen: View {
         .scrollContentBackground(.hidden)
         .padding(8)
         .frame(height: 200)
-        .background(Color.stSectionBg, in: RoundedRectangle(cornerRadius: 10))
+        .background(.sunlitCard(.stSectionBg), in: RoundedRectangle(cornerRadius: 10))
         .overlay(
           RoundedRectangle(cornerRadius: 10).strokeBorder(Color.stDivider, lineWidth: 1)
         )

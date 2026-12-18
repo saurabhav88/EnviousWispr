@@ -591,6 +591,7 @@ struct SettingsInfoButton<Content: View>: View {
           helpTrace.escapeObserved()
           showPopover = false
         }
+        .sunlitPopoverBackground()
     }
     // The single restoration path: every dismissal (Escape above, a click
     // outside, AppKit closing it) arrives here as the binding turning false.
@@ -788,7 +789,7 @@ struct SettingsTabStrip<Tab: Hashable>: View {
     // SettingsTabWrappingLayout already reports its natural height and the overlay does not
     // size the host. Two guards protect one outcome; no path exists where this is the only one.
     .fixedSize(horizontal: false, vertical: true)
-    .background(Color.stSectionBg)
+    .background(.sunlitCard(.stSectionBg))
     .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
     .overlay {
       RoundedRectangle(cornerRadius: 12, style: .continuous)
@@ -1054,7 +1055,7 @@ struct SettingsSummaryCard<Summary: View, Status: View, Choices: View>: View {
     // the choices, as the AI Polish model card does. Controls inside the card (a re-check, a
     // download's Cancel) keep their own clicks: a child button wins over this tap. Expanded,
     // it is a plain section again and only its own buttons respond.
-    .background(isExpanded ? Color.stSectionBg : Color.stInputBg)
+    .background(isExpanded ? AnyShapeStyle(.sunlitCard(.stSectionBg)) : AnyShapeStyle(Color.stInputBg))
     .clipShape(RoundedRectangle(cornerRadius: SettingsLayout.sectionRadius))
     .overlay(
       RoundedRectangle(cornerRadius: SettingsLayout.sectionRadius)
@@ -1191,7 +1192,8 @@ struct SettingsContentView<Content: View>: View {
     // #3482 §3.4: search arrival (the window's page owner) judges visibility inside this frame.
     .settingsArrivalViewport()
     .frame(maxWidth: .infinity, maxHeight: .infinity)
-    .background(Color.stPageBg)
+    // #5452: outside the ScrollView, so the sunlight stays still while the cards scroll.
+    .sunlitBackground(.page, base: .stPageBg)
     .tint(.stAccent)
     // 14pt floor for the whole page: bare `Text` and native control labels
     // inherit body size, so nothing renders below 14 unless a role modifier
@@ -1238,7 +1240,7 @@ struct BrandedSection<Content: View, Footer: View>: View {
         content
       }
       .frame(maxWidth: .infinity, alignment: .leading)
-      .background(Color.stSectionBg)
+      .background(.sunlitCard(.stSectionBg))
       .clipShape(RoundedRectangle(cornerRadius: SettingsLayout.sectionRadius))
       .overlay(
         RoundedRectangle(cornerRadius: SettingsLayout.sectionRadius)
@@ -1364,7 +1366,7 @@ extension View {
   func brandedPanelChrome() -> some View {
     padding(18)
       .frame(maxWidth: .infinity, alignment: .leading)
-      .background(Color.stSectionBg)
+      .background(.sunlitCard(.stSectionBg))
       .clipShape(RoundedRectangle(cornerRadius: SettingsLayout.sectionRadius))
       .overlay(
         RoundedRectangle(cornerRadius: SettingsLayout.sectionRadius)
@@ -2255,7 +2257,7 @@ struct EngineCard<Footer: View>: View {
       footer
     }
     .frame(maxWidth: .infinity, alignment: .topLeading)
-    .background(Color.stSectionBg)
+    .background(.sunlitCard(.stSectionBg))
     .clipShape(RoundedRectangle(cornerRadius: SettingsLayout.sectionRadius))
     .overlay(
       RoundedRectangle(cornerRadius: SettingsLayout.sectionRadius)

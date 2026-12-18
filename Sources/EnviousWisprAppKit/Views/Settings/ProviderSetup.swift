@@ -2945,7 +2945,8 @@ struct ProviderSetupSection: View {
       .padding(.vertical, 12)
     }
     .frame(width: 560, height: 600)
-    .background(Color.stSectionBg)
+    .sunlitBackground(.page, base: .stSectionBg)
+    .sunlitSurfaceRoot()
     .onDisappear { modelSearch = "" }
     .modifier(OllamaDownloadConfirmation(model: model, setup: setup, isActive: true))
   }

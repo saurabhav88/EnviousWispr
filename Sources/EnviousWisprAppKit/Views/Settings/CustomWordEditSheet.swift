@@ -200,6 +200,7 @@ struct CustomWordEditSheet: View {
     }
     .padding(20)
     .frame(width: 520, height: 640)
+    .sunlitSheet()
     // Phase 1 (#637) + Phase 4 (#634) + Codex P2 fix: keyed task that restarts
     // when canonical changes. Empty-canonical guard prevents the AFM call from
     // running on the blank "+ Add term" sheet open. After the user types into
@@ -267,7 +268,7 @@ struct CustomWordEditSheet: View {
     VStack(alignment: .leading, spacing: 10, content: content)
       .frame(maxWidth: .infinity, alignment: .leading)
       .padding(12)
-      .background(Color.stSectionBg, in: RoundedRectangle(cornerRadius: 10))
+      .background(.sunlitCard(.stSectionBg), in: RoundedRectangle(cornerRadius: 10))
       .overlay(
         RoundedRectangle(cornerRadius: 10)
           .strokeBorder(Color.stDivider, lineWidth: 1)

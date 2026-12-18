@@ -347,7 +347,7 @@ private struct BulkImportEnrichmentProgressCard: View {
     }
     .padding(14)
     .frame(maxWidth: .infinity, alignment: .leading)
-    .background(Color.stSectionBg, in: RoundedRectangle(cornerRadius: SettingsLayout.sectionRadius))
+    .background(.sunlitCard(.stSectionBg), in: RoundedRectangle(cornerRadius: SettingsLayout.sectionRadius))
     .overlay(
       RoundedRectangle(cornerRadius: SettingsLayout.sectionRadius)
         .strokeBorder(Color.stDivider, lineWidth: 1)

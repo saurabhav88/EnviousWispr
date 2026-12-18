@@ -35,7 +35,7 @@ struct SetupShortcutDemos: View {
           .padding(.horizontal, DesignSpacing.md)
           .frame(minWidth: 30)
           .frame(height: 26)
-          .background(Color.obCardBg, in: shape)
+          .background(.sunlitCard(.obCardBg), in: shape)
           .overlay {
             shape.strokeBorder(
               pressure > 0 ? Color.obAccent : Color.firstRunRule, lineWidth: DesignSpacing.xxs)
@@ -63,7 +63,7 @@ struct SetupShortcutDemos: View {
     .padding(.vertical, DesignSpacing.lg)
     .padding(.horizontal, DesignSpacing.md)
     .frame(maxWidth: .infinity, maxHeight: .infinity)
-    .background(Color.obSurface, in: RoundedRectangle(cornerRadius: DesignRadius.xl))
+    .background(.sunlitCard(.obSurface), in: RoundedRectangle(cornerRadius: DesignRadius.xl))
     .overlay(alignment: .topTrailing) {
       if tried {
         Image(systemName: "checkmark.circle.fill")

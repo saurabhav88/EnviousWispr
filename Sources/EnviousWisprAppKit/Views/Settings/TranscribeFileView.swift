@@ -92,7 +92,7 @@ struct TranscribeFileView: View {
       }
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity)
-    .background(Color.stPageBg)
+    .sunlitBackground(.page, base: .stPageBg)
     .tint(.stAccent)
     .font(.stBody)
     // **Asked where the answer is needed, once per arrival.** The Ollama catalog
@@ -210,7 +210,7 @@ struct TranscribeFileView: View {
       .padding(.bottom, SettingsLayout.contentBottom)
       .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
-    .background(Color.stPageBg)
+    .sunlitBackground(.page, base: .stPageBg)
   }
 
   /// The window height below which Done's header scrolls with the document instead of
@@ -291,7 +291,7 @@ struct TranscribeFileView: View {
       }
     }
     .padding(.horizontal, 8)
-    .background(Color.stPageBg)
+    .sunlitBackground(.page, base: .stPageBg)
     .overlay(alignment: .bottom) { Divider() }
   }
 
@@ -575,7 +575,7 @@ struct TranscribeFileView: View {
     .padding(.vertical, 30)
     .padding(.horizontal, 20)
     .background(
-      RoundedRectangle(cornerRadius: SettingsLayout.sectionRadius).fill(Color.stSectionBg)
+      RoundedRectangle(cornerRadius: SettingsLayout.sectionRadius).fill(.sunlitCard(.stSectionBg))
     )
     .overlay(
       RoundedRectangle(cornerRadius: SettingsLayout.sectionRadius)
@@ -1274,7 +1274,7 @@ struct TranscribeFileView: View {
       .padding(12)
       .frame(maxWidth: .infinity, minHeight: 120, alignment: .topLeading)
       .background(
-        RoundedRectangle(cornerRadius: SettingsLayout.sectionRadius).fill(Color.stSectionBg)
+        RoundedRectangle(cornerRadius: SettingsLayout.sectionRadius).fill(.sunlitCard(.stSectionBg))
       )
       .overlay(
         RoundedRectangle(cornerRadius: SettingsLayout.sectionRadius)
@@ -1566,7 +1566,7 @@ struct TranscribeFileView: View {
     .padding(14)
     .frame(maxWidth: .infinity, alignment: .leading)
     .background(
-      RoundedRectangle(cornerRadius: SettingsLayout.sectionRadius).fill(Color.stSectionBg)
+      RoundedRectangle(cornerRadius: SettingsLayout.sectionRadius).fill(.sunlitCard(.stSectionBg))
     )
     .overlay(
       RoundedRectangle(cornerRadius: SettingsLayout.sectionRadius).strokeBorder(Color.stDivider))
@@ -1706,7 +1706,7 @@ struct TranscribeFileView: View {
     .padding(.horizontal, 16)
     .padding(.vertical, 14)
     .background(
-      RoundedRectangle(cornerRadius: SettingsLayout.sectionRadius).fill(Color.stSectionBg))
+      RoundedRectangle(cornerRadius: SettingsLayout.sectionRadius).fill(.sunlitCard(.stSectionBg)))
   }
 
   /// `TurnDocumentView`'s `diffLookup` reads whatever `prepareTurnDiffs` has cached so far —
@@ -2453,9 +2453,9 @@ struct TranscribeFileView: View {
 
   private var privacyFooter: some View {
     HStack(spacing: 8) {
-      Image(systemName: "shield").foregroundStyle(.green)
+      Image(systemName: "shield").foregroundStyle(Color.stSuccess)
       Text(Self.footerLead(step: coordinator.step))
-        .font(.stRowLabel).foregroundStyle(.green)
+        .font(.stRowLabel).foregroundStyle(Color.stSuccess)
       Text(
         Self.footerDetail(
           step: coordinator.step, isCloudPolish: isCloudPolish,

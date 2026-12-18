@@ -93,7 +93,8 @@ struct LivePreviewPackCatalogSheet: View {
       footer
     }
     .frame(minWidth: 460, minHeight: 420)
-    .background(Color.stPageBg)
+    .sunlitBackground(.page, base: .stPageBg)
+    .sunlitSurfaceRoot()
     // **Every presentation re-reads (#5123).** It used to reload only on `.failed`, so a
     // language kept from the meeting card while this sheet was closed never appeared here
     // with its Remove. `load()` refuses while a Download or Remove runs; that command
@@ -195,7 +196,7 @@ struct LivePreviewPackCatalogSheet: View {
     }
     .padding(.horizontal, 12)
     .padding(.vertical, 8)
-    .background(Color.stSectionBg, in: RoundedRectangle(cornerRadius: 9))
+    .background(.sunlitCard(.stSectionBg), in: RoundedRectangle(cornerRadius: 9))
     .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(Color.stDivider, lineWidth: 1))
   }
 

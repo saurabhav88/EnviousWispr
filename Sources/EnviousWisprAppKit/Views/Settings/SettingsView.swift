@@ -117,7 +117,10 @@ struct UnifiedWindowView: View {
         search.reopenPanel()
       }
       .frame(maxWidth: .infinity, maxHeight: .infinity)
-      .background(Color.stWindowBg)
+      // #5452: Sunlit canvas in light (dark keeps stWindowBg). The surface root lines up the
+      // canvas, sidebar and page pictures so the rays run on across the card gaps.
+      .sunlitBackground(.canvas, base: .stWindowBg)
+      .sunlitSurfaceRoot()
       // Keep the app name as the window title (Window menu / VoiceOver) but hide
       // its titlebar text so it doesn't duplicate the centered wordmark (#1311).
       .background(MainWindowTitleHider())
@@ -596,7 +599,7 @@ struct UnifiedWindowView: View {
     }
     .frame(width: 200)
     .frame(maxHeight: .infinity)
-    .background(Color.stSidebarBg)
+    .sunlitBackground(.page, base: .stSidebarBg)
     .clipShape(RoundedRectangle(cornerRadius: SettingsLayout.windowCardRadius, style: .continuous))
     .overlay(
       RoundedRectangle(cornerRadius: SettingsLayout.windowCardRadius, style: .continuous)
