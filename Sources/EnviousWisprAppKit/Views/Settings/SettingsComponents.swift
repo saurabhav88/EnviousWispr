@@ -1055,7 +1055,7 @@ struct SettingsSummaryCard<Summary: View, Status: View, Choices: View>: View {
     // the choices, as the AI Polish model card does. Controls inside the card (a re-check, a
     // download's Cancel) keep their own clicks: a child button wins over this tap. Expanded,
     // it is a plain section again and only its own buttons respond.
-    .background(isExpanded ? AnyShapeStyle(.sunlitCard(.stSectionBg)) : AnyShapeStyle(Color.stInputBg))
+    .background(.sunlitCard(isExpanded ? .stSectionBg : .stInputBg))
     .clipShape(RoundedRectangle(cornerRadius: SettingsLayout.sectionRadius))
     .overlay(
       RoundedRectangle(cornerRadius: SettingsLayout.sectionRadius)
