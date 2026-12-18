@@ -79369,28 +79369,6 @@
         }
       }
     },
-    "“Um, I think we should, uh, meet tomorrow morning.”" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "„Ähm, ich glaube, wir sollten uns, äh, morgen früh treffen.“"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "« Euh, je pense qu’on devrait, euh, se retrouver demain matin. »"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "“Eh, creo que deberíamos, eh, reunirnos mañana por la mañana.”"
-          }
-        }
-      }
-    },
     "“…with Tuist this morning.”" : {
       "comment" : "Dictionary Help tour: what the person says while dictating, the end of 'We set up the new project with Tuist this morning.' Use this language's quotation marks. Tuist is a tool name; keep it.",
       "localizations" : {

@@ -202,6 +202,8 @@ struct SetupPracticeScreen: View {
   /// #4923: false while Accessibility's answer is on its way. The flow refuses the move to the
   /// film then, so Continue and Skip practice are off instead of reporting a result it drops.
   var forwardAllowed = true
+  /// #5462: the line to say, in the dictation language picked on the Language page.
+  var practiceLine = SetupLanguage.englishPracticeLine
   @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
   @Environment(\.overlayReduceMotionOverride) private var reduceMotionOverride
   @Environment(\.openURL) private var openURL
@@ -338,7 +340,7 @@ struct SetupPracticeScreen: View {
         .font(.firstRunEyebrow)
         .textCase(.uppercase)
         .foregroundStyle(Color.obAccent)
-      Text("“Um, I think we should, uh, meet tomorrow morning.”")
+      Text(verbatim: practiceLine.text)
         .font(.firstRunSay)
         .foregroundStyle(Color.obTextPrimary)
     }
