@@ -38,10 +38,11 @@ enum SunlitLayer {
   }
 }
 
-/// The one rule for when light mode drops the pictures and the frost (builder decision 5).
+/// The one rule for when light mode drops the pictures and the frost: Reduce transparency or
+/// Increase contrast (builder decision 5), or a quiet surface (`.sunlitQuiet()`).
 enum SunlitRule {
-  static func isPlain(reduceTransparency: Bool, contrast: ColorSchemeContrast) -> Bool {
-    reduceTransparency || contrast == .increased
+  static func isPlain(reduceTransparency: Bool, contrast: ColorSchemeContrast, quiet: Bool) -> Bool {
+    reduceTransparency || contrast == .increased || quiet
   }
 }
 
@@ -73,7 +74,17 @@ private struct SunlitSurfaceRectKey: EnvironmentKey {
   static let defaultValue: CGRect? = nil
 }
 
+private struct SunlitQuietKey: EnvironmentKey {
+  static let defaultValue = false
+}
+
 extension EnvironmentValues {
+  /// True inside `.sunlitQuiet()`: light mode draws the plain lavender and solid cards.
+  var sunlitQuiet: Bool {
+    get { self[SunlitQuietKey.self] }
+    set { self[SunlitQuietKey.self] = newValue }
+  }
+
   /// The surface root's full rectangle (including the area under a transparent titlebar) in
   /// `SunlitSpace`; nil outside a `sunlitSurfaceRoot()`.
   var sunlitSurfaceRect: CGRect? {
@@ -93,11 +104,12 @@ struct SunlitBackdrop: View {
   @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
   @Environment(\.colorSchemeContrast) private var contrast
   @Environment(\.sunlitSurfaceRect) private var surfaceRect
+  @Environment(\.sunlitQuiet) private var quiet
 
   var body: some View {
     if colorScheme == .dark {
       base ?? Color.clear
-    } else if SunlitRule.isPlain(reduceTransparency: reduceTransparency, contrast: contrast) {
+    } else if SunlitRule.isPlain(reduceTransparency: reduceTransparency, contrast: contrast, quiet: quiet) {
       layer.plainColor
     } else if let image = SunlitArt.image(layer) {
       GeometryReader { proxy in
@@ -180,6 +192,14 @@ extension View {
     sunlitBackground(.page, base: nil).sunlitSurfaceRoot()
   }
 
+  /// A quiet Sunlit surface: plain lavender (`stSunlitPageShade`) and solid cards in light mode,
+  /// without the sunlight picture, for a small window where the rays distract from the content
+  /// (the Setup window, founder 2026-12-17). Dark mode is unchanged. Pop-ups shown from inside
+  /// inherit it.
+  func sunlitQuiet() -> some View {
+    environment(\.sunlitQuiet, true)
+  }
+
   /// Marks a standalone surface (a window's root view, a sheet, a pop-up or a floating card):
   /// every Sunlit backdrop inside it lines its picture up with this surface.
   func sunlitSurfaceRoot() -> some View {
@@ -199,7 +219,7 @@ struct SunlitCardStyle: ShapeStyle {
       color = base
     } else if SunlitRule.isPlain(
       reduceTransparency: environment.accessibilityReduceTransparency,
-      contrast: environment.colorSchemeContrast)
+      contrast: environment.colorSchemeContrast, quiet: environment.sunlitQuiet)
     {
       color = .stSunlitCardPlain
     } else {

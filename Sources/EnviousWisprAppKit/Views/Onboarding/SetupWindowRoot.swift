@@ -48,9 +48,11 @@ struct SetupWindowRoot: View {
     .padding(.top, SetupLayout.stripTop)
     .padding(.bottom, SetupLayout.contentPadding)
     .frame(width: SetupLayout.windowWidth, height: SetupLayout.contentHeight)
-    // #5452: Sunlit in light; dark keeps obCardBg.
+    // #5452: quiet Sunlit in light (plain lavender, solid cards; founder 2026-12-17: the
+    // sunlight distracts in a window this small); dark keeps obCardBg.
     .sunlitBackground(.page, base: .obCardBg)
     .sunlitSurfaceRoot()
+    .sunlitQuiet()
     .foregroundStyle(Color.obTextPrimary)
   }
 }
