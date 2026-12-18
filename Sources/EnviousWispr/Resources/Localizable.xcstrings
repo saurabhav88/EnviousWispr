@@ -32293,6 +32293,28 @@
         }
       }
     },
+    "Install and Relaunch" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Installieren und neu starten"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Instalar y reiniciar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Installer et relancer"
+          }
+        }
+      }
+    },
     "Install new languages" : {
       "comment" : "Live Preview settings: packs install row title.",
       "localizations" : {
@@ -32335,6 +32357,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Instalar actualización"
+          }
+        }
+      }
+    },
+    "Install updates automatically" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Updates automatisch installieren"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Instalar actualizaciones automáticamente"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Installer automatiquement les mises à jour"
           }
         }
       }
@@ -34771,6 +34815,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Último texto copiado"
+          }
+        }
+      }
+    },
+    "Later" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Später"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Más tarde"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plus tard"
           }
         }
       }
@@ -69436,6 +69502,28 @@
         }
       }
     },
+    "Version %@ is ready to install." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Version %@ steht zur Installation bereit."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La versión %@ está lista para instalarse."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La version %@ est prête à être installée."
+          }
+        }
+      }
+    },
     "Version %@ is ready. Click to restart." : {
       "localizations" : {
         "de" : {
@@ -70625,6 +70713,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cuando está desactivado, el icono de la barra de menús no cambia mientras haya una actualización pendiente. Aun así, puedes instalarla desde el menú de la barra de menús o desde Novedades."
+          }
+        }
+      }
+    },
+    "When on, EnviousWispr downloads updates automatically and applies them quietly while your Mac is idle with no EnviousWispr window open." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wenn dies eingeschaltet ist, lädt EnviousWispr Updates automatisch herunter und installiert sie im Hintergrund, während dein Mac inaktiv ist und kein EnviousWispr-Fenster geöffnet ist."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cuando está activado, EnviousWispr descarga las actualizaciones automáticamente y las instala en segundo plano mientras tu Mac está inactivo y no hay ninguna ventana de EnviousWispr abierta."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lorsque cette option est activée, EnviousWispr télécharge automatiquement les mises à jour et les installe discrètement lorsque votre Mac est inactif et qu’aucune fenêtre EnviousWispr n’est ouverte."
           }
         }
       }
@@ -96139,6 +96249,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Descargar de nuevo"
+          }
+        }
+      }
+    },
+    "Download and apply updates quietly while the app is idle." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Updates herunterladen und im Hintergrund installieren, wenn die App inaktiv ist."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Descargar e instalar actualizaciones en segundo plano mientras la app está inactiva."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Télécharger les mises à jour et les installer discrètement lorsque l’app est inactive."
           }
         }
       }

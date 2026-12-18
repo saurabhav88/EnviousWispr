@@ -1,0 +1,14 @@
+{
+  "language": "da",
+  "title": "installer opdateringer automatisk",
+  "words": [
+    "automatiske opdateringer",
+    "appopdateringer",
+    "baggrundsopdatering"
+  ],
+  "phrases": [
+    "hent og installer appopdateringer automatisk",
+    "opdater appen i baggrunden, når dens vinduer er lukket",
+    "opdater appen, når jeg ikke bruger min Mac"
+  ]
+}

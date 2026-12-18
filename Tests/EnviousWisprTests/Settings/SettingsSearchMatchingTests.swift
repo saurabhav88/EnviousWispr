@@ -546,6 +546,59 @@ struct SettingsSearchMatchingTests {
     }
   }
 
+  /// #5480: Install updates automatically is found by its localized title and auto/background
+  /// update queries in all four interface languages without stealing the gold-lips alert row.
+  @Test("Install updates automatically matches in four languages without stealing menu bar alert")
+  func installUpdatesAutomaticallyMatchesInFourLanguages() throws {
+    let node = SettingsMap.node(.installUpdatesAutomatically)
+    #expect(node.destination == .appSettings(.appearance))
+    #expect(node.visibility == .always)
+    #expect(node.target == .installUpdatesAutomatically)
+    let cases:
+      [(lang: String, index: Result<SettingsSearchIndex, Error>, queries: [String], alertQuery: String)] =
+        [
+          (
+            "en", Self.english,
+            ["Install updates automatically", "auto-update", "background updates"],
+            "gold lips"
+          ),
+          (
+            "de", Self.german,
+            ["Updates automatisch installieren", "Auto-Update", "Hintergrundupdates"],
+            "goldene Lippen"
+          ),
+          (
+            "fr", Self.french,
+            [
+              "Installer automatiquement les mises à jour", "mises à jour automatiques",
+              "mises à jour en arrière-plan",
+            ],
+            "lèvres dorées"
+          ),
+          (
+            "es", Self.spanish,
+            [
+              "Instalar actualizaciones automáticamente", "actualizaciones automáticas",
+              "actualizaciones en segundo plano",
+            ],
+            "labios dorados"
+          ),
+        ]
+    for (lang, index, queries, alertQuery) in cases {
+      let resolved = try index.get()
+      for query in queries {
+        let ids = resolved.results(for: query).map(\.entryID)
+        #expect(
+          ids.first == "installUpdatesAutomatically",
+          "\(lang) query '\(query)' ranked \(ids.prefix(5))")
+      }
+      let alertIDs = resolved.results(for: alertQuery).map(\.entryID)
+      #expect(
+        alertIDs.first == "updateAlertInMenuBar",
+        "\(lang) alert query '\(alertQuery)' ranked \(alertIDs.prefix(5))")
+    }
+  }
+
   /// #5394: a person who looks for the ChatGPT sign-in lands on the choice that shows it, and one
   /// who looks for the key field still lands on the key field.
   @Test("ChatGPT sign-in searches land on the plan or key choice; key searches keep the key field")

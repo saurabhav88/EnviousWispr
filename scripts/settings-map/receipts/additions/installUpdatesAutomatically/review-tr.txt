@@ -1,0 +1,15 @@
+{
+  "language": "tr",
+  "title": "güncellemeleri otomatik yükle",
+  "words": [
+    "otomatik güncelleme",
+    "uygulama güncellemesi",
+    "arka planda güncelleme",
+    "sessiz güncelleme"
+  ],
+  "phrases": [
+    "uygulama güncellemelerini otomatik indir ve yükle",
+    "Mac'i kullanmadığımda uygulama güncellensin",
+    "uygulamanın penceresi kapalıyken arka planda güncellensin"
+  ]
+}

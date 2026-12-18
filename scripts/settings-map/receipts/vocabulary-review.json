@@ -366,6 +366,11 @@
       "id": "meetingTranscriptEngine.change",
       "review": "additions/meetingTranscriptEngine.change.json",
       "reviewSHA256": "1dc3d5839d43ce93a1453fab0ecb7d7a57dfdf6289ab70eb319e9bbba2c2adca"
+    },
+    {
+      "id": "installUpdatesAutomatically",
+      "review": "additions/installUpdatesAutomatically.json",
+      "reviewSHA256": "bf5028a99d27592fce8f2b075026d32ac721627ed8a4dc36be87d4fa9b58e9ce"
     }
   ],
   "retiredIDs": [
@@ -446,8 +451,8 @@
     }
   ],
   "resource": {
-    "sha256": "fa8b4f0e03e6d99f84474a425c476a78af53b7143d0c6822bbca50c6891f90d8",
-    "bytes": 1986072
+    "sha256": "5222b47621627f104622d24b90cb4f6339182c19193d7aecdec8a8994b6947b8",
+    "bytes": 1998450
   },
   "sources": [
     {
@@ -466,7 +471,7 @@
     {
       "name": "reviewed-edits.json",
       "path": "scripts/settings-map/receipts/reviewed-edits.json",
-      "sha256": "5f0db9a1f3bbb598faa047528b4857fb0fd544fc098fb2e5ccf2e48a2f6ddfc3"
+      "sha256": "61bf3f82199fce21dde4e408356e5dc98c0a3a7ad157af1e25e6475d972c80a0"
     }
   ],
   "excludedIDs": [
@@ -731,7 +736,7 @@
   "languages": [
     {
       "language": "ar",
-      "contentSHA256": "18d21da30a63fbd8dc6d9aa6ed04731882910c390aa9eecc80b72f7130f1e84c",
+      "contentSHA256": "7f27259590ac9456746ebad1fd1555cfe21a5a0f94a7bd5308e9dcd8cbd7eba0",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -2523,13 +2528,37 @@
             "sha256": "1b003502550dbe7437349d2b5ec8cb2c8f6db8767ad5ce49478241902c3bcbef"
           },
           "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "addition-content",
+          "id": "installUpdatesAutomatically",
+          "issue": 5480,
+          "date": "2026-12-18",
+          "method": "First draft in an isolated Codex session mirroring scripts/settings-map/draft-vocabulary.sh (additions/installUpdatesAutomatically/draft.json, prompt additions/installUpdatesAutomatically/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation on App Settings > Appearance (driver: additions/installUpdatesAutomatically/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "draft": {
+            "path": "additions/installUpdatesAutomatically/draft.json",
+            "sha256": "3c92fc40cd5c53b5af1ff64eafa1edc82b170627e9309c9bee87a3d7fe84337d"
+          },
+          "prompt": {
+            "path": "additions/installUpdatesAutomatically/review-driver.py.txt",
+            "sha256": "30d9bfca74536a5b95d2ccffe5971fca39d2109767fd06a9e6245cf0a4aedbce"
+          },
+          "output": {
+            "path": "additions/installUpdatesAutomatically.json",
+            "sha256": "bf5028a99d27592fce8f2b075026d32ac721627ed8a4dc36be87d4fa9b58e9ce"
+          },
+          "review": {
+            "path": "additions/installUpdatesAutomatically/review-ar.txt",
+            "sha256": "5d28a648758b09bb142c07410a6cbc53895976fb082c528c90b1b7bf6edbf53c"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/installUpdatesAutomatically.json; this language's review is additions/installUpdatesAutomatically/review-ar.txt."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "bg",
-      "contentSHA256": "4060dfab1cea3222fe1c402f563b2d7205eccced546d9bb53672a4d527621c60",
+      "contentSHA256": "6b7b3f223e096322ad5c465ed33de933681904923c27f500185b387676abee60",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -4312,13 +4341,37 @@
             "sha256": "14ca434b15f7fc3fc5098658352c694d7936aff6a6ca78a423bf349a3d2bdd39"
           },
           "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "addition-content",
+          "id": "installUpdatesAutomatically",
+          "issue": 5480,
+          "date": "2026-12-18",
+          "method": "First draft in an isolated Codex session mirroring scripts/settings-map/draft-vocabulary.sh (additions/installUpdatesAutomatically/draft.json, prompt additions/installUpdatesAutomatically/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation on App Settings > Appearance (driver: additions/installUpdatesAutomatically/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "draft": {
+            "path": "additions/installUpdatesAutomatically/draft.json",
+            "sha256": "3c92fc40cd5c53b5af1ff64eafa1edc82b170627e9309c9bee87a3d7fe84337d"
+          },
+          "prompt": {
+            "path": "additions/installUpdatesAutomatically/review-driver.py.txt",
+            "sha256": "30d9bfca74536a5b95d2ccffe5971fca39d2109767fd06a9e6245cf0a4aedbce"
+          },
+          "output": {
+            "path": "additions/installUpdatesAutomatically.json",
+            "sha256": "bf5028a99d27592fce8f2b075026d32ac721627ed8a4dc36be87d4fa9b58e9ce"
+          },
+          "review": {
+            "path": "additions/installUpdatesAutomatically/review-bg.txt",
+            "sha256": "160c5a5621d27d85fb834f4bccdba618b968b776224d81595b9044a606c6e833"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/installUpdatesAutomatically.json; this language's review is additions/installUpdatesAutomatically/review-bg.txt."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "cs",
-      "contentSHA256": "895fd1a4e9f2592c164e3f75d55569f2232a6632fea0158d6c5617d9c25ca672",
+      "contentSHA256": "5a504adad8033b6cf5e1e48ff9e4c4a0acbb980388ccbc7adb2ea3cf8912f66a",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -6101,13 +6154,37 @@
             "sha256": "1c80a309f254c6fd0f141bd8060040a02414688f8fd5c7b425b049ed4de462aa"
           },
           "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "addition-content",
+          "id": "installUpdatesAutomatically",
+          "issue": 5480,
+          "date": "2026-12-18",
+          "method": "First draft in an isolated Codex session mirroring scripts/settings-map/draft-vocabulary.sh (additions/installUpdatesAutomatically/draft.json, prompt additions/installUpdatesAutomatically/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation on App Settings > Appearance (driver: additions/installUpdatesAutomatically/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "draft": {
+            "path": "additions/installUpdatesAutomatically/draft.json",
+            "sha256": "3c92fc40cd5c53b5af1ff64eafa1edc82b170627e9309c9bee87a3d7fe84337d"
+          },
+          "prompt": {
+            "path": "additions/installUpdatesAutomatically/review-driver.py.txt",
+            "sha256": "30d9bfca74536a5b95d2ccffe5971fca39d2109767fd06a9e6245cf0a4aedbce"
+          },
+          "output": {
+            "path": "additions/installUpdatesAutomatically.json",
+            "sha256": "bf5028a99d27592fce8f2b075026d32ac721627ed8a4dc36be87d4fa9b58e9ce"
+          },
+          "review": {
+            "path": "additions/installUpdatesAutomatically/review-cs.txt",
+            "sha256": "1f8e8da01d4714d9d4b0d6dc8d531f5346ed32b1f4d20f6b30253f15607b650b"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/installUpdatesAutomatically.json; this language's review is additions/installUpdatesAutomatically/review-cs.txt."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "da",
-      "contentSHA256": "c95831b5ddb5c2f07ba00f64612e7e3775a1dde56fb2a4e1e9ba8e67e4ef0765",
+      "contentSHA256": "fb3479519cabda69967f2a33d3a0710c384765f86705ed6d6e5adb600727ef9a",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -7890,13 +7967,37 @@
             "sha256": "3fec73516c2f09115ae86cedba67311fe4b16016568c375668bea1091ec132ec"
           },
           "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "addition-content",
+          "id": "installUpdatesAutomatically",
+          "issue": 5480,
+          "date": "2026-12-18",
+          "method": "First draft in an isolated Codex session mirroring scripts/settings-map/draft-vocabulary.sh (additions/installUpdatesAutomatically/draft.json, prompt additions/installUpdatesAutomatically/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation on App Settings > Appearance (driver: additions/installUpdatesAutomatically/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "draft": {
+            "path": "additions/installUpdatesAutomatically/draft.json",
+            "sha256": "3c92fc40cd5c53b5af1ff64eafa1edc82b170627e9309c9bee87a3d7fe84337d"
+          },
+          "prompt": {
+            "path": "additions/installUpdatesAutomatically/review-driver.py.txt",
+            "sha256": "30d9bfca74536a5b95d2ccffe5971fca39d2109767fd06a9e6245cf0a4aedbce"
+          },
+          "output": {
+            "path": "additions/installUpdatesAutomatically.json",
+            "sha256": "bf5028a99d27592fce8f2b075026d32ac721627ed8a4dc36be87d4fa9b58e9ce"
+          },
+          "review": {
+            "path": "additions/installUpdatesAutomatically/review-da.txt",
+            "sha256": "a82ad7d2c3127567cdbc1eb0f0517668896d9d62e42aefa73628e251c2c8e124"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/installUpdatesAutomatically.json; this language's review is additions/installUpdatesAutomatically/review-da.txt."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "de",
-      "contentSHA256": "80751b6655a3e8599abd1e0b8f198868d3bc0fd694651522bbf023fbb081239b",
+      "contentSHA256": "5fa18c22ec40ad931266b79ed80c0903fa727af63f5f95b9ff1bfe79d5ff397c",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -10172,13 +10273,49 @@
             "sha256": "14a9cbfddf526c8138c047465a6b820fcc9518fcf0089d320b2197dcd59a9f10"
           },
           "disposition": "See the digest."
+        },
+        {
+          "kind": "addition-content",
+          "id": "installUpdatesAutomatically",
+          "issue": 5480,
+          "date": "2026-12-18",
+          "method": "First draft in an isolated Codex session mirroring scripts/settings-map/draft-vocabulary.sh (additions/installUpdatesAutomatically/draft.json, prompt additions/installUpdatesAutomatically/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation on App Settings > Appearance (driver: additions/installUpdatesAutomatically/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "draft": {
+            "path": "additions/installUpdatesAutomatically/draft.json",
+            "sha256": "3c92fc40cd5c53b5af1ff64eafa1edc82b170627e9309c9bee87a3d7fe84337d"
+          },
+          "prompt": {
+            "path": "additions/installUpdatesAutomatically/review-driver.py.txt",
+            "sha256": "30d9bfca74536a5b95d2ccffe5971fca39d2109767fd06a9e6245cf0a4aedbce"
+          },
+          "output": {
+            "path": "additions/installUpdatesAutomatically.json",
+            "sha256": "bf5028a99d27592fce8f2b075026d32ac721627ed8a4dc36be87d4fa9b58e9ce"
+          },
+          "review": {
+            "path": "additions/installUpdatesAutomatically/review-de.txt",
+            "sha256": "a7b351bc08c7a0d59652fe9d9a55b8f4053374b9bde7f3dca4469d07474468ca"
+          },
+          "disposition": "Adopted after reconciling additions/installUpdatesAutomatically/review-de.txt with the GPT + Gemini German council review (additions/installUpdatesAutomatically/council-de-digest.md)."
+        },
+        {
+          "kind": "german-council",
+          "id": "installUpdatesAutomatically",
+          "issue": 5480,
+          "date": "2026-12-18",
+          "method": "Council: GPT gpt-6-2-sol and Gemini gemini-4-neon, session ew-5480-vocab-de-2026-12-18",
+          "output": {
+            "path": "additions/installUpdatesAutomatically/council-de-digest.md",
+            "sha256": "bea5f5b6262d0c9f45aabbef5c7ad9da65ae42a04e7f72e8bbc3607d67965a10"
+          },
+          "disposition": "Adopted Auto-Update, Hintergrundupdates, automatische Updates, automatische Aktualisierung and concise Mac-idle/background phrases; kept Leerlauf out of words to avoid colliding with unloadPolishModel."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "el",
-      "contentSHA256": "8f9fe35667e6d6846734ebf8895769a1a2a46212fa3a85652b87d5745dfdc33a",
+      "contentSHA256": "b39f17aa1c6330de371907b23b3e3dec5c5380611eb8f04085e60c236a1316c1",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -11970,13 +12107,37 @@
             "sha256": "a40e2a16af4d5c10d145fbc5353b414db990fa94aebadbbb15d4bffc89656279"
           },
           "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "addition-content",
+          "id": "installUpdatesAutomatically",
+          "issue": 5480,
+          "date": "2026-12-18",
+          "method": "First draft in an isolated Codex session mirroring scripts/settings-map/draft-vocabulary.sh (additions/installUpdatesAutomatically/draft.json, prompt additions/installUpdatesAutomatically/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation on App Settings > Appearance (driver: additions/installUpdatesAutomatically/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "draft": {
+            "path": "additions/installUpdatesAutomatically/draft.json",
+            "sha256": "3c92fc40cd5c53b5af1ff64eafa1edc82b170627e9309c9bee87a3d7fe84337d"
+          },
+          "prompt": {
+            "path": "additions/installUpdatesAutomatically/review-driver.py.txt",
+            "sha256": "30d9bfca74536a5b95d2ccffe5971fca39d2109767fd06a9e6245cf0a4aedbce"
+          },
+          "output": {
+            "path": "additions/installUpdatesAutomatically.json",
+            "sha256": "bf5028a99d27592fce8f2b075026d32ac721627ed8a4dc36be87d4fa9b58e9ce"
+          },
+          "review": {
+            "path": "additions/installUpdatesAutomatically/review-el.txt",
+            "sha256": "66790a764b87a657ff8fde3fb04ee8758c5de62d044b934207659263b51a48d7"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/installUpdatesAutomatically.json; this language's review is additions/installUpdatesAutomatically/review-el.txt."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "en",
-      "contentSHA256": "e2c6edf446f84a4a4fecf4cb06a745e290d5ffe7420ca6a9bb4898b37859a5e4",
+      "contentSHA256": "ed0e24bfc8abf8b601167bbf673734ea8a947546d7446ecc8e1eb813a452eb45",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -13793,13 +13954,37 @@
             "sha256": "68cd7888fbb1dcbb94d03b637cc007e29544a5490256280b65a86058eddb1133"
           },
           "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "addition-content",
+          "id": "installUpdatesAutomatically",
+          "issue": 5480,
+          "date": "2026-12-18",
+          "method": "First draft in an isolated Codex session mirroring scripts/settings-map/draft-vocabulary.sh (additions/installUpdatesAutomatically/draft.json, prompt additions/installUpdatesAutomatically/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation on App Settings > Appearance (driver: additions/installUpdatesAutomatically/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "draft": {
+            "path": "additions/installUpdatesAutomatically/draft.json",
+            "sha256": "3c92fc40cd5c53b5af1ff64eafa1edc82b170627e9309c9bee87a3d7fe84337d"
+          },
+          "prompt": {
+            "path": "additions/installUpdatesAutomatically/review-driver.py.txt",
+            "sha256": "30d9bfca74536a5b95d2ccffe5971fca39d2109767fd06a9e6245cf0a4aedbce"
+          },
+          "output": {
+            "path": "additions/installUpdatesAutomatically.json",
+            "sha256": "bf5028a99d27592fce8f2b075026d32ac721627ed8a4dc36be87d4fa9b58e9ce"
+          },
+          "review": {
+            "path": "additions/installUpdatesAutomatically/review-en.txt",
+            "sha256": "5cf949e1973258a83e0b4fea24eff62a2ee8f0f04750cf1adae93cf9369caae1"
+          },
+          "disposition": "Adopted additions/installUpdatesAutomatically/review-en.txt with \"I'm\" capitalization normalized in additions/installUpdatesAutomatically.json."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "es",
-      "contentSHA256": "889e75cef21b6bdbca70da5a390d9dd155a3662cf620a5ab32d9511dd8a08a44",
+      "contentSHA256": "6731670fa01c087a2c1ca916e60f27243b6263d854f4d762c0d1c9ce8ce25921",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -15628,13 +15813,37 @@
             "sha256": "c29e3b6707b2426368a8f7c5461381644cfad92c14797bbdb324c467d2b43d91"
           },
           "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "addition-content",
+          "id": "installUpdatesAutomatically",
+          "issue": 5480,
+          "date": "2026-12-18",
+          "method": "First draft in an isolated Codex session mirroring scripts/settings-map/draft-vocabulary.sh (additions/installUpdatesAutomatically/draft.json, prompt additions/installUpdatesAutomatically/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation on App Settings > Appearance (driver: additions/installUpdatesAutomatically/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "draft": {
+            "path": "additions/installUpdatesAutomatically/draft.json",
+            "sha256": "3c92fc40cd5c53b5af1ff64eafa1edc82b170627e9309c9bee87a3d7fe84337d"
+          },
+          "prompt": {
+            "path": "additions/installUpdatesAutomatically/review-driver.py.txt",
+            "sha256": "30d9bfca74536a5b95d2ccffe5971fca39d2109767fd06a9e6245cf0a4aedbce"
+          },
+          "output": {
+            "path": "additions/installUpdatesAutomatically.json",
+            "sha256": "bf5028a99d27592fce8f2b075026d32ac721627ed8a4dc36be87d4fa9b58e9ce"
+          },
+          "review": {
+            "path": "additions/installUpdatesAutomatically/review-es.txt",
+            "sha256": "32400cb7faeab80a0363102f3afb96b352fa86d5a2d54adc3e707e82bbc37f9b"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/installUpdatesAutomatically.json; this language's review is additions/installUpdatesAutomatically/review-es.txt."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "et",
-      "contentSHA256": "6e9052a851032b76f525fb9fdc326fb7b65cabd40bc6518fc700d46cb4c82dde",
+      "contentSHA256": "92cb427fddfaaceefb42e3306dc55858bd47deafd20f88030f50e116a1cb6656",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -17417,13 +17626,37 @@
             "sha256": "8f232a789894e72c994572314719ff828978581ef8a4f6a25ce6656b7ff8e04b"
           },
           "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "addition-content",
+          "id": "installUpdatesAutomatically",
+          "issue": 5480,
+          "date": "2026-12-18",
+          "method": "First draft in an isolated Codex session mirroring scripts/settings-map/draft-vocabulary.sh (additions/installUpdatesAutomatically/draft.json, prompt additions/installUpdatesAutomatically/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation on App Settings > Appearance (driver: additions/installUpdatesAutomatically/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "draft": {
+            "path": "additions/installUpdatesAutomatically/draft.json",
+            "sha256": "3c92fc40cd5c53b5af1ff64eafa1edc82b170627e9309c9bee87a3d7fe84337d"
+          },
+          "prompt": {
+            "path": "additions/installUpdatesAutomatically/review-driver.py.txt",
+            "sha256": "30d9bfca74536a5b95d2ccffe5971fca39d2109767fd06a9e6245cf0a4aedbce"
+          },
+          "output": {
+            "path": "additions/installUpdatesAutomatically.json",
+            "sha256": "bf5028a99d27592fce8f2b075026d32ac721627ed8a4dc36be87d4fa9b58e9ce"
+          },
+          "review": {
+            "path": "additions/installUpdatesAutomatically/review-et.txt",
+            "sha256": "6fc1cac088e3ca4654f650aa6a897cd11fce836e7d6f4ccc64f2a8ae73de043e"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/installUpdatesAutomatically.json; this language's review is additions/installUpdatesAutomatically/review-et.txt."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "fi",
-      "contentSHA256": "5d262e8f43432b7f87e674d546b75d184e5e1ed5f7e55ea97208b265d1ddb0e1",
+      "contentSHA256": "420ce35556a25913e997fed068e437d3088ce08efcfba7fc10d3706cd476df1a",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -19206,13 +19439,37 @@
             "sha256": "263f5ba4408188d844d6ac9b52df9e6939a97dc963e076b36d56c1c316020633"
           },
           "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "addition-content",
+          "id": "installUpdatesAutomatically",
+          "issue": 5480,
+          "date": "2026-12-18",
+          "method": "First draft in an isolated Codex session mirroring scripts/settings-map/draft-vocabulary.sh (additions/installUpdatesAutomatically/draft.json, prompt additions/installUpdatesAutomatically/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation on App Settings > Appearance (driver: additions/installUpdatesAutomatically/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "draft": {
+            "path": "additions/installUpdatesAutomatically/draft.json",
+            "sha256": "3c92fc40cd5c53b5af1ff64eafa1edc82b170627e9309c9bee87a3d7fe84337d"
+          },
+          "prompt": {
+            "path": "additions/installUpdatesAutomatically/review-driver.py.txt",
+            "sha256": "30d9bfca74536a5b95d2ccffe5971fca39d2109767fd06a9e6245cf0a4aedbce"
+          },
+          "output": {
+            "path": "additions/installUpdatesAutomatically.json",
+            "sha256": "bf5028a99d27592fce8f2b075026d32ac721627ed8a4dc36be87d4fa9b58e9ce"
+          },
+          "review": {
+            "path": "additions/installUpdatesAutomatically/review-fi.txt",
+            "sha256": "cdcb1277ed5a50e671db59fa6ea7d00650edcf20a51872b8126231bb1bc184f0"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/installUpdatesAutomatically.json; this language's review is additions/installUpdatesAutomatically/review-fi.txt."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "fr",
-      "contentSHA256": "540d28db75110fdf0938d057055b046f5e9d106650d744a1674f21ec02585967",
+      "contentSHA256": "e08a67909ca1aed2007b971202821c6b7974b6571e0fec04bd0732b3d8882af5",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -21032,13 +21289,37 @@
             "sha256": "cdf3c4ba7af6dbb37186173e88ed7c87e9ae38cfd0cae2a9614e032478eabe3f"
           },
           "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "addition-content",
+          "id": "installUpdatesAutomatically",
+          "issue": 5480,
+          "date": "2026-12-18",
+          "method": "First draft in an isolated Codex session mirroring scripts/settings-map/draft-vocabulary.sh (additions/installUpdatesAutomatically/draft.json, prompt additions/installUpdatesAutomatically/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation on App Settings > Appearance (driver: additions/installUpdatesAutomatically/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "draft": {
+            "path": "additions/installUpdatesAutomatically/draft.json",
+            "sha256": "3c92fc40cd5c53b5af1ff64eafa1edc82b170627e9309c9bee87a3d7fe84337d"
+          },
+          "prompt": {
+            "path": "additions/installUpdatesAutomatically/review-driver.py.txt",
+            "sha256": "30d9bfca74536a5b95d2ccffe5971fca39d2109767fd06a9e6245cf0a4aedbce"
+          },
+          "output": {
+            "path": "additions/installUpdatesAutomatically.json",
+            "sha256": "bf5028a99d27592fce8f2b075026d32ac721627ed8a4dc36be87d4fa9b58e9ce"
+          },
+          "review": {
+            "path": "additions/installUpdatesAutomatically/review-fr.txt",
+            "sha256": "5892209e400223f814a3ffbf0e9839fa88cb3f54649354b0f355b6bb22a1534d"
+          },
+          "disposition": "Adopted additions/installUpdatesAutomatically/review-fr.txt with \"mise à jour discrète\" added to match the approved French subtitle in additions/installUpdatesAutomatically.json."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "hi",
-      "contentSHA256": "b6274db81d364338fcc5f21a30466bfe9179446f09ac31d25eb8e3e7f08ca3c2",
+      "contentSHA256": "19b10d8a42c67e7316a40e4c443e51489c8234c82b17f5107eba7b32b3851073",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -22821,13 +23102,37 @@
             "sha256": "248964cae73aa9c324caab0bb38d8a1d5a62c221d8ed4ee8c9b1f3b4cd06515b"
           },
           "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "addition-content",
+          "id": "installUpdatesAutomatically",
+          "issue": 5480,
+          "date": "2026-12-18",
+          "method": "First draft in an isolated Codex session mirroring scripts/settings-map/draft-vocabulary.sh (additions/installUpdatesAutomatically/draft.json, prompt additions/installUpdatesAutomatically/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation on App Settings > Appearance (driver: additions/installUpdatesAutomatically/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "draft": {
+            "path": "additions/installUpdatesAutomatically/draft.json",
+            "sha256": "3c92fc40cd5c53b5af1ff64eafa1edc82b170627e9309c9bee87a3d7fe84337d"
+          },
+          "prompt": {
+            "path": "additions/installUpdatesAutomatically/review-driver.py.txt",
+            "sha256": "30d9bfca74536a5b95d2ccffe5971fca39d2109767fd06a9e6245cf0a4aedbce"
+          },
+          "output": {
+            "path": "additions/installUpdatesAutomatically.json",
+            "sha256": "bf5028a99d27592fce8f2b075026d32ac721627ed8a4dc36be87d4fa9b58e9ce"
+          },
+          "review": {
+            "path": "additions/installUpdatesAutomatically/review-hi.txt",
+            "sha256": "8ced6beeb644627808e5eeb6d9223f3ae5b6b00584ac648d10aada989b1aae43"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/installUpdatesAutomatically.json; this language's review is additions/installUpdatesAutomatically/review-hi.txt."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "hr",
-      "contentSHA256": "1499dbb221d1186de9b9fbcfb441869c02d643ce223408abdd15f510058c97ba",
+      "contentSHA256": "6f26b9eb4976a69c80181c2ca872fd652404dac0f8bc980f8f36c5aeb7c9c2d0",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -24610,13 +24915,37 @@
             "sha256": "2aa516f932748b96c4dec40bac10b95ddc2d2cb4e8503f532f53e5a8087700a0"
           },
           "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "addition-content",
+          "id": "installUpdatesAutomatically",
+          "issue": 5480,
+          "date": "2026-12-18",
+          "method": "First draft in an isolated Codex session mirroring scripts/settings-map/draft-vocabulary.sh (additions/installUpdatesAutomatically/draft.json, prompt additions/installUpdatesAutomatically/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation on App Settings > Appearance (driver: additions/installUpdatesAutomatically/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "draft": {
+            "path": "additions/installUpdatesAutomatically/draft.json",
+            "sha256": "3c92fc40cd5c53b5af1ff64eafa1edc82b170627e9309c9bee87a3d7fe84337d"
+          },
+          "prompt": {
+            "path": "additions/installUpdatesAutomatically/review-driver.py.txt",
+            "sha256": "30d9bfca74536a5b95d2ccffe5971fca39d2109767fd06a9e6245cf0a4aedbce"
+          },
+          "output": {
+            "path": "additions/installUpdatesAutomatically.json",
+            "sha256": "bf5028a99d27592fce8f2b075026d32ac721627ed8a4dc36be87d4fa9b58e9ce"
+          },
+          "review": {
+            "path": "additions/installUpdatesAutomatically/review-hr.txt",
+            "sha256": "1304aec21cd153ac913b1b3c03661cdb09bb63b6ef6fd2b532f88c5fe178f739"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/installUpdatesAutomatically.json; this language's review is additions/installUpdatesAutomatically/review-hr.txt."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "hu",
-      "contentSHA256": "c91dc4d114ce8f9b5da8637951f6102bb325dab1921fdffa500a4c0907f891b3",
+      "contentSHA256": "9b3e40511ceb3750cfa5d0e53a5177d17aa56d257efd68a7c27ad322ddea3f71",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -26399,13 +26728,37 @@
             "sha256": "8bd371265bec45965d1be32a600c0c5cf50b0785938fffbd1be6c301dd7fc7b7"
           },
           "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "addition-content",
+          "id": "installUpdatesAutomatically",
+          "issue": 5480,
+          "date": "2026-12-18",
+          "method": "First draft in an isolated Codex session mirroring scripts/settings-map/draft-vocabulary.sh (additions/installUpdatesAutomatically/draft.json, prompt additions/installUpdatesAutomatically/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation on App Settings > Appearance (driver: additions/installUpdatesAutomatically/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "draft": {
+            "path": "additions/installUpdatesAutomatically/draft.json",
+            "sha256": "3c92fc40cd5c53b5af1ff64eafa1edc82b170627e9309c9bee87a3d7fe84337d"
+          },
+          "prompt": {
+            "path": "additions/installUpdatesAutomatically/review-driver.py.txt",
+            "sha256": "30d9bfca74536a5b95d2ccffe5971fca39d2109767fd06a9e6245cf0a4aedbce"
+          },
+          "output": {
+            "path": "additions/installUpdatesAutomatically.json",
+            "sha256": "bf5028a99d27592fce8f2b075026d32ac721627ed8a4dc36be87d4fa9b58e9ce"
+          },
+          "review": {
+            "path": "additions/installUpdatesAutomatically/review-hu.txt",
+            "sha256": "bc65347b43d4ef4ae3f5cdc95f992767d2755a8362ba11ecadc74874595e723f"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/installUpdatesAutomatically.json; this language's review is additions/installUpdatesAutomatically/review-hu.txt."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "it",
-      "contentSHA256": "41206bfe1f9193cee20f35119ffe8ddeacaace39361e1acbc607c89a855d850c",
+      "contentSHA256": "a0e99ac114df1936c4724f9dbb41c349334afa372e154741f9d66bdac20afdba",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -28197,13 +28550,37 @@
             "sha256": "76bd87f3b5d94c21c5267e9e151711cc7cfbf73ce2dae2ddaa12a5069a50a0e2"
           },
           "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "addition-content",
+          "id": "installUpdatesAutomatically",
+          "issue": 5480,
+          "date": "2026-12-18",
+          "method": "First draft in an isolated Codex session mirroring scripts/settings-map/draft-vocabulary.sh (additions/installUpdatesAutomatically/draft.json, prompt additions/installUpdatesAutomatically/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation on App Settings > Appearance (driver: additions/installUpdatesAutomatically/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "draft": {
+            "path": "additions/installUpdatesAutomatically/draft.json",
+            "sha256": "3c92fc40cd5c53b5af1ff64eafa1edc82b170627e9309c9bee87a3d7fe84337d"
+          },
+          "prompt": {
+            "path": "additions/installUpdatesAutomatically/review-driver.py.txt",
+            "sha256": "30d9bfca74536a5b95d2ccffe5971fca39d2109767fd06a9e6245cf0a4aedbce"
+          },
+          "output": {
+            "path": "additions/installUpdatesAutomatically.json",
+            "sha256": "bf5028a99d27592fce8f2b075026d32ac721627ed8a4dc36be87d4fa9b58e9ce"
+          },
+          "review": {
+            "path": "additions/installUpdatesAutomatically/review-it.txt",
+            "sha256": "b14a34669c5b48486028e20d1ccd6b1989a64745f1655fb9ae9c5016ab23eb0d"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/installUpdatesAutomatically.json; this language's review is additions/installUpdatesAutomatically/review-it.txt."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "ja",
-      "contentSHA256": "4854a875e9c3297c8bed49ccfa3caa203623c110bd797a3373c6f94640516bf1",
+      "contentSHA256": "3234fe0a36739f74f3e39118761276cfeb6474e0f9c14f0b0cdaafd5f09f3b51",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -29986,13 +30363,37 @@
             "sha256": "7b94ef2c56a7156b5580f697b89c1e43a25aaafd0d9d89eaf3bba9eb593b8edf"
           },
           "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "addition-content",
+          "id": "installUpdatesAutomatically",
+          "issue": 5480,
+          "date": "2026-12-18",
+          "method": "First draft in an isolated Codex session mirroring scripts/settings-map/draft-vocabulary.sh (additions/installUpdatesAutomatically/draft.json, prompt additions/installUpdatesAutomatically/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation on App Settings > Appearance (driver: additions/installUpdatesAutomatically/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "draft": {
+            "path": "additions/installUpdatesAutomatically/draft.json",
+            "sha256": "3c92fc40cd5c53b5af1ff64eafa1edc82b170627e9309c9bee87a3d7fe84337d"
+          },
+          "prompt": {
+            "path": "additions/installUpdatesAutomatically/review-driver.py.txt",
+            "sha256": "30d9bfca74536a5b95d2ccffe5971fca39d2109767fd06a9e6245cf0a4aedbce"
+          },
+          "output": {
+            "path": "additions/installUpdatesAutomatically.json",
+            "sha256": "bf5028a99d27592fce8f2b075026d32ac721627ed8a4dc36be87d4fa9b58e9ce"
+          },
+          "review": {
+            "path": "additions/installUpdatesAutomatically/review-ja.txt",
+            "sha256": "55a27f4332dd13b64d38f294d2683a3c3b70355660e169ac5da23d7ef1e1944a"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/installUpdatesAutomatically.json; this language's review is additions/installUpdatesAutomatically/review-ja.txt."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "ko",
-      "contentSHA256": "f125f2c9702ee62257602c36d2e41664bffef32d9f957d74489f82ce7f21767e",
+      "contentSHA256": "d5f75e142912760197cd9a7a43089183b0ff0961fdebe42f9de997da7afdb9f2",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -31775,13 +32176,37 @@
             "sha256": "fddc2d03fbccd13861daf45366ba62fb654f25698658a53e833347f6eb1f2341"
           },
           "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "addition-content",
+          "id": "installUpdatesAutomatically",
+          "issue": 5480,
+          "date": "2026-12-18",
+          "method": "First draft in an isolated Codex session mirroring scripts/settings-map/draft-vocabulary.sh (additions/installUpdatesAutomatically/draft.json, prompt additions/installUpdatesAutomatically/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation on App Settings > Appearance (driver: additions/installUpdatesAutomatically/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "draft": {
+            "path": "additions/installUpdatesAutomatically/draft.json",
+            "sha256": "3c92fc40cd5c53b5af1ff64eafa1edc82b170627e9309c9bee87a3d7fe84337d"
+          },
+          "prompt": {
+            "path": "additions/installUpdatesAutomatically/review-driver.py.txt",
+            "sha256": "30d9bfca74536a5b95d2ccffe5971fca39d2109767fd06a9e6245cf0a4aedbce"
+          },
+          "output": {
+            "path": "additions/installUpdatesAutomatically.json",
+            "sha256": "bf5028a99d27592fce8f2b075026d32ac721627ed8a4dc36be87d4fa9b58e9ce"
+          },
+          "review": {
+            "path": "additions/installUpdatesAutomatically/review-ko.txt",
+            "sha256": "143027f1babba0582275cd701f69f010256fb1ab2d5a1292a1e3212e30bcabac"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/installUpdatesAutomatically.json; this language's review is additions/installUpdatesAutomatically/review-ko.txt."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "lt",
-      "contentSHA256": "d52a9e8e906b67f62877a61a32b784f634a8c3bf7dd429bae548417280ec5ac4",
+      "contentSHA256": "a1c242efe115d283ae8ae30de15db3ac05f8349493be98acb44508e8bef8fe7d",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -33573,13 +33998,37 @@
             "sha256": "edf0291ae618d4827bba0e788d56942d609e2ef5867a18e45f4461e4b9ac029a"
           },
           "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "addition-content",
+          "id": "installUpdatesAutomatically",
+          "issue": 5480,
+          "date": "2026-12-18",
+          "method": "First draft in an isolated Codex session mirroring scripts/settings-map/draft-vocabulary.sh (additions/installUpdatesAutomatically/draft.json, prompt additions/installUpdatesAutomatically/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation on App Settings > Appearance (driver: additions/installUpdatesAutomatically/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "draft": {
+            "path": "additions/installUpdatesAutomatically/draft.json",
+            "sha256": "3c92fc40cd5c53b5af1ff64eafa1edc82b170627e9309c9bee87a3d7fe84337d"
+          },
+          "prompt": {
+            "path": "additions/installUpdatesAutomatically/review-driver.py.txt",
+            "sha256": "30d9bfca74536a5b95d2ccffe5971fca39d2109767fd06a9e6245cf0a4aedbce"
+          },
+          "output": {
+            "path": "additions/installUpdatesAutomatically.json",
+            "sha256": "bf5028a99d27592fce8f2b075026d32ac721627ed8a4dc36be87d4fa9b58e9ce"
+          },
+          "review": {
+            "path": "additions/installUpdatesAutomatically/review-lt.txt",
+            "sha256": "2d3e69b92871060e12d4d26f466d9c5dfbe4b9bff0ef495aa1229ca80ef3a646"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/installUpdatesAutomatically.json; this language's review is additions/installUpdatesAutomatically/review-lt.txt."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "lv",
-      "contentSHA256": "99df145c231e140aa1dcd9600f49bd9ceafd7cdceaa2cde22d12265e68b69e66",
+      "contentSHA256": "e3ea2308db512a5ca6c7d88a992c30e8d5249c9d5888d93083ffa15d6d548744",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -35362,13 +35811,37 @@
             "sha256": "e7ed21548f628a134287a29c4c26377ccebd4be7bf173199220e5ffc9a890cbc"
           },
           "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "addition-content",
+          "id": "installUpdatesAutomatically",
+          "issue": 5480,
+          "date": "2026-12-18",
+          "method": "First draft in an isolated Codex session mirroring scripts/settings-map/draft-vocabulary.sh (additions/installUpdatesAutomatically/draft.json, prompt additions/installUpdatesAutomatically/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation on App Settings > Appearance (driver: additions/installUpdatesAutomatically/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "draft": {
+            "path": "additions/installUpdatesAutomatically/draft.json",
+            "sha256": "3c92fc40cd5c53b5af1ff64eafa1edc82b170627e9309c9bee87a3d7fe84337d"
+          },
+          "prompt": {
+            "path": "additions/installUpdatesAutomatically/review-driver.py.txt",
+            "sha256": "30d9bfca74536a5b95d2ccffe5971fca39d2109767fd06a9e6245cf0a4aedbce"
+          },
+          "output": {
+            "path": "additions/installUpdatesAutomatically.json",
+            "sha256": "bf5028a99d27592fce8f2b075026d32ac721627ed8a4dc36be87d4fa9b58e9ce"
+          },
+          "review": {
+            "path": "additions/installUpdatesAutomatically/review-lv.txt",
+            "sha256": "3848fe51cf143da5fad78269b8661ebf7abfb61e4439db4ddbe77fee3426f4b7"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/installUpdatesAutomatically.json; this language's review is additions/installUpdatesAutomatically/review-lv.txt."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "mt",
-      "contentSHA256": "1c6b2ca75a0c4d49a7a9c27bf60307dcbfa62808fb357cd612128cb695003936",
+      "contentSHA256": "b58eaba60d58eb3243fc4b5c93d55fa2c90ede264c2fe944e5bf3353eb5b304c",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -37160,13 +37633,37 @@
             "sha256": "aafff2dedc70b88899a3487dea1a6148b406a78830021d00a1685c7f4506e83f"
           },
           "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "addition-content",
+          "id": "installUpdatesAutomatically",
+          "issue": 5480,
+          "date": "2026-12-18",
+          "method": "First draft in an isolated Codex session mirroring scripts/settings-map/draft-vocabulary.sh (additions/installUpdatesAutomatically/draft.json, prompt additions/installUpdatesAutomatically/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation on App Settings > Appearance (driver: additions/installUpdatesAutomatically/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "draft": {
+            "path": "additions/installUpdatesAutomatically/draft.json",
+            "sha256": "3c92fc40cd5c53b5af1ff64eafa1edc82b170627e9309c9bee87a3d7fe84337d"
+          },
+          "prompt": {
+            "path": "additions/installUpdatesAutomatically/review-driver.py.txt",
+            "sha256": "30d9bfca74536a5b95d2ccffe5971fca39d2109767fd06a9e6245cf0a4aedbce"
+          },
+          "output": {
+            "path": "additions/installUpdatesAutomatically.json",
+            "sha256": "bf5028a99d27592fce8f2b075026d32ac721627ed8a4dc36be87d4fa9b58e9ce"
+          },
+          "review": {
+            "path": "additions/installUpdatesAutomatically/review-mt.txt",
+            "sha256": "a52eef7bf5709fbd83d1e8dbda851ec26e17972abe96312d5ce63b2919acd40a"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/installUpdatesAutomatically.json; this language's review is additions/installUpdatesAutomatically/review-mt.txt."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "nl",
-      "contentSHA256": "fcd1ff8a4b962f430599dde0d4d9c15ea163b47ff7457bc9d87f18573216ed46",
+      "contentSHA256": "c723349a269acb29d0ff3461ec520de6425241e4ae3554e1db17bcffa3b89583",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -38949,13 +39446,37 @@
             "sha256": "a76ec9fc209c144be3042c55314737ae0bd31c50df0ca99c61723801408b57b2"
           },
           "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "addition-content",
+          "id": "installUpdatesAutomatically",
+          "issue": 5480,
+          "date": "2026-12-18",
+          "method": "First draft in an isolated Codex session mirroring scripts/settings-map/draft-vocabulary.sh (additions/installUpdatesAutomatically/draft.json, prompt additions/installUpdatesAutomatically/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation on App Settings > Appearance (driver: additions/installUpdatesAutomatically/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "draft": {
+            "path": "additions/installUpdatesAutomatically/draft.json",
+            "sha256": "3c92fc40cd5c53b5af1ff64eafa1edc82b170627e9309c9bee87a3d7fe84337d"
+          },
+          "prompt": {
+            "path": "additions/installUpdatesAutomatically/review-driver.py.txt",
+            "sha256": "30d9bfca74536a5b95d2ccffe5971fca39d2109767fd06a9e6245cf0a4aedbce"
+          },
+          "output": {
+            "path": "additions/installUpdatesAutomatically.json",
+            "sha256": "bf5028a99d27592fce8f2b075026d32ac721627ed8a4dc36be87d4fa9b58e9ce"
+          },
+          "review": {
+            "path": "additions/installUpdatesAutomatically/review-nl.txt",
+            "sha256": "bd003b5da7c3f23d68350a75b6cbb8ace485acc8eaa7b23660cd52b24b0ede74"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/installUpdatesAutomatically.json; this language's review is additions/installUpdatesAutomatically/review-nl.txt."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "pl",
-      "contentSHA256": "c030881b4cb28706cb63f9dc43fc3005f4321e1a8a36732759a896a922835c0b",
+      "contentSHA256": "b894f9bf8368104ea3cfbd90402f7e9bf7b51fcabd22949785c763c6a5d71bec",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -40738,13 +41259,37 @@
             "sha256": "ad6f4c5edcbbf5ba7bb54d10320064608b945c1801e0aabad66e7e7d56dbabec"
           },
           "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "addition-content",
+          "id": "installUpdatesAutomatically",
+          "issue": 5480,
+          "date": "2026-12-18",
+          "method": "First draft in an isolated Codex session mirroring scripts/settings-map/draft-vocabulary.sh (additions/installUpdatesAutomatically/draft.json, prompt additions/installUpdatesAutomatically/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation on App Settings > Appearance (driver: additions/installUpdatesAutomatically/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "draft": {
+            "path": "additions/installUpdatesAutomatically/draft.json",
+            "sha256": "3c92fc40cd5c53b5af1ff64eafa1edc82b170627e9309c9bee87a3d7fe84337d"
+          },
+          "prompt": {
+            "path": "additions/installUpdatesAutomatically/review-driver.py.txt",
+            "sha256": "30d9bfca74536a5b95d2ccffe5971fca39d2109767fd06a9e6245cf0a4aedbce"
+          },
+          "output": {
+            "path": "additions/installUpdatesAutomatically.json",
+            "sha256": "bf5028a99d27592fce8f2b075026d32ac721627ed8a4dc36be87d4fa9b58e9ce"
+          },
+          "review": {
+            "path": "additions/installUpdatesAutomatically/review-pl.txt",
+            "sha256": "c119ef0564de1736ab1fa82ec74335e949e1cd2715965359b71c99e65b37a4e2"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/installUpdatesAutomatically.json; this language's review is additions/installUpdatesAutomatically/review-pl.txt."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "pt",
-      "contentSHA256": "f7d0e8201e57b62e4facd9200d9cf820153eae0a981f7b7056c631f50b0d2f0f",
+      "contentSHA256": "fd2ca2ece8edeef48aab84fc6c9f89580dff50ea5ce0d0a56457849c1a0e8a9f",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -42535,13 +43080,37 @@
             "sha256": "867af5efb44be2dfedd9d03e3883b5c82276ac21cc10b7dc32b550990f14884c"
           },
           "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "addition-content",
+          "id": "installUpdatesAutomatically",
+          "issue": 5480,
+          "date": "2026-12-18",
+          "method": "First draft in an isolated Codex session mirroring scripts/settings-map/draft-vocabulary.sh (additions/installUpdatesAutomatically/draft.json, prompt additions/installUpdatesAutomatically/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation on App Settings > Appearance (driver: additions/installUpdatesAutomatically/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "draft": {
+            "path": "additions/installUpdatesAutomatically/draft.json",
+            "sha256": "3c92fc40cd5c53b5af1ff64eafa1edc82b170627e9309c9bee87a3d7fe84337d"
+          },
+          "prompt": {
+            "path": "additions/installUpdatesAutomatically/review-driver.py.txt",
+            "sha256": "30d9bfca74536a5b95d2ccffe5971fca39d2109767fd06a9e6245cf0a4aedbce"
+          },
+          "output": {
+            "path": "additions/installUpdatesAutomatically.json",
+            "sha256": "bf5028a99d27592fce8f2b075026d32ac721627ed8a4dc36be87d4fa9b58e9ce"
+          },
+          "review": {
+            "path": "additions/installUpdatesAutomatically/review-pt.txt",
+            "sha256": "ea94a071d445d5ab584d85608fb29011381159d22562c47d64156e91e94c5d8b"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/installUpdatesAutomatically.json; this language's review is additions/installUpdatesAutomatically/review-pt.txt."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "ro",
-      "contentSHA256": "29681b45c76a263bcfaa5feb2b7ce086123c537af855a40ed3c46e73947516d7",
+      "contentSHA256": "a7d9e8c0fa51971fb86ec9740f5cca78ca32c0dce39b974702ccc823d7a36380",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -44324,13 +44893,37 @@
             "sha256": "a639521773115830cb46ed45cea828eeb9865455c9830f82f3a81d89b6f796ec"
           },
           "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "addition-content",
+          "id": "installUpdatesAutomatically",
+          "issue": 5480,
+          "date": "2026-12-18",
+          "method": "First draft in an isolated Codex session mirroring scripts/settings-map/draft-vocabulary.sh (additions/installUpdatesAutomatically/draft.json, prompt additions/installUpdatesAutomatically/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation on App Settings > Appearance (driver: additions/installUpdatesAutomatically/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "draft": {
+            "path": "additions/installUpdatesAutomatically/draft.json",
+            "sha256": "3c92fc40cd5c53b5af1ff64eafa1edc82b170627e9309c9bee87a3d7fe84337d"
+          },
+          "prompt": {
+            "path": "additions/installUpdatesAutomatically/review-driver.py.txt",
+            "sha256": "30d9bfca74536a5b95d2ccffe5971fca39d2109767fd06a9e6245cf0a4aedbce"
+          },
+          "output": {
+            "path": "additions/installUpdatesAutomatically.json",
+            "sha256": "bf5028a99d27592fce8f2b075026d32ac721627ed8a4dc36be87d4fa9b58e9ce"
+          },
+          "review": {
+            "path": "additions/installUpdatesAutomatically/review-ro.txt",
+            "sha256": "5e1c83e20e696e24d4185f64b5920f39539a46bc503a7ec859f87857998875b7"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/installUpdatesAutomatically.json; this language's review is additions/installUpdatesAutomatically/review-ro.txt."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "ru",
-      "contentSHA256": "1feffeb950fe966ebeeb6824d4e084b42d026c503d74bfa8a3d3375b43c50aac",
+      "contentSHA256": "673f1309624e2622bf057707cb287a4fbc05be3c0cff3ef4cc32520b0d97c133",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -46113,13 +46706,37 @@
             "sha256": "4700264337dfa63e7b8303e1a65954d1f1a0b0cf1ba85290dd1cb3a2349cb044"
           },
           "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "addition-content",
+          "id": "installUpdatesAutomatically",
+          "issue": 5480,
+          "date": "2026-12-18",
+          "method": "First draft in an isolated Codex session mirroring scripts/settings-map/draft-vocabulary.sh (additions/installUpdatesAutomatically/draft.json, prompt additions/installUpdatesAutomatically/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation on App Settings > Appearance (driver: additions/installUpdatesAutomatically/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "draft": {
+            "path": "additions/installUpdatesAutomatically/draft.json",
+            "sha256": "3c92fc40cd5c53b5af1ff64eafa1edc82b170627e9309c9bee87a3d7fe84337d"
+          },
+          "prompt": {
+            "path": "additions/installUpdatesAutomatically/review-driver.py.txt",
+            "sha256": "30d9bfca74536a5b95d2ccffe5971fca39d2109767fd06a9e6245cf0a4aedbce"
+          },
+          "output": {
+            "path": "additions/installUpdatesAutomatically.json",
+            "sha256": "bf5028a99d27592fce8f2b075026d32ac721627ed8a4dc36be87d4fa9b58e9ce"
+          },
+          "review": {
+            "path": "additions/installUpdatesAutomatically/review-ru.txt",
+            "sha256": "b8ed87ffb981fab1dab2996a280583fb7e6cd6bbfbddc54cc688a928af9730fd"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/installUpdatesAutomatically.json; this language's review is additions/installUpdatesAutomatically/review-ru.txt."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "sk",
-      "contentSHA256": "518f7ee190e45bb7e04b5be1bd5d542dfff8a4e33b911ff448d646881bc3a7ce",
+      "contentSHA256": "c1fcfa8d6a1f66b3e122d52d592cbb76a00ccf02e61acc0a7dd0626663d1fb04",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -47902,13 +48519,37 @@
             "sha256": "1928e86be0c3f348977bc6fbdeb0f2dbb321efd669e11ae183573517e8a981e3"
           },
           "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "addition-content",
+          "id": "installUpdatesAutomatically",
+          "issue": 5480,
+          "date": "2026-12-18",
+          "method": "First draft in an isolated Codex session mirroring scripts/settings-map/draft-vocabulary.sh (additions/installUpdatesAutomatically/draft.json, prompt additions/installUpdatesAutomatically/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation on App Settings > Appearance (driver: additions/installUpdatesAutomatically/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "draft": {
+            "path": "additions/installUpdatesAutomatically/draft.json",
+            "sha256": "3c92fc40cd5c53b5af1ff64eafa1edc82b170627e9309c9bee87a3d7fe84337d"
+          },
+          "prompt": {
+            "path": "additions/installUpdatesAutomatically/review-driver.py.txt",
+            "sha256": "30d9bfca74536a5b95d2ccffe5971fca39d2109767fd06a9e6245cf0a4aedbce"
+          },
+          "output": {
+            "path": "additions/installUpdatesAutomatically.json",
+            "sha256": "bf5028a99d27592fce8f2b075026d32ac721627ed8a4dc36be87d4fa9b58e9ce"
+          },
+          "review": {
+            "path": "additions/installUpdatesAutomatically/review-sk.txt",
+            "sha256": "0d164a44f125b94c93ab833132d469cf0a02c4beaef751624749b0f9dd2108df"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/installUpdatesAutomatically.json; this language's review is additions/installUpdatesAutomatically/review-sk.txt."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "sl",
-      "contentSHA256": "b2ab3cb30c6bad4993ac95ddd1a668c3b26e40607a9654f9a86ed377ef8a384b",
+      "contentSHA256": "2271445bd503af11ba45091369cefde0a7097a03a79b49600307dd616ec46e23",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -49700,13 +50341,37 @@
             "sha256": "25eb1a1dcec16fa0c105c09e85fe9ce3c67bdb4e7836fa1fae6e15df7313a49e"
           },
           "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "addition-content",
+          "id": "installUpdatesAutomatically",
+          "issue": 5480,
+          "date": "2026-12-18",
+          "method": "First draft in an isolated Codex session mirroring scripts/settings-map/draft-vocabulary.sh (additions/installUpdatesAutomatically/draft.json, prompt additions/installUpdatesAutomatically/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation on App Settings > Appearance (driver: additions/installUpdatesAutomatically/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "draft": {
+            "path": "additions/installUpdatesAutomatically/draft.json",
+            "sha256": "3c92fc40cd5c53b5af1ff64eafa1edc82b170627e9309c9bee87a3d7fe84337d"
+          },
+          "prompt": {
+            "path": "additions/installUpdatesAutomatically/review-driver.py.txt",
+            "sha256": "30d9bfca74536a5b95d2ccffe5971fca39d2109767fd06a9e6245cf0a4aedbce"
+          },
+          "output": {
+            "path": "additions/installUpdatesAutomatically.json",
+            "sha256": "bf5028a99d27592fce8f2b075026d32ac721627ed8a4dc36be87d4fa9b58e9ce"
+          },
+          "review": {
+            "path": "additions/installUpdatesAutomatically/review-sl.txt",
+            "sha256": "9e855b06e1df25440c1b865a9528bad87158f592cc9973e6d4d1f1facc306117"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/installUpdatesAutomatically.json; this language's review is additions/installUpdatesAutomatically/review-sl.txt."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "sv",
-      "contentSHA256": "17b857cda8b3eab266ce9795c38d003ef0780bb229f9072d1f6d82fce18e0120",
+      "contentSHA256": "ee65434e7c24a2d6274988a5c4635e37c1db498ee71c585fcd2ca8c5e86fc861",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -51489,13 +52154,37 @@
             "sha256": "c63b70f9b36d02c3691cc1a3a2fa7efba9f4cdae0abf8cd891182d7372ddec16"
           },
           "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "addition-content",
+          "id": "installUpdatesAutomatically",
+          "issue": 5480,
+          "date": "2026-12-18",
+          "method": "First draft in an isolated Codex session mirroring scripts/settings-map/draft-vocabulary.sh (additions/installUpdatesAutomatically/draft.json, prompt additions/installUpdatesAutomatically/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation on App Settings > Appearance (driver: additions/installUpdatesAutomatically/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "draft": {
+            "path": "additions/installUpdatesAutomatically/draft.json",
+            "sha256": "3c92fc40cd5c53b5af1ff64eafa1edc82b170627e9309c9bee87a3d7fe84337d"
+          },
+          "prompt": {
+            "path": "additions/installUpdatesAutomatically/review-driver.py.txt",
+            "sha256": "30d9bfca74536a5b95d2ccffe5971fca39d2109767fd06a9e6245cf0a4aedbce"
+          },
+          "output": {
+            "path": "additions/installUpdatesAutomatically.json",
+            "sha256": "bf5028a99d27592fce8f2b075026d32ac721627ed8a4dc36be87d4fa9b58e9ce"
+          },
+          "review": {
+            "path": "additions/installUpdatesAutomatically/review-sv.txt",
+            "sha256": "51614890c5bc6a4aab9127d5d9cd4474c0ef2a27a6af86662ea1ca71346dd46c"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/installUpdatesAutomatically.json; this language's review is additions/installUpdatesAutomatically/review-sv.txt."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "tr",
-      "contentSHA256": "17100eaafaaaa1a732ba49975ef1a07e46b6140a73cb3d54ff361fe10c6f8da7",
+      "contentSHA256": "9a33368b6373fdd0057901397a3e55e293b9856d26a0a2cb31b2d10c9807abe3",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -53278,13 +53967,37 @@
             "sha256": "4d665e168d66431186feef3348df4023d4c8173993af9050bf693cfb02617f7e"
           },
           "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "addition-content",
+          "id": "installUpdatesAutomatically",
+          "issue": 5480,
+          "date": "2026-12-18",
+          "method": "First draft in an isolated Codex session mirroring scripts/settings-map/draft-vocabulary.sh (additions/installUpdatesAutomatically/draft.json, prompt additions/installUpdatesAutomatically/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation on App Settings > Appearance (driver: additions/installUpdatesAutomatically/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "draft": {
+            "path": "additions/installUpdatesAutomatically/draft.json",
+            "sha256": "3c92fc40cd5c53b5af1ff64eafa1edc82b170627e9309c9bee87a3d7fe84337d"
+          },
+          "prompt": {
+            "path": "additions/installUpdatesAutomatically/review-driver.py.txt",
+            "sha256": "30d9bfca74536a5b95d2ccffe5971fca39d2109767fd06a9e6245cf0a4aedbce"
+          },
+          "output": {
+            "path": "additions/installUpdatesAutomatically.json",
+            "sha256": "bf5028a99d27592fce8f2b075026d32ac721627ed8a4dc36be87d4fa9b58e9ce"
+          },
+          "review": {
+            "path": "additions/installUpdatesAutomatically/review-tr.txt",
+            "sha256": "fc45cf42ea3a27f2d62af257c24d5c08e7edde36d1b1d1323f6c77eb69351b69"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/installUpdatesAutomatically.json; this language's review is additions/installUpdatesAutomatically/review-tr.txt."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "uk",
-      "contentSHA256": "95f9c32cbfc644e2b49b1df2f83e0e793f41920b221228f45f47e031f17557e5",
+      "contentSHA256": "80d933ece64e397c175c0d983a51e0677bfd1e042b1bcba688bdf3e64e0bfda1",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -55076,13 +55789,37 @@
             "sha256": "e38615dd604fdc0bc78af2acf038f56d9954e0dd62505710bd5490bd8c47f2f0"
           },
           "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "addition-content",
+          "id": "installUpdatesAutomatically",
+          "issue": 5480,
+          "date": "2026-12-18",
+          "method": "First draft in an isolated Codex session mirroring scripts/settings-map/draft-vocabulary.sh (additions/installUpdatesAutomatically/draft.json, prompt additions/installUpdatesAutomatically/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation on App Settings > Appearance (driver: additions/installUpdatesAutomatically/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "draft": {
+            "path": "additions/installUpdatesAutomatically/draft.json",
+            "sha256": "3c92fc40cd5c53b5af1ff64eafa1edc82b170627e9309c9bee87a3d7fe84337d"
+          },
+          "prompt": {
+            "path": "additions/installUpdatesAutomatically/review-driver.py.txt",
+            "sha256": "30d9bfca74536a5b95d2ccffe5971fca39d2109767fd06a9e6245cf0a4aedbce"
+          },
+          "output": {
+            "path": "additions/installUpdatesAutomatically.json",
+            "sha256": "bf5028a99d27592fce8f2b075026d32ac721627ed8a4dc36be87d4fa9b58e9ce"
+          },
+          "review": {
+            "path": "additions/installUpdatesAutomatically/review-uk.txt",
+            "sha256": "7834a0ef1c172f7c0d602584a3091ee47115b361139939e7b0d4bc2283e4a580"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/installUpdatesAutomatically.json; this language's review is additions/installUpdatesAutomatically/review-uk.txt."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "vi",
-      "contentSHA256": "7032dfe326e87ffa3fbecd7a473594fae093bef00e05785e6dc17a8a04a75551",
+      "contentSHA256": "5e1e5090f2f37bf70deebce1c407237820945b2ea35497ae7026a25714233fa6",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -56865,13 +57602,37 @@
             "sha256": "f5c0c675865edbc77f7fcc27b1d178c7800bea58e01bd674a3d0924ae0b382db"
           },
           "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "addition-content",
+          "id": "installUpdatesAutomatically",
+          "issue": 5480,
+          "date": "2026-12-18",
+          "method": "First draft in an isolated Codex session mirroring scripts/settings-map/draft-vocabulary.sh (additions/installUpdatesAutomatically/draft.json, prompt additions/installUpdatesAutomatically/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation on App Settings > Appearance (driver: additions/installUpdatesAutomatically/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "draft": {
+            "path": "additions/installUpdatesAutomatically/draft.json",
+            "sha256": "3c92fc40cd5c53b5af1ff64eafa1edc82b170627e9309c9bee87a3d7fe84337d"
+          },
+          "prompt": {
+            "path": "additions/installUpdatesAutomatically/review-driver.py.txt",
+            "sha256": "30d9bfca74536a5b95d2ccffe5971fca39d2109767fd06a9e6245cf0a4aedbce"
+          },
+          "output": {
+            "path": "additions/installUpdatesAutomatically.json",
+            "sha256": "bf5028a99d27592fce8f2b075026d32ac721627ed8a4dc36be87d4fa9b58e9ce"
+          },
+          "review": {
+            "path": "additions/installUpdatesAutomatically/review-vi.txt",
+            "sha256": "3b79bc31f011269483906446462aeef2161a6ca445d2249249e491d9018f1657"
+          },
+          "disposition": "Adopted additions/installUpdatesAutomatically/review-vi.txt after removing negation-marker phrase \"tắt tự động cập nhật\" from words in additions/installUpdatesAutomatically.json."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "zh",
-      "contentSHA256": "bc7337c8a7702c1c27c0eadd5214820d28910e988bca58328b95ed8bbdc38814",
+      "contentSHA256": "b7136f6b2c00459c13bf1707a47cabd007b6d4e2330b65b7e0e96f5144130874",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -58654,6 +59415,30 @@
             "sha256": "65eab3e721e2ba7db2f2e5912468d01f19f62351f38e2902633c9b6d7d989731"
           },
           "disposition": "Adopted as returned."
+        },
+        {
+          "kind": "addition-content",
+          "id": "installUpdatesAutomatically",
+          "issue": 5480,
+          "date": "2026-12-18",
+          "method": "First draft in an isolated Codex session mirroring scripts/settings-map/draft-vocabulary.sh (additions/installUpdatesAutomatically/draft.json, prompt additions/installUpdatesAutomatically/draft-prompt.md), then reviewed by one fresh isolated Codex session per language for accuracy, naturalness and sibling separation on App Settings > Appearance (driver: additions/installUpdatesAutomatically/review-driver.py.txt). English, German, French and Spanish titles come from the interface.",
+          "draft": {
+            "path": "additions/installUpdatesAutomatically/draft.json",
+            "sha256": "3c92fc40cd5c53b5af1ff64eafa1edc82b170627e9309c9bee87a3d7fe84337d"
+          },
+          "prompt": {
+            "path": "additions/installUpdatesAutomatically/review-driver.py.txt",
+            "sha256": "30d9bfca74536a5b95d2ccffe5971fca39d2109767fd06a9e6245cf0a4aedbce"
+          },
+          "output": {
+            "path": "additions/installUpdatesAutomatically.json",
+            "sha256": "bf5028a99d27592fce8f2b075026d32ac721627ed8a4dc36be87d4fa9b58e9ce"
+          },
+          "review": {
+            "path": "additions/installUpdatesAutomatically/review-zh.txt",
+            "sha256": "7d89e58e3e365f37827acde1ba3194935f41aba2fb23066d926864adee48fa93"
+          },
+          "disposition": "Adopted the reviewed 32-language blocks in additions/installUpdatesAutomatically.json; this language's review is additions/installUpdatesAutomatically/review-zh.txt."
         }
       ],
       "phraseExemptions": []
@@ -58963,7 +59748,8 @@
     "yourWords.export": "d28e07ce3afffe4cb87d63ae1280d03854e7c90d3da8c047b593b356f77121ef",
     "yourWords.import": "9d9c4a63e66f3bb7799bdd48927c19066f99dab2b41c973d15eebcf19ec1b136",
     "yourWords.massEdit": "a3f4fe070d5e6fc8cf78e3122bc299db26a3c139c8b7b0ad6aff1bbae9d5ce03",
-    "yourWords.search": "e2edb884f10d397e3e04823d498a44c3c820f9115d7192febdf86633014248e0"
+    "yourWords.search": "e2edb884f10d397e3e04823d498a44c3c820f9115d7192febdf86633014248e0",
+    "installUpdatesAutomatically": "315022f0c921b24903dd8a03ae4e1d54378d9bba1b995adb917f81d96b91b6c4"
   },
   "reviewedSourceNote": "Per searchable id, the SHA-256 of the English title and description its translations were reviewed against (reference/settings-map.json; SettingsSearchVocabularyTests.sourceFingerprint). First recorded 2026-10-07 at be0086b6 from the export the Phase 0 and council reviews covered. When a test names an id here, re-review that id's translated blocks, then record the hash the test prints. Limit: dynamic titles are bound by resolver name, not template wording."
 }

@@ -1,0 +1,13 @@
+{
+  "language": "mt",
+  "title": "installa l-aġġornamenti awtomatikament",
+  "words": [
+    "aġġornamenti awtomatiċi",
+    "aġġornamenti fl-isfond"
+  ],
+  "phrases": [
+    "niżżel u installa l-aġġornamenti tal-app awtomatikament",
+    "aġġorna l-app fl-isfond meta ma nkunx qed nużaha",
+    "aġġorna l-app meta ma jkollhiex tieqa miftuħa"
+  ]
+}

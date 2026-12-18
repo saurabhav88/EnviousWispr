@@ -1,0 +1,116 @@
+#!/usr/bin/env python3
+"""#5480: one fresh isolated Codex session per language reviews the drafted search
+block for installUpdatesAutomatically (accuracy, naturalness, collisions with
+Appearance and update/install sibling rows). Mirrors scripts/settings-map/draft-vocabulary.sh
+and fasterPolish/review-driver.py.txt isolation.
+Usage: review-driver.py <worktree> <draft.json> <ui-translations.json> <outdir>"""
+import concurrent.futures
+import json
+import os
+import pathlib
+import shutil
+import subprocess
+import sys
+import tempfile
+
+wt = pathlib.Path(sys.argv[1])
+draft = json.load(open(sys.argv[2], encoding="utf-8"))
+ui = json.load(open(sys.argv[3], encoding="utf-8"))
+out = pathlib.Path(sys.argv[4])
+out.mkdir(parents=True, exist_ok=True)
+ID = "installUpdatesAutomatically"
+INTERFACE = {"en", "de", "es", "fr"}
+SIBLINGS = [
+    "updateAlertInMenuBar",
+    "showInDock",
+    "appLanguage",
+    "appLanguage.relaunch",
+    "theme",
+    "automaticDictationPaste",
+    "previewLanguages.install",
+]
+vocab = json.load(open(wt / "Sources/EnviousWisprAppKit/Resources/SettingsSearchVocabulary.json", encoding="utf-8"))
+by_id = {e["id"]: {b["language"]: b for b in e["blocks"]} for e in vocab["entries"]}
+blocks = {b["language"]: b for b in draft["blocks"]}
+ui_by_id = {s["id"]: s for s in ui["strings"]}
+title_row = ui_by_id["installUpdatesAutomatically.title"]
+short_row = ui_by_id["installUpdatesAutomatically.short"]
+
+BRIEF = """You are reviewing a draft search vocabulary block for ONE place in the Settings search box of EnviousWispr, a macOS dictation app (press a key and speak, it types your words into any app). The language you review is "{lang}".
+
+Use ONLY this brief and the data below. Do not open, search or read any file, folder, repository or website. Do not run commands.
+
+The place (English title and description are the source of truth; the page is App Settings, the tab is Appearance):
+- English title: {en_title}
+- German title: {de_title}
+- French title: {fr_title}
+- Spanish title: {es_title}
+- English description: {en_short}
+- What it really does: an opt-in switch (off by default) in App Settings > Appearance, synced with Sparkle's automatic update setting. When on, EnviousWispr downloads non-critical app updates automatically and installs them quietly while the Mac is awake and idle (at least 5 minutes without input and nothing keeping the display awake), with no EnviousWispr window open, and with no recording, meeting, file transcription, export, or clipboard restore active. Display sleep or a locked screen still allows automatic idle installation while the Mac is awake. After restarting into the updated version, EnviousWispr reopens quietly in the menu bar without opening its main window. It does NOT control the gold menu bar update badge (Update alert in menu bar owns that), does NOT check for updates on click (Check for Updates owns that), and does NOT control Dock visibility (Show app in Dock owns that).
+
+Review the draft block for language "{lang}" below:
+1. Accuracy: remove or rewrite anything the place does not do (it does not hide or show gold lips / the menu bar update indicator, does not change the Dock icon, does not choose app language or theme, and does not change dictation pasting). Make sure the block covers what people search for: automatic app updates, downloading and installing updates automatically, quiet/background/idle updates when away or no window is open.
+2. Collisions: the block must not fit the sibling places equally well. Words about "gold lips", "menu bar badge/icon", "Dock", "language", "theme", or "paste" belong to sibling rows; this place is specifically about automatically downloading and installing EnviousWispr app updates while idle.
+3. Naturalness: wording a native speaker of "{lang}" would really type or see in macOS settings. Keep English loanwords (e.g. "auto update") only if speakers of "{lang}" really search them. No em dashes or en dashes anywhere. Lowercase except nouns/names the language capitalises. "words" 0 to 6 short terms; "phrases" 1 to 3 everyday searches, at least one. {title_rule}
+
+Draft block:
+{draft}
+
+Sibling blocks in "{lang}" (id -> block):
+{siblings}
+
+Output: one JSON object only, no commentary, no code fence, with the corrected block in shape: {shape}. If the draft is already right (and obeys the title rule), return it unchanged. After the JSON add nothing.
+"""
+
+
+def run(lang: str) -> tuple[str, int]:
+    dest = out / f"review-{lang}.txt"
+    if dest.exists():
+        return lang, 0
+    draft_block = dict(blocks[lang])
+    if lang in INTERFACE:
+        draft_block.pop("title", None)
+        title_rule = f'For "{lang}" there is NO title field because the app interface supplies it (omit "title"); for de use du-form, for fr use vous-form (with U+00A0 before : ; ? ! and typographic ’), for es use tú-form.'
+        shape = f'{{"language": "{lang}", "words": [...], "phrases": [...]}}'
+    else:
+        title_rule = f'For the "title" field: how a macOS app in "{lang}" would label this switch (non-empty string).'
+        shape = f'{{"language": "{lang}", "title": "...", "words": [...], "phrases": [...]}}'
+    prompt = BRIEF.format(
+        lang=lang,
+        en_title=title_row["en"],
+        de_title=title_row["de"],
+        fr_title=title_row["fr"],
+        es_title=title_row["es"],
+        en_short=short_row["en"],
+        title_rule=title_rule,
+        shape=shape,
+        draft=json.dumps(draft_block, ensure_ascii=False, indent=1),
+        siblings=json.dumps({i: by_id[i][lang] for i in SIBLINGS if lang in by_id.get(i, {})},
+                            ensure_ascii=False, indent=1),
+    )
+    iso = pathlib.Path(tempfile.mkdtemp(prefix="ew-vocab-review."))
+    try:
+        (iso / "work").mkdir()
+        (iso / "codex-home").mkdir()
+        os.symlink(os.path.expanduser("~/.codex/auth.json"), iso / "codex-home" / "auth.json")
+        answer = iso / "out.txt"
+        env = dict(os.environ, CODEX_HOME=str(iso / "codex-home"))
+        proc = subprocess.run(
+            [os.path.expanduser("~/.claude/bin/codex-run"), str(answer), "-c", "tools.web_search=false", "exec",
+             "--sandbox", "read-only", "--skip-git-repo-check", "--ignore-rules", "--ephemeral", "-C", str(iso / "work")],
+            input=prompt, text=True, env=env, cwd=str(iso / "work"), capture_output=True)
+        last = pathlib.Path(str(answer) + ".last")
+        if proc.returncode == 0 and last.exists():
+            dest.write_text(last.read_text(encoding="utf-8"), encoding="utf-8")
+        else:
+            (out / f"review-{lang}.FAILED").write_text(f"exit {proc.returncode}\n{proc.stderr[-2000:]}", encoding="utf-8")
+        return lang, proc.returncode
+    finally:
+        shutil.rmtree(iso, ignore_errors=True)
+
+
+langs = [b["language"] for b in draft["blocks"]]
+with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
+    for lang, rc in pool.map(run, langs):
+        print(f"{lang}: exit {rc}", flush=True)
+print("DONE", flush=True)

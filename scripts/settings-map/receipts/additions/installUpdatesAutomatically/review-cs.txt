@@ -1,0 +1,14 @@
+{
+  "language": "cs",
+  "title": "automaticky instalovat aktualizace",
+  "words": [
+    "automatické aktualizace",
+    "aktualizace na pozadí",
+    "tiché aktualizace"
+  ],
+  "phrases": [
+    "automaticky stahovat a instalovat aktualizace aplikace",
+    "aktualizovat aplikaci, když nejsem u Macu",
+    "instalovat aktualizace, když aplikace nemá otevřené žádné okno"
+  ]
+}

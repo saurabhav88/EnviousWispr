@@ -1,0 +1,15 @@
+{
+  "language": "et",
+  "title": "installi värskendused automaatselt",
+  "words": [
+    "automaatuuendused",
+    "automaatsed värskendused",
+    "taustal uuendamine",
+    "uuenduste automaatne allalaadimine"
+  ],
+  "phrases": [
+    "laadi rakenduse uuendused automaatselt alla ja paigalda need",
+    "uuenda rakendust taustal, kui ma Maci ei kasuta",
+    "paigalda uuendused vaikselt, kui rakenduse aknad on suletud"
+  ]
+}

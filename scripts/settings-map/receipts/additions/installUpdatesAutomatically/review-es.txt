@@ -1,0 +1,13 @@
+{
+  "language": "es",
+  "words": [
+    "actualizaciones automáticas",
+    "actualizaciones en segundo plano",
+    "actualización silenciosa"
+  ],
+  "phrases": [
+    "descarga e instala automáticamente las actualizaciones de la app",
+    "deja que la app se actualice sola cuando no estés usando el Mac",
+    "instala actualizaciones automáticamente cuando la app no tenga ventanas abiertas"
+  ]
+}

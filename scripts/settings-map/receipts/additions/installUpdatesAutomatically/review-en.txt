@@ -1,0 +1,15 @@
+{
+  "language": "en",
+  "words": [
+    "auto-update",
+    "automatic app updates",
+    "background updates",
+    "silent updates",
+    "idle updates"
+  ],
+  "phrases": [
+    "download and install app updates automatically",
+    "update the app while i'm away",
+    "install updates when no app windows are open"
+  ]
+}

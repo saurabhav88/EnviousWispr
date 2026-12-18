@@ -1,0 +1,13 @@
+{
+  "language": "pl",
+  "title": "instaluj aktualizacje automatycznie",
+  "words": [
+    "automatyczne aktualizacje",
+    "aktualizacje aplikacji w tle"
+  ],
+  "phrases": [
+    "pobieraj i instaluj aktualizacje automatycznie",
+    "aktualizuj aplikację po cichu, kiedy nie używam Maca",
+    "instaluj aktualizacje w tle, gdy okno aplikacji jest zamknięte"
+  ]
+}

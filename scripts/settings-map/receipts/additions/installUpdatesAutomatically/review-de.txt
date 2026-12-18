@@ -1,0 +1,13 @@
+{
+  "language": "de",
+  "words": [
+    "Auto-Update",
+    "Hintergrundupdates",
+    "automatische App-Updates"
+  ],
+  "phrases": [
+    "App-Updates automatisch herunterladen und installieren",
+    "Updates unbemerkt im Hintergrund installieren, wenn du den Mac gerade nicht benutzt",
+    "Updates automatisch installieren, wenn kein App-Fenster offen ist"
+  ]
+}
