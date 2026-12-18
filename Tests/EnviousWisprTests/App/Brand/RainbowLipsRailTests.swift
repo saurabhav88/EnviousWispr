@@ -285,6 +285,8 @@ struct RainbowLipsRailTests {
         #expect(paths == ["bounds.size.height", "position.x", "position.y"], "bar \(i): \(paths)")
       }
       #expect(loop.repeatCount == .infinity)
+      // The pass removes itself when the loop takes over; it holds nothing on.
+      #expect(intro.isRemovedOnCompletion && intro.fillMode == .removed, "bar \(i) pass lingers")
       #expect(intro.beginTime == introBegin, "bar \(i) starts apart from the others")
       // The polish routine is 4.2 s: the loop starts exactly when the intro ends.
       #expect(abs(loop.beginTime - (introBegin + 4.2)) < 1e-6, "bar \(i): loop begins late")
@@ -314,6 +316,51 @@ struct RainbowLipsRailTests {
     #expect(abs((loop?.duration ?? 0) - 3) < 1e-6)
   }
 
+  @Test("listening mid-routine glides from the pose on screen, not a snap to the logo")
+  func voiceHandsOffFromTheRoutinePose() throws {
+    let view = RainbowLipsLayerView(size: 64)
+    var pursed = RainbowLipsMoves.Pose.logo
+    pursed.heights = pursed.heights.map { $0 + 4 }
+    pursed.centerX[0] += 2.86
+    // The routine's on-screen pose, as the film writes it; then a routine; then live voice.
+    view.apply(motion: .pose(pursed), reduceMotion: false)
+    view.apply(motion: .routine(Self.polish), reduceMotion: false)
+    for bar in view.upperBars + view.lowerBars { bar.removeAllAnimations() }
+    // Off screen nothing plays, so the bars' own values stand in for the pose on screen.
+    for (bar, (h, x)) in zip(view.upperBars, zip(pursed.heights, pursed.centerX)) {
+      bar.bounds.size.height = h
+      bar.position.x = x
+    }
+    view.apply(motion: .voice(.none), reduceMotion: false)
+    let bar0 = view.upperBars[0]
+    let position = try #require(
+      bar0.animation(forKey: RainbowLipsLayerView.movesIntroKey) as? CABasicAnimation)
+    let from = (position.fromValue as? NSValue)?.pointValue.x ?? 0
+    #expect(abs(from - 9.11) < 1e-9, "glide starts at \(from), not the pose on screen")
+    #expect((position.toValue as? NSValue)?.pointValue.x == 6.25, "glide ends off the logo")
+    #expect(abs(position.duration - 0.12) < 1e-9)
+    let height = Self.values(Self.keyframes(bar0, RainbowLipsLayerView.railKey))
+    #expect(height.first == 5 + 4 && height.last == 5, "height glide: \(height)")
+    // Entering voice from anything but a routine adds no glide.
+    let fresh = RainbowLipsLayerView(size: 64)
+    fresh.apply(motion: .voice(.none), reduceMotion: false)
+    #expect(fresh.upperBars[0].animationKeys() == nil || fresh.upperBars[0].animationKeys() == [])
+  }
+
+  @Test("a new size with a new motion draws only the new motion")
+  func resizeAppliesOnlyTheIncomingMotion() {
+    let view = RainbowLipsLayerView(size: 64)
+    view.apply(motion: .routine(Self.polish), reduceMotion: false)
+    view.resize(to: 72)
+    view.apply(motion: .softRail, reduceMotion: false)
+    #expect(view.routineArmCount == 1, "the old routine was armed again at the new size")
+    #expect(view.upperBars[0].animation(forKey: RainbowLipsLayerView.softKey) != nil)
+    // The same motion at a new size re-arms at that size.
+    view.resize(to: 80)
+    view.apply(motion: .softRail, reduceMotion: false)
+    #expect(view.upperBars[0].animation(forKey: RainbowLipsLayerView.softKey) != nil)
+  }
+
   @Test("leaving a routine clears both of its groups")
   func leavingARoutineClearsIt() {
     let view = RainbowLipsLayerView(size: 64)
@@ -336,6 +383,7 @@ struct RainbowLipsRailTests {
         let intro = Self.group(bar, RainbowLipsLayerView.movesIntroKey)
         #expect(intro != nil && intro?.repeatCount == 0, "\(beats) beats: no single pass")
         #expect(intro?.fillMode == .forwards, "\(beats) beats: the pass does not hold its end")
+        #expect(intro?.isRemovedOnCompletion == false, "\(beats) beats: the held end is dropped")
         #expect(bar.animation(forKey: RainbowLipsLayerView.movesLoopKey) == nil, "\(beats) beats looped")
       }
     }

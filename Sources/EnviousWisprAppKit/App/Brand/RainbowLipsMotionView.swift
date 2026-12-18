@@ -101,8 +101,6 @@ final class RainbowLipsLayerView: NSView {
 
   /// How many times a routine was armed. Read by tests.
   private(set) var routineArmCount = 0
-  /// The film pose last written, so a resize can write it again.
-  private var shownPose: RainbowLipsMoves.Pose = .logo
   /// Baked loops, one per routine: a page shown again costs no new bake.
   private static var bakedLoops: [RainbowLipsRoutine: RainbowLipsMoves.Track] = [:]
 
@@ -154,21 +152,12 @@ final class RainbowLipsLayerView: NSView {
   func resize(to newSize: CGFloat) {
     guard newSize != size else { return }
     size = newSize
-    let oldMode = mode
     mode = .none
     buildLayers()
     invalidateIntrinsicContentSize()
-    // Rebuilt layers carry no animation: start the current mode again.
-    switch oldMode {
-    case .none: break
-    case .voice(let reduceMotion): enter(.voice(reduceMotion: reduceMotion))
-    case .softRail(let reduceMotion): enter(.softRail(reduceMotion: reduceMotion))
-    case .routine(let routine, let reduceMotion):
-      enter(.routine(routine, reduceMotion: reduceMotion))
-    case .pose(let reduceMotion):
-      enter(.pose(reduceMotion: reduceMotion))
-      write(reduceMotion ? .logo : shownPose)
-    }
+    // Rebuilt layers carry no animation and no mode. `updateNSView` applies the incoming
+    // motion right after this, so it alone decides what is drawn at the new size (#5456: a
+    // size and mode change together never re-arms the old motion first).
   }
 
   func apply(motion: RainbowLipsMotionView.Motion, reduceMotion: Bool) {
@@ -182,7 +171,6 @@ final class RainbowLipsLayerView: NSView {
       enter(.routine(routine, reduceMotion: reduceMotion))
     case .pose(let pose):
       enter(.pose(reduceMotion: reduceMotion))
-      shownPose = pose
       write(reduceMotion ? .logo : pose)
     }
   }
@@ -240,8 +228,9 @@ final class RainbowLipsLayerView: NSView {
     guard newMode != mode else { return }
     // Read before the old animations go, so a new routine starts where the eye is.
     let onScreen = presentationPose()
+    let oldMode = mode
     let leavingPose: Bool
-    if case .pose = mode { leavingPose = true } else { leavingPose = false }
+    if case .pose = oldMode { leavingPose = true } else { leavingPose = false }
     CATransaction.begin()
     CATransaction.setDisableActions(true)
     for barLayer in allBars {
@@ -263,9 +252,12 @@ final class RainbowLipsLayerView: NSView {
     mode = newMode
 
     switch newMode {
-    case .none, .voice(reduceMotion: false), .softRail(reduceMotion: true),
-      .routine(_, reduceMotion: true), .pose:
+    case .none, .softRail(reduceMotion: true), .routine(_, reduceMotion: true), .pose:
       break
+    case .voice(reduceMotion: false):
+      // #5456: Practice starts listening mid-routine. Glide from the pose on screen rather
+      // than snapping to the logo; the first live reading takes over through the rail key.
+      if case .routine(_, reduceMotion: false) = oldMode { handOffToVoice(from: onScreen) }
     case .voice(reduceMotion: true):
       prepareGlow()
     case .softRail(reduceMotion: false):
@@ -306,6 +298,32 @@ final class RainbowLipsLayerView: NSView {
     CATransaction.commit()
   }
 
+  /// How long the glide from a routine's pose into the live voice takes.
+  static let voiceHandoffSeconds: TimeInterval = 0.12
+
+  /// Each bar glides from where the routine left it to its logo place and height.
+  private func handOffToVoice(from onScreen: RainbowLipsMoves.Pose) {
+    let logo = RainbowLipsMoves.Pose.logo
+    CATransaction.begin()
+    CATransaction.setDisableActions(true)
+    for (i, barLayer) in allBars.enumerated() {
+      let position = CABasicAnimation(keyPath: "position")
+      position.fromValue = NSValue(
+        point: NSPoint(x: onScreen.centerX[i] * scale, y: size - onScreen.anchorY[i] * scale))
+      position.toValue = NSValue(
+        point: NSPoint(x: logo.centerX[i] * scale, y: size - logo.anchorY[i] * scale))
+      position.duration = Self.voiceHandoffSeconds
+      barLayer.add(position, forKey: Self.movesIntroKey)
+      let height = logo.heights[i] * scale
+      barLayer.add(
+        Self.readingAnimation(
+          keyPath: "bounds.size.height", from: onScreen.heights[i] * scale, to: height,
+          rest: height),
+        forKey: Self.railKey)
+    }
+    CATransaction.commit()
+  }
+
   /// One pass from the pose on screen, then (unless the routine plays once) the
   /// baked loop, starting exactly when the pass ends. The pass's last frame is
   /// the loop's first, so the handoff has no seam.
@@ -323,7 +341,13 @@ final class RainbowLipsLayerView: NSView {
     for (i, barLayer) in allBars.enumerated() {
       let first = group(intro, bar: i)
       first.beginTime = begin
-      first.fillMode = .forwards
+      if routine.playsOnce {
+        // A one-shot holds its last frame until the state changes.
+        first.fillMode = .forwards
+      } else {
+        // The loop starts exactly when the pass ends, so the pass removes itself.
+        first.isRemovedOnCompletion = true
+      }
       barLayer.add(first, forKey: Self.movesIntroKey)
       if let loop {
         let repeating = group(loop, bar: i)
