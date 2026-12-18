@@ -12965,7 +12965,7 @@
       }
     },
     "Balanced speed and quality" : {
-      "comment" : "AI Polish, EG-1 size card: the middle size.",
+      "comment" : "EG-1 size tagline, the middle size (AI Polish size card and Setup See all tile).",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -13159,7 +13159,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Recommandé pour ce Mac"
+            "value" : "Idéal pour ce Mac"
           }
         },
         "es" : {
@@ -13171,7 +13171,7 @@
       }
     },
     "Best quality" : {
-      "comment" : "AI Polish, EG-1 size card: the largest size.\nSetup AI polish See all: EG-1 tile, 2-3 words.",
+      "comment" : "EG-1 size tagline, the largest size (AI Polish size card and Setup See all tile).",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -27213,29 +27213,6 @@
         }
       }
     },
-    "Fast all-rounder" : {
-      "comment" : "Setup AI polish See all: EG-1 Mini tile, 2-3 words.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Schneller Allrounder"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Polyvalent et rapide"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Versátil y rápido"
-          }
-        }
-      }
-    },
     "Fast mode" : {
       "comment" : "AI Polish, cloud model menu: the line under a model that has a fast lane.",
       "localizations" : {
@@ -38764,7 +38741,7 @@
       }
     },
     "More actions" : {
-      "comment" : "History dictation card: opens the More menu.\nHistory transcript: opens the More menu.",
+      "comment" : "The More button (•••) on History cards, History pages and EG-1 size cards: opens the More menu. Tooltip and VoiceOver label.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -56413,7 +56390,7 @@
       }
     },
     "Smallest and fastest" : {
-      "comment" : "AI Polish, EG-1 size card: the smallest size.\nSetup AI polish See all: EG-1 Micro tile, 2-3 words.",
+      "comment" : "EG-1 size tagline, the smallest size (AI Polish size card and Setup See all tile).",
       "localizations" : {
         "de" : {
           "stringUnit" : {

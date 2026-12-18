@@ -1003,7 +1003,7 @@ struct HistoryMeetingAfterView: View {
 
   /// The app's own More menu (#4611), under a round button.
   private func moreButton(_ record: MeetingRecord, canDeliver: Bool) -> some View {
-    HistoryDocumentMoreButton(anchor: commands.anchor) {
+    MoreActionsButton(anchor: commands.anchor) {
       guard let anchor = commands.anchor.view else { return }
       if historyMenu.isOpen(from: anchor) {
         historyMenu.toggle(items: [], from: anchor)

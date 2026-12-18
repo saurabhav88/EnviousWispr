@@ -28,7 +28,8 @@ import SwiftUI
 /// Every symbol used here exists unchanged at the PR 1 baseline revision (c80a4b958), so the same
 /// sheets render on both sides of the before/after comparison. Later additions name their own
 /// issue: `DictionaryHelpTour` and `HelpQuestionRow` (#5268), `OpenAIAuthModeRow` and
-/// `PolishWhyBlock` (#5394), `LibraryToolbar` and `LibraryToolbarButton` (#5472).
+/// `PolishWhyBlock` (#5394), `LibraryToolbar` and `LibraryToolbarButton` (#5472),
+/// `MoreActionsButton` (EG-1 size cards follow-up to #5482).
 enum DesignPartsSheets {
   /// DESIGN.md "Approved parts" names, mapped to where each appears in the sheets below.
   /// `DesignRenderHarness.partsSheetsCoverTheBook` compares this list with DESIGN.md.
@@ -58,6 +59,7 @@ enum DesignPartsSheets {
     "EnviousButtonLabel": "controls",
     "EnviousButtonFace": "controls",
     "EnviousCloseGlyph": "controls",
+    "MoreActionsButton": "controls",
     ".settingsFieldChrome(focused:)": "controls",
     "LibraryToolbar": "cards",
     "LibraryToolbarButton": "cards",
@@ -288,6 +290,7 @@ enum DesignPartsSheets {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Close")
+                MoreActionsButton(anchor: HistoryMenuAnchorHolder()) {}
               }
             }
             BrandedRow(showDivider: false) {

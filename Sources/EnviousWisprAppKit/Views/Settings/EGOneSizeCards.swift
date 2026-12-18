@@ -33,18 +33,21 @@ enum EGOneSizeCardCopy {
     }
   }
 
+  /// The one tagline of each size: the AI Polish size card and Setup's See all tile show it.
   static func tagline(_ size: EGOneSize) -> String {
     switch size {
     case .full:
-      String(localized: "Best quality", comment: "AI Polish, EG-1 size card: the largest size.")
+      String(
+        localized: "Best quality",
+        comment: "EG-1 size tagline, the largest size (AI Polish size card and Setup See all tile).")
     case .mini:
       String(
         localized: "Balanced speed and quality",
-        comment: "AI Polish, EG-1 size card: the middle size.")
+        comment: "EG-1 size tagline, the middle size (AI Polish size card and Setup See all tile).")
     case .micro:
       String(
         localized: "Smallest and fastest",
-        comment: "AI Polish, EG-1 size card: the smallest size.")
+        comment: "EG-1 size tagline, the smallest size (AI Polish size card and Setup See all tile).")
     }
   }
 
@@ -67,9 +70,6 @@ enum EGOneSizeCardCopy {
   static let remove = String(
     localized: "Remove",
     comment: "AI Polish, EG-1 size card: deletes this size's download.")
-
-  static let moreActions = String(
-    localized: "More actions", comment: "History dictation card: opens the More menu.")
 
   /// "v1.3 · 4.7 GB", or the part that exists.
   static func versionAndSize(_ card: EGOneSizeCard) -> String {
@@ -709,22 +709,14 @@ private struct EGOneSizeCardView: View {
     }
   }
 
-  /// The History card's More button (#4611): the same face, label and menu. The Settings Map
-  /// target for testing the model in use is this button, the way into Refresh.
+  /// The shared More button (#4611), the one History uses, opening the same menu. The
+  /// Settings Map target for testing the model in use is this button, the way into Refresh.
   @ViewBuilder
   private var moreButton: some View {
-    let face = Button {
+    let face = MoreActionsButton(anchor: moreAnchor) {
       guard let anchor = moreAnchor.view else { return }
       menuPresenter?.toggle(items: moreItems, from: anchor)
-    } label: {
-      Image(systemName: "ellipsis")
-        .fontWeight(.bold)
-        .frame(width: 16, height: 16)
     }
-    .settingsButton(.quiet, size: .medium, isEnabled: true)
-    .background(HistoryMenuAnchor(holder: moreAnchor))
-    .help(Text(EGOneSizeCardCopy.moreActions))
-    .accessibilityLabel(Text(EGOneSizeCardCopy.moreActions))
     if card.actions.contains(.testLive) {
       face.settingsMapRegistration(registration(.localModelTestLive))
     } else {

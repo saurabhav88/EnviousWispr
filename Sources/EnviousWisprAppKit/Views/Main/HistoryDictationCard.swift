@@ -549,20 +549,11 @@ struct HistoryDictationCard: View {
 
   private func moreMenu(_ row: HistoryDictationDisplay) -> some View {
     // #4611: the app's own menu (the approved mock), under a round outlined button like Copy.
-    Button {
+    MoreActionsButton(anchor: moreAnchor) {
       guard let anchor = moreAnchor.view else { return }
       historyMenu.toggle(items: moreItems(row), from: anchor)
-    } label: {
-      Image(systemName: "ellipsis")
-        .fontWeight(.bold)
-        .frame(width: 16, height: 16)
     }
-    .settingsButton(.quiet, size: .medium, isEnabled: true)
-    .background(HistoryMenuAnchor(holder: moreAnchor))
     .focused($focus, equals: .control("more"))
-    .help(Text("More actions", comment: "History dictation card: opens the More menu."))
-    .accessibilityLabel(
-      Text("More actions", comment: "History dictation card: opens the More menu."))
   }
 
   /// The More menu's items, built when it opens, from the card's live state.
