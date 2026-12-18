@@ -51551,6 +51551,75 @@
         }
       }
     },
+    "Request calendar access" : {
+      "comment" : "EnviousMeet page: what VoiceOver says for the calendar's Request Access button.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kalenderzugriff anfordern"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demander l’accès au calendrier"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solicitar acceso al calendario"
+          }
+        }
+      }
+    },
+    "Request call sound access" : {
+      "comment" : "EnviousMeet page: what VoiceOver says for the call sound's Request Access button.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zugriff auf den Ton vom Mac anfordern"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demander l’accès au son de l’appel"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solicitar acceso al sonido de la llamada"
+          }
+        }
+      }
+    },
+    "Request microphone access" : {
+      "comment" : "Permissions: what VoiceOver says for the microphone's Request Access button.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mikrofonzugriff anfordern"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demander l’accès au micro"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solicitar acceso al micrófono"
+          }
+        }
+      }
+    },
     "Reset" : {
       "comment" : "Speech engine settings, Start word row: button that restores the default start word.",
       "localizations" : {

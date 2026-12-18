@@ -165,9 +165,7 @@ extension MeetingsView {
   /// #5470: the microphone row, drawn like App Settings → Permissions. A status line (R34), not
   /// a setting: search does not land on it.
   fileprivate var microphonePermissionRow: some View {
-    let resolved = permissions.resolvedMicrophoneStatus
-    let access = PermissionsPageControls.microphone(resolved)
-    return SettingsRow(
+    SettingsRow(
       notInSettingsMap: .statusLine, icon: "mic",
       title: LocalizedStringResource(
         "Microphone", comment: "EnviousMeet page: the microphone permission row's title."),
@@ -178,31 +176,10 @@ extension MeetingsView {
         "EnviousMeet records your voice with the microphone you dictate with.",
         comment: "EnviousMeet page: help for the microphone permission row.")
     ) {
-      switch access {
-      case .granted:
-        PermissionAllowedBadge(
-          spoken: LocalizedStringResource(
-            "Microphone access granted", comment: "Permissions settings: status when granted."))
-      case .request, .denied:
-        PermissionRequestButton {
-          if resolved == nil {
-            permissions.openMicrophoneSettingsPane()
-          } else {
-            // #2549: once refused, macOS never asks again; this opens System Settings instead.
-            Task { await permissions.requestMicrophoneAccessOrOpenSettings() }
-          }
-        }
-        .settingsArrivalWithoutInheritedPlace()
-      case .unavailable:
-        EmptyView()
-      }
+      MicrophoneRowControl(host: .enviousMeet)
     }
     .rowStatus {
-      switch access {
-      case .denied: Text("Microphone access denied").settingsHelperCopy()
-      case .unavailable: PermissionUnavailableLine()
-      case .granted, .request: EmptyView()
-      }
+      MicrophoneRowStatus()
     }
   }
 
@@ -248,6 +225,9 @@ extension MeetingsView {
 /// through `SystemAudioPermission` (the private TCC functions EnviousMeet setup uses) each time
 /// the row shows and each time the app comes back to the front, off the main thread.
 private struct MeetingCallSoundPermissionRow: View {
+  static let requestSpoken = LocalizedStringResource(
+    "Request call sound access",
+    comment: "EnviousMeet page: what VoiceOver says for the call sound's Request Access button.")
   @Environment(PermissionsService.self) private var permissions
   @Environment(SettingsManager.self) private var settings
   @State private var status: SystemAudioPermission.Status?
@@ -276,11 +256,13 @@ private struct MeetingCallSoundPermissionRow: View {
           spoken: LocalizedStringResource(
             "Call sound access granted", comment: "EnviousMeet page: status when the call sound permission is granted."))
       case .request:
-        PermissionRequestButton { ask() }
+        PermissionRequestButton(spoken: Self.requestSpoken) { ask() }
           .disabled(asking)
           .settingsArrivalWithoutInheritedPlace()
       case .denied, .cannotAsk:
-        PermissionRequestButton { permissions.openSystemAudioRecordingSettings() }
+        PermissionRequestButton(spoken: Self.requestSpoken) {
+          permissions.openSystemAudioRecordingSettings()
+        }
           .settingsArrivalWithoutInheritedPlace()
       case .notUsed, .olderMac:
         EmptyView()
@@ -345,6 +327,9 @@ private struct MeetingCallSoundPermissionRow: View {
 /// #5470: the calendar row; its never-asked Request Access shares `MeetingCalendarNames.turnOn`
 /// with the Name meetings from my calendar switch.
 private struct MeetingCalendarPermissionRow: View {
+  static let requestSpoken = LocalizedStringResource(
+    "Request calendar access",
+    comment: "EnviousMeet page: what VoiceOver says for the calendar's Request Access button.")
   @Environment(PermissionsService.self) private var permissions
   @Environment(SettingsManager.self) private var settings
   @Environment(MeetingOnboardingModel.self) private var onboarding: MeetingOnboardingModel?
@@ -372,7 +357,7 @@ private struct MeetingCalendarPermissionRow: View {
           spoken: LocalizedStringResource(
             "Calendar access granted", comment: "EnviousMeet page: status when calendar access is granted."))
       case .request:
-        PermissionRequestButton {
+        PermissionRequestButton(spoken: Self.requestSpoken) {
           guard !asking else { return }
           onboarding?.noteCalendarNamesChoice()
           asking = true
@@ -384,7 +369,7 @@ private struct MeetingCalendarPermissionRow: View {
         .disabled(asking)
         .settingsArrivalWithoutInheritedPlace()
       case .denied:
-        PermissionRequestButton { permissions.openCalendarSettings() }
+        PermissionRequestButton(spoken: Self.requestSpoken) { permissions.openCalendarSettings() }
           .settingsArrivalWithoutInheritedPlace()
       case .unavailable:
         EmptyView()

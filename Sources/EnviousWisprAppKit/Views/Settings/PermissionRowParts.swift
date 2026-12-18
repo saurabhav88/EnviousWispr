@@ -25,30 +25,82 @@ struct PermissionAllowedBadge: View {
   }
 }
 
-/// The "Request Access" button of a permission row.
+/// The "Request Access" button of a permission row. `spoken` names the permission, so the
+/// VoiceOver Buttons list tells apart a page's several Request Access buttons.
 struct PermissionRequestButton: View {
+  let spoken: LocalizedStringResource
   let action: () -> Void
 
   var body: some View {
     Button(action: action) {
       EnviousButtonLabel(SettingsItemCopy.AppSettings.requestAccess)
     }
+    .accessibilityLabel(Text(spoken))
     .settingsButton(isEnabled: true)
   }
 }
 
-/// Where an Accessibility row is drawn. App Settings registers its button with Settings search;
+/// Where a permission row is drawn. App Settings registers its buttons with Settings search;
 /// EnviousMeet's rows are status lines that search never lands on (R34).
-enum AccessibilityRowHost {
+enum PermissionRowHost {
   case appSettings
   case enviousMeet
+}
+
+/// The right side of a Microphone row: the badge or Request Access. Before the first read
+/// Request Access opens System Settings; once refused, macOS never asks again, so it opens
+/// System Settings then too (#2549).
+struct MicrophoneRowControl: View {
+  let host: PermissionRowHost
+  @Environment(PermissionsService.self) private var permissions
+
+  var body: some View {
+    let resolved = permissions.resolvedMicrophoneStatus
+    switch PermissionsPageControls.microphone(resolved) {
+    case .granted:
+      PermissionAllowedBadge(
+        spoken: LocalizedStringResource(
+          "Microphone access granted", comment: "Permissions settings: status when granted."))
+    case .request, .denied:
+      let button = PermissionRequestButton(
+        spoken: LocalizedStringResource(
+          "Request microphone access",
+          comment: "Permissions: what VoiceOver says for the microphone's Request Access button.")
+      ) {
+        if resolved == nil {
+          permissions.openMicrophoneSettingsPane()
+        } else {
+          Task { await permissions.requestMicrophoneAccessOrOpenSettings() }
+        }
+      }
+      switch host {
+      case .appSettings: button.settingsMapRegistration(.permissionMicrophoneRequest)
+      case .enviousMeet: button.settingsArrivalWithoutInheritedPlace()
+      }
+    case .unavailable:
+      EmptyView()
+    }
+  }
+}
+
+/// The line under a Microphone row's purpose when access is denied or blocked.
+struct MicrophoneRowStatus: View {
+  @Environment(PermissionsService.self) private var permissions
+
+  var body: some View {
+    switch PermissionsPageControls.microphone(permissions.resolvedMicrophoneStatus) {
+    case .denied: Text("Microphone access denied").settingsHelperCopy()
+    case .unavailable: PermissionUnavailableLine()
+    case .granted, .request: EmptyView()
+    }
+  }
 }
 
 /// The right side of an Accessibility row: the badge, "Checking permissions…", or the one button.
 /// The Choose Apps repair box draws nothing here; `AccessibilityRowStatus` holds it.
 struct AccessibilityRowControl: View {
   let control: PermissionsPageControls.Accessibility
-  let host: AccessibilityRowHost
+  let host: PermissionRowHost
 
   var body: some View {
     switch control {
@@ -71,7 +123,7 @@ struct AccessibilityRowControl: View {
 /// the not-allowed lines.
 struct AccessibilityRowStatus: View {
   let control: PermissionsPageControls.Accessibility
-  let host: AccessibilityRowHost
+  let host: PermissionRowHost
   @Environment(PermissionsService.self) private var permissions
   @Environment(SettingsManager.self) private var settings
 
@@ -103,7 +155,7 @@ struct AccessibilityRowStatus: View {
 /// box it reads "Open Settings" and opens the same pane with no prompt (#4923).
 struct AccessibilityRowButton: View {
   let control: PermissionsPageControls.Accessibility
-  let host: AccessibilityRowHost
+  let host: PermissionRowHost
   @Environment(PermissionsService.self) private var permissions
 
   var body: some View {
