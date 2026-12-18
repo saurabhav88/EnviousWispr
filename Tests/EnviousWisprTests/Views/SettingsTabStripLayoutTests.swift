@@ -196,9 +196,10 @@ struct SettingsTabStripLayoutTests {
   }
 
   /// Same native card paint, without tabs/separators. An independent empty
-  /// control, never the production row predicate or a disabled assertion.
+  /// control, never the production row predicate or a disabled assertion. The card fill is the
+  /// Sunlit card style the strip wears (#5452): frosted in light, `stSectionBg` in dark.
   static func paintContainer(width: CGFloat, height: CGFloat, dark: Bool) throws -> NSBitmapImageRep {
-    let root = Color.stSectionBg
+    let root = Rectangle().fill(.sunlitCard(.stSectionBg))
       .frame(width: width, height: height)
       .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
       .overlay {

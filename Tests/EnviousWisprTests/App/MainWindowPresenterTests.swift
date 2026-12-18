@@ -49,7 +49,15 @@ struct MainWindowPresenterTests {
     #expect(window.frameAutosaveName.isEmpty)
     #expect(MainWindowLayout.frameName == "main")
     #expect(window.styleMask.contains([.titled, .closable, .miniaturizable, .resizable]))
-    #expect(window.contentMinSize == NSSize(width: 750, height: 400))
+    // #5452: the content runs up under the titlebar (Sunlit), so the minimum is checked as the
+    // whole window: the same frame AppKit gives a plain titled window with a 750 by 400 content
+    // area, the minimum before Sunlit.
+    let minimumFrame = window.frameRect(
+      forContentRect: NSRect(origin: .zero, size: window.contentMinSize)).size
+    let plainMinimumFrame = NSWindow.frameRect(
+      forContentRect: NSRect(x: 0, y: 0, width: 750, height: 400),
+      styleMask: [.titled, .closable, .miniaturizable, .resizable]).size
+    #expect(minimumFrame == plainMinimumFrame)
     #expect(window.contentLayoutRect.size == NSSize(width: 1100, height: 760))
     // After the SwiftUI host lays out, the window keeps its size: the host must not resize its
     // window to the content's ideal size (it shrank it to this tiny Text's size before).
