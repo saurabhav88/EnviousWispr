@@ -38,8 +38,7 @@ const COUNT = '99+';
 const SITES = [
   ['README.md', 'Whisper (99+ languages, with automatic language detection)'],
   ['README.md', 'Broadest language coverage and automatic language detection | 99+ languages | ~0.9 GB'],
-  ['Sources/EnviousWisprAppKit/Views/Settings/EngineChoicePresentation.swift', '"99+ languages",'],
-  ['Sources/EnviousWisprAppKit/Views/Settings/SpeechEngineSettingsView.swift', 'Whisper supports 99+ languages.'],
+  ['Sources/EnviousWisprAppKit/Views/Settings/DictationLanguageChoice.swift', 'localized: "99+ languages"'],
   ['Sources/EnviousWisprAppKit/Views/Settings/WhatsNewContent.swift', 'title: "Dictate in 99+ languages"'],
   ['website/src/content/blog/live-transcription-that-keeps-up-with-you.md', 'the one that covers 99+ languages and the toughest audio'],
   ['website/src/content/blog/on-device-dictation-polishing-small-models.md', 'with Whisper available for 99+ languages.'],
