@@ -708,6 +708,104 @@ struct PasteServiceClipboardContractTests {
     #expect(board.string(forType: .string) == "keep me safe")
   }
 
+  private func capturedItems(_ res: PasteService.ClipboardSnapshotReadResult) -> [[NSPasteboard.PasteboardType: Data]]? {
+    if case .captured(let snapshot) = res { return snapshot.items }
+    return nil
+  }
+
+  private func frozenClockLane() -> ClipboardReadLane {
+    let fixedNow = ContinuousClock.now
+    return ClipboardReadLane(scheduleDeadline: { _, _ in nil }, now: { fixedNow })
+  }
+
+  @MainActor
+  @Test("HIServices mismatch returns .unreadable", .bug("https://github.com/saurabhav88/EnviousWispr/issues/5478"))
+  func mismatchOnIdleBoardReturnsUnreadable() {
+    let board = NSPasteboard.withUniqueName()
+    defer { board.releaseGlobally() }
+    board.clearContents()
+    let outcome = PasteService.readSnapshotWithHIServices(
+      boardName: board.name.rawValue, maximumBytes: nil,
+      deadline: ContinuousClock.now + .seconds(1), now: { ContinuousClock.now },
+      declaredTypesPerItem: [["public.utf8-plain-text"]])
+    #expect(String(describing: outcome) == "unreadable")
+  }
+
+  @MainActor
+  @Test("Stable foreign unreadable vs moved board", .bug("https://github.com/saurabhav88/EnviousWispr/issues/5478"))
+  func boundedSaveClipboardStableForeignUnreadableVsMovedBoard() async {
+    let board = NSPasteboard.withUniqueName()
+    defer { board.releaseGlobally() }
+    board.clearContents()
+    board.setString("foreign copy", forType: .string)
+    let stable = await PasteService.boundedSaveClipboard(from: board, maximumBytes: nil, reader: { _, _, _, _ in .unreadable })
+    #expect(String(describing: stable) == "unreadable")
+    nonisolated(unsafe) let targetBoard = board
+    let moved = await PasteService.boundedSaveClipboard(
+      from: board, maximumBytes: nil,
+      reader: { _, _, _, _ in
+        DispatchQueue.main.sync {
+          targetBoard.clearContents()
+          targetBoard.setString("newer copy", forType: .string)
+        }
+        return .unreadable
+      })
+    #expect(String(describing: moved) == "changedDuringRead")
+  }
+
+  @MainActor
+  @Test("Owned writes recover snapshots within byte and deadline budgets", .bug("https://github.com/saurabhav88/EnviousWispr/issues/5478"))
+  func ownedWriteRecoversMultiFlavorSnapshotEnforcesByteAndDeadlineBudget() async throws {
+    let board = NSPasteboard.withUniqueName()
+    defer { board.releaseGlobally() }
+    let customType = NSPasteboard.PasteboardType("com.example.owned")
+    let unreadable: PasteService.SnapshotWorkerReader = { _, _, _, _ in .unreadable }
+    let copyCount = PasteService.copyToClipboardReturningChangeCount("seed", to: board, kind: .temporary).changeCount
+    let copied = try #require(capturedItems(await PasteService.boundedSaveClipboard(from: board, maximumBytes: nil, reader: unreadable)))
+    #expect(copied.first?[.string] == Data("seed".utf8))
+    #expect(copied.first?[PasteService.transientMarkerType] == Data())
+    let snap = ClipboardSnapshot(items: [[.string: Data("owned".utf8), customType: Data([7, 8])]], changeCount: copyCount)
+    #expect(PasteService.restoreClipboard(snap, changeCountAfterPaste: copyCount, markTransient: true, on: board) == true)
+    let restored = try #require(capturedItems(await PasteService.boundedSaveClipboard(from: board, maximumBytes: nil, reader: unreadable)))
+    #expect(restored.first?[.string] == Data("owned".utf8))
+    #expect(restored.first?[customType] == Data([7, 8]))
+    #expect(restored.first?[PasteService.transientMarkerType] == Data())
+    #expect(String(describing: await PasteService.boundedSaveClipboard(from: board, maximumBytes: 4, reader: unreadable)) == "exceededBytes")
+    let expired = await PasteService.boundedSaveClipboard(
+      from: board, maximumBytes: nil, timeoutSeconds: 0.05, lane: frozenClockLane(),
+      reader: { _, _, _, _ in
+        Thread.sleep(forTimeInterval: 0.06)  // test-fixture-timer: exhaust shared budget during worker read
+        return .unreadable
+      })
+    #expect(String(describing: expired) == "timedOut")
+    let clearSeed = PasteService.copyToClipboardReturningChangeCount("temp", to: board, kind: .kept).changeCount
+    #expect(PasteService.restoreClipboard(ClipboardSnapshot(items: [], changeCount: clearSeed), changeCountAfterPaste: clearSeed, markTransient: false, on: board) == true)
+    #expect(String(describing: await PasteService.boundedSaveClipboard(from: board, maximumBytes: nil, reader: unreadable)) == "unreadable")
+  }
+
+  @MainActor
+  @Test("Owned plain text recovers within shared deadline", .bug("https://github.com/saurabhav88/EnviousWispr/issues/5478"))
+  func ownedPlainTextRecoversWithinSharedDeadlineOnWorkerAbsent() async {
+    let board = NSPasteboard.withUniqueName()
+    defer { board.releaseGlobally() }
+    let absentWorker: PasteService.PlainTextWorkerReader = { _, _, _ in .absent }
+    board.clearContents()
+    board.setString("foreign text", forType: .string)
+    #expect(await PasteService.boundedReadPlainText(from: board, reader: absentWorker) == .absent)
+    let ownedCount = PasteService.copyToClipboardReturningChangeCount("owned snippet", to: board, kind: .kept).changeCount
+    #expect(await PasteService.boundedReadPlainText(from: board, reader: absentWorker) == .text("owned snippet"))
+    let expired = await PasteService.boundedReadPlainText(
+      from: board, timeoutSeconds: 0.05, lane: frozenClockLane(),
+      reader: { _, _, _ in
+        Thread.sleep(forTimeInterval: 0.06)  // test-fixture-timer: exhaust shared budget before decode
+        return .absent
+      })
+    #expect(expired == .timedOut)
+    #expect(await PasteService.boundedPlainText(fromItems: [[.string: Data("x".utf8)]], deadline: ContinuousClock.now - .milliseconds(1)) == .timedOut)
+    #expect(PasteService.restoreClipboard(ClipboardSnapshot(items: [[.png: Data([1, 2, 3])]], changeCount: ownedCount), changeCountAfterPaste: ownedCount, markTransient: false, on: board) == true)
+    #expect(await PasteService.boundedReadPlainText(from: board, reader: absentWorker) == .absent)
+  }
+
   @MainActor
   @Test("RTF-only and multi-item file URLs round-trip and decode identically across live and held reads")
   func rtfOnlyAndMultiItemFilesRoundTripAndDecode() async throws {

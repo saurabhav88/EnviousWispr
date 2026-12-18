@@ -275,6 +275,45 @@ public enum PasteService {
   public static let transientMarkerType = NSPasteboard.PasteboardType(
     "org.nspasteboard.TransientType")
 
+  private static let maxTrackedOwnedBoards = 8
+  // Lock-protected so `publish` and `restoreClipboard` preserve their nonisolated public signatures
+  // while sharing write provenance safely with `@MainActor` bounded readers (#5478).
+  private static let ownedBoardWrites = OSAllocatedUnfairLock<
+    [(boardName: String, changeCount: Int)]
+  >(initialState: [])
+
+  private static func recordOwnedBoardWrite(on pasteboard: NSPasteboard, changeCount: Int) {
+    let boardName = pasteboard.name.rawValue
+    ownedBoardWrites.withLock { entries in
+      entries.removeAll { $0.boardName == boardName }
+      entries.append((boardName: boardName, changeCount: changeCount))
+      if entries.count > maxTrackedOwnedBoards {
+        entries.removeFirst(entries.count - maxTrackedOwnedBoards)
+      }
+    }
+  }
+
+  private static func clearOwnedBoardWrite(for pasteboard: NSPasteboard) {
+    let boardName = pasteboard.name.rawValue
+    ownedBoardWrites.withLock { entries in
+      entries.removeAll { $0.boardName == boardName }
+    }
+  }
+
+  private static func isOwnedBoardWrite(on pasteboard: NSPasteboard, changeCount: Int) -> Bool {
+    let boardName = pasteboard.name.rawValue
+    return ownedBoardWrites.withLock { entries in
+      guard let index = entries.firstIndex(where: { $0.boardName == boardName }) else {
+        return false
+      }
+      if entries[index].changeCount == changeCount {
+        return true
+      }
+      entries.remove(at: index)
+      return false
+    }
+  }
+
   /// The only place a `WriteKind` becomes bytes on the board (#3528).
   /// Marked writes publish text and marker as ONE item in ONE `writeObjects`, so no
   /// manager can see the text without its marker.
@@ -283,32 +322,32 @@ public enum PasteService {
     -> ClipboardWriteReceipt
   {
     let before = pasteboard.changeCount
+    let clearCount: Int
+    let didSetOrWrite: Bool
     switch kind {
     case .kept:
-      let clearCount = pasteboard.clearContents()
-      let didSet = pasteboard.setString(text, forType: .string)
-      let after = pasteboard.changeCount
-      let wrote = didSet && clearCount != before && after == clearCount
-      let lostOwnership = after != clearCount
-      return ClipboardWriteReceipt(
-        wrote: wrote,
-        changeCount: lostOwnership ? (clearCount != before ? clearCount : before) : after,
-        lostOwnership: lostOwnership)
+      clearCount = pasteboard.clearContents()
+      didSetOrWrite = pasteboard.setString(text, forType: .string)
     case .temporary, .keptHidden:
       let item = NSPasteboardItem()
       item.setString(text, forType: .string)
       // A refused marker leaves the text unmarked, which is today's behaviour (#3528 plan Q7).
       _ = item.setData(Data(), forType: transientMarkerType)
-      let clearCount = pasteboard.clearContents()
-      let didWrite = pasteboard.writeObjects([item])
-      let after = pasteboard.changeCount
-      let wrote = didWrite && clearCount != before && after == clearCount
-      let lostOwnership = after != clearCount
-      return ClipboardWriteReceipt(
-        wrote: wrote,
-        changeCount: lostOwnership ? (clearCount != before ? clearCount : before) : after,
-        lostOwnership: lostOwnership)
+      clearCount = pasteboard.clearContents()
+      didSetOrWrite = pasteboard.writeObjects([item])
     }
+    let after = pasteboard.changeCount
+    let wrote = didSetOrWrite && clearCount != before && after == clearCount
+    let lostOwnership = after != clearCount
+    if wrote && !lostOwnership {
+      recordOwnedBoardWrite(on: pasteboard, changeCount: after)
+    } else {
+      clearOwnedBoardWrite(for: pasteboard)
+    }
+    return ClipboardWriteReceipt(
+      wrote: wrote,
+      changeCount: lostOwnership ? (clearCount != before ? clearCount : before) : after,
+      lostOwnership: lostOwnership)
   }
 
   /// Copy text to the supplied pasteboard.
@@ -432,23 +471,30 @@ public enum PasteService {
     reader: SnapshotWorkerReader? = nil
   ) async -> ClipboardSnapshotReadResult {
     guard !Task.isCancelled else { return .cancelled }
+    guard
+      let effectiveDeadline = effectiveReadDeadline(
+        timeoutSeconds: timeoutSeconds, deadline: deadline)
+    else { return .timedOut }
     let initialChangeCount = pasteboard.changeCount
     if let expectedChangeCount, initialChangeCount != expectedChangeCount {
       return .changedDuringRead
     }
-    let declaredTypesPerItem: [[String]]? =
-      if reader == nil {
-        pasteboard.pasteboardItems?.map { $0.types.map(\.rawValue) }
-      } else {
-        nil
+    let declaredTypesPerItem: [[String]]?
+    if reader == nil {
+      guard let pbItems = pasteboard.pasteboardItems else {
+        return pasteboard.changeCount == initialChangeCount ? .unreadable : .changedDuringRead
       }
+      declaredTypesPerItem = pbItems.map { $0.types.map(\.rawValue) }
+    } else {
+      declaredTypesPerItem = nil
+    }
     if pasteboard.changeCount != initialChangeCount {
       return .changedDuringRead
     }
     let workerReader =
       reader ?? Self.makeDefaultSnapshotWorkerReader(declaredTypesPerItem: declaredTypesPerItem)
     let boardName = pasteboard.name.rawValue
-    let bound = remainingReadDuration(timeoutSeconds: timeoutSeconds, deadline: deadline)
+    let bound = effectiveDeadline - ContinuousClock.now
     guard bound > .zero else { return .timedOut }
 
     let laneOutcome = await lane.bounded(bound: bound) { workerDeadline, clock in
@@ -475,7 +521,16 @@ public enum PasteService {
       case .timedOut:
         return boardMoved ? .changedDuringRead : .timedOut
       case .unreadable:
-        return boardMoved ? .changedDuringRead : .unreadable
+        guard !boardMoved else { return .changedDuringRead }
+        if isOwnedBoardWrite(on: pasteboard, changeCount: initialChangeCount) {
+          return readOwnedLocalSnapshot(
+            from: pasteboard,
+            expectedChangeCount: initialChangeCount,
+            declaredTypesPerItem: declaredTypesPerItem,
+            maximumBytes: maximumBytes,
+            deadline: effectiveDeadline)
+        }
+        return .unreadable
       case .captured(let items):
         guard !boardMoved else { return .changedDuringRead }
         return .captured(ClipboardSnapshot(items: items, changeCount: initialChangeCount))
@@ -497,19 +552,24 @@ public enum PasteService {
     timeoutSeconds: Double = clipboardSnapshotBudgetSeconds,
     deadline: ContinuousClock.Instant? = nil,
     lane: ClipboardReadLane = sharedClipboardReadLane,
-    reader: @escaping PlainTextWorkerReader = PasteService.defaultPlainTextWorkerReader
+    reader: PlainTextWorkerReader? = nil
   ) async -> PlainTextReadResult {
     guard !Task.isCancelled else { return .cancelled }
+    guard
+      let effectiveDeadline = effectiveReadDeadline(
+        timeoutSeconds: timeoutSeconds, deadline: deadline)
+    else { return .timedOut }
     let initialChangeCount = board.changeCount
     if let expectedChangeCount, initialChangeCount != expectedChangeCount {
       return .changedDuringRead
     }
+    let workerReader = reader ?? Self.defaultPlainTextWorkerReader
     let boardName = board.name.rawValue
-    let bound = remainingReadDuration(timeoutSeconds: timeoutSeconds, deadline: deadline)
+    let bound = effectiveDeadline - ContinuousClock.now
     guard bound > .zero else { return .timedOut }
 
     let laneOutcome = await lane.bounded(bound: bound) { workerDeadline, clock in
-      reader(boardName, workerDeadline, clock)
+      workerReader(boardName, workerDeadline, clock)
     }
 
     guard !Task.isCancelled else { return .cancelled }
@@ -529,14 +589,31 @@ public enum PasteService {
         return .changedDuringRead
       case .timedOut:
         return boardMoved ? .changedDuringRead : .timedOut
-      case .unreadable:
-        return boardMoved ? .changedDuringRead : .unreadable
-      case .absent:
-        return boardMoved ? .changedDuringRead : .absent
+      case .unreadable, .absent:
+        guard !boardMoved else { return .changedDuringRead }
+        if isOwnedBoardWrite(on: board, changeCount: initialChangeCount) {
+          return await readOwnedLocalPlainText(
+            from: board,
+            expectedChangeCount: initialChangeCount,
+            timeoutSeconds: timeoutSeconds,
+            deadline: effectiveDeadline)
+        }
+        if case .absent = outcome { return .absent }
+        return .unreadable
       case .text(let value):
         return boardMoved ? .changedDuringRead : .text(value)
       }
     }
+  }
+
+  private static func effectiveReadDeadline(
+    timeoutSeconds: Double,
+    deadline: ContinuousClock.Instant?
+  ) -> ContinuousClock.Instant? {
+    let entryNow = ContinuousClock.now
+    let timeoutDeadline = entryNow + .seconds(timeoutSeconds)
+    let effective = deadline.map { min($0, timeoutDeadline) } ?? timeoutDeadline
+    return effective > entryNow ? effective : nil
   }
 
   private static func remainingReadDuration(
@@ -565,10 +642,11 @@ public enum PasteService {
   package static func boundedPlainText(
     fromItems items: [[NSPasteboard.PasteboardType: Data]],
     timeoutSeconds: Double = clipboardSnapshotBudgetSeconds,
+    deadline: ContinuousClock.Instant? = nil,
     lane: ClipboardReadLane = sharedSnapshotDecodeLane
   ) async -> PlainTextReadResult {
     guard !Task.isCancelled else { return .cancelled }
-    let bound = Duration.seconds(timeoutSeconds)
+    let bound = remainingReadDuration(timeoutSeconds: timeoutSeconds, deadline: deadline)
     guard bound > .zero else { return .timedOut }
     let laneOutcome = await lane.bounded(bound: bound) { workerDeadline, clock in
       plainText(fromItems: items, deadline: workerDeadline, now: clock)
@@ -641,7 +719,7 @@ public enum PasteService {
     }
   }
 
-  private static func readSnapshotWithHIServices(
+  package static func readSnapshotWithHIServices(
     boardName: String,
     maximumBytes: Int?,
     deadline: ContinuousClock.Instant,
@@ -661,7 +739,7 @@ public enum PasteService {
     guard countStatus == noErr else { return .unreadable }
 
     if let declaredTypesPerItem, declaredTypesPerItem.count != itemCount {
-      return .changedDuringRead
+      return .unreadable
     }
 
     if itemCount == 0 {
@@ -781,6 +859,133 @@ public enum PasteService {
     return .text(parts.joined(separator: "\n"))
   }
 
+  @MainActor
+  private static func readOwnedLocalSnapshot(
+    from pasteboard: NSPasteboard,
+    expectedChangeCount: Int,
+    declaredTypesPerItem: [[String]]?,
+    maximumBytes: Int?,
+    deadline: ContinuousClock.Instant
+  ) -> ClipboardSnapshotReadResult {
+    guard ContinuousClock.now < deadline else {
+      return pasteboard.changeCount == expectedChangeCount ? .timedOut : .changedDuringRead
+    }
+    guard pasteboard.changeCount == expectedChangeCount else {
+      return .changedDuringRead
+    }
+    guard let pbItems = pasteboard.pasteboardItems, !pbItems.isEmpty else {
+      return pasteboard.changeCount == expectedChangeCount ? .unreadable : .changedDuringRead
+    }
+    if let declaredTypesPerItem, pbItems.count != declaredTypesPerItem.count {
+      return pasteboard.changeCount == expectedChangeCount ? .unreadable : .changedDuringRead
+    }
+
+    var items: [[NSPasteboard.PasteboardType: Data]] = []
+    var totalBytes = 0
+    for (index, pbItem) in pbItems.enumerated() {
+      guard ContinuousClock.now < deadline else {
+        return pasteboard.changeCount == expectedChangeCount ? .timedOut : .changedDuringRead
+      }
+      let flavors = declaredTypesPerItem?[index] ?? pbItem.types.map(\.rawValue)
+      var dict: [NSPasteboard.PasteboardType: Data] = [:]
+      for flavor in flavors {
+        guard ContinuousClock.now < deadline else {
+          return pasteboard.changeCount == expectedChangeCount ? .timedOut : .changedDuringRead
+        }
+        let type = NSPasteboard.PasteboardType(rawValue: flavor)
+        guard let data = pbItem.data(forType: type) else {
+          return pasteboard.changeCount == expectedChangeCount ? .unreadable : .changedDuringRead
+        }
+        if let maximumBytes {
+          totalBytes += data.count
+          guard totalBytes <= maximumBytes else {
+            return pasteboard.changeCount == expectedChangeCount ? .exceededBytes : .changedDuringRead
+          }
+        }
+        dict[type] = data
+      }
+      if !dict.isEmpty {
+        items.append(dict)
+      }
+    }
+
+    guard pasteboard.changeCount == expectedChangeCount else {
+      return .changedDuringRead
+    }
+    guard ContinuousClock.now < deadline else {
+      return .timedOut
+    }
+    guard !items.isEmpty else {
+      return .unreadable
+    }
+    return .captured(ClipboardSnapshot(items: items, changeCount: expectedChangeCount))
+  }
+
+  @MainActor
+  private static func readOwnedLocalPlainText(
+    from board: NSPasteboard,
+    expectedChangeCount: Int,
+    timeoutSeconds: Double,
+    deadline: ContinuousClock.Instant
+  ) async -> PlainTextReadResult {
+    guard ContinuousClock.now < deadline else {
+      return board.changeCount == expectedChangeCount ? .timedOut : .changedDuringRead
+    }
+    guard board.changeCount == expectedChangeCount else {
+      return .changedDuringRead
+    }
+    guard let pbItems = board.pasteboardItems, !pbItems.isEmpty else {
+      return board.changeCount == expectedChangeCount ? .unreadable : .changedDuringRead
+    }
+
+    var textItems: [[NSPasteboard.PasteboardType: Data]] = []
+    for pbItem in pbItems {
+      guard ContinuousClock.now < deadline else {
+        return board.changeCount == expectedChangeCount ? .timedOut : .changedDuringRead
+      }
+      let advertisedTypes = Set(pbItem.types.map(\.rawValue))
+      var itemDict: [NSPasteboard.PasteboardType: Data] = [:]
+      for flavor in plainTextCandidateFlavors {
+        guard advertisedTypes.contains(flavor) else { continue }
+        guard ContinuousClock.now < deadline else {
+          return board.changeCount == expectedChangeCount ? .timedOut : .changedDuringRead
+        }
+        let type = NSPasteboard.PasteboardType(rawValue: flavor)
+        guard let data = pbItem.data(forType: type) else {
+          return board.changeCount == expectedChangeCount ? .unreadable : .changedDuringRead
+        }
+        itemDict[type] = data
+      }
+      if !itemDict.isEmpty {
+        textItems.append(itemDict)
+      }
+    }
+
+    guard board.changeCount == expectedChangeCount else {
+      return .changedDuringRead
+    }
+    guard ContinuousClock.now < deadline else {
+      return .timedOut
+    }
+    guard !textItems.isEmpty else {
+      return .absent
+    }
+
+    let decoded = await boundedPlainText(
+      fromItems: textItems,
+      timeoutSeconds: timeoutSeconds,
+      deadline: deadline)
+    guard !Task.isCancelled else { return .cancelled }
+    guard board.changeCount == expectedChangeCount else { return .changedDuringRead }
+    switch decoded {
+    case .text, .absent:
+      guard ContinuousClock.now < deadline else { return .timedOut }
+      return decoded
+    case .unreadable, .changedDuringRead, .timedOut, .busy, .cancelled:
+      return decoded
+    }
+  }
+
   /// Restore a previously saved clipboard snapshot.
   ///
   /// - Parameters:
@@ -824,10 +1029,11 @@ public enum PasteService {
     // text off the board, rather than leaving it behind (#729 Codex diff review).
     guard !snapshot.items.isEmpty else {
       pasteboard.clearContents()
+      clearOwnedBoardWrite(for: pasteboard)
       return true
     }
 
-    pasteboard.clearContents()
+    let clearCount = pasteboard.clearContents()
     // `setData` can refuse an item, and `writeObjects` can refuse the write.
     // Both were previously ignored, which was harmless while the caller's own
     // control flow revealed the outcome — and stops being harmless now that the
@@ -846,7 +1052,15 @@ public enum PasteService {
       }
       return pbItem
     }
-    return pasteboard.writeObjects(pbItems) && itemsAccepted
+    let didWrite = pasteboard.writeObjects(pbItems)
+    let after = pasteboard.changeCount
+    let restored = didWrite && itemsAccepted
+    if restored && clearCount != observedChangeCount && after == clearCount {
+      recordOwnedBoardWrite(on: pasteboard, changeCount: after)
+    } else {
+      clearOwnedBoardWrite(for: pasteboard)
+    }
+    return restored
   }
 
   // MARK: - Recorded window (#3304)
