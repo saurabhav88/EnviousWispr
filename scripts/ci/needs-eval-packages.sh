@@ -2,8 +2,8 @@
 # scripts/ci/needs-eval-packages.sh — decide whether a change touches the standalone
 # eval packages' inputs (#3505). Writes needs_eval_packages=<bool> to $GITHUB_OUTPUT.
 #
-# Callers since #3729: scripts/githooks/pre-push and scripts/lib/validation-receipt.py
-# (`--classify-only`: does a push or an untracked file need eval proof). It once
+# Caller: scripts/lib/validation-receipt.py (`--classify-only`: does an untracked file need
+# eval proof); scripts/githooks/pre-push stopped calling it on 2026-12-18. It once
 # decided whether pr-check.yml compiled the packages, which took 669 s of a 33-minute
 # PR check (run 37563794262); #3729 PR-B moved that compile to the full local run.
 # The inputs come from scripts/ci/eval-package-inputs.py, derived from the manifests

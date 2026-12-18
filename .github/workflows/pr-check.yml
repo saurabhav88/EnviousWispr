@@ -41,10 +41,10 @@ jobs:
   # (EnviousWisprCriticalTests, Project.swift criticalTestSources; never grown
   # without the founder's approval, testing-philosophy.md
   # RULE: cloud-critical-tests-are-fixed) + the FoundationModels compile probe.
-  # The full suite runs only in the local scripts/xcode-test.sh run before push;
+  # The full suite runs only in the local scripts/xcode-test.sh run before merge;
   # no cloud job runs it (founder 2026-10-30, #4243). The standalone eval packages
   # compiled here until #3729 PR-B; the full local scripts/xcode-test.sh run now
-  # compiles them and the pre-push receipt check requires that proof.
+  # compiles them (run once before merge; pushes no longer require it, founder 2026-12-18).
   # The testable app is a COMPATIBILITY SMOKE CHECK: production stripping and the
   # exact production startup are not covered here; release.yml launch-on-oldest-macos
   # launches the notarized DMG on the oldest hosted macOS before anything is published (#3348, #4239).
@@ -316,7 +316,7 @@ jobs:
       # #3729 PR-B: the eval-package steps that stood here (input detection, freeing
       # DerivedData for disk (#3461), and scripts/ci/compile-eval-packages.sh, #1836)
       # left CI. The full local scripts/xcode-test.sh run compiles all three packages
-      # and the pre-push hook refuses an eval-input push its receipt does not cover.
+      # once before merge.
 
       # #3019: one line of numbers for this job. Advisory: it can never fail
       # the lane, and a broken instrument shows in this step's log instead of
