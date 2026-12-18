@@ -18,7 +18,7 @@ This directory is tracked in git. Output artifacts (screenshots, logs, generated
 2. **Accessibility permission granted** to your terminal / Claude Code shell. System Settings → Privacy & Security → Accessibility → enable for Terminal.app or your shell of choice.
 3. **Microphone permission granted** to EnviousWispr.
 4. **EnviousWispr.app built and launchable** at the expected path. For dev runs use `scripts/build-dev-app.sh`. For release runs use the installed `EnviousWispr.app`.
-5. **OpenAI API key** at `~/.enviouswispr-keys/openai-api-key` for high-quality TTS (`echo` voice). Falls back to macOS `say` (Evan Enhanced) if missing.
+5. **macOS voice Samantha** (ships with macOS) for English speech through `say`; no API key or network. `uat.py preflight` reports it.
 
 ## Start here — the front door (#2775)
 
@@ -39,7 +39,7 @@ once per session when harness use begins, so a session reuses the harness instea
 | `uat.py` | **The front door.** `recipes` / `preflight` / `run <recipe>` / `verdict`. Dev-machine only (imports PyObjC). |
 | `uat_catalog.py` | Closed recipe set + `HARNESS_STATUS`, the single owner of which harness functions are trustworthy. Pure; CI self-test fails if a public `wispr_eyes` function has no row. |
 | `log_verdict.py` | The one dictation-verdict reader: both `CORRECTION_DEBUG` forms, multi-line blocks kept whole, fed from rotated logs. Pure; CI-tested. |
-| `preflight.py` | Machine probes (volume, output transport, Accessibility, Screen Recording, TTS key) + `proc_start_epoch` and `output_volume`, which `faultInjection.py` imports. Pure; CI-tested. |
+| `preflight.py` | Machine probes (volume, output transport, Accessibility, Screen Recording, TTS voice) + `proc_start_epoch` and `output_volume`, which `faultInjection.py` imports. Pure; CI-tested. |
 | `wispr_eyes.py` | High-level harness — `look()`, `check()`, `verify()`, `scan()`, `test_recording()`, `test_ptt()`, `tts()`, `record_tts()`, `log_entries_since()` (the content log reader). `uat.py recipes` prints the current trust status of each; several lie in named ways (`test_hands_free` #2409, `check`/`verify`/`scan` #1296); `tap` was on that list until #2511 was fixed. |
 | `uat_runner.py` | Behavioral test runner (suite-based). Run `python3 Tests/RuntimeUAT/uat_runner.py list` to see suites. |
 | `ui_helpers.py` | Lower-level AX accessors used by `wispr_eyes` and `uat_runner`. |

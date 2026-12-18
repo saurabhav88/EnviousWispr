@@ -28,8 +28,7 @@
 # Usage:  scripts/freeze-suite/capture-baseline.sh
 #
 # Prerequisites: a DEBUG build of EnviousWispr running (`/wispr-rebuild-debug`),
-# Debug mode enabled in-app (writes ~/Library/Logs/EnviousWispr/app.log), and
-# the OpenAI key reachable by the `tts()` helper (only if a clip is missing).
+# and Debug mode enabled in-app (writes ~/Library/Logs/EnviousWispr/app.log).
 
 set -euo pipefail
 

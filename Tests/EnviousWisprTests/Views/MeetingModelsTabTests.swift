@@ -41,7 +41,7 @@ struct MeetingModelsTabTests {
       place: .meetings, rows: SpeechModelTable.rows(), selected: .cohereSmall,
       installs: [
         .parakeet: .ready, .cohereSmall: .ready, .cohereLarge: .downloading(percent: 42),
-      ], language: "de", languageName: "German", heldPick: .cohereLarge, memoryGiB: 8,
+      ], language: "de", languageName: "German", heldPick: .cohereLarge, suggestsSmall: true,
       meetingModel: .cohereSmall, dictationModel: .parakeet)
     let card = SpeechModelCard(
       facts: facts, shown: shown, open: {}, close: {}, enterRemove: {}, press: { _, _ in },

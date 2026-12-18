@@ -7,9 +7,8 @@ import Foundation
 /// time, and the one column definition every list shares (`Column`, `TimeColumn`, `cells`). One
 /// table, so no two screens can disagree about a model.
 ///
-/// Wait times are the app's own measurements on an M1 Mac with 8 GB (2026-12-17, #5414 tune run:
-/// the median `Pipeline timing TOTAL`, stop to pasted text, polish off, 30 seconds of speech).
-/// `SpeechModelTableTests` pins each value.
+/// Every time a list shows comes from `figures(for:)`, the app's own measurements on one Mac;
+/// each note under a list names that Mac. `SpeechModelTableTests` pins each value.
 ///
 /// Never shows anything about stuck repeats.
 enum SpeechModelTable {
@@ -21,16 +20,38 @@ enum SpeechModelTable {
     /// The short line under the name: what the model is best at.
     let strength: LocalizedStringResource
     let downloadBytes: Int64
-    /// Seconds from stop to text after 30 seconds of speech on an M1 Mac, with a set language.
+    /// Seconds from stop to text after 30 seconds of speech on the measured Mac, with a set
+    /// language.
     let wait: Double
-    /// The same on Automatic. Whisper first works out the language (about 7 s of the 11.8 s on
-    /// the M1); every other model takes the same time either way.
+    /// The same on Automatic. Whisper first works out the language; every other model takes
+    /// the same time either way.
     let waitOnAutomatic: Double
+    /// Seconds of audio the model turns into text per second on the measured Mac, speech to
+    /// text only: the Time column of Transcribe a File and EnviousMeet.
+    let fileSpeed: Double
 
     var id: SpeechModelID { model }
 
+    init(
+      model: SpeechModelID, name: String, icon: String, strength: LocalizedStringResource,
+      downloadBytes: Int64
+    ) {
+      let figures = SpeechModelTable.figures(for: model)
+      self.model = model
+      self.name = name
+      self.icon = icon
+      self.strength = strength
+      self.downloadBytes = downloadBytes
+      self.wait = figures.wait
+      self.waitOnAutomatic = figures.waitOnAutomatic
+      self.fileSpeed = figures.fileSpeed
+    }
+
     /// The wait the person meets: with their set language, or on Automatic.
     func waitSeconds(languageSet: Bool) -> Double { languageSet ? wait : waitOnAutomatic }
+
+    /// How long the measured Mac takes to turn `audioSeconds` into text, nothing else.
+    func fileSeconds(audioSeconds: Double) -> Double { audioSeconds / fileSpeed }
 
     /// The language codes the model knows, or nil when it knows every language (Whisper). The
     /// same authority as the language lock.
@@ -59,16 +80,43 @@ enum SpeechModelTable {
   static let cohereLargeDownloadBytes: Int64 = 1_404_711_296
   static let cohereSmallDownloadBytes: Int64 = 385_788_960
 
-  // Measured waits (see the type's note): Parakeet 0.65 s, Cohere Small 0.93 s, Cohere Large
-  // 2.1 s, Whisper 4.5 s with a set language and 11.8 s on Automatic.
+  // MARK: - The measured times
+
+  struct Figures: Sendable, Equatable {
+    let wait: Double
+    let waitOnAutomatic: Double
+    let fileSpeed: Double
+  }
+
+  /// The one place every time on a model list comes from: change these, from a new measurement
+  /// on the Mac the notes under the lists name, when a model gets faster.
+  ///
+  /// Measured in the app on a Mac mini with an Apple M6 and 16 GB (macOS 27.0, 2026-12-17,
+  /// #5414): `wait` and `waitOnAutomatic` are the median `Pipeline timing TOTAL`, stop to pasted
+  /// text, polish off, after 30 seconds of speech (6 takes each, models shuffled); `fileSpeed`
+  /// is a 3,586-second meeting through Transcribe a File, acceptance to the start of speaker
+  /// labelling (median of 3 runs each).
+  ///
+  /// These are comparison figures for one named Mac, never a promise about the person's own
+  /// Mac: the estimates for their own file ("Ready in about…", "Usually about…") stay on the M1
+  /// (8 GB) numbers in `FileImportCoordinator`, and no timeout reads these.
+  static func figures(for model: SpeechModelID) -> Figures {
+    switch model {
+    case .parakeet: Figures(wait: 0.245, waitOnAutomatic: 0.245, fileSpeed: 404)
+    case .cohereSmall: Figures(wait: 0.283, waitOnAutomatic: 0.283, fileSpeed: 184)
+    case .cohereLarge: Figures(wait: 0.502, waitOnAutomatic: 0.502, fileSpeed: 78.7)
+    // Whisper on Automatic first works out the language: 2.7 s against 1.1 s with a set one.
+    case .whisper: Figures(wait: 1.1, waitOnAutomatic: 2.7, fileSpeed: 48.5)
+    }
+  }
+
   private static func parakeet(_ name: String) -> Row {
     Row(
       model: .parakeet, name: name, icon: "bolt.fill",
       strength: LocalizedStringResource(
         "Fastest",
         comment: "Speech model list: Parakeet Ultra's strength, the short line under its name."),
-      downloadBytes: EngineChoicePresentation.fastDownloadBytes(parakeetModel: name),
-      wait: 0.65, waitOnAutomatic: 0.65)
+      downloadBytes: EngineChoicePresentation.fastDownloadBytes(parakeetModel: name))
   }
 
   private static let cohereLarge = Row(
@@ -76,24 +124,21 @@ enum SpeechModelTable {
     strength: LocalizedStringResource(
       "Most accurate",
       comment: "Speech model list: Cohere Large's strength, the short line under its name."),
-    downloadBytes: cohereLargeDownloadBytes,
-    wait: 2.1, waitOnAutomatic: 2.1)
+    downloadBytes: cohereLargeDownloadBytes)
 
   private static let cohereSmall = Row(
     model: .cohereSmall, name: SpeechModelID.cohereSmall.displayName, icon: "leaf",
     strength: LocalizedStringResource(
       "Smallest",
       comment: "Speech model list: Cohere Small's strength, the short line under its name."),
-    downloadBytes: cohereSmallDownloadBytes,
-    wait: 0.93, waitOnAutomatic: 0.93)
+    downloadBytes: cohereSmallDownloadBytes)
 
   private static let whisper = Row(
     model: .whisper, name: SpeechModelID.whisper.displayName, icon: "globe",
     strength: LocalizedStringResource(
       "Most languages",
       comment: "Speech model list: Whisper's strength, the short line under its name."),
-    downloadBytes: EngineChoicePresentation.whisperDownloadBytes,
-    wait: 4.5, waitOnAutomatic: 11.8)
+    downloadBytes: EngineChoicePresentation.whisperDownloadBytes)
 
   /// "en-GB" and "en_GB" are English: the engines only speak base codes.
   static func baseCode(_ code: String) -> String {
@@ -150,11 +195,8 @@ enum SpeechModelTable {
     func seconds(_ row: Row) -> Double {
       switch self {
       case .wait(let languageSet): row.waitSeconds(languageSet: languageSet)
-      case .file(let audioSeconds):
-        FileImportCoordinator.transcriptionSeconds(audioSeconds: audioSeconds, model: row.model)
-      case .meeting:
-        FileImportCoordinator.transcriptionSeconds(
-          audioSeconds: Self.meetingSeconds, model: row.model)
+      case .file(let audioSeconds): row.fileSeconds(audioSeconds: audioSeconds)
+      case .meeting: row.fileSeconds(audioSeconds: Self.meetingSeconds)
       }
     }
 
@@ -264,17 +306,17 @@ enum SpeechModelTable {
       "Speech model list in Transcribe a File and EnviousMeet: column heading over the transcription time."
   )
   static let fileTimeNote = LocalizedStringResource(
-    "Time: this file on an M1 Mac, speech to text only.",
+    "Time: this file on an M6 Mac, speech to text only.",
     comment:
-      "Speech model list in Transcribe a File: note under the list. M1 is Apple's chip name.")
+      "Speech model list in Transcribe a File: note under the list. M6 is Apple's chip name.")
   static let meetingTimeNote = LocalizedStringResource(
-    "Time: a 1-hour meeting on an M1 Mac, speech to text only.",
+    "Time: a 1-hour meeting on an M6 Mac, speech to text only.",
     comment:
-      "Speech model list in EnviousMeet: note under the list. M1 is Apple's chip name.")
+      "Speech model list in EnviousMeet: note under the list. M6 is Apple's chip name.")
   static let waitNote = LocalizedStringResource(
-    "Wait time: after 30 seconds of speech on an M1 Mac.",
+    "Wait time: after 30 seconds of speech on an M6 Mac.",
     comment:
-      "Speech model list and Setup compare: note under the list. M1 is Apple's chip name.")
+      "Speech model list and Setup compare: note under the list. M6 is Apple's chip name.")
 
   /// A download size: GB with one decimal from 1,000 MB ("1.4 GB"), whole MB below ("386 MB").
   /// The number follows the Mac's region.

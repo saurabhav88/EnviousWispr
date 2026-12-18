@@ -188,8 +188,8 @@ struct SetupSpeechScreen: View {
             Text("after you stop talking").font(.firstRunLabel)
             // #5414 decision 5: this line states the measurement, replacing the old source line.
             Text(
-              "For 30 seconds of speech on an M1. Newer Macs are faster.",
-              comment: "Setup speech card: under the wait time. M1 is Apple's chip name.")
+              "For 30 seconds of speech on an M6 Mac. Older Macs take longer.",
+              comment: "Setup speech card: under the wait time. M6 is Apple's chip name.")
               .font(.firstRunCaption).foregroundStyle(Color.obTextSecondary)
               .multilineTextAlignment(.center)
               .fixedSize(horizontal: false, vertical: true)
@@ -276,7 +276,8 @@ struct SetupSpeechScreen: View {
   private var compareRows: [SetupSpeech.CompareRow] {
     SetupSpeech.compareRows(
       models: models, recommended: model.state.recommended.speech, language: language,
-      parakeetModel: parakeetModel, memoryGiB: model.sources.adviceMemoryGiB(), fits: fits)
+      parakeetModel: parakeetModel, suggestsSmall: model.sources.adviceSuggestsSmall(),
+      fits: fits)
   }
 
   private var comparePanel: some View {
@@ -413,10 +414,11 @@ struct SetupSpeechScreen: View {
         comment:
           "Setup speech compare: warning under a model too big for the free space; also the Setup Downloads title when the disk is full."
       )
-    case .maySlowDown:
+    case .slowOnThisMac:
       String(
-        localized: "May slow down this Mac",
-        comment: "Speech model list: warning under Cohere Large on a Mac with 8 GB of memory.")
+        localized: "Slower on this Mac",
+        comment:
+          "Speech model list: note under Cohere Large on a Mac where Cohere Small is suggested (8 GB of memory, or an M1 chip).")
     }
   }
 

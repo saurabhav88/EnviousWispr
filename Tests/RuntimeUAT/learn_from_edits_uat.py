@@ -565,7 +565,7 @@ def dictate(path, label, pair, need_heard=True):
     w.declare_paste_target("com.apple.TextEdit")  # #3764: the take gate checks it before and after
     mark = log_mark()
     # The local `say` voice: no cloud spend (GR-NO-CLOUD-SPEND).
-    clip = w.tts(pair.sentence, engine="say")
+    clip = w.tts(pair.sentence)
     size = os.path.getsize(clip) if os.path.exists(clip) else 0
     if size < 8192:
         raise Aborted(f"{label}: the speech clip is missing or too small to be speech ({size} bytes)")

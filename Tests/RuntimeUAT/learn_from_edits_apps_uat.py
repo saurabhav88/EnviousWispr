@@ -1065,7 +1065,7 @@ def run_app(app, args):
         sentence = SEND_FIX_SENTENCE
     else:
         sentence = PARAGRAPH if args.paragraph else SENTENCE
-    clip = w.tts(sentence, engine="say")
+    clip = w.tts(sentence)
     buf = io.StringIO()
     with contextlib.redirect_stdout(buf):
         sends = args.send_after is not None or args.then == "send"

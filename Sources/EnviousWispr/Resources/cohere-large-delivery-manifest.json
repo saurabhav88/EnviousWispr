@@ -8,7 +8,7 @@
   "runtimeABI": "transcribecpp-ew-5414-v0.6.0.1"
  },
  "runtimeCompatibility": {
-  "minAppVersion": "2.7.0"
+  "minAppVersion": "2.6.4"
  },
  "optionalFiles": [],
  "totalBytes": 1404711296,
@@ -69,5 +69,5 @@
   "evictPreviousRevisions": false,
   "entrypointFile": "cohere-transcribe-2.0-Q4_K_M.gguf"
  },
- "manifestDigest": "0af92eb6b0ba41376cde080de5a2ae2b786ecc8621f999a1fc540e045eda6746"
+ "manifestDigest": "a94a55cf51788fbcf614a807516303cc074789a16c93123127eaadf7fa32bc85"
 }

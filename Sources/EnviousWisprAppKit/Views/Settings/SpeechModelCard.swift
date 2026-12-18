@@ -22,7 +22,7 @@ struct SpeechModelCard: View {
   let shown: Shown
   /// Removal refusals and failures, already in words.
   var notices: [String] = []
-  /// Change, Choose: opens the list.
+  /// Change, Choose or a click anywhere on the closed card: opens the list.
   let open: () -> Void
   /// Close, Back, Escape, a press on the row in use.
   let close: () -> Void
@@ -39,6 +39,7 @@ struct SpeechModelCard: View {
     } footer: {
       EmptyView()
     }
+    .modifier(ClosedCardTarget(isClosed: shown == .closed, open: open))
     .modifier(CardRegistration(part: .card, place: facts.place))
   }
 
@@ -231,6 +232,27 @@ enum SpeechModelCardScroll {
         }
       }
     }
+  }
+}
+
+/// Closed, a click anywhere on the card opens the list (founder 2026-12-17: "the whole button is
+/// clickable ... That's how we do it for the ai polish button"). The pattern is
+/// `SettingsSummaryCard`'s, itself taken from the AI Polish card: the card hover (accent border,
+/// faint tint) and a tap on the whole card. Change or Choose stays the one real control, so the
+/// keyboard, VoiceOver and a Settings search still land on it, and its own click wins over this
+/// tap: one press opens the list once. The note's button wins the same way. Open, only the list's
+/// own controls respond; Close stays the way out, so a click in the list never closes it.
+private struct ClosedCardTarget: ViewModifier {
+  let isClosed: Bool
+  let open: () -> Void
+
+  func body(content: Content) -> some View {
+    content
+      // Applied to the whole section, above its border, so the hover border shows, and the
+      // hover covers exactly the area the tap answers.
+      .settingsHoverCard(cornerRadius: SettingsLayout.sectionRadius, isEnabled: isClosed)
+      .contentShape(RoundedRectangle(cornerRadius: SettingsLayout.sectionRadius))
+      .gesture(TapGesture().onEnded { open() }, including: isClosed ? .all : .subviews)
   }
 }
 

@@ -864,7 +864,7 @@ struct TranscribeFileView: View {
       choice: coordinator.fileSpeech, dictationModel: dictation, installs: installs,
       downloadPick: coordinator.downloadPick, downloadAnyway: coordinator.downloadPickAnyway,
       audioSeconds: coordinator.file?.seconds ?? 0,
-      memoryGiB: Double(settings.physicalMemoryBytes) / 1_073_741_824)
+      suggestsSmall: SetupAdvice.suggestsCohereSmall)
   }
 
   /// The models on this Mac now, so a download from this list lands on the file when ready.

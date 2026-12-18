@@ -57,12 +57,12 @@ struct SetupSpeechTests {
   }
 
   private static func rows(
-    language: LanguageMode?, recommended: SpeechModelID = .parakeet, memoryGiB: Int = 16,
+    language: LanguageMode?, recommended: SpeechModelID = .parakeet, suggestsSmall: Bool = false,
     fits: ((SpeechModelID) -> Bool)? = nil
   ) -> [SetupSpeech.CompareRow] {
     SetupSpeech.compareRows(
       models: all, recommended: recommended, language: language,
-      parakeetModel: ParakeetModel.ultra.displayName, memoryGiB: memoryGiB, fits: fits)
+      parakeetModel: ParakeetModel.ultra.displayName, suggestsSmall: suggestsSmall, fits: fits)
   }
 
   /// Founder 2026-12-17: Compare shows the model table's columns, words and order, without
@@ -77,13 +77,13 @@ struct SetupSpeechTests {
         return cell.isBest ? "*" + cell.text : cell.text
       }
     }
-    #expect(column(.time) == ["*0.7 s", "2.1 s", "0.9 s", "4.5 s"])
+    #expect(column(.time) == ["*0.2 s", "0.5 s", "0.3 s", "1.1 s"])
     // Automatic (and before a language is picked): Whisper's wait includes working out the
     // language.
     for language in [LanguageMode.auto, nil] {
       #expect(
         Self.rows(language: language).map { $0.cells[.time]?.text } == [
-          "0.7 s", "2.1 s", "0.9 s", "11.8 s",
+          "0.2 s", "0.5 s", "0.3 s", "2.7 s",
         ])
     }
     #expect(SetupSpeech.waitColumn(.locked("en")) == .wait(languageSet: true))
@@ -107,14 +107,15 @@ struct SetupSpeechTests {
     #expect(byModel[.whisper]?.note == nil, "the recommended row carried a warning")
   }
 
-  @Test("Cohere Large warns below 16 GB of memory and stays choosable")
+  @Test("Cohere Large says Slower on this Mac where Small is suggested, and stays choosable")
   func largeSlowWarning() {
-    let small = Self.rows(language: .locked("en"), memoryGiB: 8)
+    let small = Self.rows(language: .locked("en"), suggestsSmall: true)
     let large = small.first { $0.model == .cohereLarge }
-    #expect(large?.note == .maySlowDown && large?.enabled == true && large?.cells.isEmpty == false)
-    let roomy = Self.rows(language: .locked("en"), memoryGiB: 16)
+    #expect(
+      large?.note == .slowOnThisMac && large?.enabled == true && large?.cells.isEmpty == false)
+    let roomy = Self.rows(language: .locked("en"), suggestsSmall: false)
     #expect(roomy.first { $0.model == .cohereLarge }?.note == nil)
-    #expect(small.filter { $0.note == .maySlowDown }.map(\.model) == [.cohereLarge])
+    #expect(small.filter { $0.note == .slowOnThisMac }.map(\.model) == [.cohereLarge])
   }
 
   @Test("full-disk Compare: only the models that fit stay choosable, and best marks count only them")

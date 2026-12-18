@@ -28697,25 +28697,25 @@
         }
       }
     },
-    "For 30 seconds of speech on an M1. Newer Macs are faster." : {
-      "comment" : "Setup speech card: under the wait time. M1 is Apple's chip name.",
+    "For 30 seconds of speech on an M6 Mac. Older Macs take longer." : {
+      "comment" : "Setup speech card: under the wait time. M6 is Apple's chip name.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bei 30 Sekunden gesprochenem Text auf einem M1. Neuere Macs sind schneller."
+            "value" : "Bei 30 Sekunden gesprochenem Text auf einem Mac mit M6. Ältere Macs brauchen länger."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Para 30 segundos de voz en un M1. Los Mac más nuevos son más rápidos."
+            "value" : "Para 30 segundos de voz en un Mac con M6. Los Mac más antiguos tardan más."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pour 30 secondes de parole sur un M1. Les Mac plus récents sont plus rapides."
+            "value" : "Pour 30 secondes de parole sur un Mac M6. Les Mac plus anciens mettent plus de temps."
           }
         }
       }
@@ -37468,25 +37468,25 @@
         }
       }
     },
-    "May slow down this Mac" : {
-      "comment" : "Speech model list: warning under Cohere Large on a Mac with 8 GB of memory.",
+    "Slower on this Mac" : {
+      "comment" : "Speech model list: note under Cohere Large on a Mac where Cohere Small is suggested (8 GB of memory, or an M1 chip).",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Kann diesen Mac verlangsamen"
+            "value" : "Langsamer auf diesem Mac"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Peut ralentir ce Mac"
+            "value" : "Plus lent sur ce Mac"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Puede ralentizar este Mac"
+            "value" : "Más lento en este Mac"
           }
         }
       }
@@ -65334,48 +65334,48 @@
         }
       }
     },
-    "Time: a 1-hour meeting on an M1 Mac, speech to text only." : {
-      "comment" : "Speech model list in EnviousMeet: note under the list. M1 is Apple's chip name.",
+    "Time: a 1-hour meeting on an M6 Mac, speech to text only." : {
+      "comment" : "Speech model list in EnviousMeet: note under the list. M6 is Apple's chip name.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dauer: ein einstündiges Meeting auf einem Mac mit M1, nur Spracherkennung."
+            "value" : "Dauer: ein einstündiges Meeting auf einem Mac mit M6, nur Spracherkennung."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tiempo: una reunión de 1 hora en un Mac con M1, solo la transcripción."
+            "value" : "Tiempo: una reunión de 1 hora en un Mac con M6, solo la transcripción."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Temps : une réunion d’une heure sur un Mac M1, transcription seule."
+            "value" : "Temps : une réunion d’une heure sur un Mac M6, transcription seule."
           }
         }
       }
     },
-    "Time: this file on an M1 Mac, speech to text only." : {
-      "comment" : "Speech model list in Transcribe a File: note under the list. M1 is Apple's chip name.",
+    "Time: this file on an M6 Mac, speech to text only." : {
+      "comment" : "Speech model list in Transcribe a File: note under the list. M6 is Apple's chip name.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dauer: diese Datei auf einem Mac mit M1, nur Spracherkennung."
+            "value" : "Dauer: diese Datei auf einem Mac mit M6, nur Spracherkennung."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tiempo: este archivo en un Mac con M1, solo la transcripción."
+            "value" : "Tiempo: este archivo en un Mac con M6, solo la transcripción."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Temps : ce fichier sur un Mac M1, transcription seule."
+            "value" : "Temps : ce fichier sur un Mac M6, transcription seule."
           }
         }
       }
@@ -69499,25 +69499,25 @@
         }
       }
     },
-    "Wait time: after 30 seconds of speech on an M1 Mac." : {
-      "comment" : "Speech model list and Setup compare: note under the list. M1 is Apple's chip name.",
+    "Wait time: after 30 seconds of speech on an M6 Mac." : {
+      "comment" : "Speech model list and Setup compare: note under the list. M6 is Apple's chip name.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Wartezeit: nach 30 Sekunden gesprochenem Text auf einem Mac mit M1."
+            "value" : "Wartezeit: nach 30 Sekunden gesprochenem Text auf einem Mac mit M6."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Temps d’attente : après 30 secondes de parole sur un Mac M1."
+            "value" : "Temps d’attente : après 30 secondes de parole sur un Mac M6."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tiempo de espera: tras 30 segundos de voz en un Mac con M1."
+            "value" : "Tiempo de espera: tras 30 segundos de voz en un Mac con M6."
           }
         }
       }

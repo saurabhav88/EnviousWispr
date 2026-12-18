@@ -68,16 +68,6 @@ enum SetupSpeech {
     return LanguageCatalog.entry(for: code).nameInSentence
   }
 
-  /// Memory from which Cohere Large runs comfortably: the second Setup rules file suggests Large
-  /// only at `memoryAtLeastGiB: 16` (decision 4 of #5414); below it Large stays choosable with
-  /// "May slow down this Mac".
-  static let largeComfortableMemoryGiB = 16
-
-  /// Cohere Large on a Mac below the comfortable memory.
-  static func maySlowDown(_ model: SpeechModelID, memoryGiB: Int) -> Bool {
-    model == .cohereLarge && memoryGiB < largeComfortableMemoryGiB
-  }
-
   // MARK: Compare rows
 
   /// Why a Compare row is not offered, or its warning when it is.
@@ -86,8 +76,8 @@ enum SetupSpeech {
     case doesNotKnow(languageName: String)
     /// Full-disk mode: this model does not fit the free space either (row disabled).
     case notEnoughSpace
-    /// Cohere Large below 16 GB of memory (row still choosable).
-    case maySlowDown
+    /// Cohere Large where Small is suggested instead (`CohereSizeAdvice`; row still choosable).
+    case slowOnThisMac
   }
 
   struct CompareRow: Equatable, Identifiable {
@@ -110,7 +100,7 @@ enum SetupSpeech {
   /// Compare's rows in list order. Values and the best marks count only the enabled rows.
   static func compareRows(
     models: [SpeechModelID], recommended: SpeechModelID, language: LanguageMode?,
-    parakeetModel: String, memoryGiB: Int, fits: ((SpeechModelID) -> Bool)?
+    parakeetModel: String, suggestsSmall: Bool, fits: ((SpeechModelID) -> Bool)?
   ) -> [CompareRow] {
     let notes: [SpeechModelID: RowNote?] = Dictionary(
       uniqueKeysWithValues: models.map { model in
@@ -119,8 +109,8 @@ enum SetupSpeech {
             .doesNotKnow(languageName: languageName(language) ?? "")
           } else if let fits, !fits(model) {
             .notEnoughSpace
-          } else if maySlowDown(model, memoryGiB: memoryGiB) {
-            .maySlowDown
+          } else if model == .cohereLarge, suggestsSmall {
+            .slowOnThisMac
           } else {
             nil
           }
@@ -129,7 +119,7 @@ enum SetupSpeech {
     func enabled(_ model: SpeechModelID) -> Bool {
       switch notes[model] ?? nil {
       case .doesNotKnow?, .notEnoughSpace?: false
-      case .maySlowDown?, nil: true
+      case .slowOnThisMac?, nil: true
       }
     }
     let enabledRows = models.filter(enabled).map { row($0, parakeetModel: parakeetModel) }

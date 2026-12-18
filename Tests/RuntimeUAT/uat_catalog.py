@@ -189,7 +189,6 @@ HARNESS_STATUS = {
     "select_input_choice": {"status": "primitive", "issue": None, "note": "choose Auto or a device in the Input device control's OWN menu and prove the stored UID took it; AX cancel, never Escape (#3385). Native menu AX pending live UAT"},
     "restore_input_choice": {"status": "primitive", "issue": None, "note": "put back a captured InputChoice and prove the stored UID equals the captured one (#3385)"},
     "ReadResult":      {"status": "primitive", "issue": None, "note": "check()'s dict with .missing/.ok (#3385)"},
-    "tts":             {"status": "primitive", "issue": None, "note": "OpenAI echo by default; macOS say offline; NEVER for non-English (Azure)"},
     "press_record_key": {"status": "primitive", "issue": None, "note": ""},
     "single_press_record_key": {"status": "primitive", "issue": None, "note": ""},
     "double_press_record_key": {"status": "primitive", "issue": None, "note": "the working hands-free gesture; retries and reads its own markers"},

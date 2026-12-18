@@ -23,7 +23,7 @@ struct SpeechModelPageTests {
       .parakeet: .ready
     ], language: String? = nil, languageName: String = "", held: SpeechModelID? = nil,
     anyway: String? = nil, last: SpeechModelID? = nil, note: SpeechModelID? = nil,
-    memory: Double = 16
+    suggestsSmall: Bool = false
   ) -> P.Facts {
     P.Facts(
       rows: Self.rows, selected: selected, installs: installs, language: language,
@@ -31,7 +31,7 @@ struct SpeechModelPageTests {
       acceptedAnyway: anyway.flatMap { code in
         (held ?? last).map { .init(model: $0, language: code) }
       }, lastDownloadPick: last,
-      languageNote: note, memoryGiB: memory)
+      languageNote: note, suggestsSmall: suggestsSmall)
   }
 
   private func name(_ model: SpeechModelID) -> String { SpeechModelTable.row(for: model).name }
@@ -92,7 +92,7 @@ struct SpeechModelPageTests {
     #expect(P.press(.pause, on: .parakeet, running) == .pauseUpgrade)
     #expect(
       SpeechModelChoice.accessibilityValue(for: parakeet, mode: .choose, time: P.time(running))
-        == "Fastest, Wait time, 0.7 s, Languages, 25, Size, 632 MB, Downloading 42%, Use")
+        == "Fastest, Wait time, 0.2 s, Languages, 25, Size, 632 MB, Downloading 42%, Use")
     // A Pause on any other model's own download is that download's.
     #expect(P.press(.pause, on: .cohereLarge, running) == .pause(.cohereLarge))
   }
@@ -255,26 +255,29 @@ struct SpeechModelPageTests {
   func items() {
     let f = facts(
       [.parakeet: .ready, .cohereLarge: .notDownloaded], language: "hi", languageName: "Hindi",
-      memory: 8)
+      suggestsSmall: true)
     let items = Dictionary(uniqueKeysWithValues: P.items(f, mode: .choose).map { ($0.id, $0) })
     #expect(items[.parakeet]?.install == .inUse)
     #expect(items[.parakeet]?.warning == .doesNotKnow(languageName: "Hindi"))
     #expect(items[.whisper]?.warning == nil)
     #expect(items[.cohereLarge]?.warning == .doesNotKnow(languageName: "Hindi"))
     let auto = Dictionary(
-      uniqueKeysWithValues: P.items(facts(memory: 8), mode: .choose).map { ($0.id, $0) })
+      uniqueKeysWithValues: P.items(facts(suggestsSmall: true), mode: .choose).map { ($0.id, $0) })
     #expect(auto[.cohereLarge]?.warning == .slowOnThisMac)
     #expect(auto[.cohereSmall]?.warning == nil)
+    // #5414: where Small is suggested, Large stays listed and its row still downloads and uses it.
+    #expect(
+      auto[.cohereLarge].map { SpeechModelChoice.rowAction(for: $0.install) } == .some(.download))
     let big = Dictionary(
-      uniqueKeysWithValues: P.items(facts(memory: 16), mode: .choose).map { ($0.id, $0) })
+      uniqueKeysWithValues: P.items(facts(suggestsSmall: false), mode: .choose).map { ($0.id, $0) })
     #expect(big[.cohereLarge]?.warning == nil)
     // Hindi: only Whisper knows it, so only Whisper has a time; nothing to compare it with.
-    #expect(items[.whisper]?.cells[.time] == .init(text: "4.5 s", isBest: false))
+    #expect(items[.whisper]?.cells[.time] == .init(text: "1.1 s", isBest: false))
     #expect(items[.parakeet]?.cells[.time] == nil && items[.cohereLarge]?.cells[.time] == nil)
     #expect(items[.parakeet]?.cells[.size]?.text == "632 MB")
     // Automatic: every model has its wait, the shortest in green.
-    #expect(auto[.parakeet]?.cells[.time] == .init(text: "0.7 s", isBest: true))
-    #expect(auto[.whisper]?.cells[.time] == .init(text: "11.8 s", isBest: false))
+    #expect(auto[.parakeet]?.cells[.time] == .init(text: "0.2 s", isBest: true))
+    #expect(auto[.whisper]?.cells[.time] == .init(text: "2.7 s", isBest: false))
     #expect(P.time(f) == .wait(languageSet: true) && P.time(facts()) == .wait(languageSet: false))
   }
 
@@ -512,8 +515,8 @@ struct SpeechModelPageTests {
       .cohereSmall, [.parakeet: .ready, .cohereSmall: .ready], dictation: .parakeet)
     let choose = P.items(f, mode: .choose)
     #expect(P.time(f) == .meeting && P.time(facts()) == .wait(languageSet: false))
-    // A one-hour meeting: 25 s, 217 s, 77 s, 313 s.
-    #expect(choose.map { $0.cells[.time]?.text } == ["25 s", "4 min", "1 min", "5 min"])
+    // A one-hour meeting on the M6: 8.9 s, 45.7 s, 19.6 s, 74.2 s.
+    #expect(choose.map { $0.cells[.time]?.text } == ["9 s", "46 s", "20 s", "1 min"])
     #expect(choose.allSatisfy { $0.usedBy == nil })
     let used = Dictionary(
       uniqueKeysWithValues: P.items(f, mode: .remove).map { ($0.id, $0.usedBy) })

@@ -473,8 +473,7 @@ def audio_files(meeting_id):
 
 
 # The two people: built-in macOS voices, so the call has two clearly different speakers on
-# every Mac (the OpenAI voice key is optional; without it `wispr_eyes.tts` falls back to one
-# voice for every line, which cannot test speaker labels).
+# every Mac (`wispr_eyes.tts` uses one voice for every line, which cannot test speaker labels).
 CALL_VOICES = {"onyx": "Samantha", "nova": "Daniel"}
 
 
@@ -670,7 +669,7 @@ def scenario_feature(run_dir, made, checks):
         time.sleep(WINDOW_SLACK_MS / 1000 + 1)  # deadline-fallback: dictations start after it
         landed = 0
         for sentence in DICTATIONS:
-            result = w.record_tts(sentence, voice="echo", focus_app="TextEdit")
+            result = w.record_tts(sentence, focus_app="TextEdit")
             landed += bool(result.get("success"))
         c.check("every dictation during the meeting is transcribed", landed == len(DICTATIONS),
                 f"{landed}/{len(DICTATIONS)}")
@@ -816,7 +815,7 @@ def isolated_dictation(c, players, audio, sentence):
     take_start = datetime.datetime.now().astimezone()
     door_ok("settings", "set", "livePreviewEnabled", "true")
     try:
-        result = w.record_tts(sentence, voice="echo", focus_app="TextEdit")
+        result = w.record_tts(sentence, focus_app="TextEdit")
     finally:
         door_ok("settings", "set", "livePreviewEnabled", json.dumps(preview.get("value")))
     players.loop(audio)
@@ -1027,7 +1026,7 @@ def scenario_quit(run_dir, made, checks):
 
 def asr_seconds(sentence):
     import wispr_eyes as w
-    result = w.record_tts(sentence, voice="echo", focus_app="TextEdit")
+    result = w.record_tts(sentence, focus_app="TextEdit")
     match = re.match(r"\s*([\d.]+)", result.get("asr_time") or "")
     return float(match.group(1)) if match else None
 
@@ -1145,7 +1144,7 @@ def scenario_memory(run_dir, made, checks, minutes):
 
     def dictations():
         for sentence in DICTATIONS:
-            w.record_tts(sentence, voice="echo", focus_app="TextEdit")
+            w.record_tts(sentence, focus_app="TextEdit")
 
     previews = []
     with audio_rig.AudioRig(), Players() as players:
