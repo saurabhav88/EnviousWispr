@@ -57,6 +57,21 @@ struct SetupFilmScreenTests {
     #expect(first[0] != other, "the control frame is identical")
   }
 
+  /// #5456: the lips alone, drawn at two film moments, differ; drawn twice at one, match.
+  @Test("the film's lips draw the film moment's pose")
+  func lipsDrawTheFilmPose() throws {
+    func lips(_ time: Double) throws -> Data {
+      try Self.png(
+        Self.host(
+          RainbowLipsMotionView(
+            size: SetupMetrics.screenLips, motion: .pose(FilmScript.lipsPose(at: time)),
+            reduceMotion: false), dark: false))
+    }
+    // Mid-Dictating in Land, then the chef's kiss pucker.
+    #expect(try lips(9.1) == lips(9.1), "one film moment drew two pictures")
+    #expect(try lips(9.1) != lips(13.25), "two film moments drew the same lips")
+  }
+
   @Test("Reduce Motion shows each scene's final frame however far into the scene it is")
   func reduceMotionShowsTheFinalFrame() throws {
     for (index, spec) in FilmScript.scenes.enumerated() {

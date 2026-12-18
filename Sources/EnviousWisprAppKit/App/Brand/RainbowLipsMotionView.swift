@@ -128,7 +128,17 @@ final class RainbowLipsLayerView: NSView {
   /// to a window without it, so a waiting screen shown twice still moves.
   override func viewDidMoveToWindow() {
     super.viewDidMoveToWindow()
-    guard window != nil else { return }
+    guard window != nil else {
+      // #5456: a routine off screen keeps no animations; it re-arms on return (below).
+      CATransaction.begin()
+      CATransaction.setDisableActions(true)
+      for barLayer in allBars {
+        barLayer.removeAnimation(forKey: Self.movesIntroKey)
+        barLayer.removeAnimation(forKey: Self.movesLoopKey)
+      }
+      CATransaction.commit()
+      return
+    }
     switch mode {
     case .softRail(reduceMotion: false)
     where upperBars.first?.animation(forKey: Self.softKey) == nil:

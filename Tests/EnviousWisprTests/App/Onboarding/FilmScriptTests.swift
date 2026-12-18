@@ -35,18 +35,15 @@ struct FilmScriptTests {
     "yours": [(0, "ready")],
   ]
 
-  static func mood(_ name: String) -> LipsAnimationState? {
+  /// #5456: the mockup's moods mapped to the approved film routines (plan §3.5), by hand:
+  /// talking is Dictating, shimmer and pulse are Polishing, the happy moods are Done, and
+  /// welcome, ready and idle are the still logo.
+  static func state(_ name: String) -> SetupLipsState?? {
     switch name {
-    case "triumph": .triumph
-    case "welcome": .welcome
-    case "ready": .ready
-    case "equalizer": .equalizer
-    case "shimmer": .shimmer
-    case "happy": .happy
-    case "smile": .smile
-    case "idle": .idle
-    case "pulse": .pulse
-    case "heart": .heart
+    case "equalizer": .some(.filmDictating)
+    case "shimmer", "pulse": .some(.filmPolishing)
+    case "triumph", "happy", "smile", "heart": .some(.filmDone)
+    case "welcome", "ready", "idle": .some(nil)
     default: nil
     }
   }
@@ -65,14 +62,46 @@ struct FilmScriptTests {
     for spec in FilmScript.scenes {
       let expected = try #require(Self.mockupLips[spec.scene.rawValue])
       #expect(spec.lips.map(\.at) == expected.map(\.0), "\(spec.scene) beat times")
-      #expect(spec.lips.map(\.mood) == expected.map { Self.mood($0.1) }, "\(spec.scene) moods")
+      for (beat, (_, mood)) in zip(spec.lips, expected) {
+        let state = try #require(Self.state(mood), "unknown mockup mood \(mood)")
+        #expect(beat.state == state, "\(spec.scene) at \(beat.at): \(mood)")
+      }
     }
-    // The last beat at or before the time wins, and its own elapsed time restarts at the beat.
-    let mid = FilmScript.lips(in: .land, at: 5.0)
-    #expect(mid.mood == .shimmer)
-    #expect(abs(mid.elapsed - 0.4) < 1e-9)
-    #expect(FilmScript.lips(in: .land, at: 0.29).mood == .ready)
-    #expect(FilmScript.lips(in: .land, at: 0.3).mood == .equalizer)
+    // Same-state beats join, so a routine does not restart: Land is rest, Dictating 8.3 to
+    // 12.6, Polishing 12.6 to 13.5, Done 13.5 to 15.5.
+    let land = FilmScript.lipsRuns.filter { $0.start >= 8 && $0.end <= 15.5 + 1e-9 }
+    #expect(land.map(\.state) == [nil, .filmDictating, .filmPolishing, .filmDone])
+    #expect(land.map(\.start).map { ($0 * 10).rounded() / 10 } == [8.0, 8.3, 12.6, 13.5])
+  }
+
+  @Test("the film's lips are one pose per film moment, so seeking and Pause are exact")
+  func lipsArePureInFilmTime() {
+    for time in [0.0, 9.1, 13.25, 20.0, 35.5] {
+      #expect(FilmScript.lipsPose(at: time) == FilmScript.lipsPose(at: time))
+    }
+    #expect(FilmScript.lipsTrack.frames.count == 2131, "35.5 s at 60 frames a second, plus one")
+    #expect(FilmScript.lipsPose(at: 9.1) != FilmScript.lipsPose(at: 9.3), "Dictating does not move")
+  }
+
+  /// When this fails, the film cuts off the chef's kiss: Done starts before the pucker or pop.
+  @Test("each Polishing beat shows the whole chef's kiss and its pop before Done")
+  func polishingFitsItsBeat() {
+    // Land (from 8.0 s) Polishing 12.6 to 13.5 s, Copied (from 15.5 s) 17.6 to 19.9 s: one
+    // 2.8 s routine sped to fit.
+    for (start, end) in [(12.6, 13.5), (17.6, 19.9)] {
+      let speed = (end - start) / 2.8
+      // Pucker held 0.6 s into the kiss (routine 2.0 s); pop peak 0.97 s in (routine 2.37 s).
+      let puckerAt = start + 2.0 * speed
+      let popAt = start + 2.37 * speed
+      #expect(popAt < end && puckerAt < popAt)
+      let logoBar0: CGFloat = 6.25
+      let pucker = FilmScript.lipsPose(at: puckerAt).centerX[0] - logoBar0
+      let pop = FilmScript.lipsPose(at: popAt).centerX[0] - logoBar0
+      // Pucker squeezes bar 0 inward (+2.86 at the cap); the pop swings it back out past the
+      // logo (its target is 1.28 outside; the glide trails it at the peak).
+      #expect(pucker > 2, "\(start): no pucker before Done (bar 0 moved \(pucker))")
+      #expect(pop < 0 && pucker - pop > 2.5, "\(start): no pop before Done (bar 0 moved \(pop))")
+    }
   }
 
   @Test("film time maps to the right scene at every boundary, and the end holds the last frame")
