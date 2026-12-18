@@ -340,21 +340,13 @@ struct SetupPracticeScreen: View {
         .font(.firstRunEyebrow)
         .textCase(.uppercase)
         .foregroundStyle(Color.obAccent)
-      Text(practiceText)
+      Text(verbatim: practiceLine.text)
         .font(.firstRunSay)
         .foregroundStyle(Color.obTextPrimary)
     }
     .frame(maxWidth: .infinity, minHeight: 84, alignment: .leading)
     .padding(DesignSpacing.xxl)
     .background(Color.firstRunAccentSoft, in: RoundedRectangle(cornerRadius: DesignRadius.xxl))
-  }
-
-  /// The line in its own language, never the interface catalog's; tagged so VoiceOver reads it
-  /// in that language (#5462).
-  private var practiceText: AttributedString {
-    var text = AttributedString(practiceLine.text)
-    text.languageIdentifier = practiceLine.code
-    return text
   }
 
   private var editor: some View {

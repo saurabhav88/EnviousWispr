@@ -383,10 +383,10 @@ class Run:
         s.fixture(f"onboarding reset ({why})")
         return self.app.call("onboarding", "reset")
 
-    def walk_to_downloads(self, s, speech, polish_event=("skipPolish",)):
+    def walk_to_downloads(self, s, speech, polish_event=("skipPolish",), language="auto"):
         """Welcome to Downloads with real send events; returns the last reply."""
         self.send("next")
-        self.send("chooseLanguage", value="auto")
+        self.send("chooseLanguage", value=language)
         self.send("next")
         self.send("chooseSpeech", value=speech)
         self.send("next")
@@ -1865,7 +1865,8 @@ def s_practice_spoken(run, speech):
     the practice line through the audio rig (BlackHole) while holding the real dictation key.
     The take must land in the Practice box: the editor's text is read back through AX and must
     contain the cleaned line. Inputs from the operator, run only by name:
-    EW_UAT_PRACTICE_LANG (en|de; for de the app must already run in German),
+    EW_UAT_PRACTICE_LANG (the dictation language code; Practice shows that language's line
+    whatever the app's own language, #5462),
     EW_UAT_PRACTICE_AUDIO (the spoken line, e.g. Azure TTS), EW_UAT_PRACTICE_EXPECT (the cleaned
     line, compared without case or punctuation)."""
     import re
@@ -1944,8 +1945,10 @@ def s_practice_spoken(run, speech):
     time.sleep(1.0)  # test-fixture-timer: the editor shows the pasted text
     _, texts = setup_window_ax(pid)
     want = norm(expected)
-    hit = [t for t in texts if want in norm(t)]
-    s.expect(bool(hit), "the cleaned practice line landed in the Practice box",
+    # The whole box must equal the cleaned line: a filler the take kept ("Eux, je pense...")
+    # must fail, so a substring match is not enough (#5462).
+    hit = [t for t in texts if norm(t) == want]
+    s.expect(bool(hit), "the cleaned practice line, and nothing else, is in the Practice box",
              [t for t in texts if len(t) > 20][:6])
     s.expect(bool(result.get("success")), "the take completed in the app's own log",
              result.get("raw_asr"))
@@ -1955,6 +1958,47 @@ def s_practice_spoken(run, speech):
     s.notes.append(f"after the take the step is {run.status().get('step')}")
     run.app.call("onboarding", "permissions", "--clear")
     run.app.call("onboarding", "stop")
+    return s
+
+
+def s_practice_line(run, speech):
+    """#5462: Practice shows its line in the dictation language picked on the Language page,
+    while the screen around it stays in the app's language. Locked French and Japanese, then
+    Detect automatically on a faked French Mac and on a faked English Mac. Reached the real way
+    (installed models, granted permissions); one screenshot per case for the visual review."""
+    s = Scenario("practice_line")
+    pid = run.app.client.pid
+    shots = os.path.join(run.artifacts, "shots")
+    os.makedirs(shots, exist_ok=True)
+    cases = [("fr", "en", "je pense qu’on devrait"), ("ja", "en", "明日の朝"),
+             ("auto", "fr", "je pense qu’on devrait"), ("auto", "en", "I think we should, uh")]
+    for choice, mac, want in cases:
+        name = f"{choice}-mac-{mac}"
+        run.app.call("onboarding", "profile", "--lang", mac)
+        run.reset(s, f"a fresh flow for {name}")
+        run.app.call("onboarding", "present")
+        run.walk_to_downloads(s, speech, language=choice)
+        run.send("next")
+        run.app.call("onboarding", "permissions", "--mic", "granted", "--ax", "granted")
+        run.until(lambda x: x.get("step") == "key", 8, "key")
+        run.send("next")
+        st = run.until(lambda x: x.get("step") == "practice" and x.get("practiceUsable") is True,
+                       60, "practice usable")
+        s.expect(st.get("step") == "practice" and st.get("practiceUsable") is True,
+                 f"{name}: Practice is ready", (st.get("step"), st.get("practiceUsable")))
+        time.sleep(0.8)  # test-fixture-timer: the editor rises
+        _, texts = setup_window_ax(pid)
+        s.expect(any(want in t for t in texts), f"{name}: the practice line reads {want!r}",
+                 [t for t in texts if len(t) > 15][:8])
+        s.expect(any(t.upper() == "TRY SAYING" or t == "Try saying" for t in texts),
+                 f"{name}: the label around the line stays in English", None)
+        wid = window_id(pid, SETUP_TITLE)
+        s.expect(wid is not None and capture_window(wid, os.path.join(shots, f"practice-{name}.png")),
+                 f"{name}: captured", None)
+        run.app.call("onboarding", "permissions", "--clear")
+    run.app.call("onboarding", "profile", "--clear")
+    run.app.call("onboarding", "stop")
+    s.notes.append(f"VISUAL REVIEW OWED: {shots} practice-*")
     return s
 
 
@@ -2145,6 +2189,7 @@ SCENARIOS = {
     "screens_e": s_screens_e,
     "screens_de": s_screens_de,
     "practice_spoken": s_practice_spoken,
+    "practice_line": s_practice_line,
     "detect": s_detect,
     "first_run": s_first_run,
 }
@@ -2271,7 +2316,8 @@ def cmd_run(args):
     # Only an explicit --scenario runs these: screens_de needs the app in German (AppleLanguages
     # de); practice_spoken needs the operator's audio inputs.
     names = args.scenario or [name for name in SCENARIOS
-                              if name not in ("screens_de", "practice_spoken", "first_run")]
+                              if name not in ("screens_de", "practice_spoken", "practice_line",
+                                              "first_run")]
     result = {"build": app.executable, "pid_at_start": app.client.pid, "scenarios": []}
     restore_report = None
     try:

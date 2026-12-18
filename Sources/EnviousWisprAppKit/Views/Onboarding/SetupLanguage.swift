@@ -129,7 +129,7 @@ enum SetupLanguage {
 
   /// The line Practice asks the person to say, in the language they dictate in (#5462).
   struct PracticeLine: Equatable {
-    /// The `LanguageCatalog` code the line is written in; VoiceOver reads the line in it.
+    /// The `LanguageCatalog` code the line is written in.
     let code: String
     let text: String
   }
@@ -162,8 +162,9 @@ enum SetupLanguage {
   /// "I think we should meet tomorrow morning" with two of that language's own hesitation
   /// sounds, so AI polish has something visible to clean. Never translated through the interface
   /// catalog: the line IS the dictation language. Machine-written and checked by GPT and Gemini
-  /// (two rounds, 2026-12-18); not native-reviewed. German, French and Spanish keep the wording
-  /// they shipped with in the interface catalog.
+  /// (two rounds, 2026-12-18); not native-reviewed. German and Spanish keep the wording they
+  /// shipped with in the interface catalog. French opens with "Hum", not "Euh": Parakeet heard a
+  /// spoken opening "euh" as the word "eux", which AI polish kept (live take, 2026-12-18).
   static let practiceLines: [String: String] = [
     "af": "“Uhm, ek dink ons moet, uh, mekaar môreoggend sien.”",  // Afrikaans
     "am": "«እም፣ ነገ ጠዋት፣ እ…፣ ብንገናኝ ጥሩ ይመስለኛል።»",  // Amharic
@@ -189,7 +190,7 @@ enum SetupLanguage {
     "fa": "«اِمم، فکر می‌کنم باید، اِ…، فردا صبح همدیگه رو ببینیم.»",  // Persian
     "fi": "”Öö, mun mielestä meidän pitäis, tota, nähdä huomenna aamulla.”",  // Finnish
     "fo": "“Øhm, eg haldi, at vit skulu, øh, hittast tíðliga í morgin.”",  // Faroese
-    "fr": "«\u{00A0}Euh, je pense qu’on devrait, euh, se retrouver demain matin.\u{00A0}»",  // French
+    "fr": "«\u{00A0}Hum, je pense qu’on devrait, euh, se retrouver demain matin.\u{00A0}»",  // French
     "gl": "“Ehm, creo que deberiamos, eh, quedar mañá pola mañá.”",  // Galician
     "gu": "“હમ્મ, મને લાગે છે કે આપણે, અ…, કાલે સવારે મળવું જોઈએ.”",  // Gujarati
     "ha": "“Hmm, ina ganin, eee, ya kamata mu haɗu gobe da safe.”",  // Hausa
