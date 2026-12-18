@@ -1,4 +1,5 @@
 import AVFoundation
+import EnviousWisprAudio
 import EnviousWisprCore
 import EnviousWisprLLM
 import EnviousWisprServices
@@ -161,161 +162,229 @@ struct MeetingsView: View {
 }
 
 extension MeetingsView {
-  /// What macOS lets EnviousMeet record from the microphone, with the fix when it is not
-  /// allowed. A status line (R34), not a setting: search does not land on it.
+  /// #5470: the microphone row, drawn like App Settings → Permissions. A status line (R34), not
+  /// a setting: search does not land on it.
   fileprivate var microphonePermissionRow: some View {
     SettingsRow(
       notInSettingsMap: .statusLine, icon: "mic",
       title: LocalizedStringResource(
         "Microphone", comment: "EnviousMeet page: the microphone permission row's title."),
-      short: Self.microphoneStatusLine(permissions.microphoneStatus),
+      short: LocalizedStringResource(
+        "Needed to record your voice in meetings.",
+        comment: "EnviousMeet page: what the microphone permission is for."),
       help: LocalizedStringResource(
         "EnviousMeet records your voice with the microphone you dictate with.",
         comment: "EnviousMeet page: help for the microphone permission row.")
     ) {
-      if permissions.microphoneStatus != .authorized {
-        Button {
-          Task { await startFlow.fixMicrophone() }
-        } label: {
-          EnviousButtonLabel(
-            LocalizedStringResource(
-              "Allow Microphone",
-              comment:
-                "EnviousMeet: asks macOS for microphone access, or opens System Settings if it was refused."
-            ))
-        }
-        .settingsButton(isEnabled: true)
-        .settingsArrivalWithoutInheritedPlace()
-        .accessibilityIdentifier("meetings.settings.allowMicrophone")
-      }
+      MicrophoneRowControl(host: .enviousMeet)
+    }
+    .rowStatus {
+      MicrophoneRowStatus()
     }
   }
 
-  static func microphoneStatusLine(_ status: AVAuthorizationStatus) -> LocalizedStringResource {
-    switch status {
-    case .authorized:
-      return LocalizedStringResource(
-        "Allowed", comment: "EnviousMeet page: macOS lets EnviousWispr use the microphone.")
-    case .notDetermined:
-      return LocalizedStringResource(
-        "macOS asks when you start your first recording.",
-        comment: "EnviousMeet page: the microphone was never asked for yet.")
-    default:
-      return LocalizedStringResource(
-        "Not allowed. Allow it to record meetings.",
-        comment: "EnviousMeet page: macOS does not let EnviousWispr use the microphone.")
-    }
-  }
-
-  /// The call sound needs macOS's permission to record what the Mac plays. macOS gives no way to
-  /// read that permission before a recording asks, so this row explains it and offers the
-  /// System Settings page; the last recording's own result shows in its detail.
+  /// #5470: macOS's answer for recording the call sound, read when the row shows.
   fileprivate var callSoundPermissionRow: some View {
-    SettingsRow(
-      notInSettingsMap: .statusLine, icon: "speaker.wave.2.circle",
-      title: LocalizedStringResource(
-        "Call sound permission",
-        comment: "EnviousMeet page: the permission row for recording the sound the Mac plays."),
-      short: LocalizedStringResource(
-        "macOS asks the first time you record the call sound. If you said no, allow it in System Settings.",
-        comment: "EnviousMeet page: how the permission to record the Mac's sound works."),
-      help: LocalizedStringResource(
-        "Only the sound is recorded, never your screen.",
-        comment: "EnviousMeet page: help for the call sound permission row.")
-    ) {
-      Button {
-        permissions.openSystemAudioRecordingSettings()
-      } label: {
-        EnviousButtonLabel(
-          LocalizedStringResource(
-            "Open System Settings",
-            comment: "EnviousMeet: opens the macOS privacy setting for recording the Mac's sound."))
-      }
-      .settingsButton(isEnabled: true)
-      .settingsArrivalWithoutInheritedPlace()
-      .accessibilityIdentifier("meetings.settings.callSoundSettings")
-    }
+    MeetingCallSoundPermissionRow()
   }
 
-  /// #4017: what macOS lets EnviousMeet read from the calendar, with the fix when it is not
-  /// allowed. A status line, not a setting.
+  /// #5470: the calendar row. Request Access on a never-asked calendar turns on Name meetings from
+  /// my calendar and asks macOS in one click; a refusal leaves the switch off. A status line.
   fileprivate var calendarPermissionRow: some View {
-    SettingsRow(
-      notInSettingsMap: .statusLine, icon: "calendar",
-      title: LocalizedStringResource(
-        "Calendar", comment: "EnviousMeet page: the calendar permission row's title."),
-      short: Self.calendarStatusLine(permissions.calendarStatus),
-      help: LocalizedStringResource(
-        "macOS asks for full calendar access. EnviousMeet reads the event at the time a meeting starts to name it and to note who was invited, and never changes your calendar.",
-        comment: "EnviousMeet page: help for the calendar permission row.")
-    ) {
-      if permissions.calendarStatus == .denied {
-        Button {
-          permissions.openCalendarSettings()
-        } label: {
-          EnviousButtonLabel(
-            LocalizedStringResource(
-              "Open System Settings",
-              comment: "EnviousMeet: opens the macOS privacy setting for calendar access."))
-        }
-        .settingsButton(isEnabled: true)
-        .settingsArrivalWithoutInheritedPlace()
-        .accessibilityIdentifier("meetings.settings.calendarSettings")
-      }
-    }
+    MeetingCalendarPermissionRow()
   }
 
-  /// #4012: call detection reads which call or meeting page is open through Accessibility,
-  /// the permission paste already uses. Without it no call is noticed. A status line.
+  /// #4012: call detection reads which call or meeting page is open through Accessibility, the
+  /// permission paste already uses. #5470: the same states and button as App Settings. A status
+  /// line.
   fileprivate var accessibilityPermissionRow: some View {
-    SettingsRow(
-      notInSettingsMap: .statusLine, icon: "accessibility",
+    let control = PermissionsPageControls.accessibility(
+      resolved: permissions.resolvedAccessibilityGranted,
+      access: permissions.resolvedAccessibilityAccess,
+      problem: permissions.accessibilityProblem)
+    return SettingsRow(
+      notInSettingsMap: .statusLine, icon: "hand.raised",
       title: LocalizedStringResource(
         "Accessibility", comment: "EnviousMeet page: the Accessibility permission row's title."),
-      short: permissions.accessibilityGranted
-        ? LocalizedStringResource(
-          "Allowed. EnviousMeet can notice when a call starts.",
-          comment: "EnviousMeet page: Accessibility is allowed, so calls are noticed.")
-        : LocalizedStringResource(
-          "Not allowed. EnviousMeet can't notice calls until you allow it.",
-          comment: "EnviousMeet page: without Accessibility, calls are not noticed."),
+      short: LocalizedStringResource(
+        "Needed to notice when a call starts.",
+        comment: "EnviousMeet page: what the Accessibility permission is for."),
       help: LocalizedStringResource(
         "EnviousMeet uses Accessibility to see whether a call window or meeting page is open when an app starts using your microphone. In Zoom, Teams and Meet calls, it also reads who is talking, so a meeting can show people's names instead of numbered speakers when it can tell them apart. It also sees when you're muted in those calls. It reads this on your Mac and never sends it to Envious Labs. Allow it before a call starts. Pasting your dictation uses the same permission.",
         comment: "EnviousMeet page: help for the Accessibility permission row.")
     ) {
-      if !permissions.accessibilityGranted {
-        Button {
-          _ = permissions.requestAccessibilityAccess()
-        } label: {
-          EnviousButtonLabel(
-            LocalizedStringResource(
-              "Allow Accessibility",
-              comment: "EnviousMeet: asks macOS for Accessibility access for call detection."))
+      AccessibilityRowControl(control: control, host: .enviousMeet)
+    }
+    .rowStatus {
+      AccessibilityRowStatus(control: control, host: .enviousMeet)
+    }
+  }
+}
+
+/// #5470: the call sound row. macOS gives no public way to read this permission, so it is read
+/// through `SystemAudioPermission` (the private TCC functions EnviousMeet setup uses) each time
+/// the row shows and each time the app comes back to the front, off the main thread.
+private struct MeetingCallSoundPermissionRow: View {
+  static let requestSpoken = LocalizedStringResource(
+    "Request call sound access",
+    comment: "EnviousMeet page: what VoiceOver says for the call sound's Request Access button.")
+  @Environment(PermissionsService.self) private var permissions
+  @Environment(SettingsManager.self) private var settings
+  @State private var status: SystemAudioPermission.Status?
+  @State private var asking = false
+
+  private var supported: Bool { CallMicrophoneWatcher.isSupported }
+
+  var body: some View {
+    let state = PermissionsPageControls.callSound(
+      supported: supported, captureOn: settings.meetingCaptureCallSound,
+      canAsk: SystemAudioPermission.isAvailable, status: status)
+    SettingsRow(
+      notInSettingsMap: .statusLine, icon: "speaker.wave.2.circle",
+      title: LocalizedStringResource(
+        "Call sound", comment: "EnviousMeet page: the permission row for recording the sound the Mac plays."),
+      short: LocalizedStringResource(
+        "Needed to record the other people on a call.",
+        comment: "EnviousMeet page: what the call sound permission is for."),
+      help: LocalizedStringResource(
+        "Only the sound is recorded, never your screen.",
+        comment: "EnviousMeet page: help for the call sound permission row.")
+    ) {
+      switch state {
+      case .granted:
+        PermissionAllowedBadge(
+          spoken: LocalizedStringResource(
+            "Call sound access granted", comment: "EnviousMeet page: status when the call sound permission is granted."))
+      case .request:
+        PermissionRequestButton(spoken: Self.requestSpoken) { ask() }
+          .disabled(asking)
+          .settingsArrivalWithoutInheritedPlace()
+      case .denied, .cannotAsk:
+        PermissionRequestButton(spoken: Self.requestSpoken) {
+          permissions.openSystemAudioRecordingSettings()
         }
-        .settingsButton(isEnabled: true)
-        .settingsArrivalWithoutInheritedPlace()
-        .accessibilityIdentifier("meetings.settings.allowAccessibility")
+          .settingsArrivalWithoutInheritedPlace()
+      case .notUsed, .olderMac:
+        EmptyView()
       }
+    }
+    .rowStatus {
+      switch state {
+      case .denied:
+        Text(
+          "Call sound access denied",
+          comment: "EnviousMeet page: macOS does not let EnviousWispr record the call sound."
+        ).settingsHelperCopy()
+      case .cannotAsk:
+        Text(
+          "macOS asks the first time you record the call sound.",
+          comment: "EnviousMeet page: the call sound permission cannot be read on this Mac."
+        ).settingsHelperCopy()
+      case .notUsed:
+        Text(
+          "Not used while Record only my voice is on.",
+          comment: "EnviousMeet page: the call sound is not recorded, so its permission is not needed."
+        ).settingsHelperCopy()
+      case .olderMac:
+        Text(
+          "Needs macOS 14.2 or later.",
+          comment: "EnviousMeet page: this Mac cannot record the call sound."
+        ).settingsHelperCopy()
+      case .granted, .request:
+        EmptyView()
+      }
+    }
+    .task(id: settings.meetingCaptureCallSound) { await refresh() }
+    .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+      Task { await refresh() }
     }
   }
 
-  static func calendarStatusLine(_ status: CalendarAccess.Status) -> LocalizedStringResource {
-    switch status {
-    case .granted:
-      return LocalizedStringResource(
-        "Allowed", comment: "EnviousMeet page: calendar access is allowed.")
-    case .denied:
-      return LocalizedStringResource(
-        "Turned off. Allow it in System Settings.",
-        comment: "EnviousMeet page: calendar access was refused.")
-    case .notAsked:
-      return LocalizedStringResource(
-        "Not asked yet. Turn on Name meetings from my calendar to ask.",
-        comment: "EnviousMeet page: macOS has not asked for calendar access yet.")
-    case .unavailable:
-      return LocalizedStringResource(
-        "Not available on this Mac.",
-        comment: "EnviousMeet page: calendar access is blocked by a device profile.")
+  private func refresh() async {
+    guard supported, settings.meetingCaptureCallSound else { return }
+    status = await Self.readStatus()
+  }
+
+  /// The TCC preflight is a synchronous call into another process; it never runs on main.
+  @concurrent private static func readStatus() async -> SystemAudioPermission.Status {
+    SystemAudioPermission.status()
+  }
+
+  /// Makes macOS ask. A refusal shows the denied row at once; only the next click opens System
+  /// Settings. An answer counts as the call sound explained, as in EnviousMeet setup.
+  private func ask() {
+    guard !asking else { return }
+    asking = true
+    Task {
+      let answer = await SystemAudioPermission.request()
+      if answer != .unknown { settings.meetingCallSoundExplained = true }
+      status = answer
+      asking = false
+    }
+  }
+}
+
+/// #5470: the calendar row; its never-asked Request Access shares `MeetingCalendarNames.turnOn`
+/// with the Name meetings from my calendar switch.
+private struct MeetingCalendarPermissionRow: View {
+  static let requestSpoken = LocalizedStringResource(
+    "Request calendar access",
+    comment: "EnviousMeet page: what VoiceOver says for the calendar's Request Access button.")
+  @Environment(PermissionsService.self) private var permissions
+  @Environment(SettingsManager.self) private var settings
+  @Environment(MeetingOnboardingModel.self) private var onboarding: MeetingOnboardingModel?
+  @State private var asking = false
+
+  var body: some View {
+    let access = PermissionsPageControls.calendar(permissions.calendarStatus)
+    SettingsRow(
+      notInSettingsMap: .statusLine, icon: "calendar",
+      resolvedTitle: String(
+        localized: "Calendar", comment: "EnviousMeet page: the calendar permission row's title."),
+      resolvedShort: String(
+        localized: "Needed to name meetings after your calendar events.",
+        comment: "EnviousMeet page: what the calendar permission is for."),
+      // The button here turns on calendar names, so the help says what the switch's help says.
+      resolvedHelp: String(
+        localized:
+          "macOS asks for full calendar access. EnviousMeet reads the event at the time a meeting starts to name it and to note who was invited, and never changes your calendar.",
+        comment: "EnviousMeet page: help for the calendar permission row.")
+        + " " + String(localized: MeetingsCopy.calendarNamesHelp)
+    ) {
+      switch access {
+      case .granted:
+        PermissionAllowedBadge(
+          spoken: LocalizedStringResource(
+            "Calendar access granted", comment: "EnviousMeet page: status when calendar access is granted."))
+      case .request:
+        PermissionRequestButton(spoken: Self.requestSpoken) {
+          guard !asking else { return }
+          onboarding?.noteCalendarNamesChoice()
+          asking = true
+          Task {
+            await MeetingCalendarNames.turnOn(settings: settings, permissions: permissions)
+            asking = false
+          }
+        }
+        .disabled(asking)
+        .settingsArrivalWithoutInheritedPlace()
+      case .denied:
+        PermissionRequestButton(spoken: Self.requestSpoken) { permissions.openCalendarSettings() }
+          .settingsArrivalWithoutInheritedPlace()
+      case .unavailable:
+        EmptyView()
+      }
+    }
+    .rowStatus {
+      switch access {
+      case .denied:
+        Text(
+          "Calendar access denied",
+          comment: "EnviousMeet page: macOS does not let EnviousWispr read the calendar."
+        ).settingsHelperCopy()
+      case .unavailable: PermissionUnavailableLine()
+      case .granted, .request: EmptyView()
+      }
     }
   }
 }

@@ -191,9 +191,9 @@ Light pictures show Sunlit: a still lavender and peach sunlight picture behind t
 ## page-meetings-permissions
 **EnviousMeet > Permissions.** Shows and fixes the permissions EnviousMeet needs.
 - **Top to bottom:** two-row tab strip (Permissions selected), one permissions card.
-- **Controls:** Microphone ("Allowed"), Call sound permission, Calendar ("Not asked yet. Turn on Name meetings from my calendar to ask."), Accessibility ("Not allowed. EnviousMeet can't notice calls until you allow it.").
-- **Buttons:** Open System Settings and Allow Accessibility (outlined Settings buttons).
-- **Parts:** SettingsTabStrip, BrandedSection, SettingsRow, SettingsRowIcon, SettingsInfoButton, .settingsButton.
+- **Controls:** the same row shape as App Settings > Permissions (#5470): name, "Needed to ..." line, and on the right the green Allowed badge or one button. Microphone ("Needed to record your voice in meetings."), Call sound ("Needed to record the other people on a call."), Calendar ("Needed to name meetings after your calendar events."), Accessibility ("Needed to notice when a call starts.").
+- **Buttons:** Request Access (microphone, call sound, calendar) and Open System Settings (Accessibility), outlined Settings buttons; broken rows add the App Settings line under the purpose line ("Call sound access denied", "Calendar access denied").
+- **Parts:** SettingsTabStrip, BrandedSection, SettingsRow, SettingsRowIcon, SettingsInfoButton, .settingsButton, PermissionAllowedBadge.
 - **Fixture state:** Accessibility not allowed, Calendar not asked.
 
 ## page-meetings-summaries

@@ -1,3 +1,4 @@
+import EnviousWisprAudio
 import EnviousWisprServices
 import Foundation
 import Observation
@@ -177,6 +178,8 @@ struct SettingsSearchModelTests {
     #expect(!Page.microphoneRequestShown(.authorized))
     #expect(Page.microphoneRequestShown(.denied) && Page.microphoneRequestShown(.notDetermined))
     #expect(Page.microphoneRequestShown(nil))
+    // #5470: a device profile's block has no button to offer, so search hides it too.
+    #expect(Page.microphoneRequestShown(.restricted) == false)
     #expect(Page.hiddenSearchEntries(accessibility: .openSystemSettings, microphoneRequestShown: true).isEmpty)
     #expect(
       Page.hiddenSearchEntries(accessibility: .granted, microphoneRequestShown: false)
@@ -194,6 +197,29 @@ struct SettingsSearchModelTests {
     #expect(
       Page.hiddenSearchEntries(accessibility: .checking, microphoneRequestShown: true)
         == [.permissionAccessibilityOpenSettings])
+  }
+
+  @Test("#5470: both Permissions pages draw each permission state the same way")
+  func permissionRowStates() {
+    typealias Page = PermissionsPageControls
+    #expect(Page.microphone(.authorized) == .granted)
+    #expect(Page.microphone(.notDetermined) == .request)
+    #expect(Page.microphone(nil) == .request)
+    #expect(Page.microphone(.denied) == .denied)
+    #expect(Page.microphone(.restricted) == .unavailable)
+    #expect(Page.calendar(.granted) == .granted)
+    #expect(Page.calendar(.notAsked) == .request)
+    #expect(Page.calendar(.denied) == .denied)
+    #expect(Page.calendar(.unavailable) == .unavailable)
+    // Call sound: an unknown answer is never Allowed; a Mac that cannot ask sends people to
+    // System Settings; the plain lines win over macOS's answer.
+    #expect(Page.callSound(supported: true, captureOn: true, canAsk: true, status: .granted) == .granted)
+    #expect(Page.callSound(supported: true, captureOn: true, canAsk: true, status: .denied) == .denied)
+    #expect(Page.callSound(supported: true, captureOn: true, canAsk: true, status: .unknown) == .request)
+    #expect(Page.callSound(supported: true, captureOn: true, canAsk: true, status: nil) == .request)
+    #expect(Page.callSound(supported: true, captureOn: true, canAsk: false, status: .unknown) == .cannotAsk)
+    #expect(Page.callSound(supported: true, captureOn: false, canAsk: true, status: .denied) == .notUsed)
+    #expect(Page.callSound(supported: false, captureOn: true, canAsk: true, status: .granted) == .olderMac)
   }
 
   @Test("#5230: a hidden entry is never listed, and Return cannot choose it")
