@@ -922,6 +922,13 @@ public enum CallEvidenceReader {
     if joined == .unknown, case .microphoneOnly(.teams, let room) = focused.startEvidence {
       return .init(startEvidence: .inconclusiveTeamsPreview(room: room))
     }
+    // #5458: an unreadable other window does not hide the focused calling site's offer; a joined
+    // Teams guest call found elsewhere still wins.
+    if joined == .unknown, case .microphoneOnly(let family, _) = focused.startEvidence,
+      family.alwaysAsks
+    {
+      return focused
+    }
     return joined == .none ? focused : .init(startEvidence: joined)
   }
 

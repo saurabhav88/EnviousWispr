@@ -87,6 +87,22 @@ struct CallingSiteDetectionTests {
   }
 
   @Test(
+    "calling sites: after No and a hang-up, the next call on the same site gets a new card",
+    arguments: [Policy.Mode.ask, .startByItself])
+  func callingSiteNextCallAsksAgain(mode: Policy.Mode) {
+    var s = Story()
+    s.mode = mode
+    s.ready([Self.site(.active, url: Self.voiceCall)])
+    #expect(base.isAsk(s.interaction, .googleVoice))
+    s.press(.no)
+    base.release(&s, [Self.site(.inactive, url: Self.voiceCall)])
+    s.hold([Self.site(.inactive, url: Self.voiceCall)], for: Policy.questionInterval)
+    s.ready([Self.site(.active, url: Self.voiceCall)])
+    #expect(base.isAsk(s.interaction, .googleVoice), "the second call was never asked about")
+    #expect(s.starts.isEmpty)
+  }
+
+  @Test(
     "calling sites: a Start by itself card records on Start and ends with the release countdown")
   func callingSiteStartByItselfAccepted() {
     var s = Story()

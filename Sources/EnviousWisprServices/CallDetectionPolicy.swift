@@ -1771,8 +1771,10 @@ public struct CallDetectionPolicy: Sendable {
       if case .userStart = operation { return true }
       return false
     }
+    // Start by itself needs the same opportunity: a calling site there asks too (#5458). Off
+    // returns before this step.
     let suppressed =
-      c.mode != .ask || c.meeting != .idle || pendingManual != nil
+      c.meeting != .idle || pendingManual != nil
       || startInFlight || userStartPending || inHoldoff(c)
     if suppressed { questionOpportunityAt = nil }
     guard let reading,
@@ -1812,14 +1814,16 @@ public struct CallDetectionPolicy: Sendable {
     default: break
     }
     guard pendingManual == nil, !inHoldoff(c), !startInFlight else { return }
-    let idleAsk = c.mode == .ask && c.meeting == .idle
     for index in episodes.indices {
-      switch episodes[index].phase {
+      let episode = episodes[index]
+      // One decision for every idle call that needs consent: Ask, and a calling site in Start by
+      // itself (#5458), share the question's timing and its repeat after a decline.
+      let idleAsk = c.meeting == .idle && (c.mode == .ask || episode.family.alwaysAsks)
+      switch episode.phase {
       case .waiting: break
       case .offered where idleAsk: break
       default: continue
       }
-      let episode = episodes[index]
       // #5458: a calling site offers only while nothing records. Its page cannot show a new call,
       // so it never asks to switch or cancels a recording's countdown (a HubSpot tab opened
       // during a Google Voice call).
@@ -1829,8 +1833,7 @@ public struct CallDetectionPolicy: Sendable {
       if case .recording = c.meeting {
         for other in episodes.indices { resetEnd(other) }
       }
-      let displaysQuestion =
-        c.mode != .startByItself || c.meeting != .idle || episode.family.alwaysAsks
+      let displaysQuestion = idleAsk || c.meeting != .idle
       if displaysQuestion {
         let since: Date
         if idleAsk {
@@ -1854,7 +1857,7 @@ public struct CallDetectionPolicy: Sendable {
       case .idle:
         // Never over a dictation: the prompt waits until it ends (§3.4).
         guard !c.dictationActive else { return }
-        if c.mode == .startByItself, !episode.family.alwaysAsks {
+        if !displaysQuestion {
           guard allowsAutomaticStart(episode, c) else { continue }
           let id = newID()
           operations[id] = .start(episode: episode.id, family: episode.family, byItself: true)
