@@ -1199,7 +1199,10 @@ final class MenuBarController: NSObject {
   /// re-checks active dictation before relaunching, so a stale-enabled item
   /// still cannot kill in-flight work.
   @objc private func installUpdateAction() {
-    sparkleUpdateController.updateCoordinator?.installFromMenu()
+    sparkleUpdateController.updateCoordinator?.requestUserUpdateAction(
+      source: "menu_update_item",
+      mode: .installAvailable
+    )
   }
 
   @objc private func discardRecoveringRecording(_ sender: NSMenuItem) {
