@@ -202,6 +202,8 @@ struct SetupPracticeScreen: View {
   /// #4923: false while Accessibility's answer is on its way. The flow refuses the move to the
   /// film then, so Continue and Skip practice are off instead of reporting a result it drops.
   var forwardAllowed = true
+  /// #5462: the line to say, in the dictation language picked on the Language page.
+  var practiceLine = SetupLanguage.englishPracticeLine
   @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
   @Environment(\.overlayReduceMotionOverride) private var reduceMotionOverride
   @Environment(\.openURL) private var openURL
@@ -338,13 +340,21 @@ struct SetupPracticeScreen: View {
         .font(.firstRunEyebrow)
         .textCase(.uppercase)
         .foregroundStyle(Color.obAccent)
-      Text("“Um, I think we should, uh, meet tomorrow morning.”")
+      Text(practiceText)
         .font(.firstRunSay)
         .foregroundStyle(Color.obTextPrimary)
     }
     .frame(maxWidth: .infinity, minHeight: 84, alignment: .leading)
     .padding(DesignSpacing.xxl)
     .background(Color.firstRunAccentSoft, in: RoundedRectangle(cornerRadius: DesignRadius.xxl))
+  }
+
+  /// The line in its own language, never the interface catalog's; tagged so VoiceOver reads it
+  /// in that language (#5462).
+  private var practiceText: AttributedString {
+    var text = AttributedString(practiceLine.text)
+    text.languageIdentifier = practiceLine.code
+    return text
   }
 
   private var editor: some View {

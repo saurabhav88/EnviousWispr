@@ -128,7 +128,9 @@ struct SetupPracticeRoute: View {
       editorIdentifier: editorID,
       mayFocusEditor: { isCurrent && !sources.live.isDictationActive },
       voiceSample: { [live = sources.live] in live.audioCapture.audioLevelSample },
-      forwardAllowed: !model.state.readiness.accessibilityChecking
+      forwardAllowed: !model.state.readiness.accessibilityChecking,
+      practiceLine: SetupLanguage.practiceLine(
+        for: model.state.choices.languageMode, macCode: SetupAdvice.macLanguageCode)
     )
     .background(EGOneHostWindowReader(host: window).allowsHitTesting(false))
     .onAppear {

@@ -109,3 +109,56 @@ struct SetupLanguageTests {
     #expect(lips.state == .greeting(beats: 2, take: 2))
   }
 }
+
+/// #5462: Practice's line follows the dictation language picked on the Language page.
+///
+/// **Product Outcome.** When this fails, a person who dictates in French, Japanese or any other
+/// offered language is asked to say an English line, or a language the page offers shows nothing.
+@Suite(.tags(.productOutcome))
+struct SetupPracticeLineTests {
+  private func line(_ mode: LanguageMode?, mac: String? = nil) -> SetupLanguage.PracticeLine {
+    SetupLanguage.practiceLine(for: mode, macCode: mac)
+  }
+
+  @Test("every language the Language page offers has its own non-empty line")
+  func coversEveryLanguage() {
+    let offered = Set(LanguageCatalog.all.map(\.code))
+    #expect(offered.count == 100)
+    #expect(Set(SetupLanguage.practiceLines.keys).union(["en"]) == offered)
+    for (code, text) in SetupLanguage.practiceLines {
+      #expect(!text.trimmingCharacters(in: .whitespaces).isEmpty, "\(code) has a blank line")
+      #expect(text != SetupLanguage.englishPracticeLine.text, "\(code) shows the English line")
+    }
+  }
+
+  @Test("locking a language shows that language's line, English (UK) included")
+  func lockedShowsItsLanguage() {
+    for entry in LanguageCatalog.all {
+      #expect(line(.locked(entry.lockCode)).code == entry.code, "\(entry.code)")
+    }
+    #expect(line(.locked(LanguageCatalog.englishUK.lockCode)) == SetupLanguage.englishPracticeLine)
+    #expect(line(.locked("fr")).text.contains("demain matin"))
+    #expect(line(.locked("ja")).text.contains("明日の朝"))
+    #expect(line(.locked("de")).text.contains("morgen früh"))
+    #expect(
+      SetupLanguage.englishPracticeLine.text
+        == "“Um, I think we should, uh, meet tomorrow morning.”")
+  }
+
+  @Test("Automatic or no choice uses the Mac's language, else English")
+  func automaticFollowsTheMac() {
+    #expect(line(.auto, mac: "fr").code == "fr")
+    #expect(line(nil, mac: "ja").code == "ja")
+    #expect(line(.auto, mac: "nb").code == "no", "a Bokmål Mac reports nb")
+    #expect(line(.auto, mac: "nn").code == "nn", "Nynorsk keeps its own line")
+    #expect(line(.auto, mac: "xx") == SetupLanguage.englishPracticeLine)
+    #expect(line(.auto, mac: nil) == SetupLanguage.englishPracticeLine)
+    #expect(line(nil) == SetupLanguage.englishPracticeLine)
+  }
+
+  @Test("a locked code the table lacks shows English")
+  func unknownLockedIsEnglish() {
+    #expect(line(.locked("xx")) == SetupLanguage.englishPracticeLine)
+    #expect(line(.locked("")) == SetupLanguage.englishPracticeLine)
+  }
+}
