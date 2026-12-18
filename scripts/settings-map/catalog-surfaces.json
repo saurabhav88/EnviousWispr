@@ -592,6 +592,9 @@
   "mac-ctl-menu-bar-update-alert": [
    "updateAlertInMenuBar"
   ],
+  "mac-ctl-install-updates-automatically": [
+   "installUpdatesAutomatically"
+  ],
   "mac-ctl-perm-mic-request": [
    "permission.microphone",
    "permission.microphone.request"
@@ -1037,6 +1040,11 @@
    "kind": "control",
    "parent": "mac-sec-engine-transcription",
    "label": "Remove a model [speech model list]"
+  },
+  "mac-ctl-install-updates-automatically": {
+   "kind": "control",
+   "parent": "mac-sec-appearance",
+   "label": "Install updates automatically"
   }
  }
 }

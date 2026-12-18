@@ -9,6 +9,7 @@ struct AppearanceSettingsView: View {
   /// always supplies it.
   @Environment(LiveRecordingState.self) private var liveRecordingState: LiveRecordingState?
   @Environment(FileImportCoordinator.self) private var fileImportCoordinator: FileImportCoordinator?
+  @Environment(UpdateCoordinatorHolder.self) private var updateCoordinatorHolder: UpdateCoordinatorHolder?
   /// "" is "System default".
   @State private var language: String
   /// Where the language choice is read and written. The app passes nothing and uses the live
@@ -127,7 +128,7 @@ struct AppearanceSettingsView: View {
           }
           // #3441: the gold wave on the menu bar icon while an update waits. Off keeps the
           // icon plain; the update still shows in the menu bar menu and What's New.
-          BrandedRow(showDivider: false) {
+          BrandedRow {
             SettingsRow(
               map: .id(.updateAlertInMenuBar),
               icon: "menubar.rectangle",
@@ -138,6 +139,26 @@ struct AppearanceSettingsView: View {
                 .toggleStyle(BrandedToggleStyle())
                 .fixedSize()
                 .accessibilityLabel(Text(SettingsItemCopy.AppSettings.updateAlert))
+            }
+          }
+          // #5480: opt-in background download and quiet idle install, synced with Sparkle.
+          BrandedRow(showDivider: false) {
+            SettingsRow(
+              map: .id(.installUpdatesAutomatically),
+              icon: "arrow.triangle.2.circlepath",
+              help: "When on, EnviousWispr downloads updates automatically and applies them quietly while your Mac is idle with no EnviousWispr window open."
+            ) {
+              Toggle(
+                "",
+                isOn: Binding(
+                  get: { updateCoordinatorHolder?.coordinator?.automaticallyInstallsUpdates ?? false },
+                  set: { updateCoordinatorHolder?.coordinator?.setAutomaticallyInstallsUpdates($0) }
+                )
+              )
+              .labelsHidden()
+              .toggleStyle(BrandedToggleStyle())
+              .fixedSize()
+              .accessibilityLabel(Text(SettingsItemCopy.AppSettings.installUpdatesAutomatically))
             }
           }
         }

@@ -321,6 +321,7 @@ enum SettingsMapID: String, CaseIterable, Hashable, Sendable {
   case appLanguageRelaunch = "appLanguage.relaunch"
   case showInDock = "showInDock"
   case updateAlertInMenuBar = "updateAlertInMenuBar"
+  case installUpdatesAutomatically = "installUpdatesAutomatically"
   case permissionMicrophone = "permission.microphone"
   case permissionMicrophoneRequest = "permission.microphone.request"
   case permissionAccessibility = "permission.accessibility"

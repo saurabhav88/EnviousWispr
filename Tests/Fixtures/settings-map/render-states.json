@@ -322,6 +322,7 @@
    "appSettings.tab.permissions",
    "appSettings.tab.privacy",
    "appSettings.tab.recordings",
+   "installUpdatesAutomatically",
    "section.appearance",
    "showInDock",
    "theme",
@@ -333,6 +334,7 @@
   "mapped": [
    "appLanguage",
    "appLanguage.relaunch",
+   "installUpdatesAutomatically",
    "section.appearance",
    "showInDock",
    "theme",
