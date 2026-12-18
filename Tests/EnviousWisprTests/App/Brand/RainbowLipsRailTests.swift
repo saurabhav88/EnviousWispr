@@ -256,4 +256,164 @@ struct RainbowLipsRailTests {
       #expect(bar.animation(forKey: RainbowLipsLayerView.railKey) != nil)
     }
   }
+
+
+  // MARK: - #5456 Setup routines and film poses
+
+  private static let polish = RainbowLipsRoutine([(.thinking, 2.2), (.chefsKiss, 1.4), (.still, 0.6)])
+
+  private static func group(_ layer: CALayer, _ key: String) -> CAAnimationGroup? {
+    layer.animation(forKey: key) as? CAAnimationGroup
+  }
+
+  private static func track(_ group: CAAnimationGroup?, _ keyPath: String) -> [CGFloat] {
+    let animation = group?.animations?.first { ($0 as? CAKeyframeAnimation)?.keyPath == keyPath }
+    return values(animation as? CAKeyframeAnimation)
+  }
+
+  @Test("a routine runs on the render server: an intro group, then a repeating loop group")
+  func routineIsTwoGroupsPerBar() throws {
+    let view = RainbowLipsLayerView(size: 64)
+    view.apply(motion: .routine(Self.polish), reduceMotion: false)
+    let bars = view.upperBars + view.lowerBars
+    let introBegin = try #require(Self.group(bars[0], RainbowLipsLayerView.movesIntroKey)).beginTime
+    for (i, bar) in bars.enumerated() {
+      let intro = try #require(Self.group(bar, RainbowLipsLayerView.movesIntroKey), "bar \(i)")
+      let loop = try #require(Self.group(bar, RainbowLipsLayerView.movesLoopKey), "bar \(i)")
+      for group in [intro, loop] {
+        let paths = (group.animations ?? []).compactMap { ($0 as? CAKeyframeAnimation)?.keyPath }
+        #expect(paths == ["bounds.size.height", "position.x", "position.y"], "bar \(i): \(paths)")
+      }
+      #expect(loop.repeatCount == .infinity)
+      #expect(intro.beginTime == introBegin, "bar \(i) starts apart from the others")
+      // The polish routine is 4.2 s: the loop starts exactly when the intro ends.
+      #expect(abs(loop.beginTime - (introBegin + 4.2)) < 1e-6, "bar \(i): loop begins late")
+      // Handoff: the intro's last value is the loop's first, on every track.
+      for path in ["bounds.size.height", "position.x", "position.y"] {
+        let last = Self.track(intro, path).last
+        let first = Self.track(loop, path).first
+        #expect(last != nil && last == first, "bar \(i) \(path): \(String(describing: last)) vs \(String(describing: first))")
+      }
+    }
+    // The bars' own values stay the logo, so removing the animations shows the logo.
+    #expect(view.upperBars.map(\.bounds.height) == Self.logoUpper)
+    #expect(view.lowerBars.map(\.bounds.height) == Self.logoLower)
+  }
+
+  @Test("the same routine arms once; a new routine replaces both groups")
+  func routineArmsOnce() {
+    let view = RainbowLipsLayerView(size: 64)
+    view.apply(motion: .routine(Self.polish), reduceMotion: false)
+    view.apply(motion: .routine(Self.polish), reduceMotion: false)
+    #expect(view.routineArmCount == 1)
+    let other = RainbowLipsRoutine([(.talk, 3)])
+    view.apply(motion: .routine(other), reduceMotion: false)
+    #expect(view.routineArmCount == 2)
+    let loop = Self.group(view.upperBars[0], RainbowLipsLayerView.movesLoopKey)
+    // The talk loop is 3 s long; polish's was 4.2 s.
+    #expect(abs((loop?.duration ?? 0) - 3) < 1e-6)
+  }
+
+  @Test("leaving a routine clears both of its groups")
+  func leavingARoutineClearsIt() {
+    let view = RainbowLipsLayerView(size: 64)
+    view.apply(motion: .routine(Self.polish), reduceMotion: false)
+    view.apply(motion: .softRail, reduceMotion: false)
+    for bar in view.upperBars + view.lowerBars {
+      #expect(bar.animation(forKey: RainbowLipsLayerView.movesIntroKey) == nil)
+      #expect(bar.animation(forKey: RainbowLipsLayerView.movesLoopKey) == nil)
+      #expect(bar.animation(forKey: RainbowLipsLayerView.softKey) != nil)
+    }
+  }
+
+  @Test("a greeting plays once: an intro group and no loop, for one and five beats")
+  func greetingIsAOneShot() throws {
+    for beats in [1, 5] {
+      let view = RainbowLipsLayerView(size: 64)
+      let routine = try #require(SetupLipsState.languageGreeting(beats: beats).routine)
+      view.apply(motion: .routine(routine), reduceMotion: false)
+      for bar in view.upperBars + view.lowerBars {
+        let intro = Self.group(bar, RainbowLipsLayerView.movesIntroKey)
+        #expect(intro != nil && intro?.repeatCount == 0, "\(beats) beats: no single pass")
+        #expect(intro?.fillMode == .forwards, "\(beats) beats: the pass does not hold its end")
+        #expect(bar.animation(forKey: RainbowLipsLayerView.movesLoopKey) == nil, "\(beats) beats looped")
+      }
+    }
+  }
+
+  @Test("under Reduce Motion a routine adds nothing and a film pose is the logo")
+  func routinesHoldStillUnderReduceMotion() {
+    let view = RainbowLipsLayerView(size: 64)
+    view.apply(motion: .routine(Self.polish), reduceMotion: true)
+    for layer in view.upperBars + view.lowerBars {
+      #expect(layer.animationKeys() == nil || layer.animationKeys() == [])
+    }
+    var open = RainbowLipsMoves.Pose.logo
+    open.heights = open.heights.map { $0 + 3 }
+    view.apply(motion: .pose(open), reduceMotion: true)
+    #expect(view.upperBars.map(\.bounds.height) == Self.logoUpper)
+  }
+
+  @Test("a film pose is written as the bars' own values, with no animation")
+  func poseWritesModelValues() {
+    let view = RainbowLipsLayerView(size: 64)
+    var open = RainbowLipsMoves.Pose.logo
+    open.heights = open.heights.map { $0 + 3 }
+    open.centerX[0] += 2
+    view.apply(motion: .pose(open), reduceMotion: false)
+    #expect(view.upperBars.map(\.bounds.height) == Self.logoUpper.map { $0 + 3 })
+    #expect(abs(view.upperBars[0].position.x - (6.25 + 2)) < 1e-9)
+    for layer in view.upperBars + view.lowerBars {
+      #expect(layer.animationKeys() == nil || layer.animationKeys() == [])
+    }
+    // Leaving the film puts the logo back.
+    view.apply(motion: .softRail, reduceMotion: true)
+    #expect(view.upperBars.map(\.bounds.height) == Self.logoUpper)
+  }
+
+  @Test("a routine that lost its loop gets it back when the view returns to a window")
+  func routineReArmsInAWindow() {
+    let view = RainbowLipsLayerView(size: 64)
+    view.apply(motion: .routine(Self.polish), reduceMotion: false)
+    for bar in view.upperBars + view.lowerBars { bar.removeAllAnimations() }
+    let window = NSWindow(
+      contentRect: NSRect(x: 0, y: 0, width: 64, height: 64), styleMask: [.borderless],
+      backing: .buffered, defer: false)
+    window.contentView = view
+    for bar in view.upperBars + view.lowerBars {
+      #expect(bar.animation(forKey: RainbowLipsLayerView.movesLoopKey) != nil)
+    }
+  }
+
+  /// #5456 premise P1: a picture of the hosted lips (the film tests' host and
+  /// `cacheDisplay`) shows the bars' own values, so film poses can be compared in pixels.
+  @Test("a captured picture shows the film pose the bars hold")
+  func capturedPictureShowsThePose() throws {
+    func picture(_ pose: RainbowLipsMoves.Pose) throws -> (png: Data, colored: Int) {
+      let host = SetupFilmScreenTests.host(
+        RainbowLipsMotionView(size: 64, motion: .pose(pose), reduceMotion: false)
+          .frame(width: 64, height: 64), dark: false)
+      let png = try SetupFilmScreenTests.png(host)
+      let rep = try #require(NSBitmapImageRep(data: png))
+      var colored = 0
+      for y in 0..<rep.pixelsHigh {
+        for x in 0..<rep.pixelsWide {
+          guard let c = rep.colorAt(x: x, y: y), c.alphaComponent > 0.5 else { continue }
+          // The bars are saturated; the empty host is clear or grey.
+          if c.saturationComponent > 0.4 { colored += 1 }
+        }
+      }
+      return (png, colored)
+    }
+    var open = RainbowLipsMoves.Pose.logo
+    open.heights = open.heights.map { $0 + 6 }
+    let logo = try picture(.logo)
+    let wide = try picture(open)
+    let logoAgain = try picture(.logo)
+    print("P1 capture: logo \(logo.colored) colored pixels, open \(wide.colored)")
+    #expect(logo.colored > 50, "the capture shows no bars")
+    #expect(wide.colored > logo.colored, "a taller pose drew no more bar")
+    #expect(logo.png != wide.png, "two poses drew the same picture")
+    #expect(logo.png == logoAgain.png, "the same pose drew two pictures")
+  }
 }
