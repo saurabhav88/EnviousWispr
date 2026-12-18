@@ -1967,6 +1967,9 @@ def s_practice_line(run, speech):
     Detect automatically on a faked French Mac and on a faked English Mac. Reached the real way
     (installed models, granted permissions); one screenshot per case for the visual review."""
     s = Scenario("practice_line")
+    # The label above the line in the app's own language (EW_UAT_PRACTICE_LABEL for a localized
+    # app, as EW_UAT_SETUP_TITLE is for the window title).
+    label = os.environ.get("EW_UAT_PRACTICE_LABEL", "Try saying")
     pid = run.app.client.pid
     shots = os.path.join(run.artifacts, "shots")
     os.makedirs(shots, exist_ok=True)
@@ -1990,8 +1993,8 @@ def s_practice_line(run, speech):
         _, texts = setup_window_ax(pid)
         s.expect(any(want in t for t in texts), f"{name}: the practice line reads {want!r}",
                  [t for t in texts if len(t) > 15][:8])
-        s.expect(any(t.upper() == "TRY SAYING" or t == "Try saying" for t in texts),
-                 f"{name}: the label around the line stays in English", None)
+        s.expect(any(t.casefold() == label.casefold() for t in texts),
+                 f"{name}: the label around the line stays in the app's language ({label})", None)
         wid = window_id(pid, SETUP_TITLE)
         s.expect(wid is not None and capture_window(wid, os.path.join(shots, f"practice-{name}.png")),
                  f"{name}: captured", None)
