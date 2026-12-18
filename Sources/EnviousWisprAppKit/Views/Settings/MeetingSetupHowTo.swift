@@ -454,7 +454,7 @@ private struct MeetingHowToApps: View {
         }
       }
       Text(
-        "Also Whereby, Dialpad, Gather, Lark and VooV.",
+        "Also Whereby, Dialpad, Gather, Lark, VooV and calling sites like Google Voice.",
         comment: "EnviousMeet setup: under the call app logos and the browser tile. App names are not translated."
       )
       .font(.system(size: 14))

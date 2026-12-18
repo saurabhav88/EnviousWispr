@@ -922,6 +922,13 @@ public enum CallEvidenceReader {
     if joined == .unknown, case .microphoneOnly(.teams, let room) = focused.startEvidence {
       return .init(startEvidence: .inconclusiveTeamsPreview(room: room))
     }
+    // #5458: an unreadable other window does not hide the focused calling site's offer; a joined
+    // Teams guest call found elsewhere still wins.
+    if joined == .unknown, case .microphoneOnly(let family, _) = focused.startEvidence,
+      family.alwaysAsks
+    {
+      return focused
+    }
     return joined == .none ? focused : .init(startEvidence: joined)
   }
 
@@ -952,7 +959,9 @@ public enum CallEvidenceReader {
       guard case .microphoneOnly = evidence else { return .init(startEvidence: .unknown) }
       return .init(startEvidence: evidence)
     }
-    let start = Evidence.call(family: match.family, room: match.room)
+    let start = match.startEvidence
+    // A calling site's page is not read: its address alone can only offer (#5458).
+    if match.family.alwaysAsks { return .init(startEvidence: start) }
     // A document fallback has no web-area scope, so it cannot authorize a window-wide state scan.
     guard match.family == .googleMeet, let page = walk.webArea
     else { return .init(startEvidence: start) }

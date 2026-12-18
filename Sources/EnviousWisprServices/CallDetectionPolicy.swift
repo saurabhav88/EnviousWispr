@@ -1109,7 +1109,9 @@ public struct CallDetectionPolicy: Sendable {
     guard let evidence else { return nil }
     switch evidence {
     case .call(let family, let room): return (family, room)
-    case .microphoneOnly(let family, let room): return mode == .ask ? (family, room) : nil
+    case .microphoneOnly(let family, let room):
+      // #5458: a calling site offers in Start by itself too; it never starts by itself.
+      return mode == .ask || family.alwaysAsks ? (family, room) : nil
     case .inconclusiveTeamsPreview(let room): return mode == .ask ? (.teams, room) : nil
     case .none, .unknown: return nil
     }
@@ -1147,6 +1149,7 @@ public struct CallDetectionPolicy: Sendable {
   /// helpers can carry the same proof. An unread or inconclusive active browser leaves
   /// open the possibility of a competing call.
   private func allowsAutomaticStart(_ episode: Episode, _ c: Context) -> Bool {
+    guard !episode.family.alwaysAsks else { return false }
     guard CallEvidenceReader.requiresJoinedTeamsGuest(
       rule: episode.rule, family: episode.family, room: episode.room)
     else { return true }
@@ -1768,8 +1771,10 @@ public struct CallDetectionPolicy: Sendable {
       if case .userStart = operation { return true }
       return false
     }
+    // Start by itself needs the same opportunity: a calling site there asks too (#5458). Off
+    // returns before this step.
     let suppressed =
-      c.mode != .ask || c.meeting != .idle || pendingManual != nil
+      c.meeting != .idle || pendingManual != nil
       || startInFlight || userStartPending || inHoldoff(c)
     if suppressed { questionOpportunityAt = nil }
     guard let reading,
@@ -1809,20 +1814,26 @@ public struct CallDetectionPolicy: Sendable {
     default: break
     }
     guard pendingManual == nil, !inHoldoff(c), !startInFlight else { return }
-    let idleAsk = c.mode == .ask && c.meeting == .idle
     for index in episodes.indices {
-      switch episodes[index].phase {
+      let episode = episodes[index]
+      // One decision for every idle call that needs consent: Ask, and a calling site in Start by
+      // itself (#5458), share the question's timing and its repeat after a decline.
+      let idleAsk = c.meeting == .idle && (c.mode == .ask || episode.family.alwaysAsks)
+      switch episode.phase {
       case .waiting: break
       case .offered where idleAsk: break
       default: continue
       }
-      let episode = episodes[index]
+      // #5458: a calling site offers only while nothing records. Its page cannot show a new call,
+      // so it never asks to switch or cancels a recording's countdown (a HubSpot tab opened
+      // during a Google Voice call).
+      if episode.family.alwaysAsks, c.meeting != .idle { continue }
       guard isKnownLive(episode, c) else { continue }
       // A live replacement call cancels the old countdown even while its question waits (#4275).
       if case .recording = c.meeting {
         for other in episodes.indices { resetEnd(other) }
       }
-      let displaysQuestion = c.mode != .startByItself || c.meeting != .idle
+      let displaysQuestion = idleAsk || c.meeting != .idle
       if displaysQuestion {
         let since: Date
         if idleAsk {
@@ -1846,7 +1857,7 @@ public struct CallDetectionPolicy: Sendable {
       case .idle:
         // Never over a dictation: the prompt waits until it ends (§3.4).
         guard !c.dictationActive else { return }
-        if c.mode == .startByItself {
+        if !displaysQuestion {
           guard allowsAutomaticStart(episode, c) else { continue }
           let id = newID()
           operations[id] = .start(episode: episode.id, family: episode.family, byItself: true)
@@ -2212,8 +2223,13 @@ public struct CallDetectionPolicy: Sendable {
     }
     var shown: [(CallAppFamily, String)] = []
     for holder in members(of: episode) where holder.input == .active {
-      guard case .call(let family, let room)? = holder.evidence else { return }
-      shown.append((family, room))
+      switch holder.evidence {
+      case .call(let family, let room)?: shown.append((family, room))
+      // #5458: moving from Google Voice to HubSpot in one browser is a known different page.
+      case .microphoneOnly(let family, let room)? where family.alwaysAsks:
+        shown.append((family, room))
+      default: return
+      }
     }
     guard !shown.isEmpty, !shown.contains(where: { $0 == episode.family && $1 == episode.room })
     else { return }
