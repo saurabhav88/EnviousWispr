@@ -73,7 +73,6 @@
  },
  "aiPolish.egOne.installed": {
   "exempt": {
-   "bundledModelRemove": 1,
    "egOneOtherSizeCard": 2
   },
   "mapped": [

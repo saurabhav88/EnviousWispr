@@ -25,7 +25,10 @@ enum PolishSectionLayout {
 /// The "<NAME> · only for this model" heading above the card.
 struct PolishSectionHeading: View {
   let provider: LLMProvider
-  /// What follows the name; nil gives "· only for this model". EG-1 says "· choose a size".
+  /// In place of the provider's name: EG-1 reads "Choose an EG-1 model" above its size cards,
+  /// with no detail after it.
+  var title: String? = nil
+  /// What follows the name; nil gives "· only for this model".
   var detail: String? = nil
   /// A quiet note at the trailing edge, such as this Mac's memory above the EG-1 size cards.
   var trailing: String? = nil
@@ -35,33 +38,58 @@ struct PolishSectionHeading: View {
     SettingsMapRef.dynamic(.aiPolishProviderSection, .provider(provider)).title
   }
 
+  /// The words after the name: the given detail, else "· only for this model"; none under a
+  /// `title`.
+  private var detailText: String? {
+    if let detail { return detail }
+    guard title == nil else { return nil }
+    return String(
+      localized: "· only for this model",
+      comment:
+        "AI Polish: after the chosen model's name above its own settings, such as \"EG-1 · only for this model\"."
+    )
+  }
+
   var body: some View {
-    HStack(alignment: .firstTextBaseline, spacing: 6) {
-      Text(providerName.uppercased())
-        .font(.stSectionHeader)
-        .tracking(0.6)
-        .foregroundStyle(Color.stAccent)
-        .accessibilityAddTraits(.isHeader)
-      Text(
-        detail
-          ?? String(
-            localized: "· only for this model",
-            comment:
-              "AI Polish: after the chosen model's name above its own settings, such as \"EG-1 · only for this model\"."
-          )
-      )
-      .font(.stHelper)
-      .foregroundStyle(Color.stTextSecondary)
-      if let trailing {
-        Spacer(minLength: 12)
-        Text(trailing)
-          .font(.stHelper)
-          .foregroundStyle(Color.stTextSecondary)
+    // The trailing note goes under the heading when a narrow window leaves no room beside it.
+    ViewThatFits(in: .horizontal) {
+      HStack(alignment: .firstTextBaseline, spacing: 6) {
+        heading
+        if let trailing {
+          Spacer(minLength: 12)
+          trailingText(trailing).fixedSize()
+        }
+      }
+      VStack(alignment: .leading, spacing: 4) {
+        heading
+        if let trailing { trailingText(trailing).fixedSize(horizontal: false, vertical: true) }
       }
     }
     .padding(.leading, 4)
     .settingsMapRegistration(.aiPolishProviderSection)
     .frame(maxWidth: .infinity, alignment: .leading)
+  }
+
+  private var heading: some View {
+    HStack(alignment: .firstTextBaseline, spacing: 6) {
+      Text((title ?? providerName).uppercased())
+        .font(.stSectionHeader)
+        .tracking(0.6)
+        .foregroundStyle(Color.stAccent)
+        .accessibilityAddTraits(.isHeader)
+      if let detailText {
+        Text(detailText)
+          .font(.stHelper)
+          .foregroundStyle(Color.stTextSecondary)
+      }
+    }
+    .fixedSize()
+  }
+
+  private func trailingText(_ text: String) -> some View {
+    Text(text)
+      .font(.stHelper)
+      .foregroundStyle(Color.stTextSecondary)
   }
 }
 
