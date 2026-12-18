@@ -71,7 +71,7 @@ struct SetupShortcutScreen: View {
         .fixedSize(horizontal: false, vertical: true)  // a long German title wraps, never truncates
         .foregroundStyle(Color.obTextPrimary)
         .accessibilityAddTraits(.isHeader)
-      Text("Which key do you want to press to start dictating?\nPress any key on your keyboard, or tap one below.")
+      Text("Which key do you want to press to start dictating?")
         .font(.firstRunBody)
         .foregroundStyle(Color.obTextSecondary)
         .multilineTextAlignment(.center)

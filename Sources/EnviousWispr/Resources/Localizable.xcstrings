@@ -59425,24 +59425,24 @@
         }
       }
     },
-    "Which key do you want to press to start dictating?\nPress any key on your keyboard, or tap one below." : {
+    "Which key do you want to press to start dictating?" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mit welcher Taste möchtest du das Diktieren starten?\nDrück eine beliebige Taste auf deiner Tastatur oder klicke unten auf eine."
+            "value" : "Mit welcher Taste möchtest du das Diktieren starten?"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Quelle touche voulez-vous utiliser pour lancer la dictée ?\nAppuyez sur n’importe quelle touche de votre clavier, ou choisissez-en une ci-dessous."
+            "value" : "Quelle touche voulez-vous utiliser pour lancer la dictée ?"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "¿Qué tecla quieres pulsar para empezar a dictar?\nPulsa cualquier tecla de tu teclado o elige una de abajo."
+            "value" : "¿Qué tecla quieres pulsar para empezar a dictar?"
           }
         }
       }
