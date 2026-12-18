@@ -484,6 +484,9 @@ def build_parser():
     fault.add_argument("name", nargs="?", choices=ONBOARDING_FAULTS)
     fault.add_argument("--off", action="store_true")
     fault.add_argument("--clear", action="store_true")
+    stall = onboarding.add_parser(
+        "stall-main", help="#5456 UAT: block the main thread once (DEBUG, at most 3 s)")
+    stall.add_argument("--seconds", type=float, default=1.5)
 
     keys = sub.add_parser("keys", help="save or clear a cloud polish API key").add_subparsers(
         dest="action", required=True, metavar="ACTION")
@@ -697,6 +700,8 @@ def route(args):
             if args.off:
                 wire["off"] = True
             return "onboarding.fault", wire, True
+        if args.action == "stall-main":
+            return "onboarding.stall-main", {"seconds": args.seconds}, True
     if key == ("keys", "set"):
         # The value is added by `run` from stdin, never from argv.
         return "keys.set", {"provider": KEY_PROVIDERS[args.provider]}, True

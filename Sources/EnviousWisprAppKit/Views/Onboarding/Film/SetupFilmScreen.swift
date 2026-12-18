@@ -205,7 +205,7 @@ struct SetupFilmScreen: View {
 }
 
 /// One moment of the film: lips, caption, stage and bars, drawn from a film time and nothing
-/// else. Stateless (the lips keep only their glide memory), so the same view redrawn at a new
+/// else. Stateless (the lips read one pose from `FilmScript.lipsPose`), so the same view redrawn at a new
 /// time is exactly what the playing film does each frame, and what the frame-timing check
 /// measures.
 struct SetupFilmFrame: View {
@@ -223,13 +223,15 @@ struct SetupFilmFrame: View {
     let frame = FilmFrame(
       scene: spec.scene, elapsed: place.elapsed, loop: loop, still: reduceMotion,
       summary: summary)
-    let lips = FilmScript.lips(in: spec.scene, at: reduceMotion ? spec.duration : loop)
 
     VStack(spacing: 0) {
-      RainbowLipsView(
-        animationState: lips.mood, size: SetupMetrics.screenLips,
-        clock: LipsClock(time: time, moodElapsed: lips.elapsed)
+      // #5456: the pill's lips at this film moment, written with no animation, so Pause (the
+      // clock stops, nothing new is written) holds them. Reduce Motion: the still logo.
+      RainbowLipsMotionView(
+        size: SetupMetrics.screenLips, motion: .pose(FilmScript.lipsPose(at: time)),
+        reduceMotion: reduceMotion
       )
+      .frame(width: SetupMetrics.screenLips, height: SetupMetrics.screenLips)
       .padding(.bottom, DesignSpacing.xl)
       .accessibilityHidden(true)
 

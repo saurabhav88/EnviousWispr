@@ -12,7 +12,8 @@ struct SetupSpeechScreen: View {
   let comparing: Bool
 
   @State private var tour = SetupGreetingTour()
-  @State private var burst = 0
+  /// #5456: how many times the person picked another row in Compare; each pick ripples the lips.
+  @State private var picks = 0
 
   @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
   @Environment(\.overlayReduceMotionOverride) private var reduceMotionOverride
@@ -65,9 +66,6 @@ struct SetupSpeechScreen: View {
     }
     .padding(.top, DesignSpacing.xs)
     .onAppear {
-      // Mockup: a happy bounce when the screen arrives; Compare is the same screen there, so
-      // opening it does not bounce again.
-      if !comparing, !reduceMotion { burst += 1 }
       model.screenMounted(comparing ? .speechCompare : .speechPick, epoch: epoch)
     }
     // Pick and Compare share this view, so a move between them reports the new step here.
@@ -92,14 +90,6 @@ struct SetupSpeechScreen: View {
     let reduceMotion: Bool
   }
 
-  /// Mockup: the quick models (Parakeet, Cohere Small) bounce fast; the others speak.
-  private var shownLipsAnimation: LipsAnimationState {
-    switch shown {
-    case .parakeet, .cohereSmall: .modelFast
-    case .whisper, .cohereLarge: .modelVoice
-    }
-  }
-
   private var shownRunsOnDetail: LocalizedStringKey {
     switch shown {
     case .parakeet: "Runs on the Neural Engine. Works offline."
@@ -119,11 +109,7 @@ struct SetupSpeechScreen: View {
     }
     let greeting = showsGreetings ? greetings[tour.index % greetings.count] : nil
     return ZStack(alignment: .topLeading) {
-      RainbowLipsView(
-        animationState: shownLipsAnimation,
-        size: SetupMetrics.screenLips, burst: burst
-      )
-      .accessibilityHidden(true)
+      SetupLipsView(state: .selection(changes: picks))
       if let greeting {
         Text(verbatim: greeting.text)
           .font(.firstRunLabel)
@@ -341,6 +327,7 @@ struct SetupSpeechScreen: View {
     let selected = item.model == shown
     let name = SetupSpeech.name(item.model, parakeetModel: parakeetModel)
     return Button {
+      if item.model != shown { picks += 1 }
       model.setSpeechDraft(item.model)
     } label: {
       HStack(spacing: DesignSpacing.lg) {

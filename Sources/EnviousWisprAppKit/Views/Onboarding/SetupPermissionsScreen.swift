@@ -23,8 +23,6 @@ struct SetupPermissionsScreen: View {
   /// Rows waiting for the switch in System Settings after Open Settings (view-local; cleared once
   /// that permission is on).
   @State private var waiting: SetupPermissions.Waiting
-  /// The mockup's grant bounce: bumped each time a permission turns on while the screen is shown.
-  @State private var burst = 0
 
   /// `waiting` seeds the view-local waiting rows (render checks); a live screen starts with none.
   init(
@@ -62,14 +60,8 @@ struct SetupPermissionsScreen: View {
 
   var body: some View {
     VStack(spacing: 0) {
-      RainbowLipsView(
-        animationState: SetupPermissions.mood(
-          microphone, accessibilityAllowed: accessibilityAllowed,
-          accessibilityResolved: accessibilityResolved),
-        size: SetupMetrics.screenLips, burst: burst
-      )
-      .padding(.bottom, DesignSpacing.lg)
-      .accessibilityHidden(true)
+      SetupLipsView(state: .calm)
+        .padding(.bottom, DesignSpacing.lg)
       Text(
         SetupPermissions.title(
           microphone, accessibilityAllowed: accessibilityAllowed,
@@ -105,7 +97,6 @@ struct SetupPermissionsScreen: View {
         .padding(.top, DesignSpacing.xs)
     }
     .padding(.top, DesignSpacing.xs)
-    .onAppear { if !reduceMotion { burst += 1 } }  // mockup: a happy bounce on arrival
     .onChange(of: microphone) { old, new in
       if new == .allowed, old != .allowed { granted() }
     }
@@ -122,7 +113,6 @@ struct SetupPermissionsScreen: View {
   private func granted() {
     waiting.sync(
       microphone: microphone, accessibilityAllowed: accessibilityAllowed || accessibilityLimited)
-    if !reduceMotion { burst += 1 }
   }
 
   // MARK: - Rows
@@ -445,12 +435,9 @@ struct SetupSettingsPreview: View {
         .foregroundStyle(Color.obTextPrimary)
         .fixedSize(horizontal: false, vertical: true)
       HStack(spacing: DesignSpacing.lg) {
-        // Mockup: the tiny app icon in the Settings picture holds still (a fixed clock draws
-        // one frame and runs no timeline).
-        RainbowLipsView(
-          animationState: .idle, size: DesignSpacing.xxxl, clock: LipsClock(time: 0, moodElapsed: 0)
-        )
-        .accessibilityHidden(true)
+        // Mockup: the tiny app icon in the Settings picture holds still.
+        RainbowLipsIcon(size: DesignSpacing.xxxl)
+          .accessibilityHidden(true)
         Text(verbatim: "EnviousWispr")
           .font(.firstRunLabel)
           .foregroundStyle(Color.obTextPrimary)

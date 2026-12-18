@@ -14,8 +14,8 @@ struct SetupLanguageScreen: View {
   @State private var guessed = false
   @State private var started = false
   @State private var greeting: SetupLanguage.Greeting?
-  @State private var lips: LipsAnimationState = .idle
-  @State private var burst = 0
+  /// #5456: the lips greet only a language the person changes to (see `SetupLanguageLips`).
+  @State private var lips = SetupLanguageLips()
   @FocusState private var fieldFocused: Bool
 
   @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
@@ -27,8 +27,7 @@ struct SetupLanguageScreen: View {
   var body: some View {
     VStack(spacing: 0) {
       ZStack(alignment: .topLeading) {
-        RainbowLipsView(animationState: lips, size: SetupMetrics.screenLips, burst: burst)
-          .accessibilityHidden(true)
+        SetupLipsView(state: lips.state)
         if let greeting {
           SetupGreetingBubble(text: greeting.text, reduceMotion: reduceMotion)
             .offset(x: SetupMetrics.screenLips + DesignSpacing.xxs, y: SetupMetrics.bubbleTop)
@@ -96,7 +95,7 @@ struct SetupLanguageScreen: View {
       committed: model.state.choices.languageMode, macCode: SetupAdvice.macLanguageCode)
     text = initial.text
     guessed = initial.guessed
-    if !reduceMotion { burst += 1 }
+    lips.start(baseline: SetupLanguage.match(initial.text)?.greetingCode)
     fieldFocused = true
     model.screenMounted(.language, epoch: epoch)
   }
@@ -118,17 +117,34 @@ struct SetupLanguageScreen: View {
   /// cancels the task (`.task(id:)`), so no stale greeting survives.
   private func playGreeting(for code: String?) async {
     greeting = nil
-    lips = .idle
     guard let code, let next = SetupLanguage.greeting(for: code) else { return }
     try? await Task.sleep(for: .seconds(SetupLanguage.greetingDelay))
     guard !Task.isCancelled else { return }
     // Mockup: the bubble pops in (obPop 0.35 s from 60% and clear).
     withAnimation(reduceMotion ? nil : SetupMotion.rise(0.35)) { greeting = next }
-    if !reduceMotion { lips = .speaking(beats: next.beats) }
+    lips.matched(code, beats: next.beats)
     try? await Task.sleep(for: .seconds(next.seconds))
     guard !Task.isCancelled else { return }
     greeting = nil
-    lips = .idle
+  }
+}
+
+/// #5456: the Language page's lips. The prefilled language (the Mac's, or the saved one on a
+/// return) is the baseline and stays calm. A match to a different language says its greeting
+/// once, then the lips settle back into the calm wave by themselves; matching the language
+/// last spoken for again stays calm. The greeting bubble keeps its own timing.
+struct SetupLanguageLips: Equatable {
+  private(set) var state: SetupLipsState = .calm
+  private var spokenFor: String?
+
+  /// The page opened with `baseline` already matched (nil: nothing prefilled).
+  mutating func start(baseline: String?) { spokenFor = baseline }
+
+  /// The field now matches the language with greeting code `code`.
+  mutating func matched(_ code: String, beats: Int) {
+    guard code != spokenFor else { return }
+    spokenFor = code
+    state = .greeting(beats: beats, take: state.take + 1)
   }
 }
 

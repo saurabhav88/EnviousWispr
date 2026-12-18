@@ -37,8 +37,7 @@ import SwiftUI
 ///   animation). It is therefore no longer a KEPT item; its gate lives in the wheel itself.
 ///
 /// **The scope is the recording pill, and OTHER SURFACES STILL IGNORE THE SETTING.** Onboarding
-/// and the main window each run their own forever-loops, and the welcome screens have a second
-/// pair of lips of their own. Deliberately not listed here, because a roster in a comment goes
+/// and the main window each run their own forever-loops. Deliberately not listed here, because a roster in a comment goes
 /// stale the moment somebody adds a loop without touching this file. Regenerate it instead:
 ///
 ///     grep -rn "repeatForever\|TimelineView(" Sources/

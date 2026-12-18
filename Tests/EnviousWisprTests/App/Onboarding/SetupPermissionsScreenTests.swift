@@ -54,9 +54,6 @@ struct SetupPermissionsScreenTests {
     #expect(
       P.note(.turnedOff, accessibilityAllowed: false, waiting: true)
         == "Waiting for the switch in System Settings…")
-    #expect(P.mood(.notAsked, accessibilityAllowed: false) == .idle)
-    #expect(P.mood(.allowed, accessibilityAllowed: false) == .smile)
-    #expect(P.mood(.allowed, accessibilityAllowed: true) == .triumph)
   }
 
   @Test("the Accessibility breadcrumb follows the macOS version")

@@ -14,7 +14,7 @@ struct SetupGateScreen: View {
   @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
   @Environment(\.overlayReduceMotionOverride) private var reduceMotionOverride
   private var reduceMotion: Bool { reduceMotionOverride ?? systemReduceMotion }
-  @State private var burst = 0
+
   /// #4845: the offer visit and pick last announced to VoiceOver (one announcement per appearance).
   @State private var announcedOffer: SetupSkipAheadOffer?
 
@@ -36,7 +36,6 @@ struct SetupGateScreen: View {
       .scrollBounceBehavior(.basedOnSize)
     }
     .onAppear {
-      if !reduceMotion { burst += 1 }  // mockup: a happy bounce when the screen arrives
       model.screenMounted(step, epoch: epoch)
       announce(offer)
     }
@@ -49,13 +48,8 @@ struct SetupGateScreen: View {
     names: SetupGate.Names, offer: SetupSkipAheadOffer
   ) -> some View {
     VStack(spacing: 0) {
-      RainbowLipsView(
-        animationState: problem == nil ? .pulse : .idle, size: SetupMetrics.screenLips,
-        burst: burst
-      )
-      .accessibilityHidden(true)
-      .frame(width: SetupMetrics.screenLips, height: SetupMetrics.screenLips)
-      .padding(.bottom, DesignSpacing.xl)
+      SetupLipsView(state: .calm)
+        .padding(.bottom, DesignSpacing.xl)
       Text(verbatim: SetupGate.title(p, screen: screen, names: names))
         .font(.firstRunDisplay)
         .multilineTextAlignment(.center)

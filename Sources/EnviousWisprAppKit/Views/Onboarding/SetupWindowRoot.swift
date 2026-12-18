@@ -397,8 +397,6 @@ struct SetupShortcutSources {
   var binding: @MainActor () -> ShortcutBinding
   /// The checked save (`ShortcutSettings.assign(_:to: .record, in:)`); a refusal writes nothing.
   var change: @MainActor (ShortcutBinding) -> ShortcutRefusal?
-  /// Every required download for the current picks is installed (the runtime's own reading).
-  var downloadsComplete: @MainActor () -> Bool
   var monitor: any SetupShortcutMonitoring
   /// `DictationRuntime.suspendHotkeys()/resumeHotkeys()`; the screen balances them.
   var suspendHotkeys: @MainActor () -> Void
@@ -487,7 +485,6 @@ private struct SetupKeyRoute: View {
     let sources = model.sources.shortcut
     SetupShortcutScreen(
       binding: sources?.binding() ?? ShortcutBindings.shipped.record,
-      downloadsComplete: sources?.downloadsComplete() ?? false,
       changeShortcut: { sources?.change($0) },
       onContinue: { if model.state.step == .key { model.send(.next) } },
       onBack: { if model.state.step == .key { model.send(.back) } },

@@ -4,6 +4,8 @@ import SwiftUI
 /// The Cloud tab's content and footer. The See all host owns the tab bar and flow routing.
 struct SetupCloudPanel: View {
   let model: SetupCloudPanelModel
+  /// #5456: the person picked a different model in the list.
+  var onPick: () -> Void = {}
   let onChoose: (LLMProvider, String) -> Void
   let onLater: () -> Void
   let onBack: () -> Void
@@ -193,6 +195,7 @@ struct SetupCloudPanel: View {
       VStack(alignment: .leading, spacing: DesignSpacing.xs) {
         ForEach(model.models, id: \.id) { entry in
           Button {
+            if entry.id != model.chosen?.id { onPick() }
             model.select(entry.id)
             showModels = false
           } label: {

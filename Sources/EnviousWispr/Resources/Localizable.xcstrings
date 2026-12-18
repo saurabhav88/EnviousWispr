@@ -37650,24 +37650,24 @@
         }
       }
     },
-    "Meet your dictation key" : {
+    "Choose your dictation key" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Das ist deine Diktiertaste"
+            "value" : "Wähle deine Diktiertaste"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Votre touche de dictée"
+            "value" : "Choisissez votre touche de dictée"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Conoce tu tecla de dictado"
+            "value" : "Elige tu tecla de dictado"
           }
         }
       }
@@ -45126,28 +45126,6 @@
         }
       }
     },
-    "Or pick one of these keys" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Oder wähle eine dieser Tasten"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ou choisir l’une de ces touches"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "O elige una de estas teclas"
-          }
-        }
-      }
-    },
     "Or start it yourself" : {
       "comment" : "EnviousMeet setup: how-it-works card 3 title.",
       "localizations" : {
@@ -49248,28 +49226,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Listo para dictar"
-          }
-        }
-      }
-    },
-    "Ready to dictate!" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bereit zum Diktieren!"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Prêt à dicter !"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "¡Listo para dictar!"
           }
         }
       }
@@ -59469,24 +59425,24 @@
         }
       }
     },
-    "Tap the key to change it.\nHold it or double-press it to try it now." : {
+    "Which key do you want to press to start dictating?" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Klicke auf die Taste, um sie zu ändern.\nHalte sie oder drück sie zweimal zum Ausprobieren."
+            "value" : "Mit welcher Taste möchtest du das Diktieren starten?"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Appuyez sur la touche pour la modifier.\nTestez-la : appui prolongé ou double appui."
+            "value" : "Quelle touche voulez-vous utiliser pour lancer la dictée ?"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pulsa la tecla para cambiarla.\nMantenla pulsada o púlsala dos veces para probarla ahora."
+            "value" : "¿Qué tecla quieres pulsar para empezar a dictar?"
           }
         }
       }

@@ -5,7 +5,6 @@ import SwiftUI
 /// D5's standalone Setup screen. The caller reads and commits the existing record shortcut.
 struct SetupShortcutScreen: View {
   let binding: ShortcutBinding
-  let downloadsComplete: Bool
   let changeShortcut: (ShortcutBinding) -> ShortcutRefusal?
   let onContinue: () -> Void
   let onBack: () -> Void
@@ -18,16 +17,8 @@ struct SetupShortcutScreen: View {
   @State private var input = SetupShortcutInput.WindowInput()
   @State private var rehearsal = SetupShortcutRehearsal()
   @State private var isCapturing = false
+  @State private var keyHovering = false
   @State private var refusal: ShortcutRefusal?
-  @State private var burst = 0
-
-  private var headline: LocalizedStringKey {
-    downloadsComplete ? "Ready to dictate!" : "Meet your dictation key"
-  }
-
-  private var captureHint: LocalizedStringKey {
-    isCapturing ? "Press any key or shortcut. Esc cancels." : "Or pick one of these keys"
-  }
 
   private var reduceMotion: Bool {
     inheritedReduceMotion ?? systemReduceMotion
@@ -72,19 +63,15 @@ struct SetupShortcutScreen: View {
 
   var body: some View {
     VStack(spacing: 0) {
-      RainbowLipsView(
-        animationState: rehearsal.isDown ? .equalizer : .ready, size: SetupMetrics.heroLips,
-        burst: burst
-      )
-      .accessibilityHidden(true)
-      .padding(.bottom, DesignSpacing.lg)
-      Text(headline)
+      SetupLipsView(state: .calm, size: SetupMetrics.heroLips)
+        .padding(.bottom, DesignSpacing.lg)
+      Text("Choose your dictation key")
         .font(.firstRunDisplay)
         .multilineTextAlignment(.center)
         .fixedSize(horizontal: false, vertical: true)  // a long German title wraps, never truncates
         .foregroundStyle(Color.obTextPrimary)
         .accessibilityAddTraits(.isHeader)
-      Text("Tap the key to change it.\nHold it or double-press it to try it now.")
+      Text("Which key do you want to press to start dictating?")
         .font(.firstRunBody)
         .foregroundStyle(Color.obTextSecondary)
         .multilineTextAlignment(.center)
@@ -113,31 +100,12 @@ struct SetupShortcutScreen: View {
     .onChange(of: binding) {
       rehearsal = SetupShortcutRehearsal()
       refusal = nil
-      bounce()  // mockup: the lips bounce when a new key is set
     }
-    // Mockup: a happy bounce on arrival and on each first successful hold or double-press.
-    .onAppear { bounce() }
-    .onChange(of: rehearsal.triedHold) { _, tried in if tried { bounce() } }
-    .onChange(of: rehearsal.triedDoublePress) { _, tried in if tried { bounce() } }
-  }
-
-  private func bounce() {
-    if !reduceMotion { burst += 1 }
   }
 
   private var shortcutCard: some View {
     VStack(spacing: DesignSpacing.xl) {
-      mainKey
-      Text(captureHint)
-        .font(.firstRunCaption)
-        .foregroundStyle(Color.obTextSecondary)
-        .multilineTextAlignment(.center)
-      if let refusal {
-        Text(verbatim: HotkeyRecorderView.message(for: refusal))
-          .font(.firstRunCaption)
-          .foregroundStyle(Color.firstRunErrorText)
-          .multilineTextAlignment(.center)
-      }
+      keyBox
       keyboardRow
       Rectangle().fill(Color.firstRunRule).frame(height: 1).accessibilityHidden(true)
       SetupShortcutDemos(label: demoLabel, rehearsal: rehearsal, reduceMotion: reduceMotion)
@@ -149,8 +117,36 @@ struct SetupShortcutScreen: View {
     )
     .overlay {
       RoundedRectangle(cornerRadius: DesignRadius.xxl, style: .continuous)
-        .strokeBorder(Color.firstRunRule, lineWidth: 1)
+        .strokeBorder(Color.obAccent, lineWidth: DesignSpacing.xxs)
         .allowsHitTesting(false)
+    }
+  }
+
+  /// #5459 mockup `.cur`: the big key in a soft accent box. The capture hint shows only while the
+  /// page waits for a key; the row below already says "or tap one".
+  private var keyBox: some View {
+    let shape = RoundedRectangle(cornerRadius: DesignRadius.xxl, style: .continuous)
+    return VStack(spacing: DesignSpacing.md) {
+      mainKey
+      if isCapturing {
+        Text("Press any key or shortcut. Esc cancels.")
+          .font(.firstRunCaption)
+          .foregroundStyle(Color.obTextSecondary)
+          .multilineTextAlignment(.center)
+      }
+      if let refusal {
+        Text(verbatim: HotkeyRecorderView.message(for: refusal))
+          .font(.firstRunCaption)
+          .foregroundStyle(Color.firstRunErrorText)
+          .multilineTextAlignment(.center)
+      }
+    }
+    .padding(.vertical, DesignSpacing.xxl)
+    .padding(.horizontal, DesignSpacing.xl)
+    .frame(maxWidth: .infinity)
+    .background(shape.fill(Color.firstRunAccentSoft))
+    .overlay {
+      shape.strokeBorder(Color.obAccent.opacity(0.18), lineWidth: 1).allowsHitTesting(false)
     }
   }
 
@@ -158,9 +154,11 @@ struct SetupShortcutScreen: View {
     Button(action: toggleCapture) {
       SetupShortcutKeycap(
         display: display, name: Self.keyName(binding), isCapturing: isCapturing,
-        isDown: rehearsal.isDown, reduceMotion: reduceMotion)
+        isDown: rehearsal.isDown, reduceMotion: reduceMotion, isHovering: keyHovering)
     }
     .buttonStyle(.plain)
+    .onHover { keyHovering = $0 }
+    .animation(reduceMotion ? nil : SettingsHover.animation, value: keyHovering)
     .padding(.top, DesignSpacing.xs)
     // Mockup: a held key sinks 2 points and shrinks to 98% over 0.12 s.
     .offset(y: rehearsal.isDown && !reduceMotion ? DesignSpacing.xxs : 0)
@@ -187,12 +185,11 @@ struct SetupShortcutScreen: View {
       ForEach(SetupShortcutKey.allCases, id: \.self) { key in
         if let code = key.code {
           let candidate = ShortcutBinding.keyboard(keyCode: code, modifiers: [])
-          Button {
+          SetupKeyRowButton(
+            key: key, selected: binding == candidate, reduceMotion: reduceMotion
+          ) {
             accept(candidate)
-          } label: {
-            key.face(selected: binding == candidate)
           }
-          .buttonStyle(.plain)
           .accessibilityLabel(key.name)
           .accessibilityAddTraits(binding == candidate ? .isSelected : [])
         } else {

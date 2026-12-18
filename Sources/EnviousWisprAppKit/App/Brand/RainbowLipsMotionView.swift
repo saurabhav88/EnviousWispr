@@ -5,8 +5,9 @@ import SwiftUI
 
 // MARK: - RainbowLipsMotionView
 
-/// The rainbow lips in motion (#5354): the recording pill's voice (the Rail) and
-/// the waiting screens' gentle wave (the soft rail).
+/// The rainbow lips in motion (#5354): the recording pill's voice (the Rail),
+/// the waiting screens' gentle wave (the soft rail), and the Setup window's
+/// one-shot moves and film poses (#5456, `RainbowLipsMoves`).
 ///
 /// **Core Animation, not a SwiftUI redraw, and the reason is a busy app.** A
 /// `Canvas` or `TimelineView` redraws on the main thread, so while the main
@@ -25,6 +26,13 @@ struct RainbowLipsMotionView: NSViewRepresentable {
     case voice(AudioLevelSample)
     /// A waiting screen: the slow wave on a fixed timer. Decorative.
     case softRail
+    /// #5456: a Setup page's one-shot: the routine once from the pose on screen,
+    /// then the soft rail. Played by the render server, so a busy main thread
+    /// cannot freeze it. A new `take` replays it, even mid-move. Decorative.
+    case oneShot(RainbowLipsRoutine, take: Int)
+    /// #5456: the tour film's lips at one film moment. Written as the layers'
+    /// own values with no animation, so the film's Pause holds them.
+    case pose(RainbowLipsMoves.Pose)
   }
 
   let size: CGFloat
@@ -60,6 +68,8 @@ final class RainbowLipsLayerView: NSView {
     case none
     case voice(reduceMotion: Bool)
     case softRail(reduceMotion: Bool)
+    case oneShot(RainbowLipsRoutine, take: Int, reduceMotion: Bool)
+    case pose(reduceMotion: Bool)
   }
 
   private(set) var size: CGFloat
@@ -84,6 +94,12 @@ final class RainbowLipsLayerView: NSView {
   static let railKey = "rail"
   static let glowKey = "glow"
   static let softKey = "soft"
+  /// #5456: a one-shot's pass from the pose on screen. Each group carries all
+  /// three tracks (height, x, y) of one bar; the soft rail follows under `softKey`.
+  static let movesIntroKey = "movesIntro"
+
+  /// How many times a one-shot was armed. Read by tests.
+  private(set) var oneShotArmCount = 0
 
   private var scale: CGFloat { size / RainbowLipsGeometry.canvas }
 
@@ -103,30 +119,40 @@ final class RainbowLipsLayerView: NSView {
   override func hitTest(_ point: NSPoint) -> NSView? { nil }
   override func isAccessibilityElement() -> Bool { false }
 
-  /// A repeating soft rail is re-added if the view comes back to a window
-  /// without it, so a waiting screen shown twice still waves.
+  /// A view off screen keeps no repeating animation; the soft rail is re-added
+  /// when the view comes back to a window, so a waiting screen shown twice
+  /// still moves. A one-shot that was cut short is not replayed: its page
+  /// rests on the soft rail.
   override func viewDidMoveToWindow() {
     super.viewDidMoveToWindow()
-    if window != nil, case .softRail(reduceMotion: false) = mode,
-      upperBars.first?.animation(forKey: Self.softKey) == nil
-    {
-      startSoftRail()
+    guard window != nil else {
+      // #5456: nothing animates while off screen.
+      CATransaction.begin()
+      CATransaction.setDisableActions(true)
+      for barLayer in allBars {
+        barLayer.removeAnimation(forKey: Self.movesIntroKey)
+        barLayer.removeAnimation(forKey: Self.softKey)
+      }
+      CATransaction.commit()
+      return
+    }
+    switch mode {
+    case .softRail(reduceMotion: false), .oneShot(_, _, reduceMotion: false):
+      if upperBars.first?.animation(forKey: Self.softKey) == nil { startSoftRail() }
+    default:
+      break
     }
   }
 
   func resize(to newSize: CGFloat) {
     guard newSize != size else { return }
     size = newSize
-    let oldMode = mode
     mode = .none
     buildLayers()
     invalidateIntrinsicContentSize()
-    // Rebuilt layers carry no animation: start the current mode again.
-    switch oldMode {
-    case .none: break
-    case .voice(let reduceMotion): enter(.voice(reduceMotion: reduceMotion))
-    case .softRail(let reduceMotion): enter(.softRail(reduceMotion: reduceMotion))
-    }
+    // Rebuilt layers carry no animation and no mode. `updateNSView` applies the incoming
+    // motion right after this, so it alone decides what is drawn at the new size (#5456: a
+    // size and mode change together never re-arms the old motion first).
   }
 
   func apply(motion: RainbowLipsMotionView.Motion, reduceMotion: Bool) {
@@ -136,6 +162,11 @@ final class RainbowLipsLayerView: NSView {
       feed(sample)
     case .softRail:
       enter(.softRail(reduceMotion: reduceMotion))
+    case .oneShot(let routine, let take):
+      enter(.oneShot(routine, take: take, reduceMotion: reduceMotion))
+    case .pose(let pose):
+      enter(.pose(reduceMotion: reduceMotion))
+      write(reduceMotion ? .logo : pose)
     }
   }
 
@@ -190,30 +221,157 @@ final class RainbowLipsLayerView: NSView {
 
   private func enter(_ newMode: Mode) {
     guard newMode != mode else { return }
+    // Read before the old animations go, so a new one-shot starts where the eye is.
+    let onScreen = presentationPose()
+    let oldMode = mode
+    let leavingPose: Bool
+    if case .pose = oldMode { leavingPose = true } else { leavingPose = false }
     CATransaction.begin()
     CATransaction.setDisableActions(true)
     for barLayer in allBars {
       barLayer.removeAnimation(forKey: Self.railKey)
       barLayer.removeAnimation(forKey: Self.glowKey)
       barLayer.removeAnimation(forKey: Self.softKey)
+      barLayer.removeAnimation(forKey: Self.movesIntroKey)
       barLayer.shadowOpacity = 0
       barLayer.shadowPath = nil
     }
     upperLip.removeAnimation(forKey: Self.railKey)
     lowerLip.removeAnimation(forKey: Self.railKey)
     CATransaction.commit()
+    // Every other mode keeps the logo as the layers' own values.
+    if leavingPose { write(.logo) }
     history = []
     restingCommitted = true
     mode = newMode
 
     switch newMode {
-    case .none, .voice(reduceMotion: false), .softRail(reduceMotion: true):
+    case .none, .softRail(reduceMotion: true), .oneShot(_, _, reduceMotion: true), .pose:
       break
+    case .voice(reduceMotion: false):
+      // #5456: Practice starts listening mid-wave. Glide from the pose on screen rather
+      // than snapping to the logo; the first live reading takes over through the rail key.
+      switch oldMode {
+      case .oneShot(_, _, reduceMotion: false), .softRail(reduceMotion: false):
+        handOffToVoice(from: onScreen)
+      default:
+        break
+      }
     case .voice(reduceMotion: true):
       prepareGlow()
     case .softRail(reduceMotion: false):
       startSoftRail()
+    case .oneShot(let routine, let take, reduceMotion: false):
+      // #5456: only the motion setting changed. The take was already played (or skipped
+      // under Reduce Motion), so it stays consumed: rest on the soft rail.
+      if case .oneShot(routine, take, reduceMotion: true) = oldMode {
+        startSoftRail()
+      } else {
+        startOneShot(routine, from: onScreen)
+      }
     }
+  }
+
+  // MARK: One-shots and poses (#5456)
+
+  /// Where the bars are on screen now, in logo units, including any lip offset
+  /// the voice Rail is playing.
+  private func presentationPose() -> RainbowLipsMoves.Pose {
+    guard scale > 0, upperBars.count == 9, lowerBars.count == 9 else { return .logo }
+    func lipOffset(_ lip: CALayer) -> CGFloat {
+      (lip.presentation()?.position.y ?? lip.position.y) - lip.position.y
+    }
+    var pose = RainbowLipsMoves.Pose.logo
+    for (i, barLayer) in allBars.enumerated() {
+      let shown = barLayer.presentation() ?? barLayer
+      let lift = lipOffset(i < 9 ? upperLip : lowerLip)
+      pose.heights[i] = shown.bounds.height / scale
+      pose.centerX[i] = shown.position.x / scale
+      pose.anchorY[i] = (size - shown.position.y - lift) / scale
+    }
+    return pose
+  }
+
+  /// Writes a pose as the layers' own values, with no animation.
+  private func write(_ pose: RainbowLipsMoves.Pose) {
+    CATransaction.begin()
+    CATransaction.setDisableActions(true)
+    for (i, barLayer) in allBars.enumerated() where i < pose.heights.count {
+      barLayer.bounds.size.height = pose.heights[i] * scale
+      barLayer.position = CGPoint(x: pose.centerX[i] * scale, y: size - pose.anchorY[i] * scale)
+    }
+    CATransaction.commit()
+  }
+
+  /// How long the glide from the pose on screen into the live voice takes.
+  static let voiceHandoffSeconds: TimeInterval = 0.12
+
+  /// Each bar glides from where the last motion left it to its logo place and height.
+  private func handOffToVoice(from onScreen: RainbowLipsMoves.Pose) {
+    let logo = RainbowLipsMoves.Pose.logo
+    CATransaction.begin()
+    CATransaction.setDisableActions(true)
+    for (i, barLayer) in allBars.enumerated() {
+      let position = CABasicAnimation(keyPath: "position")
+      position.fromValue = NSValue(
+        point: NSPoint(x: onScreen.centerX[i] * scale, y: size - onScreen.anchorY[i] * scale))
+      position.toValue = NSValue(
+        point: NSPoint(x: logo.centerX[i] * scale, y: size - logo.anchorY[i] * scale))
+      position.duration = Self.voiceHandoffSeconds
+      barLayer.add(position, forKey: Self.movesIntroKey)
+      let height = logo.heights[i] * scale
+      barLayer.add(
+        Self.readingAnimation(
+          keyPath: "bounds.size.height", from: onScreen.heights[i] * scale, to: height,
+          rest: height),
+        forKey: Self.railKey)
+    }
+    CATransaction.commit()
+  }
+
+  /// One pass from the pose on screen, then the soft rail, starting exactly
+  /// when the pass ends. The pass's last frame is the soft rail's first, so the
+  /// handoff has no seam. Nothing repeats except the soft rail.
+  private func startOneShot(_ routine: RainbowLipsRoutine, from start: RainbowLipsMoves.Pose) {
+    let pass = RainbowLipsMoves.oneShot(routine, from: start)
+    let begin = upperLip.convertTime(CACurrentMediaTime(), from: nil)
+    CATransaction.begin()
+    CATransaction.setDisableActions(true)
+    for (i, barLayer) in allBars.enumerated() {
+      let first = group(pass, bar: i)
+      first.beginTime = begin
+      // The soft rail starts exactly when the pass ends, so the pass removes itself.
+      first.isRemovedOnCompletion = true
+      barLayer.add(first, forKey: Self.movesIntroKey)
+    }
+    CATransaction.commit()
+    startSoftRail(at: begin + pass.duration)
+    oneShotArmCount += 1
+  }
+
+  /// One bar's height, x and y tracks in points, as one group.
+  private func group(_ track: RainbowLipsMoves.Track, bar i: Int) -> CAAnimationGroup {
+    let count = track.frames.count
+    let keyTimes = (0..<count).map { NSNumber(value: Double($0) / Double(max(count - 1, 1))) }
+    func keyframes(_ keyPath: String, _ value: (RainbowLipsMoves.Pose) -> CGFloat)
+      -> CAKeyframeAnimation
+    {
+      let animation = CAKeyframeAnimation(keyPath: keyPath)
+      animation.values = track.frames.map(value)
+      animation.keyTimes = keyTimes
+      animation.calculationMode = .linear
+      animation.duration = track.duration
+      return animation
+    }
+    let group = CAAnimationGroup()
+    group.animations = [
+      keyframes("bounds.size.height") { $0.heights[i] * self.scale },
+      keyframes("position.x") { $0.centerX[i] * self.scale },
+      keyframes("position.y") { self.size - $0.anchorY[i] * self.scale },
+    ]
+    group.duration = track.duration
+    group.isRemovedOnCompletion = false
+    return group
   }
 
   /// Reduce Motion: each bar gets a soft glow in its own colour, off at rest.
@@ -233,13 +391,14 @@ final class RainbowLipsLayerView: NSView {
     CATransaction.commit()
   }
 
-  /// One repeating animation per bar, all started together: each bar's delay
-  /// is inside `RainbowLipsGeometry.softGain`, so it is applied exactly once.
-  private func startSoftRail() {
+  /// One repeating animation per bar, all started together (at `start`, layer
+  /// time, or now): each bar's delay is inside `RainbowLipsGeometry.softGain`,
+  /// so it is applied exactly once.
+  private func startSoftRail(at start: CFTimeInterval? = nil) {
     let samples = RainbowLipsGeometry.softSamples
     let period = RainbowLipsGeometry.softPeriod
     let keyTimes = (0..<samples).map { NSNumber(value: Double($0) / Double(samples - 1)) }
-    let begin = upperLip.convertTime(CACurrentMediaTime(), from: nil)
+    let begin = start ?? upperLip.convertTime(CACurrentMediaTime(), from: nil)
     CATransaction.begin()
     CATransaction.setDisableActions(true)
     for (isLower, bars) in [(false, upperBars), (true, lowerBars)] {
@@ -278,7 +437,7 @@ final class RainbowLipsLayerView: NSView {
     switch mode {
     case .voice(reduceMotion: false): sendRail()
     case .voice(reduceMotion: true): sendGlow()
-    case .none, .softRail: break
+    case .none, .softRail, .oneShot, .pose: break
     }
   }
 

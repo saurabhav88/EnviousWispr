@@ -221,6 +221,34 @@
       return .ok(snapshot())
     }
 
+    /// #5456 Live UAT only: the longest main-thread stall this probe will cause.
+    static let maxStallSeconds: Double = 3
+
+    /// #5456 Live UAT: replies first, then blocks the main thread once for `seconds` (capped at
+    /// `maxStallSeconds`) on the next main-queue turn, so a window capture can show the Setup
+    /// lips (Core Animation) still moving while a main-thread `SetupSpinner` holds still.
+    /// Logged to app.log at the start and end of the stall.
+    func stallMain(_ args: [String: Any]) -> Result {
+      let requested = (args["seconds"] as? NSNumber)?.doubleValue ?? 1.5
+      guard requested > 0, requested.isFinite else {
+        return .failure(.badArgs, "seconds must be a number above 0")
+      }
+      let seconds = min(requested, Self.maxStallSeconds)
+      DispatchQueue.main.async {
+        Self.stallLog("main-thread stall start seconds=\(seconds)")
+        Thread.sleep(forTimeInterval: seconds)
+        Self.stallLog("main-thread stall end seconds=\(seconds)")
+      }
+      return .ok(["stallSeconds": seconds])
+    }
+
+    /// Off the main thread, so the start line is written while the stall is running.
+    private nonisolated static func stallLog(_ message: String) {
+      Task.detached {
+        await AppLogger.shared.log("[DevControl] #5456 \(message)", level: .info, category: "Debug")
+      }
+    }
+
     func goto(_ args: [String: Any]) -> Result {
       guard let session = activeSession() else { return notRunning() }
       guard let raw = args["step"] as? String, let step = OnboardingStep(rawValue: raw),

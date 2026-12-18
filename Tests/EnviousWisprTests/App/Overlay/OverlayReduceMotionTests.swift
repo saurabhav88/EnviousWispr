@@ -318,47 +318,20 @@ struct OverlayReduceMotionTests {
     return (host, window)
   }
 
-  /// Three renders spread in time of the Setup lips in a looping mood.
-  private static func setupLipSamples(reduceMotion: Bool) throws -> [Data] {
-    var out: [Data] = []
-    for index in 0..<3 {
-      // settle: elapsed time IS this row's independent variable, not a wait for work to finish.
-      if index > 0 { Thread.sleep(forTimeInterval: 0.13) }
-      out.append(
-        try pixels(
-          RainbowLipsView(animationState: .welcome, size: 72), reduceMotion: reduceMotion,
-          size: CGSize(width: 72, height: 72)))
+  /// The lips layer view inside a hosted Setup lips view.
+  private static func lipsLayer(in view: NSView) -> RainbowLipsLayerView? {
+    if let lips = view as? RainbowLipsLayerView { return lips }
+    for child in view.subviews {
+      if let lips = lipsLayer(in: child) { return lips }
     }
-    return out
+    return nil
   }
 
-  @Test("the Setup lips move over time while Reduce Motion is off")
-  func setupLipsMoveWhenTheSettingIsOff() throws {
-    let samples = try Self.setupLipSamples(reduceMotion: false)
-    #expect(Set(samples).count > 1, "three renders across the welcome loop were identical")
-  }
-
-  @Test("the Setup lips hold still once Reduce Motion is on")
-  func setupLipsHoldStillWhenTheSettingIsOn() throws {
-    let samples = try Self.setupLipSamples(reduceMotion: true)
-    #expect(Set(samples).count == 1, "the lips changed across time with Reduce Motion on")
-  }
-
-  @Test("a shape mood still reads under Reduce Motion: the smile is not drawn as the idle mouth")
-  func setupLipsKeepTheirShapeUnderReduceMotion() throws {
-    let box = CGSize(width: 72, height: 72)
-    let smile = try Self.pixels(
-      RainbowLipsView(animationState: .smile, size: 72), reduceMotion: true, size: box)
-    let idle = try Self.pixels(
-      RainbowLipsView(animationState: .idle, size: 72), reduceMotion: true, size: box)
-    #expect(smile != idle, "under Reduce Motion the smile painted like the idle mouth")
-  }
-
-  /// Holds a lips mood and the setting so a mounted view can watch either change.
+  /// Holds a Setup lips state and the setting so a mounted view can watch either change.
   @Observable final class LipsBox {
     var reduceMotion: Bool
-    var state: LipsAnimationState
-    init(reduceMotion: Bool, state: LipsAnimationState) {
+    var state: SetupLipsState
+    init(reduceMotion: Bool, state: SetupLipsState) {
       self.reduceMotion = reduceMotion
       self.state = state
     }
@@ -367,48 +340,93 @@ struct OverlayReduceMotionTests {
   /// A CONCRETE wrapper, so the toggle reaches a mounted view instead of remounting it.
   private struct LipsHarness: View {
     let box: LipsBox
-    let log: TargetLog
     var body: some View {
-      RainbowLipsView(animationState: box.state, size: 72, onGlowTarget: { log.record($0) })
+      SetupLipsView(state: box.state, size: 72, voiceSample: { .none })
         .environment(\.overlayReduceMotionOverride, box.reduceMotion)
     }
   }
 
-  private static func lipsGlowDecisions(
-    startingReduced: Bool, thenReduced: Bool, state: LipsAnimationState = .heart
-  ) -> [Double] {
-    let box = LipsBox(reduceMotion: startingReduced, state: state)
-    let log = TargetLog()
-    let (host, window) = Self.host(
-      LipsHarness(box: box, log: log), size: CGSize(width: 72, height: 72))
-    box.reduceMotion = thenReduced
+  private static func mountedLips(_ box: LipsBox) throws -> (
+    RainbowLipsLayerView, NSHostingView<AnyView>, NSWindow
+  ) {
+    let (host, window) = Self.host(LipsHarness(box: box), size: CGSize(width: 72, height: 72))
+    let lips = try #require(Self.lipsLayer(in: host), "no lips layer view in the Setup lips")
+    return (lips, host, window)
+  }
+
+  /// The calm wave: every bar carries the soft rail.
+  private static func isCalm(_ lips: RainbowLipsLayerView) -> Bool {
+    (lips.upperBars + lips.lowerBars).allSatisfy {
+      $0.animation(forKey: RainbowLipsLayerView.softKey) != nil
+    }
+  }
+
+  private static func refresh(_ host: NSView, _ window: NSWindow) {
     host.layoutSubtreeIfNeeded()
     window.displayIfNeeded()
-    return log.targets
   }
 
-  @Test("turning Reduce Motion off re-arms the heart glow without remounting the lips")
-  func setupLipsGlowReArmsWhenTheSettingGoesOff() {
-    let targets = Self.lipsGlowDecisions(startingReduced: true, thenReduced: false)
-    #expect(targets == [0, 0.45], "glow decisions across the toggle: \(targets)")
+  private static func isStill(_ lips: RainbowLipsLayerView) -> Bool {
+    (lips.upperBars + lips.lowerBars).allSatisfy { ($0.animationKeys() ?? []).isEmpty }
   }
 
-  @Test("turning Reduce Motion on parks the heart glow without remounting the lips")
-  func setupLipsGlowParksWhenTheSettingGoesOn() {
-    let targets = Self.lipsGlowDecisions(startingReduced: false, thenReduced: true)
-    #expect(targets == [0.45, 0], "glow decisions across the toggle: \(targets)")
+  @Test("the Setup lips rest on the calm wave while Reduce Motion is off")
+  func setupLipsMoveWhenTheSettingIsOff() throws {
+    let (lips, _, _) = try Self.mountedLips(LipsBox(reduceMotion: false, state: .calm))
+    #expect(Self.isCalm(lips), "the calm wave is not playing")
+    #expect(lips.oneShotArmCount == 1, "the first appearance played more than the settle")
   }
 
-  @Test("changing the mood away from the heart takes its glow with it")
-  func setupLipsGlowFollowsTheMood() {
-    let box = LipsBox(reduceMotion: false, state: .heart)
-    let log = TargetLog()
-    let (host, window) = Self.host(
-      LipsHarness(box: box, log: log), size: CGSize(width: 72, height: 72))
-    box.state = .idle
+  @Test("each model pick replays the ripple once; the same pick state never replays it")
+  func setupLipsRippleOnEachPick() throws {
+    let box = LipsBox(reduceMotion: false, state: .selection(changes: 0))
+    let (lips, host, window) = try Self.mountedLips(box)
+    #expect(lips.oneShotArmCount == 1)
+    box.state = .selection(changes: 1)
+    Self.refresh(host, window)
+    #expect(lips.oneShotArmCount == 2, "the first pick did not ripple")
+    Self.refresh(host, window)
+    #expect(lips.oneShotArmCount == 2, "a redraw replayed the ripple")
+    box.state = .selection(changes: 2)
+    Self.refresh(host, window)
+    #expect(lips.oneShotArmCount == 3, "a second pick did not replay the ripple")
+    #expect(Self.isCalm(lips), "the ripple does not settle into the calm wave")
+    box.state = .worked
+    Self.refresh(host, window)
+    #expect(lips.oneShotArmCount == 4, "it worked did not play its grin")
+    #expect(try Self.lipsLayer(in: host) === lips, "the lips were remounted")
+  }
+
+  @Test("the Setup lips hold still as the logo once Reduce Motion is on")
+  func setupLipsHoldStillWhenTheSettingIsOn() throws {
+    let (lips, _, _) = try Self.mountedLips(LipsBox(reduceMotion: true, state: .calm))
+    #expect(Self.isStill(lips), "the lips animate with Reduce Motion on")
+    #expect(lips.upperBars.map(\.bounds.height) == [5, 8, 12, 9, 6, 9, 12, 8, 5].map { $0 * 72 / 64 })
+  }
+
+  @Test("turning Reduce Motion on and off stops and restarts the calm wave without remounting")
+  func setupLipsFollowTheSettingBothWays() throws {
+    let box = LipsBox(reduceMotion: false, state: .ripple(take: 1))
+    let (lips, host, window) = try Self.mountedLips(box)
+    #expect(Self.isCalm(lips))
+    box.reduceMotion = true
     host.layoutSubtreeIfNeeded()
     window.displayIfNeeded()
-    #expect(log.targets == [0.45, 0], "glow decisions across the mood change: \(log.targets)")
+    #expect(Self.isStill(lips), "Reduce Motion on left the lips moving")
+    box.reduceMotion = false
+    host.layoutSubtreeIfNeeded()
+    window.displayIfNeeded()
+    #expect(Self.isCalm(lips), "Reduce Motion off did not restart the calm wave")
+    #expect(try Self.lipsLayer(in: host) === lips, "the lips were remounted")
+  }
+
+  @Test("Practice listening is the pill's voice; under Reduce Motion, the pill's glow")
+  func practiceListeningIsThePillsVoice() throws {
+    let moving = try Self.mountedLips(LipsBox(reduceMotion: false, state: .listening))
+    #expect(moving.0.mode == .voice(reduceMotion: false))
+    let reduced = try Self.mountedLips(LipsBox(reduceMotion: true, state: .listening))
+    #expect(reduced.0.mode == .voice(reduceMotion: true))
+    #expect(Self.isStill(reduced.0), "the glow armed a movement")
   }
 
   private struct WheelHarness: View {

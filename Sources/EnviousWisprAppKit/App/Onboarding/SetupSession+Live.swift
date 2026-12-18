@@ -36,13 +36,6 @@ extension SetupSession {
           shortcut: SetupShortcutSources(
             binding: { owners.settings.shortcutBindings.record },
             change: { ShortcutSettings.assign($0, to: .record, in: owners.settings) },
-            downloadsComplete: { [weak coordinator] in
-              guard let coordinator else { return false }
-              return OnboardingLiveMapping.downloadsFinished(
-                coordinator.state.choices,
-                downloads: OnboardingDownloads(
-                  owners: OnboardingLiveMapping.downloadOwners(owners)))
-            },
             monitor: owners.setupShortcutMonitor,
             suspendHotkeys: { owners.dictationRuntime.suspendHotkeys() },
             resumeHotkeys: { owners.dictationRuntime.resumeHotkeys() }),

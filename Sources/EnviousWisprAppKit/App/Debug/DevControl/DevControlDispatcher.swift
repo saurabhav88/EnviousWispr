@@ -83,6 +83,8 @@
       case onboardingPresent = "onboarding.present"
       case onboardingRetryWarmup = "onboarding.retry-warmup"
       case onboardingRetryPolish = "onboarding.retry-polish"
+      /// #5456 Live UAT: one bounded main-thread stall (DEBUG only, like this whole door).
+      case onboardingStallMain = "onboarding.stall-main"
       case dictationStart = "dictation.start"
       case dictationStop = "dictation.stop"
       case dictationCancel = "dictation.cancel"
@@ -416,6 +418,8 @@
         return onboardingCommand(args, allowed: []) { $0.retryWarmup() }
       case .onboardingRetryPolish:
         return onboardingCommand(args, allowed: []) { $0.retryPolish() }
+      case .onboardingStallMain:
+        return onboardingCommand(args, allowed: ["seconds"]) { $0.stallMain(args) }
       case .onboardingGoto:
         return onboardingCommand(args, allowed: ["step"]) { $0.goto(args) }
       case .onboardingSend:

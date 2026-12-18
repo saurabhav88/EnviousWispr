@@ -125,6 +125,16 @@
       return nil
     }
 
+    /// #5456 Live UAT probe: one bounded stall, refused without a positive number.
+    @Test("stall-main replies first, caps the stall at 3 s and refuses a bad length")
+    func stallMainIsBounded() {
+      let (door, _) = Self.make()
+      #expect(Self.code(door.stallMain(["seconds": -1])) != nil, "a negative stall was accepted")
+      #expect(Self.code(door.stallMain(["seconds": Double.nan])) != nil, "NaN was accepted")
+      // Replies before the stall runs (a later main-queue turn), with the capped length.
+      #expect(Self.payload(door.stallMain(["seconds": 60]))?["stallSeconds"] as? Double == 3)
+    }
+
     @Test("status only reads: it builds no session and changes nothing")
     func statusReadsOnly() {
       let box = Box()

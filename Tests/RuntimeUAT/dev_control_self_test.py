@@ -426,6 +426,8 @@ def routes_and_values(r, tree):
         (["onboarding", "fault", "warm-fail", "--off"], "onboarding.fault",
          {"name": "warm-fail", "off": True}),
         (["onboarding", "fault", "--clear"], "onboarding.fault", {"clear": True}),
+        (["onboarding", "stall-main", "--seconds", "1.5"], "onboarding.stall-main",
+         {"seconds": 1.5}),
         (["onboarding", "send", "chooseSpeech", "--value", "whisper"], "onboarding.send",
          {"event": "chooseSpeech", "value": "whisper"}),
         (["onboarding", "send", "chooseCloud", "--provider", "openAI", "--model", "gpt-4o-mini"],

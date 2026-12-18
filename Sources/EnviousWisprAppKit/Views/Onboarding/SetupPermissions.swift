@@ -129,16 +129,6 @@ enum SetupPermissions {
       ? "Taking you to your dictation key…" : "Setup continues once both permissions are on."
   }
 
-  /// Lips mood (mockup: triumph when both are on, smile once the microphone is, else idle).
-  static func mood(
-    _ microphone: Microphone, accessibilityAllowed: Bool, accessibilityResolved: Bool = true
-  ) -> LipsAnimationState {
-    if bothAllowed(microphone, accessibilityAllowed, accessibilityResolved: accessibilityResolved) {
-      return .triumph
-    }
-    return microphone == .allowed ? .smile : .idle
-  }
-
   /// The in-card button: "Continue" for a never-asked microphone (#4590: Apple's HIG keeps "Allow"
   /// for the system alert that follows), else "Open Settings"; "Open again" after Open Settings
   /// until that permission is on, because a press then reopens System Settings.

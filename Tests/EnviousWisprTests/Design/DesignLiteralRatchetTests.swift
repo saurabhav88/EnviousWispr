@@ -46,7 +46,7 @@ struct DesignLiteralRatchetTests {
     "Sources/EnviousWisprAppKit/App/Brand/RainbowLipsGeometry.swift",
     "Sources/EnviousWisprAppKit/App/Brand/RainbowLipsIcon.swift",
     "Sources/EnviousWisprAppKit/App/Brand/RainbowLipsMotionView.swift",
-    "Sources/EnviousWisprAppKit/Views/Onboarding/RainbowLipsView.swift",
+    "Sources/EnviousWisprAppKit/App/Brand/RainbowLipsMoves.swift",
     "Sources/EnviousWisprAppKit/App/Brand/SpectrumWheelIcon.swift",
     "Sources/EnviousWisprAppKit/App/Overlay/Views/RainbowLevelMeter.swift",
     "Sources/EnviousWisprAppKit/Views/Settings/RecordingChimeWaveform.swift",

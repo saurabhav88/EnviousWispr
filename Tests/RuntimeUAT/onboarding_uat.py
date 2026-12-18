@@ -1231,7 +1231,7 @@ def s_screens_d5(run, speech):
         run.app.call("onboarding", "present")
         to_key()
         _, texts = setup_window_ax(pid)
-        s.expect(any(t in ("Ready to dictate!", "Meet your dictation key") for t in texts),
+        s.expect("Choose your dictation key" in texts,
                  "the key screen's headline", [t for t in texts if "dictat" in t.lower()][:4])
         s.expect(main_key_value() != "", "VoiceOver reads the current key", main_key_value())
         shot(f"{appearance}-key")
