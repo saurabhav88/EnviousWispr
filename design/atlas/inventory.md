@@ -168,21 +168,21 @@ Light pictures show Sunlit: a still lavender and peach sunlight picture behind t
 
 ## page-meetings-callApps
 **EnviousMeet > Call Apps.** Chooses which call apps EnviousMeet watches for calls.
-- **Top to bottom:** "EnviousMeet" title with BETA badge, two-row tab strip (General, Models, Summaries, Call Apps / Permissions; Call Apps selected), Notice calls in card, footnote "EnviousMeet checks for calls on your Mac and never sends this anywhere."
+- **Top to bottom:** two-row tab strip (General, Models, Summaries, Call Apps / Permissions; Call Apps selected), Notice calls in card, footnote "EnviousMeet checks for calls on your Mac and never sends this anywhere."
 - **Controls:** Notice calls in: list of apps with switches (all on): Zoom, Microsoft Teams, FaceTime, Slack, Meetings in a browser.
 - **Buttons:** none besides the ? help button.
 - **Parts:** SettingsTabStrip, BrandedSection, SettingsRow, SettingsRowIcon, SettingsInfoButton, BrandedToggleStyle.
 
 ## page-meetings-general
 **EnviousMeet > General.** Sets what happens when a call starts and how meetings are recorded.
-- **Top to bottom:** EnviousMeet title with BETA badge, tab strip (General selected), settings card, recording notes text, recording laws notice, footer text.
+- **Top to bottom:** tab strip (General selected), settings card, recording notes text, recording laws notice, footer text.
 - **Controls:** When a call starts: choice bar (Off, Ask, Start by itself; Ask selected). Record only my voice: switch (off). Turn off dictation during meetings: switch (off). Leave my voice out when I'm muted: switch (on). Name meetings from my calendar: switch (off).
 - **Buttons:** Show recordings (link).
 - **Parts:** SettingsTabStrip, BrandedSection, SettingsRow, SettingsRowIcon, SettingsInfoButton, BrandedSegmentedPicker, BrandedToggleStyle, InsetNotice.
 
 ## page-meetings-models
 **EnviousMeet > Models.** Picks the engines and languages for meeting Live Preview, transcripts and speaker labels.
-- **Top to bottom:** EnviousMeet title with BETA badge, two-row tab strip (Models selected), LIVE PREVIEW, TRANSCRIPT ENGINE, TRANSCRIPT LANGUAGE, SPEAKER LABELS.
+- **Top to bottom:** two-row tab strip (Models selected), LIVE PREVIEW, TRANSCRIPT ENGINE, TRANSCRIPT LANGUAGE, SPEAKER LABELS.
 - **Controls:** Choose an engine: engine cards Apple (dimmed, "Not on this Mac. Needs macOS 26.") and Universal (Whisper Small, 270 MB, 100 languages, Apple GPU). Transcript engine summary card: Parakeet ("Checking model status..."). Auto-detect language: switch (on). Transcript language: "Auto". Speaker labels: "Needs a download".
 - **Buttons:** Keep current Live Preview engine (link), Change (outlined, on Transcript engine), Change (outlined, disabled, on Transcript language), Download (filled rounded-rect `.settingsButton`, on Speaker labels).
 - **Parts:** SettingsTabStrip, SettingsSectionHeading, EngineCard, SettingsSummaryCard, BrandedSection, SettingsRow, SettingsRowIcon, SettingsInfoButton, BrandedToggleStyle, .settingsButton.
@@ -190,7 +190,7 @@ Light pictures show Sunlit: a still lavender and peach sunlight picture behind t
 
 ## page-meetings-permissions
 **EnviousMeet > Permissions.** Shows and fixes the permissions EnviousMeet needs.
-- **Top to bottom:** EnviousMeet title with BETA badge, two-row tab strip (Permissions selected), one permissions card.
+- **Top to bottom:** two-row tab strip (Permissions selected), one permissions card.
 - **Controls:** Microphone ("Allowed"), Call sound permission, Calendar ("Not asked yet. Turn on Name meetings from my calendar to ask."), Accessibility ("Not allowed. EnviousMeet can't notice calls until you allow it.").
 - **Buttons:** Open System Settings and Allow Accessibility (outlined Settings buttons).
 - **Parts:** SettingsTabStrip, BrandedSection, SettingsRow, SettingsRowIcon, SettingsInfoButton, .settingsButton.
@@ -198,7 +198,7 @@ Light pictures show Sunlit: a still lavender and peach sunlight picture behind t
 
 ## page-meetings-summaries
 **EnviousMeet > Summaries.** Turns meeting summaries on and picks the engine that writes them.
-- **Top to bottom:** EnviousMeet title, tab strip (Summaries selected), Write a summary card, summary engine card.
+- **Top to bottom:** tab strip (Summaries selected), Write a summary card, summary engine card.
 - **Controls:** Write a summary when a meeting ends: switch (on). Engine cards with radio circles: EG-1 (On this Mac), Apple Intelligence (On this Mac), Ollama (Your own setup), OpenAI (Cloud), Google Gemini (Cloud), Claude (Cloud).
 - **Buttons:** Keep current summary engine (link).
 - **Parts:** SettingsTabStrip, BrandedSection, SettingsRow, SettingsRowIcon, SettingsInfoButton, BrandedToggleStyle, EngineCard.

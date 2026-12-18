@@ -42,8 +42,8 @@ extension EnvironmentValues {
   @Entry var holdsAnimatedMarksStill = false
 }
 
-/// The BETA tag on EnviousMeet (#4346 plan §3.5): setup heading, completed settings heading and
-/// the sidebar row. Text stays at the Settings 14-point floor.
+/// The BETA tag on EnviousMeet (#4346 plan §3.5): setup heading and the sidebar row (#5469 removed
+/// the settings page heading). Text stays at the Settings 14-point floor.
 struct BetaBadge: View {
   /// On the sidebar's selected (purple) row the tag turns white on a light veil.
   var onSelectedRow = false
@@ -79,16 +79,14 @@ struct BetaBadge: View {
   }
 }
 
-/// Logo, name and BETA on one line: the setup heading and the completed settings heading.
+/// Logo, name and BETA on one line: the EnviousMeet setup heading. The finished settings page has
+/// no title above its tabs (#5469).
 struct MeetingBrandHeading: View {
-  var logoSize: CGFloat = 28
-  var nameSize: CGFloat = 20
-
   var body: some View {
     HStack(spacing: 10) {
-      MeetingRainbowLogo(size: logoSize)
+      MeetingRainbowLogo(size: 28)
       Text(verbatim: "EnviousMeet")
-        .font(.system(size: nameSize, weight: .bold))
+        .font(.system(size: 20, weight: .bold))
         .foregroundStyle(Color.obTextPrimary)
       BetaBadge()
     }
