@@ -290,7 +290,13 @@ struct SetupChoiceStyle: ButtonStyle {
     let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
     return configuration.label
       .frame(maxWidth: .infinity, alignment: .leading)
-      .background(shape.fill(selected ? AnyShapeStyle(Color.firstRunAccentSoft) : AnyShapeStyle(.sunlitCard(.obCardBg))))
+      .background {
+        if selected {
+          SunlitSelectedFill(shape: shape, tint: .firstRunAccentSoft)
+        } else {
+          shape.fill(.sunlitCard(.obCardBg))
+        }
+      }
       .overlay(shape.strokeBorder(border, lineWidth: 2))
       .contentShape(shape)
       .opacity(isEnabled ? 1 : 0.55)

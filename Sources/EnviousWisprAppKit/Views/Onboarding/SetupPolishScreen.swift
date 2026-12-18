@@ -373,7 +373,7 @@ struct SetupPolishScreen: View {
           Text(verbatim: facts).font(.firstRunCaption).foregroundStyle(Color.obTextSecondary)
         }
         if let tight {
-          Text(verbatim: tight).font(.firstRunCaption).foregroundStyle(Color.obWarning)
+          Text(verbatim: tight).font(.firstRunCaption).foregroundStyle(Color.stWarning)
         }
       }
       .multilineTextAlignment(.center)

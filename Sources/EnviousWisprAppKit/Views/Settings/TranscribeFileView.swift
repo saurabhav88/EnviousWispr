@@ -42,6 +42,7 @@ struct TranscribeFileView: View {
   /// #3546: names the Parakeet model this Mac presents in the file's model list.
   @Environment(ModelDeliveryHome.self) private var modelDelivery: ModelDeliveryHome?
   @Environment(LLMModelDiscoveryCoordinator.self) private var llmDiscovery
+  @Environment(\.colorScheme) private var colorScheme
   @Environment(SavedKeyPresence.self) private var savedKeyPresence
   @Environment(ChatGPTAccountStatus.self) private var chatGPTAccount
   @Environment(LocalPolishRuntimeSet.self) private var localPolishRuntimes
@@ -164,7 +165,7 @@ struct TranscribeFileView: View {
     // a page that has ended rather than as a bar floating in the middle of one. Without
     // it, moving the bar up to touch the content just moved the void from above it to
     // below it, which looks less deliberate, not more.
-    .background(Color.stSidebarBg)
+    .sunlitBackground(.page, base: .stSidebarBg)
   }
 
   /// Done (#2817 item 7): the document is the one scrolling child. The action row and the
@@ -2451,11 +2452,14 @@ struct TranscribeFileView: View {
 
   // MARK: - The footer, which changes with the step
 
+  private var footerGreen: Color { colorScheme == .dark ? .green : .stSuccess }
+
   private var privacyFooter: some View {
     HStack(spacing: 8) {
-      Image(systemName: "shield").foregroundStyle(Color.stSuccess)
+      // Light uses the Sunlit-tested green; dark keeps the system green it had before (#5452).
+      Image(systemName: "shield").foregroundStyle(footerGreen)
       Text(Self.footerLead(step: coordinator.step))
-        .font(.stRowLabel).foregroundStyle(Color.stSuccess)
+        .font(.stRowLabel).foregroundStyle(footerGreen)
       Text(
         Self.footerDetail(
           step: coordinator.step, isCloudPolish: isCloudPolish,
@@ -2467,7 +2471,7 @@ struct TranscribeFileView: View {
     .padding(.horizontal, 16)
     .padding(.vertical, 9)
     .frame(minHeight: 52)
-    .background(Color.stSidebarBg)
+    .sunlitBackground(.page, base: .stSidebarBg)
     .overlay(alignment: .top) { Divider() }
   }
 

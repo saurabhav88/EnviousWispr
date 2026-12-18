@@ -121,5 +121,6 @@ final class SetupWindowPresenter: NSObject, NSWindowDelegate {
     model = nil
     window?.delegate = nil
     window = nil
+    sunlitTitlebar = nil
   }
 }

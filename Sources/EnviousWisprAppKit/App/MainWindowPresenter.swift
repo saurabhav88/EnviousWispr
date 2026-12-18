@@ -140,6 +140,7 @@ final class MainWindowPresenter: NSObject, NSWindowDelegate {
   func windowWillClose(_ notification: Notification) {
     guard let closing = notification.object as? NSWindow, closing === window else { return }
     window = nil
+    sunlitTitlebar = nil
     closingWindow = closing
     onMainWindowClosed?(closing)
     DispatchQueue.main.async { [weak self] in

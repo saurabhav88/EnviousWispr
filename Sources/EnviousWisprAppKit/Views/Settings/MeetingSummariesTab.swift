@@ -322,10 +322,14 @@ struct MeetingSummaryEngineCard: View {
       }
       .padding(12)
       .frame(maxWidth: .infinity, minHeight: 104, alignment: .topLeading)
-      .background(
-        RoundedRectangle(cornerRadius: 10)
-          .fill(isSelected ? AnyShapeStyle(Color.stAccentLight) : AnyShapeStyle(.sunlitCard(.stSectionBg)))
-      )
+      .background {
+        let shape = RoundedRectangle(cornerRadius: 10)
+        if isSelected {
+          SunlitSelectedFill(shape: shape, tint: .stAccentLight)
+        } else {
+          shape.fill(.sunlitCard(.stSectionBg))
+        }
+      }
       .overlay(
         RoundedRectangle(cornerRadius: 10)
           .strokeBorder(

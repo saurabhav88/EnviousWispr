@@ -11,7 +11,9 @@ import Testing
 ///
 /// It measures each light text color against every ground Sunlit draws behind text: the page
 /// picture's two ends (its shade and its sunlight), the frosted card over each end, the solid card
-/// drawn for Reduce transparency or Increase contrast, and, for transcript text, the frosted card
+/// drawn for Reduce transparency or Increase contrast, a selected choice (`SunlitSelectedFill`: the
+/// Setup and Settings accent washes over the frosted or solid card), and, for transcript text, the
+/// frosted card
 /// under the 8% playback and 18% selected-turn accent tints (`MeetingAfterTurnList`). The picture's
 /// pixels lie between its two ends, so the two ends bound every point in between.
 @Suite(.tags(.productOutcome))
@@ -69,11 +71,20 @@ struct SunlitContrastTests {
     let shade = try light(.stSunlitPageShade)
     let sun = try light(.stSunlitPageSun)
     let frost = try light(.stFrostedCardBg)
-    return [
+    let plain = try light(.stSunlitCardPlain)
+    var result: [(String, RGBA)] = [
       ("page shade", shade), ("page sunlight", sun),
       ("frosted card on shade", over(frost, shade)), ("frosted card on sunlight", over(frost, sun)),
-      ("solid card", try light(.stSunlitCardPlain)),
+      ("solid card", plain),
     ]
+    for (tintName, tint) in [
+      ("firstRunAccentSoft", try light(.firstRunAccentSoft)), ("stAccentLight", try light(.stAccentLight)),
+    ] {
+      result.append(("\(tintName) selected card on shade", over(tint, over(frost, shade))))
+      result.append(("\(tintName) selected card on sunlight", over(tint, over(frost, sun))))
+      result.append(("\(tintName) selected solid card", over(tint, plain)))
+    }
+    return result
   }
 
   /// The grounds behind transcript text: the frosted card, plain and under each accent tint.

@@ -84,11 +84,14 @@ struct SetupCloudPanel: View {
           .foregroundStyle(selected ? Color.obAccent : Color.obTextPrimary)
           .frame(maxWidth: .infinity)
           .padding(.vertical, DesignSpacing.lg)
-          .background(
-            selected
-              ? AnyShapeStyle(Color.firstRunAccentSoft) : AnyShapeStyle(.sunlitCard(.obSurface)),
-            in: RoundedRectangle(cornerRadius: DesignRadius.xl)
-          )
+          .background {
+            let shape = RoundedRectangle(cornerRadius: DesignRadius.xl)
+            if selected {
+              SunlitSelectedFill(shape: shape, tint: .firstRunAccentSoft)
+            } else {
+              shape.fill(.sunlitCard(.obSurface))
+            }
+          }
           .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

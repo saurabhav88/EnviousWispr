@@ -225,6 +225,21 @@ struct SunlitOpaqueCardFill: View {
   }
 }
 
+/// A selected choice's fill: its tint over the frosted card in light, so its text keeps its
+/// contrast on the sunlight, and over the solid plain card under the plain rule. Dark draws the
+/// tint alone, as before Sunlit.
+struct SunlitSelectedFill<S: Shape>: View {
+  let shape: S
+  let tint: Color
+
+  var body: some View {
+    ZStack {
+      shape.fill(.sunlitCard(.clear))
+      shape.fill(tint)
+    }
+  }
+}
+
 extension ShapeStyle where Self == SunlitCardStyle {
   /// A Sunlit card fill over `base` (the card's fill before Sunlit, kept in dark mode).
   static func sunlitCard(_ base: Color) -> SunlitCardStyle { SunlitCardStyle(base: base) }

@@ -682,7 +682,8 @@ struct LanguageNeedsModelBox: View {
     }
     .padding(24)
     .frame(width: 420, alignment: .leading)
-    .background(Color.stPageBg)
+    .sunlitBackground(.page, base: .stPageBg)
+    .sunlitSurfaceRoot()
   }
 }
 

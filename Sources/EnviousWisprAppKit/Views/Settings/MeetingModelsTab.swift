@@ -64,6 +64,7 @@ struct MeetingEngineSheet<Cards: View>: View {
     // Three cards side by side need about 254 points each, or their spec values ("25 European
     // languages") break mid-word; 820 = 3 x 254 + 2 gaps of 12 + 2 paddings of 16 (rounded).
     .frame(minWidth: 820, idealWidth: 880, minHeight: 360)
+    .sunlitSurfaceRoot()
   }
 }
 
