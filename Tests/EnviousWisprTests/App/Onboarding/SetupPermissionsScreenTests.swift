@@ -54,9 +54,13 @@ struct SetupPermissionsScreenTests {
     #expect(
       P.note(.turnedOff, accessibilityAllowed: false, waiting: true)
         == "Waiting for the switch in System Settings…")
-    #expect(P.mood(.notAsked, accessibilityAllowed: false) == .idle)
-    #expect(P.mood(.allowed, accessibilityAllowed: false) == .smile)
-    #expect(P.mood(.allowed, accessibilityAllowed: true) == .triumph)
+    // #5456: waiting until the microphone is on, then a gasp, then laugh and dance for both.
+    for mic: P.Microphone in [.checking, .notAsked, .turnedOff] {
+      #expect(P.lipsState(mic, accessibilityAllowed: false) == .permissionsWaiting)
+      #expect(P.lipsState(mic, accessibilityAllowed: true) == .permissionsWaiting)
+    }
+    #expect(P.lipsState(.allowed, accessibilityAllowed: false) == .permissionsMicOn)
+    #expect(P.lipsState(.allowed, accessibilityAllowed: true) == .permissionsBothOn)
   }
 
   @Test("the Accessibility breadcrumb follows the macOS version")

@@ -87,7 +87,7 @@ struct SetupPolishScreen: View {
 
   var body: some View {
     VStack(spacing: 0) {
-      SetupPolishLips(bounces: !seeAll)
+      SetupPolishLips()
       if seeAll {
         // Mockup: the whole See all view rises (0.3 s) as well as its inner panel (0.25 s).
         VStack(spacing: 0) {
@@ -499,20 +499,12 @@ struct SetupPolishScreen: View {
   }
 }
 
-/// The AI polish screens' lips: the mockup's `shimmer` mood (static under Reduce Motion, which
-/// the lips read themselves).
+/// The AI polish screens' lips (#5456): thinking, then a chef's kiss (still under Reduce Motion,
+/// which the lips read themselves).
 struct SetupPolishLips: View {
-  /// Mockup: a happy bounce when the screen arrives (the lips skip it under Reduce Motion). See
-  /// all is the same screen as the cards there, so it does not bounce again.
-  var bounces = true
-  @State private var burst = 0
-
   var body: some View {
-    RainbowLipsView(animationState: .shimmer, size: SetupMetrics.screenLips, burst: burst)
-      .accessibilityHidden(true)
-      .frame(width: SetupMetrics.screenLips, height: SetupMetrics.screenLips)
+    SetupLipsView(state: .polish)
       .padding(.bottom, DesignSpacing.xl)
-      .onAppear { if bounces { burst += 1 } }
   }
 }
 

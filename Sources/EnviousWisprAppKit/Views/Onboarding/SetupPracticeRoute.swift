@@ -127,7 +127,7 @@ struct SetupPracticeRoute: View {
       onFocusChange: { editorFocused = $0 },
       editorIdentifier: editorID,
       mayFocusEditor: { isCurrent && !sources.live.isDictationActive },
-      voiceLevel: { [live = sources.live] in Double(live.audioLevel) },
+      voiceSample: { [live = sources.live] in live.audioCapture.audioLevelSample },
       forwardAllowed: !model.state.readiness.accessibilityChecking
     )
     .background(EGOneHostWindowReader(host: window).allowsHitTesting(false))

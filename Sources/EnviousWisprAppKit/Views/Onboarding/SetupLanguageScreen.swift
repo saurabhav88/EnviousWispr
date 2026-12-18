@@ -14,8 +14,6 @@ struct SetupLanguageScreen: View {
   @State private var guessed = false
   @State private var started = false
   @State private var greeting: SetupLanguage.Greeting?
-  @State private var lips: LipsAnimationState = .idle
-  @State private var burst = 0
   @FocusState private var fieldFocused: Bool
 
   @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
@@ -27,8 +25,9 @@ struct SetupLanguageScreen: View {
   var body: some View {
     VStack(spacing: 0) {
       ZStack(alignment: .topLeading) {
-        RainbowLipsView(animationState: lips, size: SetupMetrics.screenLips, burst: burst)
-          .accessibilityHidden(true)
+        // #5456: the greeting plays once while its bubble shows, then back to Typing.
+        SetupLipsView(
+          state: greeting.map { .languageGreeting(beats: $0.beats) } ?? .languageTyping)
         if let greeting {
           SetupGreetingBubble(text: greeting.text, reduceMotion: reduceMotion)
             .offset(x: SetupMetrics.screenLips + DesignSpacing.xxs, y: SetupMetrics.bubbleTop)
@@ -96,7 +95,6 @@ struct SetupLanguageScreen: View {
       committed: model.state.choices.languageMode, macCode: SetupAdvice.macLanguageCode)
     text = initial.text
     guessed = initial.guessed
-    if !reduceMotion { burst += 1 }
     fieldFocused = true
     model.screenMounted(.language, epoch: epoch)
   }
@@ -118,17 +116,14 @@ struct SetupLanguageScreen: View {
   /// cancels the task (`.task(id:)`), so no stale greeting survives.
   private func playGreeting(for code: String?) async {
     greeting = nil
-    lips = .idle
     guard let code, let next = SetupLanguage.greeting(for: code) else { return }
     try? await Task.sleep(for: .seconds(SetupLanguage.greetingDelay))
     guard !Task.isCancelled else { return }
     // Mockup: the bubble pops in (obPop 0.35 s from 60% and clear).
     withAnimation(reduceMotion ? nil : SetupMotion.rise(0.35)) { greeting = next }
-    if !reduceMotion { lips = .speaking(beats: next.beats) }
     try? await Task.sleep(for: .seconds(next.seconds))
     guard !Task.isCancelled else { return }
     greeting = nil
-    lips = .idle
   }
 }
 

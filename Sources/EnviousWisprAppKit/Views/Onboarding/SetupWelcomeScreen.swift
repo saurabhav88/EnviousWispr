@@ -12,9 +12,8 @@ struct SetupWelcomeScreen: View {
 
   var body: some View {
     VStack(spacing: 0) {
-      RainbowLipsView(animationState: .welcome, size: SetupMetrics.heroLips)
+      SetupLipsView(state: .welcome, size: SetupMetrics.heroLips)
         .padding(.bottom, DesignSpacing.lg)
-        .accessibilityHidden(true)
       Text("Talk naturally.\nCapture perfectly.")
         .font(.firstRunDisplay)
         .fixedSize(horizontal: false, vertical: true)  // a long German title wraps, never truncates

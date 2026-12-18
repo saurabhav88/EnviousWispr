@@ -61,6 +61,37 @@ struct RainbowLipsMovesTests {
     }
   }
 
+  /// Drift guard: every page state maps to its README row (plan §3.4), typed by hand.
+  @MainActor
+  @Test("every page state shows its approved routine", .tags(.driftGuard))
+  func pageMapsAreExhaustive() {
+    let practice: [(SetupPracticeState, SetupLipsState)] = [
+      (.preparing, .practiceWorking), (.waiting, .practiceWaiting),
+      (.listening(handsFree: false), .practiceListening),
+      (.listening(handsFree: true), .practiceListening), (.transcribing, .practiceWorking),
+      (.polishing, .practiceWorking), (.worked, .practiceWorked), (.noSpeech, .practiceNoSpeech),
+      (.workedWithoutPolish, .practiceWorked), (.workedBasicCleanup, .practiceWorked),
+      (.missedBox(copiedToClipboard: true), .practiceTryAgain),
+      (.missedBox(copiedToClipboard: false), .practiceTryAgain),
+      (.pipelineFailed, .practiceTryAgain), (.microphoneNotResponding, .practiceNoSpeech),
+      (.microphoneOff, .practiceTryAgain), (.accessibilityOff, .practiceTryAgain),
+    ]
+    #expect(practice.count == 16)
+    for (state, lips) in practice { #expect(state.lips == lips, "\(state)") }
+
+    let speech: [(SpeechModelID, SetupLipsState)] = [
+      (.parakeet, .speechFast), (.cohereSmall, .speechFast), (.whisper, .speechAccurate),
+      (.cohereLarge, .speechAccurate),
+    ]
+    for (model, lips) in speech { #expect(SetupSpeechScreen.lipsState(model) == lips, "\(model)") }
+
+    let gate = SetupGateScreen.lipsState
+    #expect(gate(.downloads, nil) == .downloadsDownloading)
+    #expect(gate(.downloads, .download) == .downloadsProblem)
+    #expect(gate(.gettingReady, nil) == .gettingReady)
+    #expect(gate(.gettingReady, .engine) == .downloadsProblem)
+  }
+
   // MARK: - Loops
 
   @Test("every loop ends where it starts, so it has no seam")

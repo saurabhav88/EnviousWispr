@@ -95,14 +95,15 @@ enum SetupPracticeState: Equatable {
     }
   }
 
-  var lips: LipsAnimationState {
+  /// #5456: the lips routine for each practice state (every case named, no default).
+  var lips: SetupLipsState {
     switch self {
-    case .waiting: .welcome
-    case .listening: .equalizer
-    case .transcribing, .polishing: .shimmer
-    case .worked, .workedBasicCleanup: .triumph
-    case .workedWithoutPolish: .smile
-    default: .idle
+    case .waiting: .practiceWaiting
+    case .listening: .practiceListening
+    case .preparing, .transcribing, .polishing: .practiceWorking
+    case .worked, .workedBasicCleanup, .workedWithoutPolish: .practiceWorked
+    case .noSpeech, .microphoneNotResponding: .practiceNoSpeech
+    case .missedBox, .pipelineFailed, .microphoneOff, .accessibilityOff: .practiceTryAgain
     }
   }
 }
@@ -196,8 +197,8 @@ struct SetupPracticeScreen: View {
   var onFocusChange: (Bool) -> Void = { _ in }
   var editorIdentifier: String = "Your first dictation"
   var mayFocusEditor: @MainActor () -> Bool = { true }
-  /// #4590: the live microphone level; the lips follow it while listening.
-  var voiceLevel: (@MainActor () -> Double)? = nil
+  /// #5456: the live microphone reading; the lips follow it while listening, as the pill does.
+  var voiceSample: (@MainActor () -> AudioLevelSample)? = nil
   /// #4923: false while Accessibility's answer is on its way. The flow refuses the move to the
   /// film then, so Continue and Skip practice are off instead of reporting a result it drops.
   var forwardAllowed = true
@@ -208,12 +209,6 @@ struct SetupPracticeScreen: View {
 
   @FocusState private var editorFocused: Bool
 
-  /// The voice level reaches the lips only while listening.
-  private var lipsLevel: (@MainActor () -> Double)? {
-    if case .listening = state { return voiceLevel }
-    return nil
-  }
-  @State private var burst = 0
   @State private var glow = false
 
   /// The screen scrolls only when it does not fit (long German copy), and otherwise fills the
@@ -231,12 +226,7 @@ struct SetupPracticeScreen: View {
 
   private var practiceContent: some View {
     VStack(spacing: DesignSpacing.xl) {
-      RainbowLipsView(
-        animationState: state.lips, size: SetupMetrics.screenLips,
-        levelSource: lipsLevel,
-        burst: burst)
-        .accessibilityHidden(true)
-        .onAppear { if !reduceMotion { burst += 1 } }  // mockup: a happy bounce on arrival
+      SetupLipsView(state: state.lips, voiceSample: voiceSample)
       VStack(spacing: DesignSpacing.md) {
         Text(state.headline)
           .font(.firstRunDisplay)

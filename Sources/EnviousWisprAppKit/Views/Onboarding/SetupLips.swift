@@ -76,3 +76,42 @@ enum SetupLipsState: Hashable, Sendable {
     .filmDone,
   ]
 }
+
+// MARK: - SetupLipsView
+
+/// #5456: the Setup window's lips. The recording pill's own lips view
+/// (`RainbowLipsMotionView`) plays the state's routine on Core Animation, so
+/// the lips keep moving while the app is busy. Listening follows the live
+/// microphone exactly as the pill does. Under Reduce Motion: the still logo,
+/// and while listening the pill's glow.
+struct SetupLipsView: View {
+  let state: SetupLipsState
+  var size: CGFloat = SetupMetrics.screenLips
+  /// The live microphone reading, polled only while `state` is listening.
+  var voiceSample: (@MainActor () -> AudioLevelSample)? = nil
+
+  @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
+  @Environment(\.overlayReduceMotionOverride) private var reduceMotionOverride
+  private var reduceMotion: Bool { reduceMotionOverride ?? systemReduceMotion }
+
+  @State private var sample: AudioLevelSample = .none
+
+  private var motion: RainbowLipsMotionView.Motion {
+    if let routine = state.routine { return .routine(routine) }
+    return .voice(sample)
+  }
+
+  var body: some View {
+    RainbowLipsMotionView(size: size, motion: motion, reduceMotion: reduceMotion)
+      .frame(width: size, height: size)
+      .accessibilityHidden(true)
+      // The pill's poll loop (`RecordingOverlayView`): one reading every 50 ms.
+      .task(id: state == .practiceListening) {
+        guard state == .practiceListening, let voiceSample else { return }
+        while !Task.isCancelled {
+          sample = voiceSample()
+          await RecordingPollCadence.live.wait()
+        }
+      }
+  }
+}

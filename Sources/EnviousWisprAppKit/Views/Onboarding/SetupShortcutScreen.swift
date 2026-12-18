@@ -19,7 +19,6 @@ struct SetupShortcutScreen: View {
   @State private var rehearsal = SetupShortcutRehearsal()
   @State private var isCapturing = false
   @State private var refusal: ShortcutRefusal?
-  @State private var burst = 0
 
   private var headline: LocalizedStringKey {
     downloadsComplete ? "Ready to dictate!" : "Meet your dictation key"
@@ -72,12 +71,8 @@ struct SetupShortcutScreen: View {
 
   var body: some View {
     VStack(spacing: 0) {
-      RainbowLipsView(
-        animationState: rehearsal.isDown ? .equalizer : .ready, size: SetupMetrics.heroLips,
-        burst: burst
-      )
-      .accessibilityHidden(true)
-      .padding(.bottom, DesignSpacing.lg)
+      SetupLipsView(state: rehearsal.isDown ? .keyHeld : .keyWaiting, size: SetupMetrics.heroLips)
+        .padding(.bottom, DesignSpacing.lg)
       Text(headline)
         .font(.firstRunDisplay)
         .multilineTextAlignment(.center)
@@ -113,16 +108,7 @@ struct SetupShortcutScreen: View {
     .onChange(of: binding) {
       rehearsal = SetupShortcutRehearsal()
       refusal = nil
-      bounce()  // mockup: the lips bounce when a new key is set
     }
-    // Mockup: a happy bounce on arrival and on each first successful hold or double-press.
-    .onAppear { bounce() }
-    .onChange(of: rehearsal.triedHold) { _, tried in if tried { bounce() } }
-    .onChange(of: rehearsal.triedDoublePress) { _, tried in if tried { bounce() } }
-  }
-
-  private func bounce() {
-    if !reduceMotion { burst += 1 }
   }
 
   private var shortcutCard: some View {
