@@ -837,7 +837,9 @@ struct SparkleUpdateControllerTests {
         updateDialogPresenter: RecordingUpdateDialogPresenter(),
         bundleVersionProvider: { "100" },
         updaterFactory: SparkleUpdaterFactory { _, _ in nil },
-        coordinatorNotifier: NoOpUpdateNotifier()
+        coordinatorNotifier: NoOpUpdateNotifier(),
+        displayAsleepProvider: { false },
+        screenLockedProvider: { false }
       )
       controller.startUpdater()
       defer {
@@ -891,7 +893,55 @@ struct SparkleUpdateControllerTests {
       #expect(reasons == ["critical", "two_versions_behind", "resumed"])
     }
 
+    @Test("silent idle and parked confirmation flows do not duplicate update.install_started")
+    func silentAndParkedInstallDoNotDuplicateInstallStartedTelemetry() async {
+      let box = EventBox()
+      let originalHook = TelemetryService.shared.testEventHook
+      TelemetryService.shared.testEventHook = { @Sendable event in
+        Task { @MainActor in box.events.append(event) }
+      }
+      defer { TelemetryService.shared.testEventHook = originalHook }
+
+      let defaults = TestDefaults.suite("sparkle-telemetry-\(UUID().uuidString)")!
+      let coordinator = UpdateCoordinator(
+        updaterController: nil,
+        defaults: defaults,
+        notifier: NoOpUpdateNotifier(),
+        systemIdleProbe: AlwaysIdleProbe(),
+        performOnMainRunLoop: { block in block() },
+        workspaceNotificationCenter: NotificationCenter(),
+        distributedNotificationCenter: NotificationCenter(),
+        currentBundleVersion: "100",
+        isDisplayAsleepProvider: { false },
+        isScreenLockedProvider: { false }
+      )
+      coordinator.hasOpenUserWindowProvider = { false }
+      coordinator.setAutomaticallyInstallsUpdates(true)
+
+      var handlerCalls = 0
+      coordinator.parkSilentInstall(
+        versionString: "101",
+        displayVersion: "2.1.0",
+        isCriticalUpdate: false
+      ) {
+        handlerCalls += 1
+      }
+      for _ in 0..<10 {
+        if handlerCalls == 1 { break }
+        await Task.yield()
+      }
+
+      #expect(handlerCalls == 1)
+      #expect(box.events.contains { $0.name == "update.install_started" } == false)
+    }
+
   #endif  // DEBUG
+
+  @MainActor
+  private final class AlwaysIdleProbe: SystemIdleProbing {
+    func secondsSinceLastUserInput() -> TimeInterval? { 400 }
+    func hasActiveDisplaySleepAssertion() -> Bool? { false }
+  }
 
   // MARK: - #5480: Lever 1 & Lever 2 SparkleUpdateController integration
 
@@ -925,7 +975,7 @@ struct SparkleUpdateControllerTests {
     #expect(coordinator.hasParkedSilentInstall == true)
     #expect(coordinator.lastInstallSource == nil)
 
-    // Critical + auto-downloads ON -> returns false and never replaces parked handler
+    // Critical + auto-downloads ON -> returns false immediately with zero install_on_quit telemetry
     let criticalParked = controller.processWillInstallUpdateOnQuit(
       versionString: "102",
       displayVersion: "2.2.0",
@@ -933,8 +983,9 @@ struct SparkleUpdateControllerTests {
       automaticallyDownloadsUpdates: true
     ) {}
     #expect(criticalParked == false)
+    #expect(coordinator.lastInstallSource == nil)
 
-    // Non-critical + auto-downloads OFF mid-download -> returns false and notes .available
+    // Non-critical + auto-downloads OFF mid-download -> returns false, notes .available, emits install_on_quit
     let optOutParked = controller.processWillInstallUpdateOnQuit(
       versionString: "103",
       displayVersion: "2.3.0",
@@ -942,6 +993,7 @@ struct SparkleUpdateControllerTests {
       automaticallyDownloadsUpdates: false
     ) {}
     #expect(optOutParked == false)
+    #expect(coordinator.lastInstallSource == "install_on_quit")
     if case .available(let update) = coordinator.service.state {
       #expect(update.versionString == "103")
     } else {
@@ -1045,12 +1097,15 @@ struct SparkleUpdateControllerTests {
     #expect(parked == true)
 
     controller.openUpdateCheckFromMenu(nil)
-    for _ in 0..<20 {
+    for _ in 0..<50 {
       if handlerCalled { break }
-      await Task.yield()
+      try? await Task.sleep(for: .milliseconds(10))
     }
 
     #expect(confirmPresenter.versions == ["2.1.0"])
     #expect(handlerCalled == true)
+    #expect(controller.updateCoordinator?.silentInstallTriggered == true)
+    controller.updateCoordinator?.handleUpdateCycleDidFinish()
+    #expect(controller.updateCoordinator?.hasParkedSilentInstall == false)
   }
 }

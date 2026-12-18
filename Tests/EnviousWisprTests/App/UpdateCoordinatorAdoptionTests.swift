@@ -94,13 +94,14 @@ struct UpdateCoordinatorAdoptionTests {
   @MainActor
   final class FakeSleeper {
     private(set) var recordedDurations: [Duration] = []
-    private var waiters: [(id: UUID, continuation: CheckedContinuation<Void, any Error>)] = []
+    private var waiters:
+      [(id: UUID, duration: Duration, continuation: CheckedContinuation<Void, any Error>)] = []
 
     func sleep(_ duration: Duration) async throws {
       recordedDurations.append(duration)
       let id = UUID()
       try await withTaskCancellationHandler {
-        try await self.registerSleepWaiter(id: id)
+        try await self.registerSleepWaiter(id: id, duration: duration)
       } onCancel: {
         Task { @MainActor [weak self] in
           self?.cancelWaiter(id: id)
@@ -108,12 +109,12 @@ struct UpdateCoordinatorAdoptionTests {
       }
     }
 
-    private func registerSleepWaiter(id: UUID) async throws {
+    private func registerSleepWaiter(id: UUID, duration: Duration) async throws {
       try await withCheckedThrowingContinuation { (cont: CheckedContinuation<Void, any Error>) in
         if Task.isCancelled {
           cont.resume(throwing: CancellationError())
         } else {
-          waiters.append((id: id, continuation: cont))
+          waiters.append((id: id, duration: duration, continuation: cont))
         }
       }
     }
@@ -131,6 +132,13 @@ struct UpdateCoordinatorAdoptionTests {
       }
     }
 
+    func waitForDuration(_ target: Duration) async {
+      for _ in 0..<100 {
+        if waiters.contains(where: { $0.duration == target }) { return }
+        await Task.yield()
+      }
+    }
+
     func resumeFirst() async {
       for _ in 0..<50 {
         if !waiters.isEmpty { break }
@@ -138,6 +146,17 @@ struct UpdateCoordinatorAdoptionTests {
       }
       guard !waiters.isEmpty else { return }
       let waiter = waiters.removeFirst()
+      waiter.continuation.resume()
+      await Task.yield()
+    }
+
+    func resumeWaiter(matching target: Duration) async {
+      for _ in 0..<50 {
+        if waiters.contains(where: { $0.duration == target }) { break }
+        await Task.yield()
+      }
+      guard let idx = waiters.firstIndex(where: { $0.duration == target }) else { return }
+      let waiter = waiters.remove(at: idx)
       waiter.continuation.resume()
       await Task.yield()
     }
@@ -179,7 +198,9 @@ struct UpdateCoordinatorAdoptionTests {
     hasOpenUserWindow: (@MainActor () -> Bool)? = { false },
     attendedCheck: (@MainActor () -> Void)? = nil,
     isDisplayAsleepProvider: (@MainActor () -> Bool)? = nil,
-    isScreenLockedProvider: (@MainActor () -> Bool)? = nil
+    isScreenLockedProvider: (@MainActor () -> Bool)? = nil,
+    displayAsleepSnapshotReader: (@MainActor () -> Bool?)? = nil,
+    screenLockedSnapshotReader: (@MainActor () -> Bool?)? = nil
   ) -> UpdateCoordinator {
     let coordinator = UpdateCoordinator(
       updaterController: nil,
@@ -197,7 +218,9 @@ struct UpdateCoordinatorAdoptionTests {
       launchDate: launchDate ?? clock.now,
       currentBundleVersion: currentBundleVersion,
       isDisplayAsleepProvider: isDisplayAsleepProvider,
-      isScreenLockedProvider: isScreenLockedProvider
+      isScreenLockedProvider: isScreenLockedProvider,
+      displayAsleepSnapshotReader: displayAsleepSnapshotReader,
+      screenLockedSnapshotReader: screenLockedSnapshotReader
     )
     coordinator.hasOpenUserWindowProvider = hasOpenUserWindow
     return coordinator
@@ -265,6 +288,27 @@ struct UpdateCoordinatorAdoptionTests {
     coordinator.setAutomaticallyInstallsUpdates(true)
     await drainMainTasks()
     #expect(handlerCalls == 1)
+  }
+
+  @Test("re-enabling automaticallyInstallsUpdates OFF -> ON while parked clears .available UI state")
+  func reenablingAutoInstallClearsAvailableUiState() async {
+    let probe = FakePreferenceProbe(autoChecks: true, autoDownloads: true)
+    let sleeper = FakeSleeper()
+    let idleProbe = FakeIdleProbe(idleSeconds: 10, activeDisplayAssertion: false)
+    let coordinator = makeCoordinator(probe: probe, idleProbe: idleProbe, sleeper: sleeper)
+
+    coordinator.parkSilentInstall(
+      versionString: "101",
+      displayVersion: "2.1.0",
+      isCriticalUpdate: false
+    ) {}
+    await sleeper.waitForSleepCount(1)
+
+    coordinator.setAutomaticallyInstallsUpdates(false)
+    #expect(coordinator.service.state != .none)
+
+    coordinator.setAutomaticallyInstallsUpdates(true)
+    #expect(coordinator.service.state == .none)
   }
 
   @Test("re-enabling automaticallyInstallsUpdates without parked handler triggers background check when .available")
@@ -611,7 +655,7 @@ struct UpdateCoordinatorAdoptionTests {
     #expect(attendedChecks == 0)
     #expect(coordinator.hasParkedSilentInstall == true)
 
-    // Install and Relaunch invokes handler with menu source
+    // Install and Relaunch invokes handler with menu source and holds parked record until cycle end
     presenter.nextResult = true
     let confirmTask = coordinator.requestUserUpdateAction(source: "menu", mode: .checkForUpdates)
     await confirmTask?.value
@@ -620,7 +664,45 @@ struct UpdateCoordinatorAdoptionTests {
     #expect(attendedChecks == 0)
     #expect(coordinator.lastInstallSource == "menu")
     #expect(defaults.string(forKey: "com.enviouswispr.updateBanner.lastAttemptSource") == "menu")
+    #expect(coordinator.silentInstallTriggered == true)
+    #expect(coordinator.hasParkedSilentInstall == true)
+
+    coordinator.handleUpdateCycleDidFinish()
     #expect(coordinator.hasParkedSilentInstall == false)
+    #expect(coordinator.silentInstallTriggered == false)
+  }
+
+  @Test("confirmed parked install waits on waitUntilRelaunchIsSafe while work is in flight")
+  func confirmedParkedInstallWaitsForWorkInFlight() async {
+    let presenter = FakeConfirmationPresenter()
+    presenter.nextResult = true
+    let sleeper = FakeSleeper()
+    let coordinator = makeCoordinator(
+      idleProbe: FakeIdleProbe(idleSeconds: 0, activeDisplayAssertion: false),
+      confirmationPresenter: presenter,
+      sleeper: sleeper
+    )
+    var workInFlight = true
+    coordinator.workInFlightProvider = { workInFlight }
+
+    var parkedInstallCalls = 0
+    coordinator.parkSilentInstall(
+      versionString: "101",
+      displayVersion: "2.1.0",
+      isCriticalUpdate: false
+    ) {
+      parkedInstallCalls += 1
+    }
+
+    let confirmTask = coordinator.requestUserUpdateAction(source: "menu", mode: .checkForUpdates)
+    await sleeper.waitForDuration(.milliseconds(500))
+    #expect(parkedInstallCalls == 0)
+
+    workInFlight = false
+    await sleeper.resumeWaiter(matching: .milliseconds(500))
+    await confirmTask?.value
+    #expect(parkedInstallCalls == 1)
+    #expect(coordinator.lastInstallSource == "menu")
   }
 
   @Test("requestUserUpdateAction routes banner/menu/notification through parked handler when parked")
@@ -852,6 +934,108 @@ struct UpdateCoordinatorAdoptionTests {
 
     coordinator.handleUserSkippedVersion("102")
     #expect(coordinator.service.state == .none)
+  }
+
+  @Test("hardware display and lock snapshots seed at init and refresh on wake and presentation gate")
+  func hardwareDisplayAndLockSnapshotRefreshLifecycle() {
+    var displaySnapshot: Bool? = true
+    var lockSnapshot: Bool? = true
+    let workspaceCenter = NotificationCenter()
+    let distributedCenter = NotificationCenter()
+    let clock = MutableClock()
+    let coordinator = makeCoordinator(
+      idleProbe: FakeIdleProbe(idleSeconds: 350, activeDisplayAssertion: false),
+      clock: clock,
+      workspaceCenter: workspaceCenter,
+      distributedCenter: distributedCenter,
+      launchDate: clock.now,
+      currentBundleVersion: "100",
+      displayAsleepSnapshotReader: { displaySnapshot },
+      screenLockedSnapshotReader: { lockSnapshot }
+    )
+
+    #expect(coordinator.isDisplayAsleep == true)
+    #expect(coordinator.isScreenLocked == true)
+
+    // System sleep followed by didWake with awake/unlocked snapshots refreshes state; nil preserves last known
+    workspaceCenter.post(name: NSWorkspace.willSleepNotification, object: nil)
+    displaySnapshot = false
+    lockSnapshot = false
+    workspaceCenter.post(name: NSWorkspace.didWakeNotification, object: nil)
+    #expect(coordinator.isDisplayAsleep == false)
+    #expect(coordinator.isScreenLocked == false)
+
+    // Next-turn presentation check refreshes snapshots right before approving focus
+    lockSnapshot = true
+    #expect(
+      coordinator.confirmApprovedPromptPresentationIfSafe(
+        version: "102",
+        sessionInProgress: true
+      ) == false
+    )
+    #expect(coordinator.isScreenLocked == true)
+
+    // Unknown snapshot (nil) retains previously known state
+    lockSnapshot = nil
+    displaySnapshot = nil
+    workspaceCenter.post(name: NSWorkspace.didWakeNotification, object: nil)
+    #expect(coordinator.isScreenLocked == true)
+  }
+
+  @Test("deferred 2+-behind offline check applies 900s retry backoff instead of stranding or spinning")
+  func deferredPromptOfflineFailureAppliesRetryBackoff() async {
+    let clock = MutableClock()
+    let probe = FakePreferenceProbe(autoChecks: true, autoDownloads: false)
+    let idleProbe = FakeIdleProbe(idleSeconds: 10, activeDisplayAssertion: false)
+    let sleeper = FakeSleeper()
+    let launchAt = clock.now
+    clock.now = launchAt.addingTimeInterval(25)
+
+    let coordinator = makeCoordinator(
+      probe: probe,
+      idleProbe: idleProbe,
+      clock: clock,
+      sleeper: sleeper,
+      launchDate: launchAt,
+      currentBundleVersion: "100"
+    )
+
+    #expect(
+      coordinator.evaluateScheduledPrompt(
+        version: "102",
+        isCritical: false,
+        appcastVersions: ["100", "101", "102"]
+      ) == .deferUntilIdle
+    )
+    await sleeper.waitForSleepCount(1)
+
+    // Become idle >= 300s -> triggers first check
+    idleProbe.idleSeconds = 350
+    await sleeper.resumeFirst()
+    await drainMainTasks()
+    #expect(probe.backgroundCheckCount == 1)
+
+    // Simulate offline failure (`reachedFeed: false`): keeps pendingDeferredPromptVersion and sleeps backoff
+    coordinator.handleUpdateCycleDidFinish(suppressedGentleDeferral: false, reachedFeed: false)
+    #expect(coordinator.pendingDeferredPromptVersion == "102")
+    await sleeper.waitForSleepCount(2)
+    #expect(sleeper.recordedDurations[1] == .seconds(60))
+
+    // Before 900s elapses, waking sleeper still waits instead of spinning
+    clock.now = clock.now.addingTimeInterval(300)
+    await sleeper.resumeFirst()
+    await sleeper.waitForSleepCount(3)
+    #expect(probe.backgroundCheckCount == 1)
+
+    // After full 900s backoff, retry fires cleanly
+    clock.now = clock.now.addingTimeInterval(600)
+    await sleeper.resumeFirst()
+    await drainMainTasks()
+    #expect(probe.backgroundCheckCount == 2)
+
+    // Reaching feed without further deferral clears pendingDeferredPromptVersion
+    coordinator.handleUpdateCycleDidFinish(suppressedGentleDeferral: false, reachedFeed: true)
+    #expect(coordinator.pendingDeferredPromptVersion == nil)
   }
 
   @Test("gentle deferral cycle finish preserves deferred idle watch while real cycle end cleans parked state")

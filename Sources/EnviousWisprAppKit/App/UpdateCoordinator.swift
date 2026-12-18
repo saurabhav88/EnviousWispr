@@ -128,7 +128,7 @@ final class UpdateCoordinator {
     let versionString: String
     let displayVersion: String
     let isCriticalUpdate: Bool
-    let handler: @MainActor () -> Void
+    let handler: @MainActor @Sendable () -> Void
     let parkedAt: Date
 
     var asAvailableUpdate: UpdateAvailabilityService.AvailableUpdate {
@@ -193,6 +193,8 @@ final class UpdateCoordinator {
   @ObservationIgnored private let currentBundleVersion: String
   @ObservationIgnored private let isDisplayAsleepProvider: (@MainActor () -> Bool)?
   @ObservationIgnored private let isScreenLockedProvider: (@MainActor () -> Bool)?
+  @ObservationIgnored private let displayAsleepSnapshotReader: (@MainActor () -> Bool?)?
+  @ObservationIgnored private let screenLockedSnapshotReader: (@MainActor () -> Bool?)?
 
   /// #1019: refresh hook for the menu-bar surface. The menu-bar home sets this
   /// so the status-item icon flips to / from the "update waiting" cue the
@@ -246,6 +248,7 @@ final class UpdateCoordinator {
 
   @ObservationIgnored private var approvedScheduledPromptVersion: String?
   @ObservationIgnored private var silentRetryBackoffUntil: Date?
+  @ObservationIgnored private var deferredPromptRetryBackoffUntil: Date?
   @ObservationIgnored private var didConsumeSilentRelaunchSuppression: Bool = false
   @ObservationIgnored private var hasReceivedInitialPreferenceKVO: Bool = false
   @ObservationIgnored private var updaterPreferenceObservation: NSKeyValueObservation?
@@ -271,7 +274,9 @@ final class UpdateCoordinator {
     launchDate: Date? = nil,
     currentBundleVersion: String? = nil,
     isDisplayAsleepProvider: (@MainActor () -> Bool)? = nil,
-    isScreenLockedProvider: (@MainActor () -> Bool)? = nil
+    isScreenLockedProvider: (@MainActor () -> Bool)? = nil,
+    displayAsleepSnapshotReader: (@MainActor () -> Bool?)? = nil,
+    screenLockedSnapshotReader: (@MainActor () -> Bool?)? = nil
   ) {
     let resolvedNow = nowProvider ?? { Date() }
     let resolvedBundleVersion = currentBundleVersion ?? AppConstants.appVersion
@@ -279,6 +284,14 @@ final class UpdateCoordinator {
       attendedCheck ?? { [weak updaterController] in
         updaterController?.checkForUpdates(nil)
       }
+    let resolvedDisplaySnapshotReader: (@MainActor () -> Bool?)? =
+      displayAsleepSnapshotReader
+      ?? ((isDisplayAsleepProvider == nil && workspaceNotificationCenter == nil)
+        ? Self.readAllDisplaysAsleep : nil)
+    let resolvedScreenLockedSnapshotReader: (@MainActor () -> Bool?)? =
+      screenLockedSnapshotReader
+      ?? ((isScreenLockedProvider == nil && distributedNotificationCenter == nil)
+        ? Self.readCurrentScreenLocked : nil)
 
     self.updaterController = updaterController
     self.defaults = defaults
@@ -307,6 +320,12 @@ final class UpdateCoordinator {
     self.currentBundleVersion = resolvedBundleVersion
     self.isDisplayAsleepProvider = isDisplayAsleepProvider
     self.isScreenLockedProvider = isScreenLockedProvider
+    self.displayAsleepSnapshotReader = resolvedDisplaySnapshotReader
+    self.screenLockedSnapshotReader = resolvedScreenLockedSnapshotReader
+    self.isDisplayAsleep =
+      isDisplayAsleepProvider?() ?? resolvedDisplaySnapshotReader?() ?? false
+    self.isScreenLocked =
+      isScreenLockedProvider?() ?? resolvedScreenLockedSnapshotReader?() ?? false
     self.automaticallyInstallsUpdates =
       preferenceProbe?.automaticallyDownloadsUpdates
       ?? updaterController?.updater.automaticallyDownloadsUpdates
@@ -463,7 +482,39 @@ final class UpdateCoordinator {
 
   private func handleSystemDidWake() {
     isSystemAsleep = false
+    refreshHardwareDisplayAndLockState()
     armIdleWatchIfNeeded()
+  }
+
+  /// Queries online displays; returns `nil` if display list is unavailable.
+  static func readAllDisplaysAsleep() -> Bool? {
+    var count: UInt32 = 0
+    guard CGGetOnlineDisplayList(0, nil, &count) == .success, count > 0 else {
+      return nil
+    }
+    var displays = [CGDirectDisplayID](repeating: 0, count: Int(count))
+    guard CGGetOnlineDisplayList(count, &displays, &count) == .success, count > 0 else {
+      return nil
+    }
+    return displays.prefix(Int(count)).allSatisfy { CGDisplayIsAsleep($0) != 0 }
+  }
+
+  /// Reads lock state from the Core Graphics session dictionary; returns `nil`
+  /// when unavailable so callers retain the last known state.
+  static func readCurrentScreenLocked() -> Bool? {
+    guard let session = CGSessionCopyCurrentDictionary() as? [String: Any] else {
+      return nil
+    }
+    return (session["CGSSessionScreenIsLocked"] as? Bool) ?? false
+  }
+
+  private func refreshHardwareDisplayAndLockState() {
+    if let displayAsleep = displayAsleepSnapshotReader?() {
+      isDisplayAsleep = displayAsleep
+    }
+    if let screenLocked = screenLockedSnapshotReader?() {
+      isScreenLocked = screenLocked
+    }
   }
 
   /// Toggles automatic background download/idle install preference.
@@ -494,8 +545,12 @@ final class UpdateCoordinator {
     }
 
     pendingDeferredPromptVersion = nil
+    deferredPromptRetryBackoffUntil = nil
     if pendingSilentInstall != nil {
       silentRetryBackoffUntil = nil
+      if case .none = service.state {} else {
+        service.noteResolved(installedVersion: nil)
+      }
       armIdleWatchIfNeeded()
     } else if case .available = service.state,
       let probe = resolvedPreferenceProbe,
@@ -669,7 +724,7 @@ final class UpdateCoordinator {
   ) -> Task<Void, Never>? {
     switch mode {
     case .checkForUpdates:
-      if let pending = pendingSilentInstall {
+      if let pending = pendingSilentInstall, !silentInstallTriggered {
         if let existingTask = activeConfirmationTask {
           return existingTask
         }
@@ -681,8 +736,11 @@ final class UpdateCoordinator {
           defer { self.activeConfirmationTask = nil }
           let confirmed = await presenter.confirmInstall(displayVersion: pending.displayVersion)
           guard confirmed else { return }
-          guard !self.installRefusedNow else { return }
-          guard let currentPending = self.pendingSilentInstall else { return }
+          await self.waitUntilRelaunchIsSafe()
+          guard !Task.isCancelled else { return }
+          guard let currentPending = self.pendingSilentInstall, !self.silentInstallTriggered else {
+            return
+          }
           self.installParkedSilentUpdate(currentPending, source: source)
         }
         activeConfirmationTask = task
@@ -698,7 +756,7 @@ final class UpdateCoordinator {
 
     case .installAvailable:
       guard !installRefusedNow else { return nil }
-      if let pending = pendingSilentInstall {
+      if let pending = pendingSilentInstall, !silentInstallTriggered {
         installParkedSilentUpdate(pending, source: source)
         return nil
       }
@@ -753,8 +811,8 @@ final class UpdateCoordinator {
   /// `shouldPostponeRelaunchForUpdate` right before it relaunches; the controller holds the
   /// relaunch until this returns. Returns at once when nothing refuses.
   func waitUntilRelaunchIsSafe(pollInterval: Duration = .milliseconds(500)) async {
-    while installRefusedNow {
-      try? await Task.sleep(for: pollInterval)
+    while installRefusedNow, !Task.isCancelled {
+      try? await sleepHandler(pollInterval)
     }
   }
 
@@ -775,20 +833,16 @@ final class UpdateCoordinator {
 
   private func installParkedSilentUpdate(_ pending: PendingSilentInstall, source: String) {
     lastInstallSource = source
+    silentInstallTriggered = true
     recordInstallAttempt(version: pending.versionString, source: source)
-    TelemetryService.shared.updateInstallStarted(
-      version: pending.versionString,
-      isCritical: pending.isCriticalUpdate,
-      source: source
-    )
-    TelemetryService.shared.flushTelemetry(reason: .updateInstall)
     idleWatchTask?.cancel()
     idleWatchTask = nil
     refusalRecoveryTask?.cancel()
     refusalRecoveryTask = nil
-    silentInstallTriggered = false
-    pendingSilentInstall = nil
-    pending.handler()
+    let handler = pending.handler
+    performOnMainRunLoop {
+      handler()
+    }
   }
 
   // MARK: - Silent idle apply, quit attribution & relaunch suppression (#5480)
@@ -799,7 +853,7 @@ final class UpdateCoordinator {
     versionString: String,
     displayVersion: String,
     isCriticalUpdate: Bool,
-    immediateInstallHandler: @escaping @MainActor () -> Void
+    immediateInstallHandler: @escaping @MainActor @Sendable () -> Void
   ) {
     let wasSameVersion = pendingSilentInstall?.versionString == versionString
     refusalRecoveryTask?.cancel()
@@ -900,10 +954,22 @@ final class UpdateCoordinator {
       )
     }
 
+    if !wantsSilentInstall,
+      wantsDeferredPrompt,
+      let backoffUntil = deferredPromptRetryBackoffUntil,
+      backoffUntil > nowDate
+    {
+      let remainingBackoff = backoffUntil.timeIntervalSince(nowDate)
+      return min(
+        Self.adaptiveCheckIntervalMax,
+        max(Self.adaptiveCheckIntervalMin, remainingBackoff)
+      )
+    }
+
     if wantsSilentInstall && canFireSilentIdleInstallRightNow(nowDate: nowDate) {
       return 0
     }
-    if wantsDeferredPrompt && canTriggerDeferredPromptRightNow() {
+    if wantsDeferredPrompt && canTriggerDeferredPromptRightNow(nowDate: nowDate) {
       return 0
     }
     return Self.adaptiveCheckIntervalMin
@@ -922,11 +988,15 @@ final class UpdateCoordinator {
     return systemIdleProbe.isSystemIdleForUpdate(minimumIdleSeconds: Self.idleThresholdSeconds)
   }
 
-  private func canTriggerDeferredPromptRightNow() -> Bool {
+  private func canTriggerDeferredPromptRightNow(nowDate: Date) -> Bool {
     guard !isSystemAsleep else { return false }
+    refreshHardwareDisplayAndLockState()
     guard !effectiveDisplayAsleep, !effectiveScreenLocked else { return false }
     guard !isBusyForPrompt else { return false }
     guard pendingDeferredPromptVersion != nil else { return false }
+    if let backoffUntil = deferredPromptRetryBackoffUntil, backoffUntil > nowDate {
+      return false
+    }
     guard let probe = resolvedPreferenceProbe, !probe.sessionInProgress else { return false }
     return systemIdleProbe.isSystemIdleForUpdate(minimumIdleSeconds: Self.idleThresholdSeconds)
   }
@@ -936,13 +1006,14 @@ final class UpdateCoordinator {
     wantsSilentInstall: Bool,
     wantsDeferredPrompt: Bool
   ) -> Bool {
-    if wantsSilentInstall && canFireSilentIdleInstallRightNow(nowDate: now()) {
+    let currentNow = now()
+    if wantsSilentInstall && canFireSilentIdleInstallRightNow(nowDate: currentNow) {
       performOnMainRunLoop { [weak self] in
         self?.executeSilentIdleInstallIfStillValid()
       }
       return true
     }
-    if wantsDeferredPrompt && canTriggerDeferredPromptRightNow() {
+    if wantsDeferredPrompt && canTriggerDeferredPromptRightNow(nowDate: currentNow) {
       performOnMainRunLoop { [weak self] in
         self?.executeDeferredPromptCheckIfStillValid()
       }
@@ -964,21 +1035,17 @@ final class UpdateCoordinator {
     silentInstallTriggered = true
     defaults.set(currentNow.timeIntervalSince1970, forKey: Self.kSilentRelaunchPendingTimestamp)
     recordInstallAttempt(version: pending.versionString, source: "silent_idle")
-    TelemetryService.shared.updateInstallStarted(
-      version: pending.versionString,
-      isCritical: pending.isCriticalUpdate,
-      source: "silent_idle"
-    )
-    TelemetryService.shared.flushTelemetry(reason: .updateInstall)
     scheduleSilentInstallRefusalRecovery()
     pending.handler()
   }
 
   private func executeDeferredPromptCheckIfStillValid() {
-    guard canTriggerDeferredPromptRightNow(), let probe = resolvedPreferenceProbe else {
+    let currentNow = now()
+    guard canTriggerDeferredPromptRightNow(nowDate: currentNow), let probe = resolvedPreferenceProbe else {
       armIdleWatchIfNeeded()
       return
     }
+    deferredPromptRetryBackoffUntil = currentNow.addingTimeInterval(Self.silentRetryBackoffSeconds)
     probe.checkForUpdatesInBackground()
   }
 
@@ -1073,6 +1140,8 @@ final class UpdateCoordinator {
       return .gentleOnly
     }
 
+    refreshHardwareDisplayAndLockState()
+
     let canShowAtLaunch: Bool = {
       let elapsedSinceLaunch = now().timeIntervalSince(launchDate)
       let withinLaunchWindow =
@@ -1092,6 +1161,7 @@ final class UpdateCoordinator {
       return .showNow
     }
 
+    deferredPromptRetryBackoffUntil = nil
     pendingDeferredPromptVersion = version
     armIdleWatchIfNeeded()
     return .deferUntilIdle
@@ -1120,18 +1190,21 @@ final class UpdateCoordinator {
     sessionInProgress: Bool
   ) -> Bool {
     guard sessionInProgress else { return false }
+    refreshHardwareDisplayAndLockState()
     guard !isSystemAsleep, !effectiveDisplayAsleep, !effectiveScreenLocked else { return false }
     guard !isBusyForPrompt else { return false }
     defaults.set(version, forKey: Self.kLastPromptedVersion)
     if pendingDeferredPromptVersion == version {
       pendingDeferredPromptVersion = nil
     }
+    deferredPromptRetryBackoffUntil = nil
     return true
   }
 
   func handleUserSkippedVersion(_ versionString: String) {
     if pendingDeferredPromptVersion == versionString {
       pendingDeferredPromptVersion = nil
+      deferredPromptRetryBackoffUntil = nil
     }
     if pendingSilentInstall?.versionString == versionString {
       pendingSilentInstall = nil
@@ -1144,15 +1217,34 @@ final class UpdateCoordinator {
     }
   }
 
-  func handleUpdateCycleDidFinish(suppressedGentleDeferral: Bool = false) {
+  func handleUpdateCycleDidFinish(
+    suppressedGentleDeferral: Bool = false,
+    reachedFeed: Bool = true
+  ) {
     approvedScheduledPromptVersion = nil
-    guard !suppressedGentleDeferral else { return }
+    if suppressedGentleDeferral {
+      deferredPromptRetryBackoffUntil = nil
+      return
+    }
     if pendingSilentInstall != nil {
       pendingSilentInstall = nil
       silentInstallTriggered = false
       refusalRecoveryTask?.cancel()
       refusalRecoveryTask = nil
       defaults.removeObject(forKey: Self.kSilentRelaunchPendingTimestamp)
+    }
+    if pendingDeferredPromptVersion != nil {
+      if reachedFeed {
+        pendingDeferredPromptVersion = nil
+        deferredPromptRetryBackoffUntil = nil
+      } else {
+        let currentNow = now()
+        if deferredPromptRetryBackoffUntil == nil || (deferredPromptRetryBackoffUntil ?? currentNow) <= currentNow {
+          deferredPromptRetryBackoffUntil = currentNow.addingTimeInterval(Self.silentRetryBackoffSeconds)
+        }
+        armIdleWatchIfNeeded()
+        return
+      }
     }
     if pendingDeferredPromptVersion == nil {
       idleWatchTask?.cancel()

@@ -33,6 +33,8 @@ final class SparkleUpdateController: NSObject {
   private let bundleVersionProvider: () -> String
   private let updaterFactory: SparkleUpdaterFactory
   private let coordinatorNotifier: (any UpdateNotifying)?
+  private let displayAsleepProvider: (@MainActor () -> Bool)?
+  private let screenLockedProvider: (@MainActor () -> Bool)?
 
   /// Production factory. Constructed once; the closure builds a real
   /// `SPUStandardUpdaterController` with both delegates wired to the
@@ -66,13 +68,17 @@ final class SparkleUpdateController: NSObject {
     updateDialogPresenter: any UpdateDialogPresenting,
     bundleVersionProvider: @escaping () -> String = { AppConstants.appVersion },
     updaterFactory: SparkleUpdaterFactory = SparkleUpdateController.defaultUpdaterFactory,
-    coordinatorNotifier: (any UpdateNotifying)? = nil
+    coordinatorNotifier: (any UpdateNotifying)? = nil,
+    displayAsleepProvider: (@MainActor () -> Bool)? = nil,
+    screenLockedProvider: (@MainActor () -> Bool)? = nil
   ) {
     self.holder = holder
     self.updateDialogPresenter = updateDialogPresenter
     self.bundleVersionProvider = bundleVersionProvider
     self.updaterFactory = updaterFactory
     self.coordinatorNotifier = coordinatorNotifier
+    self.displayAsleepProvider = displayAsleepProvider
+    self.screenLockedProvider = screenLockedProvider
     super.init()
   }
 
@@ -115,7 +121,9 @@ final class SparkleUpdateController: NSObject {
       parkedConfirmationPresenter: LiveParkedUpdateConfirmationPresenter(
         updateDialogPresenter: updateDialogPresenter
       ),
-      currentBundleVersion: bundleVersionProvider()
+      currentBundleVersion: bundleVersionProvider(),
+      isDisplayAsleepProvider: displayAsleepProvider,
+      isScreenLockedProvider: screenLockedProvider
     )
     updateCoordinator = coordinator
     holder.coordinator = coordinator
@@ -427,9 +435,13 @@ extension SparkleUpdateController: SPUUpdaterDelegate {
     displayVersion: String,
     isCriticalUpdate: Bool,
     automaticallyDownloadsUpdates: Bool,
-    immediateInstallHandler: @escaping @MainActor () -> Void
+    immediateInstallHandler: @escaping @MainActor @Sendable () -> Void
   ) -> Bool {
-    if !isCriticalUpdate && automaticallyDownloadsUpdates, let coordinator = updateCoordinator {
+    if isCriticalUpdate {
+      return false
+    }
+
+    if automaticallyDownloadsUpdates, let coordinator = updateCoordinator {
       coordinator.parkSilentInstall(
         versionString: versionString,
         displayVersion: displayVersion,
@@ -439,15 +451,13 @@ extension SparkleUpdateController: SPUUpdaterDelegate {
       return true
     }
 
-    if !isCriticalUpdate && !automaticallyDownloadsUpdates {
-      updateCoordinator?.service.noteAvailable(
-        UpdateAvailabilityService.AvailableUpdate(
-          versionString: versionString,
-          displayVersion: displayVersion,
-          isCriticalUpdate: isCriticalUpdate
-        )
+    updateCoordinator?.service.noteAvailable(
+      UpdateAvailabilityService.AvailableUpdate(
+        versionString: versionString,
+        displayVersion: displayVersion,
+        isCriticalUpdate: isCriticalUpdate
       )
-    }
+    )
 
     updateCoordinator?.lastInstallSource = "install_on_quit"
     updateCoordinator?.recordInstallAttempt(version: versionString, source: "install_on_quit")
@@ -703,15 +713,6 @@ extension SparkleUpdateController: SPUUpdaterDelegate {
     // did not complete an install.
     let suppressedGentleDeferral = (error as NSError?).map(Self.isGentleDeferralError) ?? false
     updateCoordinator?.lastInstallSource = nil
-    updateCoordinator?.handleUpdateCycleDidFinish(
-      suppressedGentleDeferral: suppressedGentleDeferral
-    )
-
-    // #1019: feed the cycle OUTCOME to the proactive-check cooldown. A genuine
-    // network/parse failure does NOT consume the event-driven cooldown (so the
-    // next wake/network trigger re-checks); a benign Sparkle terminal code
-    // (no-update / user-cancel / install-later / gentle deferral) means the feed
-    // WAS reached and the cooldown is earned.
     let reachedFeed: Bool = {
       guard let nsError = error as NSError? else { return true }
       if Self.isGentleDeferralError(nsError) { return true }
@@ -720,6 +721,10 @@ extension SparkleUpdateController: SPUUpdaterDelegate {
       }
       return false
     }()
+    updateCoordinator?.handleUpdateCycleDidFinish(
+      suppressedGentleDeferral: suppressedGentleDeferral,
+      reachedFeed: reachedFeed
+    )
     updateCoordinator?.recordUpdateCheckOutcome(success: reachedFeed)
   }
 }
