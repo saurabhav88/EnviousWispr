@@ -15,7 +15,7 @@ set -euo pipefail
 # Usage:
 #   scripts/xcode-test.sh                 # everyday local Debug lane; this full run
 #                                         # also compiles the eval packages and
-#                                         # writes the validation receipt pre-push reads
+#                                         # writes the validation receipt (run once before merge)
 #   scripts/xcode-test.sh --filter Target/SuiteA --filter Target/SuiteB
 #                                         # one Debug run for both suites
 #   scripts/xcode-test.sh --configuration Release  # release-cut validation only
@@ -72,10 +72,10 @@ fi
 # shellcheck source=scripts/lib/l10n-build-with-receipt.sh
 . "$PROJECT_ROOT/scripts/lib/l10n-build-with-receipt.sh"
 # #3729 PR-C: a full, unfiltered Debug run (no --filter, Debug or both) is the
-# push proof. Every run holds one per-checkout lock; a full run compiles the three eval packages
+# pre-merge proof. Every run holds one per-checkout lock; a full run compiles the three eval packages
 # after the suite, and publishes .derivedData/Test/ew-validation-receipt.json
 # (owner: scripts/lib/validation-receipt.py) only when the index tree it tested
-# is unchanged at the end. scripts/githooks/pre-push reads that receipt.
+# is unchanged at the end. Pushes no longer require it (founder 2026-12-18).
 RECEIPT_HELPER="$PROJECT_ROOT/scripts/lib/validation-receipt.py"
 VALIDATION_LOCK="$PROJECT_ROOT/.derivedData/Test/.ew-validation.lock"
 VALIDATION_LOCK_HELD=0
@@ -755,8 +755,7 @@ run_lane() {  # $1=scheme $2=lane label (Debug|Release) $3=Xcode configuration $
   # It is only built, never run: the executed bundles and the receipt stay unchanged, and
   # the production scheme's archive graph never contains test code.
   # Full unfiltered runs only: a --filter run is a development loop, and the full
-  # run that the pre-push receipt requires still compiles this bundle before any
-  # push (it cost 6-39 s on every filtered run; 2026-10-31).
+  # run before merge still compiles this bundle (it cost 6-39 s on every filtered run; 2026-10-31).
   if [ "$config" = Debug ] && [ "$FULL_VALIDATION" = 1 ]; then
     ew_watch "critical build" xcodebuild build-for-testing \
       -project "$PROJECT" -scheme EnviousWispr-Critical \
