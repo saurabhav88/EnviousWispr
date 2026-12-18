@@ -874,22 +874,34 @@ struct FilmMoreScene: View {
     ),
   ]
 
+  static let driftDistance: CGFloat = 24
+  /// Space above the top row once the drift has ended; it starts `driftDistance` lower.
+  static let topInset: CGFloat = 18
+
   var body: some View {
     let drift = frame.still ? 0 : frame.value(FilmScript.More.drift)
-    Grid(horizontalSpacing: DesignSpacing.lg, verticalSpacing: DesignSpacing.lg) {
-      ForEach(0..<(Self.features.count / 2), id: \.self) { row in
-        GridRow {
-          ForEach(0..<2, id: \.self) { column in
-            tile(row * 2 + column)
+    // The wall is taller than the stage. An overlay pinned to the top keeps the top row at
+    // `topInset + driftDistance` (a plain frame centres a taller child, which pushed the top row
+    // up under the edge). Only the bottom fades: the top row stays whole for the whole scene,
+    // and the rows below it run past the faded bottom edge to read as "there is more".
+    Color.clear
+      .overlay(alignment: .top) {
+        Grid(horizontalSpacing: DesignSpacing.lg, verticalSpacing: DesignSpacing.lg) {
+          ForEach(0..<(Self.features.count / 2), id: \.self) { row in
+            GridRow {
+              ForEach(0..<2, id: \.self) { column in
+                tile(row * 2 + column)
+              }
+            }
           }
         }
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(.top, Self.topInset + Self.driftDistance)
+        .padding(.horizontal, 22)
+        .offset(y: -Self.driftDistance * drift)
       }
-    }
-    .padding(.vertical, 26)
-    .padding(.horizontal, 22)
-    .offset(y: -36 * drift)
-    .frame(maxHeight: .infinity, alignment: .top)
-    .mask(FilmEdgeFade(top: 0.1, bottom: 0.9))
+      .clipped()
+      .mask(FilmEdgeFade(top: 0, bottom: 0.9))
   }
 
   private func tile(_ i: Int) -> some View {
