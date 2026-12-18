@@ -1389,7 +1389,7 @@ struct CallDetectionPolicyTests {
   static func chrome(_ input: Policy.Input, url: String?, pid: Int32 = 200) -> Policy.Holder {
     let match = url.flatMap(CallMeetingURL.classify)
     let evidence: CallEvidenceReader.Evidence =
-      match.map { .call(family: $0.family, room: $0.room) } ?? .none
+      match.map(\.startEvidence) ?? .none
     return .init(pid: pid, rule: .browser(.chrome), input: input, evidence: evidence)
   }
 

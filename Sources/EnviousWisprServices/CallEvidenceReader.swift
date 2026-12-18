@@ -952,7 +952,9 @@ public enum CallEvidenceReader {
       guard case .microphoneOnly = evidence else { return .init(startEvidence: .unknown) }
       return .init(startEvidence: evidence)
     }
-    let start = Evidence.call(family: match.family, room: match.room)
+    let start = match.startEvidence
+    // A calling site's page is not read: its address alone can only offer (#5458).
+    if match.family.alwaysAsks { return .init(startEvidence: start) }
     // A document fallback has no web-area scope, so it cannot authorize a window-wide state scan.
     guard match.family == .googleMeet, let page = walk.webArea
     else { return .init(startEvidence: start) }

@@ -28,6 +28,11 @@ package enum CallSpeakerSurfaceChoice {
     case .voov: return .voov
     case .whereby: return .whereby
     case .jitsi: return .jitsi
+    // #5458: calling sites have no talker surface; their meetings keep generic voice groups.
+    case .googleVoice, .hubspot, .outreach, .trellus, .nooks, .highLevel, .quo, .apollo, .salesloft,
+      .simplePractice, .amplemarket, .lemlist, .telemost, .doxy, .justCall, .dialpad, .aircall,
+      .intercom, .ringover, .orum, .close, .pexip:
+      return nil
     }
   }
 

@@ -602,7 +602,7 @@ enum MeetingsCopy {
     "EnviousMeet can ask to record when a call app starts using your microphone.",
     comment: "EnviousMeet page: the short line under When a call starts.")
   static let callDetectionHelp = LocalizedStringResource(
-    "Ask offers to record when a call app uses the microphone. Start by itself can record without asking. Off disables call prompts and automatic recording. A recording you start manually can still be linked to an already detected call. Confirmed endings in the native Zoom or Teams app show a 10-second countdown with Keep recording. For uncertain browser endings, recording continues unless you choose Stop recording. Call detection never auto-stops an unlinked recording.",
+    "Ask offers to record when a call app uses the microphone. Start by itself can record without asking. Calling sites in a browser, like Google Voice, HubSpot and Aircall, always ask first. Off disables call prompts and automatic recording. A recording you start manually can still be linked to an already detected call. Confirmed endings in the native Zoom or Teams app show a 10-second countdown with Keep recording. For uncertain browser endings, recording continues unless you choose Stop recording. Call detection never auto-stops an unlinked recording.",
     comment: "EnviousMeet page: help for When a call starts.")
   static func callDetectionChoice(_ mode: CallDetectionPolicy.Mode) -> LocalizedStringResource {
     switch mode {
@@ -627,7 +627,7 @@ enum MeetingsCopy {
     "Turn off an app to never be asked about its calls.",
     comment: "EnviousMeet page: the short line under Notice calls in.")
   static let callAppsHelp = LocalizedStringResource(
-    "EnviousMeet checks which app uses your microphone and whether a call window or meeting page is open. It checks on your Mac and never sends this anywhere. Meetings in a browser covers Google Meet, Zoom, Microsoft Teams, Webex, Whereby and Jitsi in Chrome, Safari, Arc, Dia, Edge, Brave, Opera, Vivaldi, Zen, Comet and ChatGPT Atlas.",
+    "EnviousMeet checks which app uses your microphone and whether a call window or meeting page is open. It checks on your Mac and never sends this anywhere. Meetings in a browser covers Google Meet, Zoom, Microsoft Teams, Webex, Whereby, Jitsi and Slack huddles, plus calling sites like Google Voice, HubSpot and Aircall, in Chrome, Safari, Arc, Dia, Edge, Brave, Opera, Vivaldi, Zen, Comet, ChatGPT Atlas and Yab.",
     comment: "EnviousMeet page: help for Notice calls in. App and browser names are not translated."
   )
   static let browserMeetings = LocalizedStringResource(

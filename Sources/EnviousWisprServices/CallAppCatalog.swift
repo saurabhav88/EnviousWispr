@@ -160,7 +160,44 @@ public enum CallMeetingURL {
     /// Room code, meeting number or path: tells one meeting from the next. Never logged or
     /// sent; the policy keeps only a hash of it.
     public let room: String
+
+    /// What a tab showing this address proves on its own. A calling site (#5458,
+    /// `CallAppFamily.alwaysAsks`) proves only that its page holds the microphone, so it may
+    /// offer the card but never start a recording; every other match is call evidence.
+    package var startEvidence: CallEvidenceReader.Evidence {
+      family.alwaysAsks
+        ? .microphoneOnly(family: family, room: room) : .call(family: family, room: room)
+    }
   }
+
+  /// #5458: calling services in a browser tab, by exact host (Granola 7.907.0's calling-site
+  /// list without WhatsApp Web, whose voice notes use the microphone, and one company's own
+  /// contact center). The host is the room: one call per site at a time.
+  package static let callingSiteHosts: [String: CallAppFamily] = [
+    "voice.google.com": .googleVoice,
+    "app.hubspot.com": .hubspot, "app-eu1.hubspot.com": .hubspot, "app-na2.hubspot.com": .hubspot,
+    "app-ap1.hubspot.com": .hubspot, "app-na3.hubspot.com": .hubspot,
+    "web.outreach.io": .outreach, "sidebar.outreach.io": .outreach,
+    "app.trellus.ai": .trellus,
+    "app.nooks.in": .nooks, "app2.nooks.in": .nooks,
+    "app.gohighlevel.com": .highLevel,
+    "my.quo.com": .quo,
+    "app.apollo.io": .apollo,
+    "app.salesloft.com": .salesloft,
+    "video.simplepractice.com": .simplePractice,
+    "app.amplemarket.com": .amplemarket,
+    "app.lemlist.com": .lemlist,
+    "telemost.yandex.ru": .telemost,
+    "doxy.me": .doxy,
+    "app.justcall.io": .justCall, "salesdialer.justcall.io": .justCall,
+    "dialpad.com": .dialpad,
+    "workspace.aircall.io": .aircall,
+    "app.intercom.com": .intercom,
+    "app.ringover.com": .ringover,
+    "orum.com": .orum,
+    "app.close.com": .close,
+    "pexip.me": .pexip,
+  ]
 
   private static let personalTeamsHost = "teams.live.com"
   private static let teamsGuestLaunchPath = "/light-meetings/launch"
@@ -266,6 +303,9 @@ public enum CallMeetingURL {
     }
     if hostIs("slack.com"), path.contains("/huddle/") {
       return Match(family: .slack, room: path)
+    }
+    if let family = callingSiteHosts[host] {
+      return Match(family: family, room: host)
     }
     return nil
   }

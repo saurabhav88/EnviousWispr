@@ -10610,25 +10610,25 @@
         }
       }
     },
-    "Also Whereby, Dialpad, Gather, Lark and VooV." : {
+    "Also Whereby, Dialpad, Gather, Lark, VooV and calling sites like Google Voice." : {
       "comment" : "EnviousMeet setup: under the call app logos and the browser tile. App names are not translated.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Auch Whereby, Dialpad, Gather, Lark und VooV."
+            "value" : "Auch Whereby, Dialpad, Gather, Lark, VooV und Telefonie-Websites wie Google Voice."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Également Whereby, Dialpad, Gather, Lark et VooV."
+            "value" : "Également Whereby, Dialpad, Gather, Lark, VooV et les sites de téléphonie comme Google Voice."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "También Whereby, Dialpad, Gather, Lark y VooV."
+            "value" : "También Whereby, Dialpad, Gather, Lark, VooV y sitios de llamadas como Google Voice."
           }
         }
       }
@@ -12218,25 +12218,25 @@
         }
       }
     },
-    "Ask offers to record when a call app uses the microphone. Start by itself can record without asking. Off disables call prompts and automatic recording. A recording you start manually can still be linked to an already detected call. Confirmed endings in the native Zoom or Teams app show a 10-second countdown with Keep recording. For uncertain browser endings, recording continues unless you choose Stop recording. Call detection never auto-stops an unlinked recording." : {
+    "Ask offers to record when a call app uses the microphone. Start by itself can record without asking. Calling sites in a browser, like Google Voice, HubSpot and Aircall, always ask first. Off disables call prompts and automatic recording. A recording you start manually can still be linked to an already detected call. Confirmed endings in the native Zoom or Teams app show a 10-second countdown with Keep recording. For uncertain browser endings, recording continues unless you choose Stop recording. Call detection never auto-stops an unlinked recording." : {
       "comment" : "EnviousMeet page: help for When a call starts.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "„Fragen“ bietet eine Aufnahme an, wenn eine Anruf-App das Mikrofon nutzt. „Automatisch starten“ kann ohne Nachfrage aufnehmen. „Aus“ deaktiviert Anrufhinweise und automatische Aufnahmen. Auch eine manuell gestartete Aufnahme kann mit einem bereits erkannten Anruf verknüpft sein. Bei einem bestätigten Anrufende in der nativen Zoom- oder Teams-App erscheint ein 10-Sekunden-Countdown mit „Weiter aufnehmen“. Bei einem unklaren Ende im Browser läuft die Aufnahme weiter, solange du nicht „Aufnahme stoppen“ auswählst. Die Anruferkennung stoppt eine nicht verknüpfte Aufnahme nie automatisch."
+            "value" : "„Fragen“ bietet eine Aufnahme an, wenn eine Anruf-App das Mikrofon nutzt. „Automatisch starten“ kann ohne Nachfrage aufnehmen. Bei Telefonie-Websites im Browser wie Google Voice, HubSpot und Aircall wird immer zuerst gefragt. „Aus“ deaktiviert Anrufhinweise und automatische Aufnahmen. Auch eine manuell gestartete Aufnahme kann mit einem bereits erkannten Anruf verknüpft sein. Bei einem bestätigten Anrufende in der nativen Zoom- oder Teams-App erscheint ein 10-Sekunden-Countdown mit „Weiter aufnehmen“. Bei einem unklaren Ende im Browser läuft die Aufnahme weiter, solange du nicht „Aufnahme stoppen“ auswählst. Die Anruferkennung stoppt eine nicht verknüpfte Aufnahme nie automatisch."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Demander propose d’enregistrer lorsqu’une app d’appel utilise le micro. Démarrer automatiquement peut enregistrer sans demander votre autorisation. Désactivé désactive les demandes liées aux appels et l’enregistrement automatique. Un enregistrement démarré manuellement peut tout de même être associé à un appel déjà détecté. Lorsque la fin d’un appel est confirmée dans l’app Zoom ou Teams native, un compte à rebours de 10 secondes s’affiche avec l’option « Continuer l’enregistrement ». En cas de fin d’appel incertaine dans un navigateur, l’enregistrement continue sauf si vous choisissez « Arrêter l’enregistrement ». La détection des appels n’arrête jamais automatiquement un enregistrement non associé."
+            "value" : "Demander propose d’enregistrer lorsqu’une app d’appel utilise le micro. Démarrer automatiquement peut enregistrer sans demander votre autorisation. Quand vous utilisez des sites de téléphonie dans un navigateur, comme Google Voice, HubSpot et Aircall, l’app vous demande toujours votre autorisation avant d’enregistrer. Désactivé désactive les demandes liées aux appels et l’enregistrement automatique. Un enregistrement démarré manuellement peut tout de même être associé à un appel déjà détecté. Lorsque la fin d’un appel est confirmée dans l’app Zoom ou Teams native, un compte à rebours de 10 secondes s’affiche avec l’option « Continuer l’enregistrement ». En cas de fin d’appel incertaine dans un navigateur, l’enregistrement continue sauf si vous choisissez « Arrêter l’enregistrement ». La détection des appels n’arrête jamais automatiquement un enregistrement non associé."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Con “Preguntar”, la app te ofrece grabar cuando una app de llamadas usa el micrófono. “Iniciar automáticamente” puede grabar sin preguntar. La opción “Desactivado” deshabilita los avisos de llamadas y la grabación automática. Una grabación que inicies manualmente aún puede vincularse a una llamada ya detectada. Si se confirma el fin de una llamada en la app nativa de Zoom o Teams, aparece una cuenta atrás de 10 segundos con la opción “Seguir grabando”. Si no se puede confirmar que terminó una llamada en el navegador, la grabación continúa a menos que elijas “Detener grabación”. La detección de llamadas nunca detiene automáticamente una grabación no vinculada."
+            "value" : "Con “Preguntar”, la app te ofrece grabar cuando una app de llamadas usa el micrófono. “Iniciar automáticamente” puede grabar sin preguntar. Cuando usas sitios de llamadas en el navegador, como Google Voice, HubSpot y Aircall, la app siempre te pide permiso antes de grabar. La opción “Desactivado” deshabilita los avisos de llamadas y la grabación automática. Una grabación que inicies manualmente aún puede vincularse a una llamada ya detectada. Si se confirma el fin de una llamada en la app nativa de Zoom o Teams, aparece una cuenta atrás de 10 segundos con la opción “Seguir grabando”. Si no se puede confirmar que terminó una llamada en el navegador, la grabación continúa a menos que elijas “Detener grabación”. La detección de llamadas nunca detiene automáticamente una grabación no vinculada."
           }
         }
       }
@@ -25488,25 +25488,25 @@
         }
       }
     },
-    "EnviousMeet checks which app uses your microphone and whether a call window or meeting page is open. It checks on your Mac and never sends this anywhere. Meetings in a browser covers Google Meet, Zoom, Microsoft Teams, Webex, Whereby and Jitsi in Chrome, Safari, Arc, Dia, Edge, Brave, Opera, Vivaldi, Zen, Comet and ChatGPT Atlas." : {
+    "EnviousMeet checks which app uses your microphone and whether a call window or meeting page is open. It checks on your Mac and never sends this anywhere. Meetings in a browser covers Google Meet, Zoom, Microsoft Teams, Webex, Whereby, Jitsi and Slack huddles, plus calling sites like Google Voice, HubSpot and Aircall, in Chrome, Safari, Arc, Dia, Edge, Brave, Opera, Vivaldi, Zen, Comet, ChatGPT Atlas and Yab." : {
       "comment" : "EnviousMeet page: help for Notice calls in. App and browser names are not translated.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "EnviousMeet prüft, welche App dein Mikrofon nutzt und ob ein Anruffenster oder eine Meeting-Seite geöffnet ist. Diese Prüfung erfolgt auf deinem Mac. Die Informationen bleiben dort und werden nicht übertragen. „Meetings im Browser“ umfasst Google Meet, Zoom, Microsoft Teams, Webex, Whereby und Jitsi in Chrome, Safari, Arc, Dia, Edge, Brave, Opera, Vivaldi, Zen, Comet und ChatGPT Atlas."
+            "value" : "EnviousMeet prüft, welche App dein Mikrofon nutzt und ob ein Anruffenster oder eine Meeting-Seite geöffnet ist. Diese Prüfung erfolgt auf deinem Mac. Die Informationen bleiben dort und werden nicht übertragen. „Meetings im Browser“ umfasst Google Meet, Zoom, Microsoft Teams, Webex, Whereby, Jitsi und Slack-Huddles sowie Telefonie-Websites wie Google Voice, HubSpot und Aircall in Chrome, Safari, Arc, Dia, Edge, Brave, Opera, Vivaldi, Zen, Comet, ChatGPT Atlas und Yab."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "EnviousMeet vérifie quelle app utilise votre micro et si une fenêtre d’appel ou une page de réunion est ouverte. Ces vérifications sont effectuées sur votre Mac et aucune information n’est transmise. « Réunions dans un navigateur » couvre Google Meet, Zoom, Microsoft Teams, Webex, Whereby et Jitsi dans Chrome, Safari, Arc, Dia, Edge, Brave, Opera, Vivaldi, Zen, Comet et ChatGPT Atlas."
+            "value" : "EnviousMeet vérifie quelle app utilise votre micro et si une fenêtre d’appel ou une page de réunion est ouverte. Ces vérifications sont effectuées sur votre Mac et aucune information n’est transmise. « Réunions dans un navigateur » couvre Google Meet, Zoom, Microsoft Teams, Webex, Whereby, Jitsi et les conversations Slack, ainsi que les sites de téléphonie comme Google Voice, HubSpot et Aircall, dans Chrome, Safari, Arc, Dia, Edge, Brave, Opera, Vivaldi, Zen, Comet, ChatGPT Atlas et Yab."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "EnviousMeet comprueba qué app usa tu micrófono y si hay una ventana de llamada o una página de reunión abierta. Hace la comprobación en tu Mac y nunca envía esa información a ningún sitio. La opción “Reuniones en un navegador” es compatible con Google Meet, Zoom, Microsoft Teams, Webex, Whereby y Jitsi en Chrome, Safari, Arc, Dia, Edge, Brave, Opera, Vivaldi, Zen, Comet y ChatGPT Atlas."
+            "value" : "EnviousMeet comprueba qué app usa tu micrófono y si hay una ventana de llamada o una página de reunión abierta. Hace la comprobación en tu Mac y nunca envía esa información a ningún sitio. La opción “Reuniones en un navegador” es compatible con Google Meet, Zoom, Microsoft Teams, Webex, Whereby, Jitsi y las reuniones de Slack, además de sitios de llamadas como Google Voice, HubSpot y Aircall, en Chrome, Safari, Arc, Dia, Edge, Brave, Opera, Vivaldi, Zen, Comet, ChatGPT Atlas y Yab."
           }
         }
       }

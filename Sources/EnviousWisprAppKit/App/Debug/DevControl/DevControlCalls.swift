@@ -108,7 +108,7 @@
           guard let url = row["url"] as? String, let match = CallMeetingURL.classify(url) else {
             return .failure("a browser call needs a url the meeting rules recognise")
           }
-          evidence = .call(family: match.family, room: match.room)
+          evidence = match.startEvidence
         }
       default: return .failure("evidence must be call, none or unknown")
       }
