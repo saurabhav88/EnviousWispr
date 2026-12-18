@@ -207,11 +207,14 @@ extension View {
   }
 }
 
-/// The fill of a card that sits on a Sunlit backdrop: frosted in light, solid for Reduce
-/// transparency / Increase contrast, and `base` (the card's fill before Sunlit) in dark.
+/// The fill of a card that sits on a Sunlit backdrop: frosted in light, and `base` (the card's
+/// solid fill before Sunlit) in dark and under the plain look (Reduce transparency, Increase
+/// contrast, the quiet Setup window). The plain look keeps each card's own fill so a box inside a
+/// card (white in lavender, lavender in white) stays visible; `plain` replaces it there.
 /// Never use it on a surface that floats over other apps: frost would show them through.
 struct SunlitCardStyle: ShapeStyle {
   let base: Color
+  var plain: Color? = nil
 
   func resolve(in environment: EnvironmentValues) -> Color.Resolved {
     let color: Color
@@ -221,7 +224,7 @@ struct SunlitCardStyle: ShapeStyle {
       reduceTransparency: environment.accessibilityReduceTransparency,
       contrast: environment.colorSchemeContrast, quiet: environment.sunlitQuiet)
     {
-      color = .stSunlitCardPlain
+      color = plain ?? base
     } else {
       color = .stFrostedCardBg
     }
@@ -254,7 +257,7 @@ struct SunlitSelectedFill<S: Shape>: View {
 
   var body: some View {
     ZStack {
-      shape.fill(.sunlitCard(.clear))
+      shape.fill(SunlitCardStyle(base: .clear, plain: .stSunlitCardPlain))
       shape.fill(tint)
     }
   }

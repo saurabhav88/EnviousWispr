@@ -73,7 +73,7 @@ Edit values only here, then run `python3 scripts/design/generate-tokens.py`. Col
     },
     "Color.stSunlitCardPlain": {
       "light": [0.96, 0.941, 0.977, 1], "dark": [0.125, 0.106, 0.169, 1],
-      "group": "Sunlit", "usage": "The frosted card made solid for Reduce transparency or Increase contrast: stFrostedCardBg composited over stSunlitPageShade (#f5f0f9)."
+      "group": "Sunlit", "usage": "The ground under a selected choice's tint in the plain look (SunlitSelectedFill): stFrostedCardBg composited over stSunlitPageShade (#f5f0f9)."
     },
     "Color.pillSunlitShade": {
       "light": [0.973, 0.961, 0.996, 1], "dark": [0.078, 0.078, 0.11, 1],
@@ -469,7 +469,7 @@ For any other surface use the `DesignRadius` scale (4, 6, 8, 10, 12, 16) in the 
 ## Depth
 
 - **Shadows are rare and soft.** The toggle knob uses a 15% black shadow; focus and selection use an accent-tinted shadow. No dramatic or black-heavy shadows.
-- **No blur materials.** Light mode paints its backgrounds with `SunlitBackdrop` and fills cards with `SunlitCardStyle` (`stFrostedCardBg`, 71%); dark mode and every floating menu, fade or surface over other apps use solid tokens. With Reduce transparency or Increase contrast on, light mode draws plain `stSunlitPageShade` / `stSunlitCanvasShade` and the solid `stSunlitCardPlain` (`SunlitRule`). The Setup window always draws that plain look in light (`.sunlitQuiet()`): the sunlight distracts in a window that small (founder 2026-12-17).
+- **No blur materials.** Light mode paints its backgrounds with `SunlitBackdrop` and fills cards with `SunlitCardStyle` (`stFrostedCardBg`, 71%); dark mode and every floating menu, fade or surface over other apps use solid tokens. With Reduce transparency or Increase contrast on, light mode draws plain `stSunlitPageShade` / `stSunlitCanvasShade`, and each card draws its own solid fill from before Sunlit, so a box inside a card stays visible (`SunlitRule`, `SunlitCardStyle`); a selected choice's tint sits on `stSunlitCardPlain`. The Setup window always draws that plain look in light (`.sunlitQuiet()`): the sunlight distracts in a window that small (founder 2026-12-17).
 - **Hover is a faint tint, never a jump.** Rows use `SettingsHover.rowTint` (accent at 6%), selected rows a white veil (10%), cards `SettingsHover.cardTint` (accent at 5%). Hover color is never suppressed by Reduce Motion; only the fade is.
 
 ## Gradients and the rainbow

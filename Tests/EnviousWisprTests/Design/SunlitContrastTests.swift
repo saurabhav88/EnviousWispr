@@ -10,8 +10,8 @@ import Testing
 /// sees light-mode text too faint to read on a Sunlit page or card.
 ///
 /// It measures each light text color against every ground Sunlit draws behind text: the page
-/// picture's two ends (its shade and its sunlight), the frosted card over each end, the solid card
-/// drawn for Reduce transparency or Increase contrast, a selected choice (`SunlitSelectedFill`: the
+/// picture's two ends (its shade and its sunlight), the frosted card over each end, each card's own
+/// solid fill drawn for the plain look (Reduce transparency, Increase contrast, Setup), a selected choice (`SunlitSelectedFill`: the
 /// Setup and Settings accent washes over the frosted or solid card), and, for transcript text, the
 /// frosted card
 /// under the 8% playback and 18% selected-turn accent tints (`MeetingAfterTurnList`). The picture's
@@ -75,8 +75,15 @@ struct SunlitContrastTests {
     var result: [(String, RGBA)] = [
       ("page shade", shade), ("page sunlight", sun),
       ("frosted card on shade", over(frost, shade)), ("frosted card on sunlight", over(frost, sun)),
-      ("solid card", plain),
+      ("solid selected-choice ground", plain),
     ]
+    // The plain look draws each card's own solid fill (`SunlitCardStyle`): every base in use.
+    for (baseName, base) in [
+      ("stSectionBg", Color.stSectionBg), ("stInputBg", .stInputBg), ("obSurface", .obSurface),
+      ("obCardBg", .obCardBg),
+    ] {
+      result.append(("\(baseName) solid card", try light(base)))
+    }
     for (tintName, tint) in [
       ("firstRunAccentSoft", try light(.firstRunAccentSoft)), ("stAccentLight", try light(.stAccentLight)),
     ] {
@@ -140,6 +147,38 @@ struct SunlitContrastTests {
     let expected = Self.over(try Self.light(.stFrostedCardBg), try Self.light(.stSunlitPageShade))
     #expect(solid[3] == 1)
     for i in 0..<3 { #expect(abs(solid[i] - expected[i]) < 0.003, "channel \(i)") }
+  }
+}
+
+/// The plain look (Reduce transparency, Increase contrast, the quiet Setup window) once painted
+/// every card one solid color, so a box inside a card vanished: the "About 2x" box on the speech
+/// screen and the hold and double-press tiles on the key screen. When this fails, the user sees a
+/// card's inner boxes melt into it.
+@Suite(.tags(.productOutcome))
+@MainActor
+struct SunlitPlainCardTests {
+  static func quietLight() -> EnvironmentValues {
+    var environment = EnvironmentValues()
+    environment.colorScheme = .light
+    environment.sunlitQuiet = true
+    return environment
+  }
+
+  @Test("a box inside a card keeps a different color from the card under the plain look")
+  func nestedCardsStayApart() {
+    let environment = Self.quietLight()
+    let outer = SunlitCardStyle(base: .obSurface).resolve(in: environment)
+    let inner = SunlitCardStyle(base: .obCardBg).resolve(in: environment)
+    #expect(outer == Color.obSurface.resolve(in: environment))
+    #expect(inner == Color.obCardBg.resolve(in: environment))
+    #expect(outer != inner)
+  }
+
+  @Test("a selected choice keeps the solid card ground its contrast was measured on")
+  func selectedChoiceGroundIsTheSolidCard() {
+    let environment = Self.quietLight()
+    let ground = SunlitCardStyle(base: .clear, plain: .stSunlitCardPlain).resolve(in: environment)
+    #expect(ground == Color.stSunlitCardPlain.resolve(in: environment))
   }
 }
 

@@ -47,7 +47,7 @@ extension Color {
   /// Dark is never drawn (SunlitCardStyle returns the site's own fill in dark); it repeats stSectionBg dark because every color needs a pair.
   static let stFrostedCardBg = stDynamic(
     lightRGB: (1, 0.984, 0.992, 0.71), darkRGB: (0.125, 0.106, 0.169, 1))
-  /// The frosted card made solid for Reduce transparency or Increase contrast: stFrostedCardBg composited over stSunlitPageShade (#f5f0f9).
+  /// The ground under a selected choice's tint in the plain look (SunlitSelectedFill): stFrostedCardBg composited over stSunlitPageShade (#f5f0f9).
   static let stSunlitCardPlain = stDynamic(
     lightRGB: (0.96, 0.941, 0.977, 1), darkRGB: (0.125, 0.106, 0.169, 1))
   /// Escape-recovery and learned-word pill fill, lavender end of its sunrise gradient (#f8f5fe). Dark is the pill's dark fill.
