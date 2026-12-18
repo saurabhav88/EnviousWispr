@@ -296,7 +296,7 @@ struct SnippetsView: View {
   private var listCard: some View {
     VStack(alignment: .leading, spacing: 7) {
       // The count sits on the heading line, right (mockup 14).
-      SettingsSectionHeading(map: .id(.yourSnippets), casing: .uppercased) {
+      SettingsSectionHeading(map: .id(.yourSnippets)) {
         if !coordinator.storeUnreadable, !coordinator.snippets.isEmpty {
           Text(countLabel).font(.stHelper).foregroundStyle(.stTextSecondary)
         }

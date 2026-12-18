@@ -49,7 +49,7 @@ struct KeybindsSettingsView: View {
   var body: some View {
     @Bindable var settings = settings
     SettingsContentView {
-      SettingsSectionHeading(map: .id(.sectionKeybindsRecording), casing: .localizedUppercase)
+      SettingsSectionHeading(map: .id(.sectionKeybindsRecording))
       BrandedSection {
         BrandedRow {
           SettingsRow(
@@ -142,7 +142,7 @@ struct KeybindsSettingsView: View {
           }
         }
       }
-      SettingsSectionHeading(map: .id(.sectionKeybindsShortcuts), casing: .localizedUppercase)
+      SettingsSectionHeading(map: .id(.sectionKeybindsShortcuts))
       BrandedSection {
         BrandedRow {
           KeybindSettingsRow(

@@ -275,7 +275,7 @@ struct LivePreviewSettingsView: View {
       // #3385: the privacy sentence belongs to the PREVIEW, so its short form is
       // this section's note and never a Dictation-wide or shared-component claim.
       VStack(alignment: .leading, spacing: SettingsPR1Layout.headingGap) {
-      SettingsSectionHeading(map: .id(.sectionLivePreview), casing: .uppercased) {
+      SettingsSectionHeading(map: .id(.sectionLivePreview)) {
         Text(PreviewCopy.privacyNote)
           .font(.stHelper)
           .foregroundStyle(.stTextSecondary)
@@ -559,7 +559,7 @@ struct LivePreviewSettingsView: View {
       // The first link from a settings page to the Help Centre. The two
       // engines differ in OS floor, language coverage and download size, and
       // a card cannot carry that comparison without becoming the article.
-      SettingsSectionHeading(map: .id(.sectionPreviewEngine), casing: .uppercased) {
+      SettingsSectionHeading(map: .id(.sectionPreviewEngine)) {
         Link(destination: URL(string: LivePreviewEngineCopy.learnMoreURL)!) {
           HStack(spacing: 4) {
             Text(LivePreviewEngineCopy.learnMoreLabel)
@@ -930,7 +930,7 @@ struct LivePreviewSettingsView: View {
   private var packsSection: some View {
     if showsApplePacks {
       VStack(alignment: .leading, spacing: SettingsPR1Layout.headingGap) {
-      SettingsSectionHeading(map: .id(.previewLanguages), casing: .uppercased) {
+      SettingsSectionHeading(map: .id(.previewLanguages)) {
         // #3385 B14 supersedes the 2026-08-26 count removal: a quiet heading
         // note only from the currently loaded inventory, never a 7/54 guess.
         if case .loaded(let inventory) = packs.state {
