@@ -43,8 +43,6 @@ struct EGOneSizeCard: Equatable, Identifiable, Sendable {
     /// The current EG-1 helper's live footprint, read alongside the Mac's usage.
     let residentBytes: UInt64?
 
-    var replacesModel: Bool { activity == .inactive && residentBytes != nil }
-
     private var usedAfterUnload: UInt64? {
       guard activity == .inactive, let used = systemUsedBytes, let residentBytes else {
         return systemUsedBytes
