@@ -107,7 +107,7 @@ enum DictionaryHelpCopy {
       question: LocalizedStringResource(
         "How do I move my words to another Mac?", comment: "Dictionary Help question."),
       answer: LocalizedStringResource(
-        "On Your Words, press Export your words to save a JSON or CSV file. On the other Mac, press Import on Your Words and choose the file.",
+        "On Your Words, press Export to save a JSON or CSV file. On the other Mac, press Import on Your Words and choose the file.",
         comment: "Dictionary Help answer. Export and Import are button names; Your Words is a tab name.")),
   ]
 

@@ -76,7 +76,11 @@ enum SettingsItemCopy {
     static let addWord = LocalizedStringResource("Add word")
     static let allCategories = LocalizedStringResource("All categories", comment: "Your Words: filter showing every category.")
     static let clearSearch = LocalizedStringResource("Clear search")
+    /// The Settings Map title of the Export button: says whose export it is, so a search
+    /// tells it apart from Snippets' Export.
     static let exportWords = LocalizedStringResource("Export your words")
+    /// The Export button's own label, short as on Snippets (#5472).
+    static let exportButton = LocalizedStringResource("Export")
     static let importContacts = LocalizedStringResource("Import from Contacts")
     static let importContactsShort = LocalizedStringResource("Add the names of people you know to your word list, so dictation spells them right.")
     static let importWords = LocalizedStringResource("Import")

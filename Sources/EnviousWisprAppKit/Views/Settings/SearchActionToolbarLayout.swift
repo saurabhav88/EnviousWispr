@@ -1,9 +1,9 @@
 import SwiftUI
 
-/// Reflows the toolbar for `SnippetsView` and `CustomTermsSection` between one inline row and
+/// Reflows `LibraryToolbar` (Snippets, Dictionary > Your Words) between one inline row and
 /// search-above-actions when `minSearchWidth + gap + actionsIdealWidth > width`.
 ///
-/// Scoped helper for those two pages (not a `DESIGN.md` Approved part). The trailing subview is
+/// Scoped helper of `LibraryToolbar`; pages use that part, not this layout. The trailing subview is
 /// expected to be an unmodified `WrappingHStack` holding `.fixedSize()` action buttons.
 struct SearchActionToolbarLayout: Layout {
   /// Minimum search field width required before keeping the search field inline with actions.
