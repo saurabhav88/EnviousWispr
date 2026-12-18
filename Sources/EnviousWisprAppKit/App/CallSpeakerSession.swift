@@ -79,6 +79,9 @@ final class CallSpeakerSession {
         { _, _, _, _ in .refused(.notFound, elapsedMs: 0) }
     /// #4356 plan §3.4: the frontmost app and app activations, for the focus hand-back.
     var focus: FocusAccess = .live
+    /// #5466: each qualifying capture of a calling site's in-call panel (nil: the page showed
+    /// no single call panel).
+    var callerPanel: @MainActor (CallingSitePanel?) -> Void = { _ in }
   }
 
   /// #4356 plan §3.4: what the focus hand-back reads and asks of macOS, by process id. Every
@@ -370,7 +373,8 @@ final class CallSpeakerSession {
         return { [self] result in self.probeFinished(ticket: ticket, result: result) }
       },
       probeInvalidated: { [token = probeToken] in token.withLock { $0 += 1 } },
-      readingAdmitted: { [weak self] binding, facts in self?.readingAdmitted(binding, facts) })
+      readingAdmitted: { [weak self] binding, facts in self?.readingAdmitted(binding, facts) },
+      callerCapture: { [weak self] panel in self?.deps.callerPanel(panel) })
   }
 
   // MARK: - Zoom self probe (#4356)

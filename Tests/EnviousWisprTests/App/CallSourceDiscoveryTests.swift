@@ -97,6 +97,34 @@ import os
       guard case .unique = sources.speakerSource() else { Issue.record("no fresh wake recovery"); return }
     }
 
+    @Test(
+      "#5466: a Google Voice tab holding the microphone is a speaker source; other calling sites are not",
+      arguments: [(CallAppFamily.googleVoice, true), (.hubspot, false)])
+    func callingSiteSpeakerSource(family: CallAppFamily, isSource: Bool) async {
+      let chrome = CallMicrophoneWatcher.Holder(
+        pid: 900_032, bundleID: "com.google.chrome", input: .active, ownerPID: 900_032)
+      let sources = CallSourceDiscovery(dependencies: .init(snapshot: { _, _, _ in
+        .init(startEvidence: .microphoneOnly(family: family, room: "calls"),
+          owner: .init(pid: 900_032, bundleIdentifier: "com.google.Chrome",
+            birthSeconds: 1, birthMicroseconds: 0))
+      }, now: { Date(timeIntervalSince1970: 2_000_000) }, pollMicrophone: {}))
+      defer { sources.shutDown() }
+      sources.promptDemand = true
+      sources.beginRecordingDemand()
+      sources.deliverWatcherReading([chrome])
+      await eventually("calling site read") { !sources.evidenceReadPending }
+      let answer = sources.speakerSource()
+      if isSource {
+        guard case .unique(let source) = answer else {
+          Issue.record("no Google Voice speaker source: \(answer)")
+          return
+        }
+        #expect(source.family == .googleVoice)
+      } else {
+        #expect(answer == .none)
+      }
+    }
+
     @Test("An ordinary browser classification change discards the whole partially collected pair")
     func ordinaryPageChangeDiscardsPartialPair() async {
       let change = MeetingCoordinatorTests.Gate()

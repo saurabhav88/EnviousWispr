@@ -51,7 +51,7 @@ struct SpeakerNamingSummaryTests {
     #expect(
       SpeakerNamingSummary.Surface.allCases.map(\.rawValue) == [
         "zoom_app", "teams_app", "zoom_web", "teams_web", "meet", "slack_app", "slack_web",
-        "unsupported", "none",
+        "google_voice", "unsupported", "none",
       ])
     #expect(
       SpeakerNamingSummary.Outcome.allCases.map(\.rawValue) == [

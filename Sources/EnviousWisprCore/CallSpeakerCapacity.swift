@@ -92,6 +92,10 @@ public struct CallEvidenceUsage: Sendable, Equatable {
       insertNames(pair.accountNames)
       pairs += 1
     }
+    for stretch in segment.callers?.stretches ?? [] {
+      insertNames([stretch.caller])
+      pairs += 1
+    }
   }
 
   /// The first cap this usage passes, or `nil`.

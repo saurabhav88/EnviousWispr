@@ -101,6 +101,7 @@ public enum EGMSummaryRecipe {
   private struct ParsedFacts {
     var startedLine: String = ""
     var callApp: String = ""
+    var callWith: String = ""
     var calendarTitle: String = ""
     var aboutYou: String = ""
     var rawInvited: String = ""
@@ -427,6 +428,10 @@ public enum EGMSummaryRecipe {
         let app = String(s.dropFirst("Call app:".count)).trimmingCharacters(
           in: .whitespacesAndNewlines)
         if !app.isEmpty { parsed.callApp = app }
+      } else if s.hasPrefix("Call with:") {
+        let party = String(s.dropFirst("Call with:".count)).trimmingCharacters(
+          in: .whitespacesAndNewlines)
+        if !party.isEmpty { parsed.callWith = party }
       } else if s.hasPrefix("Calendar event:") {
         let title = String(s.dropFirst("Calendar event:".count))
           .trimmingCharacters(in: .whitespacesAndNewlines)
@@ -483,6 +488,9 @@ public enum EGMSummaryRecipe {
     ]
     if !parsed.startedLine.isEmpty { lines.append("Started: \(parsed.startedLine)") }
     if !parsed.callApp.isEmpty { lines.append("Call app: \(parsed.callApp)") }
+    if !parsed.callWith.isEmpty {
+      lines.append("Call with (the other party on this phone call): \(parsed.callWith)")
+    }
     if !parsed.calendarTitle.isEmpty {
       let t =
         parsed.calendarTitle.count > 200

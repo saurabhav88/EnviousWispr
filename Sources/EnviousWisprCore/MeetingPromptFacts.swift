@@ -15,12 +15,15 @@ public struct MeetingPromptFacts: Sendable, Equatable {
   public var userContext: String?
   public var selfEmailDomain: String?
   public var selfIsOrganizer: Bool
+  /// The names a calling site showed for the other party (#5466), each once, in order. Never a
+  /// phone number: a number tells the summary nothing about who spoke.
+  public var callPartyNames: [String]
 
   public init(
     startedAt: Date, recordedDurationMs: Int, callAppName: String?, calendarTitle: String?,
     participants: [MeetingParticipant], scheduledDurationMinutes: Int? = nil,
     userName: String? = nil, userContext: String? = nil, selfEmailDomain: String? = nil,
-    selfIsOrganizer: Bool = false
+    selfIsOrganizer: Bool = false, callPartyNames: [String] = []
   ) {
     self.startedAt = startedAt
     self.recordedDurationMs = recordedDurationMs
@@ -32,6 +35,7 @@ public struct MeetingPromptFacts: Sendable, Equatable {
     self.userContext = userContext
     self.selfEmailDomain = selfEmailDomain
     self.selfIsOrganizer = selfIsOrganizer
+    self.callPartyNames = callPartyNames
   }
 
   /// The facts of a meeting from its record's values and its saved context. The calendar title
@@ -54,6 +58,12 @@ public struct MeetingPromptFacts: Sendable, Equatable {
       callAppName: callApp?.displayName, calendarTitle: firstEvent?.title,
       participants: resolved, scheduledDurationMinutes: scheduledMins,
       userName: selfEntry?.name, userContext: nil, selfEmailDomain: selfEntry?.emailDomain,
-      selfIsOrganizer: selfEntry?.isOrganizer ?? false)
+      selfIsOrganizer: selfEntry?.isOrganizer ?? false,
+      callPartyNames: Self.uniqueNames(context?.callParties ?? []))
+  }
+
+  static func uniqueNames(_ parties: [CallPartyFact]) -> [String] {
+    var seen = Set<String>()
+    return parties.compactMap(\.name).filter { seen.insert($0).inserted }
   }
 }

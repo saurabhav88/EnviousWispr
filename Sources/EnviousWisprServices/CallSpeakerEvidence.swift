@@ -28,8 +28,10 @@ package enum CallSpeakerSurfaceChoice {
     case .voov: return .voov
     case .whereby: return .whereby
     case .jitsi: return .jitsi
-    // #5458: calling sites have no talker surface; their meetings keep generic voice groups.
-    case .googleVoice, .hubspot, .outreach, .trellus, .nooks, .highLevel, .quo, .apollo, .salesloft,
+    // #5466: Google Voice's in-call panel names the other party; it is only ever a web page.
+    case .googleVoice: return inBrowser ? .googleVoice : nil
+    // #5458: other calling sites have no talker surface; their meetings keep generic voice groups.
+    case .hubspot, .outreach, .trellus, .nooks, .highLevel, .quo, .apollo, .salesloft,
       .simplePractice, .amplemarket, .lemlist, .telemost, .doxy, .justCall, .dialpad, .aircall,
       .intercom, .ringover, .orum, .close, .pexip:
       return nil
@@ -39,7 +41,8 @@ package enum CallSpeakerSurfaceChoice {
   /// The source a surface's reader writes, as `MeetingSpeakerNamer.evidenceRefusal` expects.
   package static func source(for surface: CallSpeakerSurface) -> CallSpeakerSource {
     switch surface {
-    case .zoomApp, .teamsApp, .zoomWeb: .app
+    // Built-in readers in code: the app's own words, Zoom web's layout, Google Voice's panel.
+    case .zoomApp, .teamsApp, .zoomWeb, .googleVoice: .app
     case .meet, .teamsWeb, .slackApp, .slackWeb: .rules
     case .facetime, .webex, .dialpad, .gather, .lark, .voov, .whereby, .jitsi: .roster
     }
@@ -112,6 +115,7 @@ package enum CallSpeakerSurfaceReader {
       zoomReading(capture, knownSelf: knownSelf, labels: zoomLabels)
     case .teamsApp: TeamsAppSpeakerReader.read(windows: capture.windows)
     case .zoomWeb: ZoomWebSpeakerReader.read(documents: capture.documents)
+    case .googleVoice: GoogleVoicePanelReader.reading(documents: capture.documents)
     case .meet, .teamsWeb, .slackWeb:
       RulesSpeakerReader.read(documents: capture.documents, rule: rules.rule(for: surface))
     case .slackApp:
@@ -147,7 +151,7 @@ package enum CallSpeakerSurfaceReader {
     zoomLabels: ZoomLabels
   ) -> CallCaptureContext.Scope {
     switch surface {
-    case .zoomWeb, .teamsWeb, .meet, .slackWeb:
+    case .zoomWeb, .teamsWeb, .meet, .slackWeb, .googleVoice:
       let pages = capture.documents.filter {
         $0.url.map { CallSpeakerSurfaceChoice.isMeetingPage($0, family: family) } ?? false
       }
@@ -375,14 +379,31 @@ package struct CallSpeakerAccumulator: Sendable, Equatable {
     var pairs: [CallPairStretch] = []
     var openPair: CallPairStretch?
     var follow: Follow?
+    /// A calling site's panel (#5466): closed one-party stretches, the open one, and whether any
+    /// reading showed two or more parties.
+    var callers: [CallerStretch] = []
+    var openCaller: CallerStretch?
+    var multiParty = false
 
     /// Closed stretches plus the open one.
     var allPairs: [CallPairStretch] { pairs + (openPair.map { [$0] } ?? []) }
+    var allCallers: [CallerStretch] { callers + (openCaller.map { [$0] } ?? []) }
 
+    /// Ends every open stretch: a known interruption, or a reading that could not be kept.
     mutating func closePair() {
+      closePairStretch()
+      closeCaller()
+    }
+
+    mutating func closePairStretch() {
       if let openPair { pairs.append(openPair) }
       openPair = nil
       follow = nil
+    }
+
+    mutating func closeCaller() {
+      if let openCaller { callers.append(openCaller) }
+      openCaller = nil
     }
   }
 
@@ -480,6 +501,7 @@ package struct CallSpeakerAccumulator: Sendable, Equatable {
     Self.addRoster(reading, to: &trial)
     Self.notePresence(reading, at: observationMs, policy: presencePolicy, in: &trial)
     Self.notePair(Self.pairEvidence(reading), at: observationMs, in: &trial)
+    Self.noteCaller(reading.callingSitePanel, at: observationMs, in: &trial)
     let observation = speaking.map {
       CallSpeakerObservation(observationMs: observationMs, speaking: $0)
     }
@@ -574,6 +596,10 @@ package struct CallSpeakerAccumulator: Sendable, Equatable {
       usage.insertNames(pair.names)
       usage.insertNames(pair.selfNames)
       usage.insertNames(pair.accountNames)
+      usage.pairs += 1
+    }
+    for stretch in names.allCallers {
+      usage.insertNames([stretch.caller])
       usage.pairs += 1
     }
     usage.runs += runs
@@ -702,7 +728,7 @@ package struct CallSpeakerAccumulator: Sendable, Equatable {
 
   private static func notePair(_ evidence: PairEvidence?, at ms: Int, in names: inout Names) {
     guard let evidence else {
-      names.closePair()
+      names.closePairStretch()
       return
     }
     if let open = names.openPair, ms - open.lastMs <= CallPairStretch.maximumGapMs,
@@ -714,10 +740,32 @@ package struct CallSpeakerAccumulator: Sendable, Equatable {
         firstMs: open.firstMs, lastMs: ms)
       return
     }
-    names.closePair()
+    names.closePairStretch()
     names.openPair = CallPairStretch(
       names: evidence.names, selfNames: evidence.marked, accountNames: evidence.account,
       firstMs: ms, lastMs: ms)
+  }
+
+  /// A calling site's panel (#5466): exactly one party with a name opens or extends a
+  /// `CallerStretch` (the same name spelled the same, read again within
+  /// `CallPairStretch.maximumGapMs`); two or more parties mark the call as merged for good; any
+  /// other reading (no call, a number only, no panel) ends the stretch.
+  private static func noteCaller(
+    _ panel: CallingSitePanel?, at ms: Int, in names: inout Names
+  ) {
+    guard let panel else { return names.closeCaller() }
+    if panel.parties.count > 1 { names.multiParty = true }
+    guard panel.parties.count == 1, let caller = panel.parties[0].name else {
+      return names.closeCaller()
+    }
+    if let open = names.openCaller, ms - open.lastMs <= CallPairStretch.maximumGapMs,
+      Array(open.caller.utf8) == Array(caller.utf8)
+    {
+      names.openCaller = CallerStretch(caller: open.caller, firstMs: open.firstMs, lastMs: ms)
+      return
+    }
+    names.closeCaller()
+    names.openCaller = CallerStretch(caller: caller, firstMs: ms, lastMs: ms)
   }
 
   /// The same names spelled the same, in any order: a call app can list the same two people the
@@ -818,6 +866,8 @@ package struct CallSpeakerAccumulator: Sendable, Equatable {
           name: name, sightings: tracked.sightings + (open.map { [$0] } ?? []),
           absences: tracked.absences, sightingsFull: tracked.full ? true : nil)
       },
-      health: health, pairs: names.allPairs)
+      health: health, pairs: names.allPairs,
+      callers: surface == .googleVoice
+        ? CallSpeakerCallers(stretches: names.allCallers, multiParty: names.multiParty) : nil)
   }
 }

@@ -22,6 +22,9 @@ public enum CallSpeakerSurface: String, Sendable, Equatable, CaseIterable {
   case voov
   case whereby
   case jitsi
+  /// A calling site's in-call panel (#5466): the one other party it shows, never a talking
+  /// signal and never the user. Only Google Voice has one.
+  case googleVoice = "google_voice"
 }
 
 /// Where a reader's talking signal came from: the app's own words ("is speaking") or the
@@ -177,6 +180,42 @@ public struct CallPairStretch: Sendable, Equatable, Codable {
   }
 }
 
+/// A stretch of consecutive readings of a calling site's in-call panel that each showed exactly
+/// one other party, by name (#5466). The panel never shows the user, so that one name is the
+/// whole far side of the call. Evidence only: the namer decides. The same gap and interruption
+/// rules as `CallPairStretch` end it.
+public struct CallerStretch: Sendable, Equatable, Codable {
+  public let caller: String
+  public let firstMs: Int
+  public let lastMs: Int
+
+  public init(caller: String, firstMs: Int, lastMs: Int) {
+    self.caller = caller
+    self.firstMs = firstMs
+    self.lastMs = lastMs
+  }
+
+  /// The first shape problem, or `nil`: a valid name and a stretch that does not run backwards.
+  var shapeProblem: String? {
+    guard CallSpeakerLog.isStoredName(caller) else { return "caller" }
+    guard lastMs >= firstMs else { return "times" }
+    return nil
+  }
+}
+
+/// What a calling site's in-call panel showed over one segment (#5466): stretches with one named
+/// party, and whether any reading showed two or more parties. A call that was merged with
+/// another is never named from its earlier one-to-one stretches.
+public struct CallSpeakerCallers: Sendable, Equatable, Codable {
+  public let stretches: [CallerStretch]
+  public let multiParty: Bool
+
+  public init(stretches: [CallerStretch], multiParty: Bool) {
+    self.stretches = stretches
+    self.multiParty = multiParty
+  }
+}
+
 /// Why a segment's collection ended. Stored as text, like the surface.
 public enum CallSpeakerSegmentEnd: String, Sendable, Equatable, CaseIterable {
   /// The call moved to another app, page or app instance.
@@ -218,6 +257,9 @@ public struct CallSpeakerSegment: Sendable, Equatable {
   /// Stretches that proved a two-person call (#4013 chunk 14), in time order; `nil` when not
   /// recorded (a log written before them), which is unknown, never "no such stretch".
   public let pairs: [CallPairStretch]?
+  /// What a calling site's in-call panel showed (#5466); `nil` for every other surface and for a
+  /// log written before it. A newer build's stored key that an older one does not know is ignored.
+  public let callers: CallSpeakerCallers?
 
   /// More names than any call shows; bounds the work of reading a damaged file.
   public static let maximumPresenceNames = 1_000
@@ -236,7 +278,8 @@ public struct CallSpeakerSegment: Sendable, Equatable {
     source: CallSpeakerSource?, status: CallSpeakerObservationStatus?, lag: CallSpeakerLag?,
     roster: CallSpeakerRoster, rosterFromParticipantList: Bool?,
     observations: [CallSpeakerObservation], presence: [CallNamePresence]? = nil,
-    health: CallCaptureHealth? = nil, pairs: [CallPairStretch]? = nil
+    health: CallCaptureHealth? = nil, pairs: [CallPairStretch]? = nil,
+    callers: CallSpeakerCallers? = nil
   ) {
     self.startMs = startMs
     self.endMs = endMs
@@ -251,6 +294,7 @@ public struct CallSpeakerSegment: Sendable, Equatable {
     self.presence = presence
     self.health = health
     self.pairs = pairs
+    self.callers = callers
   }
 
   /// The first shape problem, or `nil` when the segment may be admitted as evidence.
@@ -319,6 +363,20 @@ public struct CallSpeakerSegment: Sendable, Equatable {
         previousEnd = pair.lastMs
       }
     }
+    if let callers {
+      // In time order without overlap, each inside the segment.
+      var previousEnd: Int?
+      for (index, stretch) in callers.stretches.enumerated() {
+        if let problem = stretch.shapeProblem { return "callers[\(index)].\(problem)" }
+        guard stretch.firstMs >= startMs, stretch.lastMs <= (endMs ?? clock.upperBound) else {
+          return "callers[\(index)] outside the segment"
+        }
+        if let previousEnd, stretch.firstMs <= previousEnd {
+          return "callers[\(index)] out of order"
+        }
+        previousEnd = stretch.lastMs
+      }
+    }
     return nil
   }
 }
@@ -326,7 +384,7 @@ public struct CallSpeakerSegment: Sendable, Equatable {
 extension CallSpeakerSegment: Codable {
   private enum CodingKeys: String, CodingKey {
     case startMs, endMs, endReason, surface, source, status, lag, roster
-    case rosterFromParticipantList, observations, presence, health, pairs
+    case rosterFromParticipantList, observations, presence, health, pairs, callers
   }
 
   public init(from decoder: Decoder) throws {
@@ -346,6 +404,7 @@ extension CallSpeakerSegment: Codable {
     presence = try container.decodeIfPresent([CallNamePresence].self, forKey: .presence)
     health = try container.decodeIfPresent(CallCaptureHealth.self, forKey: .health)
     pairs = try container.decodeIfPresent([CallPairStretch].self, forKey: .pairs)
+    callers = try container.decodeIfPresent(CallSpeakerCallers.self, forKey: .callers)
   }
 
   public func encode(to encoder: Encoder) throws {
@@ -363,6 +422,7 @@ extension CallSpeakerSegment: Codable {
     try container.encodeIfPresent(presence, forKey: .presence)
     try container.encodeIfPresent(health, forKey: .health)
     try container.encodeIfPresent(pairs, forKey: .pairs)
+    try container.encodeIfPresent(callers, forKey: .callers)
   }
 }
 
@@ -656,6 +716,16 @@ private struct CallSpeakerWireSegment: Codable {
     let lastMs: Int
   }
 
+  struct Callers: Codable {
+    struct Stretch: Codable {
+      let caller: Int
+      let firstMs: Int
+      let lastMs: Int
+    }
+    let stretches: [Stretch]
+    let multiParty: Bool
+  }
+
   let startMs: Int
   let endMs: Int?
   let endReason: String?
@@ -669,6 +739,8 @@ private struct CallSpeakerWireSegment: Codable {
   let presence: [Presence]?
   let health: CallCaptureHealth?
   let pairs: [Pair]?
+  /// Absent for every surface but a calling site's panel (#5466).
+  let callers: Callers?
 
   init(_ segment: CallSpeakerSegment, table: inout CallSpeakerNameTable) {
     startMs = segment.startMs
@@ -715,6 +787,12 @@ private struct CallSpeakerWireSegment: Codable {
         accountNames: $0.accountNames.isEmpty ? nil : $0.accountNames.map { table.id($0) },
         firstMs: $0.firstMs, lastMs: $0.lastMs)
     }
+    callers = segment.callers.map {
+      Callers(
+        stretches: $0.stretches.map {
+          Callers.Stretch(caller: table.id($0.caller), firstMs: $0.firstMs, lastMs: $0.lastMs)
+        }, multiParty: $0.multiParty)
+    }
   }
 
   /// The first cap the stored counts pass, before anything is unfolded.
@@ -740,6 +818,8 @@ private struct CallSpeakerWireSegment: Codable {
         return .pairs
       }
       pairs += segment.pairs?.count ?? 0
+      // A caller stretch is a one-name stretch, counted against the same cap.
+      pairs += segment.callers?.stretches.count ?? 0
       runs += segment.runs.count
       roster += segment.roster.names.count + segment.roster.selfNames.count
       for run in segment.runs {
@@ -799,6 +879,12 @@ private struct CallSpeakerWireSegment: Codable {
           names: try $0.names.map(name), selfNames: try $0.selfNames.map(name),
           accountNames: try ($0.accountNames ?? []).map(name), firstMs: $0.firstMs,
           lastMs: $0.lastMs)
+      },
+      callers: try callers.map {
+        CallSpeakerCallers(
+          stretches: try $0.stretches.map {
+            CallerStretch(caller: try name($0.caller), firstMs: $0.firstMs, lastMs: $0.lastMs)
+          }, multiParty: $0.multiParty)
       })
   }
 }
@@ -821,7 +907,7 @@ extension CallSpeakerSegment {
     statusRaw: String?, lag: CallSpeakerLag?, roster: CallSpeakerRoster,
     rosterFromParticipantList: Bool?, observations: [CallSpeakerObservation],
     presence: [CallNamePresence]? = nil, health: CallCaptureHealth? = nil,
-    pairs: [CallPairStretch]? = nil
+    pairs: [CallPairStretch]? = nil, callers: CallSpeakerCallers? = nil
   ) {
     self.startMs = startMs
     self.endMs = endMs
@@ -836,5 +922,6 @@ extension CallSpeakerSegment {
     self.presence = presence
     self.health = health
     self.pairs = pairs
+    self.callers = callers
   }
 }

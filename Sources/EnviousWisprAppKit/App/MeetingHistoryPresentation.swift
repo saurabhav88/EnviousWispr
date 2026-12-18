@@ -183,9 +183,7 @@ extension MeetingHistoryPresentation {
       if let names = row.speakerNames { fields.append(contentsOf: names.values) }
       if let notes = source.documents?.notes { fields.append(notes) }
       if let context = source.context, info?.matching(row) != nil {
-        for person in MeetingParticipants.resolve(attendees: context.attendees) {
-          fields.append(contentsOf: [person.name, person.email, person.emailDomain].compactMap { $0 })
-        }
+        fields.append(contentsOf: context.searchTerms)
       }
     }
     return .init(summary: .init(

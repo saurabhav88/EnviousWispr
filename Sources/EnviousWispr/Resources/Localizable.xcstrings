@@ -14370,6 +14370,29 @@
         }
       }
     },
+    "Call with %@" : {
+      "comment" : "History, a meeting: the name given to a phone call recording, with the other party's name or number.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Telefonat mit %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Llamada con %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Appel avec %@"
+          }
+        }
+      }
+    },
     "Can we move our call to Thursday at 3 pm?" : {
       "comment" : "Closing film: sample email sentence, dictated.",
       "localizations" : {

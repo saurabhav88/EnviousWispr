@@ -13,6 +13,8 @@ public struct SpeakerNamingSummary: Equatable, Sendable {
     case meet
     case slackApp = "slack_app"
     case slackWeb = "slack_web"
+    /// Google Voice's in-call panel (#5466): names the one other party, never a talker.
+    case googleVoice = "google_voice"
     /// A call app with no talking signal (roster only, or no reader).
     case unsupported
     /// Positively known: no call app was involved.
@@ -29,6 +31,7 @@ public struct SpeakerNamingSummary: Equatable, Sendable {
       case .meet: self = .meet
       case .slackApp: self = .slackApp
       case .slackWeb: self = .slackWeb
+      case .googleVoice: self = .googleVoice
       case .facetime, .webex, .dialpad, .gather, .lark, .voov, .whereby, .jitsi:
         self = .unsupported
       }

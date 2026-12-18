@@ -77,7 +77,9 @@ package struct SpeakerSelectorRule: Sendable, Equatable {
     case .zoomWeb: .zoom
     case .whereby: .whereby
     case .jitsi: .jitsi
-    case .zoomApp, .teamsApp, .slackApp, .facetime, .webex, .dialpad, .gather, .lark, .voov: nil
+    case .zoomApp, .teamsApp, .slackApp, .facetime, .webex, .dialpad, .gather, .lark, .voov,
+      .googleVoice:
+      nil
     }
   }
 

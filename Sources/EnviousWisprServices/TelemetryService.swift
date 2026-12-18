@@ -4677,6 +4677,8 @@ public final class TelemetryService {
       props["live_unpositioned_ms"] = live.unpositionedMs
       props["live_words_unpositioned_ms"] = live.liveWordsUnpositionedMs
     }
+    // #5466: whether a calling site's panel named the other party; a yes or no, never who.
+    if let read = event.callerRead { props["caller_read"] = read }
     // #4249: stop provenance; each key only when known (a recovered attempt has none).
     if let provenance = event.provenance {
       if let reason = provenance.stopReason { props["stop_reason"] = reason.rawValue }

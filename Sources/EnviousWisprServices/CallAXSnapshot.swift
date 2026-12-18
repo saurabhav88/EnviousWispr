@@ -119,6 +119,9 @@ package struct CallSpeakerReading: Sendable, Equatable {
 
   /// The Zoom tile that moves with the talker, when nothing says who talks (#4935). Never saved.
   package var follow: ZoomFollow?
+  /// What a calling site's in-call panel showed (#5466); `nil` for every other surface. Only
+  /// its named one-party stretches and whether it ever showed two parties are saved.
+  package var callingSitePanel: CallingSitePanel?
   package struct ZoomFollow: Sendable, Equatable {
     /// A change of it is a new layout, not a move; no people in the minimized window.
     package struct Place: Sendable, Equatable {
@@ -159,6 +162,28 @@ package struct CallSpeakerReading: Sendable, Equatable {
     self.participants = participants
     self.participantIdentityEstablished = participantIdentityEstablished
     self.sharedNames = sharedNames
+  }
+}
+
+/// The other parties a calling site's in-call panel showed in one capture (#5466), in panel
+/// order; empty when the page showed no call. The user is never on it.
+package struct CallingSitePanel: Sendable, Equatable {
+  package struct Party: Sendable, Equatable {
+    /// The contact name the panel printed, when it printed one.
+    package let name: String?
+    /// The phone number the panel printed, when it printed one.
+    package let number: String?
+
+    package init(name: String?, number: String?) {
+      self.name = name
+      self.number = number
+    }
+  }
+
+  package let parties: [Party]
+
+  package init(parties: [Party]) {
+    self.parties = parties
   }
 }
 

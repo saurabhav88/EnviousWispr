@@ -134,6 +134,9 @@ final class CallSpeakerObserver {
     /// #4356: what a valid Zoom app reading tells the session (its readiness for a probe and the
     /// bound `(me)` marks), only after every validity check a reading passes.
     var readingAdmitted: @MainActor (CallCaptureBinding, ZoomSelfProbeFacts) -> Void = { _, _ in }
+    /// #5466: each counted complete copy of a calling site's one page, with its in-call panel
+    /// (nil when the page showed no single call panel).
+    var callerCapture: @MainActor (CallingSitePanel?) -> Void = { _ in }
   }
 
   /// One segment's speaker evidence.
@@ -446,6 +449,12 @@ final class CallSpeakerObserver {
       parsed.context.completeness == .complete, parsed.context.scope == .resolved
     {
       deps.readingAdmitted(taken.binding, facts)
+    }
+    // #5466: a complete copy of the one calling-site page qualifies, panel or not.
+    if naming?.accumulator.surface == .googleVoice, parsed.context.completeness == .complete,
+      parsed.context.scope == .resolved
+    {
+      deps.callerCapture(parsed.reading?.callingSitePanel)
     }
     naming?.accumulator.add(
       parsed.reading, context: parsed.context, observationMs: ms, firstZoomReadFailure: copy.firstZoomReadFailure)

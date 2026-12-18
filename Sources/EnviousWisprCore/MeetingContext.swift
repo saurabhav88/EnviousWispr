@@ -28,6 +28,23 @@ public struct MeetingContext: Sendable, Equatable, Codable {
 
   /// The invited people, in file order, that this build can read.
   public var attendees: [AttendeeFact] { facts.compactMap(\.attendee) }
+
+  /// The other parties a calling site showed during the call, in file order (#5466).
+  public var callParties: [CallPartyFact] { facts.compactMap(\.callParty) }
+  /// What History search matches a meeting's people by: each invited person's name, email and
+  /// email domain, in invite order (#4286), then each call party's name, number as shown and
+  /// number as digits only (#5466), so "2039548879" finds "(203) 954-8879".
+  public var searchTerms: [String] {
+    var terms: [String] = []
+    for person in MeetingParticipants.resolve(attendees: attendees) {
+      terms.append(contentsOf: [person.name, person.email, person.emailDomain].compactMap { $0 })
+    }
+    for party in callParties {
+      let digits = party.number.map(CallerLabel.digits).flatMap { $0.isEmpty ? nil : $0 }
+      terms.append(contentsOf: [party.name, party.number, digits].compactMap { $0 })
+    }
+    return terms
+  }
 }
 
 /// One fact: what it is (`kind`), where it came from (`source`), when it was captured, and its
@@ -37,6 +54,10 @@ public struct MeetingFact: Sendable, Equatable, Codable {
   public static let attendeeKind = "attendee"
   /// The macOS Calendar app, read through EventKit.
   public static let eventKitSource = "calendar.eventkit"
+  /// The other party of a phone call a calling site's page showed (#5466).
+  public static let callPartyKind = "callParty"
+  /// Google Voice's in-call panel, read from the browser page during the call.
+  public static let googleVoicePageSource = "page.google_voice"
 
   public var kind: String
   public var source: String
@@ -184,7 +205,42 @@ public struct AttendeeFact: Sendable, Equatable {
   }
 }
 
+/// The other party of a phone call, as a calling site's in-call panel showed it (#5466): a
+/// contact name, a phone number, or both. Kept on this Mac with the meeting; never sent to us.
+public struct CallPartyFact: Sendable, Equatable, Hashable {
+  public var name: String?
+  public var number: String?
+
+  /// Nil when there is neither a name nor a number.
+  public init?(name: String?, number: String?) {
+    let name = name.flatMap { $0.isEmpty ? nil : $0 }
+    let number = number.flatMap { $0.isEmpty ? nil : $0 }
+    guard name != nil || number != nil else { return nil }
+    self.name = name
+    self.number = number
+  }
+
+  /// What a person calls this party: the name, else the number.
+  public var label: String { name ?? number ?? "" }
+
+  public func fact(source: String, capturedAt: Date) -> MeetingFact {
+    var object: [String: MeetingFactValue] = [:]
+    if let name { object["name"] = .string(name) }
+    if let number { object["number"] = .string(number) }
+    return MeetingFact(
+      kind: MeetingFact.callPartyKind, source: source, capturedAt: capturedAt,
+      value: .object(object))
+  }
+}
+
 extension MeetingFact {
+  /// This fact as a call's other party, or nil for another kind or a value with neither a name
+  /// nor a number.
+  public var callParty: CallPartyFact? {
+    guard kind == Self.callPartyKind, let object = value.objectValue else { return nil }
+    return CallPartyFact(name: object["name"]?.stringValue, number: object["number"]?.stringValue)
+  }
+
   /// This fact as a calendar event, or nil for another kind or a value missing its title, start
   /// or end. Keys this build does not know are ignored here and kept in `value`.
   public var calendarEvent: CalendarEventFact? {
