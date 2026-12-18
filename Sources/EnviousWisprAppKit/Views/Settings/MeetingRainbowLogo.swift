@@ -42,8 +42,8 @@ extension EnvironmentValues {
   @Entry var holdsAnimatedMarksStill = false
 }
 
-/// The BETA tag on EnviousMeet (#4346 plan §3.5): setup heading, completed settings heading and
-/// the sidebar row. Text stays at the Settings 14-point floor.
+/// The BETA tag on EnviousMeet (#4346 plan §3.5): setup heading and the sidebar row (#5469 removed
+/// the settings page heading). Text stays at the Settings 14-point floor.
 struct BetaBadge: View {
   /// On the sidebar's selected (purple) row the tag turns white on a light veil.
   var onSelectedRow = false
