@@ -5,7 +5,6 @@ import SwiftUI
 /// D5's standalone Setup screen. The caller reads and commits the existing record shortcut.
 struct SetupShortcutScreen: View {
   let binding: ShortcutBinding
-  let downloadsComplete: Bool
   let changeShortcut: (ShortcutBinding) -> ShortcutRefusal?
   let onContinue: () -> Void
   let onBack: () -> Void
@@ -19,14 +18,6 @@ struct SetupShortcutScreen: View {
   @State private var rehearsal = SetupShortcutRehearsal()
   @State private var isCapturing = false
   @State private var refusal: ShortcutRefusal?
-
-  private var headline: LocalizedStringKey {
-    downloadsComplete ? "Ready to dictate!" : "Meet your dictation key"
-  }
-
-  private var captureHint: LocalizedStringKey {
-    isCapturing ? "Press any key or shortcut. Esc cancels." : "Or pick one of these keys"
-  }
 
   private var reduceMotion: Bool {
     inheritedReduceMotion ?? systemReduceMotion
@@ -73,13 +64,13 @@ struct SetupShortcutScreen: View {
     VStack(spacing: 0) {
       SetupLipsView(state: .calm, size: SetupMetrics.heroLips)
         .padding(.bottom, DesignSpacing.lg)
-      Text(headline)
+      Text("Choose your dictation key")
         .font(.firstRunDisplay)
         .multilineTextAlignment(.center)
         .fixedSize(horizontal: false, vertical: true)  // a long German title wraps, never truncates
         .foregroundStyle(Color.obTextPrimary)
         .accessibilityAddTraits(.isHeader)
-      Text("Tap the key to change it.\nHold it or double-press it to try it now.")
+      Text("Which key do you want to press to start dictating?\nPress any key on your keyboard, or tap one below.")
         .font(.firstRunBody)
         .foregroundStyle(Color.obTextSecondary)
         .multilineTextAlignment(.center)
@@ -113,17 +104,7 @@ struct SetupShortcutScreen: View {
 
   private var shortcutCard: some View {
     VStack(spacing: DesignSpacing.xl) {
-      mainKey
-      Text(captureHint)
-        .font(.firstRunCaption)
-        .foregroundStyle(Color.obTextSecondary)
-        .multilineTextAlignment(.center)
-      if let refusal {
-        Text(verbatim: HotkeyRecorderView.message(for: refusal))
-          .font(.firstRunCaption)
-          .foregroundStyle(Color.firstRunErrorText)
-          .multilineTextAlignment(.center)
-      }
+      keyBox
       keyboardRow
       Rectangle().fill(Color.firstRunRule).frame(height: 1).accessibilityHidden(true)
       SetupShortcutDemos(label: demoLabel, rehearsal: rehearsal, reduceMotion: reduceMotion)
@@ -135,8 +116,36 @@ struct SetupShortcutScreen: View {
     )
     .overlay {
       RoundedRectangle(cornerRadius: DesignRadius.xxl, style: .continuous)
-        .strokeBorder(Color.firstRunRule, lineWidth: 1)
+        .strokeBorder(Color.obAccent, lineWidth: DesignSpacing.xxs)
         .allowsHitTesting(false)
+    }
+  }
+
+  /// #5459 mockup `.cur`: the big key in a soft accent box. The capture hint shows only while the
+  /// page waits for a key; the row below already says "or tap one".
+  private var keyBox: some View {
+    let shape = RoundedRectangle(cornerRadius: DesignRadius.xxl, style: .continuous)
+    return VStack(spacing: DesignSpacing.md) {
+      mainKey
+      if isCapturing {
+        Text("Press any key or shortcut. Esc cancels.")
+          .font(.firstRunCaption)
+          .foregroundStyle(Color.obTextSecondary)
+          .multilineTextAlignment(.center)
+      }
+      if let refusal {
+        Text(verbatim: HotkeyRecorderView.message(for: refusal))
+          .font(.firstRunCaption)
+          .foregroundStyle(Color.firstRunErrorText)
+          .multilineTextAlignment(.center)
+      }
+    }
+    .padding(.vertical, DesignSpacing.xxl)
+    .padding(.horizontal, DesignSpacing.xl)
+    .frame(maxWidth: .infinity)
+    .background(shape.fill(Color.firstRunAccentSoft))
+    .overlay {
+      shape.strokeBorder(Color.obAccent.opacity(0.18), lineWidth: 1).allowsHitTesting(false)
     }
   }
 

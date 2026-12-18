@@ -1,3 +1,4 @@
+import AppKit
 import EnviousWisprServices
 import SwiftUI
 
@@ -32,11 +33,22 @@ struct SetupShortcutKeycap: View {
         radius: DesignRadius.lg, y: 3
       )
       .background { if isCapturing && !reduceMotion { pulse } }
+      .overlay {
+        if Self.showsRings(isCapturing: isCapturing, reduceMotion: reduceMotion) {
+          SetupKeyRings().allowsHitTesting(false).accessibilityHidden(true)
+        }
+      }
       .onChange(of: isCapturing) { _, capturing in if capturing { captureStart = Date() } }
       .contentShape(shape)
       .overlay(alignment: .topTrailing) {
         if !isCapturing { changeBadge }
       }
+  }
+
+  /// #5459: the soft ring that says "click me" ripples only while the key is at rest. While the
+  /// page waits for a key the capture pulse replaces it, and Reduce Motion shows neither.
+  static func showsRings(isCapturing: Bool, reduceMotion: Bool) -> Bool {
+    !isCapturing && !reduceMotion
   }
 
   /// Mockup obPulse: while waiting for a new key, a soft accent glow grows to 6 points and back
@@ -96,9 +108,11 @@ struct SetupShortcutKeycap: View {
   }
 
   private var changeBadge: some View {
-    let badge = Text("CHANGE")
+    let badge = HStack(spacing: DesignSpacing.xs) {
+      Image(systemName: "pencil")
+      Text("CHANGE").tracking(CGFloat(0.8))
+    }
       .font(.firstRunEyebrow)
-      .tracking(CGFloat(0.8))
       .foregroundStyle(Color.firstRunOnAccent)
       .padding(.horizontal, DesignSpacing.md)
       .frame(height: SetupMetrics.tagHeight)
@@ -118,6 +132,8 @@ enum ShortcutLayout {
   static let mainHeight: CGFloat = 68
   static let caretHeight: CGFloat = 18
   static let keyboardKeySize: CGFloat = 40
+  /// #5459 mockup: the check badge on the chosen key in the row (18).
+  static let keyCheckBadge: CGFloat = 18
   static let keyFace = LinearGradient(
     colors: [.obKeycapTop, .obSurface], startPoint: .top, endPoint: .bottom)
 }
@@ -166,7 +182,8 @@ enum SetupShortcutKey: CaseIterable {
     return Text(verbatim: glyph)
       .font(self == .function ? .firstRunCaption.weight(.semibold) : .firstRunSay)
       .foregroundStyle(
-        selected ? Color.obAccent : (code == nil ? Color.obTextSecondary : Color.obTextPrimary)
+        selected
+          ? Color.firstRunOnAccent : (code == nil ? Color.obTextSecondary : Color.obTextPrimary)
       )
       .frame(
         width: code == nil ? nil : ShortcutLayout.keyboardKeySize,
@@ -175,7 +192,7 @@ enum SetupShortcutKey: CaseIterable {
       .frame(maxWidth: code == nil ? .infinity : nil)
       .background {
         if selected {
-          shape.fill(Color.firstRunAccentSoft)
+          shape.fill(Color.obAccent)
         } else {
           shape.fill(ShortcutLayout.keyFace)
         }
@@ -186,6 +203,124 @@ enum SetupShortcutKey: CaseIterable {
         )
         .allowsHitTesting(false)
       }
+      .overlay(alignment: .topTrailing) { if selected { Self.checkBadge } }
       .contentShape(shape)
+  }
+
+  /// #5459 mockup `.sel::after`: an accent circle with a check, cut out of the card by a card-
+  /// colored rim. The key's button already reads as selected to VoiceOver.
+  private static var checkBadge: some View {
+    Image(systemName: "checkmark")
+      .font(.firstRunEyebrow)
+      .foregroundStyle(Color.firstRunOnAccent)
+      .frame(width: ShortcutLayout.keyCheckBadge, height: ShortcutLayout.keyCheckBadge)
+      .background { Circle().fill(Color.obAccent) }
+      .overlay { Circle().strokeBorder(Color.obCardBg, lineWidth: DesignSpacing.xxs) }
+      .offset(x: DesignSpacing.sm, y: -DesignSpacing.md)
+      .accessibilityHidden(true)
+      .allowsHitTesting(false)
+  }
+}
+
+/// #5459 mockup `.ring`: two accent rings in the keycap's shape grow from its edge to 1.22 x 1.45
+/// while fading from 55% to nothing over the first 45% of a 3.2 s cycle, then wait; the second
+/// starts 0.35 s after the first. The render server plays them (Core Animation, like the lips), so
+/// the app draws nothing per frame and a busy main thread cannot stall them.
+struct SetupKeyRings: NSViewRepresentable {
+  func makeNSView(context: Context) -> SetupKeyRingsView { SetupKeyRingsView() }
+  func updateNSView(_ view: SetupKeyRingsView, context: Context) {}
+}
+
+final class SetupKeyRingsView: NSView {
+  static let period: CFTimeInterval = 3.2
+  static let fadeEnd: Double = 0.45
+  static let startOpacity: Float = 0.55
+  static let endScaleX: CGFloat = 1.22
+  static let endScaleY: CGFloat = 1.45
+  static let secondDelay: CFTimeInterval = 0.35
+  static let animationKey = "ring"
+
+  /// The two rings, first to start first. Read by tests.
+  let rings = [CALayer(), CALayer()]
+
+  init() {
+    super.init(frame: .zero)
+    wantsLayer = true
+    clipsToBounds = false
+    for ring in rings {
+      ring.cornerRadius = DesignRadius.xxl
+      ring.cornerCurve = .continuous
+      ring.borderWidth = DesignSpacing.xxs
+      ring.opacity = 0  // between cycles and before the second ring's delay
+      layer?.addSublayer(ring)
+    }
+    applyColor()
+  }
+
+  @available(*, unavailable)
+  required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+  /// Decorative: clicks reach the key underneath.
+  override func hitTest(_ point: NSPoint) -> NSView? { nil }
+  override func isAccessibilityElement() -> Bool { false }
+
+  override func layout() {
+    super.layout()
+    CATransaction.begin()
+    CATransaction.setDisableActions(true)
+    for ring in rings { ring.frame = bounds }
+    CATransaction.commit()
+  }
+
+  override func viewDidChangeEffectiveAppearance() {
+    super.viewDidChangeEffectiveAppearance()
+    applyColor()
+  }
+
+  /// Off screen nothing repeats; back in a window the ripple starts over from its first ring.
+  override func viewDidMoveToWindow() {
+    super.viewDidMoveToWindow()
+    for ring in rings { ring.removeAnimation(forKey: Self.animationKey) }
+    guard window != nil else { return }
+    let now = layer?.convertTime(CACurrentMediaTime(), from: nil) ?? CACurrentMediaTime()
+    for (i, ring) in rings.enumerated() {
+      let ripple = Self.ripple()
+      ripple.beginTime = now + Double(i) * Self.secondDelay
+      ring.add(ripple, forKey: Self.animationKey)
+    }
+  }
+
+  private func applyColor() {
+    var color: CGColor?
+    effectiveAppearance.performAsCurrentDrawingAppearance {
+      color = NSColor(Color.obAccent).cgColor
+    }
+    CATransaction.begin()
+    CATransaction.setDisableActions(true)
+    for ring in rings { ring.borderColor = color }
+    CATransaction.commit()
+  }
+
+  /// One ring's cycle: CSS `ease-out` from the key's edge to full size, then a held, hidden wait.
+  static func ripple() -> CAAnimationGroup {
+    func track(_ keyPath: String, _ values: [Any]) -> CAKeyframeAnimation {
+      let animation = CAKeyframeAnimation(keyPath: keyPath)
+      animation.values = values
+      animation.keyTimes = [0, NSNumber(value: fadeEnd), 1]
+      animation.timingFunctions = [
+        CAMediaTimingFunction(name: .easeOut), CAMediaTimingFunction(name: .linear),
+      ]
+      return animation
+    }
+    let group = CAAnimationGroup()
+    group.animations = [
+      track("opacity", [startOpacity, Float(0), Float(0)]),
+      track("transform.scale.x", [CGFloat(1), endScaleX, endScaleX]),
+      track("transform.scale.y", [CGFloat(1), endScaleY, endScaleY]),
+    ]
+    group.duration = period
+    group.repeatCount = .infinity
+    group.isRemovedOnCompletion = false
+    return group
   }
 }

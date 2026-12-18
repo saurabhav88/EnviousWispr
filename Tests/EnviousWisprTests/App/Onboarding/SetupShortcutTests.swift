@@ -25,6 +25,52 @@ struct SetupShortcutTests {
       SetupShortcutScreen.keyName(.keyboard(keyCode: 13, modifiers: [.control, .shift])) == nil)
   }
 
+  /// #5459. When this fails, the "click me" ring ripples over the capture pulse or moves under
+  /// Reduce Motion.
+  @Test("The soft ring shows only at rest: never while capturing, never with Reduce Motion")
+  func ringsOnlyAtRest() {
+    #expect(SetupShortcutKeycap.showsRings(isCapturing: false, reduceMotion: false))
+    #expect(SetupShortcutKeycap.showsRings(isCapturing: true, reduceMotion: false) == false)
+    #expect(SetupShortcutKeycap.showsRings(isCapturing: false, reduceMotion: true) == false)
+    #expect(SetupShortcutKeycap.showsRings(isCapturing: true, reduceMotion: true) == false)
+  }
+
+  /// #5459 mockup `.ring`. When this fails, the rings stop repeating, lose their 0.35 s stagger,
+  /// keep running off screen or take clicks meant for the key.
+  @Test("The two rings repeat every 3.2 s on the render server, 0.35 s apart, only on screen")
+  func ringsRipple() throws {
+    _ = NSApplication.shared
+    let view = SetupKeyRingsView()
+    view.frame = NSRect(
+      x: 0, y: 0, width: ShortcutLayout.mainWidth, height: ShortcutLayout.mainHeight)
+    #expect(view.hitTest(NSPoint(x: 10, y: 10)) == nil)
+    #expect(view.rings.allSatisfy { $0.animation(forKey: SetupKeyRingsView.animationKey) == nil })
+
+    let window = NSWindow(
+      contentRect: view.frame, styleMask: [.borderless], backing: .buffered, defer: false)
+    window.contentView = view
+    let first = try #require(
+      view.rings[0].animation(forKey: SetupKeyRingsView.animationKey) as? CAAnimationGroup)
+    let second = try #require(
+      view.rings[1].animation(forKey: SetupKeyRingsView.animationKey) as? CAAnimationGroup)
+    #expect(first.duration == 3.2)
+    #expect(first.repeatCount == .infinity)
+    #expect(abs(second.beginTime - first.beginTime - 0.35) < 1e-9)
+    #expect(view.rings.allSatisfy { $0.opacity == 0 })
+    let opacity = try #require(
+      first.animations?.first { ($0 as? CAKeyframeAnimation)?.keyPath == "opacity" }
+        as? CAKeyframeAnimation)
+    #expect(opacity.values as? [Float] == [0.55, 0, 0])
+    #expect(opacity.keyTimes == [0, 0.45, 1])
+    let scaleY = try #require(
+      first.animations?.first { ($0 as? CAKeyframeAnimation)?.keyPath == "transform.scale.y" }
+        as? CAKeyframeAnimation)
+    #expect(scaleY.values as? [CGFloat] == [1, 1.45, 1.45])
+
+    window.contentView = nil
+    #expect(view.rings.allSatisfy { $0.animation(forKey: SetupKeyRingsView.animationKey) == nil })
+  }
+
   @Test("Holding and double-pressing the selected physical key earn their own checks")
   func rehearsal() throws {
     var rehearsal = SetupShortcutRehearsal()
@@ -121,7 +167,7 @@ struct SetupShortcutTests {
       let size = CGSize(width: SetupLayout.windowWidth, height: SetupLayout.contentHeight)
       let host = NSHostingView(
         rootView: SetupShortcutScreen(
-          binding: record, downloadsComplete: true, changeShortcut: { _ in nil },
+          binding: record, changeShortcut: { _ in nil },
           onContinue: {}, onBack: {}
         )
         .environment(\.overlayReduceMotionOverride, reduceMotion)
