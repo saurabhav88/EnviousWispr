@@ -581,6 +581,12 @@ if [ -n "${CATALOG_STUB_SLEEP:-}" ]; then
 fi
 exit "${CATALOG_STUB_RC:-0}"
 CATSTUB
+  # The catalog cases call l10n-build-receipt.py input-digest, which reads `xcodebuild -version`:
+  # a stand-in answers it, so the self-test runs on a machine with no Xcode (SELFTEST_XCODE_BUILD).
+  mkdir -p "$tmp/bin"
+  printf '%s\n' '#!/usr/bin/env bash' 'echo "Xcode 27.0"' 'echo "Build version ${SELFTEST_XCODE_BUILD:-27A266a}"' > "$tmp/bin/xcodebuild"
+  chmod +x "$tmp/bin/xcodebuild"
+  export PATH="$tmp/bin:$PATH"
   echo base > "$repo/README"
   git -C "$repo" add -A
   git -C "$repo" commit --quiet -m base
