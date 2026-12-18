@@ -54,11 +54,8 @@ struct MeetingsView: View {
           .padding(.horizontal, SettingsLayout.contentH)
           .padding(.top, SettingsLayout.contentTop)
         }
-        // #4346 §18 Q1: the name and BETA above the tabs.
-        MeetingBrandHeading(logoSize: 20, nameSize: 17)
-          .frame(maxWidth: .infinity, alignment: .leading)
-          .padding(.horizontal, SettingsLayout.contentH)
-          .padding(.top, SettingsLayout.contentTop)
+        // #5469: no page title above the tabs, like every other tabbed page; the sidebar row
+        // keeps the BETA badge.
         SettingsTabStrip(
           items: MeetingsTab.allCases.map {
             SettingsTabItem(id: $0, icon: $0.icon, label: $0.label, map: $0.mapID)
@@ -378,7 +375,8 @@ enum MeetingsCopy {
   // #4287 PR 2: the Models tab's engine cards.
   static let changeLiveWordsEngine = LocalizedStringResource(
     "Change Live Preview engine",
-    comment: "EnviousMeet Models tab: VoiceOver name of the Change button for the Live Preview engine.")
+    comment:
+      "EnviousMeet Models tab: VoiceOver name of the Change button for the Live Preview engine.")
   static let liveWordsAppleTagline = LocalizedStringResource(
     "Uses Apple's speech recognition. Some languages need an Apple language download. Needs macOS 26.",
     comment:
@@ -530,7 +528,9 @@ enum MeetingsCopy {
 
   static let transcriptEngineTitle = LocalizedStringResource(
     "Transcription model",
-    comment: "EnviousMeet page, Transcription tab: row that picks the speech model (Parakeet or Whisper) that writes the full meeting transcript.")
+    comment:
+      "EnviousMeet page, Transcription tab: row that picks the speech model (Parakeet or Whisper) that writes the full meeting transcript."
+  )
   static let transcriptEngineShort = LocalizedStringResource(
     "The model that writes the full transcript after a meeting.",
     comment: "EnviousMeet page: the short line under Transcription model.")

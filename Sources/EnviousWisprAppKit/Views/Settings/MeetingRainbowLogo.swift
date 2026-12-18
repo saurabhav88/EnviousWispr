@@ -79,16 +79,14 @@ struct BetaBadge: View {
   }
 }
 
-/// Logo, name and BETA on one line: the setup heading and the completed settings heading.
+/// Logo, name and BETA on one line: the EnviousMeet setup heading. The finished settings page has
+/// no title above its tabs (#5469).
 struct MeetingBrandHeading: View {
-  var logoSize: CGFloat = 28
-  var nameSize: CGFloat = 20
-
   var body: some View {
     HStack(spacing: 10) {
-      MeetingRainbowLogo(size: logoSize)
+      MeetingRainbowLogo(size: 28)
       Text(verbatim: "EnviousMeet")
-        .font(.system(size: nameSize, weight: .bold))
+        .font(.system(size: 20, weight: .bold))
         .foregroundStyle(Color.obTextPrimary)
       BetaBadge()
     }
