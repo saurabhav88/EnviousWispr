@@ -143,7 +143,7 @@ struct SetupPermissionsScreen: View {
       .padding(.vertical, DesignSpacing.xl)
       .padding(.horizontal, DesignSpacing.xxl)
       .background(
-        RoundedRectangle(cornerRadius: DesignRadius.xl, style: .continuous).fill(Color.obSurface)
+        RoundedRectangle(cornerRadius: DesignRadius.xl, style: .continuous).fill(.sunlitCard(.obSurface))
       )
       .accessibilityElement(children: .combine)
     case .allowed:
@@ -203,7 +203,7 @@ struct SetupPermissionsScreen: View {
         .padding(.vertical, DesignSpacing.xl)
         .padding(.horizontal, DesignSpacing.xxl)
         .background(
-          RoundedRectangle(cornerRadius: DesignRadius.xl, style: .continuous).fill(Color.obSurface)
+          RoundedRectangle(cornerRadius: DesignRadius.xl, style: .continuous).fill(.sunlitCard(.obSurface))
         )
         .accessibilityElement(children: .combine)
         ChooseAppsRepairBox(host: .setup, restartRefused: limitedRelaunchRefused) {
@@ -231,7 +231,7 @@ struct SetupPermissionsScreen: View {
       .padding(.vertical, DesignSpacing.xl)
       .padding(.horizontal, DesignSpacing.xxl)
       .background(
-        RoundedRectangle(cornerRadius: DesignRadius.xl, style: .continuous).fill(Color.obSurface)
+        RoundedRectangle(cornerRadius: DesignRadius.xl, style: .continuous).fill(.sunlitCard(.obSurface))
       )
       .accessibilityElement(children: .combine)
     case .ask:
@@ -380,7 +380,7 @@ private struct SetupPermissionAllowedRow: View {
     .padding(.vertical, DesignSpacing.xl)
     .padding(.horizontal, DesignSpacing.xxl)
     .background(
-      RoundedRectangle(cornerRadius: DesignRadius.xl, style: .continuous).fill(Color.obSurface)
+      RoundedRectangle(cornerRadius: DesignRadius.xl, style: .continuous).fill(.sunlitCard(.obSurface))
     )
     .accessibilityElement(children: .combine)
     .onAppear {
@@ -466,7 +466,7 @@ struct SetupSettingsPreview: View {
     .padding(.horizontal, DesignSpacing.xl)
     .frame(maxWidth: .infinity, alignment: .leading)
     .background(
-      RoundedRectangle(cornerRadius: DesignRadius.xl, style: .continuous).fill(Color.obCardBg)
+      RoundedRectangle(cornerRadius: DesignRadius.xl, style: .continuous).fill(.sunlitCard(.obCardBg))
     )
     .overlay(
       RoundedRectangle(cornerRadius: DesignRadius.xl, style: .continuous)

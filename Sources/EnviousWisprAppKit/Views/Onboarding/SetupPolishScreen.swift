@@ -34,7 +34,7 @@ struct SetupPolishIntroScreen: View {
           .padding(.horizontal, DesignSpacing.xxl)
           .background(
             RoundedRectangle(cornerRadius: DesignRadius.xl, style: .continuous)
-              .fill(Color.obSurface)
+              .fill(.sunlitCard(.obSurface))
           )
           .accessibilityElement(children: .combine)
           .modifier(SetupRise(delay: 0.08 + Double(index) * 0.09, reduceMotion: reduceMotion))
@@ -373,7 +373,7 @@ struct SetupPolishScreen: View {
           Text(verbatim: facts).font(.firstRunCaption).foregroundStyle(Color.obTextSecondary)
         }
         if let tight {
-          Text(verbatim: tight).font(.firstRunCaption).foregroundStyle(Color.obWarning)
+          Text(verbatim: tight).font(.firstRunCaption).foregroundStyle(Color.stWarning)
         }
       }
       .multilineTextAlignment(.center)

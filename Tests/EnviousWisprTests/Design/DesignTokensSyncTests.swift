@@ -266,6 +266,10 @@ struct DesignTokensSyncTests {
   /// `compiledTablesCoverTheBook` fails when this list and DESIGN.md disagree.
   static let compiledColors: [String: Color] = [
     "Color.stPageBg": .stPageBg, "Color.stSectionBg": .stSectionBg,
+    "Color.stSunlitCanvasShade": .stSunlitCanvasShade, "Color.stSunlitCanvasSun": .stSunlitCanvasSun,
+    "Color.stSunlitPageShade": .stSunlitPageShade, "Color.stSunlitPageSun": .stSunlitPageSun,
+    "Color.stFrostedCardBg": .stFrostedCardBg, "Color.stSunlitCardPlain": .stSunlitCardPlain,
+    "Color.pillSunlitShade": .pillSunlitShade, "Color.pillSunlitSun": .pillSunlitSun,
     "Color.stSidebarBg": .stSidebarBg, "Color.stWindowBg": .stWindowBg,
     "Color.stTextPrimary": .stTextPrimary, "Color.stTextSecondary": .stTextSecondary,
     "Color.stTextTertiary": .stTextTertiary, "Color.stGraphicQuiet": .stGraphicQuiet,

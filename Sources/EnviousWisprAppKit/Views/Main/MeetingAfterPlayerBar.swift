@@ -74,7 +74,7 @@ struct MeetingAfterPlayerBar: View {
     .padding(.horizontal, DesignSpacing.xl)
     .padding(.vertical, DesignSpacing.md)
     .frame(maxWidth: .infinity)
-    .background(Color.stSectionBg, in: RoundedRectangle(cornerRadius: DesignRadius.xxl))
+    .background(.sunlitCard(.stSectionBg), in: RoundedRectangle(cornerRadius: DesignRadius.xxl))
     .overlay(
       // The approved transcript mock draws the Audio unavailable card with a dashed edge.
       RoundedRectangle(cornerRadius: DesignRadius.xxl)
@@ -361,6 +361,7 @@ struct MeetingSpeakersButton: View {
         }
       }
       .padding(DesignSpacing.lg)
+      .sunlitPopoverBackground()
     }
   }
 }

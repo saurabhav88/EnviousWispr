@@ -76,7 +76,7 @@ struct PolishSectionCard<Content: View>: View {
     .frame(maxWidth: .infinity, alignment: .leading)
     .background(
       RoundedRectangle(cornerRadius: PolishSectionLayout.cardRadius, style: .continuous)
-        .fill(Color.stSectionBg)
+        .fill(.sunlitCard(.stSectionBg))
     )
     .clipShape(RoundedRectangle(cornerRadius: PolishSectionLayout.cardRadius, style: .continuous))
     .overlay(

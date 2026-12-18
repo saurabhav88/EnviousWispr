@@ -142,7 +142,7 @@ struct SetupRow: View {
     .padding(.vertical, DesignSpacing.xl)
     .padding(.horizontal, DesignSpacing.xxl)
     .background(
-      RoundedRectangle(cornerRadius: DesignRadius.xl, style: .continuous).fill(Color.obSurface)
+      RoundedRectangle(cornerRadius: DesignRadius.xl, style: .continuous).fill(.sunlitCard(.obSurface))
     )
     .accessibilityElement(children: .combine)
   }
@@ -228,7 +228,7 @@ struct SetupCard<Content: View>: View {
       .padding(DesignSpacing.xxl)
       .frame(maxWidth: .infinity)
       .background(
-        RoundedRectangle(cornerRadius: DesignRadius.xxl, style: .continuous).fill(Color.obSurface))
+        RoundedRectangle(cornerRadius: DesignRadius.xxl, style: .continuous).fill(.sunlitCard(.obSurface)))
   }
 }
 
@@ -247,7 +247,7 @@ struct SetupTag: View {
       .frame(height: SetupMetrics.tagHeight)
       .background(
         Capsule().fill(recommended ? Color.obSuccessSoft : Color.firstRunAccentSoft)
-          .background(Capsule().fill(Color.obCardBg)))
+          .background(Capsule().fill(.sunlitCard(.obCardBg))))
   }
 }
 
@@ -290,7 +290,13 @@ struct SetupChoiceStyle: ButtonStyle {
     let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
     return configuration.label
       .frame(maxWidth: .infinity, alignment: .leading)
-      .background(shape.fill(selected ? Color.firstRunAccentSoft : Color.obCardBg))
+      .background {
+        if selected {
+          SunlitSelectedFill(shape: shape, tint: .firstRunAccentSoft)
+        } else {
+          shape.fill(.sunlitCard(.obCardBg))
+        }
+      }
       .overlay(shape.strokeBorder(border, lineWidth: 2))
       .contentShape(shape)
       .opacity(isEnabled ? 1 : 0.55)

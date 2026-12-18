@@ -376,6 +376,7 @@ private struct KeybindSettingsRow: View {
     .popover(isPresented: $showGlobeGuidance, arrowEdge: .bottom) {
       GlobeGuidancePopover(onDismiss: dismissGlobeGuidance)
         .onExitCommand(perform: dismissGlobeGuidance)
+        .sunlitPopoverBackground()
     }
   }
 

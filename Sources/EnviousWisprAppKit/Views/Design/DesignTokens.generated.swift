@@ -27,6 +27,37 @@ extension Color {
   /// The window canvas BEHIND the two floating frame cards (sidebar + content). Deliberately darker than every card surface so both panels read as raised, uniformly-inset cards on a common ground (founder, 2026-07-03: sidebar and content as two equal, equally-spaced bordered cards).
   static let stWindowBg = stDynamic(
     lightRGB: (0.867, 0.835, 0.933, 1), darkRGB: (0.051, 0.043, 0.071, 1))
+  // Sunlit
+  /// Sunlit canvas shade between the window cards (#a994d6). Light only: dark draws each site's own fill.
+  ///
+  /// #5452 (founder 2026-12-17): light mode is Sunlit, the website's lavender wall with still rosy-peach sunrise rays (mock v2 after the Skydive review). The four stSunlit wall colors paint the backdrop pictures through scripts/design/generate-sunlit-art.py; the shade colors are also the plain lavender drawn when Reduce transparency or Increase contrast is on. Dark values repeat today's dark surfaces and are never drawn.
+  static let stSunlitCanvasShade = stDynamic(
+    lightRGB: (0.663, 0.58, 0.839, 1), darkRGB: (0.051, 0.043, 0.071, 1))
+  /// Sunlit canvas sunlight (#f3c7be).
+  static let stSunlitCanvasSun = stDynamic(
+    lightRGB: (0.953, 0.78, 0.745, 1), darkRGB: (0.051, 0.043, 0.071, 1))
+  /// Sunlit page shade under pages, the sidebar, sheets and pop-ups (#dcd5f0).
+  static let stSunlitPageShade = stDynamic(
+    lightRGB: (0.863, 0.835, 0.941, 1), darkRGB: (0.075, 0.063, 0.098, 1))
+  /// Sunlit page sunlight (#fcdad2).
+  static let stSunlitPageSun = stDynamic(
+    lightRGB: (0.988, 0.855, 0.824, 1), darkRGB: (0.075, 0.063, 0.098, 1))
+  /// A card on a Sunlit backdrop: frosted, 71% (#fffbfd at 71%). Drawn through SunlitCardStyle, never on a surface that floats over other apps.
+  ///
+  /// Dark is never drawn (SunlitCardStyle returns the site's own fill in dark); it repeats stSectionBg dark because every color needs a pair.
+  static let stFrostedCardBg = stDynamic(
+    lightRGB: (1, 0.984, 0.992, 0.71), darkRGB: (0.125, 0.106, 0.169, 1))
+  /// The ground under a selected choice's tint in the plain look (SunlitSelectedFill): stFrostedCardBg composited over stSunlitPageShade (#f5f0f9).
+  static let stSunlitCardPlain = stDynamic(
+    lightRGB: (0.96, 0.941, 0.977, 1), darkRGB: (0.125, 0.106, 0.169, 1))
+  /// Escape-recovery and learned-word pill fill, lavender end of its sunrise gradient (#f8f5fe). Dark is the pill's dark fill.
+  ///
+  /// Opaque, and light enough that every light countdown color keeps 3:1 (EscapeRecoveryPillLayoutTests measures both ends).
+  static let pillSunlitShade = stDynamic(
+    lightRGB: (0.973, 0.961, 0.996, 1), darkRGB: (0.078, 0.078, 0.11, 1))
+  /// The pill gradient's peach end, top right (#fef4ef). Dark is the pill's dark fill.
+  static let pillSunlitSun = stDynamic(
+    lightRGB: (0.996, 0.957, 0.937, 1), darkRGB: (0.078, 0.078, 0.11, 1))
   // Settings text
   /// Titles, labels and reading copy (#0f0a1a / #ece9f4).
   ///
@@ -36,9 +67,9 @@ extension Color {
   /// Secondary text (#4a3d60 / #aaa2bf).
   static let stTextSecondary = stDynamic(
     lightRGB: (0.29, 0.239, 0.376, 1), darkRGB: (0.667, 0.635, 0.749, 1))
-  /// Quiet text and disabled labels (#64577d / #928ca4).
+  /// Quiet text and disabled labels (#605479 / #928ca4).
   static let stTextTertiary = stDynamic(
-    lightRGB: (0.391, 0.343, 0.489, 1), darkRGB: (0.574, 0.549, 0.645, 1))
+    lightRGB: (0.378, 0.331, 0.473, 1), darkRGB: (0.574, 0.549, 0.645, 1))
   /// Quiet grey for bars in graphics, never text: History playback bars not yet played, the memory-in-use bar and its legend dot on model size cards (#6b5e86 / #7a7290).
   ///
   /// Keeps the pre-#4804 quiet grey for bars drawn next to stAccent or stWarning bars, so the two stay easy to tell apart after stTextTertiary was raised for text contrast.
@@ -57,9 +88,9 @@ extension Color {
   static let stTextBody = stDynamic(
     lightRGB: (0.2, 0.176, 0.278, 1), darkRGB: (0.835, 0.82, 0.886, 1))
   // Settings accent
-  /// Brand purple for TEXT and OUTLINES only (#7129eb / #a78bfa). Light is one step deeper than the brand #7c3aed so link text passes 4.5:1 (#4804).
+  /// Brand purple for TEXT and OUTLINES only (#6c22eb / #a78bfa). Light is one step deeper than the brand #7c3aed so link text passes 4.5:1 (#4804).
   static let stAccent = stDynamic(
-    lightRGB: (0.442, 0.161, 0.923, 1), darkRGB: (0.655, 0.545, 0.98, 1))
+    lightRGB: (0.423, 0.132, 0.92, 1), darkRGB: (0.655, 0.545, 0.98, 1))
   /// Faint accent wash behind outlined controls and badges.
   static let stAccentLight = stDynamic(
     lightRGB: (0.486, 0.227, 0.929, 0.09), darkRGB: (0.655, 0.545, 0.98, 0.16))
@@ -81,18 +112,18 @@ extension Color {
   static let stToggleOff = stDynamic(
     lightRGB: (0.608, 0.557, 0.722, 1), darkRGB: (0.29, 0.263, 0.376, 1))
   // Settings status
-  /// Success. Status (semantic — use these, not raw .red/.green/.orange) (#006c44 / #5cc99a).
+  /// Success. Status (semantic — use these, not raw .red/.green/.orange) (#006841 / #5cc99a).
   static let stSuccess = stDynamic(
-    lightRGB: (0, 0.423, 0.265, 1), darkRGB: (0.361, 0.788, 0.604, 1))
-  /// Warning (#8d4e00 / #e6b766).
+    lightRGB: (0.0, 0.407, 0.255, 1), darkRGB: (0.361, 0.788, 0.604, 1))
+  /// Warning (#884b00 / #e6b766).
   static let stWarning = stDynamic(
-    lightRGB: (0.554, 0.304, 0, 1), darkRGB: (0.902, 0.718, 0.4, 1))
+    lightRGB: (0.534, 0.293, 0.0, 1), darkRGB: (0.902, 0.718, 0.4, 1))
   /// Warning wash behind warning notices.
   static let stWarningSoft = stDynamic(
     lightRGB: (0.8, 0.439, 0.0, 0.1), darkRGB: (0.902, 0.718, 0.4, 0.14))
-  /// Error and destructive actions (#c0392b / #ef7c89).
+  /// Error and destructive actions (#a43125 / #ef7c89).
   static let stError = stDynamic(
-    lightRGB: (0.753, 0.224, 0.169, 1), darkRGB: (0.937, 0.486, 0.537, 1))
+    lightRGB: (0.645, 0.192, 0.145, 1), darkRGB: (0.937, 0.486, 0.537, 1))
   // Speakers
   /// Speaker 1 (blue): turn name and bar (#2f6fd0 / #6fa8f7).
   ///
@@ -179,7 +210,7 @@ extension Color {
     lightRGB: (0.29, 0.239, 0.376, 1), darkRGB: (0.667, 0.635, 0.749, 1))
   /// Onboarding quiet text.
   static let obTextTertiary = stDynamic(
-    lightRGB: (0.392, 0.346, 0.475, 1), darkRGB: (0.574, 0.549, 0.645, 1))
+    lightRGB: (0.39, 0.344, 0.473, 1), darkRGB: (0.574, 0.549, 0.645, 1))
   /// Primary onboarding button fill.
   ///
   /// Primary button fill — dark in light mode (near-black brand fill), a rich purple in dark mode. White button text reads on both (≈5.8:1 on dark).
@@ -193,7 +224,7 @@ extension Color {
   // Onboarding brand
   /// Onboarding accent.
   static let obAccent = stDynamic(
-    lightRGB: (0.486, 0.227, 0.929, 1), darkRGB: (0.655, 0.545, 0.98, 1))
+    lightRGB: (0.442, 0.161, 0.923, 1), darkRGB: (0.655, 0.545, 0.98, 1))
   /// Onboarding accent wash.
   static let obAccentSoft = stDynamic(
     lightRGB: (0.486, 0.227, 0.929, 0.1), darkRGB: (0.655, 0.545, 0.98, 0.16))
@@ -206,7 +237,7 @@ extension Color {
     lightRGB: (0.0, 0.784, 0.502, 0.1), darkRGB: (0.361, 0.788, 0.604, 0.16))
   /// Onboarding success text.
   static let obSuccessText = stDynamic(
-    lightRGB: (0, 0.423, 0.263, 1), darkRGB: (0.361, 0.788, 0.604, 1))
+    lightRGB: (0.0, 0.419, 0.261, 1), darkRGB: (0.361, 0.788, 0.604, 1))
   /// Onboarding warning.
   static let obWarning = stDynamic(
     lightRGB: (0.902, 0.761, 0.0, 1), darkRGB: (0.902, 0.718, 0.4, 1))
@@ -223,7 +254,7 @@ extension Color {
   // First-run Setup
   /// Setup quiet text (eyebrows, hints). Mockup t3, raised from obTextTertiary to pass 4.5:1 on obSurface and obCardBg in both modes.
   static let firstRunTextTertiary = stDynamic(
-    lightRGB: (0.4, 0.345, 0.502, 1), darkRGB: (0.627, 0.596, 0.714, 1))
+    lightRGB: (0.394, 0.34, 0.495, 1), darkRGB: (0.627, 0.596, 0.714, 1))
   /// Setup success text (key valid, checks). Mockup success-text, 4.5:1 on light cards.
   static let firstRunSuccessText = stDynamic(
     lightRGB: (0, 0.421, 0.266, 1), darkRGB: (0.361, 0.788, 0.604, 1))

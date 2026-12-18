@@ -473,7 +473,7 @@ private struct HistoryDiaryList<DictationCard: View>: View {
       saveLiveAnchor()
       liveAnchor.context = nil
     }
-    .background(Color.stPageBg)
+    .sunlitBackground(.page, base: .stPageBg)
     // #4001 step 2a: the recording state is read inside the modifier, not by this body.
     .recordingDimmed()
     .overlay {

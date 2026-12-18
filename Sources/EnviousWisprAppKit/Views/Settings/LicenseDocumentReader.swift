@@ -40,7 +40,8 @@ struct LicenseDocumentReader: View {
     }
     .padding(24)
     .frame(minWidth: 400, idealWidth: 560, minHeight: 300, idealHeight: 520)
-    .background(Color.stPageBg)
+    .sunlitBackground(.page, base: .stPageBg)
+    .sunlitSurfaceRoot()
   }
 
   static func contents(of document: LicenseDocument) -> String? {

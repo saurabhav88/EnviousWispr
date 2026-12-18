@@ -52,9 +52,22 @@ enum PreviewPillPalette {
   /// The pill's own background. Deliberately more opaque than the capsule's 0.82:
   /// a translucent light panel over a white document disappears, and the preview
   /// pill is the one that carries text you have to read.
+  ///
+  /// #5452 Sunlit: light is opaque now, the lavender end of a gentle sunrise gradient to
+  /// `surfaceSun` (`Color.pillSunlitShade` / `pillSunlitSun`), so text is measured on solid
+  /// ground whatever the pill floats over. Dark is unchanged.
   static let surface = Color.stDynamic(
-    lightRGB: (0.988, 0.980, 1.0, 0.94),
+    lightRGB: (0.973, 0.961, 0.996, 1.0),
     darkRGB: (0.067, 0.059, 0.094, 0.90))
+
+  /// The gradient's peach end, top right. Dark repeats `surface`, so dark stays one color.
+  static let surfaceSun = Color.stDynamic(
+    lightRGB: (0.996, 0.957, 0.937, 1.0),
+    darkRGB: (0.067, 0.059, 0.094, 0.90))
+
+  /// The preview pill's ground: the sunrise gradient in light, `surface` in dark.
+  static let surfaceStyle = LinearGradient(
+    colors: [surface, surfaceSun], startPoint: .bottomLeading, endPoint: .topTrailing)
 
   /// The hairline around the pill. Light needs a real border because the surface
   /// alone does not separate it from a pale document.
@@ -153,6 +166,7 @@ enum PreviewPillPalette {
   /// Colours that do not draw text: surfaces, borders, fills.
   static let surfaceColours: [(name: String, colour: Color)] = [
     ("surface", surface),
+    ("surfaceSun", surfaceSun),
     ("border", border),
     ("divider", divider),
     ("badgeFill", badgeFill),

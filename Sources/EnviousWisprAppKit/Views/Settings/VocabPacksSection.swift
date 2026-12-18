@@ -88,7 +88,7 @@ struct VocabPacksSection: View {
     .frame(maxWidth: .infinity, alignment: .leading)
     .background(
       RoundedRectangle(cornerRadius: 12, style: .continuous)
-        .fill(Color.stInputBg)
+        .fill(.sunlitCard(.stInputBg))
     )
     .overlay(
       RoundedRectangle(cornerRadius: 12, style: .continuous)

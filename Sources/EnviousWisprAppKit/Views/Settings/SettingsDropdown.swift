@@ -51,7 +51,7 @@ private struct SettingsDropdownMenu<Content: View>: View {
       }
     }
     .frame(width: width)
-    .presentationBackground(Color.stSectionBg)
+    .sunlitPopoverBackground(base: .stSectionBg)
   }
 
   private var stack: some View {

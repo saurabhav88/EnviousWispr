@@ -230,7 +230,7 @@ struct RecordingChimeCard: View {
         .allowsHitTesting(false)
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-    .background(Color.stSectionBg)
+    .background(.sunlitCard(.stSectionBg))
     .clipShape(RoundedRectangle(cornerRadius: SettingsLayout.sectionRadius))
     .overlay(
       RoundedRectangle(cornerRadius: SettingsLayout.sectionRadius)

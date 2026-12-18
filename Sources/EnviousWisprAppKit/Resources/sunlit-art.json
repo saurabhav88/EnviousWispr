@@ -1,0 +1,20 @@
+{
+  "hero_sha256": "0b811e01b0a4898d3a325825dd7a1e27271c82d5503af086d36b389767c5c75b",
+  "layers": {
+    "sunlit-canvas.jpg": {
+      "Color.stSunlitCanvasShade": "#a994d6",
+      "Color.stSunlitCanvasSun": "#f3c7be"
+    },
+    "sunlit-page.jpg": {
+      "Color.stSunlitPageShade": "#dcd5f0",
+      "Color.stSunlitPageSun": "#fcdad2"
+    }
+  },
+  "ray_blur": 2,
+  "ray_contrast": 1.15,
+  "ray_shift": 0.1,
+  "size": [
+    1640,
+    1760
+  ]
+}

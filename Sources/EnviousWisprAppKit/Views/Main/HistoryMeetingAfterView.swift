@@ -198,7 +198,7 @@ struct HistoryMeetingAfterView: View {
           .onAppear { pagePlayer.drop() }
       }
     }
-    .background(Color.stPageBg)
+    .sunlitBackground(.page, base: .stPageBg)
     .task(
       id: SubtitleCapabilitiesKey(
         row: currentSubtitleTargetRow,
@@ -504,7 +504,7 @@ struct HistoryMeetingAfterView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
       }
       .background(
-        Color.stSectionBg, in: RoundedRectangle(cornerRadius: SettingsLayout.sectionRadius)
+        .sunlitCard(.stSectionBg), in: RoundedRectangle(cornerRadius: SettingsLayout.sectionRadius)
       )
       .meetingUserScroll { followState.suspendIfPlaying(pagePlayer.player?.state == .playing) }
       .overlay(alignment: .bottom) { returnToPlaybackOverlay(projection: projection) }
@@ -559,7 +559,7 @@ struct HistoryMeetingAfterView: View {
       }
     }
     .background(
-      Color.stSectionBg, in: RoundedRectangle(cornerRadius: SettingsLayout.sectionRadius)
+      .sunlitCard(.stSectionBg), in: RoundedRectangle(cornerRadius: SettingsLayout.sectionRadius)
     )
     .clipShape(RoundedRectangle(cornerRadius: SettingsLayout.sectionRadius))
   }

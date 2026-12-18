@@ -83,7 +83,7 @@ struct HistoryContentView: View {
       .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity)
-    .background(Color.stPageBg)
+    .sunlitBackground(.page, base: .stPageBg)
     // Every History button is a rounded rectangle (founder #4611, 2026-11-17).
     .environment(\.enviousButtonShape, .roundedRect)
     .task { await historyRepolish.refreshAvailability() }

@@ -21,6 +21,8 @@ import SwiftUI
 final class MainWindowPresenter: NSObject, NSWindowDelegate {
   /// The open main window, or nil when it is closed or not yet shown.
   private(set) var window: NSWindow?
+  /// #5452: keeps the titlebar see-through in Sunlit light mode.
+  private var sunlitTitlebar: SunlitTitlebar?
 
   /// Builds the window's SwiftUI root. Installed by the bootstrapper with a weak capture of itself
   /// (a strong one would cycle bootstrapper → coordinator → presenter → closure → bootstrapper).
@@ -107,6 +109,10 @@ final class MainWindowPresenter: NSObject, NSWindowDelegate {
     // The Window menu entry is our own command (it also reopens a closed window), so the automatic
     // list entry would show it twice.
     window.isExcludedFromWindowsMenu = true
+    // #5452: the Sunlit picture runs up under the titlebar in light mode. Sizes below add the
+    // titlebar back, so the area under it keeps the size it had before.
+    let titlebar = SunlitTitlebar(window: window)
+    sunlitTitlebar = titlebar
     let host = NSHostingController(
       rootView: AnyView((makeContent?() ?? AnyView(EmptyView())).environment(onScreen)))
     // The window's size is the user's (and the saved frame's), not the content's: by default the
@@ -114,11 +120,15 @@ final class MainWindowPresenter: NSObject, NSWindowDelegate {
     // and would override the saved frame. The minimum is set on the window below.
     host.sizingOptions = []
     window.contentViewController = host
-    window.contentMinSize = MainWindowLayout.minimum
+    window.contentMinSize = NSSize(
+      width: MainWindowLayout.minimum.width,
+      height: MainWindowLayout.minimum.height + titlebar.titlebarHeight)
     // Assigning the hosting controller shrinks the window to the not-yet-laid-out content size, and
     // `center()` reads the frame as it is (SetupWindowPresenter hit this). Size first, then center,
     // then let a saved frame from an earlier launch win.
-    window.setContentSize(MainWindowLayout.firstOpen)
+    window.setContentSize(NSSize(
+        width: MainWindowLayout.firstOpen.width,
+        height: MainWindowLayout.firstOpen.height + titlebar.titlebarHeight))
     window.center()
     _ = restoreSavedFrame(window, frameName)
     window.setFrameAutosaveName(frameName)
@@ -130,6 +140,7 @@ final class MainWindowPresenter: NSObject, NSWindowDelegate {
   func windowWillClose(_ notification: Notification) {
     guard let closing = notification.object as? NSWindow, closing === window else { return }
     window = nil
+    sunlitTitlebar = nil
     closingWindow = closing
     onMainWindowClosed?(closing)
     DispatchQueue.main.async { [weak self] in

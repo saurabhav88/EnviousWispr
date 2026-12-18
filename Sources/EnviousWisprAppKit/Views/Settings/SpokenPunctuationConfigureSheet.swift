@@ -60,7 +60,8 @@ struct SpokenPunctuationConfigureSheet: View {
       Divider().overlay(Color.stDivider)
       footer
     }
-    .background(Color.stPageBg)
+    .sunlitBackground(.page, base: .stPageBg)
+    .sunlitSurfaceRoot()
     .frame(minWidth: 560, minHeight: 420)
     .onExitCommand { close() }
   }

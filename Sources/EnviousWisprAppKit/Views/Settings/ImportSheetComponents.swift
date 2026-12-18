@@ -75,7 +75,7 @@ struct ImportMethodCard: View {
       .settingsButton(.quiet, isEnabled: true)
       .padding(.trailing, 12)
     }
-    .background(Color.stSectionBg, in: RoundedRectangle(cornerRadius: DesignRadius.lg))
+    .background(.sunlitCard(.stSectionBg), in: RoundedRectangle(cornerRadius: DesignRadius.lg))
     .overlay(
       // Decoration only: the border must never take a click meant for either button.
       RoundedRectangle(cornerRadius: DesignRadius.lg).strokeBorder(Color.stDivider, lineWidth: 1)
@@ -90,7 +90,7 @@ struct ImportMethodCard: View {
         .padding(.horizontal, 14)
         .padding(.vertical, 12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.stSectionBg, in: RoundedRectangle(cornerRadius: DesignRadius.lg))
+        .background(.sunlitCard(.stSectionBg), in: RoundedRectangle(cornerRadius: DesignRadius.lg))
         .overlay(
           RoundedRectangle(cornerRadius: DesignRadius.lg).strokeBorder(Color.stDivider, lineWidth: 1)
         )

@@ -84,10 +84,14 @@ struct SetupCloudPanel: View {
           .foregroundStyle(selected ? Color.obAccent : Color.obTextPrimary)
           .frame(maxWidth: .infinity)
           .padding(.vertical, DesignSpacing.lg)
-          .background(
-            selected ? Color.firstRunAccentSoft : Color.obSurface,
-            in: RoundedRectangle(cornerRadius: DesignRadius.xl)
-          )
+          .background {
+            let shape = RoundedRectangle(cornerRadius: DesignRadius.xl)
+            if selected {
+              SunlitSelectedFill(shape: shape, tint: .firstRunAccentSoft)
+            } else {
+              shape.fill(.sunlitCard(.obSurface))
+            }
+          }
           .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -180,7 +184,7 @@ struct SetupCloudPanel: View {
         model.chosen?.localizedDisplayName ?? String(localized: "Choose a model")
       )
       .accessibilityHint("Opens the model list")
-      .popover(isPresented: $showModels, arrowEdge: .bottom) { choices }
+      .popover(isPresented: $showModels, arrowEdge: .bottom) { choices.sunlitPopoverBackground() }
     }
   }
 

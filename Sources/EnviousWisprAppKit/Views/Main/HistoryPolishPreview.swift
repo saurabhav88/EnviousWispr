@@ -320,7 +320,8 @@ private struct HistoryPolishComparisonSheet: View {
     // A sheet takes its content's size: up to 860 points, never wider than the window it covers;
     // the columns stack when that leaves them too little room.
     .frame(width: Self.width, height: 540)
-    .background(Color.stSectionBg)
+    .sunlitBackground(.page, base: .stSectionBg)
+    .sunlitSurfaceRoot()
   }
 
   /// The window's width less a margin, at most 860 points.

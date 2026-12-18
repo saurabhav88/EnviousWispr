@@ -49,6 +49,41 @@ Edit values only here, then run `python3 scripts/design/generate-tokens.py`. Col
       "group": "Settings surfaces", "usage": "Window canvas (#ddd5ee / #0d0b12).",
       "note": "The window canvas BEHIND the two floating frame cards (sidebar + content). Deliberately darker than every card surface so both panels read as raised, uniformly-inset cards on a common ground (founder, 2026-07-03: sidebar and content as two equal, equally-spaced bordered cards)."
     },
+    "Color.stSunlitCanvasShade": {
+      "light": [0.663, 0.58, 0.839, 1], "dark": [0.051, 0.043, 0.071, 1],
+      "group": "Sunlit", "usage": "Sunlit canvas shade between the window cards (#a994d6). Light only: dark draws each site's own fill.",
+      "note": "#5452 (founder 2026-12-17): light mode is Sunlit, the website's lavender wall with still rosy-peach sunrise rays (mock v2 after the Skydive review). The four stSunlit wall colors paint the backdrop pictures through scripts/design/generate-sunlit-art.py; the shade colors are also the plain lavender drawn when Reduce transparency or Increase contrast is on. Dark values repeat today's dark surfaces and are never drawn."
+    },
+    "Color.stSunlitCanvasSun": {
+      "light": [0.953, 0.78, 0.745, 1], "dark": [0.051, 0.043, 0.071, 1],
+      "group": "Sunlit", "usage": "Sunlit canvas sunlight (#f3c7be)."
+    },
+    "Color.stSunlitPageShade": {
+      "light": [0.863, 0.835, 0.941, 1], "dark": [0.075, 0.063, 0.098, 1],
+      "group": "Sunlit", "usage": "Sunlit page shade under pages, the sidebar, sheets and pop-ups (#dcd5f0)."
+    },
+    "Color.stSunlitPageSun": {
+      "light": [0.988, 0.855, 0.824, 1], "dark": [0.075, 0.063, 0.098, 1],
+      "group": "Sunlit", "usage": "Sunlit page sunlight (#fcdad2)."
+    },
+    "Color.stFrostedCardBg": {
+      "light": [1, 0.984, 0.992, 0.71], "dark": [0.125, 0.106, 0.169, 1],
+      "group": "Sunlit", "usage": "A card on a Sunlit backdrop: frosted, 71% (#fffbfd at 71%). Drawn through SunlitCardStyle, never on a surface that floats over other apps.",
+      "note": "Dark is never drawn (SunlitCardStyle returns the site's own fill in dark); it repeats stSectionBg dark because every color needs a pair."
+    },
+    "Color.stSunlitCardPlain": {
+      "light": [0.96, 0.941, 0.977, 1], "dark": [0.125, 0.106, 0.169, 1],
+      "group": "Sunlit", "usage": "The ground under a selected choice's tint in the plain look (SunlitSelectedFill): stFrostedCardBg composited over stSunlitPageShade (#f5f0f9)."
+    },
+    "Color.pillSunlitShade": {
+      "light": [0.973, 0.961, 0.996, 1], "dark": [0.078, 0.078, 0.11, 1],
+      "group": "Sunlit", "usage": "Escape-recovery and learned-word pill fill, lavender end of its sunrise gradient (#f8f5fe). Dark is the pill's dark fill.",
+      "note": "Opaque, and light enough that every light countdown color keeps 3:1 (EscapeRecoveryPillLayoutTests measures both ends)."
+    },
+    "Color.pillSunlitSun": {
+      "light": [0.996, 0.957, 0.937, 1], "dark": [0.078, 0.078, 0.11, 1],
+      "group": "Sunlit", "usage": "The pill gradient's peach end, top right (#fef4ef). Dark is the pill's dark fill."
+    },
     "Color.stTextPrimary": {
       "light": [0.059, 0.039, 0.102, 1], "dark": [0.925, 0.914, 0.957, 1],
       "group": "Settings text", "usage": "Titles, labels and reading copy (#0f0a1a / #ece9f4).",
@@ -59,8 +94,8 @@ Edit values only here, then run `python3 scripts/design/generate-tokens.py`. Col
       "group": "Settings text", "usage": "Secondary text (#4a3d60 / #aaa2bf)."
     },
     "Color.stTextTertiary": {
-      "light": [0.391, 0.343, 0.489, 1], "dark": [0.574, 0.549, 0.645, 1],
-      "group": "Settings text", "usage": "Quiet text and disabled labels (#64577d / #928ca4)."
+      "light": [0.378, 0.331, 0.473, 1], "dark": [0.574, 0.549, 0.645, 1],
+      "group": "Settings text", "usage": "Quiet text and disabled labels (#605479 / #928ca4)."
     },
     "Color.stGraphicQuiet": {
       "light": [0.420, 0.369, 0.525, 1], "dark": [0.478, 0.447, 0.565, 1],
@@ -78,8 +113,8 @@ Edit values only here, then run `python3 scripts/design/generate-tokens.py`. Col
       "note": "Reading-copy body: a \"whiter grey\" — clearly brighter than the secondary grey (which the founder disliked), sitting just under the near-white primary of labels/titles so descriptions read calm but not dim (#1296 pass)."
     },
     "Color.stAccent": {
-      "light": [0.442, 0.161, 0.923, 1], "dark": [0.655, 0.545, 0.980, 1],
-      "group": "Settings accent", "usage": "Brand purple for TEXT and OUTLINES only (#7129eb / #a78bfa). Light is one step deeper than the brand #7c3aed so link text passes 4.5:1 (#4804)."
+      "light": [0.423, 0.132, 0.92, 1], "dark": [0.655, 0.545, 0.980, 1],
+      "group": "Settings accent", "usage": "Brand purple for TEXT and OUTLINES only (#6c22eb / #a78bfa). Light is one step deeper than the brand #7c3aed so link text passes 4.5:1 (#4804)."
     },
     "Color.stAccentLight": {
       "light": [0.486, 0.227, 0.929, 0.09], "dark": [0.655, 0.545, 0.980, 0.16],
@@ -104,20 +139,20 @@ Edit values only here, then run `python3 scripts/design/generate-tokens.py`. Col
       "group": "Settings toggle", "usage": "Switch track when off (#9b8eb8 / #4a4360)."
     },
     "Color.stSuccess": {
-      "light": [0, 0.423, 0.265, 1], "dark": [0.361, 0.788, 0.604, 1],
-      "group": "Settings status", "usage": "Success. Status (semantic — use these, not raw .red/.green/.orange) (#006c44 / #5cc99a)."
+      "light": [0.0, 0.407, 0.255, 1], "dark": [0.361, 0.788, 0.604, 1],
+      "group": "Settings status", "usage": "Success. Status (semantic — use these, not raw .red/.green/.orange) (#006841 / #5cc99a)."
     },
     "Color.stWarning": {
-      "light": [0.554, 0.304, 0, 1], "dark": [0.902, 0.718, 0.400, 1],
-      "group": "Settings status", "usage": "Warning (#8d4e00 / #e6b766)."
+      "light": [0.534, 0.293, 0.0, 1], "dark": [0.902, 0.718, 0.400, 1],
+      "group": "Settings status", "usage": "Warning (#884b00 / #e6b766)."
     },
     "Color.stWarningSoft": {
       "light": [0.800, 0.439, 0.0, 0.10], "dark": [0.902, 0.718, 0.400, 0.14],
       "group": "Settings status", "usage": "Warning wash behind warning notices."
     },
     "Color.stError": {
-      "light": [0.753, 0.224, 0.169, 1], "dark": [0.937, 0.486, 0.537, 1],
-      "group": "Settings status", "usage": "Error and destructive actions (#c0392b / #ef7c89)."
+      "light": [0.645, 0.192, 0.145, 1], "dark": [0.937, 0.486, 0.537, 1],
+      "group": "Settings status", "usage": "Error and destructive actions (#a43125 / #ef7c89)."
     },
     "Color.stSpeaker1": {
       "light": [0.184, 0.435, 0.816, 1], "dark": [0.435, 0.659, 0.969, 1],
@@ -208,7 +243,7 @@ Edit values only here, then run `python3 scripts/design/generate-tokens.py`. Col
       "group": "Onboarding text", "usage": "Onboarding secondary text."
     },
     "Color.obTextTertiary": {
-      "light": [0.392, 0.346, 0.475, 1], "dark": [0.574, 0.549, 0.645, 1],
+      "light": [0.39, 0.344, 0.473, 1], "dark": [0.574, 0.549, 0.645, 1],
       "group": "Onboarding text", "usage": "Onboarding quiet text."
     },
     "Color.obButtonFill": {
@@ -222,7 +257,7 @@ Edit values only here, then run `python3 scripts/design/generate-tokens.py`. Col
       "note": "Keycap top — the raised key face; white in light, a light-violet face in dark so the key still reads as a key against the dark window."
     },
     "Color.obAccent": {
-      "light": [0.486, 0.227, 0.929, 1], "dark": [0.655, 0.545, 0.980, 1],
+      "light": [0.442, 0.161, 0.923, 1], "dark": [0.655, 0.545, 0.980, 1],
       "group": "Onboarding brand", "usage": "Onboarding accent."
     },
     "Color.obAccentSoft": {
@@ -238,7 +273,7 @@ Edit values only here, then run `python3 scripts/design/generate-tokens.py`. Col
       "group": "Onboarding semantic", "usage": "Onboarding success wash."
     },
     "Color.obSuccessText": {
-      "light": [0, 0.423, 0.263, 1], "dark": [0.361, 0.788, 0.604, 1],
+      "light": [0.0, 0.419, 0.261, 1], "dark": [0.361, 0.788, 0.604, 1],
       "group": "Onboarding semantic", "usage": "Onboarding success text."
     },
     "Color.obWarning": {
@@ -257,7 +292,7 @@ Edit values only here, then run `python3 scripts/design/generate-tokens.py`. Col
       "light": [0.541, 0.169, 0.886, 0.06], "dark": [0.722, 0.667, 0.839, 0.14],
       "group": "Onboarding borders", "usage": "Onboarding card borders."
     },
-    "Color.firstRunTextTertiary": {"light": [0.4, 0.345, 0.502, 1], "dark": [0.627, 0.596, 0.714, 1], "group": "First-run Setup", "usage": "Setup quiet text (eyebrows, hints). Mockup t3, raised from obTextTertiary to pass 4.5:1 on obSurface and obCardBg in both modes."},
+    "Color.firstRunTextTertiary": {"light": [0.394, 0.34, 0.495, 1], "dark": [0.627, 0.596, 0.714, 1], "group": "First-run Setup", "usage": "Setup quiet text (eyebrows, hints). Mockup t3, raised from obTextTertiary to pass 4.5:1 on obSurface and obCardBg in both modes."},
     "Color.firstRunSuccessText": {"light": [0, 0.421, 0.266, 1], "dark": [0.361, 0.788, 0.604, 1], "group": "First-run Setup", "usage": "Setup success text (key valid, checks). Mockup success-text, 4.5:1 on light cards."},
     "Color.firstRunErrorText": {"light": [0.718, 0.108, 0.176, 1], "dark": [0.937, 0.486, 0.537, 1], "group": "First-run Setup", "usage": "Setup error text (failed key check, download stopped). Mockup error-text, 4.5:1."},
     "Color.firstRunButtonHover": {"light": [0.169, 0.133, 0.251, 1], "dark": [0.486, 0.38, 0.871, 1], "group": "First-run Setup", "usage": "Setup primary button fill while hovered."},
@@ -388,9 +423,9 @@ Edit values only here, then run `python3 scripts/design/generate-tokens.py`. Col
 
 ## Colors
 
-- **Light is light and airy; dark is night-comfort.** Dark is not a straight invert: low-chroma violet-neutral surfaces, off-white text capped below pure white, a desaturated lavender accent and muted status colors (#1047).
+- **Light is Sunlit; dark is night-comfort.** Light mode shows the website's lavender wall with still rosy-peach sunrise rays behind frosted cards (#5452, founder 2026-12-17), on every light-mode window, sheet, pop-up and floating card; the menu bar menu stays system-drawn. Light text colors are deep enough for 4.5:1 on every Sunlit ground (`SunlitContrastTests`). Dark is not a straight invert: low-chroma violet-neutral surfaces, off-white text capped below pure white, a desaturated lavender accent and muted status colors (#1047).
 - **Two accent tokens (founder, 2026-07-03).** `stAccent` (lavender in dark) is for text and outlines only. A filled selected surface that carries white text uses `stAccentSolid`; a filled button under the pointer uses the darker `stAccentSolidHover`, never the lavender `stAccent` (#4906).
-- **Speaker colors tell speakers apart.** A transcript or meeting turn shows its speaker's name in `stSpeaker1`...`stSpeaker6` with a thin bar of the same color beside the words (`speakerColor(forIndex:)`). They mean "who", never "how it went".
+- **Speaker colors tell speakers apart.** A transcript or meeting turn shows a thin bar in `stSpeaker1`...`stSpeaker6` beside the words (`speakerColor(forIndex:)`); dark mode also draws the speaker's name in that color, while light draws the name in `stTextPrimary`, because no light speaker color reads at 4.5:1 on Sunlit cards (#5452). They mean "who", never "how it went".
 - **Status colors are semantic.** Use `stSuccess`, `stWarning`, `stError`, never raw `.red`, `.green` or `.orange`.
 - **One control fill.** Every field, picker box and segmented track uses `stInputBg` with the `stInputBorder` hairline, so a typable field never looks like a label.
 - **No default blue.** macOS settings use the brand accent purple, never the system blue.
@@ -434,7 +469,7 @@ For any other surface use the `DesignRadius` scale (4, 6, 8, 10, 12, 16) in the 
 ## Depth
 
 - **Shadows are rare and soft.** The toggle knob uses a 15% black shadow; focus and selection use an accent-tinted shadow. No dramatic or black-heavy shadows.
-- **No blur materials in Settings.** Surfaces are solid tokens.
+- **No blur materials.** Light mode paints its backgrounds with `SunlitBackdrop` and fills cards with `SunlitCardStyle` (`stFrostedCardBg`, 71%); dark mode and every floating menu, fade or surface over other apps use solid tokens. With Reduce transparency or Increase contrast on, light mode draws plain `stSunlitPageShade` / `stSunlitCanvasShade`, and each card draws its own solid fill from before Sunlit, so a box inside a card stays visible (`SunlitRule`, `SunlitCardStyle`); a selected choice's tint sits on `stSunlitCardPlain`. The Setup window always draws that plain look in light (`.sunlitQuiet()`): the sunlight distracts in a window that small (founder 2026-12-17).
 - **Hover is a faint tint, never a jump.** Rows use `SettingsHover.rowTint` (accent at 6%), selected rows a white veil (10%), cards `SettingsHover.cardTint` (accent at 5%). Hover color is never suppressed by Reduce Motion; only the fade is.
 
 ## Gradients and the rainbow
@@ -484,6 +519,7 @@ Each drawing has one owner file. Never redraw it elsewhere.
 | Spectrum wheel | `Sources/EnviousWisprAppKit/App/Brand/SpectrumWheelIcon.swift` |
 | Level meter | `Sources/EnviousWisprAppKit/App/Overlay/Views/RainbowLevelMeter.swift` |
 | Chime waveform | `Sources/EnviousWisprAppKit/Views/Settings/RecordingChimeWaveform.swift` |
+| Sunlit sunrise pictures (`Resources/sunlit-canvas.jpg`, `sunlit-page.jpg`) | `scripts/design/generate-sunlit-art.py` paints them from `website/src/assets/home/hero-light.png` and the four `stSunlit*` wall colors; never edit the pictures by hand |
 
 ## Motion
 
@@ -515,6 +551,8 @@ Use these. All live in `Sources/EnviousWisprAppKit/Views/Settings/SettingsCompon
 | Part | Use for | Never instead |
 |---|---|---|
 | `SettingsContentView` | The body of every Settings page | `Form`, a bare `ScrollView` |
+| `.sunlitBackground(_:base:)`, `.sunlitSheet()`, `.sunlitPopoverBackground()` (`Views/Design/SunlitBackdrop.swift`) | The background of a page, window, sheet or pop-up: Sunlit in light, `base` in dark. A new window, sheet or floating card root also takes `.sunlitSurfaceRoot()` | A solid `stPageBg` / `stWindowBg` fill behind content |
+| `.sunlitCard(_:)` (`SunlitCardStyle`) | The fill of a card on a Sunlit page; `SunlitOpaqueCardFill` where the card must hide content scrolling under it | A solid `stSectionBg` card on a page |
 | `BrandedSection` | A titled card of rows | Your own rounded rectangle card |
 | `BrandedPanel` | A card with icon, header, description and footnote | A new header card |
 | `BrandedRow` | One row inside a card, with its divider | Hand-padded `HStack`s |

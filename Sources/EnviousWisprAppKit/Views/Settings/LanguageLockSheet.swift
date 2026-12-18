@@ -325,7 +325,8 @@ struct LanguageLockSheet: View {
       Divider().overlay(Color.stDivider)
       footer
     }
-    .background(Color.stPageBg)
+    .sunlitBackground(.page, base: .stPageBg)
+    .sunlitSurfaceRoot()
     .frame(minWidth: 420, minHeight: 520)
     .onAppear {
       // Recents are loaded once when the sheet appears, and only for the dictation window.
@@ -398,7 +399,7 @@ struct LanguageLockSheet: View {
     // rather than as a control ("placement and size feels weird", founder).
     // Same recessed bordered field the catalogue sheet uses: one idiom for one
     // job, across both language sheets.
-    .background(Color.stSectionBg, in: RoundedRectangle(cornerRadius: 9))
+    .background(.sunlitCard(.stSectionBg), in: RoundedRectangle(cornerRadius: 9))
     .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(Color.stDivider, lineWidth: 1))
   }
 
@@ -468,7 +469,7 @@ struct LanguageLockSheet: View {
             )
             : "")
       }
-      .background(Color.stSectionBg)
+      .background(.sunlitCard(.stSectionBg))
       .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
     }
   }
@@ -486,7 +487,7 @@ struct LanguageLockSheet: View {
           languageRow(row, showDivider: index < recents.count - 1)
         }
       }
-      .background(Color.stSectionBg)
+      .background(.sunlitCard(.stSectionBg))
       .clipShape(RoundedRectangle(cornerRadius: SettingsLayout.sectionRadius))
       .overlay(
         RoundedRectangle(cornerRadius: SettingsLayout.sectionRadius)
@@ -508,7 +509,7 @@ struct LanguageLockSheet: View {
           languageRow(row, showDivider: index < rows.count - 1)
         }
       }
-      .background(Color.stSectionBg)
+      .background(.sunlitCard(.stSectionBg))
       .clipShape(RoundedRectangle(cornerRadius: SettingsLayout.sectionRadius))
       .overlay(
         RoundedRectangle(cornerRadius: SettingsLayout.sectionRadius)
@@ -540,7 +541,7 @@ struct LanguageLockSheet: View {
           .padding(.horizontal, 14)
           .padding(.vertical, 16)
         }
-        .background(Color.stSectionBg)
+        .background(.sunlitCard(.stSectionBg))
         .clipShape(RoundedRectangle(cornerRadius: SettingsLayout.sectionRadius))
         .overlay(
           RoundedRectangle(cornerRadius: SettingsLayout.sectionRadius)
@@ -552,7 +553,7 @@ struct LanguageLockSheet: View {
             languageRow(row, showDivider: index < filtered.count - 1)
           }
         }
-        .background(Color.stSectionBg)
+        .background(.sunlitCard(.stSectionBg))
         .clipShape(RoundedRectangle(cornerRadius: SettingsLayout.sectionRadius))
         .overlay(
           RoundedRectangle(cornerRadius: SettingsLayout.sectionRadius)
@@ -681,7 +682,8 @@ struct LanguageNeedsModelBox: View {
     }
     .padding(24)
     .frame(width: 420, alignment: .leading)
-    .background(Color.stPageBg)
+    .sunlitBackground(.page, base: .stPageBg)
+    .sunlitSurfaceRoot()
   }
 }
 
@@ -754,7 +756,7 @@ private struct LanguagePickerManagedList: View {
             }
           }
         }
-        .background(Color.stSectionBg)
+        .background(.sunlitCard(.stSectionBg))
         .clipShape(RoundedRectangle(cornerRadius: SettingsLayout.sectionRadius))
         .overlay(
           RoundedRectangle(cornerRadius: SettingsLayout.sectionRadius)

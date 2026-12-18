@@ -124,7 +124,7 @@ struct MeetingLivePanel: View {
       }
     }
     .padding(SettingsLayout.rowPaddingH)
-    .background(Color.stSectionBg, in: RoundedRectangle(cornerRadius: DesignRadius.xl))
+    .background(.sunlitCard(.stSectionBg), in: RoundedRectangle(cornerRadius: DesignRadius.xl))
     .overlay {
       RoundedRectangle(cornerRadius: DesignRadius.xl)
         .strokeBorder(Color.stError.opacity(0.45))
@@ -218,7 +218,7 @@ struct MeetingProcessingPanel: View {
       .foregroundStyle(.stTextSecondary)
     }
     .padding(14)
-    .background(Color.stSectionBg, in: RoundedRectangle(cornerRadius: 12))
+    .background(.sunlitCard(.stSectionBg), in: RoundedRectangle(cornerRadius: 12))
     .accessibilityElement(children: .combine)
   }
 }
@@ -570,7 +570,7 @@ struct MeetingLiveWordsView: View {
       }
     }
     .padding(14)
-    .background(Color.stSectionBg, in: RoundedRectangle(cornerRadius: 12))
+    .background(.sunlitCard(.stSectionBg), in: RoundedRectangle(cornerRadius: 12))
     // #4355 PR C: one announcement per applied batch that moved text under a speaker, never
     // per model update, and never a claim about who is talking now.
     .onChange(of: transcript.speakerLabels.revision) { old, new in

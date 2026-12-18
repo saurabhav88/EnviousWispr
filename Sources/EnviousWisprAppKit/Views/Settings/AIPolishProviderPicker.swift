@@ -125,8 +125,9 @@ struct AIPolishProviderPicker: View {
       .frame(maxWidth: .infinity, alignment: .leading)
       .background(
         RoundedRectangle(cornerRadius: PolishSectionLayout.cardRadius, style: .continuous)
-          // The input fill every Settings dropdown wears (#3445), so the card reads as one.
-          .fill(Color.stInputBg)
+          // The input fill every Settings dropdown wears (#3445), so the card reads as one;
+          // frosted like the cards beside it in Sunlit light mode (#5452).
+          .fill(.sunlitCard(.stInputBg))
       )
       .overlay(
         RoundedRectangle(cornerRadius: PolishSectionLayout.cardRadius, style: .continuous)

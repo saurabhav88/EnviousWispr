@@ -98,7 +98,7 @@ struct SettingsShellRenderHarness {
       }
     }
     .padding(8)
-    .background(Color.stSidebarBg)
+    .sunlitBackground(.page, base: .stSidebarBg)
   }
 
   /// Every row state the sidebar can show, one row each.
@@ -114,7 +114,7 @@ struct SettingsShellRenderHarness {
       row(.dictation, selected: true, hover: true)
     }
     .padding(8)
-    .background(Color.stSidebarBg)
+    .sunlitBackground(.page, base: .stSidebarBg)
   }
 
   static var sentinelPage: some View {
@@ -174,10 +174,11 @@ struct SettingsShellRenderHarness {
         let content = NavigationStack {
           HStack(spacing: SettingsLayout.windowFrameInset) {
             Self.sidebarColumn.frame(width: 200)
-            Color.stPageBg
+            Color.clear.sunlitBackground(.page, base: .stPageBg)
           }
           .padding(SettingsLayout.windowFrameInset)
-          .background(Color.stWindowBg)
+          .sunlitBackground(.canvas, base: .stWindowBg)
+          .sunlitSurfaceRoot()
           .toolbar {
             SettingsWindowToolbar(
               appName: "EnviousWispr",

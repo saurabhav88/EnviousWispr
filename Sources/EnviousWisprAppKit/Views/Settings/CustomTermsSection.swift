@@ -698,8 +698,9 @@ private struct CardHalf<Content: View>: View {
       content
     }
     .frame(maxWidth: .infinity, alignment: .leading)
-    // Opaque: the pinned top half covers the words scrolling beneath it.
-    .background(Color.stSectionBg)
+    // Opaque: the pinned top half covers the words scrolling beneath it. In Sunlit it draws
+    // the page picture under the frost, so it matches the frosted half below (#5452).
+    .background(SunlitOpaqueCardFill(base: .stSectionBg))
     .overlay(
       // The border runs one point past the open edge, and the clip below cuts
       // it there, so the seam between the halves carries no line of its own.

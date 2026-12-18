@@ -136,10 +136,11 @@ struct OverlayCapsuleBackground: View {
     shape
       .fill(
         isPreview
-          ? PreviewPillPalette.surface
+          ? AnyShapeStyle(PreviewPillPalette.surfaceStyle)
           // #4841: the notice bubble is SOLID (approved mockup), so its text
           // keeps the same contrast whatever the window behind it shows.
-          : Color(red: 0.078, green: 0.078, blue: 0.11).opacity(cornerStyle == .bubble ? 1 : 0.82)
+          : AnyShapeStyle(
+            Color(red: 0.078, green: 0.078, blue: 0.11).opacity(cornerStyle == .bubble ? 1 : 0.82))
       )
       // `strokeBorder` needs an insettable shape, which the type-erased `AnyShape`
       // is not, so the two concrete shapes are named here. Kept as `strokeBorder`

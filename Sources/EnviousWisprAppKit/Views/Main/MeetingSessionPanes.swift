@@ -38,7 +38,7 @@ struct MeetingSessionPanes<Notes: View, Transcript: View>: View {
         }
         .frame(width: narrow ? nil : MeetingAfterPresentation.notesPaneWidth(width: width))
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(Color.stSectionBg, in: RoundedRectangle(cornerRadius: SettingsLayout.sectionRadius))
+        .background(.sunlitCard(.stSectionBg), in: RoundedRectangle(cornerRadius: SettingsLayout.sectionRadius))
         .opacity(!narrow || selection == .notes ? 1 : 0)
         .allowsHitTesting(!narrow || selection == .notes)
         .disabled(narrow && selection != .notes)
@@ -48,7 +48,7 @@ struct MeetingSessionPanes<Notes: View, Transcript: View>: View {
           .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
           .padding(DesignSpacing.xl)
           .background(
-            Color.stSectionBg, in: RoundedRectangle(cornerRadius: SettingsLayout.sectionRadius))
+            .sunlitCard(.stSectionBg), in: RoundedRectangle(cornerRadius: SettingsLayout.sectionRadius))
           .opacity(!narrow || selection == .transcript ? 1 : 0)
           .allowsHitTesting(!narrow || selection == .transcript)
           .disabled(narrow && selection != .transcript)

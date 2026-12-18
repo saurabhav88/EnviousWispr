@@ -102,6 +102,7 @@ struct BulkDeleteConfirmSheet: View {
     }
     .padding(24)
     .frame(width: 420)
+    .sunlitSheet()
     .interactiveDismissDisabled(isExporting)
     .onDisappear {
       exportTask?.cancel()

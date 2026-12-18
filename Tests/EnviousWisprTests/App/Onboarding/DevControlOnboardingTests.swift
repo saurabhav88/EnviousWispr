@@ -279,9 +279,13 @@
       defer { presenter.dismiss() }
       let window = try #require(NSApp.windows.first { $0.title == "Setup" && $0.isVisible })
       let screen = try #require(window.screen ?? NSScreen.main)
-      let content = window.contentRect(forFrameRect: window.frame)
-      #expect(
-        content.width == SetupLayout.windowWidth && content.height == SetupLayout.contentHeight)
+      // #5452: the content runs up under the titlebar (Sunlit), so the size is checked as the
+      // whole window: the frame AppKit gives a plain titled window around the Setup content.
+      let plainFrame = NSWindow.frameRect(
+        forContentRect: NSRect(
+          x: 0, y: 0, width: SetupLayout.windowWidth, height: SetupLayout.contentHeight),
+        styleMask: [.titled, .closable])
+      #expect(window.frame.size == plainFrame.size)
       // A window centered before it had its size sits with its left edge at the middle.
       #expect(
         abs(window.frame.midX - screen.visibleFrame.midX) <= 1,

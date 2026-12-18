@@ -151,9 +151,12 @@ struct EscapeRecoveryPillLayoutTests {
       #expect(ratio >= floor, "dark spectrum colour at \(ratio) against the dark pill")
     }
 
-    for colour in PillSpectrum.light {
-      let ratio = contrastRatio(colour, PillSpectrum.lightGround)
-      #expect(ratio >= floor, "light spectrum colour at \(ratio) against the light pill")
+    // #5452: the light pill is a sunrise gradient, so the countdown is measured on both ends.
+    for ground in [PillSpectrum.lightGround, PillSpectrum.lightGroundSun] {
+      for colour in PillSpectrum.light {
+        let ratio = contrastRatio(colour, ground)
+        #expect(ratio >= floor, "light spectrum colour at \(ratio) against the light pill")
+      }
     }
   }
 
@@ -174,11 +177,19 @@ struct EscapeRecoveryPillLayoutTests {
   /// bought without the cover. This pins the two together.
   @Test("The ground the contrast cases measure is the ground that renders")
   func theFillsAreOpaqueAndMatchTheMeasuredGround() {
-    for (fill, ground, name) in [
-      (PillPalette.dark.fill, PillSpectrum.darkGround, "dark"),
-      (PillPalette.light.fill, PillSpectrum.lightGround, "light"),
+    // The light ends are Sunlit tokens that resolve per appearance (#5452), so each fill is
+    // resolved in the appearance it draws in.
+    #expect(PillPalette.dark.fillSun == nil, "the dark pill stays one color")
+    for (fill, ground, name, appearance) in [
+      (PillPalette.dark.fill, PillSpectrum.darkGround, "dark", NSAppearance.Name.darkAqua),
+      (PillPalette.light.fill, PillSpectrum.lightGround, "light", .aqua),
+      (PillPalette.light.fillSun ?? .clear, PillSpectrum.lightGroundSun, "light sun end", .aqua),
     ] {
-      guard let srgb = NSColor(fill).usingColorSpace(.sRGB) else {
+      var resolved: NSColor?
+      NSAppearance(named: appearance)?.performAsCurrentDrawingAppearance {
+        resolved = NSColor(fill).usingColorSpace(.sRGB)
+      }
+      guard let srgb = resolved else {
         Issue.record("the \(name) pill fill could not be resolved in sRGB")
         continue
       }
@@ -207,6 +218,7 @@ struct EscapeRecoveryPillLayoutTests {
     // point of the pill.
     #expect(contrastRatio(PillPalette.dark.text, PillSpectrum.darkGround) >= 4.5)
     #expect(contrastRatio(PillPalette.light.text, PillSpectrum.lightGround) >= 4.5)
+    #expect(contrastRatio(PillPalette.light.text, PillSpectrum.lightGroundSun) >= 4.5)
   }
 
   @Test("The scheme picks the matching palette")

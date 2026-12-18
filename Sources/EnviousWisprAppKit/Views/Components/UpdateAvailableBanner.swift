@@ -52,7 +52,7 @@ struct UpdateAvailableBanner: View {
     .padding(.vertical, 12)
     .background(
       RoundedRectangle(cornerRadius: 12)
-        .fill(Color.stSectionBg)
+        .fill(.sunlitCard(.stSectionBg))
         .overlay(alignment: .top) {
           Rectangle()
             .fill(Color.obRainbow)

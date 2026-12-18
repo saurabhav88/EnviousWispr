@@ -242,7 +242,7 @@ struct CorrectionLearnedPillFace: View {
     .padding(.leading, LearnedPillMetrics.leadingPadding)
     .padding(.trailing, LearnedPillMetrics.trailingPadding)
     .padding(.vertical, LearnedPillMetrics.verticalPadding)
-    .background(Capsule().fill(palette.fill))
+    .background(Capsule().fill(palette.surfaceStyle))
     // Both overlays sit IN FRONT of the buttons and are pure decoration, so both opt out of hit
     // testing: a stroked shape is hit-testable by default and the rim's stroke region overlaps
     // where a click aimed at ×, near the end cap, lands. `SpectralRail` opts out inside itself.

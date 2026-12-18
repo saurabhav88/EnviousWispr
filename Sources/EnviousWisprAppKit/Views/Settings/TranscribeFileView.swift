@@ -42,6 +42,7 @@ struct TranscribeFileView: View {
   /// #3546: names the Parakeet model this Mac presents in the file's model list.
   @Environment(ModelDeliveryHome.self) private var modelDelivery: ModelDeliveryHome?
   @Environment(LLMModelDiscoveryCoordinator.self) private var llmDiscovery
+  @Environment(\.colorScheme) private var colorScheme
   @Environment(SavedKeyPresence.self) private var savedKeyPresence
   @Environment(ChatGPTAccountStatus.self) private var chatGPTAccount
   @Environment(LocalPolishRuntimeSet.self) private var localPolishRuntimes
@@ -92,7 +93,7 @@ struct TranscribeFileView: View {
       }
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity)
-    .background(Color.stPageBg)
+    .sunlitBackground(.page, base: .stPageBg)
     .tint(.stAccent)
     .font(.stBody)
     // **Asked where the answer is needed, once per arrival.** The Ollama catalog
@@ -154,7 +155,7 @@ struct TranscribeFileView: View {
         .padding(.horizontal, SettingsLayout.contentH)
         .padding(.bottom, SettingsLayout.contentBottom)
         .frame(maxWidth: .infinity)
-        .background(Color.stPageBg)
+        .sunlitBackground(.page, base: .stPageBg)
         if !pinsPrivacyFooter {
           privacyFooter
         }
@@ -164,7 +165,7 @@ struct TranscribeFileView: View {
     // a page that has ended rather than as a bar floating in the middle of one. Without
     // it, moving the bar up to touch the content just moved the void from above it to
     // below it, which looks less deliberate, not more.
-    .background(Color.stSidebarBg)
+    .sunlitBackground(.page, base: .stSidebarBg)
   }
 
   /// Done (#2817 item 7): the document is the one scrolling child. The action row and the
@@ -210,7 +211,7 @@ struct TranscribeFileView: View {
       .padding(.bottom, SettingsLayout.contentBottom)
       .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
-    .background(Color.stPageBg)
+    .sunlitBackground(.page, base: .stPageBg)
   }
 
   /// The window height below which Done's header scrolls with the document instead of
@@ -291,7 +292,7 @@ struct TranscribeFileView: View {
       }
     }
     .padding(.horizontal, 8)
-    .background(Color.stPageBg)
+    .sunlitBackground(.page, base: .stPageBg)
     .overlay(alignment: .bottom) { Divider() }
   }
 
@@ -575,7 +576,7 @@ struct TranscribeFileView: View {
     .padding(.vertical, 30)
     .padding(.horizontal, 20)
     .background(
-      RoundedRectangle(cornerRadius: SettingsLayout.sectionRadius).fill(Color.stSectionBg)
+      RoundedRectangle(cornerRadius: SettingsLayout.sectionRadius).fill(.sunlitCard(.stSectionBg))
     )
     .overlay(
       RoundedRectangle(cornerRadius: SettingsLayout.sectionRadius)
@@ -1274,7 +1275,7 @@ struct TranscribeFileView: View {
       .padding(12)
       .frame(maxWidth: .infinity, minHeight: 120, alignment: .topLeading)
       .background(
-        RoundedRectangle(cornerRadius: SettingsLayout.sectionRadius).fill(Color.stSectionBg)
+        RoundedRectangle(cornerRadius: SettingsLayout.sectionRadius).fill(.sunlitCard(.stSectionBg))
       )
       .overlay(
         RoundedRectangle(cornerRadius: SettingsLayout.sectionRadius)
@@ -1566,7 +1567,7 @@ struct TranscribeFileView: View {
     .padding(14)
     .frame(maxWidth: .infinity, alignment: .leading)
     .background(
-      RoundedRectangle(cornerRadius: SettingsLayout.sectionRadius).fill(Color.stSectionBg)
+      RoundedRectangle(cornerRadius: SettingsLayout.sectionRadius).fill(.sunlitCard(.stSectionBg))
     )
     .overlay(
       RoundedRectangle(cornerRadius: SettingsLayout.sectionRadius).strokeBorder(Color.stDivider))
@@ -1706,7 +1707,7 @@ struct TranscribeFileView: View {
     .padding(.horizontal, 16)
     .padding(.vertical, 14)
     .background(
-      RoundedRectangle(cornerRadius: SettingsLayout.sectionRadius).fill(Color.stSectionBg))
+      RoundedRectangle(cornerRadius: SettingsLayout.sectionRadius).fill(.sunlitCard(.stSectionBg)))
   }
 
   /// `TurnDocumentView`'s `diffLookup` reads whatever `prepareTurnDiffs` has cached so far —
@@ -2451,11 +2452,14 @@ struct TranscribeFileView: View {
 
   // MARK: - The footer, which changes with the step
 
+  private var footerGreen: Color { colorScheme == .dark ? .green : .stSuccess }
+
   private var privacyFooter: some View {
     HStack(spacing: 8) {
-      Image(systemName: "shield").foregroundStyle(.green)
+      // Light uses the Sunlit-tested green; dark keeps the system green it had before (#5452).
+      Image(systemName: "shield").foregroundStyle(footerGreen)
       Text(Self.footerLead(step: coordinator.step))
-        .font(.stRowLabel).foregroundStyle(.green)
+        .font(.stRowLabel).foregroundStyle(footerGreen)
       Text(
         Self.footerDetail(
           step: coordinator.step, isCloudPolish: isCloudPolish,
@@ -2467,7 +2471,7 @@ struct TranscribeFileView: View {
     .padding(.horizontal, 16)
     .padding(.vertical, 9)
     .frame(minHeight: 52)
-    .background(Color.stSidebarBg)
+    .sunlitBackground(.page, base: .stSidebarBg)
     .overlay(alignment: .top) { Divider() }
   }
 

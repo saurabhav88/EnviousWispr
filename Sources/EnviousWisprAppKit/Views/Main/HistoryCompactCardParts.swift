@@ -404,7 +404,7 @@ extension View {
       .padding(.horizontal, DesignSpacing.xl + DesignSpacing.xxs)
       .padding(.vertical, DesignSpacing.xl)
       .frame(maxWidth: .infinity, alignment: .leading)
-      .background(Color.stSectionBg, in: RoundedRectangle(cornerRadius: SettingsLayout.sectionRadius))
+      .background(.sunlitCard(.stSectionBg), in: RoundedRectangle(cornerRadius: SettingsLayout.sectionRadius))
       .overlay(
         RoundedRectangle(cornerRadius: SettingsLayout.sectionRadius)
           .strokeBorder(border, lineWidth: 1)

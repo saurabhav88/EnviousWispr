@@ -138,7 +138,8 @@ struct FeedbackForm: View {
       }
     }
     .frame(width: 480)
-    .background(Color.stPageBg)
+    .sunlitBackground(.page, base: .stPageBg)
+    .sunlitSurfaceRoot()
     .animation(reduceMotion ? nil : .spring(response: 0.45, dampingFraction: 0.86), value: status)
     .animation(
       reduceMotion ? nil : .spring(response: 0.45, dampingFraction: 0.86), value: submission.helpPhase)

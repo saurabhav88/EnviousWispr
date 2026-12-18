@@ -64,7 +64,8 @@ struct SnippetEditSheet: View {
     }
     .padding(20)
     .frame(width: 480, height: 600)
-    .background(Color.stPageBg)
+    .sunlitBackground(.page, base: .stPageBg)
+    .sunlitSurfaceRoot()
     .background { layoutProbe?("sheet") }
     .onAppear {
       load()

@@ -62,7 +62,12 @@ private struct CallPromptCard: View {
       if content.closes { closeButton.padding(6) }
     }
     .frame(width: 340, alignment: .leading)
-    .background(Color.stSectionBg, in: RoundedRectangle(cornerRadius: 16))
+    // #5452: floats over other apps, so the opaque Sunlit page picture (dark keeps stSectionBg).
+    .background {
+      SunlitBackdrop(layer: .page, base: .stSectionBg)
+        .clipShape(RoundedRectangle(cornerRadius: DesignRadius.xxl))
+        .accessibilityHidden(true)
+    }
     .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(Color.obRainbow, lineWidth: 1))
     .shadow(color: Color.stAccentSolid.opacity(0.15), radius: 12)
     .shadow(color: Color.black.opacity(0.18), radius: 18, y: 8)

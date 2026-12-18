@@ -197,7 +197,7 @@ struct WhatsNewMenuView: View {
     }
     .padding(18)
     .frame(width: 380)
-    .background(Color.stSectionBg)
+    .sunlitPopoverBackground(base: .stSectionBg)
   }
 }
 

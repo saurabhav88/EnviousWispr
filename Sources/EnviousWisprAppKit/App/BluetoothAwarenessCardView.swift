@@ -146,7 +146,8 @@ struct BluetoothAwarenessCardView: View {
       rainbowLine
     }
     .frame(width: Self.cardWidth)
-    .background(Color.stSectionBg)
+    // #5452: floats over other apps, so the opaque Sunlit page picture (dark keeps stSectionBg).
+    .sunlitBackground(.page, base: .stSectionBg)
     .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
     .overlay(
       RoundedRectangle(cornerRadius: 18, style: .continuous)

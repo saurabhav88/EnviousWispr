@@ -352,6 +352,7 @@ struct SelfLearningSection: View {
   /// The card each feature sits in, in the shared control fill `stInputBg`, the
   /// same fill the search field on the Your Words tab uses (founder, 2026-10-03).
   /// Shared with `ContactsSection` (#5007), so both tabs draw the same card.
+  /// In Sunlit light mode it is frosted like every other page card (#5452); dark keeps `stInputBg`.
   static func learnCard<Content: View>(
     verticalPadding: CGFloat = 14, @ViewBuilder content: () -> Content
   ) -> some View {
@@ -361,7 +362,7 @@ struct SelfLearningSection: View {
       .frame(maxWidth: .infinity, alignment: .leading)
       .background(
         RoundedRectangle(cornerRadius: 12, style: .continuous)
-          .fill(Color.stInputBg)
+          .fill(.sunlitCard(.stInputBg))
       )
       .overlay(
         RoundedRectangle(cornerRadius: 12, style: .continuous)

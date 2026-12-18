@@ -41,6 +41,7 @@ struct MeetingTranscriptSettingsButton: View {
       }
       .padding(DesignSpacing.lg)
       .frame(minWidth: 220)
+      .sunlitPopoverBackground()
     }
   }
 

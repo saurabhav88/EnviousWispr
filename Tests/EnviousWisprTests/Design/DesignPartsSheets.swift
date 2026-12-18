@@ -67,6 +67,11 @@ enum DesignPartsSheets {
     "CorrectionLearnedPillFace": "cards",
     "DictionaryHelpTour": "cards",
     "HelpQuestionRow": "cards",
+    ".sunlitBackground(_:base:)": "cards",
+    ".sunlitSheet()": "cards",
+    ".sunlitPopoverBackground()": "cards",
+    ".sunlitCard(_:)": "cards",
+    "SunlitCardStyle": "cards",
   ]
 
   static func sheet(_ name: String) -> AnyView? {
@@ -372,6 +377,42 @@ enum DesignPartsSheets {
         PolishPartsSample()
         LearnedPillFaceSample()
         HelpPartsSample()
+        SunlitPartsSample()
+      }
+    }
+  }
+
+  /// The Sunlit surfaces (#5452): a page background holding a `.sunlitCard` card, a sheet
+  /// background and a pop-up background, each its own surface root. In light they show the
+  /// Sunlit page picture and frost; in dark the page and card show their `base` fills and the
+  /// sheet and pop-up keep the system's own look. A pop-up's background only paints inside a
+  /// real pop-up, so its swatch shows the page picture it draws there.
+  private struct SunlitPartsSample: View {
+    var body: some View {
+      VStack(alignment: .leading, spacing: 8) {
+        DesignPartsSheets.label(".sunlitBackground page with a .sunlitCard card · .sunlitSheet · .sunlitPopoverBackground")
+        HStack(spacing: 12) {
+          ZStack {
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+              .fill(.sunlitCard(.stSectionBg))
+              .padding(14)
+            Text(verbatim: "Card").font(.stRowLabel).foregroundStyle(.stTextPrimary)
+          }
+          .frame(width: 170, height: 96)
+          .sunlitBackground(.page, base: .stPageBg)
+          .sunlitSurfaceRoot()
+          .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+          Text(verbatim: "Sheet").font(.stRowLabel).foregroundStyle(.stTextPrimary)
+            .frame(width: 170, height: 96)
+            .sunlitSheet()
+            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+          Text(verbatim: "Pop-up").font(.stRowLabel).foregroundStyle(.stTextPrimary)
+            .frame(width: 170, height: 96)
+            .sunlitPopoverBackground()
+            .sunlitBackground(.page, base: nil)
+            .sunlitSurfaceRoot()
+            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        }
       }
     }
   }

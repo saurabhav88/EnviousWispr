@@ -68,9 +68,10 @@ struct PreviewPillPaletteTests {
     "every text colour clears 4.5:1 on the pill surface, in both appearances",
     arguments: PreviewPillPaletteTests.textColours)
   func everyTextColourIsLegible(entry: (name: String, colour: Color)) throws {
+    // #5452: the light pill is a gradient, so text is measured on both ends.
     for appearance in [NSAppearance.Name.aqua, .darkAqua] {
-      let surface = try #require(
-        PreviewPillPalette.resolved(PreviewPillPalette.surface, in: appearance))
+      for ground in [PreviewPillPalette.surface, PreviewPillPalette.surfaceSun] {
+      let surface = try #require(PreviewPillPalette.resolved(ground, in: appearance))
       let fg = try #require(PreviewPillPalette.resolved(entry.colour, in: appearance))
       let ratio = Self.contrastRatio(fg, on: surface)
       #expect(
@@ -80,6 +81,7 @@ struct PreviewPillPaletteTests {
         \(appearance.rawValue), below the 4.5:1 floor. The pill floats over arbitrary \
         windows, so it cannot borrow contrast from what is behind it.
         """)
+      }
     }
   }
 
@@ -164,14 +166,15 @@ struct PreviewPillPaletteTests {
   @Test("the surface is opaque enough to carry its own contrast")
   func surfaceIsNearlyOpaque() throws {
     for appearance in [NSAppearance.Name.aqua, .darkAqua] {
-      let surface = try #require(
-        PreviewPillPalette.resolved(PreviewPillPalette.surface, in: appearance))
+      for ground in [PreviewPillPalette.surface, PreviewPillPalette.surfaceSun] {
+      let surface = try #require(PreviewPillPalette.resolved(ground, in: appearance))
       #expect(
         surface.alphaComponent >= 0.88,
         """
         the surface is \(surface.alphaComponent) alpha in \(appearance.rawValue). Below \
         about 0.88 the window behind it starts showing through the text.
         """)
+      }
     }
   }
 

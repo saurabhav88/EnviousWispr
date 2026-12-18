@@ -35,7 +35,7 @@ struct DictationSettingsView: View {
       }
       .frame(width: pane.size.width, height: pane.size.height)
     }
-    .background(Color.stPageBg)
+    .sunlitBackground(.page, base: .stPageBg)
     .environment(\.settingsPR1Density, true)
   }
 
