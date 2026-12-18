@@ -30,8 +30,16 @@ struct GoogleVoiceCallerTests {
       domClassList: ["cdk-visually-hidden", "ng-star-inserted"], children: texts.map(text))
   }
 
-  /// The page as Google Voice draws it: `parties` empty means no call is ringing or running.
-  private static func page(_ parties: [[String]]?, url: String = url) -> CallAXDocument {
+  private static func group(_ className: String, _ texts: [String]) -> CallAXNode {
+    CallAXNode(role: "AXGroup", domClassList: [className, "ng-star-inserted"], children: texts.map(text))
+  }
+
+  /// The page as Google Voice draws it: `parties` empty means no call is ringing or running; the
+  /// contact's number sits in the `remote-display-subtitle` group beside the party group, and the
+  /// status in its own `status` group.
+  private static func page(
+    _ parties: [[String]]?, subtitle: [String] = [], status: String = "Calling…", url: String = url
+  ) -> CallAXDocument {
     var panel: [CallAXNode] = []
     if let parties {
       panel.append(
@@ -41,7 +49,10 @@ struct GoogleVoiceCallerTests {
           children: [
             CallAXNode(
               role: "AXHeading", title: "Ongoing call", domClassList: ["cdk-visually-hidden"])
-          ] + parties.map(party) + [CallAXNode(role: "AXButton", description: "Hang up")]))
+          ] + parties.map(party) + [
+            group("remote-display-subtitle", subtitle), group("status", [status]),
+            CallAXNode(role: "AXButton", description: "Hang up"),
+          ]))
     }
     return CallAXDocument(
       url: url,
@@ -57,7 +68,7 @@ struct GoogleVoiceCallerTests {
 
   @Test("a number-only call reads the number without its direction marks, and no name")
   func readsANumber() {
-    let panel = GoogleVoicePanelReader.read(documents: [Self.page([[Self.number, "Calling…"]])])
+    let panel = GoogleVoicePanelReader.read(documents: [Self.page([[Self.number]])])
     #expect(panel?.parties == [.init(name: nil, number: "(203) 555-0142")])
   }
 
@@ -65,9 +76,13 @@ struct GoogleVoiceCallerTests {
   func readsAContact() {
     for status in ["Incoming call", "Elapsed time 13 seconds", "Appel en cours"] {
       let panel = GoogleVoicePanelReader.read(
-        documents: [Self.page([[Self.dana, Self.number, status]])])
+        documents: [Self.page([[Self.dana]], subtitle: [Self.number], status: status)])
       #expect(panel?.parties == [.init(name: Self.dana, number: "(203) 555-0142")])
     }
+    // A subtitle that is not a number (a place, a label) gives no number.
+    let place = GoogleVoicePanelReader.read(
+      documents: [Self.page([[Self.dana]], subtitle: ["Connecticut"])])
+    #expect(place?.parties == [.init(name: Self.dana, number: nil)])
   }
 
   @Test("no call shows no party; no Google Voice page or two of them is not read at all")
@@ -85,9 +100,11 @@ struct GoogleVoiceCallerTests {
   func readsAMergedCall() {
     let panel = GoogleVoicePanelReader.read(
       documents: [
-        Self.page([[Self.dana, Self.number, "x"], ["\u{202A}+1 800-555-0199\u{202C}", "x"]])
+        Self.page([[Self.dana], ["\u{202A}+1 800-555-0199\u{202C}"]], subtitle: [Self.number])
       ])
-    #expect(panel?.parties.count == 2)
+    // With two parties the subtitle number belongs to no one.
+    #expect(
+      panel?.parties == [.init(name: Self.dana, number: nil), .init(name: nil, number: "+1 800-555-0199")])
   }
 
   @Test("a label is a number only when it is written like one, with 7 to 15 digits")
