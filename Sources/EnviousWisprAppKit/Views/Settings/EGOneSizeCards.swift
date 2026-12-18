@@ -439,7 +439,12 @@ private struct EGOneSizeCardView: View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
           titleText
           Spacer(minLength: 6)
-          pill
+          // A hidden, zero-width pill keeps a card with no pill as tall as its neighbours, so
+          // the rows of all three cards line up (seen in UAT: the Micro card's rows sat higher).
+          ZStack(alignment: .trailing) {
+            Text(verbatim: " ").cardPill(tint: .clear, fill: .clear).hidden().frame(width: 0)
+            pill
+          }
         }
         VStack(alignment: .leading, spacing: 6) {
           titleText
@@ -467,13 +472,14 @@ private struct EGOneSizeCardView: View {
   private var pill: some View {
     if card.isInUse {
       HStack(spacing: 4) {
-        Image(systemName: "checkmark").accessibilityHidden(true)
+        Image(systemName: "checkmark").imageScale(.small).fontWeight(.bold)
+          .accessibilityHidden(true)
         Text(EGOneSizeCardCopy.inUse)
       }
       .cardPill(tint: .stSuccess, fill: Color.stSuccess.opacity(0.15))
     } else if card.isRecommended {
       Text(EGOneSizeCardCopy.bestForThisMac)
-        .cardPill(tint: .white, fill: .stAccentSolid)
+        .cardPill(tint: .stAccent, fill: .stAccentLight)
     }
   }
 
@@ -748,15 +754,16 @@ private struct EGOneSizeCardView: View {
 }
 
 extension View {
-  /// A size card's pill: one line, a capsule of `fill` behind `tint` text.
+  /// A size card's pill: one line, a light capsule of `fill` behind `tint` text, as the
+  /// approved mock draws both pills (a tint, never a solid fill).
   fileprivate func cardPill(tint: Color, fill: Color) -> some View {
     self
       .font(.stRowLabel)
       .foregroundStyle(tint)
       .lineLimit(1)
       .fixedSize()
-      .padding(.horizontal, 8)
-      .padding(.vertical, 2)
+      .padding(.horizontal, 10)
+      .padding(.vertical, 4)
       .background(Capsule().fill(fill))
   }
 }
