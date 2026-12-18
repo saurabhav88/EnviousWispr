@@ -6,6 +6,8 @@ One section per picture in `atlas.json`, named by its id (`## <id>`); the pictur
 
 Each picture is the whole page, top to bottom, at the 820pt window (a 578pt page area, without the sidebar; see `hand-window-dictation` for the frame). Built by `SettingsMapRenderingTests` fixtures with isolated stores, so sample data is fixed. Searchable names come from the Settings Map (`reference/settings-map.json`).
 
+Light pictures show Sunlit: a still lavender and peach sunlight picture behind the page, with frosted cards over it (`SunlitBackdrop.swift`, DESIGN.md "Approved parts"). Dark pictures keep the solid dark page and cards.
+
 ## page-aiPolish-egOne
 **AI Polish > EG-1 on this Mac.** Turns AI Polish on and picks the polish model. In this picture EG-1 runs on this Mac and you pick its size.
 - **Top to bottom:** Enable AI Polish row, MODEL ("Changes apply to the next recording") with the EG-1 summary card, "EG-1 · choose a size" ("This Mac: 64 GB memory") with three size cards, "Unload polish model after" row below the size cards, and WHY USE EG-1 help text.
