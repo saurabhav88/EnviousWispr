@@ -440,7 +440,7 @@ struct AIPolishSettingsView: View {
       if settings.llmProvider != .none {
         VStack(alignment: .leading, spacing: SettingsPR1Layout.headingGap) {
           SettingsSectionHeading(
-            map: .id(.sectionAiPolishModel), casing: .uppercased
+            map: .id(.sectionAiPolishModel)
           ) {
             Text(SettingsCopy.frozenPerRecording)
               .font(.stHelper)
