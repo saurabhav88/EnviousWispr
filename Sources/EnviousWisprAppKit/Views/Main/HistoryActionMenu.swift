@@ -331,3 +331,28 @@ struct HistoryMenuAnchor: NSViewRepresentable {
 final class HistoryMenuAnchorHolder {
   weak var view: NSView?
 }
+
+/// The one "•••" More button (#4611): a round quiet button that anchors the app's own action
+/// menu. Every More button uses it: History's dictation, transcript and meeting cards, the
+/// transcript, meeting and orphan page headers, and the AI Polish EG-1 size cards. `open` runs on
+/// the press; the owner reads `anchor.view` to open the menu under the button.
+struct MoreActionsButton: View {
+  let anchor: HistoryMenuAnchorHolder
+  let open: () -> Void
+
+  static let label = String(
+    localized: "More actions",
+    comment: "The More button (•••) on History cards, History pages and EG-1 size cards: opens the More menu. Tooltip and VoiceOver label.")
+
+  var body: some View {
+    Button(action: open) {
+      Image(systemName: "ellipsis")
+        .fontWeight(.bold)
+        .frame(width: 16, height: 16)
+    }
+    .settingsButton(.quiet, size: .medium, isEnabled: true)
+    .background(HistoryMenuAnchor(holder: anchor))
+    .help(Text(verbatim: Self.label))
+    .accessibilityLabel(Text(verbatim: Self.label))
+  }
+}

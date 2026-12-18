@@ -520,7 +520,7 @@ struct HistoryTranscriptView: View {
       turns: row.turns, fallback: transcripts.textForDelivery(row))
     let labels = TranscriptDocumentPresenter.exportButtonLabels(mode: documentView)
     return HStack(spacing: DesignSpacing.md) {
-      HistoryDocumentMoreButton(anchor: moreAnchor) {
+      MoreActionsButton(anchor: moreAnchor) {
         guard let anchor = moreAnchor.view else { return }
         if historyMenu.isOpen(from: anchor) {
           historyMenu.toggle(items: [], from: anchor)

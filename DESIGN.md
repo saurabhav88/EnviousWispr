@@ -579,6 +579,7 @@ Use these. All live in `Sources/EnviousWisprAppKit/Views/Settings/SettingsCompon
 | `InsetNotice` | A quiet note inside a card | A new notice view |
 | `WrappingHStack` | Chips or tags that wrap | Your own flow layout |
 | `LibraryToolbar`, `LibraryToolbarButton` (`LibraryToolbar.swift`) | The search-and-actions row of a library page (Snippets, Dictionary > Your Words): search field, outlined medium actions, the filled primary action last; search above the buttons when narrow (founder 2026-12-18, #5472) | A page's own search row or button sizes |
+| `MoreActionsButton` (`Views/Main/HistoryActionMenu.swift`) | Every "•••" More button: the round quiet button that opens the app's own action menu (`HistoryMenuPresenter`), on History cards and pages and the EG-1 size cards. One label, "More actions" | A hand-drawn `ellipsis` button, a SwiftUI `Menu` button face |
 | `.settingsHoverRow(...)` (`SettingsHover.swift`) | Hover on a row or card | Your own `onHover` tint |
 | `OnboardingButtonStyle` (`OnboardingDesignTokens.swift`) | The onboarding primary button | A new onboarding button |
 | Pill notice bubble and strip (`RecordingOverlayView` `noticeBubble`/`noticeStrip`, `OverlayCapsuleBackground` `.bubble`) | Any notice on the live recording pill: a solid dark 13 pt bubble 4 pt from the Capsule or Level Rail (below at Top, above at Bottom), or a strip inside the Reading Well. Sizes from `PillNoticeLayout`, text `Font.pillNotice`, strong level in `stWarning` (approved mockup #4841) | Text inside the capsule, a second floating panel, a new notice view |

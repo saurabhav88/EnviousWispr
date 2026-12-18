@@ -335,7 +335,8 @@ struct SetupPolishScreen: View {
     let id = SetupPolish.id(of: tile.size)
     let selected = id == shown
     let name = EGOneSizeCardCopy.title(tile.size)
-    let reason = SetupPolish.tileReason(tile.size)
+    // The size's one tagline, the one its AI Polish card shows.
+    let reason = EGOneSizeCardCopy.tagline(tile.size)
     let facts = [
       tile.downloadBytes.map { EGOneSizeCardCopy.byteCount($0) },
       tile.polishMilliseconds.map {

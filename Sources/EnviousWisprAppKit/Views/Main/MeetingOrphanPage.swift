@@ -81,7 +81,7 @@ struct MeetingOrphanPage: View {
           HistoryDocumentCopyButton(
             label: HistoryDocumentCopyButton.label(mode: mode), isEnabled: canDeliver
           ) { deliveryText() }
-          HistoryDocumentMoreButton(anchor: moreAnchor) {
+          MoreActionsButton(anchor: moreAnchor) {
             guard let anchor = moreAnchor.view else { return }
             if historyMenu.isOpen(from: anchor) {
               historyMenu.toggle(items: [], from: anchor)

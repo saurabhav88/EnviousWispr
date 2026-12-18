@@ -258,18 +258,10 @@ struct HistoryTranscriptCard: View {
         label: TranscriptDocumentPresenter.exportButtonLabels(mode: .cleaned).copy
       ) { exportText }
 
-      Button {
+      MoreActionsButton(anchor: moreAnchor) {
         guard let anchor = moreAnchor.view else { return }
         historyMenu.toggle(items: moreItems(), from: anchor)
-      } label: {
-        Image(systemName: "ellipsis")
-          .fontWeight(.bold)
-          .frame(width: 16, height: 16)
       }
-      .settingsButton(.quiet, size: .medium, isEnabled: true)
-      .background(HistoryMenuAnchor(holder: moreAnchor))
-      .help(Text("More actions", comment: "History transcript: opens the More menu."))
-      .accessibilityLabel(Text("More actions", comment: "History transcript: opens the More menu."))
     }
     .fixedSize()
   }

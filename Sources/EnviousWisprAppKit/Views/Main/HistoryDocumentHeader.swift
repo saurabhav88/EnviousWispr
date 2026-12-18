@@ -397,21 +397,3 @@ struct HistoryDocumentCopyButton: View {
       : String(localized: "Copy text", comment: "History transcript and meeting pages: copies the words shown.")
   }
 }
-
-/// The page header's More button: the app's own menu under a round "···".
-struct HistoryDocumentMoreButton: View {
-  let anchor: HistoryMenuAnchorHolder
-  let open: () -> Void
-
-  var body: some View {
-    Button(action: open) {
-      Image(systemName: "ellipsis")
-        .fontWeight(.bold)
-        .frame(width: 16, height: 16)
-    }
-    .settingsButton(.quiet, size: .medium, isEnabled: true)
-    .background(HistoryMenuAnchor(holder: anchor))
-    .help(Text("More actions", comment: "History transcript: opens the More menu."))
-    .accessibilityLabel(Text("More actions", comment: "History transcript: opens the More menu."))
-  }
-}
