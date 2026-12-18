@@ -14,6 +14,9 @@ struct SetupLanguageScreen: View {
   @State private var guessed = false
   @State private var started = false
   @State private var greeting: SetupLanguage.Greeting?
+  /// #5456: each greeting the bubble shows plays the lips' greeting once; they then settle
+  /// back into the calm wave by themselves, so the bubble clearing changes nothing here.
+  @State private var lips: SetupLipsState = .calm
   @FocusState private var fieldFocused: Bool
 
   @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
@@ -25,9 +28,7 @@ struct SetupLanguageScreen: View {
   var body: some View {
     VStack(spacing: 0) {
       ZStack(alignment: .topLeading) {
-        // #5456: the greeting plays once while its bubble shows, then back to Typing.
-        SetupLipsView(
-          state: greeting.map { .languageGreeting(beats: $0.beats) } ?? .languageTyping)
+        SetupLipsView(state: lips)
         if let greeting {
           SetupGreetingBubble(text: greeting.text, reduceMotion: reduceMotion)
             .offset(x: SetupMetrics.screenLips + DesignSpacing.xxs, y: SetupMetrics.bubbleTop)
@@ -121,6 +122,7 @@ struct SetupLanguageScreen: View {
     guard !Task.isCancelled else { return }
     // Mockup: the bubble pops in (obPop 0.35 s from 60% and clear).
     withAnimation(reduceMotion ? nil : SetupMotion.rise(0.35)) { greeting = next }
+    lips = .greeting(beats: next.beats, take: lips.take + 1)
     try? await Task.sleep(for: .seconds(next.seconds))
     guard !Task.isCancelled else { return }
     greeting = nil

@@ -9,11 +9,25 @@ enum FilmScene: String, CaseIterable, Sendable {
   case ready, apps, land, copied, learn, more, yours
 }
 
+/// The tour film's lips moods (#5456, mockup `FILM_LIPS`), each a routine the film plays
+/// for as long as its beat lasts. The Setup pages' calm lips are `SetupLipsState`.
+enum FilmLipsMood: Hashable, Sendable {
+  case dictating, polishing, done
+
+  var routine: RainbowLipsRoutine {
+    switch self {
+    case .dictating: RainbowLipsRoutine([(.talk, 3)])
+    case .polishing: RainbowLipsRoutine([(.thinking, 1.4), (.chefsKiss, 1.4)])
+    case .done: RainbowLipsRoutine([(.cheer, 1.4), (.dance, 2)])
+    }
+  }
+}
+
 /// One lips beat: from `at` seconds into the scene, the big lips play `state`'s routine
 /// (#5456); nil is the still logo.
 struct FilmLipsBeat: Equatable, Sendable {
   let at: Double
-  let state: SetupLipsState?
+  let state: FilmLipsMood?
 }
 
 struct FilmSceneSpec: Equatable, Sendable {
@@ -26,31 +40,31 @@ struct FilmSceneSpec: Equatable, Sendable {
 
 enum FilmScript {
   static let scenes: [FilmSceneSpec] = [
-    FilmSceneSpec(scene: .ready, duration: 3.5, lips: [FilmLipsBeat(at: 0, state: .filmDone)]),
+    FilmSceneSpec(scene: .ready, duration: 3.5, lips: [FilmLipsBeat(at: 0, state: .done)]),
     FilmSceneSpec(scene: .apps, duration: 4.5, lips: [FilmLipsBeat(at: 0, state: nil)]),
     FilmSceneSpec(
       scene: .land, duration: 7.5,
       lips: [
-        FilmLipsBeat(at: 0, state: nil), FilmLipsBeat(at: 0.3, state: .filmDictating),
-        FilmLipsBeat(at: 4.6, state: .filmPolishing), FilmLipsBeat(at: 5.5, state: .filmDone),
-        FilmLipsBeat(at: 6.4, state: .filmDone),
+        FilmLipsBeat(at: 0, state: nil), FilmLipsBeat(at: 0.3, state: .dictating),
+        FilmLipsBeat(at: 4.6, state: .polishing), FilmLipsBeat(at: 5.5, state: .done),
+        FilmLipsBeat(at: 6.4, state: .done),
       ]),
     FilmSceneSpec(
       scene: .copied, duration: 6.5,
       lips: [
-        FilmLipsBeat(at: 0, state: nil), FilmLipsBeat(at: 0.5, state: .filmDictating),
-        FilmLipsBeat(at: 2.1, state: .filmPolishing), FilmLipsBeat(at: 2.5, state: .filmPolishing),
-        FilmLipsBeat(at: 4.4, state: .filmDone), FilmLipsBeat(at: 5.4, state: .filmDone),
+        FilmLipsBeat(at: 0, state: nil), FilmLipsBeat(at: 0.5, state: .dictating),
+        FilmLipsBeat(at: 2.1, state: .polishing), FilmLipsBeat(at: 2.5, state: .polishing),
+        FilmLipsBeat(at: 4.4, state: .done), FilmLipsBeat(at: 5.4, state: .done),
       ]),
     FilmSceneSpec(
       scene: .learn, duration: 6.0,
       lips: [
-        FilmLipsBeat(at: 0, state: nil), FilmLipsBeat(at: 1.0, state: .filmDone),
-        FilmLipsBeat(at: 1.7, state: .filmDone), FilmLipsBeat(at: 2.5, state: .filmDone),
-        FilmLipsBeat(at: 3.4, state: .filmDictating), FilmLipsBeat(at: 4.0, state: .filmDone),
-        FilmLipsBeat(at: 4.8, state: .filmDone),
+        FilmLipsBeat(at: 0, state: nil), FilmLipsBeat(at: 1.0, state: .done),
+        FilmLipsBeat(at: 1.7, state: .done), FilmLipsBeat(at: 2.5, state: .done),
+        FilmLipsBeat(at: 3.4, state: .dictating), FilmLipsBeat(at: 4.0, state: .done),
+        FilmLipsBeat(at: 4.8, state: .done),
       ]),
-    FilmSceneSpec(scene: .more, duration: 4.5, lips: [FilmLipsBeat(at: 0, state: .filmPolishing)]),
+    FilmSceneSpec(scene: .more, duration: 4.5, lips: [FilmLipsBeat(at: 0, state: .polishing)]),
     FilmSceneSpec(scene: .yours, duration: 3.0, lips: [FilmLipsBeat(at: 0, state: nil)]),
   ]
 
@@ -82,13 +96,13 @@ enum FilmScript {
   struct LipsRun: Equatable, Sendable {
     let start: Double
     let end: Double
-    let state: SetupLipsState?
+    let state: FilmLipsMood?
 
     /// Polishing plays one complete routine (thinking, then the chef's kiss and its pop)
     /// inside a shorter beat, sped up to fit (lead decision 2026-12-17); a longer beat loops it
     /// at normal speed. Every other state plays at normal speed.
     var timeScale: Double {
-      guard state == .filmPolishing, let routine = state?.routine else { return 1 }
+      guard state == .polishing, let routine = state?.routine else { return 1 }
       return min(1, (end - start) / routine.duration)
     }
   }

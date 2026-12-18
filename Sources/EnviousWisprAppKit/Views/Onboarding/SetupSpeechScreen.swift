@@ -12,6 +12,8 @@ struct SetupSpeechScreen: View {
   let comparing: Bool
 
   @State private var tour = SetupGreetingTour()
+  /// #5456: how many times the person picked another row in Compare; each pick ripples the lips.
+  @State private var picks = 0
 
   @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
   @Environment(\.overlayReduceMotionOverride) private var reduceMotionOverride
@@ -88,14 +90,6 @@ struct SetupSpeechScreen: View {
     let reduceMotion: Bool
   }
 
-  /// #5456: the quick models (Parakeet, Cohere Small) zip; the accurate ones sing.
-  static func lipsState(_ model: SpeechModelID) -> SetupLipsState {
-    switch model {
-    case .parakeet, .cohereSmall: .speechFast
-    case .whisper, .cohereLarge: .speechAccurate
-    }
-  }
-
   private var shownRunsOnDetail: LocalizedStringKey {
     switch shown {
     case .parakeet: "Runs on the Neural Engine. Works offline."
@@ -115,7 +109,7 @@ struct SetupSpeechScreen: View {
     }
     let greeting = showsGreetings ? greetings[tour.index % greetings.count] : nil
     return ZStack(alignment: .topLeading) {
-      SetupLipsView(state: Self.lipsState(shown))
+      SetupLipsView(state: .selection(changes: picks))
       if let greeting {
         Text(verbatim: greeting.text)
           .font(.firstRunLabel)
@@ -333,6 +327,7 @@ struct SetupSpeechScreen: View {
     let selected = item.model == shown
     let name = SetupSpeech.name(item.model, parakeetModel: parakeetModel)
     return Button {
+      if item.model != shown { picks += 1 }
       model.setSpeechDraft(item.model)
     } label: {
       HStack(spacing: DesignSpacing.lg) {

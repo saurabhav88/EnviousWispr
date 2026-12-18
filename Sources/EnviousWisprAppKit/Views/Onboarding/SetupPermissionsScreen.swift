@@ -60,12 +60,8 @@ struct SetupPermissionsScreen: View {
 
   var body: some View {
     VStack(spacing: 0) {
-      SetupLipsView(
-        state: SetupPermissions.lipsState(
-          microphone, accessibilityAllowed: accessibilityAllowed,
-          accessibilityResolved: accessibilityResolved)
-      )
-      .padding(.bottom, DesignSpacing.lg)
+      SetupLipsView(state: .calm)
+        .padding(.bottom, DesignSpacing.lg)
       Text(
         SetupPermissions.title(
           microphone, accessibilityAllowed: accessibilityAllowed,

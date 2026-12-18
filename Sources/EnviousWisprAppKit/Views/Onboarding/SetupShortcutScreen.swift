@@ -71,7 +71,7 @@ struct SetupShortcutScreen: View {
 
   var body: some View {
     VStack(spacing: 0) {
-      SetupLipsView(state: rehearsal.isDown ? .keyHeld : .keyWaiting, size: SetupMetrics.heroLips)
+      SetupLipsView(state: .calm, size: SetupMetrics.heroLips)
         .padding(.bottom, DesignSpacing.lg)
       Text(headline)
         .font(.firstRunDisplay)

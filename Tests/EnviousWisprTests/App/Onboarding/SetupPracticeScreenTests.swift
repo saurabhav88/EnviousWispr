@@ -45,7 +45,7 @@ struct SetupPracticeScreenTests {
     #expect(shown(.worked, .completed(polished: false), false) == .worked, "polish off by choice")
     #expect(shown(.missedBox(copiedToClipboard: false), .missedBox, true) == .missedBox(copiedToClipboard: false))
     #expect(SetupPracticeState.workedWithoutPolish.headline == "Dictation worked")
-    #expect(SetupPracticeState.workedWithoutPolish.lips == .practiceWorked)
+    #expect(SetupPracticeState.workedWithoutPolish.lips == .worked)
 
     // Second takes in both directions, through the real attempt.
     var attempt = SetupPracticeAttempt()

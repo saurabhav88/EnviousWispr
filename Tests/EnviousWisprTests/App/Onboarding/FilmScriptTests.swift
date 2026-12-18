@@ -38,11 +38,11 @@ struct FilmScriptTests {
   /// #5456: the mockup's moods mapped to the approved film routines (plan §3.5), by hand:
   /// talking is Dictating, shimmer and pulse are Polishing, the happy moods are Done, and
   /// welcome, ready and idle are the still logo.
-  static func state(_ name: String) -> SetupLipsState?? {
+  static func state(_ name: String) -> FilmLipsMood?? {
     switch name {
-    case "equalizer": .some(.filmDictating)
-    case "shimmer", "pulse": .some(.filmPolishing)
-    case "triumph", "happy", "smile", "heart": .some(.filmDone)
+    case "equalizer": .some(.dictating)
+    case "shimmer", "pulse": .some(.polishing)
+    case "triumph", "happy", "smile", "heart": .some(.done)
     case "welcome", "ready", "idle": .some(nil)
     default: nil
     }
@@ -70,7 +70,7 @@ struct FilmScriptTests {
     // Same-state beats join, so a routine does not restart: Land is rest, Dictating 8.3 to
     // 12.6, Polishing 12.6 to 13.5, Done 13.5 to 15.5.
     let land = FilmScript.lipsRuns.filter { $0.start >= 8 && $0.end <= 15.5 + 1e-9 }
-    #expect(land.map(\.state) == [nil, .filmDictating, .filmPolishing, .filmDone])
+    #expect(land.map(\.state) == [nil, .dictating, .polishing, .done])
     #expect(land.map(\.start).map { ($0 * 10).rounded() / 10 } == [8.0, 8.3, 12.6, 13.5])
   }
 

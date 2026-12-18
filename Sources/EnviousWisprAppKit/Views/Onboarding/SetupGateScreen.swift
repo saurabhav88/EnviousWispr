@@ -15,15 +15,6 @@ struct SetupGateScreen: View {
   @Environment(\.overlayReduceMotionOverride) private var reduceMotionOverride
   private var reduceMotion: Bool { reduceMotionOverride ?? systemReduceMotion }
 
-  /// #5456: Downloads drums while it works and says oops on a problem; Getting ready drums,
-  /// thinks and waves. A problem on either screen is the Downloads problem routine.
-  static func lipsState(_ screen: SetupGate.Screen, problem: SetupGate.Problem?) -> SetupLipsState {
-    if problem != nil { return .downloadsProblem }
-    switch screen {
-    case .downloads: return .downloadsDownloading
-    case .gettingReady: return .gettingReady
-    }
-  }
   /// #4845: the offer visit and pick last announced to VoiceOver (one announcement per appearance).
   @State private var announcedOffer: SetupSkipAheadOffer?
 
@@ -57,7 +48,7 @@ struct SetupGateScreen: View {
     names: SetupGate.Names, offer: SetupSkipAheadOffer
   ) -> some View {
     VStack(spacing: 0) {
-      SetupLipsView(state: Self.lipsState(screen, problem: problem))
+      SetupLipsView(state: .calm)
         .padding(.bottom, DesignSpacing.xl)
       Text(verbatim: SetupGate.title(p, screen: screen, names: names))
         .font(.firstRunDisplay)

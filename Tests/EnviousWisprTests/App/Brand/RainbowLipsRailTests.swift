@@ -258,9 +258,9 @@ struct RainbowLipsRailTests {
   }
 
 
-  // MARK: - #5456 Setup routines and film poses
+  // MARK: - #5456 Setup one-shots and film poses
 
-  private static let polish = RainbowLipsRoutine([(.thinking, 2.2), (.chefsKiss, 1.4), (.still, 0.6)])
+  private static let ripple = RainbowLipsRoutine([(.ripple, 0.8)])
 
   private static func group(_ layer: CALayer, _ key: String) -> CAAnimationGroup? {
     layer.animation(forKey: key) as? CAAnimationGroup
@@ -271,77 +271,101 @@ struct RainbowLipsRailTests {
     return values(animation as? CAKeyframeAnimation)
   }
 
-  @Test("a routine runs on the render server: an intro group, then a repeating loop group")
-  func routineIsTwoGroupsPerBar() throws {
+  private static func keys(_ layer: CALayer) -> Set<String> { Set(layer.animationKeys() ?? []) }
+
+  @Test("a one-shot runs once on the render server, then the soft rail takes over seamlessly")
+  func oneShotThenSoftRail() throws {
     let view = RainbowLipsLayerView(size: 64)
-    view.apply(motion: .routine(Self.polish), reduceMotion: false)
+    view.apply(motion: .oneShot(Self.ripple, take: 1), reduceMotion: false)
     let bars = view.upperBars + view.lowerBars
-    let introBegin = try #require(Self.group(bars[0], RainbowLipsLayerView.movesIntroKey)).beginTime
+    let begin = try #require(Self.group(bars[0], RainbowLipsLayerView.movesIntroKey)).beginTime
     for (i, bar) in bars.enumerated() {
-      let intro = try #require(Self.group(bar, RainbowLipsLayerView.movesIntroKey), "bar \(i)")
-      let loop = try #require(Self.group(bar, RainbowLipsLayerView.movesLoopKey), "bar \(i)")
-      for group in [intro, loop] {
-        let paths = (group.animations ?? []).compactMap { ($0 as? CAKeyframeAnimation)?.keyPath }
-        #expect(paths == ["bounds.size.height", "position.x", "position.y"], "bar \(i): \(paths)")
-      }
-      #expect(loop.repeatCount == .infinity)
-      // The pass removes itself when the loop takes over; it holds nothing on.
-      #expect(intro.isRemovedOnCompletion && intro.fillMode == .removed, "bar \(i) pass lingers")
-      #expect(intro.beginTime == introBegin, "bar \(i) starts apart from the others")
-      // The polish routine is 4.2 s: the loop starts exactly when the intro ends.
-      #expect(abs(loop.beginTime - (introBegin + 4.2)) < 1e-6, "bar \(i): loop begins late")
-      // Handoff: the intro's last value is the loop's first, on every track.
-      for path in ["bounds.size.height", "position.x", "position.y"] {
-        let last = Self.track(intro, path).last
-        let first = Self.track(loop, path).first
-        #expect(last != nil && last == first, "bar \(i) \(path): \(String(describing: last)) vs \(String(describing: first))")
-      }
+      #expect(
+        Self.keys(bar) == [RainbowLipsLayerView.movesIntroKey, RainbowLipsLayerView.softKey],
+        "bar \(i): \(Self.keys(bar))")
+      let pass = try #require(Self.group(bar, RainbowLipsLayerView.movesIntroKey), "bar \(i)")
+      let paths = (pass.animations ?? []).compactMap { ($0 as? CAKeyframeAnimation)?.keyPath }
+      #expect(paths == ["bounds.size.height", "position.x", "position.y"], "bar \(i): \(paths)")
+      // Played once and gone: it neither repeats nor holds its end.
+      #expect(pass.repeatCount == 0 && pass.isRemovedOnCompletion && pass.fillMode == .removed)
+      #expect(pass.beginTime == begin, "bar \(i) starts apart from the others")
+      let soft = try #require(Self.keyframes(bar, RainbowLipsLayerView.softKey))
+      #expect(soft.repeatCount == .infinity)
+      // The ripple is 0.8 s and the settle one 1.4 s soft-rail period: the rail starts at 2.2 s.
+      #expect(abs(soft.beginTime - (begin + 2.2)) < 1e-6, "bar \(i): the soft rail begins late")
+      // Handoff: the pass ends on the soft rail's first height and the bar's own place.
+      #expect(Self.track(pass, "bounds.size.height").last == Self.values(soft).first, "bar \(i)")
+      #expect(Self.track(pass, "position.x").last == bar.position.x, "bar \(i) x")
+      #expect(Self.track(pass, "position.y").last == bar.position.y, "bar \(i) y")
     }
     // The bars' own values stay the logo, so removing the animations shows the logo.
     #expect(view.upperBars.map(\.bounds.height) == Self.logoUpper)
     #expect(view.lowerBars.map(\.bounds.height) == Self.logoLower)
   }
 
-  @Test("the same routine arms once; a new routine replaces both groups")
-  func routineArmsOnce() {
+  @Test("the same take arms once; each new take replays from the pose on screen")
+  func rippleRetriggers() throws {
     let view = RainbowLipsLayerView(size: 64)
-    view.apply(motion: .routine(Self.polish), reduceMotion: false)
-    view.apply(motion: .routine(Self.polish), reduceMotion: false)
-    #expect(view.routineArmCount == 1)
-    let other = RainbowLipsRoutine([(.talk, 3)])
-    view.apply(motion: .routine(other), reduceMotion: false)
-    #expect(view.routineArmCount == 2)
-    let loop = Self.group(view.upperBars[0], RainbowLipsLayerView.movesLoopKey)
-    // The talk loop is 3 s long; polish's was 4.2 s.
-    #expect(abs((loop?.duration ?? 0) - 3) < 1e-6)
+    view.apply(motion: .oneShot(Self.ripple, take: 1), reduceMotion: false)
+    view.apply(motion: .oneShot(Self.ripple, take: 1), reduceMotion: false)
+    #expect(view.oneShotArmCount == 1)
+    // Mid-ripple: off screen nothing plays, so the bars' own values stand in for the pose
+    // on screen.
+    for bar in view.upperBars + view.lowerBars { bar.removeAllAnimations() }
+    view.upperBars[4].bounds.size.height = 14
+    view.apply(motion: .oneShot(Self.ripple, take: 2), reduceMotion: false)
+    #expect(view.oneShotArmCount == 2)
+    let pass = Self.group(view.upperBars[4], RainbowLipsLayerView.movesIntroKey)
+    #expect(Self.track(pass, "bounds.size.height").first == 14, "the replay starts off screen")
+    #expect(view.upperBars[0].animation(forKey: RainbowLipsLayerView.softKey) != nil)
   }
 
-  @Test("listening mid-routine glides from the pose on screen, not a snap to the logo")
-  func voiceHandsOffFromTheRoutinePose() throws {
-    let view = RainbowLipsLayerView(size: 64)
-    var pursed = RainbowLipsMoves.Pose.logo
-    pursed.heights = pursed.heights.map { $0 + 4 }
-    pursed.centerX[0] += 2.86
-    // The routine's on-screen pose, as the film writes it; then a routine; then live voice.
-    view.apply(motion: .pose(pursed), reduceMotion: false)
-    view.apply(motion: .routine(Self.polish), reduceMotion: false)
-    for bar in view.upperBars + view.lowerBars { bar.removeAllAnimations() }
-    // Off screen nothing plays, so the bars' own values stand in for the pose on screen.
-    for (bar, (h, x)) in zip(view.upperBars, zip(pursed.heights, pursed.centerX)) {
-      bar.bounds.size.height = h
-      bar.position.x = x
+  @Test("the greeting and the big grin play once: no move repeats, only the soft rail")
+  func oneShotsInstallNoLoop() throws {
+    let states: [SetupLipsState] = [
+      .greeting(beats: 1, take: 1), .greeting(beats: 5, take: 1), .worked, .ripple(take: 1),
+    ]
+    for state in states {
+      let view = RainbowLipsLayerView(size: 64)
+      let routine = try #require(state.routine)
+      view.apply(motion: .oneShot(routine, take: state.take), reduceMotion: false)
+      for bar in view.upperBars + view.lowerBars {
+        let pass = Self.group(bar, RainbowLipsLayerView.movesIntroKey)
+        #expect(pass != nil && pass?.repeatCount == 0, "\(state): no single pass")
+        #expect(pass?.fillMode == .removed, "\(state): the pass holds its end")
+        #expect(
+          Self.keys(bar) == [RainbowLipsLayerView.movesIntroKey, RainbowLipsLayerView.softKey],
+          "\(state): \(Self.keys(bar))")
+      }
     }
-    view.apply(motion: .voice(.none), reduceMotion: false)
-    let bar0 = view.upperBars[0]
-    let position = try #require(
-      bar0.animation(forKey: RainbowLipsLayerView.movesIntroKey) as? CABasicAnimation)
-    let from = (position.fromValue as? NSValue)?.pointValue.x ?? 0
-    #expect(abs(from - 9.11) < 1e-9, "glide starts at \(from), not the pose on screen")
-    #expect((position.toValue as? NSValue)?.pointValue.x == 6.25, "glide ends off the logo")
-    #expect(abs(position.duration - 0.12) < 1e-9)
-    let height = Self.values(Self.keyframes(bar0, RainbowLipsLayerView.railKey))
-    #expect(height.first == 5 + 4 && height.last == 5, "height glide: \(height)")
-    // Entering voice from anything but a routine adds no glide.
+  }
+
+  @Test("listening glides from the pose on screen, not a snap to the logo")
+  func voiceHandsOffFromThePoseOnScreen() throws {
+    for before in [RainbowLipsMotionView.Motion.oneShot(Self.ripple, take: 1), .softRail] {
+      let view = RainbowLipsLayerView(size: 64)
+      var pursed = RainbowLipsMoves.Pose.logo
+      pursed.heights = pursed.heights.map { $0 + 4 }
+      pursed.centerX[0] += 2.86
+      view.apply(motion: before, reduceMotion: false)
+      for bar in view.upperBars + view.lowerBars { bar.removeAllAnimations() }
+      // Off screen nothing plays, so the bars' own values stand in for the pose on screen.
+      for (bar, (h, x)) in zip(view.upperBars, zip(pursed.heights, pursed.centerX)) {
+        bar.bounds.size.height = h
+        bar.position.x = x
+      }
+      view.apply(motion: .voice(.none), reduceMotion: false)
+      let bar0 = view.upperBars[0]
+      let position = try #require(
+        bar0.animation(forKey: RainbowLipsLayerView.movesIntroKey) as? CABasicAnimation)
+      let from = (position.fromValue as? NSValue)?.pointValue.x ?? 0
+      #expect(abs(from - 9.11) < 1e-9, "\(before): glide starts at \(from), not on screen")
+      #expect((position.toValue as? NSValue)?.pointValue.x == 6.25, "glide ends off the logo")
+      #expect(abs(position.duration - 0.12) < 1e-9)
+      let height = Self.values(Self.keyframes(bar0, RainbowLipsLayerView.railKey))
+      #expect(height.first == 5 + 4 && height.last == 5, "height glide: \(height)")
+    }
+    // Entering voice from nothing adds no glide.
     let fresh = RainbowLipsLayerView(size: 64)
     fresh.apply(motion: .voice(.none), reduceMotion: false)
     #expect(fresh.upperBars[0].animationKeys() == nil || fresh.upperBars[0].animationKeys() == [])
@@ -350,49 +374,33 @@ struct RainbowLipsRailTests {
   @Test("a new size with a new motion draws only the new motion")
   func resizeAppliesOnlyTheIncomingMotion() {
     let view = RainbowLipsLayerView(size: 64)
-    view.apply(motion: .routine(Self.polish), reduceMotion: false)
+    view.apply(motion: .oneShot(Self.ripple, take: 1), reduceMotion: false)
     view.resize(to: 72)
     view.apply(motion: .softRail, reduceMotion: false)
-    #expect(view.routineArmCount == 1, "the old routine was armed again at the new size")
-    #expect(view.upperBars[0].animation(forKey: RainbowLipsLayerView.softKey) != nil)
+    #expect(view.oneShotArmCount == 1, "the old one-shot was armed again at the new size")
+    #expect(Self.keys(view.upperBars[0]) == [RainbowLipsLayerView.softKey])
     // The same motion at a new size re-arms at that size.
     view.resize(to: 80)
     view.apply(motion: .softRail, reduceMotion: false)
     #expect(view.upperBars[0].animation(forKey: RainbowLipsLayerView.softKey) != nil)
   }
 
-  @Test("leaving a routine clears both of its groups")
-  func leavingARoutineClearsIt() {
+  @Test("leaving a one-shot clears its pass and its soft rail")
+  func leavingAOneShotClearsIt() {
     let view = RainbowLipsLayerView(size: 64)
-    view.apply(motion: .routine(Self.polish), reduceMotion: false)
-    view.apply(motion: .softRail, reduceMotion: false)
+    view.apply(motion: .oneShot(Self.ripple, take: 1), reduceMotion: false)
+    view.apply(motion: .pose(.logo), reduceMotion: false)
     for bar in view.upperBars + view.lowerBars {
-      #expect(bar.animation(forKey: RainbowLipsLayerView.movesIntroKey) == nil)
-      #expect(bar.animation(forKey: RainbowLipsLayerView.movesLoopKey) == nil)
-      #expect(bar.animation(forKey: RainbowLipsLayerView.softKey) != nil)
+      #expect(bar.animationKeys() == nil || bar.animationKeys() == [], "\(Self.keys(bar))")
     }
   }
 
-  @Test("a greeting plays once: an intro group and no loop, for one and five beats")
-  func greetingIsAOneShot() throws {
-    for beats in [1, 5] {
-      let view = RainbowLipsLayerView(size: 64)
-      let routine = try #require(SetupLipsState.languageGreeting(beats: beats).routine)
-      view.apply(motion: .routine(routine), reduceMotion: false)
-      for bar in view.upperBars + view.lowerBars {
-        let intro = Self.group(bar, RainbowLipsLayerView.movesIntroKey)
-        #expect(intro != nil && intro?.repeatCount == 0, "\(beats) beats: no single pass")
-        #expect(intro?.fillMode == .forwards, "\(beats) beats: the pass does not hold its end")
-        #expect(intro?.isRemovedOnCompletion == false, "\(beats) beats: the held end is dropped")
-        #expect(bar.animation(forKey: RainbowLipsLayerView.movesLoopKey) == nil, "\(beats) beats looped")
-      }
-    }
-  }
-
-  @Test("under Reduce Motion a routine adds nothing and a film pose is the logo")
-  func routinesHoldStillUnderReduceMotion() {
+  @Test("under Reduce Motion a one-shot adds nothing and a film pose is the logo")
+  func oneShotsHoldStillUnderReduceMotion() {
     let view = RainbowLipsLayerView(size: 64)
-    view.apply(motion: .routine(Self.polish), reduceMotion: true)
+    view.apply(motion: .oneShot(Self.ripple, take: 1), reduceMotion: true)
+    view.apply(motion: .oneShot(Self.ripple, take: 2), reduceMotion: true)
+    #expect(view.oneShotArmCount == 0)
     for layer in view.upperBars + view.lowerBars {
       #expect(layer.animationKeys() == nil || layer.animationKeys() == [])
     }
@@ -419,18 +427,23 @@ struct RainbowLipsRailTests {
     #expect(view.upperBars.map(\.bounds.height) == Self.logoUpper)
   }
 
-  @Test("a routine that lost its loop gets it back when the view returns to a window")
-  func routineReArmsInAWindow() {
+  @Test("off screen nothing animates; back in a window only the soft rail returns")
+  func leavingTheWindowStopsEverything() {
     let view = RainbowLipsLayerView(size: 64)
-    view.apply(motion: .routine(Self.polish), reduceMotion: false)
-    for bar in view.upperBars + view.lowerBars { bar.removeAllAnimations() }
     let window = NSWindow(
       contentRect: NSRect(x: 0, y: 0, width: 64, height: 64), styleMask: [.borderless],
       backing: .buffered, defer: false)
     window.contentView = view
+    view.apply(motion: .oneShot(Self.ripple, take: 1), reduceMotion: false)
+    window.contentView = nil
     for bar in view.upperBars + view.lowerBars {
-      #expect(bar.animation(forKey: RainbowLipsLayerView.movesLoopKey) != nil)
+      #expect(bar.animationKeys() == nil || bar.animationKeys() == [], "\(Self.keys(bar))")
     }
+    window.contentView = view
+    for bar in view.upperBars + view.lowerBars {
+      #expect(Self.keys(bar) == [RainbowLipsLayerView.softKey], "\(Self.keys(bar))")
+    }
+    #expect(view.oneShotArmCount == 1, "the cut-short one-shot was replayed")
   }
 
   /// #5456 premise P1: a picture of the hosted lips (the film tests' host and

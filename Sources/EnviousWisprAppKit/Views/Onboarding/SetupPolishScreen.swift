@@ -85,9 +85,12 @@ struct SetupPolishScreen: View {
         language: language)
   }
 
+  /// #5456: how many times the person picked another model here; each pick ripples the lips.
+  @State private var picks = 0
+
   var body: some View {
     VStack(spacing: 0) {
-      SetupPolishLips()
+      SetupPolishLips(state: .selection(changes: picks))
       if seeAll {
         // Mockup: the whole See all view rises (0.3 s) as well as its inner panel (0.25 s).
         VStack(spacing: 0) {
@@ -95,6 +98,7 @@ struct SetupPolishScreen: View {
           if model.seeAllTab == .cloud, let panel = model.cloudPanel {
             SetupCloudPanel(
               model: panel,
+              onPick: { picks += 1 },
               onChoose: { provider, id in send(.chooseCloud(provider, model: id)) },
               onLater: {
                 panel.later()
@@ -180,7 +184,7 @@ struct SetupPolishScreen: View {
           comment: "Setup AI polish card: after the recommended EG-1 size's line.")
       : SetupPolish.line(card.model)
     return Button {
-      model.setPolishDraft(card.model)
+      pick(card.model)
     } label: {
       HStack(alignment: .top, spacing: DesignSpacing.xl) {
         SetupRadio(selected: selected).padding(.top, DesignSpacing.xxs)
@@ -362,7 +366,7 @@ struct SetupPolishScreen: View {
     if tile.isRecommended { spoken.insert(EGOneSizeCardCopy.bestForThisMac, at: 0) }
     if let tight { spoken.append(tight) }
     return Button {
-      model.setPolishDraft(id)
+      pick(id)
     } label: {
       VStack(spacing: DesignSpacing.xxs) {
         Text(verbatim: name).font(.firstRunSay).padding(.top, DesignSpacing.xxs)
@@ -436,7 +440,7 @@ struct SetupPolishScreen: View {
     let selected = id == shown && enabled
     let name = SetupPolish.name(id)
     return Button {
-      model.setPolishDraft(id)
+      pick(id)
     } label: {
       HStack(spacing: DesignSpacing.xl) {
         SetupRadio(selected: selected)
@@ -492,6 +496,12 @@ struct SetupPolishScreen: View {
     send(.skipPolish)
   }
 
+  /// A click on a card, tile or row: a different model ripples the lips once.
+  private func pick(_ id: String) {
+    if id != shown { picks += 1 }
+    model.setPolishDraft(id)
+  }
+
   /// Every send is guarded by the screen's own step.
   private func send(_ event: OnboardingEvent) {
     guard model.state.step == (seeAll ? .polishSeeAll : .polishPick) else { return }
@@ -499,11 +509,13 @@ struct SetupPolishScreen: View {
   }
 }
 
-/// The AI polish screens' lips (#5456): thinking, then a chef's kiss (still under Reduce Motion,
-/// which the lips read themselves).
+/// The AI polish screens' lips (#5456): calm, with one ripple per model pick on the pick and
+/// See all (still under Reduce Motion, which the lips read themselves).
 struct SetupPolishLips: View {
+  var state: SetupLipsState = .calm
+
   var body: some View {
-    SetupLipsView(state: .polish)
+    SetupLipsView(state: state)
       .padding(.bottom, DesignSpacing.xl)
   }
 }

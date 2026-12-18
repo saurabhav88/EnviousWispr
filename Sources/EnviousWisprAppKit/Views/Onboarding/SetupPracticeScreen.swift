@@ -95,15 +95,15 @@ enum SetupPracticeState: Equatable {
     }
   }
 
-  /// #5456: the lips routine for each practice state (every case named, no default).
+  /// #5456: the lips for each practice state (every case named, no default): the live voice
+  /// while listening, one big grin when it worked, else the calm soft rail.
   var lips: SetupLipsState {
     switch self {
-    case .waiting: .practiceWaiting
-    case .listening: .practiceListening
-    case .preparing, .transcribing, .polishing: .practiceWorking
-    case .worked, .workedBasicCleanup, .workedWithoutPolish: .practiceWorked
-    case .noSpeech, .microphoneNotResponding: .practiceNoSpeech
-    case .missedBox, .pipelineFailed, .microphoneOff, .accessibilityOff: .practiceTryAgain
+    case .listening: .listening
+    case .worked, .workedBasicCleanup, .workedWithoutPolish: .worked
+    case .waiting, .preparing, .transcribing, .polishing, .noSpeech, .microphoneNotResponding,
+      .missedBox, .pipelineFailed, .microphoneOff, .accessibilityOff:
+      .calm
     }
   }
 }

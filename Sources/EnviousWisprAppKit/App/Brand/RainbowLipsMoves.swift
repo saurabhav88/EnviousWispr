@@ -8,46 +8,34 @@ import Foundation
 /// (`docs/mockups/2026-12-17-setup-lips-moves/`).
 ///
 /// A move has up to two parts: a voice level it feeds into the recording pill's
-/// Rail (talk, greeting, zip...) and a mouth shape laid on top (smile, pucker,
-/// round...). The live voice is not a move: the Practice page uses the pill's
-/// own `.voice` motion.
+/// Rail (talk, greeting, ripple...) and a mouth shape laid on top (grin, pucker...).
+/// The live voice is not a move: the Practice page uses the pill's own `.voice`
+/// motion. Setup pages rest on the soft rail and play only the greeting, the
+/// ripple and the big grin; the tour film uses the rest.
 enum RainbowLipsMove: Hashable, Sendable {
   case still
+  /// The pill's soft rail (`RainbowLipsGeometry.softHeight`), the calm resting motion.
   case slowWave
   case talk
-  case whisper
   /// One jump per beat of the greeting, all inside the move's 1.1 s.
   case greeting(beats: Int)
-  case zip
-  case doubleTap
+  /// One strong wave rolling across the bars, far taller than the soft rail.
+  case ripple
   case cheer
-  case drumroll
-  case smile
   case bigGrin
-  case laugh
   case chefsKiss
-  case gasp
-  case yawn
-  case hum
-  case sing
   case thinking
   case dance
-  case smirk
-  case oops
-  case huh
 
   /// The parts of a mouth shape, each an amount (0 = none).
   struct Shape: Equatable, Sendable {
     var smile: Double = 0
     var open: Double = 0
-    var round: Double = 0
     var pucker: Double = 0
     var wide: Double = 0
-    var slide: Double = 0
     var lowerSlide: Double = 0
     var tilt: Double = 0
     var bounce: Double = 0
-    var squash: Double = 0
   }
 
   /// True when the move feeds the Rail. Moves without a level feed silence.
@@ -59,17 +47,14 @@ enum RainbowLipsMove: Hashable, Sendable {
     typealias M = RainbowLipsMouthShape
     switch self {
     case .talk: return M.talk(t)
-    case .whisper: return 0.35 * M.talk(t * 1.3)
     case .greeting(let beats):
       let count = max(1, beats)
       let spacing = min(0.3, 1.0 / Double(count))
       return M.hits(
         times: (0..<count).map { Double($0) * spacing },
         amps: Array(repeating: 0.9, count: count), at: M.mod(t, 3))
-    case .zip: return M.hits(times: [0], amps: [1], at: M.mod(t, 2))
-    case .doubleTap: return M.hits(times: [0, 0.32], amps: [0.85, 0.85], at: M.mod(t, 2.6))
+    case .ripple: return M.hits(times: [0, M.poll], amps: [1, 1], at: t)
     case .cheer: return M.hits(times: [0, 0.24, 0.5], amps: [1, 0.75, 1], at: M.mod(t, 3.2))
-    case .drumroll: return 0.25 + 0.45 * M.hash(floor(t / M.poll))
     default: return nil
     }
   }
@@ -79,36 +64,17 @@ enum RainbowLipsMove: Hashable, Sendable {
     typealias M = RainbowLipsMouthShape
     let punch = M.punch
     switch self {
-    case .still, .slowWave, .talk, .greeting, .zip, .doubleTap, .drumroll:
+    case .still, .slowWave, .talk, .greeting, .ripple:
       return Shape()
-    case .whisper:
-      return Shape(pucker: 0.3)
-    case .smile, .cheer:
+    case .cheer:
       return Shape(smile: punch(t, 0.18, 9, 10))
     case .bigGrin:
       let a = punch(t, 0.15, 9, 10)
       return Shape(smile: a, open: 0.3 * a, wide: 0.8 * a)
-    case .laugh:
-      let beat = M.mod(t, 0.18) / 0.18
-      let on = t < 1.3
-      return Shape(
-        smile: 0.8 * punch(t, 0.15, 9, 10), open: on ? 1.1 * sin(.pi * beat) : 0,
-        bounce: on ? 0.5 * sin(.pi * beat) : 0)
     case .chefsKiss:
       let pucker = punch(t, 0.25, 0.85, 1.05)
       let pop = punch(t - 0.85, 0.06, 0.12, 0.45)
       return Shape(open: 0.6 * pop, pucker: 1.2 * pucker, wide: 0.9 * pop)
-    case .gasp:
-      return Shape(round: 1.2 * punch(t, 0.08, 0.75, 1.1), bounce: 0.4 * punch(t, 0.08, 0.2, 0.4))
-    case .yawn:
-      let a = punch(t, 0.9, 1.6, 2.3)
-      return Shape(round: 1.5 * a, pucker: 0.3 * a)
-    case .hum:
-      let wave = sin(t * 2 * .pi / 1.6)
-      return Shape(pucker: 0.45, slide: 0.6 * wave, tilt: 0.3 * wave)
-    case .sing:
-      let held = punch(M.mod(t, 1.6), 0.12, 1.2, 1.5)
-      return Shape(round: held * (0.8 + 0.12 * sin(t * 36)), bounce: 0.25 * held * sin(t * 36))
     case .thinking:
       return Shape(
         pucker: 0.25, lowerSlide: 0.9 * sin(t * 2 * .pi / 0.8),
@@ -116,17 +82,6 @@ enum RainbowLipsMove: Hashable, Sendable {
     case .dance:
       let beat = abs(sin(.pi * t / 0.42))
       return Shape(smile: 0.9, wide: 0.3, tilt: 0.8 * sin(.pi * t / 0.84), bounce: 0.9 * beat)
-    case .smirk:
-      let a = punch(t, 0.15, 9, 10)
-      return Shape(smile: 0.4 * a, tilt: 1.2 * a)
-    case .oops:
-      let a = punch(t, 0.1, 9, 10)
-      return Shape(
-        smile: -0.5 * punch(t - 0.4, 0.3, 9, 10), wide: 0.4 * a,
-        slide: t < 0.5 ? 0.35 * sin(t * 40) : 0, squash: 0.8 * a)
-    case .huh:
-      let a = punch(t, 0.15, 9, 10)
-      return Shape(round: 0.6 * a, tilt: -0.9 * a)
     }
   }
 }
@@ -189,8 +144,9 @@ enum RainbowLipsMouthShape {
 
 // MARK: - RainbowLipsRoutine
 
-/// A list of moves played in order, each for its seconds, then looped (or, for
-/// a one-shot, played once and held).
+/// A list of moves played in order, each for its seconds. The tour film plays
+/// a routine for as long as its beat lasts, repeating it; a Setup one-shot
+/// (`RainbowLipsMoves.oneShot`) plays it once, then settles into the soft rail.
 struct RainbowLipsRoutine: Hashable, Sendable {
   struct Step: Hashable, Sendable {
     let move: RainbowLipsMove
@@ -198,12 +154,9 @@ struct RainbowLipsRoutine: Hashable, Sendable {
   }
 
   let steps: [Step]
-  /// Played once from the current pose and held on its last frame; no loop.
-  let playsOnce: Bool
 
-  init(_ steps: [(RainbowLipsMove, TimeInterval)], playsOnce: Bool = false) {
+  init(_ steps: [(RainbowLipsMove, TimeInterval)]) {
     self.steps = steps.map { Step(move: $0.0, seconds: $0.1) }
-    self.playsOnce = playsOnce
   }
 
   var duration: TimeInterval { steps.reduce(0) { $0 + $1.seconds } }
@@ -232,9 +185,9 @@ struct RainbowLipsRoutine: Hashable, Sendable {
 /// A pure simulator of the mockup's `Lips.tick`: every 50 ms it feeds a reading
 /// to the recording pill's Rail (`RainbowLipsGeometry.rail`), each bar plays the
 /// pill's rise, hold and settle, then the mouth shape is laid on top and every
-/// bar glides toward its target. Baking runs once per routine on the main
-/// thread; Core Animation plays the result, so a busy main thread cannot freeze
-/// it (the #5354 defect).
+/// bar glides toward its target. A one-shot bakes on the main thread when it
+/// starts (about 2 s of frames); Core Animation plays the result, so a busy main
+/// thread cannot freeze it (the #5354 defect).
 enum RainbowLipsMoves {
 
   /// Frames per second of every baked track.
@@ -291,25 +244,29 @@ enum RainbowLipsMoves {
   /// Frames in `seconds`, rounded to the 60 Hz grid.
   static func frameCount(_ seconds: TimeInterval) -> Int { Int((seconds * fps).rounded()) }
 
-  /// The routine's seamless loop: one warm-up cycle from rest, then one
-  /// recorded cycle. Its last frame IS its first, so the loop has no seam.
-  static func loop(_ routine: RainbowLipsRoutine) -> Track {
-    let count = frameCount(routine.duration)
-    var simulator = Simulator()
-    _ = simulator.play(routine, frames: count)
-    var frames = [simulator.pose] + simulator.play(routine, frames: count)
-    frames[count] = frames[0]
-    return Track(frames: frames)
-  }
+  /// The soft rail's first frame: the logo with each bar at its soft-rail
+  /// height for time 0, where `RainbowLipsLayerView.startSoftRail` begins.
+  static let softRailStart: Pose = {
+    var pose = Pose.logo
+    for bar in 0..<9 {
+      pose.heights[bar] = RainbowLipsGeometry.softHeight(bar: bar, lower: false, t: 0)
+      pose.heights[9 + bar] = RainbowLipsGeometry.softHeight(bar: bar, lower: true, t: 0)
+    }
+    return pose
+  }()
 
-  /// One pass of the routine starting from `start` (the pose on screen now), so
-  /// a state change glides rather than jumps. Unless the routine plays once, its
-  /// last frame is the loop's first frame, so the loop takes over seamlessly.
-  static func intro(_ routine: RainbowLipsRoutine, from start: Pose?, loop: Track?) -> Track {
-    let count = frameCount(routine.duration)
-    var simulator = Simulator(start: start ?? .logo)
-    var frames = [simulator.pose] + simulator.play(routine, frames: count)
-    if let first = loop?.frames.first { frames[count] = first }
+  /// One pass of `routine` from `start` (the pose on screen now, so a change
+  /// glides rather than jumps), then one soft-rail period that settles the mouth
+  /// into the calm wave. The last frame IS the soft rail's first frame, so the
+  /// soft rail takes over with no seam. An empty routine just settles.
+  static func oneShot(_ routine: RainbowLipsRoutine, from start: Pose) -> Track {
+    let settled = RainbowLipsRoutine(
+      routine.steps.map { ($0.move, $0.seconds) }
+        + [(.slowWave, RainbowLipsGeometry.softPeriod)])
+    let count = frameCount(settled.duration)
+    var simulator = Simulator(start: start)
+    var frames = [simulator.pose] + simulator.play(settled, frames: count)
+    frames[count] = softRailStart
     return Track(frames: frames)
   }
 
@@ -416,7 +373,7 @@ enum RainbowLipsMoves {
       let shape = move.shape(at: t)
       let glide = CGFloat(1 - exp(-dt * RainbowLipsMouthShape.glideRate))
       let separation =
-        value(lipReading, rest: 0) + CGFloat(4 * shape.open + 5 * shape.round + shape.pucker)
+        value(lipReading, rest: 0) + CGFloat(4 * shape.open + shape.pucker)
       gap += (separation - gap) * glide
 
       for i in 0..<18 {
@@ -425,17 +382,22 @@ enum RainbowLipsMoves {
         let c = Double(bar - 4) / 4
         let ac = abs(c)
         let env = Double(RainbowLipsGeometry.envelope[bar])
-        var h: Double
         if move == .slowWave {
-          h = Double(RainbowLipsGeometry.softHeight(bar: bar, lower: !isUpper, t: t))
-        } else {
-          h = Double(value(readings[i], rest: bars[i].h))
+          // The soft rail moves too fast for the glide to keep up (it would trail the wave
+          // by about 0.4 units). Instead the bar rides the wave and only its distance from
+          // the wave glides away, so the mouth lands exactly on the soft rail.
+          let wave = RainbowLipsGeometry.softHeight(bar: bar, lower: !isUpper, t: t)
+          let before = RainbowLipsGeometry.softHeight(bar: bar, lower: !isUpper, t: t - dt)
+          let riding = wave + (height[i] - before) * (1 - glide)
+          height[i] = max(RainbowLipsMouthShape.minHeight, riding)
+          dy[i] -= dy[i] * glide
+          dx[i] -= dx[i] * glide
+          continue
         }
+        var h = Double(value(readings[i], rest: bars[i].h))
         h += (isUpper ? 3 : 4) * shape.open * env
-        h *= 1 - 0.5 * shape.round * (1 - ac)
-        h += 3 * shape.round * ac
         h += 3 * shape.pucker * (1 - ac) - h * 0.4 * shape.pucker * ac
-        h *= 1 - 0.25 * shape.wide - 0.55 * shape.squash
+        h *= 1 - 0.25 * shape.wide
         if !isUpper { h += 2 * shape.smile * (1 - ac) }
         h += 1.5 * shape.tilt * c * (isUpper ? 1 : 0.5)
         let targetY =
@@ -443,7 +405,7 @@ enum RainbowLipsMoves {
         let offset = Double(bar - 4)
         let targetX =
           -1.3 * min(shape.pucker, RainbowLipsMouthShape.maxSqueeze) * offset
-          + 0.8 * shape.wide * offset + 4 * shape.slide + (isUpper ? 0 : 4 * shape.lowerSlide)
+          + 0.8 * shape.wide * offset + (isUpper ? 0 : 4 * shape.lowerSlide)
         height[i] += (max(RainbowLipsMouthShape.minHeight, CGFloat(h)) - height[i]) * glide
         dy[i] += (CGFloat(targetY) - dy[i]) * glide
         dx[i] += (CGFloat(targetX) - dx[i]) * glide

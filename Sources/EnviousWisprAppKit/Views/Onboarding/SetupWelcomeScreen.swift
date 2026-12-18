@@ -12,7 +12,7 @@ struct SetupWelcomeScreen: View {
 
   var body: some View {
     VStack(spacing: 0) {
-      SetupLipsView(state: .welcome, size: SetupMetrics.heroLips)
+      SetupLipsView(state: .calm, size: SetupMetrics.heroLips)
         .padding(.bottom, DesignSpacing.lg)
       Text("Talk naturally.\nCapture perfectly.")
         .font(.firstRunDisplay)

@@ -354,50 +354,77 @@ struct OverlayReduceMotionTests {
     return (lips, host, window)
   }
 
-  private static func hasRoutine(_ lips: RainbowLipsLayerView) -> Bool {
+  /// The calm wave: every bar carries the soft rail.
+  private static func isCalm(_ lips: RainbowLipsLayerView) -> Bool {
     (lips.upperBars + lips.lowerBars).allSatisfy {
-      $0.animation(forKey: RainbowLipsLayerView.movesLoopKey) != nil
+      $0.animation(forKey: RainbowLipsLayerView.softKey) != nil
     }
+  }
+
+  private static func refresh(_ host: NSView, _ window: NSWindow) {
+    host.layoutSubtreeIfNeeded()
+    window.displayIfNeeded()
   }
 
   private static func isStill(_ lips: RainbowLipsLayerView) -> Bool {
     (lips.upperBars + lips.lowerBars).allSatisfy { ($0.animationKeys() ?? []).isEmpty }
   }
 
-  @Test("the Setup lips play their routine while Reduce Motion is off")
+  @Test("the Setup lips rest on the calm wave while Reduce Motion is off")
   func setupLipsMoveWhenTheSettingIsOff() throws {
-    let (lips, _, _) = try Self.mountedLips(LipsBox(reduceMotion: false, state: .welcome))
-    #expect(Self.hasRoutine(lips), "the welcome routine is not playing")
+    let (lips, _, _) = try Self.mountedLips(LipsBox(reduceMotion: false, state: .calm))
+    #expect(Self.isCalm(lips), "the calm wave is not playing")
+    #expect(lips.oneShotArmCount == 1, "the first appearance played more than the settle")
+  }
+
+  @Test("each model pick replays the ripple once; the same pick state never replays it")
+  func setupLipsRippleOnEachPick() throws {
+    let box = LipsBox(reduceMotion: false, state: .selection(changes: 0))
+    let (lips, host, window) = try Self.mountedLips(box)
+    #expect(lips.oneShotArmCount == 1)
+    box.state = .selection(changes: 1)
+    Self.refresh(host, window)
+    #expect(lips.oneShotArmCount == 2, "the first pick did not ripple")
+    Self.refresh(host, window)
+    #expect(lips.oneShotArmCount == 2, "a redraw replayed the ripple")
+    box.state = .selection(changes: 2)
+    Self.refresh(host, window)
+    #expect(lips.oneShotArmCount == 3, "a second pick did not replay the ripple")
+    #expect(Self.isCalm(lips), "the ripple does not settle into the calm wave")
+    box.state = .worked
+    Self.refresh(host, window)
+    #expect(lips.oneShotArmCount == 4, "it worked did not play its grin")
+    #expect(try Self.lipsLayer(in: host) === lips, "the lips were remounted")
   }
 
   @Test("the Setup lips hold still as the logo once Reduce Motion is on")
   func setupLipsHoldStillWhenTheSettingIsOn() throws {
-    let (lips, _, _) = try Self.mountedLips(LipsBox(reduceMotion: true, state: .welcome))
+    let (lips, _, _) = try Self.mountedLips(LipsBox(reduceMotion: true, state: .calm))
     #expect(Self.isStill(lips), "the lips animate with Reduce Motion on")
     #expect(lips.upperBars.map(\.bounds.height) == [5, 8, 12, 9, 6, 9, 12, 8, 5].map { $0 * 72 / 64 })
   }
 
-  @Test("turning Reduce Motion on and off stops and restarts the routine without remounting")
+  @Test("turning Reduce Motion on and off stops and restarts the calm wave without remounting")
   func setupLipsFollowTheSettingBothWays() throws {
-    let box = LipsBox(reduceMotion: false, state: .polish)
+    let box = LipsBox(reduceMotion: false, state: .ripple(take: 1))
     let (lips, host, window) = try Self.mountedLips(box)
-    #expect(Self.hasRoutine(lips))
+    #expect(Self.isCalm(lips))
     box.reduceMotion = true
     host.layoutSubtreeIfNeeded()
     window.displayIfNeeded()
-    #expect(Self.isStill(lips), "Reduce Motion on left the routine playing")
+    #expect(Self.isStill(lips), "Reduce Motion on left the lips moving")
     box.reduceMotion = false
     host.layoutSubtreeIfNeeded()
     window.displayIfNeeded()
-    #expect(Self.hasRoutine(lips), "Reduce Motion off did not restart the routine")
+    #expect(Self.isCalm(lips), "Reduce Motion off did not restart the calm wave")
     #expect(try Self.lipsLayer(in: host) === lips, "the lips were remounted")
   }
 
   @Test("Practice listening is the pill's voice; under Reduce Motion, the pill's glow")
   func practiceListeningIsThePillsVoice() throws {
-    let moving = try Self.mountedLips(LipsBox(reduceMotion: false, state: .practiceListening))
+    let moving = try Self.mountedLips(LipsBox(reduceMotion: false, state: .listening))
     #expect(moving.0.mode == .voice(reduceMotion: false))
-    let reduced = try Self.mountedLips(LipsBox(reduceMotion: true, state: .practiceListening))
+    let reduced = try Self.mountedLips(LipsBox(reduceMotion: true, state: .listening))
     #expect(reduced.0.mode == .voice(reduceMotion: true))
     #expect(Self.isStill(reduced.0), "the glow armed a movement")
   }
