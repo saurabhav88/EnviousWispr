@@ -181,7 +181,7 @@ struct SetupCloudPanel: View {
         model.chosen?.localizedDisplayName ?? String(localized: "Choose a model")
       )
       .accessibilityHint("Opens the model list")
-      .popover(isPresented: $showModels, arrowEdge: .bottom) { choices }
+      .popover(isPresented: $showModels, arrowEdge: .bottom) { choices.sunlitPopoverBackground() }
     }
   }
 

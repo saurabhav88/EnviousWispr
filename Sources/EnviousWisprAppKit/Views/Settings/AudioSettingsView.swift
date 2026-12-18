@@ -228,6 +228,7 @@ private struct BluetoothGuideRow: View {
       .settingsMapRegistration(.bluetoothGuideLearnMore)
       .popover(isPresented: $showGuide, arrowEdge: .bottom) {
         BluetoothGuidePopoverContent(showBluetoothTips: $showBluetoothTips)
+          .sunlitPopoverBackground()
       }
     }
   }

@@ -319,6 +319,7 @@ private struct TurnRowView: View {
             isRenaming = false
             onRenameCancelled()
           })
+        .sunlitPopoverBackground()
       }
     }
   }

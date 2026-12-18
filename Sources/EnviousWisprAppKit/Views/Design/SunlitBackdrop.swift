@@ -137,17 +137,20 @@ private struct SunlitSurfaceRoot: ViewModifier {
   }
 }
 
-/// A pop-up's Sunlit background: the page picture in light; in dark the pop-up keeps the
-/// system's own look, as before.
+/// A pop-up's Sunlit background: the page picture in light, lined up with the pop-up itself;
+/// in dark the pop-up keeps `base`, or the system's own look when `base` is nil.
 private struct SunlitPopoverBackground: ViewModifier {
+  let base: Color?
   @Environment(\.colorScheme) private var colorScheme
 
   func body(content: Content) -> some View {
     if colorScheme == .dark {
-      content
+      if let base { content.presentationBackground(base) } else { content }
     } else {
       content.presentationBackground {
-        SunlitBackdrop(layer: .page, base: nil)
+        SunlitBackdrop(layer: .page, base: base)
+          // A pop-up is its own surface: it never lines up with the window under it.
+          .environment(\.sunlitSurfaceRect, nil)
           .allowsHitTesting(false)
           .accessibilityHidden(true)
       }
@@ -157,8 +160,8 @@ private struct SunlitPopoverBackground: ViewModifier {
 
 extension View {
   /// Gives a pop-up (`.popover`) the Sunlit page picture in light mode.
-  func sunlitPopoverBackground() -> some View {
-    modifier(SunlitPopoverBackground())
+  func sunlitPopoverBackground(base: Color? = nil) -> some View {
+    modifier(SunlitPopoverBackground(base: base))
   }
 
   /// Paints a surface's Sunlit background (see `SunlitBackdrop`). `base` is the fill the

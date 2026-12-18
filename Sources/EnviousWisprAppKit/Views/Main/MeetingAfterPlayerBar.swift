@@ -361,6 +361,7 @@ struct MeetingSpeakersButton: View {
         }
       }
       .padding(DesignSpacing.lg)
+      .sunlitPopoverBackground()
     }
   }
 }
