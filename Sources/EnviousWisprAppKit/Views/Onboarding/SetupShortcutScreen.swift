@@ -63,7 +63,7 @@ struct SetupShortcutScreen: View {
 
   var body: some View {
     VStack(spacing: 0) {
-      SetupLipsView(state: .calm, size: SetupMetrics.heroLips)
+      SetupLipsView(state: .calm)
         .padding(.bottom, DesignSpacing.lg)
       Text("Choose your dictation key")
         .font(.firstRunDisplay)

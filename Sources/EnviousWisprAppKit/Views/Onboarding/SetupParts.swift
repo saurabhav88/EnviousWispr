@@ -46,6 +46,7 @@ enum SetupMetrics {
   static let buttonMaxWidth: CGFloat = 360
   static let fieldHeight: CGFloat = 52
   static let tileSize: CGFloat = 36
+  /// Welcome only: the one large hello. Every later Setup page uses `screenLips`.
   static let heroLips: CGFloat = 144
   static let screenLips: CGFloat = 112
   static let linksHeight: CGFloat = 32
