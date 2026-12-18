@@ -987,6 +987,9 @@ final class CallSourceDiscovery {
       case .browser:
         switch frame.values[holder.pid] {
         case .call(let pageFamily, _)?: family = pageFamily
+        // A calling site whose in-call panel names the other party (#5466); every other
+        // calling site keeps no speaker source. Ask-only start is decided elsewhere and unchanged.
+        case .microphoneOnly(.googleVoice, _)?: family = .googleVoice
         case .unknown?, .inconclusiveTeamsPreview?, nil:
           undecided = true
           continue

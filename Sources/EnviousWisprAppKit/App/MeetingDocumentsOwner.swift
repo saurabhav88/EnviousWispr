@@ -144,16 +144,10 @@ final class MeetingDocumentsOwner {
     return entries[meetingID]?.context
   }
 
-  /// What History search matches a meeting's invited people by (#4286): each invited person's
-  /// name, email and email domain, in invite order, from the held facts only. Empty before the
-  /// facts are read and for a deleted meeting.
+  /// What History search matches a meeting's people by (`MeetingContext.searchTerms`), from the
+  /// held facts only. Empty before the facts are read and for a deleted meeting.
   func invitedSearchTerms(_ meetingID: UUID) -> [String] {
-    guard let context = context(meetingID) else { return [] }
-    var terms: [String] = []
-    for person in MeetingParticipants.resolve(attendees: context.attendees) {
-      terms.append(contentsOf: [person.name, person.email, person.emailDomain].compactMap { $0 })
-    }
-    return terms
+    context(meetingID)?.searchTerms ?? []
   }
 
   /// Whether the notes box may take typing: only once the saved notes are read and shown, so

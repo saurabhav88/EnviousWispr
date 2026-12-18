@@ -696,6 +696,15 @@ final class MeetingCoordinator {
 
   /// #4013 chunk 13A: the recording's speaker observer and the meeting it belongs to.
   private var speakerSession: (meetingID: UUID, session: CallSpeakerSession)?
+  /// #5466: what a calling site's in-call panel showed while each recording ran: whether any
+  /// capture qualified, and the distinct other parties read, in order. Kept on this Mac only.
+  private var callerReads: [UUID: CallerReads] = [:]
+  struct CallerReads {
+    var qualified = false
+    var parties: [CallPartyFact] = []
+  }
+  /// #5466: the most distinct parties one recording keeps as facts.
+  static let maximumCallParties = 10
   /// The self-mute rules the recording froze at its start (#4013 reading resilience §3.5); a
   /// session is made only once they are read, so every session of the recording uses them.
   private var speakerMuteRules: (meetingID: UUID, rules: CallMuteRules)?
@@ -778,7 +787,7 @@ final class MeetingCoordinator {
         summaryPlan: summaryPlan, hasNotes: hasNotes, callSound: facts.callSound,
         speakerNaming: speakerNaming, muteFollow: facts.muteFollow, provenance: facts.provenance,
         echo: facts.echo, liveSpeakers: facts.liveSpeakers,
-        stoppedEarlyPieces: stoppedEarlyPieces)
+        stoppedEarlyPieces: stoppedEarlyPieces, callerRead: facts.callerRead)
     }
   }
 
@@ -798,6 +807,16 @@ final class MeetingCoordinator {
     /// #4249: the stop reason (first accepted stop wins) and the call facts call detection
     /// reported for this recording. Nil until either is known.
     var provenance: MeetingEndedTelemetry.Provenance?
+    /// #5466: whether a calling site's panel named the other party, frozen when the speaker
+    /// session is released; nil when no capture qualified, and on every later attempt.
+    var callerRead: Bool?
+
+    /// The facts a later attempt over the same recording starts from.
+    var reopened: AttemptFacts {
+      var facts = self
+      facts.callerRead = nil
+      return facts
+    }
   }
   /// Meetings whose files a timed-out close still owns this session (only `stopForQuit` can time
   /// out; a normal stop awaits the physical close). Nothing reads, promotes or removes them
@@ -2108,7 +2127,7 @@ final class MeetingCoordinator {
     // or launch recovery opened the attempt (a meeting recovery skipped behind a pending
     // Delete mark that then rolled back). The recording's facts carry over when known.
     openAttempts[meetingID] =
-      openAttempts[meetingID] ?? lastAttemptFacts[meetingID] ?? AttemptFacts()
+      openAttempts[meetingID] ?? lastAttemptFacts[meetingID]?.reopened ?? AttemptFacts()
     defer {
       processing = nil
       job = nil
@@ -3428,7 +3447,7 @@ final class MeetingCoordinator {
     else { return false }
     // A new attempt over the same audio: the recording's facts carry over when known.
     openAttempts[meetingID] =
-      openAttempts[meetingID] ?? lastAttemptFacts[meetingID] ?? AttemptFacts()
+      openAttempts[meetingID] ?? lastAttemptFacts[meetingID]?.reopened ?? AttemptFacts()
     if queueTask != nil { retriedDuringDrain.insert(meetingID) }
     startQueueIfNeeded(resetRefusals: true)
     return true
@@ -3450,14 +3469,57 @@ final class MeetingCoordinator {
   /// latest record just before the save, so a rename, the calendar's name or a deletion
   /// meanwhile wins; it never names a meeting the user already named.
   func assignAITitle(meetingID: UUID, title: String) async {
+    // `MeetingSummary.splitTitle` keeps titles to one short line.
+    await fillEmptyTitle(meetingID: meetingID, title: title)
+  }
+
+  /// Names a meeting that has no name yet: the summary's AI title, or a calling site's caller
+  /// (#5466). Read from the latest record just before the save, so a rename, the calendar's name,
+  /// an earlier fill or a deletion meanwhile wins.
+  private func fillEmptyTitle(meetingID: UUID, title: String) async {
     await waitForCommitSettlement(meetingID)
     guard !unknownCommits.contains(meetingID), var record = live[meetingID], record.title == nil,
       !deleting.contains(meetingID),
       !closeOwned.contains(meetingID)
     else { return }
-    // `MeetingSummary.splitTitle` keeps titles to one short line.
-    record.title = title
+    record.title = String(title.prefix(120))
     await persist(record)
+  }
+
+  /// #5466: one qualifying capture of a calling site's in-call panel while `meetingID` records:
+  /// complete, about one page of the site, bound to the call holding the microphone. A new
+  /// party is saved as a fact at once; the first one names a meeting that has no name yet.
+  private func callerPanelRead(_ panel: CallingSitePanel?, meetingID: UUID) {
+    guard case .recording(let current, _) = phase, current == meetingID else { return }
+    var reads = callerReads[meetingID] ?? CallerReads()
+    reads.qualified = true
+    var added: [CallPartyFact] = []
+    for party in panel?.parties ?? [] {
+      guard let fact = CallPartyFact(name: party.name, number: party.number),
+        !reads.parties.contains(fact), !added.contains(fact),
+        reads.parties.count + added.count < Self.maximumCallParties
+      else { continue }
+      added.append(fact)
+    }
+    let first = reads.parties.isEmpty ? added.first : nil
+    reads.parties += added
+    callerReads[meetingID] = reads
+    guard !added.isEmpty else { return }
+    // Counts only: a name or number never reaches the log.
+    deps.log(
+      "meeting caller read name=\(added.contains { $0.name != nil } ? 1 : 0) "
+        + "number=\(added.contains { $0.number != nil } ? 1 : 0) count=\(reads.parties.count)")
+    let capturedAt = Date()
+    let facts = added.map {
+      $0.fact(source: MeetingFact.googleVoicePageSource, capturedAt: capturedAt)
+    }
+    Task { [documents] in await documents.recordFacts(meetingID, facts) }
+    if let first {
+      let title = String(
+        localized: "Call with \(first.label)",
+        comment: "History, a meeting: the name given to a phone call recording, with the other party's name or number.")
+      Task { [weak self] in await self?.fillEmptyTitle(meetingID: meetingID, title: title) }
+    }
   }
 
   /// True only when the deletion mark was saved AND every audio file was removed; a refused
@@ -4376,6 +4438,7 @@ final class MeetingCoordinator {
       + unsavedSpeakerSessions.map { (meetingID: $0.key, session: $0.value) }
     for entry in speakerSessions { entry.session.closeAdmission() }
     speakerSession = nil
+    callerReads = [:]
     speakerMuteRules = nil
     unsavedSpeakerSessions = [:]
     // #4248: queued ahead of the microphone writer's close below.
@@ -4587,7 +4650,8 @@ final class MeetingCoordinator {
         muteReading: { [weak self] copy in self?.muteRead(copy, meetingID: meetingID) },
         muteEvent: { [weak self] event in self?.muteCaptureEvent(event, meetingID: meetingID) },
         muteTick: { [weak self] in self?.muteSend(.advance, meetingID: meetingID) },
-        selfProbe: deps.selfProbe))
+        selfProbe: deps.selfProbe,
+        callerPanel: { [weak self] panel in self?.callerPanelRead(panel, meetingID: meetingID) }))
     speakerSession = (meetingID, session)
     deps.log("meeting speaker session started")
     session.start()
@@ -4779,6 +4843,10 @@ final class MeetingCoordinator {
   }
 
   private func takeSpeakerSession(_ meetingID: UUID) -> CallSpeakerSession? {
+    // #5466: frozen before the session goes, so no later capture can change it.
+    if let reads = callerReads.removeValue(forKey: meetingID), reads.qualified {
+      openAttempts[meetingID]?.callerRead = !reads.parties.isEmpty
+    }
     if speakerMuteRules?.meetingID == meetingID { speakerMuteRules = nil }
     guard let current = speakerSession, current.meetingID == meetingID else { return nil }
     speakerSession = nil

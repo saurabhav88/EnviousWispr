@@ -147,13 +147,14 @@ package enum MeetingSpeakerNamer {
     // A log with no segment read no call at all.
     guard let log, !log.segments.isEmpty else { return none(.noLog) }
     // Each segment is evidence on its own: its status, its surface and source, its own lag.
-    var usable: [(segment: CallSpeakerSegment, lag: CallSpeakerLag)] = []
+    // A calling site's panel (#5466) gives no talker votes, so it needs no lag.
+    var usable: [(segment: CallSpeakerSegment, lag: CallSpeakerLag?)] = []
     var refusals: [MeetingNamingResult.Outcome] = []
     for segment in log.segments {
       if let refusal = segmentRefusal(segment, rules: log.rules) {
         refusals.append(refusal)
-      } else if let lag = segment.lag {
-        usable.append((segment, lag))
+      } else {
+        usable.append((segment, segment.lag))
       }
     }
     if usable.isEmpty {
@@ -180,6 +181,7 @@ package enum MeetingSpeakerNamer {
       })
     var votes: [String: [String: Int]] = [:]
     for (segment, lag) in usable {
+      guard let lag else { continue }
       let nameable = uniqueRosterNames(segment.roster).subtracting(shared).subtracting(selfNames)
       let presence = Dictionary(
         (segment.presence ?? []).map { ($0.name, $0) }, uniquingKeysWith: { first, _ in first })
@@ -246,9 +248,21 @@ package enum MeetingSpeakerNamer {
   ) -> [String: String] {
     // Windows that name one speaker, by speaker and name.
     var windows: [String: [String: [MeetingNamingInterval]]] = [:]
+    // A calling-site call that was ever merged with another (#5466) names nobody from its panel,
+    // in any segment: who spoke after the merge cannot be told apart.
+    let merged = segments.contains { $0.callers?.multiParty == true }
     for segment in segments {
       var groups: [(remote: String, windows: [MeetingNamingInterval])] = []
       var pieces: [String: [MeetingNamingInterval]] = [:]
+      // The panel's one named party is the whole far side; the panel never shows the user.
+      for stretch in merged ? [] : segment.callers?.stretches ?? [] {
+        guard !shared.contains(stretch.caller),
+          let window = MeetingNamingInterval(startMs: stretch.firstMs, endMs: stretch.lastMs),
+          length([window]) >= minimumPairStretchMs,
+          speech.values.reduce(0, { $0 + length(intersect($1, [window])) }) >= minimumPairSpeechMs
+        else { continue }
+        groups.append((stretch.caller, [window]))
+      }
       for stretch in segment.pairs ?? [] {
         guard let remote = remote(in: stretch, segmentSelf: segment.roster.selfNames),
           !shared.contains(remote),
@@ -359,6 +373,8 @@ package enum MeetingSpeakerNamer {
     case nil: return .statusUnknown
     }
     if let refusal = evidenceRefusal(segment, rules: rules) { return refusal }
+    // A calling site's panel (#5466) is not timed against the audio, so it needs no lag.
+    if segment.surface == .googleVoice { return nil }
     return segment.lag == nil ? .lagUnmeasured : nil
   }
 
@@ -372,7 +388,7 @@ package enum MeetingSpeakerNamer {
     guard let surface = segment.surface else { return .unsupported }
     switch surface {
     // Native readers: the app's own words, or Zoom web's layout, never selector rules.
-    case .zoomApp, .teamsApp, .zoomWeb:
+    case .zoomApp, .teamsApp, .zoomWeb, .googleVoice:
       return segment.source == .app ? nil : .unsupported
     case .meet, .teamsWeb, .slackApp, .slackWeb:
       guard segment.source == .rules else { return .unsupported }

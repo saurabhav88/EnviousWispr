@@ -833,6 +833,10 @@ public enum MeetingSummary {
     }
     head.append(started)
     if let app = facts.callAppName { head.append("Call app: \(app)") }
+    // #5466: the other party's name a calling site showed; never a phone number.
+    if !facts.callPartyNames.isEmpty {
+      head.append("Call with: " + facts.callPartyNames.prefix(5).map { clip($0, 80) }.joined(separator: ", "))
+    }
     if let title = facts.calendarTitle {
       head.append("Calendar event: \(clip(title, 200))")
     }

@@ -117,6 +117,10 @@ public struct MeetingEndedTelemetry: Equatable, Sendable {
   /// #4355 PR C: what live speaker labels did in the recording, frozen at its stop; nil when not
   /// known (no live speaker owner, a Start that failed, an attempt recovered after a relaunch).
   public let liveSpeakers: MeetingLiveSpeakerSummary?
+  /// #5466 (`caller_read`): whether a calling site's in-call panel named the other party during
+  /// the recording. Nil when no capture of such a page qualified, and on every later attempt.
+  /// A yes or no only: never the name or number.
+  public let callerRead: Bool?
 
   /// #4249: why the recording stopped (closed values, diagnostic only).
   public enum StopReason: String, Sendable, CaseIterable, Equatable {
@@ -206,7 +210,8 @@ public struct MeetingEndedTelemetry: Equatable, Sendable {
     summaryPlan: SummaryPlan, hasNotes: Bool, callSound: CallSoundSummary? = nil,
     speakerNaming: SpeakerNamingSummary? = nil, muteFollow: MuteFollowSummary? = nil,
     provenance: Provenance? = nil, echo: MeetingEchoSummary? = nil,
-    liveSpeakers: MeetingLiveSpeakerSummary? = nil, stoppedEarlyPieces: Int? = nil
+    liveSpeakers: MeetingLiveSpeakerSummary? = nil, stoppedEarlyPieces: Int? = nil,
+    callerRead: Bool? = nil
   ) {
     self.outcome = outcome
     self.entryPoint = entryPoint
@@ -236,6 +241,7 @@ public struct MeetingEndedTelemetry: Equatable, Sendable {
     self.provenance = provenance
     self.echo = echo
     self.liveSpeakers = liveSpeakers
+    self.callerRead = callerRead
   }
 
   /// Processing seconds per audio second; 0 when there was no audio or either value is not a
