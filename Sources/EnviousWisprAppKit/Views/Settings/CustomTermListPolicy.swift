@@ -117,8 +117,9 @@ enum CustomTermListPolicy {
     }
   }
 
-  /// How many selected words the current view does not list (the search or a pill hides them). Counts the whole prepared list, not just the page on
-  /// screen: a word on another page is not hidden, only a word the filters exclude is.
+  /// How many selected words the current view does not list (the search or a pill hides them).
+  /// Counts the whole prepared list, not just the page on screen: a word on another page is not
+  /// hidden, only a word the filters exclude is.
   static func hiddenSelectedCount(selected: Set<UUID>, visible: Set<UUID>) -> Int {
     selected.subtracting(visible).count
   }

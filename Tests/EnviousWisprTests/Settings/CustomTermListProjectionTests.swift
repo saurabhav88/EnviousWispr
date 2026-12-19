@@ -301,4 +301,17 @@ struct CustomTermListProjectionTests {
     list.showSelectedOnly = true
     #expect(list.prepared.words.map(\.id) == [Self.kubernetes.id])
   }
+
+  @Test("the delete confirmation counts every selected word, hidden ones and Show selected included")
+  func deleteCountIncludesHidden() {
+    let (list, _) = loaded()
+    list.selectedIDs = [Self.zulu.id, Self.kubernetes.id]
+    list.query = "zu"
+    #expect(list.hiddenSelectedCount == 1)
+    // The sheet is handed `list.selectedIDs`; its title counts exactly those ids.
+    #expect(BulkDeleteConfirmSheet.title(count: list.selectedIDs.count) == "Delete 2 words?")
+    list.showSelectedOnly = true
+    #expect(BulkDeleteConfirmSheet.title(count: list.selectedIDs.count) == "Delete 2 words?")
+    #expect(list.selectedIDs.count == 2)
+  }
 }

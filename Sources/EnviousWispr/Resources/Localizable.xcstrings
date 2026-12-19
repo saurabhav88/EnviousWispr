@@ -13,20 +13,20 @@
         },
         "de" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "%1$@ ausgewählt · %2$@ durch Suche oder Filter ausgeblendet"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Sélection : %1$@ · masqués par la recherche ou les filtres : %2$@"
           }
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Seleccionadas: %1$@ · ocultas por la búsqueda o los filtros: %2$@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sélection : %1$@ · masqués par la recherche ou les filtres : %2$@"
           }
         }
       }
@@ -243,20 +243,20 @@
       "localizations" : {
         "de" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Zurück zur Liste"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Retour à la liste"
           }
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Volver a la lista"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retour à la liste"
           }
         }
       }
@@ -1022,43 +1022,20 @@
       "localizations" : {
         "de" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Auswahl anzeigen"
           }
         },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Afficher la sélection"
-          }
-        },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
+            "state" : "translated",
             "value" : "Mostrar selección"
           }
-        }
-      }
-    },
-    "Showing only the selected words" : {
-      "comment" : "Your Words, Mass edit: line shown while the list is limited to the ticked words.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Nur die ausgewählten Wörter werden angezeigt"
-          }
         },
         "fr" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Seuls les mots sélectionnés sont affichés"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "Se muestran solo las palabras seleccionadas"
+            "state" : "translated",
+            "value" : "Afficher la sélection"
           }
         }
       }
@@ -99272,6 +99249,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Votre nom"
+          }
+        }
+      }
+    },
+    "Showing only the selected words. Search and filters are paused." : {
+      "comment" : "Your Words, Mass edit: line shown while the list is limited to the ticked words; the search box and filters have no effect until the user goes back.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Es werden nur die ausgewählten Wörter angezeigt. Suche und Filter sind pausiert."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se muestran solo las palabras seleccionadas. La búsqueda y los filtros están en pausa."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seuls les mots sélectionnés sont affichés. La recherche et les filtres sont en pause."
           }
         }
       }

@@ -137,7 +137,11 @@ struct CustomTermsSection<Actions: View>: View {
         }
       }
 
-      if list.hasLibrary, isSelecting, list.hiddenSelectedCount > 0 || list.showSelectedOnly {
+      if list.hasLibrary,
+        Self.showsSelectionScopeLine(
+          isSelecting: isSelecting, hidden: list.hiddenSelectedCount,
+          showSelectedOnly: list.showSelectedOnly)
+      {
         BrandedRow(showDivider: true) {
           selectionScopeLine
         }
@@ -518,15 +522,37 @@ struct CustomTermsSection<Actions: View>: View {
         "Your Words, Mass edit: the first %@ is how many words are ticked, the second how many of them the search or filters are hiding. Written so no word changes with the numbers.")
   }
 
-  static var showSelectedLabel: String { String(
-    localized: "Show selected",
-    comment: "Your Words, Mass edit: button that lists the ticked words, including those the search or filters hide.") }
-  static var backToListLabel: String { String(
-    localized: "Back to the list",
-    comment: "Your Words, Mass edit: button that leaves the ticked-words view and returns to the search and filters.") }
-  static var showingSelectedLabel: String { String(
-    localized: "Showing only the selected words",
-    comment: "Your Words, Mass edit: line shown while the list is limited to the ticked words.") }
+  /// The line shows only while selecting, and only when it has something to say: some selected
+  /// words are hidden, or the Show selected view is on (so its way back stays reachable).
+  static func showsSelectionScopeLine(isSelecting: Bool, hidden: Int, showSelectedOnly: Bool)
+    -> Bool
+  {
+    isSelecting && (hidden > 0 || showSelectedOnly)
+  }
+
+  static var showSelectedLabel: String {
+    String(
+      localized: "Show selected",
+      comment:
+        "Your Words, Mass edit: button that lists the ticked words, including those the search or filters hide."
+    )
+  }
+
+  static var backToListLabel: String {
+    String(
+      localized: "Back to the list",
+      comment:
+        "Your Words, Mass edit: button that leaves the ticked-words view and returns to the search and filters."
+    )
+  }
+
+  static var showingSelectedLabel: String {
+    String(
+      localized: "Showing only the selected words. Search and filters are paused.",
+      comment:
+        "Your Words, Mass edit: line shown while the list is limited to the ticked words; the search box and filters have no effect until the user goes back."
+    )
+  }
 
   /// The trailing end of the column-name line (#5472): "Mass edit" when idle (only offered
   /// if there is anything selectable in the current filtered set), or Select All / Deselect
