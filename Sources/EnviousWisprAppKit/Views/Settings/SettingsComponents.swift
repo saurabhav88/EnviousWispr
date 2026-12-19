@@ -1869,7 +1869,10 @@ private struct SegmentHint: ViewModifier {
 struct SegmentFill: ViewModifier {
   let isSelected: Bool
   @Environment(\.isEnabled) private var isEnabled
-  @State private var hovering = false
+  @State private var pointerInside = false
+
+  /// DERIVED, never stored. See `SettingsHover.respondsToPointer`.
+  private var hovering: Bool { SettingsHover.respondsToPointer(pointerInside, true, isEnabled) }
 
   func body(content: Content) -> some View {
     content
@@ -1877,7 +1880,7 @@ struct SegmentFill: ViewModifier {
         RoundedRectangle(cornerRadius: 7, style: .continuous)
           .fill(fill)
       )
-      .onHover { hovering = $0 }
+      .onHover { pointerInside = $0 }
   }
 
   private var fill: Color { Self.fill(isSelected: isSelected, hovering: hovering, isEnabled: isEnabled) }

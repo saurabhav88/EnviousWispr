@@ -338,11 +338,13 @@ struct SettingsArrivalFocusTests {
       // #5005: the output language picker moved to the Record and translate keybind.
       [
         .openAIAuthMode, .apiKeyOpenAI, .apiKeySave, .apiKeyClear, .apiKeyGetKeyLink, .enableAIPolish,
-        .aiPolishProvider, .polishModel,
+        .aiPolishProvider,
       ],
       // #5393: the render has no cloud model list, so no model has a fast lane and Faster polish
-      // is greyed: an arrival lands on its row, never on the disabled switch.
-      [.sectionAiPolishModel, .aiPolishProviderSection, .fasterPolish]
+      // is greyed: an arrival lands on its row, never on the disabled switch. #5488 item 04: with a
+      // saved key, no list and no saved model, the Model row shows only Refresh models (no menu),
+      // so an arrival lands on the Model row itself.
+      [.sectionAiPolishModel, .aiPolishProviderSection, .fasterPolish, .polishModel]
     ),
     (
       "aiPolish.openAI.planSignIn",
