@@ -18025,29 +18025,6 @@
         }
       }
     },
-    "Clear" : {
-      "comment" : "AI Polish: button that deletes the saved API key.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Löschen"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Effacer"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Borrar"
-          }
-        }
-      }
-    },
     "Clear filters" : {
       "comment" : "History: button on a list whose filters find nothing; clears the filters.",
       "localizations" : {
@@ -22997,6 +22974,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "El dictado se pausa durante el proceso. No podrás grabar con el atajo hasta que termine la transcripción, en menos de un minuto."
+          }
+        }
+      }
+    },
+    "Dictation polish, Transcribe a File polish and meeting summaries will stop using %@ until you save a key again." : {
+      "comment" : "AI Polish: body of the confirmation for deleting a saved API key. The placeholder is the provider's name. Lists the features that use that provider's key.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Nachbearbeitung beim Diktieren, die Nachbearbeitung unter „Datei transkribieren“ und Meeting-Zusammenfassungen verwenden %@ nicht mehr, bis du wieder einen Schlüssel speicherst."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La retouche des dictées, la retouche dans Transcrire un fichier et les résumés de réunion n’utiliseront plus %@ tant que vous n’aurez pas enregistré une clé."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El pulido del dictado, el pulido en “Transcribir un archivo” y los resúmenes de reuniones dejarán de usar %@ hasta que guardes una clave de nuevo."
           }
         }
       }
@@ -51901,6 +51901,52 @@
         }
       }
     },
+    "Remove key" : {
+      "comment" : "AI Polish: the destructive button in the confirmation that deletes the saved API key.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schlüssel entfernen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprimer la clé"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quitar clave"
+          }
+        }
+      }
+    },
+    "Remove key…" : {
+      "comment" : "AI Polish: button that opens the confirmation for removing the saved API key. The ellipsis means a question follows.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schlüssel entfernen…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprimer la clé…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quitar clave…"
+          }
+        }
+      }
+    },
     "Remove leftover files" : {
       "comment" : "Speech engine settings, engine card: a removal stopped part-way and left model files on this Mac; this deletes them.",
       "localizations" : {
@@ -51988,6 +52034,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Eliminar las etiquetas de participantes"
+          }
+        }
+      }
+    },
+    "Remove the saved %@ key?" : {
+      "comment" : "AI Polish: title of the confirmation for deleting a saved API key. The placeholder is the provider's name, such as OpenAI.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gespeicherten %@-Schlüssel entfernen?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprimer la clé %@ enregistrée ?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Quitar la clave de %@ guardada?"
           }
         }
       }
@@ -56849,6 +56918,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Connecté en tant que %@"
+          }
+        }
+      }
+    },
+    "Signing in with ChatGPT is separate and stays." : {
+      "comment" : "AI Polish, OpenAI: added to the remove-key confirmation. The ChatGPT sign-in is not affected by removing the API key.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Anmeldung mit ChatGPT ist davon getrennt und bleibt bestehen."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La connexion avec ChatGPT est distincte et reste active."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El inicio de sesión con ChatGPT es independiente y se mantiene."
           }
         }
       }

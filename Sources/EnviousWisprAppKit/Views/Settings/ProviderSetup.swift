@@ -802,6 +802,9 @@ struct ProviderSetupSection: View {
   /// Whether the API key field shows the key in plain text. Local presentation only: reset
   /// when the provider changes or the key is cleared, and the draft itself never moves.
   @State private var revealsKey = false
+  /// The remove-key confirmation. Every dismissal (Cancel, Escape, a click outside) cancels it
+  /// through the one setter; only Remove key hands a provider on to `clear`.
+  @State private var keyRemoval = ProviderKeyRemovalPrompt()
   /// #4525: the live "memory in use" figure for EG-1's heading and size cards, made while the
   /// EG-1 section is shown and dropped when it is not (see the `.task` on the body).
   @State private var memorySampler: MacMemorySampler?
@@ -1978,13 +1981,11 @@ struct ProviderSetupSection: View {
                   && model.hasPendingKeyMutation == false
               )
               .settingsMapRegistration(.apiKeySave)
-              // Clear destroys a stored key, so it is offered only when one is stored, and in
-              // the destructive style so it never reads like an inert button.
+              // Removing destroys a stored key, so it is offered only when one is stored, in the
+              // destructive style, and only after a confirmation that names this provider.
               if savedKeyIsPresentForCurrentProvider {
                 Button(role: .destructive) {
-                  ProviderSetupKeyActions.clear(
-                    provider: provider, model: model, owners: keyActionOwners,
-                    onCleared: { revealsKey = false })
+                  keyRemoval.ask(provider)
                 } label: {
                   EnviousButtonLabel(SettingsItemCopy.AIPolish.keyClear, size: .medium)
                 }
@@ -1995,7 +1996,29 @@ struct ProviderSetupSection: View {
             validationBadge
           }
         },
-        adaptsTrailing: true)
+        adaptsTrailing: true
+      )
+      .confirmationDialog(
+        keyRemoval.pending.map { ProviderKeyRemovalCopy.title(for: $0) } ?? "",
+        isPresented: Binding(
+          get: { keyRemoval.pending != nil },
+          set: { presented in if !presented { keyRemoval.cancel() } }),
+        titleVisibility: .visible,
+        presenting: keyRemoval.pending
+      ) { removing in
+        Button(SettingsItemCopy.AIPolish.keyRemoveConfirm, role: .destructive) {
+          if let confirmed = keyRemoval.confirm(removing) {
+            ProviderSetupKeyActions.clear(
+              provider: confirmed, model: model, owners: keyActionOwners,
+              onCleared: { revealsKey = false })
+          }
+        }
+        // Empty on purpose: dismissal cancels the prompt through the setter above, and Cancel
+        // never reaches the key store.
+        Button("Cancel", role: .cancel) {}
+      } message: { removing in
+        Text(ProviderKeyRemovalCopy.message(for: removing))
+      }
     }
   }
 
@@ -3545,6 +3568,36 @@ struct ProviderSetupSection: View {
       }
       .settingsMapRegistration(.ollamaPrepareModel)
     }
+  }
+}
+
+/// Which provider's saved key the remove-key confirmation is asking about; nil when it is not
+/// shown. Only `confirm` returns a provider to clear, so Cancel and Escape cannot remove a key.
+struct ProviderKeyRemovalPrompt: Equatable {
+  private(set) var pending: LLMProvider?
+
+  mutating func ask(_ provider: LLMProvider) { pending = provider }
+  mutating func cancel() { pending = nil }
+
+  /// The provider to clear, or nil when the prompt was already dismissed or is for another one.
+  mutating func confirm(_ provider: LLMProvider) -> LLMProvider? {
+    defer { pending = nil }
+    return pending == provider ? provider : nil
+  }
+}
+
+/// The words of the remove-key confirmation. It names the provider and lists only what that
+/// provider's key serves: dictation polish, Transcribe a File polish and meeting summaries. An
+/// OpenAI key is separate from the ChatGPT sign-in, which stays.
+enum ProviderKeyRemovalCopy {
+  static func title(for provider: LLMProvider) -> String {
+    SettingsItemCopy.AIPolish.keyRemoveTitle(provider.displayName)
+  }
+
+  static func message(for provider: LLMProvider) -> String {
+    let base = SettingsItemCopy.AIPolish.keyRemoveMessage(provider.displayName)
+    guard provider == .openAI else { return base }
+    return base + " " + String(localized: SettingsItemCopy.AIPolish.keyRemoveChatGPTNote)
   }
 }
 
