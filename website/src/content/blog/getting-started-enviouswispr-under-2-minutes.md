@@ -73,7 +73,7 @@ Click into a text box, then try your first take:
 
 For short dictations on Apple Silicon, transcription finishes in under a second. Optional AI polish runs afterward and adds time that scales with length.
 
-EnviousWispr delivers text to the window and text box where your cursor sat when recording began. When it pastes through the clipboard and **Restore clipboard after paste** is on, your previous clipboard comes back afterward. If that window closed or an app refuses paste, EnviousWispr leaves your text on the clipboard and alerts you. A few apps do not let it verify whether a paste landed.
+EnviousWispr delivers text to the window and text box where your cursor sat when recording began. For a successful clipboard paste into a local app, **Restore clipboard after paste** normally puts your previous clipboard back. EnviousWispr leaves the dictation on your Mac clipboard after pasting into a recognized remote screen. If that window closed or an app refuses paste, EnviousWispr leaves your text on the clipboard and alerts you. A few apps do not let it verify whether a paste landed.
 
 ## Step 4: Customize when ready
 

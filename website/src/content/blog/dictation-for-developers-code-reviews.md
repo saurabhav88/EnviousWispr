@@ -40,7 +40,7 @@ Dictation helps with three other writing bottlenecks around code:
 - **Bug tickets:** Speak reproduction steps, expected behavior, and actual behavior in order. With AI Polish on, spoken lists format cleanly without inventing extra steps.
 - **Design docs:** Talk through how a subsystem handles retries or queues as if onboarding a colleague, then refine a real draft instead of staring at a blank page.
 
-With Accessibility permission granted, EnviousWispr restores your previous clipboard when pasting through it with **Restore clipboard after paste** on. If a window closed or an app refuses paste, EnviousWispr leaves your text on the clipboard and notifies you. A few apps do not expose cursor state to confirm missed pastes.
+For a successful clipboard paste into a local app with Accessibility permission granted, **Restore clipboard after paste** normally puts your previous clipboard back. EnviousWispr leaves the dictation on your Mac clipboard after pasting into a recognized remote screen. If a window closed or an app refuses paste, EnviousWispr leaves your text on the clipboard and notifies you. A few apps do not expose cursor state to confirm missed pastes.
 
 ## Technical terms: Dictionary and Quick Add
 
@@ -50,7 +50,7 @@ General speech models often stumble on crate names, internal packages, and team 
 2. **Your Words and Quick Add:** Add internal service names or teammate names in **Dictionary** > **Your Words**. You can also highlight a misheard word in a readable app and press **Control Shift W** to open the **Quick Add** confirmation panel.
 3. **Self-Learning Dictionary:** Fix a misheard term in a supported field, and EnviousWispr's [Self-Learning Dictionary](/help/self-learning-dictionary/) **can** check the edit locally and save both the spelling and mishearing. This works in native apps, supported terminals like Ghostty, and VS Code, Cursor, Windsurf, or Antigravity IDE once **Screen Reader Optimized** mode is turned on.
 
-No dictated words leave your Mac for dictionary learning. Separate optional diagnostics under **App Settings** > **Privacy** contain no words either.
+No dictated words leave your Mac for dictionary learning. Optional dictionary diagnostics under **App Settings** > **Privacy** contain no correction text.
 
 ## Version numbers, ports, and slash commands
 

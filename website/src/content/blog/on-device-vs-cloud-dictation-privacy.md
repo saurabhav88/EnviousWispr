@@ -85,7 +85,7 @@ In an independent seven-app test on an M2 MacBook Pro, the Mostly Mac YouTube ch
 Local audio does not mean zero network activity. EnviousWispr uses the internet only for clear tasks:
 
 - **Updates and downloads** fetch app releases and models you pick.
-- **Anonymous usage and crash diagnostics** contain no audio, dictations, custom words, or API keys. Both switches can be turned off under **App Settings** > **Privacy**. Unmatched Settings search words are filtered locally if metrics stay on.
+- **Anonymous usage and crash diagnostics** contain no audio, dictations, custom words, or API keys. Both switches can be turned off under **App Settings** > **Privacy**. With **Share usage metrics** on, filtered Settings search text may be sent if the search finds no results or you choose a sidebar page instead.
 - **EnviousMeet summaries** use a separate **Summary engine** setting under **EnviousMeet** > **Summaries**. **EG-M** on 16 GB+ Macs, **Apple Intelligence** on macOS 26+ when turned on, and downloaded Ollama models keep summaries local. Cloud summary engines send transcript text, notes, and meeting details straight to that provider.
 - **Send Feedback** sends your message only when you press **Send**, along with a help-article match check on that message.
 

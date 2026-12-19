@@ -51,7 +51,7 @@ Keys **F13 through F20** work cleanly because Mac keyboards stop at F12. Map a m
 
 Dictating memos, outlines, or status updates feels much calmer when no timer cuts you off. One hands-free or Toggle recording runs up to one hour. One minute before the hour ends, EnviousWispr warns you, then stops cleanly and writes out everything you said. See [Hands-Free Mode (Long Dictation)](/help/hands-free-mode-long-dictation/).
 
-When pasting through the clipboard with **Restore clipboard after paste** on, your old clipboard comes back afterward. If an app refuses paste or the target window closed, EnviousWispr leaves your text on the clipboard and notifies you, though a few apps do not verify missed pastes.
+For a successful clipboard paste into a local app, **Restore clipboard after paste** normally puts your previous clipboard back. If an app refuses paste or the target window closed, EnviousWispr leaves your text on the clipboard and notifies you, though a few apps do not verify missed pastes.
 
 ## Fewer follow-up edits with Snippets and Dictionary
 

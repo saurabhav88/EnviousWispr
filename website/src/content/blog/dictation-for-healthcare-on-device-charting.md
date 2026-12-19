@@ -46,7 +46,7 @@ Here is the honest line between software architecture and healthcare compliance:
 
 ## Charting workflows: SOAP notes, referrals, and discharge summaries
 
-With Accessibility permission granted, EnviousWispr aims for the field where your cursor sat when you began speaking, inside web EMRs and Mac clients alike. When pasting through the clipboard with **Restore clipboard after paste** on, your old clipboard comes back afterward. If a field refuses paste, EnviousWispr leaves your text on the clipboard and notifies you, though a few custom apps do not confirm missed pastes.
+With Accessibility permission granted, EnviousWispr aims for the field where your cursor sat when you began speaking, inside web EMRs and Mac clients alike. For a successful clipboard paste into a local app, **Restore clipboard after paste** normally puts your previous clipboard back. If a field refuses paste, EnviousWispr leaves your text on the clipboard and notifies you, though a few custom apps do not confirm missed pastes.
 
 ### SOAP notes
 

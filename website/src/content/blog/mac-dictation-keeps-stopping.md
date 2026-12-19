@@ -51,7 +51,7 @@ Here is how it handles pauses and longer sessions:
 
 - **Thinking pauses stay open:** Under **Dictation Settings** > **Engine**, **Stop recording on silence** ships off by default. Double-press your keybind, or hold a standalone modifier key and press Space, to lock hands-free mode. Pause as long as you need, then press your keybind once to finish and paste.
 - **One-hour recording cap:** A single session runs up to 60 minutes. EnviousWispr warns you one minute before the hour ends, then stops cleanly and transcribes everything you said.
-- **Accidental cancels are recoverable:** If you press Escape by mistake, **Escape Recovery** transcribes and polishes what you said. It keeps the resulting text in **History** for 24 hours so you can undo or press **Keep**.
+- **Accidental cancels are recoverable:** If **Escape Recovery** is on, pressing your cancel keybind keeps the resulting text in **History** for 24 hours. You can press **Undo** or choose **Keep** in History.
 - **Waking up the mic:** When the mic stays awake from a recent dictation, a half-second pre-roll buffer catches early syllables. On your first dictation after launch or a break, pause a beat after pressing the key. You can also raise **Microphone readiness** under **Dictation Settings** > **Microphone** to **60 sec** or **Always**.
 
 ## What happens to your audio and text
