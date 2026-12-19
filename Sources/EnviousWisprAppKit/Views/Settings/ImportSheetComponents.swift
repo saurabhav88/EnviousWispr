@@ -59,22 +59,16 @@ struct ImportMethodCard: View {
   /// own Import) and Dismiss. The text is not a button: one visible Import button is the only
   /// way in, for the mouse, the keyboard and VoiceOver alike (#5488).
   private func dismissibleCard(_ dismiss: Dismiss) -> some View {
-    HStack(alignment: .center, spacing: 12) {
-      cardContent(showsChevron: false)
-        .accessibilityElement(children: .combine)
-      HStack(spacing: 8) {
-        Button(action: action) {
-          EnviousButtonLabel(verbatim: dismiss.importLabel)
-        }
-        .settingsButton(.outlined, isEnabled: true)
-        .accessibilityLabel(title)
-        // A worded quiet button, as the pill preview's Dismiss (founder 2026-12-07, replacing the X).
-        Button(action: dismiss.action) {
-          EnviousButtonLabel(verbatim: dismiss.label)
-        }
-        .settingsButton(.quiet, isEnabled: true)
+    // Text and buttons side by side; in a pane too narrow for that, the buttons go under the text.
+    ViewThatFits(in: .horizontal) {
+      HStack(alignment: .center, spacing: 12) {
+        cardText
+        cardButtons(dismiss).fixedSize()
       }
-      .fixedSize()
+      VStack(alignment: .leading, spacing: 10) {
+        cardText
+        cardButtons(dismiss)
+      }
     }
     .padding(.leading, 14)
     .padding(.trailing, 12)
@@ -84,6 +78,26 @@ struct ImportMethodCard: View {
       RoundedRectangle(cornerRadius: DesignRadius.lg).strokeBorder(Color.stDivider, lineWidth: 1)
         .allowsHitTesting(false)
     )
+  }
+
+  private var cardText: some View {
+    cardContent(showsChevron: false)
+      .accessibilityElement(children: .combine)
+  }
+
+  private func cardButtons(_ dismiss: Dismiss) -> some View {
+    HStack(spacing: 8) {
+      Button(action: action) {
+        EnviousButtonLabel(verbatim: dismiss.importLabel)
+      }
+      .settingsButton(.outlined, isEnabled: true)
+      .accessibilityLabel(title)
+      // A worded quiet button, as the pill preview's Dismiss (founder 2026-12-07, replacing the X).
+      Button(action: dismiss.action) {
+        EnviousButtonLabel(verbatim: dismiss.label)
+      }
+      .settingsButton(.quiet, isEnabled: true)
+    }
   }
 
   private var importButton: some View {
