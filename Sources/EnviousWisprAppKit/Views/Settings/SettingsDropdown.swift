@@ -254,8 +254,10 @@ private struct SettingsDropdownMenu<Content: View>: View {
   @State private var keyboard = SettingsDropdownKeyboardModel<UUID>()
   @State private var commit: SettingsDropdownCommitRequest?
   @State private var commitSerial = 0
-  /// Set only by arrow keys, so the pointer's highlight never scrolls the list.
-  @State private var keyboardTarget: UUID?
+  /// Set only by arrow keys, so the pointer's highlight never scrolls the list. The serial makes
+  /// every arrow press scroll, even to the row it highlighted before the user scrolled away.
+  @State private var keyboardScroll: SettingsDropdownKeyboardScroll?
+  @State private var keyboardScrollSerial = 0
   @FocusState private var focused: Bool
 
   var body: some View {
@@ -277,8 +279,8 @@ private struct SettingsDropdownMenu<Content: View>: View {
               proxy.scrollTo(chosen, anchor: .center)
             }
           }
-          .onChange(of: keyboardTarget) { _, target in
-            if let target { proxy.scrollTo(target) }
+          .onChange(of: keyboardScroll) { _, request in
+            if let request { proxy.scrollTo(request.id) }
           }
         }
       } else {
@@ -331,7 +333,9 @@ private struct SettingsDropdownMenu<Content: View>: View {
 
   private func step(_ delta: Int) {
     keyboard.move(delta)
-    keyboardTarget = keyboard.highlighted
+    guard let target = keyboard.highlighted else { return }
+    keyboardScrollSerial += 1
+    keyboardScroll = SettingsDropdownKeyboardScroll(id: target, serial: keyboardScrollSerial)
   }
 
   private func apply(_ outcome: SettingsDropdownKeyboardModel<UUID>.Outcome) {
@@ -529,4 +533,10 @@ struct SettingsDropdownField: View {
     .accessibilityLabel(spokenTitle)
     .accessibilityValue(value)
   }
+}
+
+/// One arrow-key scroll request: a new serial each press, so a repeated target still scrolls.
+struct SettingsDropdownKeyboardScroll: Equatable {
+  let id: UUID
+  let serial: Int
 }

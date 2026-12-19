@@ -1,4 +1,5 @@
 import CoreGraphics
+import Foundation
 import Testing
 
 @testable import EnviousWisprAppKit
@@ -166,5 +167,15 @@ struct SettingsDropdownKeyboardTests {
         == SettingsDropdownLayout.minimumCap)
     #expect(SettingsDropdownLayout.heightCap(requested: 420, available: nil) == 420)
     #expect(SettingsDropdownLayout.heightCap(requested: nil, available: nil) == nil)
+  }
+
+  /// When this fails, an arrow key re-highlights a row the user scrolled away from without
+  /// scrolling back to it, and Return then commits a choice that is off screen.
+  @Test("each arrow press is a new scroll request, even to the row highlighted before")
+  func repeatedArrowTargetStillScrolls() {
+    let row = UUID()
+    let first = SettingsDropdownKeyboardScroll(id: row, serial: 1)
+    let again = SettingsDropdownKeyboardScroll(id: row, serial: 2)
+    #expect(first != again)
   }
 }
