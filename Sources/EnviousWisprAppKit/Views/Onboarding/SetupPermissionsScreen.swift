@@ -16,6 +16,7 @@ struct SetupPermissionsScreen: View {
   let limitedRelaunchRefused: Bool
   /// The dictation key's name for the Accessibility card ("such as Right Option").
   let dictationKey: String
+  let accessibilityPanel: SetupAccessibilityPanel?
   let actions: SetupPermissionsActions
   let onContinue: () -> Void
   let onBack: () -> Void
@@ -29,6 +30,7 @@ struct SetupPermissionsScreen: View {
     microphone: SetupPermissions.Microphone, accessibilityAllowed: Bool,
     accessibilityResolved: Bool = true, accessibilityLimited: Bool = false,
     limitedRelaunchRefused: Bool = false, dictationKey: String,
+    accessibilityPanel: SetupAccessibilityPanel? = nil,
     actions: SetupPermissionsActions, onContinue: @escaping () -> Void,
     onBack: @escaping () -> Void, waiting: SetupPermissions.Waiting = .init()
   ) {
@@ -38,6 +40,7 @@ struct SetupPermissionsScreen: View {
     self.accessibilityLimited = accessibilityLimited
     self.limitedRelaunchRefused = limitedRelaunchRefused
     self.dictationKey = dictationKey
+    self.accessibilityPanel = accessibilityPanel
     self.actions = actions
     self.onContinue = onContinue
     self.onBack = onBack
@@ -59,6 +62,27 @@ struct SetupPermissionsScreen: View {
   private var isWaiting: Bool { waiting.isEmpty == false }
 
   var body: some View {
+    Group {
+      if let accessibilityPanel, accessibilityPanel.inline {
+        SetupAccessibilityGuide(
+          dictationKey: dictationKey, hide: accessibilityPanel.dismiss, step: accessibilityPanel.selection)
+          .onExitCommand(perform: accessibilityPanel.dismiss)
+      } else {
+        permissionCards
+      }
+    }
+    .onChange(of: accessibilityAllowed || accessibilityLimited || microphone != .allowed) { _, end in
+      if end { accessibilityPanel?.dismiss() }
+    }
+    .onChange(of: microphone) { old, new in
+      if new == .allowed, old != .allowed { granted() }
+    }
+    .onChange(of: accessibilityAllowed || accessibilityLimited) { _, end in
+      if end { granted() }
+    }
+  }
+
+  private var permissionCards: some View {
     VStack(spacing: 0) {
       SetupLipsView(state: .calm)
         .padding(.bottom, DesignSpacing.lg)
@@ -97,17 +121,6 @@ struct SetupPermissionsScreen: View {
         .padding(.top, DesignSpacing.xs)
     }
     .padding(.top, DesignSpacing.xs)
-    .onChange(of: microphone) { old, new in
-      if new == .allowed, old != .allowed { granted() }
-    }
-    .onChange(of: accessibilityAllowed) { old, new in
-      if new, !old { granted() }
-    }
-    .onChange(of: accessibilityLimited) { _, limited in
-      if limited {
-        waiting.sync(microphone: microphone, accessibilityAllowed: true)
-      }
-    }
   }
 
   private func granted() {
@@ -230,8 +243,18 @@ struct SetupPermissionsScreen: View {
           header(
             .accessibility, symbol: "accessibility", title: "Accessibility",
             detail: "So your words land in any app.")
-          SetupSettingsPreview(
-            pane: SetupPermissions.accessibilitySettingsPane(), reduceMotion: reduceMotion)
+          if SetupPermissions.usesAddMenu() {
+            Text("Click **+** below the list to add EnviousWispr. We’ll show you how.")
+              .font(.firstRunBody)
+              .foregroundStyle(Color.obTextSecondary)
+              .fixedSize(horizontal: false, vertical: true)
+            if waiting.contains(.accessibility), let accessibilityPanel {
+              SetupLinkButton(title: "Show guide", action: accessibilityPanel.showInline)
+            }
+          } else {
+            SetupSettingsPreview(
+              pane: SetupPermissions.accessibilitySettingsPane(), reduceMotion: reduceMotion)
+          }
           VStack(alignment: .leading, spacing: DesignSpacing.xs) {
             reason("It hears your dictation key, such as \(dictationKey).")
             reason("It pastes your words into the app you are using.")
@@ -288,7 +311,9 @@ struct SetupPermissionsScreen: View {
     let again = waiting.press(row, microphone: microphone)
     switch row {
     case .microphone: Task { await actions.microphone() }
-    case .accessibility: actions.accessibility(again)
+    case .accessibility:
+      actions.accessibility(again)
+      if SetupPermissions.usesAddMenu() { accessibilityPanel?.show(dictationKey: dictationKey) }
     }
   }
 

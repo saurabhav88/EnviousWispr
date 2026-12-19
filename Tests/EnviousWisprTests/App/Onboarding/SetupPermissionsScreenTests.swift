@@ -187,6 +187,12 @@ struct SetupPermissionsScreenTests {
 
     actions.accessibility(false)
     #expect(denied.prompts == 1, "the first Accessibility press must ask macOS")
+    if #available(macOS 27.3, *) {
+      #expect(denied.opened.count == 2, "The first click must open Settings even if no alert appears")
+      #expect(denied.opened.last?.hasSuffix("?Privacy_Accessibility") == true)
+    } else {
+      #expect(denied.opened.count == 1, "Earlier macOS versions present the alert first")
+    }
     actions.accessibility(true)
     #expect(denied.prompts == 1, "a repeat press asked macOS again instead of opening the pane")
     #expect(
@@ -229,6 +235,72 @@ struct SetupPermissionsScreenTests {
     #expect(calls.prompts == 0)
     #expect(
       calls.opened == ["x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"])
+  }
+
+  @Test("Setup uses the Add menu from macOS 27.3 and keeps the microphone switch")
+  func addMenu() {
+    #expect(P.usesAddMenu(version: .init(majorVersion: 27, minorVersion: 2, patchVersion: 1)) == false)
+    #expect(P.usesAddMenu(version: .init(majorVersion: 27, minorVersion: 3, patchVersion: 0)))
+    #expect(P.usesAddMenu(version: .init(majorVersion: 28, minorVersion: 0, patchVersion: 0)))
+    if #available(macOS 27.3, *) {
+      #expect(P.note(.allowed, accessibilityAllowed: false, waiting: true)
+        == "Waiting for approval in System Settings…")
+    }
+    let calls = Calls()
+    _ = Self.service(calls, microphone: .authorized).requestAccessibilityAccess()
+    #expect(calls.prompts == 1 && calls.opened.isEmpty, "Only Setup opts into opening the pane")
+  }
+
+  @Test("The guide fits beside Settings or stays in Setup without covering the approvals")
+  func placement() throws {
+    let air = CGRect(x: 0, y: 0, width: 1470, height: 835)
+    let centered = CGRect(x: 365, y: 0, width: 740, height: 835)
+    let right = try #require(SetupAccessibilityPanel.placement(settings: centered, displays: [air]))
+    #expect(right == CGRect(x: 1117, y: 95.5, width: 341, height: 644))
+    let shifted = centered.offsetBy(dx: 240, dy: 0)
+    let left = try #require(SetupAccessibilityPanel.placement(settings: shifted, displays: [air]))
+    #expect(left.maxX == shifted.minX - 12 && left.width == 396)
+
+    let narrow = CGRect(x: 0, y: 0, width: 1280, height: 710)
+    #expect(SetupAccessibilityPanel.placement(
+      settings: centered.offsetBy(dx: -95, dy: 0), displays: [narrow]) == nil)
+    let external = CGRect(x: -1920, y: -100, width: 1920, height: 1050)
+    let onExternal = centered.offsetBy(dx: -1920, dy: 0)
+    let second = try #require(SetupAccessibilityPanel.placement(
+      settings: onExternal, displays: [air, external]))
+    #expect(external.contains(second) && second.minX > onExternal.maxX)
+  }
+
+  @Test("A wider Applications picker keeps Add clear until the guide can return")
+  func pickerPlacement() throws {
+    let display = CGRect(x: 0, y: 86, width: 1512, height: 863)
+    let settings = CGRect(x: 280, y: 86, width: 740, height: 863)
+    let picker = CGRect(x: 304, y: 397, width: 904, height: 448)
+    let normal = try #require(SetupAccessibilityPanel.placement(settings: settings, displays: [display]))
+    #expect(normal.contains(CGPoint(x: 1148, y: 429)), "The old placement would cover Add")
+    func window(_ rect: CGRect, _ layer: Int, pid: pid_t = 42) -> [String: Any] {
+      [kCGWindowOwnerPID as String: pid, kCGWindowLayer as String: layer,
+       kCGWindowBounds as String: rect.dictionaryRepresentation]
+    }
+    for layer in [0, 8] {  // Measured picker when Settings is inactive and active.
+      let windows = [window(picker, layer), window(settings, 0), window(display, 0, pid: 43)]
+      let target = try #require(SetupAccessibilityPanel.Footprint(pid: 42, windows: windows))
+      #expect(target.pane == settings && target.occupied == settings.union(picker))
+      #expect(SetupAccessibilityPanel.placement(settings: target.occupied, displays: [display]) == nil)
+      let wide = CGRect(x: 0, y: 0, width: 1920, height: 1080)
+      let beside = try #require(SetupAccessibilityPanel.placement(settings: target.occupied, displays: [wide]))
+      #expect(beside.minX == picker.maxX + 12)
+    }
+  }
+
+  @Test("Moving help into Setup preserves the active step until dismissal")
+  func guideHandoff() {
+    let guide = SetupAccessibilityPanel()
+    guide.selection.wrappedValue = .confirm
+    guide.showInline()
+    #expect(guide.inline && guide.selection.wrappedValue == .confirm)
+    guide.dismiss()
+    #expect(guide.inline == false && guide.selection.wrappedValue == .add)
   }
 
   // MARK: - Render (evidence for visual review, in this checkout's ignored build folder)

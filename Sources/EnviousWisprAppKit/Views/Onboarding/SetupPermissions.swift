@@ -85,6 +85,13 @@ enum SetupPermissions {
     microphone == .allowed && accessibilityResolved && accessibilityAllowed
   }
 
+  /// #5501: one switch between the legacy toggle and the Add / Override flow.
+  static func usesAddMenu(
+    version: OperatingSystemVersion = ProcessInfo.processInfo.operatingSystemVersion
+  ) -> Bool {
+    version.majorVersion > 27 || (version.majorVersion == 27 && version.minorVersion >= 3)
+  }
+
   /// System Settings pane breadcrumb for Accessibility by macOS version (#4922).
   /// macOS 27.0-27.2 renamed Accessibility to Device Control and Data Access.
   /// Starting with macOS 27.3, show the parent Privacy & Security category.
@@ -94,7 +101,7 @@ enum SetupPermissions {
     if version.majorVersion < 27 {
       return "Privacy & Security › Accessibility"
     }
-    if version.majorVersion == 27 && version.minorVersion < 3 {
+    if !usesAddMenu(version: version) {
       return "Privacy & Security › Device Control and Data Access"
     }
     return "Privacy & Security"
@@ -122,7 +129,12 @@ enum SetupPermissions {
     accessibilityResolved: Bool = true, accessibilityLimited: Bool = false
   ) -> LocalizedStringKey {
     if accessibilityLimited && accessibilityResolved { return "Setup goes on by itself once it's fixed." }
-    if waiting { return "Waiting for the switch in System Settings…" }
+    if waiting {
+      if microphone == .allowed && usesAddMenu() {
+        return "Waiting for approval in System Settings…"
+      }
+      return "Waiting for the switch in System Settings…"
+    }
     if microphone == .checking || !accessibilityResolved { return "Checking permissions…" }
     return bothAllowed(
       microphone, accessibilityAllowed, accessibilityResolved: accessibilityResolved)
@@ -198,7 +210,7 @@ struct SetupPermissionsActions {
         if again {
           permissions.openAccessibilitySettings()
         } else {
-          _ = permissions.requestAccessibilityAccess()
+          _ = permissions.requestAccessibilityAccess(openSettingsOnDenial: SetupPermissions.usesAddMenu())
         }
       },
       openAccessibilitySettings: { permissions.openAccessibilitySettings() })

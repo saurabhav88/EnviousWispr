@@ -33,6 +33,7 @@ import argparse
 import datetime
 import json
 import os
+import platform
 import plistlib
 import subprocess
 import sys
@@ -1333,7 +1334,9 @@ def s_screens_d4b(run, speech):
         shot(f"{appearance}-mic-allowed")
         if appearance == "light":
             press("Open System Settings")
-            s.expect(says("Waiting for the switch in System Settings")
+            modern = tuple(map(int, platform.mac_ver()[0].split(".")[:2])) >= (27, 3)
+            waiting = "Waiting for approval" if modern else "Waiting for the switch"
+            s.expect(says(waiting + " in System Settings")
                      and setup_button(pid, "Open System Settings again") is not None,
                      "Accessibility waits for System Settings, and a repeat press reopens it")
             shot("light-waiting")

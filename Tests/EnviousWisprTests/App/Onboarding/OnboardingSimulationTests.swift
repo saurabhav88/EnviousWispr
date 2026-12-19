@@ -104,7 +104,7 @@
         flagStore: TestDefaults.permissionFlags())
       let actions = SetupPermissionsActions.live(service)
       service.simulated = .init(microphone: .authorized, accessibility: false)
-      actions.accessibility(false)  // Setup's first press: the macOS alert
+      actions.accessibility(false)  // Setup's first press: request and, from 27.3, the pane
       actions.accessibility(true)  // a repeat press: the Accessibility pane
       _ = service.requestAccessibilityAccess()
       service.openAccessibilitySettings()
@@ -112,12 +112,18 @@
       #expect(calls.opened.isEmpty, "a simulated request opened System Settings")
       // Two-way control: the same presses with the simulation off reach the real calls.
       service.simulated = nil
+      let pane = "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"
       actions.accessibility(false)
+      #expect(prompts == 1)
+      if #available(macOS 27.3, *) {
+        #expect(calls.opened.map(\.absoluteString) == [pane])
+      } else {
+        #expect(calls.opened.isEmpty)
+      }
+      calls.opened.removeAll()
       actions.accessibility(true)
       #expect(prompts == 1)
-      #expect(
-        calls.opened.map(\.absoluteString)
-          == ["x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"])
+      #expect(calls.opened.map(\.absoluteString) == [pane])
     }
 
     @Test("a faked Mac changes advice only, field by field")

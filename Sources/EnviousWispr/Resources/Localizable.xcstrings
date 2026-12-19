@@ -8990,6 +8990,28 @@
         }
       }
     },
+    "Activity" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aktivität"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activité"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actividad"
+          }
+        }
+      }
+    },
     "Add" : {
       "comment" : "AI Polish, Ollama model list: button that adds a hosted model; nothing downloads.",
       "localizations" : {
@@ -9196,6 +9218,28 @@
         }
       }
     },
+    "Add EnviousWispr" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EnviousWispr hinzufügen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajouter EnviousWispr"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añadir EnviousWispr"
+          }
+        }
+      }
+    },
     "Add a mishearing (e.g. clawed)" : {
       "localizations" : {
         "de" : {
@@ -9237,6 +9281,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Añadir una palabra a mano"
+          }
+        }
+      }
+    },
+    "Add app" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "App hinzufügen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajouter"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añadir"
           }
         }
       }
@@ -10153,6 +10219,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Después de 5 minutos"
+          }
+        }
+      }
+    },
+    "After all five items" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nach allen fünf Punkten"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Après les cinq points"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tras los cinco puntos"
           }
         }
       }
@@ -16322,6 +16410,50 @@
         }
       }
     },
+    "Choose Apps" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apps"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisir des apps"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seleccionar apps"
+          }
+        }
+      }
+    },
+    "Choose App…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "App auswählen…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisir une app…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seleccionar app…"
+          }
+        }
+      }
+    },
     "Choose Select, then tick items, Shift-click for a range, or use Select day or Select all matching. Anything that could not be deleted stays ticked." : {
       "comment" : "History help: selection mode and bulk deletion.",
       "localizations" : {
@@ -18283,6 +18415,28 @@
         }
       }
     },
+    "Click **+** below the list to add EnviousWispr. We’ll show you how." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Klicke unter der Liste auf **+**, um EnviousWispr hinzuzufügen. Wir zeigen dir, wie es geht."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cliquez sur **+** sous la liste pour ajouter EnviousWispr. Nous vous guiderons."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Haz clic en **+** debajo de la lista para añadir EnviousWispr. Te guiaremos."
+          }
+        }
+      }
+    },
     "Click Change to choose the keys you use." : {
       "localizations" : {
         "de" : {
@@ -19098,6 +19252,50 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Configurar…"
+          }
+        }
+      }
+    },
+    "Confirm" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bestätigen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Confirmer"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Confirmar"
+          }
+        }
+      }
+    },
+    "Confirm on your Mac" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auf deinem Mac bestätigen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Confirmer sur votre Mac"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Confirmar en tu Mac"
           }
         }
       }
@@ -25893,6 +26091,28 @@
         }
       }
     },
+    "Enable your shortcut" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kurzbefehl aktivieren"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activer votre raccourci"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activar tu atajo"
+          }
+        }
+      }
+    },
     "Dictionary is off. Turn on Enable Dictionary, then turn on “%@” below." : {
       "comment" : "Dictionary, Self-Learning tab: note shown while Enable Dictionary is off and Fix words it learned is also off. %@ is the label of the Fix words it learned switch.",
       "localizations" : {
@@ -27009,6 +27229,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "EnviousWispr usa el nuevo idioma después de volver a abrirse."
+          }
+        }
+      }
+    },
+    "EnviousWispr uses this access for your shortcut, automatic paste and learning from edits. **We don’t receive your dictations.**" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EnviousWispr nutzt diesen Zugriff für deinen Kurzbefehl, zum automatischen Einfügen und zum Lernen aus Korrekturen. **Wir erhalten keine Diktate von dir.**"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EnviousWispr utilise cet accès pour votre raccourci, le collage automatique et l’apprentissage à partir de vos corrections. **Nous ne recevons pas vos dictées.**"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EnviousWispr usa este acceso para tu atajo, el pegado automático y el aprendizaje a partir de tus correcciones. **No recibimos tus dictados.**"
           }
         }
       }
@@ -29403,6 +29645,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Se guía por el botón de silencio en las llamadas compatibles de Zoom, Teams y Google Meet. Es posible que se conserven u omitan breves fragmentos de audio al silenciar o reactivar el micrófono. Tu voz se graba con normalidad mientras EnviousMeet comprueba si estás en silencio o cuando no puede determinarlo."
+          }
+        }
+      }
+    },
+    "For %@ and automatic paste across apps, select **Override System Protections**. **Choose Apps** can limit both." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wähle **Override System Protections** für %@ und automatisches Einfügen in allen Apps. **Apps** kann beides einschränken."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pour utiliser %@ et le collage automatique dans toutes les apps, sélectionnez **Override System Protections**. **Choisir des apps** peut limiter les deux."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Para usar %@ y el pegado automático en todas las apps, selecciona **Override System Protections**. **Seleccionar apps** puede limitar ambas funciones."
           }
         }
       }
@@ -37638,6 +37902,28 @@
         }
       }
     },
+    "Mac and apps" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac und Apps"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac et apps"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac y apps"
+          }
+        }
+      }
+    },
     "Mac is using %@ GB of %lld GB now." : {
       "comment" : "AI Polish, EG-1 size card, VoiceOver: memory in use now (%1$@, such as 48.1) of the Mac's memory (%2$lld GB).",
       "localizations" : {
@@ -40660,6 +40946,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Página siguiente"
+          }
+        }
+      }
+    },
+    "Next step" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weiter"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Étape suivante"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Siguiente"
           }
         }
       }
@@ -47176,6 +47484,28 @@
         }
       }
     },
+    "Pause animation" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Animation anhalten"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mettre l’animation en pause"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pausar la animación"
+          }
+        }
+      }
+    },
     "Pause duration" : {
       "comment" : "Speech engine settings, Auto-Stop: slider for how long a silence ends the recording.",
       "localizations" : {
@@ -47401,6 +47731,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Persona"
+          }
+        }
+      }
+    },
+    "Photos" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fotos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Photos"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fotos"
           }
         }
       }
@@ -47769,6 +48121,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Reproducir de nuevo desde el principio"
+          }
+        }
+      }
+    },
+    "Play animation" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Animation abspielen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lire l’animation"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reproducir la animación"
           }
         }
       }
@@ -49630,6 +50004,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Lee los avisos de transcribe.cpp, FluidAudio, Silero VAD, Sparkle y otros componentes."
+          }
+        }
+      }
+    },
+    "Read what macOS allows. If you agree, click **OK** beside each item. Scroll down if needed, then click **Allow** and confirm on your Mac." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lies, was macOS erlaubt. Wenn du einverstanden bist, klicke neben jedem Punkt auf **OK**. Scrolle bei Bedarf nach unten, klicke auf **Allow** und bestätige auf deinem Mac."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lisez ce que macOS autorise. Si vous acceptez, cliquez sur **OK** pour chaque point. Faites défiler si besoin, cliquez sur **Allow** et confirmez sur votre Mac."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lee lo que permite macOS. Si estás de acuerdo, haz clic en **OK** junto a cada punto. Desplázate hacia abajo si hace falta, haz clic en **Allow** y confirma en tu Mac."
           }
         }
       }
@@ -52387,6 +52783,28 @@
         }
       }
     },
+    "Replay animation" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Animation wiederholen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Revoir l’animation"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Repetir la animación"
+          }
+        }
+      }
+    },
     "Request Access" : {
       "localizations" : {
         "de" : {
@@ -53088,6 +53506,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Revisar los permisos"
+          }
+        }
+      }
+    },
+    "Review the five items" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fünf Punkte prüfen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vérifier les cinq points"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Revisar los cinco puntos"
           }
         }
       }
@@ -55844,6 +56284,28 @@
         }
       }
     },
+    "Setup continues after approval." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nach deiner Zustimmung geht es weiter."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La configuration reprend après votre accord."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La configuración continúa tras tu aprobación."
+          }
+        }
+      }
+    },
     "Setup continues once both permissions are on." : {
       "localizations" : {
         "de" : {
@@ -56302,6 +56764,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mostrar los labios dorados cuando haya una actualización disponible."
+          }
+        }
+      }
+    },
+    "Show guide" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anleitung anzeigen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afficher le guide"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar guía"
           }
         }
       }
@@ -71059,6 +71543,28 @@
         }
       }
     },
+    "Waiting for approval in System Settings…" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Warten auf deine Zustimmung in den Systemeinstellungen…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En attente de votre accord dans Réglages Système…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esperando tu aprobación en Ajustes del Sistema…"
+          }
+        }
+      }
+    },
     "Waiting for free disk space. Free up space, then choose Transcribe again." : {
       "comment" : "History, a meeting: the transcript waits because the Mac is almost full.",
       "localizations" : {
@@ -71680,6 +72186,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "WebVTT (.vtt)…"
+          }
+        }
+      }
+    },
+    "Websites" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Websites"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sites web"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sitios web"
           }
         }
       }
@@ -74147,6 +74675,28 @@
         }
       }
     },
+    "your dictation key" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "deine Diktiertaste"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "votre touche de dictée"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "tu tecla de dictado"
+          }
+        }
+      }
+    },
     "You were signed out of ChatGPT." : {
       "comment" : "AI Polish, leave pop-up reason. ChatGPT is a product name; keep it.",
       "localizations" : {
@@ -74788,6 +75338,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "El resumen actual se mantiene hasta que elijas uno."
+          }
+        }
+      }
+    },
+    "Your data" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Daten"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vos données"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tus datos"
           }
         }
       }
@@ -98282,6 +98854,28 @@
         }
       }
     },
+    "Why we ask" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Warum wir darum bitten"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pourquoi cet accès ?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Por qué lo pedimos"
+          }
+        }
+      }
+    },
     "Word" : {
       "comment" : "Your Words table: column heading over each saved word.",
       "localizations" : {
@@ -98606,6 +99200,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "À propos de vous"
+          }
+        }
+      }
+    },
+    "Access" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zugriff"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Accès"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Acceso"
           }
         }
       }
@@ -99400,6 +100016,50 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Pulsa Esc para cancelar."
+          }
+        }
+      }
+    },
+    "Applications" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Programme"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Applications"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aplicaciones"
+          }
+        }
+      }
+    },
+    "Click **+**. If a menu appears, click **Choose App**. In **Applications**, select **EnviousWispr** and click **Add**." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Klicke auf **+**. Wenn ein Menü erscheint, klicke auf **App auswählen**. Wähle im Ordner **Programme** die App **EnviousWispr** aus und klicke auf **Hinzufügen**."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cliquez sur **+**. Si un menu apparaît, cliquez sur **Choisir une app**. Dans **Applications**, sélectionnez **EnviousWispr** et cliquez sur **Ajouter**."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Haz clic en **+**. Si aparece un menú, haz clic en **Seleccionar app**. En **Aplicaciones**, selecciona **EnviousWispr** y haz clic en **Añadir**."
           }
         }
       }

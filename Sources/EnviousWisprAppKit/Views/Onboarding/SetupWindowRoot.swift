@@ -105,6 +105,7 @@ struct SetupScreenEntrance: ViewModifier {
 final class SetupScreenModel {
   private(set) var state: OnboardingFlowState
   private(set) var isPracticeUsable: Bool
+  let accessibilityPanel = SetupAccessibilityPanel()
   /// Changes on EVERY published step change, so a screen left and re-entered between two
   /// renders (a reset from Language straight back to Language) is a new screen with a fresh
   /// draft, never the old view kept alive by an unchanged step.
@@ -248,6 +249,11 @@ final class SetupScreenModel {
     let previous = state
     state = coordinator.state
     isPracticeUsable = coordinator.isPracticeUsable
+    if state.step != .permissions || state.readiness.accessibilityGranted
+      || state.readiness.accessibilityLimited
+    {
+      accessibilityPanel.dismiss()
+    }
     if state.step != previous.step {
       if previous.step == .practice { sources.practiceProgress?.reset() }
       routeEpoch &+= 1
@@ -285,6 +291,7 @@ final class SetupScreenModel {
 
   /// Stops mirroring. Only this model's subscription is removed.
   func detach() {
+    accessibilityPanel.dismiss()
     isWindowVisible = false
     updateDownloadsVisibility()
     onDownloadsVisible = nil
@@ -466,7 +473,7 @@ private struct SetupPermissionsRoute: View {
       accessibilityResolved: ax.resolved,
       accessibilityLimited: ax.limited,
       limitedRelaunchRefused: ax.limited && (sources?.limitedRelaunchRefused() ?? false),
-      dictationKey: sources?.dictationKey() ?? "",
+      dictationKey: sources?.dictationKey() ?? "", accessibilityPanel: model.accessibilityPanel,
       actions: sources?.actions ?? SetupPermissionsActions(microphone: {}, accessibility: { _ in }),
       onContinue: { if model.state.step == .permissions { model.send(.next) } },
       onBack: { if model.state.step == .permissions { model.send(.back) } }
