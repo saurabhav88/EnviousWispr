@@ -72,7 +72,74 @@ final class FileImportCoordinator {
     var title: String { String(localized: titleResource) }
   }
 
-  private(set) var step: Step = .upload
+  private(set) var step: Step = .upload {
+    // #5498: observation only. Every writer moves `step` through here, so the attempt
+    // summary sees each step without a second state copy.
+    didSet {
+      journey?.noteStep(from: oldValue, to: step, visible: isWizardPresented, at: journeyClock())
+      if step == .done, hasDocument { journey?.noteResultAvailable() }
+    }
+  }
+
+  // MARK: - Attempt summary (#5498)
+
+  /// The attempt in progress, summarised as `file_import_journey` when it ends. Nil until the
+  /// screen opens or a file is chosen. Never read by the wizard itself.
+  @ObservationIgnored private(set) var journey: FileImportJourney?
+  /// Whether Transcribe a File is on screen, from the view's appear and disappear.
+  @ObservationIgnored private var isWizardPresented = false
+
+  /// Sends the open attempt (unless nothing happened in it) and forgets it.
+  private func closeJourney(_ end: TelemetryService.FileImportJourneySummary.End) {
+    defer { journey = nil }
+    guard let journey, journey.mayEmit, !journey.isEmpty else { return }
+    emitJourneyTelemetry(journey.summary(end: end, now: journeyClock()))
+  }
+
+  /// Ends the open attempt when the app really quits. Called from
+  /// `applicationWillTerminate`, ahead of its telemetry flush; never from a flush alone,
+  /// because an update that is then refused flushes while the app keeps running.
+  func flushJourney() { closeJourney(.appExit) }
+
+  /// The screen appeared. Pairs with `noteWizardDismissed()`.
+  func noteWizardPresented() {
+    isWizardPresented = true
+    openJourneyIfNeeded()
+    journey?.noteScreenOpened()
+    journey?.noteVisibility(true, step: step, at: journeyClock())
+  }
+
+  private func openJourneyIfNeeded() {
+    guard journey == nil else { return }
+    var attempt = FileImportJourney()
+    attempt.mayEmit = usageMetricsOn()
+    journey = attempt
+  }
+
+  /// Share usage metrics was turned off: the open attempt (if any) is never sent. It stays
+  /// open until its normal end, so reopening the screen cannot start a fresh row for the
+  /// same file.
+  func discardJourneyTelemetry() { journey?.mayEmit = false }
+
+  /// The user pressed the enabled Copy button on Done.
+  func noteCopyPressed() { journey?.noteCopyPressed() }
+
+  /// The user changed the import's AI Polish choice on this screen (engine, or back to
+  /// following dictation). Called only when the choice really changed.
+  func notePolishChoiceChanged() { journey?.notePolishChoiceChanged() }
+
+  /// What blocks Continue on the Polish step right now (nil when nothing does).
+  func notePolishReadiness(_ readiness: FileImportPolishReadiness) {
+    journey?.notePolishBlock(readiness.telemetryCategory)
+  }
+
+  /// The single admission point for every run (first run, a run on a model copy, Clean it
+  /// again): freezes the settings, then tells the attempt the pending request was admitted.
+  private func admitRun(_ plan: FileRunPlan) -> RunConfiguration {
+    let configuration = beginRun(plan)
+    journey?.noteAdmitted(followsDictation: polishFollowsDictationNow())
+    return configuration
+  }
 
   // The POLISHER this import uses is not held here: the Polish step reads and writes
   // `SettingsManager` directly, as the AI Polish page does, because `PipelineSettingsSync`
@@ -368,6 +435,7 @@ final class FileImportCoordinator {
   private(set) var saveMessage: String?
 
   func noteSaveSucceeded(fileName: String) {
+    journey?.noteSaved(fileName: fileName)
     saveMessage = String(
       localized: "Saved to \(fileName).",
       comment: "Transcribe a File: the transcript was saved. %@ is the file name.")
@@ -585,6 +653,12 @@ final class FileImportCoordinator {
       TelemetryService.FileImportASROutcome?, TelemetryService.FileImportPolishOutcome?,
       LLMProvider?, String?, String?
     ) -> Void
+  /// #5498: the attempt summary, and the AI Polish choice the import would use right now.
+  /// No-op / neutral defaults, same as every other telemetry-shaped closure here.
+  private let emitJourneyTelemetry: @MainActor (TelemetryService.FileImportJourneySummary) -> Void
+  private let polishFollowsDictationNow: @MainActor () -> Bool
+  private let usageMetricsOn: @MainActor () -> Bool
+  private let journeyClock: @MainActor () -> Date
   /// Reports an ASR engine failure to Sentry (#3069), tagged `stage: "file_import"` so it is
   /// filterable separately from dictation's own ASR failures while sharing the SAME
   /// `.asrFailed` category and fingerprint — one engine defect, one Sentry issue, whichever
@@ -1095,6 +1169,14 @@ final class FileImportCoordinator {
         LLMProvider?, String?, String?
       ) -> Void = { _, _, _, _, _, _, _, _, _ in },
     captureASRFailure: @escaping @MainActor (any Error, ASRBackendType) -> Void = { _, _ in },
+    emitJourneyTelemetry:
+      @escaping @MainActor (TelemetryService.FileImportJourneySummary) -> Void = { _ in },
+    polishFollowsDictationNow: @escaping @MainActor () -> Bool = { true },
+    usageMetricsOn: @escaping @MainActor () -> Bool = { true },
+    // Monotonic: seconds since boot, so a clock change cannot bend `polish_seconds`.
+    journeyClock: @escaping @MainActor () -> Date = {
+      Date(timeIntervalSinceReferenceDate: ProcessInfo.processInfo.systemUptime)
+    },
     engineAdmission: EngineAdmissionAccess,
     polishOllamaLocalityNow: @escaping @MainActor () -> Bool? = { false },
     refreshOllamaFacts: @escaping @MainActor () async -> Void = {},
@@ -1153,6 +1235,10 @@ final class FileImportCoordinator {
     self.emitTurnsDisplayedTelemetry = emitTurnsDisplayedTelemetry
     self.emitRunTelemetry = emitRunTelemetry
     self.captureASRFailure = captureASRFailure
+    self.emitJourneyTelemetry = emitJourneyTelemetry
+    self.polishFollowsDictationNow = polishFollowsDictationNow
+    self.usageMetricsOn = usageMetricsOn
+    self.journeyClock = journeyClock
     self.engineAdmission = engineAdmission
     self.beginRun = beginRun
     self.prepareLocalPolish = prepareLocalPolish
@@ -1218,6 +1304,11 @@ final class FileImportCoordinator {
 
   private func choose(url: URL, sharedMedia: SharedMediaTransfer.Claim?) {
     guard !isRunning else { return }
+    // #5498: each pick is its own attempt. The first pick adopts screen visits made before
+    // it; a later pick ends the previous one, whether or not that file was ever read.
+    if journey?.hasPick == true { closeJourney(.newFile) }
+    openJourneyIfNeeded()
+    journey?.notePicked(sharedMedia == nil ? .file : .shared)
     parts = []
     retainedCleanup = nil
     unsavedRestoredTurns = nil
@@ -1313,6 +1404,7 @@ final class FileImportCoordinator {
           sourceFingerprint: source.fingerprint, isSharedMediaCopy: !keepBookmark)
         state = .ready(fileName: name, seconds: decoded.seconds)
         decodedSamples = decoded.samples
+        journey?.noteFileReady(at: journeyClock())
       } catch is CancellationError {
         // Superseded by another file. The newer decode owns the screen.
       } catch {
@@ -1370,6 +1462,7 @@ final class FileImportCoordinator {
   }
 
   private func showRejection(_ reason: FileImportRejection) {
+    journey?.noteRefusal(reason.telemetryCategory)
     state = .rejected(reason)
     phase = ""
     // **Where a refusal is READ, and it depends on what the user would lose.**
@@ -1607,6 +1700,8 @@ final class FileImportCoordinator {
   @ObservationIgnored private(set) var wizardPresentationGeneration = 0
 
   func noteWizardDismissed() {
+    isWizardPresented = false
+    journey?.noteVisibility(false, step: step, at: journeyClock())
     wizardPresentationGeneration &+= 1
   }
 
@@ -1862,12 +1957,14 @@ final class FileImportCoordinator {
   ///   the step you are already on.
   func jump(to target: Step, advancing: Bool = false) {
     guard canGo(to: target, advancing: advancing) else { return }
+    if target.rawValue < step.rawValue { journey?.noteBackMove() }
     step = target
   }
 
   /// Clears everything and returns to an empty Upload step.
   func startOver() {
     guard !isRunning else { return }
+    closeJourney(.startOver)
     decodeTask?.cancel()
     decodeTask = nil
     advanceGeneration()
@@ -2506,6 +2603,8 @@ final class FileImportCoordinator {
     guard case .run = SpeechLanguageQuestion.answer(
       model: choice.model, language: choice.language, ready: [])
     else { return }
+    // #5498: the press. Admission (or a refusal before it) settles it.
+    journey?.noteRequest(.start, at: journeyClock())
 
     // Refused at the press, not after the warm-up. See `currentHolder`.
     if let holder = engineAdmission.currentHolder() {
@@ -2623,7 +2722,7 @@ final class FileImportCoordinator {
       }
 
       let plan = FileRunPlan(choice: choice, copy: nil)
-      let configuration = beginRun(plan)
+      let configuration = admitRun(plan)
       runPlan = plan
       runIncomplete = nil
       runConfiguration = configuration
@@ -2678,7 +2777,7 @@ final class FileImportCoordinator {
       return
     }
     let plan = FileRunPlan(choice: choice, copy: selection)
-    let configuration = beginRun(plan)
+    let configuration = admitRun(plan)
     runPlan = plan
     runIncomplete = nil
     runConfiguration = configuration
@@ -2712,6 +2811,7 @@ final class FileImportCoordinator {
     speakerStepTask?.cancel()
     runTask?.cancel()
     guard isRunning else { return }
+    journey?.noteStopped()
     advanceGeneration()
     state = .stopped
     // **The step moves with the state.** Stopping is an ENDING, so the user
@@ -2774,6 +2874,7 @@ final class FileImportCoordinator {
     // `pendingSpeakerResult` when it lands, and a cleanup cut before that would finish
     // against turns it never sectioned.
     guard !rawTranscript.isEmpty, !isRunning, speakerStepState != .inProgress else { return }
+    journey?.noteRequest(.repolish, at: journeyClock())
 
     let token: EngineLease.Token
     switch engineAdmission.claim() {
@@ -2792,7 +2893,7 @@ final class FileImportCoordinator {
     let transcriptionEngine = runConfiguration?.backendType
     // #5414: frozen with the model and language the words were transcribed with, never the
     // file's list as it stands now and never dictation's.
-    let selected = beginRun(runPlan ?? FileRunPlan(choice: fileSpeech, copy: nil))
+    let selected = admitRun(runPlan ?? FileRunPlan(choice: fileSpeech, copy: nil))
     let configuration = RunConfiguration(
       polishIsCloud: selected.polishIsCloud,
       localPolishModel: selected.localPolishModel,

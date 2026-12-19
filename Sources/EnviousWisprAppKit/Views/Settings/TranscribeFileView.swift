@@ -136,6 +136,8 @@ struct TranscribeFileView: View {
     // EG-1. Attached to the whole page rather than the Polish step, because the editor's
     // state must survive stepping forward to Review and back.
     .modifier(ProviderSetupLifecycle(model: setupModel, surface: .fileImport))
+    // #5498: counts the screen for the attempt summary; observation only.
+    .onAppear { coordinator.noteWizardPresented() }
     .onDisappear {
       activePickerTask?.cancel()
       activePickerTask = nil
@@ -1025,7 +1027,19 @@ struct TranscribeFileView: View {
       forward: {
         guard polishReadiness.isReady else { return }
         coordinator.advance()
-      })
+      }
+    )
+    // #5498: what blocks Continue, so leaving a blocked Polish step records why.
+    .onChange(of: polishReadiness, initial: true) { _, readiness in
+      coordinator.notePolishReadiness(readiness)
+    }
+    // #5498: the import's engine choice moved while this step is on screen. Every writer of
+    // it here is a user action on this step (an engine card, a model pick that starts an
+    // override, Use dictation's polish settings, removing a bundled engine), and dictation's
+    // own engine changes never write it, so one observer covers them all.
+    .onChange(of: settings.fileImportLLMProvider) { _, _ in
+      coordinator.notePolishChoiceChanged()
+    }
   }
 
   // MARK: - May this import start? (#2772 finding 7a)
@@ -2006,6 +2020,7 @@ struct TranscribeFileView: View {
       systemImage: copy.systemImage, showsArrow: false,
       action: {
         TranscribeFileExport.copy(coordinator.exportText)
+        coordinator.noteCopyPressed()
         copiedAt = Date()
       }
     )

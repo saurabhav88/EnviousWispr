@@ -1715,7 +1715,11 @@ package final class WisprBootstrapper {
           await chatGPTAccount?.refreshModels()
         }
       }
-      if key == .shareUsageMetrics { idleMemoryObserverForSettings?.usageMetricsChanged() }
+      if key == .shareUsageMetrics {
+        idleMemoryObserverForSettings?.usageMetricsChanged()
+        // #5498: an attempt that saw sharing off is never sent, even if it is back on later.
+        if !settings.shareUsageMetrics { fileImportCoordinatorForGates?.discardJourneyTelemetry() }
+      }
       // #3147: a committed keep period or a threshold change is applied by the next sweep, now.
       switch key {
       case .dictationRecordingRetention, .meetingRecordingRetention,
@@ -2971,6 +2975,13 @@ package final class WisprBootstrapper {
           SentryCaptureBoundaryError.normalizingTranscriptionFailure(error),
           category: .asrFailed, stage: "file_import", extra: ["backend": backend.rawValue])
       },
+      // #5498: one shape-only row per attempt, and whether the import's AI Polish follows
+      // dictation (no import-only choice) at the moment a run is admitted.
+      emitJourneyTelemetry: { summary in
+        TelemetryService.shared.trackFileImportJourney(summary)
+      },
+      polishFollowsDictationNow: { [settings] in settings.fileImportLLMProvider == nil },
+      usageMetricsOn: { [settings] in settings.shareUsageMetrics },
       // The third workload, claiming the same one-slot engine as a dictation and
       // a crash replay.
       engineAdmission: .live(lease: engineLease, as: .fileImport),
@@ -4925,6 +4936,9 @@ package final class WisprBootstrapper {
     // durable. Deduped by the box's terminal guard (a clean finish or a prior
     // window-close abandon suppresses it).
     setupSession.stop(reason: "app_quit")
+    // #5498: a committed quit ends an open Transcribe a File attempt; queued before the
+    // lifecycle flush below so it is delivered with it (best effort, like every quit row).
+    fileImportCoordinator.flushJourney()
     appLifecycleCoordinator.runWillTerminate()
     // #3849: LAST, synchronously, after every step above: free every transcribe.cpp model
     // (Whisper, Universal Live Preview) so the Metal device destructor at exit finds none
