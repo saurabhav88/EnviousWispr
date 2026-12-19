@@ -973,8 +973,10 @@ struct FileImportHistoryTests {
     #expect(c.hasDocument, "the raw words must still be on screen to copy")
     #expect(
       c.historySaveNotice
-        == "These words are not saved to History. Copy or save them before you leave, or press Clean it again to retry."
+        == "Copy or save this transcript before starting over."
     )
+    #expect(c.nothingSavedToHistory, "Done would not say the transcript is unsaved")
+    #expect(c.startOverDiscardsUnsavedWork, "New transcription would clear unsaved words without asking")
   }
 
   /// A re-polish of a document whose first write was refused has no row to update, so it must

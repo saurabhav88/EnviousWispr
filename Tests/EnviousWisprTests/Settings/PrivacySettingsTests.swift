@@ -85,12 +85,12 @@ struct PrivacySettingsTests {
     #expect(PrivacySettingsCopy.metricsLabel == "Share usage metrics")
     #expect(
       PrivacySettingsCopy.metricsHelp
-        == "Anonymous usage, settings, performance, and error data to help us catch broken updates.")
+        == "Anonymous usage, settings, performance, and error data to help us catch broken updates. It also includes a Settings search that finds nothing, or that you leave for the sidebar, after your Mac filters out emails, web addresses, long numbers and keys.")
     #expect(PrivacySettingsCopy.crashLabel == "Send crash reports")
     #expect(PrivacySettingsCopy.crashHelp == "Stack traces and diagnostic details to help us fix crashes and errors.")
     #expect(
       PrivacySettingsCopy.promise
-        == "We value your privacy. We never collect your audio, dictated or transcribed text, history, snippets, dictionary words, API keys, or any text on your screen. The only words that reach us are what you type into the feedback form, once you click Send."
+        == "We value your privacy. We never collect your audio, dictated or transcribed text, history, snippets, dictionary words, API keys, or any text on your screen. The only words that reach us are what you type into the feedback form, once you click Send, and, while Share usage metrics is on, a filtered Settings search that finds nothing or that you leave for the sidebar."
     )
     #expect(
       PrivacySettingsCopy.openSource

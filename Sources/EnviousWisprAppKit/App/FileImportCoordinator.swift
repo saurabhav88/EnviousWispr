@@ -3902,11 +3902,29 @@ final class FileImportCoordinator {
         comment: "Transcribe a File: the original is in History but the cleaned version is not.")
     }
     return String(
-      localized: """
-        These words are not saved to History. Copy or save them before you leave, or press \
-        Clean it again to retry.
-        """,
-      comment: "Transcribe a File: nothing was saved to History. 'Clean it again' is a button.")
+      localized: "Copy or save this transcript before starting over.",
+      comment:
+        "Transcribe a File, Done step: nothing was saved to History. Go to Review is a button beside it.")
+  }
+
+  /// True when NOTHING from this document reached History: the words exist only on this
+  /// screen. Done says so in its heading and offers Go to Review (design review 2026-12-18).
+  /// False for a row the user deleted (their choice) and for an original that is saved while
+  /// only the cleanup is not, since those words are safe.
+  var nothingSavedToHistory: Bool {
+    hasDocument && !isSavedToHistory && !historyRowWasDeleted && !rawIsSavedToHistory
+  }
+
+  /// Whether New transcription (or the file's X) must ask first: the words on screen would be
+  /// lost, because History does not hold them.
+  var startOverDiscardsUnsavedWork: Bool {
+    hasDocument && !isSavedToHistory
+  }
+
+  /// Done's Go to Review: navigation only. It never retries, cleans or calls a cloud service;
+  /// Review's own Clean it again stays the user's choice.
+  func reviewUnsavedTranscript() {
+    jump(to: .review)
   }
 
 }
