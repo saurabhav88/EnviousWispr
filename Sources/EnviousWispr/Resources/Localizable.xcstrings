@@ -6450,7 +6450,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Un champ devient la date, l’heure ou ce que vous avez copié. Tout le reste est collé tel quel et la Retouche IA ne le réécrit jamais. Un champ peut être déplacé n’importe où dans le texte."
+            "value" : "Au collage, chaque champ dynamique est remplacé par la date, l’heure ou ce que vous avez copié. Tout le reste est collé tel quel, sans jamais être réécrit par la Retouche IA. Vous pouvez déplacer un champ dynamique n’importe où dans le texte."
           }
         }
       }
@@ -10269,19 +10269,19 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Erlaube EnviousWispr in den Systemeinstellungen unter „Datenschutz & Sicherheit“, „Bedienungshilfen“."
+            "value" : "Erlaube EnviousWispr den Zugriff unter „Systemeinstellungen“ > „Datenschutz & Sicherheit“ > „Bedienungshilfen“."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Autorisez EnviousWispr dans Réglages Système > Confidentialité et sécurité > Accessibilité."
+            "value" : "Autorisez EnviousWispr dans « Réglages Système » > « Confidentialité et sécurité » > « Accessibilité »."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Concede acceso a EnviousWispr en Ajustes del Sistema > Privacidad y seguridad > Accesibilidad."
+            "value" : "Concede acceso a EnviousWispr en “Ajustes del Sistema” > “Privacidad y seguridad” > “Accesibilidad”."
           }
         }
       }
@@ -18071,7 +18071,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Filter löschen"
+            "value" : "Filter zurücksetzen"
           }
         },
         "fr" : {
@@ -18116,7 +18116,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Suche und Filter löschen"
+            "value" : "Suche und Filter zurücksetzen"
           }
         },
         "fr" : {
@@ -25714,7 +25714,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "El Diccionario está desactivado. Activa «Activar el Diccionario» y después «%@» más abajo."
+            "value" : "El Diccionario está desactivado. Activa “Activar el Diccionario” y después “%@” más abajo."
           }
         }
       }
@@ -43543,7 +43543,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Rien dans « Dictées » ne correspond à cette recherche ou à ces filtres."
+            "value" : "Rien dans « Dictées » ne correspond à cette recherche ou à ces filtres."
           }
         },
         "es" : {
@@ -43566,7 +43566,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Rien dans « Réunions » ne correspond à cette recherche ou à ces filtres."
+            "value" : "Rien dans « Réunions » ne correspond à cette recherche ou à ces filtres."
           }
         },
         "es" : {
@@ -43589,7 +43589,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Rien dans « Transcriptions » ne correspond à cette recherche ou à ces filtres."
+            "value" : "Rien dans « Transcriptions » ne correspond à cette recherche ou à ces filtres."
           }
         },
         "es" : {
@@ -51586,7 +51586,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Aktualisieren, um deine Modelle zu laden"
+            "value" : "Aktualisiere, um deine Modelle zu laden"
           }
         },
         "es" : {
@@ -51812,7 +51812,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dadurch werden die aus Kontakte hinzugefügten Namen entfernt, die noch in „Deine Wörter“ stehen. Deine Kontakte in der Kontakte-App bleiben unverändert."
+            "value" : "Dadurch werden die aus der App „Kontakte“ importierten Namen entfernt, die noch unter „Deine Wörter“ stehen. Deine Kontakte in der App „Kontakte“ bleiben unverändert."
           }
         },
         "fr" : {
@@ -51824,7 +51824,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Se eliminan los nombres añadidos desde Contactos que siguen en «Tus palabras». Tus contactos en la app Contactos no cambian."
+            "value" : "Se eliminan los nombres importados de Contactos que siguen en “Tus palabras”. Tus contactos en la app Contactos no cambian."
           }
         }
       }
@@ -51846,7 +51846,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "«%@» está activado, así que estos nombres pueden volver a añadirse la próxima vez que se inicie EnviousWispr."
+            "value" : "La opción “%@” está activada, así que estos nombres pueden volver a añadirse la próxima vez que se inicie EnviousWispr."
           }
         }
       }
@@ -54322,19 +54322,19 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sagst du nur „%@“, bleibt dein Diktat unverändert."
+            "value" : "Wenn du nur „%@“ sagst, bleibt dein Diktat so, wie du es gesprochen hast."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Si dices solo “%@”, tu dictado no cambia."
+            "value" : "Si solo dices “%@”, tu dictado queda tal como lo dijiste."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dites uniquement « %@ » et votre dictée reste inchangée."
+            "value" : "Si vous dites seulement « %@ », votre dictée reste telle que vous l’avez prononcée."
           }
         }
       }
@@ -56715,19 +56715,19 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Wenn du dieselbe gelernte Korrektur zweimal rückgängig machst oder löschst, sperrt EnviousWispr sie und lernt sie nie wieder. Entsperre sie in der Liste, damit sie wieder gelernt werden kann, oder setze das Lerngedächtnis zurück."
+            "value" : "Wenn du dieselbe gelernte Korrektur zweimal rückgängig machst oder löschst, sperrt EnviousWispr sie. Solange sie gesperrt ist, lernt EnviousWispr sie nicht erneut. Entsperre eine Korrektur in der Liste, damit EnviousWispr sie wieder lernen kann, oder setze das Lerngedächtnis zurück."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Si vous annulez ou supprimez deux fois la même correction apprise, EnviousWispr la bloque et ne l’apprend plus jamais. Dans la liste, débloquez-la pour qu’elle puisse être apprise de nouveau, ou réinitialisez la mémoire d’apprentissage."
+            "value" : "Si vous annulez ou supprimez deux fois la même correction apprise, EnviousWispr la bloque. Tant qu’elle est bloquée, l’app ne l’apprend plus. Débloquez une correction dans la liste pour qu’EnviousWispr puisse l’apprendre de nouveau, ou réinitialisez la mémoire d’apprentissage."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Si deshaces o eliminas dos veces la misma corrección aprendida, EnviousWispr la bloquea y no vuelve a aprenderla. En la lista, desbloquéala para que pueda aprenderse de nuevo o restablece la memoria de aprendizaje."
+            "value" : "Si deshaces o eliminas dos veces la misma corrección aprendida, EnviousWispr la bloquea. Mientras esté bloqueada, la app no volverá a aprenderla. Desbloquea una corrección de la lista para que EnviousWispr pueda aprenderla de nuevo o restablece la memoria de aprendizaje."
           }
         }
       }
@@ -63068,13 +63068,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Die Sprache der Menüs und Fenster von EnviousWispr, nicht die Sprache, die du beim Diktieren sprichst. Sie gilt nach einem Neustart der App. „Systemstandard“ übernimmt die Sprache deines Macs."
+            "value" : "Legt die Sprache der Menüs und Fenster von EnviousWispr fest, nicht die Sprache, in der du diktierst. Die Änderung gilt nach einem Neustart der App. Mit „Systemstandard“ verwendet EnviousWispr die Systemsprache deines Macs."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La langue des menus et des fenêtres d’EnviousWispr, pas celle que vous parlez en dictant. Elle s’applique après le redémarrage de l’app. L’option Par défaut du système suit la langue de votre Mac."
+            "value" : "La langue des menus et des fenêtres d’EnviousWispr, pas celle dans laquelle vous dictez. Le changement s’applique au prochain lancement de l’app. Avec « Par défaut du système », EnviousWispr utilise la langue de votre Mac."
           }
         },
         "es" : {
@@ -74865,7 +74865,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dein Schlüssel ist gesichert. Aktualisiere, um die nutzbaren Modelle zu sehen."
+            "value" : "Dein Schlüssel ist gespeichert. Aktualisiere, um die Modelle zu sehen, die du nutzen kannst."
           }
         },
         "es" : {
@@ -74877,7 +74877,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Votre clé est enregistrée. Actualisez pour voir les modèles utilisables."
+            "value" : "Votre clé est enregistrée. Actualisez la liste pour voir les modèles que vous pouvez utiliser."
           }
         }
       }
@@ -96375,19 +96375,19 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ entsperren, korrigiert zu %2$@"
+            "value" : "„%1$@“ entsperren (Korrektur: „%2$@“)"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Débloquer %1$@, corrigé en %2$@"
+            "value" : "Débloquer « %1$@ » (correction : « %2$@ »)"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Desbloquear %1$@, corregido como %2$@"
+            "value" : "Desbloquear “%1$@” (corrección: “%2$@”)"
           }
         }
       }
@@ -96490,19 +96490,19 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Löscht alle Sperren und früheren Korrekturentscheidungen, auch außerhalb dieser Suche. Wörter in „Deine Wörter“ bleiben gespeichert."
+            "value" : "Löscht alle Sperren und früheren Korrekturentscheidungen, auch solche, die diese Suche nicht anzeigt. Wörter unter „Deine Wörter“ bleiben gespeichert."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Efface tous les blocages et les décisions de correction passées, même en dehors de cette recherche. Les mots de « Vos mots » restent enregistrés."
+            "value" : "Efface tous les blocages et toutes les décisions de correction passées, même ceux qui ne figurent pas dans les résultats de cette recherche. Les mots de « Vos mots » restent enregistrés."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Borra todos los bloqueos y las decisiones de corrección anteriores, incluso fuera de esta búsqueda. Las palabras de «Tus palabras» se conservan."
+            "value" : "Borra todos los bloqueos y todas las decisiones de corrección anteriores, aunque no aparezcan en los resultados de esta búsqueda. Las palabras de “Tus palabras” siguen guardadas."
           }
         }
       }
