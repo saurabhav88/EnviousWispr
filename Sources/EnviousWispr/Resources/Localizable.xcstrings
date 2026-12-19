@@ -2,6 +2,35 @@
   "sourceLanguage" : "en",
   "strings" : {
     "" : {},
+    "%@ selected · %@ hidden by the search or filters" : {
+      "comment" : "Your Words, Mass edit: the first %@ is how many words are ticked, the second how many of them the search or filters are hiding. Written so no word changes with the numbers.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ selected · %2$@ hidden by the search or filters"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ ausgewählt · %2$@ durch Suche oder Filter ausgeblendet"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Palabras seleccionadas: %1$@ · Palabras ocultas por la búsqueda o los filtros: %2$@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mots sélectionnés : %1$@ · Mots masqués par la recherche ou les filtres : %2$@"
+          }
+        }
+      }
+    },
     "A ready microphone starts your next recording instantly." : {
       "comment" : "Microphone settings: the benefit, shown under the Microphone readiness row.",
       "localizations" : {
@@ -205,6 +234,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Stockage audio"
+          }
+        }
+      }
+    },
+    "Back to the list" : {
+      "comment" : "Your Words, Mass edit: button that leaves the ticked-words view and returns to the search and filters.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zurück zur Liste"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Volver a la lista"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Revenir à la liste"
           }
         }
       }
@@ -961,6 +1013,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mostrar “Transcripción más rápida”"
+          }
+        }
+      }
+    },
+    "Show selected" : {
+      "comment" : "Your Words, Mass edit: button that lists the ticked words, including those the search or filters hide.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auswahl anzeigen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar selección"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afficher la sélection"
           }
         }
       }
@@ -18025,29 +18100,6 @@
         }
       }
     },
-    "Clear" : {
-      "comment" : "AI Polish: button that deletes the saved API key.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Löschen"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Effacer"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Borrar"
-          }
-        }
-      }
-    },
     "Clear filters" : {
       "comment" : "History: button on a list whose filters find nothing; clears the filters.",
       "localizations" : {
@@ -22997,6 +23049,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "El dictado se pausa durante el proceso. No podrás grabar con el atajo hasta que termine la transcripción, en menos de un minuto."
+          }
+        }
+      }
+    },
+    "Dictation polish, Transcribe a File polish and meeting summaries will stop using %@ until you save a key again." : {
+      "comment" : "AI Polish: body of the confirmation for deleting a saved API key. The placeholder is the provider's name. Lists the features that use that provider's key.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Nachbearbeitung von Diktaten und von Transkripten aus „Datei transkribieren“ sowie Meeting-Zusammenfassungen verwenden %@ erst wieder, wenn du erneut einen Schlüssel speicherst."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La retouche des dictées, la retouche dans « Transcrire un fichier » et les résumés de réunion n’utiliseront plus %@ tant que vous n’aurez pas enregistré de nouveau une clé."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El pulido de dictados, el pulido en “Transcribir un archivo” y los resúmenes de reuniones dejarán de usar %@ hasta que vuelvas a guardar una clave."
           }
         }
       }
@@ -51901,6 +51976,52 @@
         }
       }
     },
+    "Remove key" : {
+      "comment" : "AI Polish: the destructive button in the confirmation that deletes the saved API key.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schlüssel entfernen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprimer la clé"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quitar clave"
+          }
+        }
+      }
+    },
+    "Remove key…" : {
+      "comment" : "AI Polish: button that opens the confirmation for removing the saved API key. The ellipsis means a question follows.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schlüssel entfernen…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprimer la clé…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quitar clave…"
+          }
+        }
+      }
+    },
     "Remove leftover files" : {
       "comment" : "Speech engine settings, engine card: a removal stopped part-way and left model files on this Mac; this deletes them.",
       "localizations" : {
@@ -51988,6 +52109,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Eliminar las etiquetas de participantes"
+          }
+        }
+      }
+    },
+    "Remove the saved %@ key?" : {
+      "comment" : "AI Polish: title of the confirmation for deleting a saved API key. The placeholder is the provider's name, such as OpenAI.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gespeicherten Schlüssel für %@ entfernen?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprimer la clé enregistrée pour %@ ?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Quitar la clave guardada de %@?"
           }
         }
       }
@@ -56849,6 +56993,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Connecté en tant que %@"
+          }
+        }
+      }
+    },
+    "Signing in with ChatGPT is separate and stays." : {
+      "comment" : "AI Polish, OpenAI: added to the remove-key confirmation. The ChatGPT sign-in is not affected by removing the API key.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Anmeldung mit ChatGPT ist davon getrennt und bleibt bestehen."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La connexion avec ChatGPT est distincte et reste active."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El inicio de sesión con ChatGPT es independiente y se mantiene."
           }
         }
       }
@@ -99174,6 +99341,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Votre nom"
+          }
+        }
+      }
+    },
+    "Showing only the selected words. Search and filters are paused." : {
+      "comment" : "Your Words, Mass edit: line shown while the list is limited to the ticked words; the search box and filters have no effect until the user goes back.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Es werden nur die ausgewählten Wörter angezeigt. Suche und Filter sind pausiert."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se muestran solo las palabras seleccionadas. La búsqueda y los filtros están en pausa."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seuls les mots sélectionnés sont affichés. La recherche et les filtres sont en pause."
           }
         }
       }

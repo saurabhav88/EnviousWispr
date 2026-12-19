@@ -14,7 +14,7 @@ The interface ships in English, German, Spanish and French. The other 28 languag
 
 333 nodes, 305 searchable, 9760 vocabulary blocks.
 
-Fingerprints: mapSHA256 `77bfc325d2ba03f59b1c2b4a87641008e763dec17e06462681c149b60093f1ab`, vocabularyCanonicalization `length-prefixed-v1`, vocabularySHA256 `2e9e7047f895d702021e13d2b65185cfa40852d3e59d80ef9b5608c36b7696ff`
+Fingerprints: mapSHA256 `4c50eca12f4d1ee77656ef4e85927e0dc9f2b14665a0d46a6173716d6b8095da`, vocabularyCanonicalization `length-prefixed-v1`, vocabularySHA256 `25eb0f71380622b5d53f0720f993f3c40bf2c952c0a46ace45af598b1da5998a`
 
 ## Structure
 
@@ -55,7 +55,7 @@ Fingerprints: mapSHA256 `77bfc325d2ba03f59b1c2b4a87641008e763dec17e06462681c149b
           - [Google Gemini API Key / Google Gemini-API-Schlüssel / Clave de API de Google Gemini / Clé API Google Gemini](#node-apiKey-gemini) `apiKey.gemini` (setting)
           - [Claude API Key / Claude-API-Schlüssel / Clave de API de Claude / Clé API Claude](#node-apiKey-claude) `apiKey.claude` (setting)
           - [Save / Sichern / Guardar / Enregistrer](#node-apiKey-save) `apiKey.save` (action)
-          - [Clear / Löschen / Borrar / Effacer](#node-apiKey-clear) `apiKey.clear` (action)
+          - [Remove key… / Schlüssel entfernen… / Quitar clave… / Supprimer la clé…](#node-apiKey-clear) `apiKey.clear` (action)
           - [(named at runtime by `apiKeyReveal`)](#node-apiKey-reveal) `apiKey.reveal` (action)
           - [(named at runtime by `apiKeyLink`)](#node-apiKey-getKeyLink) `apiKey.getKeyLink` (action)
           - [Model / Modell / Modelo / Modèle](#node-polishModel) `polishModel` (setting)
@@ -3979,14 +3979,14 @@ Fingerprints: mapSHA256 `77bfc325d2ba03f59b1c2b4a87641008e763dec17e06462681c149b
 
 <a id="node-apiKey-clear"></a>
 
-### Clear / Löschen / Borrar / Effacer (`apiKey.clear`)
+### Remove key… / Schlüssel entfernen… / Quitar clave… / Supprimer la clé… (`apiKey.clear`)
 
 | Field | Value |
 |---|---|
 | Structure | item |
 | Kind | action |
 | Parent | [`aiPolish.providerSection`](#node-aiPolish-providerSection) |
-| Title source | catalog key `Clear` |
+| Title source | catalog key `Remove key…` |
 | Description | none |
 | Destination | `aiPolish` |
 | Dictionary tab | none |
@@ -3994,8 +3994,8 @@ Fingerprints: mapSHA256 `77bfc325d2ba03f59b1c2b4a87641008e763dec17e06462681c149b
 | Arrival target | [`apiKey.clear`](#node-apiKey-clear) |
 | Fallbacks, in order | [`aiPolishProvider`](#node-aiPolishProvider), [`enableAIPolish`](#node-enableAIPolish) |
 | Declared in | [Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift](../Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift) |
-| Search (en) | phrases: remove my saved API key |
-| Search (de) | phrases: meinen gespeicherten API-Schlüssel entfernen |
+| Search (en) | words: clear key<br>phrases: remove my saved API key |
+| Search (de) | words: Schlüssel löschen<br>phrases: meinen gespeicherten API-Schlüssel entfernen |
 | Search (es) | words: borrar clave API, eliminar clave guardada<br>phrases: quitar mi clave de API guardada |
 | Search (fr) | words: supprimer la clé<br>phrases: effacer ma clé API enregistrée |
 | Search (other 28 languages) | titles, words and phrases in [settings-map.json](settings-map.json) under this id |

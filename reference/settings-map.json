@@ -5,9 +5,9 @@
     "vocabularyBlocks" : 9760
   },
   "fingerprints" : {
-    "mapSHA256" : "77bfc325d2ba03f59b1c2b4a87641008e763dec17e06462681c149b60093f1ab",
+    "mapSHA256" : "4c50eca12f4d1ee77656ef4e85927e0dc9f2b14665a0d46a6173716d6b8095da",
     "vocabularyCanonicalization" : "length-prefixed-v1",
-    "vocabularySHA256" : "2e9e7047f895d702021e13d2b65185cfa40852d3e59d80ef9b5608c36b7696ff"
+    "vocabularySHA256" : "25eb0f71380622b5d53f0720f993f3c40bf2c952c0a46ace45af598b1da5998a"
   },
   "interfaceLanguages" : [
     "en",
@@ -57250,11 +57250,11 @@
       "target" : "apiKey.clear",
       "title" : {
         "catalog" : "Sources/EnviousWispr/Resources/Localizable.xcstrings",
-        "de" : "Löschen",
-        "en" : "Clear",
-        "es" : "Borrar",
-        "fr" : "Effacer",
-        "key" : "Clear",
+        "de" : "Schlüssel entfernen…",
+        "en" : "Remove key…",
+        "es" : "Quitar clave…",
+        "fr" : "Supprimer la clé…",
+        "key" : "Remove key…",
         "source" : "resource",
         "table" : "Localizable"
       },
@@ -57301,7 +57301,7 @@
             "meinen gespeicherten API-Schlüssel entfernen"
           ],
           "words" : [
-
+            "Schlüssel löschen"
           ]
         },
         "el" : {
@@ -57318,7 +57318,7 @@
             "remove my saved API key"
           ],
           "words" : [
-
+            "clear key"
           ]
         },
         "es" : {

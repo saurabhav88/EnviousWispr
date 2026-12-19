@@ -220,16 +220,21 @@ struct EnviousButtonFace: ViewModifier {
     RoundedRectangle(cornerRadius: 9, style: .continuous)
   }
 
-  /// How big. `regular` is every pre-#2772 call site, byte for byte. The other two are the
-  /// prototype's `.btn` (14px, 8x14) and `.btn.big` (15px, 10x22), which the founder called
-  /// "visibly larger than shipped".
+  /// How big. The label is never under the 14 pt Settings text floor (DESIGN.md Typography): the
+  /// sizes differ by height and padding, not by smaller type.
+  ///
+  /// `regular` is every row, sheet and dense-list action: the COMPACT height. Its label moved
+  /// from 12 pt to 14 pt (Controls review item 03, founder 2026-12-19) and its vertical padding
+  /// from 6 to 5, so a row keeps about the height it had (16.7 + 10 against 14.3 + 12) while the
+  /// words match the 14 pt row text beside them. `medium` and `large` are the prototype's `.btn`
+  /// (14px, 8x14) and `.btn.big` (15px, 10x22), which the founder called "visibly larger than
+  /// shipped"; the library toolbar is `medium` and stays as it was.
   enum Size {
     case regular, medium, large
 
     var fontSize: CGFloat {
       switch self {
-      case .regular: return 12
-      case .medium: return 14
+      case .regular, .medium: return 14
       case .large: return 15
       }
     }
@@ -243,7 +248,7 @@ struct EnviousButtonFace: ViewModifier {
 
     var verticalPadding: CGFloat {
       switch self {
-      case .regular: return 6
+      case .regular: return 5
       case .medium: return 8
       case .large: return 10
       }
@@ -258,6 +263,7 @@ struct EnviousButtonFace: ViewModifier {
   var paintsEnabled = true
 
   @Environment(\.enviousButtonShape) private var screenShape
+  @Environment(\.colorScheme) private var colorScheme
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   /// A PARENT can disable this control without touching `isEnabled`, and then
   /// the two disagree. See `SettingsHover.respondsToPointer`.
@@ -291,50 +297,81 @@ struct EnviousButtonFace: ViewModifier {
   /// edge instead of inside it, which is a 1pt size difference between the two shapes for no
   /// reason a reader could see.
   private func painted(_ content: Content, in outline: some InsettableShape) -> some View {
-    content
+    let paint = Self.paint(emphasis, hovering: hovering, paintsEnabled: paintsEnabled, colorScheme)
+    return
+      content
       .padding(.horizontal, size.horizontalPadding)
       .padding(.vertical, size.verticalPadding)
-      .foregroundStyle(foreground)
-      .background(fill, in: outline)
-      .overlay(outline.strokeBorder(border, lineWidth: 1).allowsHitTesting(false))
+      .foregroundStyle(paint.foreground)
+      .background(paint.fill, in: outline)
+      // A second layer of the same wash, under the first: the outlined hover's deeper tint.
+      .background(paint.underlay, in: outline)
+      .overlay(outline.strokeBorder(paint.border, lineWidth: 1).allowsHitTesting(false))
       .contentShape(outline)
       .onHover { pointerInside = $0 }
       .animation(reduceMotion ? nil : SettingsHover.animation, value: hovering)
   }
 
-  /// The one place emphasis becomes a colour. `destructive` is the only
-  /// emphasis that leaves the brand accent, so the three rules below read the
-  /// tone from here instead of each testing the emphasis themselves.
-  private var tone: Color { emphasis == .destructive ? Color.stError : Color.stAccent }
-
-  private var foreground: Color {
-    guard paintsEnabled else { return Color.stTextTertiary }
-    if emphasis == .filled { return Color.white }
-    // The prototype's `.btn.sec`: body colour at rest, accent on hover. It never fills, so
-    // white-on-hover would be white on the page background.
-    if emphasis == .quiet { return hovering ? Color.stAccent : Color.stTextPrimary }
-    return hovering ? Color.white : tone
+  /// The colours of one face state. `underlay` is drawn under `fill`; it is clear except on the
+  /// outlined hover.
+  struct Paint {
+    let foreground: Color
+    let fill: Color
+    let underlay: Color
+    let border: Color
   }
 
-  private var fill: Color {
-    guard paintsEnabled else { return Color.clear }
+  /// The one place emphasis and state become colours. Static and pure so the mapping is pinned by
+  /// `EnviousButtonPaintTests` without rendering.
+  ///
+  /// - Filled: white on `stAccentSolid`, darker `stAccentSolidHover` under the pointer (#4906).
+  /// - Outlined: `stAccent` label and border on the `stAccentLight` wash. Under the pointer it
+  ///   keeps the border and lays the same wash twice, a deeper tint of the same style, instead of
+  ///   turning solid purple, which read as a second primary beside the filled one (Controls review
+  ///   item 03). The label turns `stTextPrimary` there: lavender `stAccent` on the doubled wash
+  ///   is 3.6:1 on a dark card, under the 4.5:1 target (DESIGN.md Colors); `stTextPrimary` is
+  ///   8.3:1 (dark card) and at least 11:1 on the light grounds.
+  /// - Destructive: `stError` label and border on a 12% `stError` wash; solid `stError` under the
+  ///   pointer. The label on that solid coral is white in light (6.9:1) and the dark page colour
+  ///   `stPageBg` in dark (7.1:1): white on the dark coral is 2.7:1 (Controls review item 03).
+  /// - Quiet: body colour and divider hairline at rest, accent label and border on hover.
+  nonisolated static func paint(
+    _ emphasis: Emphasis, hovering: Bool, paintsEnabled: Bool, _ colorScheme: ColorScheme
+  ) -> Paint {
+    guard paintsEnabled else {
+      return Paint(
+        foreground: Color.stTextTertiary, fill: Color.clear, underlay: Color.clear,
+        border: Color.stDivider)
+    }
     switch emphasis {
     case .filled:
-      return hovering ? Color.stAccentSolidHover : Color.stAccentSolid
-    case .destructive:
-      return hovering ? Color.stError : Color.stError.opacity(0.12)
+      return Paint(
+        foreground: Color.white,
+        fill: hovering ? Color.stAccentSolidHover : Color.stAccentSolid,
+        underlay: Color.clear, border: Color.clear)
     case .outlined:
-      return hovering ? Color.stAccentSolid : Color.stAccentLight
+      return Paint(
+        foreground: hovering ? Color.stTextPrimary : Color.stAccent,
+        fill: Color.stAccentLight,
+        underlay: hovering ? Color.stAccentLight : Color.clear,
+        border: Color.stAccent)
+    case .destructive:
+      return Paint(
+        foreground: hovering ? destructiveHoverInk(colorScheme) : Color.stError,
+        fill: hovering ? Color.stError : Color.stError.opacity(0.12),
+        underlay: Color.clear,
+        border: hovering ? Color.clear : Color.stError)
     case .quiet:
-      return Color.clear
+      return Paint(
+        foreground: hovering ? Color.stAccent : Color.stTextPrimary,
+        fill: Color.clear, underlay: Color.clear,
+        border: hovering ? Color.stAccent : Color.stDivider)
     }
   }
 
-  private var border: Color {
-    guard paintsEnabled else { return Color.stDivider }
-    if emphasis == .filled { return Color.clear }
-    if emphasis == .quiet { return hovering ? Color.stAccent : Color.stDivider }
-    return hovering ? Color.clear : tone
+  /// The label colour on a solid `stError` fill: white in light, the dark page colour in dark.
+  nonisolated static func destructiveHoverInk(_ colorScheme: ColorScheme) -> Color {
+    colorScheme == .dark ? Color.stPageBg : Color.white
   }
 }
 

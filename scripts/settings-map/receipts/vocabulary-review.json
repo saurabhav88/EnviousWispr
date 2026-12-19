@@ -451,8 +451,8 @@
     }
   ],
   "resource": {
-    "sha256": "2e9e7047f895d702021e13d2b65185cfa40852d3e59d80ef9b5608c36b7696ff",
-    "bytes": 1998490
+    "sha256": "25eb0f71380622b5d53f0720f993f3c40bf2c952c0a46ace45af598b1da5998a",
+    "bytes": 1998522
   },
   "sources": [
     {
@@ -471,7 +471,7 @@
     {
       "name": "reviewed-edits.json",
       "path": "scripts/settings-map/receipts/reviewed-edits.json",
-      "sha256": "467a616bfb188f1ac6ea9ef1f6e06239c215b64f5fe5d7f5da5b0781cef76eba"
+      "sha256": "0519b5d978541a602a8f671eeeb7710f126670839cbac0fd199cd5df8958e5d5"
     }
   ],
   "excludedIDs": [
@@ -7997,7 +7997,7 @@
     },
     {
       "language": "de",
-      "contentSHA256": "bbc1454ad7fb96932bf7b4cf57b99513a8b0e690753b40097a8acbf4af6903df",
+      "contentSHA256": "0a092927e68e1476d2622a5a8ddb25758aca1d3bb159f5e7f687458ac7ff3f82",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -10341,6 +10341,22 @@
             "sha256": "7c28553a7231cadeb544f3d531a2ad23174656ee3fdd9d697d7140200797d9e2"
           },
           "disposition": "See edits/5485-chimes-recordings/disposition.md."
+        },
+        {
+          "kind": "redescribe-content",
+          "id": "apiKey.clear",
+          "issue": 5488,
+          "date": "2026-12-19",
+          "method": "One isolated Codex session reviewed apiKey.clear (renamed Clear to Remove key…) in all 32 languages; the old English and German titles stay findable as words.",
+          "prompt": {
+            "path": "edits/5488-controls-a/review-prompt.txt",
+            "sha256": "c617e330e3a1780d950616befc3792c5f0c06e46e7d26dcd0627c35ed79fbcc1"
+          },
+          "output": {
+            "path": "edits/5488-controls-a/review-answer.txt",
+            "sha256": "5e9c709a2bba672d07ed45a1fd2d4b57e2051261c4fbfa5aac01101205f7dccf"
+          },
+          "disposition": "See edits/5488-controls-a/disposition.md."
         }
       ],
       "phraseExemptions": []
@@ -12169,7 +12185,7 @@
     },
     {
       "language": "en",
-      "contentSHA256": "ed0e24bfc8abf8b601167bbf673734ea8a947546d7446ecc8e1eb813a452eb45",
+      "contentSHA256": "59cb62126e2643053514ecfabfec9392a16c14309a9c22509cdad16b62f45e74",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -14010,6 +14026,22 @@
             "sha256": "5cf949e1973258a83e0b4fea24eff62a2ee8f0f04750cf1adae93cf9369caae1"
           },
           "disposition": "Adopted additions/installUpdatesAutomatically/review-en.txt with \"I'm\" capitalization normalized in additions/installUpdatesAutomatically.json."
+        },
+        {
+          "kind": "redescribe-content",
+          "id": "apiKey.clear",
+          "issue": 5488,
+          "date": "2026-12-19",
+          "method": "One isolated Codex session reviewed apiKey.clear (renamed Clear to Remove key…) in all 32 languages; the old English and German titles stay findable as words.",
+          "prompt": {
+            "path": "edits/5488-controls-a/review-prompt.txt",
+            "sha256": "c617e330e3a1780d950616befc3792c5f0c06e46e7d26dcd0627c35ed79fbcc1"
+          },
+          "output": {
+            "path": "edits/5488-controls-a/review-answer.txt",
+            "sha256": "5e9c709a2bba672d07ed45a1fd2d4b57e2051261c4fbfa5aac01101205f7dccf"
+          },
+          "disposition": "See edits/5488-controls-a/disposition.md."
         }
       ],
       "phraseExemptions": []
@@ -59499,7 +59531,7 @@
     "aiPolishProvider.openAI": "ee4aa6effc19ce1f503e9514b211e8d81ee2113d072b1d601115643435a24c4c",
     "aiPolishProvider.s1Mini": "9c34e2ff2b0b441c737176eeff07f875f200267dd923138d1834e8a80fd31ac0",
     "apiKey.claude": "c26e3cbf7f1017fe971520156d0ec3b5611cd6f94509dd7a70bade69bc012d7b",
-    "apiKey.clear": "cf7cab63c6d890a12fd0693fe4bc8ddb54dc40dd8369548e27c95b374a2b7980",
+    "apiKey.clear": "cd35f3a862b1961cb7d3b5334cdf5604954ef414ac9592f9c7235e18da2cfcba",
     "apiKey.gemini": "4f362b22b4daf878ec221e7bf5b1d1b98111ade80943064145df9e94edd307f7",
     "apiKey.getKeyLink": "cf1e8c47ae407d852bbd8e1791a7e7757fb8b55a62f041d9ace2af63ae857bfa",
     "apiKey.openAI": "3853cdaa8799361123617b59d286261e4cbf15001027a30c2750111b176f8d83",
@@ -59554,6 +59586,7 @@
     "inputDevice.device": "d20e838b00653dfa7a7cb319b55a27dcfca81ca8715148ea19d9bcba856c489f",
     "inputSocket": "cda24a6f89cc814e3bb1bca9cd81b09c4b5cb58292a9804225d4d4a621ca4d60",
     "inputSocket.input": "d0dc92af4c11b261bb8523ee339d31ed5bd602f6388f49037ceb6b3157c23258",
+    "installUpdatesAutomatically": "315022f0c921b24903dd8a03ae4e1d54378d9bba1b995adb917f81d96b91b6c4",
     "keepOutOfClipboardHistory": "ede29bca55183392f14b9986e3c6e481d2ca1d2fe2873db79a4d8aaea71e3703",
     "keybind.resetToDefault": "765eac97bf622e1ddb30d0dace76ef3b942c0e0f72be5b6a7b56ca42ae14405e",
     "license.gpl": "0b55c18a302405e180a46395765c7a2c5f6e5b6bb9d8e69a8e21530109fdbf77",
@@ -59780,8 +59813,7 @@
     "yourWords.export": "d28e07ce3afffe4cb87d63ae1280d03854e7c90d3da8c047b593b356f77121ef",
     "yourWords.import": "9d9c4a63e66f3bb7799bdd48927c19066f99dab2b41c973d15eebcf19ec1b136",
     "yourWords.massEdit": "a3f4fe070d5e6fc8cf78e3122bc299db26a3c139c8b7b0ad6aff1bbae9d5ce03",
-    "yourWords.search": "e2edb884f10d397e3e04823d498a44c3c820f9115d7192febdf86633014248e0",
-    "installUpdatesAutomatically": "315022f0c921b24903dd8a03ae4e1d54378d9bba1b995adb917f81d96b91b6c4"
+    "yourWords.search": "e2edb884f10d397e3e04823d498a44c3c820f9115d7192febdf86633014248e0"
   },
   "reviewedSourceNote": "Per searchable id, the SHA-256 of the English title and description its translations were reviewed against (reference/settings-map.json; SettingsSearchVocabularyTests.sourceFingerprint). First recorded 2026-10-07 at be0086b6 from the export the Phase 0 and council reviews covered. When a test names an id here, re-review that id's translated blocks, then record the hash the test prints. Limit: dynamic titles are bound by resolver name, not template wording."
 }

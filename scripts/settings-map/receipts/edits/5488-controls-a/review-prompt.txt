@@ -1,0 +1,320 @@
+You review Settings search vocabulary for one searchable place in the EnviousWispr Mac app. Answer only from this text.
+
+Place id: apiKey.clear (AI Polish > provider card > the button next to a saved cloud API key).
+Old English title: "Clear". New English title: "Remove key…" (German "Schlüssel entfernen…", Spanish "Quitar clave…", French "Supprimer la clé…"; old interface titles were Löschen / Borrar / Effacer).
+What it does now: opens a confirmation, "Remove the saved <Provider> key?"; confirming deletes the saved OpenAI, Gemini or Claude API key from this Mac. Behaviour is unchanged; only the button name changed.
+
+Proposed additions so people who still search the old name find it:
+- en words: ["clear API key"]
+- de words: ["API-Schlüssel löschen"]
+
+Current blocks in all 32 languages (title is a translated title for non-interface languages; en/de/fr/es take their title from the interface):
+
+[
+ {
+  "language": "ar",
+  "title": "حذف مفتاح API المحفوظ",
+  "words": [
+   "حذف المفتاح"
+  ],
+  "phrases": [
+   "احذف مفتاح API المحفوظ عندي"
+  ]
+ },
+ {
+  "language": "bg",
+  "title": "Изтриване на API ключа",
+  "words": [
+   "изтрий API ключа"
+  ],
+  "phrases": [
+   "премахни запазения ми API ключ"
+  ]
+ },
+ {
+  "language": "cs",
+  "title": "Smazat API klíč",
+  "words": [],
+  "phrases": [
+   "odstranit uložený API klíč"
+  ]
+ },
+ {
+  "language": "da",
+  "title": "Fjern API-nøgle",
+  "words": [
+   "slet API-nøgle"
+  ],
+  "phrases": [
+   "fjern min gemte API-nøgle"
+  ]
+ },
+ {
+  "language": "de",
+  "words": [],
+  "phrases": [
+   "meinen gespeicherten API-Schlüssel entfernen"
+  ]
+ },
+ {
+  "language": "el",
+  "title": "Διαγραφή κλειδιού API",
+  "words": [
+   "διαγραφή κλειδιού"
+  ],
+  "phrases": [
+   "σβήσε το αποθηκευμένο κλειδί API"
+  ]
+ },
+ {
+  "language": "en",
+  "words": [],
+  "phrases": [
+   "remove my saved API key"
+  ]
+ },
+ {
+  "language": "es",
+  "words": [
+   "borrar clave API",
+   "eliminar clave guardada"
+  ],
+  "phrases": [
+   "quitar mi clave de API guardada"
+  ]
+ },
+ {
+  "language": "et",
+  "title": "Eemalda API-võti",
+  "words": [
+   "kustuta API-võti"
+  ],
+  "phrases": [
+   "eemalda salvestatud API-võti"
+  ]
+ },
+ {
+  "language": "fi",
+  "title": "Poista API-avain",
+  "words": [],
+  "phrases": [
+   "poista tallennettu API-avain"
+  ]
+ },
+ {
+  "language": "fr",
+  "words": [
+   "supprimer la clé"
+  ],
+  "phrases": [
+   "effacer ma clé API enregistrée"
+  ]
+ },
+ {
+  "language": "hi",
+  "title": "सेव की हुई API key हटाएँ",
+  "words": [
+   "एपीआई की हटाएँ"
+  ],
+  "phrases": [
+   "मेरी सेव की हुई API key हटा दो"
+  ]
+ },
+ {
+  "language": "hr",
+  "title": "Obriši API ključ",
+  "words": [],
+  "phrases": [
+   "ukloni moj spremljeni API ključ"
+  ]
+ },
+ {
+  "language": "hu",
+  "title": "API-kulcs törlése",
+  "words": [],
+  "phrases": [
+   "töröld az elmentett API-kulcsomat"
+  ]
+ },
+ {
+  "language": "it",
+  "title": "Rimuovi la chiave API",
+  "words": [
+   "rimuovi chiave API"
+  ],
+  "phrases": [
+   "elimina la chiave API salvata"
+  ]
+ },
+ {
+  "language": "ja",
+  "title": "APIキーを削除",
+  "words": [
+   "APIキー削除"
+  ],
+  "phrases": [
+   "保存したAPIキーを削除する"
+  ]
+ },
+ {
+  "language": "ko",
+  "title": "API 키 지우기",
+  "words": [
+   "API 키 삭제"
+  ],
+  "phrases": [
+   "저장해 둔 API 키 지우기"
+  ]
+ },
+ {
+  "language": "lt",
+  "title": "Pašalinti API raktą",
+  "words": [],
+  "phrases": [
+   "ištrinti išsaugotą API raktą"
+  ]
+ },
+ {
+  "language": "lv",
+  "title": "Dzēst atslēgu",
+  "words": [
+   "dzēst API atslēgu"
+  ],
+  "phrases": [
+   "noņemt saglabāto API atslēgu"
+  ]
+ },
+ {
+  "language": "mt",
+  "title": "Neħħi ċ-ċavetta API",
+  "words": [
+   "ħassar API key"
+  ],
+  "phrases": [
+   "neħħi ċ-ċavetta API li ssejvjajt"
+  ]
+ },
+ {
+  "language": "nl",
+  "title": "API-sleutel wissen",
+  "words": [],
+  "phrases": [
+   "verwijder mijn opgeslagen API-sleutel"
+  ]
+ },
+ {
+  "language": "pl",
+  "title": "Usuń zapisany klucz API",
+  "words": [
+   "usuń klucz API"
+  ],
+  "phrases": [
+   "usuń zapisany klucz API"
+  ]
+ },
+ {
+  "language": "pt",
+  "title": "Apagar chave de API",
+  "words": [
+   "apagar chave",
+   "remover chave"
+  ],
+  "phrases": [
+   "apagar minha chave de API salva"
+  ]
+ },
+ {
+  "language": "ro",
+  "title": "Șterge cheia API",
+  "words": [],
+  "phrases": [
+   "elimină cheia API salvată"
+  ]
+ },
+ {
+  "language": "ru",
+  "title": "Удалить API-ключ",
+  "words": [
+   "удалить ключ",
+   "очистить ключ"
+  ],
+  "phrases": [
+   "удалить сохранённый API-ключ"
+  ]
+ },
+ {
+  "language": "sk",
+  "title": "Vymazať API kľúč",
+  "words": [],
+  "phrases": [
+   "odstráň môj uložený API kľúč"
+  ]
+ },
+ {
+  "language": "sl",
+  "title": "Odstrani ključ",
+  "words": [
+   "izbriši API ključ"
+  ],
+  "phrases": [
+   "odstrani moj shranjeni API ključ"
+  ]
+ },
+ {
+  "language": "sv",
+  "title": "Ta bort API-nyckel",
+  "words": [
+   "radera API-nyckel"
+  ],
+  "phrases": [
+   "ta bort min sparade API-nyckel"
+  ]
+ },
+ {
+  "language": "tr",
+  "title": "API Anahtarını Sil",
+  "words": [
+   "API anahtarı sil"
+  ],
+  "phrases": [
+   "kayıtlı API anahtarımı kaldır"
+  ]
+ },
+ {
+  "language": "uk",
+  "title": "Видалити ключ",
+  "words": [
+   "видалити API-ключ"
+  ],
+  "phrases": [
+   "прибрати збережений ключ API"
+  ]
+ },
+ {
+  "language": "vi",
+  "title": "Xóa khóa API",
+  "words": [
+   "xóa API key"
+  ],
+  "phrases": [
+   "xóa khóa API đã lưu của tôi"
+  ]
+ },
+ {
+  "language": "zh",
+  "title": "清除已保存的API密钥",
+  "words": [
+   "删除密钥",
+   "清除密钥"
+  ],
+  "phrases": [
+   "移除已经保存的API密钥"
+  ]
+ }
+]
+
+Questions:
+1. Did any existing word, phrase or title become untrue or misleading because of the rename? List language, entry and why; otherwise say none.
+2. Approve or reject each proposed addition, with a reason.
+3. Any language whose title now reads as a different action than "remove the saved key"? 
+Reply as a short list. End with one line: VERDICT: ADOPT-AS-PROPOSED or VERDICT: CHANGES (then list them).

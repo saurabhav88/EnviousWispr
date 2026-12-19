@@ -11171,6 +11171,24 @@
           "继续用现在的听写模型"
         ]
       }
+    },
+    "apiKey.clear": {
+      "de": {
+        "words": [
+          "Schlüssel löschen"
+        ],
+        "phrases": [
+          "meinen gespeicherten API-Schlüssel entfernen"
+        ]
+      },
+      "en": {
+        "words": [
+          "clear key"
+        ],
+        "phrases": [
+          "remove my saved API key"
+        ]
+      }
     }
   },
   "added": {

@@ -1,7 +1,10 @@
+import EnviousWisprCore
 import Foundation
 import SwiftParser
 import SwiftSyntax
 import Testing
+
+@testable import EnviousWisprAppKit
 
 /// #3385: each chime card holds two SIBLING Buttons, Preview and Select, never one inside the
 /// other, and the page wires them to different things: Select writes the setting, Preview plays
@@ -109,6 +112,56 @@ struct RecordingChimeWiringTests {
     #expect(shape.previewReferencesSelect)
     #expect(shape.gestures == ["onLongPressGesture", "onTapGesture"])
     #expect(shape.checkOpacity == "0")
+  }
+
+  /// Controls 13: the play/select instruction sits ABOVE the sounds, the check mark follows
+  /// only the saved choice (a preview never moves it), and the play target reacts to hover.
+  @Test("instruction precedes the sound list, the check follows the saved sound, play hovers")
+  func instructionPlacementAndHover() throws {
+    let source = try String(
+      contentsOf: RepoRoot.url.appending(path: Self.contentPath), encoding: .utf8)
+    let instruction = try #require(source.range(of: "Text(Copy.previewExplanation)"))
+    let list = try #require(source.range(of: "RecordingChimeGrid {"))
+    #expect(instruction.lowerBound < list.lowerBound, "instruction is below the list again")
+    let heading = try #require(source.range(of: "SettingsSectionHeading(map: .id(.sectionChimes))"))
+    let reason = try #require(source.range(of: "if isDictationActive {"))
+    #expect(
+      heading.lowerBound < instruction.lowerBound && instruction.lowerBound < reason.lowerBound,
+      "instruction is not directly under the Choose a sound heading")
+    #expect(!source.contains("} footer:"), "the instruction came back as a footer")
+    #expect(source.components(separatedBy: "Copy.previewExplanation").count - 1 == 1)
+    // The one map registration must wrap the instruction, not just the sound list.
+    let reg = try #require(source.range(of: ".settingsMapRegistration(.recordingChime)"))
+    #expect(
+      reg.lowerBound > list.upperBound,
+      "registration no longer follows the list it wraps")
+    let wrapper = try #require(
+      source.range(of: "VStack(alignment: .leading, spacing: DesignSpacing.md) {\n          //"))
+    #expect(
+      wrapper.lowerBound > heading.lowerBound && wrapper.lowerBound < instruction.lowerBound,
+      "instruction sits outside the registered block")
+    let card = try Self.parse(Self.contentPath)
+    let preview = try #require(
+      Self.structDecl("RecordingChimeCard", in: card).flatMap { Self.property("previewButton", of: $0) })
+    #expect(preview.description.contains("settingsHoverRow"), "play target has no hover")
+    #expect(
+      preview.description.contains("isEnabled: isPreviewEnabled"),
+      "hover must not advertise a disabled play target")
+  }
+
+  /// The check follows the saved sound only: a preview in flight, or chimes switched off, never
+  /// moves it. (Hover and layout widths are not covered here; they need the running app.)
+  @Test("the check mark follows the saved sound, never a preview")
+  func checkFollowsSavedSound() {
+    for saved in RecordingSoundPairing.allCases {
+      for previewing in [nil] + RecordingSoundPairing.allCases.map(Optional.some) {
+        for pairing in RecordingSoundPairing.allCases {
+          #expect(
+            RecordingChimesContent.cardIsSelected(pairing, saved: saved, previewing: previewing)
+              == (pairing == saved))
+        }
+      }
+    }
   }
 
   // MARK: - Page wiring

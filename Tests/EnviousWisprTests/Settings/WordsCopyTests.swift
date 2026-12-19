@@ -25,6 +25,30 @@ struct WordsCopyTests {
     }
   }
 
+  @Test("the selection line names selected first, hidden second, and shows only when it has something to say")
+  func selectionScopeLine() {
+    #expect(
+      CustomTermsSection<EmptyView>.hiddenSelectionLabel(selected: 5, hidden: 2)
+        == "5 selected \u{00B7} 2 hidden by the search or filters")
+    #expect(
+      CustomTermsSection<EmptyView>.hiddenSelectionLabel(selected: 2, hidden: 5)
+        == "2 selected \u{00B7} 5 hidden by the search or filters")
+    #expect(CustomTermsSection<EmptyView>.showSelectedLabel == "Show selected")
+    #expect(CustomTermsSection<EmptyView>.backToListLabel == "Back to the list")
+    #expect(
+      CustomTermsSection<EmptyView>.showingSelectedLabel
+        == "Showing only the selected words. Search and filters are paused.")
+    func shows(_ selecting: Bool, _ hidden: Int, _ only: Bool) -> Bool {
+      CustomTermsSection<EmptyView>.showsSelectionScopeLine(
+        isSelecting: selecting, hidden: hidden, showSelectedOnly: only)
+    }
+    #expect(shows(true, 0, false) == false)  // nothing hidden: no line
+    #expect(shows(true, 1, false))
+    #expect(shows(true, 0, true))  // inside Show selected the way back stays
+    #expect(shows(false, 3, false) == false)  // not selecting: never
+    #expect(shows(false, 0, true) == false)
+  }
+
   @Test("the Contacts message matches the old frame for every count pair")
   func contactsMessage() {
     // The sheet shows these only when there is a new name (`hasNewNames`); 0 still reads as before.
