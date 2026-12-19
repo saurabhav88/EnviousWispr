@@ -14,7 +14,7 @@ The interface ships in English, German, Spanish and French. The other 28 languag
 
 333 nodes, 305 searchable, 9760 vocabulary blocks.
 
-Fingerprints: mapSHA256 `ac0c97b8fd693cd4252c4a29d221615159042d276aa25deb72406e2d7c4bc566`, vocabularyCanonicalization `length-prefixed-v1`, vocabularySHA256 `44976ebee9b357fc4ffd44f7a5277456b4defe1ad4da2c9cce05fb8012319a95`
+Fingerprints: mapSHA256 `cbefd37ce30f759518f4a8ecbdb7f61719562088de86e9200f271640e85311a8`, vocabularyCanonicalization `length-prefixed-v1`, vocabularySHA256 `44976ebee9b357fc4ffd44f7a5277456b4defe1ad4da2c9cce05fb8012319a95`
 
 ## Structure
 
@@ -1238,7 +1238,7 @@ Fingerprints: mapSHA256 `ac0c97b8fd693cd4252c4a29d221615159042d276aa25deb72406e2
 | Kind | setting |
 | Parent | [`section.engineShared`](#node-section-engineShared) |
 | Title source | catalog key `Remove filler words` |
-| Description | Drops um, uh and hmm from your text. / Entfernt ähm, äh und hm aus deinem Text. / Quita um, uh y mmm de tu texto. / Retire euh, hum et hmm de votre texte. |
+| Description | Drops um, uh and hmm from your text. / Entfernt „um“, „uh“ und „hmm“ aus deinem Text. / Quita “um”, “uh” y “hmm” de tu texto. / Retire « um », « uh » et « hmm » de votre texte. |
 | Description source | catalog key `Drops um, uh and hmm from your text.` |
 | Destination | `dictation` › `engine` |
 | Dictionary tab | none |
