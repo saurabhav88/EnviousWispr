@@ -411,9 +411,7 @@ private struct KeybindSettingsRow: View {
         Text(Self.notActiveMessage(taker: taker, bindings: armedBindings))
           .font(.stRowHelper).foregroundStyle(.stAccent)
           .fixedSize(horizontal: false, vertical: true)
-      } else if KeybindRowAvailability.showsExternalConflict(
-        role: role, recordTranslatedEligible: dictationRuntime.recordTranslatedEligible,
-        isCurrentBindingConflicted: dictationRuntime.isCurrentBindingConflicted(role)),
+      } else if showsExternalConflict,
         case .keyboard(let code, let modifiers) = binding.wrappedValue
       {
         // Internal displacement cannot see Carbon's refusal of the saved chord.
@@ -428,6 +426,14 @@ private struct KeybindSettingsRow: View {
     }
   }
 
+  /// Another app refused this row's saved chord (Carbon), and the row is live enough to say so.
+  /// The one place the row asks the service.
+  private var showsExternalConflict: Bool {
+    KeybindRowAvailability.showsExternalConflict(
+      role: role, recordTranslatedEligible: dictationRuntime.recordTranslatedEligible,
+      isCurrentBindingConflicted: dictationRuntime.isCurrentBindingConflicted(role))
+  }
+
   /// The Start / stop recording row's one line: the ACTIVE mode and the real saved key, shown in
   /// place of the row's usual line. nil (the usual line) for other rows, a non-keyboard binding,
   /// or while a conflict message takes the status slot.
@@ -438,12 +444,7 @@ private struct KeybindSettingsRow: View {
     let armedBindings = settings.shortcutBindings.active(
       recordTranslatedEligible: dictationRuntime.recordTranslatedEligible)
     if ShortcutMatcher.displacingRole(of: role, in: armedBindings) != nil { return nil }
-    if KeybindRowAvailability.showsExternalConflict(
-      role: role, recordTranslatedEligible: dictationRuntime.recordTranslatedEligible,
-      isCurrentBindingConflicted: dictationRuntime.isCurrentBindingConflicted(role))
-    {
-      return nil
-    }
+    if showsExternalConflict { return nil }
     return RecordingGuideCopy.sentence(
       isPushToTalk: settings.isPushToTalk,
       keys: KeySymbols.format(keyCode: code, modifiers: modifiers))
