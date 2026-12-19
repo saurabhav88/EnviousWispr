@@ -46,6 +46,8 @@ struct PillSettingsCopyTests {
   }
 
   @Test("the blocker under the pictures names the real cause and offers a route only when one helps")
+  // The panel is a View: its static helpers belong to the main actor.
+  @MainActor
   func blockerNamesTheCause() {
     typealias Panel = RecordingPillAppearancePanel
     // Apple preview on an older Mac, Universal can stand in: macOS 26 named, route offered.
