@@ -1,6 +1,6 @@
 ---
 title: "EnviousMeet: Free, Private Meeting Notes With No Bot"
-description: "Record calls and in-person meetings on your Mac with no bot joining. Audio and transcription stay on your Mac, with optional local or cloud summaries."
+description: "Record calls and in-person meetings on your Mac with no bot joining. Audio stays on your Mac and transcripts are written locally; optional cloud summaries send meeting text and details to your chosen provider."
 topic: getting-started
 pubDate: 2026-12-19
 tags: ["enviousmeet", "meeting notes", "privacy", "macos", "open source"]
@@ -16,7 +16,7 @@ faqs:
   - question: "Does a meeting bot join my Zoom, Teams, or Google Meet call?"
     answer: "No. EnviousMeet captures your microphone and your Mac's call sound directly, so no notetaker bot ever joins your call or appears in the participant list."
   - question: "What do I need to run EG-M meeting summaries locally?"
-    answer: "EG-M runs on your Mac and requires 16 GB or more of memory. On Macs under 16 GB, you can use Apple Intelligence on macOS 26 or later, a downloaded Ollama model, or a cloud option like OpenAI, Gemini, Claude, or a hosted Ollama model, which sends your transcript, notes, and meeting details to that provider."
+    answer: "EG-M runs on your Mac and requires 16 GB or more of memory. On Macs under 16 GB, you can use Apple Intelligence on macOS 26 or later with Apple Intelligence turned on, a downloaded Ollama model, or a cloud option like OpenAI, Gemini, Claude, or a hosted Ollama model, which sends your transcript, notes, and meeting details to that provider. Even if Your name is blank, a cloud summary can include your name from the calendar invite or your macOS account."
   - question: "Does EnviousMeet follow my mute button and label speakers?"
     answer: "Yes, when EnviousMeet can confirm you are muted. With Accessibility permission on, it leaves your voice out while the Zoom app, Microsoft Teams app, or Google Meet in Chrome or Safari shows you muted; if it cannot read your mute button, it keeps recording your microphone. In live preview, call words appear under Speaker until assigned a numbered label or supported app name. In finished transcripts with call sound, your microphone is marked You and unassigned call voices fall back to Call."
   - question: "Do I need consent before recording a meeting?"
@@ -27,7 +27,7 @@ Waiting for a recording bot to sit in the meeting lobby gets old fast. Paying mo
 
 EnviousWispr is a free, open-source dictation app for Apple Silicon Macs, with a separate free Android app. Inside the Mac app, **EnviousMeet** (tagged **Beta** in the sidebar) builds private meeting notes straight into the tool you already use.
 
-No bot joins your call. Your audio stays on your Mac, and your transcript is written on your Mac. Summaries stay local too with EG-M, Apple Intelligence, or a downloaded Ollama model. If you choose a cloud summary engine, including a hosted Ollama model, your transcript, notes, and meeting or calendar details go straight to that provider under your account.
+No bot joins your call. Your audio stays on your Mac, and your transcript is written on your Mac. Summaries stay local too with EG-M, Apple Intelligence, or a downloaded Ollama model. If you choose a cloud summary engine, including a hosted Ollama model, your transcript, notes, and meeting or calendar details go straight to that provider under your account. Even if **Your name** is blank, a cloud summary can include your name from the calendar invite or your macOS account.
 
 | At a glance | Details |
 | --- | --- |
@@ -51,7 +51,7 @@ EnviousMeet keeps transcripts readable during the call and accurate once you han
 - **Follows your mute button:** **Leave my voice out when I'm muted** starts on under **General** with Accessibility permission. It supports the Zoom app, Microsoft Teams app, and Google Meet in Chrome or Safari. When EnviousMeet can confirm the supported app shows you muted, your mic stays out of the recording, live words, transcript, and summary while callers keep recording. If it cannot read your mute button, it keeps recording your mic so nothing is lost. It never mutes you in the call, though a few seconds around a toggle can carry over.
 - **Live words:** Under **EnviousMeet** > **Transcription**, choose **Apple** or **Universal** for **Live Preview**. Apple uses macOS 26+ on-Mac recognition with per-language downloads. Universal is one download for any supported Mac and listens for 99 languages, excluding Cantonese.
 - **Live vs. finished speaker labels:** Once live words, call sound, and the **Speaker labels** download are ready, your mic shows as **You**. Live call words appear under **Speaker** first, then move into numbered labels like **Speaker 1** or real names from supported apps when evidence is enough. Name support covers the Zoom app, Teams app, Google Meet, and Teams and Zoom on the web.
-- **Full local transcript:** When you stop, Parakeet or Whisper Large v3 Turbo writes the complete transcript on your Mac. Parakeet covers 25 European languages and Whisper covers 99+ languages. Your mic stays **You**, callers keep numbered labels or supported names, and **Call** is the finished-transcript fallback when call voices cannot be told apart.
+- **Full local transcript:** When you stop, Parakeet or Whisper Large v3 Turbo writes the complete transcript on your Mac. Parakeet covers 25 European languages and Whisper covers 99+ languages. When call sound contains speech, everything the microphone hears is labeled **You**. Call voices get numbered labels or supported names when they can be distinguished, and **Call** otherwise. When call sound contains no speech, separable voices get numbered labels.
 
 ## Notes, playback, and M4A export
 
@@ -66,7 +66,7 @@ Summary engines live under **EnviousMeet** > **Summaries**, separate from dictat
 | Summary engine | Where it runs | What to know |
 | --- | --- | --- |
 | **EG-M** | On your Mac | Built on Gemma 4 12B under Apache 2.0. Needs 16 GB+ memory and runs in a separate helper so dictation polish never pauses. |
-| **Apple Intelligence** | On your Mac | Free on macOS 26 or later. Long calls summarize in parts when needed. |
+| **Apple Intelligence** | On your Mac | Free on macOS 26 or later with Apple Intelligence turned on. Long calls summarize in parts when needed. |
 | **Ollama, downloaded** | On your Mac | Free and local with downloaded models. Needs Ollama 0.12.6 or later. |
 | **Ollama, hosted** | Ollama's servers | Sends summary details off your Mac under your Ollama account. |
 | **OpenAI, Gemini, or Claude** | Provider servers | Opt-in cloud summaries sent straight from your Mac under your API key. |

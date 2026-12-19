@@ -74,6 +74,6 @@ Four rules govern when subtitle export works:
 
 Transcription, speaker detection, timestamp alignment, and `.srt` or `.vtt` export run locally on your Mac with no per-minute fees and no upload limits.
 
-If you pick an on-device polisher, such as EG-1, Apple Intelligence on macOS 26+, S1-mini, or a downloaded Ollama model, both your file and transcript stay on your Mac. If you choose OpenAI, Gemini, Claude, or a hosted Ollama model, EnviousWispr sends the transcript text, cleanup instructions, and any applicable custom words straight to that provider under your account. Your audio or video file never leaves your Mac.
+If you pick an on-device polisher, such as EG-1, Apple Intelligence on macOS 26+ when turned on, S1-mini, or a downloaded Ollama model, both your file and transcript stay on your Mac. If you choose OpenAI, Gemini, Claude, or a hosted Ollama model, EnviousWispr sends the transcript text, cleanup instructions, and any applicable custom words straight to that provider under your account. Your audio or video file never leaves your Mac.
 
 Learn every option in [Transcribe a File](/help/transcribe-a-file/), manage multi-voice transcripts in [Speaker Labels in Transcribe a File](/help/transcribe-a-file-speaker-labels/), and see how saved items work in [History](/help/transcript-history/).
