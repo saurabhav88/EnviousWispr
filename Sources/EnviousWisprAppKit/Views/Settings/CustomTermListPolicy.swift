@@ -108,6 +108,30 @@ enum CustomTermListPolicy {
     Set(CustomWordsExportAction.exportableWords(from: words).map(\.id))
   }
 
+  /// The words a "Show selected" view lists: every library word whose id is in `ids`, sorted like
+  /// the normal list. Ignores search and the pills, because it exists to reveal exactly the
+  /// selected words those hide. It changes the view only, never the selection.
+  static func selectedOnly(_ all: [CustomWord], ids: Set<UUID>) -> [CustomWord] {
+    all.filter { ids.contains($0.id) }.sorted {
+      $0.canonical.localizedCaseInsensitiveCompare($1.canonical) == .orderedAscending
+    }
+  }
+
+  /// How many selected words the current view does not list (the search or a pill hides them). Counts the whole prepared list, not just the page on
+  /// screen: a word on another page is not hidden, only a word the filters exclude is.
+  static func hiddenSelectedCount(selected: Set<UUID>, visible: Set<UUID>) -> Int {
+    selected.subtracting(visible).count
+  }
+
+  /// True when any search, pill or Show selected view narrows the list. Select All then acts
+  /// on "matches", not on the whole library, and its label says so.
+  static func isNarrowed(
+    query: String, category: WordCategory?, autoLearnedOnly: Bool, showSelectedOnly: Bool
+  ) -> Bool {
+    showSelectedOnly || autoLearnedOnly || category != nil
+      || !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+  }
+
   /// Select-All/Deselect-All toggle over the CURRENT FILTERED target — not
   /// the whole library, and not just the current page. If `target` is
   /// already fully selected, deselect exactly it; otherwise union it in.

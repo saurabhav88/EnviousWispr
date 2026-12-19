@@ -222,4 +222,57 @@ struct CustomTermListProjectionTests {
     #expect(exported.contains(many[1].id))  // a Brand word, hidden by the pill
     #expect(!exported.contains(Self.shipped.id))  // built-in, never exported
   }
+
+  @Test("a selected word the search hides is counted as hidden and stays selected")
+  func hiddenSelectedSurvivesSearch() {
+    let (list, _) = loaded()
+    list.selectedIDs = [Self.zulu.id, Self.kubernetes.id]
+    #expect(list.hiddenSelectedCount == 0)
+    list.query = "zu"
+    #expect(list.prepared.words.map(\.canonical) == ["zulu"])
+    #expect(list.hiddenSelectedCount == 1)
+    #expect(list.selectedIDs == [Self.zulu.id, Self.kubernetes.id])
+    list.category = .person
+    #expect(list.hiddenSelectedCount == 2)
+    list.query = ""
+    list.category = nil
+    #expect(list.hiddenSelectedCount == 0)
+  }
+
+  @Test("selection by id survives paging and a page change does not count anything as hidden")
+  func selectionSurvivesPaging() {
+    let many = (0..<120).map { CustomWord(canonical: String(format: "w%03d", $0)) }
+    let (list, _) = loaded(many)
+    list.selectedIDs = [many[0].id, many[119].id]
+    list.currentPage = 2
+    #expect(list.selectedIDs.count == 2)
+    #expect(list.hiddenSelectedCount == 0)
+  }
+
+  @Test("Show selected lists only the selected words and leaves the selection alone")
+  func showSelectedRevealsHidden() {
+    let (list, _) = loaded()
+    list.selectedIDs = [Self.zulu.id, Self.kubernetes.id]
+    list.query = "alpha"
+    #expect(list.hiddenSelectedCount == 2)
+    list.showSelectedOnly = true
+    #expect(Set(list.prepared.words.map(\.id)) == [Self.zulu.id, Self.kubernetes.id])
+    #expect(list.hiddenSelectedCount == 0)
+    #expect(list.selectedIDs == [Self.zulu.id, Self.kubernetes.id])
+    #expect(list.query == "alpha")
+    list.showSelectedOnly = false
+    #expect(list.prepared.words.map(\.canonical) == ["alpha"])
+    #expect(list.hiddenSelectedCount == 2)
+  }
+
+  @Test("emptying the selection leaves the Show selected view")
+  func emptySelectionLeavesShowSelected() {
+    let (list, _) = loaded()
+    list.selectedIDs = [Self.zulu.id]
+    list.showSelectedOnly = true
+    #expect(list.prepared.words.count == 1)
+    list.selectedIDs = []
+    #expect(!list.showSelectedOnly)
+    #expect(list.prepared.words.count == Self.library.count)
+  }
 }

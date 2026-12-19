@@ -141,6 +141,11 @@ struct CustomTermsSection<Actions: View>: View {
       // above the words they name. #5472: this line also carries Mass edit and, while it
       // is on, the bulk actions, so it stays while selecting even when a search shows no
       // words: Cancel must stay reachable.
+      if list.hasLibrary, isSelecting, list.hiddenSelectedCount > 0 || list.showSelectedOnly {
+        BrandedRow(showDivider: true) {
+          selectionScopeLine
+        }
+      }
       if list.hasLibrary, !filteredWords.isEmpty || isSelecting {
         BrandedRow(showDivider: true) {
           columnHeader
@@ -195,6 +200,7 @@ struct CustomTermsSection<Actions: View>: View {
           // The delete can finish after this sheet closed and another opened (#4086): it
           // closes only its own sheet.
           guard pendingBulkDelete?.id == request.id else { return }
+          list.showSelectedOnly = false
           isSelecting = false
           pendingBulkDelete = nil
         },
@@ -480,19 +486,75 @@ struct CustomTermsSection<Actions: View>: View {
     }
   }
 
+  /// Says what the filter hides from the selection (only when something is hidden), with
+  /// Show selected to reveal it; inside Show selected, a way back to the list. Both only
+  /// change the view: the selection and Delete are untouched.
+  private var selectionScopeLine: some View {
+    HStack(alignment: .firstTextBaseline, spacing: 12) {
+      Text(
+        list.showSelectedOnly
+          ? Self.showingSelectedLabel
+          : Self.hiddenSelectionLabel(
+            selected: list.selectedIDs.count, hidden: list.hiddenSelectedCount)
+      )
+      .font(.stHelper)
+      .foregroundStyle(.stTextSecondary)
+      Spacer(minLength: 0)
+      Button {
+        list.showSelectedOnly.toggle()
+      } label: {
+        EnviousButtonLabel(
+          verbatim: list.showSelectedOnly ? Self.backToListLabel : Self.showSelectedLabel)
+      }
+      .settingsButton(.quiet, isEnabled: true)
+      .fixedSize()
+    }
+  }
+
+  static func hiddenSelectionLabel(selected: Int, hidden: Int) -> String {
+    String(
+      localized: "\(String(selected)) selected · \(String(hidden)) hidden by the search or filters",
+      comment:
+        "Your Words, Mass edit: the first %@ is how many words are ticked, the second how many of them the search or filters are hiding. Written so no word changes with the numbers.")
+  }
+
+  static var showSelectedLabel: String { String(
+    localized: "Show selected",
+    comment: "Your Words, Mass edit: button that lists the ticked words, including those the search or filters hide.") }
+  static var backToListLabel: String { String(
+    localized: "Back to the list",
+    comment: "Your Words, Mass edit: button that leaves the ticked-words view and returns to the search and filters.") }
+  static var showingSelectedLabel: String { String(
+    localized: "Showing only the selected words",
+    comment: "Your Words, Mass edit: line shown while the list is limited to the ticked words.") }
+  static var selectMatchesLabel: String { String(
+    localized: "Select matches",
+    comment: "Your Words, Mass edit: button that ticks every word the search or filters currently show.") }
+  static var deselectMatchesLabel: String { String(
+    localized: "Deselect matches",
+    comment: "Your Words, Mass edit: button that unticks every word the search or filters currently show.") }
+
   /// The trailing end of the column-name line (#5472): "Mass edit" when idle (only offered
   /// if there is anything selectable in the current filtered set), or Select All / Deselect
   /// All, Delete and Cancel while selecting. With nothing selectable, the Edit column's name.
   @ViewBuilder
   private var selectionControls: some View {
     if isSelecting {
+      let narrowed = CustomTermListPolicy.isNarrowed(
+        query: list.query, category: list.category, autoLearnedOnly: list.autoLearnedOnly,
+        showSelectedOnly: list.showSelectedOnly)
       let allSelected =
         !filteredSelectableIDs.isEmpty && filteredSelectableIDs.isSubset(of: list.selectedIDs)
       Button {
         list.selectedIDs = CustomTermListPolicy.toggledSelection(
           current: list.selectedIDs, target: filteredSelectableIDs)
       } label: {
-        EnviousButtonLabel(allSelected ? "Deselect All" : "Select All")
+        if narrowed {
+          EnviousButtonLabel(
+            verbatim: allSelected ? Self.deselectMatchesLabel : Self.selectMatchesLabel)
+        } else {
+          EnviousButtonLabel(allSelected ? "Deselect All" : "Select All")
+        }
       }
       .settingsButton(isEnabled: !filteredSelectableIDs.isEmpty)
       .fixedSize()
@@ -516,6 +578,7 @@ struct CustomTermsSection<Actions: View>: View {
 
       Button {
         list.selectedIDs = []
+        list.showSelectedOnly = false
         isSelecting = false
       } label: {
         EnviousButtonLabel("Cancel")

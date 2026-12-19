@@ -2,6 +2,35 @@
   "sourceLanguage" : "en",
   "strings" : {
     "" : {},
+    "%@ selected · %@ hidden by the search or filters" : {
+      "comment" : "Your Words, Mass edit: the first %@ is how many words are ticked, the second how many of them the search or filters are hiding. Written so no word changes with the numbers.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ selected · %2$@ hidden by the search or filters"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ ausgewählt · %2$@ durch Suche oder Filter ausgeblendet"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sélection : %1$@ · masqués par la recherche ou les filtres : %2$@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seleccionadas: %1$@ · ocultas por la búsqueda o los filtros: %2$@"
+          }
+        }
+      }
+    },
     "A ready microphone starts your next recording instantly." : {
       "comment" : "Microphone settings: the benefit, shown under the Microphone readiness row.",
       "localizations" : {
@@ -209,6 +238,29 @@
         }
       }
     },
+    "Back to the list" : {
+      "comment" : "Your Words, Mass edit: button that leaves the ticked-words view and returns to the search and filters.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zurück zur Liste"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retour à la liste"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Volver a la lista"
+          }
+        }
+      }
+    },
     "Best fit" : {
       "comment" : "AI Polish, Why use: bold lead-in of a paragraph.",
       "localizations" : {
@@ -343,6 +395,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No se pudo reemplazar el archivo existente. Tu archivo original se conservó en %@."
+          }
+        }
+      }
+    },
+    "Deselect matches" : {
+      "comment" : "Your Words, Mass edit: button that unticks every word the search or filters currently show.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Treffer abwählen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Désélectionner les résultats"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anular coincidencias"
           }
         }
       }
@@ -942,6 +1017,29 @@
         }
       }
     },
+    "Select matches" : {
+      "comment" : "Your Words, Mass edit: button that ticks every word the search or filters currently show.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Treffer auswählen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sélectionner les résultats"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seleccionar coincidencias"
+          }
+        }
+      }
+    },
     "Show Faster Transcription" : {
       "comment" : "Live Preview settings: button beside the Paused status that opens the Engine tab, where the Faster Transcription switch is. Faster Transcription is a setting name.",
       "localizations" : {
@@ -961,6 +1059,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mostrar “Transcripción más rápida”"
+          }
+        }
+      }
+    },
+    "Show selected" : {
+      "comment" : "Your Words, Mass edit: button that lists the ticked words, including those the search or filters hide.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auswahl anzeigen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afficher la sélection"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar selección"
+          }
+        }
+      }
+    },
+    "Showing only the selected words" : {
+      "comment" : "Your Words, Mass edit: line shown while the list is limited to the ticked words.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nur die ausgewählten Wörter werden angezeigt"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seuls les mots sélectionnés sont affichés"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se muestran solo las palabras seleccionadas"
           }
         }
       }
