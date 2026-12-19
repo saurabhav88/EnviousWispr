@@ -14,15 +14,15 @@ keywords:
   - "offline developer dictation"
 ---
 
-Software engineering includes far more prose than most developers plan for. Between pull request descriptions, inline review comments, bug tickets, incident timelines, and architecture notes, you spend real time writing English between coding sessions.
+Engineering teams write far more English than anyone expects when they start. Pull request summaries, inline review notes, bug tickets, incident timelines, and design docs all pile up between coding sessions.
 
-EnviousWispr is a free, open-source (GPLv3) dictation app for Apple Silicon Macs running macOS 14 Sonoma or later, with a separate free Android app. Hold a keybind, talk through the explanation as you would to a teammate, and let go. Speech recognition runs on your Mac, optional cleanup tidies punctuation and filler words, and text lands wherever your cursor sits.
+EnviousWispr is a free, open-source dictation app for Apple Silicon Macs. It runs on M1 or newer Macs with macOS 14 Sonoma or later under GPLv3, alongside a separate free [Android app](/android/). Hold a keybind, explain your change the way you would to a teammate, and let go. Speech recognition runs on your Mac, and EnviousWispr delivers the cleaned text to the field where your cursor sat when recording started.
 
 ## PR descriptions without losing your train of thought
 
-After debugging a tricky race condition, writing a thorough pull request summary often gets skipped for `"Fixed queue bug."` Reviewers then lose twenty minutes reverse-engineering your reasoning from the diff.
+After untangling a tricky race condition, nobody wants to type three paragraphs summarizing why. So the PR description shrinks to `"Fixed queue bug."` Then reviewers spend twenty minutes reverse-engineering your reasoning from the diff.
 
-Instead, click into the PR description box, hold your keybind, and speak the context:
+Speaking takes twenty seconds instead. Click into the PR box, hold your keybind, and talk through the context:
 
 **Spoken:**
 > "this PR adds configurable retry logic to the HTTP client um previously failed requests threw right away now it retries up to three times with exponential backoff and retry count plus multiplier go in the constructor I considered middleware first but direct integration is simpler without per-request policies"
@@ -30,46 +30,66 @@ Instead, click into the PR description box, hold your keybind, and speak the con
 **Pasted after local cleanup and polish:**
 > Adds configurable retry logic to the HTTP client. Previously, failed requests threw right away. The client now retries up to three times with exponential backoff, with retry count and backoff multiplier passed in the constructor. Considered middleware first, then chose direct integration since per-request policies are not needed yet.
 
-Speaking takes twenty seconds, keeps your focus on the code you wrote, and puts trade-offs upfront for reviewers.
+You keep your mental energy for code, and reviewers get the trade-offs upfront.
 
 ## Review comments, tickets, and design docs
 
-Dictation handles three other high-friction writing jobs around code:
+Dictation helps with three other writing bottlenecks around code:
 
-- **Diff comments:** Keep your eyes on the diff in GitHub or your Git client instead of shifting into prose-typing mode. State what happens inside the loop, why it hurts, and the fix you recommend.
-- **Tickets:** Speak reproduction steps, expected behavior, and actual behavior in order. With AI Polish on, spoken transitions and announced lists format cleanly without inventing extra steps.
-- **Design docs:** Talk through how a subsystem routes traffic or handles retries as if onboarding a teammate, then refine the draft rather than facing an empty page.
+- **Diff comments:** Keep your eyes on the code in GitHub or your Git client instead of shifting into prose mode. Explain what happens inside the loop, why it fails, and what fix you suggest.
+- **Bug tickets:** Speak reproduction steps, expected behavior, and actual behavior in order. With AI Polish on, spoken lists format cleanly without inventing extra steps.
+- **Design docs:** Talk through how a subsystem handles retries or queues as if onboarding a colleague, then refine a real draft instead of staring at a blank page.
 
-## Technical terms: Custom Words and Self-Learning Dictionary
+With Accessibility permission granted, EnviousWispr restores your previous clipboard when pasting through it with **Restore clipboard after paste** on. If a window closed or an app refuses paste, EnviousWispr leaves your text on the clipboard and notifies you. A few apps do not expose cursor state to confirm missed pastes.
 
-General speech models often stumble on crate names, internal packages, and project acronyms. Three tools under **Dictionary** fix that locally:
+## Technical terms: Dictionary and Quick Add
 
-1. **Vocabulary Packs:** Turn on the **Tech** pack under **Dictionary** > **Vocabulary Packs** for common frameworks and programming terms.
-2. **Your Words and Quick Add:** Add internal service names or teammate names in **Dictionary** > **Your Words**, or highlight a misheard spelling anywhere on your Mac and press **Control Shift W**.
-3. **Self-Learning Dictionary:** When you correct a misheard term in a pasted PR comment, ticket, native app, or supported terminal such as Ghostty, EnviousWispr's [Self-Learning Dictionary](/help/self-learning-dictionary/) judges the edit on your Mac and learns both the spelling and mishearing with zero network traffic. In VS Code, Cursor, Windsurf, and Antigravity IDE, enable **Screen Reader Optimized** (`Toggle Screen Reader Accessibility Mode`) so editor tabs share pasted text with macOS accessibility.
+General speech models often stumble on crate names, internal packages, and team acronyms. Three tools under **Dictionary** handle those locally on your Mac:
+
+1. **Vocabulary Packs:** Turn on the **Tech** pack under **Dictionary** > **Vocabulary Packs** for common frameworks and developer terms.
+2. **Your Words and Quick Add:** Add internal service names or teammate names in **Dictionary** > **Your Words**. You can also highlight a misheard word in a readable app and press **Control Shift W** to open the **Quick Add** confirmation panel.
+3. **Self-Learning Dictionary:** Fix a misheard term in a supported field, and EnviousWispr's [Self-Learning Dictionary](/help/self-learning-dictionary/) **can** check the edit locally and save both the spelling and mishearing. This works in native apps, supported terminals like Ghostty, and VS Code, Cursor, Windsurf, or Antigravity IDE once **Screen Reader Optimized** mode is turned on.
+
+No dictated words leave your Mac for dictionary learning. Separate optional diagnostics under **App Settings** > **Privacy** contain no words either.
 
 ## Version numbers, ports, and slash commands
 
-Before any AI polish runs, deterministic rules on your Mac format common technical tokens automatically:
+Before any AI polish runs, local rules on your Mac format common technical patterns automatically:
 
-- `"version two point five point zero"` becomes `version 2.5.0`
-- `"localhost colon three thousand"` becomes `localhost:3000`
-- `"one nine two dot one six eight dot one dot one"` becomes `192.168.1.1`
-- `"twenty twenty six dash nine dash twenty six"` becomes `2026-09-26`
-- `"slash clear"` becomes `/clear`, even with **Spoken punctuation** off
+| You say | You get |
+|---|---|
+| `"version two point five point zero"` | `version 2.5.0` |
+| `"localhost colon three thousand"` | `localhost:3000` |
+| `"one nine two dot one six eight dot one dot one"` | `192.168.1.1` |
+| `"twenty twenty six dash nine dash twenty six"` | `2026-09-26` |
+| `"slash clear"` | `/clear` (even with **Spoken punctuation** off) |
 
 See [How to Dictate Version Numbers, Ports and Slash Commands](/blog/dictate-version-numbers-ports-slash-commands-mac/) for all supported patterns.
 
 ## Reusable templates with Snippets
 
-Under **Snippets**, save recurring review checklists, ticket templates, or staging URLs behind `backslash` (default keyword) plus a trigger. Dynamic fill-ins (`{{date}}`, `{{time}}`, `{{clipboard}}`) insert today's date or a copied issue link straight into a spoken sentence, and AI Polish leaves snippets untouched word for word. See [Using Snippets](/help/using-snippets/).
+Under **Snippets**, store review checklists, ticket templates, or staging URLs behind `backslash` plus a trigger. Live fill-ins like `{{date}}`, `{{time}}`, and `{{clipboard}}` drop today's date or a copied issue link into a spoken sentence, and AI Polish leaves snippets untouched word for word. See [Using Snippets](/help/using-snippets/).
 
 ## Dictating into Remote Desktops and VMs
 
-When reviewing diffs or testing builds inside virtual machines or remote sessions, EnviousWispr handles handoff explicitly. In **Apple Screen Sharing**, enabling **Edit > Use Shared Clipboard** lets EnviousWispr send `Cmd+V` automatically. For UTM, Parallels, VMware Fusion, or Windows App, **Dictation Settings** > **Clipboard** > **Remote desktop paste** starts at **Off (copy only)** and puts text on your Mac clipboard; you can set it to **Ctrl+V (Windows / Linux)** or **Cmd+V (Mac)** once clipboard sharing (such as SPICE guest tools in Linux VMs) is active. **Paste Last Dictation** (`Control Command V`) also works there. Read [Dictating Into Remote Desktops and Virtual Machines](/help/dictating-into-remote-desktops-and-virtual-machines/).
+When testing builds inside virtual machines or remote sessions, EnviousWispr keeps handoff explicit:
 
-## Privacy for proprietary codebases
+- **Apple Screen Sharing:** Turn on **Edit > Use Shared Clipboard** so EnviousWispr can send `Cmd+V` automatically.
+- **UTM, Parallels, VMware Fusion, or Windows App:** Under **Dictation Settings** > **Clipboard** > **Remote desktop paste**, these start at **Off (copy only)** and copy text to your Mac clipboard. Switch to **Ctrl+V (Windows / Linux)** or **Cmd+V (Mac)** once clipboard sharing is active inside the VM.
 
-Audio always stays on your Mac across both speech engines (**Fast / Parakeet Ultra** and **All Languages / Whisper Large v3 Turbo via `transcribe.cpp`**). During dictation, recordings sit in an encrypted backup on your Mac, and deletion is requested once text is saved; finished transcripts stay in **History** on your Mac until removed.
+Read [Dictating Into Remote Desktops and Virtual Machines](/help/dictating-into-remote-desktops-and-virtual-machines/) for full steps.
 
-Keep transcript text local with deterministic cleanup (AI Polish off), **EG-1** (three sizes), **Apple Intelligence** (macOS 26+ with Apple Intelligence enabled; older macOS falls back to deterministic cleanup), **S1-mini**, or a **downloaded Ollama model** (unlike Ollama hosted models, which run on Ollama's servers). Opt-in OpenAI, Gemini, or Claude polish under your own API key sends transcript text directly to that provider. Review [Privacy Overview](/help/privacy-overview/), [compare dictation tools](/compare/), or [download EnviousWispr free](/#download).
+## Privacy for unreleased codebases
+
+Voice audio stays on your Mac across both speech engines: **Fast** via Parakeet Ultra, and **All Languages** via Whisper Large v3 Turbo. During dictation, EnviousWispr keeps an encrypted backup on your Mac and requests its deletion once text saves. Separately, **Save dictation recordings** stays on by default so playback clips stay in **History** until you delete them or change **App Settings** > **Recordings**.
+
+To keep transcript text on your Mac too, turn **Enable AI Polish** off or choose an on-Mac model:
+
+- **EG-1:** Our own free model in [three sizes](/blog/meet-the-new-eg-1-three-sizes/) for macOS 14+.
+- **Apple Intelligence:** Built-in on macOS 26+ when Apple Intelligence is turned on in System Settings; earlier macOS skips to local basic cleanup.
+- **S1-mini:** Free ~484 MB download for macOS 14+.
+- **Downloaded Ollama models:** Local models pulled directly to your Mac.
+
+Hosted Ollama models (listed separately, requiring Ollama sign-in) and opt-in OpenAI, Gemini, or Claude keys send transcript text straight from your Mac to that provider.
+
+Review [Privacy Overview](/help/privacy-overview/), [compare dictation tools](/compare/), or [download EnviousWispr free](/#download).

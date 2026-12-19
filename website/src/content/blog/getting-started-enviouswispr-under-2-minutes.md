@@ -1,6 +1,6 @@
 ---
-title: "Getting Started with EnviousWispr in Under 2 Minutes"
-description: "Install EnviousWispr on your Mac, grant permissions, record your first dictation, and tune AI polish, dictionary, and hands-free mode."
+title: "Getting Started With EnviousWispr on Mac"
+description: "Install EnviousWispr on Apple Silicon, grant permissions, record your first dictation, and tune AI polish, dictionary learning, and hands-free mode."
 topic: getting-started
 pubDate: 2026-03-11
 updatedDate: 2026-12-19
@@ -15,45 +15,54 @@ keywords:
   - "getting started enviouswispr"
 faqs:
   - question: "Do I need an account or API key to use EnviousWispr?"
-    answer: "No. EnviousWispr works out of the box with local speech recognition and local cleanup or on-device AI polish. There is no account, trial, or subscription. You can optionally add an OpenAI, Gemini, or Claude API key under AI Polish for cloud text cleanup."
+    answer: "No. EnviousWispr works out of the box with local speech recognition and local cleanup or on-device AI polish. There is no account, trial, or subscription. You can optionally add an OpenAI, Gemini, or Claude API key, or sign in to a hosted Ollama model, under AI Polish."
   - question: "Which permissions does EnviousWispr request, and why?"
     answer: "Microphone access lets EnviousWispr capture your voice locally. Accessibility access lets standalone modifier keybinds like Right Option start recording and lets EnviousWispr paste text into apps. Automation access is optional and prompted only if direct and Cmd+V paste routes fail."
   - question: "Can EnviousWispr run on Intel Macs or older macOS versions?"
     answer: "EnviousWispr for Mac requires Apple Silicon (M1 or later) and macOS 14 Sonoma or newer; Intel Macs are not supported. Built-in Apple Dictation works on Intel Macs, and EnviousWispr also offers a separate free Android app for Android 13+ phones."
   - question: "Will EnviousWispr work in my favorite app?"
-    answer: "Yes, in any text field that accepts pasted text, including Slack, Mail, Gmail, VS Code, Cursor, Notion, Google Docs, Terminal, and browsers. If an app blocks automatic paste, EnviousWispr copies your text to the clipboard and notifies you."
+    answer: "EnviousWispr targets the field where your cursor was when recording started, across native apps, browsers, Slack, VS Code, Notion, and Terminal. If paste is blocked or the window closed, it copies your text and alerts you, though some apps do not confirm missed pastes."
   - question: "How do I uninstall EnviousWispr?"
     answer: "Move EnviousWispr from Applications to the Trash, and delete ~/Library/Application Support/EnviousWispr if you want to remove local history, custom words, and downloaded models."
 ---
 
-EnviousWispr is a free, open-source (GPLv3) dictation app for Apple Silicon Macs (M1 or later, macOS 14 Sonoma or later; Intel Macs are not supported). Hold a keybind, speak, and release to paste cleaned text into any app, with no account, subscription, or API key. There is also a separate free [Android app](/android/) on Google Play.
+Setting up a dictation app should not mean creating an account, picking a plan, or entering a credit card before you speak a single sentence.
 
-Here is how to go from download to your first dictation in under two minutes.
+EnviousWispr is a free, open-source dictation app for Mac. It runs on Apple Silicon Macs, M1 or later, with macOS 14 Sonoma or newer. Intel Macs are not supported. There is also a separate free [Android app](/android/) on Google Play.
+
+Here is how to install it and record your first dictation.
 
 ## Step 1: Install EnviousWispr
+
+Pick whichever install method you prefer:
 
 - **Direct download:** Grab the `.dmg` from the [download section](/#download), open it, and drag **EnviousWispr** into **Applications**.
 - **Homebrew:** Run `brew install --cask enviouswispr` in Terminal.
 
-Launch EnviousWispr from **Applications** rather than the disk image so update checks work cleanly.
+Open EnviousWispr from **Applications** rather than the disk image so update checks work cleanly.
 
 ## Step 2: Setup and permissions
 
-On first launch, EnviousWispr downloads its default speech engine (Parakeet Ultra) and prepares on-device AI polish. If the polish download takes a moment, click **Skip ahead** to test the practice box while it finishes in the background.
+On first launch, EnviousWispr picks starting models based on your dictation language and your Mac's memory:
 
-Grant two macOS permissions during setup:
+- **Speech engine:** Setup recommends **Fast** with Parakeet Ultra for English and supported European languages, or **All Languages** with Whisper Large v3 Turbo for wider coverage. It then downloads the engine you choose.
+- **AI Polish:** Setup preselects an **EG-1** size tuned for your Mac's memory and language. If you run macOS 26 or later with Apple Intelligence turned on, you can choose **Apple Intelligence** during setup instead.
 
-1. **Microphone:** Click **Allow** so EnviousWispr can record locally. Audio never leaves your Mac. If you declined earlier, enable it in **System Settings > Privacy & Security > Microphone**.
-2. **Accessibility:** Required for standalone modifier keybinds (Right Option by default) and pasting text into apps. Enable it in **System Settings > Privacy & Security > Accessibility**.
+Download time varies with your connection speed and chosen model. If **EG-1** is still downloading on the **Almost ready** screen, click **Skip ahead** to test the practice box while it finishes in the background.
 
-An optional **Automation** (System Events) prompt appears only if an app refuses direct insertion and Cmd+V, triggering the script fallback.
+Grant two macOS permissions when asked:
+
+1. **Microphone:** Click **Allow** so EnviousWispr can record locally. Voice audio never leaves your Mac. If you skipped it earlier, enable it in **System Settings > Privacy & Security > Microphone**.
+2. **Accessibility:** Needed for standalone modifier keybinds like Right Option and for inserting text into apps. Enable it in **System Settings > Privacy & Security > Accessibility**.
+
+An optional **Automation** prompt for System Events appears only if an app refuses direct insertion and `Cmd+V`.
 
 ## Step 3: Hold, speak, and release
 
-Click into any text box and run the core loop:
+Click into a text box, then try your first take:
 
-1. **Hold** your recording keybind (Right Option by default, editable under **Keybinds** > **Recording**).
-2. **Speak** naturally without worrying about filler words.
+1. **Hold** Right Option, or set another key under **Keybinds** > **Recording**.
+2. **Speak** naturally without pausing to clean up filler words.
 3. **Release** the keybind.
 
 **What you say:**
@@ -62,32 +71,36 @@ Click into any text box and run the core loop:
 **What gets pasted:**
 > I wanted to test this out. I need to send an email to the team about the project timeline and let them know we're pushing the deadline back by one week because the design review took longer than expected.
 
-Transcription finishes in under a second on Apple Silicon for short clips; optional AI polish runs afterward and adds time that scales with length. EnviousWispr restores your previous clipboard automatically, or copies to clipboard and alerts you if an app blocks paste.
+For short dictations on Apple Silicon, transcription finishes in under a second. Optional AI polish runs afterward and adds time that scales with length.
 
-## Step 4: Customize when ready (optional)
+EnviousWispr delivers text to the window and text box where your cursor sat when recording began. When it pastes through the clipboard and **Restore clipboard after paste** is on, your previous clipboard comes back afterward. If that window closed or an app refuses paste, EnviousWispr leaves your text on the clipboard and alerts you. A few apps do not let it verify whether a paste landed.
 
-- **Speech engines (Dictation Settings > Engine):** **Fast** (Parakeet Ultra) covers 25 European languages by default. A second engine, All Languages, covers 99+ languages. That second option runs Whisper Large v3 Turbo (~886 MB download). Turn off **Auto-detect language** to lock a language or choose **English (UK)** for British spelling.
-- **AI Polish (Settings > AI Polish):** Apple Intelligence starts selected and requires macOS 26+ with Apple Intelligence switched on (on macOS 14 or 15, dictation skips to local filler removal and number formatting). For on-Mac AI polish on macOS 14+, choose **EG-1** ([three sizes](/blog/meet-the-new-eg-1-three-sizes/)) or **S1-mini** (~484 MB). You can also pick a downloaded **Ollama** model locally, an Ollama hosted model (sent to Ollama's servers), or an **OpenAI**, **Gemini**, or **Claude** API key, or turn **Enable AI Polish** off. Read [how cloud polish works](/blog/cloud-ai-polish-not-stored/) before using a cloud key.
-- **Dictionary & Snippets:** Fix a misheard word in pasted text so the **Self-Learning Dictionary** saves it locally under **Dictionary** > **Your Words**, highlight any word and press Control Shift W, or set up **Snippets** (`backslash` plus your trigger, with `{{date}}`, `{{time}}`, and `{{clipboard}}`).
-- **Hands-free recording:** Double-press your keybind, or press **Space** while holding a standalone modifier key, to lock recording up to one hour. Press once to finish, or press Escape to cancel (**Escape Recovery** keeps canceled takes for 24 hours).
+## Step 4: Customize when ready
+
+- **Speech engines:** Under **Dictation Settings** > **Engine**, **Fast** handles 25 European languages. A second engine, All Languages, covers 99+ languages. That second option runs Whisper Large v3 Turbo as an ~886 MB download. Switch off **Auto-detect language** to lock one language or choose **English (UK)** for British spelling.
+- **AI Polish:** Under **Settings** > **AI Polish**, **EG-1** ([three sizes](/blog/meet-the-new-eg-1-three-sizes/)) and **S1-mini** (~484 MB) run locally on macOS 14+. **Apple Intelligence** runs locally on macOS 26+ when Apple Intelligence is turned on in System Settings. Choosing Apple Intelligence on macOS 14 or 15 skips AI polish and runs local filler cleanup and formatting.
+- **Ollama and cloud APIs:** Pick a downloaded **Ollama** model locally, an Ollama hosted model with Ollama sign-in, or an **OpenAI**, **Gemini**, or **Claude** API key. You can also turn **Enable AI Polish** off. Read [how cloud polish works](/blog/cloud-ai-polish-not-stored/) before adding a cloud provider.
+- **Dictionary & Snippets:** Fixing a misheard word in a supported field **can** teach **Self-Learning Dictionary** under **Dictionary** > **Your Words**. Highlighting a readable word and pressing **Control Shift W** opens the **Quick Add** confirmation panel. Set up **Snippets** (`backslash` plus a trigger) for `{{date}}`, `{{time}}`, and `{{clipboard}}` fill-ins.
+- **Hands-free recording:** Double-press your keybind, or press Space while holding a standalone modifier key, to lock recording for up to one hour. Press once to finish. Press Escape to cancel, and **Escape Recovery** keeps the resulting text in **History** for 24 hours.
+- **Recordings in History:** During capture, an encrypted backup protects your audio on your Mac until text saves, when deletion is requested. By default, **Save dictation recordings** also keeps a local playback clip in **History** alongside finished transcripts. Adjust retention or switch recordings off under **App Settings** > **Recordings**.
 
 ## Quick troubleshooting
 
-- **Paste is not working:** Check **System Settings > Privacy & Security > Accessibility**. After an update, remove EnviousWispr with the minus button and add it back with plus. For VMs or screen sharing, check **Remote desktop paste** under **Dictation Settings** > **Clipboard**.
-- **First word gets cut off:** On your very first dictation after launch, pause a beat after holding the keybind. EnviousWispr keeps a half-second pre-roll buffer only while the microphone stays awake from a recent dictation; raise **Microphone readiness** under **Dictation Settings** > **Microphone** to **60 sec** or **Always** to keep it warm longer.
-- **No audio captured:** Confirm Microphone permission and verify the input device under **Dictation Settings** > **Microphone**.
+- **Paste is not working:** Check **System Settings > Privacy & Security > Accessibility**. After an app update, remove EnviousWispr with minus and add it back with plus. For VMs or screen sharing, check **Remote desktop paste** under **Dictation Settings** > **Clipboard**.
+- **First word gets cut off:** On your first dictation after launch, pause a beat after holding the key. EnviousWispr keeps a half-second pre-roll buffer only while the mic stays awake from a recent dictation. Raise **Microphone readiness** under **Dictation Settings** > **Microphone** to **60 sec** or **Always** to keep it warm longer.
+- **No audio captured:** Confirm Microphone permission and check your input device under **Dictation Settings** > **Microphone**.
 
-Next, check our [offline dictation guide](/blog/macos-dictation-offline-private/) or [compare dictation tools](/compare/).
+Next, read our [offline dictation guide](/blog/macos-dictation-offline-private/) or [compare dictation tools](/compare/).
 
 ## Frequently asked questions
 
 ### Do I need an account or API key to use EnviousWispr?
 
-No. EnviousWispr works out of the box with local speech recognition and local cleanup or on-device AI polish. There is no account, trial, or subscription. You can optionally add an OpenAI, Gemini, or Claude API key under **AI Polish** for cloud text cleanup.
+No. EnviousWispr works out of the box with local speech recognition and local cleanup or on-device AI polish. There is no account, trial, or subscription. You can optionally add an OpenAI, Gemini, or Claude API key, or sign in to a hosted Ollama model, under **AI Polish**.
 
 ### Which permissions does EnviousWispr request, and why?
 
-Microphone access lets EnviousWispr capture your voice locally. Accessibility access lets standalone modifier keybinds like Right Option start recording and lets EnviousWispr paste text into apps. Automation access is optional and prompted only if direct and Cmd+V paste routes fail.
+Microphone access lets EnviousWispr capture your voice locally. Accessibility access lets standalone modifier keybinds like Right Option start recording and lets EnviousWispr paste text into apps. Automation access is optional and prompted only if direct and `Cmd+V` paste routes fail.
 
 ### Can EnviousWispr run on Intel Macs or older macOS versions?
 
@@ -95,7 +108,7 @@ EnviousWispr for Mac requires Apple Silicon (M1 or later) and macOS 14 Sonoma or
 
 ### Will EnviousWispr work in my favorite app?
 
-Yes, in any text field that accepts pasted text, including Slack, Mail, Gmail, VS Code, Cursor, Notion, Google Docs, Terminal, and browsers. If an app blocks automatic paste, EnviousWispr copies your text to the clipboard and notifies you.
+EnviousWispr targets the field where your cursor was when recording started, across native apps, browsers, Slack, VS Code, Notion, and Terminal. If paste is blocked or the window closed, it copies your text and alerts you, though some apps do not confirm missed pastes.
 
 ### How do I uninstall EnviousWispr?
 

@@ -1,6 +1,6 @@
 ---
 title: "On-Device vs Cloud Dictation: Which Is Private on Mac?"
-description: "An architectural breakdown of where voice audio and transcript text go across on-device dictation, local AI polish, Ollama, and cloud APIs."
+description: "A plain breakdown of where voice audio and transcript text go across on-device dictation, local AI polish, Ollama, and cloud APIs."
 topic: privacy-offline
 pubDate: 2026-03-23
 updatedDate: 2026-12-19
@@ -17,41 +17,50 @@ faqs:
   - question: "What is the main privacy difference between on-device and cloud dictation?"
     answer: "Cloud dictation apps send microphone audio to remote servers for transcription, so vendor retention policies apply to your recordings. On-device dictation transcribes speech locally on your hardware, so audio never leaves your Mac."
   - question: "Does any dictation text ever leave my Mac with EnviousWispr?"
-    answer: "Audio never leaves your Mac on any setting. Transcript text also stays local with deterministic cleanup, EG-1, Apple Intelligence (macOS 26+), S1-mini, or a downloaded Ollama model. Only opt-in cloud polish or cloud EnviousMeet summaries send text to your chosen provider."
+    answer: "Audio never leaves your Mac on any setting. Transcript text also stays local with deterministic cleanup, EG-1, Apple Intelligence (on macOS 26+ with Apple Intelligence turned on), S1-mini, or a downloaded Ollama model. Only opt-in cloud polish or cloud EnviousMeet summaries send text to your chosen provider."
   - question: "What happens to my voice recording after EnviousWispr transcribes it?"
-    answer: "While you record, EnviousWispr keeps an encrypted audio backup on your Mac. Once text is saved, the app requests deletion of that backup. Finished transcripts stay in History on your Mac until you delete them."
+    answer: "While you record, EnviousWispr keeps an encrypted audio backup on your Mac and requests deletion of that backup once text is saved. Separately, Save dictation recordings is on by default so you can play dictations back in History until you delete them or change App Settings > Recordings."
   - question: "Are on-device speech models accurate compared to cloud services?"
-    answer: "Yes, on Apple Silicon Macs. In our published tests and Mostly Mac's independent seven-app review (joint first at 8.5/10, and the only app to get dictated app names right), local models handled everyday dictation accurately."
+    answer: "Yes, on Apple Silicon Macs. In our published tests and Mostly Mac's independent seven-app review, local models handled everyday dictation well. Mostly Mac scored EnviousWispr joint first at 8.5 out of 10, and it was the only app to get dictated app names right."
   - question: "Can EnviousWispr run on Intel Macs?"
     answer: "No. EnviousWispr for Mac requires Apple Silicon (M1 or later) and macOS 14 Sonoma or later. There is also a separate free Android app for Android 13+ phones with at least 6 GB of memory."
 ---
 
-Every cloud dictation service promises your data is handled securely. The real architectural question is simpler: **where does your voice audio go, and where does your transcript text go?**
+Every cloud dictation tool promises your voice data stays safe. When you dictate client emails, HR notes, or product specs, marketing promises matter less than one practical question: where does your audio go, and where does your text go?
 
-EnviousWispr is a free, open-source (GPLv3) dictation app for Apple Silicon Macs (M1 or later, macOS 14+), with a separate free [Android app](/android/). Because transcription and AI cleanup are separate steps, what stays on your Mac depends on how each step runs.
+EnviousWispr is a free, open-source dictation app for Apple Silicon Macs. It runs on M1 or later with macOS 14 Sonoma or newer under GPLv3, alongside a separate free [Android app](/android/). Because EnviousWispr separates speech recognition from optional AI rewriting, you decide what stays on your Mac and what leaves it.
 
-## Stage 1: Where audio goes (speech-to-text)
+## Stage 1: Where your voice audio goes
 
-Commercial cloud dictation apps record from your mic, upload audio to remote servers, transcribe it there, and return text:
+Cloud dictation apps record your microphone, upload that clip to remote servers, transcribe it there, and send text back. That creates three trade-offs:
 
-- **Audio leaves your hardware.** Recordings pass through external servers and subprocessors you cannot inspect.
-- **Retention policies vary.** Some providers drop audio promptly; others retain clips for diagnostics or training unless opted out.
-- **Internet dependency.** Outages or weak Wi-Fi stop dictation cold.
+- **Audio leaves your Mac.** Clips pass through remote servers and subprocessors you cannot inspect.
+- **Retention varies by vendor.** Some providers delete audio promptly, while others keep recordings unless you change account defaults.
+- **Wi-Fi decides when you can dictate.** Dead hotel Wi-Fi or airplane mode stops dictation completely.
 
-On-device dictation keeps transcription local. In EnviousWispr, both speech engines run directly on your Mac: **Fast** (Parakeet Ultra, 25 European languages) and **All Languages** (Whisper Large v3 Turbo, 99+ languages). Audio **never** leaves your Mac on any setting.
+On-device dictation keeps speech recognition on your hardware. EnviousWispr runs both speech engines locally on Apple Silicon: **Fast** (Parakeet Ultra, 25 European languages) and **All Languages** (Whisper Large v3 Turbo, 99+ languages). Voice audio stays on your Mac across every setting.
 
-During capture, EnviousWispr keeps an encrypted backup of the recording on your Mac so an unexpected quit does not lose your take. Once text is safely saved, the app requests deletion of that backup (or makes one recovery attempt on relaunch if interrupted, then requests deletion). Finished transcripts stay in **History** on your Mac until you delete them.
+While you speak, EnviousWispr writes an encrypted backup on your Mac so an unexpected quit does not lose your take. Once text saves, it requests deletion of that temporary backup. If interrupted first, it tries one recovery on relaunch and then requests deletion. Separately, **Save dictation recordings** is on by default so you can listen back in **History** until you delete recordings or adjust **App Settings** > **Recordings**.
 
-## Stage 2: Where text goes (cleanup and AI polish)
+## Stage 2: Where your transcript text goes
 
-Once your voice becomes text on your Mac, two layers refine it:
+After speech turns into text on your Mac, two layers refine it:
 
-1. **Deterministic cleanup (always local).** Filler removal, custom words, **Self-Learning Dictionary** checks, **Snippets**, and number, date, and money formatting run locally in plain code (99.7% pass rate across 2,064 English formatting cases in [how we test EnviousWispr](/help/how-we-test-enviouswispr/)).
+1. **Deterministic cleanup (always local).** Filler removal, custom words, **Self-Learning Dictionary** checks, **Snippets**, and number, date, and money rules run locally in plain code. Across 2,064 English formatting test cases, those rules matched 99.7% of expected text ([how we test EnviousWispr](/help/how-we-test-enviouswispr/)).
 2. **Optional AI polish (your choice under AI Polish).**
-   - **On this Mac:** **EG-1** (our own free model for macOS 14+ in [three sizes](/blog/meet-the-new-eg-1-three-sizes/)), **Apple Intelligence** (macOS 26+ when enabled), **S1-mini** (~484 MB, macOS 14+), and **Ollama models downloaded to your Mac** (free and local).
-   - **Cloud providers (opt-in):** **OpenAI**, **Gemini**, or **Claude** with your own API key, or **Ollama hosted models** (listed separately under **Runs on Ollama's servers**, requiring Ollama sign-in and sometimes a paid plan).
 
-With cloud polish, audio still stays on your Mac. The provider receives only the transcript text, cleanup instructions, any custom words needed, target app name, and your locked or translation language when applicable. Requests go directly from your Mac to that provider (never through Envious Labs). OpenAI and Gemini include `"store": false` to request no history retention; Claude uses your key without `"store": false`. Provider terms govern actual retention; see our [cloud AI polish breakdown](/blog/cloud-ai-polish-not-stored/).
+| Polish option | Where text runs | What to know |
+|---|---|---|
+| **EG-1** | On your Mac | Free model in [three sizes](/blog/meet-the-new-eg-1-three-sizes/) for macOS 14+ |
+| **Apple Intelligence** | On your Mac | macOS 26+ with Apple Intelligence turned on in System Settings; earlier macOS skips AI polish to local cleanup |
+| **S1-mini** | On your Mac | ~484 MB free download for macOS 14+ |
+| **Ollama (downloaded)** | On your Mac | Models downloaded directly to your Mac |
+| **Ollama (hosted)** | Ollama's servers | Listed under **Runs on Ollama's servers**; uses Ollama sign-in and may need a paid plan |
+| **OpenAI, Gemini, Claude** | Provider's servers | Opt-in using your own API key |
+
+With cloud polish enabled, audio still stays on your Mac. Requests travel straight from your Mac to that provider, never through Envious Labs. Each request carries your transcript text, cleanup instructions, applicable custom words, the target app name, and any locked or translation language. It also carries your API key or Ollama sign-in plus ordinary connection details like your IP address.
+
+OpenAI and Gemini receive `"store": false` to ask for no server-side history retention. Claude connects with your key without `"store": false`. Provider API terms govern actual retention; see our [cloud AI polish breakdown](/blog/cloud-ai-polish-not-stored/).
 
 ## On-device vs cloud dictation at a glance
 
@@ -59,24 +68,26 @@ With cloud polish, audio still stays on your Mac. The provider receives only the
 |---|---|---|---|
 | **Audio** | Vendor servers | On your Mac | On your Mac |
 | **Audio leaves Mac** | Yes | No | No |
-| **Transcript text** | Vendor servers | On your Mac | Directly to chosen provider |
-| **Recording backup** | Vendor policy | Encrypted backup; deletion requested | Encrypted backup; deletion requested |
-| **Offline** | None | Full after downloads | Transcription only |
-| **Speed** | Network dependent | Sub-second transcription; polish scales with length | Sub-second transcription; polish adds network time |
+| **Transcript text** | Vendor servers | On your Mac | Straight to chosen provider |
+| **Recording retention** | Vendor policy | Backup deletion requested; playback recordings in History by default | Backup deletion requested; playback recordings in History by default |
+| **Offline use** | None | Full after downloads | Local transcription, basic cleanup, and paste; cloud polish needs internet |
+| **Speed** | Network dependent | Sub-second transcription for short dictations; polish scales with length | Sub-second transcription for short dictations; polish adds network time |
 | **Cost** | Subscription | Free | Free app; you pay provider |
 
 ## Measured accuracy without hype
 
-Rather than citing generic error figures, we publish reproducible results in [how we test EnviousWispr](/help/how-we-test-enviouswispr/): **1,462 test dictations** grading AI Polish, **2,064 cases** checking deterministic formatting (99.7% pass rate), **2.0% vs 3.7% word errors** explaining why **Faster Transcription** ships off by default on Fast, and **300 of 300** emoji restores when Apple Intelligence drops emoji. In an independent seven-app test on an M2 MacBook Pro by the Mostly Mac YouTube channel, EnviousWispr tied for first overall (8.5/10) and was the only app to get dictated app names right.
+We publish reproducible measurements in [how we test EnviousWispr](/help/how-we-test-enviouswispr/) rather than quoting vague accuracy slogans. Those cover **1,462 test dictations** grading AI Polish and **2,064 cases** checking deterministic formatting at 99.7%. They also cover **2.0% vs 3.7% word errors** showing why **Faster Transcription** ships off on Fast, and **300 of 300** emoji restores when Apple Intelligence drops emoji.
 
-## What else uses the network?
+In an independent seven-app test on an M2 MacBook Pro, the Mostly Mac YouTube channel scored EnviousWispr joint first at 8.5 out of 10. It was also the only app to get dictated app names right.
 
-Keeping audio local does not mean zero network traffic:
+## What else uses the network
 
-- **Updates and model downloads** fetch app releases and models you pick.
-- **Anonymous usage and crash data** can both be switched off under **App Settings** > **Privacy** (neither sends audio, dictations, custom words, or API keys; unmatched Settings searches are filtered if metrics stay on).
-- **EnviousMeet summaries** use a separate **Summary engine** setting under **EnviousMeet** > **Summaries**. **EG-M** (16 GB+ memory), Apple Intelligence (macOS 26+), and downloaded Ollama models keep summaries local; cloud engines send the meeting transcript, notes, and meeting details directly to that provider.
-- **Send Feedback** sends your message only when you submit a report (plus a help-article check on that message).
+Local audio does not mean zero network activity. EnviousWispr uses the internet only for clear tasks:
+
+- **Updates and downloads** fetch app releases and models you pick.
+- **Anonymous usage and crash diagnostics** contain no audio, dictations, custom words, or API keys. Both switches can be turned off under **App Settings** > **Privacy**. Unmatched Settings search words are filtered locally if metrics stay on.
+- **EnviousMeet summaries** use a separate **Summary engine** setting under **EnviousMeet** > **Summaries**. **EG-M** on 16 GB+ Macs, **Apple Intelligence** on macOS 26+ when turned on, and downloaded Ollama models keep summaries local. Cloud summary engines send transcript text, notes, and meeting details straight to that provider.
+- **Send Feedback** sends your message only when you press **Send**, along with a help-article match check on that message.
 
 Read [Privacy Overview](/help/privacy-overview/), [What Data Is Collected](/help/what-data-is-collected/), [how offline dictation works](/blog/macos-dictation-offline-private/), or [compare dictation tools](/compare/).
 
@@ -88,15 +99,15 @@ Cloud dictation apps send microphone audio to remote servers for transcription, 
 
 ### Does any dictation text ever leave my Mac with EnviousWispr?
 
-Audio never leaves your Mac on any setting. Transcript text also stays local with deterministic cleanup, **EG-1**, Apple Intelligence (macOS 26+), **S1-mini**, or a downloaded **Ollama** model. Only opt-in cloud polish or cloud EnviousMeet summaries send text to your chosen provider.
+Audio never leaves your Mac on any setting. Transcript text also stays local with deterministic cleanup, **EG-1**, **Apple Intelligence** (on macOS 26+ with Apple Intelligence turned on), **S1-mini**, or a downloaded **Ollama** model. Only opt-in cloud polish or cloud EnviousMeet summaries send text to your chosen provider.
 
 ### What happens to my voice recording after EnviousWispr transcribes it?
 
-While you record, EnviousWispr keeps an encrypted audio backup on your Mac. Once text is saved, the app requests deletion of that backup. Finished transcripts stay in **History** on your Mac until you delete them.
+While you record, EnviousWispr keeps an encrypted audio backup on your Mac and requests deletion of that backup once text is saved. Separately, **Save dictation recordings** is on by default so you can play dictations back in **History** until you delete them or change **App Settings** > **Recordings**.
 
 ### Are on-device speech models accurate compared to cloud services?
 
-Yes, on Apple Silicon Macs. In our published tests and Mostly Mac's independent seven-app review (joint first at 8.5/10, and the only app to get dictated app names right), local models handled everyday dictation accurately.
+Yes, on Apple Silicon Macs. In our published tests and Mostly Mac's independent seven-app review, local models handled everyday dictation well. Mostly Mac scored EnviousWispr joint first at 8.5 out of 10, and it was the only app to get dictated app names right.
 
 ### Can EnviousWispr run on Intel Macs?
 

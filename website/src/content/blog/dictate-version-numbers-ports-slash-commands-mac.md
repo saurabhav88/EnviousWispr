@@ -20,7 +20,7 @@ faqs:
   - question: "How do I dictate a slash command such as /clear?"
     answer: "Say \"slash clear\" and you get /clear, even with Spoken punctuation switched off. \"command is slash wfp\" gives command is /wfp, with the space kept. Ordinary phrases like \"slash the budget\" stay as words, though some verb uses such as \"slash prices\" can still become a symbol."
   - question: "Is this formatting done in the cloud?"
-    answer: "No. The formatting is a step that runs on your Mac before any AI polish, automatically. Transcription runs on your Mac too. Text only leaves your Mac if you choose a cloud polish provider under your own key, and then it goes directly to that provider."
+    answer: "No. The formatting runs on your Mac before any AI polish, automatically. Transcription and local polish models (including Ollama models downloaded to your Mac) run on your Mac too. Your dictation text goes to a remote server for polish if you choose OpenAI, Gemini, or Claude with your own API key, or a hosted Ollama model with your Ollama sign-in, and then it goes directly to that provider."
 ---
 
 Dictating prose is easy now. Dictating the things developers actually type between sentences is harder: a version number, a local server address, a slash command for a chat tool, a date in the format your logs use. Say "version two point five point zero" and dictation often hands the words back, spelled out, for you to fix by hand.
@@ -77,6 +77,6 @@ Formatting covers the shape of technical text. The names in it, like the build t
 
 ## Where it runs
 
-All of this formatting happens on your Mac, before any AI polish, automatically. The spoken-number examples here are for English dictation; addresses, links and codes said with local words also work in French, Spanish, Polish, Dutch, German, Russian, Portuguese and Italian. If polish is off or fails, the formatted text is what gets pasted. Transcription runs on your Mac too, so your voice stays there. Text only leaves your Mac if you pick a cloud polish provider under your own key, and then it goes directly to that provider.
+All of this formatting happens on your Mac, before any AI polish, automatically. The spoken-number examples here are for English dictation; addresses, links and codes said with local words also work in French, Spanish, Polish, Dutch, German, Russian, Portuguese and Italian. If polish is off or fails, the formatted text is what gets pasted. Transcription runs on your Mac too, so your voice stays there. Local polish options (including Ollama models downloaded to your Mac) also stay on your Mac; dictation text goes to a remote server for polish if you pick OpenAI, Gemini, or Claude under your own API key, or a hosted Ollama model under your Ollama sign-in, and then it goes directly to that provider.
 
 For the feature at a glance, see the [Smart Formatting page](/features/smart-formatting/). If you dictate pull request descriptions and review comments, [Dictation for Developers](/blog/dictation-for-developers-code-reviews/) covers that workflow.

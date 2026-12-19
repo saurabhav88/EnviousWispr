@@ -14,20 +14,22 @@ keywords:
   - "on device speech to text mac"
 ---
 
-When developers talk about voice coding today, few of them mean reading curly braces and semicolons aloud. What actually speeds up engineering work is speaking detailed prompts into AI coding tools, explaining architectural constraints, writing bug reports, and drafting pull request context while keeping your hands ready for code edits.
+When developers talk about voice coding today, few mean reading curly braces and semicolons out loud. What actually saves time is speaking detailed prompts into AI coding tools, explaining edge cases, writing bug reports, and drafting PR notes while keeping your hands ready to edit code.
 
-EnviousWispr is a free, open-source (GPLv3) dictation app for Apple Silicon Macs running macOS 14 Sonoma or later, alongside a separate free Android app. Hold a keybind, explain what you need in plain sentences, and release. Your voice is transcribed locally on your Mac without uploading audio recordings, and the text lands wherever your cursor is focused.
+EnviousWispr is a free, open-source dictation app for Apple Silicon Macs. It runs on M1 or newer Macs with macOS 14 Sonoma or later under GPLv3, alongside a separate free [Android app](/android/). Click into your prompt box or editor, hold a keybind, explain what you need in plain sentences, and release. Speech recognition runs on your Mac without uploading audio, and EnviousWispr delivers the text to the field where your cursor sat when recording started.
 
-## Where voice excels versus where typing wins
+## Where voice helps and where typing wins
 
-Being realistic about input strengths saves time instead of forcing everything through speech:
+Mixing voice and keyboard works far better than forcing everything through a microphone:
 
-- **Voice excels at high-context prose:** Multi-paragraph prompts for AI coding assistants (explaining file boundaries, edge cases, backward-compatibility rules, and verification steps), bug reproduction steps, PR descriptions, review feedback, and design docs. Speaking naturally invites complete explanations rather than clipped shorthand.
-- **Typing wins at precision edits:** Variable renames, symbol-heavy syntax, short shell flags, diff navigation, and single-line fixes. Mixing both works far better than trying to dictate brackets character by character.
+| Task | Better input | Why |
+|---|---|---|
+| AI coding prompts, specs, bug steps, PRs | Voice | Speaking invites full constraints and edge cases instead of terse shorthand |
+| Variable names, brackets, shell flags, diffs | Keyboard | Direct cursor precision beats spelling symbols aloud |
 
 ## Speaking prompts into AI coding tools
 
-When you give an AI coding tool a terse typed line like `"fix auth refresh bug"`, you usually spend two extra turns clarifying constraints. Speaking a four-sentence prompt takes roughly the same time and transfers the context in your head upfront.
+Typing a terse prompt like `"fix auth refresh bug"` usually costs two extra follow-up turns clarifying what you actually meant. Speaking four sentences takes about the same time and hands the AI assistant real context on the first try.
 
 **What you speak:**
 > "check the token refresh middleware in the auth service um it looks like concurrent requests are triggering duplicate refresh calls when a token expires add a single-flight lock keyed by session ID and write a unit test covering two parallel expired requests then run the auth test suite before finishing"
@@ -35,32 +37,39 @@ When you give an AI coding tool a terse typed line like `"fix auth refresh bug"`
 **What pastes into your prompt box:**
 > Check the token refresh middleware in the auth service. Concurrent requests appear to trigger duplicate refresh calls when a token expires. Add a single-flight lock keyed by session ID, write a unit test covering two parallel expired requests, and run the auth test suite before finishing.
 
-You still review the plan and edit code at the keyboard, while the prompt itself carries clear scope on the first pass.
+You still review the diff and edit code at the keyboard, while the prompt starts with clean scope.
 
 ## How local transcription and cleanup work
 
 Under **Dictation Settings** > **Engine**, EnviousWispr runs two local speech backends on Apple Silicon:
 
-- **Fast (Parakeet Ultra):** The default engine for 25 European languages. **Faster Transcription** ships off by default and is best left off on Fast because our tests measured doubled word errors (from 2.0% to 3.7%). See [How We Test EnviousWispr](/help/how-we-test-enviouswispr/) for the benchmark data.
+- **Fast (Parakeet Ultra):** Default engine for 25 European languages. **Faster Transcription** ships off by default and is best left off on Fast, where our tests measured doubled word errors from 2.0% to 3.7% ([How We Test EnviousWispr](/help/how-we-test-enviouswispr/)).
 - **All Languages (Whisper Large v3 Turbo via `transcribe.cpp`):** Runs on your Mac's GPU and covers 99+ languages.
 
-Your voice never leaves your Mac on either engine. During recording, EnviousWispr keeps an encrypted backup on your Mac, and once your text is saved it requests deletion of that backup. Finished transcripts remain in **History** on your Mac until you delete them.
+Your voice never leaves your Mac on either engine. During capture, EnviousWispr writes an encrypted backup on your Mac and requests its deletion once text saves. Separately, **Save dictation recordings** stays on by default so playback clips stay in **History** until you delete them or change **App Settings** > **Recordings**.
 
-Before any AI model touches your words, deterministic rules on your Mac strip filler sounds, apply custom words, and format technical patterns such as `localhost:3000`, `version 2.5.0`, `2026-09-26`, and slash commands like `/clear`. Then you choose whether to run **AI Polish**:
+Before any AI model sees your words, local rules strip filler sounds, apply custom words, and format `localhost:3000`, `version 2.5.0`, `2026-09-26`, and `/clear`. Then you pick where **AI Polish** runs:
 
-- **Keep text on your Mac:** Pick **EG-1** (our own free on-device model in three sizes: EG-1, EG-1 Mini, and EG-1 Micro), **Apple Intelligence** (free and local on **macOS 26 or later** with Apple Intelligence turned on; earlier macOS versions fall back to deterministic cleanup), **S1-mini** (~484 MB local download), or an **Ollama model you download to your Mac**. You can also turn **Enable AI Polish** off and rely purely on deterministic cleanup.
-- **Opt-in cloud polish:** OpenAI, Gemini, Claude (each using your own API key), and **Ollama hosted models** (listed separately from downloaded Ollama models) send transcript text directly from your Mac to that provider. Audio still stays on your Mac. If you are dictating proprietary specifications into a local coding setup, stick with an on-Mac polish option or turn AI Polish off.
+| Polish option | Where text goes | Notes |
+|---|---|---|
+| **AI Polish off** | On your Mac | Deterministic filler removal, formatting, and custom words only |
+| **EG-1** | On your Mac | Our free model in [three sizes](/blog/meet-the-new-eg-1-three-sizes/) for macOS 14+ |
+| **Apple Intelligence** | On your Mac | Free on macOS 26+ when Apple Intelligence is turned on; earlier macOS skips to local cleanup |
+| **S1-mini** | On your Mac | Free ~484 MB download for macOS 14+ |
+| **Ollama (downloaded)** | On your Mac | Local models pulled directly to your Mac |
+| **Ollama (hosted)** | Ollama's servers | Listed separately; uses your Ollama sign-in and may need a paid plan |
+| **OpenAI, Gemini, Claude** | Provider's servers | Opt-in under your own API key; audio still stays on your Mac |
 
-## Developer features that reduce manual fixes
+Stick with an on-Mac option or turn **Enable AI Polish** off when dictating proprietary specs you want kept local. Separate optional usage and crash diagnostics contain no audio or dictated words and can be switched off under **App Settings** > **Privacy**.
 
-Three built-in tools help technical terminology stick without repeated corrections:
+## Tools that cut down manual fixes
 
-1. **Dictionary and Self-Learning Dictionary:** Turn on the **Tech** pack under **Dictionary** > **Vocabulary Packs** and add repo-specific identifiers in **Your Words**. When you correct a misheard library name in pasted text, the [Self-Learning Dictionary](/help/self-learning-dictionary/) learns both your spelling and the mishearing locally. In VS Code, Cursor, Windsurf, or Antigravity IDE, enable **Screen Reader Optimized** mode so the editor shares pasted text with macOS accessibility.
-2. **Snippets:** Under **Snippets**, store repeated prompt instructions or review templates behind `backslash` plus a trigger, and use `{{clipboard}}` to drop copied stack traces or file paths right into a spoken prompt. See [Using Snippets](/help/using-snippets/).
-3. **Remote Desktop and VM paste:** When working inside Apple Screen Sharing or VMs like UTM or Parallels, EnviousWispr supports clipboard handoff and configurable VM paste shortcuts.
+- **Dictionary, Quick Add, and Self-Learning Dictionary:** Turn on the **Tech** pack under **Dictionary** > **Vocabulary Packs** and add repo symbols in **Your Words**. Highlight a readable word and press **Control Shift W** to open the **Quick Add** confirmation panel. Fixing a misheard term in a supported field **can** also teach the local [Self-Learning Dictionary](/help/self-learning-dictionary/). Turn on **Screen Reader Optimized** mode first in VS Code, Cursor, Windsurf, or Antigravity IDE.
+- **Snippets:** Save prompt templates behind `backslash` plus a trigger, and use `{{clipboard}}` to drop copied stack traces straight into a spoken prompt ([Using Snippets](/help/using-snippets/)).
+- **Paste & Remote VMs:** When pasting through the clipboard with **Restore clipboard after paste** on, your old clipboard comes back afterward. If a field blocks paste, EnviousWispr leaves text on the clipboard and notifies you, though a few apps do not verify missed pastes. **Apple Screen Sharing** pastes with `Cmd+V` when **Use Shared Clipboard** is on. Other recognized remote apps start at **Off (copy only)** under **Dictation Settings** > **Clipboard** > **Remote desktop paste**. Switch to `Ctrl+V (Windows / Linux)` or `Cmd+V (Mac)` once clipboard sharing is active.
 
-## Honest trade-offs: local vs. cloud dictation
+## Honest trade-offs: local vs cloud
 
-Cloud dictation services require no model downloads and run in browsers across operating systems, and massive remote models can occasionally catch obscure edge jargon without dictionary setup. On-device dictation trades that zero-download convenience for architectural privacy, offline reliability on flights or locked-down networks, zero subscription or per-minute billing, and full control over which polish model sees your text.
+Cloud dictation services require no model downloads and run in web browsers across operating systems, and giant remote models sometimes recognize rare jargon without dictionary setup. On-device dictation makes a clear trade. You download models once in return for local audio privacy, offline reliability on flights, zero subscriptions, and control over which polish model sees your text.
 
 Read the [Privacy Overview](/help/privacy-overview/), [compare dictation tools](/compare/), or [download EnviousWispr free](/#download) to try local voice prompting on your Mac.

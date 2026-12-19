@@ -23,43 +23,57 @@ faqs:
     answer: "No. Dictation takes load off repetitive prose like emails, messages, tickets, and notes, while code navigation, shortcuts, precise cursor control, and medical care remain separate needs. EnviousWispr also works alongside macOS Sticky Keys and Voice Control."
 ---
 
-When typing causes pain or fatigue, ordinary workday writing adds up fast. Emails, chat replies, ticket descriptions, documentation, and notes demand thousands of keystrokes even on light days.
+When typing hurts or tires your hands, ordinary workday writing adds up quickly. Emails, chat replies, tickets, and notes demand thousands of keystrokes before you ever touch deep work.
 
-EnviousWispr is a free, open-source (GPLv3) dictation app for Apple Silicon Macs running macOS 14 Sonoma or later, with a separate free Android app. You speak into your microphone, your Mac transcribes locally without uploading audio, and the text pastes into whichever field has focus.
+EnviousWispr is a free, open-source dictation app for Apple Silicon Macs. It runs on M1 or newer Macs with macOS 14 Sonoma or later under GPLv3, alongside a separate free [Android app](/android/). You speak into your mic, your Mac transcribes locally, and EnviousWispr delivers the text to the field where your cursor was when recording started.
 
-Dictation is not medical treatment, and it does not solve every accessibility or input need. Navigation shortcuts, precise code selection, spreadsheet edits, and pointer control still depend on ergonomic care, dedicated pointing devices, and assistive macOS features. What voice input does well is move high-volume prose off your keyboard.
+Dictation is not medical treatment, and it does not replace every input tool or accessibility setting. Code navigation, spreadsheet edits, keyboard shortcuts, and pointer control still rely on ergonomic care, pointing devices, and built-in macOS assistive features. What dictation does reliably is take high-word-count writing off your keyboard.
 
-## Recording modes without holding a key down
+## Recording without holding a key down
 
-Sustained key holds can strain the fingers or thumb you are trying to rest. EnviousWispr offers multiple triggers under **Keybinds** that avoid holding keys:
+Holding down a key while talking can strain the exact finger or thumb you want to rest. EnviousWispr offers five hands-free options under **Keybinds**:
 
-- **Push to Talk with double-press lock:** Press and release your keybind twice within half a second to lock recording on. Speak with both hands relaxed, then press once to finish (or triple-press within half a second to cancel).
-- **Hold plus Space:** When your Push to Talk keybind is a standalone modifier (Right Option, Fn/Globe, Command, Control, or Shift), hold only that key and tap Space to lock recording on, then let go.
-- **Toggle mode:** Switch **Recording mode** to **Toggle**. One press starts recording; the next press stops and pastes. Nothing is held while you talk.
-- **macOS Sticky Keys and Voice Control:** With macOS Sticky Keys on and a single Option or Control keybind in Toggle mode, turn on **Sticky Keys: one tap starts and stops** in **Keybinds**. Each tap starts or stops dictation, including Option or Control presses sent through macOS Voice Control.
-- **Optional auto-stop on silence:** Under **Dictation Settings** > **Engine**, enable **Stop recording on silence** (off by default) with a **Pause duration** from 0.5 to 5 seconds so recordings end automatically after a pause.
+| Trigger option | How it works |
+|---|---|
+| **Double-press lock** | In Push to Talk, press and release your keybind twice within half a second to lock recording on. Press once to finish, or triple-press to cancel. |
+| **Hold plus Space** | When your Push to Talk keybind is a standalone modifier like Right Option or Command, hold it and tap Space to lock, then let go. |
+| **Toggle mode** | Switch **Recording mode** to **Toggle**. Tap once to start recording and tap again to stop and paste. |
+| **Sticky Keys & Voice Control** | With macOS Sticky Keys on and a single Option or Control keybind in Toggle mode, turn on **Sticky Keys: one tap starts and stops** in **Keybinds**. |
+| **Auto-stop on silence** | Under **Dictation Settings** > **Engine**, turn on **Stop recording on silence** with a **Pause duration** from 0.5 to 5 seconds. It ships off by default. |
 
-## Triggering dictation from a mouse button
+## Starting dictation from a mouse button
 
-You can also start and stop dictation from a side or thumb button on a mouse. Because **Keybinds** captures keyboard keys rather than raw mouse clicks, remap a spare mouse button to an unused key first.
+You can also trigger dictation from a thumb or side button on your mouse. Because **Keybinds** listens for keyboard keys rather than raw mouse clicks, remap a spare mouse button to an unused key first.
 
-Keys **F13 through F20** work well because Mac keyboards stop at F12. Assign F13 in your mouse software, or use Karabiner-Elements on macOS to remap that mouse alone without touching your keyboard. Click **Start / stop recording** in **Keybinds**, press the mouse button, and choose **Toggle** mode so you do not hold a thumb button while talking. See [Using a Mouse Button for Dictation](/help/using-a-mouse-button-for-dictation/).
+Keys **F13 through F20** work cleanly because Mac keyboards stop at F12. Map a mouse button to F13 in your mouse software or Karabiner-Elements. Then click **Start / stop recording** in **Keybinds**, press that button, and switch to **Toggle** mode so you never hold a button while speaking. See [Using a Mouse Button for Dictation](/help/using-a-mouse-button-for-dictation/).
 
 ## Long-form dictation up to one hour
 
-Drafting memos, outlines, or detailed updates takes uninterrupted speaking time. A single hands-free or Toggle recording runs **up to one hour**. One minute before the hour ends, EnviousWispr alerts you, then stops cleanly and writes out everything you said. See [Hands-Free Mode (Long Dictation)](/help/hands-free-mode-long-dictation/).
+Dictating memos, outlines, or status updates feels much calmer when no timer cuts you off. One hands-free or Toggle recording runs up to one hour. One minute before the hour ends, EnviousWispr warns you, then stops cleanly and writes out everything you said. See [Hands-Free Mode (Long Dictation)](/help/hands-free-mode-long-dictation/).
 
-## Reducing follow-up edits with Snippets and Self-Learning Dictionary
+When pasting through the clipboard with **Restore clipboard after paste** on, your old clipboard comes back afterward. If an app refuses paste or the target window closed, EnviousWispr leaves your text on the clipboard and notifies you, though a few apps do not verify missed pastes.
 
-Dictation only lowers strain when you do not have to retype corrections afterward:
+## Fewer follow-up edits with Snippets and Dictionary
 
-- **Snippets:** Under **Snippets**, store repeated text like email addresses, calendar links, signatures, or status blocks behind `backslash` (default keyword) plus a trigger. Dynamic fill-ins (`{{date}}`, `{{time}}`, `{{clipboard}}`) insert live values, and AI Polish leaves snippets untouched word for word. See [Using Snippets](/help/using-snippets/).
-- **Self-Learning Dictionary:** When a name or technical word comes out wrong, fixing it once inside the pasted text teaches the [Self-Learning Dictionary](/help/self-learning-dictionary/) locally on your Mac. (In VS Code, Cursor, Windsurf, or Antigravity IDE, turn on **Screen Reader Optimized** mode so edits are visible to macOS accessibility.) You can also highlight any word and press **Control Shift W** to add it manually.
+Dictation only reduces strain when you do not have to retype fixed terms by hand:
 
-## Offline reliability and privacy
+- **Snippets:** Save email addresses, calendar links, signatures, or status blocks behind `backslash` plus a trigger. Live fill-ins like `{{date}}`, `{{time}}`, and `{{clipboard}}` insert current values, and AI Polish leaves snippet text untouched word for word. See [Using Snippets](/help/using-snippets/).
+- **Self-Learning Dictionary:** Fix a misheard word in a supported field that shares edits via Accessibility. EnviousWispr's [Self-Learning Dictionary](/help/self-learning-dictionary/) **can** then learn both the spelling and mishearing locally. In VS Code, Cursor, Windsurf, or Antigravity IDE, turn on **Screen Reader Optimized** mode first.
+- **Quick Add (`Control Shift W`):** Highlight a word in a readable app and press **Control Shift W** to open the **Quick Add** panel. Choose or confirm the word to save it under **Dictionary** > **Your Words**.
 
-People managing RSI often dictate sensitive health logs, therapy updates, or HR correspondence. EnviousWispr runs both speech engines locally on Apple Silicon: **Fast (Parakeet Ultra)** for 25 European languages and **All Languages (Whisper Large v3 Turbo via `transcribe.cpp`)** for 99+ languages. Once downloaded, dictation works completely offline.
+## Offline privacy for sensitive notes
 
-Audio never leaves your Mac. Recordings sit in an encrypted backup on your Mac during dictation, and deletion is requested once text is saved; finished transcripts stay in **History** on your Mac until deleted. Keep cleanup local with deterministic rules alone (AI Polish off), **EG-1** (three sizes), **Apple Intelligence** (macOS 26+ with Apple Intelligence enabled; earlier macOS falls back to deterministic cleanup), **S1-mini**, or an **Ollama model you download to your Mac** (unlike Ollama hosted models, which run on Ollama's servers). Check [Privacy Overview](/help/privacy-overview/) or [compare dictation tools](/compare/).
+People managing RSI often dictate health notes, therapy updates, or HR correspondence. Both speech engines run locally on Apple Silicon: **Fast** via Parakeet Ultra for 25 European languages, and **All Languages** via Whisper Large v3 Turbo for 99+ languages. Once downloaded, dictation works without internet.
 
-Pair voice input for high-word-count prose with pointing devices or assistive shortcuts for precise editing, and [download EnviousWispr free](/#download) to set up hands-free dictation on your Mac.
+Your voice never leaves your Mac. During capture, EnviousWispr keeps an encrypted backup on your Mac and requests its deletion once text saves. Separately, **Save dictation recordings** stays on by default so playback clips stay in **History** until you delete them or change **App Settings** > **Recordings**.
+
+Keep text local with deterministic cleanup by turning **Enable AI Polish** off, or choose an on-Mac model:
+
+- **EG-1:** Our own free model in [three sizes](/blog/meet-the-new-eg-1-three-sizes/) for macOS 14+.
+- **Apple Intelligence:** Free on macOS 26+ when Apple Intelligence is turned on in System Settings; earlier macOS skips to local basic cleanup.
+- **S1-mini:** Free ~484 MB download for macOS 14+.
+- **Downloaded Ollama models:** Local models you pull directly to your Mac.
+
+Avoid **Ollama hosted models** (listed separately, requiring Ollama sign-in) and opt-in OpenAI, Gemini, or Claude keys when you want everything kept local. Anonymous usage and crash diagnostics contain no audio or dictated content and can be switched off under **App Settings** > **Privacy**.
+
+Read [Privacy Overview](/help/privacy-overview/), [compare dictation tools](/compare/), or [download EnviousWispr free](/#download) to try hands-free dictation on your Mac.
