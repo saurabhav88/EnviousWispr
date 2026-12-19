@@ -99367,6 +99367,52 @@
           }
         }
       }
+    },
+    "Esc to cancel" : {
+      "comment" : "Keybind field: shown inside the field while it waits for keys. Pressing Escape stops without changing the shortcut.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esc zum Abbrechen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Échap pour annuler"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esc para cancelar"
+          }
+        }
+      }
+    },
+    "Press Escape to cancel." : {
+      "comment" : "VoiceOver hint on a keybind field while it waits for keys. Escape stops without changing the shortcut.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Drücke Esc zum Abbrechen."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Appuyez sur Échap pour annuler."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pulsa Esc para cancelar."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

@@ -474,6 +474,14 @@ struct HotkeyRecorderView: View {
     }
   }
 
+  /// Shown inside the field while it captures; Escape cancels (`HotkeyCapture.isCancel`).
+  static var escapeToCancelHint: String {
+    String(
+      localized: "Esc to cancel",
+      comment:
+        "Keybind field: shown inside the field while it waits for keys. Pressing Escape stops without changing the shortcut.")
+  }
+
   var chipTitle: String {
     binding.isBound
       ? String(
@@ -620,8 +628,18 @@ struct HotkeyRecorderView: View {
         isRecording
           ? Color.stAccent
           : (binding.isBound ? Color.stTextPrimary : Color.stTextTertiary))
+      // A long real binding wraps onto a second line instead of clipping or pushing the chip out.
+      .fixedSize(horizontal: false, vertical: true)
       Spacer(minLength: 8)
-      if !isRecording {
+      if isRecording {
+        // Item 11: while the field waits for keys, say how to back out. Paint only, like the chip:
+        // the spoken version lives in the field's VoiceOver value.
+        Text(Self.escapeToCancelHint)
+          .font(.stHelper)
+          .foregroundStyle(Color.stAccent)
+          .padding(.trailing, 6)
+          .accessibilityHidden(true)
+      } else {
         // Paint only: the whole field is the target, and VoiceOver hears the field.
         Text(chipTitle)
           .font(.stHelper.weight(.medium))
@@ -636,6 +654,7 @@ struct HotkeyRecorderView: View {
     // the card's edge.
     .padding(.leading, 12)
     .padding(.trailing, 6)
+    .padding(.vertical, 3)
     .frame(maxWidth: .infinity, minHeight: 36, alignment: .leading)
     .settingsHoverRow(cornerRadius: Style.prominent.fieldRadius, isEnabled: !isRecording)
     .background(
@@ -961,9 +980,14 @@ private struct KeyCaptureBehavior: ViewModifier {
           : valueDescription
       )
       .accessibilityHint(
-        Text(
-          "Activates recording. Then press the key combination you want.",
-          comment: "VoiceOver hint on a keybind field.")
+        isRecording
+          ? Text(
+            "Press Escape to cancel.",
+            comment:
+              "VoiceOver hint on a keybind field while it waits for keys. Escape stops without changing the shortcut.")
+          : Text(
+            "Activates recording. Then press the key combination you want.",
+            comment: "VoiceOver hint on a keybind field.")
       )
       .accessibilityAction { onToggle() }
   }
