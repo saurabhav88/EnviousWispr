@@ -410,6 +410,9 @@ struct SettingsMapRenderingTests {
       defaults = try #require(TestDefaults.suite("ew.settingsMapRender.\(UUID().uuidString)"))
       // Seeded before the manager exists, so no change handler (or its telemetry) runs.
       defaults.set(provider.rawValue, forKey: "llmProvider")
+      // A fixed name, so the Summaries name field never shows this Mac's account name as its
+      // placeholder in a rendered or committed picture.
+      defaults.set("Alex Rivera", forKey: "meetingSummaryUserName")
       seed(defaults)
       settings = SettingsManager(defaults: defaults)
       chatGPT = chatGPTForRendering(settings)

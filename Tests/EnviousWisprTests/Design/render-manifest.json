@@ -1138,7 +1138,7 @@
       "scroll": 0,
       "appearance": "light",
       "locale": "en_US",
-      "state": "scroll position 1 of 2"
+      "state": "scroll position 1 of 3"
     },
     {
       "name": "page-dictation-chimes-820-light-s1",
@@ -1150,7 +1150,19 @@
       "scroll": 1,
       "appearance": "light",
       "locale": "en_US",
-      "state": "scroll position 2 of 2"
+      "state": "scroll position 2 of 3"
+    },
+    {
+      "name": "page-dictation-chimes-820-light-s2",
+      "producer": "DesignRenderHarness",
+      "fixture": "page:dictation.chimes",
+      "window": 820,
+      "pageWidth": 578,
+      "viewport": 560,
+      "scroll": 2,
+      "appearance": "light",
+      "locale": "en_US",
+      "state": "scroll position 3 of 3"
     },
     {
       "name": "page-dictation-chimes-820-dark-s0",
@@ -1162,7 +1174,7 @@
       "scroll": 0,
       "appearance": "dark",
       "locale": "en_US",
-      "state": "scroll position 1 of 2"
+      "state": "scroll position 1 of 3"
     },
     {
       "name": "page-dictation-chimes-820-dark-s1",
@@ -1174,7 +1186,19 @@
       "scroll": 1,
       "appearance": "dark",
       "locale": "en_US",
-      "state": "scroll position 2 of 2"
+      "state": "scroll position 2 of 3"
+    },
+    {
+      "name": "page-dictation-chimes-820-dark-s2",
+      "producer": "DesignRenderHarness",
+      "fixture": "page:dictation.chimes",
+      "window": 820,
+      "pageWidth": 578,
+      "viewport": 560,
+      "scroll": 2,
+      "appearance": "dark",
+      "locale": "en_US",
+      "state": "scroll position 3 of 3"
     },
     {
       "name": "page-dictation-clipboard-750-light-s0",
@@ -1474,7 +1498,7 @@
       "scroll": 0,
       "appearance": "light",
       "locale": "en_US",
-      "state": "scroll position 1 of 2"
+      "state": "scroll position 1 of 3"
     },
     {
       "name": "page-aiPolish-openAI-savedKey-820-light-s1",
@@ -1486,7 +1510,19 @@
       "scroll": 1,
       "appearance": "light",
       "locale": "en_US",
-      "state": "scroll position 2 of 2"
+      "state": "scroll position 2 of 3"
+    },
+    {
+      "name": "page-aiPolish-openAI-savedKey-820-light-s2",
+      "producer": "DesignRenderHarness",
+      "fixture": "page:aiPolish.openAI.savedKey",
+      "window": 820,
+      "pageWidth": 578,
+      "viewport": 560,
+      "scroll": 2,
+      "appearance": "light",
+      "locale": "en_US",
+      "state": "scroll position 3 of 3"
     },
     {
       "name": "page-aiPolish-openAI-savedKey-820-dark-s0",
@@ -1498,7 +1534,7 @@
       "scroll": 0,
       "appearance": "dark",
       "locale": "en_US",
-      "state": "scroll position 1 of 2"
+      "state": "scroll position 1 of 3"
     },
     {
       "name": "page-aiPolish-openAI-savedKey-820-dark-s1",
@@ -1510,7 +1546,19 @@
       "scroll": 1,
       "appearance": "dark",
       "locale": "en_US",
-      "state": "scroll position 2 of 2"
+      "state": "scroll position 2 of 3"
+    },
+    {
+      "name": "page-aiPolish-openAI-savedKey-820-dark-s2",
+      "producer": "DesignRenderHarness",
+      "fixture": "page:aiPolish.openAI.savedKey",
+      "window": 820,
+      "pageWidth": 578,
+      "viewport": 560,
+      "scroll": 2,
+      "appearance": "dark",
+      "locale": "en_US",
+      "state": "scroll position 3 of 3"
     },
     {
       "name": "page-dictionary-yourWords-withWords-750-light-s0",
@@ -1738,19 +1786,7 @@
       "scroll": 0,
       "appearance": "light",
       "locale": "en_US",
-      "state": "scroll position 1 of 2"
-    },
-    {
-      "name": "page-dictionary-vocabularyPacks-820-light-s1",
-      "producer": "DesignRenderHarness",
-      "fixture": "page:dictionary.vocabularyPacks",
-      "window": 820,
-      "pageWidth": 578,
-      "viewport": 560,
-      "scroll": 1,
-      "appearance": "light",
-      "locale": "en_US",
-      "state": "scroll position 2 of 2"
+      "state": "scroll position 1 of 1"
     },
     {
       "name": "page-dictionary-vocabularyPacks-820-dark-s0",
@@ -1762,19 +1798,7 @@
       "scroll": 0,
       "appearance": "dark",
       "locale": "en_US",
-      "state": "scroll position 1 of 2"
-    },
-    {
-      "name": "page-dictionary-vocabularyPacks-820-dark-s1",
-      "producer": "DesignRenderHarness",
-      "fixture": "page:dictionary.vocabularyPacks",
-      "window": 820,
-      "pageWidth": 578,
-      "viewport": 560,
-      "scroll": 1,
-      "appearance": "dark",
-      "locale": "en_US",
-      "state": "scroll position 2 of 2"
+      "state": "scroll position 1 of 1"
     },
     {
       "name": "page-dictionary-selfLearning-750-light-s0",
@@ -2314,19 +2338,7 @@
       "scroll": 0,
       "appearance": "light",
       "locale": "en_US",
-      "state": "scroll position 1 of 2"
-    },
-    {
-      "name": "page-transcribeFile-820-light-s1",
-      "producer": "DesignRenderHarness",
-      "fixture": "page:transcribeFile",
-      "window": 820,
-      "pageWidth": 578,
-      "viewport": 560,
-      "scroll": 1,
-      "appearance": "light",
-      "locale": "en_US",
-      "state": "scroll position 2 of 2"
+      "state": "scroll position 1 of 1"
     },
     {
       "name": "page-transcribeFile-820-dark-s0",
@@ -2338,19 +2350,7 @@
       "scroll": 0,
       "appearance": "dark",
       "locale": "en_US",
-      "state": "scroll position 1 of 2"
-    },
-    {
-      "name": "page-transcribeFile-820-dark-s1",
-      "producer": "DesignRenderHarness",
-      "fixture": "page:transcribeFile",
-      "window": 820,
-      "pageWidth": 578,
-      "viewport": 560,
-      "scroll": 1,
-      "appearance": "dark",
-      "locale": "en_US",
-      "state": "scroll position 2 of 2"
+      "state": "scroll position 1 of 1"
     },
     {
       "name": "page-meetings-general-750-light-s0",
@@ -2866,7 +2866,19 @@
       "scroll": 0,
       "appearance": "light",
       "locale": "en_US",
-      "state": "scroll position 1 of 1"
+      "state": "scroll position 1 of 2"
+    },
+    {
+      "name": "page-appSettings-appearance-820-light-s1",
+      "producer": "DesignRenderHarness",
+      "fixture": "page:appSettings.appearance",
+      "window": 820,
+      "pageWidth": 578,
+      "viewport": 560,
+      "scroll": 1,
+      "appearance": "light",
+      "locale": "en_US",
+      "state": "scroll position 2 of 2"
     },
     {
       "name": "page-appSettings-appearance-820-dark-s0",
@@ -2878,7 +2890,19 @@
       "scroll": 0,
       "appearance": "dark",
       "locale": "en_US",
-      "state": "scroll position 1 of 1"
+      "state": "scroll position 1 of 2"
+    },
+    {
+      "name": "page-appSettings-appearance-820-dark-s1",
+      "producer": "DesignRenderHarness",
+      "fixture": "page:appSettings.appearance",
+      "window": 820,
+      "pageWidth": 578,
+      "viewport": 560,
+      "scroll": 1,
+      "appearance": "dark",
+      "locale": "en_US",
+      "state": "scroll position 2 of 2"
     },
     {
       "name": "page-appSettings-permissions-750-light-s0",

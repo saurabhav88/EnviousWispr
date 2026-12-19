@@ -26,16 +26,16 @@ Light pictures show Sunlit: a still lavender and peach sunlight picture behind t
 
 ## page-aiPolish-openAI-savedKey
 **AI Polish > OpenAI with a saved key.** AI Polish set to the OpenAI cloud model, with an API key already saved.
-- **Top to bottom:** Enable AI Polish row, MODEL ("Changes apply to the next recording") with the OpenAI "Cloud" summary card, "OPENAI · only for this model" card with OpenAI API Key and Model rows, and WHY USE OPENAI help text.
-- **Controls:** Enable AI Polish: switch (on). OpenAI API Key: secure field (dots) with eye toggle. Model: dropdown ("Save API key to discover models", disabled until models are discovered) with a refresh icon button.
-- **Buttons:** Change (outlined, chevrons), Save (filled, disabled), Clear (destructive), links "Get your free API key at platform.openai.com" and "OpenAI rate limits by tier".
+- **Top to bottom:** Enable AI Polish row, MODEL ("Changes apply to the next recording") with the OpenAI "Cloud" summary card, "OPENAI · only for this model" card with two choice cards (ChatGPT plan, API key) and the OpenAI API Key row, then a second card with Model and Faster polish rows, and WHY USE OPENAI help text (Longer recordings, lists and code; Picking the right model; Missing models?).
+- **Controls:** Enable AI Polish: switch (on). Sign-in choice cards: ChatGPT plan ("Use your Plus or Pro plan."), API key ("Use your own OpenAI API key.", selected). OpenAI API Key: secure field (dots) with eye toggle. Model: dropdown ("Refresh to load your models", disabled) ("Your key is saved. Refresh to see the models you can use."). Faster polish: switch (off), "This model has no fast mode."
+- **Buttons:** Change (outlined, chevrons), Save (filled, disabled), Clear (destructive), Refresh models (filled, refresh icon), links "Get your free API key at platform.openai.com" and "OpenAI rate limits by tier".
 - **Parts:** BrandedSection, BrandedToggleStyle, SettingsSectionHeading, SettingsSummaryCard, SettingsRow, SettingsRowIcon, .settingsFieldChrome, .settingsButton, SettingsDropdownField, AIPolishProviderPicker, SettingsHelpText, SettingsHelpArticleLink.
-- **Fixture state:** saved key, status "Not checked", no models listed yet.
+- **Fixture state:** saved key, status "Not checked", models not loaded yet.
 
 ## page-appSettings-appearance
 **App Settings > Appearance.** Sets the app's theme, interface language, Dock icon and menu bar update alert.
-- **Top to bottom:** two-row tab strip (Appearance, Permissions, Privacy, Recordings / Licenses; Appearance selected), APPEARANCE.
-- **Controls:** Theme: choice bar (System, Light, Dark; System selected). Language: dropdown (`SettingsMenuPicker`) "System default". Show app in Dock: switch (on). Update alert in menu bar: switch (on).
+- **Top to bottom:** two-row tab strip (Appearance, Permissions, Privacy, Recordings / Licenses; Appearance selected), APPEARANCE, UPDATES.
+- **Controls:** Theme: choice bar (System, Light, Dark; System selected). Language: dropdown (`SettingsMenuPicker`) "System default". Show app in Dock: switch (on). Update alert in menu bar: switch (on). Install updates automatically: switch (off).
 - **Buttons:** none besides the ? help buttons.
 - **Parts:** SettingsTabStrip, SettingsSectionHeading, BrandedSection, SettingsRow, SettingsRowIcon, SettingsInfoButton, BrandedSegmentedPicker, SettingsMenuPicker, BrandedToggleStyle.
 
@@ -63,7 +63,7 @@ Light pictures show Sunlit: a still lavender and peach sunlight picture behind t
 ## page-appSettings-privacy
 **App Settings > Privacy.** Controls usage metrics and crash reports and explains what is collected.
 - **Top to bottom:** tab strip (Privacy selected), PRIVACY.
-- **Controls:** Share usage metrics: switch (on). Send crash reports: switch (on). What we collect: text row ("Never your audio, text, history, snippets, dictionary or API keys...").
+- **Controls:** Share usage metrics: switch (on). Send crash reports: switch (on). What we collect: text row ("Never your audio, text, history, snippets, dictionary or API keys. Only feedback you send and, with usage metrics on, some Settings searches.").
 - **Buttons:** See details (quiet, with outward arrow).
 - **Parts:** SettingsTabStrip, SettingsSectionHeading, BrandedSection, SettingsRow, SettingsRowIcon, SettingsInfoButton, BrandedToggleStyle.
 
@@ -78,7 +78,8 @@ Light pictures show Sunlit: a still lavender and peach sunlight picture behind t
 ## page-dictation-chimes
 **Dictation > Chimes.** Turns recording chimes on and picks which chime plays.
 - The tab strip sits above the Recording chimes switch, which names the saved sound even when chimes are off.
-- Choose a sound has one waveform for the current preview or saved sound. The list uses one column at the default width and two in wide windows. A check marks Whisper Tick as selected.
+- The tab strip is two rows (Engine, Microphone, Live Preview, Recording Pill / Chimes, Clipboard). The Recording chimes row says "Plays Whisper Tick when recording starts and stops."
+- CHOOSE A SOUND (with a help button) has one list card whose header reads "Selected Whisper Tick" beside one waveform. The list uses one column at the default width and two in wide windows. A check marks Whisper Tick as selected. Footer: "Play a sound to hear both cues. Select its name to save it."
 - Each of the twelve rows has a play button to hear both cues and a separate button to select the sound. During dictation, the play buttons are disabled and the reason appears above the list.
 - Both the switch and the sound list have help buttons. The page uses SettingsTabStrip, SettingsSectionHeading, SettingsRow, SettingsInfoButton, BrandedToggleStyle, RecordingChimeGrid and RecordingChimeWaveform.
 
@@ -99,23 +100,23 @@ Light pictures show Sunlit: a still lavender and peach sunlight picture behind t
 
 ## page-dictation-livePreview
 **Dictation > Live Preview.** Shows words on screen while you speak and picks the preview engine and languages.
-- **Top to bottom:** tab strip (Live Preview selected), LIVE PREVIEW ("Runs on this Mac. Nothing you say is sent anywhere."), PREVIEW ENGINE, LANGUAGES ("1 of 2 on this Mac").
-- **Controls:** Show words while you speak: switch (on) with green "Ready" status; dropdown "English / you picked this". Engine summary card: Apple ("Uses language packs supplied by macOS.", "Ready"), Universal ("This version of EnviousWispr cannot run that preview engine."). Install new languages: row with chevron.
-- **Buttons:** Change (outlined), Compare engines (link, outward arrow).
+- **Top to bottom:** two-row tab strip (Live Preview selected), LIVE PREVIEW ("Runs on this Mac. Nothing you say is sent anywhere.") with Show words while you speak and Spoken language rows, PREVIEW ENGINE with two engine cards, then a footer line "Languages 1 of 2 on this Mac".
+- **Controls:** Show words while you speak: switch (on) with green "Ready" status. Spoken language: dropdown "English / you picked this" ("Applies to dictation and Live Preview."). Engine cards: Apple (selected, check mark; Requires "macOS 26+", Model "Built-in", Languages "Apple packs"; "Available") and Universal (Requires "macOS 14+", Model "270 MB", Languages "Included"; "This version of EnviousWispr cannot run that preview engine.").
+- **Buttons:** Compare engines (link, outward arrow), Install new languages (link).
 - **Parts:** SettingsTabStrip, SettingsSectionHeading, BrandedSection, SettingsRow, SettingsRowIcon, SettingsInfoButton, BrandedToggleStyle, SettingsSummaryCard.
 - **Fixture state:** Universal engine unavailable in this build.
 
 ## page-dictation-microphone
 **Dictation > Microphone.** Picks the microphone and sets what media does and how long the mic stays ready.
-- **Top to bottom:** tab strip (Microphone selected), INPUT & BEHAVIOR (with mic icon, "Changes apply to the next recording").
-- **Controls:** Input device: dropdown "Choose a microphone / Auto". Media during dictation: choice bar (Continue, Lower, Mute, Pause; Continue selected). Microphone readiness: choice bar (Off, 10 sec, 30 sec, 60 sec, Always; 30 sec selected). Warn when the microphone is silent: switch (on), "Shows a notice on the pill when no sound arrives." (#4841). Using a Bluetooth microphone?: text row.
+- **Top to bottom:** two-row tab strip (Microphone selected), INPUT & BEHAVIOR (with mic icon, "Changes apply to the next recording").
+- **Controls:** Input device: dropdown "Choose a microphone / Auto". Media during dictation: choice bar (Continue, Lower, Mute, Pause; Continue selected). Microphone readiness: choice bar (Off, 10 sec, 30 sec, 60 sec, Always; 30 sec selected), "A ready microphone starts your next recording instantly." Warn when the microphone is silent: switch (on), "Shows a notice on the pill when no sound arrives. The warning does not stop your recording." (#4841). Using a Bluetooth microphone?: text row ("Keeping your mic ready reduces Bluetooth startup delay.").
 - **Buttons:** Learn more (outlined, chevron).
 - **Parts:** SettingsTabStrip, SettingsSectionHeading, BrandedSection, SettingsRow, SettingsRowIcon, SettingsInfoButton, BrandedSegmentedPicker, BrandedToggleStyle.
 
 ## page-dictation-pill
 **Dictation > Recording Pill.** Sets where the floating recording pill sits and what it shows.
-- **Top to bottom:** tab strip (Recording Pill selected), RECORDING PILL.
-- **Controls:** Position on screen: choice bar (Top, Bottom; Top selected). Style: three picture cards, Capsule, Level Rail, Reading Well (Reading Well selected with check mark).
+- **Top to bottom:** two-row tab strip (Recording Pill selected), RECORDING PILL.
+- **Controls:** Position on screen: choice bar (Top, Bottom; Top selected). Style: three picture cards, Capsule ("A compact pill with the rainbow mark and a timer. Turns Live Preview off."), Level Rail ("A slim rail that follows your volume. Turns Live Preview off."), Reading Well ("Shows words as you speak. Turns Live Preview on."; selected with check mark).
 - **Buttons:** Configure Live Preview (link).
 - **Parts:** SettingsTabStrip, SettingsSectionHeading, BrandedSection, SettingsRow, SettingsRowIcon, SettingsInfoButton, BrandedSegmentedPicker.
 
@@ -145,23 +146,23 @@ Light pictures show Sunlit: a still lavender and peach sunlight picture behind t
 
 ## page-dictionary-vocabularyPacks
 **Dictionary > Vocabulary Packs.** Turns on ready-made word lists for a field.
-- **Top to bottom:** VOCABULARY PACKS (with icon) and intro line, five pack cards.
-- **Controls:** pack cards with switch (all off): Tech (76 fixes), Medical (87 fixes), Legal (32 fixes), Brands (106 fixes), Names (90 fixes).
-- **Buttons:** See all (outlined) on each card.
+- **Top to bottom:** VOCABULARY PACKS (with icon) and intro line ("Ready-made word lists for a field..."), five pack cards.
+- **Controls:** pack cards with switch (all off): Tech (76 fixes), Medical (87 fixes), Legal (32 fixes), Brands (106 fixes), Names (90 fixes), each with example words ("e.g. ...").
+- **Buttons:** View words (outlined) on each card.
 - **Parts:** SettingsSectionHeading, BrandedToggleStyle.
 - **Fixture state:** only the tab content is shown, on the page colour. With Enable Dictionary off, one paused notice with a Turn on button (outlined) sits above the cards (not pictured).
 
 ## page-dictionary-yourWords-withWords
 **Dictionary > Your Words (with words).** Lists, searches and edits the words you added to the dictionary.
-- **Top to bottom:** the tab strip (Your Words selected, Vocabulary Packs, Self-Learning, Contacts, Help), fixed while the tab content scrolls. Below: "Switching from another dictation app?" card, then one card: the Enable Dictionary row (title, "?", switch; no grey line), the shared library toolbar (`LibraryToolbar`: search, Import, Export, Add word), category filter buttons with "13 words" at the row's right end, the column header (Word, Category, Mass edit) and the word table.
+- **Top to bottom:** the tab strip (Your Words selected, Vocabulary Packs, Self-Learning, Contacts, Help), fixed while the tab content scrolls. Below: "Import words from another app" card, then one card: the Enable Dictionary row (title, "?", switch; no grey line), the shared library toolbar (`LibraryToolbar`: search, Import, Export, Add word), category filter buttons with "13 words" at the row's right end, the column header (Word, Category, Mass edit) and the word table.
 - **Controls:** Enable Dictionary: switch (on), with no grey line under its name. With it off, a paused notice sits above the card, with no button: the switch is in the card. Search field "Search words" (via `LibraryToolbar`). With Mass edit on (not pictured), rows show tick boxes and the column header ends in Select All, Delete N… (destructive) and Cancel (quiet). Category filter buttons (`EnviousButtonFace.roundedRectangle`): All categories (selected), General, Person, Brand, Acronym, Domain, Auto-learned. Word table rows (word, category). From a 640pt content width a "Fixes when you say" column appears between Category and Edit with each word's misheard forms; the 578pt picture is narrower, so it is absent.
-- **Buttons:** Import (outlined rounded-rect), Export (outlined rounded-rect), Add word (filled rounded-rect), all medium, as on Snippets; Mass edit (outlined) in the column header, Edit (outlined) per row, Dismiss (quiet) on the switching card.
+- **Buttons:** Import (outlined rounded-rect), Export (outlined rounded-rect), Add word (filled rounded-rect), all medium, as on Snippets; Mass edit (outlined) in the column header, Edit (outlined) per row, Import (outlined) and Dismiss (quiet) on the import card.
 - **Parts:** SettingsRow, SettingsInfoButton, SettingsTabStrip, BrandedToggleStyle, WrappingHStack, .settingsFieldChrome, .settingsButton.
 - **Fixture state:** 13 sample words (API, ChatGPT, Claude, CLI, EG-1, Envious, Envious Labs, EnviousWispr, GitHub, iOS, macOS, OpenAI, VS Code).
 
 ## page-keybinds
 **Keybinds.** Sets the recording mode and the keyboard shortcuts.
-- **Top to bottom:** RECORDING, SHORTCUTS.
+- **Top to bottom:** RECORDING (Recording mode, Start / stop recording, Record without AI Polish, Record and translate, Cancel recording, Escape Recovery), SHORTCUTS (Add selected word to Dictionary, Paste last dictation, Copy last dictation).
 - **Controls:** Recording mode: choice bar (Push to Talk, Toggle; Push to Talk selected). Shortcut fields: Start / stop recording ("Right ⌥"), Record without AI Polish ("Not set"), Record and translate (no key field: no cloud model is chosen in AI Polish), Cancel recording ("Escape"), Add selected word to Dictionary ("^⇧ W"), Paste last dictation ("^⌘ V"), Copy last dictation ("^⌘ C"). Record and translate shows, in the key field's place and at its width, only an info notice "To turn this on, choose a cloud model in AI Polish." whose "AI Polish" is an inline link to the AI Polish page (#5374). With a cloud model chosen (not pictured) it shows its key field and, under it, "Translate into English" with a Change button, and no notice. Escape Recovery: switch (on).
 - **Buttons:** Change (quiet, inside each assigned shortcut field), Set (quiet, inside unset optional shortcut field), Change (quiet, after "Translate into <language>" on Record and translate; shown only with a cloud model).
 - **Parts:** SettingsSectionHeading, BrandedSection, SettingsRow, SettingsRowIcon, SettingsInfoButton, BrandedSegmentedPicker, BrandedToggleStyle, InsetNotice.
@@ -175,18 +176,18 @@ Light pictures show Sunlit: a still lavender and peach sunlight picture behind t
 
 ## page-meetings-general
 **EnviousMeet > General.** Sets what happens when a call starts and how meetings are recorded.
-- **Top to bottom:** tab strip (General selected), settings card, recording notes text, recording laws notice, footer text.
+- **Top to bottom:** two-row tab strip (General, Transcription, Summaries, Call Apps / Permissions; General selected), settings card, two note lines (audio kept until you delete it; start and stop from the menu bar), recording laws notice, footer text.
 - **Controls:** When a call starts: choice bar (Off, Ask, Start by itself; Ask selected). Record only my voice: switch (off). Turn off dictation during meetings: switch (off). Leave my voice out when I'm muted: switch (on). Name meetings from my calendar: switch (off).
-- **Buttons:** Show recordings (link).
+- **Buttons:** Change in Recordings (link), Show recordings (link).
 - **Parts:** SettingsTabStrip, BrandedSection, SettingsRow, SettingsRowIcon, SettingsInfoButton, BrandedSegmentedPicker, BrandedToggleStyle, InsetNotice.
 
 ## page-meetings-models
-**EnviousMeet > Models.** Picks the engines and languages for meeting Live Preview, transcripts and speaker labels.
-- **Top to bottom:** two-row tab strip (Models selected), LIVE PREVIEW, TRANSCRIPT ENGINE, TRANSCRIPT LANGUAGE, SPEAKER LABELS.
-- **Controls:** Choose an engine: engine cards Apple (dimmed, "Not on this Mac. Needs macOS 26.") and Universal (Whisper Small, 270 MB, 100 languages, Apple GPU). Transcript engine summary card: Parakeet ("Checking model status..."). Auto-detect language: switch (on). Transcript language: "Auto". Speaker labels: "Needs a download".
-- **Buttons:** Keep current Live Preview engine (link), Change (outlined, on Transcript engine), Change (outlined, disabled, on Transcript language), Download (filled rounded-rect `.settingsButton`, on Speaker labels).
+**EnviousMeet > Transcription.** Picks the engines and languages for meeting Live Preview, transcripts and speaker labels.
+- **Top to bottom:** two-row tab strip (Transcription selected), DURING THE CALL ("Live words only, not the saved transcript") with Live Preview and Live Preview language rows, AFTER THE CALL ("Changes apply to new meetings") with the transcript engine card and Transcript language row, WHO SAID WHAT with Speaker labels.
+- **Controls:** Live Preview: status "Checking". Live Preview language: "Choose a language" ("Choose a Live Preview engine first."). Transcript engine card: "Parakeet v3" ("Fastest", green "In use"). Transcript language: "Automatic". Speaker labels: "Needs a download" ("One download of 199.1 MB.").
+- **Buttons:** Change (outlined, on Live Preview), Change (outlined, disabled, on Live Preview language), Change (outlined, on the transcript engine), Change (outlined, on Transcript language), Download (filled rounded-rect `.settingsButton`, on Speaker labels).
 - **Parts:** SettingsTabStrip, SettingsSectionHeading, EngineCard, SettingsSummaryCard, BrandedSection, SettingsRow, SettingsRowIcon, SettingsInfoButton, BrandedToggleStyle, .settingsButton.
-- **Fixture state:** engine chooser open, Parakeet ("Checking model status..."), Speaker labels ("Needs a download") not downloaded.
+- **Fixture state:** Live Preview "Checking", no Live Preview engine chosen, Parakeet v3 in use, Speaker labels ("Needs a download") not downloaded.
 
 ## page-meetings-permissions
 **EnviousMeet > Permissions.** Shows and fixes the permissions EnviousMeet needs.
@@ -198,11 +199,11 @@ Light pictures show Sunlit: a still lavender and peach sunlight picture behind t
 
 ## page-meetings-summaries
 **EnviousMeet > Summaries.** Turns meeting summaries on and picks the engine that writes them.
-- **Top to bottom:** tab strip (Summaries selected), Write a summary card, summary engine card.
-- **Controls:** Write a summary when a meeting ends: switch (on). Engine cards with radio circles: EG-1 (On this Mac), Apple Intelligence (On this Mac), Ollama (Your own setup), OpenAI (Cloud), Google Gemini (Cloud), Claude (Cloud).
-- **Buttons:** Keep current summary engine (link).
-- **Parts:** SettingsTabStrip, BrandedSection, SettingsRow, SettingsRowIcon, SettingsInfoButton, BrandedToggleStyle, EngineCard.
-- **Fixture state:** "No summary engine chosen", engine chooser open.
+- **Top to bottom:** two-row tab strip (Summaries selected), Write a summary card, "No summary engine chosen" card, ABOUT YOU card.
+- **Controls:** Write a summary when a meeting ends: switch (on), "Needs a summary engine below before summaries can start." "No summary engine chosen": "Choose an engine when you are ready. Meetings are not summarized until then." Your name: text field ("Alex Rivera"). Role or company: text field (placeholder "Optional, e.g. Product Lead at Acme").
+- **Buttons:** Change (outlined, on the summary engine card).
+- **Parts:** SettingsTabStrip, BrandedSection, SettingsRow, SettingsRowIcon, SettingsInfoButton, BrandedToggleStyle.
+- **Fixture state:** "No summary engine chosen", engine chooser closed.
 
 ## page-snippets
 **Snippets.** Saves text you paste often and inserts it when you say a keyword and trigger.
