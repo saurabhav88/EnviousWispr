@@ -136,6 +136,41 @@ struct ProviderSetupKeyActionTests {
     }
   }
 
+  @Test("the remove-key dialog names each provider and only OpenAI mentions the ChatGPT sign-in")
+  func removeKeyCopyNamesProvider() {
+    for provider in Self.providers {
+      let name = provider.displayName
+      #expect(ProviderKeyRemovalCopy.title(for: provider).contains(name), "\(provider) title")
+      let message = ProviderKeyRemovalCopy.message(for: provider)
+      #expect(message.contains(name), "\(provider) message")
+      #expect(message.contains("meeting summaries") && message.contains("Transcribe a File"))
+      #expect(message.contains("ChatGPT") == (provider == .openAI), "\(provider)")
+    }
+  }
+
+  @Test("Cancel in the remove-key dialog leaves the saved key; Remove key clears it")
+  func removeKeyCancelThenConfirm() async throws {
+    let owners = Self.owners()
+    try owners.keychainManager.store(key: KeychainManager.openAIKeyID, value: "synthetic")
+    owners.presence.recordSaved(.openAI)
+    let model = ProviderSetupModel()
+    model.openAIKey = "synthetic"
+    model.setKeySaved(true, for: .openAI, persistedValue: "synthetic")
+    var prompt = ProviderKeyRemovalPrompt()
+    prompt.ask(.openAI)
+    prompt.cancel()
+    #expect(prompt.confirm(.openAI) == nil, "a dismissed prompt cannot remove")
+    #expect(try owners.keychainManager.retrieve(key: KeychainManager.openAIKeyID) == "synthetic")
+    #expect(owners.presence.state(for: .openAI) == .present)
+    prompt.ask(.openAI)
+    #expect(prompt.confirm(.gemini) == nil, "another provider's button cannot confirm it")
+    prompt.ask(.openAI)
+    let confirmedOptional = prompt.confirm(.openAI)
+    let confirmed = try #require(confirmedOptional)
+    #expect(await ProviderSetupKeyActions.clear(provider: confirmed, model: model, owners: owners).value)
+    #expect(owners.presence.state(for: .openAI) == .absent)
+  }
+
   @Test("Clear success: the field empties, the key counts as absent, discovery resets")
   func clearSuccess() async throws {
     for provider in Self.providers {

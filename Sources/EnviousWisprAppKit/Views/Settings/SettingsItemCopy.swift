@@ -17,7 +17,15 @@ enum SettingsItemCopy {
     static let geminiKey = LocalizedStringResource("Google Gemini API Key", comment: "AI Polish: label and VoiceOver name of the API key field.")
     static let geminiKeyShort = LocalizedStringResource("Sends text and dictation context to Google.", comment: "AI Polish: the line under the Google Gemini API key's name.")
     static let geminiRateLimits = LocalizedStringResource("Gemini API rate limits by tier", comment: "AI Polish: link to Google's Gemini rate limits page.")
-    static let keyClear = LocalizedStringResource("Clear", comment: "AI Polish: button that deletes the saved API key.")
+    static let keyClear = LocalizedStringResource("Remove key…", comment: "AI Polish: button that opens the confirmation for removing the saved API key. The ellipsis means a question follows.")
+    static let keyRemoveConfirm = LocalizedStringResource("Remove key", comment: "AI Polish: the destructive button in the confirmation that deletes the saved API key.")
+    static func keyRemoveTitle(_ providerName: String) -> String {
+      String(localized: "Remove the saved \(providerName) key?", comment: "AI Polish: title of the confirmation for deleting a saved API key. The placeholder is the provider's name, such as OpenAI.")
+    }
+    static func keyRemoveMessage(_ providerName: String) -> String {
+      String(localized: "Dictation polish, Transcribe a File polish and meeting summaries will stop using \(providerName) until you save a key again.", comment: "AI Polish: body of the confirmation for deleting a saved API key. The placeholder is the provider's name. Lists the features that use that provider's key.")
+    }
+    static let keyRemoveChatGPTNote = LocalizedStringResource("Signing in with ChatGPT is separate and stays.", comment: "AI Polish, OpenAI: added to the remove-key confirmation. The ChatGPT sign-in is not affected by removing the API key.")
     static let keySave = LocalizedStringResource("Save", comment: "AI Polish: button that saves the API key.")
     static let localModelDownload = LocalizedStringResource("Download", comment: "AI Polish, local model: starts the model download.")
     static let model = LocalizedStringResource("Model", comment: "AI Polish: the model row's title.")
