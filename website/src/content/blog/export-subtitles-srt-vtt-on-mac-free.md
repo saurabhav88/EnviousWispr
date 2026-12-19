@@ -1,6 +1,6 @@
 ---
 title: "Export Free SRT and WebVTT Subtitles on Mac"
-description: "Turn audio files, video tracks, and finished EnviousMeet meetings into timed SRT (.srt) and WebVTT (.vtt) subtitles with optional speaker names right on your Mac."
+description: "Turn timed audio files, video tracks, and finished EnviousMeet calls into SRT (.srt) and WebVTT (.vtt) subtitles with optional speaker names on your Mac."
 topic: tips-troubleshooting
 pubDate: 2026-12-19
 tags: ["subtitles", "srt", "webvtt", "transcribe a file", "enviousmeet"]
@@ -14,42 +14,44 @@ keywords:
   - "enviouswispr subtitles"
 faqs:
   - question: "What is the difference between SRT and WebVTT?"
-    answer: "SRT (.srt) is the standard format supported by desktop video editors like Final Cut Pro, DaVinci Resolve, and Premiere. WebVTT (.vtt) is built for HTML5 web video players and browsers."
+    answer: "SRT (.srt) is the standard format for desktop video editors like Final Cut Pro, DaVinci Resolve, and Premiere. WebVTT (.vtt) is built for HTML5 web video players and browsers."
   - question: "Can I export subtitles from my regular voice dictations?"
-    answer: "No. Subtitle export in v2.6.3 is available only for imported audio or video files in Transcribe a File and finished EnviousMeet meetings, because those transcripts keep the timing data needed for cues. Ordinary dictations are not eligible."
+    answer: "No. Subtitle export in v2.6.3 works only for imported audio or video files in Transcribe a File and finished EnviousMeet meetings that have usable timing data. Ordinary dictations are not eligible."
   - question: "How do I put real speaker names in the subtitle file?"
-    answer: "Rename speakers in Transcribe a File or History before exporting (click Speaker 1, type the name, and press Return). When a recording has multiple speakers, the save dialog includes an Include speaker names checkbox, checked by default."
+    answer: "When EnviousWispr detects multiple speaker labels, click a placeholder like Speaker 1 in Transcribe a File or History, type the person's name, and press Return. The save dialog then includes an Include speaker names checkbox, checked by default."
   - question: "Why does EnviousWispr say timing is unavailable for cleaned text?"
-    answer: "AI Polish can occasionally rewrite a passage in a way that cannot map back to word or phrase timestamps. Switch the transcript view from Cleaned to Original and export subtitles from the original timed text."
+    answer: "AI Polish can occasionally rewrite a passage in a way that no longer maps back to word or phrase timestamps. For file transcripts with usable original timing in Transcribe a File or History, switch from Cleaned to Original and export from there."
 ---
 
-Uploading an unpublished product demo or client interview to a paid transcription site only to download an `.srt` file wastes both money and privacy. **EnviousWispr** is a free, open-source (**GPLv3**) dictation app for Apple Silicon Macs (macOS 14 Sonoma or later, plus a separate Android app), and version 2.6.3 adds free, local **SRT (.srt)** and **WebVTT (.vtt)** subtitle export.
+Uploading an unpublished product demo or client interview to a paid transcription site to download an `.srt` file wastes both money and privacy.
 
-You can generate timed subtitle cues right on your Mac from two sources: audio or video files run through **Transcribe a File**, and finished **EnviousMeet** recordings.
+EnviousWispr is a free, open-source dictation app for Apple Silicon Macs on macOS 14 Sonoma or later, licensed under GPLv3, with a separate free Android app. In version 2.6.3, the Mac app adds free, local **SRT (.srt)** and **WebVTT (.vtt)** subtitle export.
+
+You can export timed cues right on your Mac from two sources when usable timing data is present: audio or video files run through **Transcribe a File**, and finished **EnviousMeet** recordings.
 
 ## Export subtitles from audio and video files
 
-**Transcribe a File** runs entirely locally on your Mac for speech recognition and speaker detection, and supports **m4a, mp3, wav, aiff, caf, mp4, mov, and flac** files (for video files, EnviousWispr reads the audio track without altering your video).
+**Transcribe a File** runs speech recognition and speaker detection on your Mac. It reads `m4a`, `mp3`, `wav`, `aiff`, `caf`, `mp4`, `mov`, and `flac` files. For videos, it reads only the audio track and leaves your file untouched.
 
-You can start from **Transcribe a File** in the sidebar, choose **Transcribe a File...** from the menu bar, or send a file straight from Finder, Voice Memos, or QuickTime using the **Mac Share menu** (**Share** > **Transcribe with EnviousWispr**, enabled once under **Share** > **Edit Extensions**).
+Start from **Transcribe a File** in the sidebar, or choose **Transcribe a File...** from the menu bar. You can also send a file from Finder, Voice Memos, or QuickTime using **Share** > **Transcribe with EnviousWispr**, enabled once under **Share** > **Edit Extensions**.
 
 Once transcription finishes:
 
-1. If the recording has multiple voices, click any placeholder like **Speaker 1**, type the person's real name, and press Return to update every turn.
-2. On the **Done** step, open the **Save as…** menu (or **Save cleaned as…** if viewing cleaned or marked-up text).
-3. Choose **SRT (.srt)…** for video editors or **WebVTT (.vtt)…** for web players.
+1. **Rename detected speakers.** If EnviousWispr detected multiple speaker labels, click a placeholder like **Speaker 1**, type the person's real name, and press Return to update every turn.
+2. **Open Save.** On the **Done** step, click **Save as…**, or **Save cleaned as…** when viewing **Marked up** text.
+3. **Pick a subtitle format.** When usable timing is available, choose **SRT (.srt)…** for video editors or **WebVTT (.vtt)…** for web players.
 
-Your original audio or video file stays untouched, and your transcript also saves to **History** > **Transcripts**.
+Your finished transcript also saves to **History** > **Transcripts**.
 
-## Export subtitles from finished meetings and History
+## Export subtitles from History and finished meetings
 
-Any imported transcript or finished **EnviousMeet** call saved in **History** can also be exported as subtitles later without re-transcribing the recording:
+Imported file transcripts and finished EnviousMeet recordings saved in **History** can be exported later without re-transcribing the audio, as long as usable timing is available:
 
-1. Open **History** and select **Transcripts** or **Meetings**.
-2. Open the item you want, click the `···` (**More**) menu, and hover over **Export subtitles**.
-3. Pick **SRT (.srt) · Video editors** or **WebVTT (.vtt) · Web players**.
+1. Open **History** and pick **Transcripts** or **Meetings**.
+2. Open the item, click the `···` menu, and hover over **Export subtitles**.
+3. When enabled by usable timing, choose **SRT (.srt) · Video editors** or **WebVTT (.vtt) · Web players**.
 
-If you already renamed speakers in a call or file transcript, those names stay attached in **History** and carry straight into the exported cues:
+If you already renamed detected speakers in a file transcript or call, those names stay saved in **History**. Exported cues carry those names automatically.
 
 ```text
 1
@@ -59,17 +61,19 @@ Maya Chen: Let's review the launch checklist before noon.
 
 ## Optional speaker names and timing rules
 
-When a transcript includes more than one speaker, macOS opens the save panel with an **Include speaker names** checkbox, checked by default. Leave it on to prefix cues with who is talking, or uncheck it for clean single-line captions.
+When a transcript has detected speaker labels for more than one speaker, macOS opens the save dialog with an **Include speaker names** checkbox, checked by default. Keep it checked to prefix cues with who is talking, or uncheck it for captions without speaker names. Subtitle cues can still wrap up to two lines either way. If multiple speaker labels were not detected, there are no speaker names to rename and the checkbox does not appear.
 
-A few honest rules govern when subtitle export works:
+Four rules govern when subtitle export works:
 
-- **Requires usable timing:** Subtitle export needs word-level or phrase-level timestamps from transcription. **Fast** (Parakeet, 25 European languages) captures word timings, while **All Languages** (Whisper Large v3 Turbo, 99+ languages including Chinese, Japanese, and Thai) captures phrase timings.
-- **Ordinary dictations are not eligible:** Short everyday dictations from your keybind do not store subtitle timelines, so **Export subtitles** applies only to **Transcribe a File** imports and finished **EnviousMeet** sessions.
-- **Cleaned vs. Original fallback:** If AI Polish rewrites a cleaned transcript in a way that breaks alignment with the underlying timestamps, the menu lets you know that cleaned timing is unavailable. Switch to the **Original** transcript view and export from there.
-- **Tight speaker overlaps:** If two speakers talk rapidly over each other inside a brief window where adding `"Speaker Name:"` prevents cues from fitting cleanly, EnviousWispr warns you and lets you re-export with **Include speaker names** unchecked.
+- **Requires usable timing:** Export needs word-level or phrase-level timestamps from transcription. **Fast** captures word timings across 25 European languages using Parakeet, and **All Languages** captures phrase timings across 99+ languages using Whisper Large v3 Turbo, including Chinese, Japanese, and Thai. When usable timing is missing or incomplete, subtitle export options stay unavailable.
+- **Ordinary dictations are not eligible:** Keybind dictations do not store subtitle timelines, so **Export subtitles** applies only to **Transcribe a File** imports and finished **EnviousMeet** sessions.
+- **Cleaned to Original fallback on file transcripts:** For file transcripts in **Transcribe a File** or **History** > **Transcripts**, AI Polish can rewrite text in a way that breaks timestamp alignment. When the menu notes that cleaned timing is unavailable, switch from **Cleaned** to **Original** and export from there if usable original timing exists.
+- **Tight speaker overlaps:** When speakers talk over each other in a brief gap, adding speaker names can keep cues from fitting. EnviousWispr warns you so you can re-export with **Include speaker names** unchecked.
 
 ## What stays on your Mac
 
-Transcription, speaker separation, timestamp alignment, and `.srt` / `.vtt` file export all run on your Mac with zero per-minute fees and no upload limits. If you pick an on-device polisher (**EG-1**, **Apple Intelligence** on macOS 26+, **S1-mini**, or a **downloaded Ollama model**), your audio and transcript text stay on your Mac. If you choose a cloud polisher (**OpenAI**, **Gemini**, **Claude**, or a **hosted Ollama model**), only the transcript text goes to that provider under your account; your audio or video file never leaves your Mac.
+Transcription, speaker detection, timestamp alignment, and `.srt` or `.vtt` export run locally on your Mac with no per-minute fees and no upload limits.
 
-Learn every option in [Transcribe a File](/help/transcribe-a-file/), manage multi-voice transcripts in [Speaker Labels in Transcribe a File](/help/transcribe-a-file-speaker-labels/), read about [EnviousMeet](/help/enviousmeet-record-a-meeting/), and see how saved items work in [History](/help/transcript-history/).
+If you pick an on-device polisher, such as EG-1, Apple Intelligence on macOS 26+, S1-mini, or a downloaded Ollama model, both your file and transcript stay on your Mac. If you choose OpenAI, Gemini, Claude, or a hosted Ollama model, EnviousWispr sends the transcript text, cleanup instructions, and any applicable custom words straight to that provider under your account. Your audio or video file never leaves your Mac.
+
+Learn every option in [Transcribe a File](/help/transcribe-a-file/), manage multi-voice transcripts in [Speaker Labels in Transcribe a File](/help/transcribe-a-file-speaker-labels/), and see how saved items work in [History](/help/transcript-history/).

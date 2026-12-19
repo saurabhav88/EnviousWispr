@@ -1,6 +1,6 @@
 ---
 title: "EnviousMeet: Free, Private Meeting Notes With No Bot"
-description: "Record calls and in-person meetings on your Mac with no bot joining the room. Audio and transcripts stay local, free and open source inside EnviousWispr."
+description: "Record calls and in-person meetings on your Mac with no bot joining. Audio and transcription stay on your Mac, with optional local or cloud summaries."
 topic: getting-started
 pubDate: 2026-12-19
 tags: ["enviousmeet", "meeting notes", "privacy", "macos", "open source"]
@@ -16,53 +16,71 @@ faqs:
   - question: "Does a meeting bot join my Zoom, Teams, or Google Meet call?"
     answer: "No. EnviousMeet captures your microphone and your Mac's call sound directly, so no notetaker bot ever joins your call or appears in the participant list."
   - question: "What do I need to run EG-M meeting summaries locally?"
-    answer: "EG-M runs on your Mac and requires 16 GB or more of memory. On Macs under 16 GB, you can use Apple Intelligence on macOS 26 or later, a downloaded Ollama model, or your own OpenAI, Gemini, or Claude API key."
-  - question: "Does EnviousMeet follow my mute button and identify speakers?"
-    answer: "Yes. With Accessibility permission on, it leaves your voice out while you are muted in the Zoom app, Microsoft Teams app, and Google Meet in Chrome or Safari. When call sound has speech, your mic is labeled You, and callers get numbered labels or real names from supported apps when evidence is sufficient."
+    answer: "EG-M runs on your Mac and requires 16 GB or more of memory. On Macs under 16 GB, you can use Apple Intelligence on macOS 26 or later, a downloaded Ollama model, or a cloud option like OpenAI, Gemini, Claude, or a hosted Ollama model, which sends your transcript, notes, and meeting details to that provider."
+  - question: "Does EnviousMeet follow my mute button and label speakers?"
+    answer: "Yes, when EnviousMeet can confirm you are muted. With Accessibility permission on, it leaves your voice out while the Zoom app, Microsoft Teams app, or Google Meet in Chrome or Safari shows you muted; if it cannot read your mute button, it keeps recording your microphone. In live preview, call words appear under Speaker until assigned a numbered label or supported app name. In finished transcripts with call sound, your microphone is marked You and unassigned call voices fall back to Call."
   - question: "Do I need consent before recording a meeting?"
     answer: "Yes. Recording laws vary by place, and many jurisdictions require everyone on a call or in a room to agree before you record. You are responsible for telling people and getting consent where the law requires it."
 ---
 
-Waiting for a recording bot to sit in the meeting lobby or paying monthly per-seat fees for call notes gets tiring fast. **EnviousWispr** is a free, open-source (**GPLv3**) dictation app for Apple Silicon Macs (macOS 14 Sonoma or later, with a separate Android app), and its built-in **EnviousMeet** feature brings meeting notes directly to your Mac.
+Waiting for a recording bot to sit in the meeting lobby gets old fast. Paying monthly per-seat fees to keep notes from your own calls is worse.
 
-No bot joins your call. Your audio stays on your Mac, and transcripts are written on your Mac. Everything is free and open source (**GPLv3**), built inside the dictation app you already use.
+EnviousWispr is a free, open-source dictation app for Apple Silicon Macs, with a separate free Android app. Inside the Mac app, **EnviousMeet** (tagged **Beta** in the sidebar) builds private meeting notes straight into the tool you already use.
 
-EnviousMeet is currently in **Beta** (tagged **Beta** in the sidebar) and runs inside the EnviousWispr Mac app.
+No bot joins your call. Your audio stays on your Mac, and your transcript is written on your Mac. Summaries stay local too with EG-M, Apple Intelligence, or a downloaded Ollama model. If you choose a cloud summary engine, including a hosted Ollama model, your transcript, notes, and meeting or calendar details go straight to that provider under your account.
+
+| At a glance | Details |
+| --- | --- |
+| License | Free and open source under GPLv3 |
+| Mac support | Apple Silicon M1 or later on macOS 14 Sonoma or later |
+| Call sound & prompts | Requires macOS 14.2 or later |
+| Android app | Separate free dictation app; EnviousMeet runs in the Mac app |
 
 ## Mic, call sound, and in-person meetings
 
-Because EnviousMeet records audio on your Mac rather than dialing into calls, nobody sees a bot join.
+Because EnviousMeet records audio on your Mac instead of dialing in, nobody sees a bot join.
 
-- **Microphone and call sound:** On **macOS 14.2 or later**, EnviousMeet captures your microphone alongside the call sound your Mac plays (including with AirPods), without recording your screen. Below macOS 14.2, only your microphone is recorded.
-- **In-person meetings:** Start a recording from the menu bar (**Start Meeting Recording**) or **History** > **Meetings** (**Record a meeting**). When call sound has no speech, voices the app can tell apart receive numbered speaker labels.
-- **Optional call offers:** Under **EnviousMeet** > **General** > **When a call starts**, pick **Ask**, **Start by itself**, or **Off** (requires Accessibility permission). It detects calls in Zoom, Teams, FaceTime, Webex, Slack, and browser meetings like Google Meet; start listen-only webinars manually from the menu bar. See [EnviousMeet: When a Call Starts](/help/enviousmeet-when-a-call-starts/).
+- **Microphone and call sound:** On macOS 14.2 or later, EnviousMeet records your mic and your Mac's call sound together, including over AirPods, without recording your screen. Below macOS 14.2, only your mic is recorded.
+- **In-person meetings:** Start from the menu bar with **Start Meeting Recording**, or open **History** > **Meetings** and click **Record a meeting**. When call sound has no speech, separable voices get numbered labels.
+- **Optional call offers:** Under **EnviousMeet** > **General** > **When a call starts**, choose **Ask**, **Start by itself**, or **Off**. Detecting calls requires macOS 14.2 or later, completed EnviousMeet setup, and Accessibility permission. It notices Zoom, Teams, FaceTime, Webex, Slack, and browser meetings like Google Meet. For most browser calls, keep the meeting page in the active tab of the front window when the call starts. Start listen-only webinars manually from the menu bar. See [EnviousMeet: When a Call Starts](/help/enviousmeet-when-a-call-starts/).
 
-## Mute-following, live words, and real speaker names
+## Mute-following, live words, and speaker labels
 
-EnviousMeet keeps transcripts readable during the call and accurate afterwards:
+EnviousMeet keeps transcripts readable during the call and accurate once you hang up.
 
-- **Follows your mute button:** **Leave my voice out when I'm muted** is enabled by default under **General** (requires Accessibility permission) for the **Zoom app**, **Microsoft Teams app**, and **Google Meet in Chrome or Safari**. While muted, your microphone stays out of the recording, live words, transcript, and summary while other speakers stay recorded. It never mutes you in the call itself, and a few seconds around a mute toggle can carry over.
-- **Live words and live speaker labels:** Under **EnviousMeet** > **Transcription**, choose **Apple** (macOS 26+, per-language downloads) or **Universal** (one download, runs on any Mac supporting EnviousWispr, listens for 99 languages excluding Cantonese) for **Live Preview**. With live words, call sound, and the **Speaker labels** download ready, live text groups into turns. When call sound has speech, your mic is marked **You** (with or without headphones), and other voices get `Speaker 1`, `Speaker 2`, or `Call`.
-- **Speaker names:** In the Zoom app, Teams app, Google Meet, and Teams and Zoom on the web, EnviousMeet shows real speaker names when there is enough evidence, and never guesses.
-- **Full transcript:** After stopping, Parakeet (25 European languages) or Whisper Large v3 Turbo (99+ languages) writes the complete local transcript.
+- **Follows your mute button:** **Leave my voice out when I'm muted** starts on under **General** with Accessibility permission. It supports the Zoom app, Microsoft Teams app, and Google Meet in Chrome or Safari. When EnviousMeet can confirm the supported app shows you muted, your mic stays out of the recording, live words, transcript, and summary while callers keep recording. If it cannot read your mute button, it keeps recording your mic so nothing is lost. It never mutes you in the call, though a few seconds around a toggle can carry over.
+- **Live words:** Under **EnviousMeet** > **Transcription**, choose **Apple** or **Universal** for **Live Preview**. Apple uses macOS 26+ on-Mac recognition with per-language downloads. Universal is one download for any supported Mac and listens for 99 languages, excluding Cantonese.
+- **Live vs. finished speaker labels:** Once live words, call sound, and the **Speaker labels** download are ready, your mic shows as **You**. Live call words appear under **Speaker** first, then move into numbered labels like **Speaker 1** or real names from supported apps when evidence is enough. Name support covers the Zoom app, Teams app, Google Meet, and Teams and Zoom on the web.
+- **Full local transcript:** When you stop, Parakeet or Whisper Large v3 Turbo writes the complete transcript on your Mac. Parakeet covers 25 European languages and Whisper covers 99+ languages. Your mic stays **You**, callers keep numbered labels or supported names, and **Call** is the finished-transcript fallback when call voices cannot be told apart.
 
 ## Notes, playback, and M4A export
 
-Open finished calls under **History** > **Meetings** to view the transcript beside **Your notes** (including **Mark moment** and **Action item** buttons while recording). EnviousWispr stores a smaller checked copy of the recording locally for the retention period in **App Settings** > **Recordings**. From the `···` menu, click **Save audio…** to export a single M4A file, **Transcribe again with** to re-run another local speech engine, or **Delete recording, keep text** to free space while preserving transcripts and notes.
+Open finished calls under **History** > **Meetings** to read the transcript beside **Your notes**. During a call, **Mark moment** drops a timed marker and **Action item** flags a note as a task.
+
+EnviousWispr keeps a smaller checked copy locally for the retention period in **App Settings** > **Recordings**. From the `···` menu, choose **Save audio…** to export one M4A file, **Transcribe again with** to re-run another local engine, or **Delete recording, keep text** to save space.
 
 ## EG-M and your choice of summary engine
 
-Summary engines live under **EnviousMeet** > **Summaries**, separate from dictation AI Polish:
+Summary engines live under **EnviousMeet** > **Summaries**, separate from dictation AI Polish.
 
-- **EG-M (on your Mac):** Introduced in v2.6.3, **EG-M** is our downloadable on-Mac summary model built on **Gemma 4 12B** under the **Apache 2.0** license. It requires **16 GB or more memory** (smaller Macs display **Requires 16 GB memory**). EG-M runs in its own separate helper so summarizing a call never pauses **EG-1** or **S1-mini** dictation polish. History shows a progress bar (`Reading transcript…`, `Summarizing part N of M…`, `Writing summary…`, `Checking numbers and notes…`) and falls back to **Highlights** quoted from the transcript if a full summary cannot finish.
-- **Apple Intelligence (on your Mac):** Free on macOS 26 or later (long meetings summarize in parts when needed).
-- **Ollama (local or hosted):** **Models downloaded to your Mac** stay local and free (requires Ollama 0.12.6+). **Ollama hosted models** send transcript text and details to Ollama's servers.
-- **Cloud APIs (your own key):** Opt-in **OpenAI, Gemini, or Claude** summaries send transcript text, notes, optional **About you** details, and meeting details straight from your Mac under your own API key, never through Envious Labs.
+| Summary engine | Where it runs | What to know |
+| --- | --- | --- |
+| **EG-M** | On your Mac | Built on Gemma 4 12B under Apache 2.0. Needs 16 GB+ memory and runs in a separate helper so dictation polish never pauses. |
+| **Apple Intelligence** | On your Mac | Free on macOS 26 or later. Long calls summarize in parts when needed. |
+| **Ollama, downloaded** | On your Mac | Free and local with downloaded models. Needs Ollama 0.12.6 or later. |
+| **Ollama, hosted** | Ollama's servers | Sends summary details off your Mac under your Ollama account. |
+| **OpenAI, Gemini, or Claude** | Provider servers | Opt-in cloud summaries sent straight from your Mac under your API key. |
+
+While EG-M runs, History shows progress stages and falls back to **Highlights** quoted from the transcript if a full summary cannot finish.
+
+If you pick a cloud summary engine, including OpenAI, Gemini, Claude, or a hosted Ollama model, requests go straight from your Mac to that provider. Envious Labs never sees them. That request can include the transcript, your notes, optional **About you** details, and meeting details like start time, recorded length, and call app. When matched to a calendar event, it also sends the event title, scheduled length, and invited people's names or email details. Even if **Your name** is blank, a cloud summary can still include your name from the calendar invite or your macOS account.
 
 ## Calendar naming and consent
 
-Under **General**, **Name meetings from my calendar** reads matching calendar events (within 10 minutes of start, skipping all-day events) to name meetings and list invited attendees. Calendar access is read-only and never starts or triggers call recording. Otherwise meetings are named from the summary or call app and date.
+Calendar naming is optional. Skip it during setup with **Not now**, or toggle **Name meetings from my calendar** under **General**.
 
-Because recording laws differ by jurisdiction and often require everyone's agreement, EnviousMeet asks you before your first recording to confirm you will inform participants and obtain consent where required by law.
+When on, EnviousMeet checks for a non-all-day event during the calendar event or up to 10 minutes before it starts or after it ends. It uses that event to name the meeting and list invited attendees. Access is read-only and never starts recording. Because macOS 14+ requires full calendar access to read event titles, macOS asks for full access when you turn this on. Otherwise meetings use the summary title or call app and date.
+
+Recording laws vary by place and often require everyone's agreement first. Before your first recording, EnviousMeet asks you to confirm you will inform people and get consent where required by law.
 
 Take the tour on the [EnviousMeet page](/meetings/) or follow setup in [EnviousMeet: Record a Meeting](/help/enviousmeet-record-a-meeting/).
