@@ -214,7 +214,7 @@ Light pictures show Sunlit: a still lavender and peach sunlight picture behind t
 
 ## page-transcribeFile
 **Transcribe a File.** Uploads an audio or video file to transcribe and polish it.
-- **Top to bottom:** step bar (1 Upload, 2 Transcription, 3 Polish, 4 Review, 5 Working, 6 Done; Upload selected), "Transcribe a File" header card, dashed drop zone, four feature tiles (Your voice stays here, Two transcription engines, Six ways to polish, Original kept), footer band "Secure. Private. Local."
+- **Top to bottom:** step bar (1 Upload, 2 Transcription, 3 Polish, 4 Review, 5 Working, 6 Done; Upload selected), dashed drop zone (the only card), footer band "Secure. Private. Local."
 - **Controls:** drop zone with "or drag and drop here" and Supported formats chips: m4a, mp3, wav, aiff, caf, mp4, mov, flac.
 - **Buttons:** Choose a file (filled).
 - **Parts:** BrandedPanel, WrappingHStack.

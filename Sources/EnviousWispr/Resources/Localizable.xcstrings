@@ -12488,29 +12488,6 @@
         }
       }
     },
-    "Audio never leaves this Mac." : {
-      "comment" : "Transcribe a File, Upload step: a feature tile's detail.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Das Audio verlässt diesen Mac nie."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "L’audio ne quitte jamais ce Mac."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "El audio nunca sale de este Mac."
-          }
-        }
-      }
-    },
     "Audio unavailable" : {
       "comment" : "History transcript card footer: the original audio or video file can't play. Hover gives the reason.\nHistory transcript player: the original audio or video file can't play.",
       "localizations" : {
@@ -16952,29 +16929,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Elige un día o un intervalo de fechas y luego pulsa “Aplicar”."
-          }
-        }
-      }
-    },
-    "Choose one for each file." : {
-      "comment" : "Transcribe a File, Upload step: the tile's detail.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wähle für jede Datei ein Modell."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Elige uno para cada archivo."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Choisissez-en un pour chaque fichier."
           }
         }
       }
@@ -29226,29 +29180,6 @@
         }
       }
     },
-    "Four speech models" : {
-      "comment" : "Transcribe a File, Upload step: a feature tile's title.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vier Sprachmodelle"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cuatro modelos de voz"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Quatre modèles vocaux"
-          }
-        }
-      }
-    },
     "Free and open source" : {
       "comment" : "EnviousMeet setup: welcome tile title.",
       "localizations" : {
@@ -39798,29 +39729,6 @@
         }
       }
     },
-    "Never overwritten." : {
-      "comment" : "Transcribe a File, Upload step: a feature tile's detail: the original words are never replaced.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wird nie überschrieben."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Jamais remplacé."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nunca se sobrescribe."
-          }
-        }
-      }
-    },
     "Never your audio, text, history, snippets, dictionary or API keys. Only feedback you send and, with usage metrics on, some Settings searches." : {
       "comment" : "Permissions settings, Privacy: short line under What we collect.",
       "localizations" : {
@@ -44005,29 +43913,6 @@
         }
       }
     },
-    "On device, or your own cloud account." : {
-      "comment" : "Transcribe a File, Upload step: a feature tile's detail.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Auf dem Gerät oder mit deinem eigenen Cloud-Konto."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sur l’appareil ou avec votre propre compte cloud."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "En el dispositivo o con tu propia cuenta en la nube."
-          }
-        }
-      }
-    },
     "On dictations under a minute, both settings finish at about the same moment. The difference is smaller than you can feel. It only pulls ahead on recordings of roughly five minutes or longer." : {
       "comment" : "Speech engine settings, Faster Transcription: help panel: speed.",
       "localizations" : {
@@ -45482,29 +45367,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "El archivo original no está disponible. Ahora hay otro archivo en su lugar."
-          }
-        }
-      }
-    },
-    "Original kept" : {
-      "comment" : "Transcribe a File, Upload step: a feature tile's title.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Original bleibt erhalten"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Original conservé"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Se conserva el original"
           }
         }
       }
@@ -56206,29 +56068,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Seis pasos cortos para tu primer dictado."
-          }
-        }
-      }
-    },
-    "Six ways to polish" : {
-      "comment" : "Transcribe a File, Upload step: a feature tile's title.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sechs Arten der Nachbearbeitung"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Six façons de retoucher"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Seis formas de pulir"
           }
         }
       }
@@ -68741,28 +68580,6 @@
         }
       }
     },
-    "Upload an audio or video file, then EnviousWispr will transcribe it and polish it into clean, readable text." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Lade eine Audio- oder Videodatei hoch. EnviousWispr transkribiert sie und sorgt per Nachbearbeitung für sauberen, gut lesbaren Text."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Importez un fichier audio ou vidéo, puis EnviousWispr le transcrira et le retouchera pour obtenir un texte clair et lisible."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Carga un archivo de audio o vídeo y EnviousWispr lo transcribirá y lo pulirá para convertirlo en un texto limpio y fácil de leer."
-          }
-        }
-      }
-    },
     "Urdu" : {
       "comment" : "A language name (dictation language picker).",
       "localizations" : {
@@ -74986,29 +74803,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "El texto original, sin cambios, se conserva junto a esta versión."
-          }
-        }
-      }
-    },
-    "Your voice stays here" : {
-      "comment" : "Transcribe a File, Upload step: a feature tile's title.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Deine Stimme bleibt hier"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Votre voix reste ici"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tu voz se queda aquí"
           }
         }
       }

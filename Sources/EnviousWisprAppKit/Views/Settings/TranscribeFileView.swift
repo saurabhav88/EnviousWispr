@@ -484,7 +484,8 @@ struct TranscribeFileView: View {
 
   @ViewBuilder
   private var uploadStep: some View {
-    heroCard
+    // The file is the first decision: one drop area, no introduction or feature tiles around
+    // it (#5488). The step bar above and the footer below already say what happens and where.
     switch coordinator.state {
     case .ready, .finished, .stopped, .transcribing, .polishing:
       chosenFileCard
@@ -507,29 +508,6 @@ struct TranscribeFileView: View {
       dropZone
     case .idle:
       dropZone
-      featureTiles
-    }
-  }
-
-  private var heroCard: some View {
-    BrandedSection {
-      HStack(alignment: .top, spacing: 14) {
-        iconTile("doc.badge.plus")
-        VStack(alignment: .leading, spacing: 4) {
-          Text("Transcribe a File").font(.system(size: 16, weight: .semibold))
-          Text(
-            """
-            Upload an audio or video file, then EnviousWispr will transcribe it and polish it \
-            into clean, readable text.
-            """
-          )
-          .foregroundStyle(Color.stTextSecondary)
-          .fixedSize(horizontal: false, vertical: true)
-        }
-        Spacer(minLength: 0)
-      }
-      .padding(.horizontal, SettingsLayout.rowPaddingH)
-      .padding(.vertical, SettingsLayout.rowPaddingV)
     }
   }
 
@@ -609,78 +587,6 @@ struct TranscribeFileView: View {
   }
 
   static let supportedFormats = ["m4a", "mp3", "wav", "aiff", "caf", "mp4", "mov", "flac"]
-
-  /// The four things a person wants to know before handing over a recording.
-  ///
-  /// ONE panel divided by hairlines, the way the design draws it, rather than
-  /// four separate boxes with gaps between them.
-  private var featureTiles: some View {
-    BrandedSection {
-      VStack(spacing: 0) {
-        HStack(spacing: 0) {
-          featureTile(
-            "lock",
-            String(
-              localized: "Your voice stays here",
-              comment: "Transcribe a File, Upload step: a feature tile's title."),
-            String(
-              localized: "Audio never leaves this Mac.",
-              comment: "Transcribe a File, Upload step: a feature tile's detail."))
-          Divider()
-          featureTile(
-            "bolt",
-            Self.speechModelsTileTitle,
-            String(
-              localized: "Choose one for each file.",
-              comment: "Transcribe a File, Upload step: the tile's detail."))
-        }
-        Divider()
-        HStack(spacing: 0) {
-          featureTile(
-            "sparkles",
-            String(
-              localized: "Six ways to polish",
-              comment: "Transcribe a File, Upload step: a feature tile's title."),
-            String(
-              localized: "On device, or your own cloud account.",
-              comment: "Transcribe a File, Upload step: a feature tile's detail."))
-          Divider()
-          featureTile(
-            "shield",
-            String(
-              localized: "Original kept",
-              comment: "Transcribe a File, Upload step: a feature tile's title."),
-            String(
-              localized: "Never overwritten.",
-              comment:
-                "Transcribe a File, Upload step: a feature tile's detail: the original words are never replaced."
-            ))
-        }
-      }
-      .fixedSize(horizontal: false, vertical: true)
-    }
-  }
-
-  /// #5414: the speech models tile's title.
-  static var speechModelsTileTitle: String {
-    String(
-      localized: "Four speech models",
-      comment: "Transcribe a File, Upload step: a feature tile's title.")
-  }
-
-  private func featureTile(_ icon: String, _ title: String, _ detail: String) -> some View {
-    HStack(alignment: .top, spacing: 9) {
-      iconTile(icon, size: 28, radius: 8)
-      VStack(alignment: .leading, spacing: 1) {
-        Text(title).font(.system(size: 14, weight: .semibold))
-        Text(detail).font(.system(size: 14)).foregroundStyle(Color.stTextTertiary)
-      }
-      Spacer(minLength: 0)
-    }
-    .padding(.horizontal, 13)
-    .padding(.vertical, 10)
-    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-  }
 
   /// The chosen file: ONE card, THREE rows, a full-width hairline between each pair.
   ///

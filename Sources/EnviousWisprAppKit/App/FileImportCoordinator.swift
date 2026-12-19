@@ -1421,7 +1421,7 @@ final class FileImportCoordinator {
   /// Whether the Done screen is showing the ORIGINAL words instead of the
   /// cleaned ones.
   ///
-  /// **The page promises "Original kept" and "Your untouched words are kept
+  /// **The page promises "Your untouched words are kept
   /// beside this one", and nothing showed them.** Once the first cleaned passage
   /// landed, the raw transcript was in memory and unreachable — no view rendered
   /// it, and Copy and Save exported only the cleaned passages. A promise with no
