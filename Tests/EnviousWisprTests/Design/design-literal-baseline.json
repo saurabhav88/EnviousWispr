@@ -118,7 +118,7 @@
     "Sources\/EnviousWisprAppKit\/Views\/Settings\/FeedbackPopover.swift" : {
       "color" : 4,
       "fontSize" : 6,
-      "radius" : 12
+      "radius" : 8
     },
     "Sources\/EnviousWisprAppKit\/Views\/Settings\/ImportSheetComponents.swift" : {
       "fontSize" : 1

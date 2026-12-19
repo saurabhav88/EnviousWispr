@@ -3,6 +3,37 @@ import EnviousWisprCore
 import EnviousWisprServices
 import SwiftUI
 
+/// The one face of the two utility buttons beside Dictate (What's New and Send Feedback):
+/// the same square, corner radius, hit area, hover and open-popover look (controls item 14).
+enum ToolbarUtilityFace {
+  static let size: CGFloat = 30
+  static let cornerRadius: CGFloat = 8
+  /// Rim strength: resting, and while the button's popover is open.
+  static func borderOpacity(isOpen: Bool) -> Double { isOpen ? 0.55 : 0.22 }
+  /// Extra tint over the resting fill while the popover is open (0 at rest).
+  static func openTintOpacity(isOpen: Bool) -> Double { isOpen ? 0.14 : 0 }
+}
+
+extension View {
+  /// Gives a toolbar utility glyph the shared square face and an equal hit area.
+  func toolbarUtilityFace(isOpen: Bool) -> some View {
+    let shape = RoundedRectangle(cornerRadius: ToolbarUtilityFace.cornerRadius, style: .continuous)
+    return self
+      .frame(width: ToolbarUtilityFace.size, height: ToolbarUtilityFace.size)
+      .background(shape.fill(Color.stAccentLight))
+      .background(shape.fill(Color.stAccent.opacity(ToolbarUtilityFace.openTintOpacity(isOpen: isOpen))))
+      .overlay(
+        shape
+          .strokeBorder(
+            Color.stAccent.opacity(ToolbarUtilityFace.borderOpacity(isOpen: isOpen)), lineWidth: 1
+          )
+          .allowsHitTesting(false)
+      )
+      .settingsHoverRow(cornerRadius: ToolbarUtilityFace.cornerRadius)
+      .contentShape(shape)
+  }
+}
+
 /// C4 installs this immediately left of Feedback, retaining the shell's existing
 /// toolbar background and spacer treatment. Requires the shell's SettingsManager.
 /// Icon only at every window width (founder, 2026-10-03): the caption is the button's
@@ -21,12 +52,7 @@ struct WhatsNewToolbarButton: View {
   var body: some View {
     Button(action: openMenu) {
       WhatsNewGiftGlyph(isUnread: settings.hasUnreadWhatsNew)
-        .padding(.horizontal, 10)
-        .padding(.vertical, 6)
-        .background(Color.stSectionBg, in: Capsule())
-        .overlay(Capsule().strokeBorder(Color.stDivider, lineWidth: 1).allowsHitTesting(false))
-        .contentShape(Rectangle())
-        .fixedSize()
+        .toolbarUtilityFace(isOpen: presentation.isPresented)
     }
     .buttonStyle(.plain)
     .focused($buttonFocused)

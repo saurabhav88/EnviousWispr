@@ -118,7 +118,7 @@ struct RecordButton: View {
             Text("Dictate", comment: "Main window toolbar button that starts a dictation.")
           }
         }
-        .font(.system(size: 13, weight: .semibold))
+        .font(.system(size: 14, weight: .semibold))
       }
       .foregroundStyle(.white)
       .padding(.horizontal, 13)
@@ -129,11 +129,11 @@ struct RecordButton: View {
             LinearGradient(
               colors: recording
                 ? [
-                  Color(.sRGB, red: 0.855, green: 0.302, blue: 0.302, opacity: 1),
-                  Color(.sRGB, red: 0.722, green: 0.208, blue: 0.161, opacity: 1),
+                  Color(.sRGB, red: 0.80, green: 0.24, blue: 0.24, opacity: 1),
+                  Color(.sRGB, red: 0.66, green: 0.16, blue: 0.13, opacity: 1),
                 ]
                 : [
-                  Color(.sRGB, red: 0.604, green: 0.361, blue: 0.965, opacity: 1),
+                  Color(.sRGB, red: 0.545, green: 0.275, blue: 0.941, opacity: 1),
                   Color(.sRGB, red: 0.486, green: 0.227, blue: 0.929, opacity: 1),
                 ],
               startPoint: .top, endPoint: .bottom))

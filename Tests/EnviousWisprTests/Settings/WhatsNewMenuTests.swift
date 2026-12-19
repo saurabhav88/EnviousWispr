@@ -156,4 +156,21 @@ struct WhatsNewMenuTests {
     #expect(try #require(bytes(base(0.75))) != old)  // control: another phase differs
     #expect(bytes(WhatsNewGiftGlyph.unreadRainbowGlyph(phase: 0.25)) == old)
   }
+
+  @Test("Gift and Send Feedback share one square face, equal hit area and open look")
+  func utilityButtonsShareOneFace() throws {
+    _ = NSApplication.shared
+    #expect(ToolbarUtilityFace.size == 30)
+    #expect(ToolbarUtilityFace.borderOpacity(isOpen: true) > ToolbarUtilityFace.borderOpacity(isOpen: false))
+    #expect(ToolbarUtilityFace.openTintOpacity(isOpen: false) == 0)
+    #expect(ToolbarUtilityFace.openTintOpacity(isOpen: true) > 0)
+    let defaults = try #require(TestDefaults.suite("ew.gift.\(UUID().uuidString)"))
+    let settings = SettingsManager(defaults: defaults)
+    let gift = NSHostingView(
+      rootView: WhatsNewToolbarButton()
+        .environment(settings).environment(UpdateCoordinatorHolder()))
+    let feedback = NSHostingView(rootView: FeedbackToolbarButton().environment(settings))
+    #expect(gift.fittingSize == feedback.fittingSize)
+    #expect(gift.fittingSize == CGSize(width: ToolbarUtilityFace.size, height: ToolbarUtilityFace.size))
+  }
 }
