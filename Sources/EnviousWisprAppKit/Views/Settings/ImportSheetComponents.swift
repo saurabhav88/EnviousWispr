@@ -19,6 +19,9 @@ struct ImportMethodCard: View {
     /// The button's words, also what VoiceOver says.
     let label: String
     let action: () -> Void
+    /// The words on the visible Import button beside Dismiss (#5488): the card face alone did
+    /// not read as clickable once its chevron went.
+    let importLabel: String
   }
 
   var body: some View {
@@ -67,12 +70,22 @@ struct ImportMethodCard: View {
           .contentShape(Rectangle())
       }
       .buttonStyle(.plain)
-      .accessibilityLabel("\(title). \(subtitle)")
-      // A worded quiet button, as the pill preview's Dismiss (founder 2026-12-07, replacing the X).
-      Button(action: dismiss.action) {
-        EnviousButtonLabel(verbatim: dismiss.label)
+      // The visible Import button below carries the same action for VoiceOver and the keyboard.
+      .accessibilityHidden(true)
+      .focusable(false)
+      HStack(spacing: 8) {
+        Button(action: action) {
+          EnviousButtonLabel(verbatim: dismiss.importLabel)
+        }
+        .settingsButton(.outlined, isEnabled: true)
+        .accessibilityLabel("\(title). \(subtitle)")
+        // A worded quiet button, as the pill preview's Dismiss (founder 2026-12-07, replacing the X).
+        Button(action: dismiss.action) {
+          EnviousButtonLabel(verbatim: dismiss.label)
+        }
+        .settingsButton(.quiet, isEnabled: true)
       }
-      .settingsButton(.quiet, isEnabled: true)
+      .fixedSize()
       .padding(.trailing, 12)
     }
     .background(.sunlitCard(.stSectionBg), in: RoundedRectangle(cornerRadius: DesignRadius.lg))

@@ -55,6 +55,7 @@ struct SnippetsView: View {
       // #3034: opens the import on the app picker. #5268: until its Dismiss button hides it for good here.
       if !settings.switchingCardHiddenOnSnippets {
         SwitchingFromAnotherAppCard(
+          title: SwitchingFromAnotherAppCopy.snippetsTitle,
           subtitle: SwitchingFromAnotherAppCopy.snippetsSubtitle(
             names: SnippetImportAppRegistry.v1.displayNames),
           action: { sheetRoute = .importSnippetsFromApp },
