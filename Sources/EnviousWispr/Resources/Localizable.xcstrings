@@ -8,19 +8,19 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ein bereites Mikrofon startet deine nächste Aufnahme sofort."
+            "value" : "Wenn das Mikrofon bereit ist, startet deine nächste Aufnahme sofort."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Un micro prêt démarre votre prochain enregistrement instantanément."
+            "value" : "Si le micro est prêt, votre prochain enregistrement démarre instantanément."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Un micrófono listo inicia tu siguiente grabación al instante."
+            "value" : "Si el micrófono está listo, tu próxima grabación empieza al instante."
           }
         }
       }
@@ -146,19 +146,19 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Die Vorschau von Apple benötigt macOS 26, daher ist das Lesefeld nicht verfügbar."
+            "value" : "Die Vorschau von Apple benötigt macOS 26, daher ist „Lesefeld“ nicht verfügbar."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "L’aperçu d’Apple nécessite macOS 26 ; la zone de lecture n’est donc pas disponible."
+            "value" : "L’aperçu d’Apple nécessite macOS 26 ; « Zone de lecture » n’est donc pas disponible."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La vista previa de Apple necesita macOS 26, así que el panel de lectura no está disponible."
+            "value" : "La vista previa de Apple necesita macOS 26, así que “Panel de lectura” no está disponible."
           }
         }
       }
@@ -307,19 +307,19 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cohere-Modelle transkribieren, nachdem du die Aufnahme beendest, daher ist „Schnellere Transkription“ mit ihnen nicht verfügbar. Um schon beim Sprechen zu transkribieren, nutze Parakeet oder Whisper mit ausgewählter Sprache. Um Wörter beim Sprechen auf dem Bildschirm zu sehen, nutze die Live-Vorschau."
+            "value" : "Cohere-Modelle transkribieren, nachdem du die Aufnahme beendet hast, daher ist „Schnellere Transkription“ mit ihnen nicht verfügbar. Um schon beim Sprechen zu transkribieren, nutze Parakeet oder Whisper mit ausgewählter Sprache. Um Wörter beim Sprechen auf dem Bildschirm zu sehen, nutze „Live-Vorschau“."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Les modèles Cohere transcrivent après l’arrêt de l’enregistrement ; la transcription plus rapide n’est donc pas disponible avec eux. Pour transcrire pendant que vous parlez, utilisez Parakeet, ou Whisper avec une langue sélectionnée. Pour voir les mots à l’écran pendant que vous parlez, utilisez l’Aperçu en direct."
+            "value" : "Les modèles Cohere transcrivent après l’arrêt de l’enregistrement ; « Transcription plus rapide » n’est donc pas disponible avec eux. Pour transcrire pendant que vous parlez, utilisez Parakeet, ou Whisper avec une langue sélectionnée. Pour voir les mots à l’écran pendant que vous parlez, utilisez « Aperçu en direct »."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Los modelos de Cohere transcriben cuando dejas de grabar, así que la transcripción más rápida no está disponible con ellos. Para transcribir mientras hablas, usa Parakeet o Whisper con un idioma seleccionado. Para ver las palabras en pantalla mientras hablas, usa la Vista previa en tiempo real."
+            "value" : "Los modelos de Cohere transcriben cuando dejas de grabar, así que “Transcripción más rápida” no está disponible con ellos. Para transcribir mientras hablas, usa Parakeet o Whisper con un idioma seleccionado. Para ver las palabras en pantalla mientras hablas, usa “Vista previa en tiempo real”."
           }
         }
       }
@@ -560,19 +560,19 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Live-Vorschau öffnen"
+            "value" : "„Live-Vorschau“ öffnen"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ouvrir l’Aperçu en direct"
+            "value" : "Ouvrir « Aperçu en direct »"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Abrir la Vista previa en tiempo real"
+            "value" : "Abrir “Vista previa en tiempo real”"
           }
         }
       }
@@ -948,19 +948,19 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Schnellere Transkription anzeigen"
+            "value" : "„Schnellere Transkription“ anzeigen"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Afficher la transcription plus rapide"
+            "value" : "Afficher « Transcription plus rapide »"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mostrar la transcripción más rápida"
+            "value" : "Mostrar “Transcripción más rápida”"
           }
         }
       }
@@ -1465,7 +1465,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Activa primero «Restaurar el portapapeles después de pegar»."
+            "value" : "Activa primero “Restaurar el portapapeles después de pegar”."
           }
         }
       }
@@ -1476,19 +1476,19 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Wenn du das ausschaltest, kann die Live-Vorschau beim Sprechen Wörter anzeigen."
+            "value" : "Wenn du das ausschaltest, kann „Live-Vorschau“ beim Sprechen Wörter anzeigen."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Si vous le désactivez, l’Aperçu en direct peut afficher les mots pendant que vous parlez."
+            "value" : "Si vous désactivez cette option, « Aperçu en direct » peut afficher les mots pendant que vous parlez."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Si lo desactivas, la Vista previa en tiempo real puede mostrar las palabras mientras hablas."
+            "value" : "Si lo desactivas, “Vista previa en tiempo real” puede mostrar las palabras mientras hablas."
           }
         }
       }
@@ -1499,19 +1499,19 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Schaltet die Live-Vorschau aus."
+            "value" : "Schaltet „Live-Vorschau“ aus."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Désactive l’Aperçu en direct."
+            "value" : "Désactive « Aperçu en direct »."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Desactiva la Vista previa en tiempo real."
+            "value" : "Desactiva “Vista previa en tiempo real”."
           }
         }
       }
@@ -16482,19 +16482,19 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Wähle zuerst eine Engine für die Live-Vorschau."
+            "value" : "Wähle zuerst eine Engine für „Live-Vorschau“."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Choisissez d’abord un moteur pour l’aperçu en direct."
+            "value" : "Choisissez d’abord un moteur pour « Aperçu en direct »."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Elige primero un motor para la vista previa en tiempo real."
+            "value" : "Elige primero un motor para “Vista previa en tiempo real”."
           }
         }
       }
@@ -16505,19 +16505,19 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Verfügbar, sobald die Engine ihre Sprachen geprüft hat."
+            "value" : "Verfügbar, sobald die Engine geprüft hat, welche Sprachen sie unterstützt."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Disponible une fois que le moteur a vérifié ses langues."
+            "value" : "Disponible une fois que le moteur a vérifié quelles langues il prend en charge."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Disponible cuando el motor haya comprobado sus idiomas."
+            "value" : "Disponible cuando el motor haya comprobado qué idiomas admite."
           }
         }
       }
@@ -16540,7 +16540,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Solo las palabras en directo, no la transcripción guardada"
+            "value" : "Solo palabras en tiempo real, no la transcripción guardada"
           }
         }
       }
@@ -25309,13 +25309,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Meeting-Audio wird 30 Tage lang aufbewahrt und dann entfernt. Das Transkript bleibt erhalten. Eine Aufnahme, die noch verwendet wird, kann länger aufbewahrt werden."
+            "value" : "Meeting-Audio wird 30 Tage lang aufbewahrt und dann gelöscht. Das Transkript bleibt erhalten. Eine Aufnahme, die noch verwendet wird, kann länger aufbewahrt werden."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "L’audio des réunions est conservé 30 jours, puis supprimé. La transcription est conservée. Un enregistrement encore utilisé peut être conservé plus longtemps."
+            "value" : "L’audio des réunions est conservé 30 jours, puis supprimé. La transcription reste disponible. Un enregistrement encore utilisé peut être conservé plus longtemps."
           }
         },
         "es" : {
@@ -25332,13 +25332,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Meeting-Audio wird 90 Tage lang aufbewahrt und dann entfernt. Das Transkript bleibt erhalten. Eine Aufnahme, die noch verwendet wird, kann länger aufbewahrt werden."
+            "value" : "Meeting-Audio wird 90 Tage lang aufbewahrt und dann gelöscht. Das Transkript bleibt erhalten. Eine Aufnahme, die noch verwendet wird, kann länger aufbewahrt werden."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "L’audio des réunions est conservé 90 jours, puis supprimé. La transcription est conservée. Un enregistrement encore utilisé peut être conservé plus longtemps."
+            "value" : "L’audio des réunions est conservé 90 jours, puis supprimé. La transcription reste disponible. Un enregistrement encore utilisé peut être conservé plus longtemps."
           }
         },
         "es" : {
@@ -25361,13 +25361,13 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Modifier dans Enregistrements"
+            "value" : "Modifier dans « Enregistrements »"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cambiar en Grabaciones"
+            "value" : "Cambiar en “Grabaciones”"
           }
         }
       }
@@ -25390,7 +25390,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La detección de llamadas está desactivada, por eso estos interruptores están en pausa. Tus elecciones se conservan."
+            "value" : "La detección de llamadas está desactivada, por eso estos interruptores están en pausa. Tu selección se conserva."
           }
         }
       }
@@ -25401,19 +25401,19 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Allgemein öffnen"
+            "value" : "„Allgemein“ öffnen"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ouvrir Général"
+            "value" : "Ouvrir « Général »"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Abrir General"
+            "value" : "Abrir “General”"
           }
         }
       }
@@ -34055,7 +34055,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mantiene el micrófono listo durante unos instantes después de dictar, para que tu siguiente grabación empiece al instante y capte tus primeras palabras. Mientras está listo, macOS puede mostrar su indicador de micrófono y tu Mac gasta un poco más de energía. «Siempre» lo mantiene listo entre todas las grabaciones."
+            "value" : "Mantiene el micrófono listo durante unos instantes después de dictar, para que tu siguiente grabación empiece al instante y capte tus primeras palabras. Mientras está listo, macOS puede mostrar su indicador de micrófono y tu Mac consume un poco más de energía. “Siempre” lo mantiene listo entre todas las grabaciones."
           }
         }
       }
@@ -42388,13 +42388,13 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Maintenez %@ pour enregistrer. Relâchez pour arrêter."
+            "value" : "Maintenez %@ enfoncé pour enregistrer. Relâchez pour arrêter."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mantén pulsado %@ para grabar. Suéltalo para detener."
+            "value" : "Mantén pulsado %@ para grabar. Suelta para detener la grabación."
           }
         }
       }
@@ -42417,7 +42417,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pulsa %@ para empezar a grabar. Vuelve a pulsar para detener."
+            "value" : "Pulsa %@ para empezar a grabar. Vuelve a pulsar para detener la grabación."
           }
         }
       }
@@ -47231,19 +47231,19 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Braucht unten eine Engine für Zusammenfassungen, bevor sie beginnen können."
+            "value" : "Erfordert unten eine Engine für Zusammenfassungen, bevor Zusammenfassungen erstellt werden können."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nécessite un moteur de résumé ci-dessous avant que les résumés puissent démarrer."
+            "value" : "Nécessite un moteur de résumé ci-dessous avant de pouvoir générer des résumés."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Necesita un motor de resúmenes más abajo antes de que puedan empezar los resúmenes."
+            "value" : "Requiere un motor de resúmenes más abajo antes de poder generar resúmenes."
           }
         }
       }
@@ -53901,19 +53901,19 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sag „thumbs up emoji“, um 👍 einzufügen. Das Wort „emoji“ muss nach dem Ausdruck stehen; sag den Ausdruck allein, um die Wörter zu behalten."
+            "value" : "Sag „thumbs up emoji“, um 👍 einzufügen. Das Wort „emoji“ muss direkt auf den Ausdruck folgen. Sag nur den Ausdruck, wenn du ihn als Text behalten möchtest."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dites « thumbs up emoji » pour obtenir 👍. Le mot « emoji » doit suivre l’expression ; dites l’expression seule pour garder les mots."
+            "value" : "Dites « thumbs up emoji » pour obtenir 👍. Le mot « emoji » doit suivre l’expression. Pour garder les mots tels quels, dites l’expression seule."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Di “thumbs up emoji” para obtener 👍. La palabra “emoji” debe ir después de la frase; di la frase sola para conservar las palabras."
+            "value" : "Di “thumbs up emoji” para obtener 👍. La palabra “emoji” debe ir después de la frase. Si quieres conservar las palabras, di la frase sola."
           }
         }
       }
