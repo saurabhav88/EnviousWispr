@@ -254,6 +254,10 @@ struct SettingsMapTests {
     let device = AudioInputDevice(id: 7, name: "Scarlett 2i2", uid: "usb", inputChannelCount: 2)
     #expect(title(.inputDeviceDevice, .inputDevice(device)) == "Scarlett 2i2")
     #expect(title(.inputSocketInput, .inputSocket(index: 1)) == "Input 2")
+    #expect(title(.livePreviewLanguage, .previewLanguageLabel) == "Spoken language")
+    #expect(
+      SettingsMapRef.dynamic(.livePreviewLanguage, .previewLanguageLabel).shortLine
+        == "Applies to dictation and Live Preview.")
     #expect(
       title(.livePreviewLanguage, .previewLanguage(.init(name: "Deutsch", provenance: "x")))
         == "Deutsch")

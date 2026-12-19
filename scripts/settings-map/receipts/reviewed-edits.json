@@ -10844,6 +10844,38 @@
         ]
       }
     },
+    "recordingChime": {
+      "de": {
+        "words": [
+          "probehören",
+          "Klangprobe",
+          "anhören",
+          "Tonprobe",
+          "Signalton"
+        ],
+        "phrases": [
+          "spiel mir diesen Aufnahmeton zur Probe vor",
+          "lass mich den Signalton hören, ohne meine Auswahl zu ändern",
+          "ich möchte diesen Signalton erst einmal anhören"
+        ]
+      }
+    },
+    "recordingChimes": {
+      "de": {
+        "words": [
+          "piepen",
+          "Piepton",
+          "Pieptöne",
+          "Aufnahmetöne",
+          "Signalton"
+        ],
+        "phrases": [
+          "schalte die Töne für Aufnahmestart und Aufnahmeende ein oder aus",
+          "spiel den Signalton, wenn die Aufnahme beginnt und endet",
+          "schalte das Piepen beim Starten und Stoppen der Aufnahme aus"
+        ]
+      }
+    },
     "transcriptionEngine.keepCurrent": {
       "ar": {
         "title": "إغلاق",

@@ -241,7 +241,7 @@ struct SettingsMapRenderingTests {
       "dictation.engine.switchesOn", "dictation.engine.fastDownloading",
       "dictation.engine.allLanguagesReadyOpen",
       "dictation.microphone.multiInput", "dictation.pill.off",
-      "dictation.livePreview.choicesOpen", "dictation.livePreview.off",
+      "dictation.livePreview.universal", "dictation.livePreview.off",
       "dictation.livePreview.noPacks", "dictation.livePreview.languageMissing",
       "dictation.livePreview.appleUnsupported",
       "aiPolish.off", "aiPolish.appleIntelligence", "aiPolish.egOne", "aiPolish.s1Mini",
@@ -336,6 +336,7 @@ struct SettingsMapRenderingTests {
       scenario.devices = [multiInputDevice]
       scenario.preferredInputUID = multiInputDevice.uid
     case "off": scenario.previewOn = false
+    case "universal": scenario.previewEngine = .universal
     case "appleUnsupported": scenario.appleSupported = false
     case "noPacks": scenario.installed = []
     case "languageMissing": scenario.active = .needsDownload(name: "German")
@@ -369,7 +370,7 @@ struct SettingsMapRenderingTests {
     ],
     .livePreview: [
       .sectionLivePreview, .livePreview, .sectionPreviewEngine, .previewEngine,
-      .previewEngineCompare,
+      .previewEngineCompare, .previewEngineApple, .previewEngineUniversal,
     ],
     .pill: [.sectionPill, .pillPosition, .pillStyle],
     .chimes: [.sectionChimes, .recordingChimes, .recordingChime],

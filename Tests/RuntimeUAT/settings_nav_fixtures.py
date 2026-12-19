@@ -1547,37 +1547,42 @@ def scan_cases():
     rows.append(("the Model popup is read, not the card title of the same name", got,
                  ("OK", "popup:Model=gpt-5")))
 
-    # Preview engine chooser: opened, the Selected card read, closed with Keep, nothing chosen.
-    class Chooser:
-        def __init__(self, selected=("Apple",), keep_works=True):
-            self.open, self.selected, self.keep_works, self.chosen = False, selected, keep_works, []
+    # The persistent preview cards and their footer must be inspected without a press.
+    def preview_rows(selected=("Apple",), cards=sn.PREVIEW_CARDS,
+                     footer=(("AXMenuButton", "Manage Universal"),)):
+        presses = []
 
-        def root(self):
-            if not self.open:
-                kids = [el("AXButton", desc="Change preview engine",
-                           press=lambda: setattr(self, "open", True))]
-            else:
-                kids = [el("AXButton", desc=c, value=("Selected" if c in self.selected else ""),
-                           press=lambda c=c: self.chosen.append(c)) for c in ("Apple", "Universal")]
-                kids.append(el("AXButton", desc="Keep current preview engine",
-                               press=lambda: setattr(self, "open", not self.keep_works)))
+        def root():
+            kids = [el("AXButton", desc=c, value="Selected" if c in selected else "",
+                       press=lambda c=c: presses.append(c)) for c in cards]
+            kids += [el(role, desc=name, press=lambda name=name: presses.append(name))
+                     for role, name in footer]
             return _window(kids)
 
-    def chooser_run(c):
-        try:
-            got = sn.scan_control(ax, c.root(), "disclose", sn.PREVIEW_DISCLOSURE,
-                                  {"root_of": c.root})[0]
-        except sn.ScanStop:
-            got = "STOP"
-        return got, c.open, c.chosen
+        manifest = [("preview_cards", sn.PREVIEW_CARDS, None),
+                    ("preview_action", sn.UNIVERSAL_ACTIONS, "universal_engine_built")]
+        out = sn.scan_surface(ax, root, manifest, {"universal_engine_built": lambda: True}, {})
+        return [s for s, _ in out], presses
+
     rows += [
-        ("an engine chooser is read and closed with nothing chosen", chooser_run(Chooser()),
-         ("OK", False, [])),
-        ("two Selected engine cards FAIL and the chooser is still closed",
-         chooser_run(Chooser(selected=("Apple", "Universal"))), ("FAIL", False, [])),
-        ("a chooser that will not close stops the scan", chooser_run(Chooser(keep_works=False)),
-         ("STOP", True, [])),
+        ("the current preview engine and menu are read without pressing either",
+         preview_rows(), (["OK", "OK"], [])),
+        ("Universal can be selected with a pop-up management button",
+         preview_rows(("Universal",), footer=(("AXPopUpButton", "Manage Universal"),)),
+         (["OK", "OK"], [])),
+        ("two Selected engines fail", preview_rows(sn.PREVIEW_CARDS), (["FAIL", "OK"], [])),
+        ("no Selected engine fails", preview_rows(()), (["FAIL", "OK"], [])),
+        ("a missing engine card fails", preview_rows(cards=("Apple",)), (["FAIL", "OK"], [])),
+        ("a missing Universal action fails", preview_rows(footer=()), (["OK", "FAIL"], [])),
+        ("an unrelated Remove button is not model management",
+         preview_rows(footer=(("AXButton", "Remove"),)), (["OK", "FAIL"], [])),
+        ("conflicting download actions fail",
+         preview_rows(footer=(("AXButton", "Cancel"), ("AXButton", "Resume"))),
+         (["OK", "FAIL"], [])),
     ]
+    for action in sn.UNIVERSAL_ACTIONS:
+        rows.append((f"Universal {action} is observed without a press",
+                     preview_rows(footer=(("AXButton", action),)), (["OK", "OK"], [])))
 
     # The speech model card: every row read without pressing one, Remove a model walked, closed.
     def card_scan(setup=None, edit=None, sticky_close=False):
@@ -1638,44 +1643,6 @@ def scan_cases():
         ("a Close that does nothing stops the scan", card_scan(sticky_close=True),
          ("STOP", "choose", ["change", "remove-a-model", "back"], [])),
     ]
-
-    # Live Preview: a downloaded Universal engine's Remove sits inside the engine choices
-    # (founder 2026-10-03), so the one-of row accepts it there, read by the same surface's
-    # chooser; with no chooser read first, or no Remove inside, it is still absent.
-    class PreviewPage:
-        def __init__(self, remove_inside=True):
-            self.open, self.remove_inside = False, remove_inside
-
-        def root(self):
-            if not self.open:
-                kids = [el("AXButton", desc="Change preview engine",
-                           press=lambda: setattr(self, "open", True))]
-            else:
-                kids = [el("AXButton", desc="Apple", value="Selected"),
-                        el("AXButton", desc="Universal", value="")]
-                if self.remove_inside:
-                    kids.append(el("AXButton", desc="Remove"))
-                kids.append(el("AXButton", desc="Keep current preview engine",
-                               press=lambda: setattr(self, "open", False)))
-            return _window(kids)
-
-    def preview_rows(page):
-        manifest = [("disclose", sn.PREVIEW_DISCLOSURE, None),
-                    ("one_of", sn.UNIVERSAL_ACTIONS, "universal_engine_built")]
-        out = sn.scan_surface(ax, page.root, manifest,
-                              {"universal_engine_built": lambda: True}, {})
-        return [s for s, _ in out], page.open
-    rows += [
-        ("a Remove inside the engine choices satisfies the Universal row",
-         preview_rows(PreviewPage()), (["OK", "OK"], False)),
-        ("no Remove anywhere still FAILs the Universal row",
-         preview_rows(PreviewPage(remove_inside=False)), (["OK", "FAIL"], False)),
-    ]
-    one_of_alone = sn.scan_surface(ax, PreviewPage().root,
-                                   [("one_of", sn.UNIVERSAL_ACTIONS, "universal_engine_built")],
-                                   {"universal_engine_built": lambda: True}, {})
-    rows.append(("without the chooser read first the Universal row is absent (FAIL)",
-                 [s for s, _ in one_of_alone], ["FAIL"]))
 
     # Dictionary sections: each is selected and read, then the first one is selected again.
     class Dict:
@@ -1767,14 +1734,14 @@ INVENTORY = [
     ("5 Live Preview toggle", L, ("toggle", "Show words while you speak")),
     ("5 Browse downloads", L, ("button", "Browse downloads")),
     ("5 Learn more / Compare engines", L, ("link", "Compare engines")),
-    ("5 Apple / Universal cards", L, ("disclose", sn.PREVIEW_DISCLOSURE)),
-    ("5 Universal footer actions", L, ("one_of", sn.UNIVERSAL_ACTIONS)),
+    ("5 Apple / Universal cards", L, ("preview_cards", sn.PREVIEW_CARDS)),
+    ("5 Universal footer actions", L, ("preview_action", sn.UNIVERSAL_ACTIONS)),
     ("5 Install new languages", L, ("one_of", sn.INSTALL_ROW_TITLES)),
     ("7 Pill position", P, ("segments", ("Position on screen", ("Top", "Bottom")))),
     ("8 design tiles", P, ("cards", "pill")),
     ("8 greyed reasons", None, "pill-greyed-reason"),
     ("8 Configure Live Preview", P, ("button", "Configure Live Preview")),
-    ("9 Play recording chimes", C, ("toggle", "Play recording chimes")),
+    ("9 Recording chimes", C, ("toggle", "Recording chimes")),
     ("9 per-card Preview", C, ("button", "Preview Air Glint")),
     ("9 pairing cards", C, ("cards", "chime")),
     ("10 Auto-copy", K, ("toggle", "Auto-copy to clipboard")),

@@ -117,6 +117,29 @@
         }
       }
     },
+    "Audio storage" : {
+      "comment" : "App Settings, Recordings: section heading for disk use and deletion.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Audiospeicher"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Almacenamiento de audio"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stockage audio"
+          }
+        }
+      }
+    },
     "Best fit" : {
       "comment" : "AI Polish, Why use: bold lead-in of a paragraph.",
       "localizations" : {
@@ -3477,6 +3500,29 @@
         }
       }
     },
+    "%@ of the %@ warning threshold" : {
+      "comment" : "Audio storage, percent of warning threshold. %1$@ is a percentage, %2$@ a size.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ der Warnschwelle von %2$@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ del umbral de aviso de %2$@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ du seuil d’alerte de %2$@"
+          }
+        }
+      }
+    },
     "%@ recordings were saved by a newer version of EnviousWispr. Update the app to open them." : {
       "comment" : "History, Meetings: how many meetings this version cannot open because a newer version saved them. Never 1.",
       "localizations" : {
@@ -3853,6 +3899,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ transcripciones seleccionadas"
+          }
+        }
+      }
+    },
+    "%@ used" : {
+      "comment" : "App Settings, Recordings: short line with the total disk used by recordings. %@ is a size.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ belegt"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ en uso"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ utilisés"
           }
         }
       }
@@ -6265,25 +6334,25 @@
         }
       }
     },
-    "A recording you mark Keep this recording in History is never removed automatically. Choosing a shorter period shows how many recordings it removes before anything changes." : {
+    "A shorter period shows how many recordings would be removed before you apply it. Your text stays. Recordings marked to keep in History are protected from automatic cleanup." : {
       "comment" : "App Settings, Recordings: help for Keep dictation recordings.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Eine Aufnahme, die du im Verlauf mit „Diese Aufnahme behalten“ markierst, wird nie automatisch entfernt. Wählst du eine kürzere Aufbewahrungsdauer, siehst du zuerst, wie viele Aufnahmen entfernt werden."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Un enregistrement pour lequel vous choisissez « Conserver cet enregistrement » dans l’Historique n’est jamais supprimé automatiquement. Choisir une période plus courte vous indique combien d’enregistrements seront supprimés avant toute modification."
+            "value" : "Bei einer kürzeren Frist siehst du vor dem Anwenden, wie viele Aufnahmen entfernt würden. Der Text bleibt erhalten. In „Verlauf“ zum Behalten markierte Aufnahmen sind vor automatischer Löschung geschützt."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Si eliges “Conservar esta grabación” en el Historial, esa grabación nunca se elimina automáticamente. Si eliges un periodo más corto, verás cuántas grabaciones se eliminarían antes de que se aplique el cambio."
+            "value" : "Si acortas el plazo, verás cuántas grabaciones se eliminarían antes de aplicarlo. Se conserva el texto. La limpieza automática respeta las grabaciones marcadas para conservar en el historial."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si tu réduis la durée, tu verras combien d’enregistrements seraient supprimés avant de confirmer. Le texte est conservé. Le nettoyage automatique protège les enregistrements marqués à conserver dans l’historique."
           }
         }
       }
@@ -8103,29 +8172,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Acerca de %@"
-          }
-        }
-      }
-    },
-    "About %@ in total" : {
-      "comment" : "App Settings, Recordings: short line with the total disk used by recordings. %@ is a size.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Insgesamt etwa %@"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Environ %@ au total"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aproximadamente %@ en total"
           }
         }
       }
@@ -12000,6 +12046,29 @@
         }
       }
     },
+    "Ask before removing audio." : {
+      "comment" : "Storage warning in manual mode.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vor dem Entfernen von Audio nachfragen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preguntar antes de eliminar el audio."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demander avant de supprimer l’audio."
+          }
+        }
+      }
+    },
     "Ask first." : {
       "comment" : "EnviousMeet setup: consent row title.",
       "localizations" : {
@@ -12069,29 +12138,6 @@
         }
       }
     },
-    "Ask you, or remove the oldest dictation recordings." : {
-      "comment" : "App Settings, Recordings: short line under Past the threshold.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dich fragen oder die ältesten Diktataufnahmen entfernen."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vous demander quoi faire ou supprimer les enregistrements les plus anciens."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Preguntarte o eliminar las grabaciones de dictados más antiguas."
-          }
-        }
-      }
-    },
     "Asked. If you said no, allow it in System Settings." : {
       "comment" : "EnviousMeet setup: macOS was asked for the call sound; its answer cannot be read.",
       "localizations" : {
@@ -12134,6 +12180,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Asamés"
+          }
+        }
+      }
+    },
+    "At least %@" : {
+      "comment" : "Audio cleanup, lower bound.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mindestens %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Al menos %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Au moins %@"
           }
         }
       }
@@ -12436,29 +12505,6 @@
         }
       }
     },
-    "Audio of a meeting that is recording or being transcribed is never removed. Without its audio, a meeting can't be transcribed again." : {
-      "comment" : "App Settings, Recordings: help for Keep meeting audio.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Das Audio eines Meetings, das gerade aufgenommen oder transkribiert wird, wird nie entfernt. Ohne Audio kann ein Meeting nicht erneut transkribiert werden."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "L’audio d’une réunion en cours d’enregistrement ou de transcription n’est jamais supprimé. Sans son audio, une réunion ne peut pas être transcrite à nouveau."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "El audio de una reunión que se está grabando o transcribiendo nunca se elimina. Sin el audio, no se puede volver a transcribir una reunión."
-          }
-        }
-      }
-    },
     "Audio unavailable" : {
       "comment" : "History transcript card footer: the original audio or video file can't play. Hover gives the reason.\nHistory transcript player: the original audio or video file can't play.",
       "localizations" : {
@@ -12730,6 +12776,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Automático"
+          }
+        }
+      }
+    },
+    "Automatic cleanup excludes kept recordings and meeting audio." : {
+      "comment" : "Storage warning in automatic mode.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Automatische Bereinigung schützt markierte Aufnahmen und Meeting-Audio."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La limpieza automática excluye las grabaciones protegidas y el audio de reuniones."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le nettoyage automatique exclut les enregistrements protégés et l’audio des réunions."
           }
         }
       }
@@ -16378,6 +16447,29 @@
         }
       }
     },
+    "Choose a sound" : {
+      "comment" : "Chimes settings, heading above the sound list.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ton auswählen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elige un sonido"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisir un son"
+          }
+        }
+      }
+    },
     "Choose a speech model" : {
       "comment" : "Transcribe a File, Transcription step: heading.",
       "localizations" : {
@@ -16694,29 +16786,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Elige el nivel de formalidad de tu texto."
-          }
-        }
-      }
-    },
-    "Choose how long to keep recordings. The text always stays." : {
-      "comment" : "App Settings, Recordings: short line under Keep dictation recordings.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wähle, wie lange Aufnahmen behalten werden. Der Text bleibt immer erhalten."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Choisissez combien de temps conserver les enregistrements. Le texte reste toujours disponible."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Elige cuánto tiempo quieres conservar las grabaciones. El texto siempre se conserva."
           }
         }
       }
@@ -17172,29 +17241,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Elige tu modelo de voz"
-          }
-        }
-      }
-    },
-    "Choosing an engine does not start a download." : {
-      "comment" : "Live Preview settings: explains the preview engine choice.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Die Wahl einer Engine startet keinen Download."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Choisir un moteur ne lance pas de téléchargement."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Elegir un motor no inicia ninguna descarga."
           }
         }
       }
@@ -20531,29 +20577,6 @@
         }
       }
     },
-    "Counts dictation recordings and meeting audio on this Mac. Text, notes, summaries and crash recovery audio are not included." : {
-      "comment" : "App Settings, Recordings: help for Storage used.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Zählt Diktataufnahmen und Meeting-Audio auf diesem Mac. Text, Notizen, Zusammenfassungen und Audio zur Absturzwiederherstellung sind nicht enthalten."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Inclut les enregistrements de dictée et de réunion stockés sur ce Mac. N’inclut pas les textes, les notes, les résumés ni les enregistrements audio de récupération après un plantage."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Incluye el espacio que ocupan las grabaciones de dictado y el audio de las reuniones en este Mac. No incluye el texto, las notas, los resúmenes ni el audio de recuperación tras un fallo."
-          }
-        }
-      }
-    },
     "Create a new word" : {
       "comment" : "Quick Add panel: the row that creates a word by hand.",
       "localizations" : {
@@ -21401,7 +21424,7 @@
       }
     },
     "Delete recordings" : {
-      "comment" : "App Settings, Recordings: row title for the delete-all buttons.\nHistory selection: confirms deleting only the audio.",
+      "comment" : "History selection: confirms deleting only the audio.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -22661,6 +22684,29 @@
         }
       }
     },
+    "Dictation recordings" : {
+      "comment" : "Audio cleanup, dictation category.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diktataufnahmen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Grabaciones de dictados"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enregistrements des dictées"
+          }
+        }
+      }
+    },
     "Dictation recordings: about %@" : {
       "comment" : "App Settings, Recordings: disk used by dictation recordings. %@ is a size.",
       "localizations" : {
@@ -22982,7 +23028,7 @@
       }
     },
     "Dictations" : {
-      "comment" : "History filter: rows made by dictating with the keyboard shortcut.",
+      "comment" : "App Settings, Recordings: picker title.\nHistory filter: rows made by dictating with the keyboard shortcut.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -23349,7 +23395,7 @@
       }
     },
     "Done" : {
-      "comment" : "AI Polish, Ollama: closes the model list sheet.\nBlocked words window: closes the window.\nHistory change details: closes the details.\nHistory: leaves selection mode (the Select button while selecting).\nLive Preview settings: catalog done button.\nSpoken punctuation window: button that closes the window.\nTranscribe a File: a step name in the step bar.\nVoiceOver: an Ollama setup step that is finished.",
+      "comment" : "AI Polish, Ollama: closes the model list sheet.\nBlocked words window: closes the window.\nClose audio cleanup.\nHistory change details: closes the details.\nHistory: leaves selection mode (the Select button while selecting).\nLive Preview settings: catalog done button.\nSpoken punctuation window: button that closes the window.\nTranscribe a File: a step name in the step bar.\nVoiceOver: an Ollama setup step that is finished.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -26023,6 +26069,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "EnviousWispr conserva una grabación de cada dictado guardado en este Mac, para que puedas reproducirla en Historial. Las grabaciones se conservan hasta que las elimines o durante el periodo que elijas en Ajustes > Ajustes de la app > Grabaciones. Si desactivas allí “Guardar grabaciones de dictado”, no se crearán nuevas, pero las que ya tienes no se eliminarán. Elimina una grabación en Historial o elimínalas todas con “Eliminar todas las grabaciones de dictado”. El texto siempre se conserva."
+          }
+        }
+      }
+    },
+    "EnviousWispr keeps recording after you reach the warning threshold." : {
+      "comment" : "App Settings, Recordings: help for Storage warning threshold.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EnviousWispr nimmt auch nach Erreichen der Warnschwelle weiter auf."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EnviousWispr sigue grabando tras alcanzar el umbral de aviso."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EnviousWispr continue d’enregistrer après avoir atteint le seuil d’alerte."
           }
         }
       }
@@ -29174,6 +29243,29 @@
         }
       }
     },
+    "Free up space" : {
+      "comment" : "App Settings, Recordings: row title for the delete-all buttons.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Speicherplatz freigeben"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Liberar espacio"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Libérer de l’espace"
+          }
+        }
+      }
+    },
     "Free up the Globe key" : {
       "comment" : "Globe key tip (a popover after choosing the Globe key as the keybind): title.",
       "localizations" : {
@@ -29581,29 +29673,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Obtener una clave"
-          }
-        }
-      }
-    },
-    "Get a warning when recordings use more than this." : {
-      "comment" : "App Settings, Recordings: short line under Storage warning threshold.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Erhalte eine Warnung, wenn Aufnahmen mehr Speicher als diesen Wert belegen."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Recevoir un avertissement lorsque les enregistrements utilisent plus que cette valeur."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Recibe un aviso cuando las grabaciones superen este límite."
           }
         }
       }
@@ -30429,29 +30498,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Escucharlo"
-          }
-        }
-      }
-    },
-    "Hear this chime without changing your choice." : {
-      "comment" : "Chimes settings: line above the chime cards. Each card's play button previews that chime without selecting it.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Hör dir diesen Signalton an, ohne deine Auswahl zu ändern."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Écoutez cette sonnerie sans modifier votre choix."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Escucha esta señal sin cambiar tu elección."
           }
         }
       }
@@ -31365,29 +31411,6 @@
         }
       }
     },
-    "IN USE" : {
-      "comment" : "Chimes settings: small badge on the chime that recordings use, in capitals.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "IN VERWENDUNG"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "EN UTILISATION"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "EN USO"
-          }
-        }
-      }
-    },
     "INPUT & BEHAVIOR" : {
       "comment" : "Microphone settings: section heading above the microphone rows, shown in capitals.",
       "localizations" : {
@@ -31960,7 +31983,7 @@
       }
     },
     "Includes about %@ still being saved" : {
-      "comment" : "App Settings, Recordings: part of the storage use is recordings still being written. %@ is a size.",
+      "comment" : "App Settings, Recordings, part of the storage use is still being written.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -33200,6 +33223,29 @@
         }
       }
     },
+    "Keep audio" : {
+      "comment" : "App Settings, Recordings: section heading for saving and keeping recordings.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Audio behalten"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conservar audio"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conserver l’audio"
+          }
+        }
+      }
+    },
     "Keep EnviousWispr in your Dock." : {
       "localizations" : {
         "de" : {
@@ -33310,29 +33356,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sigue dictando. Cambiaremos cuando esté listo."
-          }
-        }
-      }
-    },
-    "Keep dictation recordings" : {
-      "comment" : "App Settings, Recordings: picker title.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Diktataufnahmen behalten"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Conserver les enregistrements de dictée"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Conservar las grabaciones de dictados"
           }
         }
       }
@@ -33479,29 +33502,6 @@
         }
       }
     },
-    "Keep meeting audio" : {
-      "comment" : "App Settings, Recordings: picker title.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Meeting-Audio behalten"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Conserver l’audio des réunions"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Conservar el audio de las reuniones"
-          }
-        }
-      }
-    },
     "Keep new" : {
       "comment" : "History comparison: saves the new text.",
       "localizations" : {
@@ -33590,29 +33590,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sigue hablando. Recordaremos dónde insertar el texto."
-          }
-        }
-      }
-    },
-    "Keep the audio of each new dictation on this Mac, so you can play it back." : {
-      "comment" : "App Settings, Recordings: short line under Save dictation recordings.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Speichert das Audio jedes neuen Diktats auf diesem Mac, damit du es abspielen kannst."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Conserver l’audio de chaque nouvelle dictée sur ce Mac pour pouvoir le réécouter."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Conservar el audio de cada nuevo dictado en este Mac para poder reproducirlo."
           }
         }
       }
@@ -37681,6 +37658,29 @@
         }
       }
     },
+    "Meeting audio" : {
+      "comment" : "Audio cleanup, meetings category.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meeting-Audio"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Audio de reuniones"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Audio des réunions"
+          }
+        }
+      }
+    },
     "Meeting audio that couldn't be deleted: %lld. Try again." : {
       "comment" : "App Settings, Recordings: meetings whose audio could not be deleted. %lld is how many.",
       "localizations" : {
@@ -37911,25 +37911,25 @@
         }
       }
     },
-    "Meeting text, notes and summaries always stay." : {
-      "comment" : "App Settings, Recordings: short line under Keep meeting audio.",
+    "Meeting text, notes and summaries stay. Active recordings and transcriptions keep their audio. Removing audio prevents you from transcribing the meeting again." : {
+      "comment" : "App Settings, Recordings: help for Keep meeting audio.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Meeting-Text, Notizen und Zusammenfassungen bleiben immer erhalten."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Le texte, les notes et les résumés des réunions sont toujours conservés."
+            "value" : "Meeting-Text, Notizen und Zusammenfassungen bleiben erhalten. Laufende Aufnahmen und Transkriptionen behalten ihr Audio. Ohne Audio kannst du das Meeting nicht erneut transkribieren."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "El texto, las notas y los resúmenes de las reuniones siempre se conservan."
+            "value" : "Se conservan el texto, las notas y los resúmenes. Las reuniones en grabación o transcripción conservan el audio. Si lo eliminas, no podrás volver a transcribir la reunión."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le texte, les notes et les résumés sont conservés. L’audio des réunions en cours d’enregistrement ou de transcription est préservé. Sans audio, tu ne pourras plus retranscrire la réunion."
           }
         }
       }
@@ -37981,7 +37981,7 @@
       }
     },
     "Meetings" : {
-      "comment" : "History filter: meetings recorded with EnviousMeet, finished or still recording.",
+      "comment" : "App Settings, Recordings: picker title.\nHistory filter: meetings recorded with EnviousMeet, finished or still recording.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -43518,6 +43518,29 @@
         }
       }
     },
+    "Off. %@ is saved for next time." : {
+      "comment" : "Chimes settings, disabled. %@ is the chime name.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aus. %@ ist fürs nächste Mal gespeichert."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desactivado. Se ha guardado %@ para la próxima vez."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Désactivé. Le son %@ est mémorisé pour la prochaine fois."
+          }
+        }
+      }
+    },
     "Ollama Cloud models could not be loaded. Check your connection and try again." : {
       "localizations" : {
         "de" : {
@@ -45939,29 +45962,6 @@
         }
       }
     },
-    "Past the threshold" : {
-      "comment" : "App Settings, Recordings: picker title for what happens over the storage warning threshold.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Über der Schwelle"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Au-delà du seuil"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Al superar el umbral"
-          }
-        }
-      }
-    },
     "Paste" : {
       "comment" : "History detail button: pastes this row's text into the currently active app.",
       "localizations" : {
@@ -46989,6 +46989,29 @@
         }
       }
     },
+    "Play a sound to hear both cues. Select its name to save it." : {
+      "comment" : "Chimes settings, how the two controls differ.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spiele beide Signaltöne ab. Wähle den Namen zum Speichern aus."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reproduce un sonido para oír ambas señales. Selecciona su nombre para guardarlo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Écoute les deux signaux. Sélectionne le nom du son pour le mémoriser."
+          }
+        }
+      }
+    },
     "Play again" : {
       "comment" : "Dictionary Help tour: button that plays the current picture again.",
       "localizations" : {
@@ -47127,29 +47150,6 @@
         }
       }
     },
-    "Play recording chimes" : {
-      "comment" : "Chimes settings: switch that plays a short sound when recording starts and stops.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aufnahmesignaltöne abspielen"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Lire les sons de début et de fin d’enregistrement"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Reproducir tonos de grabación"
-          }
-        }
-      }
-    },
     "Play the recording from this note" : {
       "comment" : "History meeting: a note's time; plays the recording from there.",
       "localizations" : {
@@ -47242,25 +47242,25 @@
         }
       }
     },
-    "Plays a short chime when recording starts and stops." : {
-      "comment" : "Chimes settings: short line under Play recording chimes.",
+    "Plays %@ when recording starts and stops." : {
+      "comment" : "Chimes settings, enabled. %@ is the chime name.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Spielt beim Start und Ende der Aufnahme einen kurzen Signalton."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Émet un bref signal sonore au début et à la fin de l’enregistrement."
+            "value" : "Spielt %@ zu Beginn und am Ende der Aufnahme."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Reproduce un tono breve al iniciar y detener la grabación."
+            "value" : "Reproduce %@ al iniciar y detener la grabación."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Joue %@ au début et à la fin de l’enregistrement."
           }
         }
       }
@@ -48153,6 +48153,29 @@
         }
       }
     },
+    "Previewing %@" : {
+      "comment" : "Chimes settings, playing a sample.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hörprobe für %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escuchando %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Écoute de %@"
+          }
+        }
+      }
+    },
     "Previous" : {
       "comment" : "History page header: opens the newer item above this one in the list.",
       "localizations" : {
@@ -48713,29 +48736,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "GRABAR"
-          }
-        }
-      }
-    },
-    "RECORDING CHIMES" : {
-      "comment" : "Chimes settings: section heading above the chime switch and cards, in capitals.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "AUFNAHMESIGNALTÖNE"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "SONS D’ENREGISTREMENT"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "SONIDOS DE GRABACIÓN"
           }
         }
       }
@@ -49743,6 +49743,29 @@
         }
       }
     },
+    "Recording chimes" : {
+      "comment" : "Chimes settings, switch for recording sounds.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aufnahmesignaltöne"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tonos de grabación"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sons d’enregistrement"
+          }
+        }
+      }
+    },
     "Recording complete" : {
       "comment" : "VoiceOver announcement from the recording overlay: recording ended.",
       "localizations" : {
@@ -50455,7 +50478,6 @@
       }
     },
     "Recordings" : {
-      "comment" : "App Settings, Recordings: section heading for saving and keeping recordings.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -50496,29 +50518,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Las grabaciones se almacenan en este Mac"
-          }
-        }
-      }
-    },
-    "Recordings stay on this Mac and are never sent anywhere. Turning this off stops saving new dictations. Existing recordings still follow your keep period and storage settings." : {
-      "comment" : "App Settings, Recordings: help for Save dictation recordings.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aufnahmen bleiben auf diesem Mac und werden nirgendwohin gesendet. Schaltest du das aus, werden für neue Diktate keine Aufnahmen mehr gespeichert. Vorhandene Aufnahmen folgen weiter deiner Aufbewahrungsdauer und deinen Speichereinstellungen."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Les enregistrements restent sur ce Mac et ne sont jamais envoyés nulle part. Désactiver cette option arrête l’enregistrement des nouvelles dictées. Les enregistrements existants suivent toujours votre durée de conservation et vos réglages de stockage."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Las grabaciones permanecen en este Mac y nunca se envían a ningún sitio. Si desactivas esta opción, las nuevas grabaciones de dictados dejarán de guardarse. Las grabaciones existentes seguirán las opciones de conservación y almacenamiento que hayas configurado."
           }
         }
       }
@@ -52175,6 +52174,52 @@
         }
       }
     },
+    "Review audio" : {
+      "comment" : "Open the audio cleanup sheet.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Audio prüfen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Revisar audio"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Examiner l’audio"
+          }
+        }
+      }
+    },
+    "Review deletion" : {
+      "comment" : "Audio cleanup, open the final confirmation.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Löschung prüfen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Revisar eliminación"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vérifier la suppression"
+          }
+        }
+      }
+    },
     "Review permissions" : {
       "localizations" : {
         "de" : {
@@ -52879,25 +52924,25 @@
         }
       }
     },
-    "Save dictation recordings" : {
+    "Save new dictation audio" : {
       "comment" : "App Settings, Recordings: switch title.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Diktataufnahmen speichern"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Enregistrer l’audio des dictées"
+            "value" : "Neue Diktataufnahmen speichern"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Guardar grabaciones de dictado"
+            "value" : "Guardar audio de nuevos dictados"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enregistrer l’audio des nouvelles dictées"
           }
         }
       }
@@ -54294,6 +54339,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Seleccionado"
+          }
+        }
+      }
+    },
+    "Selected %@" : {
+      "comment" : "Chimes settings, saved sound.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ausgewählt"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Selección actual, %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Son choisi, %@"
           }
         }
       }
@@ -56109,6 +56177,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Taille"
+          }
+        }
+      }
+    },
+    "Size unavailable" : {
+      "comment" : "Audio cleanup, size unknown.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Größe nicht verfügbar"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tamaño no disponible"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Taille indisponible"
           }
         }
       }
@@ -58360,6 +58451,29 @@
         }
       }
     },
+    "Stop previewing %@" : {
+      "comment" : "Chimes settings, cancel playback.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hörprobe für %@ stoppen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dejar de escuchar %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arrêter l’écoute de %@"
+          }
+        }
+      }
+    },
     "Stop Recording" : {
       "comment" : "EnviousMeet: the button that stops the meeting recording.\nMenu bar menu: stops the dictation in progress.",
       "localizations" : {
@@ -58589,29 +58703,6 @@
         }
       }
     },
-    "Storage" : {
-      "comment" : "App Settings, Recordings: section heading for disk use and deletion.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Speicher"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Stockage"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Almacenamiento"
-          }
-        }
-      }
-    },
     "Storage used" : {
       "comment" : "App Settings, Recordings: row title for how much disk recordings use.",
       "localizations" : {
@@ -58631,29 +58722,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Espacio utilizado"
-          }
-        }
-      }
-    },
-    "Storage warning threshold" : {
-      "comment" : "App Settings, Recordings: picker title. A warning, never a limit.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Speicherwarnschwelle"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Seuil d’avertissement du stockage"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Umbral de aviso de almacenamiento"
           }
         }
       }
@@ -59842,6 +59910,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "El texto, las notas de reuniones y los resúmenes se conservan."
+          }
+        }
+      }
+    },
+    "Text, notes and summaries stay. Removing audio cannot be undone." : {
+      "comment" : "Audio cleanup, before choosing a category.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Text, Notizen und Zusammenfassungen bleiben erhalten. Audio wird unwiderruflich entfernt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se conservan el texto, las notas y los resúmenes. Eliminar el audio es irreversible."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le texte, les notes et les résumés sont conservés. La suppression de l’audio est définitive."
           }
         }
       }
@@ -61291,6 +61382,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "El audio se ha eliminado antes de transcribirse."
+          }
+        }
+      }
+    },
+    "The bar compares saved audio with your warning threshold. With warnings off it shows each category’s share of the audio. Text, notes, summaries and crash recovery audio are excluded." : {
+      "comment" : "App Settings, Recordings: help for Storage used.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Balken vergleicht gespeichertes Audio mit der Warnschwelle. Bei deaktivierten Warnungen zeigt er den Anteil jeder Kategorie am Audio. Text, Notizen, Zusammenfassungen und Audio zur Wiederherstellung nach einem Absturz sind ausgenommen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La barra compara el audio guardado con el umbral de aviso. Si desactivas los avisos, muestra la proporción de audio de cada categoría. Se excluyen el texto, las notas, los resúmenes y el audio de recuperación tras un fallo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La barre compare l’audio enregistré au seuil d’alerte. Si les alertes sont désactivées, elle indique la part de chaque catégorie. Le texte, les notes, les résumés et l’audio de récupération après incident sont exclus."
           }
         }
       }
@@ -63928,6 +64042,167 @@
         }
       }
     },
+    "Applies to dictation and Live Preview." : {
+      "comment" : "Live Preview settings: consequence of changing the spoken language.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gilt für Diktat und Live-Vorschau."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "S’applique à la dictée et à l’aperçu en direct."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se aplica al dictado y a la vista previa en directo."
+          }
+        }
+      }
+    },
+    "Spoken language" : {
+      "comment" : "Live Preview settings: language shared with dictation.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gesprochene Sprache"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Langue parlée"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Idioma hablado"
+          }
+        }
+      }
+    },
+    "Manage Universal" : {
+      "comment" : "Live Preview: menu for the installed Universal model.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Universal verwalten"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gérer Universal"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gestionar Universal"
+          }
+        }
+      }
+    },
+    "Requires" : {
+      "comment" : "Preview engine: minimum operating system.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Benötigt"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Requiert"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Requiere"
+          }
+        }
+      }
+    },
+    "Apple packs" : {
+      "comment" : "Preview languages supplied by macOS.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple-Pakete"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Packs Apple"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paquetes Apple"
+          }
+        }
+      }
+    },
+    "Included" : {
+      "comment" : "Universal includes its supported languages.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enthalten"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Incluses"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Incluidos"
+          }
+        }
+      }
+    },
+    "Choosing Universal downloads its model if needed, even when Live Preview is off. During a meeting, the download waits until the meeting ends." : {
+      "comment" : "Live Preview settings: explains the preview engine choice.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wenn du Universal auswählst, wird das Modell bei Bedarf heruntergeladen, auch wenn die Live-Vorschau aus ist. Läuft gerade ein Meeting, startet der Download erst danach."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisir Universal télécharge son modèle si nécessaire, même si l’aperçu en direct est désactivé. Si une réunion est en cours, le téléchargement attend la fin de la réunion."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Al elegir Universal, se descarga su modelo si hace falta, aunque la vista previa en directo esté desactivada. Si hay una reunión en curso, la descarga empieza cuando termina."
+          }
+        }
+      }
+    },
     "This changes dictation too, not just the preview." : {
       "comment" : "Live Preview settings: hover text on the language button.",
       "localizations" : {
@@ -64222,29 +64497,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No se ha podido aplicar esta importación. No se ha cambiado nada."
-          }
-        }
-      }
-    },
-    "This is a warning, not a limit: EnviousWispr keeps recording past it." : {
-      "comment" : "App Settings, Recordings: help for Storage warning threshold.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Das ist eine Warnung, keine Grenze: EnviousWispr nimmt darüber hinaus weiter auf."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Il s’agit d’un avertissement, pas d’une limite : EnviousWispr continue d’enregistrer au-delà de ce seuil."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Esto es un aviso, no un límite: EnviousWispr sigue grabando aunque se supere."
           }
         }
       }
@@ -67146,6 +67398,29 @@
         }
       }
     },
+    "Turn this off to stop saving audio for new dictations. Existing recordings stay on this Mac and still follow your retention settings." : {
+      "comment" : "App Settings, Recordings: help for Save dictation recordings.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deaktiviere diese Option, um kein Audio neuer Diktate mehr zu speichern. Vorhandene Aufnahmen bleiben gemäß deinen Aufbewahrungseinstellungen auf diesem Mac."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desactiva esta opción para dejar de guardar el audio de nuevos dictados. Las grabaciones existentes siguen en este Mac según tus ajustes de conservación."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Désactive cette option pour ne plus enregistrer l’audio des nouvelles dictées. Les enregistrements existants restent sur ce Mac selon tes réglages de conservation."
+          }
+        }
+      }
+    },
     "Turned off" : {
       "comment" : "Setup Downloads card: AI polish skipped.",
       "localizations" : {
@@ -69784,6 +70059,29 @@
         }
       }
     },
+    "Warn me at" : {
+      "comment" : "App Settings, Recordings: picker title. A warning, never a limit.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Warnen ab"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avisarme al llegar a"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "M’alerter à"
+          }
+        }
+      }
+    },
     "Warning: %@" : {
       "comment" : "VoiceOver announcement from the recording overlay: %@ is the warning sentence shown on the pill.",
       "localizations" : {
@@ -69803,6 +70101,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Aviso: %@"
+          }
+        }
+      }
+    },
+    "Warnings off" : {
+      "comment" : "Audio storage, no warning threshold.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Warnungen aus"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avisos desactivados"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alertes désactivées"
           }
         }
       }
@@ -70542,6 +70863,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cuando empieza una reunión, EnviousMeet busca el evento del calendario que coincide con esa hora y usa su título. Si coinciden varios eventos, da prioridad a uno que tenga un enlace para unirse o un lugar indicado. Si no hay un evento adecuado, usa la fecha como nombre. La lista de personas invitadas se guarda con la reunión en tu Mac. Como se usa para redactar el resumen, se envía al proveedor de resúmenes que hayas elegido, nunca a Envious Labs. Si desactivas esta opción, EnviousMeet deja de leer tu calendario, pero los datos ya guardados con cada reunión se conservan hasta que la elimines. EnviousMeet lee el calendario en tu Mac y nunca lo modifica. Puedes cambiar el nombre de cualquier reunión en el Historial."
+          }
+        }
+      }
+    },
+    "When exceeded" : {
+      "comment" : "App Settings, Recordings: picker title for what happens over the storage warning threshold.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bei Überschreitung"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Al superar el umbral"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En cas de dépassement"
           }
         }
       }
@@ -72405,6 +72749,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Puedes seguir con la configuración mientras se completa la descarga."
+          }
+        }
+      }
+    },
+    "You can preview and choose sounds even when recording chimes are off. Only the checked sound plays during recording." : {
+      "comment" : "Chimes settings, help beside the sound list.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du kannst auch bei ausgeschalteten Signaltönen Töne anhören und auswählen. Bei der Aufnahme erklingt nur der mit einem Häkchen markierte Ton."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Puedes escuchar y elegir sonidos aunque los tonos de grabación estén desactivados. Solo el sonido marcado se reproduce al grabar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu peux écouter et choisir des sons même si les sons d’enregistrement sont désactivés. Seul le son coché est joué lors de l’enregistrement."
           }
         }
       }
@@ -78419,6 +78786,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ninguna app por ahora"
+          }
+        }
+      }
+    },
+    "No audio" : {
+      "comment" : "Audio cleanup, empty category.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kein Audio"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin audio"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun audio"
           }
         }
       }

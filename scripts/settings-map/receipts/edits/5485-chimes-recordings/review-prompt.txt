@@ -1,0 +1,2983 @@
+You are re-reviewing Settings search vocabulary for EnviousWispr, a macOS dictation app. Use ONLY this brief and the data below. Do not open, search or read any file, folder, repository or website. Do not run commands.
+
+Context: two Settings pages were redesigned (Dictation Settings > Chimes, and App Settings > Recordings). Eight searchable places kept their id and behaviour, but their ENGLISH title or description changed. The data gives, for each id: the old and new English title and description, and the vocabulary block (words and phrases people type into the search box) for each of 32 languages. For de, en, es, fr a block has no "title" (the interface supplies it). For the other languages the block has a translated "title" that the search box shows as the result name.
+
+What each place is now:
+- recordingChimes: the on/off switch "Recording chimes" (a short sound when recording starts and stops). The line under it now says which sound plays, or that chimes are off.
+- recordingChime: the list of 12 sounds under the heading "Choose a sound". Each sound has a play button (hear both cues, start and stop) and a name button (save that sound). Listening does not change the saved choice.
+- saveDictationRecordings: switch "Save new dictation audio" (keeps the audio of each new dictation on this Mac).
+- dictationRecordingRetention: picker "Dictations" under the Recordings heading: how long dictation recordings are kept; the text always stays.
+- meetingRecordingRetention: picker "Meetings" under the Recordings heading: how long meeting audio is kept; text, notes and summaries stay.
+- recordingStorageWarningThreshold: picker "Warn me at" under the Storage heading: warn when recordings use more than this size.
+- recordingThresholdBehavior: picker "When exceeded": ask, or remove the oldest dictation recordings, when storage passes the warning size.
+- deleteRecordings: row "Free up space" with a button that opens a review sheet to delete dictation recordings or meeting audio; text, meeting notes and summaries stay.
+
+Task, for every id and every language:
+1. Is any word or phrase in the block now UNTRUE of the place, or does it now fit a sibling place better? (Behaviour did not change, so most blocks should still fit.)
+2. For the 28 languages with a "title": the title is the translated OLD English title. Say whether the old title still names the place acceptably as a search result name, given the page now uses the new English title. Only propose a new title when the old one would mislead (for example a title that is the old capital-letter heading "RECORDING CHIMES" for the sound list).
+3. Would a person who types the NEW English title words (for example "free up space", "warn me at", "choose a sound") in language X find the place with the current block? If an obvious everyday search for the new name is missing, propose at most one word or phrase to add.
+
+Output contract (strict):
+Section A "VERDICT": one line: ALL FIT, or CHANGES PROPOSED (n blocks).
+Section B "CHANGES": one JSON object mapping id -> language -> full corrected block in exactly the input shape (keep "language"; keep or correct "title" only where the input has one; 0 to 6 words; 1 to 3 phrases; no dashes inside a phrase; product names unchanged). Include ONLY blocks you change. Empty object if none.
+Section C "REASONS": one line per changed block (id, language, what was wrong), at most 25 words each.
+Section D "NOT VERIFIED": languages or blocks you could not judge, one line each.
+Stop after Section D. Do not summarise.
+
+DATA (id -> old, new, blocks):
+{
+ "deleteRecordings": {
+  "old": {
+   "title": "Delete recordings",
+   "description": "Text, meeting notes and summaries stay."
+  },
+  "new": {
+   "title": "Free up space",
+   "description": "Text, meeting notes and summaries stay."
+  },
+  "blocks": [
+   {
+    "language": "ar",
+    "title": "حذف التسجيلات",
+    "words": [
+     "ملفات صوتية"
+    ],
+    "phrases": [
+     "احذف الصوت واحتفظ بالنص"
+    ]
+   },
+   {
+    "language": "bg",
+    "title": "изтриване на записи",
+    "words": [
+     "аудиофайлове"
+    ],
+    "phrases": [
+     "изтрий аудиото, но запази текста"
+    ]
+   },
+   {
+    "language": "cs",
+    "title": "smazat nahrávky",
+    "words": [
+     "odstranění nahrávek"
+    ],
+    "phrases": [
+     "smazat všechny nahrávky diktátů",
+     "smazat všechny zvukové nahrávky schůzek",
+     "smazat zvuk a nechat text"
+    ]
+   },
+   {
+    "language": "da",
+    "title": "slet optagelser",
+    "words": [
+     "lydfiler"
+    ],
+    "phrases": [
+     "slet lyden og behold teksten"
+    ]
+   },
+   {
+    "language": "de",
+    "words": [
+     "Audiodateien",
+     "Aufnahmen"
+    ],
+    "phrases": [
+     "lösche Audio von Diktaten oder Meetings",
+     "lösche Aufnahmen und behalte Text, Notizen und Zusammenfassungen"
+    ]
+   },
+   {
+    "language": "el",
+    "title": "διαγραφή ηχογραφήσεων",
+    "words": [
+     "διαγραφή ήχου"
+    ],
+    "phrases": [
+     "σβήσε όλες τις ηχογραφήσεις υπαγόρευσης και κράτα το κείμενο",
+     "σβήσε όλο τον ήχο των συναντήσεων και κράτα τις σημειώσεις και τις περιλήψεις"
+    ]
+   },
+   {
+    "language": "en",
+    "words": [
+     "audio files",
+     "remove"
+    ],
+    "phrases": [
+     "delete audio and keep the text"
+    ]
+   },
+   {
+    "language": "es",
+    "words": [
+     "archivos de audio"
+    ],
+    "phrases": [
+     "borrar el audio y conservar el texto"
+    ]
+   },
+   {
+    "language": "et",
+    "title": "kustuta salvestised",
+    "words": [
+     "helifailid"
+    ],
+    "phrases": [
+     "kustuta heli ja jäta tekst alles"
+    ]
+   },
+   {
+    "language": "fi",
+    "title": "poista tallenteet",
+    "words": [
+     "äänitiedostot"
+    ],
+    "phrases": [
+     "poista ääni ja säilytä teksti"
+    ]
+   },
+   {
+    "language": "fr",
+    "words": [
+     "fichiers audio",
+     "effacer"
+    ],
+    "phrases": [
+     "supprimer l’audio et garder le texte"
+    ]
+   },
+   {
+    "language": "hi",
+    "title": "रिकॉर्डिंग हटाएँ",
+    "words": [
+     "ऑडियो फ़ाइलें",
+     "डिलीट"
+    ],
+    "phrases": [
+     "ऑडियो हटाएँ और टेक्स्ट रखें"
+    ]
+   },
+   {
+    "language": "hr",
+    "title": "izbriši snimke",
+    "words": [
+     "audiodatoteke"
+    ],
+    "phrases": [
+     "izbriši zvuk i zadrži tekst"
+    ]
+   },
+   {
+    "language": "hu",
+    "title": "felvételek törlése",
+    "words": [
+     "hangfájlok"
+    ],
+    "phrases": [
+     "hang törlése a szöveg megtartásával"
+    ]
+   },
+   {
+    "language": "it",
+    "title": "elimina registrazioni",
+    "words": [
+     "cancella registrazioni",
+     "elimina audio"
+    ],
+    "phrases": [
+     "eliminare tutte le registrazioni delle dettature mantenendo il testo",
+     "cancellare tutto l'audio delle riunioni senza eliminare note e riepiloghi"
+    ]
+   },
+   {
+    "language": "ja",
+    "title": "録音を削除",
+    "words": [
+     "音声ファイル"
+    ],
+    "phrases": [
+     "テキストを残して音声を消す"
+    ]
+   },
+   {
+    "language": "ko",
+    "title": "녹음 삭제",
+    "words": [
+     "오디오 파일"
+    ],
+    "phrases": [
+     "텍스트는 남기고 음성만 지우기"
+    ]
+   },
+   {
+    "language": "lt",
+    "title": "ištrinti garso įrašus",
+    "words": [],
+    "phrases": [
+     "ištrinti visus diktavimo garso įrašus",
+     "ištrinti visus susitikimų garso įrašus",
+     "ištrinti garsą ir palikti tekstą"
+    ]
+   },
+   {
+    "language": "lv",
+    "title": "dzēst ierakstus",
+    "words": [
+     "audio faili"
+    ],
+    "phrases": [
+     "dzēst audio un paturēt tekstu"
+    ]
+   },
+   {
+    "language": "mt",
+    "title": "ħassar ir-reġistrazzjonijiet",
+    "words": [
+     "fajls awdjo"
+    ],
+    "phrases": [
+     "ħassar l-awdjo u żomm it-test"
+    ]
+   },
+   {
+    "language": "nl",
+    "title": "opnamen verwijderen",
+    "words": [
+     "audiobestanden",
+     "wissen"
+    ],
+    "phrases": [
+     "audio verwijderen en tekst bewaren"
+    ]
+   },
+   {
+    "language": "pl",
+    "title": "usuń nagrania",
+    "words": [
+     "pliki audio"
+    ],
+    "phrases": [
+     "usuń dźwięk i zachowaj tekst"
+    ]
+   },
+   {
+    "language": "pt",
+    "title": "apagar gravações",
+    "words": [
+     "ficheiros de áudio",
+     "arquivos de áudio"
+    ],
+    "phrases": [
+     "apagar o áudio e manter o texto"
+    ]
+   },
+   {
+    "language": "ro",
+    "title": "șterge înregistrările",
+    "words": [
+     "ștergere audio"
+    ],
+    "phrases": [
+     "șterge toate înregistrările dictărilor și păstrează textul",
+     "șterge toate înregistrările audio ale întâlnirilor"
+    ]
+   },
+   {
+    "language": "ru",
+    "title": "удалить записи",
+    "words": [
+     "аудиофайлы"
+    ],
+    "phrases": [
+     "удалить все аудиозаписи диктовок",
+     "удалить все аудиозаписи встреч",
+     "удалить аудиозаписи, сохранив текст"
+    ]
+   },
+   {
+    "language": "sk",
+    "title": "vymazať nahrávky",
+    "words": [
+     "zvukové súbory"
+    ],
+    "phrases": [
+     "vymazať zvuk a ponechať text"
+    ]
+   },
+   {
+    "language": "sl",
+    "title": "izbriši posnetke",
+    "words": [
+     "zvočne datoteke"
+    ],
+    "phrases": [
+     "izbriši zvok in ohrani besedilo"
+    ]
+   },
+   {
+    "language": "sv",
+    "title": "radera inspelningar",
+    "words": [
+     "ljudfiler",
+     "ta bort"
+    ],
+    "phrases": [
+     "radera ljudet och behåll texten"
+    ]
+   },
+   {
+    "language": "tr",
+    "title": "ses kayıtlarını sil",
+    "words": [
+     "ses dosyaları"
+    ],
+    "phrases": [
+     "tüm dikte kayıtlarını sil",
+     "tüm toplantı seslerini sil",
+     "ses kayıtlarını sil ama metinler kalsın"
+    ]
+   },
+   {
+    "language": "uk",
+    "title": "видалити записи",
+    "words": [
+     "аудіофайли"
+    ],
+    "phrases": [
+     "видалити всі записи диктування",
+     "видалити все аудіо зустрічей",
+     "видалити аудіо й зберегти текст"
+    ]
+   },
+   {
+    "language": "vi",
+    "title": "xóa bản ghi âm",
+    "words": [
+     "tệp âm thanh"
+    ],
+    "phrases": [
+     "xóa âm thanh và giữ lại văn bản"
+    ]
+   },
+   {
+    "language": "zh",
+    "title": "删除录音",
+    "words": [
+     "清空录音",
+     "删除音频"
+    ],
+    "phrases": [
+     "删除所有听写录音",
+     "删除所有会议音频",
+     "删除录音但保留文字、会议笔记和摘要"
+    ]
+   }
+  ]
+ },
+ "dictationRecordingRetention": {
+  "old": {
+   "title": "Keep dictation recordings",
+   "description": "Choose how long to keep recordings. The text always stays."
+  },
+  "new": {
+   "title": "Dictations",
+   "description": null
+  },
+  "blocks": [
+   {
+    "language": "ar",
+    "title": "الاحتفاظ بتسجيلات الإملاء",
+    "words": [
+     "مدة حفظ تسجيلات الإملاء"
+    ],
+    "phrases": [
+     "كم تبقى تسجيلات الإملاء محفوظة",
+     "حذف تسجيلات الإملاء القديمة تلقائيًا مع إبقاء النص",
+     "الاحتفاظ بتسجيلات الإملاء حتى أحذفها"
+    ]
+   },
+   {
+    "language": "bg",
+    "title": "срок за съхранение на записите от диктовка",
+    "words": [],
+    "phrases": [
+     "колко дълго да се пазят записите от диктовка",
+     "автоматично изтриване на старите записи от диктовка",
+     "пази записите от диктовка, докато не ги изтрия"
+    ]
+   },
+   {
+    "language": "cs",
+    "title": "uchovávat nahrávky diktátů",
+    "words": [],
+    "phrases": [
+     "jak dlouho uchovávat nahrávky diktátů",
+     "automaticky mazat staré nahrávky diktátů a zachovat text",
+     "ponechat nahrávky diktátů, dokud je nesmažu"
+    ]
+   },
+   {
+    "language": "da",
+    "title": "behold diktatoptagelser",
+    "words": [
+     "opbevaringstid"
+    ],
+    "phrases": [
+     "hvor længe gemmes diktatoptagelser",
+     "slet automatisk gamle diktatoptagelser og behold teksten"
+    ]
+   },
+   {
+    "language": "de",
+    "words": [
+     "Aufbewahrungsdauer",
+     "Diktataufnahmen"
+    ],
+    "phrases": [
+     "wie lange bleiben meine Diktataufnahmen gespeichert",
+     "alte Diktataufnahmen automatisch löschen und den Text behalten"
+    ]
+   },
+   {
+    "language": "el",
+    "title": "διατήρηση ηχογραφήσεων υπαγόρευσης",
+    "words": [],
+    "phrases": [
+     "για πόσο καιρό κρατιούνται οι ηχογραφήσεις υπαγόρευσης",
+     "να διαγράφονται αυτόματα οι παλιές ηχογραφήσεις υπαγόρευσης και να μένει το κείμενο",
+     "να μένουν οι ηχογραφήσεις υπαγόρευσης μέχρι να τις διαγράψω"
+    ]
+   },
+   {
+    "language": "en",
+    "words": [
+     "dictation recording retention"
+    ],
+    "phrases": [
+     "how long are dictation recordings kept",
+     "automatically delete old dictation recordings but keep the text",
+     "keep dictation recordings until I delete them"
+    ]
+   },
+   {
+    "language": "es",
+    "words": [],
+    "phrases": [
+     "cuánto tiempo se guardan las grabaciones de dictado",
+     "borrar automáticamente las grabaciones antiguas de dictado sin borrar el texto",
+     "guardar las grabaciones de dictado hasta que las borre"
+    ]
+   },
+   {
+    "language": "et",
+    "title": "dikteerimissalvestiste säilitamine",
+    "words": [
+     "säilitusaeg"
+    ],
+    "phrases": [
+     "kui kaua dikteerimissalvestisi alles hoida",
+     "kustuta vanad dikteerimissalvestised automaatselt"
+    ]
+   },
+   {
+    "language": "fi",
+    "title": "sanelutallenteiden säilytysaika",
+    "words": [],
+    "phrases": [
+     "kuinka kauan sanelutallenteet säilyvät",
+     "poista sanelutallenteet automaattisesti 7 päivän jälkeen",
+     "säilytä sanelutallenteet kunnes poistan ne itse"
+    ]
+   },
+   {
+    "language": "fr",
+    "words": [
+     "durée de conservation"
+    ],
+    "phrases": [
+     "choisir combien de temps garder l’audio des dictées",
+     "supprimer automatiquement les anciens enregistrements de dictée sans supprimer le texte"
+    ]
+   },
+   {
+    "language": "hi",
+    "title": "डिक्टेशन की रिकॉर्डिंग रखने की अवधि",
+    "words": [
+     "डिक्टेशन रिकॉर्डिंग की अवधि"
+    ],
+    "phrases": [
+     "डिक्टेशन की रिकॉर्डिंग कितने दिन तक रखनी है",
+     "पुराने डिक्टेशन की रिकॉर्डिंग अपने आप कब हटें",
+     "डिक्टेशन की रिकॉर्डिंग मेरे हटाने तक रखें"
+    ]
+   },
+   {
+    "language": "hr",
+    "title": "čuvanje snimki diktata",
+    "words": [],
+    "phrases": [
+     "koliko dugo se čuvaju snimke diktata",
+     "automatski izbriši snimke diktata nakon 30 dana"
+    ]
+   },
+   {
+    "language": "hu",
+    "title": "diktálási hangfelvételek megőrzése",
+    "words": [],
+    "phrases": [
+     "meddig maradjanak meg a diktálási hangfelvételek",
+     "diktálási hangfelvételek automatikus törlése 7 vagy 30 nap után"
+    ]
+   },
+   {
+    "language": "it",
+    "title": "conserva le registrazioni delle dettature",
+    "words": [],
+    "phrases": [
+     "per quanto tempo conservare le registrazioni delle dettature",
+     "eliminare automaticamente le vecchie registrazioni delle dettature senza cancellare il testo"
+    ]
+   },
+   {
+    "language": "ja",
+    "title": "音声入力の録音の保存期間",
+    "words": [
+     "音声入力の録音保存期間"
+    ],
+    "phrases": [
+     "音声入力の録音を残す期間を変えたい",
+     "古い音声入力の録音を自動で削除したい",
+     "音声入力の録音をずっと残したい"
+    ]
+   },
+   {
+    "language": "ko",
+    "title": "받아쓰기 녹음 보관 기간",
+    "words": [
+     "받아쓰기 녹음 자동 삭제"
+    ],
+    "phrases": [
+     "받아쓰기 녹음 보관 기간 바꾸기",
+     "받아쓰기 녹음을 직접 지울 때까지 보관하기",
+     "오래된 받아쓰기 녹음이 자동으로 삭제되는 기간 설정하기"
+    ]
+   },
+   {
+    "language": "lt",
+    "title": "diktavimo įrašų saugojimo trukmė",
+    "words": [],
+    "phrases": [
+     "kiek laiko saugoti diktavimo įrašus",
+     "automatiškai ištrinti senus diktavimo įrašus"
+    ]
+   },
+   {
+    "language": "lv",
+    "title": "diktēšanas ierakstu glabāšanas ilgums",
+    "words": [],
+    "phrases": [
+     "cik ilgi glabāt diktēšanas ierakstus",
+     "automātiski dzēst vecos diktēšanas ierakstus"
+    ]
+   },
+   {
+    "language": "mt",
+    "title": "żomm ir-reġistrazzjonijiet tad-dettatura",
+    "words": [],
+    "phrases": [
+     "kemm idumu jinżammu r-reġistrazzjonijiet tad-dettatura",
+     "ħassar awtomatikament ir-reġistrazzjonijiet tad-dettatura wara 7 ijiem"
+    ]
+   },
+   {
+    "language": "nl",
+    "title": "dictaatopnamen bewaren",
+    "words": [
+     "bewaartermijn"
+    ],
+    "phrases": [
+     "instellen hoelang dictaatopnamen bewaard blijven",
+     "dictaatopnamen automatisch verwijderen na 7 dagen",
+     "dictaatopnamen bewaren tot ik ze verwijder"
+    ]
+   },
+   {
+    "language": "pl",
+    "title": "przechowuj nagrania dyktowania",
+    "words": [],
+    "phrases": [
+     "jak długo przechowywać nagrania dyktowania",
+     "automatycznie usuwaj stare nagrania dyktowania",
+     "przechowuj nagrania dyktowania do ręcznego usunięcia"
+    ]
+   },
+   {
+    "language": "pt",
+    "title": "manter gravações de ditado",
+    "words": [],
+    "phrases": [
+     "por quanto tempo guardar as gravações de ditado",
+     "apagar automaticamente gravações antigas de ditado sem apagar o texto"
+    ]
+   },
+   {
+    "language": "ro",
+    "title": "păstrează înregistrările dictărilor",
+    "words": [],
+    "phrases": [
+     "cât timp se păstrează înregistrările dictărilor",
+     "șterge automat înregistrările vechi ale dictărilor"
+    ]
+   },
+   {
+    "language": "ru",
+    "title": "хранить записи диктовки",
+    "words": [
+     "срок хранения записей диктовки"
+    ],
+    "phrases": [
+     "как долго хранить записи диктовки",
+     "автоматически удалять старые записи диктовки",
+     "хранить записи диктовки, пока не удалю"
+    ]
+   },
+   {
+    "language": "sk",
+    "title": "uchovávať nahrávky diktovania",
+    "words": [],
+    "phrases": [
+     "ako dlho uchovávať nahrávky diktovania",
+     "automaticky mazať staré nahrávky diktovania"
+    ]
+   },
+   {
+    "language": "sl",
+    "title": "hrani posnetke narekovanja",
+    "words": [],
+    "phrases": [
+     "kako dolgo se hranijo posnetki narekovanja",
+     "samodejno izbriši stare posnetke narekovanja"
+    ]
+   },
+   {
+    "language": "sv",
+    "title": "behåll dikteringsinspelningar",
+    "words": [
+     "lagringstid"
+    ],
+    "phrases": [
+     "hur länge sparas dikteringsinspelningar",
+     "ta bort gamla dikteringsinspelningar automatiskt"
+    ]
+   },
+   {
+    "language": "tr",
+    "title": "dikte kayıtlarını saklama süresi",
+    "words": [
+     "saklama süresi",
+     "otomatik silme"
+    ],
+    "phrases": [
+     "dikte kayıtları ne kadar süre saklansın",
+     "eski dikte kayıtlarını otomatik sil",
+     "dikte kayıtlarını ben silene kadar sakla"
+    ]
+   },
+   {
+    "language": "uk",
+    "title": "термін зберігання записів диктування",
+    "words": [],
+    "phrases": [
+     "як довго зберігати записи диктування",
+     "автоматично видаляти старі записи диктування",
+     "зберігати записи диктування, доки не видалю їх самостійно"
+    ]
+   },
+   {
+    "language": "vi",
+    "title": "giữ bản ghi âm đọc chính tả",
+    "words": [],
+    "phrases": [
+     "giữ bản ghi âm đọc chính tả trong bao lâu",
+     "tự động xóa bản ghi âm đọc chính tả cũ nhưng giữ lại văn bản"
+    ]
+   },
+   {
+    "language": "zh",
+    "title": "保留听写录音",
+    "words": [
+     "听写录音保留期限"
+    ],
+    "phrases": [
+     "听写录音能保存多久",
+     "设置听写录音自动删除的时间",
+     "一直保留听写录音"
+    ]
+   }
+  ]
+ },
+ "meetingRecordingRetention": {
+  "old": {
+   "title": "Keep meeting audio",
+   "description": "Meeting text, notes and summaries always stay."
+  },
+  "new": {
+   "title": "Meetings",
+   "description": null
+  },
+  "blocks": [
+   {
+    "language": "ar",
+    "title": "الاحتفاظ بصوت الاجتماعات",
+    "words": [
+     "تسجيلات الاجتماعات",
+     "مدة الاحتفاظ"
+    ],
+    "phrases": [
+     "تغيير مدة الاحتفاظ بصوت الاجتماعات",
+     "حذف صوت الاجتماعات تلقائيًا مع بقاء النص",
+     "الاحتفاظ بصوت الاجتماعات حتى أحذفه"
+    ]
+   },
+   {
+    "language": "bg",
+    "title": "запазване на аудиото от срещи",
+    "words": [
+     "аудиозаписи от срещи"
+    ],
+    "phrases": [
+     "колко дълго да се пази аудиото от срещите",
+     "автоматично изтриване на стари аудиозаписи от срещи",
+     "пази аудиото от срещите, докато не го изтрия"
+    ]
+   },
+   {
+    "language": "cs",
+    "title": "uchovávat zvuk ze schůzek",
+    "words": [
+     "nahrávky schůzek"
+    ],
+    "phrases": [
+     "jak dlouho uchovávat zvuk ze schůzek",
+     "automaticky mazat staré nahrávky schůzek",
+     "ponechat zvuk ze schůzek, dokud ho nesmažu"
+    ]
+   },
+   {
+    "language": "da",
+    "title": "behold lyd fra møder",
+    "words": [
+     "mødeoptagelser"
+    ],
+    "phrases": [
+     "vælg hvor længe lyd fra møder gemmes",
+     "slet automatisk gamle mødeoptagelser"
+    ]
+   },
+   {
+    "language": "de",
+    "words": [
+     "Meeting-Audio",
+     "Meetingaudio",
+     "Aufbewahrungsdauer"
+    ],
+    "phrases": [
+     "stell ein, wie lange Meeting-Audio gespeichert bleibt",
+     "bewahre Meeting-Audio 30 oder 90 Tage auf",
+     "behalte Meeting-Audio, bis ich es lösche"
+    ]
+   },
+   {
+    "language": "el",
+    "title": "διατήρηση ήχου συναντήσεων",
+    "words": [
+     "ηχογραφήσεις συναντήσεων"
+    ],
+    "phrases": [
+     "για πόσο καιρό κρατιέται ο ήχος των συναντήσεων",
+     "διαγραφή ήχου συναντήσεων μετά από 30 ή 90 ημέρες",
+     "να μένει ο ήχος των συναντήσεων μέχρι να τον διαγράψω"
+    ]
+   },
+   {
+    "language": "en",
+    "words": [
+     "meeting recordings",
+     "meeting audio retention"
+    ],
+    "phrases": [
+     "choose how long to keep meeting audio",
+     "automatically delete old meeting audio",
+     "keep meeting audio until I delete it"
+    ]
+   },
+   {
+    "language": "es",
+    "words": [
+     "retención del audio",
+     "caducidad del audio"
+    ],
+    "phrases": [
+     "cuánto tiempo guardar el audio de las reuniones",
+     "borrar automáticamente el audio antiguo de las reuniones",
+     "conservar el audio de las reuniones hasta que lo borre"
+    ]
+   },
+   {
+    "language": "et",
+    "title": "koosolekute heli säilitamine",
+    "words": [
+     "koosolekusalvestised"
+    ],
+    "phrases": [
+     "kui kaua koosolekute heli alles hoida",
+     "säilita koosolekute heli kuni selle ise kustutan"
+    ]
+   },
+   {
+    "language": "fi",
+    "title": "kokousäänitteiden säilytysaika",
+    "words": [
+     "kokousäänitteet",
+     "kokoustallenteet"
+    ],
+    "phrases": [
+     "kuinka kauan kokousten äänitallenteet säilytetään",
+     "poista kokousäänitteet automaattisesti 30 päivän jälkeen",
+     "säilytä kokousäänitteet kunnes poistan ne itse"
+    ]
+   },
+   {
+    "language": "fr",
+    "words": [
+     "enregistrements de réunions"
+    ],
+    "phrases": [
+     "choisir combien de temps garder l’audio des réunions",
+     "supprimer automatiquement l’audio des anciennes réunions"
+    ]
+   },
+   {
+    "language": "hi",
+    "title": "मीटिंग का ऑडियो रखें",
+    "words": [
+     "मीटिंग की रिकॉर्डिंग",
+     "ऑडियो रखने की अवधि"
+    ],
+    "phrases": [
+     "मीटिंग का ऑडियो कितने दिन तक रखना है",
+     "मीटिंग का ऑडियो 30 या 90 दिन बाद अपने आप हटाएँ",
+     "मीटिंग का ऑडियो मेरे हटाने तक रखें"
+    ]
+   },
+   {
+    "language": "hr",
+    "title": "čuvanje audiosnimki sastanaka",
+    "words": [
+     "audiosnimke sastanaka"
+    ],
+    "phrases": [
+     "koliko dugo čuvati zvuk sastanaka",
+     "automatski izbriši zvuk sastanaka nakon 30 dana"
+    ]
+   },
+   {
+    "language": "hu",
+    "title": "megbeszélések hangjának megőrzése",
+    "words": [],
+    "phrases": [
+     "meddig maradjanak meg a megbeszélések hangfelvételei",
+     "megbeszélések hangfelvételeinek automatikus törlése 30 vagy 90 nap után"
+    ]
+   },
+   {
+    "language": "it",
+    "title": "conserva l’audio delle riunioni",
+    "words": [
+     "audio delle riunioni",
+     "durata di conservazione"
+    ],
+    "phrases": [
+     "per quanto tempo conservare l’audio delle riunioni",
+     "eliminare automaticamente l’audio delle riunioni dopo 30 o 90 giorni",
+     "conservare l’audio delle riunioni finché non lo elimino"
+    ]
+   },
+   {
+    "language": "ja",
+    "title": "会議音声の保存期間",
+    "words": [
+     "会議録音",
+     "会議音声の保存期間"
+    ],
+    "phrases": [
+     "会議の録音を残す期間を変えたい",
+     "会議の音声を自動で削除したい",
+     "会議の録音をずっと残したい"
+    ]
+   },
+   {
+    "language": "ko",
+    "title": "회의 오디오 보관 기간",
+    "words": [
+     "회의 녹음"
+    ],
+    "phrases": [
+     "회의 녹음 보관 기간 바꾸기",
+     "회의 오디오 자동 삭제 기간 설정하기",
+     "회의 녹음 계속 보관하기"
+    ]
+   },
+   {
+    "language": "lt",
+    "title": "saugoti susitikimų garso įrašus",
+    "words": [
+     "susitikimų garso įrašai"
+    ],
+    "phrases": [
+     "kiek laiko saugoti susitikimų garso įrašus",
+     "automatiškai ištrinti senus susitikimų garso įrašus"
+    ]
+   },
+   {
+    "language": "lv",
+    "title": "glabāt sapulču audioierakstus",
+    "words": [
+     "sapulču ieraksti"
+    ],
+    "phrases": [
+     "cik ilgi glabāt sapulču audioierakstus",
+     "glabāt sapulču audio, līdz to izdzēšu"
+    ]
+   },
+   {
+    "language": "mt",
+    "title": "żomm l-awdjo tal-laqgħat",
+    "words": [
+     "reġistrazzjonijiet tal-laqgħat"
+    ],
+    "phrases": [
+     "għal kemm żmien inżomm l-awdjo tal-laqgħat",
+     "ħassar l-awdjo tal-laqgħat wara 30 jew 90 jum"
+    ]
+   },
+   {
+    "language": "nl",
+    "title": "audio van vergaderingen bewaren",
+    "words": [
+     "vergaderopnamen"
+    ],
+    "phrases": [
+     "instellen hoelang audio van vergaderingen bewaard blijft",
+     "audio van vergaderingen automatisch verwijderen na 30 of 90 dagen"
+    ]
+   },
+   {
+    "language": "pl",
+    "title": "przechowuj nagrania spotkań",
+    "words": [
+     "nagrania spotkań"
+    ],
+    "phrases": [
+     "jak długo przechowywać nagrania spotkań",
+     "automatycznie usuwaj nagrania spotkań po 30 lub 90 dniach",
+     "zachowuj nagrania spotkań do ręcznego usunięcia"
+    ]
+   },
+   {
+    "language": "pt",
+    "title": "manter o áudio das reuniões",
+    "words": [
+     "áudio de reuniões"
+    ],
+    "phrases": [
+     "por quanto tempo guardar o áudio das reuniões",
+     "apagar automaticamente o áudio de reuniões antigas"
+    ]
+   },
+   {
+    "language": "ro",
+    "title": "păstrează înregistrările audio ale întâlnirilor",
+    "words": [
+     "audio întâlniri",
+     "audio ședințe"
+    ],
+    "phrases": [
+     "cât timp se păstrează înregistrările audio ale întâlnirilor",
+     "șterge automat înregistrările audio vechi ale întâlnirilor"
+    ]
+   },
+   {
+    "language": "ru",
+    "title": "хранить аудио встреч",
+    "words": [
+     "срок хранения",
+     "аудиозаписи встреч"
+    ],
+    "phrases": [
+     "как долго хранить аудио встреч",
+     "автоматически удалять старые аудиозаписи встреч",
+     "хранить аудио встреч, пока не удалю"
+    ]
+   },
+   {
+    "language": "sk",
+    "title": "uchovávať zvuk zo stretnutí",
+    "words": [
+     "nahrávky stretnutí"
+    ],
+    "phrases": [
+     "ako dlho uchovávať zvuk zo stretnutí",
+     "automaticky mazať staré nahrávky stretnutí"
+    ]
+   },
+   {
+    "language": "sl",
+    "title": "hrani zvočne posnetke sestankov",
+    "words": [
+     "posnetki sestankov"
+    ],
+    "phrases": [
+     "kako dolgo naj se hranijo zvočni posnetki sestankov",
+     "samodejno izbriši stare zvočne posnetke sestankov"
+    ]
+   },
+   {
+    "language": "sv",
+    "title": "behåll mötesljud",
+    "words": [
+     "mötesinspelningar"
+    ],
+    "phrases": [
+     "välj hur länge ljudet från möten sparas",
+     "ta bort gammalt mötesljud automatiskt"
+    ]
+   },
+   {
+    "language": "tr",
+    "title": "toplantı sesini saklama süresi",
+    "words": [
+     "toplantı ses kayıtları"
+    ],
+    "phrases": [
+     "toplantı ses kayıtları ne kadar saklansın",
+     "toplantı sesini ben silene kadar sakla",
+     "eski toplantı ses kayıtlarını otomatik sil"
+    ]
+   },
+   {
+    "language": "uk",
+    "title": "зберігати аудіо зустрічей",
+    "words": [
+     "аудіозаписи зустрічей"
+    ],
+    "phrases": [
+     "як довго зберігати аудіо зустрічей",
+     "автоматично видаляти старі аудіозаписи зустрічей",
+     "зберігати аудіо зустрічей безстроково"
+    ]
+   },
+   {
+    "language": "vi",
+    "title": "giữ âm thanh cuộc họp",
+    "words": [
+     "bản ghi âm cuộc họp"
+    ],
+    "phrases": [
+     "giữ bản ghi âm cuộc họp trong bao lâu",
+     "tự động xóa âm thanh cuộc họp sau 30 hoặc 90 ngày",
+     "giữ âm thanh cuộc họp cho đến khi tôi xóa"
+    ]
+   },
+   {
+    "language": "zh",
+    "title": "保留会议音频",
+    "words": [
+     "会议录音保留期限"
+    ],
+    "phrases": [
+     "会议录音保留多久",
+     "设置会议录音自动删除的时间",
+     "一直保留会议录音"
+    ]
+   }
+  ]
+ },
+ "recordingChime": {
+  "old": {
+   "title": "RECORDING CHIMES",
+   "description": "Hear this chime without changing your choice."
+  },
+  "new": {
+   "title": "Choose a sound",
+   "description": "Play a sound to hear both cues. Select its name to save it."
+  },
+  "blocks": [
+   {
+    "language": "ar",
+    "title": "عينة نغمة التسجيل",
+    "words": [
+     "عينة نغمة",
+     "اختيار النغمة محفوظ"
+    ],
+    "phrases": [
+     "هل عينة النغمة تغير اختياري الحالي"
+    ]
+   },
+   {
+    "language": "bg",
+    "title": "Проба на звука без промяна на избора",
+    "words": [
+     "проба без смяна",
+     "звук без избор"
+    ],
+    "phrases": [
+     "искам да чуя този сигнал, без да променям избора си"
+    ]
+   },
+   {
+    "language": "cs",
+    "title": "Ukázka zvuku beze změny výběru",
+    "words": [
+     "ukázka beze změny",
+     "zkouška bez výběru"
+    ],
+    "phrases": [
+     "poslechnout ukázku zvuku bez změny vybrané varianty"
+    ]
+   },
+   {
+    "language": "da",
+    "title": "Lydprøve uden at ændre valget",
+    "words": [
+     "lydprøve uden skift",
+     "uændret lydvalg"
+    ],
+    "phrases": [
+     "hør optagelseslyden uden at ændre mit valg"
+    ]
+   },
+   {
+    "language": "de",
+    "words": [
+     "probehören",
+     "Klangprobe",
+     "anhören",
+     "Tonprobe"
+    ],
+    "phrases": [
+     "spiel mir diesen Aufnahmeton zur Probe vor",
+     "lass mich den Ton hören, ohne meine Auswahl zu ändern",
+     "ich möchte diesen Ton erst einmal anhören"
+    ]
+   },
+   {
+    "language": "el",
+    "title": "Δείγμα ήχου εγγραφής",
+    "words": [
+     "δείγμα ήχου",
+     "sample ήχου"
+    ],
+    "phrases": [
+     "πού μπορώ να δοκιμάσω έναν ήχο εγγραφής χωρίς να αλλάξω την επιλογή μου"
+    ]
+   },
+   {
+    "language": "en",
+    "words": [
+     "audition",
+     "sample",
+     "listen"
+    ],
+    "phrases": [
+     "let me hear this recording sound before choosing it",
+     "play a chime sample without changing my selection",
+     "test this recording sound"
+    ]
+   },
+   {
+    "language": "es",
+    "words": [
+     "muestra de sonido",
+     "prueba sin selección"
+    ],
+    "phrases": [
+     "se puede probar un sonido sin cambiar el que tengo elegido"
+    ]
+   },
+   {
+    "language": "et",
+    "title": "Märguandeheli näidis",
+    "words": [
+     "helinäidis"
+    ],
+    "phrases": [
+     "kus saab salvestusheli enne valimist proovida",
+     "kas helinäidise kuulamine muudab mu valikut"
+    ]
+   },
+   {
+    "language": "fi",
+    "title": "Merkkiäänen ääninäyte",
+    "words": [
+     "ääninäyte",
+     "merkkiääninäyte"
+    ],
+    "phrases": [
+     "voinko kokeilla tallennusääntä vaihtamatta valintaani"
+    ]
+   },
+   {
+    "language": "fr",
+    "words": [
+     "échantillon sonore",
+     "essai sans sélection"
+    ],
+    "phrases": [
+     "où tester un son d’enregistrement sans modifier mon choix"
+    ]
+   },
+   {
+    "language": "hi",
+    "title": "चुनने से पहले आवाज़ सुनें",
+    "words": [
+     "चाइम नमूना",
+     "आवाज़ का सैंपल"
+    ],
+    "phrases": [
+     "मेरी पसंद बदले बिना रिकॉर्डिंग की आवाज़ का नमूना सुनना है"
+    ]
+   },
+   {
+    "language": "hr",
+    "title": "Proba zvuka bez promjene odabira",
+    "words": [
+     "uzorak bez odabira",
+     "proba bez promjene"
+    ],
+    "phrases": [
+     "mogu li isprobati zvuk snimanja bez promjene odabira"
+    ]
+   },
+   {
+    "language": "hu",
+    "title": "Hangpróba a választás módosítása nélkül",
+    "words": [
+     "választás nélküli hangpróba",
+     "kijelölést megőrző hangpróba"
+    ],
+    "phrases": [
+     "a kiválasztott hang módosítása nélkül próbálnám ki a hangjelzést"
+    ]
+   },
+   {
+    "language": "it",
+    "title": "Prova del suono senza cambiare selezione",
+    "words": [
+     "campione sonoro",
+     "prova senza selezione"
+    ],
+    "phrases": [
+     "dove posso provare un suono senza cambiare quello selezionato"
+    ]
+   },
+   {
+    "language": "ja",
+    "title": "録音通知音の試聴",
+    "words": [
+     "選択を変えずに試聴",
+     "選択を変えずに確認"
+    ],
+    "phrases": [
+     "選んだ通知音を変更せずに別の音を試聴したい"
+    ]
+   },
+   {
+    "language": "ko",
+    "title": "선택을 바꾸지 않는 알림음 샘플",
+    "words": [
+     "선택 유지 샘플",
+     "알림음 샘플 안내"
+    ],
+    "phrases": [
+     "선택을 바꾸지 않고 녹음 알림음을 들어볼 수 있나요"
+    ]
+   },
+   {
+    "language": "lt",
+    "title": "Garso pavyzdys nekeičiant pasirinkimo",
+    "words": [
+     "bandymas nepasirenkant",
+     "pavyzdys nepasirenkant"
+    ],
+    "phrases": [
+     "išbandyti įrašymo garsą nekeičiant pasirinkimo"
+    ]
+   },
+   {
+    "language": "lv",
+    "title": "Ieraksta skaņas paraugs",
+    "words": [
+     "skaņas paraugs",
+     "signāla paraugs"
+    ],
+    "phrases": [
+     "kur ir ieraksta skaņas paraugs, ko var dzirdēt, nemainot izvēli"
+    ]
+   },
+   {
+    "language": "mt",
+    "title": "Kampjun tal-ħoss tar-reġistrazzjoni",
+    "words": [
+     "kampjun tal-ħoss",
+     "sample tal-ħoss"
+    ],
+    "phrases": [
+     "fejn hemm kampjun tal-ħoss tar-reġistrazzjoni mingħajr ma nibdel l-għażla"
+    ]
+   },
+   {
+    "language": "nl",
+    "title": "Opnamegeluid testen zonder je keuze te wijzigen",
+    "words": [
+     "geluidsproef",
+     "geluid testen"
+    ],
+    "phrases": [
+     "test dit opnamegeluid zonder mijn gekozen geluid te veranderen"
+    ]
+   },
+   {
+    "language": "pl",
+    "title": "Próbka sygnału nagrywania",
+    "words": [
+     "próbka sygnału",
+     "odsłuch bez wyboru"
+    ],
+    "phrases": [
+     "gdzie mogę posłuchać próbki bez zmieniania wybranego sygnału"
+    ]
+   },
+   {
+    "language": "pt",
+    "title": "Amostra do som de gravação",
+    "words": [
+     "amostra sem troca",
+     "teste sem seleção"
+    ],
+    "phrases": [
+     "ouvir uma amostra altera o som de gravação que escolhi"
+    ]
+   },
+   {
+    "language": "ro",
+    "title": "Probă de sunet fără schimbarea alegerii",
+    "words": [
+     "probă fără selectare",
+     "sunet fără selectare"
+    ],
+    "phrases": [
+     "unde pot încerca un sunet fără să schimb sunetul ales"
+    ]
+   },
+   {
+    "language": "ru",
+    "title": "Проба звука без смены выбора",
+    "words": [
+     "проба без выбора",
+     "образец без переключения"
+    ],
+    "phrases": [
+     "проверить звук записи, не меняя выбранный сигнал"
+    ]
+   },
+   {
+    "language": "sk",
+    "title": "Ukážka zvuku bez zmeny výberu",
+    "words": [
+     "nezáväzná ukážka",
+     "skúška bez výberu"
+    ],
+    "phrases": [
+     "kde si môžem vypočuť zvuk bez zmeny vybraného zvuku"
+    ]
+   },
+   {
+    "language": "sl",
+    "title": "Vzorec zvoka",
+    "words": [
+     "vzorec brez izbire",
+     "nespremenjena izbira zvoka"
+    ],
+    "phrases": [
+     "ali poslušanje vzorca spremeni izbrani zvok snemanja"
+    ]
+   },
+   {
+    "language": "sv",
+    "title": "Ljudprov utan att byta ljud",
+    "words": [
+     "ljudprov utan byte",
+     "oförändrat ljudval"
+    ],
+    "phrases": [
+     "var finns ljudprovet som inte ändrar mitt val av inspelningsljud"
+    ]
+   },
+   {
+    "language": "tr",
+    "title": "Kayıt Sesi Örneği",
+    "words": [
+     "ses örneği",
+     "seçmeden dinleme"
+    ],
+    "phrases": [
+     "kayıt sesini seçmeden dinleme seçeneği nerede"
+    ]
+   },
+   {
+    "language": "uk",
+    "title": "Зразок звуку без зміни вибору",
+    "words": [
+     "зразок сигналу",
+     "проба без вибору"
+    ],
+    "phrases": [
+     "послухати зразок сигналу без зміни вибраного звуку"
+    ]
+   },
+   {
+    "language": "vi",
+    "title": "Mẫu âm báo ghi âm",
+    "words": [
+     "mẫu âm báo",
+     "chime mẫu"
+    ],
+    "phrases": [
+     "xem mẫu âm báo ghi âm có thể nghe mà không đổi lựa chọn"
+    ]
+   },
+   {
+    "language": "zh",
+    "title": "提示音样本",
+    "words": [
+     "样音"
+    ],
+    "phrases": [
+     "查看可以试听但不会改变选择的提示音样本"
+    ]
+   }
+  ]
+ },
+ "recordingChimes": {
+  "old": {
+   "title": "Play recording chimes",
+   "description": "Plays a short chime when recording starts and stops."
+  },
+  "new": {
+   "title": "Recording chimes",
+   "description": "composed by the registering row from live state at display time; never sampled"
+  },
+  "blocks": [
+   {
+    "language": "ar",
+    "title": "تشغيل نغمات التسجيل",
+    "words": [
+     "تنبيه البداية والنهاية",
+     "بيب التسجيل"
+    ],
+    "phrases": [
+     "أبي صوت لما يبدأ التسجيل ولما ينتهي",
+     "وقف أصوات بداية التسجيل ونهايته"
+    ]
+   },
+   {
+    "language": "bg",
+    "title": "Звукови сигнали при начало и край на запис",
+    "words": [
+     "бипкане",
+     "бипове",
+     "звук старт стоп",
+     "сигнали запис"
+    ],
+    "phrases": [
+     "включи звуковите сигнали при начало и край на записа",
+     "изключи бипкането при започване и спиране на запис"
+    ]
+   },
+   {
+    "language": "cs",
+    "title": "Přehrávat zvuky nahrávání",
+    "words": [
+     "pípání",
+     "zvuk začátku",
+     "zvuk konce",
+     "zvuková signalizace"
+    ],
+    "phrases": [
+     "zapnout nebo vypnout zvuky při zahájení a ukončení nahrávání"
+    ]
+   },
+   {
+    "language": "da",
+    "title": "Afspil optagelseslyde",
+    "words": [
+     "startlyd",
+     "stoplyd",
+     "bip",
+     "optagelsesbip"
+    ],
+    "phrases": [
+     "slå lydene ved optagelsens start og slutning til eller fra",
+     "afspil en lyd når optagelsen starter og stopper"
+    ]
+   },
+   {
+    "language": "de",
+    "words": [
+     "piepen",
+     "Piepton",
+     "Pieptöne",
+     "Aufnahmetöne"
+    ],
+    "phrases": [
+     "schalte die Töne für Aufnahmestart und Aufnahmeende ein oder aus",
+     "spiel einen Ton, wenn die Aufnahme beginnt und endet",
+     "schalte das Piepen beim Starten und Stoppen der Aufnahme aus"
+    ]
+   },
+   {
+    "language": "el",
+    "title": "Ήχος στην έναρξη και τη λήξη εγγραφής",
+    "words": [
+     "μπιπ",
+     "beep",
+     "ήχος έναρξης",
+     "ήχος λήξης"
+    ],
+    "phrases": [
+     "να ακούγεται ήχος όταν αρχίζει και τελειώνει η εγγραφή",
+     "κλείσε τα μπιπ στην αρχή και στο τέλος της εγγραφής"
+    ]
+   },
+   {
+    "language": "en",
+    "words": [
+     "beep",
+     "beeps",
+     "cues",
+     "chiming"
+    ],
+    "phrases": [
+     "turn recording start and stop sounds on or off",
+     "play a sound when recording begins and ends",
+     "disable the beeps at the start and end of recording"
+    ]
+   },
+   {
+    "language": "es",
+    "words": [
+     "pitidos",
+     "beeps",
+     "sonido de inicio",
+     "sonido de fin"
+    ],
+    "phrases": [
+     "activar o desactivar los sonidos al empezar y terminar de grabar"
+    ]
+   },
+   {
+    "language": "et",
+    "title": "Esita salvestuse märguandehelisid",
+    "words": [
+     "salvestuse piiksud",
+     "algusheli",
+     "lõpuheli",
+     "piiks"
+    ],
+    "phrases": [
+     "lülita salvestuse algus- ja lõpuhelid sisse või välja",
+     "anna heliga märku, kui salvestamine algab ja lõpeb"
+    ]
+   },
+   {
+    "language": "fi",
+    "title": "Toista tallennuksen merkkiäänet",
+    "words": [
+     "aloitusääni",
+     "lopetusääni",
+     "piippaukset",
+     "äänimerkit"
+    ],
+    "phrases": [
+     "laita tallennuksen aloitus- ja lopetusäänet päälle",
+     "poista tallennuksen piippaukset käytöstä"
+    ]
+   },
+   {
+    "language": "fr",
+    "words": [
+     "bips",
+     "signaux sonores",
+     "sons début-fin"
+    ],
+    "phrases": [
+     "activer ou désactiver les sons au début et à la fin de l’enregistrement"
+    ]
+   },
+   {
+    "language": "hi",
+    "title": "रिकॉर्डिंग की आवाज़ें बजाएँ",
+    "words": [
+     "रिकॉर्डिंग बीप",
+     "शुरू की बीप",
+     "खत्म की बीप"
+    ],
+    "phrases": [
+     "रिकॉर्डिंग शुरू और बंद होने पर आवाज़ बजाओ",
+     "रिकॉर्डिंग के शुरू और आखिर की बीप बंद करनी है"
+    ]
+   },
+   {
+    "language": "hr",
+    "title": "Uključi zvukove početka i kraja snimanja",
+    "words": [
+     "bip",
+     "beep",
+     "zvučni signal"
+    ],
+    "phrases": [
+     "uključi zvuk na početku i kraju snimanja",
+     "isključi zvučne signale snimanja"
+    ]
+   },
+   {
+    "language": "hu",
+    "title": "Felvételi hangjelzések bekapcsolása",
+    "words": [
+     "csipogás",
+     "sípolás",
+     "kezdőhang",
+     "záróhang"
+    ],
+    "phrases": [
+     "szóljon hang a felvétel elején és végén",
+     "kapcsolja ki a felvétel kezdő és záró hangjelzését"
+    ]
+   },
+   {
+    "language": "it",
+    "title": "Riproduci i suoni di registrazione",
+    "words": [
+     "beep",
+     "bip",
+     "suoni inizio fine"
+    ],
+    "phrases": [
+     "attiva i suoni all'inizio e alla fine della registrazione",
+     "togli i beep quando inizio e finisco di dettare"
+    ]
+   },
+   {
+    "language": "ja",
+    "title": "録音通知音を鳴らす",
+    "words": [
+     "通知音オンオフ",
+     "開始音",
+     "終了音",
+     "ビープ音"
+    ],
+    "phrases": [
+     "録音の開始と終了に音を鳴らす",
+     "録音の開始音と終了音を消す"
+    ]
+   },
+   {
+    "language": "ko",
+    "title": "녹음 알림음 켜기",
+    "words": [
+     "시작음",
+     "종료음",
+     "녹음 삐 소리",
+     "알림음 켜기",
+     "알림음 끄기"
+    ],
+    "phrases": [
+     "녹음 시작과 끝에 나는 소리 켜거나 끄기"
+    ]
+   },
+   {
+    "language": "lt",
+    "title": "Leisti įrašymo garsus",
+    "words": [
+     "pyptelėjimai",
+     "pradžios signalas",
+     "pabaigos signalas",
+     "beep"
+    ],
+    "phrases": [
+     "įjungti garsą įrašymo pradžioje ir pabaigoje",
+     "išjungti įrašymo pyptelėjimus"
+    ]
+   },
+   {
+    "language": "lv",
+    "title": "Atskaņot ieraksta skaņas signālus",
+    "words": [
+     "pīkstieni",
+     "beep",
+     "sākuma signāls",
+     "beigu signāls"
+    ],
+    "phrases": [
+     "ieslēgt skaņu ieraksta sākumā un beigās",
+     "izslēgt ieraksta sākuma un beigu pīkstienus"
+    ]
+   },
+   {
+    "language": "mt",
+    "title": "Doqq ħsejjes tar-reġistrazzjoni",
+    "words": [
+     "beep",
+     "beeps",
+     "ħoss tal-bidu",
+     "ħoss tat-tmiem"
+    ],
+    "phrases": [
+     "ixgħel jew itfi l-ħsejjes fil-bidu u fit-tmiem tar-reġistrazzjoni"
+    ]
+   },
+   {
+    "language": "nl",
+    "title": "Opnamegeluiden afspelen",
+    "words": [
+     "startgeluid",
+     "stopgeluid",
+     "piepjes",
+     "opnamesignalen"
+    ],
+    "phrases": [
+     "zet het geluid bij het starten en stoppen van een opname aan of uit"
+    ]
+   },
+   {
+    "language": "pl",
+    "title": "Odtwarzaj sygnały nagrywania",
+    "words": [
+     "piknięcia",
+     "beep",
+     "sygnał startu",
+     "sygnał końca"
+    ],
+    "phrases": [
+     "włącz lub wyłącz dźwięki rozpoczęcia i zakończenia nagrywania"
+    ]
+   },
+   {
+    "language": "pt",
+    "title": "Tocar sons de gravação",
+    "words": [
+     "bipes",
+     "beeps",
+     "som de início",
+     "som de fim"
+    ],
+    "phrases": [
+     "ativar ou desativar os sons ao começar e terminar uma gravação"
+    ]
+   },
+   {
+    "language": "ro",
+    "title": "Redă sunete la pornirea și oprirea înregistrării",
+    "words": [
+     "bip",
+     "beep",
+     "semnale sonore"
+    ],
+    "phrases": [
+     "activează sau dezactivează sunetele de început și sfârșit de înregistrare"
+    ]
+   },
+   {
+    "language": "ru",
+    "title": "Включить звуки записи",
+    "words": [
+     "бипы",
+     "звуковые сигналы",
+     "сигнал начала",
+     "сигнал остановки"
+    ],
+    "phrases": [
+     "включить звуки начала и конца записи",
+     "выключить сигналы при запуске и остановке записи"
+    ]
+   },
+   {
+    "language": "sk",
+    "title": "Prehrávať zvuky nahrávania",
+    "words": [
+     "pípanie",
+     "pípnutia",
+     "zvuk začiatku",
+     "zvuk konca"
+    ],
+    "phrases": [
+     "zapni zvuk pri začiatku a konci nahrávania",
+     "vypni pípnutia pri spustení a zastavení nahrávania"
+    ]
+   },
+   {
+    "language": "sl",
+    "title": "Predvajaj zvoke snemanja",
+    "words": [
+     "piski",
+     "beep",
+     "zvok ob začetku",
+     "zvok ob koncu"
+    ],
+    "phrases": [
+     "vklopi zvoke ob začetku in koncu snemanja",
+     "izklopi piske pri snemanju"
+    ]
+   },
+   {
+    "language": "sv",
+    "title": "Spela inspelningsljud",
+    "words": [
+     "startljud",
+     "stoppljud",
+     "inspelningspip",
+     "beep"
+    ],
+    "phrases": [
+     "slå på eller av ljudet när inspelningen börjar och slutar"
+    ]
+   },
+   {
+    "language": "tr",
+    "title": "Başlama ve Bitiş Seslerini Çal",
+    "words": [
+     "bip",
+     "beep",
+     "başlama sesi",
+     "bitiş sesi"
+    ],
+    "phrases": [
+     "kayıt başlarken ve biterken ses çalsın",
+     "kayıt başındaki ve sonundaki bipleri kapat"
+    ]
+   },
+   {
+    "language": "uk",
+    "title": "Відтворювати звуки початку й завершення запису",
+    "words": [
+     "біпи",
+     "звуки старту",
+     "звуки зупинки",
+     "сигнали запису"
+    ],
+    "phrases": [
+     "вимкнути звуки на початку та в кінці запису",
+     "увімкнути звукові сигнали початку й завершення запису"
+    ]
+   },
+   {
+    "language": "vi",
+    "title": "Bật âm báo bắt đầu và dừng ghi âm",
+    "words": [
+     "bật âm báo",
+     "tắt âm báo",
+     "beep",
+     "tiếng bíp"
+    ],
+    "phrases": [
+     "bật hoặc tắt âm báo khi bắt đầu và dừng ghi âm"
+    ]
+   },
+   {
+    "language": "zh",
+    "title": "播放录音提示音",
+    "words": [
+     "录音提示音开关",
+     "开始结束音",
+     "录音哔声",
+     "beep"
+    ],
+    "phrases": [
+     "关闭开始和结束录音时的提示音",
+     "开始和结束录音时都响一声"
+    ]
+   }
+  ]
+ },
+ "recordingStorageWarningThreshold": {
+  "old": {
+   "title": "Storage warning threshold",
+   "description": "Get a warning when recordings use more than this."
+  },
+  "new": {
+   "title": "Warn me at",
+   "description": null
+  },
+  "blocks": [
+   {
+    "language": "ar",
+    "title": "حد التنبيه لاستخدام مساحة التخزين",
+    "words": [
+     "تنبيه حجم التسجيلات"
+    ],
+    "phrases": [
+     "نبهني عندما تتجاوز التسجيلات حجماً معيناً",
+     "متى يظهر تحذير مساحة التسجيلات"
+    ]
+   },
+   {
+    "language": "bg",
+    "title": "праг за предупреждение за заетото място",
+    "words": [
+     "предупреждение за място",
+     "праг за предупреждение"
+    ],
+    "phrases": [
+     "предупреди ме, когато записите заемат твърде много място",
+     "при какъв размер на записите да получавам предупреждение",
+     "изключи предупреждението за мястото, заето от записите"
+    ]
+   },
+   {
+    "language": "cs",
+    "title": "hranice pro upozornění na využití úložiště",
+    "words": [
+     "práh varování"
+    ],
+    "phrases": [
+     "upozornit, když nahrávky zabírají moc místa",
+     "od jaké velikosti nahrávek zobrazit varování",
+     "vypnout upozornění na místo zabrané nahrávkami"
+    ]
+   },
+   {
+    "language": "da",
+    "title": "advarselsgrænse for lagerplads",
+    "words": [
+     "lageradvarsel",
+     "advarselsgrænse"
+    ],
+    "phrases": [
+     "advar mig når optagelser fylder mere end 2 GB",
+     "vælg hvornår jeg får en advarsel om optagelsernes størrelse",
+     "slå advarslen om lagerplads til optagelser fra"
+    ]
+   },
+   {
+    "language": "de",
+    "words": [
+     "Warnschwelle",
+     "Speicherplatzwarnung"
+    ],
+    "phrases": [
+     "warne mich, wenn Aufnahmen mehr als 2 GB belegen",
+     "schalte die Speicherplatzwarnung für Aufnahmen aus"
+    ]
+   },
+   {
+    "language": "el",
+    "title": "όριο προειδοποίησης χώρου αποθήκευσης",
+    "words": [
+     "προειδοποίηση χώρου",
+     "όριο προειδοποίησης"
+    ],
+    "phrases": [
+     "ειδοποίησέ με όταν οι εγγραφές πιάνουν πολύ χώρο",
+     "πόσο χώρο πρέπει να πιάνουν οι εγγραφές για να εμφανιστεί προειδοποίηση"
+    ]
+   },
+   {
+    "language": "en",
+    "words": [
+     "recording size alert",
+     "disk usage warning"
+    ],
+    "phrases": [
+     "warn me when recordings take up too much space",
+     "set when the recording storage warning appears"
+    ]
+   },
+   {
+    "language": "es",
+    "words": [
+     "aviso de almacenamiento",
+     "alerta de espacio"
+    ],
+    "phrases": [
+     "avísame cuando las grabaciones ocupen demasiado espacio",
+     "elegir a partir de cuántos GB de grabaciones mostrar un aviso",
+     "desactivar el aviso de espacio de las grabaciones"
+    ]
+   },
+   {
+    "language": "et",
+    "title": "salvestiste mahu hoiatuslävi",
+    "words": [
+     "ruumikasutuse hoiatus",
+     "hoiatuslävi"
+    ],
+    "phrases": [
+     "hoiata, kui salvestised võtavad liiga palju ruumi",
+     "vali, kui suure salvestiste mahu juures hoiatus kuvatakse",
+     "lülita salvestiste mahu hoiatus välja"
+    ]
+   },
+   {
+    "language": "fi",
+    "title": "tallennustilan varoitusraja",
+    "words": [
+     "tilavaroitus"
+    ],
+    "phrases": [
+     "varoita kun äänitteet vievät liikaa tilaa",
+     "muuta äänitteiden tilankäytön varoitusrajaa",
+     "poista tallennustilan varoitus käytöstä"
+    ]
+   },
+   {
+    "language": "fr",
+    "words": [
+     "alerte de stockage",
+     "seuil d’avertissement"
+    ],
+    "phrases": [
+     "me prévenir quand les enregistrements prennent trop de place",
+     "régler le seuil d’alerte pour l’espace occupé par les enregistrements",
+     "désactiver l’alerte de stockage des enregistrements"
+    ]
+   },
+   {
+    "language": "hi",
+    "title": "स्टोरेज चेतावनी की सीमा",
+    "words": [
+     "स्टोरेज अलर्ट",
+     "रिकॉर्डिंग साइज़ अलर्ट"
+    ],
+    "phrases": [
+     "रिकॉर्डिंग ज़्यादा जगह ले तो मुझे चेतावनी दें",
+     "रिकॉर्डिंग के लिए कितनी जगह इस्तेमाल होने पर चेतावनी मिले",
+     "रिकॉर्डिंग की स्टोरेज चेतावनी बंद करनी है"
+    ]
+   },
+   {
+    "language": "hr",
+    "title": "prag upozorenja o zauzeću prostora",
+    "words": [
+     "prag upozorenja",
+     "upozorenje o prostoru"
+    ],
+    "phrases": [
+     "upozori me kad snimke zauzmu više od 2 GB",
+     "isključi upozorenje o zauzeću prostora"
+    ]
+   },
+   {
+    "language": "hu",
+    "title": "tárhelyhasználati figyelmeztetés küszöbértéke",
+    "words": [
+     "tárhelyfigyelmeztetés",
+     "figyelmeztetési küszöb"
+    ],
+    "phrases": [
+     "figyelmeztessen, ha a felvételek túl sok helyet foglalnak",
+     "hány GB felett kapjak figyelmeztetést a felvételek miatt",
+     "felvételek tárhelyfigyelmeztetésének kikapcsolása"
+    ]
+   },
+   {
+    "language": "it",
+    "title": "soglia di avviso per lo spazio occupato",
+    "words": [
+     "soglia di avviso"
+    ],
+    "phrases": [
+     "avvisami quando le registrazioni occupano troppo spazio",
+     "avvisami quando le registrazioni superano 2 GB",
+     "disattiva l'avviso sullo spazio occupato dalle registrazioni"
+    ]
+   },
+   {
+    "language": "ja",
+    "title": "ストレージ警告のしきい値",
+    "words": [
+     "容量警告"
+    ],
+    "phrases": [
+     "録音が何GBを超えたら警告するか設定する",
+     "録音の容量警告をオフにする"
+    ]
+   },
+   {
+    "language": "ko",
+    "title": "저장 공간 경고 기준",
+    "words": [
+     "녹음 용량 알림"
+    ],
+    "phrases": [
+     "녹음이 공간을 많이 차지하면 알려줘",
+     "녹음 용량이 얼마나 되면 경고할지 설정"
+    ]
+   },
+   {
+    "language": "lt",
+    "title": "įspėjimo apie užimamą vietą slenkstis",
+    "words": [
+     "įspėjimo slenkstis"
+    ],
+    "phrases": [
+     "įspėti, kai įrašai užima per daug vietos",
+     "pasirinkti, kiek vietos užėmus įrašams rodyti įspėjimą",
+     "išjungti įspėjimą apie įrašų užimamą vietą"
+    ]
+   },
+   {
+    "language": "lv",
+    "title": "ierakstu apjoma brīdinājuma slieksnis",
+    "words": [
+     "brīdinājuma slieksnis",
+     "vietas brīdinājums"
+    ],
+    "phrases": [
+     "brīdināt, kad ieraksti aizņem pārāk daudz vietas",
+     "izvēlēties, pie kāda ierakstu apjoma rādīt brīdinājumu",
+     "izslēgt brīdinājumu par ierakstu aizņemto vietu"
+    ]
+   },
+   {
+    "language": "mt",
+    "title": "livell ta’ twissija dwar il-ħażna",
+    "words": [
+     "twissija tal-ħażna"
+    ],
+    "phrases": [
+     "wissini meta r-reġistrazzjonijiet jieħdu aktar minn 2 GB",
+     "itfi t-twissija dwar l-ispazju li jieħdu r-reġistrazzjonijiet"
+    ]
+   },
+   {
+    "language": "nl",
+    "title": "drempel voor opslagwaarschuwing",
+    "words": [
+     "opslagwaarschuwing",
+     "waarschuwingsdrempel"
+    ],
+    "phrases": [
+     "bij hoeveel GB aan opnamen krijg ik een waarschuwing",
+     "waarschuwing over opslagruimte voor opnamen uitschakelen"
+    ]
+   },
+   {
+    "language": "pl",
+    "title": "próg ostrzeżenia o rozmiarze nagrań",
+    "words": [
+     "ostrzeżenie o zajętym miejscu"
+    ],
+    "phrases": [
+     "ostrzegaj, gdy nagrania zajmują za dużo miejsca",
+     "przy jakim rozmiarze nagrań pokazać ostrzeżenie",
+     "wyłącz ostrzeżenie o rozmiarze nagrań"
+    ]
+   },
+   {
+    "language": "pt",
+    "title": "limiar de aviso de armazenamento",
+    "words": [
+     "alerta de armazenamento",
+     "aviso de espaço"
+    ],
+    "phrases": [
+     "avisar quando as gravações ocuparem muito espaço",
+     "escolher a partir de quantos GB de gravações receber um aviso"
+    ]
+   },
+   {
+    "language": "ro",
+    "title": "prag de avertizare pentru spațiul ocupat",
+    "words": [
+     "avertizare stocare",
+     "prag de avertizare"
+    ],
+    "phrases": [
+     "anunță-mă când înregistrările ocupă prea mult spațiu",
+     "dezactivează avertizarea pentru spațiul ocupat de înregistrări"
+    ]
+   },
+   {
+    "language": "ru",
+    "title": "порог предупреждения о занятом месте",
+    "words": [
+     "порог предупреждения"
+    ],
+    "phrases": [
+     "предупреждать, когда записи занимают слишком много места",
+     "при каком объёме записей показывать предупреждение",
+     "отключить предупреждение о занятом записями месте"
+    ]
+   },
+   {
+    "language": "sk",
+    "title": "hranica pre upozornenie na využitie úložiska",
+    "words": [
+     "prah upozornenia",
+     "varovanie o zaplnení"
+    ],
+    "phrases": [
+     "upozorni ma, keď nahrávky zaberajú priveľa miesta",
+     "pri akej veľkosti nahrávok zobraziť upozornenie",
+     "vypnúť upozornenie na miesto zabraté nahrávkami"
+    ]
+   },
+   {
+    "language": "sl",
+    "title": "prag opozorila o porabi prostora",
+    "words": [
+     "opozorilo o prostoru",
+     "prag opozorila"
+    ],
+    "phrases": [
+     "opozori me, ko posnetki zasedejo več kot 2 GB",
+     "izklopi opozorilo o porabi prostora za posnetke"
+    ]
+   },
+   {
+    "language": "sv",
+    "title": "varningsgräns för lagringsutrymme",
+    "words": [
+     "lagringsvarning",
+     "varningsgräns"
+    ],
+    "phrases": [
+     "varna mig när inspelningarna tar mer än 2 GB",
+     "ändra när varningen om lagringsutrymme visas",
+     "stäng av lagringsvarningen"
+    ]
+   },
+   {
+    "language": "tr",
+    "title": "depolama alanı uyarı eşiği",
+    "words": [
+     "depolama uyarısı",
+     "uyarı eşiği"
+    ],
+    "phrases": [
+     "kayıtlar çok yer kaplayınca beni uyar",
+     "kayıtlar ne kadar yer kaplayınca uyarı verilsin"
+    ]
+   },
+   {
+    "language": "uk",
+    "title": "поріг попередження про зайняте місце",
+    "words": [
+     "попередження про обсяг записів"
+    ],
+    "phrases": [
+     "попереджати, коли записи займають забагато місця",
+     "вимкнути попередження про місце, зайняте записами",
+     "за якого обсягу записів показувати попередження"
+    ]
+   },
+   {
+    "language": "vi",
+    "title": "ngưỡng cảnh báo dung lượng",
+    "words": [
+     "cảnh báo dung lượng",
+     "ngưỡng cảnh báo"
+    ],
+    "phrases": [
+     "báo khi bản ghi chiếm quá nhiều chỗ",
+     "bản ghi chiếm bao nhiêu dung lượng thì cảnh báo",
+     "tắt cảnh báo dung lượng bản ghi"
+    ]
+   },
+   {
+    "language": "zh",
+    "title": "存储空间警告阈值",
+    "words": [
+     "录音容量提醒"
+    ],
+    "phrases": [
+     "录音占用太多空间时提醒我",
+     "录音占用多少空间时发出警告"
+    ]
+   }
+  ]
+ },
+ "recordingThresholdBehavior": {
+  "old": {
+   "title": "Past the threshold",
+   "description": "Ask you, or remove the oldest dictation recordings."
+  },
+  "new": {
+   "title": "When exceeded",
+   "description": "composed by the registering row from live state at display time; never sampled"
+  },
+  "blocks": [
+   {
+    "language": "ar",
+    "title": "عند تجاوز حد التخزين",
+    "words": [
+     "الحذف التلقائي"
+    ],
+    "phrases": [
+     "نبهني لتفريغ مساحة عند تجاوز الحد",
+     "احذف أقدم تسجيلات الإملاء تلقائيًا عند تجاوز حد التخزين"
+    ]
+   },
+   {
+    "language": "bg",
+    "title": "при надвишаване на лимита за съхранение",
+    "words": [
+     "автоматично изтриване"
+    ],
+    "phrases": [
+     "питай ме как да освободя място при надвишаване на лимита",
+     "изтривай най-старите записи от диктовки при надвишаване на лимита"
+    ]
+   },
+   {
+    "language": "cs",
+    "title": "při překročení limitu úložiště",
+    "words": [
+     "automatické mazání"
+    ],
+    "phrases": [
+     "zeptat se na uvolnění místa při překročení limitu",
+     "po překročení limitu automaticky smazat nejstarší nahrávky diktování"
+    ]
+   },
+   {
+    "language": "da",
+    "title": "når lagergrænsen overskrides",
+    "words": [
+     "automatisk sletning"
+    ],
+    "phrases": [
+     "spørg mig om at frigøre plads, når lagergrænsen overskrides",
+     "slet automatisk de ældste diktatoptagelser, når lagergrænsen overskrides"
+    ]
+   },
+   {
+    "language": "de",
+    "words": [
+     "Löschverhalten",
+     "automatisches Löschen"
+    ],
+    "phrases": [
+     "frag mich, ob ich Platz schaffen möchte, wenn Aufnahmen die Warnschwelle überschreiten",
+     "lösche die ältesten Diktataufnahmen automatisch, wenn Aufnahmen die Warnschwelle überschreiten"
+    ]
+   },
+   {
+    "language": "el",
+    "title": "όταν ξεπεραστεί το όριο αποθήκευσης",
+    "words": [
+     "αυτόματη διαγραφή"
+    ],
+    "phrases": [
+     "να με ρωτάει αν θέλω να ελευθερώσω χώρο όταν ξεπεραστεί το όριο",
+     "αυτόματη διαγραφή των παλαιότερων ηχογραφήσεων υπαγορεύσεων όταν ξεπεραστεί το όριο χώρου"
+    ]
+   },
+   {
+    "language": "en",
+    "words": [
+     "automatic deletion"
+    ],
+    "phrases": [
+     "ask me to free space when storage is over the limit",
+     "automatically delete the oldest dictation recordings when over the storage limit"
+    ]
+   },
+   {
+    "language": "es",
+    "words": [
+     "borrado automático",
+     "al superar el límite de almacenamiento"
+    ],
+    "phrases": [
+     "preguntarme antes de liberar espacio al superar el límite",
+     "borrar las grabaciones de dictado más antiguas al superar el límite"
+    ]
+   },
+   {
+    "language": "et",
+    "title": "mahupiiri ületamisel",
+    "words": [
+     "automaatne kustutamine",
+     "vanimad dikteerimissalvestised"
+    ],
+    "phrases": [
+     "hoiata mind, kui salvestiste mahupiir on ületatud",
+     "kustuta vanimad dikteerimissalvestised mahupiiri ületamisel"
+    ]
+   },
+   {
+    "language": "fi",
+    "title": "kun tallennustilan raja ylittyy",
+    "words": [
+     "automaattinen poisto"
+    ],
+    "phrases": [
+     "kysy tilan vapauttamisesta kun tallennustilan raja ylittyy",
+     "poista vanhimmat sanelutallenteet kun tallennustilan raja ylittyy"
+    ]
+   },
+   {
+    "language": "fr",
+    "words": [
+     "suppression automatique"
+    ],
+    "phrases": [
+     "me demander de libérer de l’espace quand le seuil est dépassé",
+     "supprimer automatiquement les plus anciens enregistrements de dictée au-delà du seuil"
+    ]
+   },
+   {
+    "language": "hi",
+    "title": "स्टोरेज की सीमा पार होने पर",
+    "words": [
+     "अपने आप हटाना",
+     "पुरानी डिक्टेशन रिकॉर्डिंग"
+    ],
+    "phrases": [
+     "स्टोरेज की सीमा पार होने पर जगह खाली करने के लिए मुझसे पूछें",
+     "स्टोरेज की सीमा पार होने पर सबसे पुरानी डिक्टेशन रिकॉर्डिंग अपने आप हटाएँ"
+    ]
+   },
+   {
+    "language": "hr",
+    "title": "pri prekoračenju ograničenja pohrane",
+    "words": [
+     "automatsko brisanje"
+    ],
+    "phrases": [
+     "pitaj me želim li osloboditi prostor kad se prekorači ograničenje",
+     "automatski briši najstarije snimke diktiranja kad se prekorači ograničenje pohrane"
+    ]
+   },
+   {
+    "language": "hu",
+    "title": "a tárhelykorlát túllépésekor",
+    "words": [
+     "automatikus törlés"
+    ],
+    "phrases": [
+     "csak figyelmeztessen, ha a diktálási felvételek túllépik a tárhelykorlátot",
+     "a legrégebbi diktálási felvételek automatikus törlése a korlát túllépésekor"
+    ]
+   },
+   {
+    "language": "it",
+    "title": "al superamento della soglia",
+    "words": [
+     "eliminazione automatica"
+    ],
+    "phrases": [
+     "chiedimi di liberare spazio quando supero il limite",
+     "elimina automaticamente le registrazioni di dettatura più vecchie quando supero il limite"
+    ]
+   },
+   {
+    "language": "ja",
+    "title": "保存容量の上限を超えたとき",
+    "words": [
+     "自動削除"
+    ],
+    "phrases": [
+     "録音の容量が上限を超えたら通知する",
+     "上限を超えたら古い音声入力の録音から自動削除する"
+    ]
+   },
+   {
+    "language": "ko",
+    "title": "저장 용량 한도 초과 시",
+    "words": [
+     "자동 삭제"
+    ],
+    "phrases": [
+     "녹음 용량이 한도를 넘으면 알림만 받기",
+     "용량 한도를 넘으면 오래된 받아쓰기 녹음부터 자동 삭제"
+    ]
+   },
+   {
+    "language": "lt",
+    "title": "viršijus saugyklos limitą",
+    "words": [
+     "automatinis trynimas"
+    ],
+    "phrases": [
+     "viršijus saugyklos limitą paklausti, ar atlaisvinti vietos",
+     "viršijus limitą automatiškai ištrinti seniausius diktavimo įrašus"
+    ]
+   },
+   {
+    "language": "lv",
+    "title": "ja pārsniegts krātuves slieksnis",
+    "words": [
+     "automātiska dzēšana"
+    ],
+    "phrases": [
+     "brīdināt, kad diktēšanas ieraksti aizņem pārāk daudz vietas",
+     "automātiski dzēst vecākos diktēšanas ierakstus, kad pārsniegts slieksnis"
+    ]
+   },
+   {
+    "language": "mt",
+    "title": "meta jinqabeż il-limitu tal-ħażna",
+    "words": [
+     "tħassir awtomatiku"
+    ],
+    "phrases": [
+     "staqsini biex nillibera spazju meta jinqabeż il-limitu",
+     "ħassar awtomatikament l-eqdem reġistrazzjonijiet tad-dettatura meta jinqabeż il-limitu"
+    ]
+   },
+   {
+    "language": "nl",
+    "title": "bij overschrijding van de opslaglimiet",
+    "words": [
+     "automatisch verwijderen"
+    ],
+    "phrases": [
+     "vraag me om ruimte vrij te maken als de opslaglimiet is overschreden",
+     "oudste dicteeropnamen automatisch verwijderen als de opslaglimiet is overschreden"
+    ]
+   },
+   {
+    "language": "pl",
+    "title": "po przekroczeniu limitu miejsca",
+    "words": [
+     "automatyczne usuwanie"
+    ],
+    "phrases": [
+     "zapytaj mnie o zwolnienie miejsca po przekroczeniu limitu",
+     "automatycznie usuwaj najstarsze nagrania dyktowania po przekroczeniu limitu"
+    ]
+   },
+   {
+    "language": "pt",
+    "title": "ao ultrapassar o limite de armazenamento",
+    "words": [
+     "exclusão automática"
+    ],
+    "phrases": [
+     "pedir para liberar espaço ao ultrapassar o limite",
+     "apagar as gravações de ditado mais antigas ao ultrapassar o limite"
+    ]
+   },
+   {
+    "language": "ro",
+    "title": "la depășirea limitei de stocare",
+    "words": [
+     "ștergere automată audio"
+    ],
+    "phrases": [
+     "anunță-mă când înregistrările dictărilor depășesc limita de spațiu",
+     "șterge automat cele mai vechi înregistrări ale dictărilor când se depășește limita"
+    ]
+   },
+   {
+    "language": "ru",
+    "title": "при превышении лимита хранения",
+    "words": [
+     "автоматическое удаление"
+    ],
+    "phrases": [
+     "спрашивать меня об освобождении места при превышении лимита",
+     "автоматически удалять самые старые аудиозаписи диктовок при превышении лимита"
+    ]
+   },
+   {
+    "language": "sk",
+    "title": "pri prekročení limitu úložiska",
+    "words": [
+     "automatické mazanie"
+    ],
+    "phrases": [
+     "pri prekročení limitu úložiska iba upozorniť",
+     "po prekročení limitu automaticky vymazať najstaršie nahrávky diktovania"
+    ]
+   },
+   {
+    "language": "sl",
+    "title": "ob prekoračitvi omejitve prostora",
+    "words": [
+     "samodejno brisanje"
+    ],
+    "phrases": [
+     "vprašaj me, ko posnetki narekovanja presežejo omejitev prostora",
+     "samodejno izbriši najstarejše posnetke narekovanja, ko je omejitev prostora presežena"
+    ]
+   },
+   {
+    "language": "sv",
+    "title": "när lagringsgränsen överskrids",
+    "words": [
+     "automatisk radering"
+    ],
+    "phrases": [
+     "fråga mig om att frigöra utrymme när lagringsgränsen överskrids",
+     "radera automatiskt de äldsta dikteringsinspelningarna när lagringsgränsen överskrids"
+    ]
+   },
+   {
+    "language": "tr",
+    "title": "depolama sınırı aşıldığında",
+    "words": [
+     "otomatik silme"
+    ],
+    "phrases": [
+     "depolama sınırı aşılınca yer açmak için bana sor",
+     "depolama sınırı aşılınca en eski dikte kayıtlarını otomatik sil"
+    ]
+   },
+   {
+    "language": "uk",
+    "title": "у разі перевищення ліміту сховища",
+    "words": [
+     "автоматичне видалення"
+    ],
+    "phrases": [
+     "запитувати про звільнення місця в разі перевищення ліміту",
+     "автоматично видаляти найстаріші аудіозаписи диктування в разі перевищення ліміту"
+    ]
+   },
+   {
+    "language": "vi",
+    "title": "khi vượt ngưỡng dung lượng",
+    "words": [
+     "tự động xóa"
+    ],
+    "phrases": [
+     "nhắc tôi giải phóng dung lượng khi vượt ngưỡng",
+     "tự động xóa bản ghi đọc chính tả cũ nhất khi vượt ngưỡng"
+    ]
+   },
+   {
+    "language": "zh",
+    "title": "超过存储阈值时",
+    "words": [
+     "自动清理",
+     "清理提醒"
+    ],
+    "phrases": [
+     "录音占用空间超过阈值时提醒我清理",
+     "超过阈值后自动删除最旧的听写录音"
+    ]
+   }
+  ]
+ },
+ "saveDictationRecordings": {
+  "old": {
+   "title": "Save dictation recordings",
+   "description": "Keep the audio of each new dictation on this Mac, so you can play it back."
+  },
+  "new": {
+   "title": "Save new dictation audio",
+   "description": null
+  },
+  "blocks": [
+   {
+    "language": "ar",
+    "title": "حفظ تسجيلات الإملاء",
+    "words": [],
+    "phrases": [
+     "احفظ صوت الإملاء على جهازي",
+     "إيقاف حفظ تسجيلات الإملاء الجديدة"
+    ]
+   },
+   {
+    "language": "bg",
+    "title": "запазване на записи от диктовка",
+    "words": [],
+    "phrases": [
+     "запазвай звука от всяка нова диктовка",
+     "не запазвай аудиозаписи от диктовките"
+    ]
+   },
+   {
+    "language": "cs",
+    "title": "ukládat nahrávky diktátů",
+    "words": [],
+    "phrases": [
+     "ukládat zvuk každého nového diktátu pro pozdější poslech",
+     "vypnout ukládání nahrávek nových diktátů"
+    ]
+   },
+   {
+    "language": "da",
+    "title": "gem diktatoptagelser",
+    "words": [],
+    "phrases": [
+     "gem lyden fra nye diktater så jeg kan høre dem igen",
+     "slå lagring af diktatoptagelser til eller fra"
+    ]
+   },
+   {
+    "language": "de",
+    "words": [
+     "Audioaufnahmen",
+     "Diktataudio"
+    ],
+    "phrases": [
+     "speichere den Ton neuer Diktate auf diesem Mac zum späteren Anhören",
+     "speichere keine Audioaufnahmen neuer Diktate mehr"
+    ]
+   },
+   {
+    "language": "el",
+    "title": "αποθήκευση ηχογραφήσεων υπαγόρευσης",
+    "words": [],
+    "phrases": [
+     "να αποθηκεύεται ο ήχος κάθε νέας υπαγόρευσης για να τον ακούω ξανά",
+     "να μη σώζεται ο ήχος από τις νέες υπαγορεύσεις"
+    ]
+   },
+   {
+    "language": "en",
+    "words": [
+     "keep audio"
+    ],
+    "phrases": [
+     "save each dictation's audio on my Mac",
+     "keep recordings so I can listen later"
+    ]
+   },
+   {
+    "language": "es",
+    "words": [],
+    "phrases": [
+     "conservar el audio de cada dictado",
+     "guardar mis dictados para escucharlos después"
+    ]
+   },
+   {
+    "language": "et",
+    "title": "salvesta dikteerimiste heli",
+    "words": [],
+    "phrases": [
+     "salvesta dikteerimiste heli hilisemaks kuulamiseks",
+     "ära salvesta uute dikteerimiste heli"
+    ]
+   },
+   {
+    "language": "fi",
+    "title": "tallenna saneluäänitteet",
+    "words": [],
+    "phrases": [
+     "tallenna uusien sanelujen ääni myöhempää kuuntelua varten",
+     "älä tallenna uusista saneluista äänitteitä"
+    ]
+   },
+   {
+    "language": "fr",
+    "words": [],
+    "phrases": [
+     "garder l’audio de chaque dictée",
+     "enregistrer mes dictées pour les réécouter"
+    ]
+   },
+   {
+    "language": "hi",
+    "title": "डिक्टेशन की रिकॉर्डिंग सहेजें",
+    "words": [],
+    "phrases": [
+     "हर नए डिक्टेशन का ऑडियो सेव करें",
+     "डिक्टेशन की रिकॉर्डिंग सेव करना बंद करें"
+    ]
+   },
+   {
+    "language": "hr",
+    "title": "spremaj snimke diktata",
+    "words": [],
+    "phrases": [
+     "spremaj zvuk novih diktata na ovaj Mac",
+     "spremaj snimke diktata za kasnije slušanje",
+     "ne spremaj zvučne snimke novih diktata"
+    ]
+   },
+   {
+    "language": "hu",
+    "title": "diktálási hangfelvételek mentése",
+    "words": [],
+    "phrases": [
+     "diktálások hangjának mentése későbbi visszahallgatáshoz",
+     "ne mentse el az új diktálások hangját"
+    ]
+   },
+   {
+    "language": "it",
+    "title": "salva le registrazioni delle dettature",
+    "words": [],
+    "phrases": [
+     "salvare l'audio delle dettature per riascoltarlo",
+     "non salvare l'audio delle nuove dettature"
+    ]
+   },
+   {
+    "language": "ja",
+    "title": "音声入力の録音を保存",
+    "words": [],
+    "phrases": [
+     "音声入力の音声を毎回残す",
+     "あとで聞けるように録音を保存する"
+    ]
+   },
+   {
+    "language": "ko",
+    "title": "받아쓰기 녹음 저장",
+    "words": [],
+    "phrases": [
+     "받아쓰기 음성을 매번 보관하기",
+     "나중에 다시 듣도록 녹음 저장하기"
+    ]
+   },
+   {
+    "language": "lt",
+    "title": "išsaugoti diktavimo įrašus",
+    "words": [],
+    "phrases": [
+     "išsaugoti kiekvieno naujo diktavimo garsą",
+     "nesaugoti naujų diktavimo įrašų"
+    ]
+   },
+   {
+    "language": "lv",
+    "title": "saglabāt diktēšanas ierakstus",
+    "words": [],
+    "phrases": [
+     "saglabāt diktējumu audio vēlākai noklausīšanai",
+     "nesaglabāt jaunu diktējumu audio"
+    ]
+   },
+   {
+    "language": "mt",
+    "title": "issejvja r-reġistrazzjonijiet tad-dettatura",
+    "words": [],
+    "phrases": [
+     "żomm l-awdjo ta’ kull dettatura ġdida",
+     "issejvja l-awdjo tad-dettatura biex nerġa’ nisimgħu"
+    ]
+   },
+   {
+    "language": "nl",
+    "title": "dictaatopnamen opslaan",
+    "words": [],
+    "phrases": [
+     "audio van nieuwe dictaten opslaan",
+     "opnamen van dictaten bewaren om later terug te luisteren"
+    ]
+   },
+   {
+    "language": "pl",
+    "title": "zapisuj nagrania dyktowania",
+    "words": [],
+    "phrases": [
+     "zachowaj dźwięk każdego nowego dyktowania",
+     "zapisuj dźwięk dyktowania do późniejszego odsłuchania"
+    ]
+   },
+   {
+    "language": "pt",
+    "title": "salvar gravações de ditado",
+    "words": [],
+    "phrases": [
+     "salvar o áudio de cada ditado",
+     "guardar o áudio dos ditados para ouvir depois"
+    ]
+   },
+   {
+    "language": "ro",
+    "title": "salvează înregistrările dictărilor",
+    "words": [],
+    "phrases": [
+     "păstrează sunetul fiecărei dictări",
+     "salvează sunetul dictărilor ca să îl ascult mai târziu"
+    ]
+   },
+   {
+    "language": "ru",
+    "title": "сохранять записи диктовки",
+    "words": [],
+    "phrases": [
+     "сохранять звук каждой диктовки",
+     "не сохранять аудиозаписи новых диктовок"
+    ]
+   },
+   {
+    "language": "sk",
+    "title": "ukladať nahrávky diktovania",
+    "words": [],
+    "phrases": [
+     "ukladať zvuk každého nového diktovania na neskoršie prehratie",
+     "vypnúť ukladanie nahrávok diktovania"
+    ]
+   },
+   {
+    "language": "sl",
+    "title": "shranjuj posnetke narekovanja",
+    "words": [],
+    "phrases": [
+     "shrani zvok vsakega nareka",
+     "ne shranjuj zvočnih posnetkov novih narekov"
+    ]
+   },
+   {
+    "language": "sv",
+    "title": "spara dikteringsinspelningar",
+    "words": [],
+    "phrases": [
+     "spara ljudet från varje ny diktering",
+     "spara dikteringsljudet så jag kan lyssna senare"
+    ]
+   },
+   {
+    "language": "tr",
+    "title": "dikte kayıtlarını kaydet",
+    "words": [],
+    "phrases": [
+     "her diktenin sesini sakla",
+     "sonradan dinlemek için dikteleri kaydet"
+    ]
+   },
+   {
+    "language": "uk",
+    "title": "зберігати записи диктування",
+    "words": [],
+    "phrases": [
+     "зберігати аудіо диктувань на цьому Mac",
+     "не зберігати аудіозаписи нових диктувань"
+    ]
+   },
+   {
+    "language": "vi",
+    "title": "lưu bản ghi âm đọc chính tả",
+    "words": [],
+    "phrases": [
+     "giữ lại âm thanh mỗi lần đọc chính tả",
+     "lưu ghi âm để nghe lại sau"
+    ]
+   },
+   {
+    "language": "zh",
+    "title": "保存听写录音",
+    "words": [
+     "保存听写音频"
+    ],
+    "phrases": [
+     "自动把每次听写的录音保存到本机",
+     "不再保存新的听写录音"
+    ]
+   }
+  ]
+ }
+}

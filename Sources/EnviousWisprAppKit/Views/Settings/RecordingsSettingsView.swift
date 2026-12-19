@@ -23,29 +23,109 @@ struct RecordingsSettingsView: View {
   @State private var deletionResult: String?
   @State private var deleting = false
   @State private var preview = RetentionPreviewRequest()
+  @State private var reviewingAudio = false
+
+  private typealias Copy = RecordingsSettingsCopy
 
   var body: some View {
-    @Bindable var settings = settings
     SettingsContentView {
-      VStack(alignment: .leading, spacing: DesignSpacing.lg) {
-        SettingsSectionHeading(map: .id(.sectionRecordings))
-        BrandedSection {
-          BrandedRow {
-            SettingsRow(
-              map: .id(.saveDictationRecordings), icon: "waveform",
-              resolvedHelp: RecordingsSettingsCopy.saveHelp
+      storage
+      retentionControls
+      cleanup
+    }
+    .onAppear { retention?.refresh() }
+    .onDisappear { preview.cancel(on: retention) }
+    .sheet(isPresented: $reviewingAudio) { reviewSheet }
+  }
+
+  private var storage: some View {
+    @Bindable var settings = settings
+    let warningsEnabled = settings.recordingStorageWarningThreshold != .none
+    return VStack(alignment: .leading, spacing: DesignSpacing.md) {
+      SettingsSectionHeading(map: .id(.sectionRecordingStorage))
+      BrandedSection {
+        BrandedRow {
+          RecordingStorageMeter(
+            snapshot: usage?.latest, threshold: settings.recordingStorageWarningThreshold
+          )
+          .settingsMapRegistration(.recordingStorageUsage)
+          if let warning = retention?.warning {
+            InsetNotice(
+              verbatim: RecordingStorageWarningCopy.text(warning),
+              systemImage: "exclamationmark.triangle", tint: .stWarning
+            )
+            .padding(.top, DesignSpacing.md)
+          }
+        }
+        BrandedRow(showDivider: warningsEnabled) {
+          SettingsRow(
+            map: .id(.recordingStorageWarningThreshold), icon: "internaldrive",
+            help: RecordingsSettingsCopy.thresholdHelp, shortLine: .none
+          ) {
+            SettingsMenuPicker(
+              title: String(localized: RecordingsSettingsCopy.thresholdTitle),
+              selection: $settings.recordingStorageWarningThreshold,
+              valueLabel: RecordingsSettingsCopy.label(settings.recordingStorageWarningThreshold)
             ) {
-              Toggle("", isOn: $settings.saveDictationRecordings)
-                .labelsHidden()
-                .toggleStyle(BrandedToggleStyle())
-                .fixedSize()
-                .accessibilityLabel(Text(RecordingsSettingsCopy.saveTitle))
+              ForEach(RecordingStorageWarningThreshold.allCases, id: \.self) { value in
+                Text(RecordingsSettingsCopy.label(value)).tag(value)
+              }
+            }
+            .settingsArrivalFocusControl()
+            .accessibilityLabel(Text(RecordingsSettingsCopy.thresholdTitle))
+          }
+        }
+        if warningsEnabled {
+          BrandedRow(showDivider: false) {
+            SettingsRow(
+              map: .id(.recordingThresholdBehavior), icon: "alarm",
+              runtimeShort: Copy.behaviorSummary(settings.recordingThresholdBehavior),
+              resolvedHelp: Copy.behaviorHelp
+            ) {
+              SettingsMenuPicker(
+                title: String(localized: Copy.behaviorTitle),
+                selection: $settings.recordingThresholdBehavior,
+                valueLabel: Copy.label(settings.recordingThresholdBehavior)
+              ) {
+                ForEach(RecordingThresholdBehavior.allCases, id: \.self) { value in
+                  Text(Copy.label(value)).tag(value)
+                }
+              }
+              .settingsArrivalFocusControl()
+              .accessibilityLabel(Text(Copy.behaviorTitle))
             }
           }
+        }
+      }
+    }
+  }
+
+  private var retentionControls: some View {
+    @Bindable var settings = settings
+    let showDictations =
+      RecordingStorageMeter.showsDictationRetention(
+        saving: settings.saveDictationRecordings, snapshot: usage?.latest
+      ) || retention?.staged.map { RetentionKind.dictations.matches($0.change) } == true
+    return VStack(alignment: .leading, spacing: DesignSpacing.md) {
+      SettingsSectionHeading(map: .id(.sectionRecordings))
+      BrandedSection {
+        BrandedRow {
+          SettingsRow(
+            map: .id(.saveDictationRecordings), icon: "mic",
+            help: RecordingsSettingsCopy.saveHelp, shortLine: .none
+          ) {
+            Toggle("", isOn: $settings.saveDictationRecordings)
+              .labelsHidden()
+              .toggleStyle(BrandedToggleStyle())
+              .fixedSize()
+              .accessibilityLabel(Text(RecordingsSettingsCopy.saveTitle))
+          }
+        }
+        if showDictations {
           BrandedRow {
             SettingsRow(
-              map: .id(.dictationRecordingRetention), icon: "clock.arrow.circlepath",
-              resolvedHelp: RecordingsSettingsCopy.keepHelp
+              map: .id(.dictationRecordingRetention), icon: "clock",
+              help: RecordingsSettingsCopy.keepHelp, shortLine: .none
             ) {
               SettingsMenuPicker(
                 title: String(localized: RecordingsSettingsCopy.keepDictationsTitle),
@@ -63,123 +143,101 @@ struct RecordingsSettingsView: View {
             }
             .rowStatus { stagedStatus(for: .dictations) }
           }
-          BrandedRow(showDivider: false) {
-            SettingsRow(
-              map: .id(.meetingRecordingRetention), icon: "person.2.wave.2",
-              resolvedHelp: RecordingsSettingsCopy.keepMeetingsHelp
-            ) {
-              SettingsMenuPicker(
-                title: String(localized: RecordingsSettingsCopy.keepMeetingsTitle),
-                selection: Binding(
-                  get: { settings.meetingRecordingRetention },
-                  set: { choose(.meetings($0)) }),
-                valueLabel: RecordingsSettingsCopy.label(settings.meetingRecordingRetention)
-              ) {
-                ForEach(MeetingRecordingRetention.allCases, id: \.self) { value in
-                  Text(RecordingsSettingsCopy.label(value)).tag(value)
-                }
-              }
-              .settingsArrivalFocusControl()
-              .accessibilityLabel(Text(RecordingsSettingsCopy.keepMeetingsTitle))
-            }
-            .rowStatus { stagedStatus(for: .meetings) }
-          }
         }
-
-        SettingsSectionHeading(map: .id(.sectionRecordingStorage))
-        BrandedSection {
-          BrandedRow {
-            SettingsRow(
-              map: .id(.recordingStorageUsage), icon: "internaldrive",
-              runtimeShort: RecordingsSettingsCopy.usageSummary(usage?.latest),
-              resolvedHelp: RecordingsSettingsCopy.usageHelp
+        BrandedRow(showDivider: false) {
+          SettingsRow(
+            map: .id(.meetingRecordingRetention), icon: "person.2",
+            help: RecordingsSettingsCopy.keepMeetingsHelp, shortLine: .none
+          ) {
+            SettingsMenuPicker(
+              title: String(localized: RecordingsSettingsCopy.keepMeetingsTitle),
+              selection: Binding(
+                get: { settings.meetingRecordingRetention },
+                set: { choose(.meetings($0)) }),
+              valueLabel: RecordingsSettingsCopy.label(settings.meetingRecordingRetention)
             ) {
-              EmptyView()
-            }
-            .rowStatus {
-              VStack(alignment: .leading, spacing: DesignSpacing.md) {
-                // The breakdown continues the grey line above it, so it keeps the
-                // label's own line spacing; the warning stands apart.
-                VStack(alignment: .leading, spacing: DesignSpacing.xxs) {
-                  ForEach(RecordingsSettingsCopy.usageLines(usage?.latest), id: \.self) { line in
-                    Text(verbatim: line)
-                      .font(.stRowHelper)
-                      .foregroundStyle(.stTextSecondary)
-                      .fixedSize(horizontal: false, vertical: true)
-                  }
-                }
-                if let warning = retention?.warning {
-                  InsetNotice(
-                    verbatim: RecordingStorageWarningCopy.text(warning),
-                    systemImage: "exclamationmark.triangle", tint: .stWarning)
-                }
+              ForEach(MeetingRecordingRetention.allCases, id: \.self) { value in
+                Text(RecordingsSettingsCopy.label(value)).tag(value)
               }
             }
+            .settingsArrivalFocusControl()
+            .accessibilityLabel(Text(RecordingsSettingsCopy.keepMeetingsTitle))
           }
-          BrandedRow {
-            SettingsRow(
-              map: .id(.recordingStorageWarningThreshold), icon: "gauge.with.dots.needle.50percent",
-              resolvedHelp: RecordingsSettingsCopy.thresholdHelp
-            ) {
-              SettingsMenuPicker(
-                title: String(localized: RecordingsSettingsCopy.thresholdTitle),
-                selection: $settings.recordingStorageWarningThreshold,
-                valueLabel: RecordingsSettingsCopy.label(settings.recordingStorageWarningThreshold)
-              ) {
-                ForEach(RecordingStorageWarningThreshold.allCases, id: \.self) { value in
-                  Text(RecordingsSettingsCopy.label(value)).tag(value)
-                }
-              }
-              .settingsArrivalFocusControl()
-              .accessibilityLabel(Text(RecordingsSettingsCopy.thresholdTitle))
-            }
-          }
-          BrandedRow {
-            SettingsRow(
-              map: .id(.recordingThresholdBehavior), icon: "arrow.uturn.down.circle",
-              resolvedHelp: RecordingsSettingsCopy.behaviorHelp
-            ) {
-              SettingsMenuPicker(
-                title: String(localized: RecordingsSettingsCopy.behaviorTitle),
-                selection: $settings.recordingThresholdBehavior,
-                valueLabel: RecordingsSettingsCopy.label(settings.recordingThresholdBehavior),
-                isEnabled: settings.recordingStorageWarningThreshold != .none
-              ) {
-                ForEach(RecordingThresholdBehavior.allCases, id: \.self) { value in
-                  Text(RecordingsSettingsCopy.label(value)).tag(value)
-                }
-              }
-              .settingsArrivalFocusControl()
-              .accessibilityLabel(Text(RecordingsSettingsCopy.behaviorTitle))
-            }
-          }
-          BrandedRow(showDivider: false) {
-            SettingsRow(
-              map: .id(.deleteRecordings), icon: "trash",
-              resolvedHelp: RecordingsSettingsCopy.deleteHelp
-            ) {
-              // The buttons are the row's control, on the title's line like every
-              // other row's control (founder 2026-11-16). A narrow window drops
-              // them under the title, and they stack when one line cannot hold both.
-              ViewThatFits(in: .horizontal) {
-                HStack(spacing: DesignSpacing.md) { deleteButtons }
-                VStack(alignment: .leading, spacing: DesignSpacing.md) { deleteButtons }
-              }
-            }
-            .rowStatus {
-              if let deletionResult {
-                Text(verbatim: deletionResult)
-                  .font(.stRowHelper)
-                  .foregroundStyle(.stTextSecondary)
-                  .fixedSize(horizontal: false, vertical: true)
-              }
-            }
-          }
+          .rowStatus { stagedStatus(for: .meetings) }
         }
       }
     }
-    .onAppear { retention?.refresh() }
-    .onDisappear { preview.cancel(on: retention) }
+  }
+
+  private var cleanup: some View {
+    BrandedSection {
+      BrandedRow(showDivider: false) {
+        SettingsRow(
+          map: .id(.deleteRecordings), icon: "internaldrive",
+          resolvedHelp: Copy.deleteHelp
+        ) {
+          Button {
+            deletionResult = nil
+            reviewingAudio = true
+          } label: {
+            EnviousButtonLabel(Copy.review, size: .medium)
+          }
+          .settingsButton(shape: .roundedRect, size: .medium, isEnabled: !deleting)
+        }
+        .rowStatus { deletionStatus }
+      }
+    }
+  }
+
+  @ViewBuilder
+  private var deletionStatus: some View {
+    if deleting {
+      ProgressView().controlSize(.small)
+    } else if let deletionResult {
+      Text(verbatim: deletionResult)
+        .font(.stRowHelper)
+        .foregroundStyle(.stTextSecondary)
+        .fixedSize(horizontal: false, vertical: true)
+    }
+  }
+
+  // Review is read-only. Each category has a separate destructive confirmation.
+  private var reviewSheet: some View {
+    let snapshot = usage?.latest
+    return VStack(alignment: .leading, spacing: DesignSpacing.xl) {
+      Text(Copy.review).settingsRowTitle()
+      Text(Copy.reviewNote).settingsReadingCopy()
+      BrandedSection {
+        BrandedRow {
+          reviewButton(
+            title: Copy.dictationAudio, part: snapshot?.dictations,
+            available: transcripts?.recordings != nil,
+            action: { confirmingDictationDeletion = true })
+        }
+        BrandedRow(showDivider: false) {
+          reviewButton(
+            title: Copy.meetingAudio, part: snapshot?.meetings,
+            partial: (snapshot?.unmeasuredMeetingFolders ?? 0) > 0,
+            available: meetings != nil,
+            action: { confirmingMeetingDeletion = true })
+        }
+      }
+      deletionStatus
+      HStack {
+        Spacer()
+        Button {
+          reviewingAudio = false
+        } label: {
+          EnviousButtonLabel(Copy.done, size: .medium)
+        }
+        .settingsButton(
+          shape: .roundedRect, size: .medium, isEnabled: !deleting, shortcut: .cancelAction)
+      }
+    }
+    .padding(DesignSpacing.xxl)
+    .frame(width: 480)
+    .fixedSize(horizontal: false, vertical: true)
+    .interactiveDismissDisabled(deleting)
     .confirmationDialog(
       Text(RecordingsSettingsCopy.confirmDictationsTitle),
       isPresented: $confirmingDictationDeletion, titleVisibility: .visible
@@ -206,22 +264,30 @@ struct RecordingsSettingsView: View {
     }
   }
 
-  @ViewBuilder
-  private var deleteButtons: some View {
-    Button(role: .destructive) {
-      confirmingDictationDeletion = true
-    } label: {
-      EnviousButtonLabel(RecordingsSettingsCopy.deleteDictationsAction, size: .medium)
+  private func reviewButton(
+    title: LocalizedStringResource, part: RecordingUsageSnapshot.Part?,
+    partial: Bool = false, available: Bool, action: @escaping () -> Void
+  ) -> some View {
+    let empty = !partial && part?.bytes == 0
+    return Button(action: action) {
+      HStack(spacing: DesignSpacing.md) {
+        VStack(alignment: .leading, spacing: DesignSpacing.xxs) {
+          Text(title).settingsRowLabel()
+          Text(verbatim: Copy.reviewSize(part, partial: partial))
+            .font(.stRowHelper)
+            .foregroundStyle(.stTextSecondary)
+        }
+        Spacer(minLength: DesignSpacing.md)
+        if !empty {
+          Text(Copy.reviewDeletion).font(.stRowLabel)
+          Image(systemName: "chevron.right").accessibilityHidden(true)
+        }
+      }
+      .foregroundStyle(.stAccent)
+      .contentShape(Rectangle())
     }
-    .settingsButton(.quiet, size: .medium, isEnabled: !deleting && transcripts?.recordings != nil)
-    .settingsMapRegistration(.deleteAllDictationRecordings)
-    Button(role: .destructive) {
-      confirmingMeetingDeletion = true
-    } label: {
-      EnviousButtonLabel(RecordingsSettingsCopy.deleteMeetingsAction, size: .medium)
-    }
-    .settingsButton(.quiet, size: .medium, isEnabled: !deleting && meetings != nil)
-    .settingsMapRegistration(.deleteAllMeetingAudio)
+    .buttonStyle(.plain)
+    .disabled(deleting || !available || empty)
   }
 
   /// The staged shorter keep period for one picker: its count, then Apply or Cancel.
@@ -270,7 +336,8 @@ struct RecordingsSettingsView: View {
   }
 
   private func deleteAllDictationRecordings() {
-    guard let recordings = transcripts?.recordings else { return }
+    guard !deleting, let recordings = transcripts?.recordings else { return }
+    preview.cancel(on: retention)
     deleting = true
     deletionResult = nil
     Task {
@@ -282,7 +349,8 @@ struct RecordingsSettingsView: View {
   }
 
   private func deleteAllMeetingAudio() {
-    guard let meetings else { return }
+    guard !deleting, let meetings else { return }
+    preview.cancel(on: retention)
     deleting = true
     deletionResult = nil
     Task {
@@ -291,6 +359,112 @@ struct RecordingsSettingsView: View {
       deleting = false
       retention?.refresh()
     }
+  }
+}
+
+/// Only complete measurements get a percentage. Above the threshold the bar
+/// fills and keeps the real category ratio. Its caption can exceed 100%.
+struct RecordingStorageMeter: View {
+  let snapshot: RecordingUsageSnapshot?
+  let threshold: RecordingStorageWarningThreshold
+  private typealias Copy = RecordingsSettingsCopy
+
+  struct Scale {
+    let dictations: Double
+    let meetings: Double
+    let fraction: Double
+
+    init?(_ snapshot: RecordingUsageSnapshot?, threshold: RecordingStorageWarningThreshold) {
+      guard let snapshot, snapshot.isComplete, let total = snapshot.totalBytes,
+        let dictationBytes = snapshot.dictations.bytes, let meetingBytes = snapshot.meetings.bytes
+      else { return nil }
+      let capacity = max(total, threshold.bytes ?? 0, 1)
+      dictations = Double(dictationBytes) / Double(capacity)
+      meetings = Double(meetingBytes) / Double(capacity)
+      fraction = Double(total) / Double(threshold.bytes ?? capacity)
+    }
+  }
+
+  /// Turning off saving only affects future recordings. Existing audio still expires.
+  static func showsDictationRetention(saving: Bool, snapshot: RecordingUsageSnapshot?) -> Bool {
+    saving || snapshot?.dictations.bytes != 0
+  }
+
+  var body: some View {
+    let scale = Scale(snapshot, threshold: threshold)
+    let caption = Copy.meterCaption(scale?.fraction, threshold: threshold)
+    return VStack(alignment: .leading, spacing: DesignSpacing.xl) {
+      ViewThatFits(in: .horizontal) {
+        HStack(spacing: DesignSpacing.md) {
+          headline.fixedSize()
+          Spacer(minLength: 0)
+          if let caption { Text(verbatim: caption).fixedSize() }
+        }
+        VStack(alignment: .leading, spacing: DesignSpacing.xs) {
+          headline
+          if let caption { Text(verbatim: caption) }
+        }
+      }
+      if let scale, let snapshot,
+        let dictations = snapshot.dictations.bytes, let meetings = snapshot.meetings.bytes
+      {
+        GeometryReader { proxy in
+          HStack(spacing: 0) {
+            Color.stAccent.frame(width: proxy.size.width * scale.dictations)
+            Color.stTextSecondary.frame(width: proxy.size.width * scale.meetings)
+          }
+          .frame(maxWidth: .infinity, alignment: .leading)
+          .background(Color.stDivider)
+          .clipShape(Capsule())
+        }
+        .frame(height: 10)
+        .accessibilityHidden(true)
+        ViewThatFits(in: .horizontal) {
+          HStack(spacing: DesignSpacing.xxl) {
+            legend(dictations: dictations, meetings: meetings)
+          }.fixedSize()
+          VStack(alignment: .leading, spacing: DesignSpacing.md) {
+            legend(dictations: dictations, meetings: meetings)
+          }
+        }
+        if let temporary = Copy.temporaryLine(snapshot) { Text(verbatim: temporary) }
+      } else if let snapshot {
+        ForEach(Copy.usageLines(snapshot), id: \.self) { line in
+          Text(verbatim: line).fixedSize(horizontal: false, vertical: true)
+        }
+      }
+    }
+    .font(.stRowHelper)
+    .foregroundStyle(.stTextSecondary)
+    .frame(maxWidth: .infinity, alignment: .leading)
+  }
+
+  private var headline: some View {
+    HStack(spacing: DesignSpacing.md) {
+      Text(verbatim: Copy.usageSummary(snapshot))
+        .settingsRowTitle()
+        .fixedSize(horizontal: false, vertical: true)
+        .accessibilityAddTraits(.isHeader)
+      SettingsInfoButton(rowTitle: String(localized: Copy.storageSection), tooltip: Copy.usageHelp)
+      {
+        SettingsHelpText(text: Copy.usageHelp)
+      }
+    }
+  }
+
+  @ViewBuilder
+  private func legend(dictations: Int64, meetings: Int64) -> some View {
+    entry(Copy.keepDictationsTitle, color: .stAccent, bytes: dictations)
+    entry(Copy.keepMeetingsTitle, color: .stTextSecondary, bytes: meetings)
+  }
+
+  private func entry(_ title: LocalizedStringResource, color: Color, bytes: Int64) -> some View {
+    HStack(spacing: 6) {
+      Circle().fill(color).frame(width: 9, height: 9).accessibilityHidden(true)
+      Text(title)
+      Text(verbatim: Copy.size(bytes)).settingsRowLabel()
+    }
+    .accessibilityElement(children: .combine)
   }
 }
 
@@ -332,46 +506,29 @@ final class RetentionPreviewRequest {
 /// The Recordings page's words, one owner for the view, the Settings Map and tests.
 enum RecordingsSettingsCopy {
   static let recordingsSection = LocalizedStringResource(
-    "Recordings",
+    "Keep audio",
     comment: "App Settings, Recordings: section heading for saving and keeping recordings.")
   static let storageSection = LocalizedStringResource(
-    "Storage", comment: "App Settings, Recordings: section heading for disk use and deletion.")
+    "Audio storage", comment: "App Settings, Recordings: section heading for disk use and deletion."
+  )
 
   static let saveTitle = LocalizedStringResource(
-    "Save dictation recordings", comment: "App Settings, Recordings: switch title.")
-  static let saveShort = LocalizedStringResource(
-    "Keep the audio of each new dictation on this Mac, so you can play it back.",
-    comment: "App Settings, Recordings: short line under Save dictation recordings.")
-  static var saveHelp: String {
-    String(
-      localized:
-        "Recordings stay on this Mac and are never sent anywhere. Turning this off stops saving new dictations. Existing recordings still follow your keep period and storage settings.",
-      comment: "App Settings, Recordings: help for Save dictation recordings.")
-  }
+    "Save new dictation audio", comment: "App Settings, Recordings: switch title.")
+  static let saveHelp = LocalizedStringResource(
+    "Turn this off to stop saving audio for new dictations. Existing recordings stay on this Mac and still follow your retention settings.",
+    comment: "App Settings, Recordings: help for Save dictation recordings.")
 
   static let keepDictationsTitle = LocalizedStringResource(
-    "Keep dictation recordings", comment: "App Settings, Recordings: picker title.")
-  static let keepDictationsShort = LocalizedStringResource(
-    "Choose how long to keep recordings. The text always stays.",
-    comment: "App Settings, Recordings: short line under Keep dictation recordings.")
-  static var keepHelp: String {
-    String(
-      localized:
-        "A recording you mark Keep this recording in History is never removed automatically. Choosing a shorter period shows how many recordings it removes before anything changes.",
-      comment: "App Settings, Recordings: help for Keep dictation recordings.")
-  }
+    "Dictations", comment: "App Settings, Recordings: picker title.")
+  static let keepHelp = LocalizedStringResource(
+    "A shorter period shows how many recordings would be removed before you apply it. Your text stays. Recordings marked to keep in History are protected from automatic cleanup.",
+    comment: "App Settings, Recordings: help for Keep dictation recordings.")
 
   static let keepMeetingsTitle = LocalizedStringResource(
-    "Keep meeting audio", comment: "App Settings, Recordings: picker title.")
-  static let keepMeetingsShort = LocalizedStringResource(
-    "Meeting text, notes and summaries always stay.",
-    comment: "App Settings, Recordings: short line under Keep meeting audio.")
-  static var keepMeetingsHelp: String {
-    String(
-      localized:
-        "Audio of a meeting that is recording or being transcribed is never removed. Without its audio, a meeting can't be transcribed again.",
-      comment: "App Settings, Recordings: help for Keep meeting audio.")
-  }
+    "Meetings", comment: "App Settings, Recordings: picker title.")
+  static let keepMeetingsHelp = LocalizedStringResource(
+    "Meeting text, notes and summaries stay. Active recordings and transcriptions keep their audio. Removing audio prevents you from transcribing the meeting again.",
+    comment: "App Settings, Recordings: help for Keep meeting audio.")
 
   static let usageTitle = LocalizedStringResource(
     "Storage used", comment: "App Settings, Recordings: row title for how much disk recordings use."
@@ -379,30 +536,32 @@ enum RecordingsSettingsCopy {
   static var usageHelp: String {
     String(
       localized:
-        "Counts dictation recordings and meeting audio on this Mac. Text, notes, summaries and crash recovery audio are not included.",
+        "The bar compares saved audio with your warning threshold. With warnings off it shows each category’s share of the audio. Text, notes, summaries and crash recovery audio are excluded.",
       comment: "App Settings, Recordings: help for Storage used.")
   }
 
   static let thresholdTitle = LocalizedStringResource(
-    "Storage warning threshold",
+    "Warn me at",
     comment: "App Settings, Recordings: picker title. A warning, never a limit.")
-  static let thresholdShort = LocalizedStringResource(
-    "Get a warning when recordings use more than this.",
-    comment: "App Settings, Recordings: short line under Storage warning threshold.")
-  static var thresholdHelp: String {
-    String(
-      localized:
-        "This is a warning, not a limit: EnviousWispr keeps recording past it.",
-      comment: "App Settings, Recordings: help for Storage warning threshold.")
-  }
+  static let thresholdHelp = LocalizedStringResource(
+    "EnviousWispr keeps recording after you reach the warning threshold.",
+    comment: "App Settings, Recordings: help for Storage warning threshold.")
 
   static let behaviorTitle = LocalizedStringResource(
-    "Past the threshold",
+    "When exceeded",
     comment:
       "App Settings, Recordings: picker title for what happens over the storage warning threshold.")
-  static let behaviorShort = LocalizedStringResource(
-    "Ask you, or remove the oldest dictation recordings.",
-    comment: "App Settings, Recordings: short line under Past the threshold.")
+  static func behaviorSummary(_ behavior: RecordingThresholdBehavior) -> String {
+    switch behavior {
+    case .ask:
+      String(localized: "Ask before removing audio.", comment: "Storage warning in manual mode.")
+    case .removeOldestDictations:
+      String(
+        localized: "Automatic cleanup excludes kept recordings and meeting audio.",
+        comment: "Storage warning in automatic mode.")
+    }
+  }
+
   static var behaviorHelp: String {
     String(
       localized:
@@ -411,7 +570,7 @@ enum RecordingsSettingsCopy {
   }
 
   static let deleteTitle = LocalizedStringResource(
-    "Delete recordings", comment: "App Settings, Recordings: row title for the delete-all buttons.")
+    "Free up space", comment: "App Settings, Recordings: row title for the delete-all buttons.")
   static let deleteShort = LocalizedStringResource(
     "Text, meeting notes and summaries stay.",
     comment: "App Settings, Recordings: short line under Delete recordings.")
@@ -421,6 +580,33 @@ enum RecordingsSettingsCopy {
         "Deleting removes audio only, including recordings you marked to keep. It can't be undone.",
       comment: "App Settings, Recordings: help for Delete recordings.")
   }
+  static let review = LocalizedStringResource(
+    "Review audio", comment: "Open the audio cleanup sheet.")
+  static let reviewNote = LocalizedStringResource(
+    "Text, notes and summaries stay. Removing audio cannot be undone.",
+    comment: "Audio cleanup, before choosing a category.")
+  static let dictationAudio = LocalizedStringResource(
+    "Dictation recordings", comment: "Audio cleanup, dictation category.")
+  static let meetingAudio = LocalizedStringResource(
+    "Meeting audio", comment: "Audio cleanup, meetings category.")
+  static let reviewDeletion = LocalizedStringResource(
+    "Review deletion", comment: "Audio cleanup, open the final confirmation.")
+  static let done = LocalizedStringResource("Done", comment: "Close audio cleanup.")
+
+  static func reviewSize(_ part: RecordingUsageSnapshot.Part?, partial: Bool) -> String {
+    guard let part else { return usageSummary(nil) }
+    guard let bytes = part.bytes else {
+      return String(localized: "Size unavailable", comment: "Audio cleanup, size unknown.")
+    }
+    if partial {
+      return String(localized: "At least \(size(bytes))", comment: "Audio cleanup, lower bound.")
+    }
+    if bytes == 0 {
+      return String(localized: "No audio", comment: "Audio cleanup, empty category.")
+    }
+    return size(bytes)
+  }
+
   static let deleteDictationsAction = LocalizedStringResource(
     "Delete all dictation recordings", comment: "App Settings, Recordings: button.")
   static let deleteMeetingsAction = LocalizedStringResource(
@@ -537,24 +723,45 @@ enum RecordingsSettingsCopy {
     ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)
   }
 
+  static func meterCaption(_ fraction: Double?, threshold: RecordingStorageWarningThreshold)
+    -> String?
+  {
+    guard let fraction else { return nil }
+    guard threshold != .none else {
+      return String(localized: "Warnings off", comment: "Audio storage, no warning threshold.")
+    }
+    let percent = fraction.formatted(.percent.precision(.fractionLength(0)))
+    return String(
+      localized: "\(percent) of the \(label(threshold)) warning threshold",
+      comment: "Audio storage, percent of warning threshold. %1$@ is a percentage, %2$@ a size.")
+  }
+
   /// The usage row's short line: the total, a lower bound, or why there is none.
   static func usageSummary(_ snapshot: RecordingUsageSnapshot?) -> String {
     guard let snapshot else {
-      return String(localized: "Measuring…", comment: "App Settings, Recordings: storage use is being measured.")
+      return String(
+        localized: "Measuring…", comment: "App Settings, Recordings: storage use is being measured."
+      )
     }
     guard let total = snapshot.totalBytes else {
       return String(
         localized: "Couldn't be fully measured",
-        comment: "App Settings, Recordings: short line when part of the storage use could not be measured.")
+        comment:
+          "App Settings, Recordings: short line when part of the storage use could not be measured."
+      )
     }
     if snapshot.isComplete {
       return String(
-        localized: "About \(size(total)) in total",
-        comment: "App Settings, Recordings: short line with the total disk used by recordings. %@ is a size.")
+        localized: "\(size(total)) used",
+        comment:
+          "App Settings, Recordings: short line with the total disk used by recordings. %@ is a size."
+      )
     }
     return String(
       localized: "At least \(size(total)) in total",
-      comment: "App Settings, Recordings: short line with a lower bound for the disk used by recordings. %@ is a size.")
+      comment:
+        "App Settings, Recordings: short line with a lower bound for the disk used by recordings. %@ is a size."
+    )
   }
 
   /// What the usage row says. Loading, failed and partial measurements stay distinct; unknown
@@ -598,19 +805,19 @@ enum RecordingsSettingsCopy {
           localized: "Meeting audio: couldn't be measured",
           comment: "App Settings, Recordings: meeting storage could not be measured."))
     }
+    if let temporary = temporaryLine(snapshot) { lines.append(temporary) }
+    return lines
+  }
+
+  static func temporaryLine(_ snapshot: RecordingUsageSnapshot) -> String? {
     var temporary: Int64 = 0
     for part in [snapshot.dictations, snapshot.meetings] {
       if case .measured(_, let bytes) = part { temporary += bytes }
     }
-    if temporary > 0 {
-      lines.append(
-        String(
-          localized: "Includes about \(size(temporary)) still being saved",
-          comment:
-            "App Settings, Recordings: part of the storage use is recordings still being written. %@ is a size."
-        ))
-    }
-    return lines
+    guard temporary > 0 else { return nil }
+    return String(
+      localized: "Includes about \(size(temporary)) still being saved",
+      comment: "App Settings, Recordings, part of the storage use is still being written.")
   }
 
   static func dictationDeletionResult(_ result: DictationRecordings.BulkDeletion) -> String {
@@ -618,19 +825,25 @@ enum RecordingsSettingsCopy {
       return result.removed == 1
         ? String(
           localized: "Deleted 1 dictation recording. The text stays.",
-          comment: "App Settings, Recordings: result of Delete all dictation recordings, one recording.")
+          comment:
+            "App Settings, Recordings: result of Delete all dictation recordings, one recording.")
         : String(
           localized: "Deleted \(result.removed ?? 0) dictation recordings. The text stays.",
-          comment: "App Settings, Recordings: result of Delete all dictation recordings. %lld is how many, not one.")
+          comment:
+            "App Settings, Recordings: result of Delete all dictation recordings. %lld is how many, not one."
+        )
     }
     if let remaining = result.remaining, remaining > 0 {
       return String(
         localized: "\(remaining) dictation recordings couldn't be deleted. Try again.",
-        comment: "App Settings, Recordings: some recordings remain after Delete all. %lld is how many.")
+        comment:
+          "App Settings, Recordings: some recordings remain after Delete all. %lld is how many.")
     }
     return String(
       localized: "Some dictation recordings couldn't be deleted completely. Try again.",
-      comment: "App Settings, Recordings: Delete all failed part-way, or what is left could not be counted.")
+      comment:
+        "App Settings, Recordings: Delete all failed part-way, or what is left could not be counted."
+    )
   }
 
   static func meetingDeletionResult(_ result: MeetingCoordinator.BulkAudioDeletion) -> String {
@@ -641,19 +854,25 @@ enum RecordingsSettingsCopy {
           comment: "App Settings, Recordings: result of Delete all meeting audio, one meeting.")
         : String(
           localized: "Deleted the audio of \(result.removed) meetings.",
-          comment: "App Settings, Recordings: result of Delete all meeting audio. %lld is how many, not one.")
+          comment:
+            "App Settings, Recordings: result of Delete all meeting audio. %lld is how many, not one."
+        )
     ]
     if result.skipped > 0 {
       parts.append(
         String(
           localized: "Meetings in use kept their audio: \(result.skipped).",
-          comment: "App Settings, Recordings: meetings in use (recording, transcribing, saving) that Delete all meeting audio left alone. %lld is how many."))
+          comment:
+            "App Settings, Recordings: meetings in use (recording, transcribing, saving) that Delete all meeting audio left alone. %lld is how many."
+        ))
     }
     if result.failed > 0 {
       parts.append(
         String(
           localized: "Meeting audio that couldn't be deleted: \(result.failed). Try again.",
-          comment: "App Settings, Recordings: meetings whose audio could not be deleted. %lld is how many."))
+          comment:
+            "App Settings, Recordings: meetings whose audio could not be deleted. %lld is how many."
+        ))
     }
     return parts.joined(separator: " ")
   }

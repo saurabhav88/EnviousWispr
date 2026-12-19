@@ -132,7 +132,7 @@
       "radius" : 2
     },
     "Sources\/EnviousWisprAppKit\/Views\/Settings\/LivePreviewSettingsView.swift" : {
-      "fontSize" : 2,
+      "fontSize" : 1,
       "radius" : 4
     },
     "Sources\/EnviousWisprAppKit\/Views\/Settings\/MeetingControls.swift" : {
@@ -250,7 +250,7 @@
   },
   "total" : {
     "color" : 88,
-    "fontSize" : 202,
+    "fontSize" : 201,
     "radius" : 166
   }
 }

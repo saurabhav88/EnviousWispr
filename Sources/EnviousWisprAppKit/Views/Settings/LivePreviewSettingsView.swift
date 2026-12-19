@@ -39,14 +39,6 @@ struct LivePreviewSettingsView: View {
   /// #2154: the dictation-language picker, opened by the Change button.
   @State private var showLanguageSheet: Bool = false
 
-  /// #3385: whether the two preview-engine cards are open under the summary.
-  @State private var showPreviewEngineChoices: Bool = false
-
-  init(packs: LivePreviewPacksModel, choicesExpanded: Bool = false) {
-    self.packs = packs
-    _showPreviewEngineChoices = State(initialValue: choicesExpanded)
-  }
-
   /// #2436: the pack catalogue, opened by the Languages row or the bar's remedy.
   ///
   /// **One piece of state, not two, and that is the whole point.** This started as
@@ -126,12 +118,6 @@ struct LivePreviewSettingsView: View {
   /// never describe different states.
   private var status: LivePreviewStatusMapping.Summary {
     previewStatus(isEnabled: isPreviewOn)
-  }
-
-  /// Capability for the selected engine even while the feature is switched off.
-  /// Same readiness owner, including language, install and stale guards.
-  private var engineReadiness: LivePreviewStatusMapping.Summary {
-    previewStatus(isEnabled: true)
   }
 
   /// #4325: whether Apple's preview would run here right now, so it can stand in while Universal
@@ -270,17 +256,16 @@ struct LivePreviewSettingsView: View {
   // MARK: - Body
 
   var body: some View {
-    @Bindable var settings = settings
     return SettingsContentView {
       // #3385: the privacy sentence belongs to the PREVIEW, so its short form is
       // this section's note and never a Dictation-wide or shared-component claim.
       VStack(alignment: .leading, spacing: SettingsPR1Layout.headingGap) {
-      SettingsSectionHeading(map: .id(.sectionLivePreview)) {
-        Text(PreviewCopy.privacyNote)
-          .font(.stHelper)
-          .foregroundStyle(.stTextSecondary)
-      }
-      statusBar
+        SettingsSectionHeading(map: .id(.sectionLivePreview)) {
+          Text(PreviewCopy.privacyNote)
+            .font(.stHelper)
+            .foregroundStyle(.stTextSecondary)
+        }
+        statusBar
       }
       engineSection
       packsSection
@@ -327,9 +312,7 @@ struct LivePreviewSettingsView: View {
         // consequence belongs where the action is taken. **Engine-specific**, because
         // the Auto asymmetry is Apple's alone — telling a universal user their preview
         // "uses your Mac's language" is false about their own engine.
-        contextSubtitle: settings.livePreviewEngine == .apple
-          ? LivePreviewSettingsCopy.pickerAppleCaveat
-          : LivePreviewSettingsCopy.pickerUniversalCaveat,
+        contextSubtitle: languageHelp,
         // #3124: Apple's preview runs English (UK) only with the en-GB pack installed.
         offersEnglishUK: LanguageLockOptions.previewOffersEnglishUK(
           previewEngine: settings.livePreviewEngine, installedPackTags: installedPackTags))
@@ -381,7 +364,7 @@ struct LivePreviewSettingsView: View {
       appleActive: currentActive, languageMode: settings.languageMode)
 
     return BrandedSection {
-      BrandedRow(showDivider: bar.action != nil) {
+      BrandedRow(showDivider: bar.language != nil || bar.action != nil) {
         VStack(alignment: .leading, spacing: 8) {
           // #3385: the switch has its visible name again, with the shared row's
           // short line and "?" (the tab has no page header to say what it does).
@@ -397,85 +380,16 @@ struct LivePreviewSettingsView: View {
               SettingsHelpText(text: bar.detail)
             }
           } control: {
-              // **The reason lives in the hero card now, and only there.**
-              // This row used to repeat `needsNewerMacOS` whenever neither engine
-              // could run — but that condition is an OR of two independent causes,
-              // so on macOS 14 with a defective build it told the user to upgrade
-              // macOS when upgrading would not have helped. The status card above
-              // states the SELECTED engine's own reason, which is specific by
-              // construction, and two places saying why is how they come to
-              // disagree.
-              //
-              // #2436: "the hero card" is now this same row's left half, so the rule
-              // is unchanged and its one-owner property is stronger — there is no
-              // longer a second container that could drift.
-              // **`.fixedSize()` is load-bearing, and its absence was a real defect.**
-              // `BrandedToggleStyle` lays out `HStack { label; Spacer(); track }` so that
-              // on an ORDINARY settings row the whole row is the hit target and the switch
-              // sits at its right edge. That is correct where a visible label owns the row.
-              //
-              // Historical #2436 measurement and reason, carried verbatim:
-              // This row has no label — #2436 deleted it, because the page header above
-              // already says what the switch does. The style's `Spacer` then claimed every
-              // remaining point: Live UAT measured the checkbox at 738pt wide starting
-              // immediately after the language chip, so the empty middle of the status bar
-              // silently toggled Live Preview, and the chip rendered stranded a third of the
-              // way across instead of beside the switch as designed.
-              //
-              // Sizing to the ideal width collapses the style's internal `Spacer` and lets
-              // this row's own `Spacer(minLength: 12)` above do the pushing. Deliberately
-              // NOT a `.frame(width:)`: the track's size belongs to `BrandedToggleTrack`,
-              // and pinning a number here would be a second place to change it.
-              // (#3385: the visible label is back as the shared row's title, but the
-              // switch itself still carries no visible label of its own, so the same
-              // hit-rectangle rule applies.)
-              Toggle("", isOn: $settings.livePreviewEnabled)
+            // Keep the switch hit area on its track, even at wide window sizes.
+            Toggle("", isOn: $settings.livePreviewEnabled)
               .labelsHidden()
               .toggleStyle(BrandedToggleStyle())
               .fixedSize()
               .disabled(!anyEngineAvailable)
-              // The visible label is gone; this is the only thing naming the switch
-              // for VoiceOver, which is why `toggleLabel` survives the copy cull.
-              // (#3385: the name is visible again as the row's title, but the
-              // switch itself still has none, so this still names it.)
               .accessibilityLabel(LivePreviewSettingsCopy.toggleLabel)
           }
-
           .rowTitleStatus {
             ProviderStatusChip(status: EngineSummaryPresentation.previewStatus(status), isHeadline: true)
-          }
-          .rowSupplementaryControl(belowWidth: 502) {
-              if let language = bar.language {
-                // **It has to LOOK like a control, and two stacked Texts did not.**
-                // `.buttonStyle(.plain)` over a bare VStack renders as ordinary
-                // right-aligned copy — the founder read the most important control on
-                // the page as a status readout and did not know it could be pressed
-                // (2026-08-26). A bordered container plus a disclosure chevron is the
-                // platform's own vocabulary for "this opens a list", which is exactly
-                // what it does.
-                //
-                // The provenance moves INSIDE the container rather than under it: it
-                // describes the value, so leaving it outside made the control look
-                // like it ended at the name.
-                LivePreviewLanguageMenuButton(
-                  name: SettingsMapRef.dynamic(.livePreviewLanguage, .previewLanguage(language))
-                    .title,
-                  provenance: language.provenance
-                ) {
-                  showLanguageSheet = true
-                }
-                // **The provenance is IN the label, not just on screen.** An explicit
-                // `accessibilityLabel` REPLACES the child text announcement, so naming
-                // only `language.name` dropped the second line entirely for VoiceOver —
-                // and that line is the one carrying the Auto asymmetry, the distinction
-                // between a language the Mac chose and one the user picked. A sighted
-                // user reads both; a VoiceOver user heard one. Cloud review on PR #2440.
-                .accessibilityLabel(
-                  "Change dictation language: \(language.name), \(language.provenance)")
-                .help(String(localized: PreviewCopy.languageShort))
-                .settingsMapRegistration(.livePreviewLanguage)
-              }
-
           }
 
           // #3385 founder supersedes the always-visible detail hierarchy: Ready/Off
@@ -489,12 +403,29 @@ struct LivePreviewSettingsView: View {
         }
       }
 
-      // The bar's one remedy, and the only button on the page. Every other unhappy
-      // state is repaired where the control already lives: the engine cards own
-      // download, cancel, resume, retry and remove, and Faster Transcription is
-      // turned off on its own page. (#3385: the engine actions now sit in the
-      // preview-engine summary's status region, visible whether or not the cards
-      // are open.)
+      // Use the same source as the picker. A stale or unresolved Apple language must
+      // never be presented as a current answer, even when the switch is off.
+      if let language = bar.language {
+        BrandedRow(showDivider: bar.action != nil) {
+          SettingsRow(
+            map: .dynamic(.livePreviewLanguage, .previewLanguageLabel),
+            icon: "globe", resolvedHelp: languageHelp
+          ) {
+            LivePreviewLanguageMenuButton(
+              name: SettingsMapRef.dynamic(.livePreviewLanguage, .previewLanguage(language)).title,
+              provenance: language.provenance
+            ) {
+              showLanguageSheet = true
+            }
+            .accessibilityLabel(
+              "Change dictation language: \(language.name), \(language.provenance)")
+            .help(String(localized: PreviewCopy.languagePickerHint))
+            .settingsArrivalFocusControl()
+          }
+        }
+      }
+
+      // Open the catalog on the missing pack. Downloads for Universal live on its card.
       if let action = bar.action {
         BrandedRow(showDivider: false) {
           HStack(spacing: 12) {
@@ -521,27 +452,15 @@ struct LivePreviewSettingsView: View {
     // engine and every Mac.)
   }
 
+  private var languageHelp: String {
+    isUsingApple ? LivePreviewSettingsCopy.pickerAppleCaveat
+      : LivePreviewSettingsCopy.pickerUniversalCaveat
+  }
+
   // MARK: - Engine picker
 
-  /// Which engine draws the preview.
-  ///
-  /// Above the pack list, because it decides whether that list is even relevant:
-  /// the packs belong to Apple's engine only.
-  ///
-  /// Laid out exactly like the Transcription page's picker — bare eyebrow, then
-  /// a two-column grid of the shared `EngineCard` — because the two pages sit
-  /// next to each other under Record and were solving the same problem in two
-  /// visibly different shapes (#2136).
-  ///
-  /// Both cards ALWAYS render, including one that cannot run here. Hiding the
-  /// unavailable option reads as a bug — the user knows the app has two engines
-  /// — and the card is where the reason lives.
-  ///
-  /// #3385: the two cards now open under a summary with Change, as on the
-  /// Engine tab. Download, Cancel, Resume, Try Again, reasons and progress remain
-  /// in `engineStatus`, reachable while the cards are closed. When Remove is
-  /// Universal's only action, it appears in Universal's card footer after opening
-  /// Change (founder, 2026-10-03: the engine stays one line).
+  /// Compare both engines in place, even while Live Preview is off. The selected
+  /// engine and its download state are independent of the preview switch.
   private var engineSection: some View {
     let apple = LivePreviewEnginePresentation.appleCard(
       isSelected: settings.livePreviewEngine == .apple,
@@ -553,13 +472,18 @@ struct LivePreviewSettingsView: View {
       queued: modelDelivery?.previewDownloadQueued ?? false,
       appleCanStandIn: appleCanStandIn,
       previewPaused: heartIsStreaming || !isPreviewOn)
-    let selected = isUsingApple ? apple : universal
 
     return VStack(alignment: .leading, spacing: SettingsPR1Layout.headingGap) {
       // The first link from a settings page to the Help Centre. The two
       // engines differ in OS floor, language coverage and download size, and
       // a card cannot carry that comparison without becoming the article.
       SettingsSectionHeading(map: .id(.sectionPreviewEngine)) {
+        SettingsInfoButton(
+          rowTitle: LivePreviewEngineCopy.sectionHeader,
+          tooltip: String(localized: PreviewCopy.engineHelp)
+        ) {
+          SettingsHelpText(text: String(localized: PreviewCopy.engineHelp))
+        }
         Link(destination: URL(string: LivePreviewEngineCopy.learnMoreURL)!) {
           HStack(spacing: 4) {
             Text(LivePreviewEngineCopy.learnMoreLabel)
@@ -572,112 +496,8 @@ struct LivePreviewSettingsView: View {
         .settingsMapRegistration(.previewEngineCompare)
       }
 
-      HStack(spacing: 6) {
-        Text(PreviewCopy.engineShort)
-          .font(.stRowHelper)
-          .foregroundStyle(.stTextSecondary)
-          .fixedSize(horizontal: false, vertical: true)
-        SettingsInfoButton(
-          rowTitle: LivePreviewEngineCopy.sectionHeader,
-          tooltip: String(localized: PreviewCopy.engineHelp)
-        ) {
-          SettingsHelpText(text: String(localized: PreviewCopy.engineHelp))
-        }
-      }
-      .padding(.leading, 4)
-
-      SettingsSummaryCard(
-        map: .id(.previewEngine),
-        isExpanded: $showPreviewEngineChoices,
-        changeAccessibilityLabel: PreviewCopy.changeEngine,
-        change: .previewEngineChange,
-        keepCurrent: .previewEngineKeepCurrent
-      ) {
-        engineSummary(selected)
-      } status: {
-        engineStatus(selected: selected, universal: universal)
-      } choices: {
-        engineChoices(apple: apple, universal: universal)
-      }
-      // An engine change made elsewhere leaves the summary describing the new
-      // engine; close choices it made obsolete.
-      .onChange(of: settings.livePreviewEngine) { _, _ in
-        showPreviewEngineChoices = false
-      }
-    }
-  }
-
-  private func engineSummary(_ card: LivePreviewEnginePresentation.Card) -> some View {
-    EngineSummaryContent(icon: isUsingApple ? "apple.logo" : "globe", name: card.title,
-      short: String(localized: isUsingApple ? PreviewCopy.appleSummary : PreviewCopy.universalSummary),
-      status: engineReadiness.kind == .active ? EngineSummaryPresentation.previewStatus(engineReadiness) : nil)
-  }
-
-  /// Reasons and actions, outside the disclosure. The selected engine's own
-  /// reason first; then the Universal engine's state and its one action,
-  /// whichever engine is in use, named so it is clear which engine they are for.
-  @ViewBuilder
-  private func engineStatus(
-    selected: LivePreviewEnginePresentation.Card,
-    universal: LivePreviewEnginePresentation.Card
-  ) -> some View {
-    if isUsingApple, let reason = selected.unavailability {
-      Text(reason)
-        .font(.stHelper)
-        .foregroundStyle(.stWarning)
-        .fixedSize(horizontal: false, vertical: true)
-        .padding(.leading, 4)
-    }
-    // A downloaded Universal engine whose only action is Remove shows no row here: its
-    // Remove lives on its card under Change, so the engine stays one line (founder,
-    // 2026-10-03: "why are we showing remove universal... This should be all 1 line").
-    if universal.unavailability != nil || universal.progress != nil
-      || (universal.action != nil && !Self.removeLivesOnCard(universal))
-    {
-          VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .center, spacing: 11) {
-              SettingsRowIcon(systemName: "globe")
-              VStack(alignment: .leading, spacing: 2) {
-                Text(universal.title).settingsRowLabel()
-                if let reason = universal.unavailability {
-                  Text(reason).font(.stHelper).foregroundStyle(.stTextSecondary).fixedSize(horizontal: false, vertical: true)
-                }
-              }
-              Spacer(minLength: 8)
-              if let action = universal.action {
-                // **Same intent as before, on a control that renders it.** Kept
-                // verbatim, because the reason still holds:
-                //
-                // > Removal is bordered, everything else prominent: the destructive
-                // > action should not be the most inviting thing on the card.
-                //
-                // What changed is the mechanism. `.bordered` rendered `Remove` as a
-                // flat grey capsule indistinguishable from this app's disabled
-                // treatment, so "quieter than the primary" became "looks broken"
-                // (Codex UX review, 2026-08-26) — the same defect already measured
-                // on Download and Browse. Outlined is the quiet-but-alive rung, and
-                // it has a hover state, which the flat one did not.
-                Button {
-                  perform(action)
-                } label: {
-                  EnviousButtonLabel(verbatim: Self.label(for: action), size: .medium)
-                }
-                .settingsButton(
-                  action == .remove ? .quiet : .filled, shape: .roundedRect, size: .medium,
-                  isEnabled: !(action == .remove && meetingIsActive))
-                .settingsMapRegistration(Self.mapID(for: action))
-              }
-              // #4325: after a failed download, switch to Apple where it can run.
-              if universal.action == .retryDownload, isAppleSupported, !isUsingApple {
-                Button(LivePreviewEngineCopy.useAppleInstead) { choose(.apple) }
-                  .buttonStyle(.link)
-              }
-            }
-            if let progress = universal.progress {
-              ProgressView(value: progress)
-                .padding(.leading, 37)
-            }
-          }
+      engineChoices(apple: apple, universal: universal)
+        .settingsMapRegistration(.previewEngine)
     }
   }
 
@@ -685,18 +505,6 @@ struct LivePreviewSettingsView: View {
     apple: LivePreviewEnginePresentation.Card,
     universal: LivePreviewEnginePresentation.Card
   ) -> some View {
-    // **`GridItem` defaults to `.center`, which is why the two cards did not
-    // line up.** Measured on the live page: Apple 101.5pt tall starting at
-    // y=341, Universal 82.5pt starting at y=330.5 — two cards presented as
-    // equal choices, disagreeing on both edges, which reads as unfinished and
-    // makes the taller one look more important (Codex UX review, 2026-08-26).
-    //
-    // Two changes, because one alone is not enough: `alignment: .top` settles
-    // the top edge, and `maxHeight: .infinity` on the cards below makes them
-    // fill the row so the bottoms agree too. The heights differ legitimately —
-    // Apple's tagline runs to two lines and Universal carries a footer button —
-    // so equalising is the fix rather than trimming copy to match.
-    //
     // Eager (`Grid`, not `LazyVGrid`): a lazy grid below the fold has no cards, so a Settings
     // search for a preview engine could not arrive at one (#3482). Flexible frames split the row
     // evenly, as the flexible columns did; the row is as tall as the taller card.
@@ -718,22 +526,6 @@ struct LivePreviewSettingsView: View {
 
   /// The preview engine cards, in the order the grid shows them.
   nonisolated static let engineChoices: [LivePreviewEngineChoice] = [.apple, .universal]
-
-  /// One engine card.
-  ///
-  /// **Selecting is separate from acting, and the structure enforces it.**
-  /// Tapping the card chooses the engine; the footer button downloads, cancels,
-  /// resumes, retries or removes. Choosing an engine must never start a model
-  /// download by itself — the founder's Gate 1 decision on #2123. The footer is
-  /// a sibling of `EngineCard`'s selection button rather than a child, because
-  /// that button combines its accessibility children and anything actionable
-  /// inside it would be merged into the same element.
-  ///
-  /// #3385: the actions moved to the summary's status region (`engineStatus`), so
-  /// they are reachable with the cards closed and are drawn once. The one exception
-  /// is Universal's lone Remove, which this card's footer carries (see
-  /// `removeLivesOnCard`); the separation above holds in both places, a sibling of
-  /// the selection, never a child.
 
   /// The preview engine card's Settings Map choice (#3482). Exhaustive, so a new engine must be
   /// given a map node.
@@ -772,44 +564,94 @@ struct LivePreviewSettingsView: View {
       icon: icon,
       map: .id(Self.mapID(for: choice)),
       tagline: card.description,
+      showsTagline: false,
+      specs: LivePreviewEnginePresentation.specs(for: choice),
       unavailability: card.unavailability,
       isSelected: card.isSelected,
-      onSelect: {
-        choose(choice)
-        // Picking, including the engine already chosen, closes the cards.
-        showPreviewEngineChoices = false
-      },
+      onSelect: { choose(choice) },
       fillsHeight: true,
-      footer: {
-        if choice == .universal, Self.removeLivesOnCard(card),
-          let action = card.action
-        {
-          // A sibling of the selection button, never a child (see above).
-          VStack(alignment: .leading, spacing: 6) {
-            Button {
-              perform(action)
-            } label: {
-              EnviousButtonLabel(verbatim: Self.label(for: action), size: .medium)
-            }
-            .settingsButton(.quiet, shape: .roundedRect, size: .medium, isEnabled: !meetingIsActive)
-            .settingsMapRegistration(Self.mapID(for: action))
-            // #4325: Remove waits for an active meeting, on both pages.
-            if meetingIsActive {
-              Text(MeetingDownloadAdmission.refusal)
-                .font(.stHelper).foregroundStyle(.stTextSecondary)
-            }
-          }
-          .padding([.horizontal, .bottom], 16)
-        }
-      })
+      footer: { engineFooter(card, choice: choice) })
+    // Preserve existing Change / Keep search arrivals. The buttons themselves are
+    // now the alternate and current cards, both visible without a disclosure.
+    .settingsMapRegistration(card.isSelected ? .previewEngineKeepCurrent : .previewEngineChange)
   }
 
-  /// Whether the Universal engine's only action is Remove, so the button belongs on its
-  /// card under Change rather than on a second line under the summary.
-  static func removeLivesOnCard(_ universal: LivePreviewEnginePresentation.Card) -> Bool {
-    // Whichever engine is in use: a separate Universal/Remove line under the summary
-    // was the second line the founder asked to remove (2026-10-03).
-    universal.action == .remove && universal.progress == nil
+  /// Keep help and management outside the selection hit area. Opening the menu,
+  /// cancelling or removing Universal must never select it as a side effect.
+  private func engineFooter(
+    _ card: LivePreviewEnginePresentation.Card, choice: LivePreviewEngineChoice
+  ) -> some View {
+    VStack(alignment: .leading, spacing: 8) {
+      if let progress = card.progress {
+        ProgressView(value: progress)
+          .accessibilityLabel(card.title)
+      }
+      let details = HStack(spacing: 6) {
+        if let availability = LivePreviewEnginePresentation.availability(for: choice, card: card) {
+          ProviderStatusChip(status: availability)
+        }
+        SettingsInfoButton(rowTitle: card.title, tooltip: card.description) {
+          SettingsHelpText(text: card.description)
+        }
+      }
+      if let action = card.action {
+        let control = engineAction(action)
+          .settingsMapRegistration(Self.mapID(for: action))
+        // On narrow cards, keep the entire localized action name legible.
+        ViewThatFits(in: .horizontal) {
+          HStack(spacing: 8) {
+            details.fixedSize()
+            Spacer(minLength: 0)
+            control.fixedSize()
+          }
+          VStack(alignment: .leading, spacing: 8) {
+            details
+            control
+          }
+        }
+      } else {
+        details
+      }
+      if card.action == .retryDownload, isAppleSupported, !isUsingApple {
+        Button(LivePreviewEngineCopy.useAppleInstead) { choose(.apple) }
+          .buttonStyle(.link)
+      }
+      if card.action == .remove, meetingIsActive {
+        Text(MeetingDownloadAdmission.refusal)
+          .font(.stHelper).foregroundStyle(.stTextSecondary)
+          .fixedSize(horizontal: false, vertical: true)
+      }
+    }
+    .padding([.horizontal, .bottom], 16)
+  }
+
+  @ViewBuilder
+  private func engineAction(_ action: LivePreviewEnginePresentation.Action) -> some View {
+    if action == .remove {
+      Menu {
+        Button(Self.label(for: action), role: .destructive) { perform(action) }
+          .disabled(meetingIsActive)
+      } label: {
+        Image(systemName: "ellipsis.circle")
+          .font(.stRowTitle)
+          .foregroundStyle(.stAccent)
+      }
+      .menuStyle(.borderlessButton)
+      .menuIndicator(.hidden)
+      .fixedSize()
+      .accessibilityLabel(PreviewCopy.manageUniversal)
+      .help(PreviewCopy.manageUniversal)
+      .disabled(meetingIsActive)
+    } else {
+      Button {
+        perform(action)
+      } label: {
+        EnviousButtonLabel(verbatim: Self.label(for: action), size: .medium)
+      }
+      .settingsButton(
+        action == .cancelDownload ? .quiet : .filled, shape: .roundedRect, size: .medium,
+        isEnabled: true)
+    }
   }
 
   /// The Universal engine action's Settings Map identity; its button name comes from the map
@@ -828,7 +670,6 @@ struct LivePreviewSettingsView: View {
     SettingsMapRef.id(mapID(for: action)).title
   }
 
-
   private func perform(_ action: LivePreviewEnginePresentation.Action) {
     guard let modelDelivery else { return }
     switch action {
@@ -840,74 +681,11 @@ struct LivePreviewSettingsView: View {
     case .cancelDownload:
       modelDelivery.cancelPreviewDownload()
     case .remove:
+      // A meeting can begin while the management menu is open.
+      guard !modelDelivery.isMeetingActive() else { return }
       modelDelivery.removePreviewModel()
     }
   }
-
-  // MARK: - Preview language
-  //
-  // **The section is gone; the language moved into the status bar (#2436).** What
-  // follows is every reason the three deleted members recorded, carried verbatim
-  // rather than summarised, because each one still constrains the bar that replaced
-  // them.
-  //
-  // From `languageSection`, on which value may describe the language:
-  //
-  // > `currentActive`, never `packs.active` — a value resolved for a language the
-  // > user has left must not describe this panel either.
-  //
-  // Still binding, and `LivePreviewStatusBarPresentation.appleLanguage` is where it
-  // now lives.
-  //
-  // From `languageSection`, on why the control may not be Apple-only:
-  //
-  // > **The language control is NOT Apple-specific, and gating it on the pack
-  // > list stranded universal users.** `showsApplePacks` correctly hides Apple's
-  // > PACK TABLE on the other engine — those are Apple's languages. But the
-  // > universal engine honours a LOCK too (`WhisperPreviewEngineResolver` maps
-  // > `.locked(code)` straight through and only `.auto` becomes nil), so a user
-  // > locked to the wrong language had no way to see or change it from the page
-  // > that was telling them the preview was ready. Review r7.
-  //
-  // The bar honours this by construction: the language region renders on BOTH
-  // engines, and only `showsApplePacks` gates the pack table below.
-  //
-  // From `universalLanguageSection`, on what the universal row must not do:
-  //
-  // > Deliberately simpler than Apple's: there is no pack to resolve, so there is
-  // > no needs-download or unsupported state to describe. What it must NOT do is
-  // > stay silent — this engine follows a lock, and the whole point of the row is
-  // > that a user locked to the wrong language can see it and change it.
-  //
-  // `universalLanguage` in the presentation is never nil for either language mode,
-  // which is that requirement expressed as a return type rather than a habit, and
-  // `chipNeverPromisesOutput`'s scenario table asserts it for both modes.
-  //
-  // From `activeSummary`, on where the Change button leads:
-  //
-  // > #2154. The panel used to state the language and point at another page,
-  // > which is a dead end for the one thing somebody reading it wants to
-  // > change. The help line under the button says the consequence out loud:
-  // > this sets the DICTATION language, not a preview-only one. Founder
-  // > decision, one language in one place — two settings that can disagree
-  // > hand the user a mismatch they cannot diagnose.
-  //
-  // The button survives as the language region itself. The consequence sentence
-  // moved into `LanguageLockSheet`'s context subtitle in this same chunk, next to the moment it
-  // becomes true, rather than sitting under a button nobody has pressed yet.
-  //
-  // **The one reason NOT carried forward is the two-container rule**, and it is
-  // superseded rather than dropped:
-  //
-  // > **TWO containers, not one — founder 2026-08-18, comparing the shipped
-  // > page against his mockup: "you combined it into 1 container instead of
-  // > keeping it 2 containers."**
-  //
-  // That rule separated a CONTROL from its EXPLAINER so the control was not buried
-  // in a paragraph. #2436 deletes the explainer instead: the fact it carried (on
-  // Auto the preview follows the Mac, not the dictation language) is now two words
-  // under the language itself. There is no paragraph left for the control to be
-  // buried in. Founder direction, 2026-08-25.
 
   // MARK: - Language table
 
@@ -929,64 +707,31 @@ struct LivePreviewSettingsView: View {
   @ViewBuilder
   private var packsSection: some View {
     if showsApplePacks {
-      VStack(alignment: .leading, spacing: SettingsPR1Layout.headingGap) {
-      SettingsSectionHeading(map: .id(.previewLanguages)) {
-        // #3385 B14 supersedes the 2026-08-26 count removal: a quiet heading
-        // note only from the currently loaded inventory, never a 7/54 guess.
+      let title = SettingsMapRef.id(.previewLanguages).title
+      let action = SettingsMapRef.dynamic(
+        .previewLanguagesInstall,
+        .livePreviewPacks(loading: packs.state == .loading, failed: packs.state == .failed))
+      HStack(spacing: 8) {
+        Text(title).font(.stHelper).foregroundStyle(.stTextSecondary)
         if case .loaded(let inventory) = packs.state {
-          Text(EngineSummaryCopy.installedPacks(installed: inventory.filter(\.isInstalled).count, total: inventory.count))
+          Text(EngineSummaryCopy.installedPacks(
+            installed: inventory.filter(\.isInstalled).count, total: inventory.count))
             .font(.stHelper).foregroundStyle(.stTextSecondary)
             .fixedSize(horizontal: false, vertical: true)
         }
-      }
-      BrandedSection {
-        // **The ROW is the button, not a card containing one** (founder,
-        // 2026-08-26). Everything here did one thing: the title named the action,
-        // the paragraph explained it, and a separate `Browse` performed it — so
-        // the row was an explanation wrapped around a control, with two names for
-        // one job and a small target at the far right.
-        //
-        // Collapsing them removes a control rather than restyling one, and it
-        // dissolves the naming question with it: there is no longer a second word
-        // to reconcile with "Install new languages".
-        //
-        // Pressable in EVERY state on purpose, including `.failed` — the sheet
-        // re-reads the inventory when it opens, so pressing a row that says "could
-        // not read the language list" is exactly the retry a user wants. A
-        // disabled row there would be a dead end wearing a reason.
-        //
-        // #3385: the shared row's action variant. The row (icon, name, short
-        // line, chevron) is the button; its "?" is a separate sibling control.
-        // Carried from the deleted `LivePreviewInstallRow`: **a row whose title is
-        // a verb should be pressable.** This replaced a card that contained a
-        // `Browse` button: the title said "Install new languages", the body
-        // explained downloads, and a small button at the far right did the only
-        // thing available. That is two names for one job, and the smallest part of
-        // the row was the only part that worked. The whole row is the target
-        // (`swift-patterns.md` RULE: plain-button-content-shape, in `SettingsRow`).
-        BrandedRow(showDivider: false) {
-          SettingsRow(
-            map: .dynamic(
-              .previewLanguagesInstall,
-              .livePreviewPacks(loading: packs.state == .loading, failed: packs.state == .failed)),
-            icon: "arrow.down.circle",
-            resolvedHelp: LivePreviewSettingsCopy.packsDescription,
-            primaryAction: { catalogRequest = CatalogRequest(search: "") }
-          ) {
-            // The chevron replaces the button rather than joining it. A trailing
-            // disclosure is the platform's own "this opens something" mark, and it
-            // does not need a word that would then have to agree with the title.
-            Image(systemName: "chevron.right")
-              .font(.system(size: 12, weight: .semibold))
-              .foregroundStyle(Color.stTextTertiary)
-              .accessibilityHidden(true)
-          }
+        SettingsInfoButton(rowTitle: title, tooltip: LivePreviewSettingsCopy.packsDescription) {
+          SettingsHelpText(text: LivePreviewSettingsCopy.packsDescription)
         }
+        Spacer(minLength: 0)
+        // Also openable when inventory failed: the catalog offers retry.
+        Button(action.title) { catalogRequest = CatalogRequest(search: "") }
+          .buttonStyle(.link)
+          .settingsArrivalFocusControl()
+          .settingsMapRegistration(.previewLanguagesInstall)
       }
+      .settingsMapRegistration(.previewLanguages)
     }
-      }
   }
-
 
 }
 

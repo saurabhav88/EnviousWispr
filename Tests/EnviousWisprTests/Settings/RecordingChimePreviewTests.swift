@@ -91,6 +91,7 @@ struct RecordingChimePreviewTests {
 
   @MainActor final class Activity {
     var isActive = false
+    var finished: [RecordingSoundPairing] = []
   }
 
   /// Every task the fixture starts (previews, completion observers, deadline timers), so
@@ -122,6 +123,7 @@ struct RecordingChimePreviewTests {
     let task = RecordingChimePreview.start(
       pairing: pairing, replacing: previous,
       isDictationActive: { activity.isActive },
+      onFinish: { activity.finished.append(pairing) },
       play: { spy.play($0, $1) },
       wait: { try await gate.wait($0) })
     owned.add(task)
@@ -166,6 +168,7 @@ struct RecordingChimePreviewTests {
     gate.release()
     #expect(await finished(task))
     #expect(spy.played == ["airGlint.start", "airGlint.stop"])
+    #expect(activity.finished == [.airGlint])
   }
 
   @Test("a preview cancelled before its task runs plays nothing")
@@ -188,6 +191,7 @@ struct RecordingChimePreviewTests {
     gate.release()
     #expect(await finished(task))
     #expect(spy.played == ["paperTap.start"])
+    #expect(activity.finished == [])
   }
 
   @Test("a new preview cancels the old one, so the old stop never plays")
@@ -201,6 +205,7 @@ struct RecordingChimePreviewTests {
     #expect(await finished(first))
     #expect(await finished(second))
     #expect(spy.played == ["lowNod.start", "cloudPop.start", "cloudPop.stop"])
+    #expect(activity.finished == [.cloudPop])
   }
 
   @Test("an active recording blocks the start cue")
@@ -231,6 +236,7 @@ struct RecordingChimePreviewTests {
     let task = start(.velvetTap)
     #expect(await finished(task))
     #expect(spy.played == ["velvetTap.start"])
+    #expect(activity.finished == [.velvetTap])
     #expect(gate.requested.isEmpty)
   }
 
@@ -242,6 +248,7 @@ struct RecordingChimePreviewTests {
     gate.fail()
     #expect(await finished(task))
     #expect(spy.played == ["roundPebble.start"])
+    #expect(activity.finished == [.roundPebble])
   }
 
   @Test("a preview that never finishes times out, and cleanup leaves nothing parked")

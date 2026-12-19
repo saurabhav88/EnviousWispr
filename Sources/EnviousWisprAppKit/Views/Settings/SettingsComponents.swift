@@ -2082,8 +2082,10 @@ struct EngineCard<Footer: View>: View {
   /// The card's Settings Map choice; its name comes from the map node (#3482).
   let map: SettingsMapRef
   let tagline: String
+  /// The comparison layout puts the description in help and the VoiceOver hint.
+  var showsTagline = true
   /// Ordered (label, value) rows rendered as the card's little spec table.
-  /// Empty renders no table, which is how Live Preview's cards opt out.
+  /// Empty renders no table.
   var specs: [(label: String, value: String)] = []
   /// A last spec row of several captioned values with its own help (#3792), or nil.
   var times: EngineCardTimes? = nil
@@ -2150,10 +2152,12 @@ struct EngineCard<Footer: View>: View {
             }
           }
 
-          Text(tagline)
-            .font(.stHelper)
-            .foregroundStyle(.stTextSecondary)
-            .fixedSize(horizontal: false, vertical: true)
+          if showsTagline {
+            Text(tagline)
+              .font(.stHelper)
+              .foregroundStyle(.stTextSecondary)
+              .fixedSize(horizontal: false, vertical: true)
+          }
 
           // The little spec table: label on the left, value right-aligned, thin
           // rules between rows. Both cards share the same row order so the two

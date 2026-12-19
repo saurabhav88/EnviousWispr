@@ -3,12 +3,8 @@ import SwiftParser
 import SwiftSyntax
 import Testing
 
-/// #3385: the Live Preview tab moved its engine actions out of the cards and into the summary's
-/// status region, and its install row onto the shared row. These pin that the WIRING survived,
-/// read from the source with SwiftParser: the Universal actions are dispatched only from the
-/// persistent status region, choosing an engine only writes the choice, the catalogue opens from
-/// a fresh request carrying its search, and the pack list reloads keyed on the language with the
-/// window's model. A drift guard; presses and installs are Live UAT.
+/// Selection, management and help have independent hit targets. The persistent cards
+/// own all download actions, regardless of switch state or the selected engine.
 @Suite("Live Preview settings wiring (#3385)", .tags(.driftGuard, .localParallel))
 struct LivePreviewSettingsWiringTests {
   static let path = "Sources/EnviousWisprAppKit/Views/Settings/LivePreviewSettingsView.swift"
@@ -18,51 +14,31 @@ struct LivePreviewSettingsWiringTests {
       source: try String(contentsOf: RepoRoot.url.appending(path: path), encoding: .utf8))
   }
 
-  /// Founder 2026-10-03: the engine stays one line, so a downloaded Universal engine whose ONLY
-  /// action is Remove shows it on its card under Change (`engineCard`, gated by
-  /// `removeLivesOnCard`); downloads, retries and progress stay in the status region.
-  @Test("engine actions are dispatched from the status region, and Remove alone from the card")
-  func actionsLiveOutsideTheDisclosure() throws {
-    let owners = Self.owningFunctions(ofCallsNamed: "perform", in: try Self.tree())
-    #expect(Set(owners) == ["engineStatus", "engineCard"], "perform(...) called from \(owners)")
-    let source = try String(
-      contentsOf: RepoRoot.url.appending(path: Self.path), encoding: .utf8)
-    #expect(source.contains("if choice == .universal, Self.removeLivesOnCard(card),"))
-    #expect(source.contains("universal.action == .remove && universal.progress == nil"))
+  @Test("all model actions belong to the card footer, separate from selection")
+  func actionsStayInFooter() throws {
+    let tree = try Self.tree()
+    #expect(Self.owningFunctions(ofCallsNamed: "perform", in: tree) == ["engineAction", "engineAction"])
+    #expect(Self.owningFunctions(ofCallsNamed: "engineAction", in: tree) == ["engineFooter"])
+    #expect(Self.closureStatements(label: "footer", in: tree) == ["engineFooter(card, choice: choice)"])
+    #expect(Self.calls(named: "Menu", in: tree).count == 1)
+    #expect(Self.calls(named: "ProgressView", in: tree).count == 1)
   }
 
-  /// The owner check above cannot see WHERE `engineStatus` is placed: moved into the
-  /// card's `choices` closure, the actions would hide behind Change while `perform` still
-  /// lives in `engineStatus`. This reads the production card call's closures directly.
-  @Test("the summary card shows the engine status outside the cards")
-  func statusRegionIsOutsideTheChoices() throws {
-    let cards = Self.summaryCardClosureCalls(in: try Self.tree())
-    #expect(cards.count == 1, "found \(cards.count) summary cards")
-    let card = try #require(cards.first)
-    #expect(
-      card["status"] == ["engineStatus(selected: selected, universal: universal)"],
-      "status closure calls \(card["status"] ?? [])")
-    #expect(
-      card["choices"]?.contains { $0.hasPrefix("engineStatus") } == false,
-      "choices closure calls \(card["choices"] ?? [])")
-  }
-
-  @Test("a status call moved into the choices is seen")
-  func statusRegionControl() {
-    let placed = CachedSwiftParser.parse(
-      source: """
-        SettingsSummaryCard(isExpanded: $x) { a() } status: { engineStatus(selected: s, universal: u) } choices: { b() }
-        """)
-    let moved = CachedSwiftParser.parse(
-      source: """
-        SettingsSummaryCard(isExpanded: $x) { a() } status: { } choices: { b(); engineStatus(selected: s, universal: u) }
-        """)
-    #expect(
-      Self.summaryCardClosureCalls(in: placed)
-        == [["summary": ["a()"], "status": ["engineStatus(selected: s, universal: u)"], "choices": ["b()"]]])
-    #expect(
-      Self.summaryCardClosureCalls(in: moved)
-        == [["summary": ["a()"], "status": [], "choices": ["b()", "engineStatus(selected: s, universal: u)"]]])
+  @Test("the engine pair and language have their own space without opening a disclosure")
+  func choicesStayVisible() throws {
+    let tree = try Self.tree()
+    #expect(Self.calls(named: "SettingsSummaryCard", in: tree).isEmpty)
+    #expect(Self.calls(named: "engineChoices", in: tree).count == 1)
+    #expect(Self.calls(named: "engineCard", in: tree).count == 2)
+    #expect(Self.calls(named: ".rowSupplementaryControl", in: tree).isEmpty)
+    let rows = Self.calls(named: "SettingsRow", in: tree).compactMap { $0.arguments.first }
+    #expect(rows == [
+      "map: .id(.livePreview)", "map: .dynamic(.livePreviewLanguage, .previewLanguageLabel)",
+    ])
+    let help = Self.calls(named: "SettingsInfoButton", in: tree).compactMap { $0.arguments.first }
+    #expect(help == [
+      "rowTitle: LivePreviewEngineCopy.sectionHeader", "rowTitle: card.title", "rowTitle: title",
+    ])
   }
 
   static let componentsPath = "Sources/EnviousWisprAppKit/Views/Settings/SettingsComponents.swift"
@@ -103,11 +79,11 @@ struct LivePreviewSettingsWiringTests {
   /// tested decision, `LivePreviewSettingsView.choose(_:settings:modelDelivery:)` (covered by
   /// `ModelDeliveryHomeTests` "picking Universal on the dictation page downloads it even with
   /// Live Preview off"); this pins that the card goes through it and does nothing else.
-  @Test("choosing an engine goes through the one selection decision and closes the cards")
+  @Test("choosing an engine goes through the one selection decision without hiding the pair")
   func selectionGoesThroughTheDecision() throws {
     let statements = Self.closureStatements(label: "onSelect", in: try Self.tree())
     #expect(
-      statements == ["choose(choice)", "showPreviewEngineChoices = false"],
+      statements == ["choose(choice)"],
       "onSelect does: \(statements)")
   }
 
@@ -296,30 +272,6 @@ struct LivePreviewSettingsWiringTests {
 
   /// For each `SettingsSummaryCard(...)` call, the calls each of its closures makes, keyed
   /// by closure: the unlabelled trailing closure is `summary`, the rest by their labels.
-  static func summaryCardClosureCalls(in tree: SourceFileSyntax) -> [[String: [String]]] {
-    final class Finder: SyntaxVisitor {
-      var result: [[String: [String]]] = []
-      init() { super.init(viewMode: .sourceAccurate) }
-      override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
-        guard node.calledExpression.as(DeclReferenceExprSyntax.self)?.baseName.text
-          == "SettingsSummaryCard"
-        else { return .visitChildren }
-        var card: [String: [String]] = [:]
-        if let first = node.trailingClosure {
-          card["summary"] = first.statements.map { $0.item.trimmedDescription }
-        }
-        for extra in node.additionalTrailingClosures {
-          card[extra.label.text] = extra.closure.statements.map { $0.item.trimmedDescription }
-        }
-        result.append(card)
-        return .visitChildren
-      }
-    }
-    let finder = Finder()
-    finder.walk(tree)
-    return finder.result
-  }
-
   struct ActionRowShape {
     /// The root callee of each direct statement of the row's outer stack, in order.
     let siblings: [String]

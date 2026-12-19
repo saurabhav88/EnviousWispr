@@ -172,9 +172,16 @@ enum DictationSettingsCopy {
     static let toggleHelp = LocalizedStringResource(
       "The preview stays on your Mac, disappears when recording ends, and does not change pasted text.",
       comment: "Live Preview settings: explains Show words while you speak.")
+    static let languageTitle = LocalizedStringResource(
+      "Spoken language", comment: "Live Preview settings: language shared with dictation.")
     static let languageShort = LocalizedStringResource(
+      "Applies to dictation and Live Preview.",
+      comment: "Live Preview settings: consequence of changing the spoken language.")
+    static let languagePickerHint = LocalizedStringResource(
       "This changes dictation too, not just the preview.",
       comment: "Live Preview settings: hover text on the language button.")
+    static let manageUniversal = String(
+      localized: "Manage Universal", comment: "Live Preview: menu for the installed Universal model.")
     static let appleSummary = LocalizedStringResource(
       "Uses language packs supplied by macOS.",
       comment: "Live Preview settings: short line under the Apple preview engine's name.")
@@ -185,7 +192,7 @@ enum DictationSettingsCopy {
       "Choose which engine shows words while you speak.",
       comment: "Live Preview settings: short line under the Preview engine heading.")
     static let engineHelp = LocalizedStringResource(
-      "Choosing an engine does not start a download.",
+      "Choosing Universal downloads its model if needed, even when Live Preview is off. During a meeting, the download waits until the meeting ends.",
       comment: "Live Preview settings: explains the preview engine choice.")
     static let installShort = LocalizedStringResource(
       "Download a language from macOS to preview it.",
@@ -251,30 +258,39 @@ enum DictationSettingsCopy {
   /// and its VoiceOver template stay with `RecordingChimeCatalog` and the card.
   enum Chimes {
     static let sectionHeading = LocalizedStringResource(
-      "RECORDING CHIMES",
-      comment: "Chimes settings: section heading above the chime switch and cards, in capitals.")
+      "Choose a sound", comment: "Chimes settings, heading above the sound list.")
     static let toggleTitle = LocalizedStringResource(
-      "Play recording chimes",
-      comment: "Chimes settings: switch that plays a short sound when recording starts and stops.")
-    static let toggleShort = LocalizedStringResource(
-      "Plays a short chime when recording starts and stops.",
-      comment: "Chimes settings: short line under Play recording chimes.")
-    /// The sentence the page showed before #3385, unchanged; it is the "?" now.
+      "Recording chimes", comment: "Chimes settings, switch for recording sounds.")
     static let toggleHelp = LocalizedStringResource(
       "Plays a short sound when recording starts and stops. People nearby may hear it.",
       comment: "Chimes settings: explains Play recording chimes.")
     static let previewExplanation = LocalizedStringResource(
-      "Hear this chime without changing your choice.",
-      comment:
-        "Chimes settings: line above the chime cards. Each card's play button previews that chime without selecting it."
-    )
-    /// Unchanged sentence; now also shown under the explanation while Preview is off.
+      "Play a sound to hear both cues. Select its name to save it.",
+      comment: "Chimes settings, how the two controls differ.")
+    static let choiceHelp = LocalizedStringResource(
+      "You can preview and choose sounds even when recording chimes are off. Only the checked sound plays during recording.",
+      comment: "Chimes settings, help beside the sound list.")
     static let previewUnavailable = LocalizedStringResource(
       "Preview is unavailable while a recording is in progress.",
       comment: "Chimes settings: why the play buttons are disabled while dictating.")
-    static let inUse = LocalizedStringResource(
-      "IN USE",
-      comment: "Chimes settings: small badge on the chime that recordings use, in capitals.")
+
+    static func status(enabled: Bool, name: String) -> String {
+      enabled
+        ? String(localized: "Plays \(name) when recording starts and stops.",
+                 comment: "Chimes settings, enabled. %@ is the chime name.")
+        : String(localized: "Off. \(name) is saved for next time.",
+                 comment: "Chimes settings, disabled. %@ is the chime name.")
+    }
+
+    static func summary(previewing: Bool, name: String) -> String {
+      previewing
+        ? String(localized: "Previewing \(name)", comment: "Chimes settings, playing a sample.")
+        : String(localized: "Selected \(name)", comment: "Chimes settings, saved sound.")
+    }
+
+    static func stopPreview(name: String) -> String {
+      String(localized: "Stop previewing \(name)", comment: "Chimes settings, cancel playback.")
+    }
   }
 
   /// The Clipboard tab (#3385). Titles and headings keep their existing keys; the

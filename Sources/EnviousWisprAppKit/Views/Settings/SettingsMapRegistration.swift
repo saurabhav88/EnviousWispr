@@ -94,6 +94,11 @@ enum SettingsMapRef: Sendable {
   /// The short line a row shows under its title, from the node's description owner. A node
   /// without a static line is a wiring mistake the row cannot hide.
   var shortLine: String {
+    // The picker keeps its action hint in search and on hover. The label above
+    // the same control has room for a shorter, declarative scope line.
+    if case .dynamic(.livePreviewLanguage, .previewLanguageLabel) = self {
+      return String(localized: DictationSettingsCopy.Preview.languageShort)
+    }
     guard case .resource(let resource) = SettingsMap.node(id).description else {
       SettingsMap.wiringFault("Settings Map: \(id.rawValue) has no static short line")
       return ""
@@ -132,6 +137,8 @@ enum SettingsMapTitleContext: Sendable {
   case inputDevice(AudioInputDevice)
   /// A zero-based input on a device with several inputs.
   case inputSocket(index: Int)
+  /// The language action has a stable row label and a separate, changing picker value.
+  case previewLanguageLabel
   case previewLanguage(LivePreviewStatusBarPresentation.Language)
   /// The chime's display name, as the card shows it.
   case chime(name: String)
@@ -183,6 +190,8 @@ extension SettingsMap {
       return device.name
     case (.dynamic(.inputSocketOption), .dynamic(_, .inputSocket(let index))):
       return InputSocketCopy.optionLabel(index: index)
+    case (.dynamic(.previewLanguage), .dynamic(_, .previewLanguageLabel)):
+      return String(localized: DictationSettingsCopy.Preview.languageTitle)
     case (.dynamic(.previewLanguage), .dynamic(_, .previewLanguage(let language))):
       return language.name
     case (.dynamic(.chimePreview), .dynamic(_, .chime(let name))):

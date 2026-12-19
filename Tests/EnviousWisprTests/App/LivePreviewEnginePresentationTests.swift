@@ -48,7 +48,38 @@ import Testing
       isSelected: selected, routeExists: routeExists, state: state)
   }
 
-  @Test("both engines describe themselves in every state, since there is no Help article yet")
+  @Test("engine comparison rows have matching labels and use the shipped model size")
+  func matchingSpecifications() {
+    let apple = LivePreviewEnginePresentation.specs(for: .apple)
+    let universal = LivePreviewEnginePresentation.specs(for: .universal)
+    #expect(apple.map(\.label) == ["Requires", "Model", "Languages"])
+    #expect(apple.map(\.label) == universal.map(\.label))
+    #expect(apple.map(\.value) == ["macOS 26+", "Built-in", "Apple packs"])
+    let size = EngineChoicePresentation.downloadSize(bytes: EngineChoicePresentation.whisperPreviewDownloadBytes)
+    #expect(universal.map(\.value) == ["macOS 14+", String(localized: size), "Included"])
+  }
+
+  @Test("availability describes the engine, independent of the selected card")
+  func cardAvailability() {
+    let presentation = LivePreviewEnginePresentation.self
+    for selected in [true, false] {
+      let available = presentation.appleCard(isSelected: selected, isSupported: true)
+      let unsupported = presentation.appleCard(isSelected: selected, isSupported: false)
+      #expect(presentation.availability(for: .apple, card: available)?.label == "Available")
+      #expect(presentation.availability(for: .apple, card: unsupported) == nil)
+      let admitted = universal(selected: selected, .admitted)
+      let waiting = universal(selected: selected, .notReady)
+      let missing = universal(selected: selected, routeExists: false, .admitted)
+      #expect(presentation.availability(for: .universal, card: admitted)?.label == "Installed")
+      #expect(presentation.availability(for: .universal, card: waiting)?.tone == .needsSetup)
+      #expect(presentation.availability(for: .universal, card: missing) == nil)
+      let queued = presentation.universalCard(
+        isSelected: selected, routeExists: true, state: .notReady, queued: true)
+      #expect(presentation.availability(for: .universal, card: queued) == nil)
+    }
+  }
+
+  @Test("both engines describe themselves in every state for the help button")
   func descriptionsAlwaysRender() {
     let apple = LivePreviewEnginePresentation.appleCard(isSelected: true, isSupported: true)
     let appleOld = LivePreviewEnginePresentation.appleCard(isSelected: false, isSupported: false)

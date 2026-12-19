@@ -451,8 +451,8 @@
     }
   ],
   "resource": {
-    "sha256": "5222b47621627f104622d24b90cb4f6339182c19193d7aecdec8a8994b6947b8",
-    "bytes": 1998450
+    "sha256": "2e9e7047f895d702021e13d2b65185cfa40852d3e59d80ef9b5608c36b7696ff",
+    "bytes": 1998490
   },
   "sources": [
     {
@@ -471,7 +471,7 @@
     {
       "name": "reviewed-edits.json",
       "path": "scripts/settings-map/receipts/reviewed-edits.json",
-      "sha256": "61bf3f82199fce21dde4e408356e5dc98c0a3a7ad157af1e25e6475d972c80a0"
+      "sha256": "467a616bfb188f1ac6ea9ef1f6e06239c215b64f5fe5d7f5da5b0781cef76eba"
     }
   ],
   "excludedIDs": [
@@ -7997,7 +7997,7 @@
     },
     {
       "language": "de",
-      "contentSHA256": "5fa18c22ec40ad931266b79ed80c0903fa727af63f5f95b9ff1bfe79d5ff397c",
+      "contentSHA256": "bbc1454ad7fb96932bf7b4cf57b99513a8b0e690753b40097a8acbf4af6903df",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -10309,6 +10309,38 @@
             "sha256": "bea5f5b6262d0c9f45aabbef5c7ad9da65ae42a04e7f72e8bbc3607d67965a10"
           },
           "disposition": "Adopted Auto-Update, Hintergrundupdates, automatische Updates, automatische Aktualisierung and concise Mac-idle/background phrases; kept Leerlauf out of words to avoid colliding with unloadPolishModel."
+        },
+        {
+          "kind": "redescribe-content",
+          "id": "recordingChimes",
+          "issue": 5485,
+          "date": "2026-12-18",
+          "method": "One isolated Codex session reviewed the eight Chimes and Recordings places in all 32 languages; the lead added the app's own German word \"Signalton\".",
+          "prompt": {
+            "path": "edits/5485-chimes-recordings/review-prompt.txt",
+            "sha256": "e3d55ffb53f5be83b9cad950a7a34c94f4be5ec83b3f25934cb21b53a8f65e6c"
+          },
+          "output": {
+            "path": "edits/5485-chimes-recordings/review-all.txt",
+            "sha256": "7c28553a7231cadeb544f3d531a2ad23174656ee3fdd9d697d7140200797d9e2"
+          },
+          "disposition": "See edits/5485-chimes-recordings/disposition.md."
+        },
+        {
+          "kind": "redescribe-content",
+          "id": "recordingChime",
+          "issue": 5485,
+          "date": "2026-12-18",
+          "method": "One isolated Codex session reviewed the eight Chimes and Recordings places in all 32 languages; the lead added the app's own German word \"Signalton\".",
+          "prompt": {
+            "path": "edits/5485-chimes-recordings/review-prompt.txt",
+            "sha256": "e3d55ffb53f5be83b9cad950a7a34c94f4be5ec83b3f25934cb21b53a8f65e6c"
+          },
+          "output": {
+            "path": "edits/5485-chimes-recordings/review-all.txt",
+            "sha256": "7c28553a7231cadeb544f3d531a2ad23174656ee3fdd9d697d7140200797d9e2"
+          },
+          "disposition": "See edits/5485-chimes-recordings/disposition.md."
         }
       ],
       "phraseExemptions": []
@@ -59494,7 +59526,7 @@
     "contactsSyncOnLaunch": "41f77f2ec9b9c551568bc1ded19f36e24b7d844e9f406a7ee519cc6c26939817",
     "copyLastKeybind": "3ff3f188f9d78c347cab688632896ab567441680766f5314ff72f6a7eed13a33",
     "currentEngineSection": "76daf8b646e233495d835a44f589ce2ace17612e55d4614c5478aaa740b5601e",
-    "deleteRecordings": "3294b429b076389395b6dd8b2b147252c21009ab4af4606a931ab4c55df70f29",
+    "deleteRecordings": "2f31da4f633299a1d53f61b024fda8f45ee32bc4b3281e8c6bbb17af5912f77d",
     "deleteRecordings.dictations": "8efaa6b9d5b4502cb87f8c29b394180162c17d6cd5b31d515cfbb986d5df61f0",
     "deleteRecordings.meetings": "17febef770d146d3e30bfb8bca80931a4b391ebc466d2f51490b0b81e94ce0c2",
     "dictation.tab.chimes": "b53a2626ef3c31b1717016622c2a9ac0cec8607cb9ffc5fa5a9fc3871165c2ca",
@@ -59503,7 +59535,7 @@
     "dictation.tab.livePreview": "77a8928ba6b1bded6ac4e7ca91903f69570e119a807c6a1c06f6b506cf7d7405",
     "dictation.tab.microphone": "de630504481bebf1bcefc10165160c78c47b1d714b243e5c4bfa41455b521613",
     "dictation.tab.pill": "ac8eb7bb71f80fe1b1f7d2956f4a5583b225c58cdb0373a0d248db4e375b02ac",
-    "dictationRecordingRetention": "165068ed4e54c222b41cd2286ebc81d33ff8912c326260020e864e21f47af8f1",
+    "dictationRecordingRetention": "4d720d359b4ab076db3d11875776722ca75f1c4848a430c7a83082fff6dba07a",
     "dictionary.tab.contacts": "06082115f5dccc99f1c61f99aa0111eb056fda7195d8b38ae45f7f99a414e3db",
     "dictionary.tab.help": "5b4ab7e1ce64a76277d83137b59557b91e3f8fb4eb1af8d82a4694144117eeaa",
     "dictionary.tab.selfLearning": "3c466e7b707ac9d7eb98bcb12d94f4a7691b68cd78d1ba48106e35aaa4537db8",
@@ -59553,7 +59585,7 @@
     "meetingLiveWords.change": "e1ca508730be536a4a9e5ea18c8da092f8556ed27d487e446e3af43add2f1121",
     "meetingLiveWords.universal": "c1acb29da84332b353c621c52d433c95655b48cfc27b5dedcd0832d5a7642028",
     "meetingLiveWordsLanguage": "77c308e505fe0f714e82151342dc2dd27b4cea356418b1c3e424ed5a4590f54c",
-    "meetingRecordingRetention": "0983399705a58e0919d4ce75fb0ddc72cd3f8efced669859e3d88b7f0ec87d2d",
+    "meetingRecordingRetention": "a00650f6677fa74e336a7723587104b05f874271457e45b1e6c041eddea1c933",
     "meetingSpeakerLabels": "ced92b6aea5468858dc4aca36461b08589e2f1d4e8c73d18b7acc125f4074ca9",
     "meetingSummaryEngine": "a3e8025b87c7365d0648535e036b67256175573bc95b22dec330e897d6498cd1",
     "meetingSummaryEngine.appleIntelligence": "edd6d793908512b37d4e975095884986eb2a2f29e7caaa96f307310151d79c46",
@@ -59634,7 +59666,7 @@
     "recordKeybind": "ef34c279d293bca87e1730a3fdebdec2b793bf4651739aaed2a4ee51ec361ed8",
     "recordTranslatedKeybind": "903a85ae9332d2ab7f6d35fbd4c76102311d7a177e1843e6e71ef93273873e88",
     "recordUnpolishedKeybind": "705fe55534d39774f67fdbcb9da1d0de9de68e2154fee03927c996eb9604e18f",
-    "recordingChime": "f934dd94f0427b06764a34b39033f06d6e0db52c7be787a07749a31aad7f8307",
+    "recordingChime": "0f462ee5056b2563f82744cac30015d5db13049020f0ac8202ea5fb85cc24718",
     "recordingChime.airGlint": "5c886c07c049563f9ca89ef7794f50c949295e16759b675ed69bf4a297b1d9db",
     "recordingChime.cloudPop": "5609af537a2820bc238f2ccc25b2c15aa29a69bb54039bc41dc10dc1ae143114",
     "recordingChime.dustMote": "5d7de9e4d26fa3c6ae11ee2b17751cf47b0a5e33b8c4f64e62996b2fa6e1c9be",
@@ -59648,13 +59680,13 @@
     "recordingChime.velvetHush": "9f8c5b35f159a941c42873a5e9641c16912875b71968c740f36422baad06ab44",
     "recordingChime.velvetTap": "809f22adb7eaa4fb583d45614afbad79d49ad5f7f98cfee5fa332260106f45a5",
     "recordingChime.whisperTick": "eaf9ad1b232d097781e840754575cb6555d5d410c74200c9b9de9048e0213a69",
-    "recordingChimes": "498b2d969b5ec68c170c1bb75ef139dc6198986ce587886039050659d92dfc02",
+    "recordingChimes": "640e449528c77900aa63de0f580045b7135d7d4a93d42ea77d5579c67115027e",
     "recordingMode": "cbf4b1b486a8197a54377454cfa94f48ba2c6a399d036169f5f89c8097c6c9fa",
     "recordingMode.pushToTalk": "0efcf017d5b1c701e79b2ee80e469b27bbf8ccad15ff3c6e499721f340f69826",
     "recordingMode.toggle": "80bbb2f2cf09f64a6eef01f5f5c3b94277075750dff8fad1581d1f8817d4f3a0",
     "recordingStorageUsage": "40f22ae273a32f95b6228e03dc72dc5036062c0cab82597035792fa98494ca65",
-    "recordingStorageWarningThreshold": "e2876cc89fcd3a19a4e00d19487f4e52686af550015b92a4b6f2f89fe0a562a7",
-    "recordingThresholdBehavior": "bac4c37e3af597722bd55e5ba70d1becf7e718a9e97d8f3e3a9ffdcd9e6afc9b",
+    "recordingStorageWarningThreshold": "f60cf9695d6df01a49c77d31126eeb2d7f8fd8575642b13a1aa89b5cf9c402db",
+    "recordingThresholdBehavior": "adaeda0e22e5a0571ff44673f830cdf6425d372132ed8c4d56f4accde1c7567d",
     "remoteDesktopPaste": "632566df9734570e883db72e8ae5245f795982c35e466ca9267ef8bcb9006f54",
     "restoreClipboard": "782991e80ddc9a976b8b7a8a4f2adfbf86546daa4e09004a08e8032df58c40c3",
     "s1Context": "c33b98cb2169bce9a11a9919c55d92216ab70384e307dd9a3eb5db3423c28245",
@@ -59668,7 +59700,7 @@
     "s1Tone.formal": "8b1761ddec33a303628a3535d90a6cfeefe275beddcf73326375e03ca75ac731",
     "s1Tone.semiCasual": "062153676d7f17313d101d61ab2d6b69134b61f1f28d224e85655a10c41f32f4",
     "s1Tone.semiFormal": "1502974d8ccf74f594f04a3000e8a3166aaadb5daac96b6e37153d5541318fe2",
-    "saveDictationRecordings": "fb9f5d70b2b05c69625cab3cb03ef8bdf678aa90f6b6e6e2f813390fe8ea0b3d",
+    "saveDictationRecordings": "a17435f4b196318bdc58ffa7e332cd28b0ddd145c36dff91eeaa8ad42ce1f745",
     "selfLearningDictionary": "c34c3d5e98acbd760c647bc2f105ca4f9bf902440a1aa08defbddef8c4a5ebaf",
     "selfLearningDictionary.forgetMemory": "df6f4cc0a6d055a0e8f95ed369832bb56bb7f738c3aad4f3a30c81e0bb909e1b",
     "selfLearningDictionary.learnMore": "4d312e93ce5f0565e9506db62ecc1c6a42894567ec5476e1abbce81f4b47cd16",

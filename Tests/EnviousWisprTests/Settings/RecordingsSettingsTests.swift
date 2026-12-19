@@ -62,12 +62,55 @@ struct RecordingsSettingsTests {
     #expect(partialLines[2].hasPrefix("Includes about "), "bytes still being saved are named")
     #expect(!partialLines.joined().contains("Zero KB"), "unknown is never zero")
     #expect(RecordingsSettingsCopy.usageSummary(nil) == "Measuring…")
-    #expect(RecordingsSettingsCopy.usageSummary(complete).hasPrefix("About "))
+    #expect(RecordingsSettingsCopy.usageSummary(complete).hasSuffix(" used"))
     #expect(RecordingsSettingsCopy.usageSummary(partial) == "Couldn't be fully measured", "a failed part has no total")
     let lowerBound = RecordingUsageSnapshot(
       dictations: .measured(committedBytes: 10, temporaryBytes: 0),
       meetings: .measured(committedBytes: 10, temporaryBytes: 0), unmeasuredMeetingFolders: 1)
     #expect(RecordingsSettingsCopy.usageSummary(lowerBound).hasPrefix("At least "))
+  }
+
+  @Test("usage compares with the warning threshold, preserves category ratios and avoids guessed totals")
+  func meterScale() throws {
+    typealias Scale = RecordingStorageMeter.Scale
+    var snapshot = RecordingUsageSnapshot(
+      dictations: .measured(committedBytes: 300_000_000, temporaryBytes: 200_000_000),
+      meetings: .measured(committedBytes: 1_500_000_000, temporaryBytes: 0),
+      unmeasuredMeetingFolders: 0)
+    let normal = try #require(Scale(snapshot, threshold: .gb5))
+    #expect(normal.fraction == 0.4 && normal.dictations == 0.1 && normal.meetings == 0.3)
+    let exceeded = try #require(Scale(snapshot, threshold: .gb1))
+    #expect(exceeded.fraction == 2 && exceeded.dictations == 0.25 && exceeded.meetings == 0.75)
+    let off = try #require(Scale(snapshot, threshold: .none))
+    #expect(off.dictations == 0.25 && off.meetings == 0.75)
+    #expect(RecordingsSettingsCopy.meterCaption(off.fraction, threshold: .none) == "Warnings off")
+    #expect(RecordingsSettingsCopy.meterCaption(nil, threshold: .gb1) == nil)
+    #expect(RecordingStorageMeter.showsDictationRetention(saving: false, snapshot: snapshot))
+    snapshot.unmeasuredMeetingFolders = 1
+    #expect(Scale(snapshot, threshold: .gb1) == nil)
+    snapshot.unmeasuredMeetingFolders = 0
+    snapshot.dictations = .failed
+    #expect(Scale(snapshot, threshold: .gb1) == nil)
+    #expect(RecordingStorageMeter.showsDictationRetention(saving: false, snapshot: snapshot))
+    #expect(RecordingsSettingsCopy.reviewSize(.failed, partial: false) == "Size unavailable")
+    let zero = RecordingUsageSnapshot.Part.measured(committedBytes: 0, temporaryBytes: 0)
+    snapshot.dictations = zero
+    snapshot.meetings = zero
+    let empty = try #require(Scale(snapshot, threshold: .none))
+    #expect(empty.fraction == 0 && empty.dictations == 0 && empty.meetings == 0)
+    #expect(!RecordingStorageMeter.showsDictationRetention(saving: false, snapshot: snapshot))
+    #expect(RecordingStorageMeter.showsDictationRetention(saving: true, snapshot: snapshot))
+    #expect(RecordingsSettingsCopy.reviewSize(zero, partial: false) == "No audio")
+    #expect(RecordingsSettingsCopy.reviewSize(zero, partial: true).hasPrefix("At least "))
+  }
+
+  @Test("cleanup search results lead to review and hidden settings land on their prerequisites")
+  func reviewTargets() {
+    for id in [SettingsMapID.deleteAllDictationRecordings, .deleteAllMeetingAudio] {
+      #expect(SettingsMap.node(id).target == .deleteRecordings)
+    }
+    #expect(SettingsMap.node(.recordingThresholdBehavior).fallbacks == [.recordingStorageWarningThreshold])
+    #expect(SettingsMap.node(.dictationRecordingRetention).fallbacks == [.saveDictationRecordings])
   }
 
   @Test("a shorter keep period's preview names the period and the real count")
