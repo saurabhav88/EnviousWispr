@@ -16,9 +16,9 @@ faqs:
   - question: "Does live transcription send my audio to the cloud?"
     answer: "No. Live transcription runs entirely on your Mac, the same as regular transcription. The audio never leaves your device in either mode. The only difference is when the work happens: while you speak instead of after you stop."
   - question: "Why does live transcription turn off when Auto-detect language is on?"
-    answer: "Live transcription has to commit to one language within the first second or two of your recording, which is not enough audio to detect a language reliably. With Auto-detect on, EnviousWispr waits until you stop and decides the language from more of your opening audio instead, which is far more accurate. Pick a specific language in Settings to stream live."
+    answer: "Live transcription has to commit to one language within the first couple of seconds of your recording, which is not enough audio to detect a language reliably. With Auto-detect on, EnviousWispr waits until you stop and decides the language from more of your opening audio instead, which is far more accurate. Pick a specific language under Dictation Settings > Engine to stream live."
   - question: "Does live transcription work with the Fast engine too?"
-    answer: "The toggle works on both engines, but we recommend leaving it off on the Fast engine, where it costs accuracy and saves no time under a minute. It shines on All Languages with a locked language. What is new is that the All Languages engine, the one that covers 99+ languages and the toughest audio, now does it too."
+    answer: "The toggle works on both engines, but it ships off by default and we recommend leaving it off on the Fast engine, where it raised word errors from 2.0% to 3.7% in our tests and saves no time under a minute. It shines on All Languages with a locked language. What is new is that the All Languages engine, the one that covers 99+ languages and the toughest audio, now does it too."
   - question: "Is live transcription less accurate?"
     answer: "On the All Languages engine, for most dictation it produces the same text. A word is only committed once two consecutive passes over the audio agree on it. On very long recordings, transcribing everything at the end can still read slightly cleaner, which is why the toggle is there."
 ---
@@ -33,11 +33,11 @@ In the latest update, the All Languages engine transcribes while you speak. When
 
 While you are talking, the engine quietly transcribes the audio it has so far, over and over, every couple of seconds. Each new pass hears a little more than the last one.
 
-Here is the part I find genuinely elegant. A word is only committed once two consecutive passes agree on it. If the engine hears "let's meet at the" on one pass and the next pass hears the same thing, those words are locked in. If the passes disagree, the words stay tentative, and the engine simply waits for more audio to make up its mind. As full sentences get confirmed, they are set aside as finished, so each new pass only works on the recent, still-open part of your speech and stays fast no matter how long you talk.
+Here is the part I find genuinely elegant. A word is only committed once two consecutive passes agree on it. If the engine hears "let's meet at the" on one pass and the next pass hears the same thing, those words are locked in. If the passes disagree, the words stay tentative, and the engine waits for more audio to make up its mind. As full sentences get confirmed, they are set aside as finished, so each new pass only works on the recent, still-open part of your speech and stays fast no matter how long you talk.
 
 This approach comes from a research group at Charles University that studies live speech translation, where the same problem shows up in a harder form. Their method, called [whisper_streaming](https://github.com/ufal/whisper_streaming), is the design we adapted. We benchmarked it against other candidates on real dictation before picking it; it won on both speed and text quality.
 
-**A note on the name:** in the app this setting is now called **Faster Transcription**, under Settings > Transcription. It does exactly what this post describes. The name changed because "live" was being read as "shows me my words as I speak", which is a different feature called Live Preview.
+**A note on the name and default:** in the app this setting is called **Faster Transcription**, under **Dictation Settings** > **Engine**. It ships off by default. We recommend leaving it off on the Fast engine (where it raised word errors from 2.0% to 3.7% in [our tests](/help/how-we-test-enviouswispr/) and saves no noticeable time under a minute); it shines on All Languages with a locked language. The name changed because "live" was being read as "shows me my words as I speak", which is a different feature called Live Preview.
 
 By the time you release the key, nearly everything you said is already confirmed. The engine finishes the last unconfirmed words, and that is it. The transcription wait stops scaling with how long you spoke.
 
@@ -47,28 +47,28 @@ And if anything goes wrong mid-recording, the engine keeps your full audio on th
 
 There is one setting that turns this off on purpose: Auto-detect language.
 
-Live transcription has to commit to a language on its very first pass, a second or two into your recording. That is almost no audio to judge from. If it guessed wrong there, every confirmed word after that would be in the wrong language, and confirmed words cannot be taken back.
+Live transcription has to commit to a language on its very first pass, in the opening couple of seconds of your recording. That is almost no audio to judge from. If it guessed wrong there, every confirmed word after that would be in the wrong language, and confirmed words cannot be taken back.
 
 So with Auto-detect on, EnviousWispr does the careful thing instead: it waits until you finish, then judges the language from your opening audio, seconds of it, rather than the split second live mode would have to decide from. You get the traditional end-of-recording wait, and in exchange you get the right language essentially every time. The app notes this right under the toggle, so it is never a mystery.
 
-If you dictate in one language, the fix is simple: pick it. Settings, Transcription, Language. Locked to a specific language, the All Languages engine streams live.
+If you dictate in one language, the fix is straightforward: pick it under **Dictation Settings** > **Engine**. Locked to a specific language, the All Languages engine streams live.
 
 Here is the full picture:
 
-| Live transcription | Language setting | What you get |
+| Faster Transcription | Language setting | What you get |
 |---|---|---|
-| On | A specific language | Transcribes while you speak, near-instant finish |
+| On | A specific language | Transcribes while you speak, minimal wait at stop |
 | On | Auto-detect | Transcribes at the end, best language accuracy |
-| Off | Either | Transcribes at the end |
+| Off (default) | Either | Transcribes at the end |
 
-## Why you might still turn it off
+## When to leave it off
 
-The toggle exists for a reason. On very long recordings, a single pass over the finished audio can produce slightly cleaner text, because the engine gets to hear everything with full context before writing anything down. If you regularly dictate long-form and care about every comma, try both and see which reads better for you. For everyday dictation on the All Languages engine, live transcription produces the same text and gives you the time back.
+The toggle ships off by default for a reason. On the Fast engine, leaving it off keeps accuracy higher. And on All Languages with very long recordings, a single pass over the finished audio can produce slightly cleaner text, because the engine gets to hear everything with full context before writing anything down. If you regularly dictate long-form and care about every comma, try both and see which reads better for you. For everyday long dictation on the All Languages engine, turning it on gives you the transcription time back.
 
 ## Still on your Mac, in both modes
 
 None of this changes where the work happens. Live or not, transcription runs entirely on your device, [with no upload, no server, and no account](/blog/macos-dictation-offline-private/). The audio from the microphone goes to the model running on your Mac's own chip and nowhere else. Live transcription changes when the work happens, not where.
 
-If you have ever wondered why we care so much about squeezing speed out of local models, from [moving Whisper onto the GPU](/blog/whisperkit-neural-engine-to-gpu/) to this, it is because on-device is only a real alternative to the cloud if it also feels instant. This is one more piece of that.
+If you have ever wondered why we care so much about squeezing speed out of local models, from [moving Whisper onto the GPU](/blog/whisperkit-neural-engine-to-gpu/) to this, it is because on-device only wins everyday adoption when you are not left waiting after you stop talking. This is one more piece of that.
 
-Update to the latest version, or [download EnviousWispr free](https://enviouswispr.com/) if you have not tried it. Hold the key, talk as long as you like, and watch how little you wait.
+Update to the latest version, or [download EnviousWispr free](/#download) if you have not tried it. Hold the key, talk as long as you like, and watch how little you wait.

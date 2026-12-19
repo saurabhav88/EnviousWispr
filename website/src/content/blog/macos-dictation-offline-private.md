@@ -1,174 +1,94 @@
 ---
 title: "How Offline Dictation Works on Mac and What Stays On Device"
-description: "Understand on-device dictation and the choices that keep your audio on your Mac."
+description: "What runs offline on Mac dictation, what still needs an internet connection, and how EnviousWispr handles speech, polish, and hands-free input."
 topic: privacy-offline
 pubDate: 2026-03-11
-updatedDate: 2026-10-16
-tags: ["accessibility", "privacy", "dictation", "offline"]
+updatedDate: 2026-12-19
+tags: ["privacy", "dictation", "offline", "macos", "accessibility"]
 draft: false
 author: "Saurabh Vaish"
+keywords:
+  - "offline dictation mac"
+  - "macos dictation offline"
+  - "private speech to text mac"
+  - "on-device dictation mac"
+  - "hands free dictation mac"
 faqs:
   - question: "Does macOS have a built-in offline dictation option?"
-    answer: "Yes, but with caveats. Apple Dictation can run locally on supported Macs, but its cleanup and customization options are limited. EnviousWispr always transcribes on-device using Parakeet for 25 European languages or Whisper for wider multilingual coverage. You can then use local cleanup, local AI polish, or an optional cloud text-polish provider."
-  - question: "Can dictation software really work without an internet connection?"
-    answer: "Yes, when the speech model runs locally. EnviousWispr transcribes on your Mac, so core dictation works offline after the speech model download. Deterministic cleanup, EG-1, supported Apple Intelligence, and downloaded Ollama models can also stay local. OpenAI, Gemini, Claude, and Ollama-hosted polish need a connection."
-  - question: "Is on-device dictation accurate enough for medical or accessibility use?"
-    answer: "Accuracy depends on your microphone, language, speaking style, and chosen speech model. On-device processing removes network failures and keeps audio local, but it does not guarantee perfect text. Always review important output, especially medical terms, names, doses, and instructions."
-  - question: "What happens if I dictate while completely offline?"
-    answer: "Core dictation works the same after its model is downloaded. EnviousWispr captures audio, transcribes locally, runs your selected local cleanup route, and pastes text into your app. OpenAI, Gemini, Claude, and Ollama-hosted polish need a connection. Apple Intelligence on supported systems, EG-1, downloaded Ollama models, deterministic cleanup, and raw transcription can work offline."
+    answer: "Yes. Apple Dictation runs on-device on supported Apple Silicon Macs for short typing, though it lacks custom dictionaries, voice snippets, and one-hour hands-free recording. EnviousWispr always transcribes locally and can keep cleanup and AI polish on your Mac too."
+  - question: "Can EnviousWispr really work without an internet connection?"
+    answer: "Yes, once your chosen models finish downloading. Fast, All Languages, deterministic cleanup, EG-1, supported Apple Intelligence (macOS 26+), S1-mini, and downloaded Ollama models all work offline. OpenAI, Gemini, Claude, and Ollama hosted models require internet."
+  - question: "What happens if I dictate offline while a cloud polisher is selected?"
+    answer: "EnviousWispr still captures audio and transcribes locally on your Mac. When cloud polish cannot reach the provider, it falls back to the locally cleaned text from immediately before AI polish so you never lose your words."
   - question: "Is there a free offline dictation app for Mac?"
-    answer: "Yes. EnviousWispr is free to download and requires no EnviousWispr account. There is no usage cap, trial period, or subscription tier. Choose transcription with deterministic cleanup or a supported local polish provider to use it without connecting to a cloud text-polish service."
+    answer: "Yes. EnviousWispr is free and open source under GPLv3, with no account, usage cap, or subscription. It requires an Apple Silicon Mac (M1 or later) running macOS 14 Sonoma or later. A separate free Android app is also available."
 ---
 
-What happens to your primary input method when the Wi-Fi goes down? If voice input is how you write (because typing hurts, or because it's simply not an option) that's not a hypothetical question. It's the difference between a tool you can depend on and one that fails when you need it most.
+When Wi-Fi drops on a flight or you are dictating confidential notes, voice input should not stop working or upload your voice to a third-party server.
 
-Most macOS dictation tools treat offline capability as a nice-to-have. For someone who relies on voice input for accessibility, it's the whole point. And "works offline" shouldn't come with the usual asterisks: reduced accuracy, no post-processing, no customization.
+EnviousWispr is a free, open-source (GPLv3) dictation app for Apple Silicon Macs (M1 or later, macOS 14 Sonoma or later; no Intel support), with a separate free [Android app](/android/). Transcription always runs locally on your Mac, and you can keep the entire workflow offline once models are downloaded.
 
-EnviousWispr is a different approach: macOS dictation that always transcribes on-device, can complete the full workflow locally, and treats accessibility as a core use case rather than a footnote. Cloud text polish is available when you choose it, but it is not required for core dictation.
+## What runs offline vs what needs internet
 
-## Why Offline Matters for Accessible Voice Input
+Because EnviousWispr separates speech recognition from optional AI rewriting, each feature falls clearly on one side:
 
-For someone with RSI, carpal tunnel, chronic pain, or a motor disability, dictation software isn't a productivity hack. It's infrastructure. When your hands can't do the work, your voice has to pick up every task: emails, messages, documents, forms, code.
+| Feature | Offline? | Details |
+|---|---|---|
+| **Speech engines (Fast & All Languages)** | Yes | Run locally on your Mac once downloaded. Audio never leaves your device. |
+| **Cleanup, Dictionary & Snippets** | Yes | Filler removal, number/date formatting, custom words, **Self-Learning Dictionary**, and **Snippets** run locally. |
+| **EG-1, S1-mini, Apple Intelligence** | Yes | EG-1 and S1-mini download once (macOS 14+); Apple Intelligence is built into macOS 26+. |
+| **Ollama (downloaded models)** | Yes | Models pulled to your Mac run locally without internet after download. |
+| **Ollama (hosted models)** | No | Listed under **Runs on Ollama's servers**; sends transcript text to Ollama and requires sign-in. |
+| **OpenAI, Gemini, Claude polish** | No | Sends transcript text directly to that provider under your own API key. |
+| **Record and translate** | No | Translates into 100 languages via an eligible cloud AI Polish model; greyed out with local polish. |
+| **Transcribe a File & EnviousMeet (Mac)** | Yes (local) | Transcription, speaker labels, and **EG-M** summaries (16 GB+ memory) run locally; cloud summaries need internet. |
 
-That means the tool needs to work every time. Not "every time the Wi-Fi is stable." Not "every time the cloud service isn't experiencing degraded performance." Every time.
+Initial downloads and update checks also require internet. Anonymous usage and crash reports can be turned off under **App Settings** > **Privacy**.
 
-Offline dictation removes the most common point of failure. Your Mac's processing power is always available. There's no server latency. There's no outage page to check. You speak, the text appears. That reliability isn't just convenient. It's the kind of thing that lets you stop worrying and start trusting your hands can rest.
+## How offline dictation works day to day
 
-Privacy matters here too, and not in the abstract. People dictate medical information, therapy notes, personal health details, financial data. If you're using voice input as your primary way of interacting with your computer, everything flows through it. Sending all of that to a cloud service, even one with a solid privacy policy, is a decision most people would rather not make.
-
-With EnviousWispr, your recordings stay on your Mac. You still choose what happens to the transcript after that: keep cleanup local, or send text to a cloud polish provider you select.
-
-## How On-Device Transcription Works
-
-EnviousWispr handles transcription locally using two backends: Parakeet for fast dictation across 25 European languages, and Whisper for wider multi-language support. Both run through local Apple Silicon hardware rather than a remote transcription server.
-
-Here's what the pipeline looks like in practice:
-
-1. **Record.** You speak, and EnviousWispr captures audio from your microphone. While the microphone is still awake from a recent dictation, it also keeps the half second from before you pressed the key, so an early start is usually captured.
-2. **Transcribe.** On-device speech recognition converts your speech to text on your Mac.
-3. **Post-process.** Deterministic cleanup runs locally. Optional AI polish can use EG-1, supported Apple Intelligence, or a downloaded Ollama model locally, or OpenAI, Gemini, Claude, and Ollama-hosted models over the network.
-4. **Deliver.** The polished text pastes directly into the app you're using. Your previous clipboard contents are preserved.
-
-With a local route, there is no network round-trip or server response to wait for. Cloud polish adds a network step after local transcription. For a deeper look at the transcription pipeline, see [how it works](/features/).
-
-Audio and transcription remain on your Mac in both cases. When you select cloud polish, the transcript, cleanup instructions, custom words, target app name, and your account credential go directly to that provider.
-
-Here's what on-device dictation looks like in practice, composing an email without touching the keyboard:
+1. **Record.** Hold your recording keybind (Right Option by default) or double-press (or press **Space** while holding a standalone modifier key) to lock hands-free recording for up to an hour. While the microphone stays awake from a recent dictation, a half-second pre-roll buffer captures the start of your speech. An encrypted local backup protects the recording until text saves, when deletion is requested.
+2. **Transcribe.** **Fast** (Parakeet Ultra, 25 European languages) runs sub-second transcription on Apple Silicon; **All Languages** (Whisper Large v3 Turbo, 99+ languages) runs on GPU.
+3. **Clean up and polish.** Filler removal, dates/numbers, and custom spellings apply locally first. **EG-1** (in [three sizes](/blog/meet-the-new-eg-1-three-sizes/)), **Apple Intelligence** (macOS 26+), **S1-mini**, or a downloaded **Ollama** model finish rewriting on your Mac. If a cloud polisher is selected while offline, EnviousWispr falls back to the cleaned pre-AI text.
+4. **Paste.** Text pastes into your active app while restoring your clipboard, and saves locally to **History**.
 
 **What you say:**
-> hi dr martinez I wanted to follow up on my appointment last week um you mentioned I should schedule a follow-up in six weeks and I also need to get the referral paperwork for the hand specialist can you send that to my patient portal and let me know if there's anything I need to fill out beforehand thanks
+> hi dr martinez I wanted to follow up on my appointment last week um you mentioned a six week checkup and I still need the referral paperwork for the clinic can you send that through the patient portal thanks
 
 **What gets pasted:**
-> Hi Dr. Martinez, following up on last week's appointment. You mentioned scheduling a follow-up in six weeks. I also need the referral paperwork for the hand specialist. Could you send that to my patient portal and let me know if there's anything I need to fill out beforehand? Thank you.
+> Hi Dr. Martinez, following up on my appointment last week. You mentioned a six-week checkup, and I still need the referral paperwork for the clinic. Can you send that through the patient portal? Thanks.
 
-With a local polish route, that message can be composed entirely by voice and processed without the transcript leaving the Mac. For someone dictating medical or personal health content, that choice matters.
+## Comparing offline Mac options
 
-## Hands-Free Mode for Extended Dictation
+- **Built-in Apple Dictation:** Runs locally on supported Apple Silicon Macs for quick typing, but stops after roughly 30 seconds of silence and lacks custom dictionaries, snippets, and one-hour hands-free mode.
+- **Cloud dictation and subscription tools:** Upload audio to remote servers, failing without Wi-Fi and tying privacy to vendor retention policies.
+- **EnviousWispr:** Always transcribes locally, supports local AI polish and one-hour hands-free recording, and ships free with no account.
 
-The standard input method is push-to-talk: hold a keybind, speak, release. That works well for short bursts like a quick reply, a search query, or a note.
+See [EnviousWispr vs Apple Dictation](/compare/apple-dictation/) or [compare Mac dictation tools](/compare/).
 
-But if holding a key is difficult or painful, or if you need to dictate for longer stretches, hands-free mode is there. Double-press your keybind to lock recording, then speak naturally without holding anything. Triple-press to cancel. When you're done, press the keybind once to finish and process your text.
+## Quick offline checklist
 
-This matters for accessibility in a direct, practical way. If the reason you're using voice input is that your hands hurt, a tool that requires you to hold down a key for every sentence is solving the wrong problem. Hands-free mode removes that requirement entirely.
+1. Install from the [download section](/#download) or run `brew install --cask enviouswispr`.
+2. Grant **Microphone** and **Accessibility** permissions and let the **Fast** speech model finish downloading.
+3. Under **AI Polish**, pick **EG-1**, **Apple Intelligence** (macOS 26+), **S1-mini**, or a downloaded **Ollama** model and wait for any download to complete before disconnecting.
+4. Run one test dictation with Wi-Fi turned off.
 
-## How EnviousWispr Compares to Other macOS Dictation Options
+Read our [two-minute setup guide](/blog/getting-started-enviouswispr-under-2-minutes/), [why audio stays local](/why-offline/), or [what happens with cloud AI polish](/blog/cloud-ai-polish-not-stored/).
 
-There are several ways to dictate on a Mac. Each one makes different trade-offs.
+## Frequently asked questions
 
-### macOS Built-in Dictation
+### Does macOS have a built-in offline dictation option?
 
-Apple's built-in dictation has improved significantly. On Apple Silicon Macs running macOS Sonoma or later, basic dictation can run on-device. That's a real benefit.
+Yes. Apple Dictation runs on-device on supported Apple Silicon Macs for short typing, though it lacks custom dictionaries, voice snippets, and one-hour hands-free recording. EnviousWispr always transcribes locally and can keep cleanup and AI polish on your Mac too.
 
-Where it falls short:
+### Can EnviousWispr really work without an internet connection?
 
-- **No post-processing.** What you say is what you get, filler words and all.
-- **No smart formatting.** A quick note and a long, structured rundown come out shaped exactly the same; no adapting to what you said.
-- **No hands-free mode.** You need to trigger it each time.
-- **No custom word dictionary.** No way to teach it your terminology.
+Yes, once your chosen models finish downloading. **Fast**, **All Languages**, deterministic cleanup, **EG-1**, supported Apple Intelligence (macOS 26+), **S1-mini**, and downloaded Ollama models all work offline. OpenAI, Gemini, Claude, and Ollama hosted models require internet.
 
-For casual, occasional dictation, built-in dictation is fine. For someone who relies on voice input throughout the day, the lack of cleanup and customization becomes a real friction point.
+### What happens if I dictate offline while a cloud polisher is selected?
 
-### Cloud-Based Dictation Tools
+EnviousWispr still captures audio and transcribes locally on your Mac. When cloud polish cannot reach the provider, it falls back to the locally cleaned text from immediately before AI polish so you never lose your words.
 
-Tools like Otter.ai, Google's voice typing, or other cloud-powered options tend to offer strong accuracy and polished features. The trade-off is straightforward: your audio goes to their servers.
+### Is there a free offline dictation app for Mac?
 
-For accessibility users, that creates two problems:
-
-1. **Privacy.** When voice input is your primary input method, everything you say passes through the tool. Medical notes, personal messages, financial details. Cloud processing means trusting a third party with all of it.
-2. **Reliability.** Cloud tools need a stable internet connection. If your Wi-Fi drops, or the service has an outage, your primary input method stops working.
-
-Some cloud tools offer excellent accuracy. If privacy and offline reliability aren't concerns for your situation, they can be good options. But if you need dictation that works without sending recordings to a vendor, they don't fit.
-
-### Wispr Flow and SuperWhisper
-
-These are paid macOS dictation apps that also focus on quality and speed. Both use cloud processing for at least some features. WisprFlow in particular routes audio through external servers for transcription.
-
-EnviousWispr differs on three axes:
-
-- **Local by choice.** Transcription always runs on-device. Deterministic cleanup and supported local polish providers can avoid a cloud dependency.
-- **Free to download.** Zero accounts, zero subscriptions. Available on [GitHub](https://github.com/saurabhav88/EnviousWispr).
-- **Hands-free mode included.** Double-press to lock recording for extended dictation without holding keys.
-
-### Quick Comparison
-
-| | EnviousWispr | macOS Built-in | Cloud Tools | WisprFlow |
-|---|---|---|---|---|
-| On-device transcription | Yes | Partial | No | No |
-| Post-processing | On-device or cloud (your choice) | None | Cloud | Cloud |
-| Hands-free mode | Yes (double-press lock) | No | Varies | No |
-| Adaptive formatting | Yes (local or cloud polish) | No | Varies | Varies |
-| Custom word dictionary | Yes | No | No | No |
-| Internet required | No for local routes | No | Yes | Yes |
-| Cost | Free | Free | Subscription | Subscription |
-
-No tool wins on every axis. Cloud tools often have the easiest setup. Built-in dictation requires zero installation. EnviousWispr wins on privacy, offline capability, customization, and cost: the axes that matter most when voice input is something you depend on every day.
-
-## Setting Up EnviousWispr for Accessible Use
-
-Getting started takes a few minutes, and the setup itself is designed to require minimal typing.
-
-### Install
-
-1. [Download EnviousWispr free](/#download)
-2. Drag EnviousWispr to your Applications folder
-3. Launch the app
-
-### Grant Permissions
-
-On first launch, macOS will ask for two permissions:
-
-- **Microphone access.** Required for recording your speech.
-- **Accessibility access.** Required for pasting text directly into apps.
-
-Setup asks for the microphone and offers a Grant button for Accessibility, which opens System Settings.
-
-### Model Download
-
-EnviousWispr downloads its speech recognition model on first use. Once that model is present, core dictation can run locally. EG-1 and local Ollama models also need to finish downloading before you depend on them offline.
-
-### Configure for Hands-Free Use
-
-If you want to avoid holding keys, just double-press your keybind to lock recording. No settings change needed. Speak naturally, then press once to finish or triple-press to cancel.
-
-### Let the Polish Adapt
-
-EnviousWispr's deterministic cleanup can remove filler words and fix punctuation locally. Optional AI polish can shape longer material with paragraphs and lists. Choose EG-1, supported Apple Intelligence, or a downloaded Ollama model for a local route, or OpenAI, Gemini, Claude, and Ollama-hosted models when you want cloud polish.
-
-## A Tool That Works When You Need It
-
-The core promise of offline, private dictation is simple: local transcription works when you need it, you can keep the text-polish path on your Mac, and the app does not cost anything.
-
-For people who rely on voice input as their primary way of writing, those aren't bonus features. They're baseline requirements. EnviousWispr is built around them.
-
-
-## Related Posts
-
-- [Voice Input for RSI: A Keyboard-Free Workflow](/blog/voice-input-rsi-keyboard-free-workflow/). A practical guide for people whose hands need a break from typing.
-- [On-Device vs Cloud Dictation: What Stays Private](/blog/on-device-vs-cloud-dictation-privacy/). A detailed comparison of where your recordings go with different tools.
-- [Dictate Meeting Notes to Polished Summaries on Mac](/blog/meeting-notes-polished-summaries/). Why on-device matters for board updates, M&A discussions, and personnel reviews.
-- [Dictation for Remote Workers Tired of Typing](/blog/dictation-remote-workers-tired-of-typing/). On-device speech-to-text fits naturally into Slack, email, and ticket workflows.
-- [Getting Started with EnviousWispr in Under 2 Minutes](/blog/getting-started-enviouswispr-under-2-minutes/). From download to first dictation.
-
-If you want to try it, [download EnviousWispr free](/#download) and start dictating, or browse the source [on GitHub](https://github.com/saurabhav88/EnviousWispr). Skip the sign-up form. There isn't one. Just the app and your voice, with no audio leaving your Mac.
-
-*See how EnviousWispr compares to built-in options: [vs Apple Dictation](/compare/apple-dictation/), [vs Google Docs Voice Typing](/compare/google-docs-voice-typing/), or [browse all comparisons](/compare/).*
+Yes. EnviousWispr is free and open source under GPLv3, with no account, usage cap, or subscription. It requires an Apple Silicon Mac (M1 or later) running macOS 14 Sonoma or later. A separate free [Android app](/android/) is also available.

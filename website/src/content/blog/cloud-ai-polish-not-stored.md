@@ -1,83 +1,88 @@
 ---
-title: "Cloud AI Polish: Why Your Dictation Isn't Stored"
-description: "Understand what happens to your text when you choose a cloud polishing provider."
+title: "Cloud AI Polish: What Providers Receive and Keep"
+description: "How EnviousWispr handles cloud AI polish with OpenAI, Gemini, Claude, and Ollama in v2.6.3, what store: false does, and what stays on your Mac."
 topic: privacy-offline
 pubDate: 2026-05-05
-updatedDate: 2026-05-15
-tags: ["privacy", "ai-polish", "byok", "openai", "gemini"]
+updatedDate: 2026-12-19
+tags: ["privacy", "ai-polish", "byok", "openai", "gemini", "claude", "ollama"]
 draft: false
 author: "Saurabh Vaish"
+keywords:
+  - "cloud ai polish privacy"
+  - "openai store false"
+  - "gemini store false"
+  - "claude api polish privacy"
+  - "ollama local vs hosted"
 faqs:
-  - question: "What does store=false actually do at OpenAI and Gemini?"
-    answer: "It tells the provider not to retain that specific request and its response in their server-side history. OpenAI documents this as a per-request flag on the Chat Completions API. Google added an equivalent per-request flag to Gemini's generateContent endpoint. Both are independent of any project-level setting, so the request opts out even if your account defaults are different."
-  - question: "Does this mean my dictation is private end to end?"
-    answer: "When you use a fully on-device polish provider like Apple Intelligence, EG-1, or Ollama, the audio and text never leave your Mac. When you use cloud polish with OpenAI or Gemini, the polished text segment travels to the provider so the model can rewrite it. EnviousWispr never sees or stores any of it. With store=false, we ask the provider not to retain it after answering, and the provider's data policy governs what they actually keep."
-  - question: "Why use cloud polish at all if on-device polish exists?"
-    answer: "On-device polish is the default for a reason: nothing leaves your Mac. Cloud polish is there for people who want the rewriting quality of a larger model, or who already have an OpenAI or Gemini key for other work and want the same model handling their dictation. The choice is yours, and EnviousWispr makes the privacy posture explicit either way."
-  - question: "Does store=false stop the provider from training on my data?"
-    answer: "It opts the request out of server-side history retention, which is the path most provider training pipelines depend on. Provider-level training opt-outs are a separate setting, and OpenAI and Gemini already exclude API traffic from training by default for paid usage. Setting store=false adds a request-level signal on top of that posture."
-  - question: "How can I verify this myself?"
-    answer: "EnviousWispr is open source. The OpenAI request lives in Sources/EnviousWisprLLM/OpenAIConnector.swift and the Gemini request lives in Sources/EnviousWisprLLM/GeminiConnector.swift. Both include store: false in the JSON body sent to the provider. You can also inspect the network request from your own machine if you want to confirm."
+  - question: "What does store: false actually do on OpenAI and Gemini?"
+    answer: "On OpenAI and Gemini, setting store to false asks the provider not to keep that request and response in server-side history, independent of project defaults. It is a request flag; each provider's published API terms govern actual retention."
+  - question: "Does Claude send store: false too?"
+    answer: "No. In EnviousWispr v2.6.3, Claude requests use your own Anthropic API key directly against Anthropic's Messages API without a store: false field. Anthropic's API terms govern request handling and retention."
+  - question: "Are all Ollama models local and offline?"
+    answer: "No. Models downloaded to your Mac run locally and never leave your machine. Ollama hosted models run on Ollama's servers, require signing in to Ollama, and may need a paid plan. EnviousWispr lists hosted models separately."
+  - question: "What does Envious Labs see when I use cloud polish?"
+    answer: "Nothing. Your audio always stays on your Mac, and cloud polish text travels straight from your Mac to your chosen provider using your own key or Ollama session. Envious Labs is never in the middle."
 ---
 
-If you bring your own OpenAI or Gemini key to handle AI polish, the next question is the natural one. What does the provider keep? Your dictation is your words, your tone, the things you wouldn't paste into a public form. So the provider's behavior matters as much as ours.
+EnviousWispr is a free, open-source (GPLv3) dictation app for Apple Silicon Macs (M1 or later, macOS 14+), with a separate free [Android app](/android/). Audio never leaves your Mac on any setting, and AI cleanup runs locally by default.
 
-EnviousWispr now tells both providers, on every request, not to retain it. The flag is small. The posture is straightforward. Here's what's true today.
+If you opt into cloud polish under **AI Polish** with **OpenAI**, **Gemini**, **Claude**, or an **Ollama hosted model**, transcript text leaves your Mac to be rewritten. Here is what gets sent, how each provider handles retention signals in v2.6.3, and how to verify it yourself.
 
-## The flag we send
+## What leaves your Mac, and what stays
 
-OpenAI's Chat Completions API and Google's Gemini API both accept a per-request flag called `store`. When it's set to `false`, it asks the provider not to retain that request and response in their server-side history; the provider's data policy governs what is actually kept. EnviousWispr sends `"store": false` on every cloud polish call: OpenAI's polish requests, Gemini's polish requests, the model-probe call we make to confirm a key works, and the prewarm call we use to warm up a fresh session.
+With cloud polish selected, your Mac connects directly to the provider you chose. Envious Labs has no server in the middle, requires no account, and never sees your audio, transcript, or API key (keys stay in the macOS Keychain).
 
-That posture is independent of whatever your account defaults are. Even if your project is configured with logging on, the request itself opts out.
+A cloud polish call sends:
 
-This was added in two passes. The OpenAI flag landed first. The Gemini equivalent shipped on May 5, 2026 once Google's documented per-request `store` boolean was confirmed against the live API.
+- **The transcript text** for that dictation (after local deterministic cleanup and dictionary matching).
+- **Cleanup instructions and custom words** from **Dictionary** (held back if language detection is uncertain).
+- **The target app name** and your **locked language** or target language when using **Record and translate**.
+- **Your credential** (API key for OpenAI, Gemini, or Claude, or your Ollama session for hosted models).
 
-## What it means at OpenAI
+Voice audio never leaves your Mac: an encrypted local backup protects recordings during capture and deletion is requested once text saves. **History** stays local too. Note that [EnviousMeet](/meetings/) summaries have a separate **Summary engine** choice under **EnviousMeet** > **Summaries**; a cloud summary engine receives the meeting transcript, notes, and meeting details ([AI Polish and Cloud Data](/help/ai-polish-and-cloud-data/)).
 
-OpenAI's `store` parameter tells the Chat Completions endpoint not to keep the prompt or completion in their request history. The Conversations dashboard reflects only requests that were stored. With `store: false`, the request transcribes, the model answers, and it stays out of your account history for later viewing or reuse. That last part is a request to the provider, not a guarantee about their systems: their published data policy governs actual retention.
+## OpenAI and Gemini: `"store": false` in every payload
 
-OpenAI separately states that API traffic is not used to train their models for customers paying through the API. The `store: false` flag is a per-request reinforcement of that posture: it removes the data path that retention would have used.
+In v2.6.3, EnviousWispr sets `"store": false` in the JSON body on every prompt request to OpenAI and Google Gemini:
 
-## What it means at Gemini
+- **OpenAI:** Chat Completions polish requests (`Sources/EnviousWisprLLM/OpenAIConnector.swift`), model-availability probes (`Sources/EnviousWisprLLM/LLMModelDiscovery.swift`), and cold session warm-up requests (`Sources/EnviousWisprLLM/LLMNetworkSession.swift`) all send `"store": false`.
+- **Gemini:** `generateContent` and `streamGenerateContent` polish requests (`Sources/EnviousWisprLLM/GeminiConnector.swift`) and model-availability probes (`Sources/EnviousWisprLLM/LLMModelDiscovery.swift`) send `"store": false`. (Gemini does not send warm-up requests in v2.6.3, and model-list checks on both providers are `GET` requests with no JSON body.)
 
-Gemini's generateContent and streamGenerateContent endpoints accept the same `store` parameter at the request level. Google documents it as a logging control. EnviousWispr sends `"store": false` on the polish call, on the lightweight content probe used to verify a key, and on the model-discovery call that lists which models your key has access to.
+`"store": false` asks the provider not to retain that prompt and response in server-side request history, regardless of account defaults. Two limits apply: it is an instruction rather than client-enforced cryptography, and each provider's API terms govern actual retention.
 
-Google's posture, like OpenAI's, is that paid Gemini API usage is excluded from training by default. Sending `store: false` is the request-level signal that goes with that posture instead of leaning on the account-level defaults.
+## Claude: your own API key, without `"store": false`
 
-## Two layers of privacy
+Anthropic **Claude** (`Sources/EnviousWisprLLM/ClaudeConnector.swift`) sends requests directly from your Mac to `https://api.anthropic.com/v1/messages` using your `x-api-key`.
 
-When you use cloud polish, two parties touch the polish step. EnviousWispr is one. The provider is the other.
+Unlike OpenAI and Gemini, **Claude requests in v2.6.3 do NOT include `"store": false`** on polish calls, model-availability probes, or session warm-up calls. Anthropic's commercial API terms and retention policy govern how requests are handled on Anthropic's servers.
 
-EnviousWispr's side is straightforward and has been since launch. We don't have a server. There is no EnviousWispr account, no telemetry of your dictation content, no copy of your audio, and no copy of the polished text on our infrastructure. Your audio is captured on your Mac, transcribed on your Mac, and the transcript is sent directly from your Mac to the provider when cloud polish is selected. The polished text comes back the same way. We are not in the middle.
+## Ollama: downloaded models vs hosted models
 
-The provider's side is what `store: false` addresses. Now their copy of the request and response, the part that would otherwise sit in your account's history, is opted out at the request level.
+Ollama spans two distinct setups:
 
-For a deeper look at where the audio actually flows, see [the on-device pipeline](/why-offline/) and our [on-device versus cloud dictation comparison](/blog/on-device-vs-cloud-dictation-privacy/).
+- **Models downloaded to your Mac:** Run locally on your own hardware. No transcript leaves your Mac, no internet is needed after download, and usage is free.
+- **Ollama hosted models:** Listed separately under **Runs on Ollama's servers** and never picked automatically. They send transcript text to Ollama's servers under your Ollama sign-in, need internet, and may require a paid Ollama plan.
 
-## What this does not change
+## Keep everything on your Mac
 
-A few honest qualifications.
+Under **AI Polish**, you can keep audio and text on your Mac with **EG-1** ([three sizes](/blog/meet-the-new-eg-1-three-sizes/), macOS 14+), **Apple Intelligence** (macOS 26+), **S1-mini** (~484 MB, macOS 14+), or a downloaded **Ollama** model, or turn **Enable AI Polish** off for deterministic cleanup alone.
 
-`store: false` does not turn cloud polish into on-device polish. The polished text segment still travels to the provider's servers so the model can rewrite it. If you want a workflow where nothing leaves your Mac at all, [offline dictation with on-device polish](/blog/macos-dictation-offline-private/) is the right setup. Apple Intelligence, EG-1, and Ollama both run polish locally on Apple Silicon.
+Verify any of this in the GPLv3 code on [GitHub](https://github.com/saurabhav88/EnviousWispr), or read [on-device vs cloud dictation](/blog/on-device-vs-cloud-dictation-privacy/), [offline Mac dictation](/blog/macos-dictation-offline-private/), and [why audio stays local](/why-offline/).
 
-`store: false` is also not a substitute for reading the provider's data policy. Both OpenAI and Gemini publish their retention and processing terms, and those terms govern what happens at their end of the wire. The request-level flag sits on top of those terms, not in place of them.
+## Frequently asked questions
 
-Finally, this is a small change in the request body, not a rewrite of the polish path. The reason it is worth a blog post isn't the engineering. It is that bring-your-own-key users keep asking what the provider does with their text, and the answer should be on the website and in the source, not buried in a commit.
+### What does `store: false` actually do on OpenAI and Gemini?
 
-## How to verify
+On OpenAI and Gemini, setting `store` to `false` asks the provider not to keep that request and response in server-side history, independent of project defaults. It is a request flag; each provider's published API terms govern actual retention.
 
-The OpenAI request body is built in `Sources/EnviousWisprLLM/OpenAIConnector.swift`. The Gemini request body is built in `Sources/EnviousWisprLLM/GeminiConnector.swift`. Both include `"store": false` in the JSON sent to the provider. If you want to confirm against your own traffic, run a network capture on your Mac while a polish call is in flight; the flag is in the request body. EnviousWispr is open source on [GitHub](https://github.com/saurabhav88/EnviousWispr), so the audit is right there.
+### Does Claude send `store: false` too?
 
-## What changes for you
+No. In EnviousWispr v2.6.3, Claude requests use your own Anthropic API key directly against Anthropic's Messages API without a `store: false` field. Anthropic's API terms govern request handling and retention.
 
-Nothing in your day-to-day. Hold the keybind, speak, release. Polished text lands in your clipboard or pastes into the app you're using, the same as before.
+### Are all Ollama models local and offline?
 
-What changed is what the cloud provider is asked not to retain when polish runs through your key. The provider's terms govern actual retention.
+No. Models downloaded to your Mac run locally and never leave your machine. Ollama hosted models run on Ollama's servers, require signing in to Ollama, and may need a paid plan. EnviousWispr lists hosted models separately.
 
-## Related posts
+### What does Envious Labs see when I use cloud polish?
 
-- [Is cloud dictation private? On-device versus cloud on macOS](/blog/on-device-vs-cloud-dictation-privacy/). Where audio actually goes for each architecture.
-- [macOS dictation that works offline and stays private](/blog/macos-dictation-offline-private/). The fully-local setup, including on-device polish.
-- [Getting started with EnviousWispr in under 2 minutes](/blog/getting-started-enviouswispr-under-2-minutes/). From download to first dictation.
-
-If you want to try it, [download EnviousWispr free](/#download). Use Apple Intelligence, EG-1, or Ollama for on-device polish, or bring your own OpenAI or Gemini key and let the request-level flag do its small but specific job.
+Nothing. Your audio always stays on your Mac, and cloud polish text travels straight from your Mac to your chosen provider using your own key or Ollama session. Envious Labs is never in the middle.

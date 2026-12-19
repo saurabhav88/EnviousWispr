@@ -1,9 +1,9 @@
 ---
 title: "Why Mac Dictation Keeps Stopping (and How to Fix It)"
-description: "Understand interruptions and find a way to keep your thoughts flowing."
+description: "Why Apple Dictation cuts off when you pause or while talking, how to fix built-in settings, and how to dictate long passages without timeouts."
 topic: tips-troubleshooting
 pubDate: 2026-06-06
-updatedDate: 2026-10-17
+updatedDate: 2026-12-19
 tags: ["dictation", "productivity", "macos", "troubleshooting"]
 draft: false
 author: "Saurabh Vaish"
@@ -14,61 +14,66 @@ keywords:
   - "macos dictation time limit"
   - "dictate long passages on mac"
 faqs:
-  - question: "Why does my Mac dictation stop after about 30 seconds?"
-    answer: "Apple Dictation can stop after 30 seconds without detected speech. That is an inactivity timeout, not a fixed 30-second limit on how long you can speak: Apple's current guide says you can dictate text of any length. If it stops while you are speaking, check the selected microphone, background noise and the connection requirements shown in your Mac's Dictation settings. Follow Apple's current troubleshooting guide for your version of macOS."
-  - question: "How do I stop Mac dictation from ending when I pause?"
-    answer: "Keep each pause under 30 seconds. Apple's current Dictation settings list no option to change that timeout. If dictation ends during much shorter pauses, or while you are still talking, check the microphone source in Keyboard settings and follow Apple's troubleshooting guide for your version of macOS."
-  - question: "Is there a way to dictate long passages on a Mac without it cutting out?"
-    answer: "Yes. EnviousWispr lets you lock recording with a double-press of your keybind and speak naturally. Hands-free recording continues through thinking pauses when Stop recording on silence is off, its default setting. If you enable that setting, a pause can end recording. A recording can last up to one hour. It can then polish the text and paste it where you are working, and transcription runs on-device on Apple Silicon, so your voice never leaves your Mac."
-  - question: "Is the fix free?"
-    answer: "Checking the built-in dictation settings costs nothing. EnviousWispr is also free to download, with no account and no subscription."
+  - question: "Why does Mac dictation stop after about 30 seconds?"
+    answer: "Built-in Apple Dictation can stop after 30 seconds without detected speech. That is a silence timeout rather than a cap on speaking length. If it stops while you talk, check your microphone input, room noise, and connection requirements in macOS Dictation settings."
+  - question: "How do I stop Apple Dictation from ending when I pause?"
+    answer: "Keep pauses under 30 seconds, because macOS Dictation settings have no option to change that timeout. If dictation ends on shorter pauses, verify your selected microphone under System Settings > Keyboard > Dictation."
+  - question: "How can I dictate long passages on a Mac without cutting out?"
+    answer: "EnviousWispr is a free, open-source dictation app for Apple Silicon Macs (M1+, macOS 14+) with hands-free recording up to one hour. Stop recording on silence ships off by default, so thinking pauses do not end your session, and audio stays on your Mac."
+  - question: "Does fixing this cost anything?"
+    answer: "Changing built-in macOS Dictation settings is free, and EnviousWispr is free to download with no account or subscription."
 ---
 
-You are mid-sentence, thinking through the next clause, and the microphone icon just disappears. The text stops. You reach for the keyboard, restart dictation, and try to pick up your train of thought from wherever it broke off.
+You are halfway through a paragraph, pause to think about the next sentence, and the macOS microphone indicator vanishes. The text stops arriving, and you have to trigger dictation again to finish one thought.
 
-If that keeps happening on your Mac, the first thing to know is what the built-in dictation is actually doing, because the fix depends on it.
+When built-in Mac dictation keeps stopping, the problem comes down to either a silence timeout when you pause or a microphone input issue while you speak.
 
-## What actually makes Mac dictation stop
+## Why Apple Dictation stops
 
-Apple Dictation can stop after 30 seconds without detected speech. That is an inactivity timeout, not a fixed 30-second limit on how long you can speak: [Apple's current guide](https://support.apple.com/guide/mac-help/use-dictation-mh40584/mac) says you can dictate text of any length. If it stops while you are speaking, check the selected microphone, background noise and the connection requirements shown in your Mac's Dictation settings. Follow [Apple's current troubleshooting guide](https://support.apple.com/guide/mac-help/if-dictation-on-mac-doesnt-work-as-expected-mchlc480652b/mac) for your version of macOS.
+Built-in Apple Dictation can stop after roughly 30 seconds without detected speech. That is an inactivity timeout, not a hard limit on total speaking time: [Apple's Mac Dictation guide](https://support.apple.com/guide/mac-help/use-dictation-mh40584/mac) notes you can dictate text of any length while speaking continuously.
 
-Apple's current Dictation settings do not include an option to change how long a pause can last, so the practical answer to a long thinking pause is to keep it under 30 seconds.
+If built-in dictation cuts out mid-sentence or during brief pauses, check [Apple's troubleshooting guide](https://support.apple.com/guide/mac-help/if-dictation-on-mac-doesnt-work-as-expected-mchlc480652b/mac) and review four items under **System Settings > Keyboard > Dictation**:
 
-## Fixing it with the built-in dictation
+- **Microphone source:** Switch away from Automatic and select your actual microphone so macOS stops hopping between inputs.
+- **Background noise:** Move closer to the mic or cut fan and room noise so macOS separates speech from silence.
+- **Connection requirements:** Check whether your chosen language needs an active internet connection in macOS Dictation settings.
+- **Stalled service:** Toggle Dictation off and back on if listening fails to start.
 
-Work through these in System Settings, then Keyboard, then Dictation:
+Because macOS offers no setting to extend that 30-second silence timeout, keeping thinking pauses shorter is the only built-in workaround.
 
-- **Check the microphone source.** It shows which device your Mac is listening to. If it is set to Automatic, your Mac picks the device you are most likely to use for dictation. If that is the wrong one, choose your microphone directly.
-- **Cut background noise.** Move somewhere quieter or closer to the microphone and try again.
-- **Check the connection requirements.** Your Mac's Dictation settings show whether your language needs an internet connection.
-- **If dictation has stopped working entirely**, rather than ending early, follow Apple's troubleshooting guide for your version of macOS.
+## Dictating long passages without pause timeouts
 
-For a quick reply or a one-line note, the built-in dictation is fine once the microphone is right.
+If you dictate emails, docs, or longer drafts and need room to pause and think, [EnviousWispr](/#download) removes that cutoff. EnviousWispr is a free, open-source (GPLv3) dictation app for Apple Silicon Macs (M1 or later, macOS 14 Sonoma or later; no Intel support), with a separate free [Android app](/android/).
 
-## Fixing it for real, sustained dictation
-
-If you are trying to write by voice, full sentences and full paragraphs, with the pauses that thinking requires, a tool built for that solves the problem at the root instead of working around it.
-
-That is what EnviousWispr is for. A few things make the difference:
-
-- **Pauses do not end it by default.** Lock recording with a double-press of your keybind, then speak naturally. Hands-free recording continues through thinking pauses when Stop recording on silence is off, its default setting. If you enable that setting, a pause can end recording. Press once when you are done. (A triple-press cancels.) You do not have to hold a key down for every sentence.
-- **It handles long passages.** A recording can last up to one hour, so a full email or a paragraph of a draft comes out in one piece.
-- **Your first words are not clipped.** A short pre-roll buffer captures the very start of your speech, so you do not lose the first word the way quick-start dictation often does.
-- **The text comes out clean.** Optional AI polish removes filler words, fixes punctuation and capitalization, and formats the result, so what gets pasted is closer to what you meant than a raw transcript.
-- **It stays on your Mac.** Transcription runs on-device on Apple Silicon. Your voice is never sent to a server. It is free, and there is no account.
-
-Here is what that looks like in practice, dictating a message in one take without it cutting out:
+- **Pauses stay open by default:** Under **Dictation Settings** > **Engine**, **Stop recording on silence** ships off. Double-press your keybind (or hold a standalone modifier key and press **Space**) to lock hands-free mode, pause as long as you need, and press once to finish. Press Escape to cancel (**Escape Recovery** saves canceled recordings for 24 hours).
+- **One-hour recordings:** A single session can run up to 60 minutes, with a one-minute warning before the limit.
+- **Pre-roll while the mic stays awake:** A half-second pre-roll buffer captures early syllables only while the microphone remains awake from a recent dictation (**Microphone readiness** under **Dictation Settings** > **Microphone**, 30 seconds by default, or set to **60 sec** or **Always**). On your first dictation after launch or a break, pause a beat after pressing the key.
+- **Local audio:** Speech engines (**Fast** for 25 European languages, **All Languages** for 99+ languages) run on your Mac. An encrypted backup protects audio during capture, and EnviousWispr requests its deletion once text saves.
 
 **What you say:**
-
 > hey can we push our one on one to thursday afternoon um something came up wednesday morning and I want to give the agenda the time it deserves I'll send over the doc tomorrow so you have a chance to look before we meet
 
 **What gets pasted:**
-
 > Hey, can we push our one-on-one to Thursday afternoon? Something came up Wednesday morning, and I want to give the agenda the time it deserves. I'll send over the doc tomorrow so you have a chance to look before we meet.
 
-No restart, no lost train of thought, no reaching for the keyboard halfway through.
+Optional local AI polish (**EG-1**, **Apple Intelligence** on macOS 26+, **S1-mini**, or a downloaded **Ollama** model) cleans punctuation and filler words, or you can turn **Enable AI Polish** off and keep fast deterministic cleanup. Check our [two-minute setup guide](/blog/getting-started-enviouswispr-under-2-minutes/) or [pipeline overview](/features/).
 
-To see how the on-device pipeline works end to end, read [how it works](/features/). If you want to try it, [download EnviousWispr](/#download). It is free, and transcription runs on your Mac.
+[Download EnviousWispr free](/#download) or install with `brew install --cask enviouswispr`. Compare [EnviousWispr vs Apple Dictation](/compare/apple-dictation/) or [browse all Mac dictation comparisons](/compare/).
 
-*Choosing a dictation tool for your Mac? See how it stacks up against [the built-in option](/compare/apple-dictation/) and [a popular paid app](/compare/wisprflow/), or [browse all comparisons](/compare/).*
+## Frequently asked questions
+
+### Why does Mac dictation stop after about 30 seconds?
+
+Built-in Apple Dictation can stop after 30 seconds without detected speech. That is a silence timeout rather than a cap on speaking length. If it stops while you talk, check your microphone input, room noise, and connection requirements in macOS Dictation settings.
+
+### How do I stop Apple Dictation from ending when I pause?
+
+Keep pauses under 30 seconds, because macOS Dictation settings have no option to change that timeout. If dictation ends on shorter pauses, verify your selected microphone under **System Settings > Keyboard > Dictation**.
+
+### How can I dictate long passages on a Mac without cutting out?
+
+EnviousWispr is a free, open-source dictation app for Apple Silicon Macs (M1+, macOS 14+) with hands-free recording up to one hour. **Stop recording on silence** ships off by default, so thinking pauses do not end your session, and audio stays on your Mac.
+
+### Does fixing this cost anything?
+
+Changing built-in macOS Dictation settings is free, and EnviousWispr is free to download with no account or subscription.

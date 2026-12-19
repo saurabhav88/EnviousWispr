@@ -28,7 +28,7 @@ Critically, the 91.0 percent result was not a first attempt. It is the product o
 
 ## 2. System under study
 
-The system under study is EnviousWispr, an application providing free, fully on-device dictation for macOS on Apple Silicon. When the user holds a keybind and speaks, transcription of a typical short dictation finishes in under a second, and cleaned text is inserted at the cursor after a polish step whose time grows with how much was said. Speech-to-text processing occurs entirely on-device using Parakeet as the default fast engine for 25 languages, with Whisper available for 99+ languages. An active-by-default polish stage rewrites raw transcription into finished text using Apple's on-device foundation model. This polish stage can be switched to cloud providers like OpenAI and Gemini or local Ollama models. The system is open source on GitHub under GPLv3, and nothing leaves the device by default.
+The system under study is EnviousWispr, an application providing free, fully on-device dictation for macOS on Apple Silicon. When the user holds a keybind and speaks, transcription of a typical short dictation finishes in under a second, and cleaned text is inserted at the cursor after a polish step whose time grows with how much was said. Speech-to-text processing occurs entirely on-device using Parakeet as the default fast engine for 25 languages, with Whisper available for 99+ languages. An active-by-default polish stage rewrites raw transcription into finished text using Apple's on-device foundation model. This polish stage can be switched to downloaded Ollama models running locally on your Mac, or to cloud providers including OpenAI, Gemini, Claude, and Ollama hosted models. The system is open source on GitHub under GPLv3, and nothing leaves the device by default.
 
 ## 3. Task and evaluation
 
@@ -36,7 +36,7 @@ To evaluate polish quality, we use a 300-case internal category-stress benchmark
 
 An independent model judge (Gemini 3 Pro) scores each polished output on five integer axes from 0 to 3. The axes are accuracy (meaning and named entities preserved, nothing hallucinated), conciseness, fluency, format, and regression (measured against a locked reference). A case passes only if all four quality axes are 2 or higher and it does not regress. Judging is cross-provider so no model grades its own output, and the judging is replicated to confirm the scores are stable. This is an LLM-as-judge protocol, meaning it is judge-based rather than human-rated.
 
-We compare cloud engines (Gemini 3.5-flash, GPT-4o-mini, GPT-5-mini, GPT-5.4-mini) against the on-device Apple foundation model and local Ollama models (Gemma 3n, Llama 3.2, TinyLlama). The cloud models are representative of what a cloud dictation product would use.
+We compare cloud engines (Gemini 3.5-flash, GPT-4o-mini, GPT-5-mini, GPT-5.4-mini) against the on-device Apple foundation model and downloaded Ollama models running locally on the Mac (Gemma 3n, Llama 3.2, TinyLlama). The cloud models are representative of what a cloud dictation product would use.
 
 ## 4. Results
 
@@ -132,4 +132,4 @@ The mapped gaps in language preservation, revision handling, and homophones are 
 
 ## Postscript: from this research to EG-1
 
-Since this study, we shipped EG-1, our own on-device model tuned specifically for dictation polishing. It runs locally on Apple Silicon inside the same deterministic and reliability layers described here, and ships as a free, optional download in [EnviousWispr](/features/). It is the production continuation of the work reported here.
+Since this study, we shipped EG-1, our own free, on-device model tuned specifically for dictation polishing, now available in [three sizes (EG-1, EG-1 Mini, and EG-1 Micro)](/blog/meet-the-new-eg-1-three-sizes/). It runs locally on Apple Silicon inside the same deterministic and reliability layers described here, and ships as an optional download in [EnviousWispr](/features/). It is the production continuation of the work reported here.
