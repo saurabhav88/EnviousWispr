@@ -341,9 +341,12 @@ final class UpdateCoordinator {
     self.service.onAvailabilityChange = { [weak self] in
       self?.handleAvailabilityChanged()
     }
-    // Route a notification tap through the active-dictation guard.
+    // Route a notification tap through the active-dictation and version guard.
     self.notifier.onInstallTapped = { [weak self] in
       self?.handleNotificationInstallTapped()
+    }
+    self.notifier.onInstallVersionTapped = { [weak self] offeredDisplayVersion in
+      self?.handleNotificationInstallTapped(expectedDisplayVersion: offeredDisplayVersion)
     }
     // #1019 (Codex P1): `rehydratePendingIfNewer()` runs INSIDE the service
     // initializer above — before this hook is installed. So a persisted-pending
@@ -720,7 +723,9 @@ final class UpdateCoordinator {
   func requestUserUpdateAction(
     source: String,
     mode: UserUpdateActionMode,
-    probe: (any ProactiveUpdaterProbe)? = nil
+    probe: (any ProactiveUpdaterProbe)? = nil,
+    expectedVersionString: String? = nil,
+    expectedDisplayVersion: String? = nil
   ) -> Task<Void, Never>? {
     switch mode {
     case .checkForUpdates:
@@ -756,7 +761,17 @@ final class UpdateCoordinator {
 
     case .installAvailable:
       guard !installRefusedNow else { return nil }
-      if let pending = pendingSilentInstall, !silentInstallTriggered {
+      guard case .available(let update) = service.state else { return nil }
+      if let expectedVersionString, update.versionString != expectedVersionString {
+        return nil
+      }
+      if let expectedDisplayVersion, update.displayVersion != expectedDisplayVersion {
+        return nil
+      }
+      if let pending = pendingSilentInstall,
+        !silentInstallTriggered,
+        pending.versionString == update.versionString
+      {
         installParkedSilentUpdate(pending, source: source)
         return nil
       }
@@ -774,8 +789,12 @@ final class UpdateCoordinator {
   /// Install entry from a notification tap. Guarded on active dictation so a
   /// tap mid-dictation never relaunches the app and destroys in-flight work;
   /// the user can tap again once dictation ends.
-  private func handleNotificationInstallTapped() {
-    requestUserUpdateAction(source: "notification", mode: .installAvailable)
+  private func handleNotificationInstallTapped(expectedDisplayVersion: String? = nil) {
+    requestUserUpdateAction(
+      source: "notification",
+      mode: .installAvailable,
+      expectedDisplayVersion: expectedDisplayVersion
+    )
   }
 
   /// Whether an install must be refused right now.
@@ -789,11 +808,7 @@ final class UpdateCoordinator {
     (workInFlightProvider?() ?? false) || (clipboardCleanupPendingProvider?() ?? false)
   }
 
-  var isBusyForIdleUpdate: Bool {
-    installRefusedNow || (extraBusyProvider?() ?? false)
-  }
-
-  var isBusyForPrompt: Bool {
+  var isBusyForAutomatedUpdate: Bool {
     installRefusedNow || (extraBusyProvider?() ?? false)
   }
 
@@ -982,7 +997,7 @@ final class UpdateCoordinator {
     if let backoffUntil = silentRetryBackoffUntil, backoffUntil > nowDate {
       return false
     }
-    guard !isBusyForIdleUpdate else { return false }
+    guard !isBusyForAutomatedUpdate else { return false }
     // Fail closed (`true`) when no window provider is wired.
     guard !(hasOpenUserWindowProvider?() ?? true) else { return false }
     return systemIdleProbe.isSystemIdleForUpdate(minimumIdleSeconds: Self.idleThresholdSeconds)
@@ -992,7 +1007,7 @@ final class UpdateCoordinator {
     guard !isSystemAsleep else { return false }
     refreshHardwareDisplayAndLockState()
     guard !effectiveDisplayAsleep, !effectiveScreenLocked else { return false }
-    guard !isBusyForPrompt else { return false }
+    guard !isBusyForAutomatedUpdate else { return false }
     guard pendingDeferredPromptVersion != nil else { return false }
     if let backoffUntil = deferredPromptRetryBackoffUntil, backoffUntil > nowDate {
       return false
@@ -1154,7 +1169,7 @@ final class UpdateCoordinator {
     if !isSystemAsleep,
       !effectiveDisplayAsleep,
       !effectiveScreenLocked,
-      !isBusyForPrompt,
+      !isBusyForAutomatedUpdate,
       canShowAtLaunch || canShowAtIdle
     {
       approvedScheduledPromptVersion = version
@@ -1192,7 +1207,7 @@ final class UpdateCoordinator {
     guard sessionInProgress else { return false }
     refreshHardwareDisplayAndLockState()
     guard !isSystemAsleep, !effectiveDisplayAsleep, !effectiveScreenLocked else { return false }
-    guard !isBusyForPrompt else { return false }
+    guard !isBusyForAutomatedUpdate else { return false }
     defaults.set(version, forKey: Self.kLastPromptedVersion)
     if pendingDeferredPromptVersion == version {
       pendingDeferredPromptVersion = nil
@@ -1212,9 +1227,7 @@ final class UpdateCoordinator {
       refusalRecoveryTask?.cancel()
       refusalRecoveryTask = nil
     }
-    if case .available(let update) = service.state, update.versionString == versionString {
-      service.noteResolved(installedVersion: nil)
-    }
+    service.clearSkippedUpdate(version: versionString)
   }
 
   func handleUpdateCycleDidFinish(
@@ -1347,7 +1360,11 @@ final class UpdateCoordinator {
       secondsVisible: secondsVisible
     )
     TelemetryService.shared.flushTelemetry(reason: .updateInstall)
-    requestUserUpdateAction(source: "banner", mode: .installAvailable)
+    requestUserUpdateAction(
+      source: "banner",
+      mode: .installAvailable,
+      expectedVersionString: version
+    )
   }
 
   enum InstallAttemptOutcome: Equatable {

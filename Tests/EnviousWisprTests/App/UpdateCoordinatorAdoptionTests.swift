@@ -75,6 +75,7 @@ struct UpdateCoordinatorAdoptionTests {
   @MainActor
   final class FakeNotifier: UpdateNotifying {
     var onInstallTapped: (() -> Void)?
+    var onInstallVersionTapped: ((String?) -> Void)?
     private(set) var posted: [String] = []
     func post(displayVersion: String) { posted.append(displayVersion) }
     func activateTapRouting() {}
@@ -705,7 +706,7 @@ struct UpdateCoordinatorAdoptionTests {
     #expect(coordinator.lastInstallSource == "menu")
   }
 
-  @Test("requestUserUpdateAction routes banner/menu/notification through parked handler when parked")
+  @Test("requestUserUpdateAction routes banner/menu/notification through parked handler when .available matches")
   func unifiedFunnelInstallAvailableWithParkedHandler() {
     for source in ["banner", "menu_update_item", "notification"] {
       let defaults = ephemeralDefaults()
@@ -723,12 +724,92 @@ struct UpdateCoordinatorAdoptionTests {
       ) {
         parkedCalls += 1
       }
+      // While parked silently with .none state, .installAvailable must refuse instead of acting on stale cues
+      coordinator.requestUserUpdateAction(source: source, mode: .installAvailable)
+      #expect(parkedCalls == 0)
 
+      // Opting out surfaces .available for the matching parked update -> installAvailable invokes parked handler
+      coordinator.setAutomaticallyInstallsUpdates(false)
       coordinator.requestUserUpdateAction(source: source, mode: .installAvailable)
       #expect(parkedCalls == 1)
       #expect(attendedChecks == 0)
       #expect(defaults.string(forKey: "com.enviouswispr.updateBanner.lastAttemptSource") == source)
     }
+  }
+
+  @Test("offeredDisplayVersion extracts identifier suffix and rejects unrecognized IDs")
+  func offeredDisplayVersionExtraction() {
+    #expect(
+      UpdateNotificationPresenter.offeredDisplayVersion(
+        fromRequestIdentifier: "com.enviouswispr.updateReady.2.1.0"
+      ) == "2.1.0"
+    )
+    #expect(
+      UpdateNotificationPresenter.offeredDisplayVersion(
+        fromRequestIdentifier: "com.enviouswispr.updateReady."
+      ) == ""
+    )
+    #expect(
+      UpdateNotificationPresenter.offeredDisplayVersion(
+        fromRequestIdentifier: "other.category.2.1.0"
+      ) == ""
+    )
+    #expect(
+      UpdateNotificationPresenter.offeredDisplayVersion(fromRequestIdentifier: "") == ""
+    )
+  }
+
+  @Test("stale notification and mismatched banner version cannot trigger a different parked or available update")
+  func staleNotificationAndMismatchedBannerVersionGuards() {
+    let notifier = FakeNotifier()
+    var attendedChecks = 0
+    let coordinator = makeCoordinator(
+      idleProbe: FakeIdleProbe(idleSeconds: 0, activeDisplayAssertion: false),
+      notifier: notifier,
+      attendedCheck: { attendedChecks += 1 }
+    )
+
+    var parkedCalls = 0
+    coordinator.parkSilentInstall(
+      versionString: "102",
+      displayVersion: "2.2.0",
+      isCriticalUpdate: false
+    ) {
+      parkedCalls += 1
+    }
+
+    // 1. Version A notification tap while version B is silently parked (`service.state == .none`) is ignored
+    notifier.onInstallVersionTapped?("2.1.0")
+    notifier.onInstallVersionTapped?("")
+    #expect(parkedCalls == 0)
+    #expect(attendedChecks == 0)
+
+    // 2. After opting out (`service.state == .available("102" / "2.2.0")`), mismatched notification/banner versions still fail
+    coordinator.setAutomaticallyInstallsUpdates(false)
+    notifier.onInstallVersionTapped?("2.1.0")
+    notifier.onInstallVersionTapped?("")
+    coordinator.handleBannerClicked(version: "101", isCritical: false, secondsVisible: 3)
+    #expect(parkedCalls == 0)
+    #expect(attendedChecks == 0)
+
+    // 3. Matching notification ("2.2.0") invokes the parked handler cleanly
+    notifier.onInstallVersionTapped?("2.2.0")
+    #expect(parkedCalls == 1)
+    #expect(attendedChecks == 0)
+
+    // 4. Matching unparked banner ("103") triggers attendedCheck; mismatched banner ("101") does not
+    coordinator.handleUpdateCycleDidFinish()
+    coordinator.service.noteAvailable(
+      UpdateAvailabilityService.AvailableUpdate(
+        versionString: "103",
+        displayVersion: "2.3.0",
+        isCriticalUpdate: false
+      )
+    )
+    coordinator.handleBannerClicked(version: "101", isCritical: false, secondsVisible: 2)
+    #expect(attendedChecks == 0)
+    coordinator.handleBannerClicked(version: "103", isCritical: false, secondsVisible: 2)
+    #expect(attendedChecks == 1)
   }
 
   @Test("requestUserUpdateAction routes unparked installAvailable directly through service.installAction")
@@ -933,6 +1014,21 @@ struct UpdateCoordinatorAdoptionTests {
     #expect(coordinator.service.state != .none)
 
     coordinator.handleUserSkippedVersion("102")
+    #expect(coordinator.service.state == .none)
+
+    // Skip during .resolving clears persisted/state so resolving watchdog cannot restore .available
+    coordinator.service.noteAvailable(
+      UpdateAvailabilityService.AvailableUpdate(
+        versionString: "104",
+        displayVersion: "2.4.0",
+        isCriticalUpdate: false
+      )
+    )
+    coordinator.service.triggerInstall()
+    #expect(coordinator.service.state == .resolving)
+    coordinator.handleUserSkippedVersion("103")
+    #expect(coordinator.service.state == .resolving)
+    coordinator.handleUserSkippedVersion("104")
     #expect(coordinator.service.state == .none)
   }
 

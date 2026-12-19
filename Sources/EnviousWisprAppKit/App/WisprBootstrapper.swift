@@ -4591,14 +4591,7 @@ package final class WisprBootstrapper {
     // #5480: busy and open-user-window gates for silent idle apply & 2+-behind prompts.
     sparkleUpdateController.updateCoordinator?.extraBusyProvider = { [weak self] in
       guard let self else { return false }
-      return meetingCoordinator.isMeetingActive
-        || fileImportCoordinator.externalImportBlock != nil
-        || !historyAudioExport.inFlight.isEmpty
-        || hotkeyService.isSuspended
-        || NSApp.modalWindow != nil
-        || NSApp.windows.contains { $0.attachedSheet != nil }
-        || quickAdd.isOpen
-        || settings.onboardingState != .completed
+      return otherRelaunchWorkBusy || settings.onboardingState != .completed
     }
     sparkleUpdateController.updateCoordinator?.hasOpenUserWindowProvider = { [weak self] in
       guard let self else { return true }
@@ -4828,10 +4821,8 @@ package final class WisprBootstrapper {
     }
   }
 
-  private var repairRelaunchOtherWorkBusy: Bool {
-    AppRelauncher.workInFlight(
-      dictationActive: liveRecordingState.isDictationActive, fileImport: fileImportCoordinator)
-      || meetingCoordinator.isMeetingActive
+  private var otherRelaunchWorkBusy: Bool {
+    meetingCoordinator.isMeetingActive
       || fileImportCoordinator.externalImportBlock != nil
       || !historyAudioExport.inFlight.isEmpty
       // The shortcut box is recording a new binding (it suspends hotkeys while open).
@@ -4842,6 +4833,12 @@ package final class WisprBootstrapper {
       || NSApp.windows.contains { $0.attachedSheet != nil }
       // Quick Add is a nonactivating panel, not a sheet: its draft word lives in its model.
       || quickAdd.isOpen
+  }
+
+  private var repairRelaunchOtherWorkBusy: Bool {
+    AppRelauncher.workInFlight(
+      dictationActive: liveRecordingState.isDictationActive, fileImport: fileImportCoordinator)
+      || otherRelaunchWorkBusy
   }
 
   /// Wire `PasteService`'s Sticky Keys modifier allowance to this bootstrapper's `HotkeyService`
