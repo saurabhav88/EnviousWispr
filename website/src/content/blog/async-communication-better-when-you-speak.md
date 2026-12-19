@@ -41,11 +41,11 @@ Click into your standup channel, hold your keybind, and speak what shipped yeste
 
 ### Voice Snippets for links and templates
 
-Async updates repeat the same calendar links, ticket URLs, and date-stamped sign-offs. Under **Snippets**, save short phrases behind a keyword (default `backslash`), like `backslash standup` or `backslash cal`. You can also include fill-ins like `{{date}}`, `{{time}}`, or `{{clipboard}}`. **AI Polish** never rewrites saved snippet text, so links and line breaks paste word for word. See [Using Snippets](/help/using-snippets/).
+Async updates repeat the same calendar links, ticket URLs, and date-stamped sign-offs. Under **Snippets**, save short phrases behind a keyword (default `backslash`), like `backslash standup` or `backslash cal`. You can also include fill-ins like `{{date}}`, `{{time}}`, or `{{clipboard}}`. **AI Polish** never rewrites saved snippet text, so links and line breaks expand verbatim and follow your usual paste and clipboard settings (automatic paste needs Accessibility). See [Using Snippets](/help/using-snippets/).
 
 ### Fixing teammate names and repo acronyms
 
-When an unusual name, service name, or acronym comes out wrong, fix the spelling inside the text EnviousWispr pasted. On supported text fields, EnviousWispr watches edits for up to 60 seconds after automatic paste. A local check on your Mac decides whether to save the fix. When it saves one, a pill shows **Added to dictionary** or **Updated in dictionary** with a 12-second **Undo** option. Another local check decides when to apply that learned spelling in future dictations. See [Self-Learning Dictionary](/help/self-learning-dictionary/).
+When an unusual name, service name, or acronym comes out wrong, fix the spelling inside the text EnviousWispr pasted. On supported text fields with Accessibility permission granted, EnviousWispr watches edits for up to 60 seconds after automatic paste. When **Learn new words** is ready, a local check on your Mac decides whether to save the fix. When it saves one, a pill shows **Added to dictionary** or **Updated in dictionary** with a 12-second **Undo** option. Another local check applies learned spellings when **Enable Dictionary** and **Fix words it learned** are on. See [Self-Learning Dictionary](/help/self-learning-dictionary/).
 
 ## Keeping internal work conversations private
 

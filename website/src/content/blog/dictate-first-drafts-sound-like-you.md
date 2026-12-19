@@ -53,7 +53,7 @@ Apple's model runs locally on supported Macs on macOS 26 or later when Apple Int
 
 ### Ollama and API-key cloud providers
 
-Under **Your own setup**, **Ollama** separates downloaded models (free, on your Mac) from hosted models (Ollama's servers, needs Ollama sign-in, may need a paid plan). Under **Cloud**, add your own API key for OpenAI, Gemini, or Claude. Any cloud option sends selected text, cleanup instructions, applicable custom words, and the destination app name straight to that provider. For OpenAI and Gemini, EnviousWispr asks the provider not to retain the request, though provider policy governs retention; Claude does not support that flag. Audio stays on your Mac on every option. See [Choosing an AI Provider](/help/choosing-an-ai-provider-none-apple-intelligence-ollama-openai-gemini/) and [What Is AI Polish?](/help/what-is-ai-polish/).
+Under **Your own setup**, **Ollama** separates downloaded models (free, on your Mac) from hosted models (Ollama's servers, needs Ollama sign-in, may need a paid plan). Under **Cloud**, add your own API key for OpenAI, Gemini, or Claude. Any cloud option sends selected text, cleanup instructions, applicable custom words, and the destination app name straight to that provider. For OpenAI and Gemini, EnviousWispr asks the provider not to retain the request, though provider policy governs retention; EnviousWispr does not send that flag to Claude. Audio stays on your Mac on every option. See [Choosing an AI Provider](/help/choosing-an-ai-provider-none-apple-intelligence-ollama-openai-gemini/) and [What Is AI Polish?](/help/what-is-ai-polish/).
 
 ## What keeping your voice looks like
 
@@ -70,7 +70,7 @@ The fillers vanish, the punctuation lands cleanly, and the short last sentence k
 ## Three habits before you edit
 
 1. **Test two options on one paragraph.** Dictate the same lines with **Enable AI Polish** off, then try EG-1 or S1-mini to see which sounds closest to you.
-2. **Teach it your recurring terms.** Fix a misheard name inside the text EnviousWispr pasted. On supported fields, EnviousWispr watches edits for up to 60 seconds after automatic paste. A local check decides whether to save it, showing **Added to dictionary** or **Updated in dictionary** with a 12-second **Undo** option if saved, and another local check decides when to apply it later. See [Self-Learning Dictionary](/help/self-learning-dictionary/).
+2. **Teach it your recurring terms.** Fix a misheard name inside the text EnviousWispr pasted. On supported fields with Accessibility permission granted, EnviousWispr watches edits for up to 60 seconds after automatic paste. When **Learn new words** is ready, a local check decides whether to save it, showing **Added to dictionary** or **Updated in dictionary** with a 12-second **Undo** option if saved, and another local check applies learned fixes when **Enable Dictionary** and **Fix words it learned** are on. See [Self-Learning Dictionary](/help/self-learning-dictionary/).
 3. **Give every draft a human read.** AI Polish is built to respect your meaning and checks for obvious mistakes, yet AI can still get things wrong. Read anything important before you publish.
 
 Ready to pair voice with a fuller writing routine? Read [Dictation for Writers: Skip the Blank Page on Mac](/blog/dictation-for-writers-skip-blank-page/) or [download EnviousWispr free](/#download).

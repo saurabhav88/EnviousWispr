@@ -50,7 +50,7 @@ With the transcript saved in **History** on your Mac, turning an episode into an
 1. Copy two or three sharp guest quotes from the transcript in **History**.
 2. Paste them into your draft editor as anchor points.
 3. Lock hands-free recording (double-press your keybind in **Push to Talk**, or use **Toggle** mode) and speak the connective commentary around each quote.
-4. Teach it recurring guest names and sponsors by fixing a misheard spelling in the text EnviousWispr pasted. On supported fields, EnviousWispr watches edits for up to 60 seconds, uses a local check to decide whether to save it (showing **Added to dictionary** or **Updated in dictionary** with a 12-second **Undo** option if saved), and uses another local check to decide when to apply learned terms later.
+4. Teach it recurring guest names and sponsors by fixing a misheard spelling in the text EnviousWispr pasted. On supported fields with Accessibility permission granted, EnviousWispr watches edits for up to 60 seconds, uses a local check when **Learn new words** is ready to decide whether to save it (showing **Added to dictionary** or **Updated in dictionary** with a 12-second **Undo** option if saved), and uses another local check to apply learned terms when **Enable Dictionary** and **Fix words it learned** are on.
 
 For scripting episodes before hitting record, read [Dictate Podcast and Video Scripts Without Losing Flow](/blog/dictating-episode-scripts-without-losing-flow/).
 
