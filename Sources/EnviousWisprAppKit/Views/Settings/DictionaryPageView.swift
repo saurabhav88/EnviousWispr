@@ -228,6 +228,7 @@ struct DictionaryPageView: View {
       // The switch lives on Your Words (founder 2026-12-07), so these tabs turn it back on here.
       DictionaryPausedNotice(
         tab: selection, dictionaryEnabled: settings.wordCorrectionEnabled,
+        fixLearnedWordsOn: settings.fixLearnedWords,
         turnOn: { settings.wordCorrectionEnabled = true })
       content()
     }
@@ -243,7 +244,27 @@ struct DictionaryPageView: View {
 struct DictionaryPausedNotice: View {
   let tab: DictionaryTab
   let dictionaryEnabled: Bool
+  /// Self-Learning only: whether Fix words it learned is on. When the person already turned it
+  /// off, turning Dictionary on does not resume anything, so the note names that second switch.
+  var fixLearnedWordsOn = true
   var turnOn: (() -> Void)? = nil
+
+  /// The Self-Learning note when Fix words it learned is also off. The two switch names are the
+  /// in-app labels.
+  static var selfLearningFixOffText: String {
+    String(
+      localized:
+        "Dictionary is off. Turn on Enable Dictionary, then turn on “\(String(localized: LearnFromEditsSettingsPresentation.fixesTitle))” below.",
+      comment:
+        "Dictionary, Self-Learning tab: note shown while Enable Dictionary is off and Fix words it learned is also off. %@ is the label of the Fix words it learned switch.")
+  }
+
+  /// Self-Learning names the switch it turns on; the other tabs keep the short Turn on.
+  static func turnOnTitle(for tab: DictionaryTab) -> String {
+    tab == .selfLearning
+      ? String(localized: "Enable Dictionary", comment: "Dictionary, Self-Learning tab: button in the Dictionary is off note that turns the Enable Dictionary switch on.")
+      : turnOnLabel
+  }
 
   static var turnOnLabel: String {
     String(localized: "Turn on", comment: "Dictionary tabs: button in the Dictionary is off note that turns Enable Dictionary back on.")
@@ -279,9 +300,12 @@ struct DictionaryPausedNotice: View {
   var body: some View {
     if !dictionaryEnabled, let text = Self.text(for: tab) {
       if let turnOn {
-        InsetNotice(verbatim: String(localized: text), systemImage: "pause.circle") {
+        let message =
+          tab == .selfLearning && !fixLearnedWordsOn
+          ? Self.selfLearningFixOffText : String(localized: text)
+        InsetNotice(verbatim: message, systemImage: "pause.circle") {
           Button(action: turnOn) {
-            EnviousButtonLabel(verbatim: Self.turnOnLabel)
+            EnviousButtonLabel(verbatim: Self.turnOnTitle(for: tab))
           }
           .settingsButton(.outlined, isEnabled: true)
         }

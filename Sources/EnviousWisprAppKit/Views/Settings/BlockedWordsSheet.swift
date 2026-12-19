@@ -26,6 +26,42 @@ extension CustomWordsCoordinator: BlockedWordsActions {
   }
 }
 
+/// The Blocked words window's own wording for Unblock and Reset learning memory (design review,
+/// Dictionary / Blocked words). The rest of the window's copy stays in
+/// `LearnFromEditsSettingsPresentation`.
+private enum BlockedCopy {
+  static let intro = LocalizedStringResource(
+    "Unblock a correction to let EnviousWispr learn it again.",
+    comment: "Blocked words window: what the list is and what the button on each line does.")
+  static let unblockTitle = LocalizedStringResource(
+    "Unblock", comment: "Blocked words window: button that unblocks one fix.")
+  static func unblockAccessibility(heard: String, fixed: String) -> String {
+    String(
+      localized: "Unblock \(heard), fixed as \(fixed)",
+      comment: "Blocked words window: spoken name of an Unblock button. First %@ is what was heard, second %@ the fixed word.")
+  }
+  static let unblockFailed = LocalizedStringResource(
+    "Couldn’t unblock. Try again.", comment: "Blocked words window: Unblock could not save.")
+  static let stillStored = LocalizedStringResource(
+    "Earlier correction decisions are still stored.",
+    comment: "Blocked words window: under the empty list while the learning memory still holds past decisions, so Reset learning memory is still available.")
+  static let resetTitle = LocalizedStringResource(
+    "Reset learning memory…",
+    comment: "Blocked words window: button that opens the reset confirmation.")
+  static let resetAlertTitle = String(
+    localized: "Reset all learning memory?",
+    comment: "Blocked words window: the reset confirmation: the question.")
+  static let resetAlertMessage = String(
+    localized: "Clears all blocks and past correction decisions, even outside this search. Words in Your Words stay saved.",
+    comment: "Blocked words window: the reset confirmation: what resetting clears and what it keeps.")
+  static let resetConfirm = String(
+    localized: "Reset memory",
+    comment: "Blocked words window: the reset confirmation: the destructive button.")
+  static let resetFailed = String(
+    localized: "Couldn’t reset. Try again.",
+    comment: "Blocked words window: shown when the learning memory could not be reset.")
+}
+
 /// The window's own state: the one Undo token, the note, and which controls are busy. Every
 /// action admits at the click and its feedback lands only while the window is still the one
 /// that asked (`close`) and, for Remove and Undo, no Forget was clicked since: a late answer can
@@ -87,7 +123,7 @@ final class BlockedWordsModel {
       case .alreadyGone:
         note = nil
       case .notRemembered:
-        note = Copy.removeFailed
+        note = BlockedCopy.unblockFailed
         return
       }
       // Focus follows what is listed now, not what was listed at the click.
@@ -144,8 +180,8 @@ final class BlockedWordsModel {
 }
 
 /// The Blocked words window (#5006): every fix the user said no to twice, as
-/// heard → fixed, with a local search, Remove (one Undo, for the latest
-/// Remove) and Forget all behind an in-window confirm. The list, its count and
+/// heard → fixed, with a local search, Unblock (one Undo, for the latest
+/// Unblock) and Reset learning memory behind an in-window confirm. The list, its count and
 /// every store decision belong to `CustomWordsCoordinator` and `LearnMemory`;
 /// this view only shows them and keeps the one Undo token.
 struct BlockedWordsSheet: View {
@@ -227,7 +263,7 @@ struct BlockedWordsSheet: View {
 
   private var header: some View {
     VStack(alignment: .leading, spacing: DesignSpacing.lg) {
-      Text(Copy.blockedIntro).settingsReadingCopy()
+      Text(BlockedCopy.intro).settingsReadingCopy()
         .fixedSize(horizontal: false, vertical: true)
       TextField(String(localized: Copy.blockedSearch), text: $searchText)
         .focused($searchFocused)
@@ -243,6 +279,11 @@ struct BlockedWordsSheet: View {
         let rows = shown
         if customWords.blockedPairs.isEmpty {
           emptyLine(String(localized: Copy.nothingBlocked))
+          if customWords.learnMemoryStored {
+            Text(BlockedCopy.stillStored).font(.stHelper).foregroundStyle(.stTextSecondary)
+              .frame(maxWidth: .infinity)
+              .padding(.bottom, DesignSpacing.xxxl)
+          }
         } else if rows.isEmpty {
           emptyLine(Copy.noMatch(searchText.trimmingCharacters(in: .whitespacesAndNewlines)))
         }
@@ -275,11 +316,11 @@ struct BlockedWordsSheet: View {
         Button {
           model.remove(pair, next: next)
         } label: {
-          EnviousButtonLabel(Copy.removeTitle)
+          EnviousButtonLabel(BlockedCopy.unblockTitle)
         }
         .settingsButton(isEnabled: !model.isBusy && !model.isForgetting)
         .focused($focusedRow, equals: pair.key)
-        .accessibilityLabel(Copy.removeAccessibility(heard: pair.heard, fixed: pair.fixed))
+        .accessibilityLabel(BlockedCopy.unblockAccessibility(heard: pair.heard, fixed: pair.fixed))
       }
       .padding(.vertical, DesignSpacing.md)
     }
@@ -305,13 +346,13 @@ struct BlockedWordsSheet: View {
           shortcut: searchFocused ? nil : KeyboardShortcut("z", modifiers: .command))
       }
       if customWords.learnMemoryForgetFailed {
-        Text(Copy.forgetFailed).font(.stHelper).foregroundStyle(.stTextSecondary)
+        Text(BlockedCopy.resetFailed).font(.stHelper).foregroundStyle(.stTextSecondary)
       }
       Spacer(minLength: DesignSpacing.md)
       Button(role: .destructive) {
         confirmingForget = true
       } label: {
-        EnviousButtonLabel(Copy.forgetAllTitle)
+        EnviousButtonLabel(BlockedCopy.resetTitle)
       }
       .settingsButton(isEnabled: customWords.learnMemoryStored && !model.isForgetting)
       Button {
@@ -327,8 +368,8 @@ struct BlockedWordsSheet: View {
 
   private var confirm: some View {
     VStack(alignment: .leading, spacing: DesignSpacing.lg) {
-      Text(Copy.forgetAlertTitle).font(.stRowLabel).foregroundStyle(.stTextPrimary)
-      Text(Copy.forgetAlertMessage).settingsReadingCopy()
+      Text(BlockedCopy.resetAlertTitle).font(.stRowLabel).foregroundStyle(.stTextPrimary)
+      Text(BlockedCopy.resetAlertMessage).settingsReadingCopy()
       HStack(spacing: DesignSpacing.lg) {
         Spacer(minLength: 0)
         Button {
@@ -341,7 +382,7 @@ struct BlockedWordsSheet: View {
           confirmingForget = false
           model.forgetAll()
         } label: {
-          EnviousButtonLabel(verbatim: Copy.forgetConfirm)
+          EnviousButtonLabel(verbatim: BlockedCopy.resetConfirm)
         }
         .settingsButton(isEnabled: !model.isForgetting)
       }

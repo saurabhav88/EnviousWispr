@@ -13,6 +13,9 @@ import SwiftUI
 struct ContactsSection: View {
   @Environment(ContactsImportCoordinator.self) private var contactsImport
   @Environment(SettingsManager.self) private var settings
+  /// One value per open request, so the Remove imported names confirmation is presented by
+  /// item (swiftui-sheet-item) and reads the launch-sync switch at the click.
+  @State private var removeRequest: ContactsRemoveImportedRequest?
 
   var body: some View {
     @Bindable var settings = settings
@@ -23,6 +26,15 @@ struct ContactsSection: View {
           preview: preview,
           onConfirm: { Task { await contactsImport.confirmImport() } },
           onCancel: { contactsImport.cancelImport() })
+      }
+      .sheet(item: $removeRequest) { request in
+        ContactsRemoveImportedConfirm(
+          syncOnLaunchIsOn: request.syncOnLaunchIsOn,
+          onConfirm: {
+            removeRequest = nil
+            Task { await contactsImport.bulkRemoveImported() }
+          },
+          onCancel: { removeRequest = nil })
       }
   }
 
@@ -64,7 +76,27 @@ struct ContactsSection: View {
             .accessibilityLabel(Text(SettingsItemCopy.Dictionary.syncOnLaunch))
         }
         .settingsMapRegistration(.contactsSyncOnLaunch)
+
+        // Named and last: removing is its own deliberate step, never a glyph inside the
+        // imported count. It asks first (`ContactsRemoveImportedConfirm`).
+        if contactsImport.importedCount > 0 {
+          Divider().overlay(Color.stDivider)
+          removeImportedRow(settings: settings)
+        }
       }
+    }
+  }
+
+  private func removeImportedRow(settings: Bindable<SettingsManager>) -> some View {
+    HStack(alignment: .center, spacing: 10) {
+      Spacer(minLength: 8)
+      Button(role: .destructive) {
+        removeRequest = ContactsRemoveImportedRequest(
+          syncOnLaunchIsOn: settings.wrappedValue.contactsSyncOnLaunchEnabled)
+      } label: {
+        EnviousButtonLabel("Remove imported names…")
+      }
+      .settingsButton(isEnabled: contactsImport.phase != .importing)
     }
   }
 
@@ -110,7 +142,7 @@ struct ContactsSection: View {
   }
 
   /// Right-side control: spinner while working, Open Settings if denied, the
-  /// "N imported ✕" pill plus an Import/Re-scan button otherwise.
+  /// "N imported" pill plus an Import/Re-scan button otherwise.
   @ViewBuilder private var importControl: some View {
     HStack(spacing: 8) {
       if contactsImport.importedCount > 0 {
@@ -146,25 +178,14 @@ struct ContactsSection: View {
     }
   }
 
+  /// The count of imported contacts, as plain status. It is a count of contacts, not of the
+  /// entries in Your Words, so nothing here offers or implies a removal.
   private var importedPill: some View {
-    HStack(spacing: 4) {
-      Text("\(contactsImport.importedCount) imported")
-        .font(.stHelper)
-      Button {
-        Task { await contactsImport.bulkRemoveImported() }
-      } label: {
-        Image(systemName: "xmark.circle.fill")
-          // Bulk-removes every imported name, from a glyph inside a status
-          // pill -- the least button-shaped thing on the page doing the most.
-          .settingsHoverQuiet(tint: .stError)
-      }
-      .buttonStyle(.plain)
-      .help("Remove all imported names")
-      .accessibilityLabel("Remove all imported names")
-    }
-    .padding(.horizontal, 8)
-    .padding(.vertical, 4)
-    .background(Capsule().fill(Color.secondary.opacity(0.15)))
+    Text("\(contactsImport.importedCount) imported")
+      .font(.stHelper)
+      .padding(.horizontal, 8)
+      .padding(.vertical, 4)
+      .background(Capsule().fill(Color.secondary.opacity(0.15)))
   }
 
   /// The coordinator owns the preview; the sheet only shows it. A dismissal

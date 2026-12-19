@@ -2,7 +2,7 @@ import EnviousWisprPostProcessing
 import SwiftUI
 
 /// Vocabulary Packs tab of the Dictionary page (#633 Phase 9). One row per
-/// installed ASR-mined pack: a toggle to enable it and a "See all" button
+/// installed ASR-mined pack: a toggle to enable it and a "View words" button
 /// that opens the pack's full word list with the spoken variants each word
 /// catches (#992). Default OFF. Enabling a pack feeds its known mis-hearing
 /// fixes into the corrector; raw dictation is unaffected when off. Bible §10.2.
@@ -11,7 +11,7 @@ import SwiftUI
 /// title rendered twice.
 struct VocabPacksSection: View {
   @Environment(VocabularyPackManager.self) private var packManager
-  /// #2495 UI decision (recorded on issue #2495): "See all" fills the whole
+  /// #2495 UI decision (recorded on issue #2495): "View words" fills the whole
   /// Vocabulary Packs pane instead of opening a small popup, so the per-word
   /// editing controls have room. `selectedPack` therefore switches this
   /// view's own content rather than presenting a `.sheet`.
@@ -53,7 +53,7 @@ struct VocabPacksSection: View {
   /// One pack, as its own recessed card.
   ///
   /// **The controls are pinned to the TITLE line, and that is the fix.** They
-  /// were previously centred against a three-line block, so "See all" landed
+  /// were previously centred against a three-line block, so "View words" landed
   /// mid-paragraph at a different horizontal position in every row — the
   /// button's x followed the intrinsic width of whichever blurb sat beside it
   /// (founder screenshot, 2026-08-29). Anchoring them to the first line puts
@@ -75,14 +75,12 @@ struct VocabPacksSection: View {
         }
       }
 
-      Text(id.blurb)
-        .settingsReadingCopy()
-        .fixedSize(horizontal: false, vertical: true)
+      // The count and three real example words describe the pack; the old blurb only
+      // repeated what its title already says (design review, Dictionary / Vocabulary Packs).
       Text(rowDetail(for: id))
         .font(.stHelper)
         .foregroundStyle(.stTextSecondary)
         .fixedSize(horizontal: false, vertical: true)
-        .padding(.top, 2)
     }
     .padding(14)
     .frame(maxWidth: .infinity, alignment: .leading)
@@ -94,7 +92,7 @@ struct VocabPacksSection: View {
       RoundedRectangle(cornerRadius: 12, style: .continuous)
         .strokeBorder(Color.stDivider, lineWidth: 1)
         // A decoration is never in the hit path — each card contains a
-        // "See all" button and the pack's toggle.
+        // "View words" button and the pack's toggle.
         .allowsHitTesting(false)
     )
   }
@@ -106,10 +104,10 @@ struct VocabPacksSection: View {
       // modifier the previous system `Button` needed became a dead line
       // that reads as if it still sizes something.
       Button { selectedPack = id } label: {
-        EnviousButtonLabel("See all")
+        EnviousButtonLabel("View words")
       }
       .settingsButton(isEnabled: true)
-        .accessibilityLabel("See all words in the \(id.displayName) pack")
+        .accessibilityLabel("View words in the \(id.displayName) pack")
 
       Toggle(
         "",
