@@ -56,8 +56,7 @@ struct SnippetsView: View {
       if !settings.switchingCardHiddenOnSnippets {
         SwitchingFromAnotherAppCard(
           title: SwitchingFromAnotherAppCopy.snippetsTitle,
-          subtitle: SwitchingFromAnotherAppCopy.snippetsSubtitle(
-            names: SnippetImportAppRegistry.v1.displayNames),
+          subtitle: SwitchingFromAnotherAppCopy.subtitle,
           action: { sheetRoute = SnippetsSheetRoute.switchingCardImport },
           onHide: {
             settings.switchingCardHiddenOnSnippets = true

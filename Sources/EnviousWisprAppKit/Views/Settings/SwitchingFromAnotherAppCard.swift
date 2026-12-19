@@ -50,9 +50,12 @@ enum SwitchingFromAnotherAppCopy {
       comment: "Snippets: title of the card that opens import from another dictation app.")
   }
 
-  /// The card's visible Import button; the app's existing shared "Import" string.
+  /// The card's visible button (controls item 12): it opens the app picker, so it says so. The
+  /// page toolbar's "Import…" opens the choice of sources.
   static var importLabel: String {
-    String(localized: "Import")
+    String(
+      localized: "Choose app…",
+      comment: "Dictionary and Snippets: button on the import card that opens the list of dictation apps to import from.")
   }
 
   /// The words on the card's Dismiss button (#5268); the app's existing shared "Dismiss" string.
@@ -60,21 +63,11 @@ enum SwitchingFromAnotherAppCopy {
     String(localized: "Dismiss")
   }
 
-  /// The Dictionary card line. `names` come from `SmartImportRegistry.displayNames`.
-  static func wordsSubtitle(names: [String]) -> String {
-    let list = SmartImportSupportedAppsCopy.sentence(joining: names)
-    return String(
-      localized: "switching.card.words.body",
-      defaultValue: "Bring your words across from \(list).",
-      comment: "Dictionary: line under the switching card title. %@ is a list of app names.")
-  }
-
-  /// The Snippets card line. `names` come from `SnippetImportAppRegistry.displayNames`.
-  static func snippetsSubtitle(names: [String]) -> String {
-    let list = SmartImportSupportedAppsCopy.sentence(joining: names)
-    return String(
-      localized: "switching.card.snippets.body",
-      defaultValue: "Bring your snippets across from \(list).",
-      comment: "Snippets: line under the switching card title. %@ is a list of app names.")
+  /// The card line on both pages (controls item 12): the supported apps are named in the
+  /// picker, not here.
+  static var subtitle: String {
+    String(
+      localized: "Choose your previous dictation app.",
+      comment: "Dictionary and Snippets: line under the import card title.")
   }
 }

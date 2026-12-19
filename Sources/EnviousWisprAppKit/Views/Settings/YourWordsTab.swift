@@ -117,7 +117,7 @@ struct YourWordsTab: View {
       if showsSwitchingCard {
         SwitchingFromAnotherAppCard(
           title: SwitchingFromAnotherAppCopy.wordsTitle,
-          subtitle: SwitchingFromAnotherAppCopy.wordsSubtitle(names: SmartImportRegistry.v1.displayNames),
+          subtitle: SwitchingFromAnotherAppCopy.subtitle,
           action: { sheetRoute = YourWordsSheetRoute.switchingCardImport },
           onHide: {
             settings.switchingCardHiddenOnYourWords = true

@@ -117,6 +117,10 @@ struct MeetingSummariesTab: View {
         } choices: {
           choiceGrid
         }
+        .changeButton(
+          title: MeetingSummaryCardState.resolve(provider: provider, status: nil).changeButtonTitle,
+          spoken: provider == .none
+            ? MeetingsCopy.chooseSummaryEngine : MeetingsCopy.changeSummaryEngine)
         // An engine that cannot be picked shows no setup.
         if provider != .none,
           MeetingSummaryEngineChoices.isSelectable(

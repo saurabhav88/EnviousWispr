@@ -1065,6 +1065,18 @@ struct SettingsSummaryCard<Summary: View, Status: View, Choices: View>: View {
     return card
   }
 
+  private var changeTitle: LocalizedStringResource = SettingsItemCopy.Shared.change
+  private var changeSpokenOverride: LocalizedStringResource? = nil
+
+  /// The closed card's button text and VoiceOver name when it is not "Change" (EnviousMeet's
+  /// "Choose model" while nothing is chosen, controls item 10). The map keeps its "Change" title.
+  func changeButton(title: LocalizedStringResource, spoken: LocalizedStringResource) -> Self {
+    var card = self
+    card.changeTitle = title
+    card.changeSpokenOverride = spoken
+    return card
+  }
+
   @State private var openedFromKeyboard = false
   @State private var openedFromAccessibility = false
   @State private var isMounted = false
@@ -1185,7 +1197,7 @@ struct SettingsSummaryCard<Summary: View, Status: View, Choices: View>: View {
     Button {
       open(fromKeyboard: changeFocused, fromAccessibility: changeAccessibilityFocused)
     } label: {
-      EnviousButtonLabel(SettingsItemCopy.Shared.change, size: .medium)
+      EnviousButtonLabel(changeTitle, size: .medium)
         .modifier(
           EnviousButtonFace(
             emphasis: .outlined, shape: .roundedRect, size: .medium, paintsEnabled: true)
@@ -1196,7 +1208,7 @@ struct SettingsSummaryCard<Summary: View, Status: View, Choices: View>: View {
     .settingsMapRegistration(change)
     .focused($changeFocused)
     .accessibilityFocused($changeAccessibilityFocused)
-    .accessibilityLabel(String(localized: changeAccessibilityLabel))
+    .accessibilityLabel(String(localized: changeSpokenOverride ?? changeAccessibilityLabel))
     .transformPreference(SettingsArrivalFocusKey.self) { [change] value in
       for place in [map.id, change] where value[place] != .control { value[place] = .control }
     }
