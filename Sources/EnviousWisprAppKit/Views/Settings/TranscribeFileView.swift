@@ -569,7 +569,7 @@ struct TranscribeFileView: View {
         Text("Supported formats").foregroundStyle(Color.stTextTertiary)
         ForEach(Self.supportedFormatRows, id: \.self) { row in
           Text(verbatim: row)
-            .font(.system(size: 14, design: .monospaced))
+            .font(.system(size: 13, design: .monospaced))
             .foregroundStyle(Color.stTextSecondary)
             .lineLimit(1)
             .fixedSize()

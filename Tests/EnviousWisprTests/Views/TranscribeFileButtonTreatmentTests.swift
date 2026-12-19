@@ -74,11 +74,13 @@ struct TranscribeFileButtonTreatmentTests {
     #expect(body.contains("isTargeted: $dropAreaTargeted"))
     #expect(body.contains(".onHover"))
     #expect(!body.contains("Capsule()"), "formats are quiet text, not chips")
-    let stroke = try #require(body.range(of: ".strokeBorder("))
-    let tail = String(body[stroke.lowerBound...].prefix(160))
+    // Whitespace-insensitive, so harmless reformatting does not break the pin.
+    let flat = body.split(whereSeparator: \.isWhitespace).joined()
     #expect(
-      tail.contains("Self.dropAreaIsLit(hovered: dropAreaHovered, dragTargeted: dropAreaTargeted)"),
+      flat.contains(
+        ".strokeBorder(Self.dropAreaIsLit(hovered:dropAreaHovered,dragTargeted:dropAreaTargeted)"),
       "the border is not driven by dropAreaIsLit")
+    #expect(flat.contains(".onHover{dropAreaHovered=$0}"), "hover does not set the state")
     #expect(body.contains("ForEach(Self.supportedFormatRows"), "formats are not the fixed rows")
     #expect(body.components(separatedBy: "Button(action:").count - 1 == 1, "one Button")
     #expect(body.components(separatedBy: ".accessibilityLabel(\"Choose a file\")").count - 1 == 1)

@@ -39,45 +39,60 @@ struct RecordingChimesContent: View {
           }
         }
         .fixedSize()
-        // The short play/select instruction sits directly under the "Choose a sound" heading.
-        Text(Copy.previewExplanation)
-          .font(.stRowHelper)
-          .foregroundStyle(.stTextSecondary)
-          .fixedSize(horizontal: false, vertical: true)
-        if isDictationActive {
-          Label {
-            Text(Copy.previewUnavailable)
-          } icon: {
-            Image(systemName: "info.circle")
-          }
-          .font(.stRowHelper)
-          .foregroundStyle(.stTextSecondary)
-          .fixedSize(horizontal: false, vertical: true)
-        }
-        BrandedSection {
-          soundHeader
-          RecordingChimeGrid {
-            ForEach(RecordingSoundPairing.allCases, id: \.self) { pairing in
-              RecordingChimeCard(
-                pairing: pairing, isSelected: selected == pairing,
-                isPreviewEnabled: !isDictationActive,
-                onSelect: { onSelect(pairing) },
-                onPreview: { onPreview(pairing) },
-                isPreviewing: previewing == pairing)
+        // The instruction, the unavailable reason and the sounds share ONE map registration, so a
+        // search arrival highlights the block that holds the instruction text it matched.
+        VStack(alignment: .leading, spacing: DesignSpacing.md) {
+          // The short play/select instruction sits directly under the "Choose a sound" heading.
+          Text(Copy.previewExplanation)
+            .font(.stRowHelper)
+            .foregroundStyle(.stTextSecondary)
+            .fixedSize(horizontal: false, vertical: true)
+          if isDictationActive {
+            Label {
+              Text(Copy.previewUnavailable)
+            } icon: {
+              Image(systemName: "info.circle")
             }
+            .font(.stRowHelper)
+            .foregroundStyle(.stTextSecondary)
+            .fixedSize(horizontal: false, vertical: true)
           }
-          .overlay {
-            GeometryReader { proxy in
-              if RecordingChimeGrid.columns(forWidth: proxy.size.width) == 2 {
-                Color.stDivider.frame(width: 1).frame(maxWidth: .infinity)
+          BrandedSection {
+            soundHeader
+            RecordingChimeGrid {
+              ForEach(RecordingSoundPairing.allCases, id: \.self) { pairing in
+                RecordingChimeCard(
+                  pairing: pairing,
+                  isSelected: Self.cardIsSelected(
+                    pairing, saved: selected, previewing: previewing),
+                  isPreviewEnabled: !isDictationActive,
+                  onSelect: { onSelect(pairing) },
+                  onPreview: { onPreview(pairing) },
+                  isPreviewing: previewing == pairing)
               }
             }
-            .allowsHitTesting(false)
+            .overlay {
+              GeometryReader { proxy in
+                if RecordingChimeGrid.columns(forWidth: proxy.size.width) == 2 {
+                  Color.stDivider.frame(width: 1).frame(maxWidth: .infinity)
+                }
+              }
+              .allowsHitTesting(false)
+            }
           }
         }
         .settingsMapRegistration(.recordingChime)
       }
     }
+  }
+
+  /// The check mark follows the SAVED sound only. A preview in flight or chimes switched off
+  /// never moves it. Pure so a test pins the mapping.
+  static func cardIsSelected(
+    _ pairing: RecordingSoundPairing, saved: RecordingSoundPairing,
+    previewing: RecordingSoundPairing?
+  ) -> Bool {
+    pairing == saved
   }
 
   private var soundHeader: some View {
