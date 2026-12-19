@@ -64,7 +64,8 @@ struct SetupPermissionsScreen: View {
   var body: some View {
     Group {
       if let accessibilityPanel, accessibilityPanel.inline {
-        SetupAccessibilityGuide(dictationKey: dictationKey, hide: accessibilityPanel.dismiss)
+        SetupAccessibilityGuide(
+          dictationKey: dictationKey, hide: accessibilityPanel.dismiss, step: accessibilityPanel.selection)
           .onExitCommand(perform: accessibilityPanel.dismiss)
       } else {
         permissionCards

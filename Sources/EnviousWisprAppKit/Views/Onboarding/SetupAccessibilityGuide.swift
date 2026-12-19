@@ -4,7 +4,7 @@ import SwiftUI
 struct SetupAccessibilityGuide: View {
   let dictationKey: String
   let hide: () -> Void
-  @State private var step = Step.add
+  @Binding var step: Step
 
   enum Step: Int, CaseIterable {
     case add, access, confirm

@@ -7,10 +7,21 @@ import SwiftUI
 @Observable
 final class SetupAccessibilityPanel {
   private(set) var inline = false
+  // Both hosts belong to the same request. A weak binding keeps the floating
+  // hosting controller from retaining the panel that owns it.
+  private var step = SetupAccessibilityGuide.Step.add
+  var selection: Binding<SetupAccessibilityGuide.Step> {
+    Binding(get: { [weak self] in self?.step ?? .add }, set: { [weak self] in self?.step = $0 })
+  }
   @ObservationIgnored private var tracking: Task<Void, Never>?
   @ObservationIgnored private var panel: NSPanel?
 
   func dismiss() {
+    endPresentation()
+    step = .add
+  }
+
+  private func endPresentation() {
     tracking?.cancel()
     tracking = nil
     panel?.orderOut(nil)
@@ -19,12 +30,12 @@ final class SetupAccessibilityPanel {
   }
 
   func showInline() {
-    dismiss()
+    endPresentation()
     inline = true
   }
 
   func show(dictationKey: String) {
-    dismiss()
+    endPresentation()
     tracking = Task { [weak self] in
       while !Task.isCancelled {
         let target = await Self.settingsWindow()
@@ -140,7 +151,7 @@ final class SetupAccessibilityPanel {
     let hide: () -> Void = { [weak self] in self?.dismiss() }
     window.hideGuide = hide
     let host = NSHostingController(
-      rootView: SetupAccessibilityGuide(dictationKey: dictationKey, hide: hide))
+      rootView: SetupAccessibilityGuide(dictationKey: dictationKey, hide: hide, step: selection))
     host.sizingOptions = []
     window.contentViewController = host
     return window

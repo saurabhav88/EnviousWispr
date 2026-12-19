@@ -293,6 +293,16 @@ struct SetupPermissionsScreenTests {
     }
   }
 
+  @Test("Moving help into Setup preserves the active step until dismissal")
+  func guideHandoff() {
+    let guide = SetupAccessibilityPanel()
+    guide.selection.wrappedValue = .confirm
+    guide.showInline()
+    #expect(guide.inline && guide.selection.wrappedValue == .confirm)
+    guide.dismiss()
+    #expect(guide.inline == false && guide.selection.wrappedValue == .add)
+  }
+
   // MARK: - Render (evidence for visual review, in this checkout's ignored build folder)
 
   struct Shot {
