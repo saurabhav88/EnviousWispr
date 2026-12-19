@@ -239,9 +239,10 @@ enum HistorySearchCopy {
     }
   }
 
-  /// `state` after the box's inline clear button: only the search text goes. The tab's filters,
-  /// open item and place stay; the empty-result button (`HistoryDiaryLayout.clearingNarrowing`)
-  /// is the one that clears search and filters together.
+  /// `state` after the box's inline clear button: only the search text goes, and the tab and its
+  /// filters stay (controls item 05). The list then shows every matching row from the top, as any
+  /// new search does. The empty-result button (`HistoryDiaryLayout.clearingNarrowing`) is the one
+  /// that clears search and filters together.
   static func clearingQuery(_ state: HistoryTabState) -> HistoryTabState {
     var next = state
     next.query = ""
