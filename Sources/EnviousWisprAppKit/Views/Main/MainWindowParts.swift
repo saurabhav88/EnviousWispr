@@ -90,6 +90,19 @@ struct MainWindowTitleHider: NSViewRepresentable {
   }
 }
 
+/// The Dictate / Stop button's gradient. Top and bottom stops are plain numbers so a test can
+/// pin the white label's contrast on each (controls item 14: the label sits on the lighter top
+/// stop of the gradient, so that stop sets the worst case).
+enum RecordButtonFace {
+  typealias Stop = (red: Double, green: Double, blue: Double)
+  static let dictate: [Stop] = [(0.545, 0.275, 0.941), (0.486, 0.227, 0.929)]
+  static let stop: [Stop] = [(0.80, 0.24, 0.24), (0.66, 0.16, 0.13)]
+  static func stops(recording: Bool) -> [Stop] { recording ? stop : dictate }
+  static func color(_ s: Stop) -> Color {
+    Color(.sRGB, red: s.red, green: s.green, blue: s.blue, opacity: 1)
+  }
+}
+
 /// Record/stop button in the toolbar.
 struct RecordButton: View {
   var titleOverride: String? = nil
@@ -127,15 +140,7 @@ struct RecordButton: View {
         RoundedRectangle(cornerRadius: 8, style: .continuous)
           .fill(
             LinearGradient(
-              colors: recording
-                ? [
-                  Color(.sRGB, red: 0.80, green: 0.24, blue: 0.24, opacity: 1),
-                  Color(.sRGB, red: 0.66, green: 0.16, blue: 0.13, opacity: 1),
-                ]
-                : [
-                  Color(.sRGB, red: 0.545, green: 0.275, blue: 0.941, opacity: 1),
-                  Color(.sRGB, red: 0.486, green: 0.227, blue: 0.929, opacity: 1),
-                ],
+              colors: RecordButtonFace.stops(recording: recording).map(RecordButtonFace.color),
               startPoint: .top, endPoint: .bottom))
       )
       .overlay(

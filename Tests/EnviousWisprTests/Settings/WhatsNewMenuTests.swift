@@ -173,4 +173,20 @@ struct WhatsNewMenuTests {
     #expect(gift.fittingSize == feedback.fittingSize)
     #expect(gift.fittingSize == CGSize(width: ToolbarUtilityFace.size, height: ToolbarUtilityFace.size))
   }
+
+  @Test("Dictate and Stop keep a readable white label on their lightest gradient stop")
+  func recordButtonLabelContrast() {
+    func lin(_ c: Double) -> Double { c <= 0.04045 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4) }
+    func contrastWithWhite(_ s: RecordButtonFace.Stop) -> Double {
+      let l = 0.2126 * lin(s.red) + 0.7152 * lin(s.green) + 0.0722 * lin(s.blue)
+      return 1.05 / (l + 0.05)
+    }
+    for recording in [false, true] {
+      for stop in RecordButtonFace.stops(recording: recording) {
+        #expect(contrastWithWhite(stop) >= 4.5)
+      }
+    }
+    // Control: the pre-change idle top stop did not clear 4.5.
+    #expect(contrastWithWhite((0.604, 0.361, 0.965)) < 4.5)
+  }
 }
