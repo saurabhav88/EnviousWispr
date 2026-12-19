@@ -89,19 +89,17 @@ struct SettingsTabStripLayoutTests {
 
   @Test("separators appear only inside rows, never at row starts or endings")
   func separatorsStayInsideRows() throws {
-    // Independent expected boundaries: three plus three at 750; four plus two at 820 since
-    // the tab is "Microphone" (founder, 2026-10-03), in English and German alike; all six on
-    // one row at 1300. No production neighbour predicate is copied.
+    // Independent expected boundaries: three plus three at 750 and, balanced since controls 09,
+    // at 820 too (it was four plus two); all six on one row at 1300. No production neighbour
+    // predicate is copied.
     for (window, width): (Int, CGFloat) in [(750, 468), (820, 538), (1300, 1018)] {
+      // 750 and 820 now break the same way: three plus three.
       let interior: Set<DictationTab>
       let starts: [DictationTab]
       switch window {
       case 1300:
         interior = [.engine, .microphone, .livePreview, .pill, .chimes]
         starts = [.engine]
-      case 820:
-        interior = [.engine, .microphone, .livePreview, .chimes]
-        starts = [.engine, .chimes]
       default:
         interior = [.engine, .microphone, .pill, .chimes]
         starts = [.engine, .pill]
@@ -135,6 +133,76 @@ struct SettingsTabStripLayoutTests {
         }
       }
     }
+  }
+
+  // MARK: - Balanced rows (controls 09)
+
+  /// Row lengths of `count` real production tab buttons laid out at `width`, read from frames.
+  static func rowLengths(count: Int, width: CGFloat, german: Bool = false) throws -> [Int] {
+    let box = Box()
+    let chosen = Array(items(german: german).prefix(count))
+    let root = SettingsTabWrappingLayout {
+      ForEach(chosen) { item in
+        SettingsTabButton(item: item, isSelected: false, action: {})
+          .background(GeometryReader { proxy in
+            Color.clear.preference(key: FramesKey.self,
+              value: [item.id: proxy.frame(in: .named("tabs"))])
+          })
+      }
+    }
+    .fixedSize(horizontal: false, vertical: true)
+    .frame(width: width)
+    .coordinateSpace(name: "tabs")
+    .onPreferenceChange(FramesKey.self) { value in
+      MainActor.assumeIsolated { box.frames = value }
+    }
+    let host = NSHostingView(rootView: root)
+    host.frame = CGRect(x: 0, y: 0, width: width, height: host.fittingSize.height)
+    let window = NSWindow(contentRect: host.frame, styleMask: [.borderless], backing: .buffered, defer: false)
+    window.contentView = host
+    host.layoutSubtreeIfNeeded()
+    defer { window.contentView = nil }
+    try #require(box.frames.count == count)
+    var byRow: [Int: Int] = [:]
+    for frame in box.frames.values { byRow[Int(frame.minY.rounded()), default: 0] += 1 }
+    return byRow.keys.sorted().map { byRow[$0]! }
+  }
+
+  static func idealWidths(count: Int, german: Bool = false) -> [CGFloat] {
+    items(german: german).prefix(count).map {
+      NSHostingView(rootView: SettingsTabButton(item: $0, isSelected: false, action: {})).fittingSize.width
+    }
+  }
+
+  @Test("tabs that fit stay on one row; five that do not fit split three plus two")
+  func balancedRows() throws {
+    for german in [false, true] {
+      let ideals = Self.idealWidths(count: 5, german: german)
+      let total = ideals.reduce(0, +)
+      #expect(try Self.rowLengths(count: 5, width: total + 2, german: german) == [5])
+      // Just under the one-row width, four would still fit on the first row. Balanced is 3 + 2.
+      #expect(ideals.prefix(4).reduce(0, +) < total - 1, "fixture: four must fit when five do not")
+      #expect(try Self.rowLengths(count: 5, width: total - 1, german: german) == [3, 2], "German draft=\(german)")
+      #expect(try Self.rowLengths(count: 5, width: ideals.prefix(4).reduce(0, +) + 1, german: german) == [3, 2])
+    }
+  }
+
+  @Test("the row split is balanced for every width and never leaves a lone last tab")
+  func neverFourPlusOne() {
+    let widths: [CGFloat] = [96, 104, 88, 120, 112]
+    for available in stride(from: CGFloat(240), through: 540, by: 4) {
+      let lengths = SettingsTabWrappingLayout.rowLengths(widths: widths, available: available)
+      #expect(lengths.reduce(0, +) == 5)
+      if lengths.count == 2 { #expect(lengths == [3, 2], "\(available): \(lengths)") }
+      var next = 0
+      for length in lengths {
+        let row = widths[next..<(next + length)].reduce(0, +)
+        #expect(row <= available || length == 1, "\(available): row of \(length) is \(row)")
+        next += length
+      }
+    }
+    #expect(SettingsTabWrappingLayout.rowLengths(widths: widths, available: 1000) == [5])
+    #expect(SettingsTabWrappingLayout.rowLengths(widths: [], available: 100) == [])
   }
 
   static func pixelDifference(

@@ -253,7 +253,9 @@ struct SpeechEngineSettingsView: View {
                 String(localized: SettingsItemCopy.Engine.pauseDuration),
                 value: $settings.vadSilenceTimeout, in: SilenceTimeoutSlider.range,
                 step: SilenceTimeoutSlider.step, low: SilenceTimeoutSlider.lowLabel,
-                high: SilenceTimeoutSlider.highLabel, format: "%.1fs")
+                high: SilenceTimeoutSlider.highLabel, format: "%.1fs",
+                valueText: { SilenceTimeoutSlider.valueText($0) },
+                spokenValue: { SilenceTimeoutSlider.spokenValue($0) })
               HStack(spacing: 6) {
                 Text(Copy.pauseShort)
                   .font(.stRowHelper)

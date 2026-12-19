@@ -9,11 +9,33 @@ enum SilenceTimeoutSlider {
   static let step: Double = 0.25
 
   /// The slider's end labels, formatted from the range with the screen's one-decimal style.
+  /// (The value badge shows up to two decimals; see `valueText`.)
   static var lowLabel: String { label(range.lowerBound) }
   static var highLabel: String { label(range.upperBound) }
 
   private static func label(_ seconds: Double) -> String {
     String(format: "%.1fs", locale: .current, seconds)
+  }
+
+  /// The value badge's text: the number in `locale` with up to two decimals and no trailing
+  /// zeros (0.5, 0.75, 1, 1.25 s), then the "s" unit the screen always showed. A quarter-second
+  /// step needs two decimals; one decimal showed 1.25 as 1.2 and 1.75 as 1.8 (#controls-06).
+  static func valueText(_ seconds: Double, locale: Locale = .current) -> String {
+    "\(number(seconds, locale: locale))s"
+  }
+
+  /// What VoiceOver reads as the slider's value: the exact number and the unit spelled out.
+  static func spokenValue(_ seconds: Double, locale: Locale = .current) -> String {
+    let unit = Measurement(value: seconds, unit: UnitDuration.seconds)
+    return unit.formatted(
+      .measurement(
+        width: .wide, usage: .asProvided,
+        numberFormatStyle: .number.precision(.fractionLength(0...2)).locale(locale)
+      ).locale(locale))
+  }
+
+  private static func number(_ seconds: Double, locale: Locale) -> String {
+    seconds.formatted(.number.precision(.fractionLength(0...2)).locale(locale))
   }
 
   /// Whether `seconds` is a value the slider can land on: inside the range and on a step
