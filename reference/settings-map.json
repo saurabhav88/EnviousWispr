@@ -5,9 +5,9 @@
     "vocabularyBlocks" : 9760
   },
   "fingerprints" : {
-    "mapSHA256" : "3d8b1aafc264587ad30e6ab8da2c24724cf64507fe86c86df65cdbfb6ea3d1f5",
+    "mapSHA256" : "0d1da76a4fc568d0f4c4b39b52ba9a59904056059bb7a7e0ccd3f9063ddce35b",
     "vocabularyCanonicalization" : "length-prefixed-v1",
-    "vocabularySHA256" : "5222b47621627f104622d24b90cb4f6339182c19193d7aecdec8a8994b6947b8"
+    "vocabularySHA256" : "2e9e7047f895d702021e13d2b65185cfa40852d3e59d80ef9b5608c36b7696ff"
   },
   "interfaceLanguages" : [
     "en",
@@ -7483,11 +7483,11 @@
       "target" : null,
       "title" : {
         "catalog" : "Sources/EnviousWispr/Resources/Localizable.xcstrings",
-        "de" : "AUFNAHMESIGNALTÖNE",
-        "en" : "RECORDING CHIMES",
-        "es" : "SONIDOS DE GRABACIÓN",
-        "fr" : "SONS D’ENREGISTREMENT",
-        "key" : "RECORDING CHIMES",
+        "de" : "Ton auswählen",
+        "en" : "Choose a sound",
+        "es" : "Elige un sonido",
+        "fr" : "Choisir un son",
+        "key" : "Choose a sound",
         "source" : "resource",
         "table" : "Localizable"
       },
@@ -7783,11 +7783,11 @@
       "target" : null,
       "title" : {
         "catalog" : "Sources/EnviousWispr/Resources/Localizable.xcstrings",
-        "de" : "Aufnahmen",
-        "en" : "Recordings",
-        "es" : "Grabaciones",
-        "fr" : "Enregistrements",
-        "key" : "Recordings",
+        "de" : "Audio behalten",
+        "en" : "Keep audio",
+        "es" : "Conservar audio",
+        "fr" : "Conserver l’audio",
+        "key" : "Keep audio",
         "source" : "resource",
         "table" : "Localizable"
       },
@@ -7817,11 +7817,11 @@
       "target" : null,
       "title" : {
         "catalog" : "Sources/EnviousWispr/Resources/Localizable.xcstrings",
-        "de" : "Speicher",
-        "en" : "Storage",
-        "es" : "Almacenamiento",
-        "fr" : "Stockage",
-        "key" : "Storage",
+        "de" : "Audiospeicher",
+        "en" : "Audio storage",
+        "es" : "Almacenamiento de audio",
+        "fr" : "Stockage audio",
+        "key" : "Audio storage",
         "source" : "resource",
         "table" : "Localizable"
       },
@@ -23617,7 +23617,7 @@
         "source" : "resource",
         "table" : "Localizable"
       },
-      "visibility" : "previewChoicesExpanded",
+      "visibility" : "always",
       "vocabulary" : {
         "ar" : {
           "phrases" : [
@@ -27378,19 +27378,13 @@
       "context" : [
         "window.settings",
         "page.dictation",
-        "dictation.tab.chimes",
-        "section.chimes"
+        "dictation.tab.chimes"
       ],
       "declaredIn" : "Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift",
       "description" : {
-        "catalog" : "Sources/EnviousWispr/Resources/Localizable.xcstrings",
-        "de" : "Spielt beim Start und Ende der Aufnahme einen kurzen Signalton.",
-        "en" : "Plays a short chime when recording starts and stops.",
-        "es" : "Reproduce un tono breve al iniciar y detener la grabación.",
-        "fr" : "Émet un bref signal sonore au début et à la fin de l’enregistrement.",
-        "key" : "Plays a short chime when recording starts and stops.",
-        "source" : "resource",
-        "table" : "Localizable"
+        "role" : "composed by the registering row from live state at display time; never sampled",
+        "runtime" : true,
+        "source" : "runtime"
       },
       "destination" : {
         "page" : "dictation",
@@ -27402,17 +27396,17 @@
       ],
       "id" : "recordingChimes",
       "kind" : "setting",
-      "parent" : "section.chimes",
+      "parent" : "dictation.tab.chimes",
       "searchable" : true,
       "structure" : "item",
       "target" : "recordingChimes",
       "title" : {
         "catalog" : "Sources/EnviousWispr/Resources/Localizable.xcstrings",
-        "de" : "Aufnahmesignaltöne abspielen",
-        "en" : "Play recording chimes",
-        "es" : "Reproducir tonos de grabación",
-        "fr" : "Lire les sons de début et de fin d’enregistrement",
-        "key" : "Play recording chimes",
+        "de" : "Aufnahmesignaltöne",
+        "en" : "Recording chimes",
+        "es" : "Tonos de grabación",
+        "fr" : "Sons d’enregistrement",
+        "key" : "Recording chimes",
         "source" : "resource",
         "table" : "Localizable"
       },
@@ -27470,14 +27464,15 @@
         "de" : {
           "phrases" : [
             "schalte die Töne für Aufnahmestart und Aufnahmeende ein oder aus",
-            "spiel einen Ton, wenn die Aufnahme beginnt und endet",
+            "spiel den Signalton, wenn die Aufnahme beginnt und endet",
             "schalte das Piepen beim Starten und Stoppen der Aufnahme aus"
           ],
           "words" : [
             "piepen",
             "Piepton",
             "Pieptöne",
-            "Aufnahmetöne"
+            "Aufnahmetöne",
+            "Signalton"
           ]
         },
         "el" : {
@@ -27827,11 +27822,11 @@
       "declaredIn" : "Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift",
       "description" : {
         "catalog" : "Sources/EnviousWispr/Resources/Localizable.xcstrings",
-        "de" : "Hör dir diesen Signalton an, ohne deine Auswahl zu ändern.",
-        "en" : "Hear this chime without changing your choice.",
-        "es" : "Escucha esta señal sin cambiar tu elección.",
-        "fr" : "Écoutez cette sonnerie sans modifier votre choix.",
-        "key" : "Hear this chime without changing your choice.",
+        "de" : "Spiele beide Signaltöne ab. Wähle den Namen zum Speichern aus.",
+        "en" : "Play a sound to hear both cues. Select its name to save it.",
+        "es" : "Reproduce un sonido para oír ambas señales. Selecciona su nombre para guardarlo.",
+        "fr" : "Écoute les deux signaux. Sélectionne le nom du son pour le mémoriser.",
+        "key" : "Play a sound to hear both cues. Select its name to save it.",
         "source" : "resource",
         "table" : "Localizable"
       },
@@ -27851,11 +27846,11 @@
       "target" : "recordingChime",
       "title" : {
         "catalog" : "Sources/EnviousWispr/Resources/Localizable.xcstrings",
-        "de" : "AUFNAHMESIGNALTÖNE",
-        "en" : "RECORDING CHIMES",
-        "es" : "SONIDOS DE GRABACIÓN",
-        "fr" : "SONS D’ENREGISTREMENT",
-        "key" : "RECORDING CHIMES",
+        "de" : "Ton auswählen",
+        "en" : "Choose a sound",
+        "es" : "Elige un sonido",
+        "fr" : "Choisir un son",
+        "key" : "Choose a sound",
         "source" : "resource",
         "table" : "Localizable"
       },
@@ -27904,14 +27899,15 @@
         "de" : {
           "phrases" : [
             "spiel mir diesen Aufnahmeton zur Probe vor",
-            "lass mich den Ton hören, ohne meine Auswahl zu ändern",
-            "ich möchte diesen Ton erst einmal anhören"
+            "lass mich den Signalton hören, ohne meine Auswahl zu ändern",
+            "ich möchte diesen Signalton erst einmal anhören"
           ],
           "words" : [
             "probehören",
             "Klangprobe",
             "anhören",
-            "Tonprobe"
+            "Tonprobe",
+            "Signalton"
           ]
         },
         "el" : {
@@ -81595,16 +81591,7 @@
         "section.recordings"
       ],
       "declaredIn" : "Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift",
-      "description" : {
-        "catalog" : "Sources/EnviousWispr/Resources/Localizable.xcstrings",
-        "de" : "Speichert das Audio jedes neuen Diktats auf diesem Mac, damit du es abspielen kannst.",
-        "en" : "Keep the audio of each new dictation on this Mac, so you can play it back.",
-        "es" : "Conservar el audio de cada nuevo dictado en este Mac para poder reproducirlo.",
-        "fr" : "Conserver l’audio de chaque nouvelle dictée sur ce Mac pour pouvoir le réécouter.",
-        "key" : "Keep the audio of each new dictation on this Mac, so you can play it back.",
-        "source" : "resource",
-        "table" : "Localizable"
-      },
+      "description" : null,
       "destination" : {
         "page" : "appSettings",
         "tab" : "recordings"
@@ -81621,11 +81608,11 @@
       "target" : "saveDictationRecordings",
       "title" : {
         "catalog" : "Sources/EnviousWispr/Resources/Localizable.xcstrings",
-        "de" : "Diktataufnahmen speichern",
-        "en" : "Save dictation recordings",
-        "es" : "Guardar grabaciones de dictado",
-        "fr" : "Enregistrer l’audio des dictées",
-        "key" : "Save dictation recordings",
+        "de" : "Neue Diktataufnahmen speichern",
+        "en" : "Save new dictation audio",
+        "es" : "Guardar audio de nuevos dictados",
+        "fr" : "Enregistrer l’audio des nouvelles dictées",
+        "key" : "Save new dictation audio",
         "source" : "resource",
         "table" : "Localizable"
       },
@@ -81959,23 +81946,14 @@
         "section.recordings"
       ],
       "declaredIn" : "Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift",
-      "description" : {
-        "catalog" : "Sources/EnviousWispr/Resources/Localizable.xcstrings",
-        "de" : "Wähle, wie lange Aufnahmen behalten werden. Der Text bleibt immer erhalten.",
-        "en" : "Choose how long to keep recordings. The text always stays.",
-        "es" : "Elige cuánto tiempo quieres conservar las grabaciones. El texto siempre se conserva.",
-        "fr" : "Choisissez combien de temps conserver les enregistrements. Le texte reste toujours disponible.",
-        "key" : "Choose how long to keep recordings. The text always stays.",
-        "source" : "resource",
-        "table" : "Localizable"
-      },
+      "description" : null,
       "destination" : {
         "page" : "appSettings",
         "tab" : "recordings"
       },
       "dictionaryTab" : null,
       "fallbacks" : [
-
+        "saveDictationRecordings"
       ],
       "id" : "dictationRecordingRetention",
       "kind" : "setting",
@@ -81985,15 +81963,15 @@
       "target" : "dictationRecordingRetention",
       "title" : {
         "catalog" : "Sources/EnviousWispr/Resources/Localizable.xcstrings",
-        "de" : "Diktataufnahmen behalten",
-        "en" : "Keep dictation recordings",
-        "es" : "Conservar las grabaciones de dictados",
-        "fr" : "Conserver les enregistrements de dictée",
-        "key" : "Keep dictation recordings",
+        "de" : "Diktate",
+        "en" : "Dictations",
+        "es" : "Dictados",
+        "fr" : "Dictées",
+        "key" : "Dictations",
         "source" : "resource",
         "table" : "Localizable"
       },
-      "visibility" : "always",
+      "visibility" : "dictationAudioAvailable",
       "vocabulary" : {
         "ar" : {
           "phrases" : [
@@ -82339,16 +82317,7 @@
         "section.recordings"
       ],
       "declaredIn" : "Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift",
-      "description" : {
-        "catalog" : "Sources/EnviousWispr/Resources/Localizable.xcstrings",
-        "de" : "Meeting-Text, Notizen und Zusammenfassungen bleiben immer erhalten.",
-        "en" : "Meeting text, notes and summaries always stay.",
-        "es" : "El texto, las notas y los resúmenes de las reuniones siempre se conservan.",
-        "fr" : "Le texte, les notes et les résumés des réunions sont toujours conservés.",
-        "key" : "Meeting text, notes and summaries always stay.",
-        "source" : "resource",
-        "table" : "Localizable"
-      },
+      "description" : null,
       "destination" : {
         "page" : "appSettings",
         "tab" : "recordings"
@@ -82365,11 +82334,11 @@
       "target" : "meetingRecordingRetention",
       "title" : {
         "catalog" : "Sources/EnviousWispr/Resources/Localizable.xcstrings",
-        "de" : "Meeting-Audio behalten",
-        "en" : "Keep meeting audio",
-        "es" : "Conservar el audio de las reuniones",
-        "fr" : "Conserver l’audio des réunions",
-        "key" : "Keep meeting audio",
+        "de" : "Meetings",
+        "en" : "Meetings",
+        "es" : "Reuniones",
+        "fr" : "Réunions",
+        "key" : "Meetings",
         "source" : "resource",
         "table" : "Localizable"
       },
@@ -83091,16 +83060,7 @@
         "section.recordingStorage"
       ],
       "declaredIn" : "Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift",
-      "description" : {
-        "catalog" : "Sources/EnviousWispr/Resources/Localizable.xcstrings",
-        "de" : "Erhalte eine Warnung, wenn Aufnahmen mehr Speicher als diesen Wert belegen.",
-        "en" : "Get a warning when recordings use more than this.",
-        "es" : "Recibe un aviso cuando las grabaciones superen este límite.",
-        "fr" : "Recevoir un avertissement lorsque les enregistrements utilisent plus que cette valeur.",
-        "key" : "Get a warning when recordings use more than this.",
-        "source" : "resource",
-        "table" : "Localizable"
-      },
+      "description" : null,
       "destination" : {
         "page" : "appSettings",
         "tab" : "recordings"
@@ -83117,11 +83077,11 @@
       "target" : "recordingStorageWarningThreshold",
       "title" : {
         "catalog" : "Sources/EnviousWispr/Resources/Localizable.xcstrings",
-        "de" : "Speicherwarnschwelle",
-        "en" : "Storage warning threshold",
-        "es" : "Umbral de aviso de almacenamiento",
-        "fr" : "Seuil d’avertissement du stockage",
-        "key" : "Storage warning threshold",
+        "de" : "Warnen ab",
+        "en" : "Warn me at",
+        "es" : "Avisarme al llegar a",
+        "fr" : "M’alerter à",
+        "key" : "Warn me at",
         "source" : "resource",
         "table" : "Localizable"
       },
@@ -83492,14 +83452,9 @@
       ],
       "declaredIn" : "Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift",
       "description" : {
-        "catalog" : "Sources/EnviousWispr/Resources/Localizable.xcstrings",
-        "de" : "Dich fragen oder die ältesten Diktataufnahmen entfernen.",
-        "en" : "Ask you, or remove the oldest dictation recordings.",
-        "es" : "Preguntarte o eliminar las grabaciones de dictados más antiguas.",
-        "fr" : "Vous demander quoi faire ou supprimer les enregistrements les plus anciens.",
-        "key" : "Ask you, or remove the oldest dictation recordings.",
-        "source" : "resource",
-        "table" : "Localizable"
+        "role" : "composed by the registering row from live state at display time; never sampled",
+        "runtime" : true,
+        "source" : "runtime"
       },
       "destination" : {
         "page" : "appSettings",
@@ -83507,7 +83462,7 @@
       },
       "dictionaryTab" : null,
       "fallbacks" : [
-
+        "recordingStorageWarningThreshold"
       ],
       "id" : "recordingThresholdBehavior",
       "kind" : "setting",
@@ -83517,15 +83472,15 @@
       "target" : "recordingThresholdBehavior",
       "title" : {
         "catalog" : "Sources/EnviousWispr/Resources/Localizable.xcstrings",
-        "de" : "Über der Schwelle",
-        "en" : "Past the threshold",
+        "de" : "Bei Überschreitung",
+        "en" : "When exceeded",
         "es" : "Al superar el umbral",
-        "fr" : "Au-delà du seuil",
-        "key" : "Past the threshold",
+        "fr" : "En cas de dépassement",
+        "key" : "When exceeded",
         "source" : "resource",
         "table" : "Localizable"
       },
-      "visibility" : "always",
+      "visibility" : "recordingWarningsEnabled",
       "vocabulary" : {
         "ar" : {
           "phrases" : [
@@ -83855,7 +83810,7 @@
         "window.settings",
         "page.appSettings",
         "appSettings.tab.recordings",
-        "section.recordingStorage"
+        "section.recordings"
       ],
       "declaredIn" : "Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift",
       "description" : {
@@ -83878,17 +83833,17 @@
       ],
       "id" : "deleteRecordings",
       "kind" : "feature",
-      "parent" : "section.recordingStorage",
+      "parent" : "section.recordings",
       "searchable" : true,
       "structure" : "item",
       "target" : "deleteRecordings",
       "title" : {
         "catalog" : "Sources/EnviousWispr/Resources/Localizable.xcstrings",
-        "de" : "Aufnahmen löschen",
-        "en" : "Delete recordings",
-        "es" : "Eliminar grabaciones",
-        "fr" : "Supprimer les enregistrements",
-        "key" : "Delete recordings",
+        "de" : "Speicherplatz freigeben",
+        "en" : "Free up space",
+        "es" : "Liberar espacio",
+        "fr" : "Libérer de l’espace",
+        "key" : "Free up space",
         "source" : "resource",
         "table" : "Localizable"
       },
@@ -84210,7 +84165,7 @@
         "window.settings",
         "page.appSettings",
         "appSettings.tab.recordings",
-        "section.recordingStorage",
+        "section.recordings",
         "deleteRecordings"
       ],
       "declaredIn" : "Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift",
@@ -84221,14 +84176,14 @@
       },
       "dictionaryTab" : null,
       "fallbacks" : [
-        "deleteRecordings"
+
       ],
       "id" : "deleteRecordings.dictations",
       "kind" : "action",
       "parent" : "deleteRecordings",
       "searchable" : true,
       "structure" : "item",
-      "target" : "deleteRecordings.dictations",
+      "target" : "deleteRecordings",
       "title" : {
         "catalog" : "Sources/EnviousWispr/Resources/Localizable.xcstrings",
         "de" : "Alle Diktataufnahmen löschen",
@@ -84536,7 +84491,7 @@
         "window.settings",
         "page.appSettings",
         "appSettings.tab.recordings",
-        "section.recordingStorage",
+        "section.recordings",
         "deleteRecordings"
       ],
       "declaredIn" : "Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift",
@@ -84547,14 +84502,14 @@
       },
       "dictionaryTab" : null,
       "fallbacks" : [
-        "deleteRecordings"
+
       ],
       "id" : "deleteRecordings.meetings",
       "kind" : "action",
       "parent" : "deleteRecordings",
       "searchable" : true,
       "structure" : "item",
-      "target" : "deleteRecordings.meetings",
+      "target" : "deleteRecordings",
       "title" : {
         "catalog" : "Sources/EnviousWispr/Resources/Localizable.xcstrings",
         "de" : "Gesamtes Meeting-Audio löschen",
@@ -103095,7 +103050,7 @@
         "source" : "verbatim",
         "text" : "Apple"
       },
-      "visibility" : "previewChoicesExpanded",
+      "visibility" : "always",
       "vocabulary" : {
         "ar" : {
           "phrases" : [
@@ -103496,7 +103451,7 @@
         "source" : "resource",
         "table" : "Localizable"
       },
-      "visibility" : "previewChoicesExpanded",
+      "visibility" : "always",
       "vocabulary" : {
         "ar" : {
           "phrases" : [

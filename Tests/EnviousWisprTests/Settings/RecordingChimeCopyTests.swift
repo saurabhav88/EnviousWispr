@@ -6,29 +6,28 @@ import Testing
 
 @testable import EnviousWisprAppKit
 
-/// #3385: the Chimes tab's words. The heading, switch title, short line, the line above the
-/// cards and IN USE are new; the switch's "?" sentence and the unavailable reason are the
-/// sentences the page showed before; the twelve chimes keep their names, descriptions and
-/// order. Expected strings are typed from the approved copy table and the pre-#3385 source.
+/// Preview and selection must describe different states, including when chimes are off.
 @Suite("Recording chime copy (#3385)", .tags(.productOutcome))
 struct RecordingChimeCopyTests {
   typealias Copy = DictationSettingsCopy.Chimes
 
   static let expected: [String: (LocalizedStringResource, String)] = [
-    "sectionHeading": (Copy.sectionHeading, "RECORDING CHIMES"),
-    "toggleTitle": (Copy.toggleTitle, "Play recording chimes"),
-    "toggleShort": (Copy.toggleShort, "Plays a short chime when recording starts and stops."),
+    "sectionHeading": (Copy.sectionHeading, "Choose a sound"),
+    "toggleTitle": (Copy.toggleTitle, "Recording chimes"),
     "toggleHelp": (
       Copy.toggleHelp,
       "Plays a short sound when recording starts and stops. People nearby may hear it."
     ),
     "previewExplanation": (
-      Copy.previewExplanation, "Hear this chime without changing your choice."
+      Copy.previewExplanation, "Play a sound to hear both cues. Select its name to save it."
     ),
     "previewUnavailable": (
       Copy.previewUnavailable, "Preview is unavailable while a recording is in progress."
     ),
-    "inUse": (Copy.inUse, "IN USE"),
+    "choiceHelp": (
+      Copy.choiceHelp,
+      "You can preview and choose sounds even when recording chimes are off. Only the checked sound plays during recording."
+    ),
   ]
 
   @Test("every Chimes string keeps its approved English, and the short lines fit")
@@ -36,7 +35,12 @@ struct RecordingChimeCopyTests {
     for (name, (resource, english)) in Self.expected {
       #expect(String(localized: resource) == english, "\(name)")
     }
-    for short in [Copy.toggleShort, Copy.previewExplanation] {
+    #expect(Copy.status(enabled: false, name: "Paper Tap") == "Off. Paper Tap is saved for next time.")
+    #expect(Copy.status(enabled: true, name: "Paper Tap") == "Plays Paper Tap when recording starts and stops.")
+    #expect(Copy.summary(previewing: false, name: "Paper Tap") == "Selected Paper Tap")
+    #expect(Copy.summary(previewing: true, name: "Low Nod") == "Previewing Low Nod")
+    #expect(Copy.stopPreview(name: "Low Nod") == "Stop previewing Low Nod")
+    for short in [Copy.previewExplanation] {
       let line = String(localized: short)
       #expect(!line.isEmpty && line.count <= 60, "\(line) is \(line.count) characters")
     }
@@ -73,7 +77,7 @@ struct RecordingChimeCopyTests {
         path: "Sources/EnviousWisprAppKit/Views/Settings/DictationSettingsCopy.swift"),
       encoding: .utf8)
     let declared = PillSettingsCopyTests.staticLets(inEnum: "Chimes", source: copySource)
-    #expect(declared.count >= 7, "parsed \(declared.count); the enum has moved")
+    #expect(declared.count >= 6, "parsed \(declared.count); the enum has moved")
     #expect(declared == Set(Self.expected.keys), "declared \(declared.sorted())")
 
     let page = CachedSwiftParser.parse(
@@ -100,12 +104,12 @@ struct RecordingChimeCopyTests {
       source: """
         // Copy.ghost
         let a = Copy.sectionHeading
-        let b = DictationSettingsCopy.Chimes.inUse
+        let b = DictationSettingsCopy.Chimes.choiceHelp
         let c = Other.toggleTitle
         """)
     #expect(
       Self.members(of: ["Copy", "DictationSettingsCopy.Chimes"], in: fixture) == [
-        "sectionHeading", "inUse",
+        "sectionHeading", "choiceHelp",
       ])
   }
 

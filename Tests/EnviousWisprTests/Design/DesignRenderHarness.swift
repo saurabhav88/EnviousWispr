@@ -212,7 +212,8 @@ struct DesignRenderHarness {
     }
     let pillWidth =
       (pageWidth - 2 * SettingsLayout.contentH - 2 * SettingsLayout.rowPaddingH - 24) / 3
-    let chimeWidth = (pageWidth - 2 * SettingsLayout.contentH - 36) / 4
+    let listWidth = pageWidth - 2 * SettingsLayout.contentH
+    let chimeWidth = listWidth / CGFloat(RecordingChimeGrid.columns(forWidth: listWidth))
     var rows: [AnyView] = []
     for design in RecordingPillAppearancePanel.displayOrder {
       let name = try german(design.displayName)
@@ -232,10 +233,9 @@ struct DesignRenderHarness {
     for pairing in RecordingSoundPairing.allCases {
       let name = try german(RecordingChimeCatalog.name(for: pairing))
       let caption = try german(RecordingChimeCatalog.description(for: pairing))
-      // Match the new header's minimum-width geometry. These are source text
-      // fit checks, still NOT a localized production card or Bundle.main proof.
-      let nameWidth = chimeWidth >= 150 ? chimeWidth - 52 : chimeWidth - 48
-      let descriptionWidth = chimeWidth >= 150 ? chimeWidth - 52 : chimeWidth - 8
+      // Reserve the Play column, text insets, gap and selection mark.
+      let nameWidth = chimeWidth - (6 + 44 + 4 + 8 + 20 + DesignSpacing.lg)
+      let descriptionWidth = nameWidth
       let text = VStack(alignment: .leading, spacing: 2) {
         Text(verbatim: name).font(.stRowLabel).frame(width: nameWidth, alignment: .leading)
         Text(verbatim: caption).font(.stRowHelper).frame(

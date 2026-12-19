@@ -1,0 +1,170 @@
+## A. VERDICT
+
+CHANGES PROPOSED (72 blocks)
+
+## B. CHANGES
+
+```json
+{
+  "deleteRecordings": {
+    "ar": {"language":"ar","title":"حذف التسجيلات","words":["ملفات صوتية"],"phrases":["احذف الصوت واحتفظ بالنص","تفريغ مساحة"]},
+    "bg": {"language":"bg","title":"изтриване на записи","words":["аудиофайлове"],"phrases":["изтрий аудиото, но запази текста","освободи място"]},
+    "cs": {"language":"cs","title":"smazat nahrávky","words":["odstranění nahrávek","uvolnit místo"],"phrases":["smazat všechny nahrávky diktátů","smazat všechny zvukové nahrávky schůzek","smazat zvuk a nechat text"]},
+    "da": {"language":"da","title":"slet optagelser","words":["lydfiler"],"phrases":["slet lyden og behold teksten","frigør plads"]},
+    "de": {"language":"de","words":["Audiodateien","Aufnahmen"],"phrases":["lösche Audio von Diktaten oder Meetings","lösche Aufnahmen und behalte Text, Notizen und Zusammenfassungen","Speicherplatz freigeben"]},
+    "el": {"language":"el","title":"διαγραφή ηχογραφήσεων","words":["διαγραφή ήχου"],"phrases":["σβήσε όλες τις ηχογραφήσεις υπαγόρευσης και κράτα το κείμενο","σβήσε όλο τον ήχο των συναντήσεων και κράτα τις σημειώσεις και τις περιλήψεις","ελευθέρωσε χώρο"]},
+    "en": {"language":"en","words":["audio files","remove"],"phrases":["delete audio and keep the text","free up space"]},
+    "es": {"language":"es","words":["archivos de audio"],"phrases":["borrar el audio y conservar el texto","liberar espacio"]},
+    "et": {"language":"et","title":"kustuta salvestised","words":["helifailid"],"phrases":["kustuta heli ja jäta tekst alles","vabasta ruumi"]},
+    "fi": {"language":"fi","title":"poista tallenteet","words":["äänitiedostot"],"phrases":["poista ääni ja säilytä teksti","vapauta tilaa"]},
+    "fr": {"language":"fr","words":["fichiers audio","effacer"],"phrases":["supprimer l’audio et garder le texte","libérer de l’espace"]},
+    "hi": {"language":"hi","title":"रिकॉर्डिंग हटाएँ","words":["ऑडियो फ़ाइलें","डिलीट"],"phrases":["ऑडियो हटाएँ और टेक्स्ट रखें","जगह खाली करें"]},
+    "hr": {"language":"hr","title":"izbriši snimke","words":["audiodatoteke"],"phrases":["izbriši zvuk i zadrži tekst","oslobodi prostor"]},
+    "hu": {"language":"hu","title":"felvételek törlése","words":["hangfájlok"],"phrases":["hang törlése a szöveg megtartásával","tárhely felszabadítása"]},
+    "it": {"language":"it","title":"elimina registrazioni","words":["cancella registrazioni","elimina audio"],"phrases":["eliminare tutte le registrazioni delle dettature mantenendo il testo","cancellare tutto l'audio delle riunioni senza eliminare note e riepiloghi","liberare spazio"]},
+    "ja": {"language":"ja","title":"録音を削除","words":["音声ファイル"],"phrases":["テキストを残して音声を消す","空き容量を増やす"]},
+    "ko": {"language":"ko","title":"녹음 삭제","words":["오디오 파일"],"phrases":["텍스트는 남기고 음성만 지우기","저장 공간 확보"]},
+    "lt": {"language":"lt","title":"ištrinti garso įrašus","words":["atlaisvinti vietos"],"phrases":["ištrinti visus diktavimo garso įrašus","ištrinti visus susitikimų garso įrašus","ištrinti garsą ir palikti tekstą"]},
+    "lv": {"language":"lv","title":"dzēst ierakstus","words":["audio faili"],"phrases":["dzēst audio un paturēt tekstu","atbrīvot vietu"]},
+    "mt": {"language":"mt","title":"ħassar ir-reġistrazzjonijiet","words":["fajls awdjo"],"phrases":["ħassar l-awdjo u żomm it-test","illibera spazju"]},
+    "nl": {"language":"nl","title":"opnamen verwijderen","words":["audiobestanden","wissen"],"phrases":["audio verwijderen en tekst bewaren","ruimte vrijmaken"]},
+    "pl": {"language":"pl","title":"usuń nagrania","words":["pliki audio"],"phrases":["usuń dźwięk i zachowaj tekst","zwolnij miejsce"]},
+    "pt": {"language":"pt","title":"apagar gravações","words":["ficheiros de áudio","arquivos de áudio"],"phrases":["apagar o áudio e manter o texto","liberar espaço"]},
+    "ro": {"language":"ro","title":"șterge înregistrările","words":["ștergere audio"],"phrases":["șterge toate înregistrările dictărilor și păstrează textul","șterge toate înregistrările audio ale întâlnirilor","eliberează spațiu"]},
+    "ru": {"language":"ru","title":"удалить записи","words":["аудиофайлы","освободить место"],"phrases":["удалить все аудиозаписи диктовок","удалить все аудиозаписи встреч","удалить аудиозаписи, сохранив текст"]},
+    "sk": {"language":"sk","title":"vymazať nahrávky","words":["zvukové súbory"],"phrases":["vymazať zvuk a ponechať text","uvoľniť miesto"]},
+    "sl": {"language":"sl","title":"izbriši posnetke","words":["zvočne datoteke"],"phrases":["izbriši zvok in ohrani besedilo","sprosti prostor"]},
+    "sv": {"language":"sv","title":"radera inspelningar","words":["ljudfiler","ta bort"],"phrases":["radera ljudet och behåll texten","frigör utrymme"]},
+    "tr": {"language":"tr","title":"ses kayıtlarını sil","words":["ses dosyaları","yer aç"],"phrases":["tüm dikte kayıtlarını sil","tüm toplantı seslerini sil","ses kayıtlarını sil ama metinler kalsın"]},
+    "uk": {"language":"uk","title":"видалити записи","words":["аудіофайли","звільнити місце"],"phrases":["видалити всі записи диктування","видалити все аудіо зустрічей","видалити аудіо й зберегти текст"]},
+    "vi": {"language":"vi","title":"xóa bản ghi âm","words":["tệp âm thanh"],"phrases":["xóa âm thanh và giữ lại văn bản","giải phóng dung lượng"]},
+    "zh": {"language":"zh","title":"删除录音","words":["清空录音","删除音频","释放空间"],"phrases":["删除所有听写录音","删除所有会议音频","删除录音但保留文字、会议笔记和摘要"]}
+  },
+  "recordingChime": {
+    "ar": {"language":"ar","title":"عينة نغمة التسجيل","words":["عينة نغمة","اختيار النغمة محفوظ"],"phrases":["هل عينة النغمة تغير اختياري الحالي","اختيار نغمة التسجيل"]},
+    "bg": {"language":"bg","title":"Проба на звука без промяна на избора","words":["проба без смяна","звук без избор"],"phrases":["искам да чуя този сигнал, без да променям избора си","избери звук"]},
+    "cs": {"language":"cs","title":"Ukázka zvuku beze změny výběru","words":["ukázka beze změny","zkouška bez výběru"],"phrases":["poslechnout ukázku zvuku bez změny vybrané varianty","vybrat zvuk"]},
+    "da": {"language":"da","title":"Lydprøve uden at ændre valget","words":["lydprøve uden skift","uændret lydvalg"],"phrases":["hør optagelseslyden uden at ændre mit valg","vælg en lyd"]},
+    "de": {"language":"de","words":["probehören","Klangprobe","anhören","Tonprobe","Ton auswählen"],"phrases":["spiel mir diesen Aufnahmeton zur Probe vor","lass mich den Ton hören, ohne meine Auswahl zu ändern","ich möchte diesen Ton erst einmal anhören"]},
+    "el": {"language":"el","title":"Δείγμα ήχου εγγραφής","words":["δείγμα ήχου","sample ήχου"],"phrases":["πού μπορώ να δοκιμάσω έναν ήχο εγγραφής χωρίς να αλλάξω την επιλογή μου","επιλογή ήχου"]},
+    "en": {"language":"en","words":["audition","sample","listen","choose a sound"],"phrases":["let me hear this recording sound before choosing it","play a chime sample without changing my selection","test this recording sound"]},
+    "es": {"language":"es","words":["muestra de sonido","prueba sin selección"],"phrases":["se puede probar un sonido sin cambiar el que tengo elegido","elegir un sonido"]},
+    "et": {"language":"et","title":"Märguandeheli näidis","words":["helinäidis"],"phrases":["kus saab salvestusheli enne valimist proovida","kas helinäidise kuulamine muudab mu valikut","vali heli"]},
+    "fi": {"language":"fi","title":"Merkkiäänen ääninäyte","words":["ääninäyte","merkkiääninäyte"],"phrases":["voinko kokeilla tallennusääntä vaihtamatta valintaani","valitse merkkiääni"]},
+    "fr": {"language":"fr","words":["échantillon sonore","essai sans sélection"],"phrases":["où tester un son d’enregistrement sans modifier mon choix","choisir un son"]},
+    "hi": {"language":"hi","title":"चुनने से पहले आवाज़ सुनें","words":["चाइम नमूना","आवाज़ का सैंपल"],"phrases":["मेरी पसंद बदले बिना रिकॉर्डिंग की आवाज़ का नमूना सुनना है","आवाज़ चुनें"]},
+    "hr": {"language":"hr","title":"Proba zvuka bez promjene odabira","words":["uzorak bez odabira","proba bez promjene"],"phrases":["mogu li isprobati zvuk snimanja bez promjene odabira","odaberi zvuk"]},
+    "hu": {"language":"hu","title":"Hangpróba a választás módosítása nélkül","words":["választás nélküli hangpróba","kijelölést megőrző hangpróba"],"phrases":["a kiválasztott hang módosítása nélkül próbálnám ki a hangjelzést","hang kiválasztása"]},
+    "it": {"language":"it","title":"Prova del suono senza cambiare selezione","words":["campione sonoro","prova senza selezione"],"phrases":["dove posso provare un suono senza cambiare quello selezionato","scegliere un suono"]},
+    "ja": {"language":"ja","title":"録音通知音の試聴","words":["選択を変えずに試聴","選択を変えずに確認"],"phrases":["選んだ通知音を変更せずに別の音を試聴したい","通知音を選ぶ"]},
+    "ko": {"language":"ko","title":"선택을 바꾸지 않는 알림음 샘플","words":["선택 유지 샘플","알림음 샘플 안내"],"phrases":["선택을 바꾸지 않고 녹음 알림음을 들어볼 수 있나요","알림음 선택"]},
+    "lt": {"language":"lt","title":"Garso pavyzdys nekeičiant pasirinkimo","words":["bandymas nepasirenkant","pavyzdys nepasirenkant"],"phrases":["išbandyti įrašymo garsą nekeičiant pasirinkimo","pasirinkti garsą"]},
+    "lv": {"language":"lv","title":"Ieraksta skaņas paraugs","words":["skaņas paraugs","signāla paraugs"],"phrases":["kur ir ieraksta skaņas paraugs, ko var dzirdēt, nemainot izvēli","izvēlēties skaņu"]},
+    "mt": {"language":"mt","title":"Kampjun tal-ħoss tar-reġistrazzjoni","words":["kampjun tal-ħoss","sample tal-ħoss"],"phrases":["fejn hemm kampjun tal-ħoss tar-reġistrazzjoni mingħajr ma nibdel l-għażla","agħżel ħoss"]},
+    "nl": {"language":"nl","title":"Opnamegeluid testen zonder je keuze te wijzigen","words":["geluidsproef","geluid testen"],"phrases":["test dit opnamegeluid zonder mijn gekozen geluid te veranderen","een geluid kiezen"]},
+    "pl": {"language":"pl","title":"Próbka sygnału nagrywania","words":["próbka sygnału","odsłuch bez wyboru"],"phrases":["gdzie mogę posłuchać próbki bez zmieniania wybranego sygnału","wybierz dźwięk"]},
+    "pt": {"language":"pt","title":"Amostra do som de gravação","words":["amostra sem troca","teste sem seleção"],"phrases":["ouvir uma amostra altera o som de gravação que escolhi","escolher um som"]},
+    "ro": {"language":"ro","title":"Probă de sunet fără schimbarea alegerii","words":["probă fără selectare","sunet fără selectare"],"phrases":["unde pot încerca un sunet fără să schimb sunetul ales","alege un sunet"]},
+    "ru": {"language":"ru","title":"Проба звука без смены выбора","words":["проба без выбора","образец без переключения"],"phrases":["проверить звук записи, не меняя выбранный сигнал","выбрать звук"]},
+    "sk": {"language":"sk","title":"Ukážka zvuku bez zmeny výberu","words":["nezáväzná ukážka","skúška bez výberu"],"phrases":["kde si môžem vypočuť zvuk bez zmeny vybraného zvuku","vybrať zvuk"]},
+    "sl": {"language":"sl","title":"Vzorec zvoka","words":["vzorec brez izbire","nespremenjena izbira zvoka"],"phrases":["ali poslušanje vzorca spremeni izbrani zvok snemanja","izberi zvok"]},
+    "sv": {"language":"sv","title":"Ljudprov utan att byta ljud","words":["ljudprov utan byte","oförändrat ljudval"],"phrases":["var finns ljudprovet som inte ändrar mitt val av inspelningsljud","välj ett ljud"]},
+    "tr": {"language":"tr","title":"Kayıt Sesi Örneği","words":["ses örneği","seçmeden dinleme"],"phrases":["kayıt sesini seçmeden dinleme seçeneği nerede","ses seç"]},
+    "uk": {"language":"uk","title":"Зразок звуку без зміни вибору","words":["зразок сигналу","проба без вибору"],"phrases":["послухати зразок сигналу без зміни вибраного звуку","вибрати звук"]},
+    "vi": {"language":"vi","title":"Mẫu âm báo ghi âm","words":["mẫu âm báo","chime mẫu"],"phrases":["xem mẫu âm báo ghi âm có thể nghe mà không đổi lựa chọn","chọn âm báo"]},
+    "zh": {"language":"zh","title":"提示音样本","words":["样音"],"phrases":["查看可以试听但不会改变选择的提示音样本","选择提示音"]}
+  },
+  "recordingThresholdBehavior": {
+    "et": {"language":"et","title":"mahupiiri ületamisel","words":["automaatne kustutamine","vanimad dikteerimissalvestised"],"phrases":["küsi, kas soovin ruumi vabastada, kui salvestiste mahupiir on ületatud","kustuta vanimad dikteerimissalvestised mahupiiri ületamisel"]},
+    "hu": {"language":"hu","title":"a tárhelykorlát túllépésekor","words":["automatikus törlés"],"phrases":["kérdezze meg, hogy felszabadítok-e helyet, ha a felvételek túllépik a tárhelykorlátot","a legrégebbi diktálási felvételek automatikus törlése a korlát túllépésekor"]},
+    "ja": {"language":"ja","title":"保存容量の上限を超えたとき","words":["自動削除"],"phrases":["録音の容量が上限を超えたら空き容量を増やすか確認する","上限を超えたら古い音声入力の録音から自動削除する"]},
+    "ko": {"language":"ko","title":"저장 용량 한도 초과 시","words":["자동 삭제"],"phrases":["녹음 용량이 한도를 넘으면 공간을 비울지 묻기","용량 한도를 넘으면 오래된 받아쓰기 녹음부터 자동 삭제"]},
+    "lv": {"language":"lv","title":"ja pārsniegts krātuves slieksnis","words":["automātiska dzēšana"],"phrases":["vaicāt, vai atbrīvot vietu, kad ierakstu apjoms pārsniedz slieksni","automātiski dzēst vecākos diktēšanas ierakstus, kad pārsniegts slieksnis"]},
+    "ro": {"language":"ro","title":"la depășirea limitei de stocare","words":["ștergere automată audio"],"phrases":["întreabă dacă vreau să eliberez spațiu când înregistrările depășesc limita de stocare","șterge automat cele mai vechi înregistrări ale dictărilor când se depășește limita"]},
+    "sk": {"language":"sk","title":"pri prekročení limitu úložiska","words":["automatické mazanie"],"phrases":["pri prekročení limitu úložiska sa opýtať, či chcem uvoľniť miesto","po prekročení limitu automaticky vymazať najstaršie nahrávky diktovania"]},
+    "sl": {"language":"sl","title":"ob prekoračitvi omejitve prostora","words":["samodejno brisanje"],"phrases":["vprašaj me, ali želim sprostiti prostor, ko posnetki presežejo omejitev prostora","samodejno izbriši najstarejše posnetke narekovanja, ko je omejitev prostora presežena"]}
+  }
+}
+```
+
+## C. REASONS
+
+deleteRecordings, ar, Missing an everyday query for freeing space.
+deleteRecordings, bg, Missing an everyday query for freeing space.
+deleteRecordings, cs, Missing an everyday query for freeing space.
+deleteRecordings, da, Missing an everyday query for freeing space.
+deleteRecordings, de, Missing an everyday query for freeing space.
+deleteRecordings, el, Missing an everyday query for freeing space.
+deleteRecordings, en, The vocabulary lacks “free up space.”
+deleteRecordings, es, Missing an everyday query for freeing space.
+deleteRecordings, et, Missing an everyday query for freeing space.
+deleteRecordings, fi, Missing an everyday query for freeing space.
+deleteRecordings, fr, Missing an everyday query for freeing space.
+deleteRecordings, hi, Missing an everyday query for freeing space.
+deleteRecordings, hr, Missing an everyday query for freeing space.
+deleteRecordings, hu, Missing an everyday query for freeing space.
+deleteRecordings, it, Missing an everyday query for freeing space.
+deleteRecordings, ja, Missing an everyday query for increasing available storage.
+deleteRecordings, ko, Missing an everyday query for freeing storage space.
+deleteRecordings, lt, Missing an everyday query for freeing space.
+deleteRecordings, lv, Missing an everyday query for freeing space.
+deleteRecordings, mt, Missing an everyday query for freeing space.
+deleteRecordings, nl, Missing an everyday query for freeing space.
+deleteRecordings, pl, Missing an everyday query for freeing space.
+deleteRecordings, pt, Missing an everyday query for freeing space.
+deleteRecordings, ro, Missing an everyday query for freeing space.
+deleteRecordings, ru, Missing an everyday query for freeing space.
+deleteRecordings, sk, Missing an everyday query for freeing space.
+deleteRecordings, sl, Missing an everyday query for freeing space.
+deleteRecordings, sv, Missing an everyday query for freeing space.
+deleteRecordings, tr, Missing an everyday query for freeing space.
+deleteRecordings, uk, Missing an everyday query for freeing space.
+deleteRecordings, vi, Missing an everyday query for freeing storage space.
+deleteRecordings, zh, Missing an everyday query for freeing space.
+recordingChime, ar, The existing queries cover previewing and lack a direct query for choosing a chime.
+recordingChime, bg, The existing queries lack a direct way to search for choosing a sound.
+recordingChime, cs, The existing queries lack a direct way to search for choosing a sound.
+recordingChime, da, The existing queries lack a direct way to search for choosing a sound.
+recordingChime, de, The vocabulary covers listening and lacks a direct query for choosing a sound.
+recordingChime, el, The existing queries lack a direct way to search for choosing a sound.
+recordingChime, en, The vocabulary lacks the direct query “choose a sound.”
+recordingChime, es, The existing queries lack a direct way to search for choosing a sound.
+recordingChime, et, The existing queries mention choosing in the context of previewing and lack a direct selection query.
+recordingChime, fi, The existing queries lack a direct way to search for choosing a chime.
+recordingChime, fr, The existing queries lack a direct way to search for choosing a sound.
+recordingChime, hi, The title refers to listening before choosing. The vocabulary lacks a direct query for choosing a sound.
+recordingChime, hr, The existing queries lack a direct way to search for choosing a sound.
+recordingChime, hu, The existing queries lack a direct way to search for choosing a sound.
+recordingChime, it, The existing queries lack a direct way to search for choosing a sound.
+recordingChime, ja, The existing queries lack a direct way to search for choosing a recording chime.
+recordingChime, ko, The existing queries lack a direct way to search for choosing a recording chime.
+recordingChime, lt, The existing queries lack a direct way to search for choosing a sound.
+recordingChime, lv, The existing queries lack a direct way to search for choosing a sound.
+recordingChime, mt, The existing queries lack a direct way to search for choosing a sound.
+recordingChime, nl, The existing queries lack a direct way to search for choosing a sound.
+recordingChime, pl, The existing queries lack a direct way to search for choosing a sound.
+recordingChime, pt, The existing queries lack a direct way to search for choosing a sound.
+recordingChime, ro, The existing queries lack a direct way to search for choosing a sound.
+recordingChime, ru, The existing queries lack a direct way to search for choosing a sound.
+recordingChime, sk, The existing queries lack a direct way to search for choosing a sound.
+recordingChime, sl, The existing queries lack a direct way to search for choosing a sound.
+recordingChime, sv, The existing queries lack a direct way to search for choosing a sound.
+recordingChime, tr, The existing queries lack a direct way to search for choosing a sound.
+recordingChime, uk, The existing queries lack a direct way to search for choosing a sound.
+recordingChime, vi, The existing queries lack a direct way to search for choosing a chime.
+recordingChime, zh, The existing queries lack a direct way to search for choosing a chime.
+recordingThresholdBehavior, et, The first phrase asks for a warning. This picker controls whether to ask about freeing space.
+recordingThresholdBehavior, hu, The first phrase asks for a warning and bases the threshold on dictation recordings alone.
+recordingThresholdBehavior, ja, The first phrase requests a notification. This picker can ask whether to free space.
+recordingThresholdBehavior, ko, The first phrase promises a notification only. This picker can ask whether to free space.
+recordingThresholdBehavior, lv, The first phrase asks for a warning based on dictation recordings alone.
+recordingThresholdBehavior, ro, The first phrase asks for a notification based on dictation recordings alone.
+recordingThresholdBehavior, sk, The first phrase promises only a warning and misses the prompt about freeing space.
+recordingThresholdBehavior, sl, The first phrase bases the threshold on dictation recordings alone.
+
+## D. NOT VERIFIED
+
+All 256 blocks — Live matching, including whether the interface titles already cover direct queries and whether grammatical forms match shorter searches.
+dictationRecordingRetention — Available retention choices, including the 7 or 30 day examples in fi, hr, hu, mt and nl.
+meetingRecordingRetention — Available retention choices, including the 30 or 90 day examples in de, el, fi, hi, hr, hu, it, mt, nl, pl and vi.
+recordingStorageWarningThreshold — Whether 2 GB is selectable in da, de, hr, it, mt, sl and sv, and whether the picker can disable warnings.

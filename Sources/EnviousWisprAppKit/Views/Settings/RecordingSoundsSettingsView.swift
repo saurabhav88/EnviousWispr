@@ -2,14 +2,7 @@ import EnviousWisprCore
 import EnviousWisprServices
 import SwiftUI
 
-/// Optional recording start/stop sound settings: a master toggle, an ordered
-/// picker of sound pairings (tap a card anywhere to select it), and one
-/// Preview control for the currently selected pairing.
-///
-/// #3385 (Chimes tab): the page itself is `RecordingChimesContent`; this view
-/// supplies the live state and owns the one preview task. Every card now has
-/// its own Preview button, which plays THAT card's pairing without selecting
-/// it; there is no separate Preview control.
+/// One preview at a time, independent of the saved recording chime.
 struct RecordingSoundsSettingsView: View {
   @Environment(SettingsManager.self) private var settings
   // #1342 (Codex code-diff review r6): preview must not be tappable while a
@@ -22,6 +15,8 @@ struct RecordingSoundsSettingsView: View {
   @Environment(LiveRecordingState.self) private var liveRecordingState
   @State private var activePreviewTask: Task<Void, Never>?
 
+  @State private var previewing: RecordingSoundPairing?
+
   var body: some View {
     @Bindable var settings = settings
 
@@ -30,7 +25,8 @@ struct RecordingSoundsSettingsView: View {
       selected: settings.recordingSoundPairing,
       isDictationActive: liveRecordingState.isDictationActive,
       onSelect: { pairing in settings.recordingSoundPairing = pairing },
-      onPreview: { pairing in startPreview(pairing: pairing) }
+      onPreview: { pairing in startPreview(pairing: pairing) },
+      previewing: previewing
     )
     .onDisappear {
       // This is a plain Task in @State, not a `.task {}` modifier, so SwiftUI
@@ -40,6 +36,7 @@ struct RecordingSoundsSettingsView: View {
       // 550ms wait, on a page nobody is looking at anymore (Codex code-diff
       // review r7, #1618).
       activePreviewTask?.cancel()
+      previewing = nil
     }
     .onChange(of: liveRecordingState.isDictationActive) { _, isActive in
       // Closes the window rather than racing it: cancel the pending preview
@@ -48,24 +45,25 @@ struct RecordingSoundsSettingsView: View {
       // preview stop cue armed (Codex code-diff review r2).
       if isActive {
         activePreviewTask?.cancel()
+        previewing = nil
       }
     }
   }
 
-  /// Plays the clicked card's pairing; never reads or writes the selection. The
-  /// sequence and its two guards live in `RecordingChimePreview`.
   private func startPreview(pairing: RecordingSoundPairing) {
+    if previewing == pairing {
+      activePreviewTask?.cancel()
+      previewing = nil
+      return
+    }
+    previewing = pairing
     activePreviewTask = RecordingChimePreview.start(
       pairing: pairing,
       replacing: activePreviewTask,
-      isDictationActive: { liveRecordingState.isDictationActive })
+      isDictationActive: { liveRecordingState.isDictationActive },
+      onFinish: { previewing = nil })
   }
 }
-
-// MARK: - Pairing card
-
-// #3385: the card moved to `RecordingChimesContent.swift` (`RecordingChimeCard`);
-// the names and descriptions stay here.
 
 /// The twelve pairings' names and descriptions, in `RecordingSoundPairing` order.
 enum RecordingChimeCatalog {

@@ -132,6 +132,7 @@ struct DictationSettingsRenderHarness {
     var removing = false
     var preparing = false
     var previewOn = true
+    var previewEngine: LivePreviewEngineChoice = .apple
     /// Whether Apple's preview engine runs here; set, so a state never depends on the macOS.
     var appleSupported = true
     var mode: LanguageMode = .locked("en")
@@ -157,7 +158,7 @@ struct DictationSettingsRenderHarness {
     settings.selectedBackend = scenario.backend
     settings.languageMode = scenario.mode
     settings.livePreviewEnabled = scenario.previewOn
-    settings.livePreviewEngine = .apple
+    settings.livePreviewEngine = scenario.previewEngine
     settings.otherAudioWhileDictating = .nothing
     settings.vadAutoStop = scenario.stopOnSilence
     settings.spokenPunctuation.enabled = scenario.spokenPunctuation
@@ -227,7 +228,7 @@ struct DictationSettingsRenderHarness {
       let content: AnyView = switch tab {
       case .engine: AnyView(SpeechEngineSettingsView(choicesExpanded: scenario.expanded))
       case .microphone: AnyView(AudioSettingsView())
-      case .livePreview: AnyView(LivePreviewSettingsView(packs: packs, choicesExpanded: scenario.expanded))
+      case .livePreview: AnyView(LivePreviewSettingsView(packs: packs))
       case .pill: AnyView(PillSettingsView())
       case .chimes: AnyView(RecordingSoundsSettingsView())
       case .clipboard: AnyView(ClipboardSettingsView())
@@ -340,7 +341,7 @@ struct DictationSettingsRenderHarness {
       (.livePreview, Scenario(label: "preview-auto", mode: .auto)),
       (.livePreview, Scenario(label: "preview-missing-language", active: .needsDownload(name: "German"))),
       (.livePreview, Scenario(label: "preview-unsupported-language", active: .unsupportedLanguage)),
-      (.livePreview, Scenario(label: "preview-expanded", expanded: true)),
+      (.livePreview, Scenario(label: "preview-universal", previewEngine: .universal)),
       (.livePreview, Scenario(label: "preview-inventory-zero", active: .needsDownload(name: "English"), installed: [])),
       (.livePreview, Scenario(label: "preview-inventory-full", installed: ["en-US", "de-DE"])),
       (.livePreview, Scenario(label: "preview-stale-installing", stagedInstall: true, staleLanguage: true)),

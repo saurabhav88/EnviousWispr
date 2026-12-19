@@ -1,3 +1,4 @@
+import EnviousWisprCore
 import EnviousWisprModelDelivery
 import Foundation
 
@@ -47,6 +48,49 @@ enum LivePreviewEnginePresentation {
     /// value that cannot be rendered honestly becomes no bar at all.
     let progress: Double?
     let isSelected: Bool
+  }
+
+  /// The same three facts, in the same order, on both engines. Use the size
+  /// pinned to the delivery manifest, as the meeting live words picker does.
+  static func specs(for choice: LivePreviewEngineChoice) -> [(label: String, value: String)] {
+    let engine = EngineChoicePresentation.self
+    let apple = choice == .apple
+    return [
+      (String(localized: "Requires", comment: "Preview engine: minimum operating system."),
+       apple ? "macOS 26+" : "macOS 14+"),
+      (String(localized: engine.modelLabel),
+       apple ? String(localized: "Built-in", comment: "Preview engine: provided by macOS.")
+         : String(localized: engine.downloadSize(bytes: engine.whisperPreviewDownloadBytes))),
+      (String(localized: engine.languagesLabel),
+       apple ? String(localized: "Apple packs", comment: "Preview languages supplied by macOS.")
+         : String(localized: "Included", comment: "Universal includes its supported languages.")),
+    ]
+  }
+
+  /// These badges describe availability on disk. Whether Live Preview can run in the
+  /// current language still belongs to LivePreviewStatusMapping beside the switch.
+  static func availability(for choice: LivePreviewEngineChoice, card: Card) -> ProviderStatus? {
+    switch choice {
+    case .apple:
+      guard card.unavailability == nil else { return nil }
+      return ProviderStatus(
+        label: String(localized: "Available", comment: "Apple speech is available on this Mac."),
+        tone: .ready)
+    case .universal:
+      switch card.action {
+      case .remove:
+        return ProviderStatus(
+          label: String(localized: "Installed", comment: "The Universal model is installed."),
+          tone: .ready)
+      case .download:
+        return ProviderStatus(
+          label: String(localized: "Not installed", comment: "Universal needs its model download."),
+          tone: .needsSetup)
+      case .cancelDownload, .resumeDownload, .retryDownload, nil:
+        // Progress, queue, pause and failure already have a reason and a specific remedy.
+        return nil
+      }
+    }
   }
 
   /// Apple's card. No delivery state: its languages are the OS's business and the

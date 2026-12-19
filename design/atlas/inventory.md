@@ -77,10 +77,10 @@ Light pictures show Sunlit: a still lavender and peach sunlight picture behind t
 
 ## page-dictation-chimes
 **Dictation > Chimes.** Turns recording chimes on and picks which chime plays.
-- **Top to bottom:** two-row tab strip (Engine, Microphone, Live Preview, Recording Pill / Chimes, Clipboard; Chimes selected), RECORDING CHIMES, caption "Hear this chime without changing your choice.", two-column chime grid.
-- **Controls:** Play recording chimes: switch (on). Chime cards with waveform: Dust Mote, Velvet Hush, Muted Confirm, Whisper Tick, Round Pebble, Paper Tap, Soft Hush, Low Nod, Cloud Pop, Velvet Tap, Satin Shift, Air Glint. Whisper Tick is selected with an "IN USE" badge.
-- **Buttons:** round filled play button on each chime card.
-- **Parts:** SettingsTabStrip, SettingsSectionHeading, SettingsRow, SettingsRowIcon, SettingsInfoButton, BrandedToggleStyle.
+- The tab strip sits above the Recording chimes switch, which names the saved sound even when chimes are off.
+- Choose a sound has one waveform for the current preview or saved sound. The list uses one column at the default width and two in wide windows. A check marks Whisper Tick as selected.
+- Each of the twelve rows has a play button to hear both cues and a separate button to select the sound. During dictation, the play buttons are disabled and the reason appears above the list.
+- Both the switch and the sound list have help buttons. The page uses SettingsTabStrip, SettingsSectionHeading, SettingsRow, SettingsInfoButton, BrandedToggleStyle, RecordingChimeGrid and RecordingChimeWaveform.
 
 ## page-dictation-clipboard
 **Dictation > Clipboard.** Sets how dictation uses and restores the clipboard.

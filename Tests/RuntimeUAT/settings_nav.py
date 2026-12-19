@@ -1422,8 +1422,8 @@ def restore_input(ax, root_of, read_uid, choice, timeout=5.0, cancel=None):
 #                                  its first %@ ("Change dictation language: %@, %@")
 #   link     label                 AXLink or AXButton named label (presence only, never pressed)
 #   popup    label                 AXPopUpButton named label on the control, value readable
-#   disclose (open, cards, close)  press open, read exactly one Selected card WITHOUT pressing
-#                                  any, press close, observe it closed
+#   preview_cards (card, ...)      read both persistent engine buttons, exactly one Selected
+#   preview_action (label, ...)    read a download action or the installed model's management menu
 #   speech_model -                 the SPEECH MODEL card: press its Change, read every model row
 #                                  and its action WITHOUT pressing a row, walk Remove a model and
 #                                  Back, press Close, observe it closed
@@ -1431,9 +1431,9 @@ CHIME_NAMES = ("Dust Mote", "Velvet Hush", "Muted Confirm", "Whisper Tick", "Rou
                "Paper Tap", "Soft Hush", "Low Nod", "Cloud Pop", "Velvet Tap", "Satin Shift",
                "Air Glint")
 EMOJI_TITLE = "Convert spoken emoji (e.g. \"thumbs up emoji\" → \U0001F44D)"
-UNIVERSAL_ACTIONS = ("Download", "Cancel", "Resume", "Try Again", "Remove")
+UNIVERSAL_ACTIONS = ("Download", "Cancel", "Resume", "Try Again", "Manage Universal")
 PREVIEW_LANGUAGE = "Change dictation language: %@, %@"
-PREVIEW_DISCLOSURE = ("Change preview engine", ("Apple", "Universal"), "Keep current preview engine")
+PREVIEW_CARDS = ("Apple", "Universal")
 INSTALL_ROW_TITLES = ("Install new languages", "Checking which languages are on this Mac",
                       "Could not read the language list from macOS. Reopen this page to try again.")
 # #5007: the side rail became the shared tab strip; the five tabs keep the Selected value.
@@ -1490,10 +1490,9 @@ SCAN = [
     ("Dictation Settings", "Live Preview", [
         ("toggle", "Show words while you speak", None),
         ("prefix", PREVIEW_LANGUAGE, "preview_language_shown"),
-        ("button", "Change preview engine", None),
-        ("disclose", PREVIEW_DISCLOSURE, None),
+        ("preview_cards", PREVIEW_CARDS, None),
         ("link", "Compare engines", None),
-        ("one_of", UNIVERSAL_ACTIONS, "universal_engine_built"),
+        ("preview_action", UNIVERSAL_ACTIONS, "universal_engine_built"),
         ("button", "Browse downloads", "preview_needs_language"),
         ("one_of", INSTALL_ROW_TITLES, "apple_packs_shown"),
     ]),
@@ -1503,7 +1502,7 @@ SCAN = [
         ("button", "Configure Live Preview", "pill_holds_words"),
     ]),
     ("Dictation Settings", "Chimes", [
-        ("toggle", "Play recording chimes", None),
+        ("toggle", "Recording chimes", None),
         ("cards", "chime", None),
     ] + [("button", f"Preview {n}", None) for n in CHIME_NAMES]),
     ("Dictation Settings", "Clipboard", [
@@ -1912,14 +1911,6 @@ def _scan_control(ax, root, kind, spec, hooks):
         present = [l for l in spec if find_button(ax, root, l) is not None]
         if present:
             return "OK", f"one_of:{present}"
-        # Founder 2026-10-03: a downloaded Universal engine's Remove lives on its card inside
-        # the engine choices, not on the page. The surface's chooser, read earlier in the
-        # same scan, recorded the buttons it showed.
-        seen = hooks.get("choices_seen") or {}
-        inside = [l for l in spec
-                  if any(t.lower() in names for names in seen.values() for t in ax.terms(l))]
-        if inside:
-            return "OK", f"one_of:{inside} (inside the engine choices)"
         return None, f"one_of:{list(spec)}=absent"
     if kind == "named":
         return (("OK", f"named:{spec}=found") if read_named(ax, root, spec) is not None
@@ -1995,8 +1986,33 @@ def _scan_control(ax, root, kind, spec, hooks):
         if not isinstance(v, str) or not v.strip():
             raise ControlError(f"popup {spec!r}: value {v!r} unreadable")
         return "OK", f"popup:{spec}={v}"
-    if kind == "disclose":
-        return _scan_disclosure(ax, spec, hooks)
+    if kind == "preview_cards":
+        # Pressing Universal could start a download. Read both cards in place.
+        buttons = {label: find_button(ax, root, label) for label in spec}
+        missing = [name for name, button in buttons.items() if button is None]
+        if missing:
+            return None, f"preview_cards:missing={missing}"
+        selected = [name for name, button in buttons.items()
+                    if selection_state(ax, ax.get_attr(button, "AXValue")) is True]
+        if len(selected) != 1:
+            raise ControlError(f"preview cards selected={selected} (want exactly one)")
+        return "OK", f"preview_cards:selected={selected[0]}"
+    if kind == "preview_action":
+        # A SwiftUI Menu can surface as a menu button, pop-up, or plain button.
+        # Do not expand it or invoke its destructive removal command.
+        matches = []
+        for el in _content(ax, root):
+            role = ax.role(el)
+            if role not in ("AXButton", "AXMenuButton", "AXPopUpButton"):
+                continue
+            for label in spec:
+                if role != "AXButton" and label != "Manage Universal":
+                    continue
+                if _names_match(ax, el, label):
+                    matches.append(label)
+        action = _one(matches, "Universal footer")
+        return (("OK", f"preview_action:{action}") if action is not None
+                else (None, "preview_action:absent"))
     if kind == "speech_model":
         return _scan_speech_model(ax, hooks)
     if kind == "section":
@@ -2095,53 +2111,6 @@ def _scan_popover(ax, root, spec, hooks):
             raise ScanStop(f"the {opener_label!r} popover did not close; scan stopped") from None
 
 
-def _scan_disclosure(ax, spec, hooks):
-    """Open an engine chooser, read which card is Selected WITHOUT pressing a card, close it
-    with its Keep button and observe it closed (Change back, cards gone). It is closed on
-    every path; one that cannot be closed stops the scan."""
-    open_label, cards, close_label = spec
-    root_of = hooks["root_of"]
-    opener = find_button(ax, root_of(), open_label)
-    if opener is None:
-        return None, f"disclose:{open_label}=absent"
-
-    def card_buttons():
-        return {c: find_button(ax, root_of(), c) for c in cards}
-
-    def is_open():
-        return all(b is not None for b in card_buttons().values())
-
-    def is_closed():
-        return (find_button(ax, root_of(), open_label) is not None
-                and all(b is None for b in card_buttons().values()))
-
-    ax.press(opener)
-    try:
-        try:
-            wait_until(ax, is_open, 3.0, f"{open_label!r} showing its cards")
-        except NavigationError as e:
-            raise ControlError(str(e)) from None
-        seen = hooks.get("choices_seen")
-        if seen is not None:
-            seen[open_label] = {n.lower() for el in _content(ax, root_of())
-                                if ax.role(el) == "AXButton" for n in ax.label_names(el)}
-        chosen = [c for c, b in card_buttons().items()
-                  if selection_state(ax, ax.get_attr(b, "AXValue")) is True]
-        if len(chosen) != 1:
-            raise ControlError(f"{open_label!r}: {len(chosen)} cards read Selected ({chosen})")
-        return "OK", f"disclose:{open_label} selected={chosen[0]} (closed, nothing chosen)"
-    finally:
-        if not is_closed():
-            keep = find_button(ax, root_of(), close_label)
-            if keep is None:
-                raise ScanStop(f"{open_label!r} is open and has no {close_label!r}; scan stopped")
-            ax.press(keep)
-            try:
-                wait_until(ax, is_closed, 3.0, f"{open_label!r} closing")
-            except NavigationError:
-                raise ScanStop(f"{open_label!r} did not close; scan stopped") from None
-
-
 def _scan_speech_model(ax, hooks):
     """Open the SPEECH MODEL card's list and read it WITHOUT pressing a model row: every row
     named once, its action one a list can show, exactly one row without an action when the
@@ -2237,7 +2206,6 @@ def scan_surface(ax, root_of, controls, probes, hooks):
     restore that does not land adds a FAIL row. `ScanStop` propagates: the caller stops."""
     out = []
     first = None
-    choices_seen = {}   # chooser label -> button names it showed while open, this surface only
     has_sections = any(kind == "section" for kind, _, _ in controls)
     if has_sections:
         first = selected_section(ax, root_of())
@@ -2249,8 +2217,7 @@ def scan_surface(ax, root_of, controls, probes, hooks):
                 continue
             try:
                 status, detail = scan_control(ax, root_of(), kind, spec,
-                                              {**hooks, "root_of": root_of,
-                                               "choices_seen": choices_seen})
+                                              {**hooks, "root_of": root_of})
             except (NavigationError, PreferenceError) as e:
                 status, detail = "BLOCKED", f"{kind}:{spec} ({e})"
             if status is None:

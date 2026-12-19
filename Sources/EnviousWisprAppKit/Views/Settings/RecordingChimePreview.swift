@@ -20,6 +20,7 @@ enum RecordingChimePreview {
     pairing: RecordingSoundPairing,
     replacing previous: Task<Void, Never>?,
     isDictationActive: @escaping @MainActor () -> Bool,
+    onFinish: @escaping @MainActor () -> Void = {},
     play: @escaping RecordingSoundCue.Playback = { pairing, moment in
       RecordingSoundCue.play(pairing: pairing, moment: moment)
     },
@@ -27,6 +28,9 @@ enum RecordingChimePreview {
   ) -> Task<Void, Never> {
     previous?.cancel()
     return Task { @MainActor in
+      // The owner clears a cancelled preview directly. A replaced task must
+      // never clear the next preview, even if the same sound is played again.
+      defer { if !Task.isCancelled { onFinish() } }
       // `.cancel()` only sets a flag; it does not stop this closure from
       // starting. Dictation can start (or the page can disappear) in the gap
       // between task creation and this first line running, so without this

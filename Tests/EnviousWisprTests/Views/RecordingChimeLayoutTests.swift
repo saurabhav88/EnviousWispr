@@ -5,8 +5,8 @@ import Testing
 
 @testable import EnviousWisprAppKit
 
-/// #3385: the twelve chime cards reflow to at most four columns. **When this fails, a narrow
-/// window cuts off readable text, a wide one grows a fifth column, cards in
+/// #3385: the twelve chime cards reflow to one or two columns. **When this fails, a narrow
+/// window cuts off readable text, a wide one grows a third column, cards in
 /// a row come out different sizes, or picking a chime resizes its card and moves both buttons.**
 /// Production views hosted here: `RecordingChimeGrid` laying out the real `RecordingChimeCard`s,
 /// each wrapped only in a background probe that reports its frame.
@@ -24,18 +24,18 @@ struct RecordingChimeLayoutTests {
   /// two `SettingsLayout.contentH` margins.
   static let gridWidths: [CGFloat] = [380, 508, 578, 1058].map { $0 - 2 * SettingsLayout.contentH }
 
-  @Test("up to four columns, fewer when readable content needs the room")
+  @Test("up to two columns, fewer when readable content needs the room")
   func columnCeiling() {
     for width in Self.gridWidths + [1400, 2400] {
       let columns = RecordingChimeGrid.columns(forWidth: width)
-      let card =
-        (width - RecordingChimeGrid.spacing * CGFloat(columns - 1)) / CGFloat(columns)
+      let card = width / CGFloat(columns)
       print("ChimeGrid width=\(width) columns=\(columns) card=\(card)")
       #expect(columns >= 1 && columns <= RecordingChimeGrid.maxColumns)
       #expect(columns == 1 || card >= RecordingChimeGrid.minimumCardWidth, "\(width): \(card)")
     }
-    #expect(RecordingChimeGrid.columns(forWidth: 1058 - 2 * SettingsLayout.contentH) == 4)
-    #expect(RecordingChimeGrid.columns(forWidth: 508 - 2 * SettingsLayout.contentH) == 2)
+    #expect(RecordingChimeGrid.columns(forWidth: 1058 - 2 * SettingsLayout.contentH) == 2)
+    #expect(RecordingChimeGrid.columns(forWidth: 578 - 2 * SettingsLayout.contentH) == 1)
+    #expect(RecordingChimeGrid.columns(forWidth: 508 - 2 * SettingsLayout.contentH) == 1)
   }
 
   struct Frames: PreferenceKey {
@@ -132,57 +132,28 @@ struct RecordingChimeLayoutTests {
     }
   }
 
-  @Test("natural text and footer fit without extra rows; Play and Select have disjoint effective regions")
+  @Test("rows leave full-width text beside a separate Play button and a reserved check")
   func textAndHitRegionsFit() throws {
-    for width in Self.gridWidths.dropFirst() {
+    for width in Self.gridWidths {
       let frames = Self.cardFrames(width: width, selected: .whisperTick)
       for pairing in RecordingSoundPairing.allCases {
         let card = try #require(frames[pairing.rawValue])
-        let content = RecordingChimeCard(pairing: pairing, isSelected: true,
-          isPreviewEnabled: true, onSelect: {}, onPreview: {})
-        let headerHeight = PillSettingsLayoutTests.fitting(content.header, width: card.width).height
-        let footerHeight = PillSettingsLayoutTests.fitting(content.footer, width: card.width).height
-        // Independent native Text measurements at the required readable columns,
-        // rather than accepting a taller branch merely because it measures itself.
-        let side = card.width >= 150
-        let nameWidth = card.width - (side ? 52 : 48)
-        let descriptionWidth = card.width - (side ? 52 : 8)
-        let nameHeight = PillSettingsLayoutTests.fitting(
+        let labelWidth = card.width - (6 + 44 + 4 + 8 + 20 + DesignSpacing.lg)
+        let name = PillSettingsLayoutTests.fitting(
           Text(RecordingChimeCatalog.name(for: pairing)).font(.stRowLabel)
-            .fixedSize(horizontal: false, vertical: true), width: nameWidth).height
-        let descriptionHeight = PillSettingsLayoutTests.fitting(
+            .fixedSize(horizontal: false, vertical: true), width: labelWidth)
+        let description = PillSettingsLayoutTests.fitting(
           Text(RecordingChimeCatalog.description(for: pairing)).font(.stRowHelper)
-            .fixedSize(horizontal: false, vertical: true), width: descriptionWidth).height
-        let expectedHeader = side ? max(44, nameHeight + 2 + descriptionHeight) + 4
-          : max(44, nameHeight) + 4 + descriptionHeight + 4
-        #expect(abs(headerHeight - expectedHeader) < 1, "header stacked when text could fit beside Play")
-        let needed = headerHeight + 4 + footerHeight
-        #expect(card.height + 0.5 >= needed)
-        // The row's longest sibling sets its height, not an extra reserved row.
-        let row = frames.values.filter { abs($0.minY - card.minY) < 0.5 }
+            .fixedSize(horizontal: false, vertical: true), width: labelWidth)
+        let needed = max(44, name.height + 2 + description.height + 20)
+        #expect(card.height + 1 >= needed, "\(pairing) needs \(needed), got \(card)")
         let natural = RecordingSoundPairing.allCases.compactMap { other -> CGFloat? in
           guard let frame = frames[other.rawValue], abs(frame.minY - card.minY) < 0.5 else { return nil }
           let view = RecordingChimeCard(pairing: other, isSelected: false,
-            isPreviewEnabled: true, onSelect: {}, onPreview: {})
-          return PillSettingsLayoutTests.fitting(view.header, width: frame.width).height + 4
-            + PillSettingsLayoutTests.fitting(view.footer, width: frame.width).height
+            isPreviewEnabled: true, onSelect: {}, onPreview: {}, isPreviewing: true)
+          return PillSettingsLayoutTests.fitting(view, width: frame.width).height
         }.max() ?? 0
-        #expect(row.allSatisfy { abs($0.height - natural) < 1 }, "row has an unexplained vertical gap")
-        let rect = CGRect(origin: .zero, size: card.size)
-        let select = RecordingChimeSelectRegion().path(in: rect)
-        // Independent rectangle oracle, sampling interiors, edges left to native Live UAT.
-        var overlap = 0
-        var missing = 0
-        for y in stride(from: CGFloat(0.5), to: card.height, by: 1) {
-          for x in stride(from: CGFloat(0.5), to: card.width, by: 1) {
-            let play = x < 44 && y < 44
-            let chooses = select.contains(CGPoint(x: x, y: y))
-            if play && chooses { overlap += 1 }
-            if !play && !chooses { missing += 1 }
-          }
-        }
-        print("ChimeFit \(pairing.rawValue) card=\(card) naturalHeaderHeight=\(headerHeight) naturalFooterHeight=\(footerHeight) needed=\(needed) rowNaturalHeight=\(natural) play=44x44 select=L-shaped overlap=\(overlap) uncovered=\(missing) contained=\(card.maxX <= width + 0.5)")
-        #expect(overlap == 0 && missing == 0)
+        #expect(abs(card.height - natural) < 1, "previewing or selecting moved a row")
       }
     }
   }
@@ -201,14 +172,14 @@ struct RecordingChimeLayoutTests {
     #expect(size.width > 20 && size.width < 80 && size.height > 0)
   }
 
-  // The host's Bundle.main is English, so German catalog names/badge are literal fixtures.
+  // The host's Bundle.main is English, so German catalog names are literal fixtures.
   static let germanNames = ["Staubflöckchen", "Samtflüstern", "Leises Okay", "Leises Ticken",
     "Runder Kiesel", "Papierklopfen", "Sanftes Säuseln", "Tiefes Nicken", "Wolkenplopp",
     "Samttipp", "Satin-Schimmer", "Luftfunkeln"]
 
   static func germanText(_ pairing: RecordingSoundPairing) -> RecordingChimeCard.TextContent {
     let index = RecordingSoundPairing.allCases.firstIndex(of: pairing)!
-    return .init(name: germanNames[index], description: germanDescriptions[index], inUse: "IN VERWENDUNG")
+    return .init(name: germanNames[index], description: germanDescriptions[index])
   }
 
   static let germanDescriptions = [
@@ -219,19 +190,18 @@ struct RecordingChimeLayoutTests {
     "Ein leises, kurzes Klopfen.", "Ein sanfter Wechsel zwischen zwei Tönen.",
     "Ein klarer, luftiger Klang."]
 
-  @Test("columns leave room for the widest whole name beside Play and a one-line badge")
+  @Test("columns leave room for the widest whole name beside Play and a check")
   func localizedCardWidths() {
     for german in [false, true] {
       let names = german ? Self.germanNames : RecordingSoundPairing.allCases.map { RecordingChimeCatalog.name(for: $0) }
       // Independent native measurements of the shipping 14pt semibold labels.
       let font = NSFont.systemFont(ofSize: 14, weight: .semibold)
       let widestName = names.map { ($0 as NSString).size(withAttributes: [.font: font]).width }.max() ?? 0
-      let badge = ((german ? "IN VERWENDUNG" : "IN USE") as NSString).size(withAttributes: [.font: font]).width
-      let required = max(widestName + 44 + 8, badge + 16 + 4 + 12 + 8)
+      let required = widestName + 6 + 44 + 4 + 8 + 20 + DesignSpacing.lg
       for window: CGFloat in [750, 820, 1300] {
         let width = SettingsRenderGeometry.pageWidth(window: window) - 2 * SettingsLayout.contentH
         let columns = RecordingChimeGrid.columns(forWidth: width)
-        let cardWidth = (width - CGFloat(columns - 1) * 12) / CGFloat(columns)
+        let cardWidth = width / CGFloat(columns)
         print("Chime localized window=\(window) de=\(german) columns=\(columns) card=\(cardWidth) needed=\(required)")
         #expect(cardWidth >= required, "whole names and badge need \(required), got \(cardWidth)")
         let frames = Self.cardFrames(width: width, selected: .whisperTick, german: german)
@@ -241,18 +211,11 @@ struct RecordingChimeLayoutTests {
         for pairing in RecordingSoundPairing.allCases {
           let view = RecordingChimeCard(pairing: pairing, isSelected: true, isPreviewEnabled: true,
             onSelect: {}, onPreview: {}, text: german ? Self.germanText(pairing) : nil)
-          let footer = PillSettingsLayoutTests.fitting(view.footer, width: cardWidth)
-          #expect(footer.width <= cardWidth + 0.5)
-          let name = PillSettingsLayoutTests.fitting(view.cardName, width: cardWidth - 52)
+          let name = PillSettingsLayoutTests.fitting(view.cardName, width: cardWidth - (required - widestName))
           let nameIdeal = NSHostingView(rootView: view.cardName).fittingSize
           #expect(abs(name.height - nameIdeal.height) < 1, "every whole name fits beside Play")
-          let badgeSize = PillSettingsLayoutTests.fitting(view.inUseBadge, width: cardWidth - 8)
-          let badgeIdeal = NSHostingView(rootView: view.inUseBadge).fittingSize
-          #expect(abs(badgeSize.height - badgeIdeal.height) < 1, "badge stays on one line")
-          #expect(badgeSize.width <= cardWidth - 8 + 0.5)
         }
       }
     }
   }
-
 }

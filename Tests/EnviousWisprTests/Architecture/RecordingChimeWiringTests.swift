@@ -33,8 +33,8 @@ struct RecordingChimeWiringTests {
     var selectReferencesPreview = false
     var previewHitShape = ""
     var selectHitShape = ""
-    /// The opacity the IN USE badge is drawn with, read from its modifier.
-    var badgeOpacity = ""
+    /// The checkmark always reserves space, including on unselected rows.
+    var checkOpacity = ""
     /// Any tap or gesture modifier anywhere on the card type.
     var gestures: [String] = []
   }
@@ -44,7 +44,7 @@ struct RecordingChimeWiringTests {
     var shape = CardShape()
     // #3482: `body` adds the card's Settings Map registration to `card`, which holds the layout.
     if let body = property("card", of: card) ?? property("body", of: card),
-      let stack = firstCall(named: "ZStack", in: body),
+      let stack = firstCall(named: "HStack", in: body),
       let children = stack.trailingClosure?.statements
     {
       shape.bodyChildren = children.map { $0.item.trimmedDescription }
@@ -64,11 +64,9 @@ struct RecordingChimeWiringTests {
       shape.selectReferencesPreview = references("onPreview", in: select)
       shape.selectHitShape = memberCallNodes(in: select, named: "contentShape").first?
         .arguments.first?.expression.trimmedDescription ?? ""
-      // The shared footer owns badge paint; the fixture can still put it inline.
-      let badgeOwner = property("reservedBadge", of: card) ?? select
-      shape.badgeOpacity =
-        memberCallNodes(in: badgeOwner, named: "opacity").first {
-          $0.calledExpression.as(MemberAccessExprSyntax.self)?.base?.trimmedDescription == "inUseBadge"
+      shape.checkOpacity =
+        memberCallNodes(in: select, named: "opacity").first {
+          $0.calledExpression.as(MemberAccessExprSyntax.self)?.base?.trimmedDescription == "selectionMark"
         }.flatMap { $0.arguments.first?.expression.trimmedDescription } ?? ""
     }
     shape.gestures = memberCallNames(in: card, where: isPressHandler).sorted()
@@ -81,11 +79,11 @@ struct RecordingChimeWiringTests {
     #expect(
       shape
         == CardShape(
-          bodyChildren: ["selectButton", "previewButton"],
+          bodyChildren: ["previewButton", "selectButton"],
           previewButtons: 1, previewAction: "onPreview", previewReferencesSelect: false,
           selectButtons: 1, selectAction: "onSelect", selectReferencesPreview: false,
-          previewHitShape: "Rectangle()", selectHitShape: "RecordingChimeSelectRegion()",
-          badgeOpacity: "isSelected ? 1 : 0", gestures: []),
+          previewHitShape: "Rectangle()", selectHitShape: "Rectangle()",
+          checkOpacity: "isSelected ? 1 : 0", gestures: []),
       "\(shape)")
   }
 
@@ -95,22 +93,22 @@ struct RecordingChimeWiringTests {
       source: """
         struct RecordingChimeCard: View {
           var body: some View {
-            ZStack { selectButton; previewButton }
+            HStack { previewButton; selectButton }
               .onTapGesture { onSelect() }
               .onLongPressGesture(minimumDuration: 0) { onSelect() }
           }
           private var previewButton: some View {
             Button(action: onPreview) { Button(action: onSelect) { Text("x") } }
           }
-          private var selectButton: some View { Button(action: onSelect) { inUseBadge.opacity(0) } }
+          private var selectButton: some View { Button(action: onSelect) { selectionMark.opacity(0) } }
         }
         """)
     let shape = try #require(Self.cardShape(in: fixture))
-    #expect(shape.bodyChildren == ["selectButton", "previewButton"])
+    #expect(shape.bodyChildren == ["previewButton", "selectButton"])
     #expect(shape.previewButtons == 2)
     #expect(shape.previewReferencesSelect)
     #expect(shape.gestures == ["onLongPressGesture", "onTapGesture"])
-    #expect(shape.badgeOpacity == "0")
+    #expect(shape.checkOpacity == "0")
   }
 
   // MARK: - Page wiring
@@ -165,6 +163,7 @@ struct RecordingChimeWiringTests {
     let onPreview: [String]
     let previewStart: [String]
     let previewLiveActivity: [String]
+    let togglesCurrentPreview: Bool
     let storedTasks: [String]
     let tasksCreated: Int
     let disappearCancels: Bool
@@ -183,9 +182,9 @@ struct RecordingChimeWiringTests {
           == "RecordingChimePreview"
       }
     }
-    let assigned =
-      startPreview?.body?.statements.first?.item.trimmedDescription
-      .hasPrefix("activePreviewTask = RecordingChimePreview.start(") ?? false
+    let assigned = startPreview?.body?.statements.contains { item in
+      item.item.trimmedDescription.hasPrefix("activePreviewTask = RecordingChimePreview.start(")
+    } ?? false
     let storedTasks = page.memberBlock.members.compactMap { $0.decl.as(VariableDeclSyntax.self) }
       .filter { $0.trimmedDescription.contains("Task<") }
       .flatMap { $0.bindings.map { $0.pattern.trimmedDescription } }
@@ -226,6 +225,13 @@ struct RecordingChimeWiringTests {
       previewStart: (start?.arguments.filter { $0.label?.text != "isDictationActive" }
         .map { $0.trimmedDescription } ?? []) + (assigned ? ["assigned"] : []),
       previewLiveActivity: start.map { closureStatements("isDictationActive", of: $0) } ?? [],
+      togglesCurrentPreview: startPreview?.body?.statements.contains { item in
+        guard let branch = item.item.as(ExpressionStmtSyntax.self)?.expression.as(IfExprSyntax.self)
+          ?? item.item.as(IfExprSyntax.self) else { return false }
+        return branch.conditions.trimmedDescription == "previewing == pairing"
+          && cancels(branch.body.statements)
+          && branch.body.statements.last?.item.is(ReturnStmtSyntax.self) == true
+      } ?? false,
       storedTasks: storedTasks,
       tasksCreated: calls(named: "Task", in: page).count,
       disappearCancels: disappear,
@@ -241,8 +247,9 @@ struct RecordingChimeWiringTests {
           isDictationActive: "liveRecordingState.isDictationActive",
           onSelect: ["settings.recordingSoundPairing = pairing"],
           onPreview: ["startPreview(pairing: pairing)"],
-          previewStart: ["pairing: pairing,", "replacing: activePreviewTask,", "assigned"],
+          previewStart: ["pairing: pairing,", "replacing: activePreviewTask,", "onFinish: { previewing = nil }", "assigned"],
           previewLiveActivity: ["liveRecordingState.isDictationActive"],
+          togglesCurrentPreview: true,
           storedTasks: ["activePreviewTask"],
           tasksCreated: 0,
           disappearCancels: true,

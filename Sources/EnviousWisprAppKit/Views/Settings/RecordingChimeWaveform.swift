@@ -2,7 +2,7 @@ import AVFoundation
 import EnviousWisprCore
 import SwiftUI
 
-/// A small static bar strip on each chime card (#3385, mockup 10): the chime's real shape.
+/// One shared strip shows the previewed sound or the saved choice.
 ///
 /// The founder asked whether the bars were made up (2026-10-03); they were, a hash of the
 /// pairing's name. They are now read from the two bundled sounds the card plays, the start
@@ -10,14 +10,12 @@ import SwiftUI
 /// still static, hidden from VoiceOver and never takes a click.
 struct RecordingChimeWaveform: View {
   let pairing: RecordingSoundPairing
-  let isSelected: Bool
 
   static let barCount = 40
 
   var body: some View {
     let heights = Self.heights(for: pairing)
-    let color = isSelected ? Color.stAccent : Color.stTextTertiary.opacity(0.55)
-    // Drawn into whatever width the card leaves, so a narrow card never pushes the badge out.
+    let color = Color.stAccent
     Canvas { context, size in
       let slot = size.width / CGFloat(heights.count)
       let barWidth = max(1.5, min(3, slot * 0.6))

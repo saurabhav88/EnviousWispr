@@ -113,7 +113,7 @@ struct SettingsMapRegistrationTests {
     ".autoDetectLanguageResetSuggestions", ".bluetoothGuideLearnMore", ".contactsSyncOnLaunch",
     ".enableAIPolish", ".fixLearnedWords", ".importContacts",
     ".licenseGplView", ".licenseNoticesView", ".livePreviewBrowseDownloads",
-    ".livePreviewLanguage", ".localModelCancel", ".localModelDownload", ".localModelResume",
+    ".localModelCancel", ".localModelDownload", ".localModelResume",
     ".localModelTestLive", ".localModelTryAgain",
     ".ollamaBrowseModels",
     ".ollamaCancelPull", ".ollamaDownloadModel", ".ollamaDownloadOllama", ".ollamaPrepareModel",
@@ -121,12 +121,13 @@ struct SettingsMapRegistrationTests {
     // #5394: the ChatGPT plan and API key cards.
     ".openAIAuthMode", ".pauseDuration",
     ".permissionAccessibilityOpenSettings", ".permissionMicrophoneRequest",
-    ".pillStyleConfigureLivePreview", ".polishModelRefresh", ".previewEngineCompare",
+    ".pillStyleConfigureLivePreview", ".polishModelRefresh", ".previewEngine", ".previewEngineCompare",
+    ".previewLanguages", ".previewLanguagesInstall",
     ".quickAddMenuBar", ".quickAddShortcut", ".quickAddStep1", ".quickAddStep2", ".quickAddStep3",
-    ".recordingChime", ".selfLearningDictionary", ".selfLearningDictionaryLearnMore",
+    ".recordingChime", ".recordingStorageUsage", ".selfLearningDictionary", ".selfLearningDictionaryLearnMore",
     // #3975: the Forget learning memory button.
     ".selfLearningDictionaryForgetMemory",
-    ".sendCrashReportsRestart", ".deleteAllDictationRecordings", ".deleteAllMeetingAudio",
+    ".sendCrashReportsRestart",
     // #5414: the Speech model card, its Change and Close buttons and "Remove a model"; on
     // EnviousMeet the card and its Change.
     ".meetingTranscriptEngine", ".meetingTranscriptEngineChange",
@@ -198,7 +199,7 @@ struct SettingsMapRegistrationTests {
       "RecordingChimesContent.swift", "card.settingsMapRegistration(Self.mapID(for: pairing))"
     ),
     ([.apiKeyOpenAI, .apiKeyGemini, .apiKeyClaude], "ProviderSetup.swift", "map: .id(mapID)"),
-    ([.previewEngineChange, .previewEngineKeepCurrent], "LivePreviewSettingsView.swift", "keepCurrent: .previewEngineKeepCurrent"),
+    ([.previewEngineChange, .previewEngineKeepCurrent], "LivePreviewSettingsView.swift", "card.isSelected ? .previewEngineKeepCurrent : .previewEngineChange"),
     ([.meetingSummaryEngineChange], "MeetingSummariesTab.swift", "change: .meetingSummaryEngineChange"),
     ([.localModelResumeUpgrade, .localModelFinishUpgrade], "LocalEngineStatusCard.swift", ".settingsMapRegistration(action.id)"),
     (

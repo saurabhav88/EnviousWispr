@@ -403,7 +403,7 @@ enum SettingsMap {
     SettingsMapNode(
       id: .livePreviewLanguage, structure: .item, item: .action,
       title: .dynamic(.previewLanguage),
-      description: .resource(DictationSettingsCopy.Preview.languageShort),
+      description: .resource(DictationSettingsCopy.Preview.languagePickerHint),
       parent: .livePreview, destination: .dictation(.livePreview), dictionaryTab: nil,
       visibility: .previewLanguageKnown, target: .livePreviewLanguage, fallbacks: [.livePreview]),
     SettingsMapNode(
@@ -435,7 +435,7 @@ enum SettingsMap {
       title: .resource(DictationSettingsCopy.Preview.keepCurrent),
       description: nil,
       parent: .previewEngine, destination: .dictation(.livePreview), dictionaryTab: nil,
-      visibility: .previewChoicesExpanded, target: .previewEngine, fallbacks: []),
+      visibility: .always, target: .previewEngine, fallbacks: []),
     SettingsMapNode(
       id: .previewEngineUniversalDownload, structure: .item, item: .action,
       title: .resource(SettingsItemCopy.LivePreview.universalDownload),
@@ -499,8 +499,8 @@ enum SettingsMap {
     SettingsMapNode(
       id: .recordingChimes, structure: .item, item: .setting,
       title: .resource(DictationSettingsCopy.Chimes.toggleTitle),
-      description: .resource(DictationSettingsCopy.Chimes.toggleShort),
-      parent: .sectionChimes, destination: .dictation(.chimes), dictionaryTab: nil,
+      description: .runtime,
+      parent: .dictationTabChimes, destination: .dictation(.chimes), dictionaryTab: nil,
       visibility: .always, target: .recordingChimes, fallbacks: []),
     SettingsMapNode(
       id: .recordingChime, structure: .item, item: .setting,
@@ -1395,19 +1395,20 @@ enum SettingsMap {
     SettingsMapNode(
       id: .saveDictationRecordings, structure: .item, item: .setting,
       title: .resource(RecordingsSettingsCopy.saveTitle),
-      description: .resource(RecordingsSettingsCopy.saveShort),
+      description: nil,
       parent: .sectionRecordings, destination: .appSettings(.recordings), dictionaryTab: nil,
       visibility: .always, target: .saveDictationRecordings, fallbacks: []),
     SettingsMapNode(
       id: .dictationRecordingRetention, structure: .item, item: .setting,
       title: .resource(RecordingsSettingsCopy.keepDictationsTitle),
-      description: .resource(RecordingsSettingsCopy.keepDictationsShort),
+      description: nil,
       parent: .sectionRecordings, destination: .appSettings(.recordings), dictionaryTab: nil,
-      visibility: .always, target: .dictationRecordingRetention, fallbacks: []),
+      visibility: .dictationAudioAvailable, target: .dictationRecordingRetention,
+      fallbacks: [.saveDictationRecordings]),
     SettingsMapNode(
       id: .meetingRecordingRetention, structure: .item, item: .setting,
       title: .resource(RecordingsSettingsCopy.keepMeetingsTitle),
-      description: .resource(RecordingsSettingsCopy.keepMeetingsShort),
+      description: nil,
       parent: .sectionRecordings, destination: .appSettings(.recordings), dictionaryTab: nil,
       visibility: .always, target: .meetingRecordingRetention, fallbacks: []),
     SettingsMapNode(
@@ -1419,33 +1420,34 @@ enum SettingsMap {
     SettingsMapNode(
       id: .recordingStorageWarningThreshold, structure: .item, item: .setting,
       title: .resource(RecordingsSettingsCopy.thresholdTitle),
-      description: .resource(RecordingsSettingsCopy.thresholdShort),
+      description: nil,
       parent: .sectionRecordingStorage, destination: .appSettings(.recordings), dictionaryTab: nil,
       visibility: .always, target: .recordingStorageWarningThreshold, fallbacks: []),
     SettingsMapNode(
       id: .recordingThresholdBehavior, structure: .item, item: .setting,
       title: .resource(RecordingsSettingsCopy.behaviorTitle),
-      description: .resource(RecordingsSettingsCopy.behaviorShort),
+      description: .runtime,
       parent: .sectionRecordingStorage, destination: .appSettings(.recordings), dictionaryTab: nil,
-      visibility: .always, target: .recordingThresholdBehavior, fallbacks: []),
+      visibility: .recordingWarningsEnabled, target: .recordingThresholdBehavior,
+      fallbacks: [.recordingStorageWarningThreshold]),
     SettingsMapNode(
       id: .deleteRecordings, structure: .item, item: .feature,
       title: .resource(RecordingsSettingsCopy.deleteTitle),
       description: .resource(RecordingsSettingsCopy.deleteShort),
-      parent: .sectionRecordingStorage, destination: .appSettings(.recordings), dictionaryTab: nil,
+      parent: .sectionRecordings, destination: .appSettings(.recordings), dictionaryTab: nil,
       visibility: .always, target: .deleteRecordings, fallbacks: []),
     SettingsMapNode(
       id: .deleteAllDictationRecordings, structure: .item, item: .action,
       title: .resource(RecordingsSettingsCopy.deleteDictationsAction),
       description: nil,
       parent: .deleteRecordings, destination: .appSettings(.recordings), dictionaryTab: nil,
-      visibility: .always, target: .deleteAllDictationRecordings, fallbacks: [.deleteRecordings]),
+      visibility: .always, target: .deleteRecordings, fallbacks: []),
     SettingsMapNode(
       id: .deleteAllMeetingAudio, structure: .item, item: .action,
       title: .resource(RecordingsSettingsCopy.deleteMeetingsAction),
       description: nil,
       parent: .deleteRecordings, destination: .appSettings(.recordings), dictionaryTab: nil,
-      visibility: .always, target: .deleteAllMeetingAudio, fallbacks: [.deleteRecordings]),
+      visibility: .always, target: .deleteRecordings, fallbacks: []),
     SettingsMapNode(
       id: .licenseGpl, structure: .item, item: .feature,
       title: .resource(SettingsItemCopy.AppSettings.gplLicense),
@@ -1534,7 +1536,7 @@ enum SettingsMap {
       SettingsChoicePresentation.micReadiness.map { ($0.mapID, .resource($0.label), nil) })
     + choices(
       of: .previewEngine, destination: .dictation(.livePreview), dictionaryTab: nil,
-      visibility: .previewChoicesExpanded, fallbacks: [],
+      visibility: .always, fallbacks: [],
       LivePreviewSettingsView.engineChoices.map {
         (
           LivePreviewSettingsView.mapID(for: $0), LivePreviewSettingsView.mapTitle(for: $0),

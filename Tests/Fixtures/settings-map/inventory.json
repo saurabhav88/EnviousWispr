@@ -1655,14 +1655,13 @@
     "tab": "chimes"
    },
    "disposition": "mapped",
-   "parent": "section.chimes",
+   "parent": "dictation.tab.chimes",
    "target": "recordingChimes",
    "fallbacks": [],
    "dynamicTitle": false,
    "seedParent": null,
    "description": {
-    "kind": "static",
-    "english": "Plays a short chime when recording starts and stops."
+    "kind": "runtime"
    }
   },
   {
@@ -1680,7 +1679,7 @@
    "seedParent": null,
    "description": {
     "kind": "static",
-    "english": "Hear this chime without changing your choice."
+    "english": "Play a sound to hear both cues. Select its name to save it."
    }
   },
   {
@@ -5681,11 +5680,7 @@
    "target": "saveDictationRecordings",
    "fallbacks": [],
    "dynamicTitle": false,
-   "seedParent": null,
-   "description": {
-    "kind": "static",
-    "english": "Keep the audio of each new dictation on this Mac, so you can play it back."
-   }
+   "seedParent": null
   },
   {
    "id": "dictationRecordingRetention",
@@ -5697,13 +5692,11 @@
    "disposition": "mapped",
    "parent": "section.recordings",
    "target": "dictationRecordingRetention",
-   "fallbacks": [],
+   "fallbacks": [
+    "saveDictationRecordings"
+   ],
    "dynamicTitle": false,
-   "seedParent": null,
-   "description": {
-    "kind": "static",
-    "english": "Choose how long to keep recordings. The text always stays."
-   }
+   "seedParent": null
   },
   {
    "id": "meetingRecordingRetention",
@@ -5717,11 +5710,7 @@
    "target": "meetingRecordingRetention",
    "fallbacks": [],
    "dynamicTitle": false,
-   "seedParent": null,
-   "description": {
-    "kind": "static",
-    "english": "Meeting text, notes and summaries always stay."
-   }
+   "seedParent": null
   },
   {
    "id": "recordingStorageUsage",
@@ -5752,11 +5741,7 @@
    "target": "recordingStorageWarningThreshold",
    "fallbacks": [],
    "dynamicTitle": false,
-   "seedParent": null,
-   "description": {
-    "kind": "static",
-    "english": "Get a warning when recordings use more than this."
-   }
+   "seedParent": null
   },
   {
    "id": "recordingThresholdBehavior",
@@ -5768,12 +5753,13 @@
    "disposition": "mapped",
    "parent": "section.recordingStorage",
    "target": "recordingThresholdBehavior",
-   "fallbacks": [],
+   "fallbacks": [
+    "recordingStorageWarningThreshold"
+   ],
    "dynamicTitle": false,
    "seedParent": null,
    "description": {
-    "kind": "static",
-    "english": "Ask you, or remove the oldest dictation recordings."
+    "kind": "runtime"
    }
   },
   {
@@ -5784,7 +5770,7 @@
     "tab": "recordings"
    },
    "disposition": "mapped",
-   "parent": "section.recordingStorage",
+   "parent": "section.recordings",
    "target": "deleteRecordings",
    "fallbacks": [],
    "dynamicTitle": false,
@@ -5803,10 +5789,8 @@
    },
    "disposition": "mapped",
    "parent": "deleteRecordings",
-   "target": "deleteRecordings.dictations",
-   "fallbacks": [
-    "deleteRecordings"
-   ],
+   "target": "deleteRecordings",
+   "fallbacks": [],
    "dynamicTitle": false,
    "seedParent": null
   },
@@ -5819,10 +5803,8 @@
    },
    "disposition": "mapped",
    "parent": "deleteRecordings",
-   "target": "deleteRecordings.meetings",
-   "fallbacks": [
-    "deleteRecordings"
-   ],
+   "target": "deleteRecordings",
+   "fallbacks": [],
    "dynamicTitle": false,
    "seedParent": null
   },

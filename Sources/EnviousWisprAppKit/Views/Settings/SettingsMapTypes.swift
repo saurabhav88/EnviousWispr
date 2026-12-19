@@ -65,10 +65,11 @@ enum SettingsMapVisibility: Sendable {
   case stopOnSilenceOn
   case spokenPunctuationOn
   case multiInputDevice
-  case previewChoicesExpanded
   case pillShowsWords
   /// The learning memory holds something Forget would delete (#3975).
   case learnMemoryStored
+  case dictationAudioAvailable
+  case recordingWarningsEnabled
   case universalSetupState
   case appleLanguagePacks
   case previewLanguageKnown

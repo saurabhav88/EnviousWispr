@@ -14,7 +14,7 @@ The interface ships in English, German, Spanish and French. The other 28 languag
 
 333 nodes, 305 searchable, 9760 vocabulary blocks.
 
-Fingerprints: mapSHA256 `3d8b1aafc264587ad30e6ab8da2c24724cf64507fe86c86df65cdbfb6ea3d1f5`, vocabularyCanonicalization `length-prefixed-v1`, vocabularySHA256 `5222b47621627f104622d24b90cb4f6339182c19193d7aecdec8a8994b6947b8`
+Fingerprints: mapSHA256 `0d1da76a4fc568d0f4c4b39b52ba9a59904056059bb7a7e0ccd3f9063ddce35b`, vocabularyCanonicalization `length-prefixed-v1`, vocabularySHA256 `2e9e7047f895d702021e13d2b65185cfa40852d3e59d80ef9b5608c36b7696ff`
 
 ## Structure
 
@@ -120,17 +120,17 @@ Fingerprints: mapSHA256 `3d8b1aafc264587ad30e6ab8da2c24724cf64507fe86c86df65cdbf
         - [What we collect / Was wir erfassen / Qué recopilamos / Ce que nous recueillons](#node-whatWeCollect) `whatWeCollect` (feature)
           - [See details / Details ansehen / Ver detalles / Afficher les détails](#node-whatWeCollect-seeDetails) `whatWeCollect.seeDetails` (action)
     - [Recordings / Aufnahmen / Grabaciones / Enregistrements](#node-appSettings-tab-recordings) `appSettings.tab.recordings` (feature)
-      - [Recordings / Aufnahmen / Grabaciones / Enregistrements](#node-section-recordings) `section.recordings` (section)
-        - [Save dictation recordings / Diktataufnahmen speichern / Guardar grabaciones de dictado / Enregistrer l’audio des dictées](#node-saveDictationRecordings) `saveDictationRecordings` (setting)
-        - [Keep dictation recordings / Diktataufnahmen behalten / Conservar las grabaciones de dictados / Conserver les enregistrements de dictée](#node-dictationRecordingRetention) `dictationRecordingRetention` (setting)
-        - [Keep meeting audio / Meeting-Audio behalten / Conservar el audio de las reuniones / Conserver l’audio des réunions](#node-meetingRecordingRetention) `meetingRecordingRetention` (setting)
-      - [Storage / Speicher / Almacenamiento / Stockage](#node-section-recordingStorage) `section.recordingStorage` (section)
-        - [Storage used / Belegter Speicher / Espacio utilizado / Stockage utilisé](#node-recordingStorageUsage) `recordingStorageUsage` (feature)
-        - [Storage warning threshold / Speicherwarnschwelle / Umbral de aviso de almacenamiento / Seuil d’avertissement du stockage](#node-recordingStorageWarningThreshold) `recordingStorageWarningThreshold` (setting)
-        - [Past the threshold / Über der Schwelle / Al superar el umbral / Au-delà du seuil](#node-recordingThresholdBehavior) `recordingThresholdBehavior` (setting)
-        - [Delete recordings / Aufnahmen löschen / Eliminar grabaciones / Supprimer les enregistrements](#node-deleteRecordings) `deleteRecordings` (feature)
+      - [Keep audio / Audio behalten / Conservar audio / Conserver l’audio](#node-section-recordings) `section.recordings` (section)
+        - [Save new dictation audio / Neue Diktataufnahmen speichern / Guardar audio de nuevos dictados / Enregistrer l’audio des nouvelles dictées](#node-saveDictationRecordings) `saveDictationRecordings` (setting)
+        - [Dictations / Diktate / Dictados / Dictées](#node-dictationRecordingRetention) `dictationRecordingRetention` (setting)
+        - [Meetings / Meetings / Reuniones / Réunions](#node-meetingRecordingRetention) `meetingRecordingRetention` (setting)
+        - [Free up space / Speicherplatz freigeben / Liberar espacio / Libérer de l’espace](#node-deleteRecordings) `deleteRecordings` (feature)
           - [Delete all dictation recordings / Alle Diktataufnahmen löschen / Eliminar todas las grabaciones de dictado / Supprimer tous les enregistrements de dictée](#node-deleteRecordings-dictations) `deleteRecordings.dictations` (action)
           - [Delete all meeting audio / Gesamtes Meeting-Audio löschen / Eliminar todo el audio de las reuniones / Supprimer tout l’audio des réunions](#node-deleteRecordings-meetings) `deleteRecordings.meetings` (action)
+      - [Audio storage / Audiospeicher / Almacenamiento de audio / Stockage audio](#node-section-recordingStorage) `section.recordingStorage` (section)
+        - [Storage used / Belegter Speicher / Espacio utilizado / Stockage utilisé](#node-recordingStorageUsage) `recordingStorageUsage` (feature)
+        - [Warn me at / Warnen ab / Avisarme al llegar a / M’alerter à](#node-recordingStorageWarningThreshold) `recordingStorageWarningThreshold` (setting)
+        - [When exceeded / Bei Überschreitung / Al superar el umbral / En cas de dépassement](#node-recordingThresholdBehavior) `recordingThresholdBehavior` (setting)
     - [Licenses / Lizenzen / Licencias / Licences](#node-appSettings-tab-licenses) `appSettings.tab.licenses` (feature)
       - [ABOUT / INFO / ACERCA DE / À PROPOS](#node-section-about) `section.about` (section)
         - [EnviousWispr · GPLv3 / EnviousWispr · GPLv3 / EnviousWispr · GPLv3 / EnviousWispr · GPLv3](#node-license-gpl) `license.gpl` (feature)
@@ -230,9 +230,8 @@ Fingerprints: mapSHA256 `3d8b1aafc264587ad30e6ab8da2c24724cf64507fe86c86df65cdbf
           - [Level Rail / Pegelanzeige / Barra de nivel / Barre de niveau](#node-pillStyle-levelRail) `pillStyle.levelRail` (choice)
           - [Reading Well / Lesefeld / Panel de lectura / Zone de lecture](#node-pillStyle-readingWell) `pillStyle.readingWell` (choice)
     - [Chimes / Signaltöne / Tonos / Sons](#node-dictation-tab-chimes) `dictation.tab.chimes` (feature)
-      - [RECORDING CHIMES / AUFNAHMESIGNALTÖNE / SONIDOS DE GRABACIÓN / SONS D’ENREGISTREMENT](#node-section-chimes) `section.chimes` (section)
-        - [Play recording chimes / Aufnahmesignaltöne abspielen / Reproducir tonos de grabación / Lire les sons de début et de fin d’enregistrement](#node-recordingChimes) `recordingChimes` (setting)
-        - [RECORDING CHIMES / AUFNAHMESIGNALTÖNE / SONIDOS DE GRABACIÓN / SONS D’ENREGISTREMENT](#node-recordingChime) `recordingChime` (setting)
+      - [Choose a sound / Ton auswählen / Elige un sonido / Choisir un son](#node-section-chimes) `section.chimes` (section)
+        - [Choose a sound / Ton auswählen / Elige un sonido / Choisir un son](#node-recordingChime) `recordingChime` (setting)
           - [(named at runtime by `chimePreview`)](#node-recordingChime-preview) `recordingChime.preview` (action)
           - [Dust Mote / Staubflöckchen / Mota de polvo / Grain de poussière](#node-recordingChime-dustMote) `recordingChime.dustMote` (choice)
           - [Velvet Hush / Samtflüstern / Susurro aterciopelado / Murmure velouté](#node-recordingChime-velvetHush) `recordingChime.velvetHush` (choice)
@@ -246,6 +245,7 @@ Fingerprints: mapSHA256 `3d8b1aafc264587ad30e6ab8da2c24724cf64507fe86c86df65cdbf
           - [Velvet Tap / Samttipp / Toque aterciopelado / Tapotement velouté](#node-recordingChime-velvetTap) `recordingChime.velvetTap` (choice)
           - [Satin Shift / Satin-Schimmer / Brillo satinado / Éclat satiné](#node-recordingChime-satinShift) `recordingChime.satinShift` (choice)
           - [Air Glint / Luftfunkeln / Destello de aire / Éclat d’air](#node-recordingChime-airGlint) `recordingChime.airGlint` (choice)
+      - [Recording chimes / Aufnahmesignaltöne / Tonos de grabación / Sons d’enregistrement](#node-recordingChimes) `recordingChimes` (setting)
     - [Clipboard / Zwischenablage / Portapapeles / Presse-papiers](#node-dictation-tab-clipboard) `dictation.tab.clipboard` (feature)
       - [Clipboard / Zwischenablage / Portapapeles / Presse-papiers](#node-section-clipboard) `section.clipboard` (section)
         - [Paste dictations automatically / Diktate automatisch einfügen / Pegar dictados automáticamente / Coller automatiquement les dictées](#node-automaticDictationPaste) `automaticDictationPaste` (setting)
@@ -644,14 +644,14 @@ Fingerprints: mapSHA256 `3d8b1aafc264587ad30e6ab8da2c24724cf64507fe86c86df65cdbf
 
 <a id="node-section-chimes"></a>
 
-### RECORDING CHIMES / AUFNAHMESIGNALTÖNE / SONIDOS DE GRABACIÓN / SONS D’ENREGISTREMENT (`section.chimes`)
+### Choose a sound / Ton auswählen / Elige un sonido / Choisir un son (`section.chimes`)
 
 | Field | Value |
 |---|---|
 | Structure | section |
 | Kind | structure only, not searchable |
 | Parent | [`dictation.tab.chimes`](#node-dictation-tab-chimes) |
-| Title source | catalog key `RECORDING CHIMES` |
+| Title source | catalog key `Choose a sound` |
 | Description | none |
 | Destination | `dictation` › `chimes` |
 | Dictionary tab | none |
@@ -806,14 +806,14 @@ Fingerprints: mapSHA256 `3d8b1aafc264587ad30e6ab8da2c24724cf64507fe86c86df65cdbf
 
 <a id="node-section-recordings"></a>
 
-### Recordings / Aufnahmen / Grabaciones / Enregistrements (`section.recordings`)
+### Keep audio / Audio behalten / Conservar audio / Conserver l’audio (`section.recordings`)
 
 | Field | Value |
 |---|---|
 | Structure | section |
 | Kind | structure only, not searchable |
 | Parent | [`appSettings.tab.recordings`](#node-appSettings-tab-recordings) |
-| Title source | catalog key `Recordings` |
+| Title source | catalog key `Keep audio` |
 | Description | none |
 | Destination | `appSettings` › `recordings` |
 | Dictionary tab | none |
@@ -824,14 +824,14 @@ Fingerprints: mapSHA256 `3d8b1aafc264587ad30e6ab8da2c24724cf64507fe86c86df65cdbf
 
 <a id="node-section-recordingStorage"></a>
 
-### Storage / Speicher / Almacenamiento / Stockage (`section.recordingStorage`)
+### Audio storage / Audiospeicher / Almacenamiento de audio / Stockage audio (`section.recordingStorage`)
 
 | Field | Value |
 |---|---|
 | Structure | section |
 | Kind | structure only, not searchable |
 | Parent | [`appSettings.tab.recordings`](#node-appSettings-tab-recordings) |
-| Title source | catalog key `Storage` |
+| Title source | catalog key `Audio storage` |
 | Description | none |
 | Destination | `appSettings` › `recordings` |
 | Dictionary tab | none |
@@ -1832,7 +1832,7 @@ Fingerprints: mapSHA256 `3d8b1aafc264587ad30e6ab8da2c24724cf64507fe86c86df65cdbf
 | Description | none |
 | Destination | `dictation` › `livePreview` |
 | Dictionary tab | none |
-| Shown when | `previewChoicesExpanded` |
+| Shown when | `always` |
 | Arrival target | [`previewEngine`](#node-previewEngine) |
 | Fallbacks, in order | none |
 | Declared in | [Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift](../Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift) |
@@ -2077,16 +2077,15 @@ Fingerprints: mapSHA256 `3d8b1aafc264587ad30e6ab8da2c24724cf64507fe86c86df65cdbf
 
 <a id="node-recordingChimes"></a>
 
-### Play recording chimes / Aufnahmesignaltöne abspielen / Reproducir tonos de grabación / Lire les sons de début et de fin d’enregistrement (`recordingChimes`)
+### Recording chimes / Aufnahmesignaltöne / Tonos de grabación / Sons d’enregistrement (`recordingChimes`)
 
 | Field | Value |
 |---|---|
 | Structure | item |
 | Kind | setting |
-| Parent | [`section.chimes`](#node-section-chimes) |
-| Title source | catalog key `Play recording chimes` |
-| Description | Plays a short chime when recording starts and stops. / Spielt beim Start und Ende der Aufnahme einen kurzen Signalton. / Reproduce un tono breve al iniciar y detener la grabación. / Émet un bref signal sonore au début et à la fin de l’enregistrement. |
-| Description source | catalog key `Plays a short chime when recording starts and stops.` |
+| Parent | [`dictation.tab.chimes`](#node-dictation-tab-chimes) |
+| Title source | catalog key `Recording chimes` |
+| Description | composed at display time from live state (not exported) |
 | Destination | `dictation` › `chimes` |
 | Dictionary tab | none |
 | Shown when | `always` |
@@ -2094,23 +2093,23 @@ Fingerprints: mapSHA256 `3d8b1aafc264587ad30e6ab8da2c24724cf64507fe86c86df65cdbf
 | Fallbacks, in order | none |
 | Declared in | [Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift](../Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift) |
 | Search (en) | words: beep, beeps, cues, chiming<br>phrases: turn recording start and stop sounds on or off; play a sound when recording begins and ends; disable the beeps at the start and end of recording |
-| Search (de) | words: piepen, Piepton, Pieptöne, Aufnahmetöne<br>phrases: schalte die Töne für Aufnahmestart und Aufnahmeende ein oder aus; spiel einen Ton, wenn die Aufnahme beginnt und endet; schalte das Piepen beim Starten und Stoppen der Aufnahme aus |
+| Search (de) | words: piepen, Piepton, Pieptöne, Aufnahmetöne, Signalton<br>phrases: schalte die Töne für Aufnahmestart und Aufnahmeende ein oder aus; spiel den Signalton, wenn die Aufnahme beginnt und endet; schalte das Piepen beim Starten und Stoppen der Aufnahme aus |
 | Search (es) | words: pitidos, beeps, sonido de inicio, sonido de fin<br>phrases: activar o desactivar los sonidos al empezar y terminar de grabar |
 | Search (fr) | words: bips, signaux sonores, sons début-fin<br>phrases: activer ou désactiver les sons au début et à la fin de l’enregistrement |
 | Search (other 28 languages) | titles, words and phrases in [settings-map.json](settings-map.json) under this id |
 
 <a id="node-recordingChime"></a>
 
-### RECORDING CHIMES / AUFNAHMESIGNALTÖNE / SONIDOS DE GRABACIÓN / SONS D’ENREGISTREMENT (`recordingChime`)
+### Choose a sound / Ton auswählen / Elige un sonido / Choisir un son (`recordingChime`)
 
 | Field | Value |
 |---|---|
 | Structure | item |
 | Kind | setting |
 | Parent | [`section.chimes`](#node-section-chimes) |
-| Title source | catalog key `RECORDING CHIMES` |
-| Description | Hear this chime without changing your choice. / Hör dir diesen Signalton an, ohne deine Auswahl zu ändern. / Escucha esta señal sin cambiar tu elección. / Écoutez cette sonnerie sans modifier votre choix. |
-| Description source | catalog key `Hear this chime without changing your choice.` |
+| Title source | catalog key `Choose a sound` |
+| Description | Play a sound to hear both cues. Select its name to save it. / Spiele beide Signaltöne ab. Wähle den Namen zum Speichern aus. / Reproduce un sonido para oír ambas señales. Selecciona su nombre para guardarlo. / Écoute les deux signaux. Sélectionne le nom du son pour le mémoriser. |
+| Description source | catalog key `Play a sound to hear both cues. Select its name to save it.` |
 | Destination | `dictation` › `chimes` |
 | Dictionary tab | none |
 | Shown when | `always` |
@@ -2118,7 +2117,7 @@ Fingerprints: mapSHA256 `3d8b1aafc264587ad30e6ab8da2c24724cf64507fe86c86df65cdbf
 | Fallbacks, in order | none |
 | Declared in | [Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift](../Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift) |
 | Search (en) | words: audition, sample, listen<br>phrases: let me hear this recording sound before choosing it; play a chime sample without changing my selection; test this recording sound |
-| Search (de) | words: probehören, Klangprobe, anhören, Tonprobe<br>phrases: spiel mir diesen Aufnahmeton zur Probe vor; lass mich den Ton hören, ohne meine Auswahl zu ändern; ich möchte diesen Ton erst einmal anhören |
+| Search (de) | words: probehören, Klangprobe, anhören, Tonprobe, Signalton<br>phrases: spiel mir diesen Aufnahmeton zur Probe vor; lass mich den Signalton hören, ohne meine Auswahl zu ändern; ich möchte diesen Signalton erst einmal anhören |
 | Search (es) | words: muestra de sonido, prueba sin selección<br>phrases: se puede probar un sonido sin cambiar el que tengo elegido |
 | Search (fr) | words: échantillon sonore, essai sans sélection<br>phrases: où tester un son d’enregistrement sans modifier mon choix |
 | Search (other 28 languages) | titles, words and phrases in [settings-map.json](settings-map.json) under this id |
@@ -5522,16 +5521,15 @@ Fingerprints: mapSHA256 `3d8b1aafc264587ad30e6ab8da2c24724cf64507fe86c86df65cdbf
 
 <a id="node-saveDictationRecordings"></a>
 
-### Save dictation recordings / Diktataufnahmen speichern / Guardar grabaciones de dictado / Enregistrer l’audio des dictées (`saveDictationRecordings`)
+### Save new dictation audio / Neue Diktataufnahmen speichern / Guardar audio de nuevos dictados / Enregistrer l’audio des nouvelles dictées (`saveDictationRecordings`)
 
 | Field | Value |
 |---|---|
 | Structure | item |
 | Kind | setting |
 | Parent | [`section.recordings`](#node-section-recordings) |
-| Title source | catalog key `Save dictation recordings` |
-| Description | Keep the audio of each new dictation on this Mac, so you can play it back. / Speichert das Audio jedes neuen Diktats auf diesem Mac, damit du es abspielen kannst. / Conservar el audio de cada nuevo dictado en este Mac para poder reproducirlo. / Conserver l’audio de chaque nouvelle dictée sur ce Mac pour pouvoir le réécouter. |
-| Description source | catalog key `Keep the audio of each new dictation on this Mac, so you can play it back.` |
+| Title source | catalog key `Save new dictation audio` |
+| Description | none |
 | Destination | `appSettings` › `recordings` |
 | Dictionary tab | none |
 | Shown when | `always` |
@@ -5546,21 +5544,20 @@ Fingerprints: mapSHA256 `3d8b1aafc264587ad30e6ab8da2c24724cf64507fe86c86df65cdbf
 
 <a id="node-dictationRecordingRetention"></a>
 
-### Keep dictation recordings / Diktataufnahmen behalten / Conservar las grabaciones de dictados / Conserver les enregistrements de dictée (`dictationRecordingRetention`)
+### Dictations / Diktate / Dictados / Dictées (`dictationRecordingRetention`)
 
 | Field | Value |
 |---|---|
 | Structure | item |
 | Kind | setting |
 | Parent | [`section.recordings`](#node-section-recordings) |
-| Title source | catalog key `Keep dictation recordings` |
-| Description | Choose how long to keep recordings. The text always stays. / Wähle, wie lange Aufnahmen behalten werden. Der Text bleibt immer erhalten. / Elige cuánto tiempo quieres conservar las grabaciones. El texto siempre se conserva. / Choisissez combien de temps conserver les enregistrements. Le texte reste toujours disponible. |
-| Description source | catalog key `Choose how long to keep recordings. The text always stays.` |
+| Title source | catalog key `Dictations` |
+| Description | none |
 | Destination | `appSettings` › `recordings` |
 | Dictionary tab | none |
-| Shown when | `always` |
+| Shown when | `dictationAudioAvailable` |
 | Arrival target | [`dictationRecordingRetention`](#node-dictationRecordingRetention) |
-| Fallbacks, in order | none |
+| Fallbacks, in order | [`saveDictationRecordings`](#node-saveDictationRecordings) |
 | Declared in | [Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift](../Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift) |
 | Search (en) | words: dictation recording retention<br>phrases: how long are dictation recordings kept; automatically delete old dictation recordings but keep the text; keep dictation recordings until I delete them |
 | Search (de) | words: Aufbewahrungsdauer, Diktataufnahmen<br>phrases: wie lange bleiben meine Diktataufnahmen gespeichert; alte Diktataufnahmen automatisch löschen und den Text behalten |
@@ -5570,16 +5567,15 @@ Fingerprints: mapSHA256 `3d8b1aafc264587ad30e6ab8da2c24724cf64507fe86c86df65cdbf
 
 <a id="node-meetingRecordingRetention"></a>
 
-### Keep meeting audio / Meeting-Audio behalten / Conservar el audio de las reuniones / Conserver l’audio des réunions (`meetingRecordingRetention`)
+### Meetings / Meetings / Reuniones / Réunions (`meetingRecordingRetention`)
 
 | Field | Value |
 |---|---|
 | Structure | item |
 | Kind | setting |
 | Parent | [`section.recordings`](#node-section-recordings) |
-| Title source | catalog key `Keep meeting audio` |
-| Description | Meeting text, notes and summaries always stay. / Meeting-Text, Notizen und Zusammenfassungen bleiben immer erhalten. / El texto, las notas y los resúmenes de las reuniones siempre se conservan. / Le texte, les notes et les résumés des réunions sont toujours conservés. |
-| Description source | catalog key `Meeting text, notes and summaries always stay.` |
+| Title source | catalog key `Meetings` |
+| Description | none |
 | Destination | `appSettings` › `recordings` |
 | Dictionary tab | none |
 | Shown when | `always` |
@@ -5617,16 +5613,15 @@ Fingerprints: mapSHA256 `3d8b1aafc264587ad30e6ab8da2c24724cf64507fe86c86df65cdbf
 
 <a id="node-recordingStorageWarningThreshold"></a>
 
-### Storage warning threshold / Speicherwarnschwelle / Umbral de aviso de almacenamiento / Seuil d’avertissement du stockage (`recordingStorageWarningThreshold`)
+### Warn me at / Warnen ab / Avisarme al llegar a / M’alerter à (`recordingStorageWarningThreshold`)
 
 | Field | Value |
 |---|---|
 | Structure | item |
 | Kind | setting |
 | Parent | [`section.recordingStorage`](#node-section-recordingStorage) |
-| Title source | catalog key `Storage warning threshold` |
-| Description | Get a warning when recordings use more than this. / Erhalte eine Warnung, wenn Aufnahmen mehr Speicher als diesen Wert belegen. / Recibe un aviso cuando las grabaciones superen este límite. / Recevoir un avertissement lorsque les enregistrements utilisent plus que cette valeur. |
-| Description source | catalog key `Get a warning when recordings use more than this.` |
+| Title source | catalog key `Warn me at` |
+| Description | none |
 | Destination | `appSettings` › `recordings` |
 | Dictionary tab | none |
 | Shown when | `always` |
@@ -5641,21 +5636,20 @@ Fingerprints: mapSHA256 `3d8b1aafc264587ad30e6ab8da2c24724cf64507fe86c86df65cdbf
 
 <a id="node-recordingThresholdBehavior"></a>
 
-### Past the threshold / Über der Schwelle / Al superar el umbral / Au-delà du seuil (`recordingThresholdBehavior`)
+### When exceeded / Bei Überschreitung / Al superar el umbral / En cas de dépassement (`recordingThresholdBehavior`)
 
 | Field | Value |
 |---|---|
 | Structure | item |
 | Kind | setting |
 | Parent | [`section.recordingStorage`](#node-section-recordingStorage) |
-| Title source | catalog key `Past the threshold` |
-| Description | Ask you, or remove the oldest dictation recordings. / Dich fragen oder die ältesten Diktataufnahmen entfernen. / Preguntarte o eliminar las grabaciones de dictados más antiguas. / Vous demander quoi faire ou supprimer les enregistrements les plus anciens. |
-| Description source | catalog key `Ask you, or remove the oldest dictation recordings.` |
+| Title source | catalog key `When exceeded` |
+| Description | composed at display time from live state (not exported) |
 | Destination | `appSettings` › `recordings` |
 | Dictionary tab | none |
-| Shown when | `always` |
+| Shown when | `recordingWarningsEnabled` |
 | Arrival target | [`recordingThresholdBehavior`](#node-recordingThresholdBehavior) |
-| Fallbacks, in order | none |
+| Fallbacks, in order | [`recordingStorageWarningThreshold`](#node-recordingStorageWarningThreshold) |
 | Declared in | [Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift](../Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift) |
 | Search (en) | words: automatic deletion<br>phrases: ask me to free space when storage is over the limit; automatically delete the oldest dictation recordings when over the storage limit |
 | Search (de) | words: Löschverhalten, automatisches Löschen<br>phrases: frag mich, ob ich Platz schaffen möchte, wenn Aufnahmen die Warnschwelle überschreiten; lösche die ältesten Diktataufnahmen automatisch, wenn Aufnahmen die Warnschwelle überschreiten |
@@ -5665,14 +5659,14 @@ Fingerprints: mapSHA256 `3d8b1aafc264587ad30e6ab8da2c24724cf64507fe86c86df65cdbf
 
 <a id="node-deleteRecordings"></a>
 
-### Delete recordings / Aufnahmen löschen / Eliminar grabaciones / Supprimer les enregistrements (`deleteRecordings`)
+### Free up space / Speicherplatz freigeben / Liberar espacio / Libérer de l’espace (`deleteRecordings`)
 
 | Field | Value |
 |---|---|
 | Structure | item |
 | Kind | feature |
-| Parent | [`section.recordingStorage`](#node-section-recordingStorage) |
-| Title source | catalog key `Delete recordings` |
+| Parent | [`section.recordings`](#node-section-recordings) |
+| Title source | catalog key `Free up space` |
 | Description | Text, meeting notes and summaries stay. / Text, Meeting-Notizen und Zusammenfassungen bleiben erhalten. / El texto, las notas de reuniones y los resúmenes se conservan. / Le texte, les notes de réunion et les résumés sont conservés. |
 | Description source | catalog key `Text, meeting notes and summaries stay.` |
 | Destination | `appSettings` › `recordings` |
@@ -5701,8 +5695,8 @@ Fingerprints: mapSHA256 `3d8b1aafc264587ad30e6ab8da2c24724cf64507fe86c86df65cdbf
 | Destination | `appSettings` › `recordings` |
 | Dictionary tab | none |
 | Shown when | `always` |
-| Arrival target | [`deleteRecordings.dictations`](#node-deleteRecordings-dictations) |
-| Fallbacks, in order | [`deleteRecordings`](#node-deleteRecordings) |
+| Arrival target | [`deleteRecordings`](#node-deleteRecordings) |
+| Fallbacks, in order | none |
 | Declared in | [Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift](../Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift) |
 | Search (en) | words: dictation audio<br>phrases: remove all my dictation audio recordings |
 | Search (de) | words: Diktataudio<br>phrases: lösch alle Audioaufnahmen meiner Diktate |
@@ -5724,8 +5718,8 @@ Fingerprints: mapSHA256 `3d8b1aafc264587ad30e6ab8da2c24724cf64507fe86c86df65cdbf
 | Destination | `appSettings` › `recordings` |
 | Dictionary tab | none |
 | Shown when | `always` |
-| Arrival target | [`deleteRecordings.meetings`](#node-deleteRecordings-meetings) |
-| Fallbacks, in order | [`deleteRecordings`](#node-deleteRecordings) |
+| Arrival target | [`deleteRecordings`](#node-deleteRecordings) |
+| Fallbacks, in order | none |
 | Declared in | [Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift](../Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift) |
 | Search (en) | words: meeting recordings<br>phrases: delete audio recordings of all meetings |
 | Search (de) | words: Besprechungsaufnahmen<br>phrases: lösch die Audioaufnahmen aller Meetings |
@@ -6926,7 +6920,7 @@ Fingerprints: mapSHA256 `3d8b1aafc264587ad30e6ab8da2c24724cf64507fe86c86df65cdbf
 | Description source | catalog key `Uses Apple's speech recognition. No separate preview-model download; some languages may need an Apple language download. Needs macOS 26.` |
 | Destination | `dictation` › `livePreview` |
 | Dictionary tab | none |
-| Shown when | `previewChoicesExpanded` |
+| Shown when | `always` |
 | Arrival target | [`previewEngine`](#node-previewEngine) |
 | Fallbacks, in order | none |
 | Declared in | [Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift](../Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift) |
@@ -6950,7 +6944,7 @@ Fingerprints: mapSHA256 `3d8b1aafc264587ad30e6ab8da2c24724cf64507fe86c86df65cdbf
 | Description source | catalog key `Works on macOS 14 and later, in more languages. Needs one optional 270 MB download.` |
 | Destination | `dictation` › `livePreview` |
 | Dictionary tab | none |
-| Shown when | `previewChoicesExpanded` |
+| Shown when | `always` |
 | Arrival target | [`previewEngine`](#node-previewEngine) |
 | Fallbacks, in order | none |
 | Declared in | [Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift](../Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift) |
