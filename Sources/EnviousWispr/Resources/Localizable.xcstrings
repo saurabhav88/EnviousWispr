@@ -13544,29 +13544,6 @@
         }
       }
     },
-    "Blocked words may be learned again." : {
-      "comment" : "Your Words, Learn from: the Forget learning memory confirmation: what forgetting means.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Blockierte Wörter können wieder gelernt werden."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Les mots bloqués peuvent être appris à nouveau."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Las palabras bloqueadas pueden volver a aprenderse."
-          }
-        }
-      }
-    },
     "Bluetooth" : {
       "comment" : "Microphone settings: the microphone is connected over Bluetooth.",
       "localizations" : {
@@ -18748,52 +18725,6 @@
         }
       }
     },
-    "Common first names and surnames." : {
-      "comment" : "Your Words, vocabulary packs: the line under a pack's name.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Häufige Vor- und Nachnamen."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Prénoms et noms courants."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nombres y apellidos frecuentes."
-          }
-        }
-      }
-    },
-    "Company, product, and app names." : {
-      "comment" : "Your Words, vocabulary packs: the line under a pack's name.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Firmen-, Produkt- und App-Namen."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Noms d’entreprises, de produits et d’apps."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nombres de empresas, productos y apps."
-          }
-        }
-      }
-    },
     "Compare engines" : {
       "comment" : "Live Preview settings, preview engine: learn more label.",
       "localizations" : {
@@ -20885,29 +20816,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No se pudo escribir un resumen nuevo."
-          }
-        }
-      }
-    },
-    "Couldn’t forget. Try again." : {
-      "comment" : "Your Words, Learn from: the self-learning dictionary row: shown when the learning memory could not be deleted.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Löschen fehlgeschlagen. Erneut versuchen."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Impossible d’oublier. Réessayez."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No se ha podido borrar la memoria de aprendizaje. Inténtalo de nuevo."
           }
         }
       }
@@ -29440,29 +29348,6 @@
         }
       }
     },
-    "Forget" : {
-      "comment" : "Your Words, Learn from: the Forget learning memory confirmation: the destructive button.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vergessen"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Oublier"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Olvidar"
-          }
-        }
-      }
-    },
     "Forget learning memory" : {
       "comment" : "Your Words, Learn from: the self-learning dictionary row: the action that deletes what the app remembers about the user's fixes (refused, undone and blocked words).",
       "localizations" : {
@@ -29482,29 +29367,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Borrar la memoria de aprendizaje"
-          }
-        }
-      }
-    },
-    "Forget what EnviousWispr remembers about your fixes?" : {
-      "comment" : "Your Words, Learn from: the Forget learning memory confirmation: the question.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vergessen, was sich EnviousWispr über deine Korrekturen gemerkt hat?"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Oublier ce qu’EnviousWispr a retenu de vos corrections ?"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "¿Quieres que EnviousWispr olvide lo que ha aprendido sobre tus correcciones?"
           }
         }
       }
@@ -32318,6 +32180,29 @@
         }
       }
     },
+    "Import snippets from another app" : {
+      "comment" : "Snippets: title of the card that opens import from another dictation app.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Textbausteine aus einer anderen App importieren"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importer des extraits de texte depuis une autre app"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importar fragmentos de texto de otra app"
+          }
+        }
+      }
+    },
     "Import words" : {
       "comment" : "Your Words, import words: sheet title, the sheet's first step.",
       "localizations" : {
@@ -32337,6 +32222,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Importar palabras"
+          }
+        }
+      }
+    },
+    "Import words from another app" : {
+      "comment" : "Dictionary, Your Words: title of the card that opens import from another dictation app.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wörter aus einer anderen App importieren"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importer des mots depuis une autre app"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importar palabras de otra app"
           }
         }
       }
@@ -36253,29 +36161,6 @@
         }
       }
     },
-    "Litigation, contract, and court terminology." : {
-      "comment" : "Your Words, vocabulary packs: the line under a pack's name.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Begriffe aus Prozess-, Vertrags- und Gerichtswesen."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Terminologie des litiges, des contrats et des tribunaux."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Terminología de litigios, contratos y tribunales."
-          }
-        }
-      }
-    },
     "Live" : {
       "localizations" : {
         "de" : {
@@ -38107,29 +37992,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Medicina"
-          }
-        }
-      }
-    },
-    "Medications, conditions, and clinical terms." : {
-      "comment" : "Your Words, vocabulary packs: the line under a pack's name.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Medikamente, Erkrankungen und klinische Begriffe."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Médicaments, pathologies et termes cliniques."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Medicamentos, afecciones y términos clínicos."
           }
         }
       }
@@ -49171,29 +49033,6 @@
         }
       }
     },
-    "Programming, cloud, and developer tools." : {
-      "comment" : "Your Words, vocabulary packs: the line under a pack's name.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Programmierung, Cloud und Entwicklerwerkzeuge."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Programmation, cloud et outils pour les développeurs."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Programación, servicios en la nube y herramientas para desarrolladores."
-          }
-        }
-      }
-    },
     "Prose" : {
       "comment" : "AI Polish, S1-mini writing-style card: structure option: plain sentences.",
       "localizations" : {
@@ -51833,7 +51672,7 @@
       }
     },
     "Remove" : {
-      "comment" : "AI Polish, EG-1 size card: deletes this size's download.\nAI Polish, Ollama model list: removes a downloaded model from this Mac.\nBlocked words window: button that unblocks one fix.\nEnviousMeet Live Preview language window: removes a kept Apple language.\nLive Preview languages sheet: stop keeping a downloaded language.\nLive Preview settings, Universal engine card: button. It deletes the downloaded engine.\nSpeech engine settings, remove confirm box: deletes the speech model.\nSpeech model list, Remove a model: deletes a model from this Mac.",
+      "comment" : "AI Polish, EG-1 size card: deletes this size's download.\nAI Polish, Ollama model list: removes a downloaded model from this Mac.\nEnviousMeet Live Preview language window: removes a kept Apple language.\nLive Preview languages sheet: stop keeping a downloaded language.\nLive Preview settings, Universal engine card: button. It deletes the downloaded engine.\nSpeech engine settings, remove confirm box: deletes the speech model.\nSpeech model list, Remove a model: deletes a model from this Mac.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -56870,6 +56709,29 @@
         }
       }
     },
+    "When you undo or delete the same learned fix twice, EnviousWispr blocks it and never learns it again. In the list, unblock one to let it be learned again, or reset the learning memory." : {
+      "comment" : "Dictionary, Learn from: help for the Learning memory row.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wenn du dieselbe gelernte Korrektur zweimal rückgängig machst oder löschst, sperrt EnviousWispr sie und lernt sie nie wieder. Entsperre sie in der Liste, damit sie wieder gelernt werden kann, oder setze das Lerngedächtnis zurück."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si vous annulez ou supprimez deux fois la même correction apprise, EnviousWispr la bloque et ne l’apprend plus jamais. Dans la liste, débloquez-la pour qu’elle puisse être apprise de nouveau, ou réinitialisez la mémoire d’apprentissage."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si deshaces o eliminas dos veces la misma corrección aprendida, EnviousWispr la bloquea y no vuelve a aprenderla. En la lista, desbloquéala para que pueda aprenderse de nuevo o restablece la memoria de aprendizaje."
+          }
+        }
+      }
+    },
     "sign in with ChatGPT to use OpenAI" : {
       "comment" : "Short reason, no full stop, starts lower case after a colon. ChatGPT and OpenAI are names; keep them.",
       "localizations" : {
@@ -60281,29 +60143,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Actívalo y esta barra mostrará si hace falta algo más."
-          }
-        }
-      }
-    },
-    "Switching from another dictation app?" : {
-      "comment" : "Dictionary and Snippets: title of the card that opens import from another app.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wechselst du von einer anderen Diktier-App?"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vous passez d’une autre app de dictée ?"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "¿Vienes de otra app de dictado?"
           }
         }
       }
@@ -96478,52 +96317,6 @@
         }
       }
     },
-    "EnviousWispr will not learn these fixes again. Remove one to let it be learned again." : {
-      "comment" : "Blocked words window: what the list is.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "EnviousWispr lernt diese Korrekturen nicht mehr. Entferne eine, damit sie wieder gelernt werden kann."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "EnviousWispr n’apprendra plus ces corrections. Supprimez-en une pour qu’EnviousWispr puisse l’apprendre à nouveau."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "EnviousWispr no volverá a aprender estas correcciones. Elimina una para que pueda volver a aprenderse."
-          }
-        }
-      }
-    },
-    "Forget all" : {
-      "comment" : "Blocked words window: button that opens the forget-everything confirmation.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Alles vergessen"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tout oublier"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Olvidar todo"
-          }
-        }
-      }
-    },
     "Unblock" : {
       "comment" : "Blocked words window: button that unblocks one fix.",
       "localizations" : {
@@ -96944,35 +96737,6 @@
         }
       }
     },
-    "Remove %@, fixed as %@" : {
-      "comment" : "Blocked words window: spoken name of a Remove button. First %@ is what was heard, second %@ the fixed word.",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Remove %1$@, fixed as %2$@"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ entfernen, korrigiert zu %2$@"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Supprimer %1$@, corrigé en %2$@"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Eliminar %1$@, corregido como %2$@"
-          }
-        }
-      }
-    },
     "Search blocked words" : {
       "comment" : "Blocked words window: placeholder and spoken name of the search field.",
       "localizations" : {
@@ -97061,29 +96825,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ya no se puede deshacer."
-          }
-        }
-      }
-    },
-    "When you undo or delete the same learned fix twice, EnviousWispr blocks it and never learns it again. In the list, remove one to let it be learned again, or forget everything." : {
-      "comment" : "Dictionary, Learn from: help for the Learning memory row.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wenn du dieselbe gelernte Korrektur zweimal rückgängig machst oder löschst, blockiert EnviousWispr sie und lernt sie nie wieder. In der Liste kannst du eine entfernen, damit sie wieder gelernt werden kann, oder alles vergessen."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Si vous annulez ou supprimez deux fois la même correction apprise, EnviousWispr la bloque et ne l’apprend plus jamais. Dans la liste, vous pouvez en supprimer une pour qu’EnviousWispr puisse l’apprendre à nouveau, ou tout oublier."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Si deshaces o eliminas dos veces la misma corrección aprendida, EnviousWispr la bloquea y no vuelve a aprenderla. En la lista puedes eliminar una para que pueda volver a aprenderse, u olvidarlo todo."
           }
         }
       }
