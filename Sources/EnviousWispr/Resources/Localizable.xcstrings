@@ -3503,6 +3503,12 @@
     "%@ of the %@ warning threshold" : {
       "comment" : "Audio storage, percent of warning threshold. %1$@ is a percentage, %2$@ a size.",
       "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ of the %2$@ warning threshold"
+          }
+        },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
@@ -12827,7 +12833,7 @@
       }
     },
     "Available" : {
-      "comment" : "AI Polish provider status chip.",
+      "comment" : "AI Polish provider status chip.\nApple speech is available on this Mac.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -13925,7 +13931,7 @@
       }
     },
     "Built-in" : {
-      "comment" : "Microphone settings: the microphone is built into the Mac (or its audio jack).",
+      "comment" : "Microphone settings: the microphone is built into the Mac (or its audio jack).\nPreview engine: provided by macOS.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -32303,7 +32309,7 @@
       }
     },
     "Installed" : {
-      "comment" : "AI Polish provider status chip.\nAI Polish, EG-1 size card: downloaded, not in use.\nAI Polish, Ollama model list: the model is on this Mac.",
+      "comment" : "AI Polish provider status chip.\nAI Polish, EG-1 size card: downloaded, not in use.\nAI Polish, Ollama model list: the model is on this Mac.\nThe Universal model is installed.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -42416,7 +42422,7 @@
       }
     },
     "Not installed" : {
-      "comment" : "AI Polish provider status chip.",
+      "comment" : "AI Polish provider status chip.\nUniversal needs its model download.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
