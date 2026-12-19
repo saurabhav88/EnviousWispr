@@ -136,4 +136,93 @@ struct AppWindowCoordinatorTests {
     untagged.title = AppConstants.onboardingWindowTitle
     #expect(!OnboardingWindowIdentity.matches(untagged))
   }
+
+  // MARK: - #5480: silent relaunch window suppression & user window presence
+
+  @Test("suppressMainWindow skips main window on completed launch while refreshing Dock policy")
+  func suppressMainWindowSkipsMainOnCompletedLaunch() {
+    let effects = RecordingDesktopPresentationEffects()
+    let coordinator = AppWindowCoordinator(
+      application: effects, showInDock: { false }, isOnboardingComplete: { true })
+    coordinator.mainWindowPresenter.frameName = ""
+    defer { tearDown(coordinator) }
+
+    coordinator.openFirstSurfaceAtLaunch(automaticallyOpenSetup: true, suppressMainWindow: true)
+
+    #expect(coordinator.mainWindowPresenter.window == nil)
+    #expect(coordinator.hasPresentedUserWindow == false)
+    #expect(effects.policies.last == .accessory)
+    #expect(effects.activations.isEmpty)
+  }
+
+  @Test("suppressMainWindow still admits Setup when onboarding is incomplete")
+  func suppressMainWindowStillAllowsOnboardingWhenIncomplete() {
+    let effects = RecordingDesktopPresentationEffects()
+    let coordinator = AppWindowCoordinator(
+      application: effects, showInDock: { false }, isOnboardingComplete: { false })
+    coordinator.mainWindowPresenter.frameName = ""
+    defer { tearDown(coordinator) }
+
+    let world = OnboardingCoordinatorTests.World()
+    let session = SetupSession(progress: OnboardingProgress()) { _ in
+      let onboardingCoordinator = world.coordinator()
+      return .init(
+        coordinator: onboardingCoordinator,
+        runtime: OnboardingRuntime(
+          coordinator: onboardingCoordinator,
+          facts: OnboardingLiveFacts(),
+          inputs: .init(
+            readObservedFacts: { AnyHashable(0) },
+            downloadSnapshot: { nil },
+            downloadsFinished: { false },
+            sampleAppleIntelligence: { .available },
+            recheckAppleIntelligence: {},
+            now: { .now },
+            sleep: { _ in try? await Task.sleep(for: .seconds(3600)) },
+            pollInterval: .seconds(3600)
+          )
+        )
+      )
+    }
+    coordinator.setupSession = session
+    defer {
+      session.stop(reason: "test_cleanup")
+      session.presenter.dismiss()
+    }
+
+    coordinator.openFirstSurfaceAtLaunch(automaticallyOpenSetup: true, suppressMainWindow: true)
+
+    #expect(session.components != nil)
+    #expect(effects.policies.last == .regular)
+  }
+
+  @Test("hasPresentedUserWindow reflects visible main and transcript windows accurately")
+  func hasPresentedUserWindowTracksVisibleWindows() {
+    let effects = RecordingDesktopPresentationEffects()
+    let coordinator = AppWindowCoordinator(
+      application: effects, showInDock: { false }, isOnboardingComplete: { true })
+    coordinator.mainWindowPresenter.frameName = ""
+    defer { tearDown(coordinator) }
+
+    #expect(coordinator.hasPresentedUserWindow == false)
+
+    coordinator.showWindow()
+    #expect(coordinator.hasPresentedUserWindow == true)
+
+    coordinator.mainWindowPresenter.orderOut()
+    #expect(coordinator.hasPresentedUserWindow == false)
+
+    let transcriptWindow = NSWindow(
+      contentRect: NSRect(x: 0, y: 0, width: 200, height: 120),
+      styleMask: [.titled],
+      backing: .buffered,
+      defer: true
+    )
+    defer { transcriptWindow.orderOut(nil) }
+    coordinator.registerTranscriptWindow(transcriptWindow)
+    #expect(coordinator.hasPresentedUserWindow == false)
+
+    transcriptWindow.orderFront(nil)
+    #expect(coordinator.hasPresentedUserWindow == true)
+  }
 }

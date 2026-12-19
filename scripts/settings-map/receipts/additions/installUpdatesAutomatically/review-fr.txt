@@ -1,0 +1,13 @@
+{
+  "language": "fr",
+  "words": [
+    "mises à jour automatiques",
+    "mises à jour en arrière-plan",
+    "mise à jour silencieuse"
+  ],
+  "phrases": [
+    "téléchargez et installez automatiquement les mises à jour de l’app",
+    "laissez l’app se mettre à jour quand vous n’utilisez pas votre Mac",
+    "installez les mises à jour en arrière-plan quand aucune fenêtre de l’app n’est ouverte"
+  ]
+}

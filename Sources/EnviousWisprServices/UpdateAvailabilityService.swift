@@ -128,6 +128,19 @@ public final class UpdateAvailabilityService {
     onAvailabilityChange?()
   }
 
+  /// Clears a skipped update across both `.available` and `.resolving` so the
+  /// 5s resolving watchdog cannot re-surface it after the user clicks Skip.
+  public func clearSkippedUpdate(version: String) {
+    let matchesAvailable: Bool =
+      if case .available(let update) = state {
+        update.versionString == version
+      } else {
+        false
+      }
+    guard persistedPending()?.versionString == version || matchesAvailable else { return }
+    noteResolved(installedVersion: nil)
+  }
+
   // MARK: - User-driven mutations
 
   // periphery:ignore - test seam

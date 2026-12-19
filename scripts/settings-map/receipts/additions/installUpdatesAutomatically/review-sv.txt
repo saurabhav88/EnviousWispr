@@ -1,0 +1,14 @@
+{
+  "language": "sv",
+  "title": "installera uppdateringar automatiskt",
+  "words": [
+    "automatiska appuppdateringar",
+    "autouppdatering",
+    "uppdateringar i bakgrunden"
+  ],
+  "phrases": [
+    "ladda ner och installera appuppdateringar automatiskt",
+    "uppdatera appen när jag inte använder datorn",
+    "uppdatera appen i bakgrunden utan att något appfönster är öppet"
+  ]
+}

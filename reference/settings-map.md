@@ -12,9 +12,9 @@ Generated from the compiled Settings Map and the validated search vocabulary. Do
 
 The interface ships in English, German, Spanish and French. The other 28 languages (ar, bg, cs, da, el, et, fi, hi, hr, hu, it, ja, ko, lt, lv, mt, nl, pl, pt, ro, ru, sk, sl, sv, tr, uk, vi, zh) are search metadata only: words and titles people may type, matched against the same places. Titles below read English / German / Spanish / French.
 
-332 nodes, 304 searchable, 9728 vocabulary blocks.
+333 nodes, 305 searchable, 9760 vocabulary blocks.
 
-Fingerprints: mapSHA256 `409f557cdbaf89fae2a6ff4b0f15b5e20c55a720805f887e07c926b1a675b911`, vocabularyCanonicalization `length-prefixed-v1`, vocabularySHA256 `fa8b4f0e03e6d99f84474a425c476a78af53b7143d0c6822bbca50c6891f90d8`
+Fingerprints: mapSHA256 `3d8b1aafc264587ad30e6ab8da2c24724cf64507fe86c86df65cdbfb6ea3d1f5`, vocabularyCanonicalization `length-prefixed-v1`, vocabularySHA256 `5222b47621627f104622d24b90cb4f6339182c19193d7aecdec8a8994b6947b8`
 
 ## Structure
 
@@ -105,6 +105,7 @@ Fingerprints: mapSHA256 `409f557cdbaf89fae2a6ff4b0f15b5e20c55a720805f887e07c926b
           - [Relaunch to apply / Zum Übernehmen neu starten / Reiniciar para aplicar / Relancer pour appliquer](#node-appLanguage-relaunch) `appLanguage.relaunch` (action)
         - [Show app in Dock / App im Dock anzeigen / Mostrar la app en el Dock / Afficher l’app dans le Dock](#node-showInDock) `showInDock` (setting)
         - [Update alert in menu bar / Update-Hinweis in der Menüleiste / Aviso de actualización en la barra de menús / Alerte de mise à jour dans la barre des menus](#node-updateAlertInMenuBar) `updateAlertInMenuBar` (setting)
+        - [Install updates automatically / Updates automatisch installieren / Instalar actualizaciones automáticamente / Installer automatiquement les mises à jour](#node-installUpdatesAutomatically) `installUpdatesAutomatically` (setting)
     - [Permissions / Berechtigungen / Permisos / Autorisations](#node-appSettings-tab-permissions) `appSettings.tab.permissions` (feature)
       - [PERMISSIONS / BERECHTIGUNGEN / PERMISOS / AUTORISATIONS](#node-section-permissions) `section.permissions` (section)
         - [Microphone / Mikrofon / Micrófono / Micro](#node-permission-microphone) `permission.microphone` (feature)
@@ -5281,6 +5282,30 @@ Fingerprints: mapSHA256 `409f557cdbaf89fae2a6ff4b0f15b5e20c55a720805f887e07c926b
 | Search (de) | words: gold, golden, Lippen, Updatesymbol<br>phrases: goldene Lippen anzeigen, wenn ein Update bereitsteht; den Update-Hinweis in der Menüleiste ausblenden |
 | Search (es) | words: labios dorados, aviso de actualización, badge de actualización<br>phrases: mostrar u ocultar los labios dorados cuando haya una actualización lista |
 | Search (fr) | words: lèvres dorées, badge de mise à jour<br>phrases: afficher ou masquer les lèvres dorées quand une mise à jour est prête |
+| Search (other 28 languages) | titles, words and phrases in [settings-map.json](settings-map.json) under this id |
+
+<a id="node-installUpdatesAutomatically"></a>
+
+### Install updates automatically / Updates automatisch installieren / Instalar actualizaciones automáticamente / Installer automatiquement les mises à jour (`installUpdatesAutomatically`)
+
+| Field | Value |
+|---|---|
+| Structure | item |
+| Kind | setting |
+| Parent | [`section.appearance`](#node-section-appearance) |
+| Title source | catalog key `Install updates automatically` |
+| Description | Download and apply updates quietly while the app is idle. / Updates herunterladen und im Hintergrund installieren, wenn die App inaktiv ist. / Descargar e instalar actualizaciones en segundo plano mientras la app está inactiva. / Télécharger les mises à jour et les installer discrètement lorsque l’app est inactive. |
+| Description source | catalog key `Download and apply updates quietly while the app is idle.` |
+| Destination | `appSettings` › `appearance` |
+| Dictionary tab | none |
+| Shown when | `always` |
+| Arrival target | [`installUpdatesAutomatically`](#node-installUpdatesAutomatically) |
+| Fallbacks, in order | none |
+| Declared in | [Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift](../Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift) |
+| Search (en) | words: auto-update, automatic app updates, background updates, silent updates, idle updates<br>phrases: download and install app updates automatically; update the app while I'm away; install updates when no app windows are open |
+| Search (de) | words: Auto-Update, Hintergrundupdates, automatische Updates, automatische Aktualisierung<br>phrases: App-Updates automatisch herunterladen und installieren; die App im Hintergrund aktualisieren; Updates installieren, wenn der Mac inaktiv ist |
+| Search (es) | words: actualizaciones automáticas, actualizaciones en segundo plano, actualización silenciosa<br>phrases: descarga e instala automáticamente las actualizaciones de la app; deja que la app se actualice sola cuando no estés usando el Mac; instala actualizaciones automáticamente cuando la app no tenga ventanas abiertas |
+| Search (fr) | words: mises à jour automatiques, mises à jour en arrière-plan, mise à jour silencieuse, mise à jour discrète<br>phrases: téléchargez et installez automatiquement les mises à jour de l’app; laissez l’app se mettre à jour quand vous n’utilisez pas votre Mac; installez les mises à jour en arrière-plan quand aucune fenêtre de l’app n’est ouverte |
 | Search (other 28 languages) | titles, words and phrases in [settings-map.json](settings-map.json) under this id |
 
 <a id="node-permission-microphone"></a>

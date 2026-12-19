@@ -91,20 +91,37 @@ final class AppWindowCoordinator: UpdateDialogPresenting {
   /// Fall point. Reads our windows ONCE, now, at a moment when they are stable,
   /// leaving out the window that is closing (it still reads visible during
   /// `willClose`).
-  func refreshActivationPolicy(excluding closing: NSWindow?) {
+  var hasPresentedUserWindow: Bool {
+    let states = presentedUserWindowStates(excluding: nil)
+    return states.mainWindowPresented
+      || states.onboardingPresented
+      || states.transcriptWindowPresented
+  }
+
+  private func presentedUserWindowStates(
+    excluding closing: NSWindow?
+  ) -> (mainWindowPresented: Bool, onboardingPresented: Bool, transcriptWindowPresented: Bool) {
     let windows = NSApp.windows.filter { $0 !== closing }
     let main = mainWindowPresenter.window.flatMap { $0 === closing ? nil : $0 }
+    let mainWindowPresented = Self.isMainWindowPresented(
+      main.map { (isVisible: $0.isVisible, isMiniaturized: $0.isMiniaturized) })
+    let onboardingPresented = windows.contains {
+      Self.matchesOnboardingWindowIdentity($0) && ($0.isVisible || $0.isMiniaturized)
+    }
+    let transcriptWindowPresented = transcriptWindows.allObjects.contains {
+      $0 !== closing && ($0.isVisible || $0.isMiniaturized)
+    }
+    return (mainWindowPresented, onboardingPresented, transcriptWindowPresented)
+  }
+
+  func refreshActivationPolicy(excluding closing: NSWindow?) {
+    let states = presentedUserWindowStates(excluding: closing)
     application.setPolicy(
       Self.activationPolicy(
         showInDock: showInDock(),
-        mainWindowPresented: Self.isMainWindowPresented(
-          main.map { (isVisible: $0.isVisible, isMiniaturized: $0.isMiniaturized) }),
-        onboardingPresented: windows.contains {
-          Self.matchesOnboardingWindowIdentity($0) && ($0.isVisible || $0.isMiniaturized)
-        },
-        transcriptWindowPresented: transcriptWindows.allObjects.contains {
-          $0 !== closing && ($0.isVisible || $0.isMiniaturized)
-        },
+        mainWindowPresented: states.mainWindowPresented,
+        onboardingPresented: states.onboardingPresented,
+        transcriptWindowPresented: states.transcriptWindowPresented,
         updateDialogActive: updateDialogActive))
   }
 
@@ -212,10 +229,17 @@ final class AppWindowCoordinator: UpdateDialogPresenting {
   /// completes inside `openOnboardingWindow()` has already shown the main window through
   /// `finishSetup`, so it is shown only when it does not exist yet. The surface that opens
   /// activates the app, so launch activates once.
-  func openFirstSurfaceAtLaunch(automaticallyOpenSetup: Bool) {
+  func openFirstSurfaceAtLaunch(
+    automaticallyOpenSetup: Bool,
+    suppressMainWindow: Bool = false
+  ) {
     guard !openedFirstSurface else { return }
     openedFirstSurface = true
     if automaticallyOpenSetup, openOnboardingWindow() { return }
+    if suppressMainWindow {
+      refreshActivationPolicy(excluding: nil)
+      return
+    }
     guard mainWindowPresenter.window == nil else { return }
     showWindow()
   }

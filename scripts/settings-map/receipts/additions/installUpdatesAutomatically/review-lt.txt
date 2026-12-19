@@ -1,0 +1,14 @@
+{
+  "language": "lt",
+  "title": "automatiškai diegti atnaujinimus",
+  "words": [
+    "automatiniai atnaujinimai",
+    "atnaujinimai fone",
+    "tylus atnaujinimas"
+  ],
+  "phrases": [
+    "automatiškai atsisiųsti ir įdiegti programos atnaujinimus",
+    "atnaujinti programą, kai jos nenaudoju",
+    "diegti atnaujinimus, kai programos langas uždarytas"
+  ]
+}

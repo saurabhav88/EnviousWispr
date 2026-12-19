@@ -1,0 +1,14 @@
+{
+  "language": "hr",
+  "title": "automatski instaliraj ažuriranja",
+  "words": [
+    "automatsko ažuriranje aplikacije",
+    "ažuriranje u pozadini",
+    "tiha instalacija ažuriranja"
+  ],
+  "phrases": [
+    "automatski preuzmi i instaliraj ažuriranja",
+    "ažuriraj aplikaciju kad ne koristim Mac",
+    "instaliraj ažuriranja u pozadini kad nijedan prozor aplikacije nije otvoren"
+  ]
+}

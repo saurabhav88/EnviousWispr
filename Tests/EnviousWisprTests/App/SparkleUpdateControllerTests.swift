@@ -17,6 +17,13 @@ import Testing
 @Suite("SparkleUpdateController", .serialized)
 struct SparkleUpdateControllerTests {
 
+  @MainActor
+  private final class NoOpUpdateNotifier: UpdateNotifying {
+    var onInstallTapped: (() -> Void)?
+    func post(displayVersion: String) {}
+    func activateTapRouting() {}
+  }
+
   // MARK: - Env-capture: synchronous publish into the holder
 
   @Test("startUpdater publishes coordinator into holder synchronously")
@@ -815,5 +822,290 @@ struct SparkleUpdateControllerTests {
         """)
     }
 
+    @Test("processWillHandleShowingUpdate emits bounded critical, two_versions_behind, and resumed reasons")
+    func processWillHandleShowingUpdateTelemetryReasons() async {
+      let box = EventBox()
+      let originalHook = TelemetryService.shared.testEventHook
+      TelemetryService.shared.testEventHook = { @Sendable event in
+        Task { @MainActor in box.events.append(event) }
+      }
+      defer { TelemetryService.shared.testEventHook = originalHook }
+
+      let holder = UpdateCoordinatorHolder()
+      let controller = SparkleUpdateController(
+        holder: holder,
+        updateDialogPresenter: RecordingUpdateDialogPresenter(),
+        bundleVersionProvider: { "100" },
+        updaterFactory: SparkleUpdaterFactory { _, _ in nil },
+        coordinatorNotifier: NoOpUpdateNotifier(),
+        displayAsleepProvider: { false },
+        screenLockedProvider: { false }
+      )
+      controller.startUpdater()
+      defer {
+        controller.updateCoordinator?.service.noteResolved(installedVersion: nil)
+        UserDefaults.standard.removeObject(forKey: UpdateCoordinator.kLastPromptedVersion)
+      }
+
+      // 1. Critical -> "critical"
+      controller.processWillHandleShowingUpdate(
+        handleShowingUpdate: true,
+        versionString: "101",
+        displayVersion: "2.1.0",
+        isCriticalUpdate: true,
+        userInitiated: false
+      )
+
+      // 2. Approved fresh 2+-versions-behind scheduled check -> "two_versions_behind"
+      controller.recordLoadedAppcastVersions(["100", "101", "102"])
+      try? controller.evaluateShouldProceedWithUpdate(
+        updateCheck: .updatesInBackground,
+        automaticallyDownloadsUpdates: false,
+        versionString: "102",
+        displayVersion: "2.2.0",
+        isCriticalUpdate: false
+      )
+      controller.processWillHandleShowingUpdate(
+        handleShowingUpdate: true,
+        versionString: "102",
+        displayVersion: "2.2.0",
+        isCriticalUpdate: false,
+        userInitiated: false
+      )
+
+      // 3. Resumed / unapproved non-critical UI -> "resumed"
+      controller.processWillHandleShowingUpdate(
+        handleShowingUpdate: true,
+        versionString: "103",
+        displayVersion: "2.3.0",
+        isCriticalUpdate: false,
+        userInitiated: false
+      )
+
+      for _ in 0..<20 {
+        if box.events.filter({ $0.name == "update.sparkle_default_shown" }).count >= 3 { break }
+        await Task.yield()
+      }
+
+      let reasons = box.events
+        .filter { $0.name == "update.sparkle_default_shown" }
+        .compactMap { $0.stringProps["reason"] }
+      #expect(reasons == ["critical", "two_versions_behind", "resumed"])
+    }
+
+    @Test("silent idle and parked confirmation flows do not duplicate update.install_started")
+    func silentAndParkedInstallDoNotDuplicateInstallStartedTelemetry() async {
+      let box = EventBox()
+      let originalHook = TelemetryService.shared.testEventHook
+      TelemetryService.shared.testEventHook = { @Sendable event in
+        Task { @MainActor in box.events.append(event) }
+      }
+      defer { TelemetryService.shared.testEventHook = originalHook }
+
+      let defaults = TestDefaults.suite("sparkle-telemetry-\(UUID().uuidString)")!
+      let coordinator = UpdateCoordinator(
+        updaterController: nil,
+        defaults: defaults,
+        notifier: NoOpUpdateNotifier(),
+        systemIdleProbe: AlwaysIdleProbe(),
+        performOnMainRunLoop: { block in block() },
+        workspaceNotificationCenter: NotificationCenter(),
+        distributedNotificationCenter: NotificationCenter(),
+        currentBundleVersion: "100",
+        isDisplayAsleepProvider: { false },
+        isScreenLockedProvider: { false }
+      )
+      coordinator.hasOpenUserWindowProvider = { false }
+      coordinator.setAutomaticallyInstallsUpdates(true)
+
+      var handlerCalls = 0
+      coordinator.parkSilentInstall(
+        versionString: "101",
+        displayVersion: "2.1.0",
+        isCriticalUpdate: false
+      ) {
+        handlerCalls += 1
+      }
+      for _ in 0..<10 {
+        if handlerCalls == 1 { break }
+        await Task.yield()
+      }
+
+      #expect(handlerCalls == 1)
+      #expect(box.events.contains { $0.name == "update.install_started" } == false)
+    }
+
   #endif  // DEBUG
+
+  @MainActor
+  private final class AlwaysIdleProbe: SystemIdleProbing {
+    func secondsSinceLastUserInput() -> TimeInterval? { 400 }
+    func hasActiveDisplaySleepAssertion() -> Bool? { false }
+  }
+
+  // MARK: - #5480: Lever 1 & Lever 2 SparkleUpdateController integration
+
+  @Test("willInstallUpdateOnQuit parks only non-critical auto-download updates without install_started")
+  func willInstallUpdateOnQuitParkingMatrix() {
+    let holder = UpdateCoordinatorHolder()
+    let controller = SparkleUpdateController(
+      holder: holder,
+      updateDialogPresenter: RecordingUpdateDialogPresenter(),
+      bundleVersionProvider: { "100" },
+      updaterFactory: SparkleUpdaterFactory { _, _ in nil },
+      coordinatorNotifier: NoOpUpdateNotifier()
+    )
+    controller.startUpdater()
+    let coordinator = controller.updateCoordinator!
+    defer {
+      coordinator.service.noteResolved(installedVersion: nil)
+      UserDefaults.standard.removeObject(forKey: "com.enviouswispr.updateBanner.lastAttemptVersion")
+      UserDefaults.standard.removeObject(forKey: "com.enviouswispr.updateBanner.lastAttemptTimestamp")
+      UserDefaults.standard.removeObject(forKey: "com.enviouswispr.updateBanner.lastAttemptSource")
+    }
+
+    // Non-critical + auto-downloads ON -> returns true and parks quietly
+    let parked = controller.processWillInstallUpdateOnQuit(
+      versionString: "101",
+      displayVersion: "2.1.0",
+      isCriticalUpdate: false,
+      automaticallyDownloadsUpdates: true
+    ) {}
+    #expect(parked == true)
+    #expect(coordinator.hasParkedSilentInstall == true)
+    #expect(coordinator.lastInstallSource == nil)
+
+    // Critical + auto-downloads ON -> returns false immediately with zero install_on_quit telemetry
+    let criticalParked = controller.processWillInstallUpdateOnQuit(
+      versionString: "102",
+      displayVersion: "2.2.0",
+      isCriticalUpdate: true,
+      automaticallyDownloadsUpdates: true
+    ) {}
+    #expect(criticalParked == false)
+    #expect(coordinator.lastInstallSource == nil)
+
+    // Non-critical + auto-downloads OFF mid-download -> returns false, notes .available, emits install_on_quit
+    let optOutParked = controller.processWillInstallUpdateOnQuit(
+      versionString: "103",
+      displayVersion: "2.3.0",
+      isCriticalUpdate: false,
+      automaticallyDownloadsUpdates: false
+    ) {}
+    #expect(optOutParked == false)
+    #expect(coordinator.lastInstallSource == "install_on_quit")
+    if case .available(let update) = coordinator.service.state {
+      #expect(update.versionString == "103")
+    } else {
+      Issue.record("Expected mid-download opt-out to surface .available")
+    }
+  }
+
+  @Test("shouldProceedWithUpdate defers 1-version-behind manual scheduled checks cleanly")
+  func shouldProceedWithUpdateDefersSingleVersionBehindManualCheck() throws {
+    let holder = UpdateCoordinatorHolder()
+    let controller = SparkleUpdateController(
+      holder: holder,
+      updateDialogPresenter: RecordingUpdateDialogPresenter(),
+      bundleVersionProvider: { "100" },
+      updaterFactory: SparkleUpdaterFactory { _, _ in nil },
+      coordinatorNotifier: NoOpUpdateNotifier()
+    )
+    controller.startUpdater()
+    defer { controller.updateCoordinator?.service.noteResolved(installedVersion: nil) }
+    controller.recordLoadedAppcastVersions(["100", "101"])
+
+    // User-initiated checks always proceed without throwing
+    try controller.evaluateShouldProceedWithUpdate(
+      updateCheck: .updates,
+      automaticallyDownloadsUpdates: false,
+      versionString: "101",
+      displayVersion: "2.1.0",
+      isCriticalUpdate: false
+    )
+
+    // Auto-download scheduled checks also proceed so silent download can finish
+    try controller.evaluateShouldProceedWithUpdate(
+      updateCheck: .updatesInBackground,
+      automaticallyDownloadsUpdates: true,
+      versionString: "101",
+      displayVersion: "2.1.0",
+      isCriticalUpdate: false
+    )
+
+    // Manual scheduled 1-version-behind throws gentleDeferralError and surfaces .available
+    do {
+      try controller.evaluateShouldProceedWithUpdate(
+        updateCheck: .updatesInBackground,
+        automaticallyDownloadsUpdates: false,
+        versionString: "101",
+        displayVersion: "2.1.0",
+        isCriticalUpdate: false
+      )
+      Issue.record("Expected gentleDeferralError to be thrown for 1-behind manual scheduled check")
+    } catch let error as NSError {
+      #expect(SparkleUpdateController.isGentleDeferralError(error) == true)
+      #expect(SparkleUpdateController.isReportableSparkleInstallFailure(error) == false)
+    }
+
+    if case .available(let update) = controller.updateCoordinator?.service.state {
+      #expect(update.versionString == "101")
+    } else {
+      Issue.record("Expected gentle-deferred manual check to populate .available")
+    }
+  }
+
+  @Test("openUpdateCheckFromMenu prompts confirmation when silent update is parked")
+  func openUpdateCheckFromMenuShowsConfirmationWhenParked() async {
+    @MainActor
+    final class RecordingConfirmPresenter: ParkedUpdateConfirmationPresenting {
+      var confirm = true
+      private(set) var versions: [String] = []
+      func confirmInstall(displayVersion: String) async -> Bool {
+        versions.append(displayVersion)
+        return confirm
+      }
+    }
+
+    let holder = UpdateCoordinatorHolder()
+    let controller = SparkleUpdateController(
+      holder: holder,
+      updateDialogPresenter: RecordingUpdateDialogPresenter(),
+      bundleVersionProvider: { "100" },
+      updaterFactory: SparkleUpdaterFactory { _, _ in nil },
+      coordinatorNotifier: NoOpUpdateNotifier()
+    )
+    controller.startUpdater()
+    defer {
+      controller.updateCoordinator?.service.noteResolved(installedVersion: nil)
+      UserDefaults.standard.removeObject(forKey: "com.enviouswispr.updateBanner.lastAttemptVersion")
+      UserDefaults.standard.removeObject(forKey: "com.enviouswispr.updateBanner.lastAttemptTimestamp")
+      UserDefaults.standard.removeObject(forKey: "com.enviouswispr.updateBanner.lastAttemptSource")
+    }
+    let confirmPresenter = RecordingConfirmPresenter()
+    controller.updateCoordinator?.parkedConfirmationPresenter = confirmPresenter
+
+    var handlerCalled = false
+    let parked = controller.processWillInstallUpdateOnQuit(
+      versionString: "101",
+      displayVersion: "2.1.0",
+      isCriticalUpdate: false,
+      automaticallyDownloadsUpdates: true
+    ) {
+      handlerCalled = true
+    }
+    #expect(parked == true)
+
+    controller.openUpdateCheckFromMenu(nil)
+    for _ in 0..<50 {
+      if handlerCalled { break }
+      try? await Task.sleep(for: .milliseconds(10))
+    }
+
+    #expect(confirmPresenter.versions == ["2.1.0"])
+    #expect(handlerCalled == true)
+    #expect(controller.updateCoordinator?.silentInstallTriggered == true)
+    controller.updateCoordinator?.handleUpdateCycleDidFinish()
+    #expect(controller.updateCoordinator?.hasParkedSilentInstall == false)
+  }
 }

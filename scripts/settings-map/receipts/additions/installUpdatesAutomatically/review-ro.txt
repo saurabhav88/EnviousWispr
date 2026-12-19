@@ -1,0 +1,14 @@
+{
+  "language": "ro",
+  "title": "instalează automat actualizările",
+  "words": [
+    "actualizări automate",
+    "actualizări în fundal",
+    "update automat"
+  ],
+  "phrases": [
+    "descarcă și instalează automat actualizările aplicației",
+    "actualizează aplicația în fundal când nu folosesc Mac-ul",
+    "instalează actualizările fără notificări când nu am nicio fereastră a aplicației deschisă"
+  ]
+}

@@ -32,6 +32,9 @@ final class SparkleUpdateController: NSObject {
   private(set) var updateCoordinator: UpdateCoordinator?
   private let bundleVersionProvider: () -> String
   private let updaterFactory: SparkleUpdaterFactory
+  private let coordinatorNotifier: (any UpdateNotifying)?
+  private let displayAsleepProvider: (@MainActor () -> Bool)?
+  private let screenLockedProvider: (@MainActor () -> Bool)?
 
   /// Production factory. Constructed once; the closure builds a real
   /// `SPUStandardUpdaterController` with both delegates wired to the
@@ -64,13 +67,36 @@ final class SparkleUpdateController: NSObject {
     holder: UpdateCoordinatorHolder,
     updateDialogPresenter: any UpdateDialogPresenting,
     bundleVersionProvider: @escaping () -> String = { AppConstants.appVersion },
-    updaterFactory: SparkleUpdaterFactory = SparkleUpdateController.defaultUpdaterFactory
+    updaterFactory: SparkleUpdaterFactory = SparkleUpdateController.defaultUpdaterFactory,
+    coordinatorNotifier: (any UpdateNotifying)? = nil,
+    displayAsleepProvider: (@MainActor () -> Bool)? = nil,
+    screenLockedProvider: (@MainActor () -> Bool)? = nil
   ) {
     self.holder = holder
     self.updateDialogPresenter = updateDialogPresenter
     self.bundleVersionProvider = bundleVersionProvider
     self.updaterFactory = updaterFactory
+    self.coordinatorNotifier = coordinatorNotifier
+    self.displayAsleepProvider = displayAsleepProvider
+    self.screenLockedProvider = screenLockedProvider
     super.init()
+  }
+
+  private var loadedAppcastVersions: [String] = []
+
+  static let gentleDeferralErrorDomain = "com.enviouswispr.update"
+  static let gentleDeferralErrorCode = 1
+
+  static var gentleDeferralError: NSError {
+    NSError(
+      domain: gentleDeferralErrorDomain,
+      code: gentleDeferralErrorCode,
+      userInfo: [NSLocalizedDescriptionKey: "Deferred update prompt to gentle notification"]
+    )
+  }
+
+  static func isGentleDeferralError(_ error: NSError) -> Bool {
+    error.domain == gentleDeferralErrorDomain && error.code == gentleDeferralErrorCode
   }
 
   /// Construct the Sparkle updater + the in-app update coordinator, publish
@@ -89,7 +115,16 @@ final class SparkleUpdateController: NSObject {
     }
     let controller = updaterFactory.make(self, self)
     updaterController = controller
-    let coordinator = UpdateCoordinator(updaterController: controller)
+    let coordinator = UpdateCoordinator(
+      updaterController: controller,
+      notifier: coordinatorNotifier,
+      parkedConfirmationPresenter: LiveParkedUpdateConfirmationPresenter(
+        updateDialogPresenter: updateDialogPresenter
+      ),
+      currentBundleVersion: bundleVersionProvider(),
+      isDisplayAsleepProvider: displayAsleepProvider,
+      isScreenLockedProvider: screenLockedProvider
+    )
     updateCoordinator = coordinator
     holder.coordinator = coordinator
     evaluateInstallAttemptOnLaunch()
@@ -104,7 +139,10 @@ final class SparkleUpdateController: NSObject {
   /// Menu action target. `@objc` because `NSMenuItem.action` binds to an
   /// Objective-C selector.
   @objc func openUpdateCheckFromMenu(_ sender: Any?) {
-    updateCoordinator?.lastInstallSource = "menu"
+    if let coordinator = updateCoordinator {
+      coordinator.requestUserUpdateAction(source: "menu", mode: .checkForUpdates)
+      return
+    }
     updaterController?.checkForUpdates(sender)
   }
 
@@ -152,58 +190,92 @@ extension SparkleUpdateController: @preconcurrency SPUStandardUserDriverDelegate
     updateDialogPresenter.updateSessionDidEnd()
   }
 
-  /// Issue #343: pure yes/no decision per Sparkle's documented gentle-reminder
-  /// pattern. NO side effects. All state mutation happens in
-  /// `standardUserDriverWillHandleShowingUpdate`.
-  /// Sparkle's contract: YES = Sparkle handles, NO = delegate handles.
+  /// Issue #5480: always let Sparkle present scheduled updates that reach the UI
+  /// driver (critical updates, resumed updates, and approved 2+-versions-behind
+  /// prompts). Fresh non-critical scheduled checks that should stay gentle or wait
+  /// for idle are already filtered earlier in `updater(_:shouldProceedWithUpdate:)`.
   func standardUserDriverShouldHandleShowingScheduledUpdate(
     _ update: SUAppcastItem,
     andInImmediateFocus immediateFocus: Bool
   ) -> Bool {
-    // #1019: the no-window non-critical case no longer hands off to Sparkle's
-    // focus-stealing modal. Our menu-bar gold-wave cue + once-per-version
-    // notification own that surface now (both land from `noteAvailable` in
-    // `standardUserDriverWillHandleShowingUpdate` below). Critical or
-    // immediate-focus updates still route to Sparkle's full UX.
-    if update.isCriticalUpdate { return true }  // critical → Sparkle's full UX
-    if immediateFocus { return true }  // Sparkle wants front-and-center
-    return false  // we own the gentle UX (banner when windowed; menu-bar + notification otherwise)
+    true
   }
 
-  /// Issue #343: side-effect callback that fires after the yes/no decision.
-  /// Captures availability state into the service and (if Sparkle handles)
-  /// tags the install source for telemetry attribution.
-  /// Sparkle's contract: handleShowingUpdate == true → Sparkle handles,
-  /// false → delegate (us) handles.
+  /// Issue #343 / #5480: side-effect callback after the showing decision.
+  /// Captures availability state into the service, attributes source, emits
+  /// `update.sparkle_default_shown` with bounded reason, and focuses approved
+  /// fresh 2+-versions-behind presentations on the next main-queue turn.
   func standardUserDriverWillHandleShowingUpdate(
     _ handleShowingUpdate: Bool,
     forUpdate update: SUAppcastItem,
     state: SPUUserUpdateState
   ) {
-    let available = UpdateAvailabilityService.AvailableUpdate(
+    processWillHandleShowingUpdate(
+      handleShowingUpdate: handleShowingUpdate,
       versionString: update.versionString,
       displayVersion: update.displayVersionString,
-      isCriticalUpdate: update.isCriticalUpdate
+      isCriticalUpdate: update.isCriticalUpdate,
+      userInitiated: state.userInitiated
+    )
+  }
+
+  func processWillHandleShowingUpdate(
+    handleShowingUpdate: Bool,
+    versionString: String,
+    displayVersion: String,
+    isCriticalUpdate: Bool,
+    userInitiated: Bool
+  ) {
+    let available = UpdateAvailabilityService.AvailableUpdate(
+      versionString: versionString,
+      displayVersion: displayVersion,
+      isCriticalUpdate: isCriticalUpdate
     )
     updateCoordinator?.service.noteAvailable(available)
 
-    if handleShowingUpdate {
-      // Sparkle owns UX. Tag source + fire diagnostic event.
-      let reason: String = {
-        if !NSApp.windows.contains(where: { $0.isVisible && $0.canBecomeMain }) {
-          return "no_main_window"
+    guard handleShowingUpdate else { return }
+
+    let approvedTwoVersionsBehind =
+      updateCoordinator?.consumeApprovedScheduledPrompt(
+        version: versionString,
+        userInitiated: userInitiated
+      ) ?? false
+
+    let reason: String = {
+      if isCriticalUpdate { return "critical" }
+      if approvedTwoVersionsBehind { return "two_versions_behind" }
+      return "resumed"
+    }()
+
+    updateCoordinator?.noteSparkleShowingUpdate(userInitiated: userInitiated)
+    TelemetryService.shared.updateSparkleDefaultShown(
+      version: versionString,
+      isCritical: isCriticalUpdate,
+      reason: reason
+    )
+
+    if approvedTwoVersionsBehind {
+      DispatchQueue.main.async { [weak self] in
+        MainActor.assumeIsolated {
+          self?.completeApprovedScheduledPromptFocusIfSafe(version: versionString)
         }
-        if update.isCriticalUpdate { return "critical" }
-        return "immediate_focus"
-      }()
-      updateCoordinator?.noteSparkleShowingUpdate(userInitiated: state.userInitiated)
-      TelemetryService.shared.updateSparkleDefaultShown(
-        version: update.versionString,
-        isCritical: update.isCriticalUpdate,
-        reason: reason
-      )
+      }
     }
-    // Else: banner owns UX; source set by `triggerInstall` when user clicks.
+  }
+
+  func completeApprovedScheduledPromptFocusIfSafe(version: String) {
+    guard let coordinator = updateCoordinator else { return }
+    let sessionInProgress = updaterController?.updater.sessionInProgress ?? false
+    guard
+      coordinator.confirmApprovedPromptPresentationIfSafe(
+        version: version,
+        sessionInProgress: sessionInProgress
+      )
+    else {
+      return
+    }
+    updateDialogPresenter.updateDialogWillShow()
+    updaterController?.userDriver.showUpdateInFocus()
   }
 
   /// Issue #739: Sparkle fires this on alert focus AND user choice; it is NOT
@@ -261,24 +333,140 @@ extension SparkleUpdateController: SPUUpdaterDelegate {
     return true
   }
 
-  /// Issue #343: silent install-on-quit path. This is a separate Sparkle
-  /// driver from `willInstallUpdate` — for automatically-downloaded updates
-  /// that install when the user quits. Tag source explicitly so we can
-  /// distinguish it from banner / menu / sparkle_default attribution.
+  func updater(_ updater: SPUUpdater, didFinishLoading appcast: SUAppcast) {
+    let eligible = appcast.items.compactMap { item -> String? in
+      guard
+        item.channel == nil,
+        !item.isInformationOnlyUpdate,
+        item.minimumOperatingSystemVersionIsOK,
+        item.maximumOperatingSystemVersionIsOK,
+        item.arm64HardwareRequirementIsOK
+      else {
+        return nil
+      }
+      return item.versionString
+    }
+    recordLoadedAppcastVersions(eligible)
+  }
+
+  func recordLoadedAppcastVersions(_ versions: [String]) {
+    loadedAppcastVersions = versions
+  }
+
+  func updater(
+    _ updater: SPUUpdater,
+    shouldProceedWithUpdate updateItem: SUAppcastItem,
+    updateCheck: SPUUpdateCheck
+  ) throws {
+    try evaluateShouldProceedWithUpdate(
+      updateCheck: updateCheck,
+      automaticallyDownloadsUpdates: updater.automaticallyDownloadsUpdates,
+      versionString: updateItem.versionString,
+      displayVersion: updateItem.displayVersionString,
+      isCriticalUpdate: updateItem.isCriticalUpdate
+    )
+  }
+
+  func evaluateShouldProceedWithUpdate(
+    updateCheck: SPUUpdateCheck,
+    automaticallyDownloadsUpdates: Bool,
+    versionString: String,
+    displayVersion: String,
+    isCriticalUpdate: Bool
+  ) throws {
+    guard updateCheck == .updatesInBackground else { return }
+    guard !isCriticalUpdate else { return }
+    guard !automaticallyDownloadsUpdates else { return }
+    guard let coordinator = updateCoordinator else { return }
+
+    let available = UpdateAvailabilityService.AvailableUpdate(
+      versionString: versionString,
+      displayVersion: displayVersion,
+      isCriticalUpdate: isCriticalUpdate
+    )
+    coordinator.service.noteAvailable(available)
+
+    let decision = coordinator.evaluateScheduledPrompt(
+      version: versionString,
+      isCritical: isCriticalUpdate,
+      appcastVersions: loadedAppcastVersions
+    )
+    switch decision {
+    case .showNow:
+      return
+    case .deferUntilIdle, .gentleOnly:
+      throw Self.gentleDeferralError
+    }
+  }
+
+  func updater(
+    _ updater: SPUUpdater,
+    userDidMake choice: SPUUserUpdateChoice,
+    forUpdate updateItem: SUAppcastItem,
+    state: SPUUserUpdateState
+  ) {
+    if choice == .skip {
+      updateCoordinator?.handleUserSkippedVersion(updateItem.versionString)
+    }
+  }
+
+  /// Issue #343 / #5480: silent install-on-quit hook. Parks non-critical automatic
+  /// updates while automatic downloads are enabled so they can install silently on
+  /// idle (with no `install_started` emitted at park time). Critical updates and
+  /// updates whose auto-install preference was turned off mid-download proceed via
+  /// Sparkle's normal install-on-quit fallback.
   func updater(
     _ updater: SPUUpdater,
     willInstallUpdateOnQuit item: SUAppcastItem,
     immediateInstallationBlock immediateInstallHandler: @escaping () -> Void
   ) -> Bool {
+    processWillInstallUpdateOnQuit(
+      versionString: item.versionString,
+      displayVersion: item.displayVersionString,
+      isCriticalUpdate: item.isCriticalUpdate,
+      automaticallyDownloadsUpdates: updater.automaticallyDownloadsUpdates
+    ) {
+      immediateInstallHandler()
+    }
+  }
+
+  func processWillInstallUpdateOnQuit(
+    versionString: String,
+    displayVersion: String,
+    isCriticalUpdate: Bool,
+    automaticallyDownloadsUpdates: Bool,
+    immediateInstallHandler: @escaping @MainActor @Sendable () -> Void
+  ) -> Bool {
+    if isCriticalUpdate {
+      return false
+    }
+
+    if automaticallyDownloadsUpdates, let coordinator = updateCoordinator {
+      coordinator.parkSilentInstall(
+        versionString: versionString,
+        displayVersion: displayVersion,
+        isCriticalUpdate: isCriticalUpdate,
+        immediateInstallHandler: immediateInstallHandler
+      )
+      return true
+    }
+
+    updateCoordinator?.service.noteAvailable(
+      UpdateAvailabilityService.AvailableUpdate(
+        versionString: versionString,
+        displayVersion: displayVersion,
+        isCriticalUpdate: isCriticalUpdate
+      )
+    )
+
     updateCoordinator?.lastInstallSource = "install_on_quit"
-    updateCoordinator?.recordInstallAttempt(version: item.versionString, source: "install_on_quit")
+    updateCoordinator?.recordInstallAttempt(version: versionString, source: "install_on_quit")
     TelemetryService.shared.updateInstallStarted(
-      version: item.versionString,
-      isCritical: item.isCriticalUpdate,
+      version: versionString,
+      isCritical: isCriticalUpdate,
       source: "install_on_quit"
     )
     TelemetryService.shared.flushTelemetry(reason: .updateInstall)
-    // Returning false lets Sparkle's automatic install-on-quit proceed normally.
     return false
   }
 
@@ -296,6 +484,7 @@ extension SparkleUpdateController: SPUUpdaterDelegate {
   /// call it without constructing a `SPUUpdater` (which Sparkle does not
   /// expose for tests per `SPUUpdater.h:62-69`).
   static func isReportableSparkleInstallFailure(_ error: NSError) -> Bool {
+    if isGentleDeferralError(error) { return false }
     guard error.domain == "SUSparkleErrorDomain" else { return true }
     return ![1001, 4007, 4008].contains(error.code)
   }
@@ -522,20 +711,90 @@ extension SparkleUpdateController: SPUUpdaterDelegate {
     // on next launch). In-session, the existing 5s resolvingWatchdog in
     // triggerInstall restores .available if the user clicked the widget but
     // did not complete an install.
+    let suppressedGentleDeferral = (error as NSError?).map(Self.isGentleDeferralError) ?? false
     updateCoordinator?.lastInstallSource = nil
-
-    // #1019: feed the cycle OUTCOME to the proactive-check cooldown. A genuine
-    // network/parse failure does NOT consume the event-driven cooldown (so the
-    // next wake/network trigger re-checks); a benign Sparkle terminal code
-    // (no-update / user-cancel / install-later) means the feed WAS reached and
-    // the cooldown is earned.
     let reachedFeed: Bool = {
       guard let nsError = error as NSError? else { return true }
+      if Self.isGentleDeferralError(nsError) { return true }
       if nsError.domain == "SUSparkleErrorDomain", [1001, 4007, 4008].contains(nsError.code) {
         return true
       }
       return false
     }()
+    updateCoordinator?.handleUpdateCycleDidFinish(
+      suppressedGentleDeferral: suppressedGentleDeferral,
+      reachedFeed: reachedFeed
+    )
     updateCoordinator?.recordUpdateCheckOutcome(success: reachedFeed)
+  }
+}
+
+@MainActor
+private final class AlertButtonClickRelay: NSObject {
+  private let onClick: @MainActor () -> Void
+  private weak var originalTarget: AnyObject?
+  private let originalAction: Selector?
+
+  init(
+    originalTarget: AnyObject?,
+    originalAction: Selector?,
+    onClick: @escaping @MainActor () -> Void
+  ) {
+    self.originalTarget = originalTarget
+    self.originalAction = originalAction
+    self.onClick = onClick
+    super.init()
+  }
+
+  @objc func handleClick(_ sender: Any?) {
+    onClick()
+    if let originalAction {
+      NSApp.sendAction(originalAction, to: originalTarget, from: sender)
+    }
+  }
+}
+
+@MainActor
+private final class ConfirmationOutcome {
+  var didConfirm = false
+}
+
+@MainActor
+final class LiveParkedUpdateConfirmationPresenter: ParkedUpdateConfirmationPresenting {
+  private let updateDialogPresenter: any UpdateDialogPresenting
+  private var activeRelay: AlertButtonClickRelay?
+
+  init(updateDialogPresenter: any UpdateDialogPresenting) {
+    self.updateDialogPresenter = updateDialogPresenter
+  }
+
+  func confirmInstall(displayVersion: String) async -> Bool {
+    let outcome = ConfirmationOutcome()
+    updateDialogPresenter.updateDialogWillShow()
+    defer {
+      activeRelay = nil
+      updateDialogPresenter.updateSessionDidEnd()
+    }
+
+    let presented = await MainRunLoopModal.runAlert(
+      placement: .queued(reason: "parkedUpdateConfirmation")
+    ) { [weak self] in
+      let alert = NSAlert()
+      alert.alertStyle = .informational
+      alert.messageText = String(localized: "Version \(displayVersion) is ready to install.")
+      let installButton = alert.addButton(withTitle: String(localized: "Install and Relaunch"))
+      _ = alert.addButton(withTitle: String(localized: "Later"))
+      let relay = AlertButtonClickRelay(
+        originalTarget: installButton.target,
+        originalAction: installButton.action
+      ) {
+        outcome.didConfirm = true
+      }
+      self?.activeRelay = relay
+      installButton.target = relay
+      installButton.action = #selector(AlertButtonClickRelay.handleClick(_:))
+      return alert
+    }
+    return presented && outcome.didConfirm
   }
 }

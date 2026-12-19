@@ -1,0 +1,14 @@
+{
+  "language": "sl",
+  "title": "samodejno namesti posodobitve",
+  "words": [
+    "samodejne posodobitve",
+    "posodabljanje v ozadju",
+    "tihe posodobitve"
+  ],
+  "phrases": [
+    "samodejno prenesi in namesti posodobitve aplikacije",
+    "posodobi aplikacijo, ko ne uporabljam računalnika",
+    "namesti posodobitve v ozadju, ko ni odprto nobeno okno aplikacije"
+  ]
+}

@@ -1333,6 +1333,12 @@ enum SettingsMap {
       parent: .sectionAppearance, destination: .appSettings(.appearance), dictionaryTab: nil,
       visibility: .always, target: .updateAlertInMenuBar, fallbacks: []),
     SettingsMapNode(
+      id: .installUpdatesAutomatically, structure: .item, item: .setting,
+      title: .resource(SettingsItemCopy.AppSettings.installUpdatesAutomatically),
+      description: .resource(SettingsItemCopy.AppSettings.installUpdatesAutomaticallyShort),
+      parent: .sectionAppearance, destination: .appSettings(.appearance), dictionaryTab: nil,
+      visibility: .always, target: .installUpdatesAutomatically, fallbacks: []),
+    SettingsMapNode(
       id: .permissionMicrophone, structure: .item, item: .feature,
       title: .resource(SettingsItemCopy.AppSettings.microphonePermission),
       description: .resource(SettingsItemCopy.AppSettings.microphoneShort),

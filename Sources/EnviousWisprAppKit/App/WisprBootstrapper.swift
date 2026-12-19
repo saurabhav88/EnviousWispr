@@ -4588,6 +4588,15 @@ package final class WisprBootstrapper {
     // #2197: same refusal while clipboard cleanup is pending (why: its own doc).
     sparkleUpdateController.updateCoordinator?
       .clipboardCleanupPendingProvider = { ClipboardCleanup.hasPending }
+    // #5480: busy and open-user-window gates for silent idle apply & 2+-behind prompts.
+    sparkleUpdateController.updateCoordinator?.extraBusyProvider = { [weak self] in
+      guard let self else { return false }
+      return otherRelaunchWorkBusy || settings.onboardingState != .completed
+    }
+    sparkleUpdateController.updateCoordinator?.hasOpenUserWindowProvider = { [weak self] in
+      guard let self else { return true }
+      return appWindowCoordinator.hasPresentedUserWindow
+    }
     // #3142 5B: the language relaunch also refuses mid recovery replay or recording start (why:
     // its own doc).
     AppRelauncher.backgroundWorkInFlight = AppRelauncher.backgroundWork(
@@ -4643,7 +4652,12 @@ package final class WisprBootstrapper {
     #else
       let automaticallyOpenSetup = true
     #endif
-    appWindowCoordinator.openFirstSurfaceAtLaunch(automaticallyOpenSetup: automaticallyOpenSetup)
+    let suppressMainWindow =
+      sparkleUpdateController.updateCoordinator?.consumeSilentRelaunchSuppression() ?? false
+    appWindowCoordinator.openFirstSurfaceAtLaunch(
+      automaticallyOpenSetup: automaticallyOpenSetup,
+      suppressMainWindow: suppressMainWindow
+    )
     // #2381.
     quickAdd.install()
     // #3438: the setup warnings watch dictation's chosen model from launch, Settings open or not;
@@ -4807,10 +4821,8 @@ package final class WisprBootstrapper {
     }
   }
 
-  private var repairRelaunchOtherWorkBusy: Bool {
-    AppRelauncher.workInFlight(
-      dictationActive: liveRecordingState.isDictationActive, fileImport: fileImportCoordinator)
-      || meetingCoordinator.isMeetingActive
+  private var otherRelaunchWorkBusy: Bool {
+    meetingCoordinator.isMeetingActive
       || fileImportCoordinator.externalImportBlock != nil
       || !historyAudioExport.inFlight.isEmpty
       // The shortcut box is recording a new binding (it suspends hotkeys while open).
@@ -4821,6 +4833,12 @@ package final class WisprBootstrapper {
       || NSApp.windows.contains { $0.attachedSheet != nil }
       // Quick Add is a nonactivating panel, not a sheet: its draft word lives in its model.
       || quickAdd.isOpen
+  }
+
+  private var repairRelaunchOtherWorkBusy: Bool {
+    AppRelauncher.workInFlight(
+      dictationActive: liveRecordingState.isDictationActive, fileImport: fileImportCoordinator)
+      || otherRelaunchWorkBusy
   }
 
   /// Wire `PasteService`'s Sticky Keys modifier allowance to this bootstrapper's `HotkeyService`
@@ -4897,6 +4915,9 @@ package final class WisprBootstrapper {
     // waiting (its cleanup runs off this thread), before the lifecycle flush and the
     // transcribe.cpp release below.
     checkerEligibility.wordCheck?.releaseForTermination()
+    // #5480: attribute install-on-quit only when parked silent update did not
+    // already trigger a silent idle relaunch.
+    sparkleUpdateController.updateCoordinator?.recordInstallOnQuitBeforeTerminationIfNeeded()
     // #1019: tear down the network path monitor + wake observer.
     updateTriggerCoordinator.stop()
     // #1176: a Cocoa quit during onboarding is an abandon (best-effort — kill -9

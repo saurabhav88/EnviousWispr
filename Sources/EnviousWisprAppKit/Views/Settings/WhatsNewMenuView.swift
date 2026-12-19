@@ -180,7 +180,7 @@ struct WhatsNewMenuView: View {
       // aligned with the notes above.
       .padding(.horizontal, -6)
       Button {
-        coordinator?.checkForUpdatesFromWhatsNew()
+        coordinator?.requestUserUpdateAction(source: "whats_new_menu", mode: .checkForUpdates)
       } label: {
         Label("Check for Updates…", systemImage: "arrow.triangle.2.circlepath")
           .font(.stRowLabel)

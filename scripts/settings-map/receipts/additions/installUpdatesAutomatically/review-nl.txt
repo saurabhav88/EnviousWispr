@@ -1,0 +1,14 @@
+{
+  "language": "nl",
+  "title": "updates automatisch installeren",
+  "words": [
+    "automatische app-updates",
+    "achtergrondupdates",
+    "stille updates"
+  ],
+  "phrases": [
+    "updates automatisch downloaden en installeren",
+    "werk de app op de achtergrond bij als ik mijn Mac niet gebruik",
+    "installeer updates als er geen EnviousWispr-venster openstaat"
+  ]
+}

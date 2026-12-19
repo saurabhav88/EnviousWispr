@@ -1,0 +1,14 @@
+{
+  "language": "fi",
+  "title": "asenna päivitykset automaattisesti",
+  "words": [
+    "automaattipäivitys",
+    "automaattiset sovelluspäivitykset",
+    "taustapäivitys"
+  ],
+  "phrases": [
+    "lataa ja asenna päivitykset automaattisesti",
+    "päivitä sovellus, kun en käytä Macia",
+    "asenna päivitykset taustalla, kun sovelluksen ikkuna ei ole auki"
+  ]
+}

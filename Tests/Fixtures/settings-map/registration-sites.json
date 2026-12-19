@@ -3,6 +3,7 @@
  "AIPolishSettingsView.swift | SettingsSectionHeading | map .id(.sectionAiPolishModel)",
  "AIPolishSettingsView.swift | settingsMapRegistration | .enableAIPolish",
  "AppearanceSettingsView.swift | SettingsRow | map .id(.appLanguage)",
+ "AppearanceSettingsView.swift | SettingsRow | map .id(.installUpdatesAutomatically)",
  "AppearanceSettingsView.swift | SettingsRow | map .id(.showInDock)",
  "AppearanceSettingsView.swift | SettingsRow | map .id(.theme)",
  "AppearanceSettingsView.swift | SettingsRow | map .id(.updateAlertInMenuBar)",

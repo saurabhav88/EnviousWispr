@@ -216,4 +216,23 @@ struct UpdateAvailabilityServiceTests {
       Issue.record("expected .available(2.4.1), got \(s.state)")
     }
   }
+
+  @Test("clearSkippedUpdate clears matching .resolving state and persisted pending version")
+  func clearSkippedUpdateClearsMatchingResolvingState() {
+    let (s, d) = Self.makeService()
+    s.noteAvailable(Self.makeUpdate(version: "2.4.0"))
+    s.triggerInstall()
+    #expect(s.state == .resolving)
+
+    // Mismatched skip leaves .resolving and persisted pending keys intact
+    s.clearSkippedUpdate(version: "2.3.9")
+    #expect(s.state == .resolving)
+    #expect(d.string(forKey: UpdateAvailabilityService.kPendingVersion) == "2.4.0")
+
+    // Matching skip resets to .none and clears persisted keys so watchdog cannot restore .available
+    s.clearSkippedUpdate(version: "2.4.0")
+    #expect(s.state == .none)
+    #expect(d.string(forKey: UpdateAvailabilityService.kPendingVersion) == nil)
+    #expect(d.string(forKey: UpdateAvailabilityService.kPendingBuild) == nil)
+  }
 }

@@ -13,6 +13,10 @@ protocol UpdateNotifying: AnyObject {
   /// guard before triggering an install.
   var onInstallTapped: (() -> Void)? { get set }
 
+  /// Version-aware notification tap callback carrying the offered displayVersion
+  /// extracted from the notification request identifier (`""` when unrecognized).
+  var onInstallVersionTapped: ((String?) -> Void)? { get set }
+
   /// Lazily request authorization (first time only) and post a single
   /// "update ready" notification. A no-op if the user denied permission.
   func post(displayVersion: String)
@@ -24,6 +28,13 @@ protocol UpdateNotifying: AnyObject {
   func activateTapRouting()
 }
 
+extension UpdateNotifying {
+  var onInstallVersionTapped: ((String?) -> Void)? {
+    get { nil }
+    set {}
+  }
+}
+
 /// Production `UNUserNotificationCenter` implementation. Construction is inert
 /// (no `UNUserNotificationCenter.current()` touch) so unit tests that build an
 /// `UpdateCoordinator` with the default notifier never reach into the
@@ -32,10 +43,17 @@ protocol UpdateNotifying: AnyObject {
 @MainActor
 final class UpdateNotificationPresenter: NSObject, UpdateNotifying {
   var onInstallTapped: (() -> Void)?
+  var onInstallVersionTapped: ((String?) -> Void)?
 
   /// Category + action identifiers for the "Install" affordance on the banner.
-  private static let categoryIdentifier = "com.enviouswispr.updateReady"
+  nonisolated private static let categoryIdentifier = "com.enviouswispr.updateReady"
   private static let installActionIdentifier = "com.enviouswispr.updateReady.install"
+
+  nonisolated static func offeredDisplayVersion(fromRequestIdentifier identifier: String) -> String {
+    let prefix = "\(categoryIdentifier)."
+    guard identifier.hasPrefix(prefix) else { return "" }
+    return String(identifier.dropFirst(prefix.count))
+  }
 
   private var delegateInstalled = false
 
@@ -130,13 +148,23 @@ extension UpdateNotificationPresenter: UNUserNotificationCenterDelegate {
   }
 
   /// Tap (body or Install action) → route through the install handler, which
-  /// `UpdateCoordinator` guards on active dictation.
+  /// `UpdateCoordinator` guards on active dictation and version identity.
   nonisolated func userNotificationCenter(
     _ center: UNUserNotificationCenter,
     didReceive response: UNNotificationResponse,
     withCompletionHandler completionHandler: @escaping () -> Void
   ) {
-    Task { @MainActor in self.onInstallTapped?() }
+    let offeredVersion = Self.offeredDisplayVersion(
+      fromRequestIdentifier: response.notification.request.identifier
+    )
+    Task { @MainActor [weak self] in
+      guard let self else { return }
+      if let onInstallVersionTapped = self.onInstallVersionTapped {
+        onInstallVersionTapped(offeredVersion)
+      } else {
+        self.onInstallTapped?()
+      }
+    }
     completionHandler()
   }
 }

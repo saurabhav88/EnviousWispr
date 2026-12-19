@@ -1,0 +1,382 @@
+{
+ "id": "installUpdatesAutomatically",
+ "blocks": [
+  {
+   "language": "ar",
+   "title": "تثبيت التحديثات تلقائيًا",
+   "words": [
+    "تحديث في الخلفية"
+   ],
+   "phrases": [
+    "حدّث التطبيق وأنا لا أستخدمه",
+    "إيقاف التحديث التلقائي للتطبيق"
+   ]
+  },
+  {
+   "language": "bg",
+   "title": "автоматично инсталиране на актуализации",
+   "words": [
+    "автоъпдейт",
+    "ъпдейти във фонов режим"
+   ],
+   "phrases": [
+    "обновявай приложението, когато не го ползвам",
+    "изключи автоматичните ъпдейти"
+   ]
+  },
+  {
+   "language": "cs",
+   "title": "automaticky instalovat aktualizace",
+   "words": [
+    "autoaktualizace",
+    "aktualizace na pozadí"
+   ],
+   "phrases": [
+    "aktualizuj aplikaci, když ji nepoužívám",
+    "vypnout automatické aktualizace"
+   ]
+  },
+  {
+   "language": "da",
+   "title": "installér opdateringer automatisk",
+   "words": [
+    "autoopdatering",
+    "baggrundsopdatering"
+   ],
+   "phrases": [
+    "opdatér appen, når jeg ikke bruger den",
+    "slå automatiske opdateringer fra"
+   ]
+  },
+  {
+   "language": "de",
+   "words": [
+    "Auto-Update",
+    "Hintergrundupdates"
+   ],
+   "phrases": [
+    "wie stellst du automatische Updates ab?",
+    "lass die App sich im Hintergrund aktualisieren"
+   ]
+  },
+  {
+   "language": "el",
+   "title": "αυτόματη εγκατάσταση ενημερώσεων",
+   "words": [
+    "αυτόματο update",
+    "ενημερώσεις στο παρασκήνιο"
+   ],
+   "phrases": [
+    "να ενημερώνεται η εφαρμογή όταν δεν τη χρησιμοποιώ",
+    "κλείσε τις αυτόματες ενημερώσεις"
+   ]
+  },
+  {
+   "language": "en",
+   "words": [
+    "auto-update",
+    "background updates",
+    "silent updates"
+   ],
+   "phrases": [
+    "update the app when i'm not using it",
+    "turn off auto-updates"
+   ]
+  },
+  {
+   "language": "es",
+   "words": [
+    "actualizaciones en segundo plano",
+    "actualización silenciosa"
+   ],
+   "phrases": [
+    "deja que la app se actualice sola",
+    "desactiva las actualizaciones automáticas"
+   ]
+  },
+  {
+   "language": "et",
+   "title": "installi värskendused automaatselt",
+   "words": [
+    "automaatuuendus",
+    "taustal uuendamine"
+   ],
+   "phrases": [
+    "uuenda rakendust, kui ma seda ei kasuta",
+    "lülita automaatsed uuendused välja"
+   ]
+  },
+  {
+   "language": "fi",
+   "title": "asenna päivitykset automaattisesti",
+   "words": [
+    "automaattipäivitys",
+    "taustapäivitys"
+   ],
+   "phrases": [
+    "päivitä sovellus, kun en käytä sitä",
+    "automaattiset päivitykset pois päältä"
+   ]
+  },
+  {
+   "language": "fr",
+   "words": [
+    "mises à jour en arrière-plan",
+    "mise à jour silencieuse"
+   ],
+   "phrases": [
+    "laissez l’app se mettre à jour toute seule",
+    "désactivez les mises à jour automatiques"
+   ]
+  },
+  {
+   "language": "hi",
+   "title": "अपडेट अपने आप इंस्टॉल करें",
+   "words": [
+    "ऑटो अपडेट",
+    "बैकग्राउंड अपडेट"
+   ],
+   "phrases": [
+    "जब मैं ऐप इस्तेमाल न करूँ तब उसे अपडेट करो",
+    "ऑटो अपडेट बंद करो"
+   ]
+  },
+  {
+   "language": "hr",
+   "title": "automatski instaliraj ažuriranja",
+   "words": [
+    "ažuriranje u pozadini",
+    "automatski update"
+   ],
+   "phrases": [
+    "ažuriraj aplikaciju kad je ne koristim",
+    "isključi automatsko ažuriranje"
+   ]
+  },
+  {
+   "language": "hu",
+   "title": "frissítések automatikus telepítése",
+   "words": [
+    "háttérfrissítés",
+    "csendes frissítés"
+   ],
+   "phrases": [
+    "frissüljön az app, amikor nem használom",
+    "automatikus frissítés kikapcsolása"
+   ]
+  },
+  {
+   "language": "it",
+   "title": "installa automaticamente gli aggiornamenti",
+   "words": [
+    "aggiornamenti in background",
+    "aggiornamenti silenziosi"
+   ],
+   "phrases": [
+    "aggiorna l’app quando non la uso",
+    "disattiva gli aggiornamenti automatici"
+   ]
+  },
+  {
+   "language": "ja",
+   "title": "アップデートを自動でインストール",
+   "words": [
+    "自動更新",
+    "バックグラウンド更新"
+   ],
+   "phrases": [
+    "アプリを使っていないときに更新する",
+    "アプリの自動更新をオフにする"
+   ]
+  },
+  {
+   "language": "ko",
+   "title": "업데이트 자동 설치",
+   "words": [
+    "백그라운드 업데이트"
+   ],
+   "phrases": [
+    "앱을 안 쓸 때 알아서 업데이트",
+    "앱 자동 업데이트 끄기"
+   ]
+  },
+  {
+   "language": "lt",
+   "title": "automatiškai diegti naujinimus",
+   "words": [
+    "automatinis atnaujinimas",
+    "atnaujinimai fone"
+   ],
+   "phrases": [
+    "atnaujinti programėlę, kai jos nenaudoju",
+    "išjungti automatinius atnaujinimus"
+   ]
+  },
+  {
+   "language": "lv",
+   "title": "automātiski instalēt atjauninājumus",
+   "words": [
+    "atjaunināšana fonā"
+   ],
+   "phrases": [
+    "atjaunināt lietotni, kad to nelietoju",
+    "izslēgt automātiskos atjauninājumus"
+   ]
+  },
+  {
+   "language": "mt",
+   "title": "installa l-aġġornamenti awtomatikament",
+   "words": [
+    "aġġornamenti fl-isfond"
+   ],
+   "phrases": [
+    "aġġorna l-app meta ma nkunx qed nużaha",
+    "itfi l-aġġornamenti awtomatiċi"
+   ]
+  },
+  {
+   "language": "nl",
+   "title": "updates automatisch installeren",
+   "words": [
+    "achtergrondupdates",
+    "stille updates"
+   ],
+   "phrases": [
+    "werk de app bij als ik hem niet gebruik",
+    "automatisch bijwerken uitzetten"
+   ]
+  },
+  {
+   "language": "pl",
+   "title": "automatycznie instaluj aktualizacje",
+   "words": [
+    "autoaktualizacja",
+    "aktualizacje w tle"
+   ],
+   "phrases": [
+    "aktualizuj aplikację, kiedy jej nie używam",
+    "wyłącz automatyczne aktualizacje"
+   ]
+  },
+  {
+   "language": "pt",
+   "title": "instalar atualizações automaticamente",
+   "words": [
+    "atualizações em segundo plano",
+    "atualização silenciosa"
+   ],
+   "phrases": [
+    "atualizar a app quando não a estou a usar",
+    "desativar a atualização automática do aplicativo"
+   ]
+  },
+  {
+   "language": "ro",
+   "title": "instalează automat actualizările",
+   "words": [
+    "update automat",
+    "actualizări în fundal"
+   ],
+   "phrases": [
+    "actualizează aplicația când nu o folosesc",
+    "oprește actualizările automate"
+   ]
+  },
+  {
+   "language": "ru",
+   "title": "автоматически устанавливать обновления",
+   "words": [
+    "автообновление",
+    "фоновые обновления"
+   ],
+   "phrases": [
+    "обновлять приложение, пока я им не пользуюсь",
+    "отключить автообновление приложения"
+   ]
+  },
+  {
+   "language": "sk",
+   "title": "automaticky inštalovať aktualizácie",
+   "words": [
+    "autoaktualizácia",
+    "aktualizácie na pozadí"
+   ],
+   "phrases": [
+    "aktualizuj aplikáciu, keď ju nepoužívam",
+    "vypnúť automatické aktualizácie"
+   ]
+  },
+  {
+   "language": "sl",
+   "title": "samodejno nameščanje posodobitev",
+   "words": [
+    "posodabljanje v ozadju"
+   ],
+   "phrases": [
+    "posodobi aplikacijo, ko je ne uporabljam",
+    "izklopi samodejne posodobitve"
+   ]
+  },
+  {
+   "language": "sv",
+   "title": "installera uppdateringar automatiskt",
+   "words": [
+    "autouppdatering",
+    "bakgrundsuppdatering"
+   ],
+   "phrases": [
+    "uppdatera appen när jag inte använder den",
+    "stäng av automatiska uppdateringar"
+   ]
+  },
+  {
+   "language": "tr",
+   "title": "güncellemeleri otomatik yükle",
+   "words": [
+    "arka planda güncelleme",
+    "sessiz güncelleme"
+   ],
+   "phrases": [
+    "uygulamayı kullanmadığımda güncelle",
+    "otomatik güncellemeyi kapat"
+   ]
+  },
+  {
+   "language": "uk",
+   "title": "автоматично встановлювати оновлення",
+   "words": [
+    "автооновлення",
+    "фонові оновлення"
+   ],
+   "phrases": [
+    "оновлювати програму, коли я нею не користуюся",
+    "вимкнути автооновлення програми"
+   ]
+  },
+  {
+   "language": "vi",
+   "title": "tự động cài đặt bản cập nhật",
+   "words": [
+    "cập nhật nền",
+    "tự update"
+   ],
+   "phrases": [
+    "cập nhật app khi không dùng",
+    "tắt tự động cập nhật ứng dụng"
+   ]
+  },
+  {
+   "language": "zh",
+   "title": "自动安装更新",
+   "words": [
+    "后台更新",
+    "静默更新",
+    "自动升级"
+   ],
+   "phrases": [
+    "不用应用时自动更新",
+    "关闭应用自动更新"
+   ]
+  }
+ ]
+}

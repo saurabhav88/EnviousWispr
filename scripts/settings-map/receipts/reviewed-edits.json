@@ -33357,6 +33357,435 @@
           ]
         }
       }
+    },
+    "installUpdatesAutomatically": {
+      "review": "additions/installUpdatesAutomatically.json",
+      "reviewSHA256": "bf5028a99d27592fce8f2b075026d32ac721627ed8a4dc36be87d4fa9b58e9ce",
+      "blocks": {
+        "ar": {
+          "title": "تثبيت التحديثات تلقائيًا",
+          "words": [
+            "تحديث تلقائي",
+            "تحديث في الخلفية",
+            "تحديث صامت"
+          ],
+          "phrases": [
+            "تنزيل تحديثات التطبيق وتثبيتها تلقائيًا",
+            "حدّث التطبيق وأنا لا أستخدمه",
+            "تحديث التطبيق بدون ما تكون نافذته مفتوحة"
+          ]
+        },
+        "bg": {
+          "title": "автоматично инсталиране на актуализации",
+          "words": [
+            "автоматични актуализации",
+            "автоматично обновяване",
+            "актуализации във фонов режим"
+          ],
+          "phrases": [
+            "изтегляй и инсталирай актуализациите автоматично",
+            "обновявай приложението във фонов режим, когато не ползвам компютъра",
+            "инсталирай актуализации, когато няма отворен прозорец на приложението"
+          ]
+        },
+        "cs": {
+          "title": "automaticky instalovat aktualizace",
+          "words": [
+            "automatické aktualizace",
+            "aktualizace na pozadí",
+            "tiché aktualizace"
+          ],
+          "phrases": [
+            "automaticky stahovat a instalovat aktualizace aplikace",
+            "aktualizovat aplikaci, když nejsem u Macu",
+            "instalovat aktualizace, když aplikace nemá otevřené žádné okno"
+          ]
+        },
+        "da": {
+          "title": "installer opdateringer automatisk",
+          "words": [
+            "automatiske opdateringer",
+            "appopdateringer",
+            "baggrundsopdatering"
+          ],
+          "phrases": [
+            "hent og installer appopdateringer automatisk",
+            "opdater appen i baggrunden, når dens vinduer er lukket",
+            "opdater appen, når jeg ikke bruger min Mac"
+          ]
+        },
+        "de": {
+          "words": [
+            "Auto-Update",
+            "Hintergrundupdates",
+            "automatische Updates",
+            "automatische Aktualisierung"
+          ],
+          "phrases": [
+            "App-Updates automatisch herunterladen und installieren",
+            "die App im Hintergrund aktualisieren",
+            "Updates installieren, wenn der Mac inaktiv ist"
+          ]
+        },
+        "el": {
+          "title": "αυτόματη εγκατάσταση ενημερώσεων",
+          "words": [
+            "αυτόματες ενημερώσεις εφαρμογής",
+            "αυτόματη λήψη ενημερώσεων",
+            "ενημερώσεις στο παρασκήνιο",
+            "αθόρυβη εγκατάσταση ενημερώσεων"
+          ],
+          "phrases": [
+            "να κατεβάζει και να εγκαθιστά μόνη της τις ενημερώσεις",
+            "να ενημερώνεται η εφαρμογή αθόρυβα όταν δεν χρησιμοποιώ το Mac",
+            "να μπαίνουν οι ενημερώσεις αυτόματα όταν δεν έχω ανοιχτό παράθυρο της εφαρμογής"
+          ]
+        },
+        "en": {
+          "words": [
+            "auto-update",
+            "automatic app updates",
+            "background updates",
+            "silent updates",
+            "idle updates"
+          ],
+          "phrases": [
+            "download and install app updates automatically",
+            "update the app while I'm away",
+            "install updates when no app windows are open"
+          ]
+        },
+        "es": {
+          "words": [
+            "actualizaciones automáticas",
+            "actualizaciones en segundo plano",
+            "actualización silenciosa"
+          ],
+          "phrases": [
+            "descarga e instala automáticamente las actualizaciones de la app",
+            "deja que la app se actualice sola cuando no estés usando el Mac",
+            "instala actualizaciones automáticamente cuando la app no tenga ventanas abiertas"
+          ]
+        },
+        "et": {
+          "title": "installi värskendused automaatselt",
+          "words": [
+            "automaatuuendused",
+            "automaatsed värskendused",
+            "taustal uuendamine",
+            "uuenduste automaatne allalaadimine"
+          ],
+          "phrases": [
+            "laadi rakenduse uuendused automaatselt alla ja paigalda need",
+            "uuenda rakendust taustal, kui ma Maci ei kasuta",
+            "paigalda uuendused vaikselt, kui rakenduse aknad on suletud"
+          ]
+        },
+        "fi": {
+          "title": "asenna päivitykset automaattisesti",
+          "words": [
+            "automaattipäivitys",
+            "automaattiset sovelluspäivitykset",
+            "taustapäivitys"
+          ],
+          "phrases": [
+            "lataa ja asenna päivitykset automaattisesti",
+            "päivitä sovellus, kun en käytä Macia",
+            "asenna päivitykset taustalla, kun sovelluksen ikkuna ei ole auki"
+          ]
+        },
+        "fr": {
+          "words": [
+            "mises à jour automatiques",
+            "mises à jour en arrière-plan",
+            "mise à jour silencieuse",
+            "mise à jour discrète"
+          ],
+          "phrases": [
+            "téléchargez et installez automatiquement les mises à jour de l’app",
+            "laissez l’app se mettre à jour quand vous n’utilisez pas votre Mac",
+            "installez les mises à jour en arrière-plan quand aucune fenêtre de l’app n’est ouverte"
+          ]
+        },
+        "hi": {
+          "title": "अपडेट अपने आप इंस्टॉल करें",
+          "words": [
+            "ऑटो अपडेट",
+            "ऐप के ऑटो अपडेट",
+            "बैकग्राउंड अपडेट"
+          ],
+          "phrases": [
+            "ऐप के अपडेट अपने आप डाउनलोड और इंस्टॉल हों",
+            "जब मैं मैक इस्तेमाल न करूँ तब ऐप बैकग्राउंड में चुपचाप अपडेट हो जाए",
+            "जब ऐप की कोई विंडो खुली न हो तब अपडेट अपने आप इंस्टॉल हों"
+          ]
+        },
+        "hr": {
+          "title": "automatski instaliraj ažuriranja",
+          "words": [
+            "automatsko ažuriranje aplikacije",
+            "ažuriranje u pozadini",
+            "tiha instalacija ažuriranja"
+          ],
+          "phrases": [
+            "automatski preuzmi i instaliraj ažuriranja",
+            "ažuriraj aplikaciju kad ne koristim Mac",
+            "instaliraj ažuriranja u pozadini kad nijedan prozor aplikacije nije otvoren"
+          ]
+        },
+        "hu": {
+          "title": "frissítések automatikus telepítése",
+          "words": [
+            "automatikus appfrissítés",
+            "háttérfrissítés",
+            "csendes frissítés"
+          ],
+          "phrases": [
+            "az app automatikusan töltse le és telepítse a frissítéseket",
+            "frissüljön az app, amikor nem használom a Macet",
+            "frissüljön az app a háttérben, ha nincs nyitva az ablaka"
+          ]
+        },
+        "it": {
+          "title": "installa automaticamente gli aggiornamenti",
+          "words": [
+            "aggiornamenti automatici",
+            "aggiornamenti in background",
+            "aggiornamenti silenziosi",
+            "download automatico",
+            "installazione automatica"
+          ],
+          "phrases": [
+            "scarica e installa automaticamente gli aggiornamenti dell’app",
+            "aggiorna l’app quando non uso il Mac",
+            "installa gli aggiornamenti quando non ci sono finestre dell’app aperte"
+          ]
+        },
+        "ja": {
+          "title": "アップデートを自動でインストール",
+          "words": [
+            "自動更新",
+            "自動アップデート",
+            "バックグラウンド更新"
+          ],
+          "phrases": [
+            "アプリのアップデートを自動でダウンロードしてインストールする",
+            "離席中にバックグラウンドでアプリを更新する",
+            "アプリのウインドウを閉じているときに更新する"
+          ]
+        },
+        "ko": {
+          "title": "업데이트 자동 설치",
+          "words": [
+            "앱 자동 업데이트",
+            "업데이트 자동 다운로드",
+            "백그라운드 업데이트"
+          ],
+          "phrases": [
+            "업데이트를 자동으로 받고 설치하기",
+            "앱을 안 쓸 때 조용히 업데이트",
+            "앱 창을 닫아 뒀을 때 알아서 업데이트"
+          ]
+        },
+        "lt": {
+          "title": "automatiškai diegti atnaujinimus",
+          "words": [
+            "automatiniai atnaujinimai",
+            "atnaujinimai fone",
+            "tylus atnaujinimas"
+          ],
+          "phrases": [
+            "automatiškai atsisiųsti ir įdiegti programos atnaujinimus",
+            "atnaujinti programą, kai jos nenaudoju",
+            "diegti atnaujinimus, kai programos langas uždarytas"
+          ]
+        },
+        "lv": {
+          "title": "automātiski instalēt atjauninājumus",
+          "words": [
+            "automātiskie atjauninājumi",
+            "lietotnes atjauninājumi",
+            "atjaunināšana fonā",
+            "klusa atjaunināšana"
+          ],
+          "phrases": [
+            "automātiski lejupielādēt un instalēt lietotnes atjauninājumus",
+            "atjaunināt lietotni, kad to nelietoju",
+            "izslēgt automātiskos atjauninājumus"
+          ]
+        },
+        "mt": {
+          "title": "installa l-aġġornamenti awtomatikament",
+          "words": [
+            "aġġornamenti awtomatiċi",
+            "aġġornamenti fl-isfond"
+          ],
+          "phrases": [
+            "niżżel u installa l-aġġornamenti tal-app awtomatikament",
+            "aġġorna l-app fl-isfond meta ma nkunx qed nużaha",
+            "aġġorna l-app meta ma jkollhiex tieqa miftuħa"
+          ]
+        },
+        "nl": {
+          "title": "updates automatisch installeren",
+          "words": [
+            "automatische app-updates",
+            "achtergrondupdates",
+            "stille updates"
+          ],
+          "phrases": [
+            "updates automatisch downloaden en installeren",
+            "werk de app op de achtergrond bij als ik mijn Mac niet gebruik",
+            "installeer updates als er geen EnviousWispr-venster openstaat"
+          ]
+        },
+        "pl": {
+          "title": "instaluj aktualizacje automatycznie",
+          "words": [
+            "automatyczne aktualizacje",
+            "aktualizacje aplikacji w tle"
+          ],
+          "phrases": [
+            "pobieraj i instaluj aktualizacje automatycznie",
+            "aktualizuj aplikację po cichu, kiedy nie używam Maca",
+            "instaluj aktualizacje w tle, gdy okno aplikacji jest zamknięte"
+          ]
+        },
+        "pt": {
+          "title": "instalar atualizações automaticamente",
+          "words": [
+            "atualizações automáticas",
+            "atualizações em segundo plano",
+            "atualização silenciosa"
+          ],
+          "phrases": [
+            "baixar e instalar atualizações do app automaticamente",
+            "atualizar o app quando eu não estiver usando o Mac",
+            "instalar atualizações sem nenhuma janela do app aberta"
+          ]
+        },
+        "ro": {
+          "title": "instalează automat actualizările",
+          "words": [
+            "actualizări automate",
+            "actualizări în fundal",
+            "update automat"
+          ],
+          "phrases": [
+            "descarcă și instalează automat actualizările aplicației",
+            "actualizează aplicația în fundal când nu folosesc Mac-ul",
+            "instalează actualizările fără notificări când nu am nicio fereastră a aplicației deschisă"
+          ]
+        },
+        "ru": {
+          "title": "автоматически устанавливать обновления",
+          "words": [
+            "автообновление",
+            "автообновление приложения",
+            "фоновые обновления"
+          ],
+          "phrases": [
+            "автоматически скачивать и устанавливать обновления приложения",
+            "обновлять приложение в фоне, пока я им не пользуюсь",
+            "тихо устанавливать обновления, когда окно приложения закрыто"
+          ]
+        },
+        "sk": {
+          "title": "automaticky inštalovať aktualizácie",
+          "words": [
+            "automatické aktualizácie aplikácie",
+            "aktualizácie na pozadí",
+            "tiché aktualizácie"
+          ],
+          "phrases": [
+            "automaticky sťahovať a inštalovať aktualizácie aplikácie",
+            "aktualizovať aplikáciu na pozadí, keď Mac nepoužívam",
+            "nainštalovať aktualizácie, keď aplikácia nemá otvorené žiadne okno"
+          ]
+        },
+        "sl": {
+          "title": "samodejno namesti posodobitve",
+          "words": [
+            "samodejne posodobitve",
+            "posodabljanje v ozadju",
+            "tihe posodobitve"
+          ],
+          "phrases": [
+            "samodejno prenesi in namesti posodobitve aplikacije",
+            "posodobi aplikacijo, ko ne uporabljam računalnika",
+            "namesti posodobitve v ozadju, ko ni odprto nobeno okno aplikacije"
+          ]
+        },
+        "sv": {
+          "title": "installera uppdateringar automatiskt",
+          "words": [
+            "automatiska appuppdateringar",
+            "autouppdatering",
+            "uppdateringar i bakgrunden"
+          ],
+          "phrases": [
+            "ladda ner och installera appuppdateringar automatiskt",
+            "uppdatera appen när jag inte använder datorn",
+            "uppdatera appen i bakgrunden utan att något appfönster är öppet"
+          ]
+        },
+        "tr": {
+          "title": "güncellemeleri otomatik yükle",
+          "words": [
+            "otomatik güncelleme",
+            "uygulama güncellemesi",
+            "arka planda güncelleme",
+            "sessiz güncelleme"
+          ],
+          "phrases": [
+            "uygulama güncellemelerini otomatik indir ve yükle",
+            "Mac'i kullanmadığımda uygulama güncellensin",
+            "uygulamanın penceresi kapalıyken arka planda güncellensin"
+          ]
+        },
+        "uk": {
+          "title": "автоматично встановлювати оновлення",
+          "words": [
+            "автооновлення",
+            "автоматичні оновлення",
+            "фонові оновлення"
+          ],
+          "phrases": [
+            "автоматично завантажувати й встановлювати оновлення програми",
+            "встановлювати оновлення у фоновому режимі, коли я не користуюся Mac",
+            "тихо оновлювати програму, коли її вікна закриті"
+          ]
+        },
+        "vi": {
+          "title": "tự động cài đặt bản cập nhật",
+          "words": [
+            "cập nhật tự động",
+            "cập nhật trong nền",
+            "cập nhật ngầm"
+          ],
+          "phrases": [
+            "tự động tải và cài bản cập nhật ứng dụng",
+            "tự cập nhật khi không dùng máy",
+            "tự cập nhật khi không mở cửa sổ EnviousWispr"
+          ]
+        },
+        "zh": {
+          "title": "自动安装更新",
+          "words": [
+            "应用自动更新",
+            "自动下载更新",
+            "后台更新",
+            "静默更新",
+            "空闲更新",
+            "自动升级"
+          ],
+          "phrases": [
+            "自动下载并安装应用更新",
+            "不用电脑时在后台自动更新",
+            "没打开应用窗口时静默安装更新"
+          ]
+        }
+      }
     }
   },
   "retired": {

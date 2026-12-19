@@ -1,0 +1,15 @@
+{
+  "language": "vi",
+  "title": "tự động cài đặt bản cập nhật",
+  "words": [
+    "cập nhật tự động",
+    "cập nhật trong nền",
+    "cập nhật ngầm",
+    "tắt tự động cập nhật"
+  ],
+  "phrases": [
+    "tự động tải và cài bản cập nhật ứng dụng",
+    "tự cập nhật khi không dùng máy",
+    "tự cập nhật khi không mở cửa sổ EnviousWispr"
+  ]
+}

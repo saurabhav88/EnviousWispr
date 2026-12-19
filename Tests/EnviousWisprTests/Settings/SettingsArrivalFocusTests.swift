@@ -332,7 +332,7 @@ struct SettingsArrivalFocusTests {
   /// Written from what each control IS on the page (a toggle, a picker, a button, a text field,
   /// a heading), not read from the adapters.
   static let expectations: [(label: String, controls: [SettingsMapID], readOnly: [SettingsMapID])] = [
-    ("appSettings.appearance", [.theme, .appLanguage, .showInDock, .updateAlertInMenuBar], [.sectionAppearance]),
+    ("appSettings.appearance", [.theme, .appLanguage, .showInDock, .updateAlertInMenuBar, .installUpdatesAutomatically], [.sectionAppearance]),
     (
       "aiPolish.openAI.savedKey",
       // #5005: the output language picker moved to the Record and translate keybind.

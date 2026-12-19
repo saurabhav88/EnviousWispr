@@ -5496,6 +5496,24 @@
    }
   },
   {
+   "id": "installUpdatesAutomatically",
+   "kind": "setting",
+   "destination": {
+    "page": "appSettings",
+    "tab": "appearance"
+   },
+   "disposition": "mapped",
+   "parent": "section.appearance",
+   "target": "installUpdatesAutomatically",
+   "fallbacks": [],
+   "dynamicTitle": false,
+   "seedParent": null,
+   "description": {
+    "kind": "static",
+    "english": "Download and apply updates quietly while the app is idle."
+   }
+  },
+  {
    "id": "permission.microphone",
    "kind": "feature",
    "destination": {

@@ -1,0 +1,15 @@
+{
+  "language": "lv",
+  "title": "automātiski instalēt atjauninājumus",
+  "words": [
+    "automātiskie atjauninājumi",
+    "lietotnes atjauninājumi",
+    "atjaunināšana fonā",
+    "klusa atjaunināšana"
+  ],
+  "phrases": [
+    "automātiski lejupielādēt un instalēt lietotnes atjauninājumus",
+    "atjaunināt lietotni, kad to nelietoju",
+    "izslēgt automātiskos atjauninājumus"
+  ]
+}

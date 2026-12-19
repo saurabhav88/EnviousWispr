@@ -1,0 +1,14 @@
+{
+  "language": "hu",
+  "title": "frissítések automatikus telepítése",
+  "words": [
+    "automatikus appfrissítés",
+    "háttérfrissítés",
+    "csendes frissítés"
+  ],
+  "phrases": [
+    "az app automatikusan töltse le és telepítse a frissítéseket",
+    "frissüljön az app, amikor nem használom a Macet",
+    "frissüljön az app a háttérben, ha nincs nyitva az ablaka"
+  ]
+}

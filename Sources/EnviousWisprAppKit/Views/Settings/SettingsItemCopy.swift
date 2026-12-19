@@ -51,6 +51,9 @@ enum SettingsItemCopy {
     static let dockShort = LocalizedStringResource("Keep EnviousWispr in your Dock.")
     static let gplLicense = LocalizedStringResource("EnviousWispr · GPLv3")
     static let gplShort = LocalizedStringResource("Open source under the GNU GPL version 3.")
+    static let installUpdatesAutomatically = LocalizedStringResource("Install updates automatically")
+    static let installUpdatesAutomaticallyShort = LocalizedStringResource(
+      "Download and apply updates quietly while the app is idle.")
     static let language = LocalizedStringResource("Language")
     static let languageShort = LocalizedStringResource("The language of the app interface.")
     static let microphonePermission = LocalizedStringResource("Microphone")

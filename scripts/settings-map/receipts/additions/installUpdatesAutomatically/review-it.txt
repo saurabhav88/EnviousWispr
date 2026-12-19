@@ -1,0 +1,16 @@
+{
+  "language": "it",
+  "title": "installa automaticamente gli aggiornamenti",
+  "words": [
+    "aggiornamenti automatici",
+    "aggiornamenti in background",
+    "aggiornamenti silenziosi",
+    "download automatico",
+    "installazione automatica"
+  ],
+  "phrases": [
+    "scarica e installa automaticamente gli aggiornamenti dell’app",
+    "aggiorna l’app quando non uso il Mac",
+    "installa gli aggiornamenti quando non ci sono finestre dell’app aperte"
+  ]
+}
