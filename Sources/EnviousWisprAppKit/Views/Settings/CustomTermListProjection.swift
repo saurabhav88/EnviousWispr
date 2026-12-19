@@ -37,16 +37,16 @@ final class CustomTermListProjection {
 
   /// Search text. A change rebuilds the list and returns to the first page.
   var query: String {
-    didSet { if query != oldValue { inputsChanged() } }
+    didSet { if query != oldValue { filterInputsChanged() } }
   }
   /// #2494: `nil` is "All categories," the default pill.
   var category: WordCategory? {
-    didSet { if category != oldValue { inputsChanged() } }
+    didSet { if category != oldValue { filterInputsChanged() } }
   }
   /// #996: the Auto-learned pill, independent of the category pills; a word must
   /// satisfy both. Never persisted.
   var autoLearnedOnly = false {
-    didSet { if autoLearnedOnly != oldValue { inputsChanged() } }
+    didSet { if autoLearnedOnly != oldValue { filterInputsChanged() } }
   }
   /// The page on screen, 0-indexed. Kept inside the prepared list's page count.
   var currentPage = 0
@@ -60,6 +60,14 @@ final class CustomTermListProjection {
   /// pills. A view filter only; it never changes `selectedIDs`.
   var showSelectedOnly = false {
     didSet { if showSelectedOnly != oldValue { inputsChanged() } }
+  }
+
+  /// Search and the pills are paused while Show selected is on: the list keeps the rows it
+  /// showed (an unticked row stays to be ticked again) and the page stays. Leaving Show
+  /// selected rebuilds with the latest search and pill values.
+  private func filterInputsChanged() {
+    guard !showSelectedOnly else { return }
+    inputsChanged()
   }
 
   private(set) var prepared = Prepared()

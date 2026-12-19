@@ -302,6 +302,25 @@ struct CustomTermListProjectionTests {
     #expect(list.prepared.words.map(\.id) == [Self.kubernetes.id])
   }
 
+  @Test("search and the pills are paused in Show selected and apply when it is left")
+  func filtersPausedInShowSelected() {
+    let (list, _) = loaded()
+    list.selectedIDs = [Self.zulu.id, Self.kubernetes.id]
+    list.showSelectedOnly = true
+    list.selectedIDs.remove(Self.zulu.id)
+    list.query = "kub"
+    list.category = .person
+    list.autoLearnedOnly = true
+    list.query = ""
+    // The unticked row is still there to be ticked again.
+    #expect(Set(list.prepared.words.map(\.id)) == [Self.zulu.id, Self.kubernetes.id])
+    list.query = "kub"
+    list.category = nil
+    list.autoLearnedOnly = false
+    list.showSelectedOnly = false
+    #expect(list.prepared.words.map(\.id) == [Self.kubernetes.id])
+  }
+
   @Test("the delete confirmation counts every selected word, hidden ones and Show selected included")
   func deleteCountIncludesHidden() {
     let (list, _) = loaded()
