@@ -142,7 +142,7 @@ struct SnippetsView: View {
             .accessibilityHidden(true)
           VStack(alignment: .leading, spacing: 6) {
             Text(SnippetsSettingsCopy.headline).settingsRowTitle()
-            Text(SnippetsSettingsCopy.body)
+            Text(SnippetsSettingsCopy.bodyShown)
               .font(.stRowHelper)
               .foregroundStyle(.stTextSecondary)
               .fixedSize(horizontal: false, vertical: true)
@@ -150,13 +150,18 @@ struct SnippetsView: View {
           .settingsMapRegistration(.snippets)
         }
       }
-      BrandedRow(showDivider: false) {
+      BrandedRow(showDivider: voiceExample != nil) {
         ViewThatFits(in: .horizontal) {
           HStack(spacing: 12) { keywordLabel; keywordInput; keywordHint; Spacer(minLength: 0) }
           VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 12) { keywordLabel; keywordInput }
             keywordHint
           }
+        }
+      }
+      if let example = voiceExample {
+        BrandedRow(showDivider: false) {
+          voiceExampleView(example)
         }
       }
     }
@@ -195,43 +200,50 @@ struct SnippetsView: View {
       }
   }
 
-  /// The short hint inline, with main's full help and its live example behind "?".
+  /// The short hint inline, with the full rule behind "?".
   private var keywordHint: some View {
     HStack(spacing: 6) {
       Text(SnippetsSettingsCopy.keywordShort)
         .font(.stRowHelper)
         .foregroundStyle(.stTextSecondary)
         .fixedSize(horizontal: false, vertical: true)
-      SettingsInfoButton(rowTitle: String(localized: SettingsItemCopy.Snippets.keyword), tooltip: nil) {
-        VStack(alignment: .leading, spacing: 8) {
-          SettingsHelpText(text: String(localized: SnippetsSettingsCopy.keywordHelp))
-          keywordExample
-            .font(.stRowHelper)
-            .foregroundStyle(.stTextSecondary)
-            .frame(maxWidth: 280, alignment: .leading)
-            .fixedSize(horizontal: false, vertical: true)
-        }
+      SettingsInfoButton(
+        rowTitle: String(localized: SettingsItemCopy.Snippets.keyword), tooltip: nil
+      ) {
+        SettingsHelpText(text: String(localized: SnippetsSettingsCopy.keywordHelp))
       }
     }
   }
 
-  /// The one concrete instruction on the screen: the rule is easy to state and easy to misread,
-  /// and one sentence answers "so what do I actually say" faster than the description does.
-  ///
-  /// Built from a trigger the user ACTUALLY HAS, never from a literal. A hardcoded "my email"
-  /// was true on a fresh install and became a lie the moment they renamed or deleted that
-  /// starter: the screen would keep telling them to say words that fire nothing. With no
-  /// snippets at all there is no honest example, so it names none.
-  @ViewBuilder private var keywordExample: some View {
-    if let trigger = coordinator.snippets.first?.trigger {
-      Text(
-        "For example, say \u{201C}\(coordinator.keyword) \(trigger)\u{201D} and that snippet is pasted."
-      )
-    } else {
-      Text(
-        "Say your keyword, then the words you saved a snippet under, and that snippet is pasted."
-      )
+  /// The one concrete instruction on the screen, built from the saved keyword and a trigger the
+  /// person ACTUALLY HAS, never from a literal: a hardcoded "my email" became a lie the moment
+  /// they renamed or deleted that starter. An untouched starter may show its fictional text,
+  /// labelled as an example; a personal snippet shows its trigger only, because its text can be
+  /// private. With no snippets there is no honest example, so none is shown and the empty list
+  /// invites the first one.
+  private var voiceExample: SnippetVoiceExample? {
+    guard !coordinator.storeUnreadable, let first = coordinator.snippets.first else { return nil }
+    return SnippetVoiceExample(
+      keyword: coordinator.keyword, trigger: first.trigger,
+      starterText: SnippetStarters.isUneditedExample(first) ? oneLine(first.expansion) : nil)
+  }
+
+  private func voiceExampleView(_ example: SnippetVoiceExample) -> some View {
+    HStack(alignment: .firstTextBaseline, spacing: 10) {
+      SettingsRowIcon(systemName: "mic")
+      VStack(alignment: .leading, spacing: 4) {
+        Text(example.sayLine)
+          .font(.stRowHelper)
+          .foregroundStyle(.stTextBody)
+          .fixedSize(horizontal: false, vertical: true)
+        Text(example.aloneLine)
+          .font(.stRowHelper)
+          .foregroundStyle(.stTextSecondary)
+          .fixedSize(horizontal: false, vertical: true)
+      }
+      Spacer(minLength: 0)
     }
+    .accessibilityElement(children: .combine)
   }
 
   /// What a PUBLISHED keyword does to the field: it replaces the text unless a submission is
@@ -499,8 +511,8 @@ struct SnippetsView: View {
   /// that it is one.
   private var exampleTag: some View {
     Text("Example")
-      .font(.system(size: 11, weight: .semibold))
-      .foregroundStyle(Color.stTextTertiary)
+      .font(.stHelper.weight(.semibold))
+      .foregroundStyle(Color.stTextSecondary)
       .padding(.horizontal, 7)
       .padding(.vertical, 1)
       .background(Capsule().strokeBorder(Color.stDivider, lineWidth: 1))
@@ -588,11 +600,45 @@ enum SnippetsSettingsCopy {
   static let headline: LocalizedStringResource = "Paste the text you type over and over, by voice"
   static let body: LocalizedStringResource =
     "Save an email address, a signature, a link. Say your keyword, then the trigger, and the saved text lands where your cursor is. Say the trigger on its own and your dictation is left alone."
+  /// What the page shows under the headline. The Settings Map keeps `body` as its line for this
+  /// feature; the keyword rule is taught once, by the hint and the example under it.
+  static let bodyShown: LocalizedStringResource =
+    "Save an email address, a signature, a link. The saved text lands where your cursor is."
   static let keywordShort: LocalizedStringResource = "Say this first, then your trigger. One word."
   static let keywordHelp: LocalizedStringResource =
     "A snippet only fires when you say this word first. Say the trigger on its own and your dictation is left alone."
   static let triggerShort: LocalizedStringResource = "Choose short, distinctive words after the keyword."
   static let textShort: LocalizedStringResource = "Line breaks are kept, including in signatures."
   static let fillInHelp: LocalizedStringResource =
-    "A fill-in becomes the date, the time, or what you copied. Everything else is pasted as written, and AI Polish never rewrites it. Buttons add a fill-in at the end; you can move it anywhere."
+    "A fill-in becomes the date, the time, or what you copied. Everything else is pasted as written, and AI Polish never rewrites it. A fill-in can be moved anywhere in the text."
+  static let addToEnd: LocalizedStringResource = "Add to end"
+}
+
+/// The Snippets page's one worked example of the voice command (#5472 follow-up): the saved
+/// keyword, a trigger the person has, and what saying the trigger alone does.
+struct SnippetVoiceExample: Equatable {
+  let keyword: String
+  let trigger: String
+  /// The text of an untouched fictional starter; nil for a personal snippet, which shows its
+  /// trigger only.
+  let starterText: String?
+
+  var sayLine: String {
+    if let starterText {
+      return String(
+        localized: "Example: say \u{201C}\(keyword) \(trigger)\u{201D} to paste \(starterText)",
+        comment:
+          "Snippets: one worked example under the keyword. The first %@ is the keyword, the second a trigger, the third the starter text it pastes, all as saved.")
+    }
+    return String(
+      localized: "Say \u{201C}\(keyword) \(trigger)\u{201D} to paste that snippet.",
+      comment:
+        "Snippets: one worked example under the keyword. The first %@ is the keyword, the second the trigger of the person's own first snippet.")
+  }
+
+  var aloneLine: String {
+    String(
+      localized: "Saying only \u{201C}\(trigger)\u{201D} leaves your dictation as spoken.",
+      comment: "Snippets: under the example. %@ is a trigger, said without the keyword.")
+  }
 }
