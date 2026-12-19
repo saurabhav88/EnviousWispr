@@ -154,7 +154,7 @@ struct DictationLanguageRow: Equatable {
     }
     return DictationLanguageRow(
       title: String(
-        localized: "Language", comment: "Dictation Settings, Engine: the language row's name."),
+        localized: "Spoken language", comment: "Dictation Settings, Engine: the language row's name; the language you dictate in."),
       shortLine: shortLine,
       menuValue: menuValue,
       help: String(

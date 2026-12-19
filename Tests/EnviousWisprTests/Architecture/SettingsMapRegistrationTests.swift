@@ -125,7 +125,7 @@ struct SettingsMapRegistrationTests {
     ".previewLanguages", ".previewLanguagesInstall",
     ".quickAddMenuBar", ".quickAddShortcut", ".quickAddStep1", ".quickAddStep2", ".quickAddStep3",
     ".recordingChime", ".recordingStorageUsage", ".selfLearningDictionary", ".selfLearningDictionaryLearnMore",
-    // #3975: the Forget learning memory button.
+    // #3975: the Reset learning memory button.
     ".selfLearningDictionaryForgetMemory",
     ".sendCrashReportsRestart",
     // #5414: the Speech model card, its Change and Close buttons and "Remove a model"; on

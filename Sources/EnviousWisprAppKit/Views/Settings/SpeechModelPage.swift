@@ -960,7 +960,7 @@ extension SpeechModelPage {
     /// The Language row's title in the Settings Map (the row draws `DictationLanguageRow.title`,
     /// the same key).
     static let languageTitle = LocalizedStringResource(
-      "Language", comment: "Dictation Settings, Engine: the language row's name.")
+      "Spoken language", comment: "Dictation Settings, Engine: the language row's name; the language you dictate in.")
   }
 }
 

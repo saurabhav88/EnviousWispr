@@ -8717,7 +8717,7 @@
     },
     "lockedLanguage": {
       "ar": {
-        "title": "اللغة",
+        "title": "لغة الإملاء",
         "words": [
           "لغة ثابتة",
           "تثبيت اللغة",
@@ -8730,7 +8730,7 @@
         ]
       },
       "bg": {
-        "title": "Език",
+        "title": "Език на диктовката",
         "words": [
           "фиксиран език",
           "постоянен език",
@@ -8744,7 +8744,7 @@
         ]
       },
       "cs": {
-        "title": "Jazyk",
+        "title": "Jazyk diktování",
         "words": [
           "pevný jazyk",
           "autodetekce",
@@ -8757,7 +8757,7 @@
         ]
       },
       "da": {
-        "title": "Sprog",
+        "title": "Dikteringssprog",
         "words": [
           "fast sprog",
           "låst sprog",
@@ -8785,7 +8785,7 @@
         ]
       },
       "el": {
-        "title": "Γλώσσα",
+        "title": "Γλώσσα υπαγόρευσης",
         "words": [
           "σταθερή γλώσσα",
           "κλείδωμα γλώσσας",
@@ -8827,7 +8827,7 @@
         ]
       },
       "et": {
-        "title": "Keel",
+        "title": "Dikteerimiskeel",
         "words": [
           "dikteerimiskeel",
           "lukustatud keel",
@@ -8843,7 +8843,7 @@
         ]
       },
       "fi": {
-        "title": "Kieli",
+        "title": "Sanelukieli",
         "words": [
           "sanelukieli",
           "kielilukitus",
@@ -8871,7 +8871,7 @@
         ]
       },
       "hi": {
-        "title": "भाषा",
+        "title": "डिक्टेशन की भाषा",
         "words": [
           "भाषा लॉक",
           "तय भाषा",
@@ -8887,7 +8887,7 @@
         ]
       },
       "hr": {
-        "title": "Jezik",
+        "title": "Jezik diktiranja",
         "words": [
           "fiksni jezik",
           "zaključani jezik",
@@ -8901,7 +8901,7 @@
         ]
       },
       "hu": {
-        "title": "Nyelv",
+        "title": "Diktálás nyelve",
         "words": [
           "rögzített nyelv",
           "fix nyelv",
@@ -8917,7 +8917,7 @@
         ]
       },
       "it": {
-        "title": "Lingua",
+        "title": "Lingua della dettatura",
         "words": [
           "lingua fissa",
           "lingua bloccata",
@@ -8932,7 +8932,7 @@
         ]
       },
       "ja": {
-        "title": "言語",
+        "title": "音声入力の言語",
         "words": [
           "言語固定",
           "固定言語",
@@ -8948,7 +8948,7 @@
         ]
       },
       "ko": {
-        "title": "언어",
+        "title": "받아쓰기 언어",
         "words": [
           "언어 고정",
           "고정 언어",
@@ -8963,7 +8963,7 @@
         ]
       },
       "lt": {
-        "title": "Kalba",
+        "title": "Diktavimo kalba",
         "words": [
           "fiksuota kalba",
           "pastovi kalba",
@@ -8977,7 +8977,7 @@
         ]
       },
       "lv": {
-        "title": "Valoda",
+        "title": "Diktēšanas valoda",
         "words": [
           "fiksēta valoda",
           "pastāvīga valoda",
@@ -8992,7 +8992,7 @@
         ]
       },
       "mt": {
-        "title": "lingwa",
+        "title": "Lingwa tad-dettatura",
         "words": [
           "lingwa fissa",
           "lingwa tad-dettatura",
@@ -9005,7 +9005,7 @@
         ]
       },
       "nl": {
-        "title": "Taal",
+        "title": "Dicteertaal",
         "words": [
           "vaste taal",
           "taal vastzetten",
@@ -9020,7 +9020,7 @@
         ]
       },
       "pl": {
-        "title": "Język",
+        "title": "Język dyktowania",
         "words": [
           "stały język",
           "blokada języka",
@@ -9034,7 +9034,7 @@
         ]
       },
       "pt": {
-        "title": "Idioma",
+        "title": "Idioma do ditado",
         "words": [
           "idioma fixo",
           "fixar idioma",
@@ -9050,7 +9050,7 @@
         ]
       },
       "ro": {
-        "title": "Limbă",
+        "title": "Limba dictării",
         "words": [
           "limbă fixă",
           "limbă dictare",
@@ -9064,7 +9064,7 @@
         ]
       },
       "ru": {
-        "title": "Язык",
+        "title": "Язык диктовки",
         "words": [
           "фиксированный язык",
           "закреплённый язык",
@@ -9079,7 +9079,7 @@
         ]
       },
       "sk": {
-        "title": "Jazyk",
+        "title": "Jazyk diktovania",
         "words": [
           "pevný jazyk",
           "jazyk diktovania",
@@ -9094,7 +9094,7 @@
         ]
       },
       "sl": {
-        "title": "Jezik",
+        "title": "Jezik narekovanja",
         "words": [
           "stalni jezik",
           "fiksni jezik",
@@ -9110,7 +9110,7 @@
         ]
       },
       "sv": {
-        "title": "Språk",
+        "title": "Dikteringsspråk",
         "words": [
           "dikteringsspråk",
           "fast språk",
@@ -9126,7 +9126,7 @@
         ]
       },
       "tr": {
-        "title": "Dil",
+        "title": "Dikte dili",
         "words": [
           "sabit dil",
           "dil kilidi",
@@ -9141,7 +9141,7 @@
         ]
       },
       "uk": {
-        "title": "Мова",
+        "title": "Мова диктування",
         "words": [
           "фіксована мова",
           "закріплена мова",
@@ -9154,7 +9154,7 @@
         ]
       },
       "vi": {
-        "title": "Ngôn ngữ",
+        "title": "Ngôn ngữ nhập bằng giọng nói",
         "words": [
           "khóa ngôn ngữ",
           "cố định ngôn ngữ",
@@ -9169,7 +9169,7 @@
         ]
       },
       "zh": {
-        "title": "语言",
+        "title": "听写语言",
         "words": [
           "固定语言",
           "锁定语种",
@@ -12483,7 +12483,7 @@
           ]
         },
         "bg": {
-          "title": "изчистване на паметта за отхвърлени поправки",
+          "title": "Изчистване на паметта за самообучение",
           "words": [
             "забравяне",
             "памет",
@@ -12787,10 +12787,11 @@
           ]
         },
         "sl": {
-          "title": "pozabi zavrnjene popravke",
+          "title": "Ponastavi pomnilnik za učenje",
           "words": [
             "blokirane besede",
-            "odblokiranje"
+            "odblokiranje",
+            "pozabi zavrnjene popravke"
           ],
           "phrases": [
             "počisti spomin na zavrnjene popravke",
@@ -12857,7 +12858,7 @@
         }
       },
       "review": "additions/selfLearningDictionary.forgetMemory.json",
-      "reviewSHA256": "de4213e035563e02c55f557d625aed6be1cf690577cd963a24674ef45886e348"
+      "reviewSHA256": "1a5ea2b4f7a6ef997243d766b3572b8e222e73ad016a65f5506539d8d986e890"
     },
     "meetingUseCalendarForNames": {
       "blocks": {

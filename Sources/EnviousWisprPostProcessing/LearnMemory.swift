@@ -132,7 +132,7 @@ package final class LearnMemory {
     /// busy lock for a repair, persistent churn): `pairs` are the last
     /// verified ones. An unverified snapshot never authorizes learning.
     package let isVerified: Bool
-    /// What "Forget learning memory" would delete; true while that is unknown,
+    /// What "Reset learning memory" would delete; true while that is unknown,
     /// including an unconfirmed primary file.
     package var hasStoredMemory: Bool { !pairs.isEmpty || archives != .none || !isVerified }
   }
@@ -351,7 +351,7 @@ package final class LearnMemory {
 
   package var blockedCount: Int { pairs.values.filter(\.blocked).count }
 
-  /// Something is stored that "Forget learning memory" would delete, or that is not known
+  /// Something is stored that "Reset learning memory" would delete, or that is not known
   /// (see `Snapshot.hasStoredMemory`).
   package var hasStoredMemory: Bool { snapshot.hasStoredMemory }
 

@@ -1,0 +1,4066 @@
+Review task for the EnviousWispr macOS app's Settings search. You have read-only access to the repository in the current folder (branch claude/settings-renames). Ten Settings search entries changed their English title or short line. The app's Settings search matches what people type against each entry's per-language block: "title" (the translated name shown in search results), "words" and "phrases" (things people type to find this place).
+
+CHANGES (old -> new English; "(none)" means the short line was removed because it repeated the title):
+- fillerRemoval: title "Remove filler words (um, uh, hmm...)" -> "Remove filler words"; short "Strips common filler words from transcriptions." -> "Drops um, uh and hmm from your text."
+- spokenEmoji: title "Convert spoken emoji (e.g. "thumbs up emoji" -> 👍)" -> "Spoken emoji"; short "Say a phrase followed by emoji to get its symbol." -> "Say "thumbs up emoji" to type 👍."
+- lockedLanguage (Dictation Settings > Engine): title "Language" -> "Spoken language" (the language you dictate in; matches Live Preview's row of the same name)
+- appLanguage (App Settings > Appearance): title "Language" -> "App language"; short "The language of the app interface." -> "Menus, buttons and messages."
+- selfLearningDictionary.forgetMemory: title "Forget learning memory" -> "Reset learning memory" (same action: deletes what the app remembers about the user's fixes)
+- snippets: short line now "Save an email address, a signature, a link. The saved text lands where your cursor is." (the keyword rule moved to the Keyword row)
+- polishModel.refresh: title "Refresh available models" -> "Refresh models" (same action)
+- cancelKeybind, pasteLastKeybind, copyLastKeybind: short lines removed; titles unchanged ("Cancel recording", "Paste last dictation", "Copy last dictation")
+
+Verify each change against the code before you judge it (Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift and the copy files it names).
+
+RULES
+1. Titles: English, German, French and Spanish titles come from the app's interface and must NOT be edited. For every other language, keep the title when it still names the control correctly and naturally under the new English name; give a new title only when the old one no longer fits (for example it still says "Forget" where the action is now called "Reset", or it says only "Language" where the row is now about the spoken language or the app language). A translated title is a natural name in that language, not a word-for-word copy.
+2. Words and phrases: keep every existing term that still leads a person to this place, including old names (people may still type them). Change or delete a term only when it is now false or misleading for this place. Do not add new terms, except that a title change may add the old title as a word when it is no longer the title.
+3. Write each language natively, with no em or en dashes.
+
+OUTPUT: only a JSON object, no prose, in this exact shape, listing ONLY (id, language) pairs you change:
+{"<id>": {"<language>": {"title": "<new title, only if changed and language is not en/de/fr/es>", "words": [<full new list, only if changed>], "phrases": [<full new list, only if changed>]}}}
+Then a final line outside the JSON: "VERDICT: <n> changes" .
+
+CURRENT BLOCKS (all languages):
+{
+ "appLanguage": {
+  "id": "appLanguage",
+  "blocks": [
+   {
+    "language": "ar",
+    "title": "لغة واجهة التطبيق",
+    "words": [
+     "لغة الواجهة",
+     "ترجمة القوائم"
+    ],
+    "phrases": [
+     "غير لغة قوائم التطبيق"
+    ]
+   },
+   {
+    "language": "bg",
+    "title": "Език на приложението",
+    "words": [
+     "език менюта",
+     "език интерфейс",
+     "локализация",
+     "превод"
+    ],
+    "phrases": [
+     "смени езика на менютата и настройките"
+    ]
+   },
+   {
+    "language": "cs",
+    "title": "Jazyk aplikace",
+    "words": [
+     "jazyk nabídek",
+     "lokalizace",
+     "překlad aplikace"
+    ],
+    "phrases": [
+     "změnit jazyk nabídek a nastavení aplikace"
+    ]
+   },
+   {
+    "language": "da",
+    "title": "Appens sprog",
+    "words": [
+     "menusprog",
+     "appsprog",
+     "grænsefladesprog"
+    ],
+    "phrases": [
+     "skift sproget i appens menuer",
+     "ændr sproget i indstillingerne"
+    ]
+   },
+   {
+    "language": "de",
+    "words": [
+     "Oberflächensprache",
+     "Menüsprache",
+     "Übersetzung"
+    ],
+    "phrases": [
+     "die Sprache der Appmenüs ändern",
+     "die Sprache der Einstellungen ändern"
+    ]
+   },
+   {
+    "language": "el",
+    "title": "Γλώσσα εφαρμογής",
+    "words": [
+     "γλώσσα μενού",
+     "μετάφραση μενού"
+    ],
+    "phrases": [
+     "άλλαξε τη γλώσσα των μενού της εφαρμογής"
+    ]
+   },
+   {
+    "language": "en",
+    "words": [
+     "locale",
+     "localization",
+     "translation"
+    ],
+    "phrases": [
+     "change the language of the app menus",
+     "change the language used in Settings"
+    ]
+   },
+   {
+    "language": "es",
+    "words": [
+     "idioma de menús",
+     "traducción",
+     "idioma de interfaz"
+    ],
+    "phrases": [
+     "cambiar el idioma de los menús de la app"
+    ]
+   },
+   {
+    "language": "et",
+    "title": "Rakenduse keel",
+    "words": [
+     "menüükeel",
+     "liidesekeel",
+     "rakenduse tõlge",
+     "kasutajaliidese keel"
+    ],
+    "phrases": [
+     "muuda rakenduse menüüde ja seadete keelt"
+    ]
+   },
+   {
+    "language": "fi",
+    "title": "Sovelluksen kieli",
+    "words": [
+     "käyttöliittymäkieli",
+     "valikkokieli",
+     "sovelluksen käännös"
+    ],
+    "phrases": [
+     "mistä vaihdan sovelluksen valikoiden kielen",
+     "vaihda asetuksissa käytetty kieli"
+    ]
+   },
+   {
+    "language": "fr",
+    "words": [
+     "langue des menus",
+     "traduction",
+     "localisation"
+    ],
+    "phrases": [
+     "où changer la langue des menus et des réglages de l’application"
+    ]
+   },
+   {
+    "language": "hi",
+    "title": "ऐप की भाषा",
+    "words": [
+     "मेन्यू भाषा",
+     "इंटरफ़ेस भाषा",
+     "ऐप अनुवाद"
+    ],
+    "phrases": [
+     "ऐप के मेन्यू की भाषा बदलनी है",
+     "सेटिंग किस भाषा में दिखे, यह बदलना है"
+    ]
+   },
+   {
+    "language": "hr",
+    "title": "Jezik aplikacije",
+    "words": [
+     "jezik sučelja",
+     "lokalizacija",
+     "prijevod izbornika"
+    ],
+    "phrases": [
+     "promijeni jezik izbornika aplikacije"
+    ]
+   },
+   {
+    "language": "hu",
+    "title": "Felület nyelve",
+    "words": [
+     "menünyelv",
+     "lokalizáció",
+     "fordítás"
+    ],
+    "phrases": [
+     "módosítanám az app menüinek nyelvét",
+     "más nyelven szeretném látni a beállításokat"
+    ]
+   },
+   {
+    "language": "it",
+    "title": "Lingua dell'app",
+    "words": [
+     "lingua interfaccia",
+     "lingua menu",
+     "localizzazione"
+    ],
+    "phrases": [
+     "cambia la lingua dei menu dell'app",
+     "cambia la lingua delle impostazioni dell'app"
+    ]
+   },
+   {
+    "language": "ja",
+    "title": "表示言語",
+    "words": [
+     "メニュー言語",
+     "UI言語"
+    ],
+    "phrases": [
+     "アプリのメニューや設定画面の言語を変える"
+    ]
+   },
+   {
+    "language": "ko",
+    "title": "앱 언어",
+    "words": [
+     "메뉴 언어",
+     "인터페이스 언어"
+    ],
+    "phrases": [
+     "앱 메뉴와 설정에 쓰는 언어 바꾸기"
+    ]
+   },
+   {
+    "language": "lt",
+    "title": "Programos kalba",
+    "words": [
+     "sąsajos kalba",
+     "meniu kalba",
+     "programos vertimas",
+     "lokalizacija"
+    ],
+    "phrases": [
+     "pakeisti programos meniu kalbą",
+     "pakeisti nustatymų lango kalbą"
+    ]
+   },
+   {
+    "language": "lv",
+    "title": "Lietotnes valoda",
+    "words": [
+     "saskarnes valoda",
+     "izvēļņu valoda",
+     "lokalizācija",
+     "tulkojums"
+    ],
+    "phrases": [
+     "mainīt lietotnes izvēļņu valodu"
+    ]
+   },
+   {
+    "language": "mt",
+    "title": "Lingwa tal-app",
+    "words": [
+     "lingwa tal-menus",
+     "traduzzjoni",
+     "lokalizzazzjoni"
+    ],
+    "phrases": [
+     "ibdel il-lingwa tal-menus u tas-settings tal-app"
+    ]
+   },
+   {
+    "language": "nl",
+    "title": "App-taal",
+    "words": [
+     "menutaal",
+     "interfacetaal",
+     "vertaling"
+    ],
+    "phrases": [
+     "wijzig de taal van de appmenu's"
+    ]
+   },
+   {
+    "language": "pl",
+    "title": "Język aplikacji",
+    "words": [
+     "język menu",
+     "język ustawień",
+     "tłumaczenie interfejsu"
+    ],
+    "phrases": [
+     "gdzie zmieniam język menu aplikacji"
+    ]
+   },
+   {
+    "language": "pt",
+    "title": "Idioma do app",
+    "words": [
+     "idioma dos menus",
+     "tradução",
+     "idioma da interface"
+    ],
+    "phrases": [
+     "mudar o idioma dos menus do app"
+    ]
+   },
+   {
+    "language": "ro",
+    "title": "Limba aplicației",
+    "words": [
+     "limbă interfață",
+     "traducere meniuri",
+     "localizare"
+    ],
+    "phrases": [
+     "schimbă limba meniurilor aplicației"
+    ]
+   },
+   {
+    "language": "ru",
+    "title": "Язык интерфейса",
+    "words": [
+     "локализация",
+     "перевод меню",
+     "язык настроек"
+    ],
+    "phrases": [
+     "сменить язык меню и настроек приложения"
+    ]
+   },
+   {
+    "language": "sk",
+    "title": "Jazyk aplikácie",
+    "words": [
+     "jazyk rozhrania",
+     "jazyk menu",
+     "lokalizácia",
+     "preklad aplikácie"
+    ],
+    "phrases": [
+     "zmeň jazyk menu aplikácie",
+     "zmeň jazyk používaný v nastaveniach aplikácie"
+    ]
+   },
+   {
+    "language": "sl",
+    "title": "Jezik aplikacije",
+    "words": [
+     "jezik vmesnika",
+     "jezik menijev",
+     "lokalizacija"
+    ],
+    "phrases": [
+     "spremeni jezik menijev aplikacije",
+     "spremeni jezik besedila v nastavitvah aplikacije"
+    ]
+   },
+   {
+    "language": "sv",
+    "title": "Appens språk",
+    "words": [
+     "menyspråk",
+     "gränssnittsspråk",
+     "appspråk"
+    ],
+    "phrases": [
+     "ändra språket i appens menyer"
+    ]
+   },
+   {
+    "language": "tr",
+    "title": "Uygulama Dili",
+    "words": [
+     "arayüz dili",
+     "menü dili",
+     "yerelleştirme"
+    ],
+    "phrases": [
+     "uygulamanın menü dilini nereden seçerim"
+    ]
+   },
+   {
+    "language": "uk",
+    "title": "Мова інтерфейсу",
+    "words": [
+     "мова меню",
+     "локалізація",
+     "переклад інтерфейсу"
+    ],
+    "phrases": [
+     "змінити мову меню та налаштувань програми"
+    ]
+   },
+   {
+    "language": "vi",
+    "title": "Ngôn ngữ giao diện",
+    "words": [
+     "tiếng menu",
+     "bản dịch ứng dụng"
+    ],
+    "phrases": [
+     "đổi ngôn ngữ của menu và cài đặt ứng dụng"
+    ]
+   },
+   {
+    "language": "zh",
+    "title": "界面语言",
+    "words": [
+     "菜单语言",
+     "显示语言"
+    ],
+    "phrases": [
+     "更改应用菜单和设置的显示语言"
+    ]
+   }
+  ]
+ },
+ "cancelKeybind": {
+  "id": "cancelKeybind",
+  "blocks": [
+   {
+    "language": "ar",
+    "title": "اختصار إلغاء التسجيل",
+    "words": [
+     "زر الإلغاء",
+     "اختصار إلغاء"
+    ],
+    "phrases": [
+     "اختار زر يلغي التسجيل الحالي"
+    ]
+   },
+   {
+    "language": "bg",
+    "title": "Клавиши за отмяна на запис",
+    "words": [
+     "клавиш отказ",
+     "комбинация отмяна"
+    ],
+    "phrases": [
+     "избери клавишна комбинация за отмяна на текущия запис"
+    ]
+   },
+   {
+    "language": "cs",
+    "title": "Zkratka pro zrušení nahrávání",
+    "words": [
+     "zkratka zrušení",
+     "zahodit nahrávku"
+    ],
+    "phrases": [
+     "nastavit klávesovou zkratku pro zrušení aktuálního nahrávání"
+    ]
+   },
+   {
+    "language": "da",
+    "title": "Genvej til at annullere optagelsen",
+    "words": [
+     "annulleringsgenvej",
+     "annulleringstast"
+    ],
+    "phrases": [
+     "vælg en tast der annullerer den aktuelle optagelse"
+    ]
+   },
+   {
+    "language": "de",
+    "words": [
+     "Abbruchtaste",
+     "Abbruchkürzel"
+    ],
+    "phrases": [
+     "ändere mein Tastenkürzel zum Abbrechen der Aufnahme",
+     "leg eine Taste zum Verwerfen der laufenden Aufnahme fest"
+    ]
+   },
+   {
+    "language": "el",
+    "title": "Συντόμευση ακύρωσης εγγραφής",
+    "words": [
+     "πλήκτρο ακύρωσης",
+     "συντόμευση ακύρωσης"
+    ],
+    "phrases": [
+     "ποιο πλήκτρο ακυρώνει την τρέχουσα εγγραφή"
+    ]
+   },
+   {
+    "language": "en",
+    "words": [
+     "abort"
+    ],
+    "phrases": [
+     "change the shortcut that cancels recording",
+     "choose a key to discard the current recording"
+    ]
+   },
+   {
+    "language": "es",
+    "words": [
+     "atajo para cancelar",
+     "tecla de cancelación"
+    ],
+    "phrases": [
+     "elegir la tecla que cancela la grabación actual"
+    ]
+   },
+   {
+    "language": "et",
+    "title": "Salvestuse tühistamise kiirklahv",
+    "words": [
+     "tühistusklahv",
+     "tühistamise kiirklahv",
+     "katkestusklahv"
+    ],
+    "phrases": [
+     "vali kiirklahv käimasoleva salvestuse tühistamiseks"
+    ]
+   },
+   {
+    "language": "fi",
+    "title": "Tallennuksen peruutusnäppäin",
+    "words": [
+     "peruutusnäppäin",
+     "sanelun peruutusnäppäin"
+    ],
+    "phrases": [
+     "vaihda tallennuksen peruuttava pikanäppäin"
+    ]
+   },
+   {
+    "language": "fr",
+    "words": [
+     "raccourci annulation",
+     "touche d’annulation"
+    ],
+    "phrases": [
+     "choisir la touche qui annule l’enregistrement en cours"
+    ]
+   },
+   {
+    "language": "hi",
+    "title": "रिकॉर्डिंग रद्द करने का शॉर्टकट",
+    "words": [
+     "रिकॉर्डिंग रद्द शॉर्टकट",
+     "रिकॉर्डिंग कैंसल कुंजी"
+    ],
+    "phrases": [
+     "चलती रिकॉर्डिंग रद्द करने वाला शॉर्टकट चुनना है"
+    ]
+   },
+   {
+    "language": "hr",
+    "title": "Prečac za otkazivanje snimanja",
+    "words": [
+     "prečac otkazivanja",
+     "cancel hotkey"
+    ],
+    "phrases": [
+     "odaberi prečac koji odbacuje trenutačno snimanje"
+    ]
+   },
+   {
+    "language": "hu",
+    "title": "Felvételt megszakító billentyű",
+    "words": [
+     "megszakító billentyű",
+     "felvétel elvetése"
+    ],
+    "phrases": [
+     "melyik billentyű dobja el az aktuális felvételt",
+     "módosítanám a felvételt megszakító gyorsbillentyűt"
+    ]
+   },
+   {
+    "language": "it",
+    "title": "Scorciatoia per annullare la registrazione",
+    "words": [
+     "tasto annullamento",
+     "scorciatoia annullamento"
+    ],
+    "phrases": [
+     "scegli il tasto che annulla la registrazione in corso"
+    ]
+   },
+   {
+    "language": "ja",
+    "title": "録音をキャンセルするキー",
+    "words": [
+     "録音中止キー",
+     "録音破棄キー"
+    ],
+    "phrases": [
+     "録音をキャンセルするショートカットを設定する"
+    ]
+   },
+   {
+    "language": "ko",
+    "title": "녹음 취소 단축키",
+    "words": [
+     "녹음 취소 키",
+     "취소 단축키"
+    ],
+    "phrases": [
+     "현재 녹음을 취소하는 단축키 정하기"
+    ]
+   },
+   {
+    "language": "lt",
+    "title": "Atšaukti įrašymą",
+    "words": [
+     "atšaukimo klavišas",
+     "atšaukimo derinys"
+    ],
+    "phrases": [
+     "pasirinkti klavišą dabartiniam įrašymui atšaukti"
+    ]
+   },
+   {
+    "language": "lv",
+    "title": "Atcelt ierakstu",
+    "words": [
+     "atcelšanas saīsne",
+     "atcelšanas taustiņš"
+    ],
+    "phrases": [
+     "izvēlēties taustiņu pašreizējā ieraksta atcelšanai"
+    ]
+   },
+   {
+    "language": "mt",
+    "title": "Tasti biex tikkanċella r-reġistrazzjoni",
+    "words": [
+     "shortcut tal-kanċellazzjoni",
+     "tast tal-kanċellazzjoni"
+    ],
+    "phrases": [
+     "agħżel tast biex tikkanċella r-reġistrazzjoni attwali"
+    ]
+   },
+   {
+    "language": "nl",
+    "title": "Sneltoets voor opname annuleren",
+    "words": [
+     "annuleersneltoets",
+     "afbreektoets"
+    ],
+    "phrases": [
+     "kies een toets om mijn huidige opname te annuleren"
+    ]
+   },
+   {
+    "language": "pl",
+    "title": "Skrót anulowania nagrywania",
+    "words": [
+     "skrót anulowania",
+     "klawisz anulowania"
+    ],
+    "phrases": [
+     "ustaw skrót do odrzucania bieżącego nagrania"
+    ]
+   },
+   {
+    "language": "pt",
+    "title": "Atalho para cancelar gravação",
+    "words": [
+     "atalho de cancelamento",
+     "tecla de cancelamento"
+    ],
+    "phrases": [
+     "mudar o atalho que cancela a gravação atual"
+    ]
+   },
+   {
+    "language": "ro",
+    "title": "Scurtătură pentru anularea înregistrării",
+    "words": [
+     "scurtătură anulare",
+     "tastă anulare"
+    ],
+    "phrases": [
+     "alege tasta care anulează înregistrarea curentă"
+    ]
+   },
+   {
+    "language": "ru",
+    "title": "Клавиши отмены записи",
+    "words": [
+     "хоткей отмены",
+     "клавиша отмены записи"
+    ],
+    "phrases": [
+     "выбрать сочетание клавиш для отмены текущей записи"
+    ]
+   },
+   {
+    "language": "sk",
+    "title": "Skratka na zrušenie nahrávania",
+    "words": [
+     "skratka zrušenia",
+     "kláves zrušenia"
+    ],
+    "phrases": [
+     "nastav kláves na zrušenie aktuálneho nahrávania"
+    ]
+   },
+   {
+    "language": "sl",
+    "title": "Prekliči snemanje",
+    "words": [
+     "bližnjica preklica",
+     "tipka preklica"
+    ],
+    "phrases": [
+     "nastavi tipkovno bližnjico za preklic trenutnega snemanja"
+    ]
+   },
+   {
+    "language": "sv",
+    "title": "Kortkommando för att avbryta inspelning",
+    "words": [
+     "avbrytarknapp",
+     "avbrytarkortkommando"
+    ],
+    "phrases": [
+     "välj ett kortkommando som avbryter den aktuella inspelningen"
+    ]
+   },
+   {
+    "language": "tr",
+    "title": "Kaydı İptal Etme Kısayolu",
+    "words": [
+     "iptal tuşu",
+     "iptal kısayolu"
+    ],
+    "phrases": [
+     "devam eden kaydı iptal eden kısayolu değiştir"
+    ]
+   },
+   {
+    "language": "uk",
+    "title": "Клавіші скасування запису",
+    "words": [
+     "клавіша скасування",
+     "шорткат скасування"
+    ],
+    "phrases": [
+     "вибрати клавішу, щоб скасувати поточний запис"
+    ]
+   },
+   {
+    "language": "vi",
+    "title": "Phím hủy ghi âm",
+    "words": [
+     "phím hủy",
+     "shortcut hủy ghi âm"
+    ],
+    "phrases": [
+     "chọn phím tắt để hủy bản ghi đang thu"
+    ]
+   },
+   {
+    "language": "zh",
+    "title": "取消录音的快捷键",
+    "words": [
+     "取消录音快捷键",
+     "丢弃录音按键"
+    ],
+    "phrases": [
+     "设置取消当前录音的快捷键"
+    ]
+   }
+  ]
+ },
+ "copyLastKeybind": {
+  "id": "copyLastKeybind",
+  "blocks": [
+   {
+    "language": "ar",
+    "title": "اختصار نسخ آخر إملاء",
+    "words": [
+     "نسخ آخر إملاء",
+     "اختصار نسخ الإملاء"
+    ],
+    "phrases": [
+     "حدد اختصار ينسخ آخر شيء أمليته"
+    ]
+   },
+   {
+    "language": "bg",
+    "title": "Клавиши за копиране на последната диктовка",
+    "words": [
+     "копиране последна диктовка",
+     "шорткът копиране диктовка"
+    ],
+    "phrases": [
+     "настрой клавиши за копиране на последната ми диктовка"
+    ]
+   },
+   {
+    "language": "cs",
+    "title": "Zkratka pro zkopírování posledního diktátu",
+    "words": [
+     "zkratka kopírování diktátu",
+     "kopie posledního diktátu"
+    ],
+    "phrases": [
+     "nastavit zkratku pro zkopírování posledního diktátu do schránky"
+    ]
+   },
+   {
+    "language": "da",
+    "title": "Genvej til at kopiere seneste diktering",
+    "words": [
+     "kopieringsgenvej",
+     "kopier seneste diktering"
+    ],
+    "phrases": [
+     "vælg en genvej til at kopiere min seneste diktering"
+    ]
+   },
+   {
+    "language": "de",
+    "words": [],
+    "phrases": [
+     "leg ein Tastenkürzel zum Kopieren meines letzten Diktats fest",
+     "kopiere meinen zuletzt diktierten Text in die Zwischenablage"
+    ]
+   },
+   {
+    "language": "el",
+    "title": "Αντιγραφή τελευταίας υπαγόρευσης",
+    "words": [
+     "αντιγραφή τελευταίας",
+     "copy τελευταίας"
+    ],
+    "phrases": [
+     "θέλω συντόμευση για να αντιγράφω την τελευταία υπαγόρευση"
+    ]
+   },
+   {
+    "language": "en",
+    "words": [],
+    "phrases": [
+     "set a shortcut to copy my last dictation",
+     "copy what I just dictated to the clipboard"
+    ]
+   },
+   {
+    "language": "es",
+    "words": [
+     "atajo para copiar dictado",
+     "copiar último dictado"
+    ],
+    "phrases": [
+     "configurar un atajo para copiar mi último dictado"
+    ]
+   },
+   {
+    "language": "et",
+    "title": "Viimase dikteerimise kopeerimise kiirklahv",
+    "words": [
+     "viimase dikteerimise kopeerimine",
+     "kopeerimise kiirklahv"
+    ],
+    "phrases": [
+     "määra kiirklahv viimase dikteerimise lõikelauale kopeerimiseks"
+    ]
+   },
+   {
+    "language": "fi",
+    "title": "Viimeisimmän sanelun kopiointinäppäin",
+    "words": [
+     "sanelun kopiointinäppäin",
+     "kopiointipikanäppäin"
+    ],
+    "phrases": [
+     "aseta pikanäppäin viimeisimmän sanelun kopioimiseen"
+    ]
+   },
+   {
+    "language": "fr",
+    "words": [
+     "raccourci copie",
+     "copie dernière dictée"
+    ],
+    "phrases": [
+     "définir un raccourci pour copier ma dernière dictée"
+    ]
+   },
+   {
+    "language": "hi",
+    "title": "पिछला डिक्टेशन कॉपी करने का शॉर्टकट",
+    "words": [
+     "पिछला डिक्टेशन कॉपी",
+     "डिक्टेशन कॉपी शॉर्टकट"
+    ],
+    "phrases": [
+     "अभी बोला हुआ टेक्स्ट कॉपी करने का शॉर्टकट चाहिए"
+    ]
+   },
+   {
+    "language": "hr",
+    "title": "Prečac za kopiranje posljednjeg diktata",
+    "words": [
+     "kopiraj zadnji diktat",
+     "prečac kopiranja diktata"
+    ],
+    "phrases": [
+     "postavi prečac za kopiranje posljednjeg diktata"
+    ]
+   },
+   {
+    "language": "hu",
+    "title": "Utolsó diktálás másolásának gyorsbillentyűje",
+    "words": [
+     "utolsó diktálás másolása",
+     "diktálásmásoló billentyű"
+    ],
+    "phrases": [
+     "gyorsbillentyűvel másolnám az utolsó diktálást a vágólapra"
+    ]
+   },
+   {
+    "language": "it",
+    "title": "Copia l'ultima dettatura",
+    "words": [
+     "copia ultima dettatura",
+     "scorciatoia copia dettatura"
+    ],
+    "phrases": [
+     "imposta i tasti per copiare l'ultima dettatura negli appunti"
+    ]
+   },
+   {
+    "language": "ja",
+    "title": "最後の音声入力をコピーするキー",
+    "words": [
+     "音声入力コピーキー",
+     "直前の音声入力コピー"
+    ],
+    "phrases": [
+     "直前の音声入力をコピーするショートカットを設定する"
+    ]
+   },
+   {
+    "language": "ko",
+    "title": "마지막 받아쓰기 복사 단축키",
+    "words": [
+     "마지막 받아쓰기 복사",
+     "받아쓰기 복사 키"
+    ],
+    "phrases": [
+     "방금 받아쓴 글을 복사하는 단축키 정하기"
+    ]
+   },
+   {
+    "language": "lt",
+    "title": "Kopijuoti paskutinį diktavimą",
+    "words": [
+     "paskutinio diktavimo kopijavimas",
+     "diktavimo kopijavimo klavišai"
+    ],
+    "phrases": [
+     "pasirinkti klavišus paskutiniam diktavimui nukopijuoti"
+    ]
+   },
+   {
+    "language": "lv",
+    "title": "Kopēt pēdējo diktējumu",
+    "words": [
+     "pēdējā diktējuma kopēšana",
+     "kopēšanas saīsne"
+    ],
+    "phrases": [
+     "iestatīt saīsni pēdējā diktējuma kopēšanai"
+    ]
+   },
+   {
+    "language": "mt",
+    "title": "Tasti biex tikkopja l-aħħar dettatura",
+    "words": [
+     "shortcut tal-kopja",
+     "kopja tal-aħħar dettatura"
+    ],
+    "phrases": [
+     "agħżel it-tasti biex nikkopja dak li għadni kemm iddettajt"
+    ]
+   },
+   {
+    "language": "nl",
+    "title": "Sneltoets voor laatste dictatie kopiëren",
+    "words": [
+     "kopieersneltoets",
+     "laatste dictatie kopiëren"
+    ],
+    "phrases": [
+     "stel een sneltoets in om mijn laatste dictatie te kopiëren"
+    ]
+   },
+   {
+    "language": "pl",
+    "title": "Skrót kopiowania ostatniego dyktowania",
+    "words": [
+     "skrót kopiowania dyktowania",
+     "kopiuj ostatnie dyktowanie"
+    ],
+    "phrases": [
+     "ustaw skrót do kopiowania ostatniego dyktowania"
+    ]
+   },
+   {
+    "language": "pt",
+    "title": "Atalho para copiar último ditado",
+    "words": [
+     "copiar último ditado",
+     "cópia do último ditado"
+    ],
+    "phrases": [
+     "configurar um atalho para copiar o que acabei de ditar"
+    ]
+   },
+   {
+    "language": "ro",
+    "title": "Copiază ultima dictare",
+    "words": [
+     "scurtătură copiere",
+     "copiere ultima dictare"
+    ],
+    "phrases": [
+     "setează tastele pentru copierea ultimei dictări"
+    ]
+   },
+   {
+    "language": "ru",
+    "title": "Скопировать последнюю диктовку",
+    "words": [
+     "копирование последней диктовки",
+     "хоткей копирования диктовки"
+    ],
+    "phrases": [
+     "настроить клавиши для копирования последней диктовки в буфер"
+    ]
+   },
+   {
+    "language": "sk",
+    "title": "Skratka na skopírovanie posledného diktovania",
+    "words": [
+     "kopírovať posledné diktovanie",
+     "skratka kopírovania diktovania"
+    ],
+    "phrases": [
+     "nastav skratku na skopírovanie posledného diktovania"
+    ]
+   },
+   {
+    "language": "sl",
+    "title": "Kopiraj zadnje narekovanje",
+    "words": [
+     "kopiraj zadnje",
+     "kopiranje zadnjega narekovanja"
+    ],
+    "phrases": [
+     "nastavi bližnjico za kopiranje zadnjega narekovanja",
+     "kopiraj zadnje narekovanje v odložišče"
+    ]
+   },
+   {
+    "language": "sv",
+    "title": "Kopiera senaste dikteringen",
+    "words": [
+     "kopiera senaste",
+     "kopieringskortkommando"
+    ],
+    "phrases": [
+     "ställ in ett kortkommando för att kopiera min senaste diktering"
+    ]
+   },
+   {
+    "language": "tr",
+    "title": "Son Dikteyi Kopyalama Kısayolu",
+    "words": [
+     "son dikte kopyala",
+     "dikte kopyalama kısayolu"
+    ],
+    "phrases": [
+     "son diktemi kopyalamak için kısayol ayarla"
+    ]
+   },
+   {
+    "language": "uk",
+    "title": "Клавіші копіювання останнього диктування",
+    "words": [
+     "шорткат копіювання",
+     "копіювання останнього диктування"
+    ],
+    "phrases": [
+     "налаштувати клавіші для копіювання останнього диктування"
+    ]
+   },
+   {
+    "language": "vi",
+    "title": "Phím sao chép lời vừa nói",
+    "words": [
+     "phím copy lại",
+     "copy lần gần nhất"
+    ],
+    "phrases": [
+     "đặt phím tắt sao chép văn bản của lần nhập giọng nói gần nhất"
+    ]
+   },
+   {
+    "language": "zh",
+    "title": "复制上次听写的快捷键",
+    "words": [
+     "复制上次听写",
+     "复制最近听写"
+    ],
+    "phrases": [
+     "设置快捷键复制刚才的听写文字"
+    ]
+   }
+  ]
+ },
+ "fillerRemoval": {
+  "id": "fillerRemoval",
+  "blocks": [
+   {
+    "language": "ar",
+    "title": "حذف كلمات الحشو وأصوات التردد",
+    "words": [
+     "حشو",
+     "تردد",
+     "أمم",
+     "آآ",
+     "همم"
+    ],
+    "phrases": [
+     "احذف أصوات التردد وكلمات الحشو من النص"
+    ]
+   },
+   {
+    "language": "bg",
+    "title": "Премахване на паразитни думи",
+    "words": [
+     "паразитни думи",
+     "ъъ",
+     "ъм",
+     "хмм",
+     "колебания"
+    ],
+    "phrases": [
+     "махай ъъ и хмм от диктовката ми"
+    ]
+   },
+   {
+    "language": "cs",
+    "title": "Odstraňovat výplňová slova",
+    "words": [
+     "ehm",
+     "hmm",
+     "výplňová slova",
+     "váhání",
+     "fillers"
+    ],
+    "phrases": [
+     "vynechat z diktátu ehm a další výplňové zvuky"
+    ]
+   },
+   {
+    "language": "da",
+    "title": "Fjern fyldord",
+    "words": [
+     "fyldord",
+     "øh",
+     "øhm",
+     "hmm",
+     "tøvelyde",
+     "fillers"
+    ],
+    "phrases": [
+     "fjern øh og øhm fra min diktering",
+     "udelad fyldord fra teksten"
+    ]
+   },
+   {
+    "language": "de",
+    "words": [
+     "ähm",
+     "äh",
+     "hm",
+     "Ähms",
+     "Fülllaute"
+    ],
+    "phrases": [
+     "lass die Ähms aus meinem Text weg",
+     "entferne meine Füllwörter beim Diktieren",
+     "schreib meine Ähs und Ähms nicht mit"
+    ]
+   },
+   {
+    "language": "el",
+    "title": "Αφαίρεση δισταγμών",
+    "words": [
+     "δισταγμοί",
+     "fillers",
+     "εε",
+     "χμμ"
+    ],
+    "phrases": [
+     "βγάλε τα εε και τα χμμ από την υπαγόρευση"
+    ]
+   },
+   {
+    "language": "en",
+    "words": [
+     "um",
+     "uh",
+     "hmm",
+     "ums",
+     "hesitations",
+     "fillers"
+    ],
+    "phrases": [
+     "remove ums and uhs from my text",
+     "leave out my hesitation sounds",
+     "remove filler words from my dictation"
+    ]
+   },
+   {
+    "language": "es",
+    "words": [
+     "muletillas",
+     "vacilaciones",
+     "um",
+     "uh",
+     "hmm",
+     "fillers"
+    ],
+    "phrases": [
+     "quitar las muletillas y los sonidos de duda de mi dictado"
+    ]
+   },
+   {
+    "language": "et",
+    "title": "Eemalda täitesõnad",
+    "words": [
+     "täitesõnad",
+     "kõhklushääled",
+     "ee",
+     "ää",
+     "hmm",
+     "fillers"
+    ],
+    "phrases": [
+     "jäta ee ja hmm tekstist välja",
+     "eemalda dikteeritud tekstist täitesõnad"
+    ]
+   },
+   {
+    "language": "fi",
+    "title": "Poista täytesanat",
+    "words": [
+     "täytesanat",
+     "epäröintiäänet",
+     "öö",
+     "hmm",
+     "fillers"
+    ],
+    "phrases": [
+     "poista ööt ja muut täytesanat tekstistä",
+     "jätä epäröintiäänet pois sanelusta"
+    ]
+   },
+   {
+    "language": "fr",
+    "words": [
+     "euh",
+     "hum",
+     "hmm",
+     "hésitations",
+     "fillers"
+    ],
+    "phrases": [
+     "enlever les euh et les sons d’hésitation de ma dictée"
+    ]
+   },
+   {
+    "language": "hi",
+    "title": "उम और हम्म जैसे शब्द हटाएँ",
+    "words": [
+     "फिलर",
+     "फिलर शब्द",
+     "उम हटाना",
+     "हम्म हटाना",
+     "हिचकिचाहट"
+    ],
+    "phrases": [
+     "टेक्स्ट से उम और हम्म जैसे शब्द हटा दो",
+     "बोलते समय की हिचकिचाहट टेक्स्ट में न आए"
+    ]
+   },
+   {
+    "language": "hr",
+    "title": "Ukloni poštapalice",
+    "words": [
+     "poštapalice",
+     "hm",
+     "hmm",
+     "um",
+     "uh",
+     "fillers"
+    ],
+    "phrases": [
+     "izbaci hm i uh iz mog diktata",
+     "ukloni zvukove oklijevanja iz transkripcije"
+    ]
+   },
+   {
+    "language": "hu",
+    "title": "Töltelékszavak eltávolítása",
+    "words": [
+     "töltelékszavak",
+     "öö",
+     "hmm",
+     "um",
+     "uh",
+     "hezitálás"
+    ],
+    "phrases": [
+     "hagyja ki az öö-zést a szövegből",
+     "törölje a töltelékszavakat a diktálásból"
+    ]
+   },
+   {
+    "language": "it",
+    "title": "Rimuovi gli intercalari",
+    "words": [
+     "intercalari",
+     "esitazioni",
+     "ehm",
+     "uhm",
+     "filler"
+    ],
+    "phrases": [
+     "togli gli ehm dal testo dettato",
+     "elimina i suoni di esitazione dalla trascrizione"
+    ]
+   },
+   {
+    "language": "ja",
+    "title": "言いよどみを削除",
+    "words": [
+     "フィラー",
+     "言いよどみ",
+     "フィラー削除"
+    ],
+    "phrases": [
+     "文字起こしから言いよどみを消す",
+     "umやuhを文章に残さない"
+    ]
+   },
+   {
+    "language": "ko",
+    "title": "머뭇거리는 말 제거",
+    "words": [
+     "추임새 제거",
+     "필러 제거",
+     "머뭇거림",
+     "음 어 제거"
+    ],
+    "phrases": [
+     "받아쓴 글에서 음이나 어 같은 말 빼기"
+    ]
+   },
+   {
+    "language": "lt",
+    "title": "Šalinti kalbos intarpus",
+    "words": [
+     "kalbos intarpai",
+     "dvejojimo garsai",
+     "um",
+     "uh",
+     "hmm",
+     "fillers"
+    ],
+    "phrases": [
+     "pašalinti um ir uh iš padiktuoto teksto",
+     "nepalikti dvejojimo garsų transkripcijoje"
+    ]
+   },
+   {
+    "language": "lv",
+    "title": "Izņemt liekos runas iespraudumus",
+    "words": [
+     "ēē",
+     "emm",
+     "hmm",
+     "um",
+     "uh",
+     "fillers"
+    ],
+    "phrases": [
+     "izņemt ēē un emm no diktētā teksta",
+     "nerakstīt vilcināšanās skaņas"
+    ]
+   },
+   {
+    "language": "mt",
+    "title": "Neħħi kliem ta' eżitazzjoni",
+    "words": [
+     "um",
+     "uh",
+     "hmm",
+     "fillers",
+     "eżitazzjonijiet"
+    ],
+    "phrases": [
+     "neħħi l-um u l-uh mit-test tiegħi"
+    ]
+   },
+   {
+    "language": "nl",
+    "title": "Aarzelgeluiden verwijderen",
+    "words": [
+     "aarzelgeluiden",
+     "eh",
+     "ehm",
+     "uh",
+     "hmm",
+     "fillers"
+    ],
+    "phrases": [
+     "haal eh en ehm uit mijn gedicteerde tekst",
+     "verwijder mijn aarzelgeluiden uit de transcriptie"
+    ]
+   },
+   {
+    "language": "pl",
+    "title": "Usuwaj wypełniacze mowy",
+    "words": [
+     "wypełniacze",
+     "yyy",
+     "eee",
+     "hmm",
+     "fillery",
+     "zawahania"
+    ],
+    "phrases": [
+     "usuń yyy i eee z dyktowanego tekstu"
+    ]
+   },
+   {
+    "language": "pt",
+    "title": "Remover hesitações do texto",
+    "words": [
+     "hesitações",
+     "hmm",
+     "uh",
+     "fillers"
+    ],
+    "phrases": [
+     "tirar os sons de hesitação da transcrição",
+     "remover palavras de preenchimento do ditado"
+    ]
+   },
+   {
+    "language": "ro",
+    "title": "Elimină cuvintele de umplutură",
+    "words": [
+     "ezitări",
+     "umplutură",
+     "fillers",
+     "um",
+     "uh",
+     "hmm"
+    ],
+    "phrases": [
+     "scoate sunetele de ezitare din textul dictat",
+     "elimină cuvintele de umplutură din transcriere"
+    ]
+   },
+   {
+    "language": "ru",
+    "title": "Убирать слова-паразиты",
+    "words": [
+     "слова-паразиты",
+     "эканье",
+     "эээ",
+     "ммм"
+    ],
+    "phrases": [
+     "убирать эээ и ммм из диктовки",
+     "не включать звуки заминки в готовый текст"
+    ]
+   },
+   {
+    "language": "sk",
+    "title": "Odstraňovať výplňové slová",
+    "words": [
+     "výplňové slová",
+     "ehm",
+     "hmm",
+     "um",
+     "uh"
+    ],
+    "phrases": [
+     "vynechaj ehm a hmm z diktovaného textu",
+     "odstráň výplňové slová z diktovania"
+    ]
+   },
+   {
+    "language": "sl",
+    "title": "Odstrani mašila",
+    "words": [
+     "mašila",
+     "eee",
+     "hmm",
+     "um",
+     "uh",
+     "fillers"
+    ],
+    "phrases": [
+     "odstrani mašila iz narekovanja",
+     "izpusti zvoke oklevanja iz prepisa"
+    ]
+   },
+   {
+    "language": "sv",
+    "title": "Ta bort utfyllnadsord",
+    "words": [
+     "utfyllnadsord",
+     "tvekljud",
+     "öh",
+     "eh",
+     "hmm",
+     "fillers"
+    ],
+    "phrases": [
+     "ta bort öh och eh ur dikteringen",
+     "ta bort utfyllnadsord från min text"
+    ]
+   },
+   {
+    "language": "tr",
+    "title": "Dolgu Kelimelerini Sil",
+    "words": [
+     "dolgu kelimeleri",
+     "ııı",
+     "eee",
+     "hmm",
+     "duraksama sesleri"
+    ],
+    "phrases": [
+     "metindeki ııı ve eee seslerini sil",
+     "konuşurken çıkardığım duraksama sesleri yazılmasın"
+    ]
+   },
+   {
+    "language": "uk",
+    "title": "Прибирати слова-паразити",
+    "words": [
+     "слова-паразити",
+     "ем",
+     "гм",
+     "ммм",
+     "вагання"
+    ],
+    "phrases": [
+     "прибирати ем і гм з надиктованого тексту"
+    ]
+   },
+   {
+    "language": "vi",
+    "title": "Bỏ từ đệm",
+    "words": [
+     "từ đệm",
+     "ngập ngừng",
+     "um",
+     "uh",
+     "hmm",
+     "fillers"
+    ],
+    "phrases": [
+     "bỏ các tiếng um và uh khỏi văn bản",
+     "loại tiếng ngập ngừng khỏi kết quả nhận dạng"
+    ]
+   },
+   {
+    "language": "zh",
+    "title": "去掉嗯啊等填充词",
+    "words": [
+     "去掉嗯啊",
+     "去除填充词",
+     "过滤嗯呃",
+     "um",
+     "uh",
+     "hmm"
+    ],
+    "phrases": [
+     "把听写里的嗯啊之类去掉"
+    ]
+   }
+  ]
+ },
+ "lockedLanguage": {
+  "id": "lockedLanguage",
+  "blocks": [
+   {
+    "language": "ar",
+    "title": "اللغة",
+    "words": [
+     "لغة ثابتة",
+     "تثبيت اللغة",
+     "كشف لغة الإملاء",
+     "تحديد تلقائي للغة"
+    ],
+    "phrases": [
+     "استخدم نفس اللغة دائمًا للإملاء والمعاينة",
+     "خل التطبيق يعرف لغة كلامي تلقائيًا"
+    ]
+   },
+   {
+    "language": "bg",
+    "title": "Език",
+    "words": [
+     "фиксиран език",
+     "постоянен език",
+     "авторазпознаване",
+     "автоматичен избор на език",
+     "разпознаване на езика"
+    ],
+    "phrases": [
+     "винаги използвай един и същ език за диктовката и прегледа",
+     "разпознавай автоматично на какъв език говоря"
+    ]
+   },
+   {
+    "language": "cs",
+    "title": "Jazyk",
+    "words": [
+     "pevný jazyk",
+     "autodetekce",
+     "detekce jazyka",
+     "automatické rozpoznání jazyka"
+    ],
+    "phrases": [
+     "vždy používat stejný jazyk pro diktování i náhled",
+     "automaticky poznat, jakým jazykem mluvím"
+    ]
+   },
+   {
+    "language": "da",
+    "title": "Sprog",
+    "words": [
+     "fast sprog",
+     "låst sprog",
+     "dikteringssprog",
+     "sproggenkendelse",
+     "autodetect",
+     "automatisk sprogvalg"
+    ],
+    "phrases": [
+     "brug altid det samme sprog til diktering og livevisning",
+     "stop med at gætte hvilket sprog jeg taler",
+     "find automatisk ud af hvilket sprog jeg taler"
+    ]
+   },
+   {
+    "language": "de",
+    "words": [
+     "Diktiersprache",
+     "automatische Sprachwahl",
+     "automatische Spracherkennung"
+    ],
+    "phrases": [
+     "verwende fürs Diktieren immer dieselbe Sprache",
+     "erkenne automatisch, welche Sprache ich spreche",
+     "wo stelle ich die Sprache fürs Diktieren ein"
+    ]
+   },
+   {
+    "language": "el",
+    "title": "Γλώσσα",
+    "words": [
+     "σταθερή γλώσσα",
+     "κλείδωμα γλώσσας",
+     "ανίχνευση γλώσσας",
+     "αυτόματη αναγνώριση γλώσσας",
+     "autodetect"
+    ],
+    "phrases": [
+     "θέλω πάντα την ίδια γλώσσα στην υπαγόρευση και την προεπισκόπηση",
+     "να καταλαβαίνει μόνο του ποια γλώσσα μιλάω"
+    ]
+   },
+   {
+    "language": "en",
+    "words": [
+     "lock",
+     "fixed",
+     "autodetect",
+     "detection"
+    ],
+    "phrases": [
+     "always use the same language for dictation",
+     "stop guessing which language I am speaking",
+     "automatically detect which language I am speaking"
+    ]
+   },
+   {
+    "language": "es",
+    "words": [
+     "idioma fijo",
+     "fijar idioma",
+     "bloquear idioma",
+     "autodetección",
+     "detectar idioma",
+     "idioma automático"
+    ],
+    "phrases": [
+     "usar siempre el mismo idioma para el dictado y la vista previa",
+     "detectar automáticamente en qué idioma hablo",
+     "no quiero elegir a mano el idioma del dictado"
+    ]
+   },
+   {
+    "language": "et",
+    "title": "Keel",
+    "words": [
+     "dikteerimiskeel",
+     "lukustatud keel",
+     "fikseeritud keel",
+     "keeletuvastus",
+     "autodetect",
+     "automaatne keelevalik"
+    ],
+    "phrases": [
+     "kasuta dikteerimisel alati sama keelt",
+     "tuvasta ise, mis keeles ma räägin",
+     "tahan, et dikteerimiskeel valitaks automaatselt"
+    ]
+   },
+   {
+    "language": "fi",
+    "title": "Kieli",
+    "words": [
+     "sanelukieli",
+     "kielilukitus",
+     "kiinteä kieli",
+     "kielentunnistus",
+     "automaattitunnistus",
+     "autodetect"
+    ],
+    "phrases": [
+     "käytä sanelussa ja esikatselussa aina samaa kieltä",
+     "tunnista automaattisesti, mitä kieltä puhun",
+     "en halua valita sanelukieltä itse"
+    ]
+   },
+   {
+    "language": "fr",
+    "words": [
+     "langue fixe",
+     "langue verrouillée",
+     "détection automatique",
+     "autodétection"
+    ],
+    "phrases": [
+     "toujours utiliser la même langue pour la dictée et l’aperçu",
+     "reconnaître automatiquement la langue que je parle"
+    ]
+   },
+   {
+    "language": "hi",
+    "title": "भाषा",
+    "words": [
+     "भाषा लॉक",
+     "तय भाषा",
+     "फिक्स्ड भाषा",
+     "भाषा पहचान",
+     "ऑटो डिटेक्ट",
+     "ऑटोडिटेक्ट"
+    ],
+    "phrases": [
+     "डिक्टेशन और प्रीव्यू के लिए हमेशा एक ही भाषा रखो",
+     "मैं कौन सी भाषा बोल रहा हूँ, अपने आप पहचानो",
+     "डिक्टेशन की भाषा खुद नहीं चुननी"
+    ]
+   },
+   {
+    "language": "hr",
+    "title": "Jezik",
+    "words": [
+     "fiksni jezik",
+     "zaključani jezik",
+     "autodetect",
+     "prepoznavanje jezika"
+    ],
+    "phrases": [
+     "uvijek koristi isti jezik za diktiranje i prikaz uživo",
+     "automatski prepoznaj kojim jezikom govorim",
+     "ne želim ručno birati jezik diktiranja"
+    ]
+   },
+   {
+    "language": "hu",
+    "title": "Nyelv",
+    "words": [
+     "rögzített nyelv",
+     "fix nyelv",
+     "diktálás nyelve",
+     "nyelvfelismerés",
+     "nyelvdetektálás",
+     "autodetect"
+    ],
+    "phrases": [
+     "mindig ugyanazt a nyelvet használja diktáláshoz és előnézethez",
+     "ne találgassa, milyen nyelven beszélek",
+     "ismerje fel automatikusan, milyen nyelven beszélek"
+    ]
+   },
+   {
+    "language": "it",
+    "title": "Lingua",
+    "words": [
+     "lingua fissa",
+     "lingua bloccata",
+     "rilevamento lingua",
+     "lingua automatica",
+     "autodetect"
+    ],
+    "phrases": [
+     "usa sempre la stessa lingua per dettatura e anteprima",
+     "imposta una lingua fissa invece di rilevarla ogni volta",
+     "riconosci automaticamente la lingua che parlo"
+    ]
+   },
+   {
+    "language": "ja",
+    "title": "言語",
+    "words": [
+     "言語固定",
+     "固定言語",
+     "認識言語",
+     "言語自動判定",
+     "言語自動検出",
+     "言語検出"
+    ],
+    "phrases": [
+     "音声入力とプレビューで使う言語を固定する",
+     "話している言語を自動で判別する",
+     "音声入力の言語を毎回選びたくない"
+    ]
+   },
+   {
+    "language": "ko",
+    "title": "언어",
+    "words": [
+     "언어 고정",
+     "고정 언어",
+     "받아쓰기 언어",
+     "언어 자동 감지",
+     "언어 자동 인식",
+     "언어 감지"
+    ],
+    "phrases": [
+     "받아쓰기와 미리보기에 쓸 언어 고정하기",
+     "내가 말하는 언어 자동으로 알아내기"
+    ]
+   },
+   {
+    "language": "lt",
+    "title": "Kalba",
+    "words": [
+     "fiksuota kalba",
+     "pastovi kalba",
+     "kalbos fiksavimas",
+     "kalbos aptikimas"
+    ],
+    "phrases": [
+     "visada diktuoti ta pačia kalba",
+     "automatiškai nustatyti, kokia kalba kalbu",
+     "nenoriu pats rinktis diktavimo kalbos"
+    ]
+   },
+   {
+    "language": "lv",
+    "title": "Valoda",
+    "words": [
+     "fiksēta valoda",
+     "pastāvīga valoda",
+     "autodetect",
+     "valodas noteikšana",
+     "valodas atpazīšana"
+    ],
+    "phrases": [
+     "vienmēr diktēt vienā valodā",
+     "iestatīt pastāvīgu valodu diktēšanai un priekšskatījumam",
+     "automātiski noteikt, kurā valodā runāju"
+    ]
+   },
+   {
+    "language": "mt",
+    "title": "lingwa",
+    "words": [
+     "lingwa fissa",
+     "lingwa tad-dettatura",
+     "autodetect",
+     "lingwa awtomatika"
+    ],
+    "phrases": [
+     "dejjem uża l-istess lingwa għad-dettatura u l-preview",
+     "agħraf awtomatikament b'liema lingwa qed nitkellem"
+    ]
+   },
+   {
+    "language": "nl",
+    "title": "Taal",
+    "words": [
+     "vaste taal",
+     "taal vastzetten",
+     "taaldetectie",
+     "taalherkenning",
+     "autodetect"
+    ],
+    "phrases": [
+     "gebruik altijd dezelfde taal voor dictatie en live tekst",
+     "herken automatisch welke taal ik spreek",
+     "ik wil mijn dicteertaal niet handmatig kiezen"
+    ]
+   },
+   {
+    "language": "pl",
+    "title": "Język",
+    "words": [
+     "stały język",
+     "blokada języka",
+     "autodetekcja",
+     "wykrywanie języka",
+     "rozpoznawanie języka"
+    ],
+    "phrases": [
+     "zawsze używaj tego samego języka do dyktowania i podglądu",
+     "automatycznie rozpoznawaj, w jakim języku mówię"
+    ]
+   },
+   {
+    "language": "pt",
+    "title": "Idioma",
+    "words": [
+     "idioma fixo",
+     "fixar idioma",
+     "travar idioma",
+     "detecção de idioma",
+     "autodetectar",
+     "reconhecer idioma"
+    ],
+    "phrases": [
+     "usar sempre o mesmo idioma no ditado e na prévia",
+     "parar de tentar adivinhar o idioma que estou falando",
+     "detectar automaticamente o idioma que estou falando"
+    ]
+   },
+   {
+    "language": "ro",
+    "title": "Limbă",
+    "words": [
+     "limbă fixă",
+     "limbă dictare",
+     "autodetectare",
+     "detectare limbă"
+    ],
+    "phrases": [
+     "folosește mereu aceeași limbă pentru dictare și previzualizare",
+     "recunoaște automat limba în care vorbesc",
+     "nu vreau să aleg manual limba dictării"
+    ]
+   },
+   {
+    "language": "ru",
+    "title": "Язык",
+    "words": [
+     "фиксированный язык",
+     "закреплённый язык",
+     "язык диктовки",
+     "автоопределение языка",
+     "автовыбор языка"
+    ],
+    "phrases": [
+     "всегда использовать один язык для диктовки и предпросмотра",
+     "автоматически определять, на каком языке я говорю",
+     "не выбирать язык диктовки вручную"
+    ]
+   },
+   {
+    "language": "sk",
+    "title": "Jazyk",
+    "words": [
+     "pevný jazyk",
+     "jazyk diktovania",
+     "autodetekcia",
+     "detekcia jazyka",
+     "rozpoznanie jazyka"
+    ],
+    "phrases": [
+     "vždy používaj rovnaký jazyk na diktovanie aj náhľad",
+     "rozpoznaj automaticky, akým jazykom hovorím",
+     "nechcem jazyk diktovania vyberať ručne"
+    ]
+   },
+   {
+    "language": "sl",
+    "title": "Jezik",
+    "words": [
+     "stalni jezik",
+     "fiksni jezik",
+     "zaklenjeni jezik",
+     "zaznavanje jezika",
+     "samodejno zaznavanje",
+     "autodetect"
+    ],
+    "phrases": [
+     "vedno uporabljaj isti jezik za narekovanje in sprotni predogled",
+     "nastavi stalni jezik namesto samodejnega zaznavanja",
+     "samodejno ugotovi, v katerem jeziku govorim"
+    ]
+   },
+   {
+    "language": "sv",
+    "title": "Språk",
+    "words": [
+     "dikteringsspråk",
+     "fast språk",
+     "låst språk",
+     "språkidentifiering",
+     "språkdetektering",
+     "autodetect"
+    ],
+    "phrases": [
+     "använd alltid samma språk för diktering och förhandsvisning",
+     "känn igen vilket språk jag pratar automatiskt",
+     "jag vill slippa välja dikteringsspråk själv"
+    ]
+   },
+   {
+    "language": "tr",
+    "title": "Dil",
+    "words": [
+     "sabit dil",
+     "dil kilidi",
+     "dil sabitleme",
+     "dil algılama",
+     "otomatik dil seçimi"
+    ],
+    "phrases": [
+     "dikte ve önizlemede hep aynı dili kullan",
+     "konuştuğum dili kendisi bulsun",
+     "dikte dilini elle seçmek istemiyorum"
+    ]
+   },
+   {
+    "language": "uk",
+    "title": "Мова",
+    "words": [
+     "фіксована мова",
+     "закріплена мова",
+     "автовизначення",
+     "автовизначення мови"
+    ],
+    "phrases": [
+     "завжди диктувати однією мовою без автовизначення",
+     "нехай програма сама визначає, якою мовою я говорю"
+    ]
+   },
+   {
+    "language": "vi",
+    "title": "Ngôn ngữ",
+    "words": [
+     "khóa ngôn ngữ",
+     "cố định ngôn ngữ",
+     "tự nhận diện ngôn ngữ",
+     "tự đoán ngôn ngữ",
+     "autodetect"
+    ],
+    "phrases": [
+     "luôn dùng cùng một ngôn ngữ khi nhập bằng giọng nói",
+     "cố định ngôn ngữ cho nhập giọng nói và xem trước",
+     "tự nhận ra tôi đang nói tiếng gì"
+    ]
+   },
+   {
+    "language": "zh",
+    "title": "语言",
+    "words": [
+     "固定语言",
+     "锁定语种",
+     "指定听写语言",
+     "自动识别语言",
+     "自动检测语种",
+     "自动判断语言"
+    ],
+    "phrases": [
+     "听写和预览一直用同一种语言",
+     "自动判断我说的是什么语言",
+     "不想手动选听写语言"
+    ]
+   }
+  ]
+ },
+ "pasteLastKeybind": {
+  "id": "pasteLastKeybind",
+  "blocks": [
+   {
+    "language": "ar",
+    "title": "اختصار لصق آخر إملاء",
+    "words": [
+     "لصق آخر إملاء",
+     "اختصار إعادة اللصق"
+    ],
+    "phrases": [
+     "حدد اختصار يلصق آخر شيء أمليته"
+    ]
+   },
+   {
+    "language": "bg",
+    "title": "Клавиши за поставяне на последната диктовка",
+    "words": [
+     "повторно поставяне",
+     "шорткът последна диктовка"
+    ],
+    "phrases": [
+     "настрой клавиши за поставяне на последната ми диктовка"
+    ]
+   },
+   {
+    "language": "cs",
+    "title": "Zkratka pro vložení posledního diktátu",
+    "words": [
+     "zkratka vložení diktátu",
+     "opakované vložení"
+    ],
+    "phrases": [
+     "nastavit zkratku pro opětovné vložení posledního diktátu"
+    ]
+   },
+   {
+    "language": "da",
+    "title": "Genvej til at indsætte seneste diktering",
+    "words": [
+     "genindsæt diktering",
+     "indsætningsgenvej"
+    ],
+    "phrases": [
+     "vælg en genvej til at indsætte min seneste diktering"
+    ]
+   },
+   {
+    "language": "de",
+    "words": [],
+    "phrases": [
+     "leg ein Tastenkürzel zum Einfügen meines letzten Diktats fest",
+     "füge meinen zuletzt diktierten Text nochmal ein"
+    ]
+   },
+   {
+    "language": "el",
+    "title": "Επικόλληση τελευταίας υπαγόρευσης",
+    "words": [
+     "επικόλληση τελευταίας",
+     "επανεισαγωγή υπαγόρευσης"
+    ],
+    "phrases": [
+     "θέλω συντόμευση για να επικολλώ ξανά την τελευταία υπαγόρευση"
+    ]
+   },
+   {
+    "language": "en",
+    "words": [
+     "reinsert"
+    ],
+    "phrases": [
+     "set a shortcut to paste my last dictation",
+     "insert what I just dictated again"
+    ]
+   },
+   {
+    "language": "es",
+    "words": [
+     "atajo para pegar dictado",
+     "reinsertar dictado"
+    ],
+    "phrases": [
+     "configurar un atajo para pegar otra vez lo que acabo de dictar"
+    ]
+   },
+   {
+    "language": "et",
+    "title": "Viimase dikteerimise kleepimise kiirklahv",
+    "words": [
+     "viimase dikteerimise kleepimine",
+     "kleepimise kiirklahv"
+    ],
+    "phrases": [
+     "määra kiirklahv viimase dikteerimise uuesti kleepimiseks"
+    ]
+   },
+   {
+    "language": "fi",
+    "title": "Viimeisimmän sanelun liittämisnäppäin",
+    "words": [
+     "sanelun liittämisnäppäin",
+     "uudelleenliittäminen"
+    ],
+    "phrases": [
+     "aseta pikanäppäin viimeisimmän sanelun liittämiseen"
+    ]
+   },
+   {
+    "language": "fr",
+    "words": [
+     "recoller",
+     "raccourci collage"
+    ],
+    "phrases": [
+     "définir un raccourci pour coller à nouveau ma dernière dictée"
+    ]
+   },
+   {
+    "language": "hi",
+    "title": "पिछला डिक्टेशन पेस्ट करने का शॉर्टकट",
+    "words": [
+     "पिछला डिक्टेशन पेस्ट",
+     "दोबारा पेस्ट शॉर्टकट"
+    ],
+    "phrases": [
+     "अभी बोला हुआ टेक्स्ट फिर पेस्ट करने का शॉर्टकट चाहिए"
+    ]
+   },
+   {
+    "language": "hr",
+    "title": "Prečac za lijepljenje posljednjeg diktata",
+    "words": [
+     "zalijepi zadnji diktat",
+     "ponovno umetanje diktata"
+    ],
+    "phrases": [
+     "postavi prečac za lijepljenje posljednjeg diktata"
+    ]
+   },
+   {
+    "language": "hu",
+    "title": "Utolsó diktálás beillesztésének gyorsbillentyűje",
+    "words": [
+     "utolsó diktálás beillesztése",
+     "diktálás újrabeillesztése"
+    ],
+    "phrases": [
+     "gyorsbillentyűvel újra beilleszteném az utolsó diktálást"
+    ]
+   },
+   {
+    "language": "it",
+    "title": "Incolla l'ultima dettatura",
+    "words": [
+     "incolla ultima dettatura",
+     "reinserisci dettatura"
+    ],
+    "phrases": [
+     "imposta i tasti per incollare di nuovo l'ultima dettatura"
+    ]
+   },
+   {
+    "language": "ja",
+    "title": "最後の音声入力を貼り付けるキー",
+    "words": [
+     "再貼り付けキー",
+     "直前の音声入力を貼る"
+    ],
+    "phrases": [
+     "直前の音声入力をもう一度貼り付けるショートカットを設定する"
+    ]
+   },
+   {
+    "language": "ko",
+    "title": "마지막 받아쓰기 붙여넣기 단축키",
+    "words": [
+     "마지막 받아쓰기 붙여넣기",
+     "받아쓰기 재삽입"
+    ],
+    "phrases": [
+     "방금 받아쓴 글을 다시 붙여넣는 단축키 정하기"
+    ]
+   },
+   {
+    "language": "lt",
+    "title": "Įklijuoti paskutinį diktavimą",
+    "words": [
+     "paskutinio diktavimo įklijavimas",
+     "pakartotinio įklijavimo klavišai"
+    ],
+    "phrases": [
+     "pasirinkti klavišus paskutiniam diktavimui įklijuoti dar kartą"
+    ]
+   },
+   {
+    "language": "lv",
+    "title": "Ielīmēt pēdējo diktējumu",
+    "words": [
+     "pēdējā diktējuma ielīmēšana",
+     "atkārtota ielīmēšana"
+    ],
+    "phrases": [
+     "iestatīt saīsni pēdējā diktējuma ielīmēšanai"
+    ]
+   },
+   {
+    "language": "mt",
+    "title": "Tasti biex twaħħal l-aħħar dettatura",
+    "words": [
+     "shortcut tal-paste",
+     "paste tal-aħħar dettatura"
+    ],
+    "phrases": [
+     "agħżel shortcut biex nerġa' nwaħħal l-aħħar dettatura"
+    ]
+   },
+   {
+    "language": "nl",
+    "title": "Sneltoets voor laatste dictatie plakken",
+    "words": [
+     "plaksneltoets",
+     "dictatie opnieuw plakken"
+    ],
+    "phrases": [
+     "stel een sneltoets in om mijn laatste dictatie te plakken"
+    ]
+   },
+   {
+    "language": "pl",
+    "title": "Skrót wklejania ostatniego dyktowania",
+    "words": [
+     "skrót ponownego wklejania",
+     "wklej ostatnie dyktowanie"
+    ],
+    "phrases": [
+     "ustaw skrót do wklejania ostatniego dyktowania"
+    ]
+   },
+   {
+    "language": "pt",
+    "title": "Atalho para colar último ditado",
+    "words": [
+     "colar último ditado",
+     "reinserir ditado"
+    ],
+    "phrases": [
+     "configurar um atalho para colar o que acabei de ditar"
+    ]
+   },
+   {
+    "language": "ro",
+    "title": "Lipește ultima dictare",
+    "words": [
+     "scurtătură lipire",
+     "reinserare dictare"
+    ],
+    "phrases": [
+     "setează o scurtătură ca să lipesc din nou ultima dictare"
+    ]
+   },
+   {
+    "language": "ru",
+    "title": "Вставить последнюю диктовку",
+    "words": [
+     "повторная вставка",
+     "хоткей вставки диктовки"
+    ],
+    "phrases": [
+     "настроить клавиши для повторной вставки последней диктовки"
+    ]
+   },
+   {
+    "language": "sk",
+    "title": "Skratka na vloženie posledného diktovania",
+    "words": [
+     "vložiť posledné diktovanie",
+     "opakované vloženie"
+    ],
+    "phrases": [
+     "nastav skratku na vloženie posledného diktovania",
+     "vlož znova to, čo som práve nadiktoval"
+    ]
+   },
+   {
+    "language": "sl",
+    "title": "Prilepi zadnje narekovanje",
+    "words": [
+     "prilepi zadnje",
+     "ponovno vstavljanje"
+    ],
+    "phrases": [
+     "nastavi bližnjico za lepljenje zadnjega narekovanja",
+     "še enkrat vstavi, kar sem pravkar narekoval"
+    ]
+   },
+   {
+    "language": "sv",
+    "title": "Klistra in senaste dikteringen",
+    "words": [
+     "klistra in igen",
+     "återinfoga",
+     "inklistringskortkommando"
+    ],
+    "phrases": [
+     "ställ in ett kortkommando för att klistra in min senaste diktering"
+    ]
+   },
+   {
+    "language": "tr",
+    "title": "Son Dikteyi Yapıştırma Kısayolu",
+    "words": [
+     "son dikte yapıştır",
+     "tekrar yapıştırma"
+    ],
+    "phrases": [
+     "son diktemi yapıştırmak için kısayol ayarla"
+    ]
+   },
+   {
+    "language": "uk",
+    "title": "Клавіші вставлення останнього диктування",
+    "words": [
+     "повторне вставлення",
+     "шорткат вставлення"
+    ],
+    "phrases": [
+     "налаштувати клавіші, щоб знову вставити останнє диктування"
+    ]
+   },
+   {
+    "language": "vi",
+    "title": "Phím dán lại lời vừa nói",
+    "words": [
+     "phím dán lại",
+     "dán lần gần nhất"
+    ],
+    "phrases": [
+     "đặt phím tắt dán lại văn bản của lần nhập giọng nói gần nhất"
+    ]
+   },
+   {
+    "language": "zh",
+    "title": "粘贴上次听写的快捷键",
+    "words": [
+     "粘贴上次听写",
+     "重新插入听写"
+    ],
+    "phrases": [
+     "设置快捷键再次粘贴刚才的听写"
+    ]
+   }
+  ]
+ },
+ "polishModel.refresh": {
+  "id": "polishModel.refresh",
+  "blocks": [
+   {
+    "language": "ar",
+    "title": "تحديث قائمة نماذج التحسين",
+    "words": [
+     "تحديث قائمة النماذج"
+    ],
+    "phrases": [
+     "حدث قائمة نماذج التحسين المتاحة"
+    ]
+   },
+   {
+    "language": "bg",
+    "title": "Обновяване на списъка с модели",
+    "words": [
+     "обнови списъка с модели"
+    ],
+    "phrases": [
+     "зареди отново списъка с налични модели за AI Polish"
+    ]
+   },
+   {
+    "language": "cs",
+    "title": "Obnovit seznam modelů úprav",
+    "words": [
+     "obnovit seznam modelů"
+    ],
+    "phrases": [
+     "znovu načíst dostupné modely pro AI Polish"
+    ]
+   },
+   {
+    "language": "da",
+    "title": "Opdater modellisten",
+    "words": [
+     "genindlæs modelliste",
+     "opdater polishmodeller"
+    ],
+    "phrases": [
+     "opdater listen over tilgængelige modeller til AI Polish"
+    ]
+   },
+   {
+    "language": "de",
+    "words": [],
+    "phrases": [
+     "die Liste der verfügbaren Modelle neu laden",
+     "noch mal nach Modellen zum Überarbeiten suchen"
+    ]
+   },
+   {
+    "language": "el",
+    "title": "Ανανέωση διαθέσιμων μοντέλων βελτίωσης",
+    "words": [
+     "ανανέωση μοντέλων βελτίωσης"
+    ],
+    "phrases": [
+     "φόρτωσε ξανά τη λίστα με τα διαθέσιμα μοντέλα βελτίωσης"
+    ]
+   },
+   {
+    "language": "en",
+    "words": [],
+    "phrases": [
+     "reload the list of available polish models",
+     "check for newly available polish models"
+    ]
+   },
+   {
+    "language": "es",
+    "words": [
+     "recargar lista de modelos",
+     "actualizar modelos disponibles"
+    ],
+    "phrases": [
+     "volver a cargar la lista de modelos de corrección disponibles"
+    ]
+   },
+   {
+    "language": "et",
+    "title": "Värskenda viimistlusmudelite loendit",
+    "words": [
+     "värskenda mudeliloendit"
+    ],
+    "phrases": [
+     "laadi saadaolevate viimistlusmudelite loend uuesti"
+    ]
+   },
+   {
+    "language": "fi",
+    "title": "Päivitä saatavilla olevien mallien lista",
+    "words": [
+     "päivitä mallilista"
+    ],
+    "phrases": [
+     "hae saatavilla olevien viimeistelymallien lista uudelleen"
+    ]
+   },
+   {
+    "language": "fr",
+    "words": [
+     "actualiser les modèles"
+    ],
+    "phrases": [
+     "recharger la liste des modèles disponibles pour AI Polish"
+    ]
+   },
+   {
+    "language": "hi",
+    "title": "पोलिश मॉडल की सूची रिफ़्रेश करें",
+    "words": [
+     "पोलिश मॉडल रिफ़्रेश"
+    ],
+    "phrases": [
+     "उपलब्ध पोलिश मॉडल की लिस्ट फिर से लाओ"
+    ]
+   },
+   {
+    "language": "hr",
+    "title": "Osvježi dostupne modele",
+    "words": [
+     "osvježi popis modela"
+    ],
+    "phrases": [
+     "ponovno učitaj popis dostupnih modela za AI Polish"
+    ]
+   },
+   {
+    "language": "hu",
+    "title": "Elérhető szövegjavító modellek listájának frissítése",
+    "words": [
+     "modelllista frissítése"
+    ],
+    "phrases": [
+     "töltsd újra az elérhető szövegjavító modellek listáját"
+    ]
+   },
+   {
+    "language": "it",
+    "title": "Aggiorna l'elenco dei modelli",
+    "words": [
+     "ricarica modelli correzione"
+    ],
+    "phrases": [
+     "ricarica l'elenco dei modelli disponibili per AI Polish"
+    ]
+   },
+   {
+    "language": "ja",
+    "title": "文章整形モデルの一覧を更新",
+    "words": [
+     "整形モデル一覧更新"
+    ],
+    "phrases": [
+     "使える文章整形モデルの一覧を読み込み直す"
+    ]
+   },
+   {
+    "language": "ko",
+    "title": "다듬기 모델 목록 새로고침",
+    "words": [
+     "교정 모델 새로고침"
+    ],
+    "phrases": [
+     "새로 쓸 수 있는 다듬기 모델이 있는지 목록 갱신하기"
+    ]
+   },
+   {
+    "language": "lt",
+    "title": "Atnaujinti modelių sąrašą",
+    "words": [],
+    "phrases": [
+     "iš naujo gauti prieinamų teksto tvarkymo modelių sąrašą"
+    ]
+   },
+   {
+    "language": "lv",
+    "title": "Atjaunināt modeļu sarakstu",
+    "words": [
+     "pārlādēt modeļu sarakstu"
+    ],
+    "phrases": [
+     "vēlreiz ielādēt pieejamos teksta uzlabošanas modeļus"
+    ]
+   },
+   {
+    "language": "mt",
+    "title": "Aġġorna l-lista tal-mudelli",
+    "words": [
+     "aġġorna lista tal-mudelli"
+    ],
+    "phrases": [
+     "erġa' għabbi l-lista tal-mudelli disponibbli għall-irfinar"
+    ]
+   },
+   {
+    "language": "nl",
+    "title": "Beschikbare opschoonmodellen verversen",
+    "words": [
+     "modellijst verversen"
+    ],
+    "phrases": [
+     "laad de lijst met beschikbare opschoonmodellen opnieuw"
+    ]
+   },
+   {
+    "language": "pl",
+    "title": "Odśwież dostępne modele",
+    "words": [
+     "odśwież modele korekty"
+    ],
+    "phrases": [
+     "odśwież listę modeli dostępnych do poprawiania tekstu"
+    ]
+   },
+   {
+    "language": "pt",
+    "title": "Atualizar lista de modelos",
+    "words": [
+     "recarregar modelos"
+    ],
+    "phrases": [
+     "recarregar a lista de modelos disponíveis para revisão"
+    ]
+   },
+   {
+    "language": "ro",
+    "title": "Actualizează lista de modele",
+    "words": [
+     "reîncarcă lista modelelor"
+    ],
+    "phrases": [
+     "actualizează lista modelelor disponibile pentru corectare"
+    ]
+   },
+   {
+    "language": "ru",
+    "title": "Обновить список моделей",
+    "words": [
+     "обновить модели",
+     "перезагрузить список моделей"
+    ],
+    "phrases": [
+     "заново загрузить список доступных моделей AI Polish"
+    ]
+   },
+   {
+    "language": "sk",
+    "title": "Obnoviť zoznam dostupných modelov",
+    "words": [
+     "obnoviť zoznam modelov"
+    ],
+    "phrases": [
+     "znova načítaj zoznam dostupných modelov úpravy"
+    ]
+   },
+   {
+    "language": "sl",
+    "title": "Osveži razpoložljive modele",
+    "words": [
+     "osveži seznam modelov"
+    ],
+    "phrases": [
+     "znova naloži seznam razpoložljivih modelov za izboljšavo besedila"
+    ]
+   },
+   {
+    "language": "sv",
+    "title": "Uppdatera modellistan",
+    "words": [],
+    "phrases": [
+     "läs in listan över tillgängliga textbearbetningsmodeller igen"
+    ]
+   },
+   {
+    "language": "tr",
+    "title": "Model Listesini Yenile",
+    "words": [
+     "model listesi yenile"
+    ],
+    "phrases": [
+     "kullanılabilir düzenleme modellerinin listesini yeniden yükle"
+    ]
+   },
+   {
+    "language": "uk",
+    "title": "Оновити список доступних моделей",
+    "words": [
+     "оновити список моделей"
+    ],
+    "phrases": [
+     "перезавантажити список доступних моделей AI Polish"
+    ]
+   },
+   {
+    "language": "vi",
+    "title": "Làm mới danh sách mô hình AI",
+    "words": [
+     "refresh model",
+     "làm mới model"
+    ],
+    "phrases": [
+     "tải lại danh sách mô hình AI chỉnh văn bản hiện có"
+    ]
+   },
+   {
+    "language": "zh",
+    "title": "刷新润色模型列表",
+    "words": [
+     "刷新模型列表"
+    ],
+    "phrases": [
+     "重新加载现在可用的润色模型列表"
+    ]
+   }
+  ]
+ },
+ "selfLearningDictionary.forgetMemory": {
+  "id": "selfLearningDictionary.forgetMemory",
+  "blocks": [
+   {
+    "language": "ar",
+    "title": "مسح ذاكرة التعلّم",
+    "words": [
+     "ذاكرة التصحيحات",
+     "التصحيحات المرفوضة",
+     "إلغاء الحظر"
+    ],
+    "phrases": [
+     "امسح ذاكرة التصحيحات المرفوضة",
+     "اسمح بتعلّم الكلمات المحظورة من جديد"
+    ]
+   },
+   {
+    "language": "bg",
+    "title": "изчистване на паметта за отхвърлени поправки",
+    "words": [
+     "забравяне",
+     "памет",
+     "блокирани поправки",
+     "отблокиране"
+    ],
+    "phrases": [
+     "изчисти паметта за отхвърлените поправки",
+     "позволи отново да се научават блокираните думи"
+    ]
+   },
+   {
+    "language": "cs",
+    "title": "vymazat paměť učení",
+    "words": [
+     "blokované opravy",
+     "odmítnuté opravy",
+     "odblokování"
+    ],
+    "phrases": [
+     "vymazat paměť odmítnutých oprav",
+     "znovu povolit učení blokovaných slov"
+    ]
+   },
+   {
+    "language": "da",
+    "title": "ryd læringshukommelsen",
+    "words": [
+     "læringshukommelse",
+     "blokerede ord",
+     "afviste rettelser"
+    ],
+    "phrases": [
+     "glem hvilke rettelser jeg har afvist",
+     "lad blokerede ord blive lært igen"
+    ]
+   },
+   {
+    "language": "de",
+    "words": [
+     "Lerngedächtnis",
+     "blockiert",
+     "entsperren",
+     "vergessen"
+    ],
+    "phrases": [
+     "Lerngedächtnis löschen",
+     "abgelehnte Korrekturen vergessen",
+     "blockierte Wörter wieder lernen lassen"
+    ]
+   },
+   {
+    "language": "el",
+    "title": "διαγραφή μνήμης εκμάθησης",
+    "words": [
+     "μνήμη εκμάθησης",
+     "μπλοκαρισμένες διορθώσεις",
+     "ξεμπλοκάρισμα"
+    ],
+    "phrases": [
+     "σβήσε τη μνήμη των διορθώσεων που απορρίφθηκαν",
+     "να μπορεί να μάθει ξανά τις μπλοκαρισμένες λέξεις"
+    ]
+   },
+   {
+    "language": "en",
+    "words": [
+     "forget",
+     "reset",
+     "blocked",
+     "unblock",
+     "memory"
+    ],
+    "phrases": [
+     "clear the memory of rejected corrections",
+     "let blocked words be learned again"
+    ]
+   },
+   {
+    "language": "es",
+    "words": [
+     "memoria",
+     "bloqueos",
+     "desbloquear"
+    ],
+    "phrases": [
+     "permitir que se vuelvan a aprender palabras bloqueadas",
+     "borrar la memoria de correcciones rechazadas"
+    ]
+   },
+   {
+    "language": "et",
+    "title": "tühjenda õppimismälu",
+    "words": [
+     "õppimismälu",
+     "blokeeritud sõnad",
+     "blokeeringute eemaldamine"
+    ],
+    "phrases": [
+     "kustuta blokeeritud paranduste mälu",
+     "luba blokeeritud sõnu uuesti õppida"
+    ]
+   },
+   {
+    "language": "fi",
+    "title": "tyhjennä oppimismuisti",
+    "words": [
+     "oppimismuisti",
+     "estetyt sanat",
+     "muistin tyhjennys"
+    ],
+    "phrases": [
+     "unohda hylätyt korjaukset",
+     "salli estettyjen sanojen oppiminen uudelleen"
+    ]
+   },
+   {
+    "language": "fr",
+    "words": [
+     "oublier",
+     "mémoire",
+     "corrections refusées",
+     "mots bloqués",
+     "débloquer"
+    ],
+    "phrases": [
+     "effacer la mémoire des corrections refusées",
+     "permettre au dictionnaire d’apprendre les mots bloqués"
+    ]
+   },
+   {
+    "language": "hi",
+    "title": "सीखने की मेमोरी साफ़ करें",
+    "words": [
+     "मेमोरी रीसेट",
+     "ब्लॉक हटाएँ"
+    ],
+    "phrases": [
+     "जिन शब्दों को सीखने से रोका था, उन्हें फिर से सीखने दो",
+     "ठुकराए गए सुधारों की मेमोरी साफ़ करो"
+    ]
+   },
+   {
+    "language": "hr",
+    "title": "izbriši memoriju učenja",
+    "words": [
+     "memorija učenja",
+     "blokirani ispravci",
+     "deblokiranje"
+    ],
+    "phrases": [
+     "zaboravi blokirane i odbijene ispravke",
+     "dopusti ponovno učenje blokiranih riječi"
+    ]
+   },
+   {
+    "language": "hu",
+    "title": "tanulási memória törlése",
+    "words": [
+     "letiltott javítások",
+     "elutasított javítások",
+     "memória törlése"
+    ],
+    "phrases": [
+     "felejtsd el a korábban elutasított javításokat",
+     "tanulhassa meg újra a letiltott szavakat"
+    ]
+   },
+   {
+    "language": "it",
+    "title": "cancella la memoria di apprendimento",
+    "words": [
+     "memoria delle correzioni",
+     "parole bloccate",
+     "azzera memoria"
+    ],
+    "phrases": [
+     "cancella la memoria delle correzioni rifiutate",
+     "permetti di imparare di nuovo le parole bloccate"
+    ]
+   },
+   {
+    "language": "ja",
+    "title": "学習メモリを消去",
+    "words": [
+     "学習ブロック",
+     "ブロック解除",
+     "除外履歴"
+    ],
+    "phrases": [
+     "学習を拒否した記録を消去する",
+     "学習をブロックした単語をもう一度学習できるようにする"
+    ]
+   },
+   {
+    "language": "ko",
+    "title": "학습 기억 지우기",
+    "words": [
+     "학습 차단 해제",
+     "학습 기억 초기화",
+     "거부 기록 삭제"
+    ],
+    "phrases": [
+     "학습에서 제외된 수정 기록 지우기",
+     "차단된 단어를 다시 학습할 수 있게 하기"
+    ]
+   },
+   {
+    "language": "lt",
+    "title": "išvalyti mokymosi atmintį",
+    "words": [
+     "mokymosi atmintis",
+     "atmesti taisymai",
+     "užblokuoti žodžiai"
+    ],
+    "phrases": [
+     "išvalyti atmestų taisymų atmintį",
+     "leisti vėl mokytis užblokuotų žodžių"
+    ]
+   },
+   {
+    "language": "lv",
+    "title": "notīrīt mācīšanās atmiņu",
+    "words": [
+     "bloķētie vārdi",
+     "noraidītie labojumi",
+     "atmiņas notīrīšana"
+    ],
+    "phrases": [
+     "aizmirst noraidītos labojumus",
+     "ļaut atkal apgūt bloķētos vārdus"
+    ]
+   },
+   {
+    "language": "mt",
+    "title": "ħassar il-memorja tat-tagħlim",
+    "words": [
+     "memorja",
+     "korrezzjonijiet imblukkati",
+     "korrezzjonijiet irrifjutati",
+     "żblokka"
+    ],
+    "phrases": [
+     "ħassar il-memorja tal-korrezzjonijiet imblukkati",
+     "ħalli l-app terġa’ titgħallem kliem imblukkat"
+    ]
+   },
+   {
+    "language": "nl",
+    "title": "leergeheugen wissen",
+    "words": [
+     "geheugen wissen",
+     "geblokkeerde correcties",
+     "deblokkeren"
+    ],
+    "phrases": [
+     "wis het geheugen van afgewezen correcties",
+     "laat de app eerder geblokkeerde woorden opnieuw leren"
+    ]
+   },
+   {
+    "language": "pl",
+    "title": "wyczyść pamięć uczenia się",
+    "words": [
+     "odrzucone poprawki",
+     "zablokowane słowa",
+     "odblokowanie słów"
+    ],
+    "phrases": [
+     "wyczyść pamięć odrzuconych poprawek",
+     "pozwól aplikacji ponownie uczyć się zablokowanych słów"
+    ]
+   },
+   {
+    "language": "pt",
+    "title": "apagar a memória de aprendizagem",
+    "words": [
+     "memória",
+     "bloqueios",
+     "desbloquear"
+    ],
+    "phrases": [
+     "apagar a memória de correções rejeitadas",
+     "permitir que palavras bloqueadas sejam aprendidas novamente"
+    ]
+   },
+   {
+    "language": "ro",
+    "title": "șterge memoria de învățare",
+    "words": [
+     "resetare memorie",
+     "corecturi respinse",
+     "cuvinte blocate",
+     "deblocare"
+    ],
+    "phrases": [
+     "șterge memoria corecturilor respinse",
+     "permite învățarea din nou a cuvintelor blocate"
+    ]
+   },
+   {
+    "language": "ru",
+    "title": "очистить память обучения",
+    "words": [
+     "сброс памяти",
+     "отклонённые исправления",
+     "заблокированные слова"
+    ],
+    "phrases": [
+     "очистить память об отклонённых исправлениях",
+     "разрешить снова запоминать заблокированные слова"
+    ]
+   },
+   {
+    "language": "sk",
+    "title": "vymazať pamäť učenia",
+    "words": [
+     "odmietnuté opravy",
+     "zablokované slová",
+     "odblokovanie slov"
+    ],
+    "phrases": [
+     "vymazať pamäť odmietnutých opráv",
+     "znova povoliť učenie zablokovaných slov"
+    ]
+   },
+   {
+    "language": "sl",
+    "title": "pozabi zavrnjene popravke",
+    "words": [
+     "blokirane besede",
+     "odblokiranje"
+    ],
+    "phrases": [
+     "počisti spomin na zavrnjene popravke",
+     "dovoli ponovno učenje blokiranih besed"
+    ]
+   },
+   {
+    "language": "sv",
+    "title": "rensa inlärningsminnet",
+    "words": [
+     "inlärningsminne",
+     "blockerade ord",
+     "avblockera"
+    ],
+    "phrases": [
+     "rensa minnet av avvisade rättningar",
+     "låt appen lära sig blockerade ord igen"
+    ]
+   },
+   {
+    "language": "tr",
+    "title": "öğrenme belleğini temizle",
+    "words": [
+     "öğrenme belleği",
+     "engellenen kelimeler"
+    ],
+    "phrases": [
+     "öğrenme belleğini sıfırla",
+     "engellenen kelimeleri yeniden öğrenebilsin"
+    ]
+   },
+   {
+    "language": "uk",
+    "title": "очистити пам’ять навчання",
+    "words": [
+     "скидання пам’яті",
+     "заблоковані слова",
+     "відхилені виправлення"
+    ],
+    "phrases": [
+     "очистити пам’ять про відхилені виправлення",
+     "дозволити знову вивчати заблоковані слова"
+    ]
+   },
+   {
+    "language": "vi",
+    "title": "xóa bộ nhớ học từ",
+    "words": [
+     "bộ nhớ",
+     "bỏ chặn từ"
+    ],
+    "phrases": [
+     "xóa bộ nhớ về các chỉnh sửa bị từ chối",
+     "cho phép học lại các từ đã bị chặn"
+    ]
+   },
+   {
+    "language": "zh",
+    "title": "清除学习记忆",
+    "words": [
+     "学习记忆",
+     "清除记忆",
+     "解除屏蔽"
+    ],
+    "phrases": [
+     "清除学习记忆，允许重新学习之前屏蔽的词",
+     "忘掉我之前拒绝过的纠正"
+    ]
+   }
+  ]
+ },
+ "snippets": {
+  "id": "snippets",
+  "blocks": [
+   {
+    "language": "ar",
+    "title": "إدراج نصوص محفوظة بالصوت",
+    "words": [
+     "نصوص بالصوت",
+     "توسيع نصي",
+     "سنيبتس",
+     "توقيع بالصوت"
+    ],
+    "phrases": [
+     "ألصق النص المحفوظ لما أقول الكلمة المفتاحية وبعدها أمر النص"
+    ]
+   },
+   {
+    "language": "bg",
+    "title": "Вмъкване на готов текст с глас",
+    "words": [
+     "снипети",
+     "текстови шаблони",
+     "text expander",
+     "гласов подпис"
+    ],
+    "phrases": [
+     "вмъквай запазен текст с глас",
+     "искам да поставям подписа си с гласова команда"
+    ]
+   },
+   {
+    "language": "cs",
+    "title": "Vkládání uloženého textu hlasem",
+    "words": [
+     "textový expander",
+     "hlasové šablony",
+     "rozbalování textu"
+    ],
+    "phrases": [
+     "vložit uložený podpis nebo opakovaný text hlasem"
+    ]
+   },
+   {
+    "language": "da",
+    "title": "Indsæt gemt tekst med stemmen",
+    "words": [
+     "tekstkommandoer",
+     "tekstudvidelse",
+     "text expander",
+     "stemmesignatur"
+    ],
+    "phrases": [
+     "indsæt gemt tekst ved at sige en kommando",
+     "indsæt en gemt signatur med stemmen"
+    ]
+   },
+   {
+    "language": "de",
+    "words": [
+     "Texterweiterung",
+     "Textersetzung"
+    ],
+    "phrases": [
+     "gespeicherten Text per Stimme einfügen",
+     "wiederkehrenden Text mit einem Sprachbefehl einsetzen",
+     "eine gespeicherte Signatur per Stimme einfügen"
+    ]
+   },
+   {
+    "language": "el",
+    "title": "Εισαγωγή έτοιμου κειμένου με τη φωνή",
+    "words": [
+     "επέκταση κειμένου",
+     "text expander",
+     "επαναλαμβανόμενο κείμενο",
+     "φωνητική υπογραφή"
+    ],
+    "phrases": [
+     "θέλω να βάζω έτοιμο κείμενο με μια φωνητική εντολή"
+    ]
+   },
+   {
+    "language": "en",
+    "words": [
+     "expander",
+     "expansion"
+    ],
+    "phrases": [
+     "insert saved text by voice",
+     "say a command instead of typing repeated text",
+     "paste a saved signature with my voice"
+    ]
+   },
+   {
+    "language": "es",
+    "words": [
+     "expansión de texto",
+     "expansor",
+     "firma por voz",
+     "texto repetido",
+     "Insertar textos guardados por voz"
+    ],
+    "phrases": [
+     "insertar texto guardado diciendo un comando"
+    ]
+   },
+   {
+    "language": "et",
+    "title": "Sisesta korduv tekst häälega",
+    "words": [
+     "tekstilaiendus",
+     "tekstiasendus",
+     "text expander",
+     "allkirja häälkäsk"
+    ],
+    "phrases": [
+     "sisesta salvestatud tekst häälega",
+     "kleebi salvestatud allkiri, öeldes märksõna ja tekstilõigu käskluse"
+    ]
+   },
+   {
+    "language": "fi",
+    "title": "Lisää toistuva teksti puhumalla",
+    "words": [
+     "puhelaajennus",
+     "text expander",
+     "allekirjoitus puheella"
+    ],
+    "phrases": [
+     "lisää tallennettu teksti puhumalla",
+     "liitä tallennettu allekirjoitus puhekomennolla"
+    ]
+   },
+   {
+    "language": "fr",
+    "words": [
+     "expansion de texte",
+     "raccourcis vocaux",
+     "signature vocale"
+    ],
+    "phrases": [
+     "insérer un texte enregistré en disant le mot-clé puis son déclencheur"
+    ]
+   },
+   {
+    "language": "hi",
+    "title": "बोलकर बार-बार वाला टेक्स्ट डालें",
+    "words": [
+     "टेक्स्ट एक्सपैंडर",
+     "बार-बार वाला टेक्स्ट",
+     "आवाज़ से विस्तार"
+    ],
+    "phrases": [
+     "अपना सेव किया हुआ टेक्स्ट बोलकर डालना है",
+     "बोलकर सेव किया हुआ हस्ताक्षर पेस्ट करना है"
+    ]
+   },
+   {
+    "language": "hr",
+    "title": "Umetanje spremljenog teksta glasom",
+    "words": [
+     "snippets",
+     "isječci",
+     "text expander",
+     "proširivanje teksta"
+    ],
+    "phrases": [
+     "umetni spremljeni tekst glasovnom naredbom",
+     "zalijepi spremljeni potpis glasom"
+    ]
+   },
+   {
+    "language": "hu",
+    "title": "Mentett szöveg beillesztése hanggal",
+    "words": [
+     "szövegbővítő",
+     "text expander",
+     "hangparancsos beillesztés"
+    ],
+    "phrases": [
+     "hanggal illesztenék be mentett szöveget",
+     "kimondott paranccsal szúrnám be az aláírásomat"
+    ]
+   },
+   {
+    "language": "it",
+    "title": "Inserisci con la voce il testo che usi spesso",
+    "words": [
+     "espansione vocale",
+     "text expander",
+     "firma vocale"
+    ],
+    "phrases": [
+     "inserisci un testo salvato con la voce",
+     "detta un comando invece di riscrivere sempre lo stesso testo"
+    ]
+   },
+   {
+    "language": "ja",
+    "title": "声で定型文を入力",
+    "words": [
+     "音声定型文",
+     "テキスト展開",
+     "テキストエキスパンダー"
+    ],
+    "phrases": [
+     "声で保存した定型文を入力する",
+     "声で保存した署名を貼り付ける"
+    ]
+   },
+   {
+    "language": "ko",
+    "title": "말로 저장 문구 입력",
+    "words": [
+     "스니펫",
+     "음성 문구 입력",
+     "텍스트 확장",
+     "음성 서명 입력"
+    ],
+    "phrases": [
+     "자주 쓰는 문구를 저장해 두고 말로 넣기"
+    ]
+   },
+   {
+    "language": "lt",
+    "title": "Teksto ruošiniai",
+    "words": [
+     "teksto plėtimas",
+     "text expander",
+     "parašas balsu",
+     "kartojamas tekstas"
+    ],
+    "phrases": [
+     "įterpti išsaugotą tekstą pasakius raktažodį ir ruošinio komandą",
+     "balsu įklijuoti išsaugotą parašą"
+    ]
+   },
+   {
+    "language": "lv",
+    "title": "Ievietot atkārtoti lietotu tekstu ar balsi",
+    "words": [
+     "teksta izvēršana",
+     "text expander",
+     "balss teksta saīsnes"
+    ],
+    "phrases": [
+     "ievietot saglabātu tekstu ar balsi",
+     "ar balsi ielīmēt savu saglabāto parakstu"
+    ]
+   },
+   {
+    "language": "mt",
+    "title": "Daħħal bil-vuċi t-test li tuża spiss",
+    "words": [
+     "text expander",
+     "espansjoni tat-test",
+     "test ripetut",
+     "firma bil-vuċi"
+    ],
+    "phrases": [
+     "daħħal test issejvjat billi ngħid kmand"
+    ]
+   },
+   {
+    "language": "nl",
+    "title": "Opgeslagen tekst invoegen met je stem",
+    "words": [
+     "tekstexpansie",
+     "text expander",
+     "spraakcommando"
+    ],
+    "phrases": [
+     "spreek het startwoord en daarna de trigger uit om opgeslagen tekst in te voegen",
+     "voeg een opgeslagen handtekening in met mijn stem"
+    ]
+   },
+   {
+    "language": "pl",
+    "title": "Wstawiaj zapisany tekst głosem",
+    "words": [
+     "głosowy ekspander",
+     "rozwijanie tekstu",
+     "text expander"
+    ],
+    "phrases": [
+     "wstawiaj zapisany tekst po wypowiedzeniu słowa kluczowego i hasła wstawki"
+    ]
+   },
+   {
+    "language": "pt",
+    "title": "Inserir textos salvos por voz",
+    "words": [
+     "expansão de texto",
+     "expansor",
+     "assinatura por voz",
+     "texto repetido"
+    ],
+    "phrases": [
+     "inserir um texto salvo dizendo a palavra-chave e o comando",
+     "colar uma assinatura usando a voz"
+    ]
+   },
+   {
+    "language": "ro",
+    "title": "Inserează prin voce textele pe care le repeți",
+    "words": [
+     "text prin voce",
+     "semnătură vocală",
+     "text expander"
+    ],
+    "phrases": [
+     "inserează un text salvat spunând cuvântul-cheie și apoi comanda lui"
+    ]
+   },
+   {
+    "language": "ru",
+    "title": "Вставка сохранённого текста голосом",
+    "words": [
+     "голосовые шаблоны",
+     "экспандер",
+     "разворачивание текста",
+     "подпись голосом"
+    ],
+    "phrases": [
+     "вставлять сохранённый текст голосом",
+     "произнести команду вместо набора повторяющегося текста"
+    ]
+   },
+   {
+    "language": "sk",
+    "title": "Vkladanie opakovaného textu hlasom",
+    "words": [
+     "textový expandér",
+     "hlasové vkladanie",
+     "podpis hlasom"
+    ],
+    "phrases": [
+     "vlož uložený text hlasom",
+     "povedz príkaz na vloženie môjho uloženého podpisu"
+    ]
+   },
+   {
+    "language": "sl",
+    "title": "Vstavljanje shranjenega besedila z glasom",
+    "words": [
+     "glasovno vstavljanje",
+     "text expander",
+     "razširjanje besedila"
+    ],
+    "phrases": [
+     "vstavi shranjeno besedilo z glasovnim ukazom",
+     "z glasom vstavi shranjeni podpis"
+    ]
+   },
+   {
+    "language": "sv",
+    "title": "Infoga sparad text med rösten",
+    "words": [
+     "textexpansion",
+     "röststyrda textmallar",
+     "textexpander"
+    ],
+    "phrases": [
+     "klistra in en sparad signatur med rösten",
+     "säg ett kommando för att infoga text jag använder ofta"
+    ]
+   },
+   {
+    "language": "tr",
+    "title": "Hazır Metinleri Sesle Yapıştır",
+    "words": [
+     "snippet",
+     "snippets",
+     "metin genişletme",
+     "sesle imza",
+     "text expander"
+    ],
+    "phrases": [
+     "sık yazdığım metni sesle yapıştırayım",
+     "imzamı söyleyerek ekleyeyim"
+    ]
+   },
+   {
+    "language": "uk",
+    "title": "Вставляйте повторюваний текст голосом",
+    "words": [
+     "голосові шаблони",
+     "текстовий експандер",
+     "розгортання тексту"
+    ],
+    "phrases": [
+     "вставляти збережений текст голосовою командою",
+     "вставляти збережений підпис голосом"
+    ]
+   },
+   {
+    "language": "vi",
+    "title": "Chèn văn bản mẫu bằng giọng nói",
+    "words": [
+     "snippets",
+     "gõ tắt bằng giọng nói",
+     "chèn mẫu",
+     "text expander"
+    ],
+    "phrases": [
+     "nói từ mở đầu rồi tên lệnh để chèn văn bản đã lưu",
+     "dán chữ ký đã lưu bằng giọng nói"
+    ]
+   },
+   {
+    "language": "zh",
+    "title": "语音插入常用文本",
+    "words": [
+     "语音展开",
+     "文本替换",
+     "语音插签名",
+     "文字扩展"
+    ],
+    "phrases": [
+     "说起始词再说触发词，插入保存好的常用文字"
+    ]
+   }
+  ]
+ },
+ "spokenEmoji": {
+  "id": "spokenEmoji",
+  "blocks": [
+   {
+    "language": "ar",
+    "title": "الإيموجي بالصوت",
+    "words": [
+     "إيموجي",
+     "ايموجي",
+     "سمايلات",
+     "رموز تعبيرية"
+    ],
+    "phrases": [
+     "حول اسم الإيموجي إلى رمز لما أقول بعده إيموجي"
+    ]
+   },
+   {
+    "language": "bg",
+    "title": "Емоджита с глас",
+    "words": [
+     "емоджи",
+     "емоджита",
+     "емотикони",
+     "смайли",
+     "👍"
+    ],
+    "phrases": [
+     "вмъквай емоджи, когато кажа името му и думата емоджи"
+    ]
+   },
+   {
+    "language": "cs",
+    "title": "Vkládat emoji hlasem",
+    "words": [
+     "emoji",
+     "smajlíky",
+     "emotikony",
+     "👍"
+    ],
+    "phrases": [
+     "vložit smajlík vyslovením jeho názvu a slova emoji"
+    ]
+   },
+   {
+    "language": "da",
+    "title": "Indsæt emojier med stemmen",
+    "words": [
+     "emoji",
+     "emojier",
+     "smiley",
+     "smileys",
+     "👍"
+    ],
+    "phrases": [
+     "indsæt en emoji når jeg siger dens navn efterfulgt af emoji",
+     "lad mig diktere smileys"
+    ]
+   },
+   {
+    "language": "de",
+    "words": [
+     "Smiley",
+     "Smileys",
+     "👍"
+    ],
+    "phrases": [
+     "mach aus gesprochenen Emoji-Namen die passenden Symbole",
+     "füge einen Daumen hoch ein, wenn ich Daumen hoch Emoji sage",
+     "ich möchte Smileys mit ihrem Namen und dem Wort Emoji diktieren"
+    ]
+   },
+   {
+    "language": "el",
+    "title": "Emoji με τη φωνή",
+    "words": [
+     "emoji",
+     "εμότζι",
+     "φατσούλες",
+     "smiley"
+    ],
+    "phrases": [
+     "να βάζει το σύμβολο όταν λέω το όνομα του emoji και μετά τη λέξη emoji"
+    ]
+   },
+   {
+    "language": "en",
+    "words": [
+     "smiley",
+     "smileys",
+     "👍"
+    ],
+    "phrases": [
+     "turn spoken emoji names into symbols",
+     "insert a thumbs up when I say thumbs up emoji",
+     "let me dictate smileys by saying their name and emoji"
+    ]
+   },
+   {
+    "language": "es",
+    "words": [
+     "emojis",
+     "emoticonos",
+     "caritas",
+     "smileys"
+    ],
+    "phrases": [
+     "insertar un emoji diciendo su nombre y la palabra emoji"
+    ]
+   },
+   {
+    "language": "et",
+    "title": "Sisesta emotikone häälega",
+    "words": [
+     "emotikonid",
+     "emoji",
+     "smailey",
+     "smailid",
+     "👍"
+    ],
+    "phrases": [
+     "sisesta emotikon, kui ütlen selle nime ja sõna emoji",
+     "tahan emotikone häälega sisestada"
+    ]
+   },
+   {
+    "language": "fi",
+    "title": "Muuta puhutut emojit merkeiksi",
+    "words": [
+     "emoji",
+     "emojit",
+     "hymiöt",
+     "smiley",
+     "👍"
+    ],
+    "phrases": [
+     "lisää emoji kun sanon sen nimen ja perään sanan emoji",
+     "muuta puhutut emojien nimet merkeiksi"
+    ]
+   },
+   {
+    "language": "fr",
+    "words": [
+     "emoji",
+     "émojis",
+     "smileys",
+     "émoticônes"
+    ],
+    "phrases": [
+     "insérer un émoji en disant son nom suivi du mot emoji"
+    ]
+   },
+   {
+    "language": "hi",
+    "title": "बोलकर इमोजी डालें",
+    "words": [
+     "इमोजी",
+     "स्माइली",
+     "👍"
+    ],
+    "phrases": [
+     "इमोजी का नाम बोलकर उसके बाद इमोजी कहूँ तो उसका निशान डालो",
+     "थंब्स अप इमोजी बोलूँ तो 👍 डालो"
+    ]
+   },
+   {
+    "language": "hr",
+    "title": "Diktiranje emojija",
+    "words": [
+     "emoji",
+     "emojiji",
+     "smajlići",
+     "smiley",
+     "👍"
+    ],
+    "phrases": [
+     "ubaci emoji kad izgovorim njegov naziv i riječ emoji",
+     "pretvori izgovoreni naziv emojija u simbol"
+    ]
+   },
+   {
+    "language": "hu",
+    "title": "Emojik diktálása",
+    "words": [
+     "emoji",
+     "emodzsi",
+     "szmájli",
+     "smiley"
+    ],
+    "phrases": [
+     "az emoji nevét és az emoji szót kimondva szúrja be a jelet",
+     "szmájlit szeretnék diktálni"
+    ]
+   },
+   {
+    "language": "it",
+    "title": "Converti le emoji dettate",
+    "words": [
+     "emoji",
+     "faccine",
+     "smiley"
+    ],
+    "phrases": [
+     "inserisci una faccina quando dico il suo nome seguito da emoji",
+     "trasforma i nomi delle emoji dettati in simboli"
+    ]
+   },
+   {
+    "language": "ja",
+    "title": "声で絵文字を入力",
+    "words": [
+     "絵文字",
+     "絵文字変換",
+     "音声絵文字"
+    ],
+    "phrases": [
+     "絵文字の名前にemojiを付けて話すと絵文字になるようにする"
+    ]
+   },
+   {
+    "language": "ko",
+    "title": "말로 이모지 입력",
+    "words": [
+     "이모지",
+     "이모티콘",
+     "음성 이모지"
+    ],
+    "phrases": [
+     "이모지 이름 뒤에 이모지라고 말해서 기호 넣기"
+    ]
+   },
+   {
+    "language": "lt",
+    "title": "Įterpti jaustukus balsu",
+    "words": [
+     "emoji",
+     "jaustukai",
+     "šypsenėlės",
+     "👍"
+    ],
+    "phrases": [
+     "įterpti jaustuką pasakius jo pavadinimą ir emoji",
+     "diktuoti šypsenėles pasakius pavadinimą ir emoji"
+    ]
+   },
+   {
+    "language": "lv",
+    "title": "Ievietot emocijzīmes ar balsi",
+    "words": [
+     "emocijzīmes",
+     "emodži",
+     "emoji",
+     "smaidiņi",
+     "👍"
+    ],
+    "phrases": [
+     "ievietot emocijzīmi, pasakot tās nosaukumu un vārdu emoji",
+     "diktēt smaidiņus, pēc nosaukuma sakot emoji"
+    ]
+   },
+   {
+    "language": "mt",
+    "title": "Daħħal emoji bil-vuċi",
+    "words": [
+     "emoji",
+     "smiley",
+     "smileys",
+     "👍"
+    ],
+    "phrases": [
+     "daħħal emoji meta ngħid isimha u l-kelma emoji"
+    ]
+   },
+   {
+    "language": "nl",
+    "title": "Gesproken emoji omzetten",
+    "words": [
+     "emoji",
+     "smiley",
+     "smileys",
+     "duimpje"
+    ],
+    "phrases": [
+     "voeg een symbool in als ik de naam gevolgd door emoji zeg",
+     "laat me smileys dicteren door hun naam en emoji te zeggen"
+    ]
+   },
+   {
+    "language": "pl",
+    "title": "Wstawiaj emoji głosem",
+    "words": [
+     "emoji",
+     "emotki",
+     "emotikony",
+     "buźki"
+    ],
+    "phrases": [
+     "wstawiaj symbol, gdy po nazwie emoji powiem słowo emoji"
+    ]
+   },
+   {
+    "language": "pt",
+    "title": "Converter emojis falados",
+    "words": [
+     "emojis",
+     "carinhas",
+     "smileys",
+     "👍"
+    ],
+    "phrases": [
+     "inserir um emoji dizendo o nome seguido de emoji",
+     "transformar nomes de emojis falados em símbolos"
+    ]
+   },
+   {
+    "language": "ro",
+    "title": "Emoji prin dictare",
+    "words": [
+     "emoji",
+     "emoticoane",
+     "smiley"
+    ],
+    "phrases": [
+     "inserează un emoji când îi spun numele urmat de emoji"
+    ]
+   },
+   {
+    "language": "ru",
+    "title": "Вставлять эмодзи голосом",
+    "words": [
+     "эмодзи",
+     "смайлики",
+     "эмоджи",
+     "👍"
+    ],
+    "phrases": [
+     "вставлять эмодзи, когда я говорю его название и слово «эмодзи»"
+    ]
+   },
+   {
+    "language": "sk",
+    "title": "Vkladať emoji hlasom",
+    "words": [
+     "emoji",
+     "smajlíky",
+     "emotikony",
+     "👍"
+    ],
+    "phrases": [
+     "vlož smajlík, keď poviem jeho názov a slovo emoji",
+     "premeň vyslovený názov zakončený slovom emoji na symbol"
+    ]
+   },
+   {
+    "language": "sl",
+    "title": "Pretvori izgovorjene emojije",
+    "words": [
+     "emojiji",
+     "emoji",
+     "smeški",
+     "👍"
+    ],
+    "phrases": [
+     "vstavi simbol, ko izgovorim ime emojija in nato besedo emoji",
+     "emojije bi rad vstavljal z govorom"
+    ]
+   },
+   {
+    "language": "sv",
+    "title": "Diktera emojier",
+    "words": [
+     "emoji",
+     "emojier",
+     "smileys",
+     "tumme upp"
+    ],
+    "phrases": [
+     "lägg in en emoji när jag säger dess namn följt av emoji"
+    ]
+   },
+   {
+    "language": "tr",
+    "title": "Sesle Emoji Ekle",
+    "words": [
+     "emoji",
+     "smiley",
+     "👍",
+     "emoji adları"
+    ],
+    "phrases": [
+     "emojinin adını ve ardından emoji deyince simgesi yazılsın",
+     "başparmak yukarı emoji deyince emoji eklesin"
+    ]
+   },
+   {
+    "language": "uk",
+    "title": "Емодзі голосом",
+    "words": [
+     "емодзі",
+     "смайли",
+     "смайлики",
+     "👍"
+    ],
+    "phrases": [
+     "вставляти смайлик, коли я кажу його назву та слово емодзі"
+    ]
+   },
+   {
+    "language": "vi",
+    "title": "Chèn emoji bằng giọng nói",
+    "words": [
+     "emoji",
+     "biểu tượng cảm xúc",
+     "mặt cười",
+     "smiley"
+    ],
+    "phrases": [
+     "nói tên biểu tượng rồi nói emoji để chèn biểu tượng"
+    ]
+   },
+   {
+    "language": "zh",
+    "title": "口述表情符号",
+    "words": [
+     "语音表情",
+     "口述emoji",
+     "说表情",
+     "👍"
+    ],
+    "phrases": [
+     "说表情名字后再说emoji来插入表情",
+     "说thumbs up emoji就输入👍"
+    ]
+   }
+  ]
+ }
+}

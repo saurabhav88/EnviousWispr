@@ -609,10 +609,8 @@ enum SnippetsSheetRoute: Identifiable {
 /// Approved #3385 copy. Shared with the edit sheet; the catalog owns translations.
 enum SnippetsSettingsCopy {
   static let headline: LocalizedStringResource = "Paste the text you type over and over, by voice"
-  static let body: LocalizedStringResource =
-    "Save an email address, a signature, a link. Say your keyword, then the trigger, and the saved text lands where your cursor is. Say the trigger on its own and your dictation is left alone."
-  /// What the page shows under the headline. The Settings Map keeps `body` as its line for this
-  /// feature; the keyword rule is taught once, by the hint and the example under it.
+  /// What the page and Settings search show under the headline; the keyword rule is taught once,
+  /// by the hint and the example under it.
   static let bodyShown: LocalizedStringResource =
     "Save an email address, a signature, a link. The saved text lands where your cursor is."
   static let keywordShort: LocalizedStringResource = "Say this first, then your trigger. One word."

@@ -14,7 +14,7 @@
    ]
   },
   "bg": {
-   "title": "изчистване на паметта за отхвърлени поправки",
+   "title": "Изчистване на паметта за самообучение",
    "words": [
     "забравяне",
     "памет",
@@ -318,10 +318,11 @@
    ]
   },
   "sl": {
-   "title": "pozabi zavrnjene popravke",
+   "title": "Ponastavi pomnilnik za učenje",
    "words": [
     "blokirane besede",
-    "odblokiranje"
+    "odblokiranje",
+    "pozabi zavrnjene popravke"
    ],
    "phrases": [
     "počisti spomin na zavrnjene popravke",

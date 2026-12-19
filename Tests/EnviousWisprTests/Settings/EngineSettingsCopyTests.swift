@@ -41,8 +41,8 @@ struct EngineSettingsCopyTests {
       (Copy.fasterMultilingualShort, "Works during recording with a selected language."),
       (Copy.stopOnSilenceShort, "Ends recording after you stop speaking."),
       (Copy.pauseShort, "How long a pause ends the recording."),
-      (Copy.fillerShort, "Strips common filler words from transcriptions."),
-      (Copy.emojiShort, "Say a phrase followed by emoji to get its symbol."),
+      (Copy.fillerShort, "Drops um, uh and hmm from your text."),
+      (Copy.emojiShort, "Say \"thumbs up emoji\" to type 👍."),
       (Copy.punctuationShort, "Say comma or new paragraph to insert it."),
       (Copy.unloadShort, "Frees memory when you are not dictating."),
     ]

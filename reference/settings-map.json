@@ -5,9 +5,9 @@
     "vocabularyBlocks" : 9760
   },
   "fingerprints" : {
-    "mapSHA256" : "4c50eca12f4d1ee77656ef4e85927e0dc9f2b14665a0d46a6173716d6b8095da",
+    "mapSHA256" : "ac0c97b8fd693cd4252c4a29d221615159042d276aa25deb72406e2d7c4bc566",
     "vocabularyCanonicalization" : "length-prefixed-v1",
-    "vocabularySHA256" : "25eb0f71380622b5d53f0720f993f3c40bf2c952c0a46ace45af598b1da5998a"
+    "vocabularySHA256" : "44976ebee9b357fc4ffd44f7a5277456b4defe1ad4da2c9cce05fb8012319a95"
   },
   "interfaceLanguages" : [
     "en",
@@ -11724,11 +11724,11 @@
       "target" : "lockedLanguage",
       "title" : {
         "catalog" : "Sources/EnviousWispr/Resources/Localizable.xcstrings",
-        "de" : "Sprache",
-        "en" : "Language",
-        "es" : "Idioma",
-        "fr" : "Langue",
-        "key" : "Language",
+        "de" : "Gesprochene Sprache",
+        "en" : "Spoken language",
+        "es" : "Idioma hablado",
+        "fr" : "Langue parlée",
+        "key" : "Spoken language",
         "source" : "resource",
         "table" : "Localizable"
       },
@@ -11739,7 +11739,7 @@
             "استخدم نفس اللغة دائمًا للإملاء والمعاينة",
             "خل التطبيق يعرف لغة كلامي تلقائيًا"
           ],
-          "title" : "اللغة",
+          "title" : "لغة الإملاء",
           "words" : [
             "لغة ثابتة",
             "تثبيت اللغة",
@@ -11752,7 +11752,7 @@
             "винаги използвай един и същ език за диктовката и прегледа",
             "разпознавай автоматично на какъв език говоря"
           ],
-          "title" : "Език",
+          "title" : "Език на диктовката",
           "words" : [
             "фиксиран език",
             "постоянен език",
@@ -11766,7 +11766,7 @@
             "vždy používat stejný jazyk pro diktování i náhled",
             "automaticky poznat, jakým jazykem mluvím"
           ],
-          "title" : "Jazyk",
+          "title" : "Jazyk diktování",
           "words" : [
             "pevný jazyk",
             "autodetekce",
@@ -11780,7 +11780,7 @@
             "stop med at gætte hvilket sprog jeg taler",
             "find automatisk ud af hvilket sprog jeg taler"
           ],
-          "title" : "Sprog",
+          "title" : "Dikteringssprog",
           "words" : [
             "fast sprog",
             "låst sprog",
@@ -11807,7 +11807,7 @@
             "θέλω πάντα την ίδια γλώσσα στην υπαγόρευση και την προεπισκόπηση",
             "να καταλαβαίνει μόνο του ποια γλώσσα μιλάω"
           ],
-          "title" : "Γλώσσα",
+          "title" : "Γλώσσα υπαγόρευσης",
           "words" : [
             "σταθερή γλώσσα",
             "κλείδωμα γλώσσας",
@@ -11850,7 +11850,7 @@
             "tuvasta ise, mis keeles ma räägin",
             "tahan, et dikteerimiskeel valitaks automaatselt"
           ],
-          "title" : "Keel",
+          "title" : "Dikteerimiskeel",
           "words" : [
             "dikteerimiskeel",
             "lukustatud keel",
@@ -11866,7 +11866,7 @@
             "tunnista automaattisesti, mitä kieltä puhun",
             "en halua valita sanelukieltä itse"
           ],
-          "title" : "Kieli",
+          "title" : "Sanelukieli",
           "words" : [
             "sanelukieli",
             "kielilukitus",
@@ -11894,7 +11894,7 @@
             "मैं कौन सी भाषा बोल रहा हूँ, अपने आप पहचानो",
             "डिक्टेशन की भाषा खुद नहीं चुननी"
           ],
-          "title" : "भाषा",
+          "title" : "डिक्टेशन की भाषा",
           "words" : [
             "भाषा लॉक",
             "तय भाषा",
@@ -11910,7 +11910,7 @@
             "automatski prepoznaj kojim jezikom govorim",
             "ne želim ručno birati jezik diktiranja"
           ],
-          "title" : "Jezik",
+          "title" : "Jezik diktiranja",
           "words" : [
             "fiksni jezik",
             "zaključani jezik",
@@ -11924,7 +11924,7 @@
             "ne találgassa, milyen nyelven beszélek",
             "ismerje fel automatikusan, milyen nyelven beszélek"
           ],
-          "title" : "Nyelv",
+          "title" : "Diktálás nyelve",
           "words" : [
             "rögzített nyelv",
             "fix nyelv",
@@ -11940,7 +11940,7 @@
             "imposta una lingua fissa invece di rilevarla ogni volta",
             "riconosci automaticamente la lingua che parlo"
           ],
-          "title" : "Lingua",
+          "title" : "Lingua della dettatura",
           "words" : [
             "lingua fissa",
             "lingua bloccata",
@@ -11955,7 +11955,7 @@
             "話している言語を自動で判別する",
             "音声入力の言語を毎回選びたくない"
           ],
-          "title" : "言語",
+          "title" : "音声入力の言語",
           "words" : [
             "言語固定",
             "固定言語",
@@ -11970,7 +11970,7 @@
             "받아쓰기와 미리보기에 쓸 언어 고정하기",
             "내가 말하는 언어 자동으로 알아내기"
           ],
-          "title" : "언어",
+          "title" : "받아쓰기 언어",
           "words" : [
             "언어 고정",
             "고정 언어",
@@ -11986,7 +11986,7 @@
             "automatiškai nustatyti, kokia kalba kalbu",
             "nenoriu pats rinktis diktavimo kalbos"
           ],
-          "title" : "Kalba",
+          "title" : "Diktavimo kalba",
           "words" : [
             "fiksuota kalba",
             "pastovi kalba",
@@ -12000,7 +12000,7 @@
             "iestatīt pastāvīgu valodu diktēšanai un priekšskatījumam",
             "automātiski noteikt, kurā valodā runāju"
           ],
-          "title" : "Valoda",
+          "title" : "Diktēšanas valoda",
           "words" : [
             "fiksēta valoda",
             "pastāvīga valoda",
@@ -12014,7 +12014,7 @@
             "dejjem uża l-istess lingwa għad-dettatura u l-preview",
             "agħraf awtomatikament b'liema lingwa qed nitkellem"
           ],
-          "title" : "lingwa",
+          "title" : "Lingwa tad-dettatura",
           "words" : [
             "lingwa fissa",
             "lingwa tad-dettatura",
@@ -12028,7 +12028,7 @@
             "herken automatisch welke taal ik spreek",
             "ik wil mijn dicteertaal niet handmatig kiezen"
           ],
-          "title" : "Taal",
+          "title" : "Dicteertaal",
           "words" : [
             "vaste taal",
             "taal vastzetten",
@@ -12042,7 +12042,7 @@
             "zawsze używaj tego samego języka do dyktowania i podglądu",
             "automatycznie rozpoznawaj, w jakim języku mówię"
           ],
-          "title" : "Język",
+          "title" : "Język dyktowania",
           "words" : [
             "stały język",
             "blokada języka",
@@ -12057,7 +12057,7 @@
             "parar de tentar adivinhar o idioma que estou falando",
             "detectar automaticamente o idioma que estou falando"
           ],
-          "title" : "Idioma",
+          "title" : "Idioma do ditado",
           "words" : [
             "idioma fixo",
             "fixar idioma",
@@ -12073,7 +12073,7 @@
             "recunoaște automat limba în care vorbesc",
             "nu vreau să aleg manual limba dictării"
           ],
-          "title" : "Limbă",
+          "title" : "Limba dictării",
           "words" : [
             "limbă fixă",
             "limbă dictare",
@@ -12087,7 +12087,7 @@
             "автоматически определять, на каком языке я говорю",
             "не выбирать язык диктовки вручную"
           ],
-          "title" : "Язык",
+          "title" : "Язык диктовки",
           "words" : [
             "фиксированный язык",
             "закреплённый язык",
@@ -12102,7 +12102,7 @@
             "rozpoznaj automaticky, akým jazykom hovorím",
             "nechcem jazyk diktovania vyberať ručne"
           ],
-          "title" : "Jazyk",
+          "title" : "Jazyk diktovania",
           "words" : [
             "pevný jazyk",
             "jazyk diktovania",
@@ -12117,7 +12117,7 @@
             "nastavi stalni jezik namesto samodejnega zaznavanja",
             "samodejno ugotovi, v katerem jeziku govorim"
           ],
-          "title" : "Jezik",
+          "title" : "Jezik narekovanja",
           "words" : [
             "stalni jezik",
             "fiksni jezik",
@@ -12133,7 +12133,7 @@
             "känn igen vilket språk jag pratar automatiskt",
             "jag vill slippa välja dikteringsspråk själv"
           ],
-          "title" : "Språk",
+          "title" : "Dikteringsspråk",
           "words" : [
             "dikteringsspråk",
             "fast språk",
@@ -12149,7 +12149,7 @@
             "konuştuğum dili kendisi bulsun",
             "dikte dilini elle seçmek istemiyorum"
           ],
-          "title" : "Dil",
+          "title" : "Dikte dili",
           "words" : [
             "sabit dil",
             "dil kilidi",
@@ -12163,7 +12163,7 @@
             "завжди диктувати однією мовою без автовизначення",
             "нехай програма сама визначає, якою мовою я говорю"
           ],
-          "title" : "Мова",
+          "title" : "Мова диктування",
           "words" : [
             "фіксована мова",
             "закріплена мова",
@@ -12177,7 +12177,7 @@
             "cố định ngôn ngữ cho nhập giọng nói và xem trước",
             "tự nhận ra tôi đang nói tiếng gì"
           ],
-          "title" : "Ngôn ngữ",
+          "title" : "Ngôn ngữ nhập bằng giọng nói",
           "words" : [
             "khóa ngôn ngữ",
             "cố định ngôn ngữ",
@@ -12192,7 +12192,7 @@
             "自动判断我说的是什么语言",
             "不想手动选听写语言"
           ],
-          "title" : "语言",
+          "title" : "听写语言",
           "words" : [
             "固定语言",
             "锁定语种",
@@ -13777,11 +13777,11 @@
       "declaredIn" : "Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift",
       "description" : {
         "catalog" : "Sources/EnviousWispr/Resources/Localizable.xcstrings",
-        "de" : "Entfernt häufige Füllwörter aus Transkripten.",
-        "en" : "Strips common filler words from transcriptions.",
-        "es" : "Elimina palabras de relleno habituales de las transcripciones.",
-        "fr" : "Supprime les mots de remplissage courants des transcriptions.",
-        "key" : "Strips common filler words from transcriptions.",
+        "de" : "Entfernt ähm, äh und hm aus deinem Text.",
+        "en" : "Drops um, uh and hmm from your text.",
+        "es" : "Quita um, uh y mmm de tu texto.",
+        "fr" : "Retire euh, hum et hmm de votre texte.",
+        "key" : "Drops um, uh and hmm from your text.",
         "source" : "resource",
         "table" : "Localizable"
       },
@@ -13801,11 +13801,11 @@
       "target" : "fillerRemoval",
       "title" : {
         "catalog" : "Sources/EnviousWispr/Resources/Localizable.xcstrings",
-        "de" : "Füllwörter entfernen (ähm, äh, hm...)",
-        "en" : "Remove filler words (um, uh, hmm...)",
-        "es" : "Eliminar muletillas (um, uh, mmm...)",
-        "fr" : "Supprimer les mots de remplissage (euh, hum, hmm…)",
-        "key" : "Remove filler words (um, uh, hmm...)",
+        "de" : "Füllwörter entfernen",
+        "en" : "Remove filler words",
+        "es" : "Eliminar muletillas",
+        "fr" : "Supprimer les mots de remplissage",
+        "key" : "Remove filler words",
         "source" : "resource",
         "table" : "Localizable"
       },
@@ -14267,11 +14267,11 @@
       "declaredIn" : "Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift",
       "description" : {
         "catalog" : "Sources/EnviousWispr/Resources/Localizable.xcstrings",
-        "de" : "Sag einen Ausdruck und danach „Emoji“, um das Symbol einzufügen.",
-        "en" : "Say a phrase followed by emoji to get its symbol.",
-        "es" : "Di una frase seguida de “emoji” para obtener su símbolo.",
-        "fr" : "Dites une expression suivie de « emoji » pour obtenir son symbole.",
-        "key" : "Say a phrase followed by emoji to get its symbol.",
+        "de" : "Sag „thumbs up emoji“, um 👍 einzufügen.",
+        "en" : "Say \"thumbs up emoji\" to type 👍.",
+        "es" : "Di “thumbs up emoji” para insertar 👍.",
+        "fr" : "Dites « thumbs up emoji » pour insérer 👍.",
+        "key" : "Say \"thumbs up emoji\" to type 👍.",
         "source" : "resource",
         "table" : "Localizable"
       },
@@ -14291,11 +14291,11 @@
       "target" : "spokenEmoji",
       "title" : {
         "catalog" : "Sources/EnviousWispr/Resources/Localizable.xcstrings",
-        "de" : "Gesprochene Emojis umwandeln (z. B. „thumbs up emoji“ → 👍)",
-        "en" : "Convert spoken emoji (e.g. \"thumbs up emoji\" → 👍)",
-        "es" : "Convertir los emojis dictados (p. ej., “thumbs up emoji” → 👍)",
-        "fr" : "Convertir les émojis dictés (p. ex. « thumbs up emoji » → 👍)",
-        "key" : "Convert spoken emoji (e.g. \"thumbs up emoji\" → 👍)",
+        "de" : "Gesprochene Emojis",
+        "en" : "Spoken emoji",
+        "es" : "Emojis por voz",
+        "fr" : "Émojis dictés",
+        "key" : "Spoken emoji",
         "source" : "resource",
         "table" : "Localizable"
       },
@@ -58644,11 +58644,11 @@
       "target" : "polishModel.refresh",
       "title" : {
         "catalog" : "Sources/EnviousWispr/Resources/Localizable.xcstrings",
-        "de" : "Verfügbare Modelle aktualisieren",
-        "en" : "Refresh available models",
-        "es" : "Actualizar modelos disponibles",
-        "fr" : "Actualiser les modèles disponibles",
-        "key" : "Refresh available models",
+        "de" : "Modelle aktualisieren",
+        "en" : "Refresh models",
+        "es" : "Actualizar modelos",
+        "fr" : "Actualiser les modèles",
+        "key" : "Refresh models",
         "source" : "resource",
         "table" : "Localizable"
       },
@@ -65071,11 +65071,11 @@
       "target" : "selfLearningDictionary.forgetMemory",
       "title" : {
         "catalog" : "Sources/EnviousWispr/Resources/Localizable.xcstrings",
-        "de" : "Lerngedächtnis löschen",
-        "en" : "Forget learning memory",
-        "es" : "Borrar la memoria de aprendizaje",
-        "fr" : "Oublier la mémoire d’apprentissage",
-        "key" : "Forget learning memory",
+        "de" : "Lerngedächtnis zurücksetzen…",
+        "en" : "Reset learning memory…",
+        "es" : "Restablecer la memoria de aprendizaje…",
+        "fr" : "Réinitialiser la mémoire d’apprentissage…",
+        "key" : "Reset learning memory…",
         "source" : "resource",
         "table" : "Localizable"
       },
@@ -65098,7 +65098,7 @@
             "изчисти паметта за отхвърлените поправки",
             "позволи отново да се научават блокираните думи"
           ],
-          "title" : "изчистване на паметта за отхвърлени поправки",
+          "title" : "Изчистване на паметта за самообучение",
           "words" : [
             "забравяне",
             "памет",
@@ -65402,10 +65402,11 @@
             "počisti spomin na zavrnjene popravke",
             "dovoli ponovno učenje blokiranih besed"
           ],
-          "title" : "pozabi zavrnjene popravke",
+          "title" : "Ponastavi pomnilnik za učenje",
           "words" : [
             "blokirane besede",
-            "odblokiranje"
+            "odblokiranje",
+            "pozabi zavrnjene popravke"
           ]
         },
         "sv" : {
@@ -68057,11 +68058,11 @@
       "declaredIn" : "Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift",
       "description" : {
         "catalog" : "Sources/EnviousWispr/Resources/Localizable.xcstrings",
-        "de" : "Speichere eine E-Mail-Adresse, eine Signatur oder einen Link. Sprich dein Schlüsselwort und danach den Auslöser, und der gespeicherte Text erscheint an der Cursorposition. Sprichst du nur den Auslöser, bleibt dein Diktat unverändert.",
-        "en" : "Save an email address, a signature, a link. Say your keyword, then the trigger, and the saved text lands where your cursor is. Say the trigger on its own and your dictation is left alone.",
-        "es" : "Guarda una dirección de correo electrónico, una firma o un enlace. Di tu palabra clave y después el activador para que el texto guardado aparezca donde esté el cursor. Di solo el activador y tu dictado no cambiará.",
-        "fr" : "Enregistrez une adresse e-mail, une signature ou un lien. Dites votre mot-clé, puis le déclencheur, et le texte enregistré s’insère à l’emplacement du curseur. Dites uniquement le déclencheur et votre dictée reste inchangée.",
-        "key" : "Save an email address, a signature, a link. Say your keyword, then the trigger, and the saved text lands where your cursor is. Say the trigger on its own and your dictation is left alone.",
+        "de" : "Speichere eine E-Mail-Adresse, eine Signatur oder einen Link. Der gespeicherte Text erscheint an der Cursorposition.",
+        "en" : "Save an email address, a signature, a link. The saved text lands where your cursor is.",
+        "es" : "Guarda una dirección de correo electrónico, una firma o un enlace. El texto guardado aparece donde esté el cursor.",
+        "fr" : "Enregistrez une adresse e-mail, une signature ou un lien. Le texte enregistré s’insère à l’emplacement du curseur.",
+        "key" : "Save an email address, a signature, a link. The saved text lands where your cursor is.",
         "source" : "resource",
         "table" : "Localizable"
       },
@@ -75286,11 +75287,11 @@
       "declaredIn" : "Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift",
       "description" : {
         "catalog" : "Sources/EnviousWispr/Resources/Localizable.xcstrings",
-        "de" : "Die Sprache der App-Oberfläche.",
-        "en" : "The language of the app interface.",
-        "es" : "El idioma de la interfaz de la app.",
-        "fr" : "La langue de l’interface de l’app.",
-        "key" : "The language of the app interface.",
+        "de" : "Menüs, Schaltflächen und Meldungen.",
+        "en" : "Menus, buttons and messages.",
+        "es" : "Menús, botones y mensajes.",
+        "fr" : "Menus, boutons et messages.",
+        "key" : "Menus, buttons and messages.",
         "source" : "resource",
         "table" : "Localizable"
       },
@@ -75310,11 +75311,11 @@
       "target" : "appLanguage",
       "title" : {
         "catalog" : "Sources/EnviousWispr/Resources/Localizable.xcstrings",
-        "de" : "Sprache",
-        "en" : "Language",
-        "es" : "Idioma",
-        "fr" : "Langue",
-        "key" : "Language",
+        "de" : "App-Sprache",
+        "en" : "App language",
+        "es" : "Idioma de la app",
+        "fr" : "Langue de l’app",
+        "key" : "App language",
         "source" : "resource",
         "table" : "Localizable"
       },
