@@ -53,6 +53,10 @@ struct TranscribeFileView: View {
   /// #5414: the file's language window (it holds the needs-another-model box too), and the
   /// does-not-know box before using a model.
   @State private var showFileLanguageSheet = false
+  /// Pointer over the drop area, and a drag hovering over it. Either lights the whole
+  /// boundary: it means "this is the target", never "the file was accepted".
+  @State private var dropAreaHovered = false
+  @State private var dropAreaTargeted = false
   @State private var fileModelDialog: TranscribeFileModelStep.LanguageDialog?
 
   /// The shared setup editor's own state (key drafts, saved-key reads, a pending download).
@@ -528,7 +532,8 @@ struct TranscribeFileView: View {
     .buttonStyle(.plain)
     .accessibilityLabel("Choose a file")
     .accessibilityHint("Opens the file chooser. You can also drag a file here.")
-    .onDrop(of: [.fileURL], isTargeted: nil) { providers in
+    .onHover { dropAreaHovered = $0 }
+    .onDrop(of: [.fileURL], isTargeted: $dropAreaTargeted) { providers in
       guard let provider = providers.first else { return false }
       _ = provider.loadObject(ofClass: URL.self) { url, _ in
         guard let url else { return }
@@ -558,16 +563,16 @@ struct TranscribeFileView: View {
       .allowsHitTesting(false)
       .accessibilityHidden(true)
       Text("or drag and drop here").foregroundStyle(Color.stTextSecondary)
-      WrappingHStack(spacing: 6) {
+      // One quiet group, not eight chips that read as buttons. Two fixed rows of four never
+      // wrap, so no width leaves a lone format on its own line.
+      VStack(spacing: 2) {
         Text("Supported formats").foregroundStyle(Color.stTextTertiary)
-        ForEach(Self.supportedFormats, id: \.self) { format in
-          Text(format)
+        ForEach(Self.supportedFormatRows, id: \.self) { row in
+          Text(verbatim: row)
             .font(.system(size: 13, design: .monospaced))
             .foregroundStyle(Color.stTextSecondary)
-            .padding(.horizontal, 10)
-            .padding(.vertical, 2)
-            .background(Capsule().fill(Color.stAccentLight.opacity(0.5)))
-            .overlay(Capsule().strokeBorder(Color.stDivider))
+            .lineLimit(1)
+            .fixedSize()
         }
       }
     }
@@ -579,14 +584,30 @@ struct TranscribeFileView: View {
     )
     .overlay(
       RoundedRectangle(cornerRadius: SettingsLayout.sectionRadius)
-        .strokeBorder(Color.stDivider, style: StrokeStyle(lineWidth: 1.5, dash: [7, 5]))
+        .strokeBorder(
+          Self.dropAreaIsLit(hovered: dropAreaHovered, dragTargeted: dropAreaTargeted)
+            ? Color.stAccent : Color.stDivider,
+          style: StrokeStyle(lineWidth: 1.5, dash: [7, 5]))
     )
     // Without this the click-through region is only the drawn glyphs and text, so the gaps
     // between them would still swallow a press on a box that now claims to be a button.
     .contentShape(RoundedRectangle(cornerRadius: SettingsLayout.sectionRadius))
   }
 
+  /// The boundary lights for a pointer or a drag over it. Pure so a test pins the mapping.
+  static func dropAreaIsLit(hovered: Bool, dragTargeted: Bool) -> Bool {
+    hovered || dragTargeted
+  }
+
   static let supportedFormats = ["m4a", "mp3", "wav", "aiff", "caf", "mp4", "mov", "flac"]
+
+  /// The formats as two balanced rows of four, each one unbreakable line.
+  static let supportedFormatRows: [String] = {
+    let half = supportedFormats.count / 2
+    return [supportedFormats[..<half], supportedFormats[half...]].map {
+      $0.joined(separator: "   ")
+    }
+  }()
 
   /// The chosen file: ONE card, THREE rows, a full-width hairline between each pair.
   ///
