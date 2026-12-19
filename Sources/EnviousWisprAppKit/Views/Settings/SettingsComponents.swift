@@ -1726,7 +1726,7 @@ private struct BrandedToggleTrack: View {
         // against its card with no outline. Same 38x22 track and thumb; the stroke is inside it.
         .overlay {
           if !isEnabled {
-            Capsule().strokeBorder(Color.stTextSecondary.opacity(0.7), lineWidth: 1)
+            Capsule().strokeBorder(SettingsHover.disabledToggleEdge, lineWidth: 1)
           }
         }
 

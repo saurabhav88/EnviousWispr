@@ -203,4 +203,41 @@ struct ClipboardLockedRowTests {
     #expect(!source.contains(".rowStatus"))
     #expect(source.components(separatedBy: ".stateShortLine(").count == 3)
   }
+
+  @Test("a disabled switch's edge stands out from the card in light and dark")
+  func disabledEdgeContrast() throws {
+    for dark in [false, true] {
+      let card = try DesignTokensSyncTests.resolved(.stSunlitCardPlain, dark: dark)
+      let edge = SunlitContrastTests.over(
+        try DesignTokensSyncTests.resolved(SettingsHover.disabledToggleEdge, dark: dark), card)
+      let track = try DesignTokensSyncTests.resolved(.stToggleOff, dark: dark)
+      let edgeOnCard = SunlitContrastTests.contrast(edge, card)
+      let trackOnCard = SunlitContrastTests.contrast(track, card)
+      // 3:1 is the non-text contrast floor for a control's boundary.
+      #expect(edgeOnCard >= 3.0, "dark=\(dark): edge \(edgeOnCard)")
+      // The edge must be a real improvement on the bare track it outlines.
+      #expect(edgeOnCard > trackOnCard, "dark=\(dark): edge \(edgeOnCard) vs track \(trackOnCard)")
+    }
+  }
+
+  @Test("a disabled track is drawn differently from an enabled one")
+  func disabledTrackRendersAnEdge() throws {
+    func pixels(enabled: Bool) throws -> Data {
+      let view = Toggle("", isOn: .constant(false)).labelsHidden()
+        .toggleStyle(BrandedToggleStyle()).disabled(!enabled)
+        .padding(8).background(Color.white)
+        .environment(\.colorScheme, .dark)
+      let host = NSHostingView(rootView: AnyView(view))
+      host.frame = NSRect(origin: .zero, size: host.fittingSize)
+      let window = NSWindow(
+        contentRect: host.frame, styleMask: [.borderless], backing: .buffered, defer: false)
+      window.contentView = host
+      host.layoutSubtreeIfNeeded()
+      let rep = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+      host.cacheDisplay(in: host.bounds, to: rep)
+      return try #require(rep.representation(using: .png, properties: [:]))
+    }
+    #expect(try pixels(enabled: true) != pixels(enabled: false))
+  }
 }
+
