@@ -54,8 +54,14 @@ enum DictationSettingsCopy {
       "Shows the reminder popover once per launch. This guide always stays.")
 
     static let readinessHelp = LocalizedStringResource(
-      "Keep the microphone engine active for a short time after dictation so the next recording starts instantly and captures your first words.",
-      comment: "Microphone settings: explains microphone readiness.")
+      "Keeps the microphone ready for a short time after dictation, so your next recording starts instantly and catches your first words. While it is ready, macOS may show its microphone indicator and your Mac uses a little more power. Always keeps it ready between every recording.",
+      comment: "Microphone settings: explains microphone readiness. States the benefit and the cost.")
+    static let readinessBenefit = LocalizedStringResource(
+      "A ready microphone starts your next recording instantly.",
+      comment: "Microphone settings: the benefit, shown under the Microphone readiness row.")
+    static let silentMicNoStop = LocalizedStringResource(
+      "The warning does not stop your recording.",
+      comment: "Microphone settings: shown under Warn when the microphone is silent; recording continues when the warning appears.")
     // #4841: the silent-mic notice switch.
     static let silentMicTitle = LocalizedStringResource(
       "Warn when the microphone is silent",
@@ -106,6 +112,13 @@ enum DictationSettingsCopy {
       comment:
         "Speech engine settings: short line under Faster Transcription on the multilingual engine.")
 
+    static let fasterPausesPreview = LocalizedStringResource(
+      "Turning this off lets Live Preview show words while you speak.",
+      comment: "Speech engine settings: line under Faster Transcription while it is pausing Live Preview. Live Preview is a setting.")
+    static let fasterCohereHelp = LocalizedStringResource(
+      "Cohere models transcribe after you stop recording, so Faster Transcription is not available with them. To transcribe while you speak, use Parakeet, or Whisper with a language selected. To see words on screen while you speak, use Live Preview.",
+      comment: "Speech engine settings: help behind the question mark on Faster Transcription when a Cohere model is selected. Parakeet, Whisper and Live Preview are names.")
+
     static let stopOnSilenceTitle = LocalizedStringResource("Stop recording on silence")
     static let stopOnSilenceShort = LocalizedStringResource(
       "Ends recording after you stop speaking.",
@@ -130,7 +143,8 @@ enum DictationSettingsCopy {
       "Say a phrase followed by emoji to get its symbol.",
       comment: "Speech engine settings: short line under the spoken emoji row.")
     static let emojiHelp = LocalizedStringResource(
-      "Say \"<phrase> emoji\" to get the glyph. Bare words never convert.")
+      "Say \"thumbs up emoji\" to get 👍. The word \"emoji\" must follow the phrase; say the phrase alone to keep the words.",
+      comment: "Speech engine settings: help behind the question mark on the spoken emoji row. The quoted phrase is a spoken example.")
 
     static let punctuationShort = LocalizedStringResource(
       "Say comma or new paragraph to insert it.",
@@ -172,6 +186,9 @@ enum DictationSettingsCopy {
     static let toggleHelp = LocalizedStringResource(
       "The preview stays on your Mac, disappears when recording ends, and does not change pasted text.",
       comment: "Live Preview settings: explains Show words while you speak.")
+    static let showFasterTranscription = LocalizedStringResource(
+      "Show Faster Transcription",
+      comment: "Live Preview settings: button beside the Paused status that opens the Engine tab, where the Faster Transcription switch is. Faster Transcription is a setting name.")
     static let languageTitle = LocalizedStringResource(
       "Spoken language", comment: "Live Preview settings: language shared with dictation.")
     static let languageShort = LocalizedStringResource(
@@ -244,6 +261,26 @@ enum DictationSettingsCopy {
         "Recording Pill settings: short line under the Reading Well design's name. Live Preview is a setting."
     )
 
+    static let turnsPreviewOff = LocalizedStringResource(
+      "Turns Live Preview off.",
+      comment: "Recording Pill settings: line under the Capsule and Level Rail designs. Choosing either switches the Live Preview setting off.")
+
+    /// What choosing a design does to Live Preview, for the two designs that switch it off.
+    /// Reading Well says it on its own line already.
+    static func previewOutcome(for design: RecordingPillDesign) -> LocalizedStringResource? {
+      switch design {
+      case .classic, .levelRail: return turnsPreviewOff
+      case .readingWell: return nil
+      }
+    }
+
+    static let blockedMacOS26 = LocalizedStringResource(
+      "Apple's preview needs macOS 26, so Reading Well is unavailable.",
+      comment: "Recording Pill settings: why Reading Well is unavailable when the Apple preview engine is selected on a Mac older than macOS 26.")
+    static let openLivePreview = LocalizedStringResource(
+      "Open Live Preview",
+      comment: "Recording Pill settings: button that opens the Live Preview tab so the preview engine can be changed.")
+
     /// One short line per design, exhaustive so a new design cannot ship without one.
     static func shortDescription(for design: RecordingPillDesign) -> LocalizedStringResource {
       switch design {
@@ -312,6 +349,10 @@ enum DictationSettingsCopy {
       "Copies your dictation to the clipboard when automatic pasting is skipped. After an automatic paste, Restore clipboard after paste controls whether your earlier clipboard contents return.",
       comment: "Clipboard settings: explains Auto-copy to clipboard.")
 
+    static let autoCopyLocked = LocalizedStringResource(
+      "Always on while automatic paste is off.",
+      comment: "Clipboard settings: reason under Auto-copy to clipboard while automatic paste is off and the switch cannot be changed.")
+
     static let restoreTitle = LocalizedStringResource(
       "Restore clipboard after paste", comment: "Clipboard settings: switch title.")
     static let restoreShort = LocalizedStringResource(
@@ -330,6 +371,10 @@ enum DictationSettingsCopy {
     static let keepOutOfHistoryHelp = LocalizedStringResource(
       "Clipboard manager apps such as Raycast, Maccy, Paste, Pastebot, Clipy and Flycut save everything you copy. When this is on, they skip the text EnviousWispr puts on your clipboard while it pastes, and the clipboard it puts back. Other apps, such as Alfred, may still save it. This does not change your Mac clipboard, Cmd+C or Cmd+V. If EnviousWispr leaves a dictation on your clipboard after a missed paste, these apps can save it. Needs Restore clipboard after paste to be on.",
       comment: "Clipboard settings: explains Hide dictations from clipboard manager apps.")
+
+    static let keepOutOfHistoryLocked = LocalizedStringResource(
+      "Turn on Restore clipboard after paste first.",
+      comment: "Clipboard settings: reason under Hide dictations from clipboard manager apps while Restore clipboard after paste is off and the switch cannot be changed.")
 
     static let remoteDesktopPasteTitle = LocalizedStringResource(
       "Remote desktop paste",

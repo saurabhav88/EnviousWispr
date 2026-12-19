@@ -1,4 +1,6 @@
 import EnviousWisprCore
+import EnviousWisprModelDelivery
+import EnviousWisprServices
 import SwiftUI
 
 /// Choose the recording pill's design (#2376 Phase 4, C7; redrawn as pictures in
@@ -50,6 +52,9 @@ struct RecordingPillAppearancePanel: View {
 
   @Environment(PillAppearanceModel.self) private var model
   @Environment(\.settingsNavigate) private var navigate
+  @Environment(SettingsManager.self) private var settings
+  @Environment(\.applePreviewSupported) private var isAppleSupported
+  @Environment(ModelDeliveryHome.self) private var modelDelivery: ModelDeliveryHome?
 
   var body: some View {
     // #3385: the panel's "Recording Pill" header is now the tab's section
@@ -101,9 +106,24 @@ struct RecordingPillAppearancePanel: View {
 
         // ONE line for the whole row, and only when something in it is greyed —
         // which is now only a Mac that cannot show words at all.
-        if let reason = Self.reason(for: model.wordsCapability) {
-          Text(reason)
-            .settingsReadingCopy()
+        let blocker = Self.blocker(
+          for: model.wordsCapability, engine: settings.livePreviewEngine,
+          appleSupported: isAppleSupported, universalExists: universalExists)
+        if let blocker {
+          VStack(alignment: .leading, spacing: 8) {
+            Text(blocker.text)
+              .settingsReadingCopy()
+            // A route, never a change: the engine stays the person's choice.
+            if blocker.offersLivePreview {
+              Button {
+                navigate(.dictation(.livePreview))
+              } label: {
+                EnviousButtonLabel(DictationSettingsCopy.Pill.openLivePreview)
+              }
+              .settingsButton(isEnabled: true)
+              .settingsArrivalWithoutInheritedPlace()
+            }
+          }
         }
 
         // **The way out to the settings this choice just turned on** (founder,
@@ -174,6 +194,40 @@ struct RecordingPillAppearancePanel: View {
   /// this second site was missed.
   static func selected(in model: PillAppearanceModel) -> RecordingPillDesign {
     model.resolvedSelection()
+  }
+
+  /// Whether the Universal preview engine could run in this build (the alternative to Apple's).
+  private var universalExists: Bool {
+    guard let modelDelivery else { return false }
+    return WhisperPreviewDeliveryWiring.isComposable(modelDelivery: modelDelivery)
+  }
+
+  /// The actual blocker under the pictures and whether a route to Live Preview helps.
+  struct Blocker: Equatable {
+    let text: String
+    let offersLivePreview: Bool
+  }
+
+  /// Names what blocks Reading Well. The macOS 26 requirement is only the Apple preview's; the
+  /// route to Live Preview is offered only when Apple is the selected engine and Universal can
+  /// stand in. A model being removed is a separate, temporary notice with no route.
+  static func blocker(
+    for capability: PillWordsCapability, engine: LivePreviewEngineChoice, appleSupported: Bool,
+    universalExists: Bool
+  ) -> Blocker? {
+    switch capability {
+    case .available, .previewOff:
+      return nil
+    case .modelBeingRemoved:
+      return reason(for: capability).map { Blocker(text: $0, offersLivePreview: false) }
+    case .engineUnsupported:
+      if engine == .apple, !appleSupported {
+        return Blocker(
+          text: String(localized: DictationSettingsCopy.Pill.blockedMacOS26),
+          offersLivePreview: universalExists)
+      }
+      return reason(for: capability).map { Blocker(text: $0, offersLivePreview: false) }
+    }
   }
 
   /// Why some cards in the row are greyed, in one line, or `nil` when none are.
@@ -459,6 +513,13 @@ struct RecordingPillPreviewTile: View {
       Text(DictationSettingsCopy.Pill.shortDescription(for: design))
         .font(.stRowHelper)
         .foregroundStyle(Color.stTextSecondary)
+      // What choosing the design does to Live Preview, so both outcomes are visible before the
+      // click. Reading Well's own line already says it turns the preview on.
+      if let outcome = DictationSettingsCopy.Pill.previewOutcome(for: design) {
+        Text(outcome)
+          .font(.stRowHelper)
+          .foregroundStyle(Color.stTextSecondary)
+      }
     }
     .fixedSize(horizontal: false, vertical: true)
   }

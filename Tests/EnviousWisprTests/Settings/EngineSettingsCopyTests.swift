@@ -64,7 +64,14 @@ struct EngineSettingsCopyTests {
         == "How long to wait after you stop speaking before ending the recording.")
     #expect(
       String(localized: Copy.emojiHelp)
-        == "Say \"<phrase> emoji\" to get the glyph. Bare words never convert.")
+        == "Say \"thumbs up emoji\" to get 👍. The word \"emoji\" must follow the phrase; say the phrase alone to keep the words.")
+    #expect(
+      String(localized: Copy.fasterPausesPreview)
+        == "Turning this off lets Live Preview show words while you speak.")
+    #expect(
+      String(localized: Copy.fasterCohereHelp)
+        == "Cohere models transcribe after you stop recording, so Faster Transcription is not available with them. To transcribe while you speak, use Parakeet, or Whisper with a language selected. To see words on screen while you speak, use Live Preview."
+    )
     #expect(
       String(localized: Copy.unloadHelp)
         == "The ASR model will be unloaded from RAM after the selected idle period. The next recording will reload it (~2-5 s)."
