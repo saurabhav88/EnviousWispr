@@ -20,13 +20,13 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Seleccionadas: %1$@ · ocultas por la búsqueda o los filtros: %2$@"
+            "value" : "Palabras seleccionadas: %1$@ · Palabras ocultas por la búsqueda o los filtros: %2$@"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sélection : %1$@ · masqués par la recherche ou les filtres : %2$@"
+            "value" : "Mots sélectionnés : %1$@ · Mots masqués par la recherche ou les filtres : %2$@"
           }
         }
       }
@@ -256,7 +256,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Retour à la liste"
+            "value" : "Revenir à la liste"
           }
         }
       }
@@ -23059,19 +23059,19 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Die Nachbearbeitung beim Diktieren, die Nachbearbeitung unter „Datei transkribieren“ und Meeting-Zusammenfassungen verwenden %@ nicht mehr, bis du wieder einen Schlüssel speicherst."
+            "value" : "Die Nachbearbeitung von Diktaten und von Transkripten aus „Datei transkribieren“ sowie Meeting-Zusammenfassungen verwenden %@ erst wieder, wenn du erneut einen Schlüssel speicherst."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La retouche des dictées, la retouche dans Transcrire un fichier et les résumés de réunion n’utiliseront plus %@ tant que vous n’aurez pas enregistré une clé."
+            "value" : "La retouche des dictées, la retouche dans « Transcrire un fichier » et les résumés de réunion n’utiliseront plus %@ tant que vous n’aurez pas enregistré de nouveau une clé."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "El pulido del dictado, el pulido en “Transcribir un archivo” y los resúmenes de reuniones dejarán de usar %@ hasta que guardes una clave de nuevo."
+            "value" : "El pulido de dictados, el pulido en “Transcribir un archivo” y los resúmenes de reuniones dejarán de usar %@ hasta que vuelvas a guardar una clave."
           }
         }
       }
@@ -52119,19 +52119,19 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Gespeicherten %@-Schlüssel entfernen?"
+            "value" : "Gespeicherten Schlüssel für %@ entfernen?"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Supprimer la clé %@ enregistrée ?"
+            "value" : "Supprimer la clé enregistrée pour %@ ?"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "¿Quitar la clave de %@ guardada?"
+            "value" : "¿Quitar la clave guardada de %@?"
           }
         }
       }
