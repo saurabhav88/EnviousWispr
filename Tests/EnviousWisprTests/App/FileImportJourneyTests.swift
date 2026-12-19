@@ -21,6 +21,7 @@ struct FileImportJourneyTests {
     var now = Date(timeIntervalSince1970: 1_000)
     var summaries: [TelemetryService.FileImportJourneySummary] = []
     var followsDictation = true
+    var usageMetricsOn = true
     var failTranscribe = false
     var holdTranscribe = false
     var transcribeEntered = false
@@ -60,6 +61,7 @@ struct FileImportJourneyTests {
       },
       emitJourneyTelemetry: { box.summaries.append($0) },
       polishFollowsDictationNow: { box.followsDictation },
+      usageMetricsOn: { box.usageMetricsOn },
       journeyClock: { box.now },
       engineAdmission: .live(lease: lease, as: .fileImport),
       beginRun: { _ in
@@ -271,6 +273,30 @@ struct FileImportJourneyTests {
     #expect(row.stopped)
     #expect(row.furthestStep == "done")
     #expect(row.end == .appExit)
+  }
+
+  @Test("an attempt that saw usage metrics off is never sent, even after sharing is back on")
+  func usageMetricsOffIsNeverSent() async {
+    let box = Box()
+    let coordinator = makeCoordinator(box)
+    coordinator.noteWizardPresented()
+    await chooseAndRead(coordinator)
+    coordinator.discardJourneyTelemetry()  // sharing turned off mid-attempt
+    box.usageMetricsOn = true  // and back on
+    coordinator.noteWizardDismissed()
+    coordinator.noteWizardPresented()  // reopening does not start a fresh row for this file
+    coordinator.startOver()
+    #expect(box.summaries.isEmpty)
+
+    box.usageMetricsOn = false  // an attempt that opens while sharing is off
+    await chooseAndRead(coordinator)
+    box.usageMetricsOn = true
+    coordinator.flushJourney()
+    #expect(box.summaries.isEmpty)
+
+    await chooseAndRead(coordinator)  // a later attempt with sharing on is sent
+    coordinator.flushJourney()
+    #expect(box.summaries.count == 1)
   }
 
   /// An update banner click flushes telemetry and can then be refused (the app keeps

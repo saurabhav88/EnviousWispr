@@ -1715,7 +1715,11 @@ package final class WisprBootstrapper {
           await chatGPTAccount?.refreshModels()
         }
       }
-      if key == .shareUsageMetrics { idleMemoryObserverForSettings?.usageMetricsChanged() }
+      if key == .shareUsageMetrics {
+        idleMemoryObserverForSettings?.usageMetricsChanged()
+        // #5498: an attempt that saw sharing off is never sent, even if it is back on later.
+        if !settings.shareUsageMetrics { fileImportCoordinatorForGates?.discardJourneyTelemetry() }
+      }
       // #3147: a committed keep period or a threshold change is applied by the next sweep, now.
       switch key {
       case .dictationRecordingRetention, .meetingRecordingRetention,
@@ -2977,6 +2981,7 @@ package final class WisprBootstrapper {
         TelemetryService.shared.trackFileImportJourney(summary)
       },
       polishFollowsDictationNow: { [settings] in settings.fileImportLLMProvider == nil },
+      usageMetricsOn: { [settings] in settings.shareUsageMetrics },
       // The third workload, claiming the same one-slot engine as a dictation and
       // a crash replay.
       engineAdmission: .live(lease: engineLease, as: .fileImport),

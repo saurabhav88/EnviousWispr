@@ -92,7 +92,7 @@ final class FileImportCoordinator {
   /// Sends the open attempt (unless nothing happened in it) and forgets it.
   private func closeJourney(_ end: TelemetryService.FileImportJourneySummary.End) {
     defer { journey = nil }
-    guard let journey, !journey.isEmpty else { return }
+    guard let journey, journey.mayEmit, !journey.isEmpty else { return }
     emitJourneyTelemetry(journey.summary(end: end, now: journeyClock()))
   }
 
@@ -104,10 +104,22 @@ final class FileImportCoordinator {
   /// The screen appeared. Pairs with `noteWizardDismissed()`.
   func noteWizardPresented() {
     isWizardPresented = true
-    if journey == nil { journey = FileImportJourney() }
+    openJourneyIfNeeded()
     journey?.noteScreenOpened()
     journey?.noteVisibility(true, step: step, at: journeyClock())
   }
+
+  private func openJourneyIfNeeded() {
+    guard journey == nil else { return }
+    var attempt = FileImportJourney()
+    attempt.mayEmit = usageMetricsOn()
+    journey = attempt
+  }
+
+  /// Share usage metrics was turned off: the open attempt (if any) is never sent. It stays
+  /// open until its normal end, so reopening the screen cannot start a fresh row for the
+  /// same file.
+  func discardJourneyTelemetry() { journey?.mayEmit = false }
 
   /// The user pressed the enabled Copy button on Done.
   func noteCopyPressed() { journey?.noteCopyPressed() }
@@ -645,6 +657,7 @@ final class FileImportCoordinator {
   /// No-op / neutral defaults, same as every other telemetry-shaped closure here.
   private let emitJourneyTelemetry: @MainActor (TelemetryService.FileImportJourneySummary) -> Void
   private let polishFollowsDictationNow: @MainActor () -> Bool
+  private let usageMetricsOn: @MainActor () -> Bool
   private let journeyClock: @MainActor () -> Date
   /// Reports an ASR engine failure to Sentry (#3069), tagged `stage: "file_import"` so it is
   /// filterable separately from dictation's own ASR failures while sharing the SAME
@@ -1159,6 +1172,7 @@ final class FileImportCoordinator {
     emitJourneyTelemetry:
       @escaping @MainActor (TelemetryService.FileImportJourneySummary) -> Void = { _ in },
     polishFollowsDictationNow: @escaping @MainActor () -> Bool = { true },
+    usageMetricsOn: @escaping @MainActor () -> Bool = { true },
     // Monotonic: seconds since boot, so a clock change cannot bend `polish_seconds`.
     journeyClock: @escaping @MainActor () -> Date = {
       Date(timeIntervalSinceReferenceDate: ProcessInfo.processInfo.systemUptime)
@@ -1223,6 +1237,7 @@ final class FileImportCoordinator {
     self.captureASRFailure = captureASRFailure
     self.emitJourneyTelemetry = emitJourneyTelemetry
     self.polishFollowsDictationNow = polishFollowsDictationNow
+    self.usageMetricsOn = usageMetricsOn
     self.journeyClock = journeyClock
     self.engineAdmission = engineAdmission
     self.beginRun = beginRun
@@ -1292,7 +1307,7 @@ final class FileImportCoordinator {
     // #5498: each pick is its own attempt. The first pick adopts screen visits made before
     // it; a later pick ends the previous one, whether or not that file was ever read.
     if journey?.hasPick == true { closeJourney(.newFile) }
-    if journey == nil { journey = FileImportJourney() }
+    openJourneyIfNeeded()
     journey?.notePicked(sharedMedia == nil ? .file : .shared)
     parts = []
     retainedCleanup = nil

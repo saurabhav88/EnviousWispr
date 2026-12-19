@@ -20,10 +20,13 @@ struct FileImportJourney: Sendable {
     case repolish
   }
 
+  /// False when usage metrics were off at any point during this attempt: its row is never
+  /// sent, even if sharing is back on when the attempt ends.
+  var mayEmit = true
   private(set) var screenOpens = 0
   private(set) var source: Source?
-  private(set) var fileReady = false
   private(set) var fileReadyAt: Date?
+  var fileReady: Bool { fileReadyAt != nil }
   private(set) var uploadRefusal: String?
   private(set) var furthestStep: FileImportCoordinator.Step = .upload
   private(set) var backMoves = 0
@@ -59,10 +62,7 @@ struct FileImportJourney: Sendable {
 
   mutating func notePicked(_ source: Source) { self.source = source }
 
-  mutating func noteFileReady(at now: Date) {
-    fileReady = true
-    fileReadyAt = now
-  }
+  mutating func noteFileReady(at now: Date) { fileReadyAt = now }
 
   /// `step` moved from `old` to `new`. `visible` is whether the screen is showing.
   mutating func noteStep(
