@@ -41939,6 +41939,52 @@
         }
       }
     },
+    "Hold %@ to record. Release to stop." : {
+      "comment" : "Keybinds, Start / stop recording: guidance in Push to Talk mode. %@ is the saved key combination, such as Right ⌥.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Halte %@ gedrückt, um aufzunehmen. Lass los, um zu stoppen."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Maintenez %@ pour enregistrer. Relâchez pour arrêter."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mantén pulsado %@ para grabar. Suéltalo para detener."
+          }
+        }
+      }
+    },
+    "Press %@ to start recording. Press again to stop." : {
+      "comment" : "Keybinds, Start / stop recording: guidance in Toggle mode. %@ is the saved key combination, such as Right ⌥.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Drücke %@, um die Aufnahme zu starten. Drücke erneut, um zu stoppen."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Appuyez sur %@ pour démarrer l’enregistrement. Appuyez à nouveau pour arrêter."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pulsa %@ para empezar a grabar. Vuelve a pulsar para detener."
+          }
+        }
+      }
+    },
     "Not allowed yet: %@. Turn them on later in EnviousMeet settings." : {
       "comment" : "EnviousMeet setup: the permissions still off, as a list, on the last screen.",
       "localizations" : {
