@@ -1,104 +1,59 @@
 ---
-title: "How to Take Lecture Notes by Speaking on Mac"
-description: "Use spoken summaries to work through what you have learned."
+title: "Turn Lecture Recordings and Recaps Into Clean Notes"
+description: "Transcribe permitted lecture recordings locally on your Mac with Transcribe a File, then dictate a three-minute recap after class."
 topic: writing-productivity
 pubDate: 2026-03-17
-updatedDate: 2026-10-16
-tags: ["students", "lecture-notes", "dictation", "how-to"]
-keywords: ["lecture notes by speaking", "voice notes for students", "dictate lecture notes mac", "speech to text lecture", "take notes without typing", "mac dictation students free", "hands-free note taking"]
+updatedDate: 2026-12-19
+tags: ["students", "lecture-notes", "transcribe-a-file", "dictation"]
+keywords: ["lecture notes mac", "transcribe lecture recording mac", "voice notes for students", "speech to text lecture", "transcribe a file mac"]
 draft: false
 author: "Saurabh Vaish"
 ---
 
-It's a 9 AM organic chemistry lecture. The professor is three slides ahead, rattling off the difference between SN1 and SN2 mechanisms while you're still trying to spell "nucleophilic." Your fingers are moving as fast as they can, but by the time you finish one sentence, you've missed the next two. You look at your notes after class and half of them are gibberish.
+You cannot talk out loud during a live university lecture without distracting the room. Yet trying to type each word in real time splits your focus between listening and chasing slides, while scrubbing through a 50-minute video later eats an entire evening.
 
-Here's the thing: you could have captured better notes by whispering them. Speaking is faster than typing, it keeps your eyes on the slides instead of the keyboard, and with the right tool, your spoken notes come back cleaned up and formatted, for free.
+EnviousWispr is a free, open-source dictation and file transcription app for Apple Silicon Macs on macOS 14 or later, with a separate free app for Android. Pairing local transcription of permitted lecture recordings with a short spoken recap after class gives you clean study notes without disturbing the room or paying per-minute fees.
 
-Here's how to set that up with EnviousWispr, a free dictation app that runs entirely on your Mac.
+## Step 1: Transcribe permitted lecture recordings locally
 
-## Step 1: Install EnviousWispr in five minutes
+Always follow your course syllabus and school rules before recording a class. When your instructor shares lecture videos, seminar audio, or permits personal study recordings, bring the file into **Transcribe a File** locally on your Mac:
 
-Download EnviousWispr from the [download section](/#download) and drag the app to your Applications folder. On first launch, macOS will ask for microphone access; grant it. The speech model downloads automatically on first launch. No model selection needed. This takes a few minutes the first time and never again after that.
+1. **Open the file quickly.** Open **Transcribe a File** in the sidebar, then drop an audio or video file onto **Choose a file**, or click **Choose a file**. It supports M4A, MP3, WAV, AIFF, CAF, MP4, MOV, and FLAC files. You can also right-click the file in Finder, Voice Memos, or QuickTime and pick **Share > Transcribe with EnviousWispr** after enabling it once in Finder under **Share > Edit Extensions**.
+2. **Choose your speech engine.** Both engines run locally on your Mac. **Fast** (Parakeet Ultra) covers 25 European languages and is quicker for supported courses. **All Languages** (Whisper Large v3 Turbo) covers 99+ languages and tougher audio. The **Review** step shows a time estimate before you start.
+3. **Review speakers, timestamps, and edits.** When multiple voices appear and the engine reports usable timing (**Fast** reports word timing; **All Languages** reports phrase timing), EnviousWispr adds speaker turns locally as **Speaker 1**, **Speaker 2**, and **Both** for unassigned stretches. Recordings without separable voices or usable times appear as plain text. Click any numbered label on the Done step or in **History**, type your professor's name, and press Return to rename every turn. When timed speaker turns exist, toggle **Times** to show start timestamps, and once cleanup runs on at least one turn, switch between **Cleaned**, **Marked up**, and **Original** views.
 
-It's free. No account walls, no trial periods. You're a student, and your budget matters.
+Read [Transcribe a File](/help/transcribe-a-file/) and [Speaker Labels in Transcribe a File](/help/transcribe-a-file-speaker-labels/) for full options.
 
-## Step 2: Turn on hands-free mode
+## Step 2: Dictate a spoken summary right after class
 
-For regular dictation, EnviousWispr uses a push-to-talk keybind: hold to record, release to transcribe. That works great for quick notes, but during a lecture you don't want to hold down a key for 50 minutes.
+A full lecture transcript works well for search, though reading thousands of raw words rarely cements concepts in memory. The best study habit happens in the first 10 minutes after class, while walking back or sitting in a quiet study booth.
 
-Switch to **hands-free mode** by double-pressing your keybind. This locks recording on so you can speak without holding any keys. When you're done, press the keybind once to stop, or triple-press to cancel. You speak, it listens and converts. No buttons to hold, no interruptions. Just focus on the lecture.
+Open your notes app (Obsidian, Notion, Apple Notes, or Word) and lock hands-free recording. Double-press your keybind in **Push to Talk**, or use **Toggle** under **Keybinds**. Then spend a couple of minutes explaining what the lecture meant without peeking at your slides.
 
-Hands-free mode detects natural pauses in your speech, so each thought gets processed as its own chunk. You'll see transcribed text appear as you go.
+**What you say after class:**
+> quick organic chemistry recap SN1 reactions happen in two steps first the leaving group departs and forms a carbocation intermediate then the nucleophile attacks um they are favored by tertiary substrates and polar protic solvents and the reaction rate depends only on substrate concentration not the nucleophile
 
-## Step 3: Tune the polish step for lecture notes
+**What lands in your study notes:**
+> **Organic Chemistry Recap: SN1 Reactions**
+> - Two-step mechanism: the leaving group departs first to form a carbocation intermediate, then the nucleophile attacks.
+> - Favored by tertiary substrates and polar protic solvents.
+> - Reaction rate depends only on substrate concentration, not the nucleophile.
 
-Raw transcription is useful, but the real power for students is in post-processing. EnviousWispr runs your transcribed text through an LLM that cleans it up, removing filler words like "um" and "uh," fixing punctuation, and producing polished output. Post-processing can run on-device (Apple Intelligence, EG-1, Ollama) or via cloud providers (OpenAI, Gemini).
+Explaining a concept out loud exposes gaps right away, and gives you cleaner review notes than copying slides word for word.
 
-The polish works well for lecture notes: it cleans up your speech into clear, well-punctuated prose without making it overly stiff.
+## Teach it course jargon once
 
-When you want more structure, the way you talk shapes the output. Count off a list ("the three causes were, first... second... third...") and it usually comes back as bullet points, with Apple Intelligence as well as with Ollama, OpenAI, or Gemini polish. On any engine, history notes you narrate chronologically stay chronological, and science notes where you spell out each formula keep that emphasis.
+Technical lectures pack unfamiliar terms like *carbocation*, *nucleophilic*, or theorists' names. When a specialized word comes out wrong in your spoken recap, fix the spelling inside the text EnviousWispr pasted.
 
-## Step 4: Position your microphone and speak naturally
+On supported fields, EnviousWispr watches edits for up to 60 seconds after automatic paste via macOS Accessibility. A local check decides whether to save the fix. When saved, a pill shows **Added to dictionary** or **Updated in dictionary** with a 12-second **Undo** option. Another local check decides when to apply learned terms later. You can also switch on **Vocabulary Packs** (such as **Medical** or **Tech**) under **Dictionary**. See [Self-Learning Dictionary](/help/self-learning-dictionary/).
 
-You don't need an external microphone. Your MacBook Air's built-in mic works fine in a lecture hall if you're speaking at a normal volume, which you should be doing anyway. Quiet dictation works. You're not giving a speech; you're murmuring your notes.
+## Zero subscriptions, and clear choices for privacy
 
-A few practical tips:
+Student budgets are tight enough without per-hour transcription bills. EnviousWispr is free with no account, speech recognition always runs locally on your Mac, and your audio never leaves your Mac.
 
-- **Sit where you can speak quietly without bothering anyone.** Back rows or corners work well. If your lecture hall is large, this is rarely an issue.
-- **Speak in short, clear phrases.** You don't need to narrate everything the professor says. Capture the main point, then listen for the next one.
-- **Paraphrase rather than transcribe verbatim.** Your own words stick in memory better, and the LLM cleanup handles the rest.
-- **Don't worry about perfect speech.** That's what post-processing is for. Say "um" all you want; the LLM strips it out.
+Where cleanup text goes depends on the polisher you pick:
 
-Here's what this looks like in practice, whispering notes during a chemistry lecture:
+- **Keep dictation text on your Mac:** Turn **Enable AI Polish** off for deterministic cleanup only, or choose EG-1, S1-mini, or an Ollama model downloaded to your Mac. Apple Intelligence stays local too on macOS 26 or later with Apple Intelligence available and enabled; earlier macOS versions run deterministic cleanup instead. For **Transcribe a File**, choose a local option on the **Polish** step. To use your dictation choice, including **Enable AI Polish** off, click **Use dictation’s polish settings** if shown.
+- **Opt-in cloud polish:** Hosted Ollama models run on Ollama's servers, require Ollama sign-in, and may need a paid plan. OpenAI, Gemini, and Claude are separate cloud providers that use your own API key. For **Transcribe a File**, cloud polish sends transcript text, cleanup instructions, and applicable custom words; for dictation, it sends selected text, cleanup instructions, applicable custom words, and the destination app name. Audio stays local either way.
 
-**What you say:**
-> okay so SN1 reactions happen in two steps first the leaving group leaves and forms a carbocation intermediate and then the nucleophile attacks um it's favored by tertiary substrates and polar protic solvents and the rate only depends on the substrate concentration not the nucleophile
-
-**What gets pasted:**
-> **SN1 Reactions**
-> - Two-step mechanism: leaving group departs first, forming a carbocation intermediate, then the nucleophile attacks
-> - Favored by: tertiary substrates, polar protic solvents
-> - Rate = first-order (depends only on substrate concentration, not nucleophile)
-
-Ten seconds of whispering captured what would have taken a minute of frantic typing, and the LLM post-processing cleaned it up into study-ready notes automatically. Walking out of a lecture with complete, polished notes instead of a half-finished mess changes how you feel about the whole class.
-
-## Step 5: Review and clean up after the lecture
-
-Even with clean post-processing, your notes will benefit from a quick review. Here's an efficient post-lecture cleanup routine:
-
-1. **Read through within 24 hours.** Research on memory consolidation says this matters. Your dictation lecture notes serve double duty: they're both a record and a review tool.
-2. **Fix any transcription errors.** On-device speech recognition is accurate, but proper nouns and specialized terms sometimes get mangled. Correct them while the lecture is fresh.
-3. **Add context you didn't dictate.** Diagrams from the board, slide numbers, or references the professor mentioned. Drop these in as annotations.
-4. **Reorganize if needed.** The LLM cleanup handles the basics, but you might want to merge related points or reorder sections.
-5. **Highlight what you don't understand.** Mark anything confusing now so you know what to ask about in office hours.
-
-This review step takes 10-15 minutes and dramatically improves how much you retain.
-
-## Why this beats typing (and other voice tools)
-
-Taking lecture notes by speaking instead of typing keeps your attention where it belongs: on the lecture. You're listening and capturing simultaneously, instead of splitting focus between comprehension and keyboard mechanics.
-
-And unlike cloud-based dictation tools, EnviousWispr processes everything on-device. Your recordings never leave your Mac. For students, this matters in two concrete ways:
-
-- **No data concerns.** Your academic work, study notes, and spoken thoughts don't get uploaded to anyone's servers. Transcription runs locally on your Mac's Apple Silicon chip.
-- **No recurring cost.** Most cloud speech-to-text services charge per minute of audio or require a monthly subscription. EnviousWispr is free. You can learn more about [how the transcription pipeline works](/features/) if you're curious about the technical details.
-
-## Getting started
-
-If you're ready to try voice notes for students, the setup takes less than five minutes:
-
-1. [Download EnviousWispr free](/#download) or browse the source [on GitHub](https://github.com/saurabhav88/EnviousWispr)
-2. Grant microphone access on first launch (the speech model downloads automatically)
-3. Double-press your keybind to activate hands-free mode
-5. Leave AI polish on and let it shape your notes as you speak
-6. Start your next lecture
-
-## Related Posts
-
-- [Write Your Essay Outline by Talking It Out](/blog/essay-outline-by-talking-it-out/). Use dictation to turn a one-minute ramble into a structured essay outline.
-- [Getting Started with EnviousWispr in Under 2 Minutes](/blog/getting-started-enviouswispr-under-2-minutes/). Full setup walkthrough from download to first dictation.
-- [On-Device vs Cloud Dictation: What Stays Private](/blog/macos-dictation-offline-private/). Why your academic work stays safer with on-device processing.
-
-That's it. No sign-up, no credit card, no trial period. Just a dictation tool that runs on your Mac (macOS Sonoma or later) and stays out of your way. Your notes will thank you.
-
-*Comparing dictation for students? See [vs WisprFlow](/compare/wisprflow/), [vs Apple Dictation](/compare/apple-dictation/), or [browse all comparisons](/compare/).*
+When it is time to turn class notes into papers, pair this habit with [Build an Essay Outline by Talking It Out on Mac](/blog/essay-outline-by-talking-it-out/), or [download EnviousWispr free](/#download) before your next seminar.

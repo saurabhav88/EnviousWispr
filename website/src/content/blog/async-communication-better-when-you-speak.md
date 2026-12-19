@@ -1,112 +1,69 @@
 ---
-title: "Async Communication Is Better When You Speak It"
-description: "Add context to a message without losing the thread of your thought."
+title: "Why Async Slack Updates Get Clearer When You Speak"
+description: "Speak fuller, warmer Slack threads and project updates on your Mac instead of sending terse fragments."
 topic: writing-productivity
 pubDate: 2026-03-17
-updatedDate: 2026-10-16
+updatedDate: 2026-12-19
 tags: ["remote-work", "async-communication", "dictation", "productivity", "slack"]
 draft: false
 author: "Saurabh Vaish"
 ---
 
-Most people type at 40 words per minute but speak at 150. In async-heavy remote work, that gap costs you hours every week. Worse, it degrades the quality of what you write. By 3 PM, your hands are tired and your messages have gotten shorter, vaguer, and harder for your teammates to act on.
+Late in the afternoon, typed Slack messages tend to shrink. "Let's sync tomorrow" or "Fixed, monitoring" saves 45 seconds of typing right now. Yet those two words leave teammates guessing what broke, why you chose that fix, and whether they are blocked. Missing context turns into another meeting the next morning.
 
-The irony is that most of these messages would be better if you just said them out loud. You'd include more context, hit a more natural tone, and finish in a fraction of the time. But you can't send a voice memo into a Slack channel that your team scans asynchronously. And nobody wants to listen to a two-minute recording when they could read the same information in fifteen seconds.
+EnviousWispr is a free, open-source dictation app for Apple Silicon Macs running macOS 14 or later, with a separate free app for Android. Speaking an update instead of typing it keeps your reasoning and tone intact. Your team still gets clean written text they can skim in seconds.
 
-Dictation bridges that gap. You speak the message, it arrives as text. The person on the other end reads it normally. But you produced it at speaking speed, not typing speed, with all the context and nuance that comes from thinking out loud.
+## Why speaking improves async updates
 
-## Why typing is the bottleneck in async work
+Three practical shifts happen when you talk through a message instead of pecking it out after a long day of calls:
 
-In a synchronous conversation (a meeting, a call, a quick desk chat) you don't draft what you're going to say. You just say it. The information flows freely because speech is how your brain naturally exports ideas.
+- **You leave the reasoning in.** Typing tempts you to cut background details to save keystrokes. Talking naturally includes why you picked one option and what edge cases to watch.
+- **Your tone stays warm.** Terse typed replies often read sharper than you meant. Spoken phrasing keeps normal social cues, like "I see what you mean, here is one snag," without extra effort.
+- **You clear threads faster.** Speaking moves at conversational pace, so a three-sentence update finishes before your thought trails off. Nobody has to listen to a voice note either, because EnviousWispr pastes finished text straight into Slack, Linear, or email.
 
-Async communication removes the real-time element but keeps the expectation of clear, well-structured writing. That's the gap. You're doing the cognitive work of a conversation but expressing it through the slowest possible output channel: your fingers on a keyboard.
+## A realistic Slack update, spoken out loud
 
-This is especially brutal during heavy meeting days. You jump off a 45-minute call with three follow-up items, open Slack, and need to type out context for three different threads. Each one requires you to recall what was discussed, organize it into coherent text, and type it out. By the fourth thread, you're cutting corners. "Let's sync on this tomorrow" replaces the detailed update your teammate actually needs.
-
-Dictation flips the effort curve. Instead of translating your thoughts into typed words, you speak them directly. The ideas come out in the order your brain wants to share them, with the nuance, emphasis, and context that gets lost when you're trying to type fast enough to keep up with your own thinking.
-
-## More context, better tone, faster output
-
-Three things happen when you dictate async messages instead of typing them.
-
-**You include more context.** When typing, you self-edit in real time. You skip background details because typing them out feels like too much work. When speaking, you naturally include the reasoning behind a decision, the alternatives you considered, the thing your teammate should watch out for. That extra context is exactly what makes async communication work. It reduces follow-up questions and keeps projects moving without another meeting.
-
-**Your tone improves.** Typed messages, especially short ones, often land colder than intended. "That doesn't work for the timeline" reads differently depending on the reader's mood. When you dictate, your phrasing tends to mirror how you'd actually talk to the person. You add the softening phrases, the acknowledgments, the "I hear what you're saying, but here's my concern" qualifiers that make async discussions productive instead of adversarial.
-
-**You finish faster.** Most people speak at 130-150 words per minute and type at 40-80. Even accounting for the few seconds of transcription and cleanup, dictation is substantially quicker. For a remote worker who writes dozens of messages a day, that time compounds. A two-minute typing task becomes a thirty-second dictation. Multiply by twenty messages and you've reclaimed a meaningful chunk of your afternoon.
-
-Here's what this actually looks like. Dictating a Slack update instead of typing one:
+Here is how an engineering thread reply looks when you talk through it instead of cutting corners on the keyboard.
 
 **What you say:**
-> hey so I looked into the performance issue on the dashboard and it turns out the query was doing a full table scan because the index on created_at wasn't covering the new filter we added last sprint I added a composite index and response time dropped from like 3 seconds to under 200 milliseconds so I think we're good but I want to monitor it for a day before closing the ticket
+> hey so I looked into the dashboard performance issue and it turns out the query was doing a full table scan because the created_at index did not cover the new filter from last sprint I added a composite index and response time dropped from around three seconds to under 200 milliseconds so I want to watch it for a day before closing the ticket
 
-**What gets pasted:**
-> Looked into the dashboard performance issue. The query was doing a full table scan; the `created_at` index wasn't covering the new filter from last sprint. Added a composite index and response time dropped from ~3s to under 200ms. Want to monitor for a day before closing the ticket.
+**What pastes into Slack:**
+> Looked into the dashboard performance issue. The query was doing a full table scan because the `created_at` index did not cover the new filter from last sprint. Added a composite index and response time dropped from about 3 seconds to under 200 ms. Going to monitor it for a day before closing the ticket.
 
-Fifteen seconds of speaking. The teammate gets the full context: what was wrong, what you did, and what's next. Typed, you probably would have shortened it to "fixed the dashboard perf issue, monitoring." And you're done. Actually done, not "I'll finish writing this up later" done.
+In one short breath, your teammate learns the root cause, the fix, the measured change, and the next step. Typed by hand when tired, that update often shrinks to "Fixed dashboard perf, monitoring," prompting three follow-up pings.
 
-## Right tone, right tool
+## Three async habits worth trying
 
-Not every message should sound the same. A Slack reply to your team is casual. A client email is more structured. A project brief in Notion needs structure and detail.
+### Morning standups and status updates
 
-EnviousWispr's polish step handles this in two layers. The default polish removes filler words, fixes punctuation, and tightens structure without flattening your voice into corporate prose. It works well across most async writing, so the same workflow handles a Slack reply and a status update.
+Click into your standup channel, hold your keybind, and speak what shipped yesterday, what is queued today, and who needs to review something. Want hands-free pacing for a longer weekly brief? Double-press your keybind in **Push to Talk**, or switch to **Toggle** mode under **Keybinds**.
 
-When you need a specific shape, the way you talk sets it. The polish reads what you said and matches it:
+### Voice Snippets for links and templates
 
-- A short, casual aside for Slack and team threads stays casual and concise, not formalized.
-- A longer, more deliberate message for client-facing email comes back tightened, with proper paragraphs.
-- Project docs and updates keep your technical terms and land as structured prose.
+Async updates repeat the same calendar links, ticket URLs, and date-stamped sign-offs. Under **Snippets**, save short phrases behind a keyword (default `backslash`), like `backslash standup` or `backslash cal`. You can also include fill-ins like `{{date}}`, `{{time}}`, or `{{clipboard}}`. **AI Polish** never rewrites saved snippet text, so links and line breaks expand verbatim and follow your usual paste and clipboard settings (automatic paste needs Accessibility). See [Using Snippets](/help/using-snippets/).
 
-The output adapts as your task changes, automatically. You speak naturally every time.
+### Fixing teammate names and repo acronyms
 
-## Privacy: your work conversations stay on-device
+When an unusual name, service name, or acronym comes out wrong, fix the spelling inside the text EnviousWispr pasted. On supported text fields with Accessibility permission granted, EnviousWispr watches edits for up to 60 seconds after automatic paste. When **Learn new words** is ready, a local check on your Mac decides whether to save the fix. When it saves one, a pill shows **Added to dictionary** or **Updated in dictionary** with a 12-second **Undo** option. Another local check applies learned spellings when **Enable Dictionary** and **Fix words it learned** are on. See [Self-Learning Dictionary](/help/self-learning-dictionary/).
 
-Here's the thing about dictating work communication: the content is often sensitive. You're discussing project timelines, personnel decisions, client details, internal strategy. Sending those audio recordings to a cloud server for transcription is a risk most remote workers don't think about until it's too late.
+## Keeping internal work conversations private
 
-EnviousWispr runs on-device speech recognition locally on your Mac's Apple Silicon chip. Your recordings never leave your device. The post-processing (the part that cleans up filler words and adjusts tone) can run on-device with Apple Intelligence, EG-1, or Ollama, or through cloud APIs like OpenAI and Gemini.
+Work updates often cover hiring plans, incident causes, and unreleased features. EnviousWispr transcribes your speech locally on your Mac, and your audio never leaves it.
 
-No sign-up required. No subscription. No API keys. No audio uploaded to a vendor's server. If you're dictating a sensitive personnel update or a client contract revision, that content stays exactly where it should: on your machine.
+While you dictate, an encrypted backup stays on your Mac, and deletion is requested once text saves. Playable dictation recordings stay in **History** until you delete them or per **App Settings > Recordings**, where you can also turn saving off.
 
-This isn't a premium feature or a paid privacy tier. It's how the app works by default. For the full breakdown, see [On-Device vs Cloud Dictation: What Stays Private](/blog/macos-dictation-offline-private/).
+Where your text gets cleaned up depends on your choice under **AI Polish**:
 
-## Real examples: dictation in a remote workday
+| Option | Where text goes | Notes |
+|---|---|---|
+| **Enable AI Polish** off | Stays on your Mac | Runs deterministic cleanup only: custom words, numbers, dates, and optional filler removal. |
+| **EG-1** or **S1-mini** | Stays on your Mac | Free on-device downloads for Apple Silicon Macs on macOS 14 or later. |
+| **Apple Intelligence** | Stays on your Mac | Needs macOS 26 or later with Apple Intelligence available and enabled. Older macOS runs deterministic cleanup. |
+| **Ollama (downloaded)** | Stays on your Mac | Free local models you download yourself. |
+| **Ollama (hosted)** | Ollama's servers | Needs Ollama sign-in and may need a paid plan. |
+| **OpenAI, Gemini, or Claude** | That provider | Uses your own API key straight from your Mac, never through Envious Labs. |
 
-Here's what this looks like in practice across a typical day.
+If you pick a cloud option for dictation polish, EnviousWispr sends the selected text, cleanup instructions, applicable custom words, and the destination app name straight to that provider. Audio stays on your Mac either way. Your text stays on your Mac whenever you use local polish or turn **AI Polish** off.
 
-### The morning standup update
-
-You open your team's async standup channel in Slack. Instead of typing, you hold your keybind and say:
-
-*"Yesterday I finished the API integration for the payments service and opened a PR. Today I'm picking up the notification system refactor. One blocker: I need design sign-off on the empty state before I can start the front-end work. Sarah, can you take a look at the Figma by end of day?"*
-
-EnviousWispr transcribes it, the LLM cleans it up, and it pastes directly into the channel. The whole thing took about fifteen seconds. Typed, it would have taken over a minute, and you probably would have left out the specific ask for Sarah.
-
-### The project brief
-
-A stakeholder asked for a written summary of where the project stands. You open a new Notion doc and dictate:
-
-*"The migration is about 70 percent complete. We've moved the three highest-traffic services and they're running stable in the new environment. The remaining two services have a dependency on the legacy auth system that we need to decouple first. I estimate two more sprints for the decoupling work, then one sprint for the migration itself. Main risk is that the auth refactor surfaces edge cases we haven't tested. I've asked James to start writing integration tests this week to get ahead of that."*
-
-The LLM preserves the detail, adds reasonable paragraph breaks, and keeps the language clear. You have a publishable brief without sitting down to "write" it.
-
-### The quick Slack reply
-
-A teammate asks: "Hey, do you think we should use the existing endpoint or build a new one for the dashboard?" You hold the keybind:
-
-*"I'd go with a new endpoint. The existing one is doing too much already and adding dashboard queries to it is going to make it harder to optimize later. Plus the response shape is different enough that we'd end up with a bunch of conditional logic. Cleaner to keep them separate."*
-
-That's the kind of reply that, when typed, often gets shortened to "New endpoint prob better, the existing one is too overloaded." The dictated version gives your teammate the actual reasoning, which means they can move forward confidently instead of asking follow-up questions.
-
-## Getting started
-
-EnviousWispr is [free](https://github.com/saurabhav88/EnviousWispr). Just download and go. [Download EnviousWispr free](/#download) and set up your keybind in minutes, or browse the source [on GitHub](https://github.com/saurabhav88/EnviousWispr).
-
-## Related Posts
-
-- [Dictation for Remote Workers Tired of Typing](/blog/dictation-remote-workers-tired-of-typing/). The full case for voice input as a daily tool for remote work.
-- [Meeting Notes to Polished Summaries in Seconds](/blog/meeting-notes-polished-summaries/). Turn post-meeting chaos into structured summaries with action items.
-- [Getting Started with EnviousWispr in Under 2 Minutes](/blog/getting-started-enviouswispr-under-2-minutes/). From download to first dictation.
-
-If you spend your days bouncing between Slack, email, and docs, and you're tired of typing the same kinds of messages over and over, try speaking them instead. You'll write more, write better, and finish faster. Your hands will thank you by the end of the day.
-
-*Comparing daily-driver dictation tools? See [vs WisprFlow](/compare/wisprflow/), [vs Apple Dictation](/compare/apple-dictation/), or [browse all comparisons](/compare/).*
+For broader workflows across calls and mobile replies, read [Mac Dictation for Remote Workers Tired of Typing](/blog/dictation-remote-workers-tired-of-typing/) or [download EnviousWispr free](/#download) to speak your next update.

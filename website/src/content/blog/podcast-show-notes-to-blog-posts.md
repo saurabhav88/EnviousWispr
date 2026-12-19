@@ -1,114 +1,66 @@
 ---
-title: "Turn Podcast Show Notes Into Blog Posts with Dictation"
-description: "Find a reusable writing workflow around the ideas in your episodes."
+title: "Turn Recorded Episodes Into Show Notes and Blog Posts"
+description: "Transcribe podcast audio locally with speaker labels via the Mac Share menu, then dictate your editorial wrap-up."
 topic: writing-productivity
 pubDate: 2026-03-22
-updatedDate: 2026-10-16
-tags: ["podcasting", "workflow", "dictation", "content-creation"]
+updatedDate: 2026-12-19
+tags: ["podcasting", "workflow", "transcribe-a-file", "content-creation"]
+draft: false
 author: "Saurabh Vaish"
 ---
 
-Imagine spending forty-five minutes writing show notes for a forty-five minute episode. Same amount of time producing the write-up as recording the conversation. After three months of that, a podcaster might have a backlog of twenty episodes with no written counterpart: no blog posts, no detailed descriptions, no newsletter recaps. The content exists, locked in audio form, because the writing step feels like doing the same job twice.
+Recording a 45-minute podcast episode takes real energy. Sitting down afterward to scrub through audio and type show notes feels like doing the job twice. Before long, weeks of great conversations sit on your drive with thin descriptions and zero companion posts.
 
-The fix: dictate show notes immediately after recording, while the episode is still fresh. Two minutes of speaking, a few seconds of on-device processing, and the notes are done. The blog post version takes another three minutes. Same approach, just a different writing style.
+EnviousWispr is a free, open-source dictation and file transcription app for Apple Silicon Macs on macOS 14 or later, with a separate free app for Android. You can transcribe finished interviews locally on your Mac and dictate a warm editorial wrap-up in minutes.
 
-Here's how that workflow actually works.
+## Step 1: Transcribe the file via the Mac Share menu
 
-## The Problem With Podcast Show Notes
+Once you export your finished audio or video (`m4a`, `mp3`, `wav`, `aiff`, `caf`, `mp4`, `mov`, or `flac`), you do not need to hunt through folders inside another app:
 
-Show notes are the least glamorous part of podcast production. They don't generate the same creative satisfaction as recording a great episode, but they matter. Show notes drive search traffic, give listeners a reference point, and make your episodes accessible to people who prefer reading.
+1. **Enable the Share action once.** In Finder, open **Share > Edit Extensions** and switch on **Transcribe with EnviousWispr**.
+2. **Send the file straight from Finder, Voice Memos, or QuickTime.** Select your episode, click **Share > Transcribe with EnviousWispr**, choose **Fast** (Parakeet Ultra, 25 European languages) or **All Languages** (Whisper Large v3 Turbo, 99+ languages), pick your cleanup option, and click **Start transcription**.
+3. **Rename speaker labels in place.** When a recording has multiple voices that EnviousWispr can separate with usable timing, speaker turns appear locally as **Speaker 1**, **Speaker 2**, and **Both** for unassigned stretches. **Fast** reports word timing, and **All Languages** reports phrase timing. Click any numbered label on the Done step or in **History**, type the host's or guest's name, and press Return to update every turn. Recordings without separable voices or usable times come back as plain text.
 
-The typical workflow looks like this: finish recording, open a blank document, try to remember what you covered, type up a summary, format it, paste it into your CMS. If you're ambitious, you also want a blog post version that goes deeper than a bullet list. That's another 30-60 minutes of writing on top of a full production session.
+When timed speaker turns exist, toggle **Times** to show start timestamps beside each turn for chapter markers. Once cleanup has run on at least one turn, switch between **Cleaned**, **Marked up**, and **Original** views to compare edits.
 
-Content creators think in spoken language. Sitting down to type after hours of recording feels unnatural, like switching to a different creative mode entirely. The result is that show notes get rushed, blog repurposing never happens, and spoken content stays locked in audio.
+When usable timing exists, you can also export timed **SRT (.srt)** or **WebVTT (.vtt)** subtitles from the Done screen's **Save** menu or in **History** via **More > Export subtitles**. An **Include speaker names** checkbox appears when multiple detected speakers exist. See [Transcribe a File](/help/transcribe-a-file/) and [Speaker Labels in Transcribe a File](/help/transcribe-a-file-speaker-labels/).
 
-## Dictate Your Episode Recap While It's Fresh
+## Step 2: Dictate the editorial wrap-up while it is fresh
 
-Here's the workflow shift: instead of typing show notes, speak them. Right after you finish recording, while the episode is still fresh in your head, hold a keybind, talk through what you covered, and release. EnviousWispr transcribes your speech on-device using speech recognition, cleans it up through the post-processing pipeline, and places polished text on your clipboard or pastes it directly into your CMS.
+A verbatim transcript helps with search and quotes, yet listeners want a human summary, takeaways, and tool links. Speaking that intro right after recording beats spending half an hour typing from scratch.
 
-The whole cycle takes a second or two on Apple Silicon. You don't switch apps, you don't open a separate transcription tool, and you don't wait for a cloud service to process your audio.
-
-This works because you already know what you want to say. You just recorded an entire episode about it. Speaking a two-minute recap is natural. Typing it from memory is not.
-
-The basic flow:
-
-1. Finish recording your episode
-2. Hold the keybind, speak your episode summary
-3. Release. Transcribed, cleaned text lands in your editor.
-4. Repeat for each section: key topics, guest highlights, timestamps, links mentioned
-
-You can dictate show notes in the same conversational tone your audience already expects. No mode-switching required.
-
-## Post-Processing That Shapes Your Output
-
-This is where things get genuinely useful for podcast show notes blog posts. EnviousWispr's [post-processing pipeline](/features/dictation/) cleans up your dictation and formats it into polished text. The polish keeps things conversational and scannable, which is what you want for show notes. When you talk through a longer, structured blog version, it comes back as tighter prose with proper paragraphs.
-
-You shape that by how you speak, and Ollama, OpenAI, or Gemini polish turns it into format: run through your show notes as a quick list and they land as clean bullet points. On the Apple Intelligence default, count your points off ("first... second...") and they usually come back as a list too; the rest usually lands as clean prose. For a blog version, speak the post in full (a longer take, in your own words); the polish cleans up what you said, but it never pads a short recap out into a long post, so say the post you want.
-
-Here's what this looks like end to end, dictating a recap right after recording. The structure follows the cues you speak; with Ollama, OpenAI, or Gemini polish on you get labeled bullets, and the Apple Intelligence default keeps the same content as clean prose:
+Click into your CMS or notes app, hold your keybind, and talk through what listeners will take from the episode:
 
 **What you say:**
-> okay episode recap. we talked to Sarah Chen about building a podcast audience from scratch. um the big takeaway is the biggest mistake new podcasters make is focusing on downloads instead of engagement, and she recommended starting with a weekly newsletter to build a direct relationship with listeners. we also covered her guest strategy for a small show, which is basically lead with what you can offer them not what they can offer you. and the resources she mentioned were Riverside for recording, Descript for editing, and Kit for the newsletter
+> episode recap we talked with Sarah Chen about growing a small tech podcast from scratch um the main takeaway is stop chasing download spikes early and focus on replies from listeners she recommends starting a simple weekly newsletter and sending guests specific topic prompts before recording tools we mentioned were Logic Pro for editing and RSS feeds for distribution
 
-**What gets pasted:**
-> **Episode recap:** We talked to Sarah Chen about building a podcast audience from scratch.
+**What pastes into your CMS:**
+> **Episode recap:** We talked with Sarah Chen about growing a small tech podcast from scratch.
 >
-> **The big takeaway:** The biggest mistake new podcasters make is focusing on downloads instead of engagement. She recommended starting with a weekly newsletter to build a direct relationship with listeners.
+> **Main takeaway:** Stop chasing download spikes early and focus on replies from listeners. She recommends starting a weekly newsletter and sending guests specific topic prompts before recording.
 >
-> **Guest strategy for a small show:** Lead with what you can offer them, not what they can offer you.
->
-> **Resources mentioned:**
-> - Riverside (recording)
-> - Descript (editing)
-> - Kit (newsletter)
+> **Tools mentioned:** Logic Pro (editing) and RSS feeds (distribution).
 
-Two minutes of speaking replaced forty-five minutes of typing. The show notes are structured, scannable, and ready to paste into your podcast host. That creative momentum from the recording session doesn't have to die. You capture it before the episode goes cold.
+Saying numbered cues or a short list helps shape tidy notes with EG-1, S1-mini (**Structure** set to **Lists**), or a downloaded Ollama model. Apple Intelligence does the same on macOS 26 or later when available and enabled; earlier macOS versions run deterministic cleanup. Cloud polish options also follow numbered cues.
 
-## Your Episode Content Stays on Your Mac
+## Step 3: Turn pull quotes into a companion blog post
 
-If you're discussing unreleased episodes, guest conversations, or sensitive business topics, privacy matters. Cloud transcription services process your audio on someone else's servers. For podcasters working with embargoed content, pre-release interviews, or paid subscriber material, that's a real concern.
+With the transcript saved in **History** on your Mac, turning an episode into an article does not mean starting from a blank doc:
 
-EnviousWispr runs transcription locally using on-device speech recognition on your Mac's Apple Silicon chip. Your audio never leaves your device. Post-processing (the step that formats your dictation into show notes or blog prose) can also run on-device via Apple Intelligence, EG-1, or Ollama. No audio uploads, no cloud processing, no third-party access to your content.
+1. Copy two or three sharp guest quotes from the transcript in **History**.
+2. Paste them into your draft editor as anchor points.
+3. Lock hands-free recording (double-press your keybind in **Push to Talk**, or use **Toggle** mode) and speak the connective commentary around each quote.
+4. Teach it recurring guest names and sponsors by fixing a misheard spelling in the text EnviousWispr pasted. On supported fields with Accessibility permission granted, EnviousWispr watches edits for up to 60 seconds, uses a local check when **Learn new words** is ready to decide whether to save it (showing **Added to dictionary** or **Updated in dictionary** with a 12-second **Undo** option if saved), and uses another local check to apply learned terms when **Enable Dictionary** and **Fix words it learned** are on.
 
-This isn't a privacy policy promise. It's an architectural fact. The app works without an internet connection. Your recordings, your transcriptions, and your formatted output all stay on your machine unless you explicitly configure an external API.
+For scripting episodes before hitting record, read [Dictate Podcast and Video Scripts Without Losing Flow](/blog/dictating-episode-scripts-without-losing-flow/).
 
-For podcasters who record guest interviews under NDA, discuss upcoming product launches, or produce premium content for paying subscribers, this is the difference between a show notes workflow you can trust and one you have to think twice about.
+## Keeping embargoed episodes on your Mac
 
-## Accuracy Matters for Show Notes
+If you record embargoed interviews or member-only episodes, audio handling matters. EnviousWispr reads your original media file without changing it, and runs speech recognition and speaker detection locally on your Mac. Your audio never leaves your Mac.
 
-Show notes full of transcription errors defeat the purpose. If you're spending time correcting garbled output, you might as well have typed it yourself.
+Where cleanup text goes depends on the polisher you pick:
 
-EnviousWispr uses on-device speech recognition optimized for Apple Silicon. For podcast content specifically, this matters. Episode recaps involve proper nouns (guest names, product names, industry terms), technical vocabulary, and conversational speech patterns that trip up weaker models.
+- **Text stays on your Mac for dictation:** Turn **Enable AI Polish** off, or choose EG-1, S1-mini, Apple Intelligence (macOS 26+ with Apple Intelligence available and enabled; earlier macOS runs deterministic cleanup), or an Ollama model downloaded to your Mac. For **Transcribe a File**, choose a local option on the **Polish** step. To use your dictation choice, including **Enable AI Polish** off, click **Use dictation’s polish settings** if shown.
+- **Opt-in cloud polish:** Hosted Ollama models run on Ollama's servers, require Ollama sign-in, and may need a paid plan. OpenAI, Gemini, and Claude are separate cloud providers that use your own API key. For **Transcribe a File**, cloud polish sends transcript text, cleanup instructions, and applicable custom words directly to that provider; for dictation polish, it sends selected text, cleanup instructions, applicable custom words, and the destination app name.
 
-Running locally on an M-series chip, even a MacBook Air, transcription is both accurate and fast. You get clean output that needs minimal editing, which is the whole point when you're trying to repurpose podcast content quickly.
-
-The speech model downloads automatically on first launch. After that, it runs locally with no dependency on external services.
-
-## A Complete Show Notes Workflow
-
-Here's what a podcast-to-blog workflow looks like end to end:
-
-1. **Record your episode** as usual in your preferred DAW on your Mac
-2. **Dictate show notes** immediately after recording. Hold the keybind, speak a 2-3 minute recap of the episode, release.
-3. **Post-processing cleans and formats** the output as structured show notes (summary, key topics, resources)
-4. **Paste into your podcast host.** The text is already on your clipboard or pasted directly into the focused app.
-5. **Dictate the blog version separately.** Speak the full post in your own words (a longer take), and the polish cleans it up the same way. It won't expand the recap for you, so say the post you want.
-6. **Light editing pass.** Clean up any details the LLM missed, add your episode embed link, publish.
-
-Total time for both show notes and a blog post: 10-15 minutes instead of an hour-plus of typing. You stay in your natural spoken medium the entire time.
-
-## From Audio to Written Content Without the Grind
-
-Podcasters produce enormous amounts of spoken content that rarely gets repurposed. The friction isn't creative; you already have the ideas and the words. The friction is the format conversion: turning spoken thoughts into written text.
-
-Dictation with on-device post-processing removes that friction. You speak your show notes and blog posts the same way you speak your episodes. The polish handles tone and cleanup, and shapes the output to match how you talked through it. With on-device polish, everything stays local on your Mac.
-
-## Related Posts
-
-- [Dictating Episode Scripts Without Losing Flow](/blog/dictating-episode-scripts-without-losing-flow/). Dictate your podcast scripts in your natural speaking voice.
-- [Getting Started with EnviousWispr in Under 2 Minutes](/blog/getting-started-enviouswispr-under-2-minutes/). From download to first dictation.
-- [On-device vs. cloud dictation: what's private](/blog/on-device-vs-cloud-dictation-privacy/). Why on-device matters for pre-release and embargoed podcast content.
-
-[Download EnviousWispr free](https://enviouswispr.com/#download). No account, no subscription, no API key required. The speech model downloads automatically on first launch. Leave the polish on, talk through your show notes, and start turning episodes into written content the same day. The source is [on GitHub](https://github.com/saurabhav88/EnviousWispr) if you want to inspect it first.
-
-*Comparing tools for episode-to-text workflows? See [vs MacWhisper](/compare/macwhisper/), [vs Otter.ai](/compare/otter-ai/), or [browse all comparisons](/compare/).*
+[Download EnviousWispr free](/#download) to move your next episode from recorded audio to published show notes and companion post on the same day.

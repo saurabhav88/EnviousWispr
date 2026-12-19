@@ -1,135 +1,76 @@
 ---
 title: "Dictate First Drafts That Sound Like You"
-description: "Keep your own phrasing and rhythm as you edit a dictated draft."
+description: "Keep your own phrasing and rhythm by picking the right cleanup level in EnviousWispr on Mac."
 topic: writing-productivity
 pubDate: 2026-03-14
-updatedDate: 2026-10-16
+updatedDate: 2026-12-19
 tags: ["writing", "dictation", "workflow", "writing-style"]
 draft: false
 author: "Saurabh Vaish"
 ---
 
-Every dictation tool on the market is lying to you about the same thing. They promise "natural-sounding text" and then hand you output that reads like it was written by a corporate chatbot. The filler words are gone, sure, but so is your voice, your rhythm, every stylistic choice that makes your writing yours.
+Dictation loses its appeal fast when the words on screen read like a stiff memo instead of something you wrote. The culprit is rarely speech recognition accuracy. More often, an eager rewrite step sands down your rhythm, swaps casual phrasing for formal filler, and turns short punchy lines into polite fluff.
 
-The problem isn't speech-to-text accuracy. The problem is that most tools treat post-processing as "make it sound professional" instead of "make it sound like the person who said it."
+EnviousWispr is a free, open-source Mac dictation app for Apple Silicon Macs on macOS 14 or later, with a separate free app for Android. It keeps speech recognition on your Mac and lets you pick how lightly or thoroughly your text is cleaned up afterward.
 
-That's a solvable problem, if the tool's polish is built to preserve your voice instead of flattening it.
+## Why dictated drafts sometimes sound generic
 
-If you're new to EnviousWispr, the [getting started guide](/blog/getting-started-enviouswispr-under-2-minutes/) walks you through setup in under two minutes.
+Speech models write down what you literally said, complete with false starts, "um" and "like," and conversational pacing. Most writers want those verbal stumbles cleared out without losing contractions, sharp turns of phrase, or short sentences used for emphasis.
 
-## Why Most Dictation Tools Strip Your Voice
+When an AI step tries to smooth everything into corporate prose, those personal habits disappear. The fix is picking the right level under **AI Polish**, then doing a quick read-through yourself before publishing.
 
-Standard speech to text treats your words as data to be cleaned. The goal is "correct" text: grammatically inoffensive, uniformly punctuated, utterly generic. That's fine for transcribing a meeting. It's terrible for writing.
+## How the cleanup choices compare
 
-Writers don't want correct. They want *theirs*. Short fragments for emphasis. Em dashes instead of semicolons. A specific way of handling dialogue tags, or paragraphs that breathe a certain way. The raw transcription from any speech model is a starting point, not a finished product. Most tools flatten that starting point into something generic.
+Both speech engines run locally on your Mac: **Fast** (Parakeet Ultra, 25 European languages) and **All Languages** (Whisper Large v3 Turbo, 99+ languages). Under **AI Polish**, you can keep text on your Mac or send it to a cloud provider:
 
-That's the gap EnviousWispr fills.
+| Option | Where text goes | Best for |
+|---|---|---|
+| **Enable AI Polish** off | Stays on your Mac | Skipping AI rewrites while deterministic cleanup still runs. |
+| **EG-1** (three sizes) | Stays on your Mac | Balanced cleanup, punctuation, and mid-sentence self-corrections. |
+| **S1-mini** (484 MB) | Stays on your Mac | Writers who want **Tone**, **Structure**, and **Context** controls. |
+| **Apple Intelligence** | Stays on your Mac | Built-in cleanup, paragraphs, and counted lists on macOS 26+. |
+| **Ollama (downloaded)** | Stays on your Mac | Free local models you download into Ollama. |
+| **Ollama (hosted)** | Ollama's servers | Hosted models on Ollama's servers (needs sign-in; may need paid plan). |
+| **OpenAI, Gemini, or Claude** | That provider | Cloud polish under your own API key, straight from your Mac. |
 
-## How EnviousWispr Keeps Your Voice Intact
+### Deterministic cleanup only
 
-EnviousWispr splits the work into two stages: transcription and post-processing. Transcription runs locally on your Mac using on-device speech recognition. That gives you accurate raw text. Post-processing is where your voice gets preserved.
+Turn **Enable AI Polish** off to skip AI rewriting. EnviousWispr still runs enabled deterministic steps: custom spellings, **Snippets**, number and date formatting, spoken emoji, and filler removal under **Dictation Settings > Engine**. No AI rewords your sentences, though recognition and those enabled steps still shape the text.
 
-Here's what makes the difference for writers:
+### EG-1 and S1-mini (on-Mac, free)
 
-- **On-device polish that keeps your voice.** Your local LLM (Apple Intelligence, EG-1, Ollama) or a cloud API (OpenAI, Gemini) cleans up the raw transcription: filler words go, punctuation gets fixed, structure tightens, but your contractions, sentence fragments, and rhythm stay intact. The polish is tuned for natural-sounding output, not corporate sameness.
-- **An editor, not a rewriter.** The polish is built to edit, not reword. It preserves your meaning, tone, and phrasing, and never translates or rewrites what you said. Your em dashes, your intentional fragments, your rhythm survive the cleanup.
+EG-1 is our own free, on-device model built for macOS 14 or later. It clears lingering fillers, fixes punctuation, and cleans up mid-sentence self-corrections while aiming to keep your tone. **AI Polish** marks one card **Best for this Mac**:
 
-It also adapts to length: a quick aside stays a clean line, while a longer piece comes back as clean, readable prose. You don't switch anything between drafting and client-facing work; the polish keeps your voice either way.
+- **EG-1 (4.7 GB, 5.5 GB peak memory):** 97% English and 86% International in our tests, for long drafts and non-English writing.
+- **EG-1 Mini (2.1 GB, 2.9 GB peak memory):** 96% English and 82% International using roughly half the memory.
+- **EG-1 Micro (805 MB, 1.6 GB peak memory):** 92% English and 71% International for short English takes on smaller Macs.
 
-For a deeper look at how the transcription and post-processing pipeline connects, see the [How It Works](/features/) page.
+S1-mini (484 MB, macOS 14 or later) adds a **Writing style** card for **Tone** (Casual, Semi-casual, Semi-formal, Formal), **Structure** (Lists or Prose), and **Context** (General or Email). Writers who want relaxed prose often pick **Casual** or **Semi-casual** with **Prose**.
 
-## Step-by-Step: Setting Up a Dictation Writing Workflow
+### Apple Intelligence (macOS 26 or later)
 
-Here's how to go from zero to dictating first drafts that actually sound like your writing.
+Apple's model runs locally on supported Macs on macOS 26 or later when Apple Intelligence is available and enabled. On macOS 26, switch it on in **System Settings > Apple Intelligence & Siri**. On macOS 27 or later, check its status on EnviousWispr's **AI Polish** page. Older macOS versions skip it silently and return deterministic cleanup instead, so pick EG-1 or S1-mini on macOS 14 or 15.
 
-### Step 1: Install EnviousWispr
+### Ollama and API-key cloud providers
 
-[Download EnviousWispr free](/#download). Drag the `.dmg` to Applications. On first launch, macOS will ask for microphone and accessibility permissions; grant both.
+Under **Your own setup**, **Ollama** separates downloaded models (free, on your Mac) from hosted models (Ollama's servers, needs Ollama sign-in, may need a paid plan). Under **Cloud**, add your own API key for OpenAI, Gemini, or Claude. Any cloud option sends selected text, cleanup instructions, applicable custom words, and the destination app name straight to that provider. For OpenAI and Gemini, EnviousWispr asks the provider not to retain the request, though provider policy governs retention; EnviousWispr does not send that flag to Claude. Audio stays on your Mac on every option. See [Choosing an AI Provider](/help/choosing-an-ai-provider-none-apple-intelligence-ollama-openai-gemini/) and [What Is AI Polish?](/help/what-is-ai-polish/).
 
-No account. No API key. No subscription. It's free.
+## What keeping your voice looks like
 
-### Step 2: Set Up Polish
-
-The speech model downloads automatically on first launch. Once that's done (a few minutes), open EnviousWispr's settings and pick your polish engine. On macOS 26 and later, Apple Intelligence is on by default; on earlier macOS, choose Ollama to keep it on-device, or add an OpenAI or Gemini key. The polish keeps your voice intact while cleaning up filler words and punctuation, and it works across whatever you're writing:
-
-- Novels, blog drafts, and freewriting keep your natural voice, contractions, and sentence rhythm.
-- Newsletters and articles come back as clean, readable prose with a light touch.
-- Longer, more formal pieces get tightened structure and proper paragraphs.
-- Your stylistic choices (em dashes over semicolons, intentional fragments) survive, because the polish edits rather than rewrites.
-
-There's nothing to configure. The polish reads what you said and matches it.
-
-Post-processing can run on-device (Apple Intelligence, EG-1, Ollama) or through cloud APIs (OpenAI, Gemini). Your raw dictation never leaves your device unless you explicitly configure an external API.
-
-### Step 3: Dictate Your First Draft
-
-Hold your keybind. Start talking. Don't edit in your head; just speak. Release the keybind when you're done with a thought. A second or two later on Apple Silicon, polished text lands in your writing app, cleaned up but still in your voice.
-
-That's it. No copying and pasting. No switching apps. The text pastes into the app that has focus, cleaned up while keeping your voice.
-
-## What the Difference Actually Looks Like
-
-Here's a concrete example. A writer dictating a blog intro:
+Here is an example of how a spoken blog opening can clean up while keeping its bite.
 
 **What you say:**
-> okay so I want to start this piece by talking about how like most productivity advice is written by people who've never had a real creative block they just say write every day and do morning pages but that doesn't help when the problem isn't discipline it's that you're scared of writing something bad
+> okay so I want to start this piece by talking about how most productivity advice is written by people who have never had a real creative block they say write every day and do morning pages but that misses the point when the problem is not discipline it is being scared of writing something bad
 
-**What gets pasted:**
-> Most productivity advice is written by people who've never had a real creative block. "Write every day" and "do morning pages" sound reasonable, but they don't help when the problem isn't discipline. It's that you're scared of writing something bad.
+**What you want on the page:**
+> Most productivity advice is written by people who have never had a real creative block. "Write every day" and "do morning pages" sound reasonable, yet they miss the point when the problem is not discipline. It is being scared of writing something bad.
 
-The voice is the same. The mess is gone. And the writer didn't type a single character. The draft sounds like them, not like a template, not like an AI, but like the person who had the idea in the first place.
+The fillers vanish, the punctuation lands cleanly, and the short last sentence keeps its punch.
 
-## Real Workflows: What This Looks Like in Practice
+## Three habits before you edit
 
-### Morning Pages in Ulysses
+1. **Test two options on one paragraph.** Dictate the same lines with **Enable AI Polish** off, then try EG-1 or S1-mini to see which sounds closest to you.
+2. **Teach it your recurring terms.** Fix a misheard name inside the text EnviousWispr pasted. On supported fields with Accessibility permission granted, EnviousWispr watches edits for up to 60 seconds after automatic paste. When **Learn new words** is ready, a local check decides whether to save it, showing **Added to dictionary** or **Updated in dictionary** with a 12-second **Undo** option if saved, and another local check applies learned fixes when **Enable Dictionary** and **Fix words it learned** are on. See [Self-Learning Dictionary](/help/self-learning-dictionary/).
+3. **Give every draft a human read.** AI Polish is built to respect your meaning and checks for obvious mistakes, yet AI can still get things wrong. Read anything important before you publish.
 
-You open Ulysses. You hold the keybind. You talk for three minutes about whatever's on your mind: messy, circular, half-formed. You release. The text appears in your editor with clean punctuation and paragraph breaks where you paused. The filler words are gone but your voice is still there. You didn't type a single character.
-
-### Blog Drafting in iA Writer
-
-You have an outline. You dictate each section, one keybind press at a time. The polish step cleans up each chunk into prose that still sounds like you. Each dictation chunk lands in iA Writer ready to edit. By the time you've walked through your outline, you have a 1,200-word rough draft that took fifteen minutes instead of an hour.
-
-### Quick Slack Replies Between Writing Sessions
-
-You switch to Slack. The default polish keeps things conversational without over-formalizing. You dictate a reply to your editor. It reads like a quick message, not like a paragraph from your manuscript. Back to writing.
-
-### Capturing Ideas on a Walk
-
-You're away from your desk but your Mac Mini is running at home. You come back, sit down, double-press your keybind to lock recording, and dump every idea you had on your walk. The post-processor cleans it up while keeping your natural phrasing: lightly polished, captured. You'll shape it later.
-
-## Why Privacy Matters for Writers
-
-Writers dictate sensitive material. Unpublished manuscripts. Client work under NDA. Personal essays. Journal entries. The idea of sending raw recordings of your creative process to a cloud server is, for many writers, a non-starter.
-
-EnviousWispr processes everything on-device. Your recordings never leave your Mac. Transcription runs locally via on-device speech recognition. Post-processing can run on-device as well. There's no server receiving your audio, no vendor storing your transcripts, no account tied to your creative output.
-
-For a detailed look at how on-device processing compares to cloud alternatives, see our [on-device vs cloud dictation comparison](/blog/macos-dictation-offline-private/).
-
-## Getting Past the "Dictation Doesn't Work for Me" Wall
-
-Most writers who've tried dictation and quit had one of three problems:
-
-1. **The output didn't sound like them.** Solved by an on-device polish step built to preserve your voice: it edits, it doesn't reword.
-2. **Switching between contexts was tedious.** Nothing to switch. The polish adapts to what you said, so the same setup handles a manuscript paragraph and a quick Slack reply.
-3. **Privacy concerns with cloud tools.** Solved by on-device processing that never phones home.
-
-The first few sessions feel awkward. You'll over-explain, stumble, repeat yourself. That's normal. The post-processor catches most of it, and within a week you'll find a rhythm. Dictation isn't a replacement for writing; it's a way to get your first draft out of your head faster so you can spend your energy on editing, which is where the real writing happens anyway.
-
-## Get Started
-
-EnviousWispr is free and yours to keep. No strings.
-
-1. [Download EnviousWispr free](/#download), or browse the source [on GitHub](https://github.com/saurabhav88/EnviousWispr)
-2. Leave AI polish on; it's built to keep your voice intact
-3. Dictate your next first draft
-
-## Related Posts
-
-- [Dictation for Writers: Skip the Blank Page](/blog/dictation-for-writers-skip-blank-page/). How speaking your first draft bypasses writer's block entirely.
-- [Voice to Prose: A Realistic Writing Workflow](/blog/voice-to-prose-writing-workflow/). A practical guide to building a full voice-to-prose session.
-- [Dictate Meeting Notes to Polished Summaries on Mac](/blog/meeting-notes-polished-summaries/). Apply the same dictate-then-polish loop to post-meeting recaps and exec briefings.
-- [On-Device vs Cloud Dictation: What Stays Private](/blog/macos-dictation-offline-private/). A fair comparison of where your recordings go.
-
-Your words, your style, your Mac. Nothing leaves the building.
-
-*Looking at other tools for writing? See [vs WisprFlow](/compare/wisprflow/), [vs VoiceInk](/compare/voiceink/), or [browse all comparisons](/compare/).*
+Ready to pair voice with a fuller writing routine? Read [Dictation for Writers: Skip the Blank Page on Mac](/blog/dictation-for-writers-skip-blank-page/) or [download EnviousWispr free](/#download).
