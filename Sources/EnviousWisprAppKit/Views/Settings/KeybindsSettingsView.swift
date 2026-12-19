@@ -73,6 +73,8 @@ struct KeybindsSettingsView: View {
             .accessibilityElement(children: .contain)
             .accessibilityLabel(Text(KeybindsSettingsCopy.modeTitle))
           }
+          // One line on this page: the Start / stop recording row names the mode and the key.
+          .hidesShortLine()
         }
         BrandedRow {
           KeybindSettingsRow(
@@ -398,6 +400,9 @@ private struct KeybindSettingsRow: View {
         }
       }
     }
+    // Start / stop recording: the key sentence REPLACES the row's usual line (controls item 11),
+    // so the row reads one line. The map keeps the usual line for search.
+    .stateShortLine(recordGuideLine)
     .rowStatus {
       // An ineligible Record and translate key is unarmed, so it displaces no other row (#5005).
       let armedBindings = settings.shortcutBindings.active(
@@ -419,18 +424,29 @@ private struct KeybindSettingsRow: View {
         )
         .font(.stRowHelper).foregroundStyle(.stAccent)
         .fixedSize(horizontal: false, vertical: true)
-      } else if role == .record, case .keyboard(let code, let modifiers) = binding.wrappedValue {
-        // Normal guidance: only the active mode and the real saved key. Any conflict above
-        // replaces it, and it returns once the shortcut works again.
-        Text(
-          RecordingGuideCopy.sentence(
-            isPushToTalk: settings.isPushToTalk,
-            keys: KeySymbols.format(keyCode: code, modifiers: modifiers))
-        )
-        .font(.stRowHelper).foregroundStyle(.stTextSecondary)
-        .fixedSize(horizontal: false, vertical: true)
       }
     }
+  }
+
+  /// The Start / stop recording row's one line: the ACTIVE mode and the real saved key, shown in
+  /// place of the row's usual line. nil (the usual line) for other rows, a non-keyboard binding,
+  /// or while a conflict message takes the status slot.
+  private var recordGuideLine: String? {
+    guard role == .record, case .keyboard(let code, let modifiers) = binding.wrappedValue else {
+      return nil
+    }
+    let armedBindings = settings.shortcutBindings.active(
+      recordTranslatedEligible: dictationRuntime.recordTranslatedEligible)
+    if ShortcutMatcher.displacingRole(of: role, in: armedBindings) != nil { return nil }
+    if KeybindRowAvailability.showsExternalConflict(
+      role: role, recordTranslatedEligible: dictationRuntime.recordTranslatedEligible,
+      isCurrentBindingConflicted: dictationRuntime.isCurrentBindingConflicted(role))
+    {
+      return nil
+    }
+    return RecordingGuideCopy.sentence(
+      isPushToTalk: settings.isPushToTalk,
+      keys: KeySymbols.format(keyCode: code, modifiers: modifiers))
   }
 }
 

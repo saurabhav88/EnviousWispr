@@ -94,7 +94,8 @@ struct SettingsRow<Control: View, HelpContent: View>: View {
   /// after the short line. The slot is outside the control and its help button.
   private var statusContent: AnyView? = nil
   private var shortOverride: String? = nil
-  private var shownShort: String? { shortOverride ?? short }
+  private var shortHidden = false
+  private var shownShort: String? { shortHidden ? nil : (shortOverride ?? short) }
   /// A short state on the title's own line, after "?" (mockup 08's "Ready"; founder,
   /// 2026-10-03: a status on a third line read as clutter).
   private var titleStatusContent: AnyView? = nil
@@ -117,6 +118,14 @@ struct SettingsRow<Control: View, HelpContent: View>: View {
   func stateShortLine(_ line: String?) -> Self {
     var row = self
     row.shortOverride = line
+    return row
+  }
+
+  /// Draws no grey line for this row (Recording mode, controls item 11: the key row below
+  /// carries the one mode line). The Settings Map node keeps its line for search.
+  func hidesShortLine() -> Self {
+    var row = self
+    row.shortHidden = true
     return row
   }
 
