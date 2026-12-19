@@ -11,18 +11,30 @@ faqs:
   - question: "Which kinds of daily work benefit most from Mac dictation?"
     answer: "Prose-heavy tasks see the biggest payoff: email replies, Slack threads, async standups, meeting debriefs, PR descriptions, review comments, and documentation. Typing remains faster for syntax-heavy code and spreadsheet formulas."
   - question: "How do I stop EnviousWispr from misspelling colleagues' names or product terms?"
-    answer: "Fix a misheard word once in the text EnviousWispr pasted, and the Self-Learning Dictionary learns the correction locally on your Mac (with a 12-second Undo pill). You can also add terms in Dictionary > Your Words or import macOS Contacts."
+    answer: "Fix a misheard word in the text EnviousWispr pasted. On supported fields, EnviousWispr watches edits for up to 60 seconds and runs a local check to decide whether to save it, showing Added to dictionary or Updated in dictionary with a 12-second Undo option when saved. Another local check decides when to apply it later. You can also add terms in Dictionary > Your Words or import macOS Contacts."
   - question: "Can I dictate into Parallels, UTM, Windows App, or Apple Screen Sharing?"
-    answer: "Yes. Apple Screen Sharing pastes automatically with Cmd+V when Edit > Use Shared Clipboard is confirmed on. For Parallels, UTM, Citrix, Windows App, and RustDesk, EnviousWispr defaults to Off (copy only) and offers optional Ctrl+V or Cmd+V paste under Dictation Settings > Clipboard > Remote desktop paste."
+    answer: "Yes. Apple Screen Sharing sends Cmd+V when Edit > Use Shared Clipboard is confirmed on and the shared screen has focus. For Parallels, UTM, Citrix, Windows App, and RustDesk, EnviousWispr defaults to Off (copy only) and offers optional Ctrl+V or Cmd+V paste under Dictation Settings > Clipboard > Remote desktop paste."
   - question: "Does EnviousWispr record meetings without adding a bot to the call?"
-    answer: "Yes. EnviousMeet (Beta, Mac-only) is built into EnviousWispr, captures mic and call sound locally on macOS 14.2 or later with no bot in the call, and writes transcripts and summaries on your Mac."
+    answer: "Yes. EnviousMeet (Beta, Mac-only) is a free, open-source meeting recorder inside EnviousWispr for Mac. No bot joins the call, audio stays on your Mac, and transcripts are written locally on your Mac. Summaries stay on your Mac with EG-M (16 GB+ memory), Apple Intelligence (macOS 26+ when available and enabled), or a downloaded Ollama model, or go to your chosen cloud summary provider (OpenAI, Gemini, or Claude with an API key, or a hosted Ollama model with Ollama sign-in), which sends the transcript, notes, and meeting details including calendar details when available."
 ---
 
-Every workday asks you to move thoughts out of your head into emails, chat threads, docs, tickets, and meeting summaries. Typing every word slows that loop down and forces you to edit sentences before you have finished the idea. Speaking those messages instead lets you stay focused on what needs to be said, then review and send.
+Every workday asks you to move thoughts out of your head into emails, chat threads, docs, tickets, and meeting notes. Typing each word slows that loop down and nudges you into editing sentences before you finish the thought. Speaking those messages lets you stay focused on what needs to be said, then review and send.
 
-This hub brings together the core everyday workflows in EnviousWispr, a free, open-source (GPLv3) dictation app for Apple Silicon Macs (macOS 14 Sonoma or later), alongside its separate free app for Android.
+EnviousWispr is a free, open-source Mac dictation app for Apple Silicon Macs on macOS 14 or later, paired with a separate free app for Android. This guide brings together the everyday workflows that take routine prose off your keyboard.
 
-## Core daily workflows on Mac
+## Everyday Mac workflows at a glance
+
+| Daily task | EnviousWispr feature | Where to learn more |
+|---|---|---|
+| Email replies | Hold keybind, dictate greeting to sign-off | [How to Dictate Emails on Your Mac](/blog/dictate-emails-speed-of-thought/) |
+| Slack and async updates | Conversational updates with full context | [Async Slack Updates](/blog/async-communication-better-when-you-speak/) and [Remote Workers](/blog/dictation-remote-workers-tired-of-typing/) |
+| Meetings without a bot | Post-call recaps or full EnviousMeet capture | [Meeting Notes and Summaries on Mac](/blog/meeting-notes-polished-summaries/) |
+| Repeated links and templates | Spoken keyword triggers with fill-ins | [Using Snippets](/help/using-snippets/) |
+| Names and team jargon | Local learning from edits in pasted text | [Self-Learning Dictionary](/help/self-learning-dictionary/) |
+| Windows and Linux VMs | Clipboard copy or remote paste shortcuts | [Remote Desktops and VMs](/help/dictating-into-remote-desktops-and-virtual-machines/) |
+| Prose around code | PR notes, review comments, postmortems | [Dictation for Developers](/blog/dictation-for-developers-code-reviews/) |
+
+## Seven core workflows in detail
 
 ### 1. Email replies at speaking pace
 
@@ -30,35 +42,40 @@ Open an email, click into the body, hold your keybind, and speak the update, con
 
 ### 2. Fuller Slack and async updates
 
-When fingers get tired, typed chat messages turn curt and vague, triggering extra calls. Speaking keeps reasoning and warmth intact while pasting concise text your team can skim. Read [Why Async Slack Updates Get Clearer When You Speak](/blog/async-communication-better-when-you-speak/) and [Mac Dictation for Remote Workers Tired of Typing](/blog/dictation-remote-workers-tired-of-typing/).
+When fingers tire late in the day, typed chat messages turn curt and vague, sparking extra calls. Speaking keeps your reasoning and tone intact while pasting crisp text your team can skim. Read [Why Async Slack Updates Get Clearer When You Speak](/blog/async-communication-better-when-you-speak/) and [Mac Dictation for Remote Workers Tired of Typing](/blog/dictation-remote-workers-tired-of-typing/).
 
-### 3. Post-meeting recaps and full calls with EnviousMeet
+### 3. Post-meeting recaps and calls with EnviousMeet
 
-For hallway chats or quick follow-ups, dictate a 60-second voice recap right after hanging up. When you want the whole meeting captured without a bot joining the call, switch to [EnviousMeet](/meetings/) (Beta, Mac-only) to record mic and call sound (macOS 14.2+), track mute state in Zoom, Teams, or Google Meet, get speaker-labeled transcripts, and summarize locally with **EG-M** (16 GB+ memory), **Apple Intelligence** (macOS 26+), or a downloaded **Ollama** model (Ollama 0.12.6+), or use your own cloud key (**OpenAI**, **Gemini**, **Claude**, or hosted Ollama). Read [Meeting Notes and Summaries on Mac Without a Bot](/blog/meeting-notes-polished-summaries/).
+For hallway chats, dictate a short voice recap after hanging up. For full calls, [EnviousMeet](/meetings/) is the free, open-source meeting recorder inside EnviousWispr for Mac (in Beta, not on Android). No bot joins your call, audio stays on your Mac, and transcripts are written locally on your Mac. The one exception is when you pick a cloud summary engine.
 
-### 4. Voice Snippets for recurring links, dates, and boilerplate
+- **Capture and mute-following:** Records your mic and, on macOS 14.2 or later, call sound. Leaves your voice out when muted in the **Zoom app**, **Microsoft Teams app**, or **Google Meet in Chrome or Safari** if **Leave my voice out when I'm muted** is enabled and **Accessibility** is allowed (otherwise it keeps recording your mic).
+- **Summaries on your Mac or by choice:** Keep summaries local with **EG-M** (16 GB+ memory), **Apple Intelligence** (macOS 26+ when available and enabled), or a **downloaded Ollama model** (Ollama 0.12.6+). Cloud choices (**OpenAI**, **Gemini**, or **Claude** with an API key, or a **hosted Ollama model** with Ollama sign-in, which may need a paid plan) send the transcript, notes, and meeting details (including calendar details when available) straight to that provider while audio stays local.
 
-Why dictate or type your calendar URL, email address, or standard sign-off repeatedly? Under **Snippets**, save text behind a trigger phrase (with the default keyword `backslash`). Say `"backslash my calendar"` to paste your scheduling link, or include dynamic tokens like `{{date}}`, `{{time}}`, and `{{clipboard}}`. **AI Polish** never alters saved snippet text, so links and line breaks land verbatim. Full details are in [Using Snippets](/help/using-snippets/).
+Always tell participants and get consent where local law requires before recording. See [Meeting Notes and Summaries on Mac Without a Bot](/blog/meeting-notes-polished-summaries/).
+
+### 4. Voice Snippets for recurring links and boilerplate
+
+Save recurring URLs, emails, or sign-offs under **Snippets** behind a trigger keyword (default `backslash`). Say `"backslash my calendar"` or use fill-ins like `{{date}}`, `{{time}}`, and `{{clipboard}}`. **AI Polish** never rewrites saved snippet text. See [Using Snippets](/help/using-snippets/).
 
 ### 5. Self-Learning Dictionary and custom words
 
-Specialized acronyms, client names, and internal project codenames do not need manual setup lists. Fix a misheard name once inside the pasted text (within 60 seconds), and EnviousWispr's [Self-Learning Dictionary](/help/self-learning-dictionary/) detects the edit locally on your Mac and saves it to **Dictionary > Your Words** (showing a 12-second **Undo** pill). You can also enable **Vocabulary Packs** or sync names from macOS Contacts.
+Fix a misheard word inside the text EnviousWispr pasted. On supported fields, EnviousWispr watches edits for up to 60 seconds via Accessibility. A local check decides whether to save the fix, showing **Added to dictionary** or **Updated in dictionary** with a 12-second **Undo** option. Another local check decides when to apply it later. You can also turn on **Vocabulary Packs** or import macOS Contacts under **Dictionary**.
 
 ### 6. Dictating into Remote Desktops and Virtual Machines
 
-If part of your work happens inside a Windows or Linux VM or a remote Mac, EnviousWispr recognizes Apple Screen Sharing and tools like Parallels, UTM, Citrix, Windows App, and RustDesk:
+EnviousWispr recognizes Apple Screen Sharing plus Parallels, UTM, Citrix, Windows App, and RustDesk:
 
-- **Apple Screen Sharing:** Automatically sends `Cmd+V` to the remote Mac once EnviousWispr confirms **Edit > Use Shared Clipboard** is enabled and the shared screen has focus.
-- **Third-party remote apps:** Starts safely at **Off (copy only)** and leaves your dictation on the Mac clipboard. To test automatic pasting, open **Dictation Settings > Clipboard > Remote desktop paste**, select **Ctrl+V (Windows / Linux)** or **Cmd+V (Mac)**, and enable clipboard sharing inside that remote app. Your dictation stays on your Mac clipboard afterward, and **Paste Last Dictation** from the menu bar or **Paste** in **History** works too. Read [Dictating Into Remote Desktops and Virtual Machines](/help/dictating-into-remote-desktops-and-virtual-machines/).
+- **Apple Screen Sharing:** Sends `Cmd+V` once **Edit > Use Shared Clipboard** is confirmed on and the shared screen has focus.
+- **Third-party remote apps:** Starts at **Off (copy only)** and leaves text on your Mac clipboard. To test automatic paste, open **Dictation Settings > Clipboard > Remote desktop paste**, pick **Ctrl+V (Windows / Linux)** or **Cmd+V (Mac)**, and turn on clipboard sharing in the remote app. **Paste Last Dictation** and **Paste** in **History** work too. See [Remote Desktops and VMs](/help/dictating-into-remote-desktops-and-virtual-machines/).
 
 ### 7. Prose around code
 
-Developers still type syntax, while dictating PR descriptions, review feedback, incident postmortems, and architecture notes. Explore [Dictation for Developers: Code Reviews and PRs](/blog/dictation-for-developers-code-reviews/).
+Developers still type syntax while dictating PR descriptions, review feedback, incident postmortems, and architecture notes. Explore [Dictation for Developers: Code Reviews and PRs](/blog/dictation-for-developers-code-reviews/).
 
 ## Setting up a reliable daily habit
 
-1. **Pick a friction-free keybind.** Right Option works out of the box in **Push to Talk**, or use double-press / Hold + Space for hands-free blocks, or **Toggle** under **Keybinds**.
-2. **Choose where AI Polish runs.** Audio never leaves your Mac. Under **AI Polish**, turn **Enable AI Polish** off for deterministic cleanup only, pick **EG-1** (three sizes), **S1-mini**, **Apple Intelligence** (macOS 26+), or a downloaded **Ollama** model to keep text on your Mac, or connect an **OpenAI**, **Gemini**, **Claude**, or hosted Ollama model with your own account.
-3. **Commit to one channel for a day.** Start with email replies or Slack threads so dictation feels automatic within an hour.
+1. **Pick a friction-free keybind.** Right Option works out of the box in **Push to Talk**, with double-press or Hold + Space for hands-free takes, or switch to **Toggle** under **Keybinds**.
+2. **Choose where AI Polish runs.** Audio never leaves your Mac, and playable dictation recordings stay in **History** until deleted or per **App Settings > Recordings**. Under **AI Polish**, turn **Enable AI Polish** off for deterministic cleanup only, or pick EG-1, S1-mini, or a downloaded Ollama model to stay local. Apple Intelligence stays local too on macOS 26+ when available and enabled; earlier macOS runs deterministic cleanup. Cloud choices (hosted Ollama via sign-in, or OpenAI, Gemini, and Claude via your own API key) send selected text, cleanup instructions, applicable custom words, and the destination app name straight to that provider.
+3. **Commit to one channel for a day.** Start with email replies or Slack threads so dictating feels second nature within an hour.
 
-If you are weighing options across Mac tools, see our neutral [dictation comparison hub](/compare/) or [download EnviousWispr free](/#download) with no account or subscription.
+Comparing Mac tools? See our neutral [dictation comparison hub](/compare/) or [download EnviousWispr free](/#download) with no account or subscription.

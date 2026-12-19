@@ -9,25 +9,27 @@ draft: false
 author: "Saurabh Vaish"
 ---
 
-Recording a 45-minute podcast episode takes real energy, so sitting down afterward to scrub through audio and type show notes feels like doing the job twice. Before long, weeks of conversations sit as audio files with bare-bones descriptions and zero companion articles.
+Recording a 45-minute podcast episode takes real energy. Sitting down afterward to scrub through audio and type show notes feels like doing the job twice. Before long, weeks of great conversations sit on your drive with thin descriptions and zero companion posts.
 
-EnviousWispr is a free, open-source (GPLv3) dictation and file transcription app for Apple Silicon Macs (macOS 14 Sonoma or later), with a separate free app for Android. Instead of uploading unreleased interviews to paid cloud portals or typing summaries from memory, you can transcribe the finished recording locally with speaker labels and dictate your editorial wrap-up in minutes.
+EnviousWispr is a free, open-source dictation and file transcription app for Apple Silicon Macs on macOS 14 or later, with a separate free app for Android. You can transcribe finished interviews locally on your Mac and dictate a warm editorial wrap-up in minutes.
 
-## Step 1: Transcribe the recording locally via the Mac Share menu
+## Step 1: Transcribe the file via the Mac Share menu
 
-Once you export your finished audio or video (`m4a`, `mp3`, `wav`, `aiff`, `caf`, `mp4`, `mov`, or `flac`), you do not even have to hunt through folders inside another app.
+Once you export your finished audio or video (`m4a`, `mp3`, `wav`, `aiff`, `caf`, `mp4`, `mov`, or `flac`), you do not need to hunt through folders inside another app:
 
 1. **Enable the Share action once.** In Finder, open **Share > Edit Extensions** and switch on **Transcribe with EnviousWispr**.
-2. **Send the file straight from Finder, Voice Memos, or QuickTime.** Select your episode file, click **Share > Transcribe with EnviousWispr**, pick **Fast** (Parakeet Ultra, 25 European languages) or **All Languages** (Whisper Large v3 Turbo, 99+ languages), choose your polish option, and click **Start transcription**.
-3. **Rename speaker labels in place.** When a recording has multiple voices and usable word timings, EnviousWispr detects speaker turns locally on your Mac as **Speaker 1**, **Speaker 2**, and so on. Click any speaker label on the Done screen or later in **History**, type the host's or guest's real name, and press Return to update every turn across the transcript.
+2. **Send the file straight from Finder, Voice Memos, or QuickTime.** Select your episode, click **Share > Transcribe with EnviousWispr**, choose **Fast** (Parakeet Ultra, 25 European languages) or **All Languages** (Whisper Large v3 Turbo, 99+ languages), pick your cleanup option, and click **Start transcription**.
+3. **Rename speaker labels in place.** When a recording has multiple voices that EnviousWispr can separate with usable timing, speaker turns appear locally as **Speaker 1**, **Speaker 2**, and **Both** for unassigned stretches. **Fast** reports word timing, and **All Languages** reports phrase timing. Click any numbered label on the Done step or in **History**, type the host's or guest's name, and press Return to update every turn. Recordings without separable voices or usable times come back as plain text.
 
-Toggle **Times** when you want start timestamps beside each turn for chapter markers, or switch between **Cleaned**, **Marked up**, and **Original** views to compare edits against the raw speech. You can also export timed **SRT (.srt)** or **WebVTT (.vtt)** subtitles with optional speaker names right from the Save menu or **History > More > Export subtitles**. Full options are covered in [Transcribe a File](/help/transcribe-a-file/) and [Speaker Labels in Transcribe a File](/help/transcribe-a-file-speaker-labels/).
+When timed speaker turns exist, toggle **Times** to show start timestamps beside each turn for chapter markers. Once cleanup has run on at least one turn, switch between **Cleaned**, **Marked up**, and **Original** views to compare edits.
 
-## Step 2: Dictate the editorial wrap-up while the episode is fresh
+When usable timing exists, you can also export timed **SRT (.srt)** or **WebVTT (.vtt)** subtitles from the Done screen's **Save** menu or in **History** via **More > Export subtitles**. An **Include speaker names** checkbox appears when multiple detected speakers exist. See [Transcribe a File](/help/transcribe-a-file/) and [Speaker Labels in Transcribe a File](/help/transcribe-a-file-speaker-labels/).
 
-A verbatim transcript is great for search and quotes, yet listeners want a short human intro, main takeaways, and links. Speaking that wrap-up right after recording takes two minutes instead of 30 minutes of typing.
+## Step 2: Dictate the editorial wrap-up while it is fresh
 
-Click into your CMS or notes app, hold your recording keybind, and walk through what listeners will get out of the episode:
+A verbatim transcript helps with search and quotes, yet listeners want a human summary, takeaways, and tool links. Speaking that intro right after recording beats spending half an hour typing from scratch.
+
+Click into your CMS or notes app, hold your keybind, and talk through what listeners will take from the episode:
 
 **What you say:**
 > episode recap we talked with Sarah Chen about growing a small tech podcast from scratch um the main takeaway is stop chasing download spikes early and focus on replies from listeners she recommends starting a simple weekly newsletter and sending guests specific topic prompts before recording tools we mentioned were Logic Pro for editing and RSS feeds for distribution
@@ -39,21 +41,26 @@ Click into your CMS or notes app, hold your recording keybind, and walk through 
 >
 > **Tools mentioned:** Logic Pro (editing) and RSS feeds (distribution).
 
-If you use **EG-1**, **Apple Intelligence** (macOS 26+), **S1-mini** (with **Structure** set to Lists), a downloaded **Ollama** model, or a cloud key, speaking numbered sections or announcing a short list helps shape readable notes without extra typing.
+Saying numbered cues or a short list helps shape tidy notes with EG-1, S1-mini (**Structure** set to **Lists**), or a downloaded Ollama model. Apple Intelligence does the same on macOS 26 or later when available and enabled; earlier macOS versions run deterministic cleanup. Cloud polish options also follow numbered cues.
 
 ## Step 3: Turn pull quotes into a companion blog post
 
-With the local transcript saved in **History** on your Mac, turning an episode into an article does not require summarizing from scratch:
+With the transcript saved in **History** on your Mac, turning an episode into an article does not mean starting from a blank doc:
 
-1. Copy two or three sharp guest quotes directly from the transcript in **History**.
+1. Copy two or three sharp guest quotes from the transcript in **History**.
 2. Paste them into your draft editor as anchor points.
-3. Lock hands-free recording (double-press your keybind in **Push to Talk**, or use **Toggle** mode) and speak the connective commentary around each quote in your own voice.
-4. Add custom spellings for recurring guest names and show sponsors in **Dictionary > Your Words**, or use **Self-Learning Dictionary** by fixing a misheard name once in your pasted text.
+3. Lock hands-free recording (double-press your keybind in **Push to Talk**, or use **Toggle** mode) and speak the connective commentary around each quote.
+4. Teach it recurring guest names and sponsors by fixing a misheard spelling in the text EnviousWispr pasted. On supported fields, EnviousWispr watches edits for up to 60 seconds, uses a local check to decide whether to save it (showing **Added to dictionary** or **Updated in dictionary** with a 12-second **Undo** option if saved), and uses another local check to decide when to apply learned terms later.
 
-For scripting episodes before you hit record, see [Dictate Podcast and Video Scripts Without Losing Flow](/blog/dictating-episode-scripts-without-losing-flow/).
+For scripting episodes before hitting record, read [Dictate Podcast and Video Scripts Without Losing Flow](/blog/dictating-episode-scripts-without-losing-flow/).
 
 ## Keeping embargoed episodes on your Mac
 
-If you record interviews under embargo or subscriber-only episodes, audio privacy matters. EnviousWispr runs speech recognition and speaker labeling locally on your Mac, and never touches your original media file. Using **EG-1**, **S1-mini**, **Apple Intelligence** (macOS 26+), or a downloaded **Ollama** model keeps the cleaned text on your Mac too. If you choose **OpenAI**, **Gemini**, **Claude**, or a hosted Ollama model, only the text goes to that provider under your own account, never the audio.
+If you record embargoed interviews or member-only episodes, audio handling matters. EnviousWispr reads your original media file without changing it, and runs speech recognition and speaker detection locally on your Mac. Your audio never leaves your Mac.
+
+Where cleanup text goes depends on the polisher you pick:
+
+- **Text stays on your Mac:** Turn **Enable AI Polish** off, or choose EG-1, S1-mini, Apple Intelligence (macOS 26+ with Apple Intelligence available and enabled; earlier macOS runs deterministic cleanup), or an Ollama model downloaded to your Mac.
+- **Opt-in cloud polish:** Hosted Ollama models run on Ollama's servers, require Ollama sign-in, and may need a paid plan. OpenAI, Gemini, and Claude are separate cloud providers that use your own API key. For **Transcribe a File**, cloud polish sends transcript text, cleanup instructions, and applicable custom words directly to that provider; for dictation polish, it sends selected text, cleanup instructions, applicable custom words, and the destination app name.
 
 [Download EnviousWispr free](/#download) to move your next episode from recorded audio to published show notes and companion post on the same day.

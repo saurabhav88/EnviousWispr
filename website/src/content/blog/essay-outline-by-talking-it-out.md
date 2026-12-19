@@ -5,32 +5,32 @@ topic: writing-productivity
 pubDate: 2026-03-17
 updatedDate: 2026-12-19
 tags: ["students", "essays", "dictation", "writing-style", "research"]
-keywords: ["essay outline voice dictation", "dictate essay outline mac", "voice to outline", "speech to text essay", "writing outline by speaking", "mac dictation students", "free dictation app essays"]
+keywords: ["essay outline voice dictation", "dictate essay outline mac", "voice to outline", "speech to text essay", "free dictation app essays"]
 draft: false
 author: "Saurabh Vaish"
 ---
 
-Most essay writers have experienced the same puzzle: you stare at a blank outline for half an hour unable to pick Roman numeral I, yet the moment a friend asks what your paper is about, you explain the thesis, main points, and counterargument in 60 seconds. Speaking forces scattered notes into a linear chain of reasoning.
+Most essay writers know the stall. You stare at a blank outline for half an hour unable to pick Roman numeral I. Yet when a friend asks what your paper is about, you explain the thesis, main points, and objection in plain words. Speaking forces scattered notes into a clear chain of reasoning.
 
-EnviousWispr is a free, open-source (GPLv3) dictation app for Apple Silicon Macs (macOS 14 Sonoma or later), with a separate free app for Android. Recording your spoken explanation locally gives you a working outline on screen before the blank-page stall ever starts.
+EnviousWispr is a free, open-source Mac dictation app for Apple Silicon Macs on macOS 14 or later, with a separate free app for Android. Talking through your argument into a note turns scattered reading into an editable outline before blank-page frustration sets in.
 
-## Why speaking reveals structure faster than typing Roman numerals
+## Why speaking reveals structure faster than typing
 
-Typing an outline mixes two incompatible habits: brainstorming ideas and grading whether those ideas deserve top-level headings. Every time you delete a bullet point and retype it, your momentum drops.
+Typing an outline mixes two conflicting jobs: brainstorming ideas and judging whether each line deserves a heading. Every time you delete a bullet point and retype it, momentum drops.
 
-When you speak through an argument instead, your brain focuses purely on cause and effect: *here is my claim, here are three reasons it holds up, and here is the objection I need to address*. Once those thoughts appear as text on your screen, moving headings around on the keyboard takes two minutes.
+When you speak through your argument instead, your focus stays on cause and effect. Here is my claim, here are three reasons it holds up, and here is the objection I need to answer. Once those thoughts sit on screen as text, moving headings around with the keyboard takes a couple of minutes.
 
 ## A practical three-pass outlining loop
 
-### Pass 1: One-minute thesis brain dump
+### Pass 1: Quick thesis brain dump
 
-Open a blank note or document, hold your keybind, and explain in plain conversational words what your paper argues and why a reader should care. Do not aim for academic tone yet. Clarity comes first; polish comes during drafting.
+Open a blank note or document, hold your recording keybind, and explain in everyday speech what your paper argues and why a reader should care. Skip academic phrasing for now. Clarity comes first; polish waits until drafting.
 
 ### Pass 2: Talk through numbered pillars
 
-Next, lock hands-free recording (double-press your keybind or hold a single modifier key and press **Space** in **Push to Talk**, or switch to **Toggle** mode under **Keybinds**) and walk through your main supporting points and counterargument out loud using clear transitions such as "first," "second," "third," and "counterargument."
+Next, lock hands-free recording by double-pressing your keybind, or holding a single modifier key and pressing **Space**, in **Push to Talk**. You can also switch to **Toggle** mode under **Keybinds**. Walk through your supporting points and counterargument out loud using clear cues like "first," "second," "third," and "counterargument."
 
-Here is how a 45-second spoken pass looks before and after local cleanup:
+Here is how a short spoken pass looks before and after local cleanup.
 
 **What you say:**
 > okay so my main thesis is that public libraries are still essential even when everything is online first they give reliable internet and computer access to households without broadband at home second they run practical community programs like ESL classes job clinics and after school tutoring that websites cannot replace third librarians teach media literacy and help people vet sources instead of trusting random search results counterargument critics say ebooks cost less to distribute online so my response is that access to hardware and trained staff is the whole point
@@ -43,16 +43,25 @@ Here is how a 45-second spoken pass looks before and after local cleanup:
 > 3. **Information literacy:** Librarians help people evaluate sources instead of relying on unvetted search results.
 > 4. **Counterargument and response:** While e-books can be distributed digitally at lower cost, hardware access and trained staff are the core gap libraries fill.
 
-How structured the pasted output looks depends on your **AI Polish** choice: **EG-1** and **Apple Intelligence** (macOS 26+) handle paragraphs and announced or counted lists locally, **S1-mini** lets you set **Structure** to `Lists`, and a downloaded **Ollama** model or bring-your-own-key **OpenAI**, **Gemini**, or **Claude** formats multi-part cues cleanly. Either way, speaking in ordered points keeps your outline easy to rearrange afterward.
+How structured the pasted text looks depends on your **AI Polish** choice:
 
-### Pass 3: Dictate missing evidence under each heading
+| Option | Where text goes | Outline formatting notes |
+|---|---|---|
+| **EG-1** (three sizes) | Stays on your Mac | Handles paragraphs and announced lists locally (macOS 14+). |
+| **Apple Intelligence** | Stays on your Mac | Handles paragraphs and counted lists on macOS 26+ when available and enabled. Older macOS runs deterministic cleanup. |
+| **S1-mini** | Stays on your Mac | Set **Structure** to **Lists** on its Writing style card (macOS 14+). |
+| **Ollama (downloaded)** | Stays on your Mac | Free local models you download yourself. |
+| **Ollama (hosted)** | Ollama's servers | Needs Ollama sign-in and may need a paid plan. |
+| **OpenAI, Gemini, or Claude** | That provider | Separate cloud providers using your own API key. |
 
-Read the outline you created and notice where a claim feels thin. Click directly under section two, hold your keybind, and speak the specific reading, historical example, or statistic you plan to cite there.
+### Pass 3: Dictate evidence under each heading
+
+Read your rough outline and spot where a claim looks thin. Click under section two, hold your keybind, and speak the reading, historical example, or statistic you plan to cite there.
 
 ## Helpful habits for students and researchers
 
-- **Teach it specialized course vocabulary:** When an author name, scientific term, or theoretical phrase gets misheard, fix the spelling once inside the pasted text. EnviousWispr's [Self-Learning Dictionary](/help/self-learning-dictionary/) detects the fix locally on your Mac and remembers it for future drafts.
-- **Keep original research private:** Speech recognition always runs locally on your Mac. Choosing **EG-1**, **S1-mini**, **Apple Intelligence** (macOS 26+), or a downloaded **Ollama** model keeps unpublished thesis ideas and lab drafts on your machine too. Cloud keys (**OpenAI**, **Gemini**, **Claude**, or hosted Ollama) send only text under your own account, never audio.
-- **Remember what the tool does:** EnviousWispr cleans up and formats *your* words; it never invents arguments, fills in citations, or writes essays on your behalf.
+- **Teach it specialized course vocabulary:** When an author name or scientific term comes out wrong, fix the spelling inside the text EnviousWispr pasted. On supported fields, EnviousWispr watches edits for up to 60 seconds after automatic paste. A local check decides whether to save the fix, showing **Added to dictionary** or **Updated in dictionary** with a 12-second **Undo** option if saved, and another local check decides when to apply it later. See [Self-Learning Dictionary](/help/self-learning-dictionary/).
+- **Keep unpublished research on your Mac:** Speech recognition always runs locally, and your audio never leaves your Mac. Choosing **Enable AI Polish** off, **EG-1**, **S1-mini**, **Apple Intelligence** (macOS 26+ with Apple Intelligence available and enabled), or a **downloaded Ollama model** keeps your text on your Mac too. Picking a **hosted Ollama model** (via Ollama sign-in) or **OpenAI**, **Gemini**, or **Claude** (via your own API key) sends the selected text, cleanup instructions, applicable custom words, and the destination app name straight to that provider.
+- **Keep human review at the end:** **AI Polish** is designed and instructed to tidy your words without adding new arguments, filling in citations, or answering questions, with checks against obvious inventions. Even so, AI can make mistakes, so review citations and phrasing before submitting work.
 
-If you also work from recorded seminars or want to lock in concepts after class, read [Turn Lecture Recordings and Recaps Into Clean Notes](/blog/take-lecture-notes-by-speaking/) or [Voice to Prose on Mac: A Four-Stage Writing Workflow](/blog/voice-to-prose-writing-workflow/). Ready to test it on your next paper? [Download EnviousWispr free](/#download) with no account or subscription required.
+If you also study from recorded seminars, read [Turn Lecture Recordings and Recaps Into Clean Notes](/blog/take-lecture-notes-by-speaking/) or [Voice to Prose on Mac: A Four-Stage Writing Workflow](/blog/voice-to-prose-writing-workflow/). Ready to outline your next paper out loud? [Download EnviousWispr free](/#download) with no account or subscription.

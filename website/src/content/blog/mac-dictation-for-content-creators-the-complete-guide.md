@@ -9,55 +9,66 @@ draft: false
 author: "Saurabh Vaish"
 faqs:
   - question: "Does dictating first drafts save time once editing is counted?"
-    answer: "For most writers, yes. Speaking gets rough material onto the page much faster than typing, and you spend the saved energy on tightening structure during your editing pass rather than fighting a blank screen."
+    answer: "For most writers, yes. Speaking puts rough material on the page much faster than typing, so you spend your energy shaping structure during the edit rather than staring at a blank screen."
   - question: "Will AI Polish strip out my personal writing voice?"
-    answer: "Not if you pick the right cleanup level. In EnviousWispr you can turn AI Polish off for deterministic cleanup only, use EG-1 or S1-mini (with Casual or Semi-casual tone) locally on your Mac, or review every line before publishing."
+    answer: "No polish model guarantees a perfect match, though you stay in control. Turn Enable AI Polish off to skip AI rewriting while deterministic cleanup still runs, or test EG-1 and S1-mini (Casual or Semi-casual) on your Mac and review drafts before publishing."
   - question: "Can podcasters and video creators transcribe recordings and export subtitles for free?"
-    answer: "Yes. Transcribe a File runs locally on your Mac for M4A, MP3, WAV, AIFF, CAF, MP4, MOV, and FLAC files, adds local speaker labels when multiple voices appear, and exports timed SRT or WebVTT subtitles for free."
+    answer: "Yes. Transcribe a File runs locally on your Mac for supported audio and video files, adds local speaker labels when multiple voices can be separated with usable timing, and exports free SRT or WebVTT subtitles whenever usable timing exists."
   - question: "Do my unpublished drafts or recordings leave my Mac?"
-    answer: "Audio never leaves your Mac. Transcription, speaker labeling, and local polish (EG-1, S1-mini, Apple Intelligence on macOS 26+, or downloaded Ollama models) stay on your machine. Cloud polish (OpenAI, Gemini, Claude, or hosted Ollama) sends text only under your own account."
+    answer: "Audio never leaves your Mac. Transcription, speaker detection, and on-Mac polish (EG-1, S1-mini, Apple Intelligence on macOS 26+ when available and enabled, or downloaded Ollama models) keep text on your Mac too. Cloud polish (OpenAI, Gemini, or Claude with an API key, or hosted Ollama with sign-in) sends selected text, cleanup instructions, applicable custom words, and for dictation the destination app name."
 ---
 
-For writers, podcasters, video creators, and students, ideas rarely run dry. What drains the week is moving rough thoughts, scripts, and recorded interviews onto the page without losing your voice. Mac dictation collapses the gap between having something to say and having editable text on screen.
+For writers, podcasters, video creators, and students, ideas rarely run dry. What drains the week is moving rough thoughts, scripts, and recorded interviews onto the page without losing your voice. Speaking first drafts and transcribing recordings locally on your Mac clears that bottleneck.
 
-This guide brings together the creator workflows built around EnviousWispr, a free, open-source (GPLv3) dictation and local transcription app for Apple Silicon Macs (macOS 14 Sonoma or later), paired with a separate free app for Android.
+EnviousWispr is a free, open-source dictation and file transcription app for Apple Silicon Macs on macOS 14 or later, paired with a separate free app for Android. This hub brings together every creator workflow built around it.
 
 ## Why creators treat dictation differently
 
-Everyday office messages optimize for speed. Creative work demands speed *and* voice. Speaking naturally captures conversational cadence, punchy fragments, and direct phrasing that often stiffen up when typed carefully at a keyboard.
+Everyday office messages optimize for speed. Creative work needs speed alongside voice. Talking out loud preserves conversational cadence, direct phrasing, and short punchy lines that often stiffen up at a keyboard.
 
-At the same time, dictation is not magic. Spoken drafts still need a calm human editing pass. The real win is replacing slow cursor-staring with 15 minutes of talking, so your creative energy goes into shaping the piece rather than squeezing out paragraph one.
+Dictation is not a shortcut past editing. Spoken drafts still benefit from a calm read-through. The relief comes from trading cursor paralysis for a steady flow of real text you can shape.
 
-## Six creator workflows to explore
+## Six creator workflows at a glance
+
+| Workflow | What it solves | Where to start |
+|---|---|---|
+| Skipping the blank page | Moving from cursor paralysis to a rough draft | [Dictation for Writers: Skip the Blank Page on Mac](/blog/dictation-for-writers-skip-blank-page/) |
+| Keeping your phrasing | Choosing cleanup that respects sentence rhythm | [Dictate First Drafts That Sound Like You](/blog/dictate-first-drafts-sound-like-you/) |
+| Long-form drafting loop | Splitting outline, draft, edit, and read-aloud passes | [Voice to Prose on Mac: A Four-Stage Writing Workflow](/blog/voice-to-prose-writing-workflow/) |
+| Episode scripts and captions | Speaking natural scripts and exporting SRT/VTT | [Dictate Podcast and Video Scripts Without Losing Flow](/blog/dictating-episode-scripts-without-losing-flow/) |
+| Show notes and companion posts | Turning finished recordings into notes and articles | [Turn Recorded Episodes Into Show Notes and Blog Posts](/blog/podcast-show-notes-to-blog-posts/) |
+| Outlines and lecture notes | Talking through arguments and studying recordings | [Essay Outline](/blog/essay-outline-by-talking-it-out/) and [Lecture Notes](/blog/take-lecture-notes-by-speaking/) |
+
+## Deeper looks at each step
 
 ### 1. Writers skipping the blank page
 
-When you separate inventing thoughts from checking letters on screen, writer's block loses most of its grip. Learn how pacing, timers, and delayed editing break the freeze in [Dictation for Writers: Skip the Blank Page on Mac](/blog/dictation-for-writers-skip-blank-page/).
+Separating idea generation from letter-by-letter editing stops your inner critic from rewriting paragraph one four times. Use pacing, a 10-minute timer, and delayed editing in [Dictation for Writers: Skip the Blank Page on Mac](/blog/dictation-for-writers-skip-blank-page/).
 
 ### 2. Keeping your phrasing and rhythm
 
-Picking the right cleanup level under **AI Polish** stops your prose from turning into stiff template language. Compare deterministic cleanup (AI Polish off), **EG-1**'s three on-Mac sizes, **S1-mini**'s Tone and Structure settings, **Apple Intelligence** (macOS 26+), downloaded vs. hosted **Ollama** models, and bring-your-own-key cloud providers (**OpenAI**, **Gemini**, **Claude**) in [Dictate First Drafts That Sound Like You](/blog/dictate-first-drafts-sound-like-you/).
+Under **AI Polish**, you can turn **Enable AI Polish** off for deterministic cleanup only, or pick an on-Mac model: EG-1 in three sizes, S1-mini with **Tone** and **Structure** controls, or a downloaded Ollama model. Apple Intelligence stays local too on macOS 26 or later when available and enabled; earlier macOS versions run deterministic cleanup. If you prefer cloud polish, choose a hosted Ollama model (requires Ollama sign-in and may need a paid plan) or add your own API key for OpenAI, Gemini, or Claude. See [Dictate First Drafts That Sound Like You](/blog/dictate-first-drafts-sound-like-you/).
 
 ### 3. A four-stage long-form drafting loop
 
-Essays, newsletters, and chapters hold together best when split into four distinct passes: a quick outline, a hands-free paced draft (with up to 1 hour per recording), a cooling-off edit on the keyboard, and a final read-aloud check. Follow the full sequence in [Voice to Prose on Mac: A Four-Stage Writing Workflow](/blog/voice-to-prose-writing-workflow/).
+Essays, newsletters, and chapters hold together best in four separate stages: a short outline, a paced hands-free draft, a cooling-off edit on the keyboard, and a read-aloud check. Each hands-free take can run up to one hour. Follow the loop in [Voice to Prose on Mac: A Four-Stage Writing Workflow](/blog/voice-to-prose-writing-workflow/).
 
 ### 4. Podcast and video scripts plus subtitles
 
-Typed scripts often trip up on camera or mic because written grammar fights spoken breath. Speak your cold open and talking points out loud, then bring finished audio or video into **Transcribe a File** to export free timed **SRT (.srt)** subtitles for video editors or **WebVTT (.vtt)** captions for web players. See [Dictate Podcast and Video Scripts Without Losing Flow](/blog/dictating-episode-scripts-without-losing-flow/).
+Speak your cold open and talking points out loud so lines fit natural breath, then bring finished audio or video into **Transcribe a File**. When the transcript has usable timing, export **SRT (.srt)** subtitles for video editors or **WebVTT (.vtt)** captions for web players from the Done screen's **Save** menu or in **History** via **More > Export subtitles**. An **Include speaker names** checkbox appears when multiple detected speakers exist. See [Dictate Podcast and Video Scripts Without Losing Flow](/blog/dictating-episode-scripts-without-losing-flow/).
 
 ### 5. Repurposing episodes into show notes and posts
 
-Share an audio or video file right from Finder, Voice Memos, or QuickTime using **Share > Transcribe with EnviousWispr**. Everything transcribes locally on your Mac with editable speaker labels (**Speaker 1**, **Speaker 2**), timestamps, and **Cleaned**, **Marked up**, and **Original** views, ready for you to dictate an editorial wrap-up and pull-quote article. Read [Turn Recorded Episodes Into Show Notes and Blog Posts](/blog/podcast-show-notes-to-blog-posts/).
+Share an audio or video file right from Finder, Voice Memos, or QuickTime using **Share > Transcribe with EnviousWispr**. Everything transcribes locally on your Mac. When multiple voices can be told apart and the engine reports usable timing (**Fast** gives word timing; **All Languages** gives phrase timing), you get editable speaker labels (**Speaker 1**, **Speaker 2**). A **Times** toggle appears for timed speaker turns, and **Cleaned**, **Marked up**, and **Original** views appear once cleanup runs on at least one turn. Read [Turn Recorded Episodes Into Show Notes and Blog Posts](/blog/podcast-show-notes-to-blog-posts/).
 
 ### 6. Students outlining essays and reviewing lectures
 
-Talking through an argument clarifies thesis structure before typing a single Roman numeral, and transcribing permitted lecture recordings locally paired with a 3-minute spoken recap locks concepts in faster. Explore [Build an Essay Outline by Talking It Out on Mac](/blog/essay-outline-by-talking-it-out/) and [Turn Lecture Recordings and Recaps Into Clean Notes](/blog/take-lecture-notes-by-speaking/).
+Talking through an argument clarifies thesis structure before typing Roman numerals. Transcribing permitted lecture recordings locally plus a short spoken recap after class locks concepts in faster. Explore [Build an Essay Outline by Talking It Out on Mac](/blog/essay-outline-by-talking-it-out/) and [Turn Lecture Recordings and Recaps Into Clean Notes](/blog/take-lecture-notes-by-speaking/).
 
 ## Practical creator setup on Mac
 
-1. **Choose a comfortable recording mode.** Use **Push to Talk** (double-press or Hold + Space to lock) for modular sections, or **Toggle** under **Keybinds** when dictating longer riffs hands-free.
-2. **Teach it your recurring names and URLs.** Fix a misheard guest name once in pasted text so the **Self-Learning Dictionary** saves it locally, and create **Snippets** (such as `backslash sponsor` or `backslash newsletter`) so recurring boilerplate pastes word for word without AI rewriting.
-3. **Keep unreleased work private.** Speech recognition (**Fast** for 25 European languages or **All Languages** for 99+ languages) and speaker detection stay on your Mac. Audio is held in an encrypted local backup while recording, and deletion is requested once the text saves. Only cloud polish options you explicitly pick receive transcript text.
+1. **Choose a comfortable recording mode.** Use **Push to Talk** (double-press or Hold + Space to lock hands-free) for modular blocks, or switch to **Toggle** under **Keybinds**.
+2. **Teach it recurring names and boilerplate.** Fix a misheard guest name in the text EnviousWispr pasted. On supported fields, it watches edits for up to 60 seconds, uses a local check to decide whether to save, and shows **Added to dictionary** or **Updated in dictionary** with a 12-second **Undo** option if saved. Another local check decides when to apply it later. Use **Snippets** (such as `backslash sponsor`) so boilerplate pastes verbatim without AI rewriting.
+3. **Keep unreleased work private.** Speech recognition (**Fast** for 25 European languages or **All Languages** for 99+ languages) and speaker detection stay on your Mac. During recording, an encrypted backup stays locally and deletion is requested once text saves. Playable dictation recordings stay in **History** until deleted or per **App Settings > Recordings**. Only opt-in cloud polish options receive selected text, cleanup instructions, applicable custom words, and (for dictation) the destination app name.
 
-If you are comparing different dictation apps for creative work, check our neutral [dictation comparison overview](/compare/) or [download EnviousWispr free](/#download) to test your next draft out loud.
+Comparing Mac dictation tools? Read our neutral [dictation comparison hub](/compare/) or [download EnviousWispr free](/#download) to test your next draft out loud.

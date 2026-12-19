@@ -9,19 +9,19 @@ draft: false
 author: "Saurabh Vaish"
 ---
 
-Remote work replaces quick desk conversations with an endless stream of written text. Between Slack threads, email replies, Jira tickets, project briefs, and post-call summaries, a typical remote day adds up to thousands of typed words. By late afternoon, hands and shoulders feel stiff, and important replies get cut short or pushed until tomorrow.
+Remote work replaces quick desk chats with an endless stream of typed text. Between Slack threads, email replies, Jira tickets, project briefs, and call notes, a typical day adds up to thousands of words at the keyboard. By late afternoon, hands and shoulders feel stiff, and important replies get cut short or pushed to tomorrow.
 
-EnviousWispr is a free, open-source (GPLv3) dictation app for Apple Silicon Macs (macOS 14 Sonoma or later), paired with a separate free app for Android. Treating voice as a second daily input channel alongside your keyboard absorbs the bulk of conversational writing without changing the tools your team uses.
+EnviousWispr is a free, open-source Mac dictation app for Apple Silicon Macs on macOS 14 or later, paired with a separate free app for Android. Treating voice as a second input channel alongside your keyboard takes routine prose off your hands without changing the tools your team already uses.
 
 ## Where voice absorbs the remote typing load
 
-Nobody needs to dictate code syntax or spreadsheet cells. The real relief comes from moving routine prose off the keyboard:
+Nobody needs to dictate code syntax or spreadsheet formulas. The real relief comes from moving conversational writing off the keyboard:
 
 - **Slack threads and async standups:** Speak full explanations and clear next steps instead of terse fragments. Read [Why Async Slack Updates Get Clearer When You Speak](/blog/async-communication-better-when-you-speak/) for examples.
-- **Email replies and client updates:** Dictate natural paragraphs while looking away from the screen, then do a quick visual scan before hitting Send.
-- **Ticket comments and documentation:** Explain reproduction steps, design trade-offs, and PR descriptions out loud while keeping keyboard shortcuts for code snippets.
+- **Email replies and client updates:** Dictate natural paragraphs while looking away from the screen, then give them a quick read before sending.
+- **Ticket comments and documentation:** Explain reproduction steps, design trade-offs, and PR descriptions out loud while keeping shortcuts for code snippets.
 
-Here is how a real afternoon Slack update translates from spoken thought to finished message:
+Here is how an afternoon Slack update looks when spoken instead of shortened on the keyboard.
 
 **What you say:**
 > hey heads up the deploy is going to slip slightly um staging is throwing errors on the new auth callback and I need to trace it before pushing to prod I will post another update by 3 PM or pull in James if it turns out to be the Redis config
@@ -29,24 +29,37 @@ Here is how a real afternoon Slack update translates from spoken thought to fini
 **What pastes into Slack:**
 > Heads up: the deploy is going to slip slightly. Staging is throwing errors on the new auth callback, and I need to trace it before pushing to prod. I will post another update by 3 PM, or pull in James if it turns out to be the Redis config.
 
-That took 15 seconds of speaking instead of typing out two paragraphs at the end of a long day. If hand or forearm discomfort is already part of your workday, also read [Voice Input for RSI: Practical Keyboard-Free Workflows](/blog/voice-input-rsi-keyboard-free-workflow/) for pacing and trigger options like mouse-button dictation.
+One quick breath puts the whole context on screen at the end of a long day. If hand or forearm strain is already part of your week, also read [Voice Input for RSI: Practical Keyboard-Free Workflows](/blog/voice-input-rsi-keyboard-free-workflow/) for pacing and mouse-button triggers.
 
 ## Covering calls on Mac and messages on the go
 
-Remote work does not stop at live typing in chat windows. Two parts of EnviousWispr extend the same relief across your day:
+Remote work does not stop at live typing in chat windows. Two parts of EnviousWispr extend that help across your day.
 
-### EnviousMeet for remote calls (Mac-only, Beta)
+### EnviousMeet for remote calls (Beta)
 
-Instead of scrambling to type notes during back-to-back Zoom, Microsoft Teams, or Google Meet calls, [EnviousMeet](/meetings/) records your microphone and call sound (macOS 14.2 or later) locally on your Mac with no bot joining the meeting. It follows your mute status in the Zoom app, Teams app, and Google Meet in Chrome or Safari, labels speakers locally, and writes optional summaries using **EG-M** on your Mac (requires 16 GB+ memory), **Apple Intelligence** (macOS 26+), a downloaded **Ollama** model (Ollama 0.12.6+), or a cloud model via your **OpenAI**, **Gemini**, **Claude**, or hosted Ollama account.
+[EnviousMeet](/meetings/) is the free, open-source meeting recorder built straight into EnviousWispr for Mac (in Beta, and not in the Android app). No bot joins your call, your audio stays on your Mac, and the transcript is written locally on your Mac. The one exception is when you choose a cloud summary engine.
 
-### Separate free Android app for messages away from your desk
+- **Mic and call sound:** Captures your microphone and, on macOS 14.2 or later, the call sound across Zoom, Microsoft Teams, Google Meet, and in-person rooms, with optional Calendar naming.
+- **Mute-following:** Works in the **Zoom app**, **Microsoft Teams app**, and **Google Meet in Chrome or Safari** when **Leave my voice out when I'm muted** is turned on (on by default on the **General** tab) and **Accessibility** permission is granted. When EnviousMeet cannot confirm your mute button, it keeps recording your mic.
+- **Summaries on your Mac or by choice:** Keep summaries local with **EG-M** (needs 16 GB+ Mac memory), **Apple Intelligence** (needs macOS 26 or later with Apple Intelligence available and enabled), or a **downloaded Ollama model** (Ollama 0.12.6+). If you pick **OpenAI**, **Gemini**, or **Claude** with an API key, or a **hosted Ollama model** (needs Ollama sign-in and may need a paid plan), EnviousMeet sends the transcript, notes, and meeting details (including calendar details when available) straight to that provider while audio stays local.
 
-When you step away from your Mac between calls or take a walk, the separate free [EnviousWispr for Android](/android/) app on Google Play (Android 13+, 64-bit ARM, 6 GB+ memory, about 1.2 GB storage) puts a floating recording bubble beside the keyboard you already use. Speech recognition and local **S1-mini** polish run on your phone without an account or ads. Note that the Mac and Android apps are separate with no account or cloud sync between them, so each device keeps its own History and Dictionary.
+Before recording any call or room conversation, tell participants and get consent where local law requires it. See [EnviousMeet: Record a Meeting](/help/enviousmeet-record-a-meeting/) for setup details.
+
+### Separate free Android app away from your desk
+
+Away from your desk, grab the separate free [EnviousWispr for Android](/android/) app on Google Play. It runs on Android 13 or later (64-bit ARM, 6 GB+ memory, about 1.2 GB storage) and puts a floating bubble beside your keyboard. Speech recognition and local S1-mini polish run on your phone with no account or ads. Because there is no account, Mac and Android keep separate History and Dictionary lists with no sync.
 
 ## Keeping home-office background noise private
 
-Working from home means roommates, partners, kids, or delivery drivers are often within earshot of your microphone. Sending every work dictation to an external transcription server is an unnecessary privacy gamble.
+Working from home puts roommates, family, or delivery drivers near your microphone. Your audio stays on your Mac and never uploads to external transcription servers.
 
-EnviousWispr only listens when you actively trigger recording (holding your keybind in **Push to Talk**, locking hands-free, or tapping in **Toggle** mode). Your audio stays on your Mac (held in an encrypted local backup during recording, with deletion requested once the text saves). You control where cleanup runs under **AI Polish**: **EG-1**, **S1-mini**, **Apple Intelligence** (macOS 26+), and downloaded **Ollama** models keep transcript text on your Mac, while **OpenAI**, **Gemini**, **Claude**, or hosted Ollama models send text directly under your own account.
+Under **Dictation Settings > Microphone**, **Microphone readiness** defaults to 30 seconds and can be set to **Always**. When the microphone is already awake, EnviousWispr can include up to half a second before you press the key so opening words are less likely to clip.
 
-Pick one high-volume channel today, such as Slack replies or email, and [download EnviousWispr free](/#download) to move half your afternoon typing onto your voice.
+During dictation, an encrypted backup sits locally and deletion is requested once text saves. Playable dictation recordings stay in **History** until deleted or per **App Settings > Recordings**, where you can turn saving off.
+
+Under **AI Polish**, you control where text goes:
+
+- **On your Mac:** Turn **Enable AI Polish** off for deterministic cleanup only, or choose EG-1, S1-mini, or a downloaded Ollama model. Apple Intelligence stays local too on macOS 26 or later with Apple Intelligence available and enabled; earlier macOS versions run deterministic cleanup.
+- **In the cloud (opt-in):** Hosted Ollama models run on Ollama's servers with Ollama sign-in and may need a paid plan. OpenAI, Gemini, and Claude are separate providers that use your own API key. Any cloud option sends your selected text, cleanup instructions, applicable custom words, and the destination app name straight to that provider.
+
+Pick one high-volume channel today, such as Slack replies or email, and [download EnviousWispr free](/#download) to move part of your afternoon typing onto your voice.

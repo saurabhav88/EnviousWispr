@@ -9,52 +9,60 @@ draft: false
 author: "Saurabh Vaish"
 ---
 
-Trying to invent ideas, organize an article, and polish every sentence in a single pass at the keyboard turns a 1,200-word draft into an exhausting afternoon. Splitting the work into four deliberate stages makes long-form writing noticeably calmer: outline quickly, speak a paced rough draft, step back before editing, and read the finished draft aloud.
+Trying to invent ideas, organize an article, and polish every sentence in one pass at the keyboard turns a 1,200-word draft into a draining afternoon. Splitting the work into four stages makes long-form writing calmer: build a quick outline, speak a paced rough draft, step back before editing, and read the finished draft aloud.
 
-EnviousWispr is a free, open-source (GPLv3) dictation app for Apple Silicon Macs running macOS 14 Sonoma or later, with a separate free app for Android. It keeps speech recognition on your Mac, cleans up spoken stumbles, and gives you raw prose you can shape without staring down a blank document.
+EnviousWispr is a free, open-source Mac dictation app for Apple Silicon Macs on macOS 14 or later, paired with a separate free app for Android. It keeps speech recognition local, clears verbal stumbles, and gives you rough prose you can shape without staring at an empty page.
 
 ## Stage 1: Build a rough outline (5 minutes)
 
-Never start a long spoken draft without guardrails. If you press record with zero structure, you will wander in circles and spend twice as long sorting paragraphs later.
+Never start a long spoken draft without guardrails. If you press record with zero structure, you talk in circles and spend twice as long sorting paragraphs later.
 
-Type three to five section headings into your editor (Obsidian, Ulysses, Google Docs, or a plain text file) and jot two bullet points under each heading. If typing feels sticky, speak the bullet points first using **Push to Talk**. The goal is not elegant phrasing. It is giving yourself a clear trail marker for each section before you start talking at length.
+Type three to five section headings into your editor (Obsidian, Ulysses, Google Docs, or a plain text file) and jot two short bullets under each. If typing feels sticky, speak the bullets with **Push to Talk**. The goal is not pretty phrasing; it is giving yourself clear trail markers before talking at length.
 
 ## Stage 2: Speak a paced hands-free draft (15 to 20 minutes)
 
-Work through your outline one section at a time rather than trying to record a whole essay in one marathon take. Chunking keeps each dictation focused and lets you review one argument before moving to the next.
+Work through your outline one section at a time instead of recording a whole essay in one marathon take. Chunking keeps each dictation focused and lets you review one argument before starting the next.
 
-For anything longer than a couple of sentences, use hands-free recording instead of holding a key down:
+For anything longer than a couple of sentences, lock hands-free recording instead of holding a key:
 
-- In **Push to Talk** mode, double-press your keybind within half a second (or hold a single modifier key such as Right Option and press **Space**) to lock recording on, then press the keybind once when that section finishes.
-- In **Toggle** mode (set under **Keybinds**), tap once to begin and tap once to stop.
+- **In Push to Talk:** Double-press your keybind within half a second, or hold a single modifier key like Right Option and press **Space**, to lock recording on. Press the keybind once when that section ends.
+- **In Toggle mode:** Under **Keybinds**, tap once to start and tap once to stop.
 
-A single recording can run for up to one hour, with a warning one minute before the limit. Step back from your desk, stand up, or pace while you talk through each heading.
+A single take can run up to one hour, with a warning one minute before the limit. Stand up or pace while you talk through each heading.
 
-If a specialized name or term gets misheard while you work through section one, fix that word right inside the pasted text. EnviousWispr's [Self-Learning Dictionary](/help/self-learning-dictionary/) watches the pasted text locally for up to 60 seconds via macOS Accessibility and learns the correction for later sections (with a 12-second **Undo** pill if you change your mind).
+When a specialized name or phrase comes out wrong in section one, fix the spelling inside the text EnviousWispr pasted. On supported fields, EnviousWispr watches edits for up to 60 seconds via macOS Accessibility. A local check on your Mac decides whether to save the fix. When saved, a pill shows **Added to dictionary** or **Updated in dictionary** with a 12-second **Undo** option. A second local check decides when to apply learned terms in later sections. See [Self-Learning Dictionary](/help/self-learning-dictionary/).
 
 ## Stage 3: Step away, then do a structural edit
 
-Do not edit immediately after speaking. Your memory of what you *meant* to say is too fresh, so your eyes skim right over missing transitions and repeated examples. Give the draft at least 20 minutes to cool off, or come back to it the next day.
+Avoid editing the instant you stop speaking. Your memory of what you meant to say is too fresh, so your eyes skim past missing transitions and repeated examples. Give the draft at least 20 minutes to cool off, or come back the next morning.
 
-Here is what Stage 2 looks like before and after cleanup, ready for your Stage 3 edit:
+Here is what Stage 2 looks like before and after cleanup, ready for your Stage 3 edit.
 
 **What you say:**
 > so I have been thinking about morning routines and how um most advice out there covers the exact same list right wake up early meditate journal exercise and I am not saying that is wrong but what works for one person might not fit someone else and the real trick is figuring out what actually helps you start your work instead of copying a schedule from somebody whose day looks nothing like yours
 
-**What lands in your editor (cleaned locally):**
+**What lands in your editor:**
 > Most advice about morning routines covers the same list: wake up early, meditate, journal, and exercise. None of that is wrong, though what works for one person might not fit someone else. The real goal is figuring out what helps you start your work instead of copying a schedule from someone whose day looks nothing like yours.
 
-During Stage 3, keep your hands on the keyboard and mouse. Cut repetitive sentences, move paragraphs to tighten the flow, check numbers and names, and add links or citations.
+During Stage 3, keep your hands on the keyboard and mouse. Cut repeated lines, move paragraphs to tighten the arc, verify numbers and names, and add links or citations.
 
 ## Stage 4: Run a read-aloud check
 
-Once the structure feels tight, read the entire draft out loud from top to bottom. Your ears catch what your eyes skip: overly long sentences where you run out of breath, abrupt transitions between sections, and stiff phrasing left over from heavy editing. Fix those spots on the keyboard, and the piece is ready to ship.
+Once the structure holds together, read the whole draft out loud from top to bottom. Your ears catch what your eyes skip: long sentences where you run out of breath, bumpy transitions, and stiff phrasing left over from editing. Smooth out those spots on the keyboard, and the piece is ready.
 
-## Where voice wins vs. where the keyboard wins
+## Where voice wins vs. where typing wins
 
-Voice drafting works best alongside typing rather than replacing it completely:
+| Task | Better tool | Why |
+|---|---|---|
+| Generating rough material | Voice | Separates speaking thoughts from editing spelling |
+| Untangling a tricky argument | Voice | Conversational flow moves faster than Backspace |
+| Restructuring paragraphs | Keyboard | Dragging blocks and trimming transitions is faster by hand |
+| Code, Markdown tables, noisy rooms | Keyboard | Exact syntax and quiet precision belong on keys |
 
-- **Voice wins** when you are generating rough material, untangling a tricky argument, standing away from your desk, or pacing through writer's block.
-- **Typing wins** when you are restructuring paragraphs, writing code or markdown tables, adjusting punctuation, or working in a noisy room.
+Transcription always runs locally on your Mac, and your audio never leaves it. During recording, an encrypted backup sits locally and deletion is requested once text saves; playable dictation recordings stay in **History** until deleted or per **App Settings > Recordings**.
 
-All transcription and **EG-1**, **S1-mini**, **Apple Intelligence** (macOS 26+), or downloaded **Ollama** cleanup happen on your Mac, while **OpenAI**, **Gemini**, **Claude**, or hosted Ollama models send only transcript text under your own account and never your audio. Check [Dictation for Writers: Skip the Blank Page](/blog/dictation-for-writers-skip-blank-page/) and [Dictate First Drafts That Sound Like You](/blog/dictate-first-drafts-sound-like-you/) for setup tips, or [download EnviousWispr free](/#download) to try the four-stage loop on your next article.
+Under **AI Polish**, turn **Enable AI Polish** off or choose EG-1, S1-mini, or a downloaded Ollama model to keep text on your Mac. Apple Intelligence stays local too on macOS 26 or later when available and enabled; earlier macOS versions run deterministic cleanup instead.
+
+Cloud polish options work differently. Hosted Ollama models run on Ollama's servers, require Ollama sign-in, and may need a paid plan. OpenAI, Gemini, and Claude are separate providers that use your own API key. Any cloud option sends selected text, cleanup instructions, applicable custom words, and the destination app name straight to that provider.
+
+Check [Dictation for Writers: Skip the Blank Page](/blog/dictation-for-writers-skip-blank-page/) and [Dictate First Drafts That Sound Like You](/blog/dictate-first-drafts-sound-like-you/) for setup details, or [download EnviousWispr free](/#download) to test the four-stage loop on your next piece.
