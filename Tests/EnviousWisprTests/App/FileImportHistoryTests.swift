@@ -678,6 +678,10 @@ struct FileImportHistoryTests {
     c.documentView = .original
     #expect(c.isSavedToHistory, "the raw words are on screen and in History")
     #expect(c.externalImportBlock == .unsavedDocument)
+    #expect(
+      c.startOverDiscardsUnsavedWork,
+      "New transcription would clear the only cleaned copy without asking")
+    #expect(c.discardWarning == FileImportCoordinator.cleanedVersionUnsavedWarning)
     #expect(c.exportText == "um one two three")
     #expect(c.historySaveNotice == nil)
 

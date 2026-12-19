@@ -114,10 +114,7 @@ struct TranscribeFileView: View {
             comment: "Transcribe a File: confirms clearing a transcript that is not saved to History."))
       }
     } message: {
-      Text(
-        String(
-          localized: "This transcript is not saved to History. Copy or save it first to keep it.",
-          comment: "Transcribe a File: the question before clearing an unsaved transcript."))
+      Text(verbatim: coordinator.discardWarning)
     }
     .font(.stBody)
     // **Asked where the answer is needed, once per arrival.** The Ollama catalog
@@ -1866,7 +1863,8 @@ struct TranscribeFileView: View {
               localized: "Go to Review",
               comment: "Transcribe a File, Done step: opens the Review step for an unsaved transcript.")
           ) {
-            coordinator.reviewUnsavedTranscript()
+            // Navigation only: no retry, cleanup or cloud call.
+            coordinator.jump(to: .review)
           }
           .buttonStyle(.plain)
           .foregroundStyle(Color.stAccent)

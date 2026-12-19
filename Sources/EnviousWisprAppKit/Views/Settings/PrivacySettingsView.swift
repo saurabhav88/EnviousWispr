@@ -145,7 +145,7 @@ enum PrivacySettingsCopy {
   static var promise: String {
     String(
       localized:
-        "We value your privacy. We never collect your audio, dictated or transcribed text, history, snippets, dictionary words, API keys, or any text on your screen. The only words that reach us are what you type into the feedback form, once you click Send, and, while Share usage metrics is on, a filtered Settings search that finds nothing or that you leave for the sidebar.",
+        "We value your privacy. We never collect your audio, dictated or transcribed text, history, snippets, dictionary words, API keys, or any text on your screen. The only words that reach us are what you type into the feedback form, once you click Send, and, while Share usage metrics is on, a Settings search you type that finds nothing or that you leave for the sidebar, after a check on your Mac.",
       comment: "Permissions settings, Privacy: the section's privacy promise, above both switches.")
   }
   static var openSource: String {
@@ -155,7 +155,7 @@ enum PrivacySettingsCopy {
   }
   static let collectTitleResource = LocalizedStringResource("What we collect", comment: "Permissions settings, Privacy: row title.")
   /// Mockup wording for the row's short line (founder, 2026-10-03).
-  static let collectShortResource = LocalizedStringResource("Never your audio, text, history, snippets, dictionary or API keys. Only what you type into the feedback form.",
+  static let collectShortResource = LocalizedStringResource("Never your audio, text, history, snippets, dictionary or API keys. Only feedback you send and, with usage metrics on, some Settings searches.",
       comment: "Permissions settings, Privacy: short line under What we collect.")
   static let seeDetailsLabelResource = LocalizedStringResource("See details",
       comment: "Permissions settings, Privacy: button that opens the What Data Is Collected help article.")
@@ -172,7 +172,7 @@ enum PrivacySettingsCopy {
   static var metricsHelp: String {
     String(
       localized:
-        "Anonymous usage, settings, performance, and error data to help us catch broken updates. It also includes a Settings search that finds nothing, or that you leave for the sidebar, after your Mac filters out emails, web addresses, long numbers and keys.",
+        "Anonymous usage, settings, performance, and error data to help us catch broken updates. It also includes a Settings search you type that finds nothing, or that you leave for the sidebar. Your Mac checks it first and skips any search that looks like an email, a web address, a long number or a key.",
       comment: "Permissions settings, Privacy: explains the usage metrics switch.")
   }
   static let crashLabelResource = LocalizedStringResource("Send crash reports", comment: "Permissions settings, Privacy: switch label.")
