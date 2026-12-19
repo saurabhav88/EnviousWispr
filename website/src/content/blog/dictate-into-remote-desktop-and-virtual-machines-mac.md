@@ -16,11 +16,11 @@ faqs:
   - question: "Why is Remote desktop paste set to Off (copy only) by default?"
     answer: "Remote apps and guest systems accept different paste shortcuts, such as Ctrl+V on many Windows or Linux sessions or Cmd+V on Mac guests and in Windows App when mapped to Windows Paste, and need clipboard sharing turned on inside the remote session. Defaulting to Off (copy only) avoids sending the wrong keystroke while placing your dictation on the Mac clipboard."
   - question: "Do I need to turn on Remote desktop paste for Apple Screen Sharing?"
-    answer: "No. With Paste dictations automatically on, Apple Screen Sharing receives Cmd+V automatically whenever EnviousWispr confirms Edit > Use Shared Clipboard is checked and the shared screen has focus, regardless of your Remote desktop paste setting."
+    answer: "No. With Accessibility permission granted and Paste dictations automatically on, Apple Screen Sharing receives Cmd+V automatically whenever EnviousWispr confirms Edit > Use Shared Clipboard is checked and the shared screen has focus, regardless of your Remote desktop paste setting."
   - question: "Why does my dictated text stay on my Mac clipboard after pasting into a VM?"
     answer: "Remote desktop tools need the text on your Mac clipboard so the guest session can read it. Leaving it there also lets you paste again inside the remote window until your next copy or dictation."
   - question: "Can I use Paste Last Dictation or History inside a remote desktop window?"
-    answer: "Yes. Click inside the remote screen first, then trigger Paste Last Dictation with Control+Command+V or the menu bar, or choose Paste from History. Both follow your Remote desktop paste setting or Apple Screen Sharing Shared Clipboard check, even if automatic paste is off."
+    answer: "Yes, as long as Accessibility permission is granted (even when the setting only copies). Click inside the remote screen first, then trigger Paste Last Dictation with Control+Command+V or the menu bar, or choose Paste from History. Both follow your Remote desktop paste setting or Apple Screen Sharing Shared Clipboard check, even if automatic paste is off."
 ---
 
 Dictating into a Windows session over Citrix, a Linux virtual machine in UTM, or another Mac over Screen Sharing usually hits a wall. macOS Accessibility cannot inspect a remote screen's pixels as a native text field, and sending `Cmd+V` into a remote window often does nothing.

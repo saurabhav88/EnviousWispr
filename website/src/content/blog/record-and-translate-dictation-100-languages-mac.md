@@ -1,6 +1,6 @@
 ---
 title: "Speak in One Language, Paste in Any of 100 on Mac"
-description: "EnviousWispr 2.6.3 adds a dedicated Record and translate keybind. Speak in one language and deliver text in 100 target languages without changing your main key."
+description: "EnviousWispr 2.6.3 adds a Record and translate keybind. Your voice transcribes locally on your Mac, and an eligible cloud AI Polish model delivers text in 100 languages without changing your main key."
 topic: writing-productivity
 pubDate: 2026-12-19
 tags: ["translation", "multilingual", "keybinds", "dictation", "macos"]
@@ -27,7 +27,7 @@ Switching dictation language settings back and forth every time you write to an 
 
 EnviousWispr is a free, open-source dictation app for Apple Silicon Macs on macOS 14 Sonoma or later, licensed under GPLv3. There is also a separate free Android app. In version 2.6.3, the Mac app adds a dedicated **Record and translate** keybind.
 
-Hold your normal record key to dictate in the language you spoke. Use **Record and translate** when you want EnviousWispr to transcribe your speech locally and deliver the translation in any of 100 target languages, following your normal paste and clipboard settings.
+Hold your normal record key to dictate locally in the language you spoke. Use **Record and translate** when you want EnviousWispr to transcribe your speech on your Mac and send that transcript straight to an eligible cloud AI Polish model (Claude, OpenAI, Gemini, or an eligible hosted Ollama model) to deliver a translation in any of 100 target languages under your normal paste and clipboard settings.
 
 ## Keep your normal record key untouched
 

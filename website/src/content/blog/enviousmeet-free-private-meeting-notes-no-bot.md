@@ -18,7 +18,7 @@ faqs:
   - question: "What do I need to run EG-M meeting summaries locally?"
     answer: "EG-M runs on your Mac and requires 16 GB or more of memory. On Macs under 16 GB, you can use Apple Intelligence on macOS 26 or later with Apple Intelligence turned on, a downloaded Ollama model, or a cloud option like OpenAI, Gemini, Claude, or a hosted Ollama model, which sends your transcript, notes, and meeting details to that provider. Even if Your name is blank, a cloud summary can include your name from the calendar invite or your macOS account."
   - question: "Does EnviousMeet follow my mute button and label speakers?"
-    answer: "Yes, when EnviousMeet can confirm you are muted. With Accessibility permission on, it leaves your voice out while the Zoom app, Microsoft Teams app, or Google Meet in Chrome or Safari shows you muted; if it cannot read your mute button, it keeps recording your microphone. In live preview, call words appear under Speaker until assigned a numbered label or supported app name. In finished transcripts with call sound, your microphone is marked You and unassigned call voices fall back to Call."
+    answer: "Yes, when EnviousMeet can confirm you are muted. With Accessibility permission on, it leaves your voice out while the Zoom app, Microsoft Teams app, or Google Meet in Chrome or Safari shows you muted; if it cannot read your mute button, it keeps recording your microphone. With live words, call sound, and the Speaker labels download ready, live call words show under Speaker until assigned a numbered label or supported app name. In finished transcripts, when call sound contains speech, your microphone is marked You and call voices get numbered labels, supported app names, or Call; when call sound contains no speech, separable voices get numbered labels."
   - question: "Do I need consent before recording a meeting?"
     answer: "Yes. Recording laws vary by place, and many jurisdictions require everyone on a call or in a room to agree before you record. You are responsible for telling people and getting consent where the law requires it."
 ---
@@ -57,7 +57,7 @@ EnviousMeet keeps transcripts readable during the call and accurate once you han
 
 Open finished calls under **History** > **Meetings** to read the transcript beside **Your notes**. During a call, **Mark moment** drops a timed marker and **Action item** flags a note as a task.
 
-EnviousWispr keeps a smaller checked copy locally for the retention period in **App Settings** > **Recordings**. From the `···` menu, choose **Save audio…** to export one M4A file, **Transcribe again with** to re-run another local engine, or **Delete recording, keep text** to save space.
+EnviousWispr keeps a smaller checked copy locally for the retention period in **App Settings** > **Recordings**. While that recording is still kept, open the `···` menu to choose **Save audio…** (export one M4A file), **Transcribe again with** (re-run another local engine), or **Delete recording, keep text** (save space).
 
 ## EG-M and your choice of summary engine
 

@@ -45,11 +45,11 @@ Your finished transcript also saves to **History** > **Transcripts**.
 
 ## Export subtitles from History and finished meetings
 
-Imported file transcripts and finished EnviousMeet recordings saved in **History** can be exported later without re-transcribing the audio, as long as usable timing is available:
+Imported file transcripts and finished EnviousMeet recordings saved in **History** can be exported later without re-transcribing the audio, as long as usable timing (and for meetings, kept audio) is available:
 
 1. Open **History** and pick **Transcripts** or **Meetings**.
 2. Open the item, click the `···` menu, and hover over **Export subtitles**.
-3. When enabled by usable timing, choose **SRT (.srt) · Video editors** or **WebVTT (.vtt) · Web players**.
+3. When enabled by usable timing (and kept audio for finished meetings), choose **SRT (.srt) · Video editors** or **WebVTT (.vtt) · Web players**.
 
 If you already renamed detected speakers in a file transcript or call, those names stay saved in **History**. Exported cues carry those names automatically.
 
@@ -74,6 +74,6 @@ Four rules govern when subtitle export works:
 
 Transcription, speaker detection, timestamp alignment, and `.srt` or `.vtt` export run locally on your Mac with no per-minute fees and no upload limits.
 
-If you pick an on-device polisher, such as EG-1, Apple Intelligence on macOS 26+ when turned on, S1-mini, or a downloaded Ollama model, both your file and transcript stay on your Mac. If you choose OpenAI, Gemini, Claude, or a hosted Ollama model, EnviousWispr sends the transcript text, cleanup instructions, and any applicable custom words straight to that provider under your account. Your audio or video file never leaves your Mac.
+If you pick an on-device polisher, such as EG-1, Apple Intelligence on macOS 26+ when turned on, S1-mini, or a downloaded Ollama model, both your file and transcript stay on your Mac. If you choose OpenAI, Gemini, Claude, or a hosted Ollama model, EnviousWispr sends the transcript text, cleanup instructions, and any applicable custom words straight to that provider under your account. For finished EnviousMeet calls, summary text depends on your separate **Summary engine** choice under **EnviousMeet** > **Summaries**: EG-M, Apple Intelligence on macOS 26+ when turned on, and downloaded Ollama models keep summaries local, while cloud summary engines send meeting text and details. Your audio or video file never leaves your Mac.
 
 Learn every option in [Transcribe a File](/help/transcribe-a-file/), manage multi-voice transcripts in [Speaker Labels in Transcribe a File](/help/transcribe-a-file-speaker-labels/), and see how saved items work in [History](/help/transcript-history/).

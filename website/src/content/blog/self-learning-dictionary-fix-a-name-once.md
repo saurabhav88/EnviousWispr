@@ -64,7 +64,7 @@ A learned word never blindly runs find-and-replace everywhere. When a later dict
 | EG-1, EG-1 Mini, EG-1 Micro, or S1-mini | That model's built-in word check |
 | Apple Intelligence, downloaded or hosted Ollama, cloud API, or Off | **Envious Word Check**, about 500 MB, loads on demand and unloads after about 10 minutes idle |
 
-The word check runs locally across all dictation languages, for live dictation and **Transcribe a File**. Even when you pick cloud AI Polish, the word check runs on your Mac first.
+When **Enable Dictionary** and **Fix words it learned** are on and the word check is **Ready**, that check runs locally across all dictation languages for live dictation and **Transcribe a File**, within its processing timeout. Even when you pick cloud AI Polish, the word check runs on your Mac first.
 
 ## Using VS Code, Cursor, and other code editors
 
