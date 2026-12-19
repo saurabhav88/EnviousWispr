@@ -5651,7 +5651,7 @@
    "seedParent": null,
    "description": {
     "kind": "static",
-    "english": "Never your audio, text, history, snippets, dictionary or API keys. Only what you type into the feedback form."
+    "english": "Never your audio, text, history, snippets, dictionary or API keys. Only feedback you send and, with usage metrics on, some Settings searches."
    }
   },
   {
