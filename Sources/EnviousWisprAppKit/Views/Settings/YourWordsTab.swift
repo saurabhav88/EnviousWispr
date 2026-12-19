@@ -6,12 +6,17 @@ import SwiftUI
 /// Which sheet Your Words is presenting (#1657): the Add-term editor or the
 /// Custom Words import shell. One route + `.sheet(item:)` because the view
 /// now presents two different sheets.
-private enum YourWordsSheetRoute: String, Identifiable {
+enum YourWordsSheetRoute: String, Identifiable {
   case addTerm
   case importWords
   /// The "Switching from another app?" card: the same import, opened on the app picker (#3034).
   case importWordsFromApp
   var id: Self { self }
+
+  /// The toolbar's Import…: the import's first screen, the choice of sources.
+  static let toolbarImport = YourWordsSheetRoute.importWords
+  /// The switching card's button: the same import, opened on the app picker.
+  static let switchingCardImport = YourWordsSheetRoute.importWordsFromApp
 }
 
 /// The Your Words tab of the Dictionary page (#5007; the body `DictionaryPageView` drew
@@ -112,8 +117,8 @@ struct YourWordsTab: View {
       if showsSwitchingCard {
         SwitchingFromAnotherAppCard(
           title: SwitchingFromAnotherAppCopy.wordsTitle,
-          subtitle: SwitchingFromAnotherAppCopy.wordsSubtitle(names: SmartImportRegistry.v1.displayNames),
-          action: { sheetRoute = .importWordsFromApp },
+          subtitle: SwitchingFromAnotherAppCopy.subtitle,
+          action: { sheetRoute = YourWordsSheetRoute.switchingCardImport },
           onHide: {
             settings.switchingCardHiddenOnYourWords = true
             importFocused = true
@@ -155,10 +160,11 @@ struct YourWordsTab: View {
     // release users from v2.4.1 by founder decision, 2026-07-24; every
     // import PR still carries "adds no second entry point" in its
     // definition of done, so this stays the single doorway.
+    // Shows "Import…"; the map title stays `SettingsItemCopy.Dictionary.importWords`.
     LibraryToolbarButton(
-      title: SettingsItemCopy.Dictionary.importWords, systemImage: "square.and.arrow.down"
+      title: LibraryToolbarCopy.importFromSource, systemImage: "square.and.arrow.down"
     ) {
-      sheetRoute = .importWords
+      sheetRoute = YourWordsSheetRoute.toolbarImport
     }
     .focused($importFocused)
     .accessibilityFocused($importVoiceOverFocused)

@@ -473,9 +473,10 @@ enum MeetingsCopy {
   static let summaryEngineNoneShort = LocalizedStringResource(
     "Choose an engine when you are ready. Meetings are not summarized until then.",
     comment: "EnviousMeet Summaries tab: the line under No summary engine chosen.")
-  static let writeSummaryNeedsEngine = LocalizedStringResource(
-    "Needs a summary engine below before summaries can start.",
-    comment: "EnviousMeet Summaries tab: line under Write a summary when a meeting ends while no summary engine is chosen.")
+  static let chooseSummaryEngine = LocalizedStringResource(
+    "Choose summary model",
+    comment:
+      "EnviousMeet Summaries tab: VoiceOver name of the Choose model button while no summary engine is chosen.")
   static let changeSummaryEngine = LocalizedStringResource(
     "Change summary engine",
     comment:

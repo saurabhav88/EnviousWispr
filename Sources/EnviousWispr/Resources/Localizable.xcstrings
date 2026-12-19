@@ -330,6 +330,75 @@
         }
       }
     },
+    "Choose app…" : {
+      "comment" : "Dictionary and Snippets: button on the import card that opens the list of dictation apps to import from.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "App wählen…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisir une app…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elegir app…"
+          }
+        }
+      }
+    },
+    "Choose summary model" : {
+      "comment" : "EnviousMeet Summaries tab: VoiceOver name of the Choose model button while no summary engine is chosen.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zusammenfassungsmodell wählen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisir le modèle de résumé"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elegir modelo de resumen"
+          }
+        }
+      }
+    },
+    "Choose your previous dictation app." : {
+      "comment" : "Dictionary and Snippets: line under the import card title.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wähle deine bisherige Diktier-App."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisissez votre ancienne app de dictée."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elige tu app de dictado anterior."
+          }
+        }
+      }
+    },
     "Clashes with Record and translate: one needs a key the other uses on its own." : {
       "comment" : "Keybind field: the keys chosen overlap another keybind, which uses one of them alone, so they were not saved. Record and translate is the name of a keybind.",
       "localizations" : {
@@ -17285,6 +17354,29 @@
         }
       }
     },
+    "Choose model" : {
+      "comment" : "EnviousMeet Summaries tab: button on the summary engine card while no model is chosen.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modell wählen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisir un modèle"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elegir modelo"
+          }
+        }
+      }
+    },
     "Choose my AI polish" : {
       "localizations" : {
         "de" : {
@@ -32189,6 +32281,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Importar"
+          }
+        }
+      }
+    },
+    "Import…" : {
+      "comment" : "Snippets and Dictionary toolbars: button that opens the import, which first asks where to import from.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importieren…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importer…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importar…"
           }
         }
       }
@@ -47359,29 +47474,6 @@
         }
       }
     },
-    "Needs a summary engine below before summaries can start." : {
-      "comment" : "EnviousMeet Summaries tab: line under Write a summary when a meeting ends while no summary engine is chosen.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Erfordert unten eine Engine für Zusammenfassungen, bevor Zusammenfassungen erstellt werden können."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nécessite un moteur de résumé ci-dessous avant de pouvoir générer des résumés."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Requiere un motor de resúmenes más abajo antes de poder generar resúmenes."
-          }
-        }
-      }
-    },
     "Pick another model" : {
       "comment" : "AI Polish, leave pop-up button: stay on the page to choose another model.",
       "localizations" : {
@@ -54558,6 +54650,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Buscar en el historial"
+          }
+        }
+      }
+    },
+    "Search meetings" : {
+      "comment" : "History, Meetings tab: the search box placeholder.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meetings durchsuchen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rechercher dans les réunions"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buscar en las reuniones"
+          }
+        }
+      }
+    },
+    "Search transcripts" : {
+      "comment" : "History, Transcripts tab: the search box placeholder.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transkripte durchsuchen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rechercher dans les transcriptions"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buscar en las transcripciones"
           }
         }
       }
@@ -80280,66 +80418,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "estéreo"
-          }
-        }
-      }
-    },
-    "switching.card.snippets.body" : {
-      "comment" : "Snippets: line under the switching card title. %@ is a list of app names.",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Bring your snippets across from %@."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Übernimm deine Textbausteine aus %@."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Transférer vos extraits depuis %@."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Importa tus fragmentos de texto de %@."
-          }
-        }
-      }
-    },
-    "switching.card.words.body" : {
-      "comment" : "Dictionary: line under the switching card title. %@ is a list of app names.",
-      "extractionState" : "extracted_with_value",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Bring your words across from %@."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Übernimm deine Wörter aus %@."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Transférer vos mots depuis %@."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Importa tus palabras de %@."
           }
         }
       }

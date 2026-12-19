@@ -56,9 +56,8 @@ struct SnippetsView: View {
       if !settings.switchingCardHiddenOnSnippets {
         SwitchingFromAnotherAppCard(
           title: SwitchingFromAnotherAppCopy.snippetsTitle,
-          subtitle: SwitchingFromAnotherAppCopy.snippetsSubtitle(
-            names: SnippetImportAppRegistry.v1.displayNames),
-          action: { sheetRoute = .importSnippetsFromApp },
+          subtitle: SwitchingFromAnotherAppCopy.subtitle,
+          action: { sheetRoute = SnippetsSheetRoute.switchingCardImport },
           onHide: {
             settings.switchingCardHiddenOnSnippets = true
             importFocused = true
@@ -348,6 +347,12 @@ struct SnippetsView: View {
           searchFocused: $searchFocused
         ) {
           searchField
+        } trailing: {
+          // Empties the text only; the empty-result Clear search under the list stays too.
+          SearchFieldClearButton(isVisible: !query.isEmpty, label: SettingsItemCopy.Snippets.clearSearch) {
+            query = ""
+            searchFocused = true
+          }
         } actions: {
           actionButtons
         }
@@ -372,10 +377,11 @@ struct SnippetsView: View {
   private var actionButtons: some View {
     // Enabled even when the store is unreadable, like Export: the import itself then
     // refuses with the coordinator's own sentence rather than the button going dark.
+    // Shows "Import…"; the map title stays `SettingsItemCopy.Snippets.importSnippets`.
     LibraryToolbarButton(
-      title: SettingsItemCopy.Snippets.importSnippets, systemImage: "square.and.arrow.down"
+      title: LibraryToolbarCopy.importFromSource, systemImage: "square.and.arrow.down"
     ) {
-      sheetRoute = .importSnippets
+      sheetRoute = SnippetsSheetRoute.toolbarImport
     }
     .focused($importFocused)
     .accessibilityFocused($importVoiceOverFocused)
@@ -585,6 +591,11 @@ enum SnippetsSheetRoute: Identifiable {
   case importSnippets
   /// The "Switching from another app?" card: the same import, opened on the app picker (#3034).
   case importSnippetsFromApp
+
+  /// The toolbar's Import…: the import's first screen, the choice of sources.
+  static let toolbarImport = SnippetsSheetRoute.importSnippets
+  /// The switching card's button: the same import, opened on the app picker.
+  static let switchingCardImport = SnippetsSheetRoute.importSnippetsFromApp
 
   var id: String {
     switch self {

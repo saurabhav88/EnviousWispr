@@ -265,10 +265,19 @@ struct BlockedWordsSheet: View {
     VStack(alignment: .leading, spacing: DesignSpacing.lg) {
       Text(BlockedCopy.intro).settingsReadingCopy()
         .fixedSize(horizontal: false, vertical: true)
-      TextField(String(localized: Copy.blockedSearch), text: $searchText)
-        .focused($searchFocused)
-        .settingsFieldChrome(focused: $searchFocused)
-        .accessibilityLabel(Text(Copy.blockedSearch))
+      // Controls item 05: the shared search box (magnifier, focus ring, inline clear).
+      SearchFieldBox(focused: $searchFocused) {
+        TextField(String(localized: Copy.blockedSearch), text: $searchText)
+          .focused($searchFocused)
+          .accessibilityLabel(Text(Copy.blockedSearch))
+      } trailing: {
+        SearchFieldClearButton(
+          isVisible: !searchText.isEmpty, label: LocalizedStringResource("Clear search")
+        ) {
+          searchText = ""
+          searchFocused = true
+        }
+      }
     }
     .padding(Self.inset)
   }

@@ -125,7 +125,7 @@
     },
     "Sources\/EnviousWisprAppKit\/Views\/Settings\/LanguageLockSheet.swift" : {
       "fontSize" : 2,
-      "radius" : 5
+      "radius" : 3
     },
     "Sources\/EnviousWisprAppKit\/Views\/Settings\/LivePreviewPackCatalogSheet.swift" : {
       "fontSize" : 1,
@@ -193,7 +193,7 @@
       "radius" : 3
     },
     "Sources\/EnviousWisprAppKit\/Views\/Settings\/SettingsSearchViews.swift" : {
-      "radius" : 5
+      "radius" : 3
     },
     "Sources\/EnviousWisprAppKit\/Views\/Settings\/SettingsView.swift" : {
       "fontSize" : 4,
@@ -251,6 +251,6 @@
   "total" : {
     "color" : 88,
     "fontSize" : 201,
-    "radius" : 166
+    "radius" : 162
   }
 }

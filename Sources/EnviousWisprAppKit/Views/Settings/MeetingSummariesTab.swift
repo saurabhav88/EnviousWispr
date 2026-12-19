@@ -40,6 +40,35 @@ enum MeetingSummaryEngineChoices {
   }
 }
 
+/// Item 10: what the Summaries engine card's closed state says, decided in one pure place.
+/// `none` (nothing chosen: the button says "Choose model"), `selectedNeedsSetup` (chosen but not
+/// yet able to run: the status chip names the setup need) and `ready` (chosen and able to run).
+/// Choosing a model never turns on automatic summaries; that switch is its own setting.
+enum MeetingSummaryCardState: Equatable {
+  case none
+  case selectedNeedsSetup
+  case ready
+
+  /// `status` is the card's live status (`MeetingSummariesTab.cardStatus`); nil with a chosen
+  /// engine means readiness was never observed, which is not "ready".
+  static func resolve(provider: LLMProvider, status: ProviderStatus?) -> MeetingSummaryCardState {
+    guard provider != .none else { return .none }
+    return status?.tone == .ready ? .ready : .selectedNeedsSetup
+  }
+
+  /// The closed card's button: "Choose model" until a model is chosen, then "Change".
+  var changeButtonTitle: LocalizedStringResource {
+    switch self {
+    case .none:
+      return LocalizedStringResource(
+        "Choose model",
+        comment: "EnviousMeet Summaries tab: button on the summary engine card while no model is chosen.")
+    case .selectedNeedsSetup, .ready:
+      return SettingsItemCopy.Shared.change
+    }
+  }
+}
+
 /// #4287: EnviousMeet's Summaries tab (founder decisions 7-12, plan I4): the automatic-summary
 /// switch, the summary engine card with its engine choices, and the chosen engine's AI Polish
 /// setup controls on the `.meetingSummary` surface, all independent of dictation's AI Polish.
@@ -88,6 +117,10 @@ struct MeetingSummariesTab: View {
         } choices: {
           choiceGrid
         }
+        .changeButton(
+          title: MeetingSummaryCardState.resolve(provider: provider, status: nil).changeButtonTitle,
+          spoken: provider == .none
+            ? MeetingsCopy.chooseSummaryEngine : MeetingsCopy.changeSummaryEngine)
         // An engine that cannot be picked shows no setup.
         if provider != .none,
           MeetingSummaryEngineChoices.isSelectable(

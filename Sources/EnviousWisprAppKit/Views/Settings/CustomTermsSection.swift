@@ -117,7 +117,10 @@ struct CustomTermsSection<Actions: View>: View {
       // Add word last, on one row (search above the buttons when the pane is too narrow).
       // It replaced a count-and-buttons row above a search-and-Mass-edit row.
       BrandedRow(showDivider: true) {
-        LibraryToolbar(placeholder: Self.searchPlaceholder, searchFocused: $searchFocused) {
+        LibraryToolbar(
+          placeholder: Self.searchPlaceholder, searchFocused: $searchFocused,
+          isSearchEnabled: !searchAndFiltersPaused
+        ) {
           searchField
         } trailing: {
           clearSearchButton
@@ -418,6 +421,9 @@ struct CustomTermsSection<Actions: View>: View {
         list.autoLearnedOnly.toggle()
       }
     }
+    // Paused in Show selected: dimmed and not clickable (`searchAndFiltersPaused`).
+    .disabled(searchAndFiltersPaused)
+    .opacity(searchAndFiltersPaused ? SearchFieldBox<EmptyView, EmptyView>.pausedOpacity : 1)
     .settingsMapRegistration(.yourWordsCategoryFilter)
   }
 
@@ -473,22 +479,26 @@ struct CustomTermsSection<Actions: View>: View {
       .settingsMapRegistration(.yourWordsSearch)
   }
 
-  @ViewBuilder
+  /// Empties the search text only: the category, Auto-learned and the selection stay.
   private var clearSearchButton: some View {
-    if !list.query.isEmpty {
-      Button {
-        list.query = ""
-      } label: {
-        Image(systemName: "xmark.circle.fill")
-          .foregroundStyle(.stTextSecondary)
-          .settingsHoverQuiet(inset: 3)
-      }
-      .buttonStyle(.plain)
-      .accessibilityLabel(Text(SettingsItemCopy.Dictionary.clearSearch))
-      .settingsArrivalFocusControl()
-      .settingsMapRegistration(.yourWordsClearSearch)
+    SearchFieldClearButton(
+      isVisible: !list.query.isEmpty, label: SettingsItemCopy.Dictionary.clearSearch
+    ) {
+      list.query = ""
+      searchFocused = true
     }
+    .settingsArrivalFocusControl()
+    .settingsMapRegistration(.yourWordsClearSearch)
   }
+
+  private var searchAndFiltersPaused: Bool {
+    Self.searchAndFiltersPaused(showSelectedOnly: list.showSelectedOnly)
+  }
+
+  /// Mass edit's Show selected lists the ticked words whatever the search and filters say
+  /// (`CustomTermListProjection` ignores them meanwhile), so the search box and the filter pills
+  /// are drawn disabled until Back to the list: a control that looks live must do something.
+  static func searchAndFiltersPaused(showSelectedOnly: Bool) -> Bool { showSelectedOnly }
 
   /// Says what the filter hides from the selection (only when something is hidden), with
   /// Show selected to reveal it; inside Show selected, a way back to the list. Both only

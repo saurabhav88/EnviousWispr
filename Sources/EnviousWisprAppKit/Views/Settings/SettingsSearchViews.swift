@@ -19,15 +19,13 @@ struct SettingsSearchField: View {
   let choose: (SettingsSearchRequest) -> Void
 
   var body: some View {
-    HStack(spacing: 6) {
-      Image(systemName: "magnifyingglass")
-        .foregroundStyle(.stTextTertiary)
-        .accessibilityHidden(true)
+    // Controls item 05: the shared search box (accent focus ring, inline clear), as the
+    // library pages draw theirs.
+    SearchFieldBox(focused: isFocused) {
       TextField(
         String(localized: SettingsSearchCopy.placeholder),
         text: Binding(get: { model.query }, set: { model.setQuery($0) })
       )
-      .textFieldStyle(.plain)
       // #4545: a placeholder alone gives the field no accessible name.
       .accessibilityLabel(Text(SettingsSearchCopy.placeholder))
       .focused(isFocused)
@@ -57,27 +55,13 @@ struct SettingsSearchField: View {
         return .handled
       }
       .settingsMapRegistration(.windowSearch)
-      if !model.query.isEmpty {
-        Button {
-          model.reset(endedBy: .clear)
-          isFocused.wrappedValue = true
-        } label: {
-          Image(systemName: "xmark.circle.fill")
-            .foregroundStyle(.stTextTertiary)
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(Text(SettingsSearchCopy.clear))
-        .help(Text(SettingsSearchCopy.clear))
+    } trailing: {
+      SearchFieldClearButton(isVisible: !model.query.isEmpty, label: SettingsSearchCopy.clear) {
+        model.reset(endedBy: .clear)
+        isFocused.wrappedValue = true
       }
     }
-    .padding(.horizontal, 9)
-    .padding(.vertical, 6)
     .background(SettingsSearchFocusProbe(model: model, isFocused: isFocused, isBlocked: isBlocked))
-    .background(Color.stInputBg, in: RoundedRectangle(cornerRadius: 8))
-    .overlay(
-      RoundedRectangle(cornerRadius: 8).strokeBorder(Color.stInputBorder, lineWidth: 1)
-        .allowsHitTesting(false)
-    )
     .anchorPreference(key: SettingsSearchFieldAnchorKey.self, value: .bounds) { $0 }
   }
 }

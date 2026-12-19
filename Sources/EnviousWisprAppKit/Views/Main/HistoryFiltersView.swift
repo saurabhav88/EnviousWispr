@@ -221,27 +221,60 @@ struct HistoryFiltersView<Leading: View>: View {
 
 // MARK: - Search row
 
-/// The search field's look: magnifier, "Search history" field, the settings field chrome.
+/// What the History search box says and does, kept out of the views so tests can pin it.
+enum HistorySearchCopy {
+  /// The placeholder names what the box searches on this tab (controls item 05). Dictations
+  /// keeps "Search history" (#2807; the runtime UAT scripts find the box by it).
+  static func placeholder(for tab: HistoryTab) -> String {
+    switch tab {
+    case .dictations:
+      return String(localized: "Search history", comment: "History: the search box placeholder.")
+    case .transcripts:
+      return String(
+        localized: "Search transcripts",
+        comment: "History, Transcripts tab: the search box placeholder.")
+    case .meetings:
+      return String(
+        localized: "Search meetings", comment: "History, Meetings tab: the search box placeholder.")
+    }
+  }
+
+  /// `state` after the box's inline clear button: only the search text goes, and the tab and its
+  /// filters stay (controls item 05). The list then shows every matching row from the top, as any
+  /// new search does. The empty-result button (`HistoryDiaryLayout.clearingNarrowing`) is the one
+  /// that clears search and filters together.
+  static func clearingQuery(_ state: HistoryTabState) -> HistoryTabState {
+    var next = state
+    next.query = ""
+    return next
+  }
+}
+
+/// The search field's look: the shared `SearchFieldBox` with the tab's placeholder and, while
+/// there is text, the inline clear button.
 private struct HistorySearchFieldFrame: View {
+  let tab: HistoryTab
   let text: Binding<String>
   let focused: FocusState<Bool>.Binding
+  var onClear: () -> Void = {}
 
   var body: some View {
-    // #2807: History holds dictations AND transcripts, so the box searches "history".
-    let placeholder = String(
-      localized: "Search history", comment: "History: the search box placeholder.")
-    HStack(spacing: 6) {
-      Image(systemName: "magnifyingglass")
-        .foregroundStyle(.stTextTertiary)
-        .accessibilityHidden(true)
+    let placeholder = HistorySearchCopy.placeholder(for: tab)
+    SearchFieldBox(focused: focused) {
       TextField(placeholder, text: text)
-        .textFieldStyle(.plain)
         // #4545: a placeholder alone gives the field no accessible name.
         .accessibilityLabel(Text(placeholder))
-        .font(.stBody)
         .focused(focused)
+    } trailing: {
+      SearchFieldClearButton(
+        isVisible: !text.wrappedValue.isEmpty,
+        label: LocalizedStringResource("Clear search"),
+        reservesSpace: true
+      ) {
+        onClear()
+        focused.wrappedValue = true
+      }
     }
-    .settingsFieldChrome(focused: focused)
   }
 }
 
@@ -255,7 +288,7 @@ struct HistorySearchSlot: View {
   @FocusState private var sizerFocused: Bool
 
   var body: some View {
-    HistorySearchFieldFrame(text: .constant(""), focused: $sizerFocused)
+    HistorySearchFieldFrame(tab: tab, text: .constant(""), focused: $sizerFocused)
       .frame(minWidth: 180)
       .hidden()
       .accessibilityHidden(true)
@@ -276,6 +309,7 @@ private struct HistorySearchField: View {
 
   var body: some View {
     HistorySearchFieldFrame(
+      tab: tab,
       text: Binding(
         get: { coordinator.browser.requestedHistoryState(for: tab).query },
         set: { value in
@@ -284,7 +318,12 @@ private struct HistorySearchField: View {
           coordinator.browser.setHistoryState(live, for: tab)
           dismissPicker()
         }),
-      focused: $focused)
+      focused: $focused,
+      onClear: {
+        let live = coordinator.browser.requestedHistoryState(for: tab)
+        coordinator.browser.setHistoryState(HistorySearchCopy.clearingQuery(live), for: tab)
+        dismissPicker()
+      })
   }
 }
 

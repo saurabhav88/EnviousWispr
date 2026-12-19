@@ -383,24 +383,22 @@ struct LanguageLockSheet: View {
 
   // MARK: - Subviews
 
+  /// Controls item 05: the shared search box (accent focus ring, inline clear), as the library
+  /// pages draw theirs. It was a recessed card-coloured box with its own border, matching
+  /// `LivePreviewPackCatalogSheet`'s field, which still draws that box.
   private var searchField: some View {
-    HStack(spacing: 8) {
-      Image(systemName: "magnifyingglass")
-        .foregroundStyle(.stTextSecondary)
+    SearchFieldBox(focused: $searchFocused) {
       TextField("Search by name or code", text: $searchText)
-        .textFieldStyle(.plain)
         .accessibilityLabel("Search languages")
         .focused($searchFocused)
+    } trailing: {
+      SearchFieldClearButton(
+        isVisible: !searchText.isEmpty, label: LocalizedStringResource("Clear search")
+      ) {
+        searchText = ""
+        searchFocused = true
+      }
     }
-    .padding(.horizontal, 12)
-    .padding(.vertical, 8)
-    // **Was full-bleed with an underline**, which put it flush against the
-    // sentence above with no gap and made it read as part of that paragraph
-    // rather than as a control ("placement and size feels weird", founder).
-    // Same recessed bordered field the catalogue sheet uses: one idiom for one
-    // job, across both language sheets.
-    .background(.sunlitCard(.stSectionBg), in: RoundedRectangle(cornerRadius: 9))
-    .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(Color.stDivider, lineWidth: 1))
   }
 
   /// **The way BACK. Without it this sheet is a one-way door.**

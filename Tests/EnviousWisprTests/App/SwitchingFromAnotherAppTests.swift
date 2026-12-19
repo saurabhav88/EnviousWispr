@@ -119,33 +119,12 @@ struct SwitchingFromAnotherAppTests {
 
   // MARK: - Copy and routes
 
-  @Test("Each card title says what it imports, and the card names its Import button")
+  @Test("Each card title says what it imports, and the card names its Choose app button")
   func titlesSayWhatComesAcross() {
     #expect(SwitchingFromAnotherAppCopy.wordsTitle == "Import words from another app")
     #expect(SwitchingFromAnotherAppCopy.snippetsTitle == "Import snippets from another app")
-    #expect(SwitchingFromAnotherAppCopy.importLabel == "Import")
-  }
-
-  @Test("The Dictionary line names every app the words import reads")
-  func wordsLineNamesEveryApp() {
-    let names = SmartImportRegistry.v1.displayNames
-    let line = SwitchingFromAnotherAppCopy.wordsSubtitle(names: names)
-    for literal in [
-      "Wispr Flow", "FluidVoice", "Superwhisper", "Vox", "TypeWhisper", "Spokenly", "Juno", "Handy",
-    ] {
-      #expect(line.contains(literal), "Dictionary card omits \(literal)")
-    }
-  }
-
-  @Test("The Snippets line names only the apps the snippets import reads")
-  func snippetsLineNamesOnlySnippetApps() {
-    let line = SwitchingFromAnotherAppCopy.snippetsSubtitle(
-      names: SnippetImportAppRegistry.v1.displayNames)
-    #expect(line.contains("Wispr Flow"))
-    #expect(line.contains("TypeWhisper"))
-    for other in ["Superwhisper", "FluidVoice", "Vox", "Spokenly", "Juno", "Handy"] {
-      #expect(line.contains(other) == false, "Snippets card names \(other), which it cannot read")
-    }
+    #expect(SwitchingFromAnotherAppCopy.importLabel == "Choose app…")
+    #expect(SwitchingFromAnotherAppCopy.subtitle == "Choose your previous dictation app.")
   }
 
   @Test("The card's snippet route is its own presentation; the Import button route is unchanged")
