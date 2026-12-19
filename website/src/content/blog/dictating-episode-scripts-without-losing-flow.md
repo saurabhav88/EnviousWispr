@@ -1,112 +1,48 @@
 ---
-title: "Dictating Podcast Scripts on macOS Without Losing Flow"
-description: "Keep a spoken idea moving as you shape it into an episode script."
+title: "Dictate Podcast and Video Scripts Without Losing Flow"
+description: "Speak episode intros and talking points out loud so your script sounds natural on mic, then export clean transcripts and subtitles."
 topic: writing-productivity
 pubDate: 2026-03-21
-updatedDate: 2026-10-16
-tags: ["podcasting", "dictation", "workflow", "post-processing", "hands-free"]
+updatedDate: 2026-12-19
+tags: ["podcasting", "video", "dictation", "workflow", "subtitles"]
+draft: false
 author: "Saurabh Vaish"
 ---
 
-You will never write a better podcast script than the one you speak out loud. That's not motivational fluff. It's the fundamental mismatch that makes typed scripts sound wrong on mic. You type in "writing voice." You record in "speaking voice." They're different registers, and the gap between them is where your show's energy goes to die.
+Typing a script for a podcast episode or YouTube video creates a register clash. Sentences written silently at a keyboard tend to grow longer, stiffer, and packed with clauses that feel awkward the moment you read them into a microphone. Dictating your script out loud captures how you actually talk, so the words feel natural when it is time to hit record.
 
-The fix is obvious once you see it: stop typing scripts. Dictate them. Capture the speaking version directly, clean it up with a local LLM, and you have a script that already sounds like you, because it literally is you.
+EnviousWispr is a free, open-source (GPLv3) dictation app for Apple Silicon Macs running macOS 14 Sonoma or later, with a separate free app for Android. It transcribes your voice locally on your Mac, removes verbal stumbles, and pairs script dictation with local audio/video file transcription and free subtitle export after you record.
 
-That's where dictation turns podcast prep from a dreaded chore into a twenty-minute workflow.
+## Why speaking scripts beats typing them
 
-## Why Typing Kills the Conversational Tone
+When you explain a topic out loud, your sentences stay shorter, your transitions sound conversational, and your pacing matches your natural breath. Typed scripts often push hosts into one of two traps: reading robotic prose on mic, or tossing the script aside and rambling off track.
 
-Most podcasters develop their voice by recording, not writing. Your rhythm, your word choices, the way you transition between ideas; that all lives in your spoken delivery. When you sit down to type a script, you shift into a different mode. Sentences get longer. Vocabulary gets more formal. You start writing for a reader instead of a listener.
+Speaking your script draft first solves both problems. You lock in a clear structure and sharp phrasing without sounding like a press release when you read it back.
 
-The result is a script that sounds weird when you read it back into the mic. So you improvise on the fly, which defeats the purpose of scripting in the first place. Or you spend an hour rewriting the script to sound more natural, which defeats the purpose of scripting *faster*.
+## How a dictated cold open looks in practice
 
-The fix isn't to skip scripting. It's to dictate podcast scripts instead of typing them. Capture the spoken version directly, then clean it up.
-
-## Dictation That Keeps Your Voice
-
-EnviousWispr runs on-device speech recognition locally on your Mac. You hold a keybind, speak, release, and polished text appears in whatever app has focus. The whole round trip takes a second or two on Apple Silicon.
-
-For podcast scripting, this means you can talk through your episode the way you'd explain it to a friend, and get that captured as text immediately. No separate recording app. No uploading audio to a cloud service. No waiting.
-
-But raw transcription isn't a script. It's a wall of text with filler words, false starts, and no structure. That's where post-processing comes in.
-
-## Post-Processing: Your Script's Formatting Brain
-
-EnviousWispr's post-processing pipeline cleans up your speech after transcription: removing filler words, fixing punctuation, and producing polished text. The default polish preserves your conversational voice while cleaning up the rough edges, which is what you want for podcast scripting.
-
-When you need a specific shape (interview prep, solo script, show notes, cold open), the way you talk steers it. Speak in fragments and the polish keeps them; call out "next section" or "first... then... finally" as you go, and it adds breaks and structure around those cues. That level of guidance, with no setup, makes dictated scripts even more useful.
-
-The output has the structure you need: cleaned of "um" and "you know," but still sounding like you.
-
-Here's what that looks like in practice, dictating a cold open for an episode about creative burnout:
+Here is a short cold open spoken while pacing beside a desk, before any manual trimming:
 
 **What you say:**
-> so here's the thing about burnout that nobody talks about um it doesn't feel like exhaustion it feels like apathy you stop caring about the thing you used to love and that's way scarier than being tired because tired has a fix you sleep apathy doesn't have an obvious fix and I think that's why so many creators just quietly disappear instead of talking about it
+> so here is the thing about creative burnout that nobody really mentions um it rarely feels like being tired it feels like flatness you stop caring about the project you spent months planning and that is much harder to spot than exhaustion because tiredness has an obvious fix you go to sleep apathy takes a lot longer to untangle
 
-**What gets pasted:**
-> Here's the thing about burnout that nobody talks about: it doesn't feel like exhaustion. It feels like apathy. You stop caring about the thing you used to love, and that's way scarier than being tired. Tired has a fix: you sleep. Apathy doesn't have an obvious fix. That's why so many creators quietly disappear instead of talking about it.
+**What lands in your script doc:**
+> Here is the thing about creative burnout that nobody really mentions: it rarely feels like being tired. It feels like flatness. You stop caring about the project you spent months planning, and that is much harder to spot than exhaustion. Tiredness has an obvious fix: you go to sleep. Apathy takes a lot longer to untangle.
 
-That's a usable cold open. It sounds like you because it literally is you, just without the filler words and with proper punctuation. Read that back into the mic and it works immediately. The idea made it from your head to the page before it had a chance to evaporate.
+Read that back into a microphone and the cadence already works. You kept the conversational hook while clearing out the "um" and run-on phrasing.
 
-By how you speak, you can shape output for different show formats. With Ollama, OpenAI, or Gemini polish on, run through your interview questions or show notes as a list and they come back as bullet points. On the Apple Intelligence default, count them off ("first... second...") and they usually come back as a list too; the rest usually comes back as the same words cleaned up as prose. Cold opens stay short and punchy on any engine.
+## Practical habits for podcast and video scripts
 
-Check [how EnviousWispr's pipeline works](/features/) for the full picture on how transcription and post-processing fit together.
+1. **Stand up while dictating.** Your energy and breathing change when you stand. Match the posture you use when recording on mic or camera so your script matches your delivery.
+2. **Talk to one listener.** Address a single subscriber, co-host, or friend rather than an invisible crowd. Saying "here is why this trips people up" works better on audio than "in this episode, we will examine."
+3. **Use hands-free mode for full segments.** For intros, solo segments, or ad reads, double-press your keybind (or hold a single modifier key and press **Space**) in **Push to Talk**, or switch to **Toggle** mode under **Keybinds**. A single recording runs up to one hour. Keep moving if you fumble a line instead of stopping to fix every sentence. See the [hands-free recording guide](/help/hands-free-mode-long-dictation/) for shortcuts.
+4. **Mark sections out loud.** Say "section two" or "first, second, third" so breaks stand out clearly when you review the draft. Under **AI Polish**, local models such as **EG-1**, **S1-mini**, **Apple Intelligence** (macOS 26+), or a downloaded **Ollama** model clean up punctuation and structure on your Mac without sending pre-release ideas anywhere.
+5. **Read it aloud once for breath.** Before recording the episode, read the drafted script out loud once and shorten any line that makes you run out of air.
 
-## Hands-Free Mode for Extended Sessions
+## After recording: local transcripts and free SRT or WebVTT subtitles
 
-Push-to-talk is great for quick dictation: a paragraph here, a Slack reply there. But podcast scripts are longer. You don't want to hold a key for 10 minutes while you talk through an entire episode.
+Once your episode or video is recorded, EnviousWispr helps on the publishing side too. Open **Transcribe a File** from the sidebar or menu bar, or right-click your finished audio or video file (`m4a`, `mp3`, `wav`, `aiff`, `caf`, `mp4`, `mov`, or `flac`) in Finder or QuickTime and choose **Share > Transcribe with EnviousWispr**.
 
-Hands-free mode lets you lock recording by double-pressing your keybind. Talk through your episode from top to bottom, and double-press again to stop (or triple-press to cancel). The text lands in your app, cleaned up by the post-processing pipeline.
+Everything transcribes locally on your Mac using **Fast** (25 European languages) or **All Languages** (99+ languages), with local speaker labels if your show has co-hosts or guests. On the finished transcript's **Save** menu (or later in **History** under **More > Export subtitles**), you can export timed **SRT (.srt)** subtitles for video editors or **WebVTT (.vtt)** subtitles for web players for free, with an option to include speaker names when multiple voices appear. You can also turn that same episode transcript into companion articles by following [Turn Recorded Episodes Into Show Notes and Blog Posts](/blog/podcast-show-notes-to-blog-posts/).
 
-This is where voice to script dictation gets genuinely useful for podcasters. You can:
-
-- **Walk and talk.** Step away from the desk, pace around, gesture; whatever helps you get into your speaking groove. Your Mac Studio's external mic picks up the audio from across the room, and the script builds itself.
-- **Do a full episode run-through.** Talk through the entire episode as if you're recording. The transcript becomes your first draft, already cleaned up by the post-processing pipeline.
-- **Capture ideas between sessions.** When an idea hits between recordings, flip into hands-free mode and talk it out. You'll have a written version waiting when you sit down to plan the next episode.
-
-Because everything runs on-device, you don't need to worry about recording sensitive pre-release content or unreleased guest details being sent to someone else's servers. Your recordings stay on your Mac unless you explicitly configure an external API. For a deeper look at [how on-device dictation protects your privacy](/blog/on-device-vs-cloud-dictation-privacy/), including what cloud services actually do with your audio, that post covers the comparison in full.
-
-## Tips for Scripts That Still Sound Natural on Mic
-
-Dictating a script is half the battle. The other half is making sure the dictated script actually works when you read it back during recording. Here's what experienced podcasters do:
-
-### Dictate Standing Up
-
-Your voice changes when you stand. You project more, you use more dynamic phrasing, and you're less likely to slip into "writing mode." If you're going to dictate a podcast script, match the physical posture you'll be in when you record.
-
-### Talk to Someone Specific
-
-Don't dictate into the void. Picture one listener: your most engaged fan, your co-host, a friend who's into the topic. Address them directly. "So here's the thing about..." is better script material than "In this section, we will discuss..."
-
-### Don't Edit While Dictating
-
-This is the hardest habit to break. You'll say something awkward, and every instinct will scream to stop and fix it. Don't. Keep going. Dictation is for capturing flow; editing is for later. If you pause to fix every clumsy sentence, you lose the natural momentum that makes dictated scripts sound good.
-
-### Use Verbal Section Markers
-
-Say "new section" or "next topic" or "heading: [topic name]" as you dictate, and those cues stay in your text as markers. With Ollama, OpenAI, or Gemini polish on, the pipeline can turn them into actual section breaks; on the Apple Intelligence default they remain as spoken labels you can format later.
-
-### Do a Read-Back Pass
-
-After dictating, read the script out loud once. Not to edit the words, but to edit the *breath*. Mark where you'd naturally pause. Shorten any sentence that makes you run out of air. A podcast script isn't prose; it's a performance guide.
-
-## Getting Started
-
-If you already have EnviousWispr installed, you can start dictating episode scripts right now:
-
-1. Open your writing app: whatever you use for scripts (Notion, Obsidian, Google Docs, a plain text editor)
-2. Leave polish on the default; it keeps your conversational tone intact while cleaning up filler words
-3. Hold the keybind and talk through your next episode's cold open
-4. Look at the output. Adjust how you say it. Try again
-
-If you don't have EnviousWispr yet, [download it free](https://enviouswispr.com/#download). No account, no subscription, runs on macOS Sonoma or later on any Apple Silicon Mac. The source is also [on GitHub](https://github.com/saurabhav88/EnviousWispr) if you want to inspect it first. For longer scripts, switch to hands-free mode and talk through the whole episode without touching the keyboard.
-
-## Related Posts
-
-- [Turn Podcast Show Notes Into Blog Posts](/blog/podcast-show-notes-to-blog-posts/). Repurpose your episodes into written content with on-device dictation.
-- [Getting Started with EnviousWispr in Under 2 Minutes](/blog/getting-started-enviouswispr-under-2-minutes/). From download to first dictation.
-- [Dictation for Writers: Skip the Blank Page](/blog/dictation-for-writers-skip-blank-page/). The same principle that helps writers applies to podcast scripting.
-
-The blank page is intimidating because it asks you to write. But you don't need to write a podcast script. You need to *say* it. Podcast prep dictation just means capturing what you already know how to do (talk about things you care about) and turning it into text that's ready for the mic.
-
-*Comparing tools for podcast prep? See [vs MacWhisper](/compare/macwhisper/), [vs Otter.ai](/compare/otter-ai/), or [browse all comparisons](/compare/).*
+Read the full [Transcribe a File guide](/help/transcribe-a-file/) for supported formats and views, or [download EnviousWispr free](/#download) to speak your next episode script instead of fighting a blank doc.
