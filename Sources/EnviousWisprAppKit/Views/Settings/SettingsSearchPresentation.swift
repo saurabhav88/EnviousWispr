@@ -1,3 +1,4 @@
+import EnviousWisprCore
 import Foundation
 
 /// What a search result row says (#3482 plan §3.1, §3.3): the place's title in the interface
@@ -59,6 +60,50 @@ enum SettingsSearchPresentation {
     case .ollamaDownloadModel: SettingsSearchCopy.Label.ollamaModel
     case .apiKeyGetKeyLink: SettingsSearchCopy.Label.getAPIKey
     case .appLanguageShipped: SettingsSearchCopy.Label.appLanguages
+    default: nil
+    }
+  }
+
+  /// The temporary line for the highlighted row when the chosen control cannot be shown yet, in
+  /// the words the person chose; nil for an ordinary arrival, which stays quiet. Never changes a
+  /// setting: it only says which switch or option reveals the control.
+  /// - `landed`/`kind`: where the arrival actually landed (`SettingsArrivalLandingKind`).
+  static func revealHint(
+    chosen: SettingsMapID, landed: SettingsMapID, kind: SettingsArrivalLandingKind
+  ) -> String? {
+    let chosenTitle = title(of: chosen)
+    let landedTitle = title(of: landed)
+    // The action lives in the landed row's question mark help, which no arrival opens.
+    if chosen == .autoDetectLanguageResetSuggestions, landed == .lockedLanguage, kind == .target {
+      return SettingsSearchCopy.findInHelp(row: landedTitle, chosen: chosenTitle)
+    }
+    guard kind == .fallback else { return nil }
+    let provider = keyProviderName(of: chosen)
+    switch landed {
+    case .stopOnSilence where SettingsMap.node(chosen).visibility == .stopOnSilenceOn:
+      return SettingsSearchCopy.turnOnToShow(landed: landedTitle, chosen: chosenTitle)
+    case .openAIAuthMode where chosen == .apiKeyOpenAI:
+      return SettingsSearchCopy.chooseToShow(
+        option: String(localized: ChatGPTSignInCopy.keyOption), chosen: chosenTitle)
+    case .aiPolishProvider:
+      return provider.map { SettingsSearchCopy.chooseToShow(option: $0, chosen: chosenTitle) }
+    case .enableAIPolish:
+      guard let provider else {
+        return SettingsSearchCopy.turnOnToShow(landed: landedTitle, chosen: chosenTitle)
+      }
+      return SettingsSearchCopy.turnOnThenChooseToShow(
+        landed: landedTitle, option: provider, chosen: chosenTitle)
+    default:
+      return nil
+    }
+  }
+
+  /// The provider whose setup holds this cloud API key field, nil for every other place.
+  private static func keyProviderName(of id: SettingsMapID) -> String? {
+    switch id {
+    case .apiKeyOpenAI: LLMProvider.openAI.displayName
+    case .apiKeyGemini: LLMProvider.gemini.displayName
+    case .apiKeyClaude: LLMProvider.claude.displayName
     default: nil
     }
   }

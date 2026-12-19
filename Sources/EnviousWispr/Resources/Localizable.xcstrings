@@ -4733,7 +4733,7 @@
       }
     },
     "%@. %@" : {
-      "comment" : "Recording Pill settings, style picker, VoiceOver: a design card. The first %@ is the design's name, the second one sentence about it.\nSettings sidebar, VoiceOver: a row's value. The first %@ is Selected or Not selected; the second says what is running on that page.",
+      "comment" : "Recording Pill settings, style picker, VoiceOver: a design card. The first %@ is the design's name, the second one sentence about it.\nSettings search, VoiceOver: what the chosen result opened, then the line that says how to reach the chosen setting. Both %@ are sentences.\nSettings sidebar, VoiceOver: a row's value. The first %@ is Selected or Not selected; the second says what is running on that page.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -17569,6 +17569,35 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Elige tu modelo de voz"
+          }
+        }
+      }
+    },
+    "Choose “%@” to show “%@”." : {
+      "comment" : "Settings search, shown beside the highlighted row: the chosen setting is hidden until this option is picked. The first %@ is the option, the second the chosen setting.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Choose “%1$@” to show “%2$@”."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wähle „%1$@“, um „%2$@“ anzuzeigen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elige “%1$@” para mostrar “%2$@”."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisissez « %1$@ » pour afficher « %2$@ »."
           }
         }
       }
@@ -54787,6 +54816,35 @@
         }
       }
     },
+    "Select the question mark beside “%@” to find “%@”." : {
+      "comment" : "Settings search, shown beside the highlighted row: the chosen action is inside this row's question mark help. The first %@ is the row, the second the chosen action.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Select the question mark beside “%1$@” to find “%2$@”."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wähle das Fragezeichen neben „%1$@“, um „%2$@“ zu finden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Selecciona el signo de interrogación junto a “%1$@” para encontrar “%2$@”."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sélectionnez le point d’interrogation à côté de « %1$@ » pour trouver « %2$@ »."
+          }
+        }
+      }
+    },
     "Select the word you want to fix in an email, chat, or document." : {
       "comment" : "Dictionary settings, Quick Add teaching card: step 1.",
       "localizations" : {
@@ -67818,6 +67876,64 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Activer l’utilisation du forfait"
+          }
+        }
+      }
+    },
+    "Turn on “%@” to show “%@”." : {
+      "comment" : "Settings search, shown beside the highlighted row: the chosen setting is hidden until this switch is on. The first %@ is the switch, the second the chosen setting.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Turn on “%1$@” to show “%2$@”."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schalte „%1$@“ ein, um „%2$@“ anzuzeigen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activa “%1$@” para mostrar “%2$@”."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activez « %1$@ » pour afficher « %2$@ »."
+          }
+        }
+      }
+    },
+    "Turn on “%@”, then choose “%@” to show “%@”." : {
+      "comment" : "Settings search, shown beside the highlighted row: the chosen setting needs this switch on and then this option picked. The first %@ is the switch, the second the option, the third the chosen setting.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Turn on “%1$@”, then choose “%2$@” to show “%3$@”."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schalte „%1$@“ ein und wähle dann „%2$@“, um „%3$@“ anzuzeigen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activa “%1$@” y luego elige “%2$@” para mostrar “%3$@”."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activez « %1$@ », puis choisissez « %2$@ » pour afficher « %3$@ »."
           }
         }
       }
