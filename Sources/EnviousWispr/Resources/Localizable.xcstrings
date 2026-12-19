@@ -6203,24 +6203,24 @@
         }
       }
     },
-    "A fill-in becomes the date, the time, or what you copied. Everything else is pasted as written, and AI Polish never rewrites it. Buttons add a fill-in at the end; you can move it anywhere." : {
+    "A fill-in becomes the date, the time, or what you copied. Everything else is pasted as written, and AI Polish never rewrites it. A fill-in can be moved anywhere in the text." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ein Platzhalter wird beim Einfügen zum Datum, zur Uhrzeit oder zum kopierten Inhalt. Alles andere wird unverändert eingefügt und von der KI-Nachbearbeitung nicht umgeschrieben. Die Schaltflächen fügen Platzhalter am Ende ein; du kannst sie beliebig verschieben."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Un champ devient la date, l’heure ou ce que vous avez copié. Tout le reste est collé tel quel et la Retouche IA ne le réécrit jamais. Les boutons ajoutent un champ à la fin ; vous pouvez le déplacer où vous voulez."
+            "value" : "Ein Platzhalter wird beim Einfügen zum Datum, zur Uhrzeit oder zum kopierten Inhalt. Alles andere wird unverändert eingefügt und von der KI-Nachbearbeitung nicht umgeschrieben. Ein Platzhalter lässt sich im Text beliebig verschieben."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cada campo dinámico se sustituye por la fecha, la hora o lo que hayas copiado. El resto se pega tal como está escrito y el Pulido con IA nunca lo reescribe. Los botones añaden un campo al final y puedes moverlo donde quieras."
+            "value" : "Cada campo dinámico se sustituye por la fecha, la hora o lo que hayas copiado. El resto se pega tal como está escrito y el Pulido con IA nunca lo reescribe. Puedes mover un campo dinámico a cualquier parte del texto."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un champ devient la date, l’heure ou ce que vous avez copié. Tout le reste est collé tel quel et la Retouche IA ne le réécrit jamais. Un champ peut être déplacé n’importe où dans le texte."
           }
         }
       }
@@ -9088,6 +9088,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Añadir al Diccionario"
+          }
+        }
+      }
+    },
+    "Add to end" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Am Ende einfügen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añadir al final"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajouter à la fin"
           }
         }
       }
@@ -26715,6 +26737,35 @@
         }
       }
     },
+    "Example: say “%@ %@” to paste %@" : {
+      "comment" : "Snippets: one worked example under the keyword. The first %@ is the keyword, the second a trigger, the third the starter text it pastes, all as saved.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Example: say “%1$@ %2$@” to paste %3$@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beispiel: Sag „%1$@ %2$@“, um %3$@ einzufügen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ejemplo: di “%1$@ %2$@” para pegar %3$@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exemple : dites « %1$@ %2$@ » pour coller %3$@"
+          }
+        }
+      }
+    },
     "Example: the card under the menu bar asks, Take notes on this Zoom call?" : {
       "comment" : "EnviousMeet setup, VoiceOver: what card 2's picture shows.",
       "localizations" : {
@@ -28826,34 +28877,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Para pulir dictados, busca un modelo que lleve mini en el nombre. Estos modelos están optimizados para tareas rápidas y sencillas."
-          }
-        }
-      }
-    },
-    "For example, say “%@ %@” and that snippet is pasted." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "For example, say “%1$@ %2$@” and that snippet is pasted."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sag zum Beispiel „%1$@ %2$@“, um den Textbaustein einzufügen."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dites par exemple « %1$@ %2$@ » pour coller cet extrait."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Por ejemplo, di “%1$@ %2$@” y se pegará ese fragmento."
           }
         }
       }
@@ -50814,6 +50837,29 @@
         }
       }
     },
+    "Refresh models" : {
+      "comment" : "AI Polish: button beside the model menu that reloads the list of models.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modelle aktualisieren"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actualizar modelos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actualiser les modèles"
+          }
+        }
+      }
+    },
     "Refresh summary" : {
       "comment" : "History, a meeting: the out-of-date summary notice; opens the list of AI models to write the summary again.",
       "localizations" : {
@@ -50971,6 +51017,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Actualiza el resumen para usar los nombres nuevos."
+          }
+        }
+      }
+    },
+    "Refresh to load your models" : {
+      "comment" : "AI Polish model picker, closed: the API key is saved and the model list is not loaded yet.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aktualisieren, um deine Modelle zu laden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actualiza para cargar tus modelos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actualisez pour charger vos modèles"
           }
         }
       }
@@ -52861,6 +52930,28 @@
         }
       }
     },
+    "Save an email address, a signature, a link. The saved text lands where your cursor is." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Speichere eine E-Mail-Adresse, eine Signatur oder einen Link. Der gespeicherte Text erscheint an der Cursorposition."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guarda una dirección de correo electrónico, una firma o un enlace. El texto guardado aparece donde esté el cursor."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enregistrez une adresse e-mail, une signature ou un lien. Le texte enregistré s’insère à l’emplacement du curseur."
+          }
+        }
+      }
+    },
     "Save as…" : {
       "comment" : "Export button: save the transcript to a file.\nHistory meeting: saves the transcript and notes as a text file.",
       "localizations" : {
@@ -53525,28 +53616,6 @@
         }
       }
     },
-    "Say your keyword, then the words you saved a snippet under, and that snippet is pasted." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sag dein Schlüsselwort und dann die Wörter, unter denen du den Textbaustein gespeichert hast. Er wird daraufhin eingefügt."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dites votre mot-clé, puis les mots sous lesquels vous avez enregistré l’extrait de texte, et celui-ci est collé."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Di tu palabra clave y luego las palabras que asociaste al fragmento de texto. El fragmento se pegará."
-          }
-        }
-      }
-    },
     "Say your start word and then the mark. The start word tells a command from an ordinary word. Pick a word you would not say in a normal sentence. Leave the field blank to use command words on their own. You can set a different word for each language." : {
       "comment" : "Speech engine settings, Start word row: the help behind the question mark.",
       "localizations" : {
@@ -53566,6 +53635,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Di tu palabra de inicio y luego el signo de puntuación. La palabra de inicio permite distinguir un comando de una palabra normal. Elige una palabra que no usarías en una frase normal. Deja el campo en blanco para usar los comandos sin palabra de inicio. Puedes elegir una palabra distinta para cada idioma."
+          }
+        }
+      }
+    },
+    "Say “%@ %@” to paste that snippet." : {
+      "comment" : "Snippets: one worked example under the keyword. The first %@ is the keyword, the second the trigger of the person's own first snippet.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Say “%1$@ %2$@” to paste that snippet."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sag „%1$@ %2$@“, um diesen Textbaustein einzufügen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Di “%1$@ %2$@” para pegar ese fragmento."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dites « %1$@ %2$@ » pour coller cet extrait."
+          }
+        }
+      }
+    },
+    "Saying only “%@” leaves your dictation as spoken." : {
+      "comment" : "Snippets: under the example. %@ is a trigger, said without the keyword.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sagst du nur „%@“, bleibt dein Diktat unverändert."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si dices solo “%@”, tu dictado no cambia."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dites uniquement « %@ » et votre dictée reste inchangée."
           }
         }
       }
@@ -73977,6 +74098,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tu clave"
+          }
+        }
+      }
+    },
+    "Your key is saved. Refresh to see the models you can use." : {
+      "comment" : "AI Polish: the line under the Model row when an API key is saved and no models are loaded.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Schlüssel ist gesichert. Aktualisiere, um die nutzbaren Modelle zu sehen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu clave está guardada. Actualiza para ver los modelos que puedes usar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Votre clé est enregistrée. Actualisez pour voir les modèles utilisables."
           }
         }
       }
