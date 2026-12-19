@@ -13,7 +13,7 @@ faqs:
   - question: "How large is Apple's on-device model?"
     answer: "Apple's on-device foundation model is approximately 3 billion parameters, per Apple's published figures. That is small enough to run privately on Apple Silicon, and far smaller than the frontier cloud models it is measured against."
   - question: "Is on-device dictation polishing private?"
-    answer: "Yes. The polishing runs on your Mac using Apple's on-device model, so your transcript never leaves the device by default. There is no network dependency, no rate limit, and no outage exposure."
+    answer: "Yes. The on-device polishing studied here runs on your Mac, so your audio and transcript stay on your device for polishing (separate from optional usage and crash diagnostics under App Settings > Privacy, which never include dictated content). There is no network dependency, no rate limit, and no outage exposure for the polish step."
 ---
 
 Most teams clean up dictation with a large cloud model. We wanted to do it on a small model that runs entirely on your Mac, so your voice and your text never leave the device. The open question was whether a model small enough to run privately on-device could get close to cloud quality.
@@ -22,13 +22,13 @@ The short version: on a 300-case quality benchmark, the on-device model reaches 
 
 ## 1. Motivation
 
-The goal of this work is truly private, on-device dictation with reliable polishing. The system must convert raw speech to finished text without anything leaving the user's Mac. The honest reality is that consumer hardware is not there yet. A language model small enough to run privately on-device cannot, out of the box, match frontier cloud models that competitors stream text to. Apple's on-device foundation model is approximately 3 billion parameters, per Apple's published figures. The contribution of this report is demonstrating that with the right engineering structure around a small on-device model, the model can be brought within close range of cloud quality. This is achieved at competitive speed and with perfect reliability while staying fully private.
+The goal of this work is truly private, on-device dictation with reliable polishing. The system must convert raw speech to finished text without voice audio or dictated text leaving the user's Mac. The honest reality is that consumer hardware is not there yet. A language model small enough to run privately on-device cannot, out of the box, match frontier cloud models that competitors stream text to. Apple's on-device foundation model is approximately 3 billion parameters, per Apple's published figures. The contribution of this report is demonstrating that with the right engineering structure around a small on-device model, the model can be brought within close range of cloud quality. This is achieved at competitive speed and with perfect reliability while staying fully private.
 
 Critically, the 91.0 percent result was not a first attempt. It is the product of dozens of iterations of the on-device prompt structure. We progressed past version thirty in our internal numbering and reached roughly forty by our latest count. That iteration count is itself evidence for the thesis. A small model reaches this bar only through sustained structural engineering, not a single clever prompt. We frame version forty as our own internal versioning, not a formal standard.
 
 ## 2. System under study
 
-The system under study is EnviousWispr, an application providing free, fully on-device dictation for macOS on Apple Silicon. When the user holds a keybind and speaks, transcription of a typical short dictation finishes in under a second, and cleaned text is inserted at the cursor after a polish step whose time grows with how much was said. Speech-to-text processing occurs entirely on-device using Parakeet as the default fast engine for 25 languages, with Whisper available for 99+ languages. An active-by-default polish stage rewrites raw transcription into finished text using Apple's on-device foundation model. This polish stage can be switched to cloud providers like OpenAI and Gemini or local Ollama models. The system is open source on GitHub under GPLv3, and nothing leaves the device by default.
+The system under study is EnviousWispr, an application providing free, fully on-device dictation for macOS on Apple Silicon. When the user holds a keybind and speaks, transcription of a typical short dictation finishes in under a second, and cleaned text is inserted at the cursor after a polish step whose time grows with how much was said. Speech-to-text processing occurs entirely on-device using Parakeet as the default fast engine for 25 languages, with Whisper available for 99+ languages. At the time of this May 2026 study, an active-by-default polish stage rewrote raw transcription into finished text using Apple's on-device foundation model (historical setup: newer releases preselect an EG-1 size during first-run setup and offer Apple Intelligence as a choice on macOS 26+ when turned on). This polish stage can be switched to downloaded Ollama models running locally on your Mac, or to cloud providers including OpenAI, Gemini, Claude, and Ollama hosted models. The system is open source on GitHub under GPLv3. Envious Labs never receives dictation audio or transcripts (separate from optional usage and crash diagnostics under **App Settings** > **Privacy**, which contain no dictated content).
 
 ## 3. Task and evaluation
 
@@ -36,7 +36,7 @@ To evaluate polish quality, we use a 300-case internal category-stress benchmark
 
 An independent model judge (Gemini 3 Pro) scores each polished output on five integer axes from 0 to 3. The axes are accuracy (meaning and named entities preserved, nothing hallucinated), conciseness, fluency, format, and regression (measured against a locked reference). A case passes only if all four quality axes are 2 or higher and it does not regress. Judging is cross-provider so no model grades its own output, and the judging is replicated to confirm the scores are stable. This is an LLM-as-judge protocol, meaning it is judge-based rather than human-rated.
 
-We compare cloud engines (Gemini 3.5-flash, GPT-4o-mini, GPT-5-mini, GPT-5.4-mini) against the on-device Apple foundation model and local Ollama models (Gemma 3n, Llama 3.2, TinyLlama). The cloud models are representative of what a cloud dictation product would use.
+We compare cloud engines (Gemini 3.5-flash, GPT-4o-mini, GPT-5-mini, GPT-5.4-mini) against the on-device Apple foundation model and downloaded Ollama models running locally on the Mac (Gemma 3n, Llama 3.2, TinyLlama). The cloud models are representative of what a cloud dictation product would use.
 
 ## 4. Results
 
@@ -132,4 +132,4 @@ The mapped gaps in language preservation, revision handling, and homophones are 
 
 ## Postscript: from this research to EG-1
 
-Since this study, we shipped EG-1, our own on-device model tuned specifically for dictation polishing. It runs locally on Apple Silicon inside the same deterministic and reliability layers described here, and ships as a free, optional download in [EnviousWispr](/features/). It is the production continuation of the work reported here.
+Since this study, we shipped EG-1, our own free, on-device model tuned specifically for dictation polishing, now available in [three sizes (EG-1, EG-1 Mini, and EG-1 Micro)](/blog/meet-the-new-eg-1-three-sizes/). It runs locally on Apple Silicon inside the same deterministic and reliability layers described here, and ships as an optional download in [EnviousWispr](/features/). It is the production continuation of the work reported here.

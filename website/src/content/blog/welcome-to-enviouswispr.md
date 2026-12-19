@@ -1,26 +1,42 @@
 ---
-title: "EnviousWispr: Free Private AI Dictation for macOS"
-description: "Meet EnviousWispr, a free dictation app for your Mac."
+title: "EnviousWispr: Free, Private Dictation for Mac"
+description: "EnviousWispr is a free, open-source dictation app for Apple Silicon Macs with local speech recognition, on-device AI polish, and private meeting notes."
 topic: getting-started
 pubDate: 2026-03-25
-updatedDate: 2026-10-16
-tags: ["announcement", "privacy", "dictation"]
+updatedDate: 2026-12-19
+tags: ["announcement", "privacy", "dictation", "macos", "on-device"]
+draft: false
 author: "Saurabh Vaish"
+keywords:
+  - "enviouswispr"
+  - "free mac dictation app"
+  - "private speech to text mac"
+  - "on-device dictation macos"
+  - "open source dictation mac"
 ---
 
-What if you didn't have to choose between fast dictation and private dictation? What if a single tool could give you both: cloud-quality transcription speed with the guarantee that your recordings never leave your Mac?
+Most dictation apps ask for two things you should not have to give up: a monthly bill and your microphone recordings sent to someone else's server.
 
-That's the question we kept asking, and it's why we built EnviousWispr.
+EnviousWispr is a free, open-source dictation app for Mac. Hold a key, talk naturally, and let go. Your Mac turns your voice into clean text and drops it where your cursor was when you started. There is no account, no trial timer, and no usage limit.
 
-EnviousWispr runs entirely on your Mac. Your voice recordings never leave your device. Transcription happens locally using on-device speech recognition models optimized for Apple Silicon.
+If you also dictate on your phone, there is a separate free [EnviousWispr for Android](/android/) app on Google Play.
 
-Post-processing (correcting punctuation, cleaning up filler words, adjusting tone) can run fully on-device with Apple Intelligence, EG-1, or Ollama, or via a cloud provider like OpenAI or Gemini if you prefer. From microphone to clipboard, nothing touches the internet unless you choose a cloud AI provider.
+## What your Mac needs
 
-## What it does
+EnviousWispr is licensed under GPLv3 and built for Apple Silicon Macs.
 
-The workflow is intentionally simple: hold a keybind, speak, release. EnviousWispr records your audio, transcribes it, runs it through the post-processing pipeline, and places polished text on your clipboard, or pastes it directly into whatever app has focus. The whole cycle takes a second or two on Apple Silicon.
+| Requirement | What you need |
+|---|---|
+| Mac hardware | Apple Silicon M1 or newer; Intel Macs are not supported |
+| macOS version | macOS 14 Sonoma or later |
+| Phone companion | Separate free Android app for Android 13+, 64-bit, 6 GB+ memory |
 
-Here's what that looks like:
+## How local dictation works
+
+1. **Record.** Hold Right Option to speak, or set another key under **Keybinds** > **Recording**. To go hands-free for up to an hour, double-press your keybind or press Space while holding a standalone modifier key. If your mic is still warm from a recent dictation, a half-second pre-roll buffer catches your first syllable.
+2. **Transcribe.** Speech recognition runs on your Mac. The default **Fast** engine uses Parakeet Ultra across 25 European languages with sub-second transcription for short dictations. A secondary engine covers 99+ languages. That second engine, **All Languages**, uses Whisper Large v3 Turbo on your Mac's GPU. Both write British spelling when you pick **English (UK)** with auto-detect off.
+3. **Clean up and polish.** Filler removal, number and date formatting, and custom words run locally first in plain code. Across 2,064 English formatting test cases, those rules matched 99.7% of expected text ([how we test EnviousWispr](/help/how-we-test-enviouswispr/)). Optional AI polish tidies grammar, paragraphs, and lists afterward, adding time that scales with length.
+4. **Paste.** With Accessibility permission granted, EnviousWispr aims for the text box where your cursor sat when recording began. For a successful clipboard paste into a local app, **Restore clipboard after paste** normally puts your previous clipboard back. If a window closed or an app blocks paste, EnviousWispr leaves the text on your clipboard and alerts you. A few apps do not expose cursor state, so a missed paste there can go unnoticed.
 
 **What you say:**
 > hey just wanted to follow up on the design review from this morning um the team agreed to go with the simplified navigation and we're cutting the sidebar for now Alex is going to update the mockups by Thursday and I'll schedule a final review for Friday afternoon
@@ -28,60 +44,36 @@ Here's what that looks like:
 **What gets pasted:**
 > Following up on this morning's design review. The team agreed to go with simplified navigation; the sidebar is cut for now. Alex will update the mockups by Thursday, and I'll schedule a final review for Friday afternoon.
 
-Spoken in ten seconds. Polished, structured, ready to send. Your audio never left your Mac.
+## AI polish: on your Mac or with your own key
 
-A few things that make it worth using day-to-day:
+Pick where text rewriting runs under **AI Polish**:
 
-- **Hands-free mode.** Double-press your keybind to lock recording for longer dictation sessions. Triple-press to cancel.
-- **AI polish that keeps your voice.** The default polish step removes filler words, fixes punctuation, and tightens structure without flattening your phrasing.
-- **Polish that adapts to you.** No prompts to write. It cleans up filler and keeps your voice; speak a quick line and it stays a line. With Ollama, OpenAI, or Gemini polish on, rattle off a list and it comes back as bullet points; on the Apple Intelligence default, count the items off or announce them ("three things") and they usually land as a list too.
-- **Custom word dictionary.** Add names, technical terms, and jargon so the app gets your words right every time.
+| Option | Where it runs | What to know |
+|---|---|---|
+| **EG-1** | On your Mac | Our free model in [three sizes](/blog/meet-the-new-eg-1-three-sizes/) for macOS 14+: EG-1, EG-1 Mini, and EG-1 Micro |
+| **Apple Intelligence** | On your Mac | Free and built in on macOS 26+ when Apple Intelligence is turned on in System Settings; older macOS skips to local basic cleanup |
+| **S1-mini** | On your Mac | Free ~484 MB download for macOS 14+ with tone, structure, and context options |
+| **Ollama (downloaded)** | On your Mac | Models pulled to your Mac run free and offline |
+| **Ollama (hosted)** | Ollama's servers | Listed under **Runs on Ollama's servers**; needs Ollama sign-in and may need a paid plan |
+| **OpenAI, Gemini, or Claude** | Provider's servers | Opt-in with your own API key; text goes straight from your Mac to that provider |
 
-## Getting started
+You can also switch **Enable AI Polish** off to keep local filler cleanup, formatting, and custom words alone.
 
-Download EnviousWispr from the [download section](/#download), open the `.dmg`, and drag EnviousWispr to your Applications folder. On first launch you'll grant microphone access and the app will download its speech recognition model automatically. This takes a minute or two once and never again. Any M-series Mac running macOS Sonoma 14 or later works.
+## Built-in tools in v2.6.3
 
-For a step-by-step walkthrough, see our [Getting Started in Under 2 Minutes](/blog/getting-started-enviouswispr-under-2-minutes/) guide. And if you want to understand why on-device processing matters, read our [on-device vs. cloud dictation comparison](/blog/on-device-vs-cloud-dictation-privacy/).
+- **Self-Learning Dictionary.** When you fix a misheard word in a supported field, EnviousWispr can check the edit locally and save it to **Dictionary** > **Your Words**. You can also turn on Vocabulary Packs, sync Contacts, or highlight a readable word and press **Control Shift W** to open the **Quick Add** confirmation panel.
+- **Snippets.** Say your keyword, `backslash` by default, plus a trigger to paste saved blocks or live `{{date}}`, `{{time}}`, and `{{clipboard}}` fill-ins.
+- **EnviousMeet (Beta, for Mac).** No bot joins your call, and everything runs free and open source inside the dictation app you already use: audio stays on your Mac, and your transcript, notes, and details stay local when using an on-Mac summary engine. Those engines include **EG-M** on Macs with 16 GB+ memory, **Apple Intelligence** on macOS 26+ with Apple Intelligence turned on, or a downloaded Ollama model. Cloud summary engines send transcript text, notes, and meeting details to your chosen provider. Always tell participants and get consent where the law requires it. See the [EnviousMeet page](/meetings/).
+- **Transcribe a File.** Drop audio or video files into **Transcribe a File**, or use **Share** > **Transcribe with EnviousWispr** in Finder or Voice Memos, for local transcription, speaker labels, and SRT or WebVTT subtitles.
+- **Record and translate.** Set an optional translation keybind under **Keybinds** > **Recording** to translate into 100 languages with OpenAI, Gemini, Claude, or an eligible Ollama hosted model. This option is greyed out when a local AI Polish model is selected. Your normal record key never translates.
+- **Remote desktop paste.** Apple Screen Sharing pastes with `Cmd+V` when **Use Shared Clipboard** is on. Other recognized remote desktop and VM apps start at **Off (copy only)** under **Dictation Settings** > **Clipboard** > **Remote desktop paste**. Turn on clipboard sharing in the remote app, then choose `Ctrl+V (Windows / Linux)` or `Cmd+V (Mac)`. EnviousWispr leaves the dictation on your Mac clipboard after pasting into a recognized remote screen.
 
-That's it. No account, no API key, no subscription. EnviousWispr is free. If you run into issues or have ideas, open an issue on GitHub. We read everything.
+## Privacy and real-world checks
 
-## Why on-device matters
+Your voice recording never leaves your Mac. During dictation, EnviousWispr keeps an encrypted backup on your Mac and requests its deletion once text saves. By default, **Save dictation recordings** is also on so playback recordings stay in **History** on your Mac until you delete them or change **App Settings** > **Recordings**.
 
-Most dictation tools send your audio to a server. The server runs a speech recognition model, returns the text, and your recording sits in someone else's infrastructure during that process. Retention policies vary. Some providers keep recordings for model training unless you explicitly opt out.
+Envious Labs never receives your audio, transcripts, or custom words. Separate anonymous usage and crash diagnostics contain no dictated text and can be switched off under **App Settings** > **Privacy** (with **Share usage metrics** on, filtered Settings search text may be sent if a search returns no results or you pick a sidebar page). Read our [privacy overview](/help/privacy-overview/) and [on-device vs cloud guide](/blog/on-device-vs-cloud-dictation-privacy/).
 
-On-device dictation works differently. The speech recognition model runs entirely on your Mac, optimized for Apple Silicon. Your audio is processed locally and discarded. There's no server to breach, no retention policy to read, no third-party subprocessor to trust.
+In an independent seven-app test on an M2 MacBook Pro, the Mostly Mac YouTube channel scored EnviousWispr joint first at 8.5 out of 10. It was also the only app in that test to get dictated app names right. Browse [our dictation comparisons](/compare/).
 
-This isn't a privacy promise buried in a terms-of-service document. It's an architectural fact: the pipeline has nowhere to send your audio. It works offline, on a plane, with Wi-Fi turned off.
-
-The accuracy gap between local and cloud transcription has largely closed. Modern on-device models running natively on Apple Silicon achieve word error rates under 2% on standard benchmarks, competitive with major cloud speech APIs. You're not trading quality for privacy anymore.
-
-For a full breakdown, read [how on-device dictation compares to cloud services](/blog/on-device-vs-cloud-dictation-privacy/).
-
-## How it works
-
-The pipeline has four steps, and they run in parallel on Apple Silicon, which is what makes the end-to-end time roughly two seconds:
-
-1. **Record.** Hold the global keybind (configurable), speak, release. EnviousWispr captures audio from your microphone with a pre-roll buffer so your first words are never clipped.
-2. **Transcribe.** On-device speech recognition runs natively on Apple Silicon. The primary engine handles English with streaming transcription that overlaps with recording. A secondary engine covers 99+ languages.
-3. **Polish.** Your choice of AI provider (OpenAI, Gemini, Ollama, Apple Intelligence, or none) removes filler words, fixes punctuation, and shapes the output to match how you speak.
-4. **Paste.** The polished text pastes directly into whatever app has keyboard focus. Your previous clipboard contents are preserved and restored automatically.
-
-See [how the transcription pipeline works in detail](/features/) if you want to go deeper on any of these steps.
-
-## Who it's for
-
-EnviousWispr is built for macOS users on Apple Silicon who produce a lot of text and want to do it faster, without sending their audio to a cloud service.
-
-**Developers** dictate PR descriptions, review comments, and Slack messages without breaking their flow. Proprietary code context never touches a cloud API.
-
-**Writers** get first drafts out of their heads faster. Speaking is roughly three to five times faster than typing for most people. The post-processing step means the output is closer to ready-to-publish than raw transcription.
-
-**Knowledge workers** (remote teams, product managers, researchers) use it for email, meeting notes, and async communication. Any text field in any macOS app works: Gmail, Notion, Slack, your IDE, your terminal.
-
-**Privacy-sensitive professions** (legal, medical, finance) dictate confidential content knowing it never leaves the device. No cloud policy to trust, no audit to worry about.
-
-**RSI and accessibility users** reduce keyboard load without giving up productivity. Hands-free mode lets you lock recording with a double-press so you don't have to hold any key. Useful for longer sessions or when holding a keybind isn't comfortable.
-
-The one hard requirement: an Apple Silicon Mac (M1 or later) running macOS Sonoma 14+. The Neural Engine and GPU in Apple Silicon are what make local transcription fast enough to feel instant. Intel Macs won't run it.
-
-Curious how EnviousWispr stacks up against other tools? See how it compares to [WisprFlow](/compare/wisprflow/), [Apple Dictation](/compare/apple-dictation/), and [other alternatives](/compare/).
+Download the `.dmg` from the [download section](/#download) or run `brew install --cask enviouswispr`. Next, read our [Mac setup guide](/blog/getting-started-enviouswispr-under-2-minutes/) or browse the code on [GitHub](https://github.com/saurabhav88/EnviousWispr).

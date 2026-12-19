@@ -1,113 +1,95 @@
 ---
 title: "How to Dictate Code Reviews and PR Descriptions on Mac"
-description: "Use your voice to explain a code change, ask a question, or leave a thoughtful review."
+description: "Speak clearer PR descriptions, diff comments, tickets, and design docs on Mac using local formatting, custom dictionaries, snippets, and VM paste."
 topic: writing-productivity
 pubDate: 2026-03-12
-updatedDate: 2026-10-16
+updatedDate: 2026-12-19
 tags: ["developers", "dictation", "productivity", "code-review"]
 draft: false
 author: "Saurabh Vaish"
+keywords:
+  - "dictate code reviews mac"
+  - "dictate pull request descriptions"
+  - "developer voice dictation macos"
+  - "offline developer dictation"
 ---
 
-The biggest time sink in software development isn't writing code. It's everything around the code. PR descriptions, review comments, Slack threads, postmortems, design docs, README updates. Developers often spend a surprising share of their workday writing prose, not code, and most of that prose gets typed in the cracks between implementation work, breaking flow state every time.
+Engineering teams write far more English than anyone expects when they start. Pull request summaries, inline review notes, bug tickets, incident timelines, and design docs all pile up between coding sessions.
 
-That context-switch cost is what makes voice input valuable for developers. Hold a keybind, speak, release. Your words get transcribed on-device, cleaned up by the local or cloud polish route you choose, and pasted into whatever app has focus. Audio is not uploaded for transcription, and cloud text polish is optional.
+EnviousWispr is a free, open-source dictation app for Apple Silicon Macs. It runs on M1 or newer Macs with macOS 14 Sonoma or later under GPLv3, alongside a separate free [Android app](/android/). Hold a keybind, explain your change the way you would to a teammate, and let go. Speech recognition runs on your Mac, and EnviousWispr delivers the cleaned text to the field where your cursor sat when recording started.
 
-Here's how that fits into a developer's actual day.
+## PR descriptions without losing your train of thought
 
-## The problem with prose in a code workflow
+After untangling a tricky race condition, nobody wants to type three paragraphs summarizing why. So the PR description shrinks to `"Fixed queue bug."` Then reviewers spend twenty minutes reverse-engineering your reasoning from the diff.
 
-When you're three hours into debugging a race condition and you finally fix it, the last thing you want to do is shift gears to write a detailed PR description. But your team needs context: what changed, why, what you considered and rejected, what to watch for in review.
+Speaking takes twenty seconds instead. Click into the PR box, hold your keybind, and talk through the context:
 
-So you write something minimal. "Fixed race condition in queue handler." Your reviewer has to reverse-engineer the reasoning from the diff. The review takes longer. Questions get asked that the description should have answered. Everyone loses time.
+**Spoken:**
+> "this PR adds configurable retry logic to the HTTP client um previously failed requests threw right away now it retries up to three times with exponential backoff and retry count plus multiplier go in the constructor I considered middleware first but direct integration is simpler without per-request policies"
 
-The fix isn't writing better descriptions through sheer discipline. The fix is making it easier to produce them without breaking your train of thought. If you can just talk through what you did, the same way you'd explain it to a colleague at your desk, the description writes itself.
+**Pasted after local cleanup and polish:**
+> Adds configurable retry logic to the HTTP client. Previously, failed requests threw right away. The client now retries up to three times with exponential backoff, with retry count and backoff multiplier passed in the constructor. Considered middleware first, then chose direct integration since per-request policies are not needed yet.
 
-## AI polish: clean output that matches your task
+You keep your mental energy for code, and reviewers get the trade-offs upfront.
 
-Not all developer writing sounds the same. A commit message is terse. A PR description is structured. A Slack reply is conversational. EnviousWispr's AI polish step cleans up your dictated text by removing filler words, fixing punctuation, and tightening structure, so what you say comes out the way you'd want a colleague to read it.
+## Review comments, tickets, and design docs
 
-For most developer writing (review comments, ticket updates, README sections, Slack threads), the default polish handles the cleanup without over-formalizing or stripping your voice. You speak naturally and the output reads naturally.
+Dictation helps with three other writing bottlenecks around code:
 
-For more specialized output, the way you talk steers the shape, and supported local or cloud AI polish can turn those cues into formatting. A few patterns that work well for developer workflows:
+- **Diff comments:** Keep your eyes on the code in GitHub or your Git client instead of shifting into prose mode. Explain what happens inside the loop, why it fails, and what fix you suggest.
+- **Bug tickets:** Speak reproduction steps, expected behavior, and actual behavior in order. With AI Polish on, spoken lists format cleanly without inventing extra steps.
+- **Design docs:** Talk through how a subsystem handles retries or queues as if onboarding a colleague, then refine a real draft instead of staring at a blank page.
 
-- Call out a list ("first... then... finally," "the changes were") and, with a supported AI polish route on, changelog entries or release notes can come back as a clean markdown bullet list.
-- Walk a postmortem timeline in order and the polish keeps that sequence the way you narrate it.
-- Name the parts of an API doc as you speak (the parameters, what each returns) and the output lands organized.
+For a successful clipboard paste into a local app with Accessibility permission granted, **Restore clipboard after paste** normally puts your previous clipboard back. EnviousWispr leaves the dictation on your Mac clipboard after pasting into a recognized remote screen. If a window closed or an app refuses paste, EnviousWispr leaves your text on the clipboard and notifies you. A few apps do not expose cursor state to confirm missed pastes.
 
-On the Apple Intelligence default, a counted or announced list like your changelog usually comes back as a simple bullet list too, and the rest usually as clean prose without invented markdown. There's nothing to set up either way.
+## Technical terms: Dictionary and Quick Add
 
-## Real workflow: dictating a PR description
+General speech models often stumble on crate names, internal packages, and team acronyms. Three tools under **Dictionary** handle those locally on your Mac:
 
-Let's walk through a concrete example. You've just finished a feature branch that adds retry logic to an HTTP client. You switch to your browser, open the "Create Pull Request" page, click into the description field, and hold your keybind.
+1. **Vocabulary Packs:** Turn on the **Tech** pack under **Dictionary** > **Vocabulary Packs** for common frameworks and developer terms.
+2. **Your Words and Quick Add:** Add internal service names or teammate names in **Dictionary** > **Your Words**. You can also highlight a misheard word in a readable app and press **Control Shift W** to open the **Quick Add** confirmation panel.
+3. **Self-Learning Dictionary:** Fix a misheard term in a supported field, and EnviousWispr's [Self-Learning Dictionary](/help/self-learning-dictionary/) **can** check the edit locally and save both the spelling and mishearing. This works in native apps, supported terminals like Ghostty, and VS Code, Cursor, Windsurf, or Antigravity IDE once **Screen Reader Optimized** mode is turned on.
 
-You say something like:
+No dictated words leave your Mac for dictionary learning. Optional dictionary diagnostics under **App Settings** > **Privacy** contain no correction text.
 
-> "This adds configurable retry logic to the HTTP client. Previously, failed requests would just throw immediately. Now the client retries up to three times with exponential backoff. The retry count and backoff multiplier are configurable via the client constructor. I considered using a middleware approach but went with direct integration because it's simpler and we don't need per-request retry policies yet. The main thing to watch in review is the timeout interaction: make sure the per-retry timeout doesn't stack with the overall request timeout."
+## Version numbers, ports, and slash commands
 
-You release the keybind. A second or two later, the post-processed text appears in the description field: punctuation fixed, filler words removed, structure tightened. The content is yours. The cleanup is automatic.
+Before any AI polish runs, local rules on your Mac format common technical patterns automatically:
 
-That took maybe 20 seconds of speaking. Writing the same thing by hand, with the mental overhead of composing prose mid-flow, takes significantly longer.
+| You say | You get |
+|---|---|
+| `"version two point five point zero"` | `version 2.5.0` |
+| `"localhost colon three thousand"` | `localhost:3000` |
+| `"one nine two dot one six eight dot one dot one"` | `192.168.1.1` |
+| `"twenty twenty six dash nine dash twenty six"` | `2026-09-26` |
+| `"slash clear"` | `/clear` (even with **Spoken punctuation** off) |
 
-Here's the before and after, what you actually say versus what lands in the PR description field:
+See [How to Dictate Version Numbers, Ports and Slash Commands](/blog/dictate-version-numbers-ports-slash-commands-mac/) for all supported patterns.
 
-**What you say:**
-> so basically this PR adds retry logic to the HTTP client um previously if a request failed it would just throw immediately now it retries up to three times with exponential backoff and the retry count and backoff multiplier are both configurable through the constructor I thought about doing this as middleware but it's simpler as direct integration since we don't need per-request retry policies yet
+## Reusable templates with Snippets
 
-**What gets pasted:**
-> Adds configurable retry logic to the HTTP client. Previously, failed requests threw immediately. The client now retries up to three times with exponential backoff. Retry count and backoff multiplier are configurable via the constructor. Considered a middleware approach but chose direct integration for simplicity; per-request retry policies aren't needed yet.
+Under **Snippets**, store review checklists, ticket templates, or staging URLs behind `backslash` plus a trigger. Live fill-ins like `{{date}}`, `{{time}}`, and `{{clipboard}}` drop today's date or a copied issue link into a spoken sentence, and AI Polish leaves snippets untouched word for word. See [Using Snippets](/help/using-snippets/).
 
-Twenty seconds of speaking replaced five minutes of context-switching into prose mode. The reasoning is there. The trade-off is documented. Your reviewer has what they need. And you never had to break your mental model of the code to do it.
+## Dictating into Remote Desktops and VMs
 
-## Real workflow: code review comments
+When testing builds inside virtual machines or remote sessions, EnviousWispr keeps handoff explicit:
 
-Code review is where dictation saves the most friction. You're reading a diff, you spot something, and you need to leave a comment that's specific enough to be actionable. The old way: stop reading the diff, shift into writing mode, type out the comment, lose your place in the review.
+- **Apple Screen Sharing:** Turn on **Edit > Use Shared Clipboard** so EnviousWispr can send `Cmd+V` automatically.
+- **UTM, Parallels, VMware Fusion, or Windows App:** Under **Dictation Settings** > **Clipboard** > **Remote desktop paste**, these start at **Off (copy only)** and copy text to your Mac clipboard. Switch to **Ctrl+V (Windows / Linux)** or **Cmd+V (Mac)** once clipboard sharing is active inside the VM.
 
-With dictation, you stay in reading mode. You hold the keybind and say:
+Read [Dictating Into Remote Desktops and Virtual Machines](/help/dictating-into-remote-desktops-and-virtual-machines/) for full steps.
 
-> "This allocation happens inside the loop but the buffer size doesn't change between iterations. Move the allocation outside the loop and reuse the buffer. Should cut the allocations from N to 1."
+## Privacy for unreleased codebases
 
-Release. The comment appears, properly punctuated, in the review textarea. You're still in the flow of reading the diff. No context switch.
+Voice audio stays on your Mac across both speech engines: **Fast** via Parakeet Ultra, and **All Languages** via Whisper Large v3 Turbo. During dictation, EnviousWispr keeps an encrypted backup on your Mac and requests its deletion once text saves. Separately, **Save dictation recordings** stays on by default so playback clips stay in **History** until you delete them or change **App Settings** > **Recordings**.
 
-This works especially well for longer review comments, the kind where you need to explain a subtle issue or suggest an alternative approach. Those are exactly the comments that are most valuable to the author and most tedious to type out.
+To keep transcript text on your Mac too, turn **Enable AI Polish** off or choose an on-Mac model:
 
-## Real workflow: documentation and design docs
+- **EG-1:** Our own free model in [three sizes](/blog/meet-the-new-eg-1-three-sizes/) for macOS 14+.
+- **Apple Intelligence:** Built-in on macOS 26+ when Apple Intelligence is turned on in System Settings; earlier macOS skips to local basic cleanup.
+- **S1-mini:** Free ~484 MB download for macOS 14+.
+- **Downloaded Ollama models:** Local models pulled directly to your Mac.
 
-Technical documentation has the highest typing-to-thinking ratio of anything developers write. You know what the system does. You just need to get it into words. Dictation makes this almost trivial.
+Hosted Ollama models (listed separately, requiring Ollama sign-in) and opt-in OpenAI, Gemini, or Claude keys send transcript text straight from your Mac to that provider.
 
-For documentation, the polish step can produce clean prose with proper punctuation and clear paragraphs. You talk through the architecture the way you'd explain it to a new team member, then review the output before committing it. Walk through it in sections, and a supported AI polish route can carry those headers and lists into the output as markdown.
-
-This is particularly useful for the kind of documentation that always gets skipped: the "how does this subsystem actually work" docs that everyone wishes existed but nobody wants to sit down and type out. Speaking is lower friction than typing for this kind of knowledge dump, and the difference is enough to make it actually happen.
-
-## Privacy: your codebase stays on your Mac
-
-Developer conversations are sensitive. PR descriptions mention internal architecture. Code review comments reference proprietary logic. Slack threads discuss unreleased features, customer issues, and security concerns.
-
-EnviousWispr always transcribes audio on-device using Parakeet or Whisper. Deterministic cleanup, EG-1, supported Apple Intelligence, and downloaded Ollama models can keep the text path local too. OpenAI, Gemini, Claude, and Ollama-hosted polish send the transcript and supporting context to the provider you select.
-
-The choice is explicit: audio and transcription stay on your Mac, while text leaves only when you select a cloud polish route. For a detailed breakdown, see [On-Device vs Cloud Dictation: What Stays Private](/blog/macos-dictation-offline-private/).
-
-For developers working on proprietary codebases, under NDA, or at companies with strict data handling policies, this is the difference between "tool I can actually use at work" and "tool that's blocked by security review."
-
-## Getting started
-
-[Download EnviousWispr free](/#download) or browse the source [on GitHub](https://github.com/saurabhav88/EnviousWispr). On first launch, grant microphone and accessibility permissions. The speech model downloads automatically.
-
-
-To set up for developer use:
-
-1. **Pick your keybind.** Choose something that doesn't collide with your IDE shortcuts.
-2. **Leave polish on.** The polish handles most developer writing (review comments, ticket updates, README sections) without over-formalizing.
-3. **Speak the structure for the niches.** API docs, changelog entries, structured postmortems: name the sections and lists out loud, and a supported AI polish route can format the output.
-
-Hold the keybind in GitHub, talk through your PR description, and the polished text lands ready to paste. Move to Slack and the same workflow handles a quick reply.
-
-## Related Posts
-
-- [Why I Switched from Typing to Dictating Git Commits](/blog/switched-typing-to-dictating-git-commits/). A practical look at dictating commit messages with on-device polish.
-- [Voice Coding on macOS Without Cloud APIs](/blog/voice-coding-macos-without-cloud/). The full case for on-device voice input in dev workflows.
-- [Getting Started with EnviousWispr in Under 2 Minutes](/blog/getting-started-enviouswispr-under-2-minutes/). Setup walkthrough from download to first dictation.
-
-No login screen. No pricing page. Just faster prose, wherever your dev workflow needs it.
-
-*Comparing dev dictation workflows on Mac? See [vs WisprFlow](/compare/wisprflow/), [vs whisper.cpp](/compare/whisper-cpp/), or [browse all comparisons](/compare/).*
+Review [Privacy Overview](/help/privacy-overview/), [compare dictation tools](/compare/), or [download EnviousWispr free](/#download).
