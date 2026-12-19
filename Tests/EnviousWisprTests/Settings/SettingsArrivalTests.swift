@@ -225,6 +225,33 @@ struct SettingsArrivalTests {
         == "Showing Stop recording for Pause duration")
   }
 
+  @Test(
+    "a hidden control's landing row says in the person's words how to reach it; ordinary rows stay quiet",
+    arguments: [
+      // Pause duration: auto-stop is off, the search lands on the switch.
+      (SettingsMapID.pauseDuration, SettingsMapID.stopOnSilence, SettingsArrivalLandingKind.fallback,
+        "Turn on “Stop recording on silence” to show “Pause duration”."),
+      // Reset suggestions: the action is inside the Language row's question mark.
+      (.autoDetectLanguageResetSuggestions, .lockedLanguage, .target,
+        "Select the question mark beside “Language” to find “Reset suggestions”."),
+      // OpenAI API Key: ChatGPT plan chosen / another provider / AI Polish off.
+      (.apiKeyOpenAI, .openAIAuthMode, .fallback, "Choose “API key” to show “OpenAI API Key”."),
+      (.apiKeyOpenAI, .aiPolishProvider, .fallback, "Choose “OpenAI” to show “OpenAI API Key”."),
+      (.apiKeyOpenAI, .enableAIPolish, .fallback,
+        "Turn on “Enable AI Polish”, then choose “OpenAI” to show “OpenAI API Key”."),
+      // Quiet: the chosen control itself, or a row that merely sits under its section.
+      (.pauseDuration, .pauseDuration, .target, nil),
+      (.apiKeyOpenAI, .apiKeyOpenAI, .target, nil),
+      (.lockedLanguage, .lockedLanguage, .target, nil),
+      (.pauseDuration, .sectionEngineShared, .section, nil),
+    ] as [(SettingsMapID, SettingsMapID, SettingsArrivalLandingKind, String?)])
+  func revealHints(
+    chosen: SettingsMapID, landed: SettingsMapID, kind: SettingsArrivalLandingKind, line: String?
+  ) {
+    #expect(
+      SettingsSearchPresentation.revealHint(chosen: chosen, landed: landed, kind: kind) == line)
+  }
+
   // MARK: - The page's one owner
 
   @Test("a control counts as on screen only inside its own scroll view; a fixed one, in the page")
