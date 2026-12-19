@@ -86,10 +86,21 @@ enum SettingsSearchPresentation {
       return SettingsSearchCopy.chooseToShow(
         option: String(localized: ChatGPTSignInCopy.keyOption), chosen: chosenTitle)
     case .aiPolishProvider:
-      return provider.map { SettingsSearchCopy.chooseToShow(option: $0, chosen: chosenTitle) }
+      guard let provider else { return nil }
+      // OpenAI keeps a saved ChatGPT plan choice, which still hides the key field: name both picks.
+      if chosen == .apiKeyOpenAI {
+        return SettingsSearchCopy.chooseThenToShow(
+          option: provider, then: String(localized: ChatGPTSignInCopy.keyOption), chosen: chosenTitle)
+      }
+      return SettingsSearchCopy.chooseToShow(option: provider, chosen: chosenTitle)
     case .enableAIPolish:
-      guard let provider else {
-        return SettingsSearchCopy.turnOnToShow(landed: landedTitle, chosen: chosenTitle)
+      // Only the API key fields get a line: other AI Polish places have further conditions
+      // (a provider, a download in progress) this switch alone cannot meet.
+      guard let provider else { return nil }
+      if chosen == .apiKeyOpenAI {
+        return SettingsSearchCopy.turnOnChooseThenToShow(
+          landed: landedTitle, option: provider,
+          then: String(localized: ChatGPTSignInCopy.keyOption), chosen: chosenTitle)
       }
       return SettingsSearchCopy.turnOnThenChooseToShow(
         landed: landedTitle, option: provider, chosen: chosenTitle)

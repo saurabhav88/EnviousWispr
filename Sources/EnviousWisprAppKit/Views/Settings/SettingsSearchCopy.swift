@@ -79,6 +79,25 @@ enum SettingsSearchCopy {
         "Settings search, shown beside the highlighted row: the chosen setting needs this switch on and then this option picked. The first %@ is the switch, the second the option, the third the chosen setting.")
   }
 
+  /// "Choose “OpenAI”, then “API key”, to show “OpenAI API Key”.": two picks, the second one
+  /// inside the first (OpenAI keeps a saved ChatGPT plan choice, which hides the key field).
+  static func chooseThenToShow(option: String, then second: String, chosen: String) -> String {
+    String(
+      localized: "Choose “\(option)”, then “\(second)”, to show “\(chosen)”.",
+      comment:
+        "Settings search, shown beside the highlighted row: the chosen setting needs two options picked in turn. The first %@ is the first option, the second the next option, the third the chosen setting.")
+  }
+
+  /// "Turn on “Enable AI Polish”, choose “OpenAI”, then “API key”, to show “OpenAI API Key”."
+  static func turnOnChooseThenToShow(
+    landed: String, option: String, then second: String, chosen: String
+  ) -> String {
+    String(
+      localized: "Turn on “\(landed)”, choose “\(option)”, then “\(second)”, to show “\(chosen)”.",
+      comment:
+        "Settings search, shown beside the highlighted row: the chosen setting needs this switch on, then two options picked in turn. The first %@ is the switch, the second the first option, the third the next option, the fourth the chosen setting.")
+  }
+
   /// "Select the question mark beside “Language” to find “Reset suggestions”.": the chosen action
   /// sits inside the highlighted row's help.
   static func findInHelp(row: String, chosen: String) -> String {

@@ -1137,13 +1137,9 @@ enum HistoryDiaryLayout {
   static func opening(_ id: HistoryItemID, in state: HistoryTabState, isListed: Bool)
     -> HistoryTabState
   {
-    var next = state
-    if isListed == false {
-      next.query = ""
-      next.app = .all
-      next.dateInterval = nil
-      next.callApp = nil
-    }
+    // An item the search or filters hide opens with them cleared, the same reset as the empty
+    // list's Clear button.
+    var next = isListed ? state : clearingNarrowing(state)
     next.openItemID = id
     return next
   }

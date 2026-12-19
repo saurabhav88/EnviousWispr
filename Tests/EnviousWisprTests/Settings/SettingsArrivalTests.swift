@@ -236,9 +236,16 @@ struct SettingsArrivalTests {
         "Select the question mark beside “Language” to find “Reset suggestions”."),
       // OpenAI API Key: ChatGPT plan chosen / another provider / AI Polish off.
       (.apiKeyOpenAI, .openAIAuthMode, .fallback, "Choose “API key” to show “OpenAI API Key”."),
-      (.apiKeyOpenAI, .aiPolishProvider, .fallback, "Choose “OpenAI” to show “OpenAI API Key”."),
+      (.apiKeyOpenAI, .aiPolishProvider, .fallback,
+        "Choose “OpenAI”, then “API key”, to show “OpenAI API Key”."),
       (.apiKeyOpenAI, .enableAIPolish, .fallback,
-        "Turn on “Enable AI Polish”, then choose “OpenAI” to show “OpenAI API Key”."),
+        "Turn on “Enable AI Polish”, choose “OpenAI”, then “API key”, to show “OpenAI API Key”."),
+      // Gemini has no plan choice: the provider alone shows its key field.
+      (.apiKeyGemini, .aiPolishProvider, .fallback, "Choose “Gemini” to show “Google Gemini API Key”."),
+      (.apiKeyGemini, .enableAIPolish, .fallback,
+        "Turn on “Enable AI Polish”, then choose “Gemini” to show “Google Gemini API Key”."),
+      // Another AI Polish place behind the switch: the switch alone cannot show it, so no line.
+      (.ollamaDownloadModel, .enableAIPolish, .fallback, nil),
       // Quiet: the chosen control itself, or a row that merely sits under its section.
       (.pauseDuration, .pauseDuration, .target, nil),
       (.apiKeyOpenAI, .apiKeyOpenAI, .target, nil),

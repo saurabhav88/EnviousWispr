@@ -17602,6 +17602,35 @@
         }
       }
     },
+    "Choose “%@”, then “%@”, to show “%@”." : {
+      "comment" : "Settings search, shown beside the highlighted row: the chosen setting needs two options picked in turn. The first %@ is the first option, the second the next option, the third the chosen setting.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Choose “%1$@”, then “%2$@”, to show “%3$@”."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wähle „%1$@“ und dann „%2$@“, um „%3$@“ anzuzeigen."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisissez « %1$@ », puis « %2$@ », pour afficher « %3$@ »."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elige “%1$@” y luego “%2$@” para mostrar “%3$@”."
+          }
+        }
+      }
+    },
     "Choosing it starts its download." : {
       "comment" : "EnviousMeet Live Preview language window (Apple): the line under a language that needs a download.",
       "localizations" : {
@@ -68137,6 +68166,35 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Activez « %1$@ » pour afficher « %2$@ »."
+          }
+        }
+      }
+    },
+    "Turn on “%@”, choose “%@”, then “%@”, to show “%@”." : {
+      "comment" : "Settings search, shown beside the highlighted row: the chosen setting needs this switch on, then two options picked in turn. The first %@ is the switch, the second the first option, the third the next option, the fourth the chosen setting.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Turn on “%1$@”, choose “%2$@”, then “%3$@”, to show “%4$@”."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schalte „%1$@“ ein, wähle „%2$@“ und dann „%3$@“, um „%4$@“ anzuzeigen."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activez « %1$@ », choisissez « %2$@ », puis « %3$@ », pour afficher « %4$@ »."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activa “%1$@”, elige “%2$@” y luego “%3$@” para mostrar “%4$@”."
           }
         }
       }
