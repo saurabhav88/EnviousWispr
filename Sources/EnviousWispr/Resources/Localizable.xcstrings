@@ -32172,25 +32172,25 @@
         }
       }
     },
-    "If you switch, Language changes to Automatic and you can't dictate in %@." : {
-      "comment" : "Dictation Settings, language warning box: the model is on this Mac. Language and Automatic are in-app labels. %@ is a language name.",
+    "If you switch, Spoken language changes to Automatic and you can't dictate in %@." : {
+      "comment" : "Dictation Settings, language warning box: the model is on this Mac. Spoken language and Automatic are in-app labels. %@ is a language name.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Wenn du wechselst, wird „Sprache“ auf „Automatisch“ gestellt und du kannst nicht auf %@ diktieren."
+            "value" : "Wenn du wechselst, wird „Gesprochene Sprache“ auf „Automatisch“ gestellt und du kannst nicht auf %@ diktieren."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Si cambias, “Idioma” pasa a “Automático” y no podrás dictar en %@."
+            "value" : "Si cambias, “Idioma hablado” pasa a “Automático” y no podrás dictar en %@."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Si vous changez, « Langue » passe à « Automatique » et vous ne pourrez pas dicter en %@."
+            "value" : "Si vous changez, « Langue parlée » passe à « Automatique » et vous ne pourrez pas dicter en %@."
           }
         }
       }
@@ -59774,24 +59774,24 @@
       }
     },
     "Drops um, uh and hmm from your text." : {
-      "comment" : "Speech engine settings: short line under Remove filler words. um, uh and hmm are the spoken fillers it removes.",
+      "comment" : "Speech engine settings: short line under Remove filler words. um, uh and hmm are the English filler sounds it removes; keep them as written, in quotes if your language needs them.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Entfernt ähm, äh und hm aus deinem Text."
+            "value" : "Entfernt „um“, „uh“ und „hmm“ aus deinem Text."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Quita um, uh y mmm de tu texto."
+            "value" : "Quita “um”, “uh” y “hmm” de tu texto."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Retire euh, hum et hmm de votre texte."
+            "value" : "Retire « um », « uh » et « hmm » de votre texte."
           }
         }
       }
@@ -72071,60 +72071,60 @@
         }
       }
     },
-    "When the download is ready, %@ replaces %@ and Language changes to Automatic. Then you can't dictate in %@." : {
+    "When the download is ready, %@ replaces %@ and Spoken language changes to Automatic. Then you can't dictate in %@." : {
       "comment" : "Dictation Settings, language warning box before a download. 1: new model, 2: model in use, 3: language name.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "When the download is ready, %1$@ replaces %2$@ and Language changes to Automatic. Then you can't dictate in %3$@."
+            "value" : "When the download is ready, %1$@ replaces %2$@ and Spoken language changes to Automatic. Then you can't dictate in %3$@."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sobald der Download fertig ist, ersetzt %1$@ %2$@ und „Sprache“ wird auf „Automatisch“ gestellt. Dann kannst du nicht auf %3$@ diktieren."
+            "value" : "Sobald der Download fertig ist, ersetzt %1$@ %2$@ und „Gesprochene Sprache“ wird auf „Automatisch“ gestellt. Dann kannst du nicht auf %3$@ diktieren."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cuando termine la descarga, %1$@ reemplazará a %2$@ e “Idioma” pasará a “Automático”. Entonces no podrás dictar en %3$@."
+            "value" : "Cuando termine la descarga, %1$@ reemplazará a %2$@ e “Idioma hablado” pasará a “Automático”. Entonces no podrás dictar en %3$@."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Une fois le téléchargement terminé, %1$@ remplace %2$@ et « Langue » passe à « Automatique ». Vous ne pourrez alors plus dicter en %3$@."
+            "value" : "Une fois le téléchargement terminé, %1$@ remplace %2$@ et « Langue parlée » passe à « Automatique ». Vous ne pourrez alors plus dicter en %3$@."
           }
         }
       }
     },
-    "When the download is ready, dictation starts with %@ and Language changes to Automatic. Then you can't dictate in %@." : {
+    "When the download is ready, dictation starts with %@ and Spoken language changes to Automatic. Then you can't dictate in %@." : {
       "comment" : "Dictation Settings, language warning box before a download, no model in use. 1: new model, 2: language name.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "When the download is ready, dictation starts with %1$@ and Language changes to Automatic. Then you can't dictate in %2$@."
+            "value" : "When the download is ready, dictation starts with %1$@ and Spoken language changes to Automatic. Then you can't dictate in %2$@."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sobald der Download fertig ist, diktierst du mit %1$@ und „Sprache“ wird auf „Automatisch“ gestellt. Dann kannst du nicht auf %2$@ diktieren."
+            "value" : "Sobald der Download fertig ist, diktierst du mit %1$@ und „Gesprochene Sprache“ wird auf „Automatisch“ gestellt. Dann kannst du nicht auf %2$@ diktieren."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cuando termine la descarga, el dictado empezará con %1$@ e “Idioma” pasará a “Automático”. Entonces no podrás dictar en %2$@."
+            "value" : "Cuando termine la descarga, el dictado empezará con %1$@ e “Idioma hablado” pasará a “Automático”. Entonces no podrás dictar en %2$@."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Une fois le téléchargement terminé, la dictée démarre avec %1$@ et « Langue » passe à « Automatique ». Vous ne pourrez alors plus dicter en %2$@."
+            "value" : "Une fois le téléchargement terminé, la dictée démarre avec %1$@ et « Langue parlée » passe à « Automatique ». Vous ne pourrez alors plus dicter en %2$@."
           }
         }
       }

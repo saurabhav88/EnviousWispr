@@ -137,7 +137,7 @@ enum DictationSettingsCopy {
       "Remove filler words", comment: "Speech engine settings: the filler word switch's name.")
     static let fillerShort = LocalizedStringResource(
       "Drops um, uh and hmm from your text.",
-      comment: "Speech engine settings: short line under Remove filler words. um, uh and hmm are the spoken fillers it removes.")
+      comment: "Speech engine settings: short line under Remove filler words. um, uh and hmm are the English filler sounds it removes; keep them as written, in quotes if your language needs them.")
 
     static let emojiTitle = LocalizedStringResource(
       "Spoken emoji", comment: "Speech engine settings: the spoken emoji switch's name.")
