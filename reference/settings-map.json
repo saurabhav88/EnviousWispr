@@ -7,7 +7,7 @@
   "fingerprints" : {
     "mapSHA256" : "4c50eca12f4d1ee77656ef4e85927e0dc9f2b14665a0d46a6173716d6b8095da",
     "vocabularyCanonicalization" : "length-prefixed-v1",
-    "vocabularySHA256" : "d194cb5880a96e00be12f6c93baf7677ba8d0265ae7c2129c45a3a7555342643"
+    "vocabularySHA256" : "25eb0f71380622b5d53f0720f993f3c40bf2c952c0a46ace45af598b1da5998a"
   },
   "interfaceLanguages" : [
     "en",
@@ -57301,7 +57301,7 @@
             "meinen gespeicherten API-Schlüssel entfernen"
           ],
           "words" : [
-            "API-Schlüssel löschen"
+            "Schlüssel löschen"
           ]
         },
         "el" : {
@@ -57318,7 +57318,7 @@
             "remove my saved API key"
           ],
           "words" : [
-            "clear API key"
+            "clear key"
           ]
         },
         "es" : {

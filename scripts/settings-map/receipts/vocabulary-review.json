@@ -451,8 +451,8 @@
     }
   ],
   "resource": {
-    "sha256": "d194cb5880a96e00be12f6c93baf7677ba8d0265ae7c2129c45a3a7555342643",
-    "bytes": 1998530
+    "sha256": "25eb0f71380622b5d53f0720f993f3c40bf2c952c0a46ace45af598b1da5998a",
+    "bytes": 1998522
   },
   "sources": [
     {
@@ -471,7 +471,7 @@
     {
       "name": "reviewed-edits.json",
       "path": "scripts/settings-map/receipts/reviewed-edits.json",
-      "sha256": "19d6194fa6056b1f411ba361839b746b4341f2394411e1e2cf56fc56b5051c3b"
+      "sha256": "0519b5d978541a602a8f671eeeb7710f126670839cbac0fd199cd5df8958e5d5"
     }
   ],
   "excludedIDs": [
@@ -7997,7 +7997,7 @@
     },
     {
       "language": "de",
-      "contentSHA256": "221dc606e770754388c38257a12ce4a521525102c899ce62ee58d2591b08fe1b",
+      "contentSHA256": "0a092927e68e1476d2622a5a8ddb25758aca1d3bb159f5e7f687458ac7ff3f82",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -12185,7 +12185,7 @@
     },
     {
       "language": "en",
-      "contentSHA256": "b8147fb6ddb2714f18a311c7ccb5cd8a3100a21650e3e9f44e39053e7ae9c9e8",
+      "contentSHA256": "59cb62126e2643053514ecfabfec9392a16c14309a9c22509cdad16b62f45e74",
       "reviews": [
         {
           "kind": "phase0-content",

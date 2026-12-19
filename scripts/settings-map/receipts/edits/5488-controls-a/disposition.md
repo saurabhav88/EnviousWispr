@@ -7,6 +7,8 @@ How: one isolated Codex session (2026-12-19) saw the old and new English, what t
 Result: no word, phrase or title became untrue; every language already describes removing or deleting the saved key.
 
 Adopted (old search terms kept findable):
-- English word "clear API key" (the old title was "Clear").
-- German word "API-Schlüssel löschen" (the old German title was "Löschen").
+- English word "clear key" (the old title was "Clear").
+- German word "Schlüssel löschen" (the old German title was "Löschen").
+
+Lead change after review: the reviewed proposal was "clear API key" and "API-Schlüssel löschen". With those words the plain searches "api key" and "api-schlüssel" ranked this remove button above the key fields (SettingsSearchMatchingTests, SettingsSearchBothLegsTests). The shorter words keep the old names findable without matching "API key" itself.
 Spanish ("borrar clave API") and French ("effacer ma clé API enregistrée") already carry the old verbs.

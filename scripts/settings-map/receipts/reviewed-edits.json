@@ -11175,7 +11175,7 @@
     "apiKey.clear": {
       "de": {
         "words": [
-          "API-Schlüssel löschen"
+          "Schlüssel löschen"
         ],
         "phrases": [
           "meinen gespeicherten API-Schlüssel entfernen"
@@ -11183,7 +11183,7 @@
       },
       "en": {
         "words": [
-          "clear API key"
+          "clear key"
         ],
         "phrases": [
           "remove my saved API key"

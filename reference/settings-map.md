@@ -14,7 +14,7 @@ The interface ships in English, German, Spanish and French. The other 28 languag
 
 333 nodes, 305 searchable, 9760 vocabulary blocks.
 
-Fingerprints: mapSHA256 `4c50eca12f4d1ee77656ef4e85927e0dc9f2b14665a0d46a6173716d6b8095da`, vocabularyCanonicalization `length-prefixed-v1`, vocabularySHA256 `d194cb5880a96e00be12f6c93baf7677ba8d0265ae7c2129c45a3a7555342643`
+Fingerprints: mapSHA256 `4c50eca12f4d1ee77656ef4e85927e0dc9f2b14665a0d46a6173716d6b8095da`, vocabularyCanonicalization `length-prefixed-v1`, vocabularySHA256 `25eb0f71380622b5d53f0720f993f3c40bf2c952c0a46ace45af598b1da5998a`
 
 ## Structure
 
@@ -3994,8 +3994,8 @@ Fingerprints: mapSHA256 `4c50eca12f4d1ee77656ef4e85927e0dc9f2b14665a0d46a6173716
 | Arrival target | [`apiKey.clear`](#node-apiKey-clear) |
 | Fallbacks, in order | [`aiPolishProvider`](#node-aiPolishProvider), [`enableAIPolish`](#node-enableAIPolish) |
 | Declared in | [Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift](../Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift) |
-| Search (en) | words: clear API key<br>phrases: remove my saved API key |
-| Search (de) | words: API-Schlüssel löschen<br>phrases: meinen gespeicherten API-Schlüssel entfernen |
+| Search (en) | words: clear key<br>phrases: remove my saved API key |
+| Search (de) | words: Schlüssel löschen<br>phrases: meinen gespeicherten API-Schlüssel entfernen |
 | Search (es) | words: borrar clave API, eliminar clave guardada<br>phrases: quitar mi clave de API guardada |
 | Search (fr) | words: supprimer la clé<br>phrases: effacer ma clé API enregistrée |
 | Search (other 28 languages) | titles, words and phrases in [settings-map.json](settings-map.json) under this id |
