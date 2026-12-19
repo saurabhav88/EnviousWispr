@@ -89,17 +89,19 @@ struct SettingsTabStripLayoutTests {
 
   @Test("separators appear only inside rows, never at row starts or endings")
   func separatorsStayInsideRows() throws {
-    // Independent expected boundaries: three plus three at 750 and, balanced since controls 09,
-    // at 820 too (it was four plus two); all six on one row at 1300. No production neighbour
-    // predicate is copied.
+    // Independent expected boundaries: three plus three at 750; four plus two at 820 since
+    // the tab is "Microphone" (founder, 2026-10-03), in English and German alike; all six on
+    // one row at 1300. No production neighbour predicate is copied.
     for (window, width): (Int, CGFloat) in [(750, 468), (820, 538), (1300, 1018)] {
-      // 750 and 820 now break the same way: three plus three.
       let interior: Set<DictationTab>
       let starts: [DictationTab]
       switch window {
       case 1300:
         interior = [.engine, .microphone, .livePreview, .pill, .chimes]
         starts = [.engine]
+      case 820:
+        interior = [.engine, .microphone, .livePreview, .chimes]
+        starts = [.engine, .chimes]
       default:
         interior = [.engine, .microphone, .pill, .chimes]
         starts = [.engine, .pill]
@@ -180,9 +182,10 @@ struct SettingsTabStripLayoutTests {
       let ideals = Self.idealWidths(count: 5, german: german)
       let total = ideals.reduce(0, +)
       #expect(try Self.rowLengths(count: 5, width: total + 2, german: german) == [5])
-      // Just under the one-row width, four would still fit on the first row. Balanced is 3 + 2.
-      #expect(ideals.prefix(4).reduce(0, +) < total - 1, "fixture: four must fit when five do not")
-      #expect(try Self.rowLengths(count: 5, width: total - 1, german: german) == [3, 2], "German draft=\(german)")
+      // Just under the one-row width (the measured ideals round up by a fraction of a point, so
+      // leave 4 pt), four would still fit on the first row. Balanced is 3 + 2.
+      #expect(ideals.prefix(4).reduce(0, +) < total - 4, "fixture: four must fit when five do not")
+      #expect(try Self.rowLengths(count: 5, width: total - 4, german: german) == [3, 2], "German draft=\(german)")
       #expect(try Self.rowLengths(count: 5, width: ideals.prefix(4).reduce(0, +) + 1, german: german) == [3, 2])
     }
   }
@@ -202,6 +205,8 @@ struct SettingsTabStripLayoutTests {
       }
     }
     #expect(SettingsTabWrappingLayout.rowLengths(widths: widths, available: 1000) == [5])
+    // Six tabs whose plain fill is four plus two keep it (no lone tab to fix).
+    #expect(SettingsTabWrappingLayout.rowLengths(widths: [100, 100, 100, 100, 150, 150], available: 420) == [4, 2])
     #expect(SettingsTabWrappingLayout.rowLengths(widths: [], available: 100) == [])
   }
 

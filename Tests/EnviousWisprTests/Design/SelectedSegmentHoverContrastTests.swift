@@ -15,10 +15,10 @@ struct SelectedSegmentHoverContrastTests {
       let fill = try DesignTokensSyncTests.resolved(SettingsHover.selectedSegmentHoverFill, dark: dark)
       let ratio = SunlitContrastTests.contrast([1, 1, 1, 1], fill)
       #expect(ratio >= 4.5, "dark=\(dark): \(ratio)")
-      // The old white veil over the resting fill, recomputed: the failure this replaced.
-      let rest = try DesignTokensSyncTests.resolved(.stAccentSolid, dark: dark)
-      let veiled = SunlitContrastTests.over([1, 1, 1, 0.10], rest)
-      #expect(SunlitContrastTests.contrast([1, 1, 1, 1], veiled) < 4.8, "dark=\(dark)")
+      // The fill the picker really draws for a hovered, enabled, chosen segment.
+      let drawn = try DesignTokensSyncTests.resolved(
+        SegmentFill.fill(isSelected: true, hovering: true, isEnabled: true), dark: dark)
+      #expect(SunlitContrastTests.contrast([1, 1, 1, 1], drawn) >= 4.5, "drawn dark=\(dark)")
     }
   }
 }

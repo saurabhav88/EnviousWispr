@@ -856,11 +856,28 @@ struct SettingsTabWrappingLayout: Layout {
 
 extension SettingsTabWrappingLayout {
   /// How many tabs go on each row, in order. One row when everything fits. Otherwise the fewest
-  /// rows that fit (what a plain left-to-right fill needs), with the breaks moved so no row is
-  /// left holding one stray tab: five tabs that need two rows become three plus two, never four
+  /// rows that fit (what a plain left-to-right fill needs); when that fill leaves one stray tab
+  /// alone on the last row the breaks move so none does: five tabs that need two rows become three plus two, never four
   /// plus one. Among the splits into that many rows that fit, the most even tab counts win
   /// (three plus two, not two plus three); then the narrowest widest row; a tie keeps the
   /// earlier row longer. Widths come from the measured tabs, so translated names decide.
+  static func greedyLengths(widths: [CGFloat], available: CGFloat) -> [Int] {
+    var lengths: [Int] = []
+    var rowWidth: CGFloat = 0
+    var count = 0
+    for width in widths {
+      if count > 0 && rowWidth + width > available {
+        lengths.append(count)
+        rowWidth = 0
+        count = 0
+      }
+      rowWidth += width
+      count += 1
+    }
+    if count > 0 { lengths.append(count) }
+    return lengths
+  }
+
   static func rowLengths(widths: [CGFloat], available: CGFloat) -> [Int] {
     guard !widths.isEmpty else { return [] }
     var greedyRows = 1
@@ -876,6 +893,9 @@ extension SettingsTabWrappingLayout {
       rowCount += 1
     }
     if greedyRows == 1 { return [widths.count] }
+    // Only a lone last tab is rebalanced. Any other plain fill keeps its breaks (the six-tab
+    // Dictation strip stays four plus two at 820, founder 2026-10-03).
+    if rowCount != 1 { return greedyLengths(widths: widths, available: available) }
 
     var best: [Int] = []
     var bestWidest = CGFloat.infinity
@@ -1837,7 +1857,7 @@ private struct SegmentHint: ViewModifier {
 /// The segment's fill. The chosen one's solid fill, while hovered, steps one shade darker. A white veil on top
 /// lightened the fill under the white label (4.20:1 dark, 4.79:1 light); the darker fill keeps
 /// well above 4.5:1 (`SettingsHover.selectedSegmentHoverFill`).
-private struct SegmentFill: ViewModifier {
+struct SegmentFill: ViewModifier {
   let isSelected: Bool
   @Environment(\.isEnabled) private var isEnabled
   @State private var hovering = false
@@ -1851,7 +1871,10 @@ private struct SegmentFill: ViewModifier {
       .onHover { hovering = $0 }
   }
 
-  private var fill: Color {
+  private var fill: Color { Self.fill(isSelected: isSelected, hovering: hovering, isEnabled: isEnabled) }
+
+  /// The one place the segment's fill is decided; a test pins the hovered chosen segment here.
+  static func fill(isSelected: Bool, hovering: Bool, isEnabled: Bool) -> Color {
     guard isSelected else { return .clear }
     return hovering && isEnabled ? SettingsHover.selectedSegmentHoverFill : .stAccentSolid
   }
