@@ -3929,8 +3929,7 @@ final class FileImportCoordinator {
   /// What the start-over question says: the cleaned version alone when the original is safe in
   /// History, otherwise the whole transcript.
   var discardWarning: String {
-    rawIsSavedToHistory && !historyRowWasDeleted
-      ? Self.cleanedVersionUnsavedWarning : Self.transcriptUnsavedWarning
+    rawIsSavedToHistory ? Self.cleanedVersionUnsavedWarning : Self.transcriptUnsavedWarning
   }
 
   static var transcriptUnsavedWarning: String {
