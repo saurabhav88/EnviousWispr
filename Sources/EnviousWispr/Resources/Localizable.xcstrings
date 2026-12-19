@@ -468,29 +468,6 @@
         }
       }
     },
-    "Key saved. No models loaded." : {
-      "comment" : "AI Polish: the line under the Model row when an API key is saved and no model list is loaded yet. The Refresh models button beside it loads the list.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Schlüssel gespeichert. Keine Modelle geladen."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Clave guardada. No hay modelos cargados."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Clé enregistrée. Aucun modèle chargé."
-          }
-        }
-      }
-    },
     "Longer recordings, lists and code" : {
       "comment" : "AI Polish, Why use OpenAI, Gemini and Claude: title of the text about what the provider is good at.",
       "localizations" : {

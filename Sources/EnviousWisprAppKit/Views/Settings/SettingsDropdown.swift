@@ -26,16 +26,23 @@ extension View {
   }
 }
 
-/// Holds the trigger's AppKit view, so the menu can measure the screen room around it.
+/// Holds the trigger's AppKit view, so the menu can measure the screen room around it, and
+/// hands keyboard focus back to the trigger when the menu closes from inside (Escape, Return or
+/// a click on a row). An outside click leaves focus where that click put it.
 private struct SettingsDropdownPresenter<Menu: View>: ViewModifier {
   @Binding var isPresented: Bool
   let width: CGFloat
   let maxHeight: CGFloat?
   let menu: () -> Menu
   @State private var anchor = HistoryMenuAnchorHolder()
+  @State private var focusReturn = SettingsDropdownFocusReturn()
+  @FocusState private var triggerFocused: Bool
+  @AccessibilityFocusState private var triggerVoiceOverFocused: Bool
 
   func body(content: Content) -> some View {
     content
+      .focused($triggerFocused)
+      .accessibilityFocused($triggerVoiceOverFocused)
       .background(HistoryMenuAnchor(holder: anchor))
       .popover(isPresented: $isPresented, arrowEdge: .bottom) {
         SettingsDropdownMenu(
@@ -43,9 +50,46 @@ private struct SettingsDropdownPresenter<Menu: View>: ViewModifier {
           maxHeight: SettingsDropdownLayout.heightCap(
             requested: maxHeight,
             available: SettingsDropdownLayout.availableHeight(around: anchor.view)),
-          dismiss: { isPresented = false },
+          dismiss: {
+            focusReturn.closedFromMenu()
+            isPresented = false
+          },
+          willCommit: { focusReturn.closedFromMenu() },
           content: menu)
       }
+      .onChange(of: isPresented) { _, open in
+        if open {
+          focusReturn.opened()
+          return
+        }
+        guard focusReturn.takeOnClose() else { return }
+        // The next turn of the run loop: the popover's window has handed key status back to
+        // the trigger's window by then, so the focus request lands there.
+        Task { @MainActor in
+          triggerFocused = true
+          if NSWorkspace.shared.isVoiceOverEnabled { triggerVoiceOverFocused = true }
+        }
+      }
+  }
+}
+
+/// Whether a closing menu hands keyboard focus back to its trigger (controls item 08). Pure,
+/// so a test can drive it. Escape, Return and a click on a row close the menu from inside and
+/// return focus; an outside click (the popover's click-away) does not, because the user put
+/// focus somewhere else.
+struct SettingsDropdownFocusReturn: Equatable, Sendable {
+  private(set) var pending = false
+
+  /// The menu opened: nothing is owed yet.
+  mutating func opened() { pending = false }
+
+  /// Escape, Return or a click on a row is closing the menu.
+  mutating func closedFromMenu() { pending = true }
+
+  /// The menu is gone. True when focus goes back to the trigger; clears the request.
+  mutating func takeOnClose() -> Bool {
+    defer { pending = false }
+    return pending
   }
 }
 
@@ -100,6 +144,7 @@ struct SettingsDropdownKeyboardModel<ID: Hashable & Sendable>: Equatable, Sendab
 
   private(set) var entries: [Entry] = []
   private(set) var highlighted: ID?
+  private var scrolledToChosen = false
 
   /// New rows arrived (the list loaded or changed). A highlight on a row that is gone or
   /// disabled is dropped.
@@ -145,8 +190,17 @@ struct SettingsDropdownKeyboardModel<ID: Hashable & Sendable>: Equatable, Sendab
   /// Escape always closes and never commits.
   var escapeOutcome: Outcome { .close }
 
-  /// The saved choice's row, which an opening menu scrolls to.
+  /// The saved choice's row.
   var chosenID: ID? { entries.first(where: \.isChosen)?.id }
+
+  /// The row an opening menu scrolls to: the saved choice, once. Rows that load after the menu
+  /// opens (an empty list at first) still get the one scroll when the saved row arrives; later
+  /// changes never move the list again.
+  mutating func takeOpeningScrollTarget() -> ID? {
+    guard !scrolledToChosen, let chosenID else { return nil }
+    scrolledToChosen = true
+    return chosenID
+  }
 }
 
 /// The rows of one open menu, gathered in view order.
@@ -167,12 +221,14 @@ struct SettingsDropdownCommitRequest: Equatable {
   let serial: Int
 }
 
-/// What an open menu tells its rows: which one is highlighted, which one Return chose, and
-/// where to report the pointer.
+/// What an open menu tells its rows: which one is highlighted, which one Return chose, where
+/// to report the pointer, and whom to tell just before a row runs its choice (so focus goes
+/// back to the trigger when the caller closes the menu).
 struct SettingsDropdownRowContext {
   let highlighted: UUID?
   let commit: SettingsDropdownCommitRequest?
   let hover: @MainActor (UUID, Bool) -> Void
+  let willCommit: @MainActor () -> Void
 }
 
 extension EnvironmentValues {
@@ -185,6 +241,7 @@ private struct SettingsDropdownMenu<Content: View>: View {
   let width: CGFloat
   let maxHeight: CGFloat?
   let dismiss: () -> Void
+  let willCommit: @MainActor () -> Void
   @ViewBuilder let content: () -> Content
 
   /// The rows' own height, read from the layout. A popover sizes itself to its content's ideal
@@ -199,7 +256,6 @@ private struct SettingsDropdownMenu<Content: View>: View {
   @State private var commitSerial = 0
   /// Set only by arrow keys, so the pointer's highlight never scrolls the list.
   @State private var keyboardTarget: UUID?
-  @State private var scrolledToChosen = false
   @FocusState private var focused: Bool
 
   var body: some View {
@@ -217,9 +273,9 @@ private struct SettingsDropdownMenu<Content: View>: View {
           .frame(height: contentHeight > 0 ? min(contentHeight, maxHeight) : nil)
           .frame(maxHeight: maxHeight)
           .onChange(of: keyboard.entries) { _, _ in
-            guard !scrolledToChosen, let chosen = keyboard.chosenID else { return }
-            scrolledToChosen = true
-            proxy.scrollTo(chosen, anchor: .center)
+            if let chosen = keyboard.takeOpeningScrollTarget() {
+              proxy.scrollTo(chosen, anchor: .center)
+            }
           }
           .onChange(of: keyboardTarget) { _, target in
             if let target { proxy.scrollTo(target) }
@@ -242,7 +298,8 @@ private struct SettingsDropdownMenu<Content: View>: View {
           } else if keyboard.highlighted == id {
             keyboard.hover(nil)
           }
-        })
+        },
+        willCommit: willCommit)
     )
     .focusable()
     .focusEffectDisabled()
@@ -332,22 +389,22 @@ struct SettingsDropdownRow<Leading: View, Subtitle: View, Trailing: View>: View 
   @ViewBuilder let subtitle: () -> Subtitle
   @ViewBuilder let trailing: () -> Trailing
 
-  /// The highlighted row's fill: the History More menu's (`HistoryMenuView.row`).
-  static var highlightTint: Color { Color.stAccent.opacity(0.18) }
-
   @Environment(\.settingsDropdownRowContext) private var menu
   @State private var rowID = UUID()
-  /// The pointer, for a row drawn outside an open menu (the design sheets).
-  @State private var pointerInside = false
 
   private var isHighlighted: Bool {
-    guard isEnabled else { return false }
-    if let menu { return menu.highlighted == rowID }
-    return pointerInside
+    guard isEnabled, let menu else { return false }
+    return menu.highlighted == rowID
+  }
+
+  /// A click or a Return on this row: tell the menu first, then run the caller's choice.
+  private func choose() {
+    menu?.willCommit()
+    action()
   }
 
   var body: some View {
-    Button(action: action) {
+    Button(action: choose) {
       HStack(spacing: 10) {
         Image(systemName: "checkmark")
           .font(.system(size: 11, weight: .bold))
@@ -372,24 +429,15 @@ struct SettingsDropdownRow<Leading: View, Subtitle: View, Trailing: View>: View 
       .padding(.horizontal, 10)
       .padding(.vertical, 7)
       .frame(maxWidth: .infinity, alignment: .leading)
-      .background(
-        isHighlighted ? Self.highlightTint : Color.clear,
-        in: RoundedRectangle(cornerRadius: DesignRadius.md)
-      )
+      .modifier(RowFill(inMenu: menu != nil, isHighlighted: isHighlighted))
       .contentShape(Rectangle())
       .opacity(isEnabled ? 1 : 0.45)
     }
     .buttonStyle(.plain)
     .disabled(!isEnabled)
-    .onHover { inside in
-      if let menu {
-        menu.hover(rowID, inside)
-      } else {
-        pointerInside = inside
-      }
-    }
+    .onHover { inside in menu?.hover(rowID, inside) }
     .onChange(of: menu?.commit) { _, request in
-      if let request, request.id == rowID, isEnabled { action() }
+      if let request, request.id == rowID, isEnabled { choose() }
     }
     .id(rowID)
     .preference(
@@ -398,6 +446,27 @@ struct SettingsDropdownRow<Leading: View, Subtitle: View, Trailing: View>: View 
     )
     .accessibilityLabel(spokenTitle)
     .accessibilityAddTraits(isChosen ? [.isButton, .isSelected] : .isButton)
+  }
+}
+
+/// A row's fill. Inside an open menu, the menu owns the one highlight (pointer or keyboard), in
+/// the History More menu's tint. A row drawn outside a menu (the design sheets) keeps the
+/// shared Settings hover, as before controls item 08.
+private struct RowFill: ViewModifier {
+  let inMenu: Bool
+  let isHighlighted: Bool
+
+  /// The highlighted row's fill: the History More menu's (`HistoryMenuView.row`).
+  static let highlightTint = Color.stAccent.opacity(0.18)
+
+  func body(content: Content) -> some View {
+    if inMenu {
+      content.background(
+        isHighlighted ? Self.highlightTint : Color.clear,
+        in: RoundedRectangle(cornerRadius: DesignRadius.md))
+    } else {
+      content.settingsHoverRow(cornerRadius: DesignRadius.md)
+    }
   }
 }
 

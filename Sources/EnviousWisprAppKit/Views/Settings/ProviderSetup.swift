@@ -1830,8 +1830,9 @@ struct ProviderSetupSection: View {
     /// Refresh is the filled, primary action until a list arrives; then it is secondary.
     let refreshIsPrimary: Bool
     let isRefreshing: Bool
-    /// The line under the title states the key is saved and no list is loaded yet.
-    let saysKeySavedNoModels: Bool
+    /// The line under the title. Off exactly when the menu is hidden: the row is then its
+    /// title and Refresh models, with no helper line competing with the one action.
+    let showsLine: Bool
 
     /// - Parameters:
     ///   - usesSavedKey: the provider is reached with the user's own saved API key (not a
@@ -1841,11 +1842,12 @@ struct ProviderSetupSection: View {
       usesSavedKey: Bool, keySaved: Bool, hasModels: Bool, savedModel: String, isRefreshing: Bool
     ) -> Self {
       let waitingForList = usesSavedKey && keySaved && !hasModels
+      let showsMenu = !(waitingForList && savedModel.isEmpty)
       return Self(
-        showsMenu: !(waitingForList && savedModel.isEmpty),
+        showsMenu: showsMenu,
         refreshIsPrimary: waitingForList && !isRefreshing,
         isRefreshing: isRefreshing,
-        saysKeySavedNoModels: waitingForList)
+        showsLine: showsMenu)
     }
 
     /// A raw model id reads in monospace; a friendly name or a prompt reads in the body font.
@@ -1862,14 +1864,9 @@ struct ProviderSetupSection: View {
       isRefreshing: surfaceIsDiscovering)
   }
 
-  private var modelRowSubtitle: String {
+  private var modelRowSubtitle: String? {
     if surface == .meetingSummary { return ProviderSetupSummaryCopy.modelLine(provider) }
-    if modelRowLayout.saysKeySavedNoModels {
-      return String(
-        localized: "Key saved. No models loaded.",
-        comment:
-          "AI Polish: the line under the Model row when an API key is saved and no model list is loaded yet. The Refresh models button beside it loads the list.")
-    }
+    if !modelRowLayout.showsLine { return nil }
     switch provider {
     case .ollama:
       return String(
@@ -1889,7 +1886,7 @@ struct ProviderSetupSection: View {
     ModelFieldLabel.text(
       provider: provider, chosen: surfaceCloudModel, models: surfaceDiscoveredModels,
       isDiscovering: surfaceIsDiscovering, usesAPIKey: chatGPTSetup == nil,
-      list: cloudModelListHolder?.snapshot?.list, keySaved: savedKeyIsPresentForCurrentProvider)
+      list: cloudModelListHolder?.snapshot?.list)
   }
   // MARK: - API Key Row
 
@@ -4031,7 +4028,7 @@ struct ProviderSetupLifecycle: ViewModifier {
 enum ModelFieldLabel {
   static func text(
     provider: LLMProvider, chosen: String, models: [LLMModelInfo], isDiscovering: Bool,
-    usesAPIKey: Bool = true, list: CloudModelList?, keySaved: Bool = false
+    usesAPIKey: Bool = true, list: CloudModelList?
   ) -> String {
     if models.isEmpty {
       // The chosen model stays named while the list loads or is missing.
@@ -4049,13 +4046,12 @@ enum ModelFieldLabel {
           localized: "No models found",
           comment: "AI Polish model picker: Ollama has no models downloaded.")
       }
-      // A saved key needs a refresh, not the key again.
-      return keySaved
-        ? PolishSetupSurfaceCopy.refreshToLoadModels
-        : String(
-          localized: "Save API key to discover models",
-          comment:
-            "AI Polish model picker: a cloud provider's models appear after its key is saved.")
+      // A saved key with no list hides this field (`ModelRowPresentation`, controls item 04):
+      // Refresh models is the row's one action, so only a missing key reaches here.
+      return String(
+        localized: "Save API key to discover models",
+        comment:
+          "AI Polish model picker: a cloud provider's models appear after its key is saved.")
     }
     // #4353 D4: nothing is preselected, so an empty field asks for the first choice.
     if chosen.isEmpty {

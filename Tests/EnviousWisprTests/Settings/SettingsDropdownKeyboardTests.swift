@@ -102,6 +102,51 @@ struct SettingsDropdownKeyboardTests {
     #expect(m.returnOutcome == .none)
   }
 
+  @Test("one highlight: the pointer and the keyboard replace each other, never two tints")
+  func singleHighlight() {
+    var m = Self.opened()
+    m.move(1)
+    #expect(m.highlighted == "builtin")
+    m.hover("usb")
+    #expect(m.highlighted == "usb", "the pointer takes the keyboard's highlight")
+    m.move(-1)
+    #expect(m.highlighted == "builtin", "the keyboard takes it back from the pointer's row")
+  }
+
+  @Test("an opening menu scrolls to the saved choice once, also when rows load late")
+  func openingScroll() {
+    var late = Model()
+    #expect(late.takeOpeningScrollTarget() == nil, "no rows yet: nothing to scroll to")
+    late.setEntries([.init(id: "a", isEnabled: true, isChosen: false)])
+    #expect(late.takeOpeningScrollTarget() == nil, "no saved row yet")
+    late.setEntries([
+      .init(id: "a", isEnabled: true, isChosen: false),
+      .init(id: "b", isEnabled: true, isChosen: true),
+    ])
+    #expect(late.takeOpeningScrollTarget() == "b")
+    late.setEntries([
+      .init(id: "a", isEnabled: true, isChosen: true),
+      .init(id: "b", isEnabled: true, isChosen: false),
+    ])
+    #expect(late.takeOpeningScrollTarget() == nil, "later changes never move the list again")
+  }
+
+  @Test("focus returns to the trigger after Escape, Return or a row click, not a click-away")
+  func focusReturn() {
+    var f = SettingsDropdownFocusReturn()
+    f.opened()
+    #expect(f.takeOnClose() == false, "an outside click leaves focus where it went")
+
+    f.opened()
+    f.closedFromMenu()
+    #expect(f.takeOnClose() == true, "Escape, Return or a row click hands focus back")
+    #expect(f.takeOnClose() == false, "the request is used once")
+
+    f.closedFromMenu()
+    f.opened()
+    #expect(f.takeOnClose() == false, "reopening clears a stale request")
+  }
+
   @Test("the height cap follows the screen room, never more than the caller's limit")
   func heightCap() {
     let visible = CGRect(x: 0, y: 0, width: 1440, height: 900)

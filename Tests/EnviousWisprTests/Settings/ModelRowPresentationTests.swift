@@ -16,7 +16,7 @@ struct ModelRowPresentationTests {
     #expect(p.showsMenu == false)
     #expect(p.refreshIsPrimary == true)
     #expect(p.isRefreshing == false)
-    #expect(p.saysKeySavedNoModels == true)
+    #expect(p.showsLine == false, "no helper line competes with the one Refresh models action")
   }
 
   @Test("refreshing with no saved model keeps the single action, busy")
@@ -26,6 +26,7 @@ struct ModelRowPresentationTests {
     #expect(p.showsMenu == false)
     #expect(p.isRefreshing == true)
     #expect(p.refreshIsPrimary == false, "a busy button is not the call to action")
+    #expect(p.showsLine == false)
   }
 
   @Test("refreshing with a saved model keeps the saved model visible")
@@ -44,6 +45,7 @@ struct ModelRowPresentationTests {
       isRefreshing: false)
     #expect(p.showsMenu == true)
     #expect(p.refreshIsPrimary == true)
+    #expect(p.showsLine == true, "the normal line, not a key-saved status line")
   }
 
   @Test("a loaded list shows the menu with Refresh as the secondary action")
@@ -53,7 +55,7 @@ struct ModelRowPresentationTests {
         usesSavedKey: true, keySaved: true, hasModels: true, savedModel: saved, isRefreshing: false)
       #expect(p.showsMenu == true)
       #expect(p.refreshIsPrimary == false)
-      #expect(p.saysKeySavedNoModels == false)
+      #expect(p.showsLine == true)
     }
   }
 
@@ -77,7 +79,7 @@ struct ModelRowPresentationTests {
     for p in [noKey, plan] {
       #expect(p.showsMenu == true)
       #expect(p.refreshIsPrimary == false)
-      #expect(p.saysKeySavedNoModels == false)
+      #expect(p.showsLine == true)
     }
   }
 
