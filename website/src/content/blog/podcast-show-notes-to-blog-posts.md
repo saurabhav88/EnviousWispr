@@ -60,7 +60,7 @@ If you record embargoed interviews or member-only episodes, audio handling matte
 
 Where cleanup text goes depends on the polisher you pick:
 
-- **Text stays on your Mac:** Turn **Enable AI Polish** off, or choose EG-1, S1-mini, Apple Intelligence (macOS 26+ with Apple Intelligence available and enabled; earlier macOS runs deterministic cleanup), or an Ollama model downloaded to your Mac.
+- **Text stays on your Mac for dictation:** Turn **Enable AI Polish** off, or choose EG-1, S1-mini, Apple Intelligence (macOS 26+ with Apple Intelligence available and enabled; earlier macOS runs deterministic cleanup), or an Ollama model downloaded to your Mac. For **Transcribe a File**, choose a local option on the **Polish** step. To use your dictation choice, including **Enable AI Polish** off, click **Use dictation’s polish settings** if shown.
 - **Opt-in cloud polish:** Hosted Ollama models run on Ollama's servers, require Ollama sign-in, and may need a paid plan. OpenAI, Gemini, and Claude are separate cloud providers that use your own API key. For **Transcribe a File**, cloud polish sends transcript text, cleanup instructions, and applicable custom words directly to that provider; for dictation polish, it sends selected text, cleanup instructions, applicable custom words, and the destination app name.
 
 [Download EnviousWispr free](/#download) to move your next episode from recorded audio to published show notes and companion post on the same day.

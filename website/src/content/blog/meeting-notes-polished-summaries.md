@@ -45,7 +45,7 @@ When a quick debrief is not enough and you want exact quotes or multi-speaker ac
 Here is how EnviousMeet handles a call:
 
 - **Microphone and call sound:** Records your microphone and, on macOS 14.2 or later, the call sound across Zoom, Microsoft Teams, Google Meet, and in-person rooms. Optional Calendar permission names meetings from your calendar event and saves who was invited.
-- **Mute-following:** Works in the **Zoom app**, **Microsoft Teams app**, and **Google Meet in Chrome or Safari** when **Leave my voice out when I'm muted** is enabled on the **General** tab (on by default) and **Accessibility** permission is granted. While muted, your microphone stays out of the recording, live words, transcript, and summary. If EnviousMeet cannot confirm your mute button, it keeps recording your microphone.
+- **Mute-following:** Works in the **Zoom app**, **Microsoft Teams app**, and **Google Meet in Chrome or Safari** when **Leave my voice out when I'm muted** is enabled on the **General** tab (on by default) and **Accessibility** permission is granted. EnviousMeet leaves your microphone out once it confirms you're muted. A few seconds around a mute change may still be recorded. If EnviousMeet cannot confirm your mute button, it keeps recording your microphone.
 - **Live words and speaker labels:** Watch live words during the call via Apple (macOS 26+) or Universal (99 languages), and drop markers with **Mark moment** or **Action item**. After the call, the local transcript labels **You**, numbered speakers, or names from supported calls when EnviousMeet has enough evidence. Play back audio or export an M4A file anytime; meeting audio stays in **History** until deleted or per **App Settings > Recordings**.
 
 ### Where meeting summaries run

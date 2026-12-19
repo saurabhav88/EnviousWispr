@@ -47,7 +47,7 @@ Separating idea generation from letter-by-letter editing stops your inner critic
 
 ### 2. Keeping your phrasing and rhythm
 
-Under **AI Polish**, you can turn **Enable AI Polish** off for deterministic cleanup only, or pick an on-Mac model: EG-1 in three sizes, S1-mini with **Tone** and **Structure** controls, or a downloaded Ollama model. Apple Intelligence stays local too on macOS 26 or later when available and enabled; earlier macOS versions run deterministic cleanup. If you prefer cloud polish, choose a hosted Ollama model (requires Ollama sign-in and may need a paid plan) or add your own API key for OpenAI, Gemini, or Claude. See [Dictate First Drafts That Sound Like You](/blog/dictate-first-drafts-sound-like-you/).
+Under **AI Polish**, you can turn **Enable AI Polish** off for deterministic cleanup in dictation, or pick an on-Mac model: EG-1 in three sizes, S1-mini with **Tone** and **Structure** controls, or a downloaded Ollama model. Apple Intelligence stays local too on macOS 26 or later when available and enabled; earlier macOS versions run deterministic cleanup. For **Transcribe a File**, pick a local option on the **Polish** step, or click **Use dictation’s polish settings** if shown to follow your dictation choice. If you prefer cloud polish, choose a hosted Ollama model (requires Ollama sign-in and may need a paid plan) or add your own API key for OpenAI, Gemini, or Claude. See [Dictate First Drafts That Sound Like You](/blog/dictate-first-drafts-sound-like-you/).
 
 ### 3. A four-stage long-form drafting loop
 
