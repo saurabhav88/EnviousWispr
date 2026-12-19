@@ -335,4 +335,24 @@ struct CustomTermListPolicyTests {
       CustomTermListPolicy.emptyStateMessage(query: "", autoLearnedOnly: false, category: nil)
         == "No words yet. Add one with the button above.")
   }
+
+  // MARK: - hidden selection and Show selected (Controls 02)
+
+  @Test("hidden selected words are the selected ids the view does not list")
+  func hiddenSelectedCounting() {
+    let a = Self.make("a"), b = Self.make("b"), c = Self.make("c")
+    #expect(
+      CustomTermListPolicy.hiddenSelectedCount(selected: [a.id, b.id], visible: [a.id, c.id]) == 1)
+    #expect(
+      CustomTermListPolicy.hiddenSelectedCount(selected: [a.id], visible: [a.id, b.id]) == 0)
+    #expect(CustomTermListPolicy.hiddenSelectedCount(selected: [], visible: [a.id]) == 0)
+  }
+
+  @Test("selectedOnly lists exactly the selected words, past the search terms, sorted")
+  func selectedOnlyIgnoresSearch() {
+    let b = Self.make("beta", category: .brand), a = Self.make("Alpha"), c = Self.make("gamma")
+    let shown = CustomTermListPolicy.selectedOnly([c, b, a], ids: [b.id, a.id])
+    #expect(shown.map(\.canonical) == ["Alpha", "beta"])
+    #expect(CustomTermListPolicy.selectedOnly([c, b, a], ids: []).isEmpty)
+  }
 }

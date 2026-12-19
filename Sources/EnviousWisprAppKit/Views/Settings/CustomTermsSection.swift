@@ -137,6 +137,15 @@ struct CustomTermsSection<Actions: View>: View {
         }
       }
 
+      if list.hasLibrary,
+        Self.showsSelectionScopeLine(
+          isSelecting: isSelecting, hidden: list.hiddenSelectedCount,
+          showSelectedOnly: list.showSelectedOnly)
+      {
+        BrandedRow(showDivider: true) {
+          selectionScopeLine
+        }
+      }
       // #5007: the table's column names, last in the pinned half so they stay
       // above the words they name. #5472: this line also carries Mass edit and, while it
       // is on, the bulk actions, so it stays while selecting even when a search shows no
@@ -195,6 +204,7 @@ struct CustomTermsSection<Actions: View>: View {
           // The delete can finish after this sheet closed and another opened (#4086): it
           // closes only its own sheet.
           guard pendingBulkDelete?.id == request.id else { return }
+          list.showSelectedOnly = false
           isSelecting = false
           pendingBulkDelete = nil
         },
@@ -480,6 +490,70 @@ struct CustomTermsSection<Actions: View>: View {
     }
   }
 
+  /// Says what the filter hides from the selection (only when something is hidden), with
+  /// Show selected to reveal it; inside Show selected, a way back to the list. Both only
+  /// change the view: the selection and Delete are untouched.
+  private var selectionScopeLine: some View {
+    HStack(alignment: .firstTextBaseline, spacing: 12) {
+      Text(
+        list.showSelectedOnly
+          ? Self.showingSelectedLabel
+          : Self.hiddenSelectionLabel(
+            selected: list.selectedIDs.count, hidden: list.hiddenSelectedCount)
+      )
+      .font(.stHelper)
+      .foregroundStyle(.stTextSecondary)
+      Spacer(minLength: 0)
+      Button {
+        list.showSelectedOnly.toggle()
+      } label: {
+        EnviousButtonLabel(
+          verbatim: list.showSelectedOnly ? Self.backToListLabel : Self.showSelectedLabel)
+      }
+      .settingsButton(.quiet, isEnabled: true)
+      .fixedSize()
+    }
+  }
+
+  static func hiddenSelectionLabel(selected: Int, hidden: Int) -> String {
+    String(
+      localized: "\(String(selected)) selected · \(String(hidden)) hidden by the search or filters",
+      comment:
+        "Your Words, Mass edit: the first %@ is how many words are ticked, the second how many of them the search or filters are hiding. Written so no word changes with the numbers.")
+  }
+
+  /// The line shows only while selecting, and only when it has something to say: some selected
+  /// words are hidden, or the Show selected view is on (so its way back stays reachable).
+  static func showsSelectionScopeLine(isSelecting: Bool, hidden: Int, showSelectedOnly: Bool)
+    -> Bool
+  {
+    isSelecting && (hidden > 0 || showSelectedOnly)
+  }
+
+  static var showSelectedLabel: String {
+    String(
+      localized: "Show selected",
+      comment:
+        "Your Words, Mass edit: button that lists the ticked words, including those the search or filters hide."
+    )
+  }
+
+  static var backToListLabel: String {
+    String(
+      localized: "Back to the list",
+      comment:
+        "Your Words, Mass edit: button that leaves the ticked-words view and returns to the search and filters."
+    )
+  }
+
+  static var showingSelectedLabel: String {
+    String(
+      localized: "Showing only the selected words. Search and filters are paused.",
+      comment:
+        "Your Words, Mass edit: line shown while the list is limited to the ticked words; the search box and filters have no effect until the user goes back."
+    )
+  }
+
   /// The trailing end of the column-name line (#5472): "Mass edit" when idle (only offered
   /// if there is anything selectable in the current filtered set), or Select All / Deselect
   /// All, Delete and Cancel while selecting. With nothing selectable, the Edit column's name.
@@ -516,6 +590,7 @@ struct CustomTermsSection<Actions: View>: View {
 
       Button {
         list.selectedIDs = []
+        list.showSelectedOnly = false
         isSelecting = false
       } label: {
         EnviousButtonLabel("Cancel")

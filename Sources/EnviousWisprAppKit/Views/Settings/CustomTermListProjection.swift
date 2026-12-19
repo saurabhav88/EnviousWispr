@@ -29,6 +29,9 @@ final class CustomTermListProjection {
     var words: [CustomWord] = []
     /// `CustomTermListPolicy.selectableIDs` over `words`: Select All's target.
     var selectableIDs: Set<UUID> = []
+    /// Every id in `words` (all pages): what the filters let through, so a selected id
+    /// outside it is hidden.
+    var ids: Set<UUID> = []
     var pageCount: Int { CustomTermListPolicy.pageCount(of: words.count) }
   }
 
@@ -48,7 +51,16 @@ final class CustomTermListProjection {
   /// The page on screen, 0-indexed. Kept inside the prepared list's page count.
   var currentPage = 0
   /// Mass-edit selection. Pruned to the user's own words when the library changes.
-  var selectedIDs: Set<UUID> = []
+  /// Held by stable word id, so it survives search, the pills and paging untouched.
+  var selectedIDs: Set<UUID> = [] {
+    // With nothing selected there is nothing to show; leave the Show selected view.
+    didSet { if selectedIDs.isEmpty, showSelectedOnly { showSelectedOnly = false } }
+  }
+  /// "Show selected": the list shows exactly the selected words, past the search and the
+  /// pills. A view filter only; it never changes `selectedIDs`.
+  var showSelectedOnly = false {
+    didSet { if showSelectedOnly != oldValue { inputsChanged() } }
+  }
 
   private(set) var prepared = Prepared()
   private(set) var hasLibrary = false
@@ -82,6 +94,11 @@ final class CustomTermListProjection {
     return CustomTermListPolicy.paged(prepared.words, page: safePage)
   }
 
+  /// Selected words the search or a pill hides right now. Zero in the Show selected view.
+  var hiddenSelectedCount: Int {
+    CustomTermListPolicy.hiddenSelectedCount(selected: selectedIDs, visible: prepared.ids)
+  }
+
   /// The "Fixes when you say" line for a word: its aliases, comma-separated, or
   /// empty when it has none. Prepared with the library, never while drawing.
   func aliasesText(for id: UUID) -> String { aliasesText[id] ?? "" }
@@ -93,11 +110,12 @@ final class CustomTermListProjection {
     library = words
     libraryRevision = revision
     hasLibrary = true
-    rebuild(libraryChanged: true)
     // Prune against current ELIGIBILITY, not merely current ID existence:
     // if a live refresh replaces an already-selected ID with a word that
     // still exists but is no longer the user's own, drop it too (#1703).
+    // Before the rebuild, so Show selected never lists a pruned word.
     selectedIDs.formIntersection(CustomTermListPolicy.selectableIDs(in: words))
+    rebuild(libraryChanged: true)
   }
 
   /// Re-sort for a new system locale. The view calls this when macOS reports a
@@ -121,10 +139,14 @@ final class CustomTermListProjection {
     let revision = probe.map { _ in probeCounter.next() }
     if let revision { probe?.emit(.projectionStarted(revision: revision)) }
     if libraryChanged { prepareLibraryData() }
-    let words = CustomTermListPolicy.filtered(
-      library, query: query, category: category, autoLearnedOnly: autoLearnedOnly)
+    let words =
+      showSelectedOnly
+      ? CustomTermListPolicy.selectedOnly(library, ids: selectedIDs)
+      : CustomTermListPolicy.filtered(
+        library, query: query, category: category, autoLearnedOnly: autoLearnedOnly)
     prepared = Prepared(
-      words: words, selectableIDs: CustomTermListPolicy.selectableIDs(in: words))
+      words: words, selectableIDs: CustomTermListPolicy.selectableIDs(in: words),
+      ids: Set(words.map(\.id)))
     if let revision {
       probe?.emit(.projectionFinished(revision: revision, rowCount: words.count))
     }
