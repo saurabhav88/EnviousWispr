@@ -32193,6 +32193,29 @@
         }
       }
     },
+    "Import…" : {
+      "comment" : "Snippets and Dictionary toolbars: button that opens the import, which first asks where to import from.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importieren…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importer…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importar…"
+          }
+        }
+      }
+    },
     "Import complete" : {
       "comment" : "Snippets, import snippets: sheet title, finished.\nYour Words, import words: sheet title, done.",
       "localizations" : {
@@ -54558,6 +54581,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Buscar en el historial"
+          }
+        }
+      }
+    },
+    "Search meetings" : {
+      "comment" : "History, Meetings tab: the search box placeholder.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meetings durchsuchen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rechercher dans les réunions"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buscar en las reuniones"
+          }
+        }
+      }
+    },
+    "Search transcripts" : {
+      "comment" : "History, Transcripts tab: the search box placeholder.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transkripte durchsuchen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rechercher dans les transcriptions"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buscar en las transcripciones"
           }
         }
       }

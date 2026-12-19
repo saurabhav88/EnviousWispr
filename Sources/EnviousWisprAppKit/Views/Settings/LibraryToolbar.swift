@@ -20,17 +20,22 @@ struct LibraryToolbar<Field: View, Trailing: View, Actions: View>: View {
   @ViewBuilder let trailing: Trailing
   /// `LibraryToolbarButton`s, the primary last.
   @ViewBuilder let actions: Actions
+  /// False while the page pauses its search (Your Words' Show selected): the box is dimmed and
+  /// takes no input; the actions are unaffected.
+  let isSearchEnabled: Bool
 
   @State private var measuredSearchMinWidth: CGFloat = 150
 
   init(
     placeholder: String, searchFocused: FocusState<Bool>.Binding,
+    isSearchEnabled: Bool = true,
     @ViewBuilder field: () -> Field,
     @ViewBuilder trailing: () -> Trailing = { EmptyView() },
     @ViewBuilder actions: () -> Actions
   ) {
     self.placeholder = placeholder
     self.searchFocused = searchFocused
+    self.isSearchEnabled = isSearchEnabled
     self.field = field()
     self.trailing = trailing()
     self.actions = actions()
@@ -48,18 +53,16 @@ struct LibraryToolbar<Field: View, Trailing: View, Actions: View>: View {
     }
   }
 
-  /// A real input box (`settingsFieldChrome`): the magnifying glass, the page's field and
+  /// The shared search box (`SearchFieldBox`): the magnifying glass, the page's field and
   /// its trailing control.
   private var searchBox: some View {
-    HStack(spacing: 8) {
-      Image(systemName: "magnifyingglass")
-        .foregroundStyle(.stTextTertiary)
-        .accessibilityHidden(true)
+    SearchFieldBox(focused: searchFocused) {
       field
+    } trailing: {
       trailing
     }
-    .frame(maxWidth: .infinity, alignment: .leading)
-    .settingsFieldChrome(focused: searchFocused)
+    .disabled(!isSearchEnabled)
+    .opacity(isSearchEnabled ? 1 : SearchFieldBox<EmptyView, EmptyView>.pausedOpacity)
   }
 
   /// The glass and the placeholder at the field's own font and padding, never drawn: its
@@ -112,4 +115,98 @@ struct LibraryToolbarButton: View {
     )
     .fixedSize()
   }
+}
+
+/// The one search-box look of the app (controls item 05): the magnifying glass, the field, an
+/// optional trailing control (normally `SearchFieldClearButton`), inside `settingsFieldChrome`,
+/// whose accent ring shows focus. The library toolbar, the Settings sidebar search, History and
+/// the language and blocked-words sheets all draw their search through it, so a search field
+/// looks and behaves the same wherever it is.
+struct SearchFieldBox<Field: View, Trailing: View>: View {
+  /// How a paused search box and its paused filters are dimmed: the choice bar's disabled
+  /// option uses the same value.
+  static var pausedOpacity: Double { 0.55 }
+
+  let focused: FocusState<Bool>.Binding
+  @ViewBuilder let field: Field
+  @ViewBuilder let trailing: Trailing
+
+  init(
+    focused: FocusState<Bool>.Binding,
+    @ViewBuilder field: () -> Field,
+    @ViewBuilder trailing: () -> Trailing = { EmptyView() }
+  ) {
+    self.focused = focused
+    self.field = field()
+    self.trailing = trailing()
+  }
+
+  var body: some View {
+    HStack(spacing: 8) {
+      Image(systemName: "magnifyingglass")
+        .foregroundStyle(.stTextTertiary)
+        .accessibilityHidden(true)
+      field
+      trailing
+    }
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .settingsFieldChrome(focused: focused)
+  }
+}
+
+/// The inline clear button inside a search box: shown only while there is text, it empties the
+/// text and nothing else. Tabs, filters and the selection stay as they are; only a page's
+/// empty-result button resets text and filters together (controls item 05).
+struct SearchFieldClearButton: View {
+  let isVisible: Bool
+  /// What VoiceOver says and the tooltip shows.
+  let label: LocalizedStringResource
+  /// True keeps the button's room while it is hidden, so the field's text never moves when the
+  /// first character shows the button (History's search row must keep its size while typing).
+  var reservesSpace = false
+  let action: () -> Void
+
+  init(
+    isVisible: Bool, label: LocalizedStringResource, reservesSpace: Bool = false,
+    action: @escaping () -> Void
+  ) {
+    self.isVisible = isVisible
+    self.label = label
+    self.reservesSpace = reservesSpace
+    self.action = action
+  }
+
+  var body: some View {
+    if isVisible {
+      button
+    } else if reservesSpace {
+      button
+        .hidden()
+        .disabled(true)
+        .accessibilityHidden(true)
+    }
+  }
+
+  private var button: some View {
+    Button(action: action) {
+      Image(systemName: "xmark.circle.fill")
+        .foregroundStyle(.stTextSecondary)
+        .settingsHoverQuiet(inset: 3)
+        .minimumHitRegion()
+    }
+    .buttonStyle(.plain)
+    .accessibilityLabel(Text(label))
+    .help(Text(label))
+  }
+}
+
+/// Words a library toolbar shows that are not Settings Map titles.
+enum LibraryToolbarCopy {
+  /// The toolbar's Import button (controls item 12). The ellipsis says a choice of sources comes
+  /// next; the switching card's button names the app picker it opens instead. The Settings Map
+  /// keeps "Import" as the title of `snippets.import` and `yourWords.import`.
+  static let importFromSource = LocalizedStringResource(
+    "Import…",
+    comment:
+      "Snippets and Dictionary toolbars: button that opens the import, which first asks where to import from.")
 }
