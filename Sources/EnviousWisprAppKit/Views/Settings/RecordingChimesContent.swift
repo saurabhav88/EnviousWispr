@@ -39,6 +39,11 @@ struct RecordingChimesContent: View {
           }
         }
         .fixedSize()
+        // The short play/select instruction sits directly under the "Choose a sound" heading.
+        Text(Copy.previewExplanation)
+          .font(.stRowHelper)
+          .foregroundStyle(.stTextSecondary)
+          .fixedSize(horizontal: false, vertical: true)
         if isDictationActive {
           Label {
             Text(Copy.previewUnavailable)
@@ -50,13 +55,6 @@ struct RecordingChimesContent: View {
           .fixedSize(horizontal: false, vertical: true)
         }
         BrandedSection {
-          // The short play/select instruction sits above the list, not below all twelve sounds.
-          Text(Copy.previewExplanation)
-            .font(.stRowHelper)
-            .foregroundStyle(.stTextSecondary)
-            .fixedSize(horizontal: false, vertical: true)
-            .padding(.horizontal, DesignSpacing.xl)
-            .padding(.vertical, DesignSpacing.sm)
           soundHeader
           RecordingChimeGrid {
             ForEach(RecordingSoundPairing.allCases, id: \.self) { pairing in

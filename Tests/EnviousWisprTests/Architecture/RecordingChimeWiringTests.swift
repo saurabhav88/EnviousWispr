@@ -120,6 +120,11 @@ struct RecordingChimeWiringTests {
     let instruction = try #require(source.range(of: "Text(Copy.previewExplanation)"))
     let list = try #require(source.range(of: "RecordingChimeGrid {"))
     #expect(instruction.lowerBound < list.lowerBound, "instruction is below the list again")
+    let heading = try #require(source.range(of: "SettingsSectionHeading(map: .id(.sectionChimes))"))
+    let reason = try #require(source.range(of: "if isDictationActive {"))
+    #expect(
+      heading.lowerBound < instruction.lowerBound && instruction.lowerBound < reason.lowerBound,
+      "instruction is not directly under the Choose a sound heading")
     #expect(!source.contains("} footer:"), "the instruction came back as a footer")
     #expect(source.components(separatedBy: "Copy.previewExplanation").count - 1 == 1)
     let card = try Self.parse(Self.contentPath)

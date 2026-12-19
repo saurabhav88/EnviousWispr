@@ -563,15 +563,17 @@ struct TranscribeFileView: View {
       .allowsHitTesting(false)
       .accessibilityHidden(true)
       Text("or drag and drop here").foregroundStyle(Color.stTextSecondary)
-      // One quiet group, not eight chips that read as buttons. The formats are one
-      // text run, so a narrow window wraps them in balanced lines.
+      // One quiet group, not eight chips that read as buttons. Two fixed rows of four never
+      // wrap, so no width leaves a lone format on its own line.
       VStack(spacing: 2) {
         Text("Supported formats").foregroundStyle(Color.stTextTertiary)
-        Text(verbatim: Self.supportedFormats.joined(separator: "   "))
-          .font(.system(size: 14, design: .monospaced))
-          .foregroundStyle(Color.stTextSecondary)
-          .multilineTextAlignment(.center)
-          .fixedSize(horizontal: false, vertical: true)
+        ForEach(Self.supportedFormatRows, id: \.self) { row in
+          Text(verbatim: row)
+            .font(.system(size: 14, design: .monospaced))
+            .foregroundStyle(Color.stTextSecondary)
+            .lineLimit(1)
+            .fixedSize()
+        }
       }
     }
     .frame(maxWidth: .infinity)
@@ -598,6 +600,14 @@ struct TranscribeFileView: View {
   }
 
   static let supportedFormats = ["m4a", "mp3", "wav", "aiff", "caf", "mp4", "mov", "flac"]
+
+  /// The formats as two balanced rows of four, each one unbreakable line.
+  static let supportedFormatRows: [String] = {
+    let half = supportedFormats.count / 2
+    return [supportedFormats[..<half], supportedFormats[half...]].map {
+      $0.joined(separator: "   ")
+    }
+  }()
 
   /// The chosen file: ONE card, THREE rows, a full-width hairline between each pair.
   ///
