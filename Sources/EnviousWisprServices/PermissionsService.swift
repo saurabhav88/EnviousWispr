@@ -1586,7 +1586,10 @@ public final class PermissionsService {
   /// pane, where one switch turn fixes it. Returns false at once; the repair finishes async. A
   /// new user, a press while a repair runs, or a build without an allowlisted id takes today's
   /// prompt.
-  public func requestAccessibilityAccess() -> Bool {
+  ///
+  /// #5501: on the new macOS permission pane the ordinary prompt may not appear. Setup
+  /// asks to open the pane directly in that case. Repairs above the prompt own their own UI.
+  public func requestAccessibilityAccess(openSettingsOnDenial: Bool = false) -> Bool {
     if isSimulated {
       #if DEBUG
         if let simAX = simulated?.accessibility {
@@ -1634,6 +1637,7 @@ public final class PermissionsService {
     if !(trusted && eventPostingCheckEnabled) {
       emitTelemetry("accessibility", trusted ? "granted" : "denied", "request")
     }
+    if openSettingsOnDenial && !trusted { openAccessibilitySettings() }
     return trusted
   }
 
