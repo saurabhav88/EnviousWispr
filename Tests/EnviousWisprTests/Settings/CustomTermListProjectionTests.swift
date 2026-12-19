@@ -275,4 +275,30 @@ struct CustomTermListProjectionTests {
     #expect(!list.showSelectedOnly)
     #expect(list.prepared.words.count == Self.library.count)
   }
+
+  @Test("a library refresh that removes a selected word drops it from Show selected and the selection")
+  func refreshPrunesBeforeShowSelected() {
+    let (list, _) = loaded()
+    list.selectedIDs = [Self.zulu.id, Self.kubernetes.id]
+    list.showSelectedOnly = true
+    #expect(Set(list.prepared.words.map(\.id)) == [Self.zulu.id, Self.kubernetes.id])
+    list.libraryChanged([Self.kubernetes, Self.alpha, Self.shipped], revision: 2)
+    #expect(!list.prepared.words.contains { $0.id == Self.zulu.id })
+    #expect(!list.selectedIDs.contains(Self.zulu.id))
+    #expect(list.prepared.words.map(\.id) == [Self.kubernetes.id])
+    #expect(list.selectedIDs == [Self.kubernetes.id])
+  }
+
+  @Test("deselecting one word in Show selected keeps its row listed until the view is left")
+  func deselectInShowSelectedKeepsRow() {
+    let (list, _) = loaded()
+    list.selectedIDs = [Self.zulu.id, Self.kubernetes.id]
+    list.showSelectedOnly = true
+    list.selectedIDs.remove(Self.zulu.id)
+    // Intended: the row stays so a stray untick can be undone; leaving the view refreshes it.
+    #expect(Set(list.prepared.words.map(\.id)) == [Self.zulu.id, Self.kubernetes.id])
+    list.showSelectedOnly = false
+    list.showSelectedOnly = true
+    #expect(list.prepared.words.map(\.id) == [Self.kubernetes.id])
+  }
 }

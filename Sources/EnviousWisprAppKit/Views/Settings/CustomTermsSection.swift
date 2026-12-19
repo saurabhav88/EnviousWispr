@@ -137,15 +137,15 @@ struct CustomTermsSection<Actions: View>: View {
         }
       }
 
-      // #5007: the table's column names, last in the pinned half so they stay
-      // above the words they name. #5472: this line also carries Mass edit and, while it
-      // is on, the bulk actions, so it stays while selecting even when a search shows no
-      // words: Cancel must stay reachable.
       if list.hasLibrary, isSelecting, list.hiddenSelectedCount > 0 || list.showSelectedOnly {
         BrandedRow(showDivider: true) {
           selectionScopeLine
         }
       }
+      // #5007: the table's column names, last in the pinned half so they stay
+      // above the words they name. #5472: this line also carries Mass edit and, while it
+      // is on, the bulk actions, so it stays while selecting even when a search shows no
+      // words: Cancel must stay reachable.
       if list.hasLibrary, !filteredWords.isEmpty || isSelecting {
         BrandedRow(showDivider: true) {
           columnHeader
@@ -527,12 +527,6 @@ struct CustomTermsSection<Actions: View>: View {
   static var showingSelectedLabel: String { String(
     localized: "Showing only the selected words",
     comment: "Your Words, Mass edit: line shown while the list is limited to the ticked words.") }
-  static var selectMatchesLabel: String { String(
-    localized: "Select matches",
-    comment: "Your Words, Mass edit: button that ticks every word the search or filters currently show.") }
-  static var deselectMatchesLabel: String { String(
-    localized: "Deselect matches",
-    comment: "Your Words, Mass edit: button that unticks every word the search or filters currently show.") }
 
   /// The trailing end of the column-name line (#5472): "Mass edit" when idle (only offered
   /// if there is anything selectable in the current filtered set), or Select All / Deselect
@@ -540,21 +534,13 @@ struct CustomTermsSection<Actions: View>: View {
   @ViewBuilder
   private var selectionControls: some View {
     if isSelecting {
-      let narrowed = CustomTermListPolicy.isNarrowed(
-        query: list.query, category: list.category, autoLearnedOnly: list.autoLearnedOnly,
-        showSelectedOnly: list.showSelectedOnly)
       let allSelected =
         !filteredSelectableIDs.isEmpty && filteredSelectableIDs.isSubset(of: list.selectedIDs)
       Button {
         list.selectedIDs = CustomTermListPolicy.toggledSelection(
           current: list.selectedIDs, target: filteredSelectableIDs)
       } label: {
-        if narrowed {
-          EnviousButtonLabel(
-            verbatim: allSelected ? Self.deselectMatchesLabel : Self.selectMatchesLabel)
-        } else {
-          EnviousButtonLabel(allSelected ? "Deselect All" : "Select All")
-        }
+        EnviousButtonLabel(allSelected ? "Deselect All" : "Select All")
       }
       .settingsButton(isEnabled: !filteredSelectableIDs.isEmpty)
       .fixedSize()

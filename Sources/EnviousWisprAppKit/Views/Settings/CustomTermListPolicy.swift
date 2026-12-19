@@ -123,15 +123,6 @@ enum CustomTermListPolicy {
     selected.subtracting(visible).count
   }
 
-  /// True when any search, pill or Show selected view narrows the list. Select All then acts
-  /// on "matches", not on the whole library, and its label says so.
-  static func isNarrowed(
-    query: String, category: WordCategory?, autoLearnedOnly: Bool, showSelectedOnly: Bool
-  ) -> Bool {
-    showSelectedOnly || autoLearnedOnly || category != nil
-      || !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-  }
-
   /// Select-All/Deselect-All toggle over the CURRENT FILTERED target — not
   /// the whole library, and not just the current page. If `target` is
   /// already fully selected, deselect exactly it; otherwise union it in.

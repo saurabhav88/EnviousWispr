@@ -13,19 +13,19 @@
         },
         "de" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "needs_review",
             "value" : "%1$@ ausgewählt · %2$@ durch Suche oder Filter ausgeblendet"
           }
         },
         "fr" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "needs_review",
             "value" : "Sélection : %1$@ · masqués par la recherche ou les filtres : %2$@"
           }
         },
         "es" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "needs_review",
             "value" : "Seleccionadas: %1$@ · ocultas por la búsqueda o los filtros: %2$@"
           }
         }
@@ -243,19 +243,19 @@
       "localizations" : {
         "de" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "needs_review",
             "value" : "Zurück zur Liste"
           }
         },
         "fr" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "needs_review",
             "value" : "Retour à la liste"
           }
         },
         "es" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "needs_review",
             "value" : "Volver a la lista"
           }
         }
@@ -395,29 +395,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No se pudo reemplazar el archivo existente. Tu archivo original se conservó en %@."
-          }
-        }
-      }
-    },
-    "Deselect matches" : {
-      "comment" : "Your Words, Mass edit: button that unticks every word the search or filters currently show.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Treffer abwählen"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Désélectionner les résultats"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Anular coincidencias"
           }
         }
       }
@@ -1017,29 +994,6 @@
         }
       }
     },
-    "Select matches" : {
-      "comment" : "Your Words, Mass edit: button that ticks every word the search or filters currently show.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Treffer auswählen"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sélectionner les résultats"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Seleccionar coincidencias"
-          }
-        }
-      }
-    },
     "Show Faster Transcription" : {
       "comment" : "Live Preview settings: button beside the Paused status that opens the Engine tab, where the Faster Transcription switch is. Faster Transcription is a setting name.",
       "localizations" : {
@@ -1068,19 +1022,19 @@
       "localizations" : {
         "de" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "needs_review",
             "value" : "Auswahl anzeigen"
           }
         },
         "fr" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "needs_review",
             "value" : "Afficher la sélection"
           }
         },
         "es" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "needs_review",
             "value" : "Mostrar selección"
           }
         }
@@ -1091,19 +1045,19 @@
       "localizations" : {
         "de" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "needs_review",
             "value" : "Nur die ausgewählten Wörter werden angezeigt"
           }
         },
         "fr" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "needs_review",
             "value" : "Seuls les mots sélectionnés sont affichés"
           }
         },
         "es" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "needs_review",
             "value" : "Se muestran solo las palabras seleccionadas"
           }
         }

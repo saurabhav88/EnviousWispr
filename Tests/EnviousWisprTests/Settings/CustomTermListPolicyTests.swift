@@ -355,20 +355,4 @@ struct CustomTermListPolicyTests {
     #expect(shown.map(\.canonical) == ["Alpha", "beta"])
     #expect(CustomTermListPolicy.selectedOnly([c, b, a], ids: []).isEmpty)
   }
-
-  @Test("isNarrowed is true for a search, a pill or Show selected, false for a blank search")
-  func narrowedScope() {
-    func narrowed(
-      _ q: String = "", _ cat: WordCategory? = nil, _ auto: Bool = false, _ sel: Bool = false
-    ) -> Bool {
-      CustomTermListPolicy.isNarrowed(
-        query: q, category: cat, autoLearnedOnly: auto, showSelectedOnly: sel)
-    }
-    #expect(!narrowed())
-    #expect(!narrowed("   "))
-    #expect(narrowed("x"))
-    #expect(narrowed("", .brand))
-    #expect(narrowed("", nil, true))
-    #expect(narrowed("", nil, false, true))
-  }
 }
