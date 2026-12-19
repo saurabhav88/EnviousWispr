@@ -1751,27 +1751,34 @@ struct ProviderSetupSection: View {
     }
   }
   /// The model row (cloud and Ollama): a field-style dropdown of the discovered models and,
-  /// beside it, Refresh, or Prepare for a local Ollama model on the dictation surface.
+  /// beside it, Refresh, or Prepare for a local Ollama model on the dictation surface. With a
+  /// saved key and nothing to show yet, the row is one Refresh models action (controls item 04).
   @ViewBuilder
   private var modelSelectorRow: some View {
+    let layout = modelRowLayout
     PolishRow(
       map: .id(.polishModel),
       icon: "cpu",
       runtimeSubtitle: modelRowSubtitle, adaptsTrailing: true
     ) {
       HStack(spacing: 8) {
-        SettingsDropdownField(
-          value: modelFieldLabel, isOpen: modelMenuOpen,
-          width: PolishSectionLayout.controlColumn,
-          spokenTitle: String(localized: SettingsItemCopy.AIPolish.model),
-          isEnabled: !surfaceDiscoveredModels.isEmpty
-        ) {
-          modelMenuOpen.toggle()
-        }
-        .settingsDropdown(
-          isPresented: $modelMenuOpen, width: PolishSectionLayout.controlColumn, maxHeight: 320
-        ) {
-          modelPickerSections
+        if layout.showsMenu {
+          SettingsDropdownField(
+            value: modelFieldLabel,
+            valueIsCode: ModelRowPresentation.labelIsRawID(
+              label: modelFieldLabel, chosen: surfaceCloudModel),
+            isOpen: modelMenuOpen,
+            width: PolishSectionLayout.controlColumn,
+            spokenTitle: String(localized: SettingsItemCopy.AIPolish.model),
+            isEnabled: !surfaceDiscoveredModels.isEmpty
+          ) {
+            modelMenuOpen.toggle()
+          }
+          .settingsDropdown(
+            isPresented: $modelMenuOpen, width: PolishSectionLayout.controlColumn, maxHeight: 320
+          ) {
+            modelPickerSections
+          }
         }
 
         // #1914: warm-up is a LOCAL-memory operation, so for a hosted model the
@@ -1798,13 +1805,14 @@ struct ProviderSetupSection: View {
             }
           } label: {
             EnviousButtonLabel(
-              verbatim: surfaceIsDiscovering
+              verbatim: layout.isRefreshing
                 ? PolishSetupSurfaceCopy.refreshingModels : PolishSetupSurfaceCopy.refreshModels,
-              size: .medium, systemImage: surfaceIsDiscovering ? nil : "arrow.clockwise")
+              size: .medium, systemImage: layout.isRefreshing ? nil : "arrow.clockwise")
           }
           .settingsButton(
-            savedKeyNeedsModelList ? .filled : .outlined, size: .medium,
-            isEnabled: !surfaceIsDiscovering)
+            layout.refreshIsPrimary ? .filled : .outlined, size: .medium,
+            isEnabled: !layout.isRefreshing)
+          .fixedSize()
           .help(String(localized: SettingsItemCopy.AIPolish.refreshModels))
           .settingsMapRegistration(.polishModelRefresh)
         }
@@ -1812,16 +1820,56 @@ struct ProviderSetupSection: View {
     }
   }
 
-  /// A saved API key with no model list yet: the one state where the way forward is Refresh.
-  private var savedKeyNeedsModelList: Bool {
-    chatGPTSetup == nil && PolishSetupMonitor.usesCloudKey(provider)
-      && savedKeyIsPresentForCurrentProvider && surfaceDiscoveredModels.isEmpty
-      && !surfaceIsDiscovering
+  /// What the Model row shows, from the saved key, the loaded list, the saved model and a
+  /// refresh in progress (controls item 04, founder 2026-12-19). Pure, so a test drives every
+  /// state; errors are not its business: they stay in the notice under the row.
+  struct ModelRowPresentation: Equatable {
+    /// The model field and its menu. Hidden only while a saved key waits for its first list
+    /// and no model is saved, where Refresh models is the one way forward.
+    let showsMenu: Bool
+    /// Refresh is the filled, primary action until a list arrives; then it is secondary.
+    let refreshIsPrimary: Bool
+    let isRefreshing: Bool
+    /// The line under the title states the key is saved and no list is loaded yet.
+    let saysKeySavedNoModels: Bool
+
+    /// - Parameters:
+    ///   - usesSavedKey: the provider is reached with the user's own saved API key (not a
+    ///     ChatGPT plan, not Ollama or an on-device engine).
+    ///   - savedModel: the model already saved for this surface, "" when none.
+    static func make(
+      usesSavedKey: Bool, keySaved: Bool, hasModels: Bool, savedModel: String, isRefreshing: Bool
+    ) -> Self {
+      let waitingForList = usesSavedKey && keySaved && !hasModels
+      return Self(
+        showsMenu: !(waitingForList && savedModel.isEmpty),
+        refreshIsPrimary: waitingForList && !isRefreshing,
+        isRefreshing: isRefreshing,
+        saysKeySavedNoModels: waitingForList)
+    }
+
+    /// A raw model id reads in monospace; a friendly name or a prompt reads in the body font.
+    static func labelIsRawID(label: String, chosen: String) -> Bool {
+      !chosen.isEmpty && label == chosen
+    }
+  }
+
+  private var modelRowLayout: ModelRowPresentation {
+    .make(
+      usesSavedKey: chatGPTSetup == nil && PolishSetupMonitor.usesCloudKey(provider),
+      keySaved: savedKeyIsPresentForCurrentProvider,
+      hasModels: !surfaceDiscoveredModels.isEmpty, savedModel: surfaceCloudModel,
+      isRefreshing: surfaceIsDiscovering)
   }
 
   private var modelRowSubtitle: String {
     if surface == .meetingSummary { return ProviderSetupSummaryCopy.modelLine(provider) }
-    if savedKeyNeedsModelList { return PolishSetupSurfaceCopy.keySavedRefreshLine }
+    if modelRowLayout.saysKeySavedNoModels {
+      return String(
+        localized: "Key saved. No models loaded.",
+        comment:
+          "AI Polish: the line under the Model row when an API key is saved and no model list is loaded yet. The Refresh models button beside it loads the list.")
+    }
     switch provider {
     case .ollama:
       return String(
@@ -2210,7 +2258,8 @@ struct ProviderSetupSection: View {
             .foregroundStyle(Color.stTextSecondary)
         }
       },
-      title: info.localizedDisplayName, titleIsCode: true,
+      title: info.localizedDisplayName,
+      titleIsCode: ModelRowPresentation.labelIsRawID(label: info.localizedDisplayName, chosen: info.id),
       subtitle: {
         if let note {
           Text(note).font(.stHelper).foregroundStyle(Color.stTextSecondary).lineLimit(1)

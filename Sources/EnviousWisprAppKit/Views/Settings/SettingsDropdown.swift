@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 /// The mockup's dropdown menu (#3385), in one place: a solid popover under its trigger, rows
@@ -5,24 +6,185 @@ import SwiftUI
 /// headings. The microphone picker, the AI Polish provider card and the AI Polish model menus
 /// all open one of these, so the menus look and behave alike. Each caller owns its trigger,
 /// its open state and what a choice writes.
+///
+/// Keyboard (controls item 08, founder 2026-12-19): Up and Down move a highlight, Return or a
+/// click commits, Escape closes without committing. Highlighting never writes a choice. The
+/// History More menu (`HistoryMenuView`) is the pattern this follows. Short choice lists stay on
+/// the Mac's own menu (`SettingsMenuPicker`), which owns its own keyboard.
 extension View {
   /// Opens `content` as the mockup's menu under this view. A macOS popover closes on an
-  /// outside click and on Escape, which is the mockup's click-away.
+  /// outside click and on Escape, which is the mockup's click-away. The menu's height is held
+  /// to the room on screen beside the trigger (and to `maxHeight` when given); taller lists
+  /// scroll, opening on the saved choice.
   func settingsDropdown<Menu: View>(
     isPresented: Binding<Bool>, width: CGFloat, maxHeight: CGFloat? = nil,
     @ViewBuilder content: @escaping () -> Menu
   ) -> some View {
-    popover(isPresented: isPresented, arrowEdge: .bottom) {
-      SettingsDropdownMenu(width: width, maxHeight: maxHeight, content: content)
-    }
+    modifier(
+      SettingsDropdownPresenter(
+        isPresented: isPresented, width: width, maxHeight: maxHeight, menu: content))
   }
 }
 
-/// The menu body: padding, a fixed width, a scroll when a height limit is given, and the
-/// solid card colour (the default popover material let the page show through).
+/// Holds the trigger's AppKit view, so the menu can measure the screen room around it.
+private struct SettingsDropdownPresenter<Menu: View>: ViewModifier {
+  @Binding var isPresented: Bool
+  let width: CGFloat
+  let maxHeight: CGFloat?
+  let menu: () -> Menu
+  @State private var anchor = HistoryMenuAnchorHolder()
+
+  func body(content: Content) -> some View {
+    content
+      .background(HistoryMenuAnchor(holder: anchor))
+      .popover(isPresented: $isPresented, arrowEdge: .bottom) {
+        SettingsDropdownMenu(
+          width: width,
+          maxHeight: SettingsDropdownLayout.heightCap(
+            requested: maxHeight,
+            available: SettingsDropdownLayout.availableHeight(around: anchor.view)),
+          dismiss: { isPresented = false },
+          content: menu)
+      }
+  }
+}
+
+/// How tall an open menu may be: the room on screen above or below its trigger (a popover
+/// opens on whichever side fits), less the popover's own arrow and margins, and never more
+/// than the caller's limit. Pure, so a test can drive it with any screen.
+enum SettingsDropdownLayout {
+  /// The popover's arrow, its inset from the screen edge and the menu's padding.
+  static let popoverChrome: CGFloat = 40
+  /// The shortest cap: a few rows stay usable even on a trigger pinned to a screen edge.
+  static let minimumCap: CGFloat = 120
+
+  /// The larger of the room below and above `trigger` inside `visible` (screen coordinates,
+  /// y up).
+  static func room(trigger: CGRect, visible: CGRect) -> CGFloat {
+    max(trigger.minY - visible.minY, visible.maxY - trigger.maxY, 0)
+  }
+
+  /// The menu's height limit, or nil when neither the caller nor the screen gives one.
+  static func heightCap(requested: CGFloat?, available: CGFloat?) -> CGFloat? {
+    guard let available else { return requested }
+    let fit = max(available - popoverChrome, minimumCap)
+    return requested.map { min($0, fit) } ?? fit
+  }
+
+  /// The room around `view` on its own screen, or nil before it is in a window.
+  @MainActor static func availableHeight(around view: NSView?) -> CGFloat? {
+    guard let view, let window = view.window, let screen = window.screen else { return nil }
+    let onScreen = window.convertToScreen(view.convert(view.bounds, to: nil))
+    return room(trigger: onScreen, visible: screen.visibleFrame)
+  }
+}
+
+/// The keyboard rules of an open dropdown, apart from any view so a test can drive them.
+/// `highlighted` is the row under the pointer or the keyboard; the saved choice is the row
+/// whose `isChosen` is true. They are separate: moving the highlight never commits.
+struct SettingsDropdownKeyboardModel<ID: Hashable & Sendable>: Equatable, Sendable {
+  struct Entry: Equatable, Sendable {
+    let id: ID
+    let isEnabled: Bool
+    let isChosen: Bool
+  }
+
+  enum Outcome: Equatable {
+    /// Nothing happens.
+    case none
+    /// Write this row's choice and close.
+    case commit(ID)
+    /// Close without writing anything.
+    case close
+  }
+
+  private(set) var entries: [Entry] = []
+  private(set) var highlighted: ID?
+
+  /// New rows arrived (the list loaded or changed). A highlight on a row that is gone or
+  /// disabled is dropped.
+  mutating func setEntries(_ new: [Entry]) {
+    entries = new
+    if let highlighted, !new.contains(where: { $0.id == highlighted && $0.isEnabled }) {
+      self.highlighted = nil
+    }
+  }
+
+  /// The pointer entered (`id`) or left (nil) a row. Disabled rows take no highlight.
+  mutating func hover(_ id: ID?) {
+    guard let id else {
+      highlighted = nil
+      return
+    }
+    if entries.contains(where: { $0.id == id && $0.isEnabled }) { highlighted = id }
+  }
+
+  /// Up (-1) or Down (+1). The first press lands on the saved choice when there is one, so
+  /// the keyboard starts where the check is; then it walks the enabled rows and wraps.
+  mutating func move(_ step: Int) {
+    let enabled = entries.filter(\.isEnabled)
+    guard !enabled.isEmpty else { return }
+    guard let current = enabled.firstIndex(where: { $0.id == highlighted }) else {
+      highlighted =
+        enabled.first(where: \.isChosen)?.id
+        ?? (step > 0 ? enabled.first?.id : enabled.last?.id)
+      return
+    }
+    highlighted = enabled[(current + step % enabled.count + enabled.count) % enabled.count].id
+  }
+
+  /// Return: commit the highlighted row; on the saved choice it only closes, so nothing is
+  /// written again. With no highlight it does nothing.
+  var returnOutcome: Outcome {
+    guard let highlighted, let entry = entries.first(where: { $0.id == highlighted }),
+      entry.isEnabled
+    else { return .none }
+    return entry.isChosen ? .close : .commit(highlighted)
+  }
+
+  /// Escape always closes and never commits.
+  var escapeOutcome: Outcome { .close }
+
+  /// The saved choice's row, which an opening menu scrolls to.
+  var chosenID: ID? { entries.first(where: \.isChosen)?.id }
+}
+
+/// The rows of one open menu, gathered in view order.
+private struct SettingsDropdownEntriesKey: PreferenceKey {
+  static let defaultValue: [SettingsDropdownKeyboardModel<UUID>.Entry] = []
+  static func reduce(
+    value: inout [SettingsDropdownKeyboardModel<UUID>.Entry],
+    nextValue: () -> [SettingsDropdownKeyboardModel<UUID>.Entry]
+  ) {
+    value.append(contentsOf: nextValue())
+  }
+}
+
+/// A Return on a row: the row runs its own current action. `serial` makes a second Return on
+/// the same row a new request.
+struct SettingsDropdownCommitRequest: Equatable {
+  let id: UUID
+  let serial: Int
+}
+
+/// What an open menu tells its rows: which one is highlighted, which one Return chose, and
+/// where to report the pointer.
+struct SettingsDropdownRowContext {
+  let highlighted: UUID?
+  let commit: SettingsDropdownCommitRequest?
+  let hover: @MainActor (UUID, Bool) -> Void
+}
+
+extension EnvironmentValues {
+  @Entry var settingsDropdownRowContext: SettingsDropdownRowContext? = nil
+}
+
+/// The menu body: padding, a fixed width, a scroll under a height limit, and the solid card
+/// colour (the default popover material let the page show through).
 private struct SettingsDropdownMenu<Content: View>: View {
   let width: CGFloat
   let maxHeight: CGFloat?
+  let dismiss: () -> Void
   @ViewBuilder let content: () -> Content
 
   /// The rows' own height, read from the layout. A popover sizes itself to its content's ideal
@@ -32,31 +194,99 @@ private struct SettingsDropdownMenu<Content: View>: View {
   /// limit, lets the popover grow with them. Read with a background `GeometryReader`, as
   /// `EGOneSizeCards` and `TranscribeFileView` read their widths.
   @State private var contentHeight: CGFloat = 0
+  @State private var keyboard = SettingsDropdownKeyboardModel<UUID>()
+  @State private var commit: SettingsDropdownCommitRequest?
+  @State private var commitSerial = 0
+  /// Set only by arrow keys, so the pointer's highlight never scrolls the list.
+  @State private var keyboardTarget: UUID?
+  @State private var scrolledToChosen = false
+  @FocusState private var focused: Bool
 
   var body: some View {
     Group {
       if let maxHeight {
-        ScrollView(.vertical) {
-          stack.background(
-            GeometryReader { geo in
-              Color.clear
-                .onAppear { contentHeight = geo.size.height }
-                .onChange(of: geo.size.height) { _, height in contentHeight = height }
-            })
+        ScrollViewReader { proxy in
+          ScrollView(.vertical) {
+            stack.background(
+              GeometryReader { geo in
+                Color.clear
+                  .onAppear { contentHeight = geo.size.height }
+                  .onChange(of: geo.size.height) { _, height in contentHeight = height }
+              })
+          }
+          .frame(height: contentHeight > 0 ? min(contentHeight, maxHeight) : nil)
+          .frame(maxHeight: maxHeight)
+          .onChange(of: keyboard.entries) { _, _ in
+            guard !scrolledToChosen, let chosen = keyboard.chosenID else { return }
+            scrolledToChosen = true
+            proxy.scrollTo(chosen, anchor: .center)
+          }
+          .onChange(of: keyboardTarget) { _, target in
+            if let target { proxy.scrollTo(target) }
+          }
         }
-        .frame(height: contentHeight > 0 ? min(contentHeight, maxHeight) : nil)
-        .frame(maxHeight: maxHeight)
       } else {
         stack
       }
     }
     .frame(width: width)
     .sunlitPopoverBackground(base: .stSectionBg)
+    .onPreferenceChange(SettingsDropdownEntriesKey.self) { keyboard.setEntries($0) }
+    .environment(
+      \.settingsDropdownRowContext,
+      SettingsDropdownRowContext(
+        highlighted: keyboard.highlighted, commit: commit,
+        hover: { id, inside in
+          if inside {
+            keyboard.hover(id)
+          } else if keyboard.highlighted == id {
+            keyboard.hover(nil)
+          }
+        })
+    )
+    .focusable()
+    .focusEffectDisabled()
+    .focused($focused)
+    .onAppear { focused = true }
+    .onKeyPress(.downArrow) {
+      step(1)
+      return .handled
+    }
+    .onKeyPress(.upArrow) {
+      step(-1)
+      return .handled
+    }
+    .onKeyPress(.return) {
+      apply(keyboard.returnOutcome)
+      return .handled
+    }
+    .onKeyPress(.escape) {
+      apply(keyboard.escapeOutcome)
+      return .handled
+    }
+    .accessibilityElement(children: .contain)
   }
 
   private var stack: some View {
     VStack(alignment: .leading, spacing: 2) { content() }
       .padding(6)
+  }
+
+  private func step(_ delta: Int) {
+    keyboard.move(delta)
+    keyboardTarget = keyboard.highlighted
+  }
+
+  private func apply(_ outcome: SettingsDropdownKeyboardModel<UUID>.Outcome) {
+    switch outcome {
+    case .none:
+      break
+    case .close:
+      dismiss()
+    case .commit(let id):
+      commitSerial += 1
+      commit = SettingsDropdownCommitRequest(id: id, serial: commitSerial)
+    }
   }
 }
 
@@ -87,8 +317,10 @@ struct SettingsDropdownHeading: View {
 /// it and an optional trailing view (a verdict chip). It reads like a row of the Mac's own menu
 /// (DESIGN.md "Menus"; founder 2026-11-16: every drop-down looks like the History More menu,
 /// keeping the grey line under each choice): regular-weight title in the reading colour, the
-/// check alone marks the choice, no tinted fill and no accent title. `spokenTitle` is the
-/// VoiceOver name; the chosen state is a trait, not words.
+/// check alone marks the choice, no accent title. The row under the pointer or the keyboard
+/// carries the History More menu's highlight tint (controls item 08); the saved choice is never
+/// tinted for being saved. `spokenTitle` is the VoiceOver name; the chosen state is a trait,
+/// not words.
 struct SettingsDropdownRow<Leading: View, Subtitle: View, Trailing: View>: View {
   let isChosen: Bool
   let spokenTitle: String
@@ -99,6 +331,20 @@ struct SettingsDropdownRow<Leading: View, Subtitle: View, Trailing: View>: View 
   var titleIsCode = false
   @ViewBuilder let subtitle: () -> Subtitle
   @ViewBuilder let trailing: () -> Trailing
+
+  /// The highlighted row's fill: the History More menu's (`HistoryMenuView.row`).
+  static var highlightTint: Color { Color.stAccent.opacity(0.18) }
+
+  @Environment(\.settingsDropdownRowContext) private var menu
+  @State private var rowID = UUID()
+  /// The pointer, for a row drawn outside an open menu (the design sheets).
+  @State private var pointerInside = false
+
+  private var isHighlighted: Bool {
+    guard isEnabled else { return false }
+    if let menu { return menu.highlighted == rowID }
+    return pointerInside
+  }
 
   var body: some View {
     Button(action: action) {
@@ -126,12 +372,30 @@ struct SettingsDropdownRow<Leading: View, Subtitle: View, Trailing: View>: View 
       .padding(.horizontal, 10)
       .padding(.vertical, 7)
       .frame(maxWidth: .infinity, alignment: .leading)
-      .settingsHoverRow(cornerRadius: 8)
+      .background(
+        isHighlighted ? Self.highlightTint : Color.clear,
+        in: RoundedRectangle(cornerRadius: DesignRadius.md)
+      )
       .contentShape(Rectangle())
       .opacity(isEnabled ? 1 : 0.45)
     }
     .buttonStyle(.plain)
     .disabled(!isEnabled)
+    .onHover { inside in
+      if let menu {
+        menu.hover(rowID, inside)
+      } else {
+        pointerInside = inside
+      }
+    }
+    .onChange(of: menu?.commit) { _, request in
+      if let request, request.id == rowID, isEnabled { action() }
+    }
+    .id(rowID)
+    .preference(
+      key: SettingsDropdownEntriesKey.self,
+      value: [.init(id: rowID, isEnabled: isEnabled, isChosen: isChosen)]
+    )
     .accessibilityLabel(spokenTitle)
     .accessibilityAddTraits(isChosen ? [.isButton, .isSelected] : .isButton)
   }
@@ -151,7 +415,9 @@ extension SettingsDropdownRow where Trailing == EmptyView {
 }
 
 /// The closed state of a field-style dropdown (the model menus): the current value in the
-/// input colours, a chevron, and the accent border while the menu is open.
+/// input colours, the paired up-down chevrons every Settings choice field shows (controls item
+/// 08), and the accent border while the menu is open. `valueIsCode` sets a raw model id in
+/// monospace; a friendly name or a prompt reads in the body font.
 struct SettingsDropdownField: View {
   let value: String
   var valueIsCode = true
@@ -170,7 +436,7 @@ struct SettingsDropdownField: View {
           .lineLimit(1)
           .truncationMode(.middle)
         Spacer(minLength: 6)
-        Image(systemName: "chevron.down")
+        Image(systemName: "chevron.up.chevron.down")
           .font(.system(size: 11, weight: .semibold))
           .foregroundStyle(Color.stTextSecondary)
           .accessibilityHidden(true)

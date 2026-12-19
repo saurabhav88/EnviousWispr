@@ -15,6 +15,10 @@ struct MicrophoneDevicePicker: View {
   let transportTokens: [UInt32: String]
   @State private var isOpen = false
   static let width: CGFloat = 300
+  /// The open list's tallest size (controls item 08): a Mac with many inputs scrolls inside
+  /// the menu, opening on the saved choice. The shared menu also holds it to the screen room
+  /// beside the picker.
+  static let menuMaxHeight: CGFloat = 420
 
   var body: some View {
     Button {
@@ -61,7 +65,7 @@ struct MicrophoneDevicePicker: View {
     .fixedSize()
     .accessibilityLabel(String(localized: DictationSettingsCopy.Microphone.inputDeviceTitle))
     .accessibilityValue([presentation.deviceName ?? placeholder, detail].compactMap { $0 }.joined(separator: ", "))
-    .settingsDropdown(isPresented: $isOpen, width: Self.width) {
+    .settingsDropdown(isPresented: $isOpen, width: Self.width, maxHeight: Self.menuMaxHeight) {
       menu
     }
   }

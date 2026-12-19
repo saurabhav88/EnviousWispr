@@ -190,7 +190,7 @@
     },
     "Sources\/EnviousWisprAppKit\/Views\/Settings\/SettingsDropdown.swift" : {
       "fontSize" : 4,
-      "radius" : 4
+      "radius" : 3
     },
     "Sources\/EnviousWisprAppKit\/Views\/Settings\/SettingsSearchViews.swift" : {
       "radius" : 5
