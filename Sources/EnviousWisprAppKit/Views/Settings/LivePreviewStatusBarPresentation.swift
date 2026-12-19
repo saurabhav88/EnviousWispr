@@ -33,10 +33,11 @@ enum LivePreviewStatusBarPresentation {
 
   /// The single remedy the bar may offer.
   ///
-  /// **One case, deliberately.** Every other unhappy state is repaired somewhere
+  /// **Two cases, deliberately.** Every other unhappy state is repaired somewhere
   /// that already owns the control: the engine cards own download, cancel, resume,
-  /// retry and remove, and Faster Transcription is turned off on its own page. A
-  /// second button here would be a second owner for an action that already has one.
+  /// retry and remove. Paused is the exception (design review 2026-12-18): the bar
+  /// offers a ROUTE to the Faster Transcription switch on its own page, never a
+  /// second copy of the switch, so the control keeps one owner.
   enum Action: Equatable {
     /// Opens the pack catalogue, already searched for the language that is missing.
     ///
@@ -45,6 +46,9 @@ enum LivePreviewStatusBarPresentation {
     /// and inventing a reverse lookup from a localized display name back to a pack
     /// identifier would be a new failure mode in exchange for saving one tap.
     case browseDownloads(initialSearch: String)
+    /// A route, not a change: opens the Engine tab where the Faster Transcription switch that
+    /// paused the preview lives. Turning it off stays the person's choice.
+    case showFasterTranscription
   }
 
   /// Everything the bar draws.
@@ -205,8 +209,10 @@ enum LivePreviewStatusBarPresentation {
     switch kind {
     case .needsLanguage(let name):
       return .browseDownloads(initialSearch: name)
+    case .paused:
+      return .showFasterTranscription
     case .active, .off, .needsMacOS26, .checking, .unsupportedLanguage,
-      .needsDownload, .gettingReady, .downloadFailed, .buildCannotRun, .paused:
+      .needsDownload, .gettingReady, .downloadFailed, .buildCannotRun:
       return nil
     }
   }

@@ -111,6 +111,7 @@ struct YourWordsTab: View {
       // #3034: above any notice. #5268: until its Dismiss button hides it for good on this page.
       if showsSwitchingCard {
         SwitchingFromAnotherAppCard(
+          title: SwitchingFromAnotherAppCopy.wordsTitle,
           subtitle: SwitchingFromAnotherAppCopy.wordsSubtitle(names: SmartImportRegistry.v1.displayNames),
           action: { sheetRoute = .importWordsFromApp },
           onHide: {

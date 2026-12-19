@@ -110,6 +110,7 @@ struct SwitchingFromAnotherAppTests {
   @Test("The card renders from a line of text and an action alone")
   func cardRendersFromTextAndActionOnly() {
     let card = SwitchingFromAnotherAppCard(
+      title: SwitchingFromAnotherAppCopy.wordsTitle,
       subtitle: "Bring your words across from Vox.", action: {}, onHide: {})
     let host = NSHostingView(rootView: card.frame(width: 600))
     host.layoutSubtreeIfNeeded()
@@ -117,6 +118,13 @@ struct SwitchingFromAnotherAppTests {
   }
 
   // MARK: - Copy and routes
+
+  @Test("Each card title says what it imports, and the card names its Import button")
+  func titlesSayWhatComesAcross() {
+    #expect(SwitchingFromAnotherAppCopy.wordsTitle == "Import words from another app")
+    #expect(SwitchingFromAnotherAppCopy.snippetsTitle == "Import snippets from another app")
+    #expect(SwitchingFromAnotherAppCopy.importLabel == "Import")
+  }
 
   @Test("The Dictionary line names every app the words import reads")
   func wordsLineNamesEveryApp() {

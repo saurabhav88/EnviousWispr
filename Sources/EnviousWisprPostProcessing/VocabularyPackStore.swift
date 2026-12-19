@@ -41,31 +41,6 @@ public enum VocabularyPackID: String, CaseIterable, Sendable, Codable, Identifia
         comment: "Your Words, vocabulary packs: a pack's name. People's first names and surnames.")
     }
   }
-
-  public var blurb: String {
-    switch self {
-    case .tech:
-      return String(
-        localized: "Programming, cloud, and developer tools.",
-        comment: "Your Words, vocabulary packs: the line under a pack's name.")
-    case .medical:
-      return String(
-        localized: "Medications, conditions, and clinical terms.",
-        comment: "Your Words, vocabulary packs: the line under a pack's name.")
-    case .legal:
-      return String(
-        localized: "Litigation, contract, and court terminology.",
-        comment: "Your Words, vocabulary packs: the line under a pack's name.")
-    case .brands:
-      return String(
-        localized: "Company, product, and app names.",
-        comment: "Your Words, vocabulary packs: the line under a pack's name.")
-    case .names:
-      return String(
-        localized: "Common first names and surnames.",
-        comment: "Your Words, vocabulary packs: the line under a pack's name.")
-    }
-  }
 }
 
 public struct VocabularyPack: Sendable {

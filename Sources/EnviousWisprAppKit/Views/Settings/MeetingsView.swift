@@ -100,10 +100,7 @@ struct MeetingsView: View {
           BrandedRow(showDivider: false) { MeetingCalendarNamesRow() }
         }
         VStack(alignment: .leading, spacing: 8) {
-          Text(MeetingsCopy.keptUntilDeleted)
-            .font(.stHelper)
-            .foregroundStyle(.stTextSecondary)
-            .fixedSize(horizontal: false, vertical: true)
+          MeetingAudioKeptLine()
           HStack(alignment: .firstTextBaseline, spacing: 8) {
             Text(MeetingsCopy.whereRecordingsLive)
               .font(.stHelper)
@@ -389,6 +386,31 @@ private struct MeetingCalendarPermissionRow: View {
   }
 }
 
+/// General: how long meeting audio is kept, read from the saved Recordings setting (never a
+/// staged, unapplied choice), with a route to where it is changed. The review before a shorter
+/// period lives on Recordings, so this line only links there.
+private struct MeetingAudioKeptLine: View {
+  @Environment(SettingsManager.self) private var settings
+  @Environment(\.settingsNavigate) private var navigate
+
+  var body: some View {
+    HStack(alignment: .firstTextBaseline, spacing: 8) {
+      Text(MeetingsCopy.audioKept(settings.meetingRecordingRetention))
+        .font(.stHelper)
+        .foregroundStyle(.stTextSecondary)
+        .fixedSize(horizontal: false, vertical: true)
+      Spacer(minLength: 0)
+      Button {
+        navigate(.appSettings(.recordings))
+      } label: {
+        Text(MeetingsCopy.changeKeepPeriod)
+      }
+      .buttonStyle(.link)
+      .accessibilityIdentifier("meetings.changeKeepPeriod")
+    }
+  }
+}
+
 /// EnviousMeet copy that the Settings Map also reads, so the page and its search entries share
 /// one owner (#3482 title ownership).
 enum MeetingsCopy {
@@ -397,6 +419,23 @@ enum MeetingsCopy {
   static let whereRecordingsLive = LocalizedStringResource(
     "Start and stop a recording from the menu bar. Your recordings are in History.",
     comment: "EnviousMeet page: where recording is controlled and where recordings are.")
+  /// The saved Recordings keep period for meeting audio (App Settings > Recordings), in words.
+  static func audioKept(_ retention: MeetingRecordingRetention) -> LocalizedStringResource {
+    switch retention {
+    case .day30:
+      LocalizedStringResource(
+        "Meeting audio is kept for 30 days, then removed. The transcript stays. A recording still in use may be kept longer.",
+        comment: "EnviousMeet page: how long meeting audio is kept when Recordings is set to 30 days.")
+    case .day90:
+      LocalizedStringResource(
+        "Meeting audio is kept for 90 days, then removed. The transcript stays. A recording still in use may be kept longer.",
+        comment: "EnviousMeet page: how long meeting audio is kept when Recordings is set to 90 days.")
+    case .forever: keptUntilDeleted
+    }
+  }
+  static let changeKeepPeriod = LocalizedStringResource(
+    "Change in Recordings",
+    comment: "EnviousMeet page: opens App Settings, Recordings, where the meeting audio keep period is set.")
   static let keptUntilDeleted = LocalizedStringResource(
     "Each recording keeps its audio until you delete it. Delete the audio alone to keep the transcript.",
     comment: "EnviousMeet page: how long recordings and their audio are kept.")
@@ -432,8 +471,11 @@ enum MeetingsCopy {
     "No summary engine chosen",
     comment: "EnviousMeet Summaries tab: no engine is picked, so no summary is written.")
   static let summaryEngineNoneShort = LocalizedStringResource(
-    "Pick an engine to write meeting summaries.",
+    "Choose an engine when you are ready. Meetings are not summarized until then.",
     comment: "EnviousMeet Summaries tab: the line under No summary engine chosen.")
+  static let writeSummaryNeedsEngine = LocalizedStringResource(
+    "Needs a summary engine below before summaries can start.",
+    comment: "EnviousMeet Summaries tab: line under Write a summary when a meeting ends while no summary engine is chosen.")
   static let changeSummaryEngine = LocalizedStringResource(
     "Change summary engine",
     comment:
@@ -520,6 +562,15 @@ enum MeetingsCopy {
     comment:
       "EnviousMeet page, Live Preview: the Apple engine in the engine menu when this Mac cannot run it (macOS 26 needed). Apple is a product name."
   )
+  static let liveWordsChooseEngine = LocalizedStringResource(
+    "Choose an engine to see words while a meeting records.",
+    comment: "EnviousMeet Transcription tab, Live Preview: the one line that asks for an engine when none is chosen.")
+  static let liveLanguageNeedsEngine = LocalizedStringResource(
+    "Choose a Live Preview engine first.",
+    comment: "EnviousMeet Transcription tab, Live Preview language: why Change is unavailable when no engine is chosen.")
+  static let liveLanguageChecking = LocalizedStringResource(
+    "Available once the engine has checked its languages.",
+    comment: "EnviousMeet Transcription tab, Live Preview language: why Change is unavailable while the engine's languages are not known yet.")
   static let chooseLanguage = LocalizedStringResource(
     "Choose a language",
     comment: "EnviousMeet page, Live Preview: the language menu before a language is chosen.")
@@ -708,6 +759,12 @@ enum MeetingsCopy {
     comment:
       "EnviousMeet Call Apps tab: the grey line under Meetings in a browser. App and browser names are not translated."
   )
+  static let callAppsPausedByGeneral = LocalizedStringResource(
+    "Call detection is off, so these switches are paused. Your choices are kept.",
+    comment: "EnviousMeet Call Apps tab: why every app switch is disabled; call detection is Off on the General tab.")
+  static let openGeneral = LocalizedStringResource(
+    "Open General",
+    comment: "EnviousMeet Call Apps tab: goes to the General tab, where call detection is set. It changes nothing.")
   static let callAppsPrivacy = LocalizedStringResource(
     "EnviousMeet checks for calls on your Mac and never sends this anywhere.",
     comment: "EnviousMeet Call Apps tab: the privacy line under the list of call apps.")

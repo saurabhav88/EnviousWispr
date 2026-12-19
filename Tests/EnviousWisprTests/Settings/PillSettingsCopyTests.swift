@@ -28,7 +28,54 @@ struct PillSettingsCopyTests {
     "capsuleShort": (Copy.capsuleShort, "A compact pill with the rainbow mark and a timer."),
     "levelRailShort": (Copy.levelRailShort, "A slim rail that follows your volume."),
     "readingWellShort": (Copy.readingWellShort, "Shows words as you speak. Turns Live Preview on."),
+    "turnsPreviewOff": (Copy.turnsPreviewOff, "Turns Live Preview off."),
+    "blockedMacOS26": (
+      Copy.blockedMacOS26, "Apple's preview needs macOS 26, so Reading Well is unavailable."
+    ),
+    "openLivePreview": (Copy.openLivePreview, "Open Live Preview"),
   ]
+
+  @Test("both outcomes for Live Preview are labelled before a style is chosen")
+  func bothOutcomesLabelled() {
+    #expect(Copy.previewOutcome(for: .classic) != nil)
+    #expect(Copy.previewOutcome(for: .levelRail) != nil)
+    // Reading Well's own line already says it turns the preview on.
+    #expect(Copy.previewOutcome(for: .readingWell) == nil)
+    #expect(
+      String(localized: Copy.shortDescription(for: .readingWell)).contains("Live Preview on"))
+  }
+
+  @Test("the blocker under the pictures names the real cause and offers a route only when one helps")
+  // The panel is a View: its static helpers belong to the main actor.
+  @MainActor
+  func blockerNamesTheCause() {
+    typealias Panel = RecordingPillAppearancePanel
+    // Apple preview on an older Mac, Universal can stand in: macOS 26 named, route offered.
+    let apple = Panel.blocker(
+      for: .engineUnsupported, engine: .apple, appleSupported: false, universalExists: true)
+    #expect(apple?.text == "Apple's preview needs macOS 26, so Reading Well is unavailable.")
+    #expect(apple?.offersLivePreview == true)
+    // No alternative in this build: the cause is named, no route is offered.
+    let noAlternative = Panel.blocker(
+      for: .engineUnsupported, engine: .apple, appleSupported: false, universalExists: false)
+    #expect(noAlternative?.offersLivePreview == false)
+    // Another engine that cannot run: the macOS 26 requirement is never claimed.
+    let other = Panel.blocker(
+      for: .engineUnsupported, engine: .universal, appleSupported: false, universalExists: true)
+    #expect(other?.text == "Your engine cannot show words on this Mac.")
+    #expect(other?.offersLivePreview == false)
+    // Temporary removal stays its own notice, with no route.
+    let removal = Panel.blocker(
+      for: .modelBeingRemoved, engine: .apple, appleSupported: false, universalExists: true)
+    #expect(removal?.text == "Unavailable while a removed model finishes clearing.")
+    #expect(removal?.offersLivePreview == false)
+    // Nothing is blocked when words can show or only the switch is off.
+    for capability in [PillWordsCapability.available, .previewOff] {
+      #expect(
+        Panel.blocker(
+          for: capability, engine: .apple, appleSupported: true, universalExists: true) == nil)
+    }
+  }
 
   @Test("every Recording Pill string keeps its approved English")
   func approvedEnglish() {

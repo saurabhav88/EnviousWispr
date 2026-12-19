@@ -120,3 +120,54 @@ struct ContactsImportConfirm: View {
         comment: "Your Words, import from Contacts: button. %@ is the number of names, never 1.")
   }
 }
+
+/// One open of the Remove imported names confirmation. The launch-sync switch is read when the
+/// button is clicked, so the sheet's warning matches what the person saw.
+struct ContactsRemoveImportedRequest: Identifiable {
+  let id = UUID()
+  let syncOnLaunchIsOn: Bool
+}
+
+/// Confirmation before the remaining imported names leave Your Words. It names the scope (Your
+/// Words only, never the Contacts app) and promises no count: the number on the Contacts card
+/// counts contacts imported, not the entries still in the list. Cancel keeps everything.
+struct ContactsRemoveImportedConfirm: View {
+  let syncOnLaunchIsOn: Bool
+  let onConfirm: () -> Void
+  let onCancel: () -> Void
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 16) {
+      Text("Remove imported names?")
+        .font(.title3)
+        .bold()
+      Text(
+        "This removes the names added from Contacts that are still in Your Words. Your contacts in the Contacts app are not changed."
+      )
+      .font(.body)
+      .fixedSize(horizontal: false, vertical: true)
+      if syncOnLaunchIsOn {
+        Text(
+          "“\(String(localized: SettingsItemCopy.Dictionary.syncOnLaunch))” is on, so these names may be added again the next time EnviousWispr starts."
+        )
+        .font(.stHelper)
+        .foregroundStyle(.stTextSecondary)
+        .fixedSize(horizontal: false, vertical: true)
+      }
+      HStack {
+        Spacer()
+        Button(action: onCancel) {
+          EnviousButtonLabel("Cancel")
+        }
+        .settingsButton(isEnabled: true, shortcut: .cancelAction)
+        Button(role: .destructive, action: onConfirm) {
+          EnviousButtonLabel("Remove names")
+        }
+        .settingsButton(isEnabled: true)
+      }
+    }
+    .padding(24)
+    .frame(width: 420)
+    .sunlitSheet()
+  }
+}

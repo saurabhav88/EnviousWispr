@@ -351,6 +351,9 @@ struct SettingsArrivalModifier: ViewModifier {
   @State private var upgrade: Upgrade?
   @State private var ring: (id: SettingsMapID, token: Int)?
   @State private var ringExpiry: Task<Void, Never>?
+  /// The temporary line beside the ring when the chosen control is hidden (see
+  /// `SettingsSearchPresentation.revealHint`); lives and dies with the ring.
+  @State private var hint: (text: String, token: Int)?
   @State private var deciding = false
   /// A change arrived while a decision was queued: decide once more after it, never drop it.
   @State private var decideAgain = false
@@ -491,18 +494,24 @@ struct SettingsArrivalModifier: ViewModifier {
             .onChange(of: place.rect, initial: true) { _, rect in
               ringDrawn(ring.id, rect, place.clip)
             }
-            .mask {
-              // The ring's own 4pt outset, and no further: it never paints past the scroll view.
-              let edge = place.clip.insetBy(dx: -4, dy: -4)
-              Rectangle().frame(width: edge.width, height: edge.height)
-                .position(x: edge.midX, y: edge.midY)
-            }
+            .mask { ringMask(place.clip) }
+          if let hint, hint.token == ring.token {
+            SettingsArrivalNote(text: hint.text, rect: place.rect, clip: place.clip)
+              .mask { ringMask(place.clip) }
+          }
         } else if arriving == nil {
           // Scrolled out of view by the person: the ring has done its job.
           Color.clear.onAppear { dismissRing() }
         }
       }
     }
+  }
+
+  /// The ring's own 4pt outset, and no further: nothing here paints past the scroll view.
+  private func ringMask(_ clip: CGRect) -> some View {
+    let edge = clip.insetBy(dx: -4, dy: -4)
+    return Rectangle().frame(width: edge.width, height: edge.height)
+      .position(x: edge.midX, y: edge.midY)
   }
 
   private func reconcile() {
@@ -576,9 +585,11 @@ struct SettingsArrivalModifier: ViewModifier {
         }
       observedScroll = scroll(to: target)
       showRing(target, token: current.token)
+      hint = revealHint(for: current, landed: target, kind: kind)
       // Announced and acknowledged now (#3545 plan §3.4), not when the place becomes visible:
       // scrolling and the ring follow visibility; finishing the arrival never waits on it.
-      announce(entryID: current.entryID, landed: kind == .target ? nil : target)
+      announce(
+        entryID: current.entryID, landed: kind == .target ? nil : target, hint: hint?.text)
       acknowledge(current.token)
       startFocus(current, target: target)
       completeArrivalIfVisible()
@@ -620,7 +631,10 @@ struct SettingsArrivalModifier: ViewModifier {
     let scrolled = scroll(to: higher.id)
     // The same ring, moved: its deadline is the original arrival's.
     ring = (higher.id, pending.reveal.token)
-    if higher.kind == .target { announce(entryID: pending.reveal.entryID, landed: nil) }
+    hint = revealHint(for: pending.reveal, landed: higher.id, kind: higher.kind)
+    if higher.kind == .target {
+      announce(entryID: pending.reveal.entryID, landed: nil, hint: hint?.text)
+    }
     completeArrivalIfVisible()
     return (.arrive(higher.id, kind: higher.kind), scrolled)
   }
@@ -691,6 +705,7 @@ struct SettingsArrivalModifier: ViewModifier {
       try? await Task.sleep(for: Self.ringDuration)
       guard !Task.isCancelled, ring?.token == token else { return }
       ring = nil
+      hint = nil
       upgrade = nil
     }
   }
@@ -699,12 +714,13 @@ struct SettingsArrivalModifier: ViewModifier {
     ringExpiry?.cancel()
     ringExpiry = nil
     ring = nil
+    hint = nil
     upgrade = nil
   }
 
   /// "Showing Pause duration", or with a fallback "Showing Stop recording on silence for
   /// Pause duration": the chosen entry and where the person actually landed.
-  private func announce(entryID: String, landed: SettingsMapID?) {
+  private func announce(entryID: String, landed: SettingsMapID?, hint: String? = nil) {
     guard let chosen = SettingsMapID(rawValue: entryID) else { return }
     let chosenTitle = SettingsSearchPresentation.title(of: chosen)
     let message =
@@ -712,7 +728,45 @@ struct SettingsArrivalModifier: ViewModifier {
         SettingsSearchCopy.arrivedAtFallback(
           landed: SettingsSearchPresentation.title(of: $0), chosen: chosenTitle)
       } ?? SettingsSearchCopy.arrived(chosenTitle)
-    AccessibilityNotification.Announcement(message).post()
+    // The visible line is hidden from VoiceOver with the rest of the overlay, so it is spoken here.
+    let spoken = hint.map { SettingsSearchCopy.arrivedWithHint(message, hint: $0) } ?? message
+    AccessibilityNotification.Announcement(spoken).post()
+  }
+
+  private func revealHint(
+    for reveal: SettingsReveal, landed: SettingsMapID, kind: SettingsArrivalLandingKind
+  ) -> (text: String, token: Int)? {
+    guard let chosen = SettingsMapID(rawValue: reveal.entryID),
+      let text = SettingsSearchPresentation.revealHint(chosen: chosen, landed: landed, kind: kind)
+    else { return nil }
+    return (text, reveal.token)
+  }
+}
+
+/// The temporary line under (or, near the bottom of the scroll view, above) the arrival ring: an
+/// `InsetNotice`, never hit-testable, gone with the ring. It sits over the page and moves nothing.
+struct SettingsArrivalNote: View {
+  let text: String
+  let rect: CGRect
+  let clip: CGRect
+
+  /// A two-line notice's height, to choose below or above; the notice itself is never measured.
+  private static let roomNeeded: CGFloat = 64
+
+  var body: some View {
+    let width = max(200, min(rect.width - 16, clip.maxX - rect.minX - 16, 460))
+    let below = rect.maxY + 8 + Self.roomNeeded <= clip.maxY
+    Color.clear
+      .frame(width: rect.width, height: rect.height)
+      .overlay(alignment: below ? .topLeading : .bottomLeading) {
+        InsetNotice(verbatim: text)
+          .frame(width: width)
+          .fixedSize(horizontal: false, vertical: true)
+          .offset(x: 8, y: below ? rect.height + 8 : -(rect.height + 8))
+      }
+      .position(x: rect.midX, y: rect.midY)
+      .allowsHitTesting(false)
+      .accessibilityHidden(true)
   }
 }
 

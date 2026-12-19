@@ -20,6 +20,7 @@ import SwiftUI
 struct LivePreviewSettingsView: View {
   /// Narrow environment home, matching every sibling settings page.
   @Environment(SettingsManager.self) private var settings
+  @Environment(\.settingsNavigate) private var navigate
 
   /// **Owned by the WINDOW, not by this page.** Selecting another sidebar
   /// section destroys this view, and with it any `@State` it owned — so a
@@ -441,6 +442,14 @@ struct LivePreviewSettingsView: View {
               }
               .settingsButton(.filled, isEnabled: true)
               .settingsMapRegistration(.livePreviewBrowseDownloads)
+            case .showFasterTranscription:
+              Button {
+                navigate(.dictation(.engine))
+              } label: {
+                EnviousButtonLabel(PreviewCopy.showFasterTranscription)
+              }
+              .settingsButton(isEnabled: true)
+              .settingsArrivalWithoutInheritedPlace()
             }
           }
         }

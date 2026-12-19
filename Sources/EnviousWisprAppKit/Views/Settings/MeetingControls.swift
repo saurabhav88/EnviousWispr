@@ -322,6 +322,14 @@ struct MeetingWriteSummaryRow: View {
         .fixedSize()
         .accessibilityLabel(Text(MeetingsCopy.writeSummaryTitle))
     }
+    .rowStatus {
+      if settings.meetingWriteSummary, settings.effectiveMeetingSummaryLLMProvider == .none {
+        Text(MeetingsCopy.writeSummaryNeedsEngine)
+          .font(.stRowHelper)
+          .foregroundStyle(.stTextSecondary)
+          .fixedSize(horizontal: false, vertical: true)
+      }
+    }
   }
 }
 
@@ -646,6 +654,7 @@ struct MeetingCallDetectionRow: View {
 /// focuses the first switch, as before (`BrandedToggleStyle` reads `settingsArrivalRegisteredID`).
 struct MeetingCallAppsRow: View {
   @Environment(SettingsManager.self) private var settings
+  @Environment(\.settingsNavigate) private var navigate
   @State private var installed: [CallAppFamily] = []
   /// The browser whose logo stands for "Meetings in a browser"; nil shows a globe.
   @State private var browserBundleID: String?
@@ -659,6 +668,7 @@ struct MeetingCallAppsRow: View {
       ) {
         EmptyView()
       }
+      pausedReason
       VStack(alignment: .leading, spacing: 0) {
         ForEach(installed, id: \.self) { family in
           appSwitch(id: family.rawValue, name: family.displayName, detail: nil) {
@@ -692,6 +702,34 @@ struct MeetingCallAppsRow: View {
         NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0) != nil
       }
       browserBundleID = Self.browserForLogo()
+    }
+  }
+
+  /// Why every switch is disabled, with the way out: General's call choice when it is Off, or
+  /// the macOS version when this Mac cannot watch for calls. Opening General changes nothing.
+  @ViewBuilder private var pausedReason: some View {
+    if !CallMicrophoneWatcher.isSupported {
+      Text(MeetingsCopy.callDetectionNeedsNewerMacOS)
+        .font(.stRowHelper)
+        .foregroundStyle(.stTextSecondary)
+        .fixedSize(horizontal: false, vertical: true)
+    } else if settings.meetingCallDetection == CallDetectionPolicy.Mode.off.rawValue {
+      HStack(alignment: .firstTextBaseline, spacing: 8) {
+        Text(MeetingsCopy.callAppsPausedByGeneral)
+          .font(.stRowHelper)
+          .foregroundStyle(.stTextSecondary)
+          .fixedSize(horizontal: false, vertical: true)
+        Spacer(minLength: 0)
+        Button {
+          navigate(.meetings(.general))
+        } label: {
+          EnviousButtonLabel(MeetingsCopy.openGeneral, size: .medium)
+        }
+        .fixedSize()
+        .settingsButton(.quiet, shape: .roundedRect, size: .medium, isEnabled: true)
+        .settingsArrivalWithoutInheritedPlace()
+        .accessibilityIdentifier("meetings.callApps.openGeneral")
+      }
     }
   }
 

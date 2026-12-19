@@ -11,6 +11,8 @@ import SwiftUI
 /// no close button, no saved state"). The page owns the saved flag and shows the card only while
 /// it is false; nothing is stranded, because the page's Import button opens the same app picker.
 struct SwitchingFromAnotherAppCard: View {
+  /// What comes across on this page: the card title and its Import button both name it.
+  let title: String
   let subtitle: String
   let action: () -> Void
   /// Dismiss: the page sets its own saved flag and moves focus to its Import button.
@@ -19,10 +21,12 @@ struct SwitchingFromAnotherAppCard: View {
   var body: some View {
     ImportMethodCard(
       icon: "arrow.left.arrow.right",
-      title: SwitchingFromAnotherAppCopy.title,
+      title: title,
       subtitle: subtitle,
       action: action,
-      dismiss: ImportMethodCard.Dismiss(label: SwitchingFromAnotherAppCopy.dismissLabel, action: onHide)
+      dismiss: ImportMethodCard.Dismiss(
+        label: SwitchingFromAnotherAppCopy.dismissLabel, action: onHide,
+        importLabel: SwitchingFromAnotherAppCopy.importLabel)
     )
     // A discovery card with no setting of its own (Dismiss only hides it, #5268), and the import it
     // opens keeps its own map id (`yourWordsImport`, `snippetsImport`), which is the search target.
@@ -32,10 +36,23 @@ struct SwitchingFromAnotherAppCard: View {
 
 /// Whole localized sentences, one list argument, so a translator reorders freely.
 enum SwitchingFromAnotherAppCopy {
-  static var title: String {
+  /// The Dictionary card title (#5488: says what the card does, not a question).
+  static var wordsTitle: String {
     String(
-      localized: "Switching from another dictation app?",
-      comment: "Dictionary and Snippets: title of the card that opens import from another app.")
+      localized: "Import words from another app",
+      comment: "Dictionary, Your Words: title of the card that opens import from another dictation app.")
+  }
+
+  /// The Snippets card title.
+  static var snippetsTitle: String {
+    String(
+      localized: "Import snippets from another app",
+      comment: "Snippets: title of the card that opens import from another dictation app.")
+  }
+
+  /// The card's visible Import button; the app's existing shared "Import" string.
+  static var importLabel: String {
+    String(localized: "Import")
   }
 
   /// The words on the card's Dismiss button (#5268); the app's existing shared "Dismiss" string.

@@ -56,6 +56,14 @@ struct ClipboardSettingsView: View {
               .disabled(!settings.automaticDictationPasteEnabled)
               .accessibilityLabel(Text(Copy.autoCopyTitle))
           }
+          .rowStatus {
+            if !settings.automaticDictationPasteEnabled {
+              Text(Copy.autoCopyLocked)
+                .font(.stRowHelper)
+                .foregroundStyle(.stTextSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+            }
+          }
         }
         BrandedRow {
           SettingsRow(
@@ -82,6 +90,14 @@ struct ClipboardSettingsView: View {
               .fixedSize()
               .disabled(!settings.restoreClipboardAfterPaste)
               .accessibilityLabel(Text(Copy.keepOutOfHistoryTitle))
+          }
+          .rowStatus {
+            if !settings.restoreClipboardAfterPaste {
+              Text(Copy.keepOutOfHistoryLocked)
+                .font(.stRowHelper)
+                .foregroundStyle(.stTextSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+            }
           }
         }
         BrandedRow {

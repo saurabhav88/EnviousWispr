@@ -431,6 +431,15 @@ struct SpeechEngineSettingsView: View {
     }
   }
 
+  /// Whether Faster Transcription is what keeps Live Preview from showing words right now:
+  /// the preview is on and uses the Universal engine, which yields while transcription runs
+  /// during recording (`WhisperPreviewDeliveryWiring.heartIsStreaming`, the same answer the
+  /// Live Preview page's Paused status reads).
+  private var pausesLivePreview: Bool {
+    settings.livePreviewEnabled && settings.livePreviewEngine == .universal
+      && WhisperPreviewDeliveryWiring.heartIsStreaming(settings: settings)
+  }
+
   /// Faster Transcription: today's lines for Parakeet and Whisper; Cohere cannot transcribe
   /// while you speak, so the switch is off and says so.
   private func fasterTranscriptionRow(_ model: SpeechModelID, _ facts: SpeechModelPage.Facts)
@@ -443,13 +452,21 @@ struct SpeechEngineSettingsView: View {
     let isCohere = model.family == .cohere
     return VStack(alignment: .leading, spacing: 6) {
       SettingsRow(map: .id(.fasterTranscription), icon: "waveform", runtimeShort: faster.short) {
-        VStack(alignment: .leading, spacing: 12) {
-          Text(LiveTranscriptionCopy.toggleDescription(for: settings.selectedBackend))
+        if isCohere {
+          // The Whisper panel's speed and accuracy claims are not Cohere's; say its own limit.
+          Text(Copy.fasterCohereHelp)
             .settingsReadingCopy()
-          liveTranscriptionHelpPanel
+            .frame(width: 340, alignment: .leading)
+            .padding(16)
+        } else {
+          VStack(alignment: .leading, spacing: 12) {
+            Text(LiveTranscriptionCopy.toggleDescription(for: settings.selectedBackend))
+              .settingsReadingCopy()
+            liveTranscriptionHelpPanel
+          }
+          // The panel's own 340 plus its 16pt padding each side.
+          .frame(width: 372, alignment: .leading)
         }
-        // The panel's own 340 plus its 16pt padding each side.
-        .frame(width: 372, alignment: .leading)
       } control: {
         Toggle("", isOn: $settings.useStreamingASR)
           .labelsHidden()
@@ -460,6 +477,14 @@ struct SpeechEngineSettingsView: View {
             Text(verbatim: enabled ? "" : isCohere ? faster.short : LiveTranscriptionCopy.autoLanguageFootnote))
           .disabled(!enabled)
           .opacity(enabled ? 1 : 0.5)
+      }
+      .rowStatus {
+        if pausesLivePreview {
+          Text(Copy.fasterPausesPreview)
+            .font(.stRowHelper)
+            .foregroundStyle(.stTextSecondary)
+            .fixedSize(horizontal: false, vertical: true)
+        }
       }
       if !enabled, !isCohere {
         Text(LiveTranscriptionCopy.autoLanguageFootnote)

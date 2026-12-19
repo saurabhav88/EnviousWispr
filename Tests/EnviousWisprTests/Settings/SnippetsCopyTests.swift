@@ -121,4 +121,15 @@ struct SnippetsCopyTests {
         == "Choose the EnviousWispr Snippets.json you exported, a CSV, or a plain list.")
     #expect(SnippetsExportAction.defaultFilename == "EnviousWispr Snippets.json")
   }
+
+  @Test("the voice example is built from the saved keyword and a real trigger")
+  func voiceExample() {
+    let starter = SnippetVoiceExample(
+      keyword: "insert", trigger: "my email", starterText: "john.doe@example.com")
+    #expect(starter.sayLine == "Example: say \u{201C}insert my email\u{201D} to paste john.doe@example.com")
+    #expect(starter.aloneLine == "Saying only \u{201C}my email\u{201D} leaves your dictation as spoken.")
+    // A personal snippet shows its trigger only: its text can be private.
+    let personal = SnippetVoiceExample(keyword: "insert", trigger: "work address", starterText: nil)
+    #expect(personal.sayLine == "Say \u{201C}insert work address\u{201D} to paste that snippet.")
+  }
 }

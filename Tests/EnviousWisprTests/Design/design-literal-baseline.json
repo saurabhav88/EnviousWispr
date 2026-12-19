@@ -212,7 +212,7 @@
       "radius" : 4
     },
     "Sources\/EnviousWisprAppKit\/Views\/Settings\/SnippetsView.swift" : {
-      "fontSize" : 5,
+      "fontSize" : 4,
       "radius" : 3
     },
     "Sources\/EnviousWisprAppKit\/Views\/Settings\/SpokenPunctuationConfigureSheet.swift" : {

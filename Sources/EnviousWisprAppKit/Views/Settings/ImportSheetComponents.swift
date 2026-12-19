@@ -19,6 +19,9 @@ struct ImportMethodCard: View {
     /// The button's words, also what VoiceOver says.
     let label: String
     let action: () -> Void
+    /// The words on the visible Import button beside Dismiss (#5488): the card face alone did
+    /// not read as clickable once its chevron went, so the face is plain text now.
+    let importLabel: String
   }
 
   var body: some View {
@@ -30,8 +33,7 @@ struct ImportMethodCard: View {
   }
 
   /// The card's text row: icon, title and subtitle, then the chevron. The dismissible card drops
-  /// the chevron: beside a Dismiss button it reads as a second, misaligned control (founder
-  /// 2026-12-07); the card still answers a click and lights on hover.
+  /// the chevron: its Import and Dismiss buttons are the controls (founder 2026-12-07, #5488).
   private func cardContent(showsChevron: Bool) -> some View {
     HStack(alignment: .top, spacing: 11) {
       SettingsRowIcon(systemName: icon)
@@ -53,35 +55,49 @@ struct ImportMethodCard: View {
     }
   }
 
-  /// Two sibling buttons side by side over one shared card face, so their click regions never
-  /// overlap: the import button's frame ends where the Dismiss button's column begins
-  /// (swift-patterns RULE: plain-button-content-shape: never a real button nested inside another).
+  /// The card text, then its two worded buttons: Import (opens the same picker as the page's
+  /// own Import) and Dismiss. The text is not a button: one visible Import button is the only
+  /// way in, for the mouse, the keyboard and VoiceOver alike (#5488).
   private func dismissibleCard(_ dismiss: Dismiss) -> some View {
-    HStack(alignment: .center, spacing: 0) {
-      Button(action: action) {
-        cardContent(showsChevron: false)
-          .padding(.leading, 14)
-          .padding(.trailing, 8)
-          .padding(.vertical, 12)
-          .frame(maxWidth: .infinity, alignment: .leading)
-          .contentShape(Rectangle())
+    // Text and buttons side by side; in a pane too narrow for that, the buttons go under the text.
+    ViewThatFits(in: .horizontal) {
+      HStack(alignment: .center, spacing: 12) {
+        cardText
+        cardButtons(dismiss).fixedSize()
       }
-      .buttonStyle(.plain)
-      .accessibilityLabel("\(title). \(subtitle)")
+      VStack(alignment: .leading, spacing: 10) {
+        cardText
+        cardButtons(dismiss)
+      }
+    }
+    .padding(.leading, 14)
+    .padding(.trailing, 12)
+    .padding(.vertical, 12)
+    .background(.sunlitCard(.stSectionBg), in: RoundedRectangle(cornerRadius: DesignRadius.lg))
+    .overlay(
+      RoundedRectangle(cornerRadius: DesignRadius.lg).strokeBorder(Color.stDivider, lineWidth: 1)
+        .allowsHitTesting(false)
+    )
+  }
+
+  private var cardText: some View {
+    cardContent(showsChevron: false)
+      .accessibilityElement(children: .combine)
+  }
+
+  private func cardButtons(_ dismiss: Dismiss) -> some View {
+    HStack(spacing: 8) {
+      Button(action: action) {
+        EnviousButtonLabel(verbatim: dismiss.importLabel)
+      }
+      .settingsButton(.outlined, isEnabled: true)
+      .accessibilityLabel(title)
       // A worded quiet button, as the pill preview's Dismiss (founder 2026-12-07, replacing the X).
       Button(action: dismiss.action) {
         EnviousButtonLabel(verbatim: dismiss.label)
       }
       .settingsButton(.quiet, isEnabled: true)
-      .padding(.trailing, 12)
     }
-    .background(.sunlitCard(.stSectionBg), in: RoundedRectangle(cornerRadius: DesignRadius.lg))
-    .overlay(
-      // Decoration only: the border must never take a click meant for either button.
-      RoundedRectangle(cornerRadius: DesignRadius.lg).strokeBorder(Color.stDivider, lineWidth: 1)
-        .allowsHitTesting(false)
-    )
-    .settingsHoverCard(cornerRadius: DesignRadius.lg)
   }
 
   private var importButton: some View {

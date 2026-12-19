@@ -399,11 +399,12 @@ struct SettingsArrivalFocusTests {
     (
       "meetings.summaries",
       [
-        .meetingWriteSummary, .meetingsTabGeneral, .meetingsTabModels,
+        .meetingWriteSummary, .meetingSummaryEngine, .meetingSummaryEngineChange,
+        .meetingsTabGeneral, .meetingsTabModels,
         .meetingsTabSummaries, .meetingsTabCallApps, .meetingsTabPermissions,
       ],
-      // With no engine chosen the card opens on its choices, so it has no Change button.
-      [.meetingSummaryEngine]
+      // With no engine chosen the card stays closed (choose later), so it has a Change button.
+      []
     ),
     // #4287 PR 2: the Models tab's engine cards. With no live words engine chosen its card opens
     // on its choices, so it has no Change button; the transcription model card has one. The

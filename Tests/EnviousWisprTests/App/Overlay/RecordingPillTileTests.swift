@@ -1157,7 +1157,10 @@ struct RecordingPillPreviewWiringTests {
     let tree = try Self.parse(Self.panel)
     #expect(
       Self.captionTexts(in: tree)
-        == ["design.displayName", "DictationSettingsCopy.Pill.shortDescription(for: design)"],
+        == [
+          "design.displayName", "DictationSettingsCopy.Pill.shortDescription(for: design)",
+          "outcome",
+        ],
       "\(Self.captionTexts(in: tree))")
     let use = try #require(Self.captionUse(in: tree), "RecordingPillPreviewTile.caption not found")
     #expect(

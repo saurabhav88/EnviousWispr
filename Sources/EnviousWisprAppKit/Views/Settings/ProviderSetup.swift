@@ -900,15 +900,31 @@ struct ProviderSetupSection: View {
             .foregroundStyle(Color.stTextSecondary)
             .padding(.leading, 4)
         }
-        PolishSectionCard {
-          providerRows
-          // #4287: the WHY block explains dictation cleanup; the Summaries tab leaves it out.
-          if surface != .meetingSummary {
-            PolishRowDivider()
-            whyBlock
-              .frame(maxWidth: .infinity, alignment: .leading)
-              .padding(.horizontal, PolishSectionLayout.rowPaddingH)
-              .padding(.vertical, PolishSectionLayout.rowPaddingV)
+        if splitsConnectionFromModel {
+          // Connection (how it is signed in) and model (which one) are two decisions, so they
+          // are two cards under the provider choice, not one long list of rows.
+          VStack(alignment: .leading, spacing: SettingsLayout.sectionSpacing) {
+            PolishSectionCard { cloudConnectionRows }
+            PolishSectionCard {
+              cloudModelRows
+              PolishRowDivider()
+              whyBlock
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, PolishSectionLayout.rowPaddingH)
+                .padding(.vertical, PolishSectionLayout.rowPaddingV)
+            }
+          }
+        } else {
+          PolishSectionCard {
+            providerRows
+            // #4287: the WHY block explains dictation cleanup; the Summaries tab leaves it out.
+            if surface != .meetingSummary {
+              PolishRowDivider()
+              whyBlock
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, PolishSectionLayout.rowPaddingH)
+                .padding(.vertical, PolishSectionLayout.rowPaddingV)
+            }
           }
         }
       }
@@ -1415,6 +1431,42 @@ struct ProviderSetupSection: View {
   /// then the model row.
   @ViewBuilder
   private var cloudRows: some View {
+    cloudConnectionRows
+    if cloudModelRowsFollow {
+      PolishRowDivider()
+      cloudModelRows
+    }
+    // The other screens say this in the WHY block, which the Summaries tab leaves out.
+    if chatGPTSetup != nil, surface == .meetingSummary,
+      let privacy = ProviderSetupSummaryCopy.privacy(provider)
+    {
+      PolishRowDivider()
+      PolishIndented {
+        Text(privacy)
+          .font(.stRowHelper)
+          .foregroundStyle(Color.stTextSecondary)
+          .fixedSize(horizontal: false, vertical: true)
+      }
+    }
+  }
+
+  /// Whether the model rows belong to this card: always for an API key, and for a ChatGPT plan
+  /// only once its models are worth showing.
+  private var cloudModelRowsFollow: Bool {
+    chatGPTSetup?.showsModels ?? true
+  }
+
+  /// The AI Polish page draws a cloud provider's connection and its model as two cards.
+  /// Transcribe a File and Summaries keep their one card.
+  private var splitsConnectionFromModel: Bool {
+    surface == .dictation && (provider == .openAI || provider == .gemini || provider == .claude)
+      && cloudModelRowsFollow
+  }
+
+  /// How this cloud provider is connected: the sign-in choice and its plan or key rows, and what
+  /// the provider receives.
+  @ViewBuilder
+  private var cloudConnectionRows: some View {
     if provider == .openAI { OpenAIAuthModeRow() }
     if let chatGPTSetup {
       ChatGPTPlanRows(
@@ -1422,24 +1474,18 @@ struct ProviderSetupSection: View {
         // Only while the block that holds the privacy text is closed: the button opens it.
         showPrivacyDetails: surface == .meetingSummary || planWhyOpen
           ? nil : { planWhyOpen = true })
-      if chatGPTSetup.showsModels {
-        PolishRowDivider()
-        modelSelectorRow
-        cloudModelNotice
-      }
-      // The other screens say this in the WHY block, which the Summaries tab leaves out.
-      if surface == .meetingSummary, let privacy = ProviderSetupSummaryCopy.privacy(provider) {
-        PolishRowDivider()
-        PolishIndented {
-          Text(privacy)
-            .font(.stRowHelper)
-            .foregroundStyle(Color.stTextSecondary)
-            .fixedSize(horizontal: false, vertical: true)
-        }
-      }
     } else {
-      apiKeyRows
+      apiKeyConnectionRows
     }
+  }
+
+  /// The model this cloud provider will use: its menu and refresh, the notice under it, and
+  /// Faster polish. A ChatGPT plan has no Faster polish switch.
+  @ViewBuilder
+  private var cloudModelRows: some View {
+    modelSelectorRow
+    cloudModelNotice
+    if chatGPTSetup == nil { fasterPolishRow }
   }
 
   /// What this screen sends, where it is not what a dictation sends.
@@ -1452,7 +1498,7 @@ struct ProviderSetupSection: View {
   }
 
   @ViewBuilder
-  private var apiKeyRows: some View {
+  private var apiKeyConnectionRows: some View {
     // #1455: proactive nudge, not reactive, scoped narrowly to the one
     // unambiguous case: nothing is actually SAVED yet. Deliberately NOT
     // keyed off the provider status tone (Codex r1 + r2 findings):
@@ -1515,10 +1561,6 @@ struct ProviderSetupSection: View {
       .foregroundStyle(Color.stTextSecondary)
       .fixedSize(horizontal: false, vertical: true)
     }
-    PolishRowDivider()
-    modelSelectorRow
-    cloudModelNotice
-    fasterPolishRow
   }
 
   /// #5393: Faster polish, for dictation with OpenAI or Claude. Greyed, and shown off, while the
@@ -1741,11 +1783,8 @@ struct ProviderSetupSection: View {
         if surface == .dictation, provider == .ollama, !selectedOllamaModelIsRemote {
           ollamaWarmupIndicator
         } else {
-          PolishIconButton(
-            systemName: "arrow.clockwise",
-            help: String(localized: SettingsItemCopy.AIPolish.refreshModels),
-            isSpinning: surfaceIsDiscovering
-          ) {
+          // A named button, not a lone icon: with a saved key and no list yet, it is the next step.
+          Button {
             Task {
               if chatGPTSetup != nil {
                 await chatGPTAccount.refreshModels()
@@ -1754,15 +1793,32 @@ struct ProviderSetupSection: View {
                   provider: provider, settings: settings, surface: surface)
               }
             }
+          } label: {
+            EnviousButtonLabel(
+              verbatim: surfaceIsDiscovering
+                ? PolishSetupSurfaceCopy.refreshingModels : PolishSetupSurfaceCopy.refreshModels,
+              size: .medium, systemImage: surfaceIsDiscovering ? nil : "arrow.clockwise")
           }
+          .settingsButton(
+            savedKeyNeedsModelList ? .filled : .outlined, size: .medium,
+            isEnabled: !surfaceIsDiscovering)
+          .help(String(localized: SettingsItemCopy.AIPolish.refreshModels))
           .settingsMapRegistration(.polishModelRefresh)
         }
       }
     }
   }
 
+  /// A saved API key with no model list yet: the one state where the way forward is Refresh.
+  private var savedKeyNeedsModelList: Bool {
+    chatGPTSetup == nil && PolishSetupMonitor.usesCloudKey(provider)
+      && savedKeyIsPresentForCurrentProvider && surfaceDiscoveredModels.isEmpty
+      && !surfaceIsDiscovering
+  }
+
   private var modelRowSubtitle: String {
     if surface == .meetingSummary { return ProviderSetupSummaryCopy.modelLine(provider) }
+    if savedKeyNeedsModelList { return PolishSetupSurfaceCopy.keySavedRefreshLine }
     switch provider {
     case .ollama:
       return String(
@@ -1782,7 +1838,7 @@ struct ProviderSetupSection: View {
     ModelFieldLabel.text(
       provider: provider, chosen: surfaceCloudModel, models: surfaceDiscoveredModels,
       isDiscovering: surfaceIsDiscovering, usesAPIKey: chatGPTSetup == nil,
-      list: cloudModelListHolder?.snapshot?.list)
+      list: cloudModelListHolder?.snapshot?.list, keySaved: savedKeyIsPresentForCurrentProvider)
   }
   // MARK: - API Key Row
 
@@ -3873,22 +3929,27 @@ struct ProviderSetupLifecycle: ViewModifier {
 enum ModelFieldLabel {
   static func text(
     provider: LLMProvider, chosen: String, models: [LLMModelInfo], isDiscovering: Bool,
-    usesAPIKey: Bool = true, list: CloudModelList?
+    usesAPIKey: Bool = true, list: CloudModelList?, keySaved: Bool = false
   ) -> String {
     if models.isEmpty {
+      // The chosen model stays named while the list loads or is missing.
+      if !chosen.isEmpty {
+        return CloudModelPresentation.label(
+          for: chosen, provider: provider, models: models, list: list)
+      }
       if isDiscovering {
         return String(
           localized: "Refreshing models…",
           comment: "AI Polish model menu: models are being loaded.")
       }
-      if !chosen.isEmpty {
-        return CloudModelPresentation.label(
-          for: chosen, provider: provider, models: models, list: list)
-      }
-      return provider == .ollama || !usesAPIKey
-        ? String(
+      if provider == .ollama || !usesAPIKey {
+        return String(
           localized: "No models found",
           comment: "AI Polish model picker: Ollama has no models downloaded.")
+      }
+      // A saved key needs a refresh, not the key again.
+      return keySaved
+        ? PolishSetupSurfaceCopy.refreshToLoadModels
         : String(
           localized: "Save API key to discover models",
           comment:
