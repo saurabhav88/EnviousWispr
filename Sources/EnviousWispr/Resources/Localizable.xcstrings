@@ -51615,29 +51615,6 @@
         }
       }
     },
-    "Refresh to load your models" : {
-      "comment" : "AI Polish model picker, closed: the API key is saved and the model list is not loaded yet.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aktualisiere, um deine Modelle zu laden"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Actualiza para cargar tus modelos"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Actualisez pour charger vos modèles"
-          }
-        }
-      }
-    },
     "Refreshing models…" : {
       "comment" : "AI Polish model menu: models are being loaded.",
       "localizations" : {
@@ -75012,29 +74989,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tu clave"
-          }
-        }
-      }
-    },
-    "Your key is saved. Refresh to see the models you can use." : {
-      "comment" : "AI Polish: the line under the Model row when an API key is saved and no models are loaded.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dein Schlüssel ist gespeichert. Aktualisiere, um die Modelle zu sehen, die du nutzen kannst."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tu clave está guardada. Actualiza para ver los modelos que puedes usar."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Votre clé est enregistrée. Actualisez la liste pour voir les modèles que vous pouvez utiliser."
           }
         }
       }
@@ -99364,6 +99318,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Seuls les mots sélectionnés sont affichés. La recherche et les filtres sont en pause."
+          }
+        }
+      }
+    },
+    "Esc to cancel" : {
+      "comment" : "Keybind field: shown inside the field while it waits for keys. Pressing Escape stops without changing the shortcut.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esc zum Abbrechen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Échap pour annuler"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esc para cancelar"
+          }
+        }
+      }
+    },
+    "Press Escape to cancel." : {
+      "comment" : "VoiceOver hint on a keybind field while it waits for keys. Escape stops without changing the shortcut.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Drücke Esc zum Abbrechen."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Appuyez sur Échap pour annuler."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pulsa Esc para cancelar."
           }
         }
       }

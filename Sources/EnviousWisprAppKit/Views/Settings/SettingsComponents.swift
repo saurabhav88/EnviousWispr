@@ -93,6 +93,9 @@ struct SettingsRow<Control: View, HelpContent: View>: View {
   /// #3385 lane F places the microphone's honest "In use" cue here, immediately
   /// after the short line. The slot is outside the control and its help button.
   private var statusContent: AnyView? = nil
+  private var shortOverride: String? = nil
+  private var shortHidden = false
+  private var shownShort: String? { shortHidden ? nil : (shortOverride ?? short) }
   /// A short state on the title's own line, after "?" (mockup 08's "Ready"; founder,
   /// 2026-10-03: a status on a third line read as clutter).
   private var titleStatusContent: AnyView? = nil
@@ -106,6 +109,23 @@ struct SettingsRow<Control: View, HelpContent: View>: View {
     var row = self
     row.supplementaryControl = AnyView(secondary())
     row.supplementaryControlBelowWidth = belowWidth
+    return row
+  }
+
+  /// A state-specific grey line that REPLACES the row's usual short line while it is non-nil
+  /// (a locked switch's reason instead of its description plus the reason). The Settings Map
+  /// node keeps the usual line for search; this only changes what the row draws.
+  func stateShortLine(_ line: String?) -> Self {
+    var row = self
+    row.shortOverride = line
+    return row
+  }
+
+  /// Draws no grey line for this row (Recording mode, controls item 11: the key row below
+  /// carries the one mode line). The Settings Map node keeps its line for search.
+  func hidesShortLine() -> Self {
+    var row = self
+    row.shortHidden = true
     return row
   }
 
@@ -145,7 +165,7 @@ struct SettingsRow<Control: View, HelpContent: View>: View {
             Text(title)
               .font(.stRowLabel)
               .foregroundStyle(.stTextPrimary)
-            if let short {
+            if let short = shownShort {
               Text(short)
                 .font(.stRowHelper)
                 .foregroundStyle(.stTextSecondary)
@@ -165,7 +185,7 @@ struct SettingsRow<Control: View, HelpContent: View>: View {
       .buttonStyle(.plain)
       .settingsArrivalFocusControl()
       .accessibilityLabel(title)
-      .accessibilityHint(short ?? "")
+      .accessibilityHint(shownShort ?? "")
       SettingsInfoButton(rowTitle: title, tooltip: tooltip) { helpContent }
     }
   }
@@ -196,7 +216,7 @@ struct SettingsRow<Control: View, HelpContent: View>: View {
       }
       // Secondary, not the tertiary helper colour: tertiary measures 3.7:1
       // on the dark card, under the 4.5:1 a 14pt regular line needs (#3385).
-      if let short {
+      if let short = shownShort {
         Text(short)
           .font(.stRowHelper)
           .foregroundStyle(.stTextSecondary)
@@ -821,18 +841,11 @@ struct SettingsTabWrappingLayout: Layout {
     let available = width.flatMap { $0.isFinite ? max(0, $0) : nil }
       ?? sizes.reduce(0) { $0 + $1.width }
     var rows: [[CGSize]] = []
-    var row: [CGSize] = []
-    var rowWidth: CGFloat = 0
-    for size in sizes {
-      if row.isEmpty == false && rowWidth + size.width > available {
-        rows.append(row)
-        row = []
-        rowWidth = 0
-      }
-      row.append(size)
-      rowWidth += size.width
+    var next = 0
+    for length in Self.rowLengths(widths: sizes.map(\.width), available: available) {
+      rows.append(Array(sizes[next..<(next + length)]))
+      next += length
     }
-    if row.isEmpty == false { rows.append(row) }
     var frames: [CGRect] = []
     var y: CGFloat = 0
     for row in rows {
@@ -847,6 +860,83 @@ struct SettingsTabWrappingLayout: Layout {
       y += height
     }
     return (CGSize(width: available, height: y), frames)
+  }
+}
+
+extension SettingsTabWrappingLayout {
+  /// How many tabs go on each row, in order. One row when everything fits. Otherwise the fewest
+  /// rows that fit (what a plain left-to-right fill needs); when that fill leaves one stray tab
+  /// alone on the last row the breaks move so none does: five tabs that need two rows become three plus two, never four
+  /// plus one. Among the splits into that many rows that fit, the most even tab counts win
+  /// (three plus two, not two plus three); then the narrowest widest row; a tie keeps the
+  /// earlier row longer. Widths come from the measured tabs, so translated names decide.
+  static func greedyLengths(widths: [CGFloat], available: CGFloat) -> [Int] {
+    var lengths: [Int] = []
+    var rowWidth: CGFloat = 0
+    var count = 0
+    for width in widths {
+      if count > 0 && rowWidth + width > available {
+        lengths.append(count)
+        rowWidth = 0
+        count = 0
+      }
+      rowWidth += width
+      count += 1
+    }
+    if count > 0 { lengths.append(count) }
+    return lengths
+  }
+
+  static func rowLengths(widths: [CGFloat], available: CGFloat) -> [Int] {
+    guard !widths.isEmpty else { return [] }
+    var greedyRows = 1
+    var rowWidth: CGFloat = 0
+    var rowCount = 0
+    for width in widths {
+      if rowCount > 0 && rowWidth + width > available {
+        greedyRows += 1
+        rowWidth = 0
+        rowCount = 0
+      }
+      rowWidth += width
+      rowCount += 1
+    }
+    if greedyRows == 1 { return [widths.count] }
+    // Only a lone last tab is rebalanced. Any other plain fill keeps its breaks (the six-tab
+    // Dictation strip stays four plus two at 820, founder 2026-10-03).
+    if rowCount != 1 { return greedyLengths(widths: widths, available: available) }
+
+    var best: [Int] = []
+    var bestWidest = CGFloat.infinity
+    var bestSpread = Int.max
+    func search(from start: Int, rowsLeft: Int, lengths: [Int], widest: CGFloat) {
+      if rowsLeft == 1 {
+        let tail = Array(widths[start...])
+        let width = tail.reduce(0, +)
+        guard tail.count == 1 || width <= available else { return }
+        let total = max(widest, width)
+        let all = lengths + [tail.count]
+        let spread = (all.max() ?? 0) - (all.min() ?? 0)
+        if spread < bestSpread || (spread == bestSpread && total < bestWidest - 0.01) {
+          bestSpread = spread
+          bestWidest = total
+          best = all
+        }
+        return
+      }
+      // Leave at least one tab for each remaining row. Longer first rows are tried first.
+      let most = widths.count - start - (rowsLeft - 1)
+      guard most >= 1 else { return }
+      for count in stride(from: most, through: 1, by: -1) {
+        let width = widths[start..<(start + count)].reduce(0, +)
+        guard count == 1 || width <= available else { continue }
+        search(
+          from: start + count, rowsLeft: rowsLeft - 1, lengths: lengths + [count],
+          widest: max(widest, width))
+      }
+    }
+    search(from: 0, rowsLeft: greedyRows, lengths: [], widest: 0)
+    return best.isEmpty ? [widths.count] : best
   }
 }
 
@@ -1652,6 +1742,7 @@ struct BrandedToggleStyle: ToggleStyle {
 /// STATE commits immediately (the Button flips `isOn`); this spring is cosmetic.
 private struct BrandedToggleTrack: View {
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @Environment(\.isEnabled) private var isEnabled
   let isOn: Bool
   let onColor: Color
 
@@ -1660,6 +1751,13 @@ private struct BrandedToggleTrack: View {
       Capsule()
         .fill(isOn ? onColor : Color.stToggleOff)
         .frame(width: 38, height: 22)
+        // A switch that cannot be changed gets a clear edge: the dark off track measured 1.81:1
+        // against its card with no outline. Same 38x22 track and thumb; the stroke is inside it.
+        .overlay {
+          if !isEnabled {
+            Capsule().strokeBorder(SettingsHover.disabledToggleEdge, lineWidth: 1)
+          }
+        }
 
       Circle()
         .fill(Color.white)
@@ -1683,6 +1781,10 @@ struct BrandedSlider<V: BinaryFloatingPoint>: View where V.Stride: BinaryFloatin
   let lowLabel: String
   let highLabel: String
   let format: String
+  /// A screen that needs more than `format` can say (the pause slider shows quarter seconds):
+  /// its own badge text and the exact value VoiceOver reads. Nil keeps `format` and no spoken value.
+  let valueText: ((Double) -> String)?
+  let spokenValue: ((Double) -> String)?
 
   init(
     _ label: String,
@@ -1691,8 +1793,12 @@ struct BrandedSlider<V: BinaryFloatingPoint>: View where V.Stride: BinaryFloatin
     step: V.Stride = 0.1,
     low: String = String(localized: "Low", comment: "Settings slider: label at the low end."),
     high: String = String(localized: "High", comment: "Settings slider: label at the high end."),
-    format: String = "%.1f"
+    format: String = "%.1f",
+    valueText: ((Double) -> String)? = nil,
+    spokenValue: ((Double) -> String)? = nil
   ) {
+    self.valueText = valueText
+    self.spokenValue = spokenValue
     self.label = label
     self._value = value
     self.range = range
@@ -1707,7 +1813,7 @@ struct BrandedSlider<V: BinaryFloatingPoint>: View where V.Stride: BinaryFloatin
       HStack {
         Text(label)
         Spacer()
-        Text(String(format: format, locale: .current, Double(value)))  // #3142: decimal comma in German
+        Text(valueText?(Double(value)) ?? String(format: format, locale: .current, Double(value)))  // #3142: decimal comma in German
           .font(.stHelper)
           .fontWeight(.semibold)
           .foregroundStyle(.stAccent)
@@ -1721,8 +1827,23 @@ struct BrandedSlider<V: BinaryFloatingPoint>: View where V.Stride: BinaryFloatin
         Slider(value: $value, in: range, step: step)
           .settingsArrivalFocusControl()
           .tint(.stAccent)
+          .accessibilityLabel(Text(label))
+          .modifier(SliderSpokenValue(text: spokenValue?(Double(value))))
         Text(highLabel).font(.stHelper).foregroundStyle(.stTextSecondary)
       }
+    }
+  }
+}
+
+/// The slider's exact spoken value, applied only when the screen supplies one.
+private struct SliderSpokenValue: ViewModifier {
+  let text: String?
+
+  func body(content: Content) -> some View {
+    if let text {
+      content.accessibilityValue(Text(verbatim: text))
+    } else {
+      content
     }
   }
 }
@@ -1739,6 +1860,35 @@ private struct SegmentHint: ViewModifier {
     } else {
       content
     }
+  }
+}
+
+/// The segment's fill. The chosen one's solid fill, while hovered, steps one shade darker. A white veil on top
+/// lightened the fill under the white label (4.20:1 dark, 4.79:1 light); the darker fill keeps
+/// well above 4.5:1 (`SettingsHover.selectedSegmentHoverFill`).
+struct SegmentFill: ViewModifier {
+  let isSelected: Bool
+  @Environment(\.isEnabled) private var isEnabled
+  @State private var pointerInside = false
+
+  /// DERIVED, never stored. See `SettingsHover.respondsToPointer`.
+  private var hovering: Bool { SettingsHover.respondsToPointer(pointerInside, true, isEnabled) }
+
+  func body(content: Content) -> some View {
+    content
+      .background(
+        RoundedRectangle(cornerRadius: 7, style: .continuous)
+          .fill(fill)
+      )
+      .onHover { pointerInside = $0 }
+  }
+
+  private var fill: Color { Self.fill(isSelected: isSelected, hovering: hovering, isEnabled: isEnabled) }
+
+  /// The one place the segment's fill is decided; a test pins the hovered chosen segment here.
+  static func fill(isSelected: Bool, hovering: Bool, isEnabled: Bool) -> Color {
+    guard isSelected else { return .clear }
+    return hovering && isEnabled ? SettingsHover.selectedSegmentHoverFill : .stAccentSolid
   }
 }
 
@@ -1841,10 +1991,7 @@ struct BrandedSegmentedPicker<T: Hashable>: View {
       .conditionalFixedWidth(comfortable)
       .frame(maxWidth: .infinity)
       .contentShape(Rectangle())
-      .background(
-        RoundedRectangle(cornerRadius: 7, style: .continuous)
-          .fill(isSelected ? Color.stAccentSolid : Color.clear)
-      )
+      .modifier(SegmentFill(isSelected: isSelected))
       // An UNSELECTED segment is drawn as bare text on the track: no fill,
       // no border, nothing separating it from a label. Hover is the only
       // thing that says the other options are reachable. The selected
@@ -1852,7 +1999,7 @@ struct BrandedSegmentedPicker<T: Hashable>: View {
       // same reason the selected sidebar row does.
       .settingsHoverRow(
         cornerRadius: 7,
-        tint: isSelected ? SettingsHover.selectedRowVeil : SettingsHover.rowTint)
+        tint: isSelected ? Color.clear : SettingsHover.rowTint)
     }
     .buttonStyle(.plain)
     .disabled(isDisabled(option.value))

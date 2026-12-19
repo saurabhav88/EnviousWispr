@@ -24,17 +24,7 @@ struct FeedbackToolbarButton: View {
       Image(systemName: "ladybug")
         .font(.system(size: 14, weight: .semibold))
         .foregroundStyle(.stAccent)
-        .frame(width: 30, height: 28)
-        .background(
-          RoundedRectangle(cornerRadius: 8, style: .continuous)
-            .fill(Color.stAccentLight)
-        )
-        .overlay(
-          RoundedRectangle(cornerRadius: 8, style: .continuous)
-            .strokeBorder(Color.stAccent.opacity(isPresented ? 0.55 : 0.22), lineWidth: 1)
-            .allowsHitTesting(false)
-        )
-        .settingsHoverRow(cornerRadius: 8)
+        .toolbarUtilityFace(isOpen: isPresented)
         .overlay(alignment: .topTrailing) {
           if isWaiting {
             Circle()
@@ -47,7 +37,6 @@ struct FeedbackToolbarButton: View {
           }
         }
         .animation(reduceMotion ? nil : .spring(response: 0.3, dampingFraction: 0.6), value: isWaiting)
-        .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
     }
     .buttonStyle(.plain)
     .help(isWaiting ? Self.waitingTitle : Self.title)

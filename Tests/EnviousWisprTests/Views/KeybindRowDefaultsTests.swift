@@ -508,3 +508,19 @@ private final class CallCollector: SyntaxVisitor {
     return .visitChildren
   }
 }
+
+/// Item 11: the one line under Start / stop recording names the ACTIVE mode and spells the saved key.
+@Suite("Recording guide line (controls item 11)", .tags(.productOutcome))
+struct RecordingGuideCopyTests {
+  @Test("Push to Talk says hold and release, with the key spelled out")
+  func pushToTalkLine() {
+    let line = RecordingGuideCopy.sentence(isPushToTalk: true, keys: "Right ⌥")
+    #expect(line == "Hold Right ⌥ to record. Release to stop.")
+  }
+
+  @Test("Toggle says press once and again, with the key spelled out")
+  func toggleLine() {
+    let line = RecordingGuideCopy.sentence(isPushToTalk: false, keys: "Right ⌥")
+    #expect(line == "Press Right ⌥ to start recording. Press again to stop.")
+  }
+}

@@ -145,3 +145,99 @@ struct ClipboardSettingsLayoutTests {
     #expect(narrow >= wide, "380pt page \(narrow) vs 1058pt page \(wide)")
   }
 }
+
+/// Controls 07: a locked switch shows ONE state-specific line, and the disabled track has an edge.
+@MainActor
+@Suite("Clipboard locked rows (controls 07)", .tags(.productOutcome))
+struct ClipboardLockedRowTests {
+  typealias Copy = DictationSettingsCopy.Clipboard
+
+  init() { _ = NSApplication.shared }
+
+  @Test("a locked row names its reason only while locked")
+  func lockedLine() {
+    #expect(ClipboardSettingsView.lockedLine(Copy.autoCopyLocked, locked: true)
+      == "Always on while automatic paste is off.")
+    #expect(ClipboardSettingsView.lockedLine(Copy.keepOutOfHistoryLocked, locked: true)
+      == "Turn on Restore clipboard after paste first.")
+    #expect(ClipboardSettingsView.lockedLine(Copy.autoCopyLocked, locked: false) == nil)
+    #expect(ClipboardSettingsView.lockedLine(Copy.keepOutOfHistoryLocked, locked: false) == nil)
+  }
+
+  static func height(override: String?) -> CGFloat {
+    let row = SettingsRow(
+      fixtureTitle: String(localized: Copy.autoCopyTitle), icon: "doc.on.clipboard",
+      resolvedShort: String(localized: Copy.autoCopyShort),
+      resolvedHelp: String(localized: Copy.autoCopyHelp)
+    ) {
+      Toggle("", isOn: .constant(true)).labelsHidden().toggleStyle(BrandedToggleStyle())
+        .fixedSize()
+    }
+    .stateShortLine(override)
+    .frame(width: 400)
+    return NSHostingView(rootView: AnyView(row)).fittingSize.height
+  }
+
+  @Test("the reason replaces the description: a locked row is no taller than an open one")
+  func lockedRowIsOneLine() {
+    let open = Self.height(override: nil)
+    let locked = Self.height(override: String(localized: Copy.autoCopyLocked))
+    #expect(locked <= open + 0.5, "locked \(locked) vs open \(open)")
+    // The old shape stacked the reason under the description; it is taller than either.
+    let stacked = SettingsRow(
+      fixtureTitle: String(localized: Copy.autoCopyTitle), icon: "doc.on.clipboard",
+      resolvedShort: String(localized: Copy.autoCopyShort),
+      resolvedHelp: String(localized: Copy.autoCopyHelp)
+    ) {
+      Toggle("", isOn: .constant(true)).labelsHidden().toggleStyle(BrandedToggleStyle()).fixedSize()
+    }
+    .rowStatus { Text(Copy.autoCopyLocked).font(.stRowHelper) }
+    .frame(width: 400)
+    #expect(NSHostingView(rootView: AnyView(stacked)).fittingSize.height > locked + 5)
+  }
+
+  @Test("the page no longer stacks a reason under a description")
+  func pageUsesTheReplacementLine() throws {
+    let source = try String(
+      contentsOf: RepoRoot.url.appending(path: ClipboardSettingsWiringTests.path), encoding: .utf8)
+    #expect(!source.contains(".rowStatus"))
+    #expect(source.components(separatedBy: ".stateShortLine(").count == 3)
+  }
+
+  @Test("a disabled switch's edge stands out from the card in light and dark")
+  func disabledEdgeContrast() throws {
+    for dark in [false, true] {
+      let card = try DesignTokensSyncTests.resolved(.stSunlitCardPlain, dark: dark)
+      let edge = SunlitContrastTests.over(
+        try DesignTokensSyncTests.resolved(SettingsHover.disabledToggleEdge, dark: dark), card)
+      let track = try DesignTokensSyncTests.resolved(.stToggleOff, dark: dark)
+      let edgeOnCard = SunlitContrastTests.contrast(edge, card)
+      let trackOnCard = SunlitContrastTests.contrast(track, card)
+      // 3:1 is the non-text contrast floor for a control's boundary.
+      #expect(edgeOnCard >= 3.0, "dark=\(dark): edge \(edgeOnCard)")
+      // The edge must be a real improvement on the bare track it outlines.
+      #expect(edgeOnCard > trackOnCard, "dark=\(dark): edge \(edgeOnCard) vs track \(trackOnCard)")
+    }
+  }
+
+  @Test("a disabled track is drawn differently from an enabled one")
+  func disabledTrackRendersAnEdge() throws {
+    func pixels(enabled: Bool) throws -> Data {
+      let view = Toggle("", isOn: .constant(false)).labelsHidden()
+        .toggleStyle(BrandedToggleStyle()).disabled(!enabled)
+        .padding(8).background(Color.white)
+        .environment(\.colorScheme, .dark)
+      let host = NSHostingView(rootView: AnyView(view))
+      host.frame = NSRect(origin: .zero, size: host.fittingSize)
+      let window = NSWindow(
+        contentRect: host.frame, styleMask: [.borderless], backing: .buffered, defer: false)
+      window.contentView = host
+      host.layoutSubtreeIfNeeded()
+      let rep = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+      host.cacheDisplay(in: host.bounds, to: rep)
+      return try #require(rep.representation(using: .png, properties: [:]))
+    }
+    #expect(try pixels(enabled: true) != pixels(enabled: false))
+  }
+}
+

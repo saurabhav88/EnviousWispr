@@ -735,6 +735,13 @@ import Testing
     #expect(HotkeyCapture.isCancel(event))
   }
 
+  /// Item 11: the capture field tells the user how to back out, and that way is Escape, the key
+  /// `HotkeyCapture.isCancel` really treats as a cancel.
+  @Test("The capture hint names Escape")
+  func captureHintNamesEscape() {
+    #expect(HotkeyRecorderView.escapeToCancelHint.contains("Esc"))
+  }
+
   /// The two ways cancel must NOT fire, so it cannot be implemented as a bare
   /// key-code check. Escape WITH a modifier is a legitimate chord a user may want,
   /// and key code 53 arriving as a modifier change is not an Escape press at all.

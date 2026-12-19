@@ -66,7 +66,7 @@
       "radius" : 1
     },
     "Sources\/EnviousWisprAppKit\/Views\/Main\/MainWindowParts.swift" : {
-      "color" : 4,
+      "color" : 1,
       "fontSize" : 2,
       "radius" : 4
     },
@@ -118,7 +118,7 @@
     "Sources\/EnviousWisprAppKit\/Views\/Settings\/FeedbackPopover.swift" : {
       "color" : 4,
       "fontSize" : 6,
-      "radius" : 12
+      "radius" : 8
     },
     "Sources\/EnviousWisprAppKit\/Views\/Settings\/ImportSheetComponents.swift" : {
       "fontSize" : 1
@@ -190,7 +190,7 @@
     },
     "Sources\/EnviousWisprAppKit\/Views\/Settings\/SettingsDropdown.swift" : {
       "fontSize" : 4,
-      "radius" : 4
+      "radius" : 3
     },
     "Sources\/EnviousWisprAppKit\/Views\/Settings\/SettingsSearchViews.swift" : {
       "radius" : 5

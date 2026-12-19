@@ -121,19 +121,16 @@ struct CloudModelPresentationTests {
     // The production closed-menu decision names an absent choice the same way, also while the
     // catalog is empty, and keeps its other states.
     func field(
-      _ chosen: String, models: [LLMModelInfo] = [], discovering: Bool = false,
-      keySaved: Bool = false
+      _ chosen: String, models: [LLMModelInfo] = [], discovering: Bool = false
     ) -> String {
       ModelFieldLabel.text(
-        provider: .openAI, chosen: chosen, models: models, isDiscovering: discovering, list: list,
-        keySaved: keySaved)
+        provider: .openAI, chosen: chosen, models: models, isDiscovering: discovering, list: list)
     }
     #expect(field("gpt-gone") == "GPT Gone")
     #expect(field("gpt-gone", models: [Self.info("gpt-other")]) == "GPT Gone")
     #expect(field("gpt-gone", discovering: true) == "GPT Gone", "the chosen model stays named while loading")
     #expect(field("", discovering: true) == "Refreshing models…")
     #expect(field("") == "Save API key to discover models")
-    #expect(field("", keySaved: true) == "Refresh to load your models", "a saved key never asks for the key again")
     #expect(field("", models: [Self.info("gpt-other")]) == PolishSetupSurfaceCopy.chooseAModel)
   }
 

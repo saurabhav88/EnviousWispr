@@ -1751,27 +1751,34 @@ struct ProviderSetupSection: View {
     }
   }
   /// The model row (cloud and Ollama): a field-style dropdown of the discovered models and,
-  /// beside it, Refresh, or Prepare for a local Ollama model on the dictation surface.
+  /// beside it, Refresh, or Prepare for a local Ollama model on the dictation surface. With a
+  /// saved key and nothing to show yet, the row is one Refresh models action (controls item 04).
   @ViewBuilder
   private var modelSelectorRow: some View {
+    let layout = modelRowLayout
     PolishRow(
       map: .id(.polishModel),
       icon: "cpu",
       runtimeSubtitle: modelRowSubtitle, adaptsTrailing: true
     ) {
       HStack(spacing: 8) {
-        SettingsDropdownField(
-          value: modelFieldLabel, isOpen: modelMenuOpen,
-          width: PolishSectionLayout.controlColumn,
-          spokenTitle: String(localized: SettingsItemCopy.AIPolish.model),
-          isEnabled: !surfaceDiscoveredModels.isEmpty
-        ) {
-          modelMenuOpen.toggle()
-        }
-        .settingsDropdown(
-          isPresented: $modelMenuOpen, width: PolishSectionLayout.controlColumn, maxHeight: 320
-        ) {
-          modelPickerSections
+        if layout.showsMenu {
+          SettingsDropdownField(
+            value: modelFieldLabel,
+            valueIsCode: ModelRowPresentation.labelIsRawID(
+              label: modelFieldLabel, chosen: surfaceCloudModel),
+            isOpen: modelMenuOpen,
+            width: PolishSectionLayout.controlColumn,
+            spokenTitle: String(localized: SettingsItemCopy.AIPolish.model),
+            isEnabled: !surfaceDiscoveredModels.isEmpty
+          ) {
+            modelMenuOpen.toggle()
+          }
+          .settingsDropdown(
+            isPresented: $modelMenuOpen, width: PolishSectionLayout.controlColumn, maxHeight: 320
+          ) {
+            modelPickerSections
+          }
         }
 
         // #1914: warm-up is a LOCAL-memory operation, so for a hosted model the
@@ -1798,13 +1805,14 @@ struct ProviderSetupSection: View {
             }
           } label: {
             EnviousButtonLabel(
-              verbatim: surfaceIsDiscovering
+              verbatim: layout.isRefreshing
                 ? PolishSetupSurfaceCopy.refreshingModels : PolishSetupSurfaceCopy.refreshModels,
-              size: .medium, systemImage: surfaceIsDiscovering ? nil : "arrow.clockwise")
+              size: .medium, systemImage: layout.isRefreshing ? nil : "arrow.clockwise")
           }
           .settingsButton(
-            savedKeyNeedsModelList ? .filled : .outlined, size: .medium,
-            isEnabled: !surfaceIsDiscovering)
+            layout.refreshIsPrimary ? .filled : .outlined, size: .medium,
+            isEnabled: !layout.isRefreshing)
+          .fixedSize()
           .help(String(localized: SettingsItemCopy.AIPolish.refreshModels))
           .settingsMapRegistration(.polishModelRefresh)
         }
@@ -1812,16 +1820,53 @@ struct ProviderSetupSection: View {
     }
   }
 
-  /// A saved API key with no model list yet: the one state where the way forward is Refresh.
-  private var savedKeyNeedsModelList: Bool {
-    chatGPTSetup == nil && PolishSetupMonitor.usesCloudKey(provider)
-      && savedKeyIsPresentForCurrentProvider && surfaceDiscoveredModels.isEmpty
-      && !surfaceIsDiscovering
+  /// What the Model row shows, from the saved key, the loaded list, the saved model and a
+  /// refresh in progress (controls item 04, founder 2026-12-19). Pure, so a test drives every
+  /// state; errors are not its business: they stay in the notice under the row.
+  struct ModelRowPresentation: Equatable {
+    /// The model field and its menu. Hidden only while a saved key waits for its first list
+    /// and no model is saved, where Refresh models is the one way forward.
+    let showsMenu: Bool
+    /// Refresh is the filled, primary action until a list arrives; then it is secondary.
+    let refreshIsPrimary: Bool
+    let isRefreshing: Bool
+    /// The line under the title. Off exactly when the menu is hidden: the row is then its
+    /// title and Refresh models, with no helper line competing with the one action.
+    let showsLine: Bool
+
+    /// - Parameters:
+    ///   - usesSavedKey: the provider is reached with the user's own saved API key (not a
+    ///     ChatGPT plan, not Ollama or an on-device engine).
+    ///   - savedModel: the model already saved for this surface, "" when none.
+    static func make(
+      usesSavedKey: Bool, keySaved: Bool, hasModels: Bool, savedModel: String, isRefreshing: Bool
+    ) -> Self {
+      let waitingForList = usesSavedKey && keySaved && !hasModels
+      let showsMenu = !(waitingForList && savedModel.isEmpty)
+      return Self(
+        showsMenu: showsMenu,
+        refreshIsPrimary: waitingForList && !isRefreshing,
+        isRefreshing: isRefreshing,
+        showsLine: showsMenu)
+    }
+
+    /// A raw model id reads in monospace; a friendly name or a prompt reads in the body font.
+    static func labelIsRawID(label: String, chosen: String) -> Bool {
+      !chosen.isEmpty && label == chosen
+    }
   }
 
-  private var modelRowSubtitle: String {
+  private var modelRowLayout: ModelRowPresentation {
+    .make(
+      usesSavedKey: chatGPTSetup == nil && PolishSetupMonitor.usesCloudKey(provider),
+      keySaved: savedKeyIsPresentForCurrentProvider,
+      hasModels: !surfaceDiscoveredModels.isEmpty, savedModel: surfaceCloudModel,
+      isRefreshing: surfaceIsDiscovering)
+  }
+
+  private var modelRowSubtitle: String? {
     if surface == .meetingSummary { return ProviderSetupSummaryCopy.modelLine(provider) }
-    if savedKeyNeedsModelList { return PolishSetupSurfaceCopy.keySavedRefreshLine }
+    if !modelRowLayout.showsLine { return nil }
     switch provider {
     case .ollama:
       return String(
@@ -1841,7 +1886,7 @@ struct ProviderSetupSection: View {
     ModelFieldLabel.text(
       provider: provider, chosen: surfaceCloudModel, models: surfaceDiscoveredModels,
       isDiscovering: surfaceIsDiscovering, usesAPIKey: chatGPTSetup == nil,
-      list: cloudModelListHolder?.snapshot?.list, keySaved: savedKeyIsPresentForCurrentProvider)
+      list: cloudModelListHolder?.snapshot?.list)
   }
   // MARK: - API Key Row
 
@@ -2210,7 +2255,8 @@ struct ProviderSetupSection: View {
             .foregroundStyle(Color.stTextSecondary)
         }
       },
-      title: info.localizedDisplayName, titleIsCode: true,
+      title: info.localizedDisplayName,
+      titleIsCode: ModelRowPresentation.labelIsRawID(label: info.localizedDisplayName, chosen: info.id),
       subtitle: {
         if let note {
           Text(note).font(.stHelper).foregroundStyle(Color.stTextSecondary).lineLimit(1)
@@ -3982,7 +4028,7 @@ struct ProviderSetupLifecycle: ViewModifier {
 enum ModelFieldLabel {
   static func text(
     provider: LLMProvider, chosen: String, models: [LLMModelInfo], isDiscovering: Bool,
-    usesAPIKey: Bool = true, list: CloudModelList?, keySaved: Bool = false
+    usesAPIKey: Bool = true, list: CloudModelList?
   ) -> String {
     if models.isEmpty {
       // The chosen model stays named while the list loads or is missing.
@@ -4000,13 +4046,12 @@ enum ModelFieldLabel {
           localized: "No models found",
           comment: "AI Polish model picker: Ollama has no models downloaded.")
       }
-      // A saved key needs a refresh, not the key again.
-      return keySaved
-        ? PolishSetupSurfaceCopy.refreshToLoadModels
-        : String(
-          localized: "Save API key to discover models",
-          comment:
-            "AI Polish model picker: a cloud provider's models appear after its key is saved.")
+      // A saved key with no list hides this field (`ModelRowPresentation`, controls item 04):
+      // Refresh models is the row's one action, so only a missing key reaches here.
+      return String(
+        localized: "Save API key to discover models",
+        comment:
+          "AI Polish model picker: a cloud provider's models appear after its key is saved.")
     }
     // #4353 D4: nothing is preselected, so an empty field asks for the first choice.
     if chosen.isEmpty {

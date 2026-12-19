@@ -134,7 +134,7 @@ struct SettingsShellLayoutTests {
         .environment(settings).environment(holder))
     let width = host.fittingSize.width
     print("GiftButton width=\(width)")
-    // A caption beside the icon would add ~150pt; an icon-only pill is ~36pt.
+    // A caption beside the icon would add ~150pt; the icon-only face is a 30pt square.
     #expect(width >= 28 && width <= 60)
   }
 

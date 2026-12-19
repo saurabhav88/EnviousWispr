@@ -13,6 +13,11 @@ struct ClipboardSettingsView: View {
 
   private typealias Copy = DictationSettingsCopy.Clipboard
 
+  /// The line a locked switch shows in place of its description; nil while it can be changed.
+  static func lockedLine(_ reason: LocalizedStringResource, locked: Bool) -> String? {
+    locked ? String(localized: reason) : nil
+  }
+
   var body: some View {
     @Bindable var settings = settings
 
@@ -56,14 +61,8 @@ struct ClipboardSettingsView: View {
               .disabled(!settings.automaticDictationPasteEnabled)
               .accessibilityLabel(Text(Copy.autoCopyTitle))
           }
-          .rowStatus {
-            if !settings.automaticDictationPasteEnabled {
-              Text(Copy.autoCopyLocked)
-                .font(.stRowHelper)
-                .foregroundStyle(.stTextSecondary)
-                .fixedSize(horizontal: false, vertical: true)
-            }
-          }
+          // One state-specific line: the reason replaces the description while locked.
+          .stateShortLine(Self.lockedLine(Copy.autoCopyLocked, locked: !settings.automaticDictationPasteEnabled))
         }
         BrandedRow {
           SettingsRow(
@@ -91,14 +90,7 @@ struct ClipboardSettingsView: View {
               .disabled(!settings.restoreClipboardAfterPaste)
               .accessibilityLabel(Text(Copy.keepOutOfHistoryTitle))
           }
-          .rowStatus {
-            if !settings.restoreClipboardAfterPaste {
-              Text(Copy.keepOutOfHistoryLocked)
-                .font(.stRowHelper)
-                .foregroundStyle(.stTextSecondary)
-                .fixedSize(horizontal: false, vertical: true)
-            }
-          }
+          .stateShortLine(Self.lockedLine(Copy.keepOutOfHistoryLocked, locked: !settings.restoreClipboardAfterPaste))
         }
         BrandedRow {
           SettingsRow(

@@ -44,6 +44,16 @@ enum SettingsHover {
   /// white veil on top instead.
   static let selectedRowVeil = Color.white.opacity(0.10)
 
+  /// The chosen segment of a segmented picker while hovered: the pressed-accent fill, one step
+  /// darker than the resting fill, so the white label stays at least 4.5:1 (it measures 7.1:1 in
+  /// light and 6.3:1 in dark). The white veil it replaces there measured 4.79:1 and 4.20:1.
+  static let selectedSegmentHoverFill = Color.stAccentSolidHover
+
+  /// The 1 pt edge drawn inside a switch that cannot be changed (every disabled
+  /// `BrandedToggleStyle` switch, not only the Clipboard rows). Pinned by
+  /// `ClipboardLockedRowTests` against the card in both themes.
+  static let disabledToggleEdge = Color.stTextSecondary.opacity(0.7)
+
   /// A card-sized target -- an engine card, a theme swatch, a sound preview.
   /// Larger than a row, so the border does the work and the fill stays quiet.
   static let cardTint = Color.stAccent.opacity(0.05)
