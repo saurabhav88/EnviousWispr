@@ -9991,28 +9991,6 @@
         }
       }
     },
-    "After rebuilding the app you may need to re-grant this permission." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nach einem neuen Build der App musst du diese Berechtigung eventuell erneut erteilen."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Après avoir recompilé l’app, vous devrez peut-être accorder à nouveau cette autorisation."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Después de volver a compilar la app, es posible que tengas que conceder este permiso de nuevo."
-          }
-        }
-      }
-    },
     "After the call" : {
       "comment" : "EnviousMeet Transcription tab: heading over the model and language of the full transcript written after a meeting.",
       "localizations" : {
@@ -10259,6 +10237,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Permite el acceso a Accesibilidad para que una tecla modificadora usada por sí sola funcione como atajo de teclado y EnviousWispr pueda pegar tu dictado en otras apps."
+          }
+        }
+      }
+    },
+    "Allow EnviousWispr in System Settings, Privacy & Security, Accessibility." : {
+      "comment" : "Permissions settings and EnviousMeet: shown under a denied Accessibility row; names where to turn EnviousWispr on.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erlaube EnviousWispr in den Systemeinstellungen unter „Datenschutz & Sicherheit“, „Bedienungshilfen“."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Autorisez EnviousWispr dans Réglages Système > Confidentialité et sécurité > Accessibilité."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Concede acceso a EnviousWispr en Ajustes del Sistema > Privacidad y seguridad > Accesibilidad."
           }
         }
       }
@@ -18065,6 +18066,29 @@
         }
       }
     },
+    "Clear filters" : {
+      "comment" : "History: button on a list whose filters find nothing; clears the filters.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Filter löschen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Effacer les filtres"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Borrar filtros"
+          }
+        }
+      }
+    },
     "Clear search" : {
       "localizations" : {
         "de" : {
@@ -18083,6 +18107,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Borrar búsqueda"
+          }
+        }
+      }
+    },
+    "Clear search and filters" : {
+      "comment" : "History: button on a finished search that finds nothing; clears its search and filters.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suche und Filter löschen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Effacer la recherche et les filtres"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Borrar búsqueda y filtros"
           }
         }
       }
@@ -41220,25 +41267,71 @@
         }
       }
     },
-    "No matching history." : {
-      "comment" : "History: title when a search or filter finds nothing.",
+    "No matching dictations" : {
+      "comment" : "History, Dictations: title when a search or filter finds nothing.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Keine passenden Einträge im Verlauf."
+            "value" : "Keine passenden Diktate"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Aucun élément correspondant dans l’historique."
+            "value" : "Aucune dictée correspondante"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No hay coincidencias en el historial."
+            "value" : "No hay dictados que coincidan"
+          }
+        }
+      }
+    },
+    "No matching meetings" : {
+      "comment" : "History, Meetings: title when a search or filter finds nothing.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine passenden Meetings"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucune réunion correspondante"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No hay reuniones que coincidan"
+          }
+        }
+      }
+    },
+    "No matching transcripts" : {
+      "comment" : "History, Transcripts: title when a search or filter finds nothing.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine passenden Transkripte"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucune transcription correspondante"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No hay transcripciones que coincidan"
           }
         }
       }
@@ -43549,6 +43642,75 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Todavía no hay nada"
+          }
+        }
+      }
+    },
+    "Nothing in Dictations matches this search or these filters." : {
+      "comment" : "History, Dictations: explanation when a search or filter finds nothing.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In „Diktate“ passt nichts zu dieser Suche oder diesen Filtern."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rien dans « Dictées » ne correspond à cette recherche ou à ces filtres."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nada en “Dictados” coincide con esta búsqueda o estos filtros."
+          }
+        }
+      }
+    },
+    "Nothing in Meetings matches this search or these filters." : {
+      "comment" : "History, Meetings: explanation when a search or filter finds nothing.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In „Meetings“ passt nichts zu dieser Suche oder diesen Filtern."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rien dans « Réunions » ne correspond à cette recherche ou à ces filtres."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nada en “Reuniones” coincide con esta búsqueda o estos filtros."
+          }
+        }
+      }
+    },
+    "Nothing in Transcripts matches this search or these filters." : {
+      "comment" : "History, Transcripts: explanation when a search or filter finds nothing.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In „Transkripte“ passt nichts zu dieser Suche oder diesen Filtern."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rien dans « Transcriptions » ne correspond à cette recherche ou à ces filtres."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nada en “Transcripciones” coincide con esta búsqueda o estos filtros."
           }
         }
       }
@@ -62941,6 +63103,28 @@
         }
       }
     },
+    "The language of EnviousWispr's menus and windows, not the language you speak when dictating. It applies after relaunch. System default follows your Mac." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Sprache der Menüs und Fenster von EnviousWispr, nicht die Sprache, die du beim Diktieren sprichst. Sie gilt nach einem Neustart der App. „Systemstandard“ übernimmt die Sprache deines Macs."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La langue des menus et des fenêtres d’EnviousWispr, pas celle que vous parlez en dictant. Elle s’applique après le redémarrage de l’app. L’option Par défaut du système suit la langue de votre Mac."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El idioma de los menús y las ventanas de EnviousWispr, no el que hablas al dictar. Se aplica al volver a abrir la app. Si eliges “Predeterminado del sistema”, se usa el idioma de tu Mac."
+          }
+        }
+      }
+    },
     "The language of the app interface." : {
       "localizations" : {
         "de" : {
@@ -64972,28 +65156,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Esto también cambia el dictado, no solo la vista previa. En Automático, este motor identifica el idioma mientras hablas."
-          }
-        }
-      }
-    },
-    "This changes only EnviousWispr. The new language applies after relaunch. System default follows your Mac." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Die Sprache ändert sich nur in EnviousWispr. Sie gilt nach einem Neustart der App. „Systemstandard“ übernimmt die Sprache deines Macs."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cela modifie uniquement EnviousWispr. La nouvelle langue s’appliquera après le redémarrage de l’app. L’option Par défaut du système suit la langue de votre Mac."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Esto solo afecta a EnviousWispr. El nuevo idioma se aplica al volver a abrir la app. Si eliges “Predeterminado del sistema”, se usa el idioma de tu Mac."
           }
         }
       }
@@ -67556,29 +67718,6 @@
         }
       }
     },
-    "Try a different search, or another filter." : {
-      "comment" : "History: explanation when a search or filter finds nothing.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Versuch es mit einer anderen Suche oder einem anderen Filter."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Essayez une autre recherche ou un autre filtre."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Prueba con otra búsqueda u otro filtro."
-          }
-        }
-      }
-    },
     "Try again" : {
       "comment" : "AI Polish: starts the ChatGPT sign-in again.\nHistory meeting: runs the failed deletion again.\nHistory meeting: saves the notes again.\nHistory, a meeting: reads the saved notes again.\nHistory, a meeting: saves the notes again.\nHistory, a meeting: saves the summary changes again.\nHistory: reloads History after it could not be read.\nLive Preview settings: pack retry.\nMeetings: saves the meeting's new name again.\nSetup Downloads: retry one card's step.\nTranscribe a File, Done step: button that retries speaker labelling.\nTranscribe a File, Review step: button that retries after a refusal.\nYour Words, Learn from: the self-learning dictionary row: button that retries loading the model.\nYour Words, Learn from: the self-learning dictionary row: retry the word check download.",
       "localizations" : {
@@ -69229,6 +69368,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Actualizado en el Diccionario"
+          }
+        }
+      }
+    },
+    "Updates" : {
+      "comment" : "App Settings, Appearance: heading above the two update switches.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Updates"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mises à jour"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actualizaciones"
           }
         }
       }
