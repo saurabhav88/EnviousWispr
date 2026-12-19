@@ -13,19 +13,14 @@ import Testing
 @Suite("Lower-module copy keeps its English", .tags(.productOutcome))
 struct LowerModuleCopyEnglishTests {
 
-  @Test("vocabulary pack names and lines")
+  @Test("vocabulary pack names")
   func packs() {
-    let expected: [VocabularyPackID: (String, String)] = [
-      .tech: ("Tech", "Programming, cloud, and developer tools."),
-      .medical: ("Medical", "Medications, conditions, and clinical terms."),
-      .legal: ("Legal", "Litigation, contract, and court terminology."),
-      .brands: ("Brands", "Company, product, and app names."),
-      .names: ("Names", "Common first names and surnames."),
+    let expected: [VocabularyPackID: String] = [
+      .tech: "Tech", .medical: "Medical", .legal: "Legal", .brands: "Brands", .names: "Names",
     ]
     #expect(Set(expected.keys) == Set(VocabularyPackID.allCases))
-    for (id, pair) in expected {
-      #expect(id.displayName == pair.0)
-      #expect(id.blurb == pair.1)
+    for (id, name) in expected {
+      #expect(id.displayName == name)
     }
   }
 

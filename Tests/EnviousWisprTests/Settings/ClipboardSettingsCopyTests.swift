@@ -56,6 +56,10 @@ struct ClipboardSettingsCopyTests {
       Copy.smartInsertionHelp,
       "Matches spacing and capitalisation to the text around your cursor when you dictate into the middle of a sentence."
     ),
+    "autoCopyLocked": (Copy.autoCopyLocked, "Always on while automatic paste is off."),
+    "keepOutOfHistoryLocked": (
+      Copy.keepOutOfHistoryLocked, "Turn on Restore clipboard after paste first."
+    ),
     "quickAddTitle": (Copy.quickAddTitle, "Read selections through the clipboard"),
     "quickAddShort": (Copy.quickAddShort, "Reads hidden selections and restores your clipboard."),
     "quickAddHelp": (

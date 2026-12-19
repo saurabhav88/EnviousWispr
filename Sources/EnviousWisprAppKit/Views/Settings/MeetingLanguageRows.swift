@@ -112,6 +112,9 @@ enum MeetingTranscriptionCopy {
   static let duringTheCall = LocalizedStringResource(
     "During the call",
     comment: "EnviousMeet Transcription tab: heading over Live Preview, the words shown while a meeting records.")
+  static let liveWordsOnly = LocalizedStringResource(
+    "Live words only, not the saved transcript",
+    comment: "EnviousMeet Transcription tab: note beside the During the call heading. Live Preview and its language do not change the full transcript written after the meeting.")
   static let afterTheCall = LocalizedStringResource(
     "After the call",
     comment: "EnviousMeet Transcription tab: heading over the model and language of the full transcript written after a meeting.")

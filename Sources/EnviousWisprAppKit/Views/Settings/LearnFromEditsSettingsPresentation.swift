@@ -135,7 +135,7 @@ struct LearnFromEditsSettingsPresentation: Equatable, Sendable {
     "Learning memory",
     comment: "Dictionary, Learn from: the row that opens the list of blocked fixes.")
   static let memoryHelp = LocalizedStringResource(
-    "When you undo or delete the same learned fix twice, EnviousWispr blocks it and never learns it again. In the list, remove one to let it be learned again, or forget everything.",
+    "When you undo or delete the same learned fix twice, EnviousWispr blocks it and never learns it again. In the list, unblock one to let it be learned again, or reset the learning memory.",
     comment: "Dictionary, Learn from: help for the Learning memory row.")
   static func blockedCount(_ count: Int) -> String {
     String(
@@ -149,20 +149,10 @@ struct LearnFromEditsSettingsPresentation: Equatable, Sendable {
   }
   static let blockedTitle = LocalizedStringResource(
     "Blocked words", comment: "Blocked words window: title.")
-  static let blockedIntro = LocalizedStringResource(
-    "EnviousWispr will not learn these fixes again. Remove one to let it be learned again.",
-    comment: "Blocked words window: what the list is.")
   static let blockedSearch = LocalizedStringResource(
     "Search blocked words", comment: "Blocked words window: placeholder and spoken name of the search field.")
   static let blockedClose = LocalizedStringResource(
     "Close", comment: "Blocked words window: spoken name of the close button.")
-  static let removeTitle = LocalizedStringResource(
-    "Remove", comment: "Blocked words window: button that unblocks one fix.")
-  static func removeAccessibility(heard: String, fixed: String) -> String {
-    String(
-      localized: "Remove \(heard), fixed as \(fixed)",
-      comment: "Blocked words window: spoken name of a Remove button. First %@ is what was heard, second %@ the fixed word.")
-  }
   static let nothingBlocked = LocalizedStringResource(
     "Nothing is blocked.", comment: "Blocked words window: the list is empty.")
   static func noMatch(_ query: String) -> String {
@@ -180,12 +170,8 @@ struct LearnFromEditsSettingsPresentation: Equatable, Sendable {
   static let undoExpired = LocalizedStringResource(
     "Undo is no longer available.",
     comment: "Blocked words window: Undo cannot put the fix back because the learning memory changed.")
-  static let removeFailed = LocalizedStringResource(
-    "Couldn’t remove. Try again.", comment: "Blocked words window: Remove could not save.")
   static let undoFailed = LocalizedStringResource(
     "Couldn’t undo. Try again.", comment: "Blocked words window: Undo could not save.")
-  static let forgetAllTitle = LocalizedStringResource(
-    "Forget all", comment: "Blocked words window: button that opens the forget-everything confirmation.")
   static let doneTitle = LocalizedStringResource(
     "Done", comment: "Blocked words window: closes the window.")
 
@@ -195,21 +181,9 @@ struct LearnFromEditsSettingsPresentation: Equatable, Sendable {
     "Forget learning memory",
     comment:
       "Your Words, Learn from: the self-learning dictionary row: the action that deletes what the app remembers about the user's fixes (refused, undone and blocked words).")
-  static let forgetAlertTitle = String(
-    localized: "Forget what EnviousWispr remembers about your fixes?",
-    comment: "Your Words, Learn from: the Forget learning memory confirmation: the question.")
-  static let forgetAlertMessage = String(
-    localized: "Blocked words may be learned again.",
-    comment: "Your Words, Learn from: the Forget learning memory confirmation: what forgetting means.")
-  static let forgetConfirm = String(
-    localized: "Forget",
-    comment: "Your Words, Learn from: the Forget learning memory confirmation: the destructive button.")
   static let cancelTitle = String(
     localized: "Cancel",
     comment: "Your Words, Learn from: the Forget learning memory confirmation: keeps the memory.")
-  static let forgetFailed = String(
-    localized: "Couldn’t forget. Try again.",
-    comment: "Your Words, Learn from: the self-learning dictionary row: shown when the learning memory could not be deleted.")
 
   init(selection: CorrectionJudgeArmSelection, judge: JudgePhase = .none) {
     switch (selection, judge) {

@@ -145,38 +145,44 @@ struct MeetingLiveWordsCard: View {
   /// changes it (a meeting Start saving the first guess too); appear is a no-op save once a
   /// choice exists.
   var body: some View {
-    BrandedSection(header: MeetingTranscriptionCopy.duringTheCall) {
-      BrandedRow {
-        SettingsRow(
-          map: .id(.meetingLiveWords), icon: "captions.bubble", help: MeetingsCopy.liveWordsHelp
-        ) {
-          HStack(spacing: 8) {
-            actionForStatus
-            MeetingEngineChangeButton(
-              row: .meetingLiveWords, change: .meetingLiveWordsChange,
-              accessibilityLabel: MeetingsCopy.changeLiveWordsEngine, isPresented: $showEngines)
-          }
-        }
-        .rowStatus { status }
-      }
-      BrandedRow(showDivider: false) {
-        SettingsRow(
-          map: .id(.meetingLiveWordsLanguage), icon: "character.bubble",
-          help: MeetingsCopy.liveWordsHelp
-        ) {
-          HStack(spacing: 10) {
-            Text(languageName)
-              .font(.stRowHelper)
-              .foregroundStyle(.stTextSecondary)
-            Button {
-              showLanguages = true
-            } label: {
-              EnviousButtonLabel(SettingsItemCopy.Engine.lockedLanguageChange)
+    VStack(alignment: .leading, spacing: 0) {
+      BrandedSectionHeader(
+        title: String(localized: MeetingTranscriptionCopy.duringTheCall),
+        note: MeetingTranscriptionCopy.liveWordsOnly)
+      BrandedSection {
+        BrandedRow {
+          SettingsRow(
+            map: .id(.meetingLiveWords), icon: "captions.bubble", help: MeetingsCopy.liveWordsHelp
+          ) {
+            HStack(spacing: 8) {
+              actionForStatus
+              MeetingEngineChangeButton(
+                row: .meetingLiveWords, change: .meetingLiveWordsChange,
+                accessibilityLabel: MeetingsCopy.changeLiveWordsEngine, isPresented: $showEngines)
             }
-            .fixedSize()
-            .settingsButton(isEnabled: languagesReady)
-            .accessibilityLabel(String(localized: MeetingsCopy.liveLanguageTitle))
           }
+          .rowStatus { status }
+        }
+        BrandedRow(showDivider: false) {
+          SettingsRow(
+            map: .id(.meetingLiveWordsLanguage), icon: "character.bubble",
+            help: MeetingsCopy.liveWordsHelp
+          ) {
+            HStack(spacing: 10) {
+              Text(languageName)
+                .font(.stRowHelper)
+                .foregroundStyle(.stTextSecondary)
+              Button {
+                showLanguages = true
+              } label: {
+                EnviousButtonLabel(SettingsItemCopy.Engine.lockedLanguageChange)
+              }
+              .fixedSize()
+              .settingsButton(isEnabled: languagesReady)
+              .accessibilityLabel(String(localized: MeetingsCopy.liveLanguageTitle))
+            }
+          }
+          .rowStatus { languageReason }
         }
       }
     }
@@ -232,7 +238,7 @@ struct MeetingLiveWordsCard: View {
     VStack(alignment: .leading, spacing: 4) {
       HStack(spacing: 8) {
         ProviderStatusChip(status: MeetingEngineStatusPresentation.live(model.status))
-        meetingStatusText(engineName)
+        if model.selectedEngine != nil { meetingStatusText(engineName) }
       }
       if model.universalDownloadQueued {
         meetingStatusText(LivePreviewEngineCopy.waitingForMeeting)
@@ -245,15 +251,43 @@ struct MeetingLiveWordsCard: View {
           meetingStatusText(refusal)
         } else if model.universalDownloadUnavailable, model.selectedEngine != .apple {
           meetingStatusText(String(localized: MeetingsCopy.liveWordsDownloadUnavailable))
+        } else if let size = downloadSizeLine {
+          meetingStatusText(size)
         }
       }
     }
   }
 
+  /// The size of the download the Download or Try Again button starts, beside that button's
+  /// status. Only Universal has one size; Apple downloads each language itself.
+  private var downloadSizeLine: String? {
+    let engine: LivePreviewEngineChoice
+    switch model.status {
+    case .notDownloaded(let chosen, _), .failed(let chosen, _): engine = chosen
+    case .notSetUp(let suggestion?): engine = suggestion.engine
+    default: return nil
+    }
+    guard engine == .universal else { return nil }
+    return MeetingSpeakerLabelsCopy.downloadSize(
+      EngineChoicePresentation.whisperPreviewDownloadBytes)
+  }
+
+  /// Why the language Change is unavailable, so a dimmed button is never unexplained.
+  @ViewBuilder private var languageReason: some View {
+    if !languagesReady {
+      meetingStatusText(
+        String(
+          localized: model.effectiveEngine == nil
+            ? MeetingsCopy.liveLanguageNeedsEngine : MeetingsCopy.liveLanguageChecking))
+    }
+  }
+
   @ViewBuilder private var statusLineForStatus: some View {
     switch model.status {
-    case .loading, .notSetUp(nil), .ready:
+    case .loading, .ready:
       EmptyView()
+    case .notSetUp(nil):
+      meetingStatusText(String(localized: MeetingsCopy.liveWordsChooseEngine))
     case .notSetUp(let suggestion?):
       meetingStatusText(
         MeetingsCopy.liveWordsSuggested(

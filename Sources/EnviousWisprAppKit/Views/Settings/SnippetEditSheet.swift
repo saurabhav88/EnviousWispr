@@ -56,8 +56,9 @@ struct SnippetEditSheet: View {
 
       // Frozen while a write is pending: what was submitted is what the receipt answers for.
       triggerField.disabled(pendingAction != nil)
-      expansionField.disabled(pendingAction != nil)
+      // The spoken example sits right under the trigger it describes.
       SnippetSpeechPreview(keyword: keyword, trigger: trigger, layoutProbe: layoutProbe)
+      expansionField.disabled(pendingAction != nil)
 
       footer
         .background { layoutProbe?("footer") }
@@ -167,17 +168,39 @@ struct SnippetEditSheet: View {
   /// gives up the space and the footer stays on screen. That is the failure this sheet has had
   /// before; see the type's own header.
   private var fillInButtons: some View {
-    HStack(spacing: 8) {
-      ForEach(SnippetPlaceholder.allCases, id: \.self) { placeholder in
-        Button {
-          expansion += placeholder.token
-        } label: {
-          EnviousButtonLabel(verbatim: Self.fillInTitle(for: placeholder))
-        }
-        .settingsButton(isEnabled: true)
-        .background { layoutProbe?("fillIn-\(placeholder.token)") }
+    ViewThatFits(in: .horizontal) {
+      HStack(spacing: 8) {
+        addToEndLabel
+        fillInButtonList
+        Spacer(minLength: 0)
       }
-      Spacer(minLength: 0)
+      VStack(alignment: .leading, spacing: 6) {
+        addToEndLabel
+        WrappingHStack(spacing: 8) { fillInButtonList }
+      }
+    }
+    .accessibilityElement(children: .contain)
+    .accessibilityLabel(Text(SnippetsSettingsCopy.addToEnd))
+  }
+
+  /// The buttons append at the end whatever the cursor is doing, so the group says so.
+  private var addToEndLabel: some View {
+    Text(SnippetsSettingsCopy.addToEnd)
+      .font(.stRowHelper)
+      .foregroundStyle(.stTextSecondary)
+      .fixedSize()
+  }
+
+  @ViewBuilder
+  private var fillInButtonList: some View {
+    ForEach(SnippetPlaceholder.allCases, id: \.self) { placeholder in
+      Button {
+        expansion += placeholder.token
+      } label: {
+        EnviousButtonLabel(verbatim: Self.fillInTitle(for: placeholder))
+      }
+      .settingsButton(isEnabled: true)
+      .background { layoutProbe?("fillIn-\(placeholder.token)") }
     }
   }
 

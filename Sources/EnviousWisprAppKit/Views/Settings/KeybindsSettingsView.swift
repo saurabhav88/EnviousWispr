@@ -419,8 +419,36 @@ private struct KeybindSettingsRow: View {
         )
         .font(.stRowHelper).foregroundStyle(.stAccent)
         .fixedSize(horizontal: false, vertical: true)
+      } else if role == .record, case .keyboard(let code, let modifiers) = binding.wrappedValue {
+        // Normal guidance: only the active mode and the real saved key. Any conflict above
+        // replaces it, and it returns once the shortcut works again.
+        Text(
+          RecordingGuideCopy.sentence(
+            isPushToTalk: settings.isPushToTalk,
+            keys: KeySymbols.format(keyCode: code, modifiers: modifiers))
+        )
+        .font(.stRowHelper).foregroundStyle(.stTextSecondary)
+        .fixedSize(horizontal: false, vertical: true)
       }
     }
+  }
+}
+
+/// The one plain-language line under Start / stop recording: the ACTIVE recording mode and the
+/// shortcut actually saved, e.g. "Hold Right ⌥ to record. Release to stop." One whole sentence per
+/// mode so each language keeps its own grammar around the key name.
+enum RecordingGuideCopy {
+  static func sentence(isPushToTalk: Bool, keys: String) -> String {
+    if isPushToTalk {
+      return String(
+        localized: "Hold \(keys) to record. Release to stop.",
+        comment:
+          "Keybinds, Start / stop recording: guidance in Push to Talk mode. %@ is the saved key combination, such as Right ⌥.")
+    }
+    return String(
+      localized: "Press \(keys) to start recording. Press again to stop.",
+      comment:
+        "Keybinds, Start / stop recording: guidance in Toggle mode. %@ is the saved key combination, such as Right ⌥.")
   }
 }
 

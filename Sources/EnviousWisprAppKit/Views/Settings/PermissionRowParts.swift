@@ -142,10 +142,23 @@ struct AccessibilityRowStatus: View {
     } else if permissions.resolvedAccessibilityGranted == false {
       Text("Accessibility needed for modifier keys used on their own and for pasting")
         .settingsHelperCopy()
-      Text("After rebuilding the app you may need to re-grant this permission.")
-        .font(.stRowHelper)
-        .foregroundStyle(.stTextSecondary)
-        .fixedSize(horizontal: false, vertical: true)
+      // The next step for a Mac owner: the exact pane. Open System Settings (the row's button)
+      // opens it.
+      Text(
+        "Allow EnviousWispr in System Settings, Privacy & Security, Accessibility.",
+        comment:
+          "Permissions settings and EnviousMeet: shown under a denied Accessibility row; names where to turn EnviousWispr on."
+      )
+      .font(.stRowHelper)
+      .foregroundStyle(.stTextSecondary)
+      .fixedSize(horizontal: false, vertical: true)
+      #if DEBUG
+        // Development builds only: a rebuilt app has a new signature, so macOS asks again.
+        Text(verbatim: "After rebuilding the app you may need to re-grant this permission.")
+          .font(.stRowHelper)
+          .foregroundStyle(.stTextSecondary)
+          .fixedSize(horizontal: false, vertical: true)
+      #endif
     }
   }
 }

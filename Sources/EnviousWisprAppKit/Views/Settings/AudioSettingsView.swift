@@ -155,6 +155,12 @@ struct AudioSettingsView: View {
               )
               .matchingSegmentedWidth(matchedSegmentedWidth)
             }
+            .rowStatus {
+              Text(DictationSettingsCopy.Microphone.readinessBenefit)
+                .font(.stRowHelper)
+                .foregroundStyle(.stTextSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+            }
             if settings.warmEnginePolicy == .always {
               InsetNotice(
                 text:
@@ -180,6 +186,12 @@ struct AudioSettingsView: View {
               .toggleStyle(BrandedToggleStyle())
               .fixedSize()
               .accessibilityLabel(Text(DictationSettingsCopy.Microphone.silentMicTitle))
+          }
+          .rowStatus {
+            Text(DictationSettingsCopy.Microphone.silentMicNoStop)
+              .font(.stRowHelper)
+              .foregroundStyle(.stTextSecondary)
+              .fixedSize(horizontal: false, vertical: true)
           }
         }
 

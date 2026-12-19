@@ -328,6 +328,37 @@ enum PolishSetupSurfaceCopy {
       comment: "Button: opens AI Polish with the model menu open, to pick another cloud AI model.")
   }
 
+  /// The refresh button beside the model menu (a visible name; the Settings Map keeps its own
+  /// title for the same control).
+  static var refreshModels: String {
+    String(
+      localized: "Refresh models",
+      comment: "AI Polish: button beside the model menu that reloads the list of models.")
+  }
+
+  /// The refresh button while the list loads.
+  static var refreshingModels: String {
+    String(
+      localized: "Refreshing models…",
+      comment: "AI Polish model menu: models are being loaded.")
+  }
+
+  /// The closed model field when a key is saved but no list is loaded.
+  static var refreshToLoadModels: String {
+    String(
+      localized: "Refresh to load your models",
+      comment:
+        "AI Polish model picker, closed: the API key is saved and the model list is not loaded yet.")
+  }
+
+  /// Under the model row title: a key is saved, the list is empty.
+  static var keySavedRefreshLine: String {
+    String(
+      localized: "Your key is saved. Refresh to see the models you can use.",
+      comment:
+        "AI Polish: the line under the Model row when an API key is saved and no models are loaded.")
+  }
+
   /// The model field when nothing is chosen.
   static var chooseAModel: String {
     String(

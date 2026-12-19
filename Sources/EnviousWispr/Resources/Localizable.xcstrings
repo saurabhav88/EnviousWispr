@@ -2,6 +2,52 @@
   "sourceLanguage" : "en",
   "strings" : {
     "" : {},
+    "A ready microphone starts your next recording instantly." : {
+      "comment" : "Microphone settings: the benefit, shown under the Microphone readiness row.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wenn das Mikrofon bereit ist, startet deine nächste Aufnahme sofort."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si le micro est prêt, votre prochain enregistrement démarre instantanément."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si el micrófono está listo, tu próxima grabación empieza al instante."
+          }
+        }
+      }
+    },
+    "Always on while automatic paste is off." : {
+      "comment" : "Clipboard settings: reason under Auto-copy to clipboard while automatic paste is off and the switch cannot be changed.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Immer an, solange das automatische Einfügen aus ist."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toujours activé tant que le collage automatique est désactivé."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Siempre activado mientras el pegado automático está desactivado."
+          }
+        }
+      }
+    },
     "API access" : {
       "comment" : "AI Polish, Why use Claude: bold lead-in.",
       "localizations" : {
@@ -90,6 +136,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Le modèle local d’Apple"
+          }
+        }
+      }
+    },
+    "Apple's preview needs macOS 26, so Reading Well is unavailable." : {
+      "comment" : "Recording Pill settings: why Reading Well is unavailable when the Apple preview engine is selected on a Mac older than macOS 26.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Vorschau von Apple benötigt macOS 26, daher ist „Lesefeld“ nicht verfügbar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’aperçu d’Apple nécessite macOS 26 ; « Zone de lecture » n’est donc pas disponible."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La vista previa de Apple necesita macOS 26, así que “Panel de lectura” no está disponible."
           }
         }
       }
@@ -228,6 +297,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Entra en conflicto con “Grabar y traducir”: uno de los atajos usa por separado una tecla que el otro necesita."
+          }
+        }
+      }
+    },
+    "Cohere models transcribe after you stop recording, so Faster Transcription is not available with them. To transcribe while you speak, use Parakeet, or Whisper with a language selected. To see words on screen while you speak, use Live Preview." : {
+      "comment" : "Speech engine settings: help behind the question mark on Faster Transcription when a Cohere model is selected. Parakeet, Whisper and Live Preview are names.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cohere-Modelle transkribieren, nachdem du die Aufnahme beendet hast, daher ist „Schnellere Transkription“ mit ihnen nicht verfügbar. Um schon beim Sprechen zu transkribieren, nutze Parakeet oder Whisper mit ausgewählter Sprache. Um Wörter beim Sprechen auf dem Bildschirm zu sehen, nutze „Live-Vorschau“."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les modèles Cohere transcrivent après l’arrêt de l’enregistrement ; « Transcription plus rapide » n’est donc pas disponible avec eux. Pour transcrire pendant que vous parlez, utilisez Parakeet, ou Whisper avec une langue sélectionnée. Pour voir les mots à l’écran pendant que vous parlez, utilisez « Aperçu en direct »."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los modelos de Cohere transcriben cuando dejas de grabar, así que “Transcripción más rápida” no está disponible con ellos. Para transcribir mientras hablas, usa Parakeet o Whisper con un idioma seleccionado. Para ver las palabras en pantalla mientras hablas, usa “Vista previa en tiempo real”."
           }
         }
       }
@@ -458,6 +550,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Abrir Atajos de teclado"
+          }
+        }
+      }
+    },
+    "Open Live Preview" : {
+      "comment" : "Recording Pill settings: button that opens the Live Preview tab so the preview engine can be changed.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„Live-Vorschau“ öffnen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrir « Aperçu en direct »"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir “Vista previa en tiempo real”"
           }
         }
       }
@@ -827,6 +942,29 @@
         }
       }
     },
+    "Show Faster Transcription" : {
+      "comment" : "Live Preview settings: button beside the Paused status that opens the Engine tab, where the Faster Transcription switch is. Faster Transcription is a setting name.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„Schnellere Transkription“ anzeigen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afficher « Transcription plus rapide »"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar “Transcripción más rápida”"
+          }
+        }
+      }
+    },
     "Shows a notice on the pill when no sound arrives." : {
       "comment" : "Microphone settings: short line under Warn when the microphone is silent.",
       "localizations" : {
@@ -1079,6 +1217,29 @@
         }
       }
     },
+    "The warning does not stop your recording." : {
+      "comment" : "Microphone settings: shown under Warn when the microphone is silent; recording continues when the warning appears.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Warnung beendet deine Aufnahme nicht."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’avertissement n’arrête pas votre enregistrement."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El aviso no detiene tu grabación."
+          }
+        }
+      }
+    },
     "There is no speech text to export." : {
       "comment" : "Subtitle export error when no speech text is present.",
       "localizations" : {
@@ -1282,6 +1443,75 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "La traducción ahora está en Atajos de teclado"
+          }
+        }
+      }
+    },
+    "Turn on Restore clipboard after paste first." : {
+      "comment" : "Clipboard settings: reason under Hide dictations from clipboard manager apps while Restore clipboard after paste is off and the switch cannot be changed.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schalte zuerst „Zwischenablage nach dem Einfügen wiederherstellen“ ein."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activez d’abord « Restaurer le presse-papiers après le collage »."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activa primero “Restaurar el portapapeles después de pegar”."
+          }
+        }
+      }
+    },
+    "Turning this off lets Live Preview show words while you speak." : {
+      "comment" : "Speech engine settings: line under Faster Transcription while it is pausing Live Preview. Live Preview is a setting.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wenn du das ausschaltest, kann „Live-Vorschau“ beim Sprechen Wörter anzeigen."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si vous désactivez cette option, « Aperçu en direct » peut afficher les mots pendant que vous parlez."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si lo desactivas, “Vista previa en tiempo real” puede mostrar las palabras mientras hablas."
+          }
+        }
+      }
+    },
+    "Turns Live Preview off." : {
+      "comment" : "Recording Pill settings: line under the Capsule and Level Rail designs. Choosing either switches the Live Preview setting off.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schaltet „Live-Vorschau“ aus."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Désactive « Aperçu en direct »."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desactiva “Vista previa en tiempo real”."
           }
         }
       }
@@ -4503,7 +4733,7 @@
       }
     },
     "%@. %@" : {
-      "comment" : "Recording Pill settings, style picker, VoiceOver: a design card. The first %@ is the design's name, the second one sentence about it.\nSettings sidebar, VoiceOver: a row's value. The first %@ is Selected or Not selected; the second says what is running on that page.",
+      "comment" : "Recording Pill settings, style picker, VoiceOver: a design card. The first %@ is the design's name, the second one sentence about it.\nSettings search, VoiceOver: what the chosen result opened, then the line that says how to reach the chosen setting. Both %@ are sentences.\nSettings sidebar, VoiceOver: a row's value. The first %@ is Selected or Not selected; the second says what is running on that page.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -6203,24 +6433,24 @@
         }
       }
     },
-    "A fill-in becomes the date, the time, or what you copied. Everything else is pasted as written, and AI Polish never rewrites it. Buttons add a fill-in at the end; you can move it anywhere." : {
+    "A fill-in becomes the date, the time, or what you copied. Everything else is pasted as written, and AI Polish never rewrites it. A fill-in can be moved anywhere in the text." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ein Platzhalter wird beim Einfügen zum Datum, zur Uhrzeit oder zum kopierten Inhalt. Alles andere wird unverändert eingefügt und von der KI-Nachbearbeitung nicht umgeschrieben. Die Schaltflächen fügen Platzhalter am Ende ein; du kannst sie beliebig verschieben."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Un champ devient la date, l’heure ou ce que vous avez copié. Tout le reste est collé tel quel et la Retouche IA ne le réécrit jamais. Les boutons ajoutent un champ à la fin ; vous pouvez le déplacer où vous voulez."
+            "value" : "Ein Platzhalter wird beim Einfügen zum Datum, zur Uhrzeit oder zum kopierten Inhalt. Alles andere wird unverändert eingefügt und von der KI-Nachbearbeitung nicht umgeschrieben. Ein Platzhalter lässt sich im Text beliebig verschieben."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cada campo dinámico se sustituye por la fecha, la hora o lo que hayas copiado. El resto se pega tal como está escrito y el Pulido con IA nunca lo reescribe. Los botones añaden un campo al final y puedes moverlo donde quieras."
+            "value" : "Cada campo dinámico se sustituye por la fecha, la hora o lo que hayas copiado. El resto se pega tal como está escrito y el Pulido con IA nunca lo reescribe. Puedes mover un campo dinámico a cualquier parte del texto."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Au collage, chaque champ dynamique est remplacé par la date, l’heure ou ce que vous avez copié. Tout le reste est collé tel quel, sans jamais être réécrit par la Retouche IA. Vous pouvez déplacer un champ dynamique n’importe où dans le texte."
           }
         }
       }
@@ -9092,6 +9322,28 @@
         }
       }
     },
+    "Add to end" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Am Ende einfügen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añadir al final"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajouter à la fin"
+          }
+        }
+      }
+    },
     "Add what it mishears" : {
       "comment" : "Dictionary Help tour, way 2, step 3: add the wrong forms dictation hears instead of the word.",
       "localizations" : {
@@ -9761,28 +10013,6 @@
         }
       }
     },
-    "After rebuilding the app you may need to re-grant this permission." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nach einem neuen Build der App musst du diese Berechtigung eventuell erneut erteilen."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Après avoir recompilé l’app, vous devrez peut-être accorder à nouveau cette autorisation."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Después de volver a compilar la app, es posible que tengas que conceder este permiso de nuevo."
-          }
-        }
-      }
-    },
     "After the call" : {
       "comment" : "EnviousMeet Transcription tab: heading over the model and language of the full transcript written after a meeting.",
       "localizations" : {
@@ -10029,6 +10259,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Permite el acceso a Accesibilidad para que una tecla modificadora usada por sí sola funcione como atajo de teclado y EnviousWispr pueda pegar tu dictado en otras apps."
+          }
+        }
+      }
+    },
+    "Allow EnviousWispr in System Settings, Privacy & Security, Accessibility." : {
+      "comment" : "Permissions settings and EnviousMeet: shown under a denied Accessibility row; names where to turn EnviousWispr on.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erlaube EnviousWispr den Zugriff unter „Systemeinstellungen“ > „Datenschutz & Sicherheit“ > „Bedienungshilfen“."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Autorisez EnviousWispr dans « Réglages Système » > « Confidentialité et sécurité » > « Accessibilité »."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Concede acceso a EnviousWispr en “Ajustes del Sistema” > “Privacidad y seguridad” > “Accesibilidad”."
           }
         }
       }
@@ -13291,29 +13544,6 @@
         }
       }
     },
-    "Blocked words may be learned again." : {
-      "comment" : "Your Words, Learn from: the Forget learning memory confirmation: what forgetting means.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Blockierte Wörter können wieder gelernt werden."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Les mots bloqués peuvent être appris à nouveau."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Las palabras bloqueadas pueden volver a aprenderse."
-          }
-        }
-      }
-    },
     "Bluetooth" : {
       "comment" : "Microphone settings: the microphone is connected over Bluetooth.",
       "localizations" : {
@@ -16223,6 +16453,98 @@
         }
       }
     },
+    "Choose an engine to see words while a meeting records." : {
+      "comment" : "EnviousMeet Transcription tab, Live Preview: the one line that asks for an engine when none is chosen.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wähle eine Engine, um Wörter während der Aufnahme eines Meetings zu sehen."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisissez un moteur pour voir les mots pendant l’enregistrement d’une réunion."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elige un motor para ver las palabras mientras se graba una reunión."
+          }
+        }
+      }
+    },
+    "Choose a Live Preview engine first." : {
+      "comment" : "EnviousMeet Transcription tab, Live Preview language: why Change is unavailable when no engine is chosen.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wähle zuerst eine Engine für „Live-Vorschau“."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisissez d’abord un moteur pour « Aperçu en direct »."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elige primero un motor para “Vista previa en tiempo real”."
+          }
+        }
+      }
+    },
+    "Available once the engine has checked its languages." : {
+      "comment" : "EnviousMeet Transcription tab, Live Preview language: why Change is unavailable while the engine's languages are not known yet.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verfügbar, sobald die Engine geprüft hat, welche Sprachen sie unterstützt."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Disponible une fois que le moteur a vérifié quelles langues il prend en charge."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Disponible cuando el motor haya comprobado qué idiomas admite."
+          }
+        }
+      }
+    },
+    "Live words only, not the saved transcript" : {
+      "comment" : "EnviousMeet Transcription tab: note beside the During the call heading. Live Preview and its language do not change the full transcript written after the meeting.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nur Live-Wörter, nicht das gespeicherte Transkript"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mots en direct uniquement, pas la transcription enregistrée"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo palabras en tiempo real, no la transcripción guardada"
+          }
+        }
+      }
+    },
     "Choose a language when your meetings are always in it. Transcribe again also uses this language." : {
       "comment" : "EnviousMeet page: help for Transcript language. Transcribe again is the menu item on a meeting's page that writes its transcript again.",
       "localizations" : {
@@ -17251,6 +17573,64 @@
         }
       }
     },
+    "Choose “%@” to show “%@”." : {
+      "comment" : "Settings search, shown beside the highlighted row: the chosen setting is hidden until this option is picked. The first %@ is the option, the second the chosen setting.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Choose “%1$@” to show “%2$@”."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wähle „%1$@“, um „%2$@“ anzuzeigen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elige “%1$@” para mostrar “%2$@”."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisissez « %1$@ » pour afficher « %2$@ »."
+          }
+        }
+      }
+    },
+    "Choose “%@”, then “%@”, to show “%@”." : {
+      "comment" : "Settings search, shown beside the highlighted row: the chosen setting needs two options picked in turn. The first %@ is the first option, the second the next option, the third the chosen setting.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Choose “%1$@”, then “%2$@”, to show “%3$@”."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wähle „%1$@“ und dann „%2$@“, um „%3$@“ anzuzeigen."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisissez « %1$@ », puis « %2$@ », pour afficher « %3$@ »."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elige “%1$@” y luego “%2$@” para mostrar “%3$@”."
+          }
+        }
+      }
+    },
     "Choosing it starts its download." : {
       "comment" : "EnviousMeet Live Preview language window (Apple): the line under a language that needs a download.",
       "localizations" : {
@@ -17714,6 +18094,29 @@
         }
       }
     },
+    "Clear filters" : {
+      "comment" : "History: button on a list whose filters find nothing; clears the filters.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Filter zurücksetzen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Effacer les filtres"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Borrar filtros"
+          }
+        }
+      }
+    },
     "Clear search" : {
       "localizations" : {
         "de" : {
@@ -17732,6 +18135,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Borrar búsqueda"
+          }
+        }
+      }
+    },
+    "Clear search and filters" : {
+      "comment" : "History: button on a finished search that finds nothing; clears its search and filters.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suche und Filter zurücksetzen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Effacer la recherche et les filtres"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Borrar búsqueda y filtros"
           }
         }
       }
@@ -18324,52 +18750,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Próximamente"
-          }
-        }
-      }
-    },
-    "Common first names and surnames." : {
-      "comment" : "Your Words, vocabulary packs: the line under a pack's name.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Häufige Vor- und Nachnamen."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Prénoms et noms courants."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nombres y apellidos frecuentes."
-          }
-        }
-      }
-    },
-    "Company, product, and app names." : {
-      "comment" : "Your Words, vocabulary packs: the line under a pack's name.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Firmen-, Produkt- und App-Namen."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Noms d’entreprises, de produits et d’apps."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nombres de empresas, productos y apps."
           }
         }
       }
@@ -20488,29 +20868,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No se pudo escribir un resumen nuevo."
-          }
-        }
-      }
-    },
-    "Couldn’t forget. Try again." : {
-      "comment" : "Your Words, Learn from: the self-learning dictionary row: shown when the learning memory could not be deleted.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Löschen fehlgeschlagen. Erneut versuchen."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Impossible d’oublier. Réessayez."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No se ha podido borrar la memoria de aprendizaje. Inténtalo de nuevo."
           }
         }
       }
@@ -25027,6 +25384,121 @@
         }
       }
     },
+    "Meeting audio is kept for 30 days, then removed. The transcript stays. A recording still in use may be kept longer." : {
+      "comment" : "EnviousMeet page: how long meeting audio is kept when Recordings is set to 30 days.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meeting-Audio wird 30 Tage lang aufbewahrt und dann gelöscht. Das Transkript bleibt erhalten. Eine Aufnahme, die noch verwendet wird, kann länger aufbewahrt werden."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’audio des réunions est conservé 30 jours, puis supprimé. La transcription reste disponible. Un enregistrement encore utilisé peut être conservé plus longtemps."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El audio de las reuniones se conserva 30 días y después se elimina. La transcripción se mantiene. Una grabación que aún se está usando puede conservarse más tiempo."
+          }
+        }
+      }
+    },
+    "Meeting audio is kept for 90 days, then removed. The transcript stays. A recording still in use may be kept longer." : {
+      "comment" : "EnviousMeet page: how long meeting audio is kept when Recordings is set to 90 days.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meeting-Audio wird 90 Tage lang aufbewahrt und dann gelöscht. Das Transkript bleibt erhalten. Eine Aufnahme, die noch verwendet wird, kann länger aufbewahrt werden."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’audio des réunions est conservé 90 jours, puis supprimé. La transcription reste disponible. Un enregistrement encore utilisé peut être conservé plus longtemps."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El audio de las reuniones se conserva 90 días y después se elimina. La transcripción se mantiene. Una grabación que aún se está usando puede conservarse más tiempo."
+          }
+        }
+      }
+    },
+    "Change in Recordings" : {
+      "comment" : "EnviousMeet page: opens App Settings, Recordings, where the meeting audio keep period is set.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In „Aufnahmen“ ändern"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modifier dans « Enregistrements »"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cambiar en “Grabaciones”"
+          }
+        }
+      }
+    },
+    "Call detection is off, so these switches are paused. Your choices are kept." : {
+      "comment" : "EnviousMeet Call Apps tab: why every app switch is disabled; call detection is Off on the General tab.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Anruferkennung ist aus, deshalb sind diese Schalter pausiert. Deine Auswahl bleibt erhalten."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La détection des appels est désactivée, donc ces interrupteurs sont en pause. Vos choix sont conservés."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La detección de llamadas está desactivada, por eso estos interruptores están en pausa. Tu selección se conserva."
+          }
+        }
+      }
+    },
+    "Open General" : {
+      "comment" : "EnviousMeet Call Apps tab: goes to the General tab, where call detection is set. It changes nothing.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„Allgemein“ öffnen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrir « Général »"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir “General”"
+          }
+        }
+      }
+    },
     "Each tab keeps its own search and filters. Pick a day in the date filter; a dot marks days with items." : {
       "comment" : "History help: search and filters are per tab; dots in the date picker.",
       "localizations" : {
@@ -25277,7 +25749,7 @@
       }
     },
     "Enable Dictionary" : {
-      "comment" : "Dictionary settings: the switch that turns Dictionary on or off.",
+      "comment" : "Dictionary settings: the switch that turns Dictionary on or off.\nDictionary, Self-Learning tab: button in the Dictionary is off note that turns the Enable Dictionary switch on.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -25295,6 +25767,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Activar el Diccionario"
+          }
+        }
+      }
+    },
+    "Dictionary is off. Turn on Enable Dictionary, then turn on “%@” below." : {
+      "comment" : "Dictionary, Self-Learning tab: note shown while Enable Dictionary is off and Fix words it learned is also off. %@ is the label of the Fix words it learned switch.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Wörterbuch ist aus. Schalte „Wörterbuch aktivieren“ ein und aktiviere danach unten „%@“."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le Dictionnaire est désactivé. Activez « Activer le Dictionnaire », puis « %@ » ci-dessous."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El Diccionario está desactivado. Activa “Activar el Diccionario” y después “%@” más abajo."
           }
         }
       }
@@ -26757,6 +27252,35 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ejemplo: unos labios grises en la barra de menús, con una onda arcoíris que se mueve de izquierda a derecha mientras se graba una reunión."
+          }
+        }
+      }
+    },
+    "Example: say “%@ %@” to paste %@" : {
+      "comment" : "Snippets: one worked example under the keyword. The first %@ is the keyword, the second a trigger, the third the starter text it pastes, all as saved.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Example: say “%1$@ %2$@” to paste %3$@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beispiel: Sag „%1$@ %2$@“, um %3$@ einzufügen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ejemplo: di “%1$@ %2$@” para pegar %3$@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exemple : dites « %1$@ %2$@ » pour coller %3$@"
           }
         }
       }
@@ -28876,34 +29400,6 @@
         }
       }
     },
-    "For example, say “%@ %@” and that snippet is pasted." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "For example, say “%1$@ %2$@” and that snippet is pasted."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sag zum Beispiel „%1$@ %2$@“, um den Textbaustein einzufügen."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dites par exemple « %1$@ %2$@ » pour coller cet extrait."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Por ejemplo, di “%1$@ %2$@” y se pegará ese fragmento."
-          }
-        }
-      }
-    },
     "For the smallest download and mostly short English dictation, S1-mini is lighter. For long recordings or code, a cloud model is a step up." : {
       "comment" : "AI Polish, Why use EG-1: when another engine fits better.",
       "localizations" : {
@@ -28927,29 +29423,6 @@
         }
       }
     },
-    "Forget" : {
-      "comment" : "Your Words, Learn from: the Forget learning memory confirmation: the destructive button.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vergessen"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Oublier"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Olvidar"
-          }
-        }
-      }
-    },
     "Forget learning memory" : {
       "comment" : "Your Words, Learn from: the self-learning dictionary row: the action that deletes what the app remembers about the user's fixes (refused, undone and blocked words).",
       "localizations" : {
@@ -28969,29 +29442,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Borrar la memoria de aprendizaje"
-          }
-        }
-      }
-    },
-    "Forget what EnviousWispr remembers about your fixes?" : {
-      "comment" : "Your Words, Learn from: the Forget learning memory confirmation: the question.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vergessen, was sich EnviousWispr über deine Korrekturen gemerkt hat?"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Oublier ce qu’EnviousWispr a retenu de vos corrections ?"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "¿Quieres que EnviousWispr olvide lo que ha aprendido sobre tus correcciones?"
           }
         }
       }
@@ -31828,6 +32278,29 @@
         }
       }
     },
+    "Import snippets from another app" : {
+      "comment" : "Snippets: title of the card that opens import from another dictation app.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Textbausteine aus einer anderen App importieren"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importer des extraits de texte depuis une autre app"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importar fragmentos de texto de otra app"
+          }
+        }
+      }
+    },
     "Import words" : {
       "comment" : "Your Words, import words: sheet title, the sheet's first step.",
       "localizations" : {
@@ -31847,6 +32320,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Importar palabras"
+          }
+        }
+      }
+    },
+    "Import words from another app" : {
+      "comment" : "Dictionary, Your Words: title of the card that opens import from another dictation app.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wörter aus einer anderen App importieren"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importer des mots depuis une autre app"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importar palabras de otra app"
           }
         }
       }
@@ -33669,25 +34165,25 @@
         }
       }
     },
-    "Keep the microphone engine active for a short time after dictation so the next recording starts instantly and captures your first words." : {
-      "comment" : "Microphone settings: explains microphone readiness.",
+    "Keeps the microphone ready for a short time after dictation, so your next recording starts instantly and catches your first words. While it is ready, macOS may show its microphone indicator and your Mac uses a little more power. Always keeps it ready between every recording." : {
+      "comment" : "Microphone settings: explains microphone readiness. States the benefit and the cost.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Lass die Mikrofon-Engine nach dem Diktieren noch kurz aktiv. So startet die nächste Aufnahme sofort und erfasst deine ersten Wörter."
+            "value" : "Hält das Mikrofon nach dem Diktieren noch kurz bereit, damit deine nächste Aufnahme sofort startet und deine ersten Wörter erfasst. Solange es bereit ist, zeigt macOS eventuell die Mikrofonanzeige, und dein Mac braucht etwas mehr Strom. „Immer“ hält es zwischen allen Aufnahmen bereit."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Maintenir le moteur du micro actif brièvement après la dictée afin que l’enregistrement suivant démarre instantanément et capture vos premiers mots."
+            "value" : "Garde le micro prêt pendant un court instant après la dictée, afin que votre prochain enregistrement démarre instantanément et capte vos premiers mots. Tant qu’il est prêt, macOS peut afficher son indicateur de micro et votre Mac consomme un peu plus d’énergie. « Toujours » le garde prêt entre tous les enregistrements."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mantén activo el motor del micrófono durante unos instantes después de dictar para que la siguiente grabación empiece al instante y capte tus primeras palabras."
+            "value" : "Mantiene el micrófono listo durante unos instantes después de dictar, para que tu siguiente grabación empiece al instante y capte tus primeras palabras. Mientras está listo, macOS puede mostrar su indicador de micrófono y tu Mac consume un poco más de energía. “Siempre” lo mantiene listo entre todas las grabaciones."
           }
         }
       }
@@ -35763,29 +36259,6 @@
         }
       }
     },
-    "Litigation, contract, and court terminology." : {
-      "comment" : "Your Words, vocabulary packs: the line under a pack's name.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Begriffe aus Prozess-, Vertrags- und Gerichtswesen."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Terminologie des litiges, des contrats et des tribunaux."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Terminología de litigios, contratos y tribunales."
-          }
-        }
-      }
-    },
     "Live" : {
       "localizations" : {
         "de" : {
@@ -37617,29 +38090,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Medicina"
-          }
-        }
-      }
-    },
-    "Medications, conditions, and clinical terms." : {
-      "comment" : "Your Words, vocabulary packs: the line under a pack's name.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Medikamente, Erkrankungen und klinische Begriffe."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Médicaments, pathologies et termes cliniques."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Medicamentos, afecciones y términos clínicos."
           }
         }
       }
@@ -40800,25 +41250,71 @@
         }
       }
     },
-    "No matching history." : {
-      "comment" : "History: title when a search or filter finds nothing.",
+    "No matching dictations" : {
+      "comment" : "History, Dictations: title when a search or filter finds nothing.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Keine passenden Einträge im Verlauf."
+            "value" : "Keine passenden Diktate"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Aucun élément correspondant dans l’historique."
+            "value" : "Aucune dictée correspondante"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No hay coincidencias en el historial."
+            "value" : "No hay dictados que coincidan"
+          }
+        }
+      }
+    },
+    "No matching meetings" : {
+      "comment" : "History, Meetings: title when a search or filter finds nothing.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine passenden Meetings"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucune réunion correspondante"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No hay reuniones que coincidan"
+          }
+        }
+      }
+    },
+    "No matching transcripts" : {
+      "comment" : "History, Transcripts: title when a search or filter finds nothing.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine passenden Transkripte"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucune transcription correspondante"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No hay transcripciones que coincidan"
           }
         }
       }
@@ -42008,6 +42504,52 @@
         }
       }
     },
+    "Hold %@ to record. Release to stop." : {
+      "comment" : "Keybinds, Start / stop recording: guidance in Push to Talk mode. %@ is the saved key combination, such as Right ⌥.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Halte %@ gedrückt, um aufzunehmen. Lass los, um zu stoppen."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Maintenez %@ enfoncé pour enregistrer. Relâchez pour arrêter."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mantén pulsado %@ para grabar. Suelta para detener la grabación."
+          }
+        }
+      }
+    },
+    "Press %@ to start recording. Press again to stop." : {
+      "comment" : "Keybinds, Start / stop recording: guidance in Toggle mode. %@ is the saved key combination, such as Right ⌥.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Drücke %@, um die Aufnahme zu starten. Drücke erneut, um zu stoppen."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Appuyez sur %@ pour démarrer l’enregistrement. Appuyez à nouveau pour arrêter."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pulsa %@ para empezar a grabar. Vuelve a pulsar para detener la grabación."
+          }
+        }
+      }
+    },
     "Not allowed yet: %@. Turn them on later in EnviousMeet settings." : {
       "comment" : "EnviousMeet setup: the permissions still off, as a list, on the last screen.",
       "localizations" : {
@@ -43083,6 +43625,75 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Todavía no hay nada"
+          }
+        }
+      }
+    },
+    "Nothing in Dictations matches this search or these filters." : {
+      "comment" : "History, Dictations: explanation when a search or filter finds nothing.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In „Diktate“ passt nichts zu dieser Suche oder diesen Filtern."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rien dans « Dictées » ne correspond à cette recherche ou à ces filtres."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nada en “Dictados” coincide con esta búsqueda o estos filtros."
+          }
+        }
+      }
+    },
+    "Nothing in Meetings matches this search or these filters." : {
+      "comment" : "History, Meetings: explanation when a search or filter finds nothing.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In „Meetings“ passt nichts zu dieser Suche oder diesen Filtern."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rien dans « Réunions » ne correspond à cette recherche ou à ces filtres."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nada en “Reuniones” coincide con esta búsqueda o estos filtros."
+          }
+        }
+      }
+    },
+    "Nothing in Transcripts matches this search or these filters." : {
+      "comment" : "History, Transcripts: explanation when a search or filter finds nothing.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In „Transkripte“ passt nichts zu dieser Suche oder diesen Filtern."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rien dans « Transcriptions » ne correspond à cette recherche ou à ces filtres."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nada en “Transcripciones” coincide con esta búsqueda o estos filtros."
           }
         }
       }
@@ -46788,25 +47399,48 @@
         }
       }
     },
-    "Pick an engine to write meeting summaries." : {
+    "Choose an engine when you are ready. Meetings are not summarized until then." : {
       "comment" : "EnviousMeet Summaries tab: the line under No summary engine chosen.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Wähle eine Engine für die Zusammenfassungen deiner Meetings."
+            "value" : "Wähle eine Engine, wenn du so weit bist. Bis dahin werden Meetings nicht zusammengefasst."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Choisissez un moteur pour rédiger les résumés de réunion."
+            "value" : "Choisissez un moteur quand vous serez prêt. D’ici là, les réunions ne sont pas résumées."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Elige un motor para redactar resúmenes de reuniones."
+            "value" : "Elige un motor cuando quieras. Hasta entonces, las reuniones no se resumen."
+          }
+        }
+      }
+    },
+    "Needs a summary engine below before summaries can start." : {
+      "comment" : "EnviousMeet Summaries tab: line under Write a summary when a meeting ends while no summary engine is chosen.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erfordert unten eine Engine für Zusammenfassungen, bevor Zusammenfassungen erstellt werden können."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nécessite un moteur de résumé ci-dessous avant de pouvoir générer des résumés."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Requiere un motor de resúmenes más abajo antes de poder generar resúmenes."
           }
         }
       }
@@ -48493,29 +49127,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Convirtiendo el audio en texto"
-          }
-        }
-      }
-    },
-    "Programming, cloud, and developer tools." : {
-      "comment" : "Your Words, vocabulary packs: the line under a pack's name.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Programmierung, Cloud und Entwicklerwerkzeuge."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Programmation, cloud et outils pour les développeurs."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Programación, servicios en la nube y herramientas para desarrolladores."
           }
         }
       }
@@ -50883,6 +51494,29 @@
         }
       }
     },
+    "Refresh models" : {
+      "comment" : "AI Polish: button beside the model menu that reloads the list of models.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modelle aktualisieren"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actualizar modelos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actualiser les modèles"
+          }
+        }
+      }
+    },
     "Refresh summary" : {
       "comment" : "History, a meeting: the out-of-date summary notice; opens the list of AI models to write the summary again.",
       "localizations" : {
@@ -51044,6 +51678,29 @@
         }
       }
     },
+    "Refresh to load your models" : {
+      "comment" : "AI Polish model picker, closed: the API key is saved and the model list is not loaded yet.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aktualisiere, um deine Modelle zu laden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actualiza para cargar tus modelos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actualisez pour charger vos modèles"
+          }
+        }
+      }
+    },
     "Refreshing models…" : {
       "comment" : "AI Polish model menu: models are being loaded.",
       "localizations" : {
@@ -51113,7 +51770,7 @@
       }
     },
     "Remove" : {
-      "comment" : "AI Polish, EG-1 size card: deletes this size's download.\nAI Polish, Ollama model list: removes a downloaded model from this Mac.\nBlocked words window: button that unblocks one fix.\nEnviousMeet Live Preview language window: removes a kept Apple language.\nLive Preview languages sheet: stop keeping a downloaded language.\nLive Preview settings, Universal engine card: button. It deletes the downloaded engine.\nSpeech engine settings, remove confirm box: deletes the speech model.\nSpeech model list, Remove a model: deletes a model from this Mac.",
+      "comment" : "AI Polish, EG-1 size card: deletes this size's download.\nAI Polish, Ollama model list: removes a downloaded model from this Mac.\nEnviousMeet Live Preview language window: removes a kept Apple language.\nLive Preview languages sheet: stop keeping a downloaded language.\nLive Preview settings, Universal engine card: button. It deletes the downloaded engine.\nSpeech engine settings, remove confirm box: deletes the speech model.\nSpeech model list, Remove a model: deletes a model from this Mac.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -51204,24 +51861,112 @@
         }
       }
     },
-    "Remove all imported names" : {
+    "Remove imported names…" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Alle importierten Namen entfernen"
+            "value" : "Importierte Namen entfernen…"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Supprimer tous les noms importés"
+            "value" : "Supprimer les noms importés…"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Eliminar todos los nombres importados"
+            "value" : "Eliminar nombres importados…"
+          }
+        }
+      }
+    },
+    "Remove imported names?" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importierte Namen entfernen?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprimer les noms importés ?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Eliminar los nombres importados?"
+          }
+        }
+      }
+    },
+    "This removes the names added from Contacts that are still in Your Words. Your contacts in the Contacts app are not changed." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dadurch werden die aus der App „Kontakte“ importierten Namen entfernt, die noch unter „Deine Wörter“ stehen. Deine Kontakte in der App „Kontakte“ bleiben unverändert."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les noms ajoutés depuis Contacts qui figurent encore dans « Vos mots » seront supprimés. Vos contacts dans l’app Contacts ne sont pas modifiés."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se eliminan los nombres importados de Contactos que siguen en “Tus palabras”. Tus contactos en la app Contactos no cambian."
+          }
+        }
+      }
+    },
+    "“%@” is on, so these names may be added again the next time EnviousWispr starts." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„%@“ ist an, daher können diese Namen beim nächsten Start von EnviousWispr wieder hinzugefügt werden."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "« %@ » est activé, ces noms peuvent donc être ajoutés de nouveau au prochain lancement d’EnviousWispr."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La opción “%@” está activada, así que estos nombres pueden volver a añadirse la próxima vez que se inicie EnviousWispr."
+          }
+        }
+      }
+    },
+    "Remove names" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Namen entfernen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprimer les noms"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eliminar nombres"
           }
         }
       }
@@ -52930,6 +53675,28 @@
         }
       }
     },
+    "Save an email address, a signature, a link. The saved text lands where your cursor is." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Speichere eine E-Mail-Adresse, eine Signatur oder einen Link. Der gespeicherte Text erscheint an der Cursorposition."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guarda una dirección de correo electrónico, una firma o un enlace. El texto guardado aparece donde esté el cursor."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enregistrez une adresse e-mail, une signature ou un lien. Le texte enregistré s’insère à l’emplacement du curseur."
+          }
+        }
+      }
+    },
     "Save as…" : {
       "comment" : "Export button: save the transcript to a file.\nHistory meeting: saves the transcript and notes as a text file.",
       "localizations" : {
@@ -53458,24 +54225,25 @@
         }
       }
     },
-    "Say \"<phrase> emoji\" to get the glyph. Bare words never convert." : {
+    "Say \"thumbs up emoji\" to get 👍. The word \"emoji\" must follow the phrase; say the phrase alone to keep the words." : {
+      "comment" : "Speech engine settings: help behind the question mark on the spoken emoji row. The quoted phrase is a spoken example.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sag „<Ausdruck> Emoji“, um das Symbol einzufügen. Ohne „Emoji“ werden Wörter nicht umgewandelt."
+            "value" : "Sag „thumbs up emoji“, um 👍 einzufügen. Das Wort „emoji“ muss direkt auf den Ausdruck folgen. Sag nur den Ausdruck, wenn du ihn als Text behalten möchtest."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dites « <phrase> emoji » pour obtenir le symbole. Les mots seuls ne sont jamais convertis."
+            "value" : "Dites « thumbs up emoji » pour obtenir 👍. Le mot « emoji » doit suivre l’expression. Pour garder les mots tels quels, dites l’expression seule."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Di “<frase> emoji” para obtener el símbolo. Las palabras solas nunca se convierten."
+            "value" : "Di “thumbs up emoji” para obtener 👍. La palabra “emoji” debe ir después de la frase. Si quieres conservar las palabras, di la frase sola."
           }
         }
       }
@@ -53594,28 +54362,6 @@
         }
       }
     },
-    "Say your keyword, then the words you saved a snippet under, and that snippet is pasted." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sag dein Schlüsselwort und dann die Wörter, unter denen du den Textbaustein gespeichert hast. Er wird daraufhin eingefügt."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dites votre mot-clé, puis les mots sous lesquels vous avez enregistré l’extrait de texte, et celui-ci est collé."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Di tu palabra clave y luego las palabras que asociaste al fragmento de texto. El fragmento se pegará."
-          }
-        }
-      }
-    },
     "Say your start word and then the mark. The start word tells a command from an ordinary word. Pick a word you would not say in a normal sentence. Leave the field blank to use command words on their own. You can set a different word for each language." : {
       "comment" : "Speech engine settings, Start word row: the help behind the question mark.",
       "localizations" : {
@@ -53635,6 +54381,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Di tu palabra de inicio y luego el signo de puntuación. La palabra de inicio permite distinguir un comando de una palabra normal. Elige una palabra que no usarías en una frase normal. Deja el campo en blanco para usar los comandos sin palabra de inicio. Puedes elegir una palabra distinta para cada idioma."
+          }
+        }
+      }
+    },
+    "Say “%@ %@” to paste that snippet." : {
+      "comment" : "Snippets: one worked example under the keyword. The first %@ is the keyword, the second the trigger of the person's own first snippet.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Say “%1$@ %2$@” to paste that snippet."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sag „%1$@ %2$@“, um diesen Textbaustein einzufügen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Di “%1$@ %2$@” para pegar ese fragmento."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dites « %1$@ %2$@ » pour coller cet extrait."
+          }
+        }
+      }
+    },
+    "Saying only “%@” leaves your dictation as spoken." : {
+      "comment" : "Snippets: under the example. %@ is a trigger, said without the keyword.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wenn du nur „%@“ sagst, bleibt dein Diktat so, wie du es gesprochen hast."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si solo dices “%@”, tu dictado queda tal como lo dijiste."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si vous dites seulement « %@ », votre dictée reste telle que vous l’avez prononcée."
           }
         }
       }
@@ -54008,24 +54806,46 @@
         }
       }
     },
-    "See all words in the %@ pack" : {
+    "View words in the %@ pack" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Alle Wörter im Paket %@ anzeigen"
+            "value" : "Wörter im Paket %@ ansehen"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Afficher tous les mots du pack %@"
+            "value" : "Afficher les mots du pack %@"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ver todas las palabras del paquete %@"
+            "value" : "Ver las palabras del paquete %@"
+          }
+        }
+      }
+    },
+    "View words" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wörter ansehen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afficher les mots"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ver palabras"
           }
         }
       }
@@ -54345,6 +55165,35 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Seleccionar motor de pulido"
+          }
+        }
+      }
+    },
+    "Select the question mark beside “%@” to find “%@”." : {
+      "comment" : "Settings search, shown beside the highlighted row: the chosen action is inside this row's question mark help. The first %@ is the row, the second the chosen action.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Select the question mark beside “%1$@” to find “%2$@”."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wähle das Fragezeichen neben „%1$@“, um „%2$@“ zu finden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Selecciona el signo de interrogación junto a “%1$@” para encontrar “%2$@”."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sélectionnez le point d’interrogation à côté de « %1$@ » pour trouver « %2$@ »."
           }
         }
       }
@@ -55954,6 +56803,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Quand choisir autre chose"
+          }
+        }
+      }
+    },
+    "When you undo or delete the same learned fix twice, EnviousWispr blocks it and never learns it again. In the list, unblock one to let it be learned again, or reset the learning memory." : {
+      "comment" : "Dictionary, Learn from: help for the Learning memory row.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wenn du dieselbe gelernte Korrektur zweimal rückgängig machst oder löschst, sperrt EnviousWispr sie. Solange sie gesperrt ist, lernt EnviousWispr sie nicht erneut. Entsperre eine Korrektur in der Liste, damit EnviousWispr sie wieder lernen kann, oder setze das Lerngedächtnis zurück."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si vous annulez ou supprimez deux fois la même correction apprise, EnviousWispr la bloque. Tant qu’elle est bloquée, l’app ne l’apprend plus. Débloquez une correction dans la liste pour qu’EnviousWispr puisse l’apprendre de nouveau, ou réinitialisez la mémoire d’apprentissage."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si deshaces o eliminas dos veces la misma corrección aprendida, EnviousWispr la bloquea. Mientras esté bloqueada, la app no volverá a aprenderla. Desbloquea una corrección de la lista para que EnviousWispr pueda aprenderla de nuevo o restablece la memoria de aprendizaje."
           }
         }
       }
@@ -59396,29 +60268,6 @@
         }
       }
     },
-    "Switching from another dictation app?" : {
-      "comment" : "Dictionary and Snippets: title of the card that opens import from another app.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wechselst du von einer anderen Diktier-App?"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vous passez d’une autre app de dictée ?"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "¿Vienes de otra app de dictado?"
-          }
-        }
-      }
-    },
     "System" : {
       "comment" : "Menu bar menu: Appearance submenu: follow the system appearance.",
       "localizations" : {
@@ -62358,6 +63207,28 @@
         }
       }
     },
+    "The language of EnviousWispr's menus and windows, not the language you speak when dictating. It applies after relaunch. System default follows your Mac." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Legt die Sprache der Menüs und Fenster von EnviousWispr fest, nicht die Sprache, in der du diktierst. Die Änderung gilt nach einem Neustart der App. Mit „Systemstandard“ verwendet EnviousWispr die Systemsprache deines Macs."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La langue des menus et des fenêtres d’EnviousWispr, pas celle dans laquelle vous dictez. Le changement s’applique au prochain lancement de l’app. Avec « Par défaut du système », EnviousWispr utilise la langue de votre Mac."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El idioma de los menús y las ventanas de EnviousWispr, no el que hablas al dictar. Se aplica al volver a abrir la app. Si eliges “Predeterminado del sistema”, se usa el idioma de tu Mac."
+          }
+        }
+      }
+    },
     "The language of the app interface." : {
       "localizations" : {
         "de" : {
@@ -64366,28 +65237,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Esto también cambia el dictado, no solo la vista previa. En Automático, este motor identifica el idioma mientras hablas."
-          }
-        }
-      }
-    },
-    "This changes only EnviousWispr. The new language applies after relaunch. System default follows your Mac." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Die Sprache ändert sich nur in EnviousWispr. Sie gilt nach einem Neustart der App. „Systemstandard“ übernimmt die Sprache deines Macs."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cela modifie uniquement EnviousWispr. La nouvelle langue s’appliquera après le redémarrage de l’app. L’option Par défaut du système suit la langue de votre Mac."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Esto solo afecta a EnviousWispr. El nuevo idioma se aplica al volver a abrir la app. Si eliges “Predeterminado del sistema”, se usa el idioma de tu Mac."
           }
         }
       }
@@ -66996,29 +67845,6 @@
         }
       }
     },
-    "Try a different search, or another filter." : {
-      "comment" : "History: explanation when a search or filter finds nothing.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Versuch es mit einer anderen Suche oder einem anderen Filter."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Essayez une autre recherche ou un autre filtre."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Prueba con otra búsqueda u otro filtro."
-          }
-        }
-      }
-    },
     "Try again" : {
       "comment" : "AI Polish: starts the ChatGPT sign-in again.\nHistory meeting: runs the failed deletion again.\nHistory meeting: saves the notes again.\nHistory, a meeting: reads the saved notes again.\nHistory, a meeting: saves the notes again.\nHistory, a meeting: saves the summary changes again.\nHistory: reloads History after it could not be read.\nLive Preview settings: pack retry.\nMeetings: saves the meeting's new name again.\nSetup Downloads: retry one card's step.\nTranscribe a File, Done step: button that retries speaker labelling.\nTranscribe a File, Review step: button that retries after a refusal.\nYour Words, Learn from: the self-learning dictionary row: button that retries loading the model.\nYour Words, Learn from: the self-learning dictionary row: retry the word check download.",
       "localizations" : {
@@ -67449,6 +68275,93 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Activer l’utilisation du forfait"
+          }
+        }
+      }
+    },
+    "Turn on “%@” to show “%@”." : {
+      "comment" : "Settings search, shown beside the highlighted row: the chosen setting is hidden until this switch is on. The first %@ is the switch, the second the chosen setting.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Turn on “%1$@” to show “%2$@”."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schalte „%1$@“ ein, um „%2$@“ anzuzeigen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activa “%1$@” para mostrar “%2$@”."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activez « %1$@ » pour afficher « %2$@ »."
+          }
+        }
+      }
+    },
+    "Turn on “%@”, choose “%@”, then “%@”, to show “%@”." : {
+      "comment" : "Settings search, shown beside the highlighted row: the chosen setting needs this switch on, then two options picked in turn. The first %@ is the switch, the second the first option, the third the next option, the fourth the chosen setting.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Turn on “%1$@”, choose “%2$@”, then “%3$@”, to show “%4$@”."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schalte „%1$@“ ein, wähle „%2$@“ und dann „%3$@“, um „%4$@“ anzuzeigen."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activez « %1$@ », choisissez « %2$@ », puis « %3$@ », pour afficher « %4$@ »."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activa “%1$@”, elige “%2$@” y luego “%3$@” para mostrar “%4$@”."
+          }
+        }
+      }
+    },
+    "Turn on “%@”, then choose “%@” to show “%@”." : {
+      "comment" : "Settings search, shown beside the highlighted row: the chosen setting needs this switch on and then this option picked. The first %@ is the switch, the second the option, the third the chosen setting.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Turn on “%1$@”, then choose “%2$@” to show “%3$@”."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schalte „%1$@“ ein und wähle dann „%2$@“, um „%3$@“ anzuzeigen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activa “%1$@” y luego elige “%2$@” para mostrar “%3$@”."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activez « %1$@ », puis choisissez « %2$@ » pour afficher « %3$@ »."
           }
         }
       }
@@ -68611,6 +69524,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Actualizado en el Diccionario"
+          }
+        }
+      }
+    },
+    "Updates" : {
+      "comment" : "App Settings, Appearance: heading above the two update switches.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Updates"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mises à jour"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actualizaciones"
           }
         }
       }
@@ -74092,6 +75028,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tu clave"
+          }
+        }
+      }
+    },
+    "Your key is saved. Refresh to see the models you can use." : {
+      "comment" : "AI Polish: the line under the Model row when an API key is saved and no models are loaded.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Schlüssel ist gespeichert. Aktualisiere, um die Modelle zu sehen, die du nutzen kannst."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu clave está guardada. Actualiza para ver los modelos que puedes usar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Votre clé est enregistrée. Actualisez la liste pour voir les modèles que vous pouvez utiliser."
           }
         }
       }
@@ -95531,48 +96490,238 @@
         }
       }
     },
-    "EnviousWispr will not learn these fixes again. Remove one to let it be learned again." : {
-      "comment" : "Blocked words window: what the list is.",
+    "Unblock" : {
+      "comment" : "Blocked words window: button that unblocks one fix.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "EnviousWispr lernt diese Korrekturen nicht mehr. Entferne eine, damit sie wieder gelernt werden kann."
+            "value" : "Entsperren"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "EnviousWispr n’apprendra plus ces corrections. Supprimez-en une pour qu’EnviousWispr puisse l’apprendre à nouveau."
+            "value" : "Débloquer"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "EnviousWispr no volverá a aprender estas correcciones. Elimina una para que pueda volver a aprenderse."
+            "value" : "Desbloquear"
           }
         }
       }
     },
-    "Forget all" : {
-      "comment" : "Blocked words window: button that opens the forget-everything confirmation.",
+    "Unblock a correction to let EnviousWispr learn it again." : {
+      "comment" : "Blocked words window: what the list is and what the button on each line does.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Alles vergessen"
+            "value" : "Entsperre eine Korrektur, damit EnviousWispr sie erneut lernen kann."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tout oublier"
+            "value" : "Débloquez une correction pour qu’EnviousWispr puisse l’apprendre de nouveau."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Olvidar todo"
+            "value" : "Desbloquea una corrección para que EnviousWispr pueda aprenderla de nuevo."
+          }
+        }
+      }
+    },
+    "Unblock %@, fixed as %@" : {
+      "comment" : "Blocked words window: spoken name of an Unblock button. First %@ is what was heard, second %@ the fixed word.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Unblock %1$@, fixed as %2$@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„%1$@“ entsperren (Korrektur: „%2$@“)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Débloquer « %1$@ » (correction : « %2$@ »)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desbloquear “%1$@” (corrección: “%2$@”)"
+          }
+        }
+      }
+    },
+    "Couldn’t unblock. Try again." : {
+      "comment" : "Blocked words window: Unblock could not save.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entsperren war nicht möglich. Versuche es noch einmal."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de débloquer. Réessayez."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo desbloquear. Inténtalo de nuevo."
+          }
+        }
+      }
+    },
+    "Earlier correction decisions are still stored." : {
+      "comment" : "Blocked words window: under the empty list while the learning memory still holds past decisions, so Reset learning memory is still available.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Frühere Korrekturentscheidungen sind noch gespeichert."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les décisions de correction précédentes sont toujours enregistrées."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las decisiones de corrección anteriores siguen guardadas."
+          }
+        }
+      }
+    },
+    "Reset learning memory…" : {
+      "comment" : "Blocked words window: button that opens the reset confirmation.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lerngedächtnis zurücksetzen…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Réinitialiser la mémoire d’apprentissage…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restablecer la memoria de aprendizaje…"
+          }
+        }
+      }
+    },
+    "Reset all learning memory?" : {
+      "comment" : "Blocked words window: the reset confirmation: the question.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das gesamte Lerngedächtnis zurücksetzen?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Réinitialiser toute la mémoire d’apprentissage ?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Restablecer toda la memoria de aprendizaje?"
+          }
+        }
+      }
+    },
+    "Clears all blocks and past correction decisions, even outside this search. Words in Your Words stay saved." : {
+      "comment" : "Blocked words window: the reset confirmation: what resetting clears and what it keeps.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Löscht alle Sperren und früheren Korrekturentscheidungen, auch solche, die diese Suche nicht anzeigt. Wörter unter „Deine Wörter“ bleiben gespeichert."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Efface tous les blocages et toutes les décisions de correction passées, même ceux qui ne figurent pas dans les résultats de cette recherche. Les mots de « Vos mots » restent enregistrés."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Borra todos los bloqueos y todas las decisiones de corrección anteriores, aunque no aparezcan en los resultados de esta búsqueda. Las palabras de “Tus palabras” siguen guardadas."
+          }
+        }
+      }
+    },
+    "Reset memory" : {
+      "comment" : "Blocked words window: the reset confirmation: the destructive button.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gedächtnis zurücksetzen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Réinitialiser la mémoire"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restablecer memoria"
+          }
+        }
+      }
+    },
+    "Couldn’t reset. Try again." : {
+      "comment" : "Blocked words window: shown when the learning memory could not be reset.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zurücksetzen war nicht möglich. Versuche es noch einmal."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de réinitialiser. Réessayez."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo restablecer. Inténtalo de nuevo."
           }
         }
       }
@@ -95761,35 +96910,6 @@
         }
       }
     },
-    "Remove %@, fixed as %@" : {
-      "comment" : "Blocked words window: spoken name of a Remove button. First %@ is what was heard, second %@ the fixed word.",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Remove %1$@, fixed as %2$@"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ entfernen, korrigiert zu %2$@"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Supprimer %1$@, corrigé en %2$@"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Eliminar %1$@, corregido como %2$@"
-          }
-        }
-      }
-    },
     "Search blocked words" : {
       "comment" : "Blocked words window: placeholder and spoken name of the search field.",
       "localizations" : {
@@ -95878,29 +96998,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ya no se puede deshacer."
-          }
-        }
-      }
-    },
-    "When you undo or delete the same learned fix twice, EnviousWispr blocks it and never learns it again. In the list, remove one to let it be learned again, or forget everything." : {
-      "comment" : "Dictionary, Learn from: help for the Learning memory row.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wenn du dieselbe gelernte Korrektur zweimal rückgängig machst oder löschst, blockiert EnviousWispr sie und lernt sie nie wieder. In der Liste kannst du eine entfernen, damit sie wieder gelernt werden kann, oder alles vergessen."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Si vous annulez ou supprimez deux fois la même correction apprise, EnviousWispr la bloque et ne l’apprend plus jamais. Dans la liste, vous pouvez en supprimer une pour qu’EnviousWispr puisse l’apprendre à nouveau, ou tout oublier."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Si deshaces o eliminas dos veces la misma corrección aprendida, EnviousWispr la bloquea y no vuelve a aprenderla. En la lista puedes eliminar una para que pueda volver a aprenderse, u olvidarlo todo."
           }
         }
       }

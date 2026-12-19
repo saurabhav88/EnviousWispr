@@ -132,8 +132,13 @@ struct SettingsShellEnglishTests {
       String(localized: Copy.readinessShort) == "How long the mic stays ready after recording.")
     #expect(
       String(localized: Copy.readinessHelp)
-        == "Keep the microphone engine active for a short time after dictation so the next recording starts instantly and captures your first words."
+        == "Keeps the microphone ready for a short time after dictation, so your next recording starts instantly and catches your first words. While it is ready, macOS may show its microphone indicator and your Mac uses a little more power. Always keeps it ready between every recording."
     )
+    #expect(
+      String(localized: Copy.readinessBenefit)
+        == "A ready microphone starts your next recording instantly.")
+    #expect(
+      String(localized: Copy.silentMicNoStop) == "The warning does not stop your recording.")
     // #3385 chunk 5: the socket and Bluetooth rows.
     #expect(
       String(localized: Copy.socketShort) == "Choose the socket your microphone is plugged into.")
