@@ -14,7 +14,7 @@ The interface ships in English, German, Spanish and French. The other 28 languag
 
 333 nodes, 305 searchable, 9760 vocabulary blocks.
 
-Fingerprints: mapSHA256 `4c50eca12f4d1ee77656ef4e85927e0dc9f2b14665a0d46a6173716d6b8095da`, vocabularyCanonicalization `length-prefixed-v1`, vocabularySHA256 `25eb0f71380622b5d53f0720f993f3c40bf2c952c0a46ace45af598b1da5998a`
+Fingerprints: mapSHA256 `cbefd37ce30f759518f4a8ecbdb7f61719562088de86e9200f271640e85311a8`, vocabularyCanonicalization `length-prefixed-v1`, vocabularySHA256 `44976ebee9b357fc4ffd44f7a5277456b4defe1ad4da2c9cce05fb8012319a95`
 
 ## Structure
 
@@ -60,7 +60,7 @@ Fingerprints: mapSHA256 `4c50eca12f4d1ee77656ef4e85927e0dc9f2b14665a0d46a6173716
           - [(named at runtime by `apiKeyLink`)](#node-apiKey-getKeyLink) `apiKey.getKeyLink` (action)
           - [Model / Modell / Modelo / Modèle](#node-polishModel) `polishModel` (setting)
             - [Prepare model / Modell vorbereiten / Preparar modelo / Préparer le modèle](#node-ollama-prepareModel) `ollama.prepareModel` (action)
-            - [Refresh available models / Verfügbare Modelle aktualisieren / Actualizar modelos disponibles / Actualiser les modèles disponibles](#node-polishModel-refresh) `polishModel.refresh` (action)
+            - [Refresh models / Modelle aktualisieren / Actualizar modelos / Actualiser les modèles](#node-polishModel-refresh) `polishModel.refresh` (action)
           - [Faster polish / Schnellere Nachbearbeitung / Pulido más rápido / Retouche plus rapide](#node-fasterPolish) `fasterPolish` (setting)
         - [EG-1](#node-aiPolishProvider-egOne) `aiPolishProvider.egOne` (choice)
           - [Why use EG-1 / Warum EG-1 verwenden? / Por qué usar EG-1 / Pourquoi utiliser EG-1](#node-aiPolish-whyUse-egOne) `aiPolish.whyUse.egOne` (feature)
@@ -99,7 +99,7 @@ Fingerprints: mapSHA256 `4c50eca12f4d1ee77656ef4e85927e0dc9f2b14665a0d46a6173716
           - [System / System / Sistema / Système](#node-theme-system) `theme.system` (choice)
           - [Light / Hell / Claro / Clair](#node-theme-light) `theme.light` (choice)
           - [Dark / Dunkel / Oscuro / Sombre](#node-theme-dark) `theme.dark` (choice)
-        - [Language / Sprache / Idioma / Langue](#node-appLanguage) `appLanguage` (setting)
+        - [App language / App-Sprache / Idioma de la app / Langue de l’app](#node-appLanguage) `appLanguage` (setting)
           - [System default / Systemstandard / Predeterminado del sistema / Par défaut du système](#node-appLanguage-systemDefault) `appLanguage.systemDefault` (choice)
           - [(named at runtime by `appLanguageName`)](#node-appLanguage-shipped) `appLanguage.shipped` (choice)
           - [Relaunch to apply / Zum Übernehmen neu starten / Reiniciar para aplicar / Relancer pour appliquer](#node-appLanguage-relaunch) `appLanguage.relaunch` (action)
@@ -151,8 +151,8 @@ Fingerprints: mapSHA256 `4c50eca12f4d1ee77656ef4e85927e0dc9f2b14665a0d46a6173716
       - [APPLIES TO ALL MODELS / GILT FÜR ALLE MODELLE / SE APLICA A TODOS LOS MODELOS / S’APPLIQUE À TOUS LES MODÈLES](#node-section-engineShared) `section.engineShared` (section)
         - [Stop recording on silence / Aufnahme bei Stille stoppen / Detener la grabación al detectar silencio / Arrêter l’enregistrement en cas de silence](#node-stopOnSilence) `stopOnSilence` (setting)
           - [Pause duration / Pausendauer / Duración de la pausa / Durée de la pause](#node-pauseDuration) `pauseDuration` (setting)
-        - [Remove filler words (um, uh, hmm...) / Füllwörter entfernen (ähm, äh, hm...) / Eliminar muletillas (um, uh, mmm...) / Supprimer les mots de remplissage (euh, hum, hmm…)](#node-fillerRemoval) `fillerRemoval` (setting)
-        - [Convert spoken emoji (e.g. "thumbs up emoji" → 👍) / Gesprochene Emojis umwandeln (z. B. „thumbs up emoji“ → 👍) / Convertir los emojis dictados (p. ej., “thumbs up emoji” → 👍) / Convertir les émojis dictés (p. ex. « thumbs up emoji » → 👍)](#node-spokenEmoji) `spokenEmoji` (setting)
+        - [Remove filler words / Füllwörter entfernen / Eliminar muletillas / Supprimer les mots de remplissage](#node-fillerRemoval) `fillerRemoval` (setting)
+        - [Spoken emoji / Gesprochene Emojis / Emojis por voz / Émojis dictés](#node-spokenEmoji) `spokenEmoji` (setting)
         - [Spoken punctuation / Gesprochene Satzzeichen / Puntuación por voz / Ponctuation dictée](#node-spokenPunctuation) `spokenPunctuation` (setting)
           - [Start word / Startwort / Palabra de inicio / Mot de début](#node-startWordLanguage) `startWordLanguage` (setting)
             - [(named at runtime by `startWordLanguage`)](#node-startWordLanguage-en) `startWordLanguage.en` (choice)
@@ -176,7 +176,7 @@ Fingerprints: mapSHA256 `4c50eca12f4d1ee77656ef4e85927e0dc9f2b14665a0d46a6173716
           - [After 15 minutes / Nach 15 Minuten / Después de 15 minutos / Après 15 minutes](#node-unloadModel-fifteenMinutes) `unloadModel.fifteenMinutes` (choice)
           - [After 1 hour / Nach 1 Stunde / Después de 1 hora / Après 1 heure](#node-unloadModel-oneHour) `unloadModel.oneHour` (choice)
       - [(named at runtime by `currentEngineHeading`)](#node-currentEngineSection) `currentEngineSection` (feature)
-        - [Language / Sprache / Idioma / Langue](#node-lockedLanguage) `lockedLanguage` (setting)
+        - [Spoken language / Gesprochene Sprache / Idioma hablado / Langue parlée](#node-lockedLanguage) `lockedLanguage` (setting)
           - [Reset suggestions / Vorschläge zurücksetzen / Restablecer las sugerencias / Réinitialiser les suggestions](#node-autoDetectLanguage-resetSuggestions) `autoDetectLanguage.resetSuggestions` (action)
         - [Faster Transcription / Schnellere Transkription / Transcripción más rápida / Transcription plus rapide](#node-fasterTranscription) `fasterTranscription` (setting)
     - [Microphone / Mikrofon / Micrófono / Micro](#node-dictation-tab-microphone) `dictation.tab.microphone` (feature)
@@ -277,7 +277,7 @@ Fingerprints: mapSHA256 `4c50eca12f4d1ee77656ef4e85927e0dc9f2b14665a0d46a6173716
     - [Self-Learning / Selbstlernen / Autoaprendizaje / Autoapprentissage](#node-dictionary-tab-selfLearning) `dictionary.tab.selfLearning` (feature)
       - [Learn new words / Neue Wörter lernen / Aprender palabras nuevas / Apprendre de nouveaux mots](#node-selfLearningDictionary) `selfLearningDictionary` (setting)
         - [Learn more / Mehr erfahren / Más información / En savoir plus](#node-selfLearningDictionary-learnMore) `selfLearningDictionary.learnMore` (action)
-        - [Forget learning memory / Lerngedächtnis löschen / Borrar la memoria de aprendizaje / Oublier la mémoire d’apprentissage](#node-selfLearningDictionary-forgetMemory) `selfLearningDictionary.forgetMemory` (action)
+        - [Reset learning memory… / Lerngedächtnis zurücksetzen… / Restablecer la memoria de aprendizaje… / Réinitialiser la mémoire d’apprentissage…](#node-selfLearningDictionary-forgetMemory) `selfLearningDictionary.forgetMemory` (action)
       - [Fix words it learned / Gelernte Korrekturen anwenden / Corregir palabras aprendidas / Corriger les mots appris](#node-fixLearnedWords) `fixLearnedWords` (setting)
     - [Contacts / Kontakte / Contactos / Contacts](#node-dictionary-tab-contacts) `dictionary.tab.contacts` (feature)
       - [Import from Contacts / Aus Kontakten importieren / Importar desde Contactos / Importer depuis Contacts](#node-importContacts) `importContacts` (feature)
@@ -1113,14 +1113,14 @@ Fingerprints: mapSHA256 `4c50eca12f4d1ee77656ef4e85927e0dc9f2b14665a0d46a6173716
 
 <a id="node-lockedLanguage"></a>
 
-### Language / Sprache / Idioma / Langue (`lockedLanguage`)
+### Spoken language / Gesprochene Sprache / Idioma hablado / Langue parlée (`lockedLanguage`)
 
 | Field | Value |
 |---|---|
 | Structure | item |
 | Kind | setting |
 | Parent | [`currentEngineSection`](#node-currentEngineSection) |
-| Title source | catalog key `Language` |
+| Title source | catalog key `Spoken language` |
 | Description | composed at display time from live state (not exported) |
 | Destination | `dictation` › `engine` |
 | Dictionary tab | none |
@@ -1230,16 +1230,16 @@ Fingerprints: mapSHA256 `4c50eca12f4d1ee77656ef4e85927e0dc9f2b14665a0d46a6173716
 
 <a id="node-fillerRemoval"></a>
 
-### Remove filler words (um, uh, hmm...) / Füllwörter entfernen (ähm, äh, hm...) / Eliminar muletillas (um, uh, mmm...) / Supprimer les mots de remplissage (euh, hum, hmm…) (`fillerRemoval`)
+### Remove filler words / Füllwörter entfernen / Eliminar muletillas / Supprimer les mots de remplissage (`fillerRemoval`)
 
 | Field | Value |
 |---|---|
 | Structure | item |
 | Kind | setting |
 | Parent | [`section.engineShared`](#node-section-engineShared) |
-| Title source | catalog key `Remove filler words (um, uh, hmm...)` |
-| Description | Strips common filler words from transcriptions. / Entfernt häufige Füllwörter aus Transkripten. / Elimina palabras de relleno habituales de las transcripciones. / Supprime les mots de remplissage courants des transcriptions. |
-| Description source | catalog key `Strips common filler words from transcriptions.` |
+| Title source | catalog key `Remove filler words` |
+| Description | Drops um, uh and hmm from your text. / Entfernt „um“, „uh“ und „hmm“ aus deinem Text. / Quita “um”, “uh” y “hmm” de tu texto. / Retire « um », « uh » et « hmm » de votre texte. |
+| Description source | catalog key `Drops um, uh and hmm from your text.` |
 | Destination | `dictation` › `engine` |
 | Dictionary tab | none |
 | Shown when | `always` |
@@ -1254,16 +1254,16 @@ Fingerprints: mapSHA256 `4c50eca12f4d1ee77656ef4e85927e0dc9f2b14665a0d46a6173716
 
 <a id="node-spokenEmoji"></a>
 
-### Convert spoken emoji (e.g. "thumbs up emoji" → 👍) / Gesprochene Emojis umwandeln (z. B. „thumbs up emoji“ → 👍) / Convertir los emojis dictados (p. ej., “thumbs up emoji” → 👍) / Convertir les émojis dictés (p. ex. « thumbs up emoji » → 👍) (`spokenEmoji`)
+### Spoken emoji / Gesprochene Emojis / Emojis por voz / Émojis dictés (`spokenEmoji`)
 
 | Field | Value |
 |---|---|
 | Structure | item |
 | Kind | setting |
 | Parent | [`section.engineShared`](#node-section-engineShared) |
-| Title source | catalog key `Convert spoken emoji (e.g. "thumbs up emoji" → 👍)` |
-| Description | Say a phrase followed by emoji to get its symbol. / Sag einen Ausdruck und danach „Emoji“, um das Symbol einzufügen. / Di una frase seguida de “emoji” para obtener su símbolo. / Dites une expression suivie de « emoji » pour obtenir son symbole. |
-| Description source | catalog key `Say a phrase followed by emoji to get its symbol.` |
+| Title source | catalog key `Spoken emoji` |
+| Description | Say "thumbs up emoji" to type 👍. / Sag „thumbs up emoji“, um 👍 einzufügen. / Di “thumbs up emoji” para insertar 👍. / Dites « thumbs up emoji » pour insérer 👍. |
+| Description source | catalog key `Say "thumbs up emoji" to type 👍.` |
 | Destination | `dictation` › `engine` |
 | Dictionary tab | none |
 | Shown when | `always` |
@@ -4071,14 +4071,14 @@ Fingerprints: mapSHA256 `4c50eca12f4d1ee77656ef4e85927e0dc9f2b14665a0d46a6173716
 
 <a id="node-polishModel-refresh"></a>
 
-### Refresh available models / Verfügbare Modelle aktualisieren / Actualizar modelos disponibles / Actualiser les modèles disponibles (`polishModel.refresh`)
+### Refresh models / Modelle aktualisieren / Actualizar modelos / Actualiser les modèles (`polishModel.refresh`)
 
 | Field | Value |
 |---|---|
 | Structure | item |
 | Kind | action |
 | Parent | [`polishModel`](#node-polishModel) |
-| Title source | catalog key `Refresh available models` |
+| Title source | catalog key `Refresh models` |
 | Description | none |
 | Destination | `aiPolish` |
 | Dictionary tab | none |
@@ -4492,14 +4492,14 @@ Fingerprints: mapSHA256 `4c50eca12f4d1ee77656ef4e85927e0dc9f2b14665a0d46a6173716
 
 <a id="node-selfLearningDictionary-forgetMemory"></a>
 
-### Forget learning memory / Lerngedächtnis löschen / Borrar la memoria de aprendizaje / Oublier la mémoire d’apprentissage (`selfLearningDictionary.forgetMemory`)
+### Reset learning memory… / Lerngedächtnis zurücksetzen… / Restablecer la memoria de aprendizaje… / Réinitialiser la mémoire d’apprentissage… (`selfLearningDictionary.forgetMemory`)
 
 | Field | Value |
 |---|---|
 | Structure | item |
 | Kind | action |
 | Parent | [`selfLearningDictionary`](#node-selfLearningDictionary) |
-| Title source | catalog key `Forget learning memory` |
+| Title source | catalog key `Reset learning memory…` |
 | Description | none |
 | Destination | `dictionary` |
 | Dictionary tab | `selfLearning` |
@@ -4689,8 +4689,8 @@ Fingerprints: mapSHA256 `4c50eca12f4d1ee77656ef4e85927e0dc9f2b14665a0d46a6173716
 | Kind | feature |
 | Parent | [`page.snippets`](#node-page-snippets) |
 | Title source | catalog key `Paste the text you type over and over, by voice` |
-| Description | Save an email address, a signature, a link. Say your keyword, then the trigger, and the saved text lands where your cursor is. Say the trigger on its own and your dictation is left alone. / Speichere eine E-Mail-Adresse, eine Signatur oder einen Link. Sprich dein Schlüsselwort und danach den Auslöser, und der gespeicherte Text erscheint an der Cursorposition. Sprichst du nur den Auslöser, bleibt dein Diktat unverändert. / Guarda una dirección de correo electrónico, una firma o un enlace. Di tu palabra clave y después el activador para que el texto guardado aparezca donde esté el cursor. Di solo el activador y tu dictado no cambiará. / Enregistrez une adresse e-mail, une signature ou un lien. Dites votre mot-clé, puis le déclencheur, et le texte enregistré s’insère à l’emplacement du curseur. Dites uniquement le déclencheur et votre dictée reste inchangée. |
-| Description source | catalog key `Save an email address, a signature, a link. Say your keyword, then the trigger, and the saved text lands where your cursor is. Say the trigger on its own and your dictation is left alone.` |
+| Description | Save an email address, a signature, a link. The saved text lands where your cursor is. / Speichere eine E-Mail-Adresse, eine Signatur oder einen Link. Der gespeicherte Text erscheint an der Cursorposition. / Guarda una dirección de correo electrónico, una firma o un enlace. El texto guardado aparece donde esté el cursor. / Enregistrez une adresse e-mail, une signature ou un lien. Le texte enregistré s’insère à l’emplacement du curseur. |
+| Description source | catalog key `Save an email address, a signature, a link. The saved text lands where your cursor is.` |
 | Destination | `snippets` |
 | Dictionary tab | none |
 | Shown when | `always` |
@@ -5144,16 +5144,16 @@ Fingerprints: mapSHA256 `4c50eca12f4d1ee77656ef4e85927e0dc9f2b14665a0d46a6173716
 
 <a id="node-appLanguage"></a>
 
-### Language / Sprache / Idioma / Langue (`appLanguage`)
+### App language / App-Sprache / Idioma de la app / Langue de l’app (`appLanguage`)
 
 | Field | Value |
 |---|---|
 | Structure | item |
 | Kind | setting |
 | Parent | [`section.appearance`](#node-section-appearance) |
-| Title source | catalog key `Language` |
-| Description | The language of the app interface. / Die Sprache der App-Oberfläche. / El idioma de la interfaz de la app. / La langue de l’interface de l’app. |
-| Description source | catalog key `The language of the app interface.` |
+| Title source | catalog key `App language` |
+| Description | Menus, buttons and messages. / Menüs, Schaltflächen und Meldungen. / Menús, botones y mensajes. / Menus, boutons et messages. |
+| Description source | catalog key `Menus, buttons and messages.` |
 | Destination | `appSettings` › `appearance` |
 | Dictionary tab | none |
 | Shown when | `always` |

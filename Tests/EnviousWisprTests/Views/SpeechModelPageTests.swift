@@ -309,7 +309,7 @@ struct SpeechModelPageTests {
     }
     #expect(d.title == "\(name(.parakeet)) does not know Hindi")
     #expect(
-      d.message == "If you switch, Language changes to Automatic and you can't dictate in Hindi.")
+      d.message == "If you switch, Spoken language changes to Automatic and you can't dictate in Hindi.")
     #expect(d.accept == "Switch anyway" && d.keep == "Keep \(name(.parakeet))")
     #expect(P.acceptAnyway(.parakeet, f) == .useWithAutomatic(.parakeet))
   }
@@ -323,7 +323,7 @@ struct SpeechModelPageTests {
     }
     #expect(
       d.message
-        == "When the download is ready, \(name(.cohereLarge)) replaces \(name(.parakeet)) and Language changes to Automatic. Then you can't dictate in Hindi."
+        == "When the download is ready, \(name(.cohereLarge)) replaces \(name(.parakeet)) and Spoken language changes to Automatic. Then you can't dictate in Hindi."
     )
     #expect(d.accept == "Download & use anyway")
     #expect(P.acceptAnyway(.cohereLarge, f) == .download(.cohereLarge, anyway: "hi"))

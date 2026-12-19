@@ -133,14 +133,16 @@ enum DictationSettingsCopy {
     static let pauseHelp = LocalizedStringResource(
       "How long to wait after you stop speaking before ending the recording.")
 
-    static let fillerTitle = LocalizedStringResource("Remove filler words (um, uh, hmm...)")
+    static let fillerTitle = LocalizedStringResource(
+      "Remove filler words", comment: "Speech engine settings: the filler word switch's name.")
     static let fillerShort = LocalizedStringResource(
-      "Strips common filler words from transcriptions.")
+      "Drops um, uh and hmm from your text.",
+      comment: "Speech engine settings: short line under Remove filler words. um, uh and hmm are the English filler sounds it removes; keep them as written, in quotes if your language needs them.")
 
     static let emojiTitle = LocalizedStringResource(
-      "Convert spoken emoji (e.g. \"thumbs up emoji\" → 👍)")
+      "Spoken emoji", comment: "Speech engine settings: the spoken emoji switch's name.")
     static let emojiShort = LocalizedStringResource(
-      "Say a phrase followed by emoji to get its symbol.",
+      "Say \"thumbs up emoji\" to type 👍.",
       comment: "Speech engine settings: short line under the spoken emoji row.")
     static let emojiHelp = LocalizedStringResource(
       "Say \"thumbs up emoji\" to get 👍. The word \"emoji\" must follow the phrase; say the phrase alone to keep the words.",

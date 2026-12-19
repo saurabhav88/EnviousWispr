@@ -7,7 +7,7 @@ import EnviousWisprAppKitTestSupport
 
 /// #3975: the Self-Learning Dictionary's memory of the user's fixes. When one
 /// of these fails, the user sees a fix they made twice never learned, a word
-/// they refused twice learned again, or "Forget learning memory" leave
+/// they refused twice learned again, or "Reset learning memory" leave
 /// something behind.
 @MainActor
 @Suite(.tags(.productOutcome, .localParallel))

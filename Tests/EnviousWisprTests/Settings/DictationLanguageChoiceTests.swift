@@ -212,7 +212,7 @@ struct DictationLanguageChoiceTests {
   func languageRow() {
     let auto = DictationLanguageRow.make(
       mode: .auto, stored: .american, models: models(.cohereSmall))
-    #expect(auto.title == "Language")
+    #expect(auto.title == "Spoken language")
     #expect(auto.shortLine == "Detects the language you speak.")
     #expect(auto.menuValue == "Automatic")
     #expect(

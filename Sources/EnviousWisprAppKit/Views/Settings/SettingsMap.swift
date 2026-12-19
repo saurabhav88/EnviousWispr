@@ -1178,7 +1178,7 @@ enum SettingsMap {
     SettingsMapNode(
       id: .snippets, structure: .item, item: .feature,
       title: .resource(SnippetsSettingsCopy.headline),
-      description: .resource(SnippetsSettingsCopy.body),
+      description: .resource(SnippetsSettingsCopy.bodyShown),
       parent: .pageSnippets, destination: .snippets, dictionaryTab: nil,
       visibility: .always, target: .snippets, fallbacks: []),
     SettingsMapNode(

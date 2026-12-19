@@ -40,7 +40,7 @@ enum SettingsItemCopy {
     static let openAIKey = LocalizedStringResource("OpenAI API Key", comment: "AI Polish: label and VoiceOver name of the API key field.")
     static let openAIKeyShort = LocalizedStringResource("Sends text and dictation context to OpenAI.", comment: "AI Polish: the line under the OpenAI API key's name.")
     static let openAIRateLimits = LocalizedStringResource("OpenAI rate limits by tier", comment: "AI Polish: link to OpenAI's rate limits page.")
-    static let refreshModels = LocalizedStringResource("Refresh available models", comment: "AI Polish: re-checks the key and reloads the model list.")
+    static let refreshModels = LocalizedStringResource("Refresh models", comment: "AI Polish: re-checks the key and reloads the model list.")
     static let startOllama = LocalizedStringResource("Start Ollama", comment: "AI Polish, Ollama setup: the current step.")
     static let whyAppleIntelligence = LocalizedStringResource("Why use Apple Intelligence", comment: "AI Polish: card title explaining a provider.")
     static let whyClaude = LocalizedStringResource("Why use Claude", comment: "AI Polish: card title explaining a provider.")
@@ -62,8 +62,11 @@ enum SettingsItemCopy {
     static let installUpdatesAutomatically = LocalizedStringResource("Install updates automatically")
     static let installUpdatesAutomaticallyShort = LocalizedStringResource(
       "Download and apply updates quietly while the app is idle.")
-    static let language = LocalizedStringResource("Language")
-    static let languageShort = LocalizedStringResource("The language of the app interface.")
+    static let language = LocalizedStringResource(
+      "App language", comment: "App Settings, Appearance: the row that sets the app's own language.")
+    static let languageShort = LocalizedStringResource(
+      "Menus, buttons and messages.",
+      comment: "App Settings, Appearance: short line under App language; what the language applies to.")
     static let microphonePermission = LocalizedStringResource("Microphone")
     static let microphoneShort = LocalizedStringResource("Needed to record your voice.")
     static let noticesShort = LocalizedStringResource("Licenses for the tools EnviousWispr uses.")

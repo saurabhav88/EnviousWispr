@@ -1,0 +1,40 @@
+{
+  "lockedLanguage": {
+    "ar": {"title": "لغة الإملاء"},
+    "bg": {"title": "Език на диктовката"},
+    "cs": {"title": "Jazyk diktování"},
+    "da": {"title": "Dikteringssprog"},
+    "el": {"title": "Γλώσσα υπαγόρευσης"},
+    "et": {"title": "Dikteerimiskeel"},
+    "fi": {"title": "Sanelukieli"},
+    "hi": {"title": "डिक्टेशन की भाषा"},
+    "hr": {"title": "Jezik diktiranja"},
+    "hu": {"title": "Diktálás nyelve"},
+    "it": {"title": "Lingua della dettatura"},
+    "ja": {"title": "音声入力の言語"},
+    "ko": {"title": "받아쓰기 언어"},
+    "lt": {"title": "Diktavimo kalba"},
+    "lv": {"title": "Diktēšanas valoda"},
+    "mt": {"title": "Lingwa tad-dettatura"},
+    "nl": {"title": "Dicteertaal"},
+    "pl": {"title": "Język dyktowania"},
+    "pt": {"title": "Idioma do ditado"},
+    "ro": {"title": "Limba dictării"},
+    "ru": {"title": "Язык диктовки"},
+    "sk": {"title": "Jazyk diktovania"},
+    "sl": {"title": "Jezik narekovanja"},
+    "sv": {"title": "Dikteringsspråk"},
+    "tr": {"title": "Dikte dili"},
+    "uk": {"title": "Мова диктування"},
+    "vi": {"title": "Ngôn ngữ nhập bằng giọng nói"},
+    "zh": {"title": "听写语言"}
+  },
+  "selfLearningDictionary.forgetMemory": {
+    "bg": {"title": "Изчистване на паметта за самообучение"},
+    "sl": {
+      "title": "Ponastavi pomnilnik za učenje",
+      "words": ["blokirane besede", "odblokiranje", "pozabi zavrnjene popravke"]
+    }
+  }
+}
+VERDICT: 30 changes

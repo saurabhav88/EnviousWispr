@@ -178,12 +178,12 @@ struct LearnFromEditsSettingsPresentation: Equatable, Sendable {
   // #3975 plan §3.4: the learning memory row, shown only while the memory
   // holds something. Forget deletes the file and every corrupt copy.
   static let forgetMemoryTitleResource = LocalizedStringResource(
-    "Forget learning memory",
+    "Reset learning memory…",
     comment:
       "Your Words, Learn from: the self-learning dictionary row: the action that deletes what the app remembers about the user's fixes (refused, undone and blocked words).")
   static let cancelTitle = String(
     localized: "Cancel",
-    comment: "Your Words, Learn from: the Forget learning memory confirmation: keeps the memory.")
+    comment: "Your Words, Learn from: the Reset learning memory confirmation: keeps the memory.")
 
   init(selection: CorrectionJudgeArmSelection, judge: JudgePhase = .none) {
     switch (selection, judge) {

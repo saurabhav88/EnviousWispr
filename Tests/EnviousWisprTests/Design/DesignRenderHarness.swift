@@ -260,8 +260,8 @@ struct DesignRenderHarness {
       "System",
       "Light",
       "Dark",
-      "Language",
-      "The language of the app interface.",
+      "App language",
+      "Menus, buttons and messages.",
       "The language of EnviousWispr's menus and windows, not the language you speak when dictating. It applies after relaunch. System default follows your Mac.",
       "System default",
       "EnviousWispr uses the new language after it relaunches.",
@@ -310,13 +310,13 @@ struct DesignRenderHarness {
         }
         BrandedRow {
           SettingsRow(
-            fixtureTitle: de["Language"]!, icon: "globe",
-            resolvedShort: de["The language of the app interface."]!,
+            fixtureTitle: de["App language"]!, icon: "globe",
+            resolvedShort: de["Menus, buttons and messages."]!,
             resolvedHelp: de[
               "The language of EnviousWispr's menus and windows, not the language you speak when dictating. It applies after relaunch. System default follows your Mac."
             ]!
           ) {
-            Picker(de["Language"]!, selection: .constant("")) {
+            Picker(de["App language"]!, selection: .constant("")) {
               Text(verbatim: de["System default"]!).tag("")
             }.labelsHidden().fixedSize()
           }.rowStatus {

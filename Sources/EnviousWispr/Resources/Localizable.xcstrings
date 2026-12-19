@@ -14854,7 +14854,7 @@
       }
     },
     "Cancel" : {
-      "comment" : "AI Polish: stops waiting for the ChatGPT sign-in.\nApp Settings, Recordings: keeps the current keep period.\nEnviousMeet Live Preview language window: keeps the language instead of removing it.\nEnviousMeet: closes the call-sound explanation without recording.\nEnviousMeet: keeps the meeting as it is.\nHistory meeting: stops writing the new summary.\nHistory selection: keeps the selected items.\nLive Preview settings, Universal engine card: button. It stops the download.\nSettings > AI Polish, local model row: button that stops the download.\nSpeech model list: closes a box without changes.\nYour Words, Learn from: the Forget learning memory confirmation: keeps the memory.\nYour Words, Learn from: the self-learning dictionary row: button that stops the download.",
+      "comment" : "AI Polish: stops waiting for the ChatGPT sign-in.\nApp Settings, Recordings: keeps the current keep period.\nEnviousMeet Live Preview language window: keeps the language instead of removing it.\nEnviousMeet: closes the call-sound explanation without recording.\nEnviousMeet: keeps the meeting as it is.\nHistory meeting: stops writing the new summary.\nHistory selection: keeps the selected items.\nLive Preview settings, Universal engine card: button. It stops the download.\nSettings > AI Polish, local model row: button that stops the download.\nSpeech model list: closes a box without changes.\nYour Words, Learn from: the Reset learning memory confirmation: keeps the memory.\nYour Words, Learn from: the self-learning dictionary row: button that stops the download.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -19424,24 +19424,25 @@
         }
       }
     },
-    "Convert spoken emoji (e.g. \"thumbs up emoji\" → 👍)" : {
+    "Spoken emoji" : {
+      "comment" : "Speech engine settings: the spoken emoji switch's name.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Gesprochene Emojis umwandeln (z. B. „thumbs up emoji“ → 👍)"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Convertir les émojis dictés (p. ex. « thumbs up emoji » → 👍)"
+            "value" : "Gesprochene Emojis"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Convertir los emojis dictados (p. ej., “thumbs up emoji” → 👍)"
+            "value" : "Emojis por voz"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Émojis dictés"
           }
         }
       }
@@ -29544,29 +29545,6 @@
         }
       }
     },
-    "Forget learning memory" : {
-      "comment" : "Your Words, Learn from: the self-learning dictionary row: the action that deletes what the app remembers about the user's fixes (refused, undone and blocked words).",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Lerngedächtnis löschen"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Oublier la mémoire d’apprentissage"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Borrar la memoria de aprendizaje"
-          }
-        }
-      }
-    },
     "Formal" : {
       "comment" : "AI Polish, S1-mini writing-style card: tone option.",
       "localizations" : {
@@ -32194,25 +32172,25 @@
         }
       }
     },
-    "If you switch, Language changes to Automatic and you can't dictate in %@." : {
-      "comment" : "Dictation Settings, language warning box: the model is on this Mac. Language and Automatic are in-app labels. %@ is a language name.",
+    "If you switch, Spoken language changes to Automatic and you can't dictate in %@." : {
+      "comment" : "Dictation Settings, language warning box: the model is on this Mac. Spoken language and Automatic are in-app labels. %@ is a language name.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Wenn du wechselst, wird „Sprache“ auf „Automatisch“ gestellt und du kannst nicht auf %@ diktieren."
+            "value" : "Wenn du wechselst, wird „Gesprochene Sprache“ auf „Automatisch“ gestellt und du kannst nicht auf %@ diktieren."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Si cambias, “Idioma” pasa a “Automático” y no podrás dictar en %@."
+            "value" : "Si cambias, “Idioma hablado” pasa a “Automático” y no podrás dictar en %@."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Si vous changez, « Langue » passe à « Automatique » et vous ne pourrez pas dicter en %@."
+            "value" : "Si vous changez, « Langue parlée » passe à « Automatique » et vous ne pourrez pas dicter en %@."
           }
         }
       }
@@ -35178,7 +35156,6 @@
       }
     },
     "Language" : {
-      "comment" : "Dictation Settings, Engine: the language row's name.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -51500,31 +51477,8 @@
         }
       }
     },
-    "Refresh available models" : {
-      "comment" : "AI Polish: re-checks the key and reloads the model list.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Verfügbare Modelle aktualisieren"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Actualiser les modèles disponibles"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Actualizar modelos disponibles"
-          }
-        }
-      }
-    },
     "Refresh models" : {
-      "comment" : "AI Polish: button beside the model menu that reloads the list of models.",
+      "comment" : "AI Polish: button beside the model menu that reloads the list of models.\nAI Polish: re-checks the key and reloads the model list.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -52000,24 +51954,25 @@
         }
       }
     },
-    "Remove filler words (um, uh, hmm...)" : {
+    "Remove filler words" : {
+      "comment" : "Speech engine settings: the filler word switch's name.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Füllwörter entfernen (ähm, äh, hm...)"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Supprimer les mots de remplissage (euh, hum, hmm…)"
+            "value" : "Füllwörter entfernen"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Eliminar muletillas (um, uh, mmm...)"
+            "value" : "Eliminar muletillas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprimer les mots de remplissage"
           }
         }
       }
@@ -53728,28 +53683,6 @@
         }
       }
     },
-    "Save an email address, a signature, a link. Say your keyword, then the trigger, and the saved text lands where your cursor is. Say the trigger on its own and your dictation is left alone." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Speichere eine E-Mail-Adresse, eine Signatur oder einen Link. Sprich dein Schlüsselwort und danach den Auslöser, und der gespeicherte Text erscheint an der Cursorposition. Sprichst du nur den Auslöser, bleibt dein Diktat unverändert."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Enregistrez une adresse e-mail, une signature ou un lien. Dites votre mot-clé, puis le déclencheur, et le texte enregistré s’insère à l’emplacement du curseur. Dites uniquement le déclencheur et votre dictée reste inchangée."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Guarda una dirección de correo electrónico, una firma o un enlace. Di tu palabra clave y después el activador para que el texto guardado aparezca donde esté el cursor. Di solo el activador y tu dictado no cambiará."
-          }
-        }
-      }
-    },
     "Save an email address, a signature, a link. The saved text lands where your cursor is." : {
       "localizations" : {
         "de" : {
@@ -54323,25 +54256,25 @@
         }
       }
     },
-    "Say a phrase followed by emoji to get its symbol." : {
+    "Say \"thumbs up emoji\" to type 👍." : {
       "comment" : "Speech engine settings: short line under the spoken emoji row.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sag einen Ausdruck und danach „Emoji“, um das Symbol einzufügen."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dites une expression suivie de « emoji » pour obtenir son symbole."
+            "value" : "Sag „thumbs up emoji“, um 👍 einzufügen."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Di una frase seguida de “emoji” para obtener su símbolo."
+            "value" : "Di “thumbs up emoji” para insertar 👍."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dites « thumbs up emoji » pour insérer 👍."
           }
         }
       }
@@ -59839,24 +59772,25 @@
         }
       }
     },
-    "Strips common filler words from transcriptions." : {
+    "Drops um, uh and hmm from your text." : {
+      "comment" : "Speech engine settings: short line under Remove filler words. um, uh and hmm are the English filler sounds it removes; keep them as written, in quotes if your language needs them.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Entfernt häufige Füllwörter aus Transkripten."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Supprime les mots de remplissage courants des transcriptions."
+            "value" : "Entfernt „um“, „uh“ und „hmm“ aus deinem Text."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Elimina palabras de relleno habituales de las transcripciones."
+            "value" : "Quita “um”, “uh” y “hmm” de tu texto."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retire « um », « uh » et « hmm » de votre texte."
           }
         }
       }
@@ -63350,24 +63284,48 @@
         }
       }
     },
-    "The language of the app interface." : {
+    "App language" : {
+      "comment" : "App Settings, Appearance: the row that sets the app's own language.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Die Sprache der App-Oberfläche."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La langue de l’interface de l’app."
+            "value" : "App-Sprache"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "El idioma de la interfaz de la app."
+            "value" : "Idioma de la app"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Langue de l’app"
+          }
+        }
+      }
+    },
+    "Menus, buttons and messages." : {
+      "comment" : "App Settings, Appearance: short line under App language; what the language applies to.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Menüs, Schaltflächen und Meldungen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Menús, botones y mensajes."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Menus, boutons et messages."
           }
         }
       }
@@ -65156,7 +65114,7 @@
       }
     },
     "Spoken language" : {
-      "comment" : "Live Preview settings: language shared with dictation.",
+      "comment" : "Dictation Settings, Engine: the language row's name; the language you dictate in.\nLive Preview settings: language shared with dictation.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -72112,60 +72070,60 @@
         }
       }
     },
-    "When the download is ready, %@ replaces %@ and Language changes to Automatic. Then you can't dictate in %@." : {
+    "When the download is ready, %@ replaces %@ and Spoken language changes to Automatic. Then you can't dictate in %@." : {
       "comment" : "Dictation Settings, language warning box before a download. 1: new model, 2: model in use, 3: language name.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "When the download is ready, %1$@ replaces %2$@ and Language changes to Automatic. Then you can't dictate in %3$@."
+            "value" : "When the download is ready, %1$@ replaces %2$@ and Spoken language changes to Automatic. Then you can't dictate in %3$@."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sobald der Download fertig ist, ersetzt %1$@ %2$@ und „Sprache“ wird auf „Automatisch“ gestellt. Dann kannst du nicht auf %3$@ diktieren."
+            "value" : "Sobald der Download fertig ist, ersetzt %1$@ %2$@ und „Gesprochene Sprache“ wird auf „Automatisch“ gestellt. Dann kannst du nicht auf %3$@ diktieren."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cuando termine la descarga, %1$@ reemplazará a %2$@ e “Idioma” pasará a “Automático”. Entonces no podrás dictar en %3$@."
+            "value" : "Cuando termine la descarga, %1$@ reemplazará a %2$@ e “Idioma hablado” pasará a “Automático”. Entonces no podrás dictar en %3$@."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Une fois le téléchargement terminé, %1$@ remplace %2$@ et « Langue » passe à « Automatique ». Vous ne pourrez alors plus dicter en %3$@."
+            "value" : "Une fois le téléchargement terminé, %1$@ remplace %2$@ et « Langue parlée » passe à « Automatique ». Vous ne pourrez alors plus dicter en %3$@."
           }
         }
       }
     },
-    "When the download is ready, dictation starts with %@ and Language changes to Automatic. Then you can't dictate in %@." : {
+    "When the download is ready, dictation starts with %@ and Spoken language changes to Automatic. Then you can't dictate in %@." : {
       "comment" : "Dictation Settings, language warning box before a download, no model in use. 1: new model, 2: language name.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "When the download is ready, dictation starts with %1$@ and Language changes to Automatic. Then you can't dictate in %2$@."
+            "value" : "When the download is ready, dictation starts with %1$@ and Spoken language changes to Automatic. Then you can't dictate in %2$@."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sobald der Download fertig ist, diktierst du mit %1$@ und „Sprache“ wird auf „Automatisch“ gestellt. Dann kannst du nicht auf %2$@ diktieren."
+            "value" : "Sobald der Download fertig ist, diktierst du mit %1$@ und „Gesprochene Sprache“ wird auf „Automatisch“ gestellt. Dann kannst du nicht auf %2$@ diktieren."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cuando termine la descarga, el dictado empezará con %1$@ e “Idioma” pasará a “Automático”. Entonces no podrás dictar en %2$@."
+            "value" : "Cuando termine la descarga, el dictado empezará con %1$@ e “Idioma hablado” pasará a “Automático”. Entonces no podrás dictar en %2$@."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Une fois le téléchargement terminé, la dictée démarre avec %1$@ et « Langue » passe à « Automatique ». Vous ne pourrez alors plus dicter en %2$@."
+            "value" : "Une fois le téléchargement terminé, la dictée démarre avec %1$@ et « Langue parlée » passe à « Automatique ». Vous ne pourrez alors plus dicter en %2$@."
           }
         }
       }
@@ -96605,7 +96563,7 @@
       }
     },
     "Reset learning memory…" : {
-      "comment" : "Blocked words window: button that opens the reset confirmation.",
+      "comment" : "Blocked words window: button that opens the reset confirmation.\nYour Words, Learn from: the self-learning dictionary row: the action that deletes what the app remembers about the user's fixes (refused, undone and blocked words).",
       "localizations" : {
         "de" : {
           "stringUnit" : {

@@ -890,16 +890,16 @@ extension SpeechModelPage {
     static func ifYouSwitch(_ language: String) -> String {
       String(
         localized:
-          "If you switch, Language changes to Automatic and you can't dictate in \(language).",
+          "If you switch, Spoken language changes to Automatic and you can't dictate in \(language).",
         comment:
-          "Dictation Settings, language warning box: the model is on this Mac. Language and Automatic are in-app labels. %@ is a language name."
+          "Dictation Settings, language warning box: the model is on this Mac. Spoken language and Automatic are in-app labels. %@ is a language name."
       )
     }
 
     static func whenReadyReplaces(_ name: String, _ use: String, _ language: String) -> String {
       String(
         localized:
-          "When the download is ready, \(name) replaces \(use) and Language changes to Automatic. Then you can't dictate in \(language).",
+          "When the download is ready, \(name) replaces \(use) and Spoken language changes to Automatic. Then you can't dictate in \(language).",
         comment:
           "Dictation Settings, language warning box before a download. 1: new model, 2: model in use, 3: language name."
       )
@@ -908,7 +908,7 @@ extension SpeechModelPage {
     static func whenReadyStarts(_ name: String, _ language: String) -> String {
       String(
         localized:
-          "When the download is ready, dictation starts with \(name) and Language changes to Automatic. Then you can't dictate in \(language).",
+          "When the download is ready, dictation starts with \(name) and Spoken language changes to Automatic. Then you can't dictate in \(language).",
         comment:
           "Dictation Settings, language warning box before a download, no model in use. 1: new model, 2: language name."
       )
@@ -960,7 +960,7 @@ extension SpeechModelPage {
     /// The Language row's title in the Settings Map (the row draws `DictationLanguageRow.title`,
     /// the same key).
     static let languageTitle = LocalizedStringResource(
-      "Language", comment: "Dictation Settings, Engine: the language row's name.")
+      "Spoken language", comment: "Dictation Settings, Engine: the language row's name; the language you dictate in.")
   }
 }
 
