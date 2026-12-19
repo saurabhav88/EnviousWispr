@@ -1,0 +1,7 @@
+1. **Existing vocabulary:** None became untrue or misleading. The rename kept the same action, so existing terms for clearing, deleting, and removing the saved key still apply.
+2. **Proposed additions:** Approve both.
+   - **en** `clear API key` preserves the old label “Clear” and specifies what gets cleared.
+   - **de** `API-Schlüssel löschen` preserves the old label “Löschen” and specifies what gets deleted.
+3. **Titles:** None describes a different action. In the provider-card context, each refers to removing the saved key.
+
+VERDICT: ADOPT-AS-PROPOSED
