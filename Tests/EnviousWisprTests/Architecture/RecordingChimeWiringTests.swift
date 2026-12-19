@@ -111,6 +111,26 @@ struct RecordingChimeWiringTests {
     #expect(shape.checkOpacity == "0")
   }
 
+  /// Controls 13: the play/select instruction sits ABOVE the sounds, the check mark follows
+  /// only the saved choice (a preview never moves it), and the play target reacts to hover.
+  @Test("instruction precedes the sound list, the check follows the saved sound, play hovers")
+  func instructionPlacementAndHover() throws {
+    let source = try String(
+      contentsOf: RepoRoot.url.appending(path: Self.contentPath), encoding: .utf8)
+    let instruction = try #require(source.range(of: "Text(Copy.previewExplanation)"))
+    let list = try #require(source.range(of: "RecordingChimeGrid {"))
+    #expect(instruction.lowerBound < list.lowerBound, "instruction is below the list again")
+    #expect(!source.contains("} footer:"), "the instruction came back as a footer")
+    #expect(source.components(separatedBy: "Copy.previewExplanation").count - 1 == 1)
+    let card = try Self.parse(Self.contentPath)
+    let preview = try #require(
+      Self.structDecl("RecordingChimeCard", in: card).flatMap { Self.property("previewButton", of: $0) })
+    #expect(preview.description.contains("settingsHoverRow"), "play target has no hover")
+    #expect(
+      preview.description.contains("isEnabled: isPreviewEnabled"),
+      "hover must not advertise a disabled play target")
+  }
+
   // MARK: - Page wiring
 
   struct CardWiring: Equatable {

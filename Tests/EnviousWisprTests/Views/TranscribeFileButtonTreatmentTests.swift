@@ -1,6 +1,8 @@
 import Foundation
 import Testing
 
+@testable import EnviousWisprAppKit
+
 /// #2772 finding 9 — "buttons need to look like this everywhere".
 ///
 /// The founder said that about the Transcribe a File wizard's Back / Continue pair, and the
@@ -40,5 +42,29 @@ struct TranscribeFileButtonTreatmentTests {
     // #4506: the emphasis is the first argument of `.settingsButton(...)`.
     #expect(body.contains(".settingsButton(.quiet"), "the wizard's secondary is not the quiet one")
     #expect(body.contains("shape: .roundedRect"), "the wizard's secondary is still a capsule")
+  }
+
+  /// Controls 15: the whole boundary lights for a pointer or a drag, and only for those.
+  @Test("the drop boundary lights for hover or drag-over, never for anything else")
+  func dropAreaLightMapping() {
+    #expect(!TranscribeFileView.dropAreaIsLit(hovered: false, dragTargeted: false))
+    #expect(TranscribeFileView.dropAreaIsLit(hovered: true, dragTargeted: false))
+    #expect(TranscribeFileView.dropAreaIsLit(hovered: false, dragTargeted: true))
+    #expect(TranscribeFileView.dropAreaIsLit(hovered: true, dragTargeted: true))
+  }
+
+  /// Controls 15: drag entry is tracked through `onDrop`'s `isTargeted`, the formats are one
+  /// quiet text run (no chip outlines), and the area stays ONE button with one label.
+  @Test("the drop area tracks drag entry, shows formats as quiet text, and stays one button")
+  func dropAreaShape() throws {
+    let source = try #require(Self.viewSource)
+    let start = try #require(source.range(of: "private var dropZone: some View"))
+    let end = try #require(source.range(of: "static let supportedFormats"))
+    let body = String(source[start.lowerBound..<end.lowerBound])
+    #expect(body.contains("isTargeted: $dropAreaTargeted"))
+    #expect(body.contains(".onHover"))
+    #expect(!body.contains("Capsule()"), "formats are quiet text, not chips")
+    #expect(body.components(separatedBy: "Button(action:").count - 1 == 1, "one Button")
+    #expect(body.components(separatedBy: ".accessibilityLabel(\"Choose a file\")").count - 1 == 1)
   }
 }
