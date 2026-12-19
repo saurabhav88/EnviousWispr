@@ -131,7 +131,7 @@ struct RecordButton: View {
             Text("Dictate", comment: "Main window toolbar button that starts a dictation.")
           }
         }
-        .font(.system(size: 14, weight: .semibold))
+        .font(.system(size: 13, weight: .semibold))
       }
       .foregroundStyle(.white)
       .padding(.horizontal, 13)

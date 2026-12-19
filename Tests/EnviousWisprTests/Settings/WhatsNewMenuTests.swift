@@ -174,6 +174,21 @@ struct WhatsNewMenuTests {
     #expect(gift.fittingSize == CGSize(width: ToolbarUtilityFace.size, height: ToolbarUtilityFace.size))
   }
 
+  @Test("Both utility buttons wire their own popover state into the shared face")
+  func utilityButtonsWireOpenState() throws {
+    let gift = try String(
+      contentsOf: RepoRoot.sourceURL("Sources/EnviousWisprAppKit/Views/Settings/WhatsNewMenuView.swift"),
+      encoding: .utf8)
+    let feedback = try String(
+      contentsOf: RepoRoot.sourceURL("Sources/EnviousWisprAppKit/Views/Settings/FeedbackPopover.swift"),
+      encoding: .utf8)
+    #expect(gift.contains(".toolbarUtilityFace(isOpen: presentation.isPresented)"))
+    #expect(feedback.contains(".toolbarUtilityFace(isOpen: isPresented)"))
+    // The old per-button faces must not come back.
+    #expect(!gift.contains("Capsule()"))
+    #expect(!feedback.contains("Color.stAccentLight)"))
+  }
+
   @Test("Dictate and Stop keep a readable white label on their lightest gradient stop")
   func recordButtonLabelContrast() {
     func lin(_ c: Double) -> Double { c <= 0.04045 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4) }
