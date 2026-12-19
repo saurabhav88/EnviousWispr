@@ -5046,6 +5046,137 @@ public final class TelemetryService {
       "file_import_turns_displayed", properties: ["screen": screen.rawValue])
   }
 
+  // MARK: - File import attempt summary (#5498)
+
+  /// One Transcribe a File ATTEMPT, summarised when it ends: how far it got and what the user
+  /// did, never what was in the file. `file_import_completed` fires only after a run is
+  /// admitted, so an attempt that never starts (the funnel's main question) can only be
+  /// counted here. Shape only: categories, counts, flags and seconds. No file name, path,
+  /// words, key or speaker name; a save is counted by the written file's extension alone.
+  public struct FileImportJourneySummary: Sendable, Equatable {
+    /// Why the attempt ended. A crash ends it with no row, so a missing row is never an exit.
+    public enum End: String, Sendable, Equatable {
+      case newFile = "new_file"
+      case startOver = "start_over"
+      case appExit = "app_exit"
+    }
+
+    public var end: End
+    /// `file` (picker or drop) or `shared` (Share extension); nil when no file was picked.
+    public var source: String?
+    /// Times the screen actually appeared during the attempt (0 for a pick made off screen).
+    public var screenOpens: Int
+    public var fileReady: Bool
+    public var uploadRefusal: String?
+    /// `upload` / `transcription` / `polish` / `review` / `working` / `done`.
+    public var furthestStep: String
+    public var backMoves: Int
+    /// Seconds the Polish step was on screen (paused while the screen is closed).
+    public var polishSeconds: Double
+    /// The Continue blocker showing when the user last left a blocked Polish step.
+    public var polishBlocked: String?
+    /// The user changed the import's AI Polish choice (engine or follow dictation) here.
+    public var polishChangedInWizard: Bool
+    public var startRequests: Int
+    /// Runs admitted (the engine claimed and the settings frozen), Start and Try again.
+    public var starts: Int
+    /// At least one run was admitted: the funnel's Start.
+    public var started: Bool { starts > 0 }
+    /// File ready → the press of the first admitted Start.
+    public var startSeconds: Double?
+    /// At the first admitted Start: no import-only AI Polish choice was set.
+    public var polishFollowsDictation: Bool?
+    public var repolishes: Int
+    /// The last refusal before a run was admitted (busy or unready engine, unready polisher).
+    public var lastStartRefusal: String?
+    public var stopped: Bool
+    /// Done offered a document, the denominator for the result actions.
+    public var resultAvailable: Bool
+    public var copyPresses: Int
+    public var savesTxt: Int
+    public var savesSrt: Int
+    public var savesVtt: Int
+
+    public init(
+      end: End, source: String?, screenOpens: Int, fileReady: Bool, uploadRefusal: String?,
+      furthestStep: String, backMoves: Int, polishSeconds: Double, polishBlocked: String?,
+      polishChangedInWizard: Bool, startRequests: Int, starts: Int, startSeconds: Double?,
+      polishFollowsDictation: Bool?, repolishes: Int, lastStartRefusal: String?,
+      stopped: Bool, resultAvailable: Bool, copyPresses: Int, savesTxt: Int, savesSrt: Int,
+      savesVtt: Int
+    ) {
+      self.end = end
+      self.source = source
+      self.screenOpens = screenOpens
+      self.fileReady = fileReady
+      self.uploadRefusal = uploadRefusal
+      self.furthestStep = furthestStep
+      self.backMoves = backMoves
+      self.polishSeconds = polishSeconds
+      self.polishBlocked = polishBlocked
+      self.polishChangedInWizard = polishChangedInWizard
+      self.startRequests = startRequests
+      self.starts = starts
+      self.startSeconds = startSeconds
+      self.polishFollowsDictation = polishFollowsDictation
+      self.repolishes = repolishes
+      self.lastStartRefusal = lastStartRefusal
+      self.stopped = stopped
+      self.resultAvailable = resultAvailable
+      self.copyPresses = copyPresses
+      self.savesTxt = savesTxt
+      self.savesSrt = savesSrt
+      self.savesVtt = savesVtt
+    }
+
+    /// The row as PostHog receives it. Optional keys are omitted when nil, never defaulted.
+    /// No `$value`: seconds travel under their own `*_seconds` names.
+    public var properties: [String: Any] {
+      var props: [String: Any] = [
+        "end": end.rawValue,
+        "screen_opens": screenOpens,
+        "file_ready": fileReady,
+        "furthest_step": furthestStep,
+        "back_moves": backMoves,
+        "polish_seconds": polishSeconds,
+        "polish_changed_in_wizard": polishChangedInWizard,
+        "start_requests": startRequests,
+        "starts": starts,
+        "started": started,
+        "repolishes": repolishes,
+        "stopped": stopped,
+        "result_available": resultAvailable,
+        "copy_presses": copyPresses,
+        "saves_txt": savesTxt,
+        "saves_srt": savesSrt,
+        "saves_vtt": savesVtt,
+      ]
+      if let source { props["source"] = source }
+      if let uploadRefusal { props["upload_refusal"] = uploadRefusal }
+      if let polishBlocked { props["polish_blocked"] = polishBlocked }
+      if let startSeconds { props["start_seconds"] = startSeconds }
+      if let polishFollowsDictation { props["polish_follows_dictation"] = polishFollowsDictation }
+      if let lastStartRefusal { props["last_start_refusal"] = lastStartRefusal }
+      return props
+    }
+  }
+
+  public func trackFileImportJourney(_ summary: FileImportJourneySummary) {
+    let props = summary.properties
+
+    #if DEBUG
+      testEventHook?(
+        CapturedTelemetryEvent(
+          name: "file_import_journey",
+          stringProps: props.compactMapValues { $0 as? String },
+          intProps: props.compactMapValues { $0 as? Int },
+          doubleProps: props.compactMapValues { $0 as? Double },
+          boolProps: props.compactMapValues { $0 as? Bool }))
+    #endif
+
+    postHogLane.capture("file_import_journey", properties: props)
+  }
+
   // MARK: - Update banner (issue #343)
 
   public func updateBannerShown(
