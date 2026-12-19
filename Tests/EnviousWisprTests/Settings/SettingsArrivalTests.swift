@@ -233,7 +233,7 @@ struct SettingsArrivalTests {
         "Turn on “Stop recording on silence” to show “Pause duration”."),
       // Reset suggestions: the action is inside the Language row's question mark.
       (.autoDetectLanguageResetSuggestions, .lockedLanguage, .target,
-        "Select the question mark beside “Language” to find “Reset suggestions”."),
+        "Select the question mark beside “Spoken language” to find “Reset suggestions”."),
       // OpenAI API Key: ChatGPT plan chosen / another provider / AI Polish off.
       (.apiKeyOpenAI, .openAIAuthMode, .fallback, "Choose “API key” to show “OpenAI API Key”."),
       (.apiKeyOpenAI, .aiPolishProvider, .fallback,

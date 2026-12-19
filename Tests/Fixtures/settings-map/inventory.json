@@ -557,7 +557,7 @@
    "seedParent": null,
    "description": {
     "kind": "static",
-    "english": "Strips common filler words from transcriptions."
+    "english": "Drops um, uh and hmm from your text."
    }
   },
   {
@@ -575,7 +575,7 @@
    "seedParent": null,
    "description": {
     "kind": "static",
-    "english": "Say a phrase followed by emoji to get its symbol."
+    "english": "Say \"thumbs up emoji\" to type 👍."
    }
   },
   {
@@ -5064,7 +5064,7 @@
    "seedParent": null,
    "description": {
     "kind": "static",
-    "english": "Save an email address, a signature, a link. Say your keyword, then the trigger, and the saved text lands where your cursor is. Say the trigger on its own and your dictation is left alone."
+    "english": "Save an email address, a signature, a link. The saved text lands where your cursor is."
    }
   },
   {
@@ -5407,7 +5407,7 @@
    "seedParent": null,
    "description": {
     "kind": "static",
-    "english": "The language of the app interface."
+    "english": "Menus, buttons and messages."
    }
   },
   {

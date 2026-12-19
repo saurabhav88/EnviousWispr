@@ -315,7 +315,7 @@ struct SettingsMapTests {
       // #5414: the model list's rows by their product names, the list's Close, the Language row.
       (.transcriptionEngineFast, "Parakeet Ultra"), (.transcriptionEngineCohereLarge, "Cohere Large"),
       (.transcriptionEngineCohereSmall, "Cohere Small"), (.transcriptionEngineAllLanguages, "Whisper"),
-      (.transcriptionEngineKeepCurrent, "Close"), (.lockedLanguage, "Language"),
+      (.transcriptionEngineKeepCurrent, "Close"), (.lockedLanguage, "Spoken language"),
       (.sectionTranscriptionEngine, "SPEECH MODEL"), (.sectionEngineShared, "APPLIES TO ALL MODELS"),
       (.stopOnSilence, "Stop recording on silence"), (.pauseDuration, "Pause duration"),
       (.unloadModelOneHour, "After 1 hour"), (.micReadiness30s, "30 sec"),

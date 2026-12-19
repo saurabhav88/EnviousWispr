@@ -316,7 +316,7 @@ struct DesignRenderHarness {
               "The language of EnviousWispr's menus and windows, not the language you speak when dictating. It applies after relaunch. System default follows your Mac."
             ]!
           ) {
-            Picker(de["Language"]!, selection: .constant("")) {
+            Picker(de["App language"]!, selection: .constant("")) {
               Text(verbatim: de["System default"]!).tag("")
             }.labelsHidden().fixedSize()
           }.rowStatus {
