@@ -61,10 +61,11 @@ struct MeetingSummariesTab: View {
 
   private var provider: LLMProvider { settings.effectiveMeetingSummaryLLMProvider }
 
-  /// A user with no engine sees the choices open; Keep current closes them.
+  /// The choices stay closed until the user asks (Change): with no engine the card says what
+  /// is needed and lets them choose later, rather than offering to "keep" an engine they never had.
   private var isExpanded: Binding<Bool> {
     Binding(
-      get: { choicesOpen ?? (provider == .none) },
+      get: { choicesOpen ?? false },
       set: { choicesOpen = $0 })
   }
 

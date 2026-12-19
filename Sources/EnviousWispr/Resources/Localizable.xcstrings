@@ -16223,6 +16223,98 @@
         }
       }
     },
+    "Choose an engine to see words while a meeting records." : {
+      "comment" : "EnviousMeet Transcription tab, Live Preview: the one line that asks for an engine when none is chosen.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wähle eine Engine, um Wörter während der Aufnahme eines Meetings zu sehen."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisissez un moteur pour voir les mots pendant l’enregistrement d’une réunion."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elige un motor para ver las palabras mientras se graba una reunión."
+          }
+        }
+      }
+    },
+    "Choose a Live Preview engine first." : {
+      "comment" : "EnviousMeet Transcription tab, Live Preview language: why Change is unavailable when no engine is chosen.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wähle zuerst eine Engine für die Live-Vorschau."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisissez d’abord un moteur pour l’aperçu en direct."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elige primero un motor para la vista previa en tiempo real."
+          }
+        }
+      }
+    },
+    "Available once the engine has checked its languages." : {
+      "comment" : "EnviousMeet Transcription tab, Live Preview language: why Change is unavailable while the engine's languages are not known yet.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verfügbar, sobald die Engine ihre Sprachen geprüft hat."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Disponible une fois que le moteur a vérifié ses langues."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Disponible cuando el motor haya comprobado sus idiomas."
+          }
+        }
+      }
+    },
+    "Live words only, not the saved transcript" : {
+      "comment" : "EnviousMeet Transcription tab: note beside the During the call heading. Live Preview and its language do not change the full transcript written after the meeting.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nur Live-Wörter, nicht das gespeicherte Transkript"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mots en direct uniquement, pas la transcription enregistrée"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo las palabras en directo, no la transcripción guardada"
+          }
+        }
+      }
+    },
     "Choose a language when your meetings are always in it. Transcribe again also uses this language." : {
       "comment" : "EnviousMeet page: help for Transcript language. Transcribe again is the menu item on a meeting's page that writes its transcript again.",
       "localizations" : {
@@ -24977,6 +25069,121 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cada grabación conserva su audio hasta que lo eliminas. Elimina solo el audio para conservar la transcripción."
+          }
+        }
+      }
+    },
+    "Meeting audio is kept for 30 days, then removed. The transcript stays. A recording still in use may be kept longer." : {
+      "comment" : "EnviousMeet page: how long meeting audio is kept when Recordings is set to 30 days.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meeting-Audio wird 30 Tage lang aufbewahrt und dann entfernt. Das Transkript bleibt erhalten. Eine Aufnahme, die noch verwendet wird, kann länger aufbewahrt werden."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’audio des réunions est conservé 30 jours, puis supprimé. La transcription est conservée. Un enregistrement encore utilisé peut être conservé plus longtemps."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El audio de las reuniones se conserva 30 días y después se elimina. La transcripción se mantiene. Una grabación que aún se está usando puede conservarse más tiempo."
+          }
+        }
+      }
+    },
+    "Meeting audio is kept for 90 days, then removed. The transcript stays. A recording still in use may be kept longer." : {
+      "comment" : "EnviousMeet page: how long meeting audio is kept when Recordings is set to 90 days.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meeting-Audio wird 90 Tage lang aufbewahrt und dann entfernt. Das Transkript bleibt erhalten. Eine Aufnahme, die noch verwendet wird, kann länger aufbewahrt werden."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’audio des réunions est conservé 90 jours, puis supprimé. La transcription est conservée. Un enregistrement encore utilisé peut être conservé plus longtemps."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El audio de las reuniones se conserva 90 días y después se elimina. La transcripción se mantiene. Una grabación que aún se está usando puede conservarse más tiempo."
+          }
+        }
+      }
+    },
+    "Change in Recordings" : {
+      "comment" : "EnviousMeet page: opens App Settings, Recordings, where the meeting audio keep period is set.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In „Aufnahmen“ ändern"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modifier dans Enregistrements"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cambiar en Grabaciones"
+          }
+        }
+      }
+    },
+    "Call detection is off, so these switches are paused. Your choices are kept." : {
+      "comment" : "EnviousMeet Call Apps tab: why every app switch is disabled; call detection is Off on the General tab.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Anruferkennung ist aus, deshalb sind diese Schalter pausiert. Deine Auswahl bleibt erhalten."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La détection des appels est désactivée, donc ces interrupteurs sont en pause. Vos choix sont conservés."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La detección de llamadas está desactivada, por eso estos interruptores están en pausa. Tus elecciones se conservan."
+          }
+        }
+      }
+    },
+    "Open General" : {
+      "comment" : "EnviousMeet Call Apps tab: goes to the General tab, where call detection is set. It changes nothing.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Allgemein öffnen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrir Général"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir General"
           }
         }
       }
@@ -46719,25 +46926,48 @@
         }
       }
     },
-    "Pick an engine to write meeting summaries." : {
+    "Choose an engine when you are ready. Meetings are not summarized until then." : {
       "comment" : "EnviousMeet Summaries tab: the line under No summary engine chosen.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Wähle eine Engine für die Zusammenfassungen deiner Meetings."
+            "value" : "Wähle eine Engine, wenn du so weit bist. Bis dahin werden Meetings nicht zusammengefasst."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Choisissez un moteur pour rédiger les résumés de réunion."
+            "value" : "Choisissez un moteur quand vous serez prêt. D’ici là, les réunions ne sont pas résumées."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Elige un motor para redactar resúmenes de reuniones."
+            "value" : "Elige un motor cuando quieras. Hasta entonces, las reuniones no se resumen."
+          }
+        }
+      }
+    },
+    "Needs a summary engine below before summaries can start." : {
+      "comment" : "EnviousMeet Summaries tab: line under Write a summary when a meeting ends while no summary engine is chosen.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Braucht unten eine Engine für Zusammenfassungen, bevor sie beginnen können."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nécessite un moteur de résumé ci-dessous avant que les résumés puissent démarrer."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Necesita un motor de resúmenes más abajo antes de que puedan empezar los resúmenes."
           }
         }
       }
