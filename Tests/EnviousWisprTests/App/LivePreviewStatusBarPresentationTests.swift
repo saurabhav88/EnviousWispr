@@ -413,7 +413,7 @@ struct LivePreviewStatusBarPresentationTests {
 
   // MARK: - Action
 
-  @Test("Only a missing language offers a remedy, and it carries that language")
+  @Test("A missing language offers a download remedy; Paused offers a route to Engine")
   func onlyMissingLanguageOffersARemedy() {
     // Two names, because one hard-coded string would satisfy a single case.
     for name in ["German", "Japanese"] {
@@ -423,6 +423,10 @@ struct LivePreviewStatusBarPresentationTests {
 
     for kind in Self.allKinds {
       if case .needsLanguage = kind { continue }
+      if case .paused = kind {
+        #expect(bar(kind).action == .showFasterTranscription)
+        continue
+      }
       #expect(bar(kind).action == nil, "unexpected action for \(kind)")
     }
   }
@@ -438,6 +442,8 @@ struct LivePreviewStatusBarPresentationTests {
       let expected: LivePreviewStatusBarPresentation.Action?
       if case .needsLanguage(let name) = kind {
         expected = .browseDownloads(initialSearch: name)
+      } else if case .paused = kind {
+        expected = .showFasterTranscription
       } else {
         expected = nil
       }

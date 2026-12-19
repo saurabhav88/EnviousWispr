@@ -2,6 +2,52 @@
   "sourceLanguage" : "en",
   "strings" : {
     "" : {},
+    "A ready microphone starts your next recording instantly." : {
+      "comment" : "Microphone settings: the benefit, shown under the Microphone readiness row.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein bereites Mikrofon startet deine nächste Aufnahme sofort."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un micro prêt démarre votre prochain enregistrement instantanément."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un micrófono listo inicia tu siguiente grabación al instante."
+          }
+        }
+      }
+    },
+    "Always on while automatic paste is off." : {
+      "comment" : "Clipboard settings: reason under Auto-copy to clipboard while automatic paste is off and the switch cannot be changed.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Immer an, solange das automatische Einfügen aus ist."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toujours activé tant que le collage automatique est désactivé."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Siempre activado mientras el pegado automático está desactivado."
+          }
+        }
+      }
+    },
     "API access" : {
       "comment" : "AI Polish, Why use Claude: bold lead-in.",
       "localizations" : {
@@ -90,6 +136,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Le modèle local d’Apple"
+          }
+        }
+      }
+    },
+    "Apple's preview needs macOS 26, so Reading Well is unavailable." : {
+      "comment" : "Recording Pill settings: why Reading Well is unavailable when the Apple preview engine is selected on a Mac older than macOS 26.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Vorschau von Apple benötigt macOS 26, daher ist das Lesefeld nicht verfügbar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’aperçu d’Apple nécessite macOS 26 ; la zone de lecture n’est donc pas disponible."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La vista previa de Apple necesita macOS 26, así que el panel de lectura no está disponible."
           }
         }
       }
@@ -228,6 +297,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Entra en conflicto con “Grabar y traducir”: uno de los atajos usa por separado una tecla que el otro necesita."
+          }
+        }
+      }
+    },
+    "Cohere models transcribe after you stop recording, so Faster Transcription is not available with them. To transcribe while you speak, use Parakeet, or Whisper with a language selected. To see words on screen while you speak, use Live Preview." : {
+      "comment" : "Speech engine settings: help behind the question mark on Faster Transcription when a Cohere model is selected. Parakeet, Whisper and Live Preview are names.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cohere-Modelle transkribieren, nachdem du die Aufnahme beendest, daher ist „Schnellere Transkription“ mit ihnen nicht verfügbar. Um schon beim Sprechen zu transkribieren, nutze Parakeet oder Whisper mit ausgewählter Sprache. Um Wörter beim Sprechen auf dem Bildschirm zu sehen, nutze die Live-Vorschau."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les modèles Cohere transcrivent après l’arrêt de l’enregistrement ; la transcription plus rapide n’est donc pas disponible avec eux. Pour transcrire pendant que vous parlez, utilisez Parakeet, ou Whisper avec une langue sélectionnée. Pour voir les mots à l’écran pendant que vous parlez, utilisez l’Aperçu en direct."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los modelos de Cohere transcriben cuando dejas de grabar, así que la transcripción más rápida no está disponible con ellos. Para transcribir mientras hablas, usa Parakeet o Whisper con un idioma seleccionado. Para ver las palabras en pantalla mientras hablas, usa la Vista previa en tiempo real."
           }
         }
       }
@@ -458,6 +550,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Abrir Atajos de teclado"
+          }
+        }
+      }
+    },
+    "Open Live Preview" : {
+      "comment" : "Recording Pill settings: button that opens the Live Preview tab so the preview engine can be changed.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Live-Vorschau öffnen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrir l’Aperçu en direct"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir la Vista previa en tiempo real"
           }
         }
       }
@@ -827,6 +942,29 @@
         }
       }
     },
+    "Show Faster Transcription" : {
+      "comment" : "Live Preview settings: button beside the Paused status that opens the Engine tab, where the Faster Transcription switch is. Faster Transcription is a setting name.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schnellere Transkription anzeigen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afficher la transcription plus rapide"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar la transcripción más rápida"
+          }
+        }
+      }
+    },
     "Shows a notice on the pill when no sound arrives." : {
       "comment" : "Microphone settings: short line under Warn when the microphone is silent.",
       "localizations" : {
@@ -1079,6 +1217,29 @@
         }
       }
     },
+    "The warning does not stop your recording." : {
+      "comment" : "Microphone settings: shown under Warn when the microphone is silent; recording continues when the warning appears.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Warnung beendet deine Aufnahme nicht."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’avertissement n’arrête pas votre enregistrement."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El aviso no detiene tu grabación."
+          }
+        }
+      }
+    },
     "There is no speech text to export." : {
       "comment" : "Subtitle export error when no speech text is present.",
       "localizations" : {
@@ -1282,6 +1443,75 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "La traducción ahora está en Atajos de teclado"
+          }
+        }
+      }
+    },
+    "Turn on Restore clipboard after paste first." : {
+      "comment" : "Clipboard settings: reason under Hide dictations from clipboard manager apps while Restore clipboard after paste is off and the switch cannot be changed.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schalte zuerst „Zwischenablage nach dem Einfügen wiederherstellen“ ein."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activez d’abord « Restaurer le presse-papiers après le collage »."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activa primero «Restaurar el portapapeles después de pegar»."
+          }
+        }
+      }
+    },
+    "Turning this off lets Live Preview show words while you speak." : {
+      "comment" : "Speech engine settings: line under Faster Transcription while it is pausing Live Preview. Live Preview is a setting.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wenn du das ausschaltest, kann die Live-Vorschau beim Sprechen Wörter anzeigen."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si vous le désactivez, l’Aperçu en direct peut afficher les mots pendant que vous parlez."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si lo desactivas, la Vista previa en tiempo real puede mostrar las palabras mientras hablas."
+          }
+        }
+      }
+    },
+    "Turns Live Preview off." : {
+      "comment" : "Recording Pill settings: line under the Capsule and Level Rail designs. Choosing either switches the Live Preview setting off.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schaltet die Live-Vorschau aus."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Désactive l’Aperçu en direct."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desactiva la Vista previa en tiempo real."
           }
         }
       }
@@ -33600,25 +33830,25 @@
         }
       }
     },
-    "Keep the microphone engine active for a short time after dictation so the next recording starts instantly and captures your first words." : {
-      "comment" : "Microphone settings: explains microphone readiness.",
+    "Keeps the microphone ready for a short time after dictation, so your next recording starts instantly and catches your first words. While it is ready, macOS may show its microphone indicator and your Mac uses a little more power. Always keeps it ready between every recording." : {
+      "comment" : "Microphone settings: explains microphone readiness. States the benefit and the cost.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Lass die Mikrofon-Engine nach dem Diktieren noch kurz aktiv. So startet die nächste Aufnahme sofort und erfasst deine ersten Wörter."
+            "value" : "Hält das Mikrofon nach dem Diktieren noch kurz bereit, damit deine nächste Aufnahme sofort startet und deine ersten Wörter erfasst. Solange es bereit ist, zeigt macOS eventuell die Mikrofonanzeige, und dein Mac braucht etwas mehr Strom. „Immer“ hält es zwischen allen Aufnahmen bereit."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Maintenir le moteur du micro actif brièvement après la dictée afin que l’enregistrement suivant démarre instantanément et capture vos premiers mots."
+            "value" : "Garde le micro prêt pendant un court instant après la dictée, afin que votre prochain enregistrement démarre instantanément et capte vos premiers mots. Tant qu’il est prêt, macOS peut afficher son indicateur de micro et votre Mac consomme un peu plus d’énergie. « Toujours » le garde prêt entre tous les enregistrements."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mantén activo el motor del micrófono durante unos instantes después de dictar para que la siguiente grabación empiece al instante y capte tus primeras palabras."
+            "value" : "Mantiene el micrófono listo durante unos instantes después de dictar, para que tu siguiente grabación empiece al instante y capte tus primeras palabras. Mientras está listo, macOS puede mostrar su indicador de micrófono y tu Mac gasta un poco más de energía. «Siempre» lo mantiene listo entre todas las grabaciones."
           }
         }
       }
@@ -53435,24 +53665,25 @@
         }
       }
     },
-    "Say \"<phrase> emoji\" to get the glyph. Bare words never convert." : {
+    "Say \"thumbs up emoji\" to get 👍. The word \"emoji\" must follow the phrase; say the phrase alone to keep the words." : {
+      "comment" : "Speech engine settings: help behind the question mark on the spoken emoji row. The quoted phrase is a spoken example.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sag „<Ausdruck> Emoji“, um das Symbol einzufügen. Ohne „Emoji“ werden Wörter nicht umgewandelt."
+            "value" : "Sag „thumbs up emoji“, um 👍 einzufügen. Das Wort „emoji“ muss nach dem Ausdruck stehen; sag den Ausdruck allein, um die Wörter zu behalten."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dites « <phrase> emoji » pour obtenir le symbole. Les mots seuls ne sont jamais convertis."
+            "value" : "Dites « thumbs up emoji » pour obtenir 👍. Le mot « emoji » doit suivre l’expression ; dites l’expression seule pour garder les mots."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Di “<frase> emoji” para obtener el símbolo. Las palabras solas nunca se convierten."
+            "value" : "Di “thumbs up emoji” para obtener 👍. La palabra “emoji” debe ir después de la frase; di la frase sola para conservar las palabras."
           }
         }
       }
