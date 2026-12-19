@@ -1184,18 +1184,25 @@ final class FileImportCoordinator {
     { return .settling }
     if isReadyToRun { return .fileInHand }
     if case .reading = state { return .fileInHand }
-    guard hasDocument else { return nil }
+    return hasUnsavedDocument ? .unsavedDocument : nil
+  }
+
+  /// True when some version of this document (raw words, or a cleanup in memory) is not in
+  /// History, whichever version the screen shows. The one whole-document save check: an
+  /// outside import and New transcription both ask it before replacing the document.
+  var hasUnsavedDocument: Bool {
+    guard hasDocument else { return false }
     guard savedHistoryRow != nil, let historyID, historyRowExists(historyID),
       let row = currentHistoryRow(historyID), row.text == rawTranscript,
       unsavedRestoredTurns == nil
-    else { return .unsavedDocument }
+    else { return true }
     // A stopped labeled import intentionally shows its saved raw turns, even
     // when its earlier cleanup parts are still in memory.
-    if state == .stopped, row.turns != nil, !showsRestoredCleanup { return nil }
+    if state == .stopped, row.turns != nil, !showsRestoredCleanup { return false }
     // Use the cleanup writer's save check for every finished or materialized
     // version. Equal words alone cannot prove that History saved its credit.
-    guard state == .finished || showsRestoredCleanup || !parts.isEmpty else { return nil }
-    return historyHoldsDocument ? nil : .unsavedDocument
+    guard state == .finished || showsRestoredCleanup || !parts.isEmpty else { return false }
+    return !historyHoldsDocument
   }
 
   func chooseSharedMedia(_ claim: SharedMediaTransfer.Claim) -> Bool {
@@ -3902,11 +3909,41 @@ final class FileImportCoordinator {
         comment: "Transcribe a File: the original is in History but the cleaned version is not.")
     }
     return String(
-      localized: """
-        These words are not saved to History. Copy or save them before you leave, or press \
-        Clean it again to retry.
-        """,
-      comment: "Transcribe a File: nothing was saved to History. 'Clean it again' is a button.")
+      localized: "Copy or save this transcript before starting over.",
+      comment:
+        "Transcribe a File, Done step: nothing was saved to History. Go to Review is a button beside it.")
+  }
+
+  /// True when NOTHING from this document reached History: the words exist only on this
+  /// screen. Done says so in its heading and offers Go to Review (design review 2026-12-18).
+  /// False for a row the user deleted (their choice) and for an original that is saved while
+  /// only the cleanup is not, since those words are safe.
+  var nothingSavedToHistory: Bool {
+    hasDocument && !isSavedToHistory && !historyRowWasDeleted && !rawIsSavedToHistory
+  }
+
+  /// Whether New transcription (or the file's X) must ask first: some version of the document
+  /// (the raw words or a cleanup in memory) would be lost, because History does not hold it.
+  var startOverDiscardsUnsavedWork: Bool { hasUnsavedDocument }
+
+  /// What the start-over question says: the cleaned version alone when the original is safe in
+  /// History, otherwise the whole transcript.
+  var discardWarning: String {
+    rawIsSavedToHistory ? Self.cleanedVersionUnsavedWarning : Self.transcriptUnsavedWarning
+  }
+
+  static var transcriptUnsavedWarning: String {
+    String(
+      localized: "This transcript is not saved to History. Copy or save it first to keep it.",
+      comment: "Transcribe a File: the question before clearing an unsaved transcript.")
+  }
+
+  static var cleanedVersionUnsavedWarning: String {
+    String(
+      localized:
+        "The cleaned version is not saved to History. Show it, then copy or save it first to keep it.",
+      comment:
+        "Transcribe a File: the question before clearing a transcript whose original is saved but whose cleaned version is not.")
   }
 
 }

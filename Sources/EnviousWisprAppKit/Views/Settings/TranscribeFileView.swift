@@ -76,6 +76,9 @@ struct TranscribeFileView: View {
   }
 
   @State private var copiedAt: Date?
+  /// Design review 2026-12-18: New transcription (or the file's X) asks before clearing a
+  /// transcript that History does not hold.
+  @State private var confirmingDiscard = false
   @State private var cachedSubtitleCaps: SubtitleCapCache?
   @State private var activePickerTask: Task<Void, Never>?
 
@@ -95,6 +98,24 @@ struct TranscribeFileView: View {
     .frame(maxWidth: .infinity, maxHeight: .infinity)
     .sunlitBackground(.page, base: .stPageBg)
     .tint(.stAccent)
+    .confirmationDialog(
+      Text(
+        String(
+          localized: "Start over without saving?",
+          comment: "Transcribe a File: title of the question before clearing an unsaved transcript.")),
+      isPresented: $confirmingDiscard, titleVisibility: .visible
+    ) {
+      Button(role: .destructive) {
+        coordinator.startOver()
+      } label: {
+        Text(
+          String(
+            localized: "Discard transcript",
+            comment: "Transcribe a File: confirms clearing a transcript that is not saved to History."))
+      }
+    } message: {
+      Text(verbatim: coordinator.discardWarning)
+    }
     .font(.stBody)
     // **Asked where the answer is needed, once per arrival.** The Ollama catalog
     // is populated by the AI Polish page, so a user who opens this wizard
@@ -717,7 +738,7 @@ struct TranscribeFileView: View {
   /// audio have to go with the file; that is the method the coordinator already exposes for
   /// exactly this, and it is what returns the page to an empty Upload step.
   private var clearFileButton: some View {
-    Button(action: { coordinator.startOver() }) {
+    Button(action: requestStartOver) {
       Image(systemName: "xmark")
         .font(.system(size: 12, weight: .semibold))
         .foregroundStyle(Color.stTextSecondary)
@@ -1810,8 +1831,12 @@ struct TranscribeFileView: View {
         ? String(
           localized: "Stopped",
           comment: "Transcribe a File, Done step: heading after the user stopped the run.")
-        : String(
-          localized: "Your transcript is ready", comment: "Transcribe a File, Done step: heading."))
+        : (coordinator.nothingSavedToHistory
+          ? String(
+            localized: "Transcript not saved to History",
+            comment: "Transcribe a File, Done step: heading when the History save failed.")
+          : String(
+            localized: "Your transcript is ready", comment: "Transcribe a File, Done step: heading.")))
     // A refusal raised while a document exists lands HERE rather than on Upload,
     // because Upload's only offer is choosing another file, which clears it. The
     // sentence sits above the words it did not touch.
@@ -1828,7 +1853,25 @@ struct TranscribeFileView: View {
     // original words are safe or whether nothing was saved at all. A single sentence for both
     // would alarm the first user and under-warn the second. Found by Codex.
     if let notice = coordinator.historySaveNotice {
-      InsetNotice(verbatim: notice, systemImage: "exclamationmark.triangle", tint: .orange)
+      if coordinator.nothingSavedToHistory, coordinator.canGo(to: .review) {
+        // Go to Review only navigates: no retry, no cleanup, no cloud call. Copy, Save and
+        // Share stay in the row below.
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+          InsetNotice(verbatim: notice, systemImage: "exclamationmark.triangle", tint: .orange)
+          Button(
+            String(
+              localized: "Go to Review",
+              comment: "Transcribe a File, Done step: opens the Review step for an unsaved transcript.")
+          ) {
+            // Navigation only: no retry, cleanup or cloud call.
+            coordinator.jump(to: .review)
+          }
+          .buttonStyle(.plain)
+          .foregroundStyle(Color.stAccent)
+        }
+      } else {
+        InsetNotice(verbatim: notice, systemImage: "exclamationmark.triangle", tint: .orange)
+      }
     }
     // #4353 D9: one notice for the whole document when its cloud polish had no model, or the
     // chosen model no longer works. It sits above both presentations (speaker turns and plain
@@ -2158,6 +2201,15 @@ struct TranscribeFileView: View {
       ),
       systemImage: "arrow.up"
     ) {
+      requestStartOver()
+    }
+  }
+
+  /// Clears the document, asking first when History does not hold the words on screen.
+  private func requestStartOver() {
+    if coordinator.startOverDiscardsUnsavedWork {
+      confirmingDiscard = true
+    } else {
       coordinator.startOver()
     }
   }

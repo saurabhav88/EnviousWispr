@@ -14,7 +14,7 @@ The interface ships in English, German, Spanish and French. The other 28 languag
 
 333 nodes, 305 searchable, 9760 vocabulary blocks.
 
-Fingerprints: mapSHA256 `0d1da76a4fc568d0f4c4b39b52ba9a59904056059bb7a7e0ccd3f9063ddce35b`, vocabularyCanonicalization `length-prefixed-v1`, vocabularySHA256 `2e9e7047f895d702021e13d2b65185cfa40852d3e59d80ef9b5608c36b7696ff`
+Fingerprints: mapSHA256 `77bfc325d2ba03f59b1c2b4a87641008e763dec17e06462681c149b60093f1ab`, vocabularyCanonicalization `length-prefixed-v1`, vocabularySHA256 `2e9e7047f895d702021e13d2b65185cfa40852d3e59d80ef9b5608c36b7696ff`
 
 ## Structure
 
@@ -5482,8 +5482,8 @@ Fingerprints: mapSHA256 `0d1da76a4fc568d0f4c4b39b52ba9a59904056059bb7a7e0ccd3f90
 | Kind | feature |
 | Parent | [`section.privacy`](#node-section-privacy) |
 | Title source | catalog key `What we collect` |
-| Description | Never your audio, text, history, snippets, dictionary or API keys. Only what you type into the feedback form. / Niemals deine Audiodaten, Texte, deinen Verlauf, deine Textbausteine, dein Wörterbuch oder API-Schlüssel. Nur was du in das Feedback-Formular eingibst. / Nunca recopilamos tu audio, texto, historial, fragmentos, diccionario ni claves de API. Solo lo que escribas en el formulario de comentarios. / Jamais votre audio, vos textes, votre historique, vos extraits, votre dictionnaire ou vos clés API. Uniquement ce que vous saisissez dans le formulaire de commentaires. |
-| Description source | catalog key `Never your audio, text, history, snippets, dictionary or API keys. Only what you type into the feedback form.` |
+| Description | Never your audio, text, history, snippets, dictionary or API keys. Only feedback you send and, with usage metrics on, some Settings searches. / Niemals deine Audiodaten, Texte, deinen Verlauf, deine Textbausteine, dein Wörterbuch oder API-Schlüssel. Nur Feedback, das du sendest, und bei aktivierten Nutzungsstatistiken einige Suchen in den Einstellungen. / Nunca tu audio, tus textos, tu historial, tus fragmentos de texto, tu diccionario ni tus claves de API. Solo los comentarios que envías y, con las métricas de uso activadas, algunas búsquedas en Ajustes. / Jamais vos données audio, vos textes, votre historique, vos extraits de texte, votre dictionnaire ni vos clés API. Seulement les commentaires que vous envoyez et, si les données d’utilisation sont partagées, certaines recherches dans les Réglages. |
+| Description source | catalog key `Never your audio, text, history, snippets, dictionary or API keys. Only feedback you send and, with usage metrics on, some Settings searches.` |
 | Destination | `appSettings` › `privacy` |
 | Dictionary tab | none |
 | Shown when | `always` |

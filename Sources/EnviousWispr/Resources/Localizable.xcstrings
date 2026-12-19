@@ -10673,25 +10673,25 @@
         }
       }
     },
-    "Anonymous usage, settings, performance, and error data to help us catch broken updates." : {
+    "Anonymous usage, settings, performance, and error data to help us catch broken updates. It also includes a Settings search you type that finds nothing, or that you leave for the sidebar. Your Mac checks it first and skips any search that looks like an email, a web address, a long number or a key." : {
       "comment" : "Permissions settings, Privacy: explains the usage metrics switch.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Anonyme Nutzungs-, Einstellungs-, Leistungs- und Fehlerdaten, die uns helfen, fehlerhafte Updates zu erkennen."
+            "value" : "Anonyme Nutzungs-, Einstellungs-, Leistungs- und Fehlerdaten, die uns helfen, fehlerhafte Updates zu erkennen. Dazu gehört auch eine Suchanfrage, die du in den Einstellungen eingibst und die nichts findet oder bei der du zur Seitenleiste wechselst. Dein Mac prüft sie vorher und lässt jede Suchanfrage weg, die wie eine E-Mail-Adresse, eine Webadresse, eine lange Zahl oder ein Schlüssel aussieht."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Données anonymes d’utilisation, de réglages, de performances et d’erreurs pour nous aider à détecter les mises à jour défectueuses."
+            "value" : "Données anonymes d’utilisation, de réglages, de performances et d’erreurs pour nous aider à détecter les mises à jour défectueuses. Elles comprennent aussi une recherche que vous saisissez dans les Réglages et qui ne trouve rien, ou que vous abandonnez pour la barre latérale. Votre Mac la vérifie d’abord et ignore toute recherche qui ressemble à une adresse e-mail, une adresse web, un long nombre ou une clé."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Datos anónimos de uso, ajustes, rendimiento y errores que nos ayudan a detectar actualizaciones defectuosas."
+            "value" : "Datos anónimos de uso, ajustes, rendimiento y errores que nos ayudan a detectar actualizaciones defectuosas. También incluyen una búsqueda que escribes en Ajustes y que no encuentra nada, o que dejas para usar la barra lateral. Tu Mac la revisa antes y omite cualquier búsqueda que parezca una dirección de correo electrónico, una dirección web, un número largo o una clave."
           }
         }
       }
@@ -19310,6 +19310,29 @@
         }
       }
     },
+    "Copy or save this transcript before starting over." : {
+      "comment" : "Transcribe a File, Done step: nothing was saved to History. Go to Review is a button beside it.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kopiere oder speichere dieses Transkript, bevor du neu beginnst."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copiez ou enregistrez cette transcription avant de recommencer."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copia o guarda esta transcripción antes de empezar de nuevo."
+          }
+        }
+      }
+    },
     "Copy original" : {
       "comment" : "History change details: copies the words before AI polish.",
       "localizations" : {
@@ -23281,6 +23304,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Descartar grabación en recuperación"
+          }
+        }
+      }
+    },
+    "Discard transcript" : {
+      "comment" : "Transcribe a File: confirms clearing a transcript that is not saved to History.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transkript verwerfen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprimer la transcription"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Descartar transcripción"
           }
         }
       }
@@ -30045,6 +30091,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Retournez dans EnviousWispr pour terminer. Vous pouvez fermer cet onglet."
+          }
+        }
+      }
+    },
+    "Go to Review" : {
+      "comment" : "Transcribe a File, Done step: opens the Review step for an unsaved transcript.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zu „Überprüfen“"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aller à « Vérifier »"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ir a “Revisar”"
           }
         }
       }
@@ -39752,25 +39821,25 @@
         }
       }
     },
-    "Never your audio, text, history, snippets, dictionary or API keys. Only what you type into the feedback form." : {
+    "Never your audio, text, history, snippets, dictionary or API keys. Only feedback you send and, with usage metrics on, some Settings searches." : {
       "comment" : "Permissions settings, Privacy: short line under What we collect.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Niemals deine Audiodaten, Texte, deinen Verlauf, deine Textbausteine, dein Wörterbuch oder API-Schlüssel. Nur was du in das Feedback-Formular eingibst."
+            "value" : "Niemals deine Audiodaten, Texte, deinen Verlauf, deine Textbausteine, dein Wörterbuch oder API-Schlüssel. Nur Feedback, das du sendest, und bei aktivierten Nutzungsstatistiken einige Suchen in den Einstellungen."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Jamais votre audio, vos textes, votre historique, vos extraits, votre dictionnaire ou vos clés API. Uniquement ce que vous saisissez dans le formulaire de commentaires."
+            "value" : "Jamais vos données audio, vos textes, votre historique, vos extraits de texte, votre dictionnaire ni vos clés API. Seulement les commentaires que vous envoyez et, si les données d’utilisation sont partagées, certaines recherches dans les Réglages."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nunca recopilamos tu audio, texto, historial, fragmentos, diccionario ni claves de API. Solo lo que escribas en el formulario de comentarios."
+            "value" : "Nunca tu audio, tus textos, tu historial, tus fragmentos de texto, tu diccionario ni tus claves de API. Solo los comentarios que envías y, con las métricas de uso activadas, algunas búsquedas en Ajustes."
           }
         }
       }
@@ -57944,6 +58013,29 @@
         }
       }
     },
+    "Start over without saving?" : {
+      "comment" : "Transcribe a File: title of the question before clearing an unsaved transcript.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ohne Speichern neu beginnen?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recommencer sans enregistrer ?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Empezar de nuevo sin guardar?"
+          }
+        }
+      }
+    },
     "Start recording" : {
       "comment" : "EnviousMeet: accept the offered call recording.",
       "localizations" : {
@@ -61484,6 +61576,29 @@
         }
       }
     },
+    "The cleaned version is not saved to History. Show it, then copy or save it first to keep it." : {
+      "comment" : "Transcribe a File: the question before clearing a transcript whose original is saved but whose cleaned version is not.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die bereinigte Version ist nicht im Verlauf gespeichert. Zeige sie an und kopiere oder speichere sie zuerst, um sie zu behalten."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La version nettoyée n’est pas enregistrée dans l’Historique. Affichez-la d’abord, puis copiez-la ou enregistrez-la pour la conserver."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La versión limpia no está guardada en el Historial. Muéstrala primero y luego cópiala o guárdala para conservarla."
+          }
+        }
+      }
+    },
     "The cleaned-up transcript" : {
       "comment" : "History transcript: hint beside the Cleaned view when the original can't play.",
       "localizations" : {
@@ -63701,29 +63816,6 @@
         }
       }
     },
-    "These words are not saved to History. Copy or save them before you leave, or press Clean it again to retry." : {
-      "comment" : "Transcribe a File: nothing was saved to History. 'Clean it again' is a button.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Diese Wörter sind nicht im Verlauf gespeichert. Kopiere oder speichere sie, bevor du die Ansicht verlässt, oder wähle „Erneut nachbearbeiten“."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ces mots ne sont pas enregistrés dans l’Historique. Copiez-les ou enregistrez-les avant de partir, ou choisissez « Nettoyer à nouveau » pour réessayer."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "El texto no se ha guardado en el Historial. Cópialo o guárdalo antes de salir, o pulsa “Volver a pulir” para intentarlo de nuevo."
-          }
-        }
-      }
-    },
     "These words are only on this screen. Copy or save them before you leave." : {
       "localizations" : {
         "de" : {
@@ -65143,6 +65235,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Esta transcripción ya no está en el Historial."
+          }
+        }
+      }
+    },
+    "This transcript is not saved to History. Copy or save it first to keep it." : {
+      "comment" : "Transcribe a File: the question before clearing an unsaved transcript.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieses Transkript ist nicht im Verlauf gespeichert. Kopiere oder speichere es zuerst, um es zu behalten."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cette transcription n’est pas enregistrée dans l’Historique. Copiez-la ou enregistrez-la d’abord pour la conserver."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta transcripción no está guardada en el Historial. Cópiala o guárdala primero para conservarla."
           }
         }
       }
@@ -66649,6 +66764,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nombre de la transcripción"
+          }
+        }
+      }
+    },
+    "Transcript not saved to History" : {
+      "comment" : "Transcribe a File, Done step: heading when the History save failed.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transkript nicht im Verlauf gespeichert"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transcription non enregistrée dans l’Historique"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transcripción no guardada en el Historial"
           }
         }
       }
@@ -70359,29 +70497,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No hemos podido mover EnviousWispr automáticamente."
-          }
-        }
-      }
-    },
-    "We value your privacy. We never collect your audio, dictated or transcribed text, history, snippets, dictionary words, API keys, or any text on your screen. The only words that reach us are what you type into the feedback form, once you click Send." : {
-      "comment" : "Permissions settings, Privacy: the section's privacy promise, above both switches.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Deine Privatsphäre ist uns wichtig. Wir erfassen niemals deine Audiodaten, diktierten oder transkribierten Text, deinen Verlauf, deine Textbausteine, Wörter aus deinem Wörterbuch, API-Schlüssel oder jeglichen Text auf deinem Bildschirm. Uns erreichen nur die Wörter, die du in das Formular „Feedback senden“ eingibst, sobald du auf „Senden“ klickst."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nous respectons votre vie privée. Nous ne recueillons jamais vos données audio, vos textes dictés ou transcrits, votre historique, vos extraits de texte, les mots de votre dictionnaire, vos clés API ni aucun texte affiché à l’écran. Les seuls mots qui nous parviennent sont ceux que vous saisissez dans le formulaire de commentaires, après avoir cliqué sur Envoyer."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tu privacidad es importante para nosotros. Nunca recopilamos tu audio, el texto dictado o transcrito, tu historial, tus fragmentos de texto, las palabras de tu diccionario, tus claves de API ni ningún texto de tu pantalla. Cuando haces clic en “Enviar”, solo recibimos el texto que escribiste en el formulario de comentarios."
           }
         }
       }
@@ -96954,6 +97069,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Esta mañana hemos configurado el nuevo proyecto con %@."
+          }
+        }
+      }
+    },
+    "We value your privacy. We never collect your audio, dictated or transcribed text, history, snippets, dictionary words, API keys, or any text on your screen. The only words that reach us are what you type into the feedback form, once you click Send, and, while Share usage metrics is on, a Settings search you type that finds nothing or that you leave for the sidebar, after a check on your Mac." : {
+      "comment" : "Permissions settings, Privacy: the section's privacy promise, above both switches.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Privatsphäre ist uns wichtig. Wir erfassen niemals deine Audiodaten, diktierten oder transkribierten Text, deinen Verlauf, deine Textbausteine, Wörter aus deinem Wörterbuch, API-Schlüssel oder sonstigen Text auf deinem Bildschirm. Uns erreichen nur die Wörter, die du in das Formular „Feedback senden“ eingibst, sobald du auf „Senden“ klickst, sowie, solange „Nutzungsstatistiken teilen“ aktiviert ist, eine Suchanfrage, die du in den Einstellungen eingibst und die nichts findet oder bei der du zur Seitenleiste wechselst, nachdem dein Mac sie geprüft hat."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nous respectons votre vie privée. Nous ne recueillons jamais vos données audio, vos textes dictés ou transcrits, votre historique, vos extraits de texte, les mots de votre dictionnaire, vos clés API ni aucun texte affiché à l’écran. Les seuls mots qui nous parviennent sont ceux que vous saisissez dans le formulaire de commentaires, après avoir cliqué sur « Envoyer », et, tant que « Partager les données d’utilisation » est activé, une recherche que vous saisissez dans les Réglages et qui ne trouve rien ou que vous abandonnez pour la barre latérale, après une vérification sur votre Mac."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu privacidad es importante para nosotros. Nunca recopilamos tu audio, el texto dictado o transcrito, tu historial, tus fragmentos de texto, las palabras de tu diccionario, tus claves de API ni ningún texto de tu pantalla. Solo recibimos el texto que escribes en el formulario de comentarios cuando haces clic en “Enviar” y, mientras “Compartir métricas de uso” está activado, una búsqueda que escribes en Ajustes y que no encuentra nada o que dejas para usar la barra lateral, después de una revisión en tu Mac."
           }
         }
       }
