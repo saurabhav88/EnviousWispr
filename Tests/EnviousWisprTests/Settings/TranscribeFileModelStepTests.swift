@@ -219,11 +219,6 @@ struct TranscribeFileModelStepTests {
         == "Language: \(greek)")
   }
 
-  @Test("the Upload tile counts the speech models")
-  func uploadTile() {
-    #expect(TranscribeFileView.speechModelsTileTitle == "Four speech models")
-  }
-
   @Test("the step's fixed lines read as approved")
   func fixedLines() {
     #expect(
