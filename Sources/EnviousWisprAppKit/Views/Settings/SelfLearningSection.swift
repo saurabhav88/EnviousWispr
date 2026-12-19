@@ -238,9 +238,9 @@ struct SelfLearningSection: View {
     .padding(.vertical, DesignSpacing.lg)
   }
 
-  /// Fix words it learned: one line with its status word (#5006). Enable
-  /// Dictionary off comes first (switch disabled, Paused, no button; the
-  /// tab's paused notice says why, #5007). The word follows the dictation status;
+  /// Fix words it learned: one line with its status word (#5006). Off is the person's own
+  /// choice and wins; otherwise Enable Dictionary off shows Paused (switch disabled, no
+  /// button; the tab's paused notice says why, #5007). The word follows the dictation status;
   /// a different file-transcription model adds its sentence to the "?" and its
   /// own retry line when it can retry.
   private func fixesLine(settings: Bindable<SettingsManager>) -> some View {
@@ -255,7 +255,7 @@ struct SelfLearningSection: View {
     let fileModelDiffers = key.file != key.dictation
     let fileRetrySeparate = fileModelDiffers && statuses.map { $0.file != $0.dictation } == true
     let word: LearnFromEditsSettingsPresentation.StatusWord? =
-      !dictionaryOn ? .paused : !fixOn ? .off : statuses?.dictation.readiness
+      !fixOn ? .off : !dictionaryOn ? .paused : statuses?.dictation.readiness
     return VStack(alignment: .leading, spacing: DesignSpacing.md) {
       LearnLine(title: String(localized: LearnFromEditsSettingsPresentation.fixesTitle), status: word?.text) {
         SettingsInfoButton(rowTitle: String(localized: LearnFromEditsSettingsPresentation.fixesTitle), tooltip: nil) {

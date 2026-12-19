@@ -25697,7 +25697,7 @@
       }
     },
     "Enable Dictionary" : {
-      "comment" : "Dictionary settings: the switch that turns Dictionary on or off.",
+      "comment" : "Dictionary settings: the switch that turns Dictionary on or off.\nDictionary, Self-Learning tab: button in the Dictionary is off note that turns the Enable Dictionary switch on.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -25715,6 +25715,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Activar el Diccionario"
+          }
+        }
+      }
+    },
+    "Dictionary is off. Turn on Enable Dictionary, then turn on “%@” below." : {
+      "comment" : "Dictionary, Self-Learning tab: note shown while Enable Dictionary is off and Fix words it learned is also off. %@ is the label of the Fix words it learned switch.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Wörterbuch ist aus. Schalte „Wörterbuch aktivieren“ ein und aktiviere danach unten „%@“."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le Dictionnaire est désactivé. Activez « Activer le Dictionnaire », puis « %@ » ci-dessous."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El Diccionario está desactivado. Activa «Activar el Diccionario» y después «%@» más abajo."
           }
         }
       }
@@ -51670,24 +51693,112 @@
         }
       }
     },
-    "Remove all imported names" : {
+    "Remove imported names…" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Alle importierten Namen entfernen"
+            "value" : "Importierte Namen entfernen…"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Supprimer tous les noms importés"
+            "value" : "Supprimer les noms importés…"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Eliminar todos los nombres importados"
+            "value" : "Eliminar nombres importados…"
+          }
+        }
+      }
+    },
+    "Remove imported names?" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importierte Namen entfernen?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprimer les noms importés ?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Eliminar los nombres importados?"
+          }
+        }
+      }
+    },
+    "This removes the names added from Contacts that are still in Your Words. Your contacts in the Contacts app are not changed." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dadurch werden die aus Kontakte hinzugefügten Namen entfernt, die noch in „Deine Wörter“ stehen. Deine Kontakte in der Kontakte-App bleiben unverändert."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les noms ajoutés depuis Contacts qui figurent encore dans « Vos mots » seront supprimés. Vos contacts dans l’app Contacts ne sont pas modifiés."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se eliminan los nombres añadidos desde Contactos que siguen en «Tus palabras». Tus contactos en la app Contactos no cambian."
+          }
+        }
+      }
+    },
+    "“%@” is on, so these names may be added again the next time EnviousWispr starts." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„%@“ ist an, daher können diese Namen beim nächsten Start von EnviousWispr wieder hinzugefügt werden."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "« %@ » est activé, ces noms peuvent donc être ajoutés de nouveau au prochain lancement d’EnviousWispr."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«%@» está activado, así que estos nombres pueden volver a añadirse la próxima vez que se inicie EnviousWispr."
+          }
+        }
+      }
+    },
+    "Remove names" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Namen entfernen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprimer les noms"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eliminar nombres"
           }
         }
       }
@@ -54475,24 +54586,46 @@
         }
       }
     },
-    "See all words in the %@ pack" : {
+    "View words in the %@ pack" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Alle Wörter im Paket %@ anzeigen"
+            "value" : "Wörter im Paket %@ ansehen"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Afficher tous les mots du pack %@"
+            "value" : "Afficher les mots du pack %@"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ver todas las palabras del paquete %@"
+            "value" : "Ver las palabras del paquete %@"
+          }
+        }
+      }
+    },
+    "View words" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wörter ansehen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afficher les mots"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ver palabras"
           }
         }
       }
@@ -96081,6 +96214,242 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Olvidar todo"
+          }
+        }
+      }
+    },
+    "Unblock" : {
+      "comment" : "Blocked words window: button that unblocks one fix.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entsperren"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Débloquer"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desbloquear"
+          }
+        }
+      }
+    },
+    "Unblock a correction to let EnviousWispr learn it again." : {
+      "comment" : "Blocked words window: what the list is and what the button on each line does.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entsperre eine Korrektur, damit EnviousWispr sie erneut lernen kann."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Débloquez une correction pour qu’EnviousWispr puisse l’apprendre de nouveau."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desbloquea una corrección para que EnviousWispr pueda aprenderla de nuevo."
+          }
+        }
+      }
+    },
+    "Unblock %@, fixed as %@" : {
+      "comment" : "Blocked words window: spoken name of an Unblock button. First %@ is what was heard, second %@ the fixed word.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Unblock %1$@, fixed as %2$@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ entsperren, korrigiert zu %2$@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Débloquer %1$@, corrigé en %2$@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desbloquear %1$@, corregido como %2$@"
+          }
+        }
+      }
+    },
+    "Couldn’t unblock. Try again." : {
+      "comment" : "Blocked words window: Unblock could not save.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entsperren war nicht möglich. Versuche es noch einmal."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de débloquer. Réessayez."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo desbloquear. Inténtalo de nuevo."
+          }
+        }
+      }
+    },
+    "Earlier correction decisions are still stored." : {
+      "comment" : "Blocked words window: under the empty list while the learning memory still holds past decisions, so Reset learning memory is still available.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Frühere Korrekturentscheidungen sind noch gespeichert."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les décisions de correction précédentes sont toujours enregistrées."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las decisiones de corrección anteriores siguen guardadas."
+          }
+        }
+      }
+    },
+    "Reset learning memory…" : {
+      "comment" : "Blocked words window: button that opens the reset confirmation.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lerngedächtnis zurücksetzen…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Réinitialiser la mémoire d’apprentissage…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restablecer la memoria de aprendizaje…"
+          }
+        }
+      }
+    },
+    "Reset all learning memory?" : {
+      "comment" : "Blocked words window: the reset confirmation: the question.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das gesamte Lerngedächtnis zurücksetzen?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Réinitialiser toute la mémoire d’apprentissage ?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Restablecer toda la memoria de aprendizaje?"
+          }
+        }
+      }
+    },
+    "Clears all blocks and past correction decisions, even outside this search. Words in Your Words stay saved." : {
+      "comment" : "Blocked words window: the reset confirmation: what resetting clears and what it keeps.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Löscht alle Sperren und früheren Korrekturentscheidungen, auch außerhalb dieser Suche. Wörter in „Deine Wörter“ bleiben gespeichert."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Efface tous les blocages et les décisions de correction passées, même en dehors de cette recherche. Les mots de « Vos mots » restent enregistrés."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Borra todos los bloqueos y las decisiones de corrección anteriores, incluso fuera de esta búsqueda. Las palabras de «Tus palabras» se conservan."
+          }
+        }
+      }
+    },
+    "Reset memory" : {
+      "comment" : "Blocked words window: the reset confirmation: the destructive button.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gedächtnis zurücksetzen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Réinitialiser la mémoire"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restablecer memoria"
+          }
+        }
+      }
+    },
+    "Couldn’t reset. Try again." : {
+      "comment" : "Blocked words window: shown when the learning memory could not be reset.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zurücksetzen war nicht möglich. Versuche es noch einmal."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de réinitialiser. Réessayez."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo restablecer. Inténtalo de nuevo."
           }
         }
       }

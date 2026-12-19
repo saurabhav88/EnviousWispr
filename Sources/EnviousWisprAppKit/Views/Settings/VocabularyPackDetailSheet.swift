@@ -2,7 +2,7 @@ import EnviousWisprPostProcessing
 import SwiftUI
 
 /// Full-pane editor for one vocabulary pack's word list (#2495). Opens from a
-/// pack row's "See all" button, replacing the pack list in `VocabPacksSection`
+/// pack row's "View words" button, replacing the pack list in `VocabPacksSection`
 /// (recorded UI decision on issue #2495: this used to be a small popup — it
 /// now fills the same space the pack list sits in, so the per-word toggle,
 /// alias editor, and Restore button have room). Every word can be turned off
