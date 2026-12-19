@@ -489,7 +489,19 @@ private struct HistoryDiaryList<DictationCard: View>: View {
       } else if let empty = HistoryDiaryLayout.emptyState(
         tab: tab, state: state, matchingCount: items.count)
       {
-        HistoryEmptyView(state: empty)
+        HistoryEmptyView(
+          state: empty, tab: tab,
+          clear: HistoryDiaryLayout.clearNarrowingTitle(state).map { title in
+            (
+              title,
+              {
+                // Only this tab's search and filters; the other tabs keep theirs.
+                let current = coordinator.browser.requestedHistoryState(for: tab)
+                coordinator.browser.setHistoryState(
+                  HistoryDiaryLayout.clearingNarrowing(current), for: tab)
+              }
+            )
+          })
       }
     }
     .alert(
@@ -1169,6 +1181,38 @@ enum HistoryDiaryLayout {
     }
   }
 
+  /// `state` with only what narrows the list removed: the search and the filters. The open item
+  /// and place stay; nothing is deleted.
+  static func clearingNarrowing(_ state: HistoryTabState) -> HistoryTabState {
+    var next = state
+    next.query = ""
+    next.app = .all
+    next.dateInterval = nil
+    next.callApp = nil
+    return next
+  }
+
+  /// The button's name for what narrows `state`: the search, the filters or both. Nil when
+  /// nothing narrows it.
+  static func clearNarrowingTitle(_ state: HistoryTabState) -> LocalizedStringResource? {
+    let hasSearch = state.query.isEmpty == false
+    let hasFilters = state.listFilter != .none
+    switch (hasSearch, hasFilters) {
+    case (true, true):
+      return LocalizedStringResource(
+        "Clear search and filters",
+        comment: "History: button on a finished search that finds nothing; clears its search and filters.")
+    case (true, false):
+      return LocalizedStringResource("Clear search")
+    case (false, true):
+      return LocalizedStringResource(
+        "Clear filters",
+        comment: "History: button on a list whose filters find nothing; clears the filters.")
+    case (false, false):
+      return nil
+    }
+  }
+
   /// The day heading's date ("Wednesday, November 11", with the year when it is not this year)
   /// and Today or Yesterday when it applies.
   static func dayTitle(_ day: Date, now: Date, calendar: Calendar) -> (
@@ -1241,6 +1285,11 @@ enum HistoryDiaryLayout {
 /// change the search.
 struct HistoryEmptyView: View {
   let state: HistoryEmptyState
+  /// The tab whose list is empty, so "No matching ..." names it.
+  var tab: HistoryTab = .dictations
+  /// What a finished search offers: its button's name and the action that clears only what
+  /// narrows this tab's list. Nil draws no button.
+  var clear: (title: LocalizedStringResource, run: () -> Void)?
 
   var body: some View {
     switch state {
@@ -1281,11 +1330,41 @@ struct HistoryEmptyView: View {
     case .noMatches:
       HistoryEmptyMessage(
         systemImage: "magnifyingglass",
-        title: LocalizedStringResource(
-          "No matching history.", comment: "History: title when a search or filter finds nothing."),
-        message: LocalizedStringResource(
-          "Try a different search, or another filter.",
-          comment: "History: explanation when a search or filter finds nothing."))
+        title: Self.noMatchTitle(tab),
+        message: Self.noMatchMessage(tab),
+        actionTitle: clear?.title, retry: clear?.run)
+    }
+  }
+
+  /// One whole sentence per tab, so the tab's name sits in the sentence in every language.
+  static func noMatchTitle(_ tab: HistoryTab) -> LocalizedStringResource {
+    switch tab {
+    case .dictations:
+      LocalizedStringResource(
+        "No matching dictations", comment: "History, Dictations: title when a search or filter finds nothing.")
+    case .transcripts:
+      LocalizedStringResource(
+        "No matching transcripts", comment: "History, Transcripts: title when a search or filter finds nothing.")
+    case .meetings:
+      LocalizedStringResource(
+        "No matching meetings", comment: "History, Meetings: title when a search or filter finds nothing.")
+    }
+  }
+
+  static func noMatchMessage(_ tab: HistoryTab) -> LocalizedStringResource {
+    switch tab {
+    case .dictations:
+      LocalizedStringResource(
+        "Nothing in Dictations matches this search or these filters.",
+        comment: "History, Dictations: explanation when a search or filter finds nothing.")
+    case .transcripts:
+      LocalizedStringResource(
+        "Nothing in Transcripts matches this search or these filters.",
+        comment: "History, Transcripts: explanation when a search or filter finds nothing.")
+    case .meetings:
+      LocalizedStringResource(
+        "Nothing in Meetings matches this search or these filters.",
+        comment: "History, Meetings: explanation when a search or filter finds nothing.")
     }
   }
 }
@@ -1297,6 +1376,8 @@ struct HistoryEmptyMessage: View {
   let systemImage: String
   let title: LocalizedStringResource
   var message: LocalizedStringResource?
+  /// The button's name; Try again when nil.
+  var actionTitle: LocalizedStringResource?
   var retry: (() -> Void)?
 
   var body: some View {
@@ -1316,7 +1397,7 @@ struct HistoryEmptyMessage: View {
       }
       if let retry {
         Button(action: retry) {
-          EnviousButtonLabel(HistoryEmptyMessage.tryAgain, size: .medium)
+          EnviousButtonLabel(actionTitle ?? HistoryEmptyMessage.tryAgain, size: .medium)
         }
         .settingsButton(.outlined, size: .medium, isEnabled: true)
         .padding(.top, DesignSpacing.xs)

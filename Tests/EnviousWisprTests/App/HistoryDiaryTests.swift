@@ -93,6 +93,21 @@ struct HistoryDiaryTests {
       HistoryDiaryLayout.emptyState(tab: .meetings, state: state, matchingCount: 0) == .noMatches)
   }
 
+  @Test("an empty search clears only what narrows the list, never the open item or place")
+  func clearingNarrowing() {
+    var state = HistoryTabState()
+    #expect(HistoryDiaryLayout.clearNarrowingTitle(state) == nil)
+    state.query = "carrier"
+    state.callApp = .zoom
+    state.app = .all
+    state.scrollAnchorID = nil
+    #expect(HistoryDiaryLayout.clearNarrowingTitle(state) != nil)
+    let cleared = HistoryDiaryLayout.clearingNarrowing(state)
+    #expect(cleared.query.isEmpty)
+    #expect(cleared.listFilter == .none)
+    #expect(HistoryDiaryLayout.clearNarrowingTitle(cleared) == nil)
+  }
+
   @Test("day headings say Today and Yesterday, and add the year only for other years")
   func dayTitles() {
     let today = HistoryDiaryLayout.dayTitle(Self.now, now: Self.now, calendar: Self.calendar)

@@ -69,7 +69,7 @@ struct AppearanceSettingsView: View {
             SettingsRow(
               map: .id(.appLanguage),
               icon: "globe",
-              help: "This changes only EnviousWispr. The new language applies after relaunch. System default follows your Mac."
+              help: "The language of EnviousWispr's menus and windows, not the language you speak when dictating. It applies after relaunch. System default follows your Mac."
             ) {
               SettingsMenuPicker(
                 title: String(localized: SettingsItemCopy.AppSettings.language),
@@ -113,7 +113,7 @@ struct AppearanceSettingsView: View {
           }
           // #2480: the menu bar icon always stays, so hiding the Dock icon
           // cannot leave the app unreachable.
-          BrandedRow {
+          BrandedRow(showDivider: false) {
             SettingsRow(
               map: .id(.showInDock),
               icon: "dock.rectangle",
@@ -126,6 +126,12 @@ struct AppearanceSettingsView: View {
                 .accessibilityLabel(Text(SettingsItemCopy.AppSettings.showInDock))
             }
           }
+        }
+        // Updates get their own card and heading: the two switches are about updates, not looks.
+        BrandedSection(
+          header: LocalizedStringResource(
+            "Updates", comment: "App Settings, Appearance: heading above the two update switches.")
+        ) {
           // #3441: the gold wave on the menu bar icon while an update waits. Off keeps the
           // icon plain; the update still shows in the menu bar menu and What's New.
           BrandedRow {
