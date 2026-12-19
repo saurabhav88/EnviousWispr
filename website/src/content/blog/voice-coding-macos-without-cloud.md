@@ -1,119 +1,66 @@
 ---
 title: "Voice Coding on macOS Without Cloud APIs"
-description: "A practical look at voice input in a developer’s Mac workflow."
+description: "A grounded look at dictating AI coding prompts, specs, and technical prose locally on Mac without sending voice recordings to the cloud."
 topic: writing-productivity
 pubDate: 2026-03-16
-updatedDate: 2026-10-16
+updatedDate: 2026-12-19
 tags: ["voice-coding", "privacy", "developer", "macos", "dictation"]
 draft: false
 author: "Saurabh Vaish"
+keywords:
+  - "voice coding macos offline"
+  - "dictate ai coding prompts local"
+  - "private voice to text developers"
+  - "on device speech to text mac"
 ---
 
-Most voice-to-text tools are solving the wrong problem for developers. They optimize for casual messages and emails while ignoring the actual pain point: you spend half your day writing prose (PR descriptions, code reviews, docs, Slack threads, incident reports) and every word of it breaks your flow state. Meanwhile, those same tools happily stream recordings of your terminal, your architecture discussions, and your credentials to someone else's infrastructure.
+When developers talk about voice coding today, few of them mean reading curly braces and semicolons aloud. What actually speeds up engineering work is speaking detailed prompts into AI coding tools, explaining architectural constraints, writing bug reports, and drafting pull request context while keeping your hands ready for code edits.
 
-Developers don't need a prettier dictation UI. They need voice input that stays on their machine and fits into a code-first workflow.
+EnviousWispr is a free, open-source (GPLv3) dictation app for Apple Silicon Macs running macOS 14 Sonoma or later, alongside a separate free Android app. Hold a keybind, explain what you need in plain sentences, and release. Your voice is transcribed locally on your Mac without uploading audio recordings, and the text lands wherever your cursor is focused.
 
-## Why cloud dictation is a problem for developers
+## Where voice excels versus where typing wins
 
-The core issue isn't abstract privacy ideology. It's practical risk. When you dictate near your workstation, the audio can capture:
+Being realistic about input strengths saves time instead of forcing everything through speech:
 
-- Variable names and function signatures from what you're reading aloud in VS Code or Terminal
-- Internal project names mentioned in conversation
-- Credentials or tokens visible on screen that you reference verbally
-- Discussions about unreleased features or infrastructure
+- **Voice excels at high-context prose:** Multi-paragraph prompts for AI coding assistants (explaining file boundaries, edge cases, backward-compatibility rules, and verification steps), bug reproduction steps, PR descriptions, review feedback, and design docs. Speaking naturally invites complete explanations rather than clipped shorthand.
+- **Typing wins at precision edits:** Variable renames, symbol-heavy syntax, short shell flags, diff navigation, and single-line fixes. Mixing both works far better than trying to dictate brackets character by character.
 
-Cloud dictation services process that audio on remote servers. Even if the provider promises they don't retain recordings, you're trusting a third party with audio from your development environment. For anyone working under an NDA, at a company with a security team, or simply building something they'd rather keep private, that's a hard sell.
+## Speaking prompts into AI coding tools
 
-Apple's built-in dictation improved significantly with on-device processing in macOS Sonoma, but it's limited. No customization, no post-processing, no way to control how output gets formatted for different apps. It's fine for casual messages. It's not a developer tool.
+When you give an AI coding tool a terse typed line like `"fix auth refresh bug"`, you usually spend two extra turns clarifying constraints. Speaking a four-sentence prompt takes roughly the same time and transfers the context in your head upfront.
 
-## How on-device transcription actually works
+**What you speak:**
+> "check the token refresh middleware in the auth service um it looks like concurrent requests are triggering duplicate refresh calls when a token expires add a single-flight lock keyed by session ID and write a unit test covering two parallel expired requests then run the auth test suite before finishing"
 
-EnviousWispr runs transcription locally using two backends: Parakeet, a streaming model covering 25 European languages and optimized for fast dictation, and OpenAI's Whisper Large v3 Turbo, run through [transcribe.cpp](https://github.com/handy-computer/transcribe.cpp), for multi-language support. Both execute directly on your Mac's own hardware: Parakeet on the Neural Engine, the dedicated machine learning hardware built into every Apple Silicon chip, and Whisper on the GPU.
+**What pastes into your prompt box:**
+> Check the token refresh middleware in the auth service. Concurrent requests appear to trigger duplicate refresh calls when a token expires. Add a single-flight lock keyed by session ID, write a unit test covering two parallel expired requests, and run the auth test suite before finishing.
 
-Here's what that means in practice: your audio goes from your microphone to a local model running on your hardware. No network request. No API call. No server. The transcription pipeline runs entirely within your Mac's process space, and the audio buffer is discarded after processing.
+You still review the plan and edit code at the keyboard, while the prompt itself carries clear scope on the first pass.
 
-Post-processing works similarly. After transcription, the raw text passes through an LLM that cleans up filler words, fixes punctuation, and shapes the formatting to match what you said. Post-processing can run on-device (Apple Intelligence, EG-1, Ollama) or via cloud providers (OpenAI, Gemini), depending on your preference.
+## How local transcription and cleanup work
 
-For a deeper look at the full pipeline, from microphone input through transcription to polished output, see the [How It Works](/features/) page.
+Under **Dictation Settings** > **Engine**, EnviousWispr runs two local speech backends on Apple Silicon:
 
-## Setting up EnviousWispr for a dev workflow
+- **Fast (Parakeet Ultra):** The default engine for 25 European languages. **Faster Transcription** ships off by default and is best left off on Fast because our tests measured doubled word errors (from 2.0% to 3.7%). See [How We Test EnviousWispr](/help/how-we-test-enviouswispr/) for the benchmark data.
+- **All Languages (Whisper Large v3 Turbo via `transcribe.cpp`):** Runs on your Mac's GPU and covers 99+ languages.
 
-Getting started takes about five minutes:
+Your voice never leaves your Mac on either engine. During recording, EnviousWispr keeps an encrypted backup on your Mac, and once your text is saved it requests deletion of that backup. Finished transcripts remain in **History** on your Mac until you delete them.
 
-1. **Download and install.** [Download EnviousWispr free](/#download), drag the `.dmg` to Applications, launch. Grant microphone access when macOS asks.
+Before any AI model touches your words, deterministic rules on your Mac strip filler sounds, apply custom words, and format technical patterns such as `localhost:3000`, `version 2.5.0`, `2026-09-26`, and slash commands like `/clear`. Then you choose whether to run **AI Polish**:
 
-2. **Wait for the speech model.** The speech model downloads automatically on first launch. No model selection needed. The first download takes a few minutes. After that, it's cached locally.
+- **Keep text on your Mac:** Pick **EG-1** (our own free on-device model in three sizes: EG-1, EG-1 Mini, and EG-1 Micro), **Apple Intelligence** (free and local on **macOS 26 or later** with Apple Intelligence turned on; earlier macOS versions fall back to deterministic cleanup), **S1-mini** (~484 MB local download), or an **Ollama model you download to your Mac**. You can also turn **Enable AI Polish** off and rely purely on deterministic cleanup.
+- **Opt-in cloud polish:** OpenAI, Gemini, Claude (each using your own API key), and **Ollama hosted models** (listed separately from downloaded Ollama models) send transcript text directly from your Mac to that provider. Audio still stays on your Mac. If you are dictating proprietary specifications into a local coding setup, stick with an on-Mac polish option or turn AI Polish off.
 
-3. **Set your keybind.** Pick a key combination that doesn't collide with your IDE shortcuts. Hold to record, release to transcribe; the cycle completes in a second or two.
+## Developer features that reduce manual fixes
 
-4. **Leave the polish step on.** EnviousWispr's polish removes filler words, fixes punctuation, and keeps your voice. It works well across most developer writing (PRs, review comments, docs, Slack). A one-line Slack reply stays a line; with Ollama, OpenAI, or Gemini polish on, a longer explanation with cues like "first... then... finally" comes back as a structured list, and the Apple Intelligence default usually lays out a counted list ("first... second... third...") as simple bullets too, while other dictation usually remains clean prose.
+Three built-in tools help technical terminology stick without repeated corrections:
 
-## Real examples: where voice dictation fits a dev workflow
+1. **Dictionary and Self-Learning Dictionary:** Turn on the **Tech** pack under **Dictionary** > **Vocabulary Packs** and add repo-specific identifiers in **Your Words**. When you correct a misheard library name in pasted text, the [Self-Learning Dictionary](/help/self-learning-dictionary/) learns both your spelling and the mishearing locally. In VS Code, Cursor, Windsurf, or Antigravity IDE, enable **Screen Reader Optimized** mode so the editor shares pasted text with macOS accessibility.
+2. **Snippets:** Under **Snippets**, store repeated prompt instructions or review templates behind `backslash` plus a trigger, and use `{{clipboard}}` to drop copied stack traces or file paths right into a spoken prompt. See [Using Snippets](/help/using-snippets/).
+3. **Remote Desktop and VM paste:** When working inside Apple Screen Sharing or VMs like UTM or Parallels, EnviousWispr supports clipboard handoff and configurable VM paste shortcuts.
 
-### Dictating documentation
+## Honest trade-offs: local vs. cloud dictation
 
-Writing docs is one of the highest-friction tasks in software development. You know the architecture. You can explain it verbally in two minutes. But sitting down to type it out feels like a chore, so it doesn't get done. Dictation lets you capture that explanation while it's still sharp in your mind, before the details fade and the motivation disappears.
+Cloud dictation services require no model downloads and run in browsers across operating systems, and massive remote models can occasionally catch obscure edge jargon without dictionary setup. On-device dictation trades that zero-download convenience for architectural privacy, offline reliability on flights or locked-down networks, zero subscription or per-minute billing, and full control over which polish model sees your text.
 
-With EnviousWispr, you can talk through the architecture the way you'd explain it to a new teammate, and the on-device post-processor cleans it into readable prose. Walk through it section by section, and you get a solid first draft by speaking naturally: clear sentences, clean punctuation, your wording preserved.
-
-Here's what that looks like in practice with the on-device polish:
-
-**What you say:**
-> okay so the auth service sits between the API gateway and the user database um it handles token validation and refresh and it caches active sessions in Redis so we don't hit Postgres on every request the main thing to know is that refresh tokens are rotated on use so if you see a token reuse that means something is wrong and the session gets invalidated
-
-**What gets pasted:**
-> The auth service sits between the API gateway and the user database. It handles token validation and refresh, caching active sessions in Redis to avoid hitting Postgres on every request. The key behavior to know: refresh tokens are rotated on use, so a token reuse indicates a potential compromise, and the session is automatically invalidated.
-
-### PR descriptions and commit messages
-
-You just finished a complex refactor. You know exactly what changed and why. Instead of typing a terse "refactored auth module" commit message, hold the keybind and explain it: "Extracted the token refresh logic into a standalone service so it can be reused by both the API client and the webhook handler. Removed the circular dependency between AuthManager and NetworkClient."
-
-The post-processor cleans it up. You get a commit message that actually helps the next person reading the git log.
-
-### Slack messages and code review comments
-
-Typing thoughtful code review comments takes time. Dictating them takes less. You can look at the diff, hold the keybind, and say what you're thinking: "This function is doing too much. Consider splitting the validation step into its own method so it can be tested independently. Also, the error message on line forty-two doesn't include the actual value that failed validation."
-
-The LLM post-processor smooths the phrasing and fixes any verbal artifacts. The result reads like you took the time to write a careful review, because you did, just faster.
-
-### Issue descriptions and bug reports
-
-Instead of switching mental modes to write a structured bug report, just describe what happened: "When you click the export button with an empty dataset, the app throws an unhandled exception instead of showing the empty state. Expected behavior is the empty state view with a message saying no data to export. Repro steps: create a new project, don't add any data, click export."
-
-Name the parts as you talk (repro steps, expected behavior, actual behavior) and the polish keeps the output structured, so the result arrives clean and ready to paste into your issue tracker.
-
-## Cloud vs. local: an honest comparison
-
-It's worth being direct about the trade-offs.
-
-### Where cloud dictation wins
-
-- **Zero setup.** Cloud services work immediately with no model download or configuration.
-- **Larger vocabulary edge cases.** Cloud models trained on massive datasets sometimes handle obscure jargon or heavy accents marginally better.
-- **Cross-platform.** Most cloud dictation tools work on any OS with a browser.
-
-### Where local dictation wins
-
-- **Data stays on your machine.** No audio leaves your Mac. Period. This isn't a policy; it's an architecture. There's no server to send to.
-- **No latency dependency.** Transcription speed depends on your hardware, not your internet connection. On Apple Silicon, the full pipeline runs in one to two seconds.
-- **No recurring cost.** No API usage fees, no subscription tiers, no per-minute billing. EnviousWispr is free.
-- **Customization.** Choice of LLM provider (on-device or cloud) and polish that adapts to how you speak: you control the pipeline. Cloud APIs give you an endpoint and a response format.
-- **Works offline.** Airplane, coffee shop with bad WiFi, or just a network outage. Local transcription doesn't care.
-
-We cover this comparison in much more depth in [On-Device vs Cloud Dictation: What Stays Private](/blog/macos-dictation-offline-private/). For developers specifically, the privacy argument usually closes the discussion. If you're dictating anywhere near proprietary code, internal discussions, or sensitive project details, sending that audio to an external API is a risk most security-conscious teams won't accept.
-
-## Getting started
-
-EnviousWispr is free and takes a few minutes to set up. [Download EnviousWispr free](/#download) or browse the source [on GitHub](https://github.com/saurabhav88/EnviousWispr). The speech model downloads automatically on first launch. Set your keybind and start dictating. Zero accounts, zero subscriptions, zero cloud dependencies.
-
-If you want to understand the full transcription and post-processing pipeline before diving in, start with [How It Works](/features/).
-
-## Related Posts
-
-- [Dictation for Developers: Code Reviews and PRs](/blog/dictation-for-developers-code-reviews/). How on-device polish handles PR descriptions, review comments, and docs.
-- [Why I Switched from Typing to Dictating Git Commits](/blog/switched-typing-to-dictating-git-commits/). A real before-and-after comparison of typed vs. dictated commit messages.
-- [On-Device vs Cloud Dictation: What Stays Private](/blog/macos-dictation-offline-private/). A fair comparison of where your recordings go.
-
-And if you run into issues or have ideas for developer-specific features, open an issue on [GitHub](https://github.com/saurabhav88/EnviousWispr). We read everything.
-
-*Comparing on-device options for dev work? See [vs whisper.cpp](/compare/whisper-cpp/), [vs WisprFlow](/compare/wisprflow/), or [browse all comparisons](/compare/).*
+Read the [Privacy Overview](/help/privacy-overview/), [compare dictation tools](/compare/), or [download EnviousWispr free](/#download) to try local voice prompting on your Mac.
