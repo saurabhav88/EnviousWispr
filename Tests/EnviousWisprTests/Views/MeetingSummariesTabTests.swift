@@ -99,6 +99,55 @@ struct MeetingSummariesTabTests {
   }
 }
 
+/// Item 10: the closed card's button and state, and the guarantee that choosing a model never
+/// turns automatic summaries on or off.
+@MainActor
+@Suite("EnviousMeet Summaries card presentation (controls item 10)", .tags(.productOutcome))
+struct MeetingSummaryCardPresentationTests {
+  @Test("no model chosen: state none and the button says Choose model")
+  func noModel() {
+    let state = MeetingSummaryCardState.resolve(provider: .none, status: nil)
+    #expect(state == .none)
+    #expect(String(localized: state.changeButtonTitle) == "Choose model")
+  }
+
+  @Test("a chosen model that needs setup says Change and is not ready")
+  func selectedNeedsSetup() {
+    let needs = ProviderStatus(label: "Needs key", tone: .needsSetup)
+    for status in [needs, ProviderStatus(label: "Broken", tone: .error), nil] {
+      let state = MeetingSummaryCardState.resolve(provider: .openAI, status: status)
+      #expect(state == .selectedNeedsSetup)
+      #expect(String(localized: state.changeButtonTitle) == "Change")
+    }
+  }
+
+  @Test("a chosen model that can run is ready and says Change")
+  func ready() {
+    let state = MeetingSummaryCardState.resolve(
+      provider: .appleIntelligence, status: ProviderStatus(label: "Ready", tone: .ready))
+    #expect(state == .ready)
+    #expect(String(localized: state.changeButtonTitle) == "Change")
+  }
+
+  @Test("choosing a model leaves the automatic-summaries setting as it was")
+  func choosingDoesNotTouchAutomaticSummaries() {
+    for before in [false, true] {
+      let settings = MeetingLiveWordsChoiceInitializerTests.freshSettings()
+      settings.meetingWriteSummary = before
+      PolishSettings.setProvider(.openAI, on: .meetingSummary, in: settings)
+      #expect(settings.meetingSummaryLLMProvider == .openAI)
+      #expect(settings.meetingWriteSummary == before, "switch was \(before)")
+    }
+  }
+
+  @Test("local and cloud engines keep their own group line on the card")
+  func localAndCloudStayDistinct() throws {
+    let local = try #require(PolishRailCatalog.entry(for: .appleIntelligence))
+    let cloud = try #require(PolishRailCatalog.entry(for: .openAI))
+    #expect(local.group.heading != cloud.group.heading)
+  }
+}
+
 /// #4287: the summary engine card's status reuses AI Polish's readiness mapping.
 @MainActor
 @Suite("EnviousMeet Summaries card status (#4287)", .tags(.productOutcome))

@@ -322,14 +322,6 @@ struct MeetingWriteSummaryRow: View {
         .fixedSize()
         .accessibilityLabel(Text(MeetingsCopy.writeSummaryTitle))
     }
-    .rowStatus {
-      if settings.meetingWriteSummary, settings.effectiveMeetingSummaryLLMProvider == .none {
-        Text(MeetingsCopy.writeSummaryNeedsEngine)
-          .font(.stRowHelper)
-          .foregroundStyle(.stTextSecondary)
-          .fixedSize(horizontal: false, vertical: true)
-      }
-    }
   }
 }
 
