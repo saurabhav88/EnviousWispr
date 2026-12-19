@@ -79,6 +79,6 @@ Moving snippets to a new Mac or bringing an existing library over takes a few cl
 - **Export** saves all of your snippets and your keyword to a backup file. It refuses to overwrite EnviousWispr's own internal snippets file.
 - **Import** accepts four sources: an exported EnviousWispr backup file, a CSV with trigger and text columns, a pasted list one per line, or snippets from supported other dictation apps on the same Mac. A pasted list separates trigger and text with `=`, a tab, an arrow, or a comma.
 
-Before anything saves, a review list marks duplicates already in EnviousWispr and lets you uncheck entries you want to skip. Importing never changes your chosen keyword. Supported date, time, and clipboard placeholders stay live, while entries from imported snippet libraries containing unsupported placeholders are skipped and counted.
+Before anything saves, a review list marks duplicates already in EnviousWispr and lets you uncheck entries you want to skip. Importing never changes your chosen keyword. Supported date, time, and clipboard placeholders stay live. When importing from TypeWhisper, entries with other placeholders are skipped and counted.
 
 See full details and edge cases in the [Using Snippets help guide](/help/using-snippets/), explore the [Snippets feature overview](/features/snippets/), or pair snippets with [Adding Custom Words](/help/adding-custom-words/) for names and jargon.

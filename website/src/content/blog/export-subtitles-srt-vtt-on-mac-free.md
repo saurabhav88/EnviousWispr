@@ -45,11 +45,11 @@ Your finished transcript also saves to **History** > **Transcripts**.
 
 ## Export subtitles from History and finished meetings
 
-Imported file transcripts and finished EnviousMeet recordings saved in **History** can be exported later without re-transcribing the audio, as long as usable timing (and for meetings, kept audio) is available:
+Imported file transcripts and finished EnviousMeet calls saved in **History** can be exported later without re-transcribing the audio, as long as usable timing is available:
 
 1. Open **History** and pick **Transcripts** or **Meetings**.
 2. Open the item, click the `···` menu, and hover over **Export subtitles**.
-3. When enabled by usable timing (and kept audio for finished meetings), choose **SRT (.srt) · Video editors** or **WebVTT (.vtt) · Web players**.
+3. When enabled by usable timing, choose **SRT (.srt) · Video editors** or **WebVTT (.vtt) · Web players**.
 
 If you already renamed detected speakers in a file transcript or call, those names stay saved in **History**. Exported cues carry those names automatically.
 
