@@ -46,7 +46,7 @@ def issues(label):
     """Include closed issues and long conversations, including nested comment pages."""
     def fetch(cursor):
         return graphql('issues(labels:[$label],first:100,after:$cursor){' + PAGE +
-                       ' nodes { number title body state createdAt closedAt authorAssociation ' +
+                       ' nodes { number title body state createdAt closedAt authorAssociation author{login} ' +
                        COMMENTS + '}}', label=label, cursor=cursor)["issues"]
 
     for item in connection({"issues": fetch(None)}, "issues", fetch):

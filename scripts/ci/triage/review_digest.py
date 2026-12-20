@@ -1,4 +1,5 @@
 """TOK trial. Read-only, cumulative and keyed by the original review comment."""
+import hashlib
 import os
 import re
 import subprocess
@@ -8,9 +9,9 @@ from pathlib import Path
 from github_api import MAINTAINERS, PAGE, connection, graphql, issues
 
 BOT = "chatgpt-codex-connector"
-SOURCE = re.compile(r"(?m)^<!-- codex-source: pr=(\d+), review=(\d+), comment=(\d+) -->\s*$")
+SOURCE = re.compile(r"(?m)^<!-- codex-source: pr=(\d+), review=(\d+)(?:, (?:comment=(\d+)|body_hash=([0-9a-f]{16}|n/a)))? -->\s*$")
 COMMENT = "url body author{login} authorAssociation createdAt"
-THREAD = "id isResolved isOutdated path comments(first:15){" + PAGE + " nodes{" + COMMENT + "}}"
+THREAD = "id isResolved isOutdated path comments(first:15){" + PAGE + " nodes{" + COMMENT + " pullRequestReview{url}}}"
 FIELDS = "number mergedAt updatedAt body mergeCommit{oid}"
 CHILDREN = {"reviewThreads": THREAD, "comments": COMMENT,
             "reviews": "url body author{login} state submittedAt"}
@@ -58,26 +59,45 @@ def tracked_findings():
         for issue in issues(label):
             for post in [issue, *issue["comments"]]:
                 if post["authorAssociation"] in MAINTAINERS:
-                    for pr, _, cid in SOURCE.findall(post["body"] or ""):
-                        yield (int(pr), int(cid)), issue["number"]
+                    for pr, review, cid, digest in SOURCE.findall(post["body"] or ""):
+                        yield (int(pr), int(review), cid or digest or "*"), issue["number"]
 
 
 def bot(post):
     return (post.get("author") or {}).get("login") == BOT
 
 
+def review_id(post):
+    return int(post["url"].split("#pullrequestreview-")[-1])
+
+
+def review_text(body):
+    # Remove the connector's stock header/footer, not arbitrary text that
+    # follows a receipt. A receipt can be on a review that also has findings.
+    text = re.sub(r"(?s)<details>\s*<summary>[^<]*About Codex in GitHub.*?</details>", "", body)
+    text = re.sub(r"(?m)^(?:<!-- codex-review-receipt:v1 -->|### 💡 Codex Review|"
+                  r"Here are some automated review suggestions for this pull request\.|"
+                  r"\*\*Reviewed commit:\*\* .*|Codex Review: Didn't find any major issues.*)$", "", text)
+    text = re.sub(r"<!-- codex-review-turn:[a-f0-9]+:findings -->", "", text)
+    return " ".join(text.split())
+
+
 def assess(pr, tracked, changed_since):
     """A receipt, unrelated caveat, or later edit alone cannot resolve a finding."""
     limits = re.search(r"^## Known limits\s*$(.*?)(?=^## |\Z)", pr["body"] or "", re.M | re.S)
+    inline = set()
     for thread in pr["reviewThreads"]:
         first, *rest = thread["comments"]
         if not bot(first):
             continue
         cid = int(first["url"].split("#discussion_r")[-1])
         replies = [x for x in rest if x["authorAssociation"] in MAINTAINERS]
+        rid = review_id(first["pullRequestReview"])
+        scope = (pr["number"], rid)
+        inline.add((rid, review_text(first["body"])))
         if thread["isResolved"]:
             status = "resolved"
-        elif (pr["number"], cid) in tracked:
+        elif (*scope, str(cid)) in tracked or (*scope, "*") in tracked:
             status = "tracked"
         else:
             status = "review"
@@ -90,7 +110,19 @@ def assess(pr, tracked, changed_since):
             notes.append("line moved")
         if status == "review" and changed_since(pr["mergeCommit"]["oid"], thread["path"]):
             notes.append("file changed after merge")
-        yield cid, status, notes
+        yield f"discussion_r{cid}", status, notes
+
+    for review in pr["reviews"]:
+        if not bot(review) or review["state"] in ("DISMISSED", "PENDING"):
+            continue
+        rid = review_id(review)
+        body = review["body"].strip()
+        text = review_text(body)
+        if not text or (rid, text) in inline or text.lower() in ("lgtm", "looks good", "approved"):
+            continue
+        digest = hashlib.sha256(body.encode()).hexdigest()[:16]
+        covered = any((pr["number"], rid, key) in tracked for key in (digest, "*"))
+        yield f"pullrequestreview-{rid}", "tracked" if covered else "review", ["review body"]
 
 
 def changed_since(sha, path):
@@ -108,14 +140,14 @@ def report(start):
         counts["receipts"] += sum(bot(c) and "codex-review-receipt:v1" in c["body"]
                                   for c in pr["comments"])
         counts["formal"] += sum(bot(c) for c in pr["reviews"])
-        if pr["reviewThreads"] and tracked is None:
+        if (pr["reviews"] or pr["reviewThreads"]) and tracked is None:
             tracked = dict(tracked_findings())
-        for cid, status, notes in assess(pr, tracked, changed_since):
+        for anchor, status, notes in assess(pr, tracked, changed_since):
             counts[status] += 1
             if status == "review":
                 n = int(pr["number"])
-                url = f"https://github.com/saurabhav88/EnviousWispr/pull/{n}#discussion_r{cid}"
-                found.append(f"- [PR #{n}, thread {cid}]({url}) " + ", ".join(notes))
+                url = f"https://github.com/saurabhav88/EnviousWispr/pull/{n}#{anchor}"
+                found.append(f"- [PR #{n}, {anchor}]({url}) " + ", ".join(notes))
     return "\n".join(["## Review follow-up since " + start[:10],
                       " · ".join(f"{v} {k}" for k, v in counts.items()),
                       "Unresolved candidates need a human check before counting a missed bug.",
