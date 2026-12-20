@@ -14,7 +14,7 @@ keywords:
   - "voice translation mac"
 faqs:
   - question: "Why is the Record and translate row greyed out in Keybinds?"
-    answer: "The row stays greyed out and does nothing when AI Polish is off, set to a local model like EG-1, S1-mini, Apple Intelligence, or a downloaded Ollama model, or set to an Ollama model not recognized as eligible. Choosing Claude, OpenAI, or Gemini makes the row active, though completing a translation still requires a saved API key."
+    answer: "In v2.6.3, the row stays greyed out and does nothing when AI Polish is off, set to a local model like EG-1, S1-mini, Apple Intelligence, or a downloaded Ollama model, or set to an Ollama model not recognized as eligible. Choosing Claude, OpenAI, or Gemini makes the row active, though completing a translation still requires a saved API key. From v2.6.4, OpenAI can also translate with an eligible ChatGPT Plus or Pro plan."
   - question: "Does Record and translate work completely offline with EG-1 or Apple Intelligence?"
     answer: "No. Speech recognition runs locally on your Mac, while translation in v2.6.3 requires an eligible cloud model in AI Polish: Claude, OpenAI, Gemini, or an eligible Ollama hosted model. Local models like EG-1, S1-mini, Apple Intelligence, and downloaded Ollama models do not translate."
   - question: "Does my voice audio leave my Mac when translating?"

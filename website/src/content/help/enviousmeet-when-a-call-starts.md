@@ -1,6 +1,6 @@
 ---
 title: "EnviousMeet: When a Call Starts"
-description: "EnviousMeet can offer to record when Zoom, Teams, FaceTime, Slack, a meeting in your browser or a calling site like Google Voice starts using your microphone, and stop when the call ends."
+description: "EnviousMeet can offer to record when Zoom, Teams, FaceTime, Slack, a meeting in your browser or a calling site like Google Voice starts using your microphone, and can stop or ask you when the call ends."
 category: "features"
 section: "EnviousMeet"
 order: 11
@@ -18,7 +18,7 @@ On the **General** tab of the EnviousMeet page, **When a call starts** has three
 | Choice | What happens |
 | --- | --- |
 | **Ask** | The card offers to record, with **Start recording** and **Not now**. |
-| **Start by itself** | A recording starts without asking. A new call during a recording still asks before it switches. Calling sites in a browser always ask first. |
+| **Start by itself** | A recording starts without asking. A new call during a recording still asks before it switches. Calling sites in a browser only offer and never start a recording by themselves. |
 | **Off** | EnviousMeet never notices calls. You can still start recordings from the menu bar or History. |
 
 Noticing calls needs macOS 14.2 or later, and setup on the EnviousMeet page must be finished. It also needs Accessibility: the EnviousMeet page says **Allowed. EnviousMeet can notice when a call starts.** when it is on. If it says **Not allowed**, click **Allow Accessibility**. See [Accessibility permission not working](/help/accessibility-permission-not-working/) if the switch does not stick.
@@ -31,7 +31,7 @@ The Microsoft Teams app also uses the microphone for its sound test before you j
 
 **In a browser:** Google Meet, Zoom, Microsoft Teams, Webex, Whereby, Jitsi and Slack huddles, in Chrome, Safari, Arc, Dia, Edge, Brave, Opera, Vivaldi, Zen, Comet, ChatGPT Atlas and Yab. For most browser calls, keep the meeting page in the selected tab of the front browser window when the call starts. For Teams guest calls in Chrome, Brave or Yab, EnviousMeet can also detect a call in another window if it can verify that you joined.
 
-**Calling sites in a browser:** Google Voice, HubSpot, Aircall, Dialpad, JustCall, Salesloft, Outreach, Apollo, Close, Intercom, Ringover, Orum, Nooks, Trellus, HighLevel, Quo, Amplemarket, lemlist, SimplePractice, doxy.me, Yandex Telemost and Pexip. These pages can also use the microphone outside a call, for example to record a voicemail greeting, so EnviousMeet cannot tell a call from other microphone use there. A calling site always shows the card and never starts a recording by itself, in **Ask** and in **Start by itself**. It offers only while nothing is recording, so it never asks to switch away from a meeting that is already recording. Nothing records until you click **Start recording**.
+**Calling sites in a browser:** Google Voice, HubSpot, Aircall, Dialpad, JustCall, Salesloft, Outreach, Apollo, Close, Intercom, Ringover, Orum, Nooks, Trellus, HighLevel, Quo, Amplemarket, lemlist, SimplePractice, doxy.me, Yandex Telemost and Pexip. These pages can also use the microphone outside a call, for example to record a voicemail greeting, so EnviousMeet cannot tell a call from other microphone use there. In **Ask** and in **Start by itself**, a calling site can offer to record, and it never starts a recording by itself. It offers only while nothing is recording, so it never asks to switch away from a meeting that is already recording. Like any offer, it waits while you are dictating. Nothing records until you click **Start recording**.
 
 Firefox, Discord and WhatsApp are not on the list yet.
 

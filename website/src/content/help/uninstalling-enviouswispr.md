@@ -50,7 +50,7 @@ If you cleared the field in EnviousWispr settings before uninstalling, the key i
 
 Revoking the key in that company's own dashboard is worth doing either way.
 
-If you signed in with ChatGPT, click **Sign out** on the OpenAI card in **Settings** > **AI Polish** before you uninstall. That deletes the saved sign-in. A record of which account you used, with its email address, stays in the Keychain on your Mac. If the app is already deleted, you can also disconnect EnviousWispr in your ChatGPT settings.
+If you signed in with ChatGPT, click **Sign out** on the OpenAI card in **Settings** > **AI Polish** before you uninstall. That deletes the saved sign-in. A record of which account you used, with its email address when OpenAI provided it, stays in the Keychain on your Mac. If the app is already deleted, you can also disconnect EnviousWispr in your ChatGPT settings.
 
 ### Keep your data if you might reinstall
 

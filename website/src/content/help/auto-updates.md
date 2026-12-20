@@ -1,6 +1,6 @@
 ---
 title: "Auto-Updates"
-description: "EnviousWispr checks for new versions on its own, lets you opt into quiet idle updates, and lets you check by hand at any time."
+description: "EnviousWispr checks for new versions in the background, lets you opt into quiet idle updates, and lets you check by hand."
 category: "updates-and-source"
 section: "Updates"
 order: 1
@@ -16,32 +16,32 @@ You can control automatic installation in **App Settings** > **Appearance** with
 
 | Setting | What happens when an update arrives |
 | --- | --- |
-| **Off (default)** | EnviousWispr notifies you with gold lips in the menu bar, a Settings banner, and a macOS notification. If you are 1 release behind, no popup interrupts your work. If you are 2 or more releases behind, EnviousWispr asks once at launch or while your Mac is awake, unlocked, and idle. |
+| **Off (default)** | EnviousWispr can tell you with gold lips in the menu bar, a Settings banner and a macOS notification. The menu bar alert and the notification depend on your settings. If you are 1 release behind, no popup interrupts your work. If you are 2 or more releases behind, EnviousWispr can ask once for that version at launch or while your Mac is awake, unlocked and idle. |
 | **On** | EnviousWispr downloads non-critical updates automatically and installs them quietly while your Mac is idle with no EnviousWispr window open. |
 
-When **Install updates automatically** is **Off**, choosing **Remind Me Later** on a prompt keeps the menu bar and Settings cues available without asking again for that version. Choosing **Skip This Version** hides that version across the update prompt, the menu bar cue, and the Settings banner. Critical updates, if ever issued, prompt right away.
+When **Install updates automatically** is **Off**, **Remind Me Later** closes the update prompt and leaves the menu bar and Settings cues in place. **Skip This Version** clears those cues and skips that version in background checks. **Check for Updates…** can still offer it again. Critical updates, if ever issued, use the update prompt and do not wait for the 2-release rule.
 
 ### How automatic idle updates work
 
 When **Install updates automatically** is **On**, EnviousWispr waits until all of these are true before restarting into a downloaded update:
 
-- **Mac is awake and idle.** At least 5 minutes have passed with no keyboard or mouse input and no app keeping the display awake. Automatic idle updates can still finish while your display is asleep or your screen is locked, as long as your Mac itself has not gone to full system sleep.
-- **No EnviousWispr window is open.** Settings, History, and setup windows must all be closed.
-- **No dictation or meeting work is running.** EnviousWispr never restarts during a dictation, a meeting recording, a file transcription, an export, a modal sheet, Quick Add, incomplete initial setup, or a pending clipboard restore.
+- **Mac is awake and idle.** There has been no keyboard or mouse input for at least 5 minutes, and nothing is keeping the display awake right now. The display may be asleep and the screen may be locked, as long as your Mac itself has not gone to full system sleep.
+- **No EnviousWispr window is open.** Close the main EnviousWispr window, Setup and any separate transcript windows. Minimized windows still count as open.
+- **No work is running.** Automatic restarts wait for dictation, recording recovery, meeting recording and processing, file transcription and speaker labeling, and exports. They also wait while you edit a shortcut, have a dialog, sheet or Quick Add open, still need to finish Setup, or have a pending clipboard restore.
 
 After an automatic idle update finishes, EnviousWispr reopens quietly in the menu bar without opening its main window.
 
 If an automatic update is already downloaded and waiting for idle time:
 
-- **Install now.** Choose **Check for Updates…** and EnviousWispr asks whether to **Install and Relaunch** now or wait until **Later**.
-- **Cancel automatic restart.** Switch **Install updates automatically** back to **Off** in **App Settings** > **Appearance**. EnviousWispr stops the automatic restart right away and shows the menu bar icon cue and Settings banner so you can install whenever you are ready. If an even newer version is published after that download has already been staged, checking for it waits until you install the staged update or quit EnviousWispr.
+- **Install now.** Choose **Check for Updates…**. Click **Install and Relaunch** to install as soon as it is safe to restart, or **Later** to close the prompt.
+- **Cancel the automatic restart.** Turn off **Install updates automatically** in **App Settings** > **Appearance**. The downloaded update stays ready and can still install when you quit EnviousWispr. While it waits, **Check for Updates…** offers to install it before it checks for a newer version.
 
 ### Check for updates now
 
 You do not have to wait for the background check. You can start one yourself in either of two places:
 
 - **Menu bar.** Click the EnviousWispr icon in your menu bar and choose **Check for Updates…**.
-- **App window.** Click the gift button (**What's New & Updates**) in the window's toolbar, then click **Check for Updates…**. It starts a check at once.
+- **App window.** Click the gift button (**What's New & Updates**) in the window's toolbar, then click **Check for Updates…**. If an update is already downloaded and waiting, this opens its install prompt instead.
 
 ### Keep the menu bar icon unchanged
 

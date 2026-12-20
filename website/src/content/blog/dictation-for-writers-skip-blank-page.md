@@ -52,7 +52,7 @@ Speech recognition always runs locally on your Mac, and your audio never leaves 
 Under **AI Polish**, you pick where text cleanup runs:
 
 - **On your Mac (free):** Turn **Enable AI Polish** off for deterministic cleanup only (custom words, numbers, dates, and optional filler removal). Or pick EG-1, S1-mini, or an Ollama model downloaded to your Mac. Apple Intelligence also runs locally on macOS 26 or later when available and enabled; older macOS versions run deterministic cleanup instead.
-- **In the cloud (opt-in):** Hosted Ollama models run on Ollama's servers, require Ollama sign-in, and may need a paid plan. OpenAI, Gemini, and Claude are separate providers that use your own API key. Cloud dictation polish sends your selected text, cleanup instructions, applicable custom words, and the destination app name straight to that provider while audio stays local.
+- **In the cloud (opt-in):** Hosted Ollama models run on Ollama's servers, require Ollama sign-in, and may need a paid plan. OpenAI, Gemini, and Claude are separate providers. OpenAI works with an eligible ChatGPT Plus or Pro plan or your own API key, and Gemini and Claude use your own API key. Cloud dictation polish sends your selected text, cleanup instructions, applicable custom words, and the destination app name straight to that provider while audio stays local.
 
 For help picking a polish level that matches your sentence rhythm, read [Dictate First Drafts That Sound Like You](/blog/dictate-first-drafts-sound-like-you/).
 

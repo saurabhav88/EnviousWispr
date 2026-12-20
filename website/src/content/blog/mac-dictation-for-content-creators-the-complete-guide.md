@@ -15,7 +15,7 @@ faqs:
   - question: "Can podcasters and video creators transcribe recordings and export subtitles for free?"
     answer: "Yes. Transcribe a File runs locally on your Mac for supported audio and video files, adds local speaker labels when multiple voices can be separated with usable timing, and exports free SRT or WebVTT subtitles whenever usable timing exists."
   - question: "Do my unpublished drafts or recordings leave my Mac?"
-    answer: "Audio never leaves your Mac. Transcription, speaker detection, and on-Mac polish (EG-1, S1-mini, Apple Intelligence on macOS 26+ when available and enabled, or downloaded Ollama models) keep text on your Mac too. Cloud polish (OpenAI, Gemini, or Claude with an API key, or hosted Ollama with sign-in) sends selected text, cleanup instructions, applicable custom words, and for dictation the destination app name."
+    answer: "Audio never leaves your Mac. Transcription, speaker detection, and on-Mac polish (EG-1, S1-mini, Apple Intelligence on macOS 26+ when available and enabled, or downloaded Ollama models) keep text on your Mac too. Cloud polish (OpenAI with an eligible ChatGPT Plus or Pro plan or an API key, Gemini or Claude with an API key, or hosted Ollama with sign-in) sends selected text, cleanup instructions, applicable custom words, and for dictation the destination app name."
 ---
 
 For writers, podcasters, video creators, and students, ideas rarely run dry. What drains the week is moving rough thoughts, scripts, and recorded interviews onto the page without losing your voice. Speaking first drafts and transcribing recordings locally on your Mac clears that bottleneck.

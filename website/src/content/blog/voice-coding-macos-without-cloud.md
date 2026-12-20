@@ -58,7 +58,7 @@ Before any AI model sees your words, local rules strip filler sounds, apply cust
 | **S1-mini** | On your Mac | Free ~484 MB download for macOS 14+ |
 | **Ollama (downloaded)** | On your Mac | Local models pulled directly to your Mac |
 | **Ollama (hosted)** | Ollama's servers | Listed separately; uses your Ollama sign-in and may need a paid plan |
-| **OpenAI, Gemini, Claude** | Provider's servers | Opt-in under your own API key; audio still stays on your Mac |
+| **OpenAI, Gemini, Claude** | Provider's servers | Opt-in. OpenAI works with an eligible ChatGPT Plus or Pro plan or your own API key, and Gemini and Claude use your own API key. Audio still stays on your Mac |
 
 Stick with an on-Mac option or turn **Enable AI Polish** off when dictating proprietary specs you want kept local. Separate optional usage and crash diagnostics contain no audio or dictated words and can be switched off under **App Settings** > **Privacy**.
 

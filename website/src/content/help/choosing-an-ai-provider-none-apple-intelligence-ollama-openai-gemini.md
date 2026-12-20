@@ -44,7 +44,7 @@ With OpenAI and Gemini, EnviousWispr also asks them not to keep a copy of your r
 
 ### What does Faster polish do?
 
-**Faster polish** is a switch for dictation on the OpenAI and Claude cards, for people who use an API key. It asks OpenAI or Anthropic to put your cleanup in its fast lane, and the company charges twice its usual price for that. When the fast lane is busy or slow, EnviousWispr polishes at normal speed instead.
+**Faster polish** is a switch for dictation on the OpenAI and Claude cards, for people who use an API key. It asks OpenAI or Anthropic to put your cleanup in its fast lane, and the company charges its higher fast-lane rate when it serves the request that way. The rate depends on the model. When the fast lane is busy or slow, EnviousWispr polishes at normal speed instead.
 
 The switch is off until you turn it on, and only some models have a fast lane. In the model menu, those models are marked **Fast mode**. With any other model, the switch is greyed out and says **This model has no fast mode.** This option is not available with a ChatGPT plan, and the switch does not apply to files or meeting summaries.
 

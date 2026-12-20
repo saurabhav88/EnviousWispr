@@ -52,7 +52,7 @@ How structured the pasted text looks depends on your **AI Polish** choice:
 | **S1-mini** | Stays on your Mac | Set **Structure** to **Lists** on its Writing style card (macOS 14+). |
 | **Ollama (downloaded)** | Stays on your Mac | Free local models you download yourself. |
 | **Ollama (hosted)** | Ollama's servers | Needs Ollama sign-in and may need a paid plan. |
-| **OpenAI, Gemini, or Claude** | That provider | Separate cloud providers using your own API key. |
+| **OpenAI, Gemini, or Claude** | That provider | Separate cloud providers. OpenAI works with an eligible ChatGPT Plus or Pro plan or your own API key, and Gemini and Claude use your own API key. |
 
 ### Pass 3: Dictate evidence under each heading
 

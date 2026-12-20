@@ -77,7 +77,7 @@ Private meeting notes on your Mac with no bot in the participant list:
 
 - **First-hand audio, AirPods included:** captures mic and call sound on macOS 14.2+, offering to start on Zoom, Teams, FaceTime, Slack, Webex, or active-tab browser calls (with Accessibility).
 - **Speaker names & mute following:** marks your mic **You** on calls with speech in call audio, reads real participant names in supported Zoom, Teams, and Google Meet sessions when evidence suffices (never guessing), and numbers separate voices in-room. With **Leave my voice out when I'm muted** enabled, omits muted side chatter in the Zoom and Teams apps and in Google Meet on Chrome or Safari when Accessibility can read your mute button (a few seconds around a mute change may still be kept).
-- **Local or BYOK summaries:** summarize on-device with **EG-M**, **Apple Intelligence** (macOS 26+), or **local Ollama** (0.12.6+), or via **hosted Ollama**, **OpenAI**, **Gemini**, or **Claude** under your key (OpenAI also with your ChatGPT Plus or Pro plan).
+- **Local or BYOK summaries:** summarize on-device with **EG-M**, **Apple Intelligence** (macOS 26+), or **local Ollama** (0.12.6+), or via **hosted Ollama** with your Ollama sign-in, or **OpenAI**, **Gemini**, or **Claude** under your key (OpenAI also with your ChatGPT Plus or Pro plan).
 - **Playback & calendar titles:** replay timestamped audio, re-run **Transcribe again**, read optional Calendar titles, and keep dictating during meetings.
 
 Recording laws vary; get participant consent where required. Guide: [Record a Meeting](https://enviouswispr.com/help/enviousmeet-record-a-meeting/).

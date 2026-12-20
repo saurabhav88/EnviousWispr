@@ -40,7 +40,7 @@ EnviousWispr separates speech recognition from optional AI rewriting, so each pa
 | **Apple Intelligence** | Yes | Built into macOS 26+ when Apple Intelligence is turned on in System Settings; earlier macOS skips to local basic cleanup. |
 | **Ollama (downloaded models)** | Yes | Models downloaded to your Mac run locally without internet. |
 | **Ollama (hosted models)** | No | Listed under **Runs on Ollama's servers**; sends text to Ollama and requires sign-in. |
-| **OpenAI, Gemini, Claude polish** | No | Sends transcript text directly to that provider under your own API key. |
+| **OpenAI, Gemini, Claude polish** | No | Sends transcript text directly to that provider. OpenAI works with an eligible ChatGPT Plus or Pro plan or your own API key, and Gemini and Claude use your own API key. |
 | **Record and translate** | No | Translates into 100 languages via an eligible cloud AI Polish model; greyed out with local polish. |
 | **Transcribe a File** | Yes (local mode) | File transcription and speaker labels always run locally; local cleanup/polish work offline, while cloud file polish needs internet. |
 | **EnviousMeet (for Mac)** | Yes (local mode) | Recording, transcripts, speaker labels, and on-Mac summaries (**EG-M** with 16 GB+ memory, Apple Intelligence on macOS 26+ when turned on, or downloaded Ollama) work offline; cloud summaries need internet. |

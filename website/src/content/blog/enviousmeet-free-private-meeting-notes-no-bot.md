@@ -69,7 +69,7 @@ Summary engines live under **EnviousMeet** > **Summaries**, separate from dictat
 | **Apple Intelligence** | On your Mac | Free on macOS 26 or later with Apple Intelligence turned on. Long calls summarize in parts when needed. |
 | **Ollama, downloaded** | On your Mac | Free and local with downloaded models. Needs Ollama 0.12.6 or later. |
 | **Ollama, hosted** | Ollama's servers | Sends summary details off your Mac under your Ollama account. |
-| **OpenAI, Gemini, or Claude** | Provider servers | Opt-in cloud summaries sent straight from your Mac under your API key. |
+| **OpenAI, Gemini, or Claude** | Provider servers | Opt-in cloud summaries sent straight from your Mac. OpenAI works with an eligible ChatGPT Plus or Pro plan or your own API key, and Gemini and Claude use your own API key. |
 
 While EG-M runs, History shows progress stages and falls back to **Highlights** quoted from the transcript if a full summary cannot finish.
 
