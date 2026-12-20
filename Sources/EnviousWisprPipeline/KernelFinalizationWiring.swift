@@ -134,6 +134,8 @@ final class KernelFinalizationOutcome {
   /// #5331: the record-chord modifier clear of this take's accepted stop, read at delivery; nil
   /// when the take had no such stop, delivered nothing, or no release came in time.
   var chordModifierClear: ModifierReleaseGate.Receipt?
+  /// #5331 Phase B: this take's held-key paste wait, read at delivery; nil when it never asked.
+  var heldKeyWait: HeldKeyPasteWait.Outcome?
   var pasteResult: PasteDeliveryResult?
   /// The exact local editor the direct paste wrote to, if verified. Never sent to telemetry.
   var practiceVerifiedEditor: String?
@@ -1184,9 +1186,14 @@ struct KernelFinalizationWiring {
         // #5331: the cascade joins this stop chord's modifier clear at entry. Only this dictation
         // route carries it; History, Paste Last and Undo never do.
         request.stopToken = context.stopToken
+        // #5331 Phase B: the key paste waits for held keys only once this take is durably in
+        // History (`permanentSaveRowID` is set only by this take's successful ordinary save), so
+        // a wait that ends without a write never loses the take. A failed save keeps today's path.
+        request.waitsForHeldKeys = outcome.permanentSaveRowID != nil
         let result = await deliverPaste(request)
         pasteResult = result
         outcome.chordModifierClear = result.chordModifierClear
+        outcome.heldKeyWait = result.heldKeyWait
 
         // WHICH payload actually went to the app, which `CURSOR_REPAIR` cannot
         // say because it is logged before the write happens.
@@ -1246,6 +1253,11 @@ struct KernelFinalizationWiring {
               // #3105: the join key from the learn events to this take's rows.
               takeID: deliveryTakeID))
           deliveryOutcome = .pasted
+        } else if case .notDelivered = result.outcome {
+          // #5331 Phase B: wrote nowhere on purpose. No paste tier reaches the metrics (so no
+          // Copied notice), the Escape Recovery precedent for an intentional no-write.
+          pasteResult = nil
+          deliveryOutcome = .suppressed
         } else {
           outcome.practiceCopiedToClipboard = result.fallbackClipboardChangeCount != nil
           deliveryOutcome = .clipboardOnly
@@ -1297,7 +1309,9 @@ struct KernelFinalizationWiring {
       // measurement of an event that did not happen into the timeline the
       // clipboard path is judged by. The pre-#2087 comment above is about which
       // PASTE tiers emit; every one of them wrote to the clipboard.
-      if adapter.capabilities.supportsLanguageDetection, !disposition.isEscapeRecovery {
+      if adapter.capabilities.supportsLanguageDetection, !disposition.isEscapeRecovery,
+        deliveryOutcome != .suppressed
+      {
         Self.emitLIDClipboardWriteSignpost(
           diagnostics: (adapter as? any ASREngineTelemetryProviding)?.lastASRDiagnostics)
       }
@@ -2065,6 +2079,9 @@ struct KernelFinalizationWiring {
     // previous take could have left behind.
     transcript.metrics?.pasteCGEventFailure = outcome.pasteResult?.cgEventFailure?.rawValue
     transcript.metrics?.pasteModifierClear = outcome.chordModifierClear?.telemetryLabel
+    // #5331 Phase B: the held-key wait's closed label and its waited time.
+    transcript.metrics?.pasteKeyWait = outcome.heldKeyWait.map(HeldKeyPasteWait.telemetryLabel)
+    transcript.metrics?.pasteKeyWaitMs = outcome.heldKeyWait?.waitedMs
     transcript.metrics?.casingDeadlinePhase = outcome.casingDeadlinePhase
     transcript.metrics?.casingLanguageMs = outcome.casingLanguageMs
     transcript.metrics?.casingOracleFetchMs = outcome.casingOracleFetchMs

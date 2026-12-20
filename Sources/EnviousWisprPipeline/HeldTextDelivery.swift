@@ -172,6 +172,9 @@ package enum HeldTextDelivery {
     case .delivered: return .pasted
     case .clipboardOnlyAccessibilityDenied: return .accessibilityDenied
     case .clipboardOnly, .cgEventCreationFailed, .axWriteUnverifiable: return .clipboardOnly
+    // #5331 Phase B: only the dictation route waits for held keys; Undo never sets
+    // `waitsForHeldKeys`, so this cannot arrive here. Mapped like the other no-paste endings.
+    case .notDelivered: return .clipboardOnly
     }
   }
 }

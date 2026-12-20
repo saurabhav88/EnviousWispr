@@ -1734,6 +1734,26 @@ import os
 
   // MARK: Helpers
 
+  @Test("#5331 Phase B: a held-key wait that ended without a write is suppressed, never Copied")
+  func heldKeyWaitEndedIsSuppressed() async {
+    let context = KernelSessionContext()
+    context.config = .testDefault(autoPasteToActiveApp: true)
+    let outcome = KernelFinalizationOutcome()
+    outcome.transcript = Transcript(text: "hello", processingTime: 0, backendType: .parakeet)
+    let wiring = makeWiring(
+      outcome: outcome, context: context,
+      deliverPaste: { _ in
+        var result = PasteDeliveryResult(
+          tier: .clipboardOnly, durationMs: 1, outcome: .notDelivered(heldKeyWait: .escape))
+        result.heldKeyWait = .ended(.escape, waitedMs: 400)
+        return result
+      })
+    #expect(await wiring.deliver("hello", .ordinary) == .suppressed)
+    #expect(outcome.transcript?.metrics?.pasteTier == nil, "no paste tier, so no Copied notice")
+    #expect(outcome.transcript?.metrics?.pasteKeyWait == "ended_escape")
+    #expect(outcome.transcript?.metrics?.pasteKeyWaitMs == 400)
+  }
+
   private static let deliveredResult = PasteDeliveryResult(
     tier: .cgEvent, durationMs: 5,
     outcome: .delivered(tier: .cgEvent, durationMs: 5))

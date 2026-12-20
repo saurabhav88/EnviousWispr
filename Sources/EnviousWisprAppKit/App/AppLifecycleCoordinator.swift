@@ -434,6 +434,8 @@ final class AppLifecycleCoordinator {
     // reconcile cached device facts + audio lifecycle generation on wake.
     let powerObservers = SystemPowerAudioObservers(
       onSleepOrLock: { [weak self] in
+        // #5331 Phase B: a pending held-key paste never lands after sleep or lock.
+        HeldKeyPasteWait.shared.end(.lock)
         self?.audioCapture.tearDownWarmEngineForSystemSleep()
       },
       onWake: { [weak self] in

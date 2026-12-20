@@ -104,6 +104,10 @@ internal struct PasteDeliveryRequest {
   /// #5331: the record-chord press whose stop this take accepted; the cascade joins that press's
   /// modifier clear at entry. Nil for every other delivery (Undo, History, Paste Last).
   var stopToken: ModifierReleaseGate.StopToken? = nil
+  /// #5331 Phase B: the key paste waits for held user modifier keys to come up (`HeldKeyPasteWait`)
+  /// instead of ending Copied. Set only on the ordinary dictation route after this take's History
+  /// save succeeded; false for every other delivery (Undo, History, Paste Last).
+  var waitsForHeldKeys = false
 
   /// Copy with clipboard restore disabled for fallback to `.kept` when snapshot capture fails (#4899).
   func withoutClipboardRestore() -> PasteDeliveryRequest {
@@ -123,7 +127,8 @@ internal struct PasteDeliveryRequest {
       capturedFieldWindow: capturedFieldWindow,
       origin: origin,
       remoteDesktopPasteMode: remoteDesktopPasteMode,
-      stopToken: stopToken)
+      stopToken: stopToken,
+      waitsForHeldKeys: waitsForHeldKeys)
   }
 }
 
@@ -152,6 +157,10 @@ internal enum PasteDeliveryOutcome: Equatable, Sendable {
     targetBundleID: String?,
     targetDiagnostics: PasteElementDiagnostics
   )
+  /// #5331 Phase B: a held-key wait ended for a reason the user or the system gave (Escape, a new
+  /// press, a newer copy, a changed field, lock, quit), so nothing was written anywhere on
+  /// purpose. The take is in History. No Copied notice and no paste-failure report.
+  case notDelivered(heldKeyWait: HeldKeyPasteWait.EndReason)
 }
 
 /// Everything the copies observation needs, and nothing it could write with (#2652).
@@ -230,6 +239,8 @@ internal struct PasteDeliveryResult {
   var chordModifierClear: ModifierReleaseGate.Receipt? = nil
   /// #5331: why the key paste route did not post; nil when it posted or never ran.
   var cgEventFailure: PasteCGEventFailureReason? = nil
+  /// #5331 Phase B: the held-key wait's outcome; nil when the delivery never asked to wait.
+  var heldKeyWait: HeldKeyPasteWait.Outcome? = nil
 
   var pasteTierLabel: String {
     if case .clipboardOnlyAccessibilityDenied = outcome {
@@ -1287,6 +1298,65 @@ internal final class PasteCascadeExecutor {
       }
     }
 
+    // #5331 Phase B: an ordinary dictation's key paste waits here for held user modifier keys to
+    // come up, BEFORE activation, so every gate below reads the world after the release. Only with
+    // a captured field: the wait ends with a write only into that same field.
+    var heldKeyWait: HeldKeyPasteWait.Outcome?
+    var heldKeyWaitElement: AXUIElement?
+    // The clipboard's change count when the wait began, kept until this cascade's own first
+    // clipboard write: a copy the user makes after that instant is never overwritten.
+    var heldKeyWaitClipboardBaseline: Int?
+    // The field changed app during the wait: no key paste; Tier 3 may still copy (today's result).
+    var heldKeyWaitAppChanged = false
+    var heldKeyWaitEnding: HeldKeyPasteWait.EndReason?
+    // Only while the captured app is the frontmost app: a user already in another app gets
+    // today's behaviour, never a later pull back into the app they left.
+    if tier == .clipboardOnly, axAllowsRetry, canAttemptKeyPaste, systemPasteCanReachOurText,
+      request.waitsForHeldKeys, let element = request.targetElement,
+      let app = request.targetApp, !app.isTerminated,
+      NSWorkspace.shared.frontmostApplication?.processIdentifier == app.processIdentifier
+    {
+      let baseline = pasteboard.changeCount
+      let frontAtStart = NSWorkspace.shared.frontmostApplication?.processIdentifier
+      let outcome = await HeldKeyPasteWait.shared.wait(
+        HeldKeyPasteWait.Environment(
+          cancelKeyDown: { HeldKeyPasteWait.shared.cancelKeyIsDown?() ?? false },
+          invalidation: { [pasteboard] in
+            // Clipboard first: a newer copy must never be overwritten by a Copied fallback.
+            if pasteboard.changeCount != baseline { return .clipboardChanged }
+            if app.isTerminated
+              || NSWorkspace.shared.frontmostApplication?.processIdentifier != frontAtStart
+            {
+              return .focusChanged
+            }
+            return nil
+          }))
+      heldKeyWait = outcome
+      switch outcome {
+      case .notHeld:
+        break
+      case .released:
+        heldKeyWaitElement = element
+        heldKeyWaitClipboardBaseline = baseline
+        if !Self.heldKeyDestinationStillMatches(request, element: element) {
+          heldKeyWaitEnding = .focusChanged
+        }
+      case .ended(.focusChanged, _):
+        heldKeyWaitClipboardBaseline = baseline
+        heldKeyWaitAppChanged = true
+      case .ended(.cutoff, _):
+        // DEBUG UAT arm A only: today's behaviour, the key route below refuses as before.
+        break
+      case .ended(let reason, _):
+        heldKeyWaitEnding = reason
+      }
+      Task { [label = HeldKeyPasteWait.telemetryLabel(outcome), ms = outcome.waitedMs] in
+        await AppLogger.shared.log(
+          "Held-key paste wait: outcome=\(label) waited_ms=\(ms.map(String.init) ?? "none")",
+          level: .info, category: "PipelineTiming")
+      }
+    }
+
     // Tier 2: Activate target app + CGEvent Cmd+V. Attempted when a text field
     // was focused OR when no element was reported at all (Chromium/Electron
     // lazy-AX fallback). Skipped when a non-text element was focused so Cmd+V
@@ -1294,7 +1364,7 @@ internal final class PasteCascadeExecutor {
     // `axAllowsRetry` is false only after an unprovable Tier 1 write, and it
     // gates Tier 2b too because 2b lives inside this branch.
     if tier == .clipboardOnly, axAllowsRetry, canAttemptKeyPaste,
-      systemPasteCanReachOurText,
+      systemPasteCanReachOurText, heldKeyWaitEnding == nil, !heldKeyWaitAppChanged,
       let app = request.targetApp, !app.isTerminated
     {
       // #1070: a remote session's key paste goes only to the captured window itself.
@@ -1478,6 +1548,18 @@ internal final class PasteCascadeExecutor {
               }
               break tier2Commit
             }
+            // #5331 Phase B: after a held-key wait, the same field is confirmed once more, after
+            // the snapshot and as the last read before the write. A failed check writes nothing.
+            if let blocked = Self.heldKeyWaitBlocksWrite(
+              request, element: heldKeyWaitElement, baseline: heldKeyWaitClipboardBaseline,
+              pasteboard: pasteboard)
+            {
+              heldKeyWaitEnding = blocked
+              tierFailures["cgevent"] = "held_key_wait_\(blocked.rawValue)_changed"
+              break tier2Commit
+            }
+            // From this write on, the cascade's own clipboard guards own newer-copy protection.
+            heldKeyWaitClipboardBaseline = nil
 
             let keyClipboard =
               (snapshot != nil) ? keyClipboard : (restore: false, kind: PasteService.WriteKind.kept)
@@ -1779,6 +1861,16 @@ internal final class PasteCascadeExecutor {
               }
               break tier2bCommit
             }
+            // #5331 Phase B: the same last check as Tier 2 before this route's clipboard write.
+            if let blocked = Self.heldKeyWaitBlocksWrite(
+              request, element: heldKeyWaitElement, baseline: heldKeyWaitClipboardBaseline,
+              pasteboard: pasteboard)
+            {
+              heldKeyWaitEnding = blocked
+              tierFailures["applescript"] = "held_key_wait_\(blocked.rawValue)_changed"
+              break tier2bCommit
+            }
+            heldKeyWaitClipboardBaseline = nil
 
             let keyClipboard =
               (snapshot != nil) ? keyClipboard : (restore: false, kind: PasteService.WriteKind.kept)
@@ -2111,7 +2203,14 @@ internal final class PasteCascadeExecutor {
     // The "non-text element focused" log fires only when we deliberately skipped
     // Tier 2 because a non-text element was focused (PR #220's void-protection
     // path). Nil-element paths reach Tier 2 and log their own tier=cgevent.
-    if tier == .clipboardOnly {
+    if tier == .clipboardOnly, heldKeyWaitEnding == nil,
+      let baseline = heldKeyWaitClipboardBaseline, pasteboard.changeCount != baseline
+    {
+      // #5331 Phase B: the clipboard changed after the wait began and before this cascade wrote
+      // it: the newer copy stays, nothing is written.
+      heldKeyWaitEnding = .clipboardChanged
+    }
+    if tier == .clipboardOnly, heldKeyWaitEnding == nil {
       if !clipboardSuppressedByNewerWrite {
         let decisionBoardCount = self.pasteboard.changeCount
         switch Self.tier3FallbackDecision(
@@ -2227,6 +2326,8 @@ internal final class PasteCascadeExecutor {
     let outcome: PasteDeliveryOutcome
     if tier != .clipboardOnly {
       outcome = .delivered(tier: tier, durationMs: durationMs)
+    } else if let heldKeyWaitEnding {
+      outcome = .notDelivered(heldKeyWait: heldKeyWaitEnding)
     } else if !axAllowsRetry {
       // Only an unprovable Tier 1 write clears this flag, and Tier 1 runs only
       // on a trusted, text-field-classified element — so no other fallback
@@ -2287,6 +2388,7 @@ internal final class PasteCascadeExecutor {
     result.verifiedPracticeEditor = verifiedPracticeEditor
     result.chordModifierClear = chordClear
     result.cgEventFailure = cgEventFailure
+    result.heldKeyWait = heldKeyWait
     result.arrivalCapture = committedArrivalCapture
     result.fallbackClipboardChangeCount = fallbackClipboardChangeCount
     result.clipboardFallbackReason = clipboardFallbackReason
@@ -2813,6 +2915,42 @@ internal final class PasteCascadeExecutor {
       element, seconds: tier1BoundTheTarget ? PasteService.axMessagingTimeoutSeconds : 0)
   }
 
+  /// #5331 Phase B: the last check before the first clipboard write after a held-key wait. The AX
+  /// reads come first; the cheap reads that can change fastest (front app, clipboard count) come
+  /// last, right before the write. Nil means write; no wait means nil.
+  private static func heldKeyWaitBlocksWrite(
+    _ request: PasteDeliveryRequest, element: AXUIElement?, baseline: Int?,
+    pasteboard: NSPasteboard
+  ) -> HeldKeyPasteWait.EndReason? {
+    if let element {
+      guard heldKeyDestinationStillMatches(request, element: element) else { return .focusChanged }
+      if let app = request.targetApp,
+        NSWorkspace.shared.frontmostApplication?.processIdentifier != app.processIdentifier
+      {
+        return .focusChanged
+      }
+    }
+    if let baseline, pasteboard.changeCount != baseline { return .clipboardChanged }
+    return nil
+  }
+
+  /// #5331 Phase B: after a held-key wait the write goes only into the captured field. The caret is
+  /// compared only when it can be read: a selection or the text beside it that changed while a key
+  /// was held (Shift+arrow) refuses the write; an unreadable caret leaves the field identity, and
+  /// `payloadAtCommitBoundary` decides the payload as it always does.
+  private static func heldKeyDestinationStillMatches(
+    _ request: PasteDeliveryRequest, element: AXUIElement
+  ) -> Bool {
+    guard PasteService.freshFocusedElement(matching: element) != nil else { return false }
+    if let context = request.caretContext,
+      let fresh = PasteService.readCaretContext(
+        element: element, terminalBudget: request.terminalBudget)
+    {
+      return fresh == context
+    }
+    return true
+  }
+
   /// Fires Sentry captureError for non-delivered outcomes. Owned by the cascade
   /// so overlay UI and telemetry both derive from the same typed outcome.
   private func emitPasteTelemetry(
@@ -2823,6 +2961,11 @@ internal final class PasteCascadeExecutor {
     switch outcome {
     case .delivered:
       return
+    case .notDelivered(let reason):
+      // #5331 Phase B: an intentional no-write, never a paste failure.
+      SentryBreadcrumb.add(
+        stage: "paste", message: "paste.outcome=held_key_wait_ended", level: .info,
+        data: ["paste.held_key_wait": reason.rawValue, "paste.origin": origin.rawValue])
     case .clipboardOnly(
       let tiers, let focus, let bundle, let accessibilityTrusted, let diagnostics, _,
       let expectedPrePostAbort):
