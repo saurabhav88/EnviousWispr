@@ -32,6 +32,16 @@
 # (scripts/ci/check-release-probes.sh). tag: if v<V> exists on the remote and peels to
 # MERGE_SHA, succeed without change (a rerun); if it points elsewhere, fail; otherwise
 # create an annotated tag at MERGE_SHA and push only that tag, never with force.
+#
+# #5506: GitHub refused the bot's v2.6.4 tag push with a 403 once (run 50580485884), 0.4 s after
+# the token was minted; the same bot pushed to main 16 minutes later. Cause not established.
+# tag therefore first asks the remote whether the token may write (a --dry-run push of a probe
+# ref; nothing is written), and retries that check and the real push a bounded number of times,
+# printing every answer. The check only reports (a warning when every try is refused); the real
+# push decides. RETRY_TRIES (default 4) and RETRY_WAIT_SECS (default 5, multiplied by the attempt
+# number) are unmeasured bounds, not tuned values. On a rerun for an existing tag the check still
+# runs, so a workflow_dispatch on main shows whether the token works. A tag whose push fails on
+# every try is deleted from the local checkout again.
 set -uo pipefail
 
 SKELETON_MARK='<!-- release-notes: skeleton, replace before prepare -->'
@@ -130,11 +140,29 @@ with open(sys.argv[1], "rb") as f:
 PY
 }
 
+# label, command...: runs the command up to RETRY_TRIES times and prints each answer.
+with_retry() {
+  local label="$1" tries="${RETRY_TRIES:-4}" wait="${RETRY_WAIT_SECS:-5}" n=1
+  shift
+  [[ "$tries" =~ ^[1-9][0-9]?$ ]] || tries=4
+  [[ "$wait" =~ ^[0-9]{1,2}$ ]] || wait=5
+  while :; do
+    if "$@"; then echo "==> $label: ok (attempt $n of $tries)"; return 0; fi
+    echo "==> $label: refused (attempt $n of $tries)"
+    [ "$n" -lt "$tries" ] || return 1
+    sleep $((wait * n))
+    n=$((n + 1))
+  done
+}
+
 guard_tag() {
   local dir="${REPO_DIR:-.}" remote="${REMOTE:-origin}" out version tag existing
   out="$(guard_check)" || return 1
   version="${out#version=}"
   tag="v$version"
+  with_retry "write access check" \
+    git -C "$dir" push --dry-run "$remote" "$MERGE_SHA:refs/tags/release-tag-write-probe" \
+    || echo "::warning::release-tag: the write access check was refused on every try (#5506)"
   existing="$(git -C "$dir" ls-remote "$remote" "refs/tags/$tag^{}" "refs/tags/$tag" 2>/dev/null)" \
     || { fail "could not read tags from $remote"; return 1; }
   if [ -n "$existing" ]; then
@@ -151,12 +179,13 @@ guard_tag() {
   fi
   git -C "$dir" -c user.name="enviouswispr-release-bot" -c user.email="release-bot@users.noreply.github.com" \
     tag -a "$tag" "$MERGE_SHA" -m "$tag: release PR merged (${HEAD_REF})" || { fail "could not create $tag"; return 1; }
-  git -C "$dir" push "$remote" "refs/tags/$tag" || { fail "could not push $tag"; return 1; }
+  with_retry "push $tag" git -C "$dir" push "$remote" "refs/tags/$tag" \
+    || { git -C "$dir" tag -d "$tag" >/dev/null 2>&1; fail "could not push $tag"; return 1; }
   echo "==> Tagged $tag at $MERGE_SHA"
   echo "version=$version"
 }
 
-# shellcheck disable=SC2163,SC2015 # self-test: exports caller-supplied NAME=VALUE pairs; echo-only && || reporting; literal needles
+# shellcheck disable=SC2163,SC2015,SC2016 # self-test: exports caller-supplied NAME=VALUE pairs; echo-only && || reporting; literal needles; literal hook text
 self_test() {
   local tmp fails=0
   tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' RETURN
@@ -186,7 +215,7 @@ PY
   run() { # name, want-rc, subcommand, env assignments...
     local name="$1" want="$2" sub="$3"; shift 3
     (export PR_MERGED=true HEAD_REPO=o/r BASE_REPO=o/r BASE_REF=main HEAD_REF=release/v1.2.3 \
-       MERGE_SHA="$good" REPO_DIR="$repo" REMOTE="$origin"; export "$@"; "guard_$sub") >"$tmp/log" 2>&1
+       MERGE_SHA="$good" REPO_DIR="$repo" REMOTE="$origin" RETRY_WAIT_SECS=0; export "$@"; "guard_$sub") >"$tmp/log" 2>&1
     local got=$?
     if [ "$got" -eq "$want" ]; then echo "ok   $name"; else echo "FAIL $name (rc $got, want $want)"; sed 's/^/     /' "$tmp/log"; fails=$((fails + 1)); fi
   }
@@ -243,13 +272,27 @@ PULLS
   resolve "resolve: error reply refused" 1 ""
   pulls 'release/v1.2.3;x' "$good" true o/r
   resolve "resolve: odd characters refused" 1 ""
-  run "tag created at the merge commit" 0 tag
+  # #5506: a remote that can be read but refuses every write (its push URL does not exist).
+  git -C "$repo" remote add readonly "$origin"; git -C "$repo" config remote.readonly.pushurl "$tmp/missing.git"
+  run "write refused on every try: nothing tagged" 1 tag REMOTE=readonly
+  grep -q "write access check: refused (attempt 4 of 4)" "$tmp/log" && grep -q "push v1.2.3: refused (attempt 4 of 4)" "$tmp/log" \
+    && [ -z "$(git -C "$repo" ls-remote "$origin" 'refs/tags/*')" ] && [ -z "$(git -C "$repo" tag -l)" ] \
+    && echo "ok   refused write left no tag" || { echo "FAIL refused write left no tag"; fails=$((fails + 1)); }
+  # #5506: the remote refuses the first two real pushes, then accepts.
+  printf '#!/bin/sh\nn=$(($(cat "%s" 2>/dev/null || echo 0) + 1)); echo "$n" > "%s"; [ "$n" -gt 2 ]\n' \
+    "$tmp/pushes" "$tmp/pushes" > "$origin/hooks/pre-receive"; chmod +x "$origin/hooks/pre-receive"
+  run "tag created at the merge commit after two refused pushes" 0 tag
+  grep -q "push v1.2.3: ok (attempt 3 of 4)" "$tmp/log" \
+    && echo "ok   push retried until accepted" || { echo "FAIL push retried until accepted"; fails=$((fails + 1)); }
   local peeled
   peeled="$(git -C "$repo" ls-remote "$origin" 'refs/tags/v1.2.3^{}' | awk '{print $1}')"
   [ "$peeled" = "$good" ] && echo "ok   pushed tag peels to the merge commit" || { echo "FAIL pushed tag peels to the merge commit ($peeled)"; fails=$((fails + 1)); }
   [ "$(git -C "$repo" cat-file -t "$(git -C "$repo" rev-parse refs/tags/v1.2.3)")" = tag ] \
     && echo "ok   tag is annotated" || { echo "FAIL tag is annotated"; fails=$((fails + 1)); }
   run "rerun on the same commit succeeds without change" 0 tag
+  run "rerun with write refused still succeeds" 0 tag REMOTE=readonly
+  grep -q "^::warning::release-tag: the write access check was refused" "$tmp/log" \
+    && echo "ok   rerun reports the refused write" || { echo "FAIL rerun reports the refused write"; fails=$((fails + 1)); }
   local other
   other="$(write_release 1.2.3 ok ok)"
   run "existing tag elsewhere refused, not moved" 1 tag MERGE_SHA="$other"
