@@ -18,6 +18,11 @@ name: Release tag
 # workflow_dispatch re-runs the decision for one main commit (`sha`), e.g. a release merge
 # whose run failed. From any ref other than main it only checks, never tags: that is how a
 # branch proves this file before merge.
+#
+# #5506: the bot's v2.6.4 tag push was refused with a 403 once, cause not established. The guard
+# now asks whether the token may write before it tags (nothing is written), retries that check
+# and the push, and prints each answer. A workflow_dispatch on main for a merge that is already
+# tagged creates nothing and shows in its log whether the token is accepted.
 
 on:
   push:
