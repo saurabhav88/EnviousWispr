@@ -3,7 +3,7 @@ title: "Getting Started With EnviousWispr on Mac"
 description: "Install EnviousWispr on Apple Silicon, grant permissions, record your first dictation, and tune AI polish, dictionary learning, and hands-free mode."
 topic: getting-started
 pubDate: 2026-03-11
-updatedDate: 2026-12-19
+updatedDate: 2026-12-20
 tags: ["getting-started", "tutorial", "setup", "dictation"]
 draft: false
 author: "Saurabh Vaish"
@@ -45,7 +45,7 @@ Open EnviousWispr from **Applications** rather than the disk image so update che
 
 On first launch, EnviousWispr picks starting models based on your dictation language and your Mac's memory:
 
-- **Speech engine:** Setup recommends **Fast** with Parakeet Ultra for English and supported European languages, or **All Languages** with Whisper Large v3 Turbo for wider coverage. It then downloads the engine you choose.
+- **Speech model:** Setup recommends one of four for your language and your Mac: usually Parakeet Ultra for English and supported European languages, Cohere Large or Cohere Small for languages such as Japanese, Korean or Chinese, or Whisper Large v3 Turbo for wider coverage. It then downloads the model you choose.
 - **AI Polish:** Setup preselects an **EG-1** size tuned for your Mac's memory and language. If you run macOS 26 or later with Apple Intelligence turned on, you can choose **Apple Intelligence** during setup instead.
 
 Download time varies with your connection speed and chosen model. If **EG-1** is still downloading on the **Almost ready** screen, click **Skip ahead** to test the practice box while it finishes in the background.
@@ -77,7 +77,7 @@ EnviousWispr delivers text to the window and text box where your cursor sat when
 
 ## Step 4: Customize when ready
 
-- **Speech engines:** Under **Dictation Settings** > **Engine**, **Fast** handles 25 European languages. A second engine, All Languages, covers 99+ languages. That second option runs Whisper Large v3 Turbo as an ~886 MB download. Switch off **Auto-detect language** to lock one language or choose **English (UK)** for British spelling.
+- **Speech models:** Under **Dictation Settings** > **Engine**, Parakeet Ultra handles 25 European languages, Cohere Large and Cohere Small handle 14, and Whisper covers 99+ languages as an ~886 MB download. Use the **Spoken language** row to set one language or choose **English (UK)** for British spelling.
 - **AI Polish:** Under **AI Polish**, **EG-1** ([three sizes](/blog/meet-the-new-eg-1-three-sizes/)) and **S1-mini** (~484 MB) run locally on macOS 14+. **Apple Intelligence** runs locally on macOS 26+ when Apple Intelligence is turned on in System Settings. Choosing Apple Intelligence on macOS 14 or 15 skips AI polish and runs local filler cleanup and formatting.
 - **Ollama and cloud APIs:** Pick a downloaded **Ollama** model locally, an Ollama hosted model with Ollama sign-in, or an **OpenAI**, **Gemini**, or **Claude** API key. You can also turn **Enable AI Polish** off. Read [how cloud polish works](/blog/cloud-ai-polish-not-stored/) before adding a cloud provider.
 - **Dictionary & Snippets:** Fixing a misheard word in a supported field can teach **Self-Learning Dictionary** under **Dictionary** > **Your Words**. Highlighting a readable word and pressing **Control Shift W** opens the **Quick Add** confirmation panel. Set up **Snippets** (`backslash` plus a trigger) for `{{date}}`, `{{time}}`, and `{{clipboard}}` fill-ins.

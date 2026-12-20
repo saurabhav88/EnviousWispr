@@ -3,7 +3,7 @@ title: "Mac Dictation for Content Creators: Complete Guide"
 description: "A practical hub for writers, podcasters, and video creators using free local dictation, file transcription, and subtitle export on Mac."
 topic: writing-productivity
 pubDate: 2026-05-15
-updatedDate: 2026-12-19
+updatedDate: 2026-12-20
 tags: ["writing", "podcasting", "content-creation", "workflow", "creators"]
 draft: false
 author: "Saurabh Vaish"
@@ -59,7 +59,7 @@ Speak your cold open and talking points out loud so lines fit natural breath, th
 
 ### 5. Repurposing episodes into show notes and posts
 
-Share an audio or video file right from Finder, Voice Memos, or QuickTime using **Share > Transcribe with EnviousWispr**. Everything transcribes locally on your Mac. When multiple voices can be told apart and the engine reports usable timing (**Fast** gives word timing; **All Languages** gives phrase timing), you get editable speaker labels (**Speaker 1**, **Speaker 2**). A **Times** toggle appears for timed speaker turns, and **Cleaned**, **Marked up**, and **Original** views appear once cleanup runs on at least one turn. Read [Turn Recorded Episodes Into Show Notes and Blog Posts](/blog/podcast-show-notes-to-blog-posts/).
+Share an audio or video file right from Finder, Voice Memos, or QuickTime using **Share > Transcribe with EnviousWispr**. Everything transcribes locally on your Mac. When multiple voices can be told apart and the engine reports usable timing (Parakeet Ultra gives word timing; Whisper and the Cohere models give phrase timing), you get editable speaker labels (**Speaker 1**, **Speaker 2**). A **Times** toggle appears for timed speaker turns, and **Cleaned**, **Marked up**, and **Original** views appear once cleanup runs on at least one turn. Read [Turn Recorded Episodes Into Show Notes and Blog Posts](/blog/podcast-show-notes-to-blog-posts/).
 
 ### 6. Students outlining essays and reviewing lectures
 
@@ -69,6 +69,6 @@ Talking through an argument clarifies thesis structure before typing Roman numer
 
 1. **Choose a comfortable recording mode.** Use **Push to Talk** (double-press or Hold + Space to lock hands-free) for modular blocks, or switch to **Toggle** under **Keybinds**.
 2. **Teach it recurring names and boilerplate.** Fix a misheard guest name in the text EnviousWispr pasted. On supported fields with Accessibility permission granted, it watches edits for up to 60 seconds, uses a local check when **Learn new words** is ready to decide whether to save, and shows **Added to dictionary** or **Updated in dictionary** with a 12-second **Undo** option if saved. Another local check applies learned terms when **Enable Dictionary** and **Fix words it learned** are on. Use **Snippets** (such as `backslash sponsor`) so boilerplate expands without AI rewriting and follows your usual paste and clipboard settings.
-3. **Keep unreleased work private.** Speech recognition (**Fast** for 25 European languages or **All Languages** for 99+ languages) and speaker detection stay on your Mac. During recording, an encrypted backup stays locally and deletion is requested once text saves. Playable dictation recordings stay in **History** until deleted or per **App Settings > Recordings**. Only opt-in cloud polish options receive selected text, cleanup instructions, applicable custom words, and (for dictation) the destination app name.
+3. **Keep unreleased work private.** Speech recognition (Parakeet Ultra, Cohere Large, Cohere Small or Whisper) and speaker detection stay on your Mac. During recording, an encrypted backup stays locally and deletion is requested once text saves. Playable dictation recordings stay in **History** until deleted or per **App Settings > Recordings**. Only opt-in cloud polish options receive selected text, cleanup instructions, applicable custom words, and (for dictation) the destination app name.
 
 Comparing Mac dictation tools? Read our neutral [dictation comparison hub](/compare/) or [download EnviousWispr free](/#download) to test your next draft out loud.

@@ -4,9 +4,9 @@ description: "How the speech models are downloaded, and how to free the memory a
 category: "speech-engines"
 section: "Transcription"
 order: 3
-keywords: ["download model", "model download", "stuck downloading", "download failed", "try again", "resume download", "how big", "disk space", "gb", "storage", "redownload", "model files", "where are the models", "unload model", "free memory", "remove model"]
+keywords: ["download model", "model download", "stuck downloading", "download failed", "try again", "resume download", "how big", "disk space", "gb", "storage", "redownload", "model files", "where are the models", "unload model", "free memory", "remove model", "remove a model", "cohere", "cohere large", "cohere small", "download & use"]
 related: ["uninstalling-enviouswispr"]
-updated: 2026-12-12
+updated: 2026-12-20
 deflection: "can_resolve"
 ---
 EnviousWispr keeps its speech models on your own Mac rather than on a server, which is what lets your audio stay on the device. The trade is a download the first time and some disk space to manage afterwards.
@@ -15,17 +15,25 @@ Each download is checked before it is used, so a broken or half-finished file is
 
 ### How big are the speech model downloads?
 
-- **Fast engine (Parakeet Ultra).** EnviousWispr downloads it for you during setup, and you watch the progress as it goes. It is about 632 MB.
-- **All Languages engine (Whisper).** EnviousWispr does not download it for you. If you switch to it, go to **Dictation Settings** > **Engine**, click **Change**, choose **All Languages**, then click **Set up model**. It is about 886 MB.
-- **If you used All Languages before.** Older versions ran All Languages on WhisperKit with a larger model. If All Languages was your engine when you updated to the current version, EnviousWispr downloads the new model by itself and deletes the old one it had downloaded. Until the download finishes, a recording tells you the model is not downloaded yet. If you cancel the download, start it again under **Dictation Settings** > **Engine**.
+| Speech model | Download |
+| --- | --- |
+| Parakeet Ultra | 632 MB |
+| Cohere Large | 1.4 GB |
+| Cohere Small | 386 MB |
+| Whisper | 886 MB |
+
+- **The model you choose in Setup.** Setup downloads it for you, and you watch the progress as it goes.
+- **The other models.** To add one, go to **Dictation Settings** > **Engine**, click **Change** under **SPEECH MODEL** (or **Choose** if the card says **No model in use**), and click **Download & use** beside it. Your current model stays in use until the new one is ready. [Choosing a Speech Model](/help/choosing-a-speech-engine-parakeet-vs-whisperkit/) compares them.
+- **After an update.** EnviousWispr can download a replacement for an older model by itself. If your Mac still uses the older Parakeet model, Parakeet Ultra can download in the background while dictation keeps working.
+- **If you used Whisper before.** Older versions ran Whisper on WhisperKit with a larger model, under the name All Languages. If it was your engine when you updated to the current version, EnviousWispr downloads the new model by itself and deletes the old one it had downloaded. Until the download finishes, a recording tells you the model is not downloaded yet. If the download pauses or fails, open the model list under **Dictation Settings** > **Engine** and click **Resume** or **Try Again** beside Whisper.
 
 ### A model download is stuck or failed
 
 EnviousWispr retries some temporary network problems by itself. Anything else stops and gives you a button.
 
 1. **Open settings.** Go to **Dictation Settings** > **Engine**.
-2. **Find the download.** The download status and its buttons show under **Transcription Engine**, beside the summary of the engine you selected.
-3. **Use the button.** Click **Try Again** after a failure, or **Resume** after a pause. **Cancel** stops a download that is running.
+2. **Open the model list.** Under **SPEECH MODEL**, click **Change**, or **Choose** if the card says **No model in use**. The download's status shows on the model's row, such as **Downloading 40%**, **Paused at 40%**, or why it stopped.
+3. **Use the button.** Click **Try Again** after a failure, or **Resume** after a pause. **Pause** stops a download that is running and keeps what it has saved.
 
 ### AI polish download in the menu bar
 
@@ -35,7 +43,7 @@ The download continues only while EnviousWispr is open. If you quit before it fi
 
 ### Other downloads
 
-Once setup is complete and Parakeet is ready, the [Self-Learning Dictionary](/help/self-learning-dictionary/) can download a model that spots your corrections. It can also download a separate word check when dictionary corrections and learned fixes are on and the AI Polish choice for dictation or **Transcribe a File** has no word check of its own, including when AI Polish is **Off**. That article lists their sizes. **Settings** > **Dictionary** > **Self-Learning** shows whether each is downloading, ready or needs a retry.
+Once setup is complete and your speech model is ready, the [Self-Learning Dictionary](/help/self-learning-dictionary/) can download a model that spots your corrections. It can also download a separate word check when dictionary corrections and learned fixes are on and the AI Polish choice for dictation or **Transcribe a File** has no word check of its own, including when AI Polish is **Off**. That article lists their sizes. **Settings** > **Dictionary** > **Self-Learning** shows whether each is downloading, ready or needs a retry.
 
 [EnviousMeet](/help/enviousmeet-record-a-meeting/) downloads **Speaker labels** in two parts of about 199 MB each: one for live speaker labels and one for finished calls. Finishing EnviousMeet setup starts the download. Its **Download**, **Cancel** and **Remove** buttons are on the **Transcription** tab of the **EnviousMeet** page.
 
@@ -53,7 +61,7 @@ The on-Mac AI polish models, EG-1 and S1-mini, have their own choice: **Unload p
 
 You can remove local models you no longer need and download them again later.
 
-- **Remove a speech engine.** Wait until dictation has finished and any meeting has finished recording and processing. Open **Dictation Settings** > **Engine**, click **Change**, and click **Remove** on the **Fast** (Parakeet) or **All Languages** (Whisper) card. The same **Remove** is on **EnviousMeet** > **Transcription**: click **Change** on the **Transcription model** row. You can remove either engine, including the one you use; removing the engine you dictate or record meetings with asks you first. A removed engine never downloads again on its own: click **Set up model** on its card to bring it back. In EnviousMeet, if the model is not selected and its card offers setup, the button says **Set up and use for meetings**. If that download is paused, the button says **Resume and use for meetings**. If a removal stops part-way, the card offers **Remove leftover files**.
+- **Remove a speech model.** Wait until dictation has finished and any meeting has finished recording and processing. Open **Dictation Settings** > **Engine**, click **Change** under **SPEECH MODEL** (or **Choose** if the card says **No model in use**), then click **Remove a model** at the bottom of the list. Click **Remove** beside the model and confirm. The bottom of the list also shows how much space your speech models use. The same list opens from **EnviousMeet** > **Transcription**: click **Change** or **Choose** on the **Transcription model** row. You can remove any of the four, including the one you use. For a model nothing uses, the box says how much space it frees. In **Dictation Settings**, if dictation uses it, the box says "Dictation won't work until you choose or download a model." when another model is on your Mac, or "Dictation won't work until you download a model." when it is the last one. Removing it from **EnviousMeet** shows how much space it frees and its own warning, which also says when meetings will use another model or get no transcript. A removed model never downloads again on its own: click **Download & use** beside it to bring it back. If a removal stops part-way, the model's row offers **Remove leftover files**.
 - **Remove the Universal preview model.** Open **Dictation Settings** > **Live Preview**, click **Change**, and click **Remove** on the Universal card. The same **Remove** is on **EnviousMeet** > **Transcription**: click **Change** on the **Live Preview** row. Choose Universal again to request the download. If EnviousMeet asks you to choose a language, pick one first. A download requested during a meeting waits until the meeting ends.
 - **Remove an older WhisperKit copy.** Some older versions left a copy of the old All Languages model in a folder other apps share. [Uninstalling EnviousWispr](/help/uninstalling-enviouswispr/) shows how to find and remove it.
 - **Remove EG-M.** Open **Settings** > **EnviousMeet** > **Summaries**, select **EG-M** and click **Remove Model**.

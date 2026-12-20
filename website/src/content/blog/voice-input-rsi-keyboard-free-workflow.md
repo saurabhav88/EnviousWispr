@@ -3,7 +3,7 @@ title: "Voice Input for RSI on macOS: Hands-Free Dictation"
 description: "Practical ways to shift high-volume writing off your keyboard on Mac using hands-free triggers, mouse buttons, snippets, and local dictation."
 topic: writing-productivity
 pubDate: 2026-03-12
-updatedDate: 2026-12-19
+updatedDate: 2026-12-20
 tags: ["accessibility", "rsi", "voice-input", "workflow", "hands-free"]
 draft: false
 author: "Saurabh Vaish"
@@ -63,7 +63,7 @@ Dictation only reduces strain when you do not have to retype fixed terms by hand
 
 ## Offline privacy for sensitive notes
 
-People managing RSI often dictate health notes, therapy updates, or HR correspondence. Both speech engines run locally on Apple Silicon: **Fast** via Parakeet Ultra for 25 European languages, and **All Languages** via Whisper Large v3 Turbo for 99+ languages. Once downloaded, dictation works without internet.
+People managing RSI often dictate health notes, therapy updates, or HR correspondence. All four speech models run locally on Apple Silicon: Parakeet Ultra for 25 European languages, Cohere Large and Cohere Small for 14, and Whisper Large v3 Turbo for 99+ languages. Once downloaded, dictation works without internet.
 
 Your voice never leaves your Mac. During capture, EnviousWispr keeps an encrypted backup on your Mac and requests its deletion once text saves. Separately, **Save dictation recordings** stays on by default so playback clips stay in **History** until you delete them or change **App Settings** > **Recordings**.
 

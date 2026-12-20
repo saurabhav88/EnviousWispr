@@ -25,7 +25,7 @@ const faqs = [
   },
   {
     "q": "Does EnviousWispr support languages other than English?",
-    "a": "Yes. Parakeet Ultra covers 25 European languages. For wider coverage, you can switch EnviousWispr to Whisper, which supports 99+ languages. VoiceInk's language coverage depends on the model you pick; its Whisper and Nemotron models cover many languages."
+    "a": "Yes. Parakeet Ultra covers 25 European languages, and Cohere Large and Cohere Small cover 14, including Japanese, Chinese and Korean. For wider coverage, you can switch EnviousWispr to Whisper, which supports 99+ languages. VoiceInk's language coverage depends on the model you pick; its Whisper and Nemotron models cover many languages."
   },
   {
     "q": "How does custom vocabulary compare between the two apps?",
@@ -37,7 +37,7 @@ const faqs = [
   },
   {
     "q": "Which app is better for non-English languages?",
-    "a": "VoiceInk offers more speech models for other languages, including Nemotron Multilingual and SenseVoice for Asian languages. EnviousWispr supports 99+ via Whisper, and its fastest engine (Parakeet Ultra) covers 25 European languages. For languages outside those, VoiceInk may have an edge in breadth and tuning."
+    "a": "VoiceInk offers more speech models for other languages, including Nemotron Multilingual and SenseVoice for Asian languages. EnviousWispr supports 99+ via Whisper, and its fastest engine (Parakeet Ultra) covers 25 European languages; Cohere Large and Cohere Small cover 14. For languages outside those, VoiceInk may have an edge in breadth and tuning."
   },
   {
     "q": "Does VoiceInk have AI text enhancement?",
@@ -451,7 +451,7 @@ const faqs = [
           </tr>
           <tr>
             <td>Multi-language</td>
-            <td>25 European (Parakeet), 99+ languages via Whisper</td>
+            <td>25 European (Parakeet Ultra), 14 (Cohere), 99+ languages via Whisper</td>
             <td>Model-dependent; many languages across Whisper, Nemotron and SenseVoice</td>
           </tr>
           <tr>
@@ -514,7 +514,7 @@ const faqs = [
       <div class="advantage-card reveal">
         <div class="advantage-icon">&#9889;</div>
         <div class="advantage-title">Faster English transcription</div>
-        <p class="advantage-desc">Parakeet Ultra covers 25 European languages and runs on Apple's Neural Engine, transcribing short dictations in under a second. Whisper handles 99+ languages when you need wider coverage.</p>
+        <p class="advantage-desc">Parakeet Ultra covers 25 European languages and runs on Apple's Neural Engine, transcribing short dictations in under a second. Cohere Large and Cohere Small cover 14 languages, and Whisper handles 99+ languages when you need wider coverage.</p>
       </div>
       <div class="advantage-card reveal">
         <div class="advantage-icon">&#129504;</div>
@@ -524,7 +524,7 @@ const faqs = [
       <div class="advantage-card reveal">
         <div class="advantage-icon">&#128295;</div>
         <div class="advantage-title">Dual speech engines</div>
-        <p class="advantage-desc">Parakeet Ultra for speed on English by default. Switch to Whisper in Settings for multilingual coverage. See <a href="/features/" style="color: var(--accent); text-decoration: underline;">how the pipeline works</a>. VoiceInk offers a much larger catalog of local and cloud speech models to pick from in its own settings.</p>
+        <p class="advantage-desc">Parakeet Ultra for speed on English and 24 other European languages. Switch to Cohere or Whisper in Settings for other languages. See <a href="/features/" style="color: var(--accent); text-decoration: underline;">how the pipeline works</a>. VoiceInk offers a much larger catalog of local and cloud speech models to pick from in its own settings.</p>
       </div>
       <div class="advantage-card reveal">
         <div class="advantage-icon">&#128218;</div>
@@ -602,8 +602,8 @@ const faqs = [
   <div class="container">
     <div class="section-head reveal">
       <div class="section-label-pill amber">Speed</div>
-      <h2 class="section-title">Two engines vs a big catalog</h2>
-      <p class="section-sub">Both apps can run Parakeet on-device, including Parakeet Ultra. The difference is how much choosing you do. EnviousWispr offers two engines, Parakeet Ultra by default and Whisper for broader language coverage. VoiceInk offers a large catalog of local and cloud speech models that you pick from yourself. EnviousWispr sets key defaults for its two engines from its own tests. In an <a href="https://www.youtube.com/watch?v=tkV_A_6HFRQ" style="color: var(--accent); text-decoration: underline;">independent test of seven Mac dictation apps</a>, the Mostly Mac YouTube channel found EnviousWispr was the only one to get dictated app names right.</p>
+      <h2 class="section-title">Four speech models vs a big catalog</h2>
+      <p class="section-sub">Both apps can run Parakeet on-device, including Parakeet Ultra. The difference is how much choosing you do. EnviousWispr offers four speech models: Parakeet Ultra, Cohere Large, Cohere Small, and Whisper for the broadest language coverage. VoiceInk offers a large catalog of local and cloud speech models that you pick from yourself. EnviousWispr sets key defaults from its own tests. In an <a href="https://www.youtube.com/watch?v=tkV_A_6HFRQ" style="color: var(--accent); text-decoration: underline;">independent test of seven Mac dictation apps</a>, the Mostly Mac YouTube channel found EnviousWispr was the only one to get dictated app names right.</p>
     </div>
     <div class="speed-stats">
       <div class="speed-card reveal">
@@ -695,7 +695,7 @@ const faqs = [
       <div class="advantage-card reveal">
         <div class="advantage-icon">&#127758;</div>
         <div class="advantage-title">Broader multilingual support</div>
-        <p class="advantage-desc">VoiceInk offers more speech models for other languages, including Nemotron Multilingual and SenseVoice for Asian languages. EnviousWispr supports 99+ via Whisper, and Parakeet Ultra (the fast engine) covers 25 European languages. If you dictate heavily in non-European languages, VoiceInk may be more polished for that use case.</p>
+        <p class="advantage-desc">VoiceInk offers more speech models for other languages, including Nemotron Multilingual and SenseVoice for Asian languages. EnviousWispr supports 99+ via Whisper, and Parakeet Ultra (the fast engine) covers 25 European languages; Cohere Large and Cohere Small cover 14. If you dictate heavily in non-European languages, VoiceInk may be more polished for that use case.</p>
       </div>
       <div class="advantage-card reveal">
         <div class="advantage-icon">&#9201;</div>

@@ -3,7 +3,7 @@ title: "Turn Lecture Recordings and Recaps Into Clean Notes"
 description: "Transcribe permitted lecture recordings locally on your Mac with Transcribe a File, then dictate a three-minute recap after class."
 topic: writing-productivity
 pubDate: 2026-03-17
-updatedDate: 2026-12-19
+updatedDate: 2026-12-20
 tags: ["students", "lecture-notes", "transcribe-a-file", "dictation"]
 keywords: ["lecture notes mac", "transcribe lecture recording mac", "voice notes for students", "speech to text lecture", "transcribe a file mac"]
 draft: false
@@ -19,8 +19,8 @@ EnviousWispr is a free, open-source dictation and file transcription app for App
 Always follow your course syllabus and school rules before recording a class. When your instructor shares lecture videos, seminar audio, or permits personal study recordings, bring the file into **Transcribe a File** locally on your Mac:
 
 1. **Open the file quickly.** Open **Transcribe a File** in the sidebar, then drop an audio or video file onto **Choose a file**, or click **Choose a file**. It supports M4A, MP3, WAV, AIFF, CAF, MP4, MOV, and FLAC files. You can also right-click the file in Finder, Voice Memos, or QuickTime and pick **Share > Transcribe with EnviousWispr** after enabling it once in Finder under **Share > Edit Extensions**.
-2. **Choose your speech engine.** Both engines run locally on your Mac. **Fast** (Parakeet Ultra) covers 25 European languages and is quicker for supported courses. **All Languages** (Whisper Large v3 Turbo) covers 99+ languages and tougher audio. The **Review** step shows a time estimate before you start.
-3. **Review speakers, timestamps, and edits.** When multiple voices appear and the engine reports usable timing (**Fast** reports word timing; **All Languages** reports phrase timing), EnviousWispr adds speaker turns locally as **Speaker 1**, **Speaker 2**, and **Both** for unassigned stretches. Recordings without separable voices or usable times appear as plain text. Click any numbered label on the Done step or in **History**, type your professor's name, and press Return to rename every turn. When timed speaker turns exist, toggle **Times** to show start timestamps, and once cleanup runs on at least one turn, switch between **Cleaned**, **Marked up**, and **Original** views.
+2. **Choose your speech model.** All four run locally on your Mac. Parakeet Ultra covers 25 European languages and is the quickest for supported courses. Cohere Large and Cohere Small cover 14 languages, including Japanese, Korean and Chinese. Whisper Large v3 Turbo covers 99+ languages and tougher audio. The **Review** step shows a time estimate before you start.
+3. **Review speakers, timestamps, and edits.** When EnviousWispr can separate the voices and match them to usable times (Parakeet Ultra reports word timing, Whisper reports phrase timing, and the Cohere models report phrase timing and, where they can, word timing), EnviousWispr adds speaker turns locally as **Speaker 1**, **Speaker 2**, and **Both** for unassigned stretches. A single voice can still come back as timed paragraphs. Without usable times, the transcript comes back as plain text. Click any numbered label on the Done step or in **History**, type your professor's name, and press Return to rename every turn. When timed speaker turns exist, toggle **Times** to show start timestamps, and once cleanup runs on at least one turn, switch between **Cleaned**, **Marked up**, and **Original** views.
 
 Read [Transcribe a File](/help/transcribe-a-file/) and [Speaker Labels in Transcribe a File](/help/transcribe-a-file-speaker-labels/) for full options.
 

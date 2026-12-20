@@ -3,7 +3,7 @@ title: "Turn Recorded Episodes Into Show Notes and Blog Posts"
 description: "Transcribe podcast audio locally with speaker labels via the Mac Share menu, then dictate your editorial wrap-up."
 topic: writing-productivity
 pubDate: 2026-03-22
-updatedDate: 2026-12-19
+updatedDate: 2026-12-20
 tags: ["podcasting", "workflow", "transcribe-a-file", "content-creation"]
 draft: false
 author: "Saurabh Vaish"
@@ -18,8 +18,8 @@ EnviousWispr is a free, open-source dictation and file transcription app for App
 Once you export your finished audio or video (`m4a`, `mp3`, `wav`, `aiff`, `caf`, `mp4`, `mov`, or `flac`), you do not need to hunt through folders inside another app:
 
 1. **Enable the Share action once.** In Finder, open **Share > Edit Extensions** and switch on **Transcribe with EnviousWispr**.
-2. **Send the file straight from Finder, Voice Memos, or QuickTime.** Select your episode, click **Share > Transcribe with EnviousWispr**, choose **Fast** (Parakeet Ultra, 25 European languages) or **All Languages** (Whisper Large v3 Turbo, 99+ languages), pick your cleanup option, and click **Start transcription**.
-3. **Rename speaker labels in place.** When a recording has multiple voices that EnviousWispr can separate with usable timing, speaker turns appear locally as **Speaker 1**, **Speaker 2**, and **Both** for unassigned stretches. **Fast** reports word timing, and **All Languages** reports phrase timing. Click any numbered label on the Done step or in **History**, type the host's or guest's name, and press Return to update every turn. Recordings without separable voices or usable times come back as plain text.
+2. **Send the file straight from Finder, Voice Memos, or QuickTime.** Select your episode, click **Share > Transcribe with EnviousWispr**, choose a speech model (Parakeet Ultra (25 European languages), Cohere Large or Cohere Small (14 languages), or Whisper Large v3 Turbo (99+ languages)), pick your cleanup option, and click **Start transcription**.
+3. **Rename speaker labels in place.** When a recording has multiple voices that EnviousWispr can separate with usable timing, speaker turns appear locally as **Speaker 1**, **Speaker 2**, and **Both** for unassigned stretches. Parakeet Ultra reports word timing, Whisper reports phrase timing, and Cohere Large and Cohere Small report phrase timing and, where they can, word timing. Click any numbered label on the Done step or in **History**, type the host's or guest's name, and press Return to update every turn. A single voice can still come back as timed paragraphs. Without usable times, the transcript comes back as plain text.
 
 When timed speaker turns exist, toggle **Times** to show start timestamps beside each turn for chapter markers. Once cleanup has run on at least one turn, switch between **Cleaned**, **Marked up**, and **Original** views to compare edits.
 

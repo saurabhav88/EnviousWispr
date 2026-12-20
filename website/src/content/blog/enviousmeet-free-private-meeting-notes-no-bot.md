@@ -3,6 +3,7 @@ title: "EnviousMeet: Free, Private Meeting Notes With No Bot"
 description: "Record calls and in-person meetings on your Mac with no bot joining. Audio stays on your Mac and transcripts are written locally; optional cloud summaries send meeting text and details to your chosen provider."
 topic: getting-started
 pubDate: 2026-12-19
+updatedDate: 2026-12-20
 tags: ["enviousmeet", "meeting notes", "privacy", "macos", "open source"]
 draft: false
 author: "Saurabh Vaish"
@@ -51,7 +52,7 @@ EnviousMeet keeps transcripts readable during the call and accurate once you han
 - **Follows your mute button:** **Leave my voice out when I'm muted** starts on under **General** with Accessibility permission. It supports the Zoom app, Microsoft Teams app, and Google Meet in Chrome or Safari. When EnviousMeet can confirm the supported app shows you muted, your mic stays out of the recording, live words, transcript, and summary while callers keep recording. If it cannot read your mute button, it keeps recording your mic so nothing is lost. It never mutes you in the call, though a few seconds around a toggle can carry over.
 - **Live words:** Under **EnviousMeet** > **Transcription**, choose **Apple** or **Universal** for **Live Preview**. Apple uses macOS 26+ on-Mac recognition with per-language downloads. Universal is one download for any supported Mac and listens for 99 languages, excluding Cantonese.
 - **Live vs. finished speaker labels:** Once live words, call sound, and the **Speaker labels** download are ready, your mic shows as **You**. Live call words appear under **Speaker** first, then move into numbered labels like **Speaker 1** or real names from supported apps when evidence is enough. Name support covers the Zoom app, Teams app, Google Meet, and Teams and Zoom on the web.
-- **Full local transcript:** When you stop, Parakeet or Whisper Large v3 Turbo writes the complete transcript on your Mac. Parakeet covers 25 European languages and Whisper covers 99+ languages. When call sound contains speech, everything the microphone hears is labeled **You**. Call voices get numbered labels or supported names when they can be distinguished, and **Call** otherwise. When call sound contains no speech, separable voices get numbered labels.
+- **Full local transcript:** When you stop, the speech model you choose writes the full transcript on your Mac: Parakeet Ultra, Cohere Large, Cohere Small or Whisper. EnviousMeet can use another model on your Mac if your choice is missing or does not know the set language. Parakeet Ultra covers 25 European languages, Cohere Large and Cohere Small cover 14, and Whisper covers 99+ languages. When call sound contains speech, everything the microphone hears is labeled **You**. Call voices get numbered labels or supported names when they can be distinguished, and **Call** otherwise. When call sound contains no speech, separable voices get numbered labels.
 
 ## Notes, playback, and M4A export
 

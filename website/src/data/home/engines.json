@@ -2,9 +2,9 @@
   {
     "key": "parakeet",
     "name": "Parakeet",
-    "tag": "Recommended starting point",
+    "tag": "Fastest",
     "model": "Parakeet Ultra",
-    "strength": "Fast on-device dictation for everyday writing. Downloaded during setup, ready for your first dictation.",
+    "strength": "Fast on-device dictation for everyday writing in 25 European languages.",
     "mode": "Automatic mode",
     "elapsed": "",
     "wait": 700,
@@ -12,7 +12,7 @@
       ["Best for", "Everyday speed"],
       ["Languages", "25 European"],
       ["Processing", "100% on your Mac"],
-      ["Setup", "Downloaded during setup"]
+      ["Download", "632 MB"]
     ],
     "langs": [
       {
@@ -73,11 +73,88 @@
     ]
   },
   {
+    "key": "cohere-large",
+    "name": "Cohere",
+    "tag": "14 languages",
+    "model": "Cohere Large",
+    "strength": "The larger Cohere model, for 14 languages including Japanese, Korean, Chinese and Arabic.",
+    "mode": "Automatic mode",
+    "elapsed": "",
+    "wait": 1000,
+    "facts": [
+      ["Best for", "Its 14 languages"],
+      ["Languages", "14"],
+      ["Processing", "100% on your Mac"],
+      ["Download", "1.4 GB"]
+    ],
+    "langs": [
+      {
+        "name": "한국어",
+        "english": "Korean",
+        "code": "ko",
+        "said": "회의 전에 메모 보내줘 고마워",
+        "text": "회의 전에 메모 보내줘, 고마워."
+      },
+      {
+        "name": "Ελληνικά",
+        "english": "Greek",
+        "code": "el",
+        "said": "στείλε μου τις σημειώσεις πριν από τη συνάντηση ευχαριστώ",
+        "text": "Στείλε μου τις σημειώσεις πριν από τη συνάντηση, ευχαριστώ."
+      },
+      {
+        "name": "Tiếng Việt",
+        "english": "Vietnamese",
+        "code": "vi",
+        "said": "gửi cho tôi ghi chú trước cuộc họp cảm ơn",
+        "text": "Gửi cho tôi ghi chú trước cuộc họp, cảm ơn."
+      }
+    ]
+  },
+  {
+    "key": "cohere-small",
+    "name": "Cohere",
+    "tag": "Smallest download",
+    "model": "Cohere Small",
+    "strength": "The same 14 languages in a smaller download. Suggested over Cohere Large on M1-family Macs and Macs with less than 16 GB of memory.",
+    "mode": "Automatic mode",
+    "elapsed": "",
+    "wait": 800,
+    "facts": [
+      ["Best for", "A smaller download"],
+      ["Languages", "14"],
+      ["Processing", "100% on your Mac"],
+      ["Download", "386 MB"]
+    ],
+    "langs": [
+      {
+        "name": "日本語",
+        "english": "Japanese",
+        "code": "ja",
+        "said": "会議の前にメモを送ってください ありがとう",
+        "text": "会議の前にメモを送ってください。ありがとう。"
+      },
+      {
+        "name": "Português",
+        "english": "Portuguese",
+        "code": "pt",
+        "said": "me manda as notas antes da reunião obrigado",
+        "text": "Me manda as notas antes da reunião, obrigado."
+      },
+      {
+        "name": "English",
+        "english": "English",
+        "said": "send the notes before our meeting thanks",
+        "text": "Send the notes before our meeting, thanks."
+      }
+    ]
+  },
+  {
     "key": "whisper",
     "name": "Whisper",
     "tag": "99+ languages",
     "model": "Whisper Large v3 Turbo",
-    "strength": "OpenAI's Whisper, run on the Apple GPU, with broader language coverage including Hindi, Japanese and Arabic.",
+    "strength": "OpenAI's Whisper, run on the Apple GPU, for the widest language coverage, including Hindi, Thai and Turkish.",
     "mode": "Automatic mode",
     "elapsed": "",
     "wait": 1600,
@@ -85,7 +162,7 @@
       ["Best for", "Broader language coverage"],
       ["Languages", "99+"],
       ["Processing", "100% on your Mac"],
-      ["Download", "About 886 MB on demand"]
+      ["Download", "886 MB"]
     ],
     "langs": [
       {

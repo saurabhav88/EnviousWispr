@@ -3,6 +3,7 @@ title: "Export Free SRT and WebVTT Subtitles on Mac"
 description: "Turn timed audio files, video tracks, and finished EnviousMeet calls into SRT (.srt) and WebVTT (.vtt) subtitles with optional speaker names on your Mac."
 topic: tips-troubleshooting
 pubDate: 2026-12-19
+updatedDate: 2026-12-20
 tags: ["subtitles", "srt", "webvtt", "transcribe a file", "enviousmeet"]
 draft: false
 author: "Saurabh Vaish"
@@ -65,7 +66,7 @@ When a transcript has detected speaker labels for more than one speaker, macOS o
 
 Four rules govern when subtitle export works:
 
-- **Requires usable timing:** Export needs word-level or phrase-level timestamps from transcription. **Fast** captures word timings across 25 European languages using Parakeet, and **All Languages** captures phrase timings across 99+ languages using Whisper Large v3 Turbo, including Chinese, Japanese, and Thai. When usable timing is missing or incomplete, subtitle export options stay unavailable.
+- **Requires usable timing:** Export needs word-level or phrase-level timestamps from transcription. Parakeet Ultra captures word timings across 25 European languages, Whisper Large v3 Turbo captures phrase timings across 99+ languages, including Chinese, Japanese, and Thai, and Cohere Large and Cohere Small capture phrase timings, and word timings where they can, across their 14 languages. When usable timing is missing or incomplete, subtitle export options stay unavailable.
 - **Ordinary dictations are not eligible:** Keybind dictations do not store subtitle timelines, so **Export subtitles** applies only to **Transcribe a File** imports and finished **EnviousMeet** sessions.
 - **Cleaned to Original fallback on file transcripts:** For file transcripts in **Transcribe a File** or **History** > **Transcripts**, AI Polish can rewrite text in a way that breaks timestamp alignment. When the menu notes that cleaned timing is unavailable, switch from **Cleaned** to **Original** and export from there if usable original timing exists.
 - **Tight speaker overlaps:** When speakers talk over each other in a brief gap, adding speaker names can keep cues from fitting. EnviousWispr warns you so you can re-export with **Include speaker names** unchecked.

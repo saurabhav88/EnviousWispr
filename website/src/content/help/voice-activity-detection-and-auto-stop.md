@@ -6,7 +6,7 @@ section: "Audio Processing"
 order: 4
 keywords: ["auto stop", "stops on silence", "stops too early", "cuts me off", "pause", "silence", "vad", "keeps going after i stop", "waits too long", "voice activity detection", "stop recording on silence", "pause duration", "stops mid sentence"]
 related: ["hands-free-mode-long-dictation", "first-word-gets-cut-off"]
-updated: 2026-11-22
+updated: 2026-12-20
 deflection: "show_but_always_send"
 ---
 EnviousWispr can end a recording by itself once you stop talking, so you do not have to press your keybind again. This is off by default. Switch it on first.
@@ -16,7 +16,7 @@ With auto-stop off, a connected microphone that sends only digital silence never
 ### Turn on auto-stop
 
 1. Go to **Dictation Settings** \> **Engine**.
-2. Under **Applies to both engines**, switch on **Stop recording on silence**.
+2. Under **APPLIES TO ALL MODELS**, switch on **Stop recording on silence**.
 3. Use the **Pause duration** slider to set how long a pause has to be, from half a second to five seconds. The default is one and a half seconds.
 
 A longer setting gives you more time to pause mid-sentence and makes auto-stop wait longer after you finish speaking.
@@ -39,7 +39,7 @@ Check that **Stop recording on silence** is switched on. It is off by default. I
 
 ### Silence is cut out of my dictation
 
-EnviousWispr identifies speech so it can trim silence before a batch transcription. Fast can remove gaps between speech; All Languages can trim the beginning and end. When trimming would remove too much or has no usable speech range, the app can use the full recording instead. Faster Transcription processes audio while you speak, so it does not use the same trimming path.
+EnviousWispr identifies speech so it can trim silence before a batch transcription. Parakeet Ultra can remove gaps between speech; Whisper can trim the beginning and end. The Cohere models do not trim silence this way. When trimming would remove too much or has no usable speech range, the app can use the full recording instead. Faster Transcription processes audio while you speak, so it does not use the same trimming path.
 
 This trimming happens whether or not auto-stop is switched on. It runs entirely on your Mac and needs no setup. It works from a copy of your audio with low rumble (fans, engines, air conditioners) taken out. That rumble filter is used only to detect speech. It is not applied to the audio the speech engine transcribes.
 

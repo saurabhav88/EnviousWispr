@@ -3,6 +3,7 @@ title: "Live Transcription That Keeps Up With You"
 description: "What changes when transcription happens while you speak."
 topic: behind-enviouswispr
 pubDate: 2026-07-04
+updatedDate: 2026-12-20
 tags: ["dictation", "macos", "live-transcription", "whisper", "on-device"]
 draft: false
 author: "Saurabh Vaish"
@@ -16,12 +17,14 @@ faqs:
   - question: "Does live transcription send my audio to the cloud?"
     answer: "No. Live transcription runs entirely on your Mac, the same as regular transcription. The audio never leaves your device in either mode. The only difference is when the work happens: while you speak instead of after you stop."
   - question: "Why does live transcription turn off when Auto-detect language is on?"
-    answer: "On the All Languages engine, Faster Transcription has to commit to one language within the first couple of seconds of your recording, which is not enough audio to detect a language reliably. With Auto-detect on, EnviousWispr waits until you stop and decides the language from more of your opening audio instead. Pick a specific language under Dictation Settings > Engine so All Languages can stream live."
+    answer: "On Whisper, Faster Transcription has to commit to one language within the first couple of seconds of your recording, which is not enough audio to detect a language reliably. With Spoken language on Automatic, EnviousWispr waits until you stop and decides the language from more of your opening audio instead. Set a specific language on the Spoken language row under Dictation Settings > Engine so Whisper can transcribe while you speak."
   - question: "Does live transcription work with the Fast engine too?"
-    answer: "The toggle works on both engines, but it ships off by default and we recommend leaving it off on the Fast engine, where it raised word errors from 2.0% to 3.7% in our tests and saves no noticeable time under a minute. It shines on All Languages with a locked language. What is new is that the All Languages engine, the one that covers 99+ languages and the toughest audio, now does it too."
+    answer: "Faster Transcription is available on Parakeet, including Parakeet Ultra, the model once called Fast, and on Whisper when Spoken language is set to a specific language. Cohere Large and Cohere Small transcribe after you stop. The setting is off by default, and we recommend leaving it off on Parakeet Ultra, where it raised word errors from 2.0% to 3.7% in our tests and saves no noticeable time under a minute."
   - question: "Is live transcription less accurate?"
-    answer: "On the All Languages engine, for most dictation it produces the same text. A word is only committed once two consecutive passes over the audio agree on it. On very long recordings, transcribing everything at the end can still read slightly cleaner, which is why the toggle is there."
+    answer: "On Whisper, transcribing while you speak is about as accurate as waiting until you stop. It can still occasionally drop a final word or two."
 ---
+
+*Update, December 20, 2026: as of version 2.6.4, the current model names are **Parakeet Ultra** and **Whisper**. A Mac still waiting for the Parakeet upgrade may show **Parakeet v3**. Faster Transcription is not available with the two new models, Cohere Large and Cohere Small. The rest of this post uses the names and settings from when it was written.*
 
 The slowest part of dictation is not the talking. It is the moment after you stop, when you are waiting for your words to show up.
 

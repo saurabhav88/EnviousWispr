@@ -5,12 +5,12 @@ category: "features"
 section: "Recording"
 order: 6
 keywords: ["live preview", "preview", "see words as i speak", "see my words", "words on screen", "on screen preview", "while i speak", "recording pill", "watch it type", "is it hearing me", "nothing appears", "no words showing", "install new languages", "preview language", "preview engine"]
-updated: 2026-11-05
+updated: 2026-12-20
 deflection: "can_resolve"
 ---
 Live Preview shows a rough draft of your words in the recording pill while you are still speaking, so you can see that EnviousWispr is hearing you. It is on unless you switch it off.
 
-The preview is only a draft. It is thrown away when the recording ends and never changes the text that gets pasted. That text comes from your main speech engine, which is more accurate. Your voice and the preview text stay on your Mac.
+The preview is only a draft. It is thrown away when the recording ends and never changes the text that gets pasted. That text comes from your speech model, which is more accurate. Your voice and the preview text stay on your Mac.
 
 ### I see no words while I speak
 
@@ -19,7 +19,7 @@ Your dictation is not affected when the preview is empty, and an empty preview n
 1. **Read the status bar.** Open **Dictation Settings** > **Live Preview**. The bar at the top says whether the preview is off, ready, waiting for a download, or unavailable for your language. That answers most cases.
 2. **Check the language.** If you speak one language and the preview is set to another, the pill may stay empty or show the wrong words. Click the language at the top of the **Live Preview** tab, or change it under **Dictation Settings** > **Engine**.
 3. **Check for a missing language.** On the Apple engine, a language your Mac does not have needs a download first. The status bar says so and offers **Browse downloads**, which opens the list with that language already searched for. Until you download it, there is nothing to show.
-4. **Check Faster Transcription.** On the Universal engine, the preview pauses when [Faster Transcription](/help/live-transcription-streaming-asr/) is on with the Fast engine, or with All Languages while a language is locked, so your dictation keeps its full speed. The status bar says **Paused while Faster Transcription is on** when this is the reason. Turn Faster Transcription off to see the preview again.
+4. **Check Faster Transcription.** On the Universal engine, the preview pauses when [Faster Transcription](/help/live-transcription-streaming-asr/) is on with Parakeet Ultra, or with Whisper while a language is set, so your dictation keeps its full speed. The status bar says **Paused while Faster Transcription works during recording** when this is the reason. Turn Faster Transcription off to see the preview again.
 
 ### Turn Live Preview on or off
 

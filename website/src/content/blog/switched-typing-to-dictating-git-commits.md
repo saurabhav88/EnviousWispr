@@ -3,7 +3,7 @@ title: "Dictating Git Commits on macOS: Better Messages, Less Typing"
 description: "Why typed commit messages collapse to one-liners, and how speaking the body captures the context your future teammates need."
 topic: writing-productivity
 pubDate: 2026-03-16
-updatedDate: 2026-12-19
+updatedDate: 2026-12-20
 tags: ["developer", "git", "workflow", "dictation"]
 draft: false
 author: "Saurabh Vaish"
@@ -81,7 +81,7 @@ Three tools keep commit messages clean in Terminal, Ghostty, iTerm2, or editor c
 
 ## Privacy for unreleased work
 
-Commit bodies often describe internal architecture long before code ships. Both speech engines (**Fast** via Parakeet Ultra and **All Languages** via Whisper Large v3 Turbo) run on your Mac, so voice audio never leaves your machine.
+Commit bodies often describe internal architecture long before code ships. All four speech models (Parakeet Ultra, Cohere Large, Cohere Small and Whisper Large v3 Turbo) run on your Mac, so voice audio never leaves your machine.
 
 During dictation, EnviousWispr keeps an encrypted backup on your Mac and requests its deletion once text saves. Separately, **Save dictation recordings** stays on by default so playback clips stay in **History** until you delete them or change **App Settings** > **Recordings**.
 

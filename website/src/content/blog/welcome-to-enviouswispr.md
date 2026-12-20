@@ -3,7 +3,7 @@ title: "EnviousWispr: Free, Private Dictation for Mac"
 description: "EnviousWispr is a free, open-source dictation app for Apple Silicon Macs with local speech recognition, on-device AI polish, and private meeting notes."
 topic: getting-started
 pubDate: 2026-03-25
-updatedDate: 2026-12-19
+updatedDate: 2026-12-20
 tags: ["announcement", "privacy", "dictation", "macos", "on-device"]
 draft: false
 author: "Saurabh Vaish"
@@ -34,7 +34,7 @@ EnviousWispr is licensed under GPLv3 and built for Apple Silicon Macs.
 ## How local dictation works
 
 1. **Record.** Hold Right Option to speak, or set another key under **Keybinds** > **Recording**. To go hands-free for up to an hour, double-press your keybind or press Space while holding a standalone modifier key. If your mic is still warm from a recent dictation, a half-second pre-roll buffer catches your first syllable.
-2. **Transcribe.** Speech recognition runs on your Mac. The default **Fast** engine uses Parakeet Ultra across 25 European languages with sub-second transcription for short dictations. A secondary engine covers 99+ languages. That second engine, **All Languages**, uses Whisper Large v3 Turbo on your Mac's GPU. Both write British spelling when you pick **English (UK)** with auto-detect off.
+2. **Transcribe.** Speech recognition runs on your Mac with one of four speech models. Parakeet Ultra covers 25 European languages with sub-second transcription for short dictations. Cohere Large and Cohere Small cover 14 languages, and Whisper Large v3 Turbo covers 99+ languages on your Mac's GPU. British spelling works with every model when you pick **English (UK)** as your language.
 3. **Clean up and polish.** Filler removal, number and date formatting, and custom words run locally first in plain code. Across 2,064 English formatting test cases, those rules matched 99.7% of expected text ([how we test EnviousWispr](/help/how-we-test-enviouswispr/)). Optional AI polish tidies grammar, paragraphs, and lists afterward, adding time that scales with length.
 4. **Paste.** With Accessibility permission granted, EnviousWispr aims for the text box where your cursor sat when recording began. For a successful clipboard paste into a local app, **Restore clipboard after paste** normally puts your previous clipboard back. If a window closed or an app blocks paste, EnviousWispr leaves the text on your clipboard and alerts you. A few apps do not expose cursor state, so a missed paste there can go unnoticed.
 

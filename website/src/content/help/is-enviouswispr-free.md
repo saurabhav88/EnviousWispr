@@ -15,7 +15,7 @@ Yes. EnviousWispr is a free dictation app for macOS: you hold a key, speak, and 
 
 Every installation includes the complete feature set, with no hidden tiers and no paywalls.
 
-- **Speech engines.** Both speech engines, and every language they cover.
+- **Speech models.** All four speech models, and every language they cover.
 - **AI polish.** AI Polish, including the options that run entirely on your Mac.
 - **Recording modes.** Every recording mode, and keybinds you can set to anything.
 - **Custom vocabulary.** Your own dictionary of custom words, ready-made vocabulary packs, and snippets.
