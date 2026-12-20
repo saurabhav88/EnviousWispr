@@ -34,7 +34,7 @@ Pick a size in **Settings** > **AI Polish**. Each card shows the numbers we meas
 
 | | EG-1 | EG-1 Mini | EG-1 Micro |
 |---|---|---|---|
-| Best at | Best quality | Fast all-rounder | Smallest and fastest |
+| Best at | Best quality | Balanced speed and quality | Smallest and fastest |
 | Download | 4.7 GB | 2.1 GB | 805 MB |
 | Peak memory in our tests | 5.5 GB | 2.9 GB | 1.6 GB |
 | Median polish time, short dictation | 101 ms | 55 ms | 35 ms |
