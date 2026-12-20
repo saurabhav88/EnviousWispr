@@ -36,6 +36,10 @@ final class SetupSession {
   private var abandonTask: (id: UUID, task: Task<Void, Never>)?
   private var cancelledAbandonTasks: [UUID: Task<Void, Never>] = [:]
   private var pendingAbandonFlush: (() -> Void)?
+  /// #5503: AppKit committed an automatic Accessibility repair restart, so the quit that follows
+  /// is the app's own and the person comes back to Setup. In memory only: the next launch never
+  /// inherits it.
+  private var repairRestartCommitted = false
   let presenter = SetupWindowPresenter()
   var onCompleted: (() -> Void)?
   var onProgrammaticDismissal: (() -> Void)?
@@ -161,6 +165,13 @@ final class SetupSession {
     components?.screenSources.practiceProgress?.reset()
   }
 
+  /// #5503: called only from the repair restart's termination commit, which runs inside AppKit's
+  /// termination callback once the quit is final. A waiting, refused or cancelled restart never
+  /// calls it, so a later quit by the person is still counted.
+  func noteRepairRestartCommitted() {
+    repairRestartCommitted = true
+  }
+
   /// #4923: before a limited repair restart quits, the coordinator saves Setup on Permissions,
   /// running or dormant (no window, no download). Completed Setup writes nothing.
   func saveForLimitedRestart() {
@@ -231,6 +242,9 @@ final class SetupSession {
     #endif
 
     flushPendingAbandon()
+    // #5503: the app's own repair restart is not an abandonment. The visit is consumed and its
+    // choices were sent above; a close already waiting for its Accessibility read was flushed.
+    if reason == "app_quit", repairRestartCommitted { return }
     if let simulatedAX {
       progress.emitAbandonSnapshot(
         snapshot, reason: reason, micStatus: micStatus,

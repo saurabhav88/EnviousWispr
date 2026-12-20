@@ -4618,18 +4618,17 @@ package final class WisprBootstrapper {
     // relaunch. While a dictation, a file import or Setup is busy it waits and then restarts
     // (founder 2026-12-04), unless the shortcut recovers first. #4923: a limited restart may close
     // the Setup window (Setup reopens on its saved Permissions step); every other guard applies.
-    permissions.requestRepairRelaunch = { [weak self] kind, commit, notRelaunched, stillWanted in
-      AppRelauncher.relaunchWhenIdle(
-        isBusy: { [weak self] in
-          guard let self else { return true }
-          Self.prepareRepairRelaunch(
-            kind: kind, stillWanted: stillWanted,
-            setupCompleted: settings.onboardingState == .completed,
-            saveSetup: { [weak self] in self?.setupSession.saveForLimitedRestart() })
-          return repairRelaunchBusy(kind)
-        }, stillWanted: stillWanted,
-        onTerminationCommit: commit, onNotRelaunched: { notRelaunched($0 == .notWanted) })
-    }
+    // #5503: the committed restart also tells Setup, so its quit is not counted as abandonment.
+    permissions.requestRepairRelaunch = Self.makeRepairRelaunchRequest(
+      isBusy: { [weak self] kind, stillWanted in
+        guard let self else { return true }
+        Self.prepareRepairRelaunch(
+          kind: kind, stillWanted: stillWanted,
+          setupCompleted: settings.onboardingState == .completed,
+          saveSetup: { [weak self] in self?.setupSession.saveForLimitedRestart() })
+        return repairRelaunchBusy(kind)
+      },
+      noteRestartCommitted: { [weak self] in self?.setupSession.noteRepairRestartCommitted() })
     AppLanguagePreference.live.forgetUnshippedOverride()
     // #1029: install the notification tap delegate eagerly at launch (decoupled
     // from posting) so a tap on an already-delivered "update ready" notification —
@@ -4820,6 +4819,52 @@ package final class WisprBootstrapper {
   ) {
     guard kind == .limited, !setupCompleted, stillWanted() else { return }
     saveSetup()
+  }
+
+  /// Test-only replacements for `AppRelauncher.relaunchWhenIdle`'s shared guards and final relaunch.
+  struct RepairRelaunchSeams {
+    var sharedBusy: @MainActor () -> Bool
+    var relaunch:
+      @MainActor (
+        _ stillBusy: @escaping @MainActor () -> Bool, _ commit: @escaping @MainActor () -> Void,
+        _ notRelaunched: @escaping @MainActor (AppRelauncher.NotRelaunched) -> Void
+      ) -> Void
+  }
+
+  /// #4532 W2'' / #5503: the repair restart request the app installs on `PermissionsService`. It
+  /// waits through `AppRelauncher.relaunchWhenIdle`; the termination commit, which runs only once
+  /// AppKit commits the quit, first tells Setup (`noteRestartCommitted`), then runs the
+  /// permission owner's commit. `isBusy` also prepares Setup for a limited restart. `seams` is nil
+  /// in the app.
+  static func makeRepairRelaunchRequest(
+    isBusy: @escaping @MainActor (
+      _ kind: PermissionsService.RepairRelaunchKind, _ stillWanted: @escaping @MainActor () -> Bool
+    ) -> Bool,
+    noteRestartCommitted: @escaping @MainActor () -> Void,
+    seams: RepairRelaunchSeams? = nil
+  ) -> @MainActor (
+    PermissionsService.RepairRelaunchKind, @escaping @MainActor () -> Void,
+    @escaping @MainActor (Bool) -> Void, @escaping @MainActor () -> Bool
+  ) -> Void {
+    { kind, commit, notRelaunched, stillWanted in
+      let busy: @MainActor () -> Bool = { isBusy(kind, stillWanted) }
+      let onCommit: @MainActor () -> Void = {
+        noteRestartCommitted()
+        commit()
+      }
+      let onNotRelaunched: @MainActor (AppRelauncher.NotRelaunched) -> Void = {
+        notRelaunched($0 == .notWanted)
+      }
+      if let seams {
+        AppRelauncher.relaunchWhenIdle(
+          isBusy: busy, stillWanted: stillWanted, onTerminationCommit: onCommit,
+          onNotRelaunched: onNotRelaunched, sharedBusy: seams.sharedBusy, relaunch: seams.relaunch)
+      } else {
+        AppRelauncher.relaunchWhenIdle(
+          isBusy: busy, stillWanted: stillWanted, onTerminationCommit: onCommit,
+          onNotRelaunched: onNotRelaunched)
+      }
+    }
   }
 
   /// #4923: the one place the Setup-window clause differs by kind; every other guard is shared.
