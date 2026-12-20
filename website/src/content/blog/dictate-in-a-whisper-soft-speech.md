@@ -3,6 +3,7 @@ title: "Dictate in a Whisper: Capturing Soft and Quiet Speech"
 description: "Practical considerations for dictating in a quieter voice."
 topic: tips-troubleshooting
 pubDate: 2026-06-07
+updatedDate: 2026-12-20
 tags: ["dictation", "macos", "privacy", "accessibility"]
 draft: false
 author: "Saurabh Vaish"
@@ -14,7 +15,7 @@ keywords:
   - "soft speech voice to text"
 faqs:
   - question: "Can I dictate in a whisper with EnviousWispr?"
-    answer: "Yes. EnviousWispr is built to capture quiet and whispered speech, including soft words at the very start of a sentence that used to get dropped. We test this against real whispered recordings on both engines. One case we have not solved yet: a whisper that also contains a sudden loud sound, a knock or a chair scraping, can still come back wrong. It runs on-device on Apple Silicon, so your audio never leaves your Mac."
+    answer: "Yes. EnviousWispr is built to capture quiet and whispered speech, including soft words at the very start of a sentence that used to get dropped. We test this against real whispered recordings on Parakeet and Whisper. One case we have not solved yet: a whisper that also contains a sudden loud sound, a knock or a chair scraping, can still come back wrong. It runs on-device on Apple Silicon, so your audio never leaves your Mac."
   - question: "Why did my first word sometimes get cut off before?"
     answer: "Speech detection decides which parts of your recording reach the transcription engine. If your first word was very soft, the old behavior sometimes read it as silence and left it out. Two things now prevent that: the app recognizes when a real but quiet opening word is about to be discarded and keeps it, so a soft 'Actually' or 'Overall' stays in your text, and the detection itself now works from a copy of your audio with the low rumble stripped out, so a fan or an engine in the room can no longer drown out the decision."
   - question: "Do I need to change a setting to capture quiet speech?"
@@ -68,7 +69,7 @@ Because all of this runs [on-device on your Mac](/why-offline/), the quiet stays
 
 We will be candid: this is the kind of improvement that should have been the behavior all along, and for a while it was not. Quiet speech getting dropped was a real gap, and the fix was less about adding a feature and more about the app finally hearing you the way you expected it to. If you tried dictating softly in the past and it let you down, it is worth another try.
 
-One case is still open, and we would rather say so than let you find it. A very quiet recording that also contains a sudden loud sound, a door closing or a chair moving, can still come back as confident text that is not what you said. We have that filed and we are working on it. Everything above was measured against real whispered and noisy recordings on both engines; this one case was measured too, and it has not passed yet.
+One case is still open, and we would rather say so than let you find it. A very quiet recording that also contains a sudden loud sound, a door closing or a chair moving, can still come back as confident text that is not what you said. We have that filed and we are working on it. Everything above was measured against real whispered and noisy recordings on Parakeet and Whisper; this one case was measured too, and it has not passed yet.
 
 ## What changes for you
 

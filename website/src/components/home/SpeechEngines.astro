@@ -8,27 +8,28 @@ import Icon from './Icon.astro';
     <div class="engines-panel">
       <div class="engines-head">
         <div class="engines-head-copy">
-          <p class="eyebrow">Local speech engines</p>
+          <p class="eyebrow">Local speech models</p>
           <h2 id="engines-title">
-            Two native speech engines.<br /><span class="accent-ink"
-              >Fast by default. More languages when you need them.</span
+            Four on-device speech models.<br /><span class="accent-ink"
+              >Pick the one that knows your language.</span
             >
           </h2>
         </div>
         <p class="engines-lead">
-          Both engines run locally on Apple Silicon, so your audio stays on your Mac. Choose fast
-          everyday dictation with Parakeet or wider language coverage with Whisper.
+          All four run locally on Apple Silicon, so your audio stays on your Mac. Choose Parakeet
+          Ultra for speed, Cohere Large or Cohere Small for 14 languages including Japanese and
+          Korean, or Whisper for 99+ languages.
         </p>
       </div>
 
       <p class="mobile-swipe-hint">
-        Swipe to compare engines <span aria-hidden="true">↔</span>
+        Swipe to compare models <span aria-hidden="true">↔</span>
       </p><div
         class="engine-grid swipe-row"
         id="engine-grid"
         tabindex="0"
         role="region"
-        aria-label="Compare speech engines"
+        aria-label="Compare speech models"
       >
         {
           engines.map((engine) => (
@@ -119,14 +120,14 @@ import Icon from './Icon.astro';
       </div>
       <div class="engines-foot">
         <div>
-          <strong>Not sure which to pick? Start with Parakeet.</strong><p>
-            It’s the default for everyday dictation. Switch engines anytime in Dictation Settings →
+          <strong>Not sure which to pick? Setup suggests one.</strong><p>
+            It goes by your language and your Mac. Switch models anytime in Dictation Settings →
             Engine.
           </p>
         </div>
 
         <a class="text-link" href="/help/choosing-a-speech-engine-parakeet-vs-whisperkit/"
-          >Which engine fits your setup? ↗</a
+          >Which model fits your setup? ↗</a
         >
       </div>
     </div>

@@ -6,16 +6,16 @@ section: "Source Code"
 order: 4
 keywords: ["how do you test", "benchmark", "benchmarks", "test results", "accuracy test", "why is this the default", "why so few models", "why only two engines", "is it tested", "quality", "independent review", "mostly mac"]
 related: ["source-code-and-contributing", "hallucination-protection", "live-transcription-streaming-asr"]
-updated: 2026-10-17
+updated: 2026-12-20
 deflection: "never_intervene"
 ---
 EnviousWispr is a free, open-source dictation app for Mac. It offers a short list of options. This page lists the tests behind several of its defaults and features, with their results, so you can see the reason for each one.
 
 ### Which speech settings did testing decide?
 
-**Faster Transcription ships off.** With it on, the Fast engine (Parakeet) made about twice as many wrong words: word errors went from 2.0% to 3.7%, and about 1 dictation in 24 lost its final words. The test used 28 recordings and a replay of 500 real dictations. The details are in [Faster Transcription](/help/live-transcription-streaming-asr/).
+**Faster Transcription ships off.** With it on, Parakeet Ultra made about twice as many wrong words: word errors went from 2.0% to 3.7%, and about 1 dictation in 24 lost its final words. The test used 28 recordings and a replay of 500 real dictations. The details are in [Faster Transcription](/help/live-transcription-streaming-asr/).
 
-**Spoken punctuation ships off.** In our tests, saying "comma" or "period" out loud conflicted with the punctuation that both speech engines already add. You can turn it on in **Dictation Settings** > **Engine**. See [Spoken punctuation and emoji](/help/spoken-punctuation-and-emoji/).
+**Spoken punctuation ships off.** In our tests, saying "comma" or "period" out loud conflicted with the punctuation that the speech models we tested already add. You can turn it on in **Dictation Settings** > **Engine**. See [Spoken punctuation and emoji](/help/spoken-punctuation-and-emoji/).
 
 ### How do we test AI Polish?
 

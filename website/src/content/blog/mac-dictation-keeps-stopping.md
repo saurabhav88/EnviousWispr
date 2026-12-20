@@ -3,7 +3,7 @@ title: "Why Mac Dictation Keeps Stopping (and How to Fix It)"
 description: "Why built-in Apple Dictation stops when you pause, how to check your macOS settings, and how to dictate longer drafts for up to an hour."
 topic: tips-troubleshooting
 pubDate: 2026-06-06
-updatedDate: 2026-12-19
+updatedDate: 2026-12-20
 tags: ["dictation", "productivity", "macos", "troubleshooting"]
 draft: false
 author: "Saurabh Vaish"
@@ -56,7 +56,7 @@ Here is how it handles pauses and longer sessions:
 
 ## What happens to your audio and text
 
-Speech recognition runs on your Mac using **Fast** (Parakeet Ultra, 25 European languages) or **All Languages** (Whisper Large v3 Turbo, 99+ languages). Voice audio stays on your Mac.
+Speech recognition runs on your Mac using Parakeet Ultra (25 European languages), Cohere Large or Cohere Small (14 languages), or Whisper Large v3 Turbo (99+ languages). Voice audio stays on your Mac.
 
 During capture, EnviousWispr keeps an encrypted backup on your Mac and requests its deletion once text saves. Separately, **Save dictation recordings** is on by default so playback recordings stay in **History** until you delete them or change **App Settings** > **Recordings**.
 

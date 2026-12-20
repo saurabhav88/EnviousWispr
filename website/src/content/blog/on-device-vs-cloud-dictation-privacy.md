@@ -3,7 +3,7 @@ title: "On-Device vs Cloud Dictation: Which Is Private on Mac?"
 description: "A plain breakdown of where voice audio and transcript text go across on-device dictation, local AI polish, Ollama, and cloud APIs."
 topic: privacy-offline
 pubDate: 2026-03-23
-updatedDate: 2026-12-19
+updatedDate: 2026-12-20
 tags: ["privacy", "dictation", "on-device", "speech-to-text", "macos"]
 draft: false
 author: "Saurabh Vaish"
@@ -38,7 +38,7 @@ Cloud dictation apps record your microphone, upload that clip to remote servers,
 - **Retention varies by vendor.** Some providers delete audio promptly, while others keep recordings unless you change account defaults.
 - **Wi-Fi decides when you can dictate.** Dead hotel Wi-Fi or airplane mode stops dictation completely.
 
-On-device dictation keeps speech recognition on your hardware. EnviousWispr runs both speech engines locally on Apple Silicon: **Fast** (Parakeet Ultra, 25 European languages) and **All Languages** (Whisper Large v3 Turbo, 99+ languages). Voice audio stays on your Mac across every setting.
+On-device dictation keeps speech recognition on your hardware. EnviousWispr runs all four speech models locally on Apple Silicon: Parakeet Ultra (25 European languages), Cohere Large or Cohere Small (14 languages) and Whisper Large v3 Turbo (99+ languages). Voice audio stays on your Mac across every setting.
 
 While you speak, EnviousWispr writes an encrypted backup on your Mac so an unexpected quit does not lose your take. Once text saves, it requests deletion of that temporary backup. If interrupted first, it tries one recovery on relaunch and then requests deletion. Separately, **Save dictation recordings** is on by default so you can listen back in **History** until you delete recordings or adjust **App Settings** > **Recordings**.
 

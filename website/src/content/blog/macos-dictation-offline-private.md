@@ -3,7 +3,7 @@ title: "How Offline Dictation Works on Mac and What Stays On Device"
 description: "What runs offline on Mac dictation, what still needs an internet connection, and how EnviousWispr handles speech, polish, and hands-free input."
 topic: privacy-offline
 pubDate: 2026-03-11
-updatedDate: 2026-12-19
+updatedDate: 2026-12-20
 tags: ["privacy", "dictation", "offline", "macos", "accessibility"]
 draft: false
 author: "Saurabh Vaish"
@@ -17,7 +17,7 @@ faqs:
   - question: "Does macOS have a built-in offline dictation option?"
     answer: "Yes. Apple Dictation runs on-device on supported Apple Silicon Macs for short typing, though it lacks custom dictionaries, voice snippets, and one-hour hands-free recording. EnviousWispr always transcribes locally and can keep cleanup and AI polish on your Mac too."
   - question: "Can EnviousWispr really work without an internet connection?"
-    answer: "Yes, once your chosen models finish downloading. Fast, All Languages, deterministic cleanup, EG-1, Apple Intelligence (on macOS 26+ with Apple Intelligence turned on), S1-mini, and downloaded Ollama models all work offline. OpenAI, Gemini, Claude, and Ollama hosted models require internet."
+    answer: "Yes, once your chosen models finish downloading. All four speech models, deterministic cleanup, EG-1, Apple Intelligence (on macOS 26+ with Apple Intelligence turned on), S1-mini, and downloaded Ollama models all work offline. OpenAI, Gemini, Claude, and Ollama hosted models require internet."
   - question: "What happens if I dictate offline while a cloud polisher is selected?"
     answer: "EnviousWispr still captures audio and transcribes locally on your Mac. When cloud polish cannot reach the provider, it falls back to the locally cleaned text from immediately before AI polish so you never lose your words."
   - question: "Is there a free offline dictation app for Mac?"
@@ -34,7 +34,7 @@ EnviousWispr separates speech recognition from optional AI rewriting, so each pa
 
 | Feature | Works offline? | How it behaves |
 |---|---|---|
-| **Speech engines (Fast & All Languages)** | Yes | Run locally on your Mac once downloaded. Voice audio never leaves your Mac. |
+| **Speech models (Parakeet Ultra, Cohere Large, Cohere Small, Whisper)** | Yes | Run locally on your Mac once downloaded. Voice audio never leaves your Mac. |
 | **Cleanup, Dictionary & Snippets** | Yes | Filler removal, number/date formatting, custom words, **Self-Learning Dictionary**, and **Snippets** run locally. |
 | **EG-1 & S1-mini** | Yes | Download once on macOS 14+ and polish locally on your Mac. |
 | **Apple Intelligence** | Yes | Built into macOS 26+ when Apple Intelligence is turned on in System Settings; earlier macOS skips to local basic cleanup. |
@@ -51,7 +51,7 @@ Initial model downloads and update checks still need internet. Anonymous usage a
 
 1. **Record.** Hold Right Option to speak, or double-press your keybind to lock hands-free recording for up to an hour. You can also press Space while holding a standalone modifier key. While the mic stays awake from a recent dictation, a half-second pre-roll buffer catches your opening syllable.
 2. **Audio handling.** An encrypted backup protects audio on your Mac while recording, and deletion is requested once text saves. By default, **Save dictation recordings** is also on under **App Settings** > **Recordings** so playback clips remain in local **History** until you delete them.
-3. **Transcribe.** **Fast** uses Parakeet Ultra for 25 European languages with sub-second transcription for short dictations. **All Languages** uses Whisper Large v3 Turbo on GPU for 99+ languages.
+3. **Transcribe.** Parakeet Ultra covers 25 European languages with sub-second transcription for short dictations. Cohere Large and Cohere Small cover 14 languages, and Whisper Large v3 Turbo runs on the GPU for 99+ languages.
 4. **Clean up and polish.** Local rules strip fillers, format dates and numbers, and apply custom words first. **EG-1** ([three sizes](/blog/meet-the-new-eg-1-three-sizes/)), **Apple Intelligence** on macOS 26+ with Apple Intelligence turned on, **S1-mini**, or a downloaded **Ollama** model polish text on your Mac. If a cloud polisher is picked while offline, EnviousWispr delivers the cleaned pre-AI text instead.
 5. **Paste.** EnviousWispr delivers text to the field where recording started. For a successful clipboard paste into a local app, **Restore clipboard after paste** normally puts your previous clipboard back. If an app blocks paste, it leaves text on your clipboard and alerts you, though some apps do not confirm missed pastes.
 
@@ -72,7 +72,7 @@ See [EnviousWispr vs Apple Dictation](/compare/apple-dictation/) or [compare Mac
 ## Quick offline checklist
 
 1. Install from the [download section](/#download) or run `brew install --cask enviouswispr`.
-2. Grant **Microphone** and **Accessibility** permissions and let your chosen speech engine finish downloading.
+2. Grant **Microphone** and **Accessibility** permissions and let your chosen speech model finish downloading.
 3. Under **AI Polish**, choose **EG-1**, **Apple Intelligence** on macOS 26+ with Apple Intelligence turned on, **S1-mini**, or a downloaded **Ollama** model. Wait for any download to finish before going offline.
 4. Run one test dictation with Wi-Fi switched off.
 
@@ -86,7 +86,7 @@ Yes. Apple Dictation runs on-device on supported Apple Silicon Macs for short ty
 
 ### Can EnviousWispr really work without an internet connection?
 
-Yes, once your chosen models finish downloading. **Fast**, **All Languages**, deterministic cleanup, **EG-1**, **Apple Intelligence** (on macOS 26+ with Apple Intelligence turned on), **S1-mini**, and downloaded Ollama models all work offline. OpenAI, Gemini, Claude, and Ollama hosted models require internet.
+Yes, once your chosen models finish downloading. All four speech models, deterministic cleanup, **EG-1**, **Apple Intelligence** (on macOS 26+ with Apple Intelligence turned on), **S1-mini**, and downloaded Ollama models all work offline. OpenAI, Gemini, Claude, and Ollama hosted models require internet.
 
 ### What happens if I dictate offline while a cloud polisher is selected?
 

@@ -7,7 +7,7 @@ order: 1
 keywords: ["privacy", "private", "is it private", "does it spy", "does it send my text anywhere", "data", "offline", "internet", "cloud", "tracking", "who can see my dictation", "does it need internet", "works offline", "send feedback privacy"]
 related: ["what-data-is-collected", "ai-polish-and-cloud-data"]
 seeAlso: "on-device-vs-cloud-dictation-privacy"
-updated: 2026-12-12
+updated: 2026-12-20
 deflection: "show_but_always_send"
 ---
 EnviousWispr is a free dictation app for macOS. Your voice becomes text on your own Mac, and the audio never leaves it. There is no account and nothing to sign up for.
@@ -16,7 +16,7 @@ EnviousWispr is a free dictation app for macOS. Your voice becomes text on your 
 
 Your audio, yes, always. It is turned into text on your Mac and never sent anywhere. Your dictation text stays on your Mac too when you use on-device polish or no polish. When EnviousWispr sends a cloud polish request, the provider you chose receives your dictation text directly. The request can also include the app you dictated into, custom words and spellings you added yourself, and the language you locked for dictation or chose for translation. EnviousMeet summaries have a separate engine choice: EG-M, Apple Intelligence and local Ollama models keep the summary on your Mac, while a cloud summary engine receives the meeting transcript, your notes, any optional **About you** details you added, and meeting details. If you leave **Your name** blank, a cloud summary can still include your name from the matched calendar invite or, if that gives none, from your macOS account. Turning off dictation's AI Polish does not turn off cloud summaries.
 
-- **Offline use.** Recording, transcribing, and pasting need no internet connection once the speech model has downloaded. Both speech engines run on your Mac.
+- **Offline use.** Recording, transcribing, and pasting need no internet connection once the speech model has downloaded. All four speech models run on your Mac.
 - **Local History.** Your dictations and transcripts are saved in your user folder. Envious Labs, the company that makes EnviousWispr, never receives a copy.
 - **Open source.** You can read the code. EnviousWispr is open source, so every claim on this page can be checked against it.
 

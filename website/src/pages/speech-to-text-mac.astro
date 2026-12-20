@@ -140,19 +140,31 @@ const faqJsonLd = JSON.stringify({
         <div class="split-card reveal">
           <h3>Parakeet Ultra</h3>
           <p>
-            The default. Runs on the Apple Neural Engine. Faster of the two. Covers 25 European languages and detects which of them you are speaking.
+            Runs on the Apple Neural Engine. The fastest of the four. Covers 25 European languages and detects which of them you are speaking.
+          </p>
+        </div>
+        <div class="split-card reveal">
+          <h3>Cohere Large</h3>
+          <p>
+            Knows 14 languages, including Arabic, Chinese, Greek, Japanese, Korean and Vietnamese. The larger Cohere model, a 1.4 GB download.
+          </p>
+        </div>
+        <div class="split-card reveal">
+          <h3>Cohere Small</h3>
+          <p>
+            The same 14 languages in a 386 MB download. Setup suggests it over Cohere Large on Macs with an M1-family chip or less than 16 GB of memory.
           </p>
         </div>
         <div class="split-card reveal">
           <h3>Whisper Large v3 Turbo</h3>
           <p>
-            Runs on the GPU. Slower than Parakeet, covers 99+ languages, and detects which of them you are speaking. Switch to it in settings when you need a language Parakeet does not carry.
+            Runs on the GPU. Slower than Parakeet Ultra, covers 99+ languages, and detects which of them you are speaking. Choose it when no other model carries your language.
           </p>
         </div>
       </div>
 
       <p class="note reveal">
-        Both are downloaded once and then run with no network. Neither sends audio anywhere. The engine choice is a setting, not a purchase tier.
+        Each is downloaded once and then runs with no network. None sends audio anywhere. The model choice is a setting, not a purchase tier.
       </p>
     </div>
   </section>
@@ -178,7 +190,7 @@ const faqJsonLd = JSON.stringify({
       </div>
 
       <p class="note reveal">
-        Cleanup is a separate step with its own cost, and it grows with length. Any tool quoting one figure for the whole path is quoting the wrong thing. By default the text arrives after you stop talking. An optional Faster Transcription mode does the transcription work while you are still speaking, so the finished text arrives sooner once you stop. It does not put text into your document mid-sentence. Seeing words as you speak is a separate setting, Live Preview, which draws a rough draft in the recording pill from a lighter engine and throws it away at the end; it never changes the text that gets pasted. We recommend leaving Faster Transcription off on the default Parakeet engine, because Parakeet stitches overlapping pieces together and the joins are where errors appear.
+        Cleanup is a separate step with its own cost, and it grows with length. Any tool quoting one figure for the whole path is quoting the wrong thing. By default the text arrives after you stop talking. With Parakeet Ultra, or Whisper with a language set, an optional Faster Transcription mode does the transcription work while you are still speaking, so the finished text arrives sooner once you stop. It does not put text into your document mid-sentence. Seeing words as you speak is a separate setting, Live Preview, which draws a rough draft in the recording pill from a lighter engine and throws it away at the end; it never changes the text that gets pasted. We recommend leaving Faster Transcription off on the default Parakeet engine, because Parakeet stitches overlapping pieces together and the joins are where errors appear.
       </p>
     </div>
   </section>
@@ -191,7 +203,7 @@ const faqJsonLd = JSON.stringify({
         <div class="offline-col reveal">
           <h3 class="offline-yes">Works offline</h3>
           <ul>
-            <li>Recording and transcription, both engines</li>
+            <li>Recording and transcription, all four speech models</li>
             <li>Filler word removal</li>
             <li>Numbers, dates, money, emails and URLs formatted correctly, when you are dictating in English. In other languages this step still tidies email addresses, web links, dashed codes, version numbers and dates the speech engine wrote without leading zeros. Some languages have extra rules for numbers, phone numbers or times. Spoken punctuation is off by default. When it is on, English commands work without a start word by default. German, French, Spanish, Italian, Polish, Russian and Portuguese use one by default, as in &quot;Diktiere Punkt&quot;. You can set, change or clear the start word for each of these languages and English</li>
             <li>Spoken emoji</li>
@@ -242,7 +254,7 @@ const faqJsonLd = JSON.stringify({
             <tr><th scope="col"></th><th scope="col">Apple Dictation</th><th scope="col">EnviousWispr</th></tr>
           </thead>
           <tbody>
-            <tr><td>Runs on device</td><td>General text dictation can, depending on language and settings</td><td>Always, both engines</td></tr>
+            <tr><td>Runs on device</td><td>General text dictation can, depending on language and settings</td><td>Always, all four speech models</td></tr>
             <tr><td>Session limit</td><td>Stops after 30 seconds with no detected speech</td><td>Up to 60 minutes</td></tr>
             <tr><td>Removes filler words</td><td>No</td><td>Yes, automatic</td></tr>
             <tr><td>Rewrites awkward phrasing</td><td>No</td><td>Yes, optional AI cleanup</td></tr>

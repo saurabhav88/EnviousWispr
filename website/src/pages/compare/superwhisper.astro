@@ -18,15 +18,15 @@ const meta = {
 const faqs = [
   {
     "q": "Is there a free alternative to Superwhisper?",
-    "a": "Yes. EnviousWispr offers on-device transcription on Apple Silicon Macs, completely free, with no account or subscription required. It uses Parakeet Ultra for 25 European languages and Whisper for 99+."
+    "a": "Yes. EnviousWispr offers on-device transcription on Apple Silicon Macs, completely free, with no account or subscription required. It uses Parakeet Ultra for 25 European languages, Cohere Large and Cohere Small for 14, and Whisper for 99+."
   },
   {
     "q": "How is EnviousWispr different from Superwhisper?",
-    "a": "Both are Mac-native and offer on-device transcription. EnviousWispr is free, uses two curated local engines, and is open source under GPLv3. Superwhisper offers a much larger library of local and cloud speech models, a Meetings tab that identifies speakers live, apps for iPhone, Windows and Android, and more writing modes. Both record meetings on a Mac for free. Superwhisper Pro costs about $8.49 per month."
+    "a": "Both are Mac-native and offer on-device transcription. EnviousWispr is free, uses four curated local speech models, and is open source under GPLv3. Superwhisper offers a much larger library of local and cloud speech models, a Meetings tab that identifies speakers live, apps for iPhone, Windows and Android, and more writing modes. Both record meetings on a Mac for free. Superwhisper Pro costs about $8.49 per month."
   },
   {
     "q": "How does EnviousWispr compare to Superwhisper for accuracy?",
-    "a": "EnviousWispr uses Parakeet Ultra for 25 European languages and Whisper for wider language coverage. Superwhisper offers a large searchable library of local and cloud speech models, including Cohere Transcribe, Parakeet realtime, and its Nano, Fast, Standard, Pro, and Ultra choices. Superwhisper gives you more models to compare, while EnviousWispr keeps the choice to two curated local engines."
+    "a": "EnviousWispr uses Parakeet Ultra for 25 European languages, Cohere Large and Cohere Small for 14, and Whisper for wider language coverage. Superwhisper offers a large searchable library of local and cloud speech models, including Cohere Transcribe, Parakeet realtime, and its Nano, Fast, Standard, Pro, and Ultra choices. Superwhisper gives you more models to compare, while EnviousWispr keeps the choice to two curated local engines."
   },
   {
     "q": "Can I use EnviousWispr completely offline?",
@@ -409,7 +409,7 @@ const faqs = [
           </tr>
           <tr>
             <td>Multi-language</td>
-            <td>25 European (Parakeet), 99+ languages via Whisper</td>
+            <td>25 European (Parakeet Ultra), 14 (Cohere), 99+ languages via Whisper</td>
             <td>100+ languages with translation to English</td>
           </tr>
           <tr>
@@ -467,7 +467,7 @@ const faqs = [
       <div class="advantage-card reveal">
         <div class="advantage-icon">🧠</div>
         <div class="advantage-title">Two curated local engines</div>
-        <p class="advantage-desc">EnviousWispr uses <a href="https://huggingface.co/FluidInference/parakeet-ultra-coreml" style="color: var(--accent); text-decoration: underline;">Parakeet Ultra</a> (built on NVIDIA Parakeet) for 25 European languages and Whisper for wider coverage. Superwhisper gives you a much larger library of local and cloud models to compare. EnviousWispr ships two engines, both local, and sets key defaults from its own tests. See <a href="/features/" style="color: var(--accent); text-decoration: underline;">how the pipeline works</a>.</p>
+        <p class="advantage-desc">EnviousWispr uses <a href="https://huggingface.co/FluidInference/parakeet-ultra-coreml" style="color: var(--accent); text-decoration: underline;">Parakeet Ultra</a> (built on NVIDIA Parakeet) for 25 European languages, Cohere Large and Cohere Small for 14, and Whisper for wider coverage. Superwhisper gives you a much larger library of local and cloud models to compare. EnviousWispr ships two engines, both local, and sets key defaults from its own tests. See <a href="/features/" style="color: var(--accent); text-decoration: underline;">how the pipeline works</a>.</p>
       </div>
       <div class="advantage-card reveal">
         <div class="advantage-icon">⚡</div>
@@ -513,7 +513,7 @@ const faqs = [
         </div>
         <div class="privacy-step">
           <div class="privacy-step-num">2</div>
-          <div>Audio is processed on your Apple Silicon chip: Parakeet on the Neural Engine, Whisper on the GPU. Nothing is uploaded.</div>
+          <div>Audio is processed on your Apple Silicon chip: Parakeet Ultra on the Neural Engine, Cohere and Whisper on the GPU. Nothing is uploaded.</div>
         </div>
         <div class="privacy-step">
           <div class="privacy-step-num">3</div>
@@ -590,11 +590,11 @@ const faqs = [
     <div class="deep-dive-grid">
       <div class="deep-dive-card reveal">
         <div class="deep-dive-icon">🔀</div>
-        <div class="deep-dive-title">Two curated engines vs. a model marketplace</div>
+        <div class="deep-dive-title">Four curated speech models vs. a model marketplace</div>
         <div class="deep-dive-body">
           <p>Superwhisper has a searchable speech and writing model library. The live app showed local Cohere Transcribe, Parakeet realtime, and Superwhisper-branded Nano, Fast, Standard, Pro, and Ultra choices alongside cloud models.</p>
-          <p>EnviousWispr takes a different approach: Parakeet Ultra, a CTC/TDT hybrid model that runs at ~110x real-time on the Apple Neural Engine. It covers 25 European languages and is tuned for fast, accurate dictation. For languages outside those 25, you switch EnviousWispr to Whisper Large v3 Turbo, which runs on the Apple GPU.</p>
-          <p>EnviousWispr uses Parakeet Ultra for the languages it covers and Whisper for broader language support. Superwhisper gives you much more room to compare models, providers, and local or cloud trade-offs.</p>
+          <p>EnviousWispr takes a different approach: Parakeet Ultra, a CTC/TDT hybrid model that runs at ~110x real-time on the Apple Neural Engine. It covers 25 European languages and is tuned for fast, accurate dictation. For languages outside those 25, you switch EnviousWispr to Cohere Large or Cohere Small (14 languages) or Whisper Large v3 Turbo, which run on the Apple GPU.</p>
+          <p>EnviousWispr uses Parakeet Ultra for the languages it covers, Cohere Large and Cohere Small for 14 languages, and Whisper for broader language support. Superwhisper gives you much more room to compare models, providers, and local or cloud trade-offs.</p>
           <div class="deep-dive-detail">
             <strong>Why it matters:</strong> Choose Superwhisper if model selection is part of the experience you want. Choose EnviousWispr if you would rather start from ready-made defaults. We <a href="/help/live-transcription-streaming-asr/" style="color: var(--accent); text-decoration: underline;">tested the faster live transcription mode</a>, found it made about twice as many wrong words on Parakeet, and shipped it switched off.
           </div>

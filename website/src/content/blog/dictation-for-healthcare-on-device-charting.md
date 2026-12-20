@@ -3,7 +3,7 @@ title: "On-Device Mac Dictation for Healthcare Charting"
 description: "How clinicians use local Mac dictation for SOAP notes, referrals, and discharge summaries while keeping patient audio on their Mac."
 topic: privacy-offline
 pubDate: 2026-04-30
-updatedDate: 2026-12-19
+updatedDate: 2026-12-20
 tags: ["healthcare", "dictation", "privacy", "charting", "hipaa"]
 draft: false
 author: "Saurabh Vaish"
@@ -16,7 +16,7 @@ faqs:
   - question: "Does EnviousWispr make my clinic HIPAA compliant?"
     answer: "No. EnviousWispr is a free local dictation app, not a compliance certification or an EMR. Patient audio always stays on your Mac, and clinical text stays on your Mac during polish only when AI Polish is off or an on-Mac model is selected, while your clinic still manages its EMR, BAA obligations, access controls, screen lock, and local History."
   - question: "Does patient audio ever leave my Mac?"
-    answer: "No. Both speech engines run on Apple Silicon on your Mac. During dictation, EnviousWispr keeps an encrypted backup on your Mac and requests its deletion once text saves. Separately, Save dictation recordings is on by default so playback recordings stay in History until you delete them or change App Settings > Recordings."
+    answer: "No. All four speech models run on Apple Silicon on your Mac. During dictation, EnviousWispr keeps an encrypted backup on your Mac and requests its deletion once text saves. Separately, Save dictation recordings is on by default so playback recordings stay in History until you delete them or change App Settings > Recordings."
   - question: "Which AI Polish options keep clinical text on my Mac?"
     answer: "Apple Intelligence (on macOS 26 or later with Apple Intelligence turned on), EG-1 in all three sizes, S1-mini, and Ollama models you download to your Mac all process text locally. You can also turn AI Polish off and rely on local filler removal, formatting, and your dictionary."
   - question: "Can EnviousWispr learn specialized drug names and clinical terms?"
@@ -35,7 +35,7 @@ If you are weighing categories neutrally across cost and architecture, see [comp
 
 ## Where the privacy boundary sits
 
-Both speech engines run directly on your Mac. **Fast** uses Parakeet Ultra across 25 European languages, and **All Languages** uses Whisper Large v3 Turbo via `transcribe.cpp` across 99+ languages. Short notes transcribe in under a second, while optional AI polish adds time that scales with length. Once models finish downloading, dictation works offline in basement exam rooms, rural clinics, or restricted hospital networks.
+All four speech models run directly on your Mac. Parakeet Ultra covers 25 European languages, Cohere Large and Cohere Small cover 14, and Whisper Large v3 Turbo runs via `transcribe.cpp` across 99+ languages. With Parakeet Ultra, short notes transcribe in under a second, while optional AI polish adds time that scales with length. Once models finish downloading, dictation works offline in basement exam rooms, rural clinics, or restricted hospital networks.
 
 Here is the honest line between software architecture and healthcare compliance:
 

@@ -3,7 +3,7 @@ title: "Voice Coding on macOS Without Cloud APIs"
 description: "A grounded look at dictating AI coding prompts, specs, and technical prose locally on Mac without sending voice recordings to the cloud."
 topic: writing-productivity
 pubDate: 2026-03-16
-updatedDate: 2026-12-19
+updatedDate: 2026-12-20
 tags: ["voice-coding", "privacy", "developer", "macos", "dictation"]
 draft: false
 author: "Saurabh Vaish"
@@ -41,12 +41,13 @@ You still review the diff and edit code at the keyboard, while the prompt starts
 
 ## How local transcription and cleanup work
 
-Under **Dictation Settings** > **Engine**, EnviousWispr runs two local speech backends on Apple Silicon:
+Under **Dictation Settings** > **Engine**, EnviousWispr runs four local speech models on Apple Silicon:
 
-- **Fast (Parakeet Ultra):** Default engine for 25 European languages. **Faster Transcription** ships off by default and is best left off on Fast, where our tests measured doubled word errors from 2.0% to 3.7% ([How We Test EnviousWispr](/help/how-we-test-enviouswispr/)).
-- **All Languages (Whisper Large v3 Turbo via `transcribe.cpp`):** Runs on your Mac's GPU and covers 99+ languages.
+- **Parakeet Ultra:** The fastest, for 25 European languages. **Faster Transcription** ships off by default and is best left off on Parakeet Ultra, where our tests measured doubled word errors from 2.0% to 3.7% ([How We Test EnviousWispr](/help/how-we-test-enviouswispr/)).
+- **Cohere Large and Cohere Small (via `transcribe.cpp`):** Cover 14 languages. Faster Transcription is not available with them.
+- **Whisper (Whisper Large v3 Turbo via `transcribe.cpp`):** Runs on your Mac's GPU and covers 99+ languages.
 
-Your voice never leaves your Mac on either engine. During capture, EnviousWispr writes an encrypted backup on your Mac and requests its deletion once text saves. Separately, **Save dictation recordings** stays on by default so playback clips stay in **History** until you delete them or change **App Settings** > **Recordings**.
+Your voice never leaves your Mac on any of them. During capture, EnviousWispr writes an encrypted backup on your Mac and requests its deletion once text saves. Separately, **Save dictation recordings** stays on by default so playback clips stay in **History** until you delete them or change **App Settings** > **Recordings**.
 
 Before any AI model sees your words, local rules strip filler sounds, apply custom words, and format `localhost:3000`, `version 2.5.0`, `2026-09-26`, and `/clear`. Then you pick where **AI Polish** runs:
 

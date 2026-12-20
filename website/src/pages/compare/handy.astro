@@ -50,7 +50,7 @@ const faqs = [
   },
   {
     "q": "Which speech engines does each app use?",
-    "a": "EnviousWispr runs Parakeet Ultra and Whisper Large v3 Turbo. Handy offers dozens of downloadable choices across Parakeet, Nemotron, Canary, Cohere, Whisper, Voxtral, Qwen3 ASR, FunASR, Granite, Moonshine, SenseVoice, GigaAM, Breeze, and MedASR."
+    "a": "EnviousWispr runs Parakeet Ultra, Cohere Large, Cohere Small and Whisper Large v3 Turbo. Handy offers dozens of downloadable choices across Parakeet, Nemotron, Canary, Cohere, Whisper, Voxtral, Qwen3 ASR, FunASR, Granite, Moonshine, SenseVoice, GigaAM, Breeze, and MedASR."
   },
   {
     "q": "Can I switch from Handy to EnviousWispr easily?",
@@ -336,7 +336,7 @@ const faqs = [
           </tr>
           <tr>
             <td>Model choice</td>
-            <td>Parakeet by default; switch to Whisper in Settings for other languages</td>
+            <td>Parakeet Ultra, Cohere Large, Cohere Small or Whisper, chosen in Settings by language</td>
             <td><span class="table-check">Extensive</span>: filter the downloadable catalog by language, streaming, translation, and model family</td>
           </tr>
           <tr>
@@ -416,7 +416,7 @@ const faqs = [
           </tr>
           <tr>
             <td>Multi-language</td>
-            <td>25 European (Parakeet), 99+ via Whisper</td>
+            <td>25 European (Parakeet Ultra), 14 (Cohere), 99+ via Whisper</td>
             <td>Broad via Whisper; automatic detection on Parakeet V3</td>
           </tr>
           <tr>
@@ -585,7 +585,7 @@ const faqs = [
         <div class="deep-dive-title">A menu of models vs two, tuned for the job</div>
         <div class="deep-dive-body">
           <p>Handy gives you a real menu: Whisper Small through Large with GPU acceleration, Parakeet V2 or V3, and it can pick up custom Whisper GGML models from its models folder, plus GGUF models already in your Hugging Face cache. If you run Handy on a Windows machine with a discrete GPU, that flexibility is genuinely useful, and it is one of the clearest reasons to pick Handy over EnviousWispr.</p>
-          <p>EnviousWispr keeps it to two: Parakeet Ultra is the default, tuned for speed and English/European accuracy. If you dictate in a language it doesn't cover, switch to Whisper under Dictation Settings → Engine, a one-time switch plus a download of about 886 MB the first time. The choice is manual, not automatic; there just isn't a size ladder to climb.</p>
+          <p>EnviousWispr keeps it to four: Parakeet Ultra, tuned for speed in 25 European languages; Cohere Large and Cohere Small for 14 languages including Japanese and Korean; and Whisper for 99+. Setup suggests one for your language, and you can switch under Dictation Settings → Engine, with a one-time download the first time. The choice is yours, not automatic.</p>
           <div class="deep-dive-detail">
             <strong>Why it matters:</strong> Power users who want to tune the speed-versus-accuracy dial themselves, or who need Windows or Linux support, get more from Handy today. Anyone who wants one setting to change instead of four model sizes to compare gets that from EnviousWispr.
           </div>
@@ -624,7 +624,7 @@ const faqs = [
       <div class="advantage-card reveal">
         <div class="advantage-icon">🎚️</div>
         <div class="advantage-title">You want to choose your own model</div>
-        <p class="advantage-desc">Handy's live catalog covered more than a dozen model families, with filters for language, streaming, and translation. EnviousWispr ships two engines and sets key defaults from its own tests. If comparing models is part of the fun for you, Handy gives you far more to try.</p>
+        <p class="advantage-desc">Handy's live catalog covered more than a dozen model families, with filters for language, streaming, and translation. EnviousWispr ships four speech models and sets key defaults from its own tests. If comparing models is part of the fun for you, Handy gives you far more to try.</p>
       </div>
       <div class="advantage-card reveal">
         <div class="advantage-icon">🪪</div>

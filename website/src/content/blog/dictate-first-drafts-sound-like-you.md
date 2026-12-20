@@ -3,7 +3,7 @@ title: "Dictate First Drafts That Sound Like You"
 description: "Keep your own phrasing and rhythm by picking the right cleanup level in EnviousWispr on Mac."
 topic: writing-productivity
 pubDate: 2026-03-14
-updatedDate: 2026-12-19
+updatedDate: 2026-12-20
 tags: ["writing", "dictation", "workflow", "writing-style"]
 draft: false
 author: "Saurabh Vaish"
@@ -21,7 +21,7 @@ When an AI step tries to smooth everything into corporate prose, those personal 
 
 ## How the cleanup choices compare
 
-Both speech engines run locally on your Mac: **Fast** (Parakeet Ultra, 25 European languages) and **All Languages** (Whisper Large v3 Turbo, 99+ languages). Under **AI Polish**, you can keep text on your Mac or send it to a cloud provider:
+All four speech models run locally on your Mac: Parakeet Ultra (25 European languages), Cohere Large or Cohere Small (14 languages) and Whisper Large v3 Turbo (99+ languages). Under **AI Polish**, you can keep text on your Mac or send it to a cloud provider:
 
 | Option | Where text goes | Best for |
 |---|---|---|

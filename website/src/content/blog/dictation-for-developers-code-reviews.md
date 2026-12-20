@@ -3,7 +3,7 @@ title: "How to Dictate Code Reviews and PR Descriptions on Mac"
 description: "Speak clearer PR descriptions, diff comments, tickets, and design docs on Mac using local formatting, custom dictionaries, snippets, and VM paste."
 topic: writing-productivity
 pubDate: 2026-03-12
-updatedDate: 2026-12-19
+updatedDate: 2026-12-20
 tags: ["developers", "dictation", "productivity", "code-review"]
 draft: false
 author: "Saurabh Vaish"
@@ -81,7 +81,7 @@ Read [Dictating Into Remote Desktops and Virtual Machines](/help/dictating-into-
 
 ## Privacy for unreleased codebases
 
-Voice audio stays on your Mac across both speech engines: **Fast** via Parakeet Ultra, and **All Languages** via Whisper Large v3 Turbo. During dictation, EnviousWispr keeps an encrypted backup on your Mac and requests its deletion once text saves. Separately, **Save dictation recordings** stays on by default so playback clips stay in **History** until you delete them or change **App Settings** > **Recordings**.
+Voice audio stays on your Mac with all four speech models: Parakeet Ultra, Cohere Large, Cohere Small and Whisper Large v3 Turbo. During dictation, EnviousWispr keeps an encrypted backup on your Mac and requests its deletion once text saves. Separately, **Save dictation recordings** stays on by default so playback clips stay in **History** until you delete them or change **App Settings** > **Recordings**.
 
 To keep transcript text on your Mac too, turn **Enable AI Polish** off or choose an on-Mac model:
 

@@ -3,7 +3,7 @@ title: "Dictate Podcast and Video Scripts Without Losing Flow"
 description: "Speak episode intros and talking points out loud so your script sounds natural on mic, then export clean transcripts and subtitles."
 topic: writing-productivity
 pubDate: 2026-03-21
-updatedDate: 2026-12-19
+updatedDate: 2026-12-20
 tags: ["podcasting", "video", "dictation", "workflow", "subtitles"]
 draft: false
 author: "Saurabh Vaish"
@@ -50,9 +50,9 @@ Audio stays on your Mac across every option. Under **AI Polish**, you decide whe
 
 Once you export your finished episode or video, EnviousWispr helps on the publishing side too. Open **Transcribe a File** in the sidebar and drop a file onto **Choose a file**. You can also right-click an `m4a`, `mp3`, `wav`, `aiff`, `caf`, `mp4`, `mov`, or `flac` file in Finder, Voice Memos, or QuickTime and pick **Share > Transcribe with EnviousWispr**.
 
-Everything transcribes locally on your Mac using **Fast** (Parakeet Ultra, 25 European languages) or **All Languages** (Whisper Large v3 Turbo, 99+ languages). Here is what to expect on the finished transcript:
+Everything transcribes locally on your Mac using Parakeet Ultra (25 European languages), Cohere Large or Cohere Small (14 languages), or Whisper Large v3 Turbo (99+ languages). Here is what to expect on the finished transcript:
 
-- **Speaker labels:** When multiple voices appear and the engine reports usable timing, EnviousWispr labels turns locally as **Speaker 1**, **Speaker 2**, and **Both** for unassigned stretches. **Fast** reports word timing, and **All Languages** reports phrase timing. Recordings without separable voices or usable times come back as plain text.
+- **Speaker labels:** When multiple voices appear and the engine reports usable timing, EnviousWispr labels turns locally as **Speaker 1**, **Speaker 2**, and **Both** for unassigned stretches. Parakeet Ultra reports word timing, Whisper reports phrase timing, and Cohere Large and Cohere Small report phrase timing and, where they can, word timing. Recordings without separable voices or usable times come back as plain text.
 - **Review controls:** Once cleanup runs on at least one turn, you can switch between **Cleaned**, **Marked up**, and **Original** views. When timed speaker turns are present, toggle **Times** to show start timestamps beside each turn.
 - **Free SRT and WebVTT export:** When the transcript has usable timing, export **SRT (.srt)** subtitles or **WebVTT (.vtt)** captions from the Done screen's **Save** menu, or later in **History** via **More > Export subtitles**. When multiple detected speakers exist, the save panel offers an **Include speaker names** checkbox.
 

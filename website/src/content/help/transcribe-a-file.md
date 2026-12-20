@@ -1,10 +1,10 @@
 ---
 title: "Transcribe a File"
-description: "Turn a voice memo, lecture, meeting or video you already have into clean text on your Mac, and choose the speech engine and cleanup."
+description: "Turn a voice memo, lecture, meeting or video you already have into clean text on your Mac, and choose the speech model and cleanup."
 category: "features"
 section: "Transcribe a File"
 order: 8
-keywords: ["transcribe a file", "share menu", "transcribe with enviouswispr", "import audio", "voice memo", "meeting recording", "lecture", "podcast", "mp3", "m4a", "video to text", "transcript", "file transcription", "audio to text", "file won't open", "no speech found", "no sound in file", "drag a file", "how long will it take"]
+keywords: ["transcribe a file", "share menu", "transcribe with enviouswispr", "import audio", "voice memo", "meeting recording", "lecture", "podcast", "mp3", "m4a", "video to text", "transcript", "file transcription", "audio to text", "file won't open", "no speech found", "no sound in file", "drag a file", "how long will it take", "speech model", "cohere", "language of this file"]
 related: ["transcribe-a-file-speaker-labels", "transcript-history", "choosing-a-speech-engine-parakeet-vs-whisperkit", "choosing-an-ai-provider-none-apple-intelligence-ollama-openai-gemini", "ai-polish-and-cloud-data"]
 updated: 2026-12-20
 deflection: "can_resolve"
@@ -17,7 +17,7 @@ There are three ways in.
 
 - **From the sidebar.** Click the EnviousWispr icon in your menu bar, choose **Open EnviousWispr**, and click **Transcribe a File** in the sidebar.
 - **From the menu bar.** Click the EnviousWispr icon and choose **Transcribe a File...**. It sits right under **Start Recording**, the other way to get words in.
-- **From the Share menu.** In Finder, Voice Memos, QuickTime or another app that can share a file, select one audio or video file, open **Share** and choose **Transcribe with EnviousWispr**. Transcribe a File opens with the file ready; check your speech engine and polisher, then click **Start transcription**. Your original file is not changed. The first time, turn the action on in Finder: **Share** > **Edit Extensions**. It works once you have finished setting up EnviousWispr. If EnviousWispr says an import is already in use, finish or clear it and share again; for other refusals, follow the message shown. To play a shared recording later in History, choose **Locate original…** on its transcript.
+- **From the Share menu.** In Finder, Voice Memos, QuickTime or another app that can share a file, select one audio or video file, open **Share** and choose **Transcribe with EnviousWispr**. Transcribe a File opens with the file ready; check your speech model and polisher, then click **Start transcription**. Your original file is not changed. The first time, turn the action on in Finder: **Share** > **Edit Extensions**. It works once you have finished setting up EnviousWispr. If EnviousWispr says an import is already in use, finish or clear it and share again; for other refusals, follow the message shown. To play a shared recording later in History, choose **Locate original…** on its transcript.
 
 ### Which files can I transcribe?
 
@@ -25,31 +25,32 @@ Click **Choose a file**, or drag a file onto the page. These formats work: **m4a
 
 ### Why won't my file transcribe?
 
-If the file cannot be used, the page says why: the file could not be opened, there is no sound in it, or no speech was found in it. If the app is busy with a dictation, an earlier take, or another file, or the engine you picked is not downloaded yet, the message says what to do.
+If the file cannot be used, the page says why: the file could not be opened, there is no sound in it, or no speech was found in it. If the app is busy with a dictation, an earlier take, or another file, or the model you picked is not downloaded yet, the message says what to do.
 
 ### How does transcribing a file work?
 
-The page walks you through six steps. The bar at the top shows where you are. Until the work starts you can go back to change a choice. After a run you can still go back to the engine and polisher steps, but choosing another file means starting a new transcription.
+The page walks you through six steps. The bar at the top shows where you are. Until the work starts you can go back to change a choice. After a run you can still go back to the speech model and polisher steps, but choosing another file means starting a new transcription.
 
 1. **Upload.** Pick the file.
-2. **Transcription.** Pick the speech engine.
+2. **Transcription.** Pick the speech model and the file's language.
 3. **Polish.** Pick how the text is cleaned up.
-4. **Review.** Check the file, the engine and the polisher, read the time estimate, and click **Start transcription**.
-5. **Working.** One card shows what is happening: **Preparing**, **Transcribing**, **Finding who said what**, then **Cleaning section 3 of 14** with a bar. Once a few sections are done it shows a rough time left, such as "about 3 minutes left". **Stop** is on the card. The footer says "Safe to leave this page": you can move to another page while it works.
+4. **Review.** Check the file, the speech model and the polisher, read the time estimate, and click **Start transcription**.
+5. **Working.** One card shows what is happening: **Preparing**, **Transcribing**, **Finding who said what**, then **Cleaning section 3 of 14** with a bar. Once a few sections are done it shows a rough time left, such as "about 3 minutes left". The Cohere models do not report how far they have got, so while one transcribes, the card shows the time so far, such as **Transcribing · 1 min 3 s**, and a usual time for the file. **Stop** is on the card. The footer says "Safe to leave this page": you can move to another page while it works.
 6. **Done.** Your transcript, with everything you can do with it.
 
-### Which speech engine should I pick?
+### Which speech model should I pick?
 
-Both engines run entirely on this Mac. **This choice also changes the engine your dictation uses**, so pick the one you want for both.
+All four speech models run on this Mac. The Transcription step, **Choose a speech model**, is only for this file: dictation keeps its own model, and the step says which one.
 
-| | **Fast** (recommended) | **All Languages** |
-|---|---|---|
-| What the card says | "Best for everyday English and European recordings." | "Best for other languages or the toughest audio." |
-| Model | Parakeet Ultra | Whisper Large v3 Turbo |
-| Languages | 25 European | 99+ |
-| An hour of audio takes | About 7 seconds | About 2 minutes |
+| | Parakeet Ultra | Cohere Large | Cohere Small | Whisper |
+|---|---|---|---|---|
+| The app calls it | Fastest | Most accurate | Smallest | Most languages |
+| Languages | 25 European | 14 | 14 | 99+ |
+| An hour of audio on an M6 Mac | About 9 seconds | About 46 seconds | About 20 seconds | About 1 minute |
 
-An engine that is not downloaded yet says so; set it up in **Dictation Settings** > **Engine**. More on the two engines, including how their language counts compare, is in [choosing a speech engine](/help/choosing-a-speech-engine-parakeet-vs-whisperkit/).
+The hour figures are speech to text only, measured on one M6 Mac mini with 16 GB of memory. The list's **Time** column shows the same for your file. Older Macs take longer, and AI Polish and speaker labels add time.
+
+Set **Language of this file** to the main language people speak, or leave it on **Automatic** if you do not know. If the model you picked does not know that language, the step says so and asks you to choose another model. A model that is not downloaded yet says so. More on the four models, including the 14 languages the Cohere models know, is in [Choosing a Speech Model](/help/choosing-a-speech-engine-parakeet-vs-whisperkit/).
 
 ### Which polisher should I pick?
 
@@ -78,7 +79,7 @@ The automatic fixes run first, whichever polisher you pick, including none:
 
 ### How long will it take?
 
-The Review step shows an estimate such as "Ready in about 3 minutes" before you start. It is worked out from the length of your recording and the engine you chose: about four seconds of work for every minute of audio with Fast, about six with All Languages, rounded to the nearest minute, or "under a minute" for a short file. A two-hour recording is a longer wait, not a different process.
+The Review step shows an estimate such as "Ready in about 3 minutes" before you start. It is worked out from the length of your recording and the model you chose: for every minute of audio, about four seconds of work with Parakeet Ultra, five with Cohere Small, six with Whisper and seven with Cohere Large, rounded to the nearest minute, or "under a minute" for a short file. A two-hour recording is a longer wait, not a different process.
 
 On the Working step, once a few sections have finished, the card shows a time left measured from how fast they actually went.
 

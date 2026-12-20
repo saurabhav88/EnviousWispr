@@ -4,7 +4,7 @@ description: "How to remove EnviousWispr and the files it leaves behind, or keep
 category: "getting-started"
 section: "Basics"
 order: 6
-keywords: ["uninstall", "remove", "delete", "get rid of it", "clean up", "free up space", "leftover files", "models taking up space", "delete EnviousWispr", "remove models", "reinstall", "start fresh", "Trash"]
+keywords: ["uninstall", "remove", "delete", "get rid of it", "clean up", "free up space", "leftover files", "models taking up space", "delete EnviousWispr", "remove models", "remove cohere", "cohere files", "where are the models", "reinstall", "start fresh", "Trash"]
 related: ["model-downloads-and-management"]
 updated: 2026-12-20
 deflection: "show_but_always_send"
@@ -21,8 +21,20 @@ Removing EnviousWispr takes two parts: deleting the application, and deleting th
 The support files can add up to a few gigabytes. To clear them:
 
 1. **Open the Go to Folder box.** In Finder, press **Shift+Cmd+G**.
-2. **Delete the support folder.** Paste `~/Library/Application Support/EnviousWispr` into the box, press Enter, and move that folder to the Trash. It holds your dictation history, your EnviousMeet recordings and their audio, transcripts, notes and summaries, your custom words, your snippets, and models EnviousWispr downloaded: Parakeet, Whisper, the Live Preview model, EG-1, EG-M, S1-mini, the speaker models EnviousMeet uses to tell voices apart, the model that spots your corrections, and the word-check models. Any recording that Escape Recovery was still holding for you sits in there too, and goes with it. If EnviousWispr used its fallback model folder, also check `~/EnviousWispr` for downloaded models.
+2. **Delete the support folder.** Paste `~/Library/Application Support/EnviousWispr` into the box, press Enter, and move that folder to the Trash. It holds your dictation history, your EnviousMeet recordings and their audio, transcripts, notes and summaries, your custom words, your snippets, and models EnviousWispr downloaded: the speech models (Parakeet Ultra, Cohere Large, Cohere Small and Whisper), the Live Preview model, EG-1, EG-M, S1-mini, the speaker models EnviousMeet uses to tell voices apart, the model that spots your corrections, and the word-check models. Any recording that Escape Recovery was still holding for you sits in there too, and goes with it. If EnviousWispr used its fallback model folder, also check `~/EnviousWispr` for downloaded models.
 3. **Delete the preferences file.** Press **Shift+Cmd+G** again, paste `~/Library/Preferences`, press Enter, and move `com.enviouswispr.app.plist` to the Trash. That file stores your settings.
+
+### Remove the Cohere models
+
+Cohere Large and Cohere Small are kept inside the support folder, in `Models/cohere-large-gguf` and `Models/cohere-small-gguf`, so deleting the support folder removes them. If EnviousWispr used its fallback folder, they are in the same place under `~/EnviousWispr`.
+
+To remove a Cohere model and keep the app, remove it in EnviousWispr rather than in Finder:
+
+1. **Open the model list.** Go to **Dictation Settings** > **Engine** and click **Change** under **SPEECH MODEL**.
+2. **Open Remove a model.** Click **Remove a model** at the bottom of the list.
+3. **Remove it.** Click **Remove** beside Cohere Large or Cohere Small, then confirm. The box says how much space it frees.
+
+You can download it again later. [Model Downloads and Management](/help/model-downloads-and-management/) has more on removing models.
 
 ### Remove an older Parakeet copy
 
@@ -33,10 +45,10 @@ Current versions keep Parakeet inside `~/Library/Application Support/EnviousWisp
 
 ### Remove an older WhisperKit copy
 
-Older versions ran the All Languages engine on WhisperKit, and some of them saved its model, about 1.6 GB, in a folder that other apps can share. EnviousWispr does not delete that folder for you, because another app may use the same files.
+Older versions ran Whisper on WhisperKit, under the name All Languages, and some of them saved its model, about 1.6 GB, in a folder that other apps can share. EnviousWispr does not delete that folder for you, because another app may use the same files.
 
 1. **Open the shared model folder.** Press **Shift+Cmd+G** in Finder and go to `~/Documents/huggingface/models/argmaxinc/whisperkit-coreml`. If the folder does not exist, there is nothing to remove.
-2. **Delete only the old All Languages model.** Move only the `openai_whisper-large-v3-v20240930_turbo` folder to the Trash. Leave the other folders alone. If another app on your Mac uses WhisperKit, leave this folder alone too.
+2. **Delete only the old Whisper model.** Move only the `openai_whisper-large-v3-v20240930_turbo` folder to the Trash. Leave the other folders alone. If another app on your Mac uses WhisperKit, leave this folder alone too.
 
 ### Remove Ollama models
 

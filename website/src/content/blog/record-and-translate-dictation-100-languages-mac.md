@@ -3,6 +3,7 @@ title: "Speak in One Language, Paste in Any of 100 on Mac"
 description: "EnviousWispr 2.6.3 adds a Record and translate keybind. Your voice transcribes locally on your Mac, and an eligible cloud AI Polish model delivers text in 100 languages without changing your main key."
 topic: writing-productivity
 pubDate: 2026-12-19
+updatedDate: 2026-12-20
 tags: ["translation", "multilingual", "keybinds", "dictation", "macos"]
 draft: false
 author: "Saurabh Vaish"
@@ -45,7 +46,7 @@ Say **Translate into** is set to English and you hold **Record and translate** w
 
 Hold your normal record key for the next message in Spanish, and Spanish text goes through your normal paste and clipboard settings without opening Settings.
 
-On the input side, **Fast** hears 25 European languages using Parakeet Ultra. **All Languages** covers 99+ languages locally using Whisper Large v3 Turbo. If you speak a language outside those 25 European languages, switch to **All Languages** under **Dictation Settings** > **Engine** so your speech transcribes accurately before translation runs.
+On the input side, Parakeet Ultra hears 25 European languages, Cohere Large and Cohere Small hear 14, and Whisper Large v3 Turbo covers 99+ languages, all locally. If your speech model does not know your language, switch to one that does under **Dictation Settings** > **Engine** so your speech transcribes accurately before translation runs.
 
 ## What enables Record and translate in v2.6.3
 
@@ -81,4 +82,4 @@ Three rules keep translation predictable during everyday work:
 2. **Failed translations keep your words.** If a request times out, fails, or lacks a valid API key, EnviousWispr keeps your spoken-language transcript. It delivers that original text under your normal paste and clipboard settings and displays `"Couldn't translate. Your original-language text was kept."`
 3. **Protect names across scripts.** Unfamiliar names can get transliterated across writing systems. Add teammates, products, and client names under **Dictionary** > **Your Words** so the translation prompt keeps your preferred spelling.
 
-Read full setup steps in [Multi-Language Dictation](/help/multi-language-dictation/), or compare Parakeet and Whisper for spoken input in [Choosing a Speech Engine](/help/choosing-a-speech-engine-parakeet-vs-whisperkit/).
+Read full setup steps in [Multi-Language Dictation](/help/multi-language-dictation/), or compare the four speech models in [Choosing a Speech Model](/help/choosing-a-speech-engine-parakeet-vs-whisperkit/).
