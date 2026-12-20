@@ -15,6 +15,7 @@ struct SetupRulesFileTests {
   private static let bundled = "Sources/EnviousWisprServices/Resources/setup-rules.json"
   private static let website = "website/public/setup-rules.json"
   private static let bundledSecond = "Sources/EnviousWisprServices/Resources/setup-rules-2.json"
+  private static let websiteSecond = "website/public/setup-rules-2.json"
   /// SHA-256 of `setup-rules.json` as apps before #5414 download it. It must not change: those
   /// apps keep reading that address, and this build only carries the file.
   private static let firstFileSHA256 =
@@ -69,5 +70,38 @@ struct SetupRulesFileTests {
     #expect(rules == SetupRules.builtIn)
     #expect(rules.speechChoice.map(\.pick).contains("cohere-large"))
     #expect(try SetupRules.bundled() == rules)
+  }
+
+  @Test("the website second rules file is byte-identical to the bundled second file")
+  func websiteSecondMatchesBundled() throws {
+    let a = try Data(contentsOf: RepoRoot.url.appending(path: Self.bundledSecond))
+    let b = try Data(contentsOf: RepoRoot.url.appending(path: Self.websiteSecond))
+    #expect(!a.isEmpty)
+    #expect(
+      a == b, "\(Self.websiteSecond) differs from \(Self.bundledSecond); rerun publish-second.sh")
+  }
+
+  @Test("the website second rules file carries a valid signature from the pinned production key")
+  func websiteSecondSignatureVerifies() throws {
+    let payload = try Data(contentsOf: RepoRoot.url.appending(path: Self.websiteSecond))
+    let signature = try Data(contentsOf: RepoRoot.url.appending(path: Self.websiteSecond + ".sig"))
+    try SetupRulesSignature.verify(
+      payload: payload, signatureText: signature,
+      publicKeyBase64: PinnedSetupRulesKey.publicKeyBase64)
+    var tampered = payload
+    tampered[tampered.startIndex] ^= 0x01
+    #expect(throws: SetupRulesSignature.Failure.signatureMismatch) {
+      try SetupRulesSignature.verify(
+        payload: tampered, signatureText: signature,
+        publicKeyBase64: PinnedSetupRulesKey.publicKeyBase64)
+    }
+  }
+
+  @Test("the website second rules file validates and offers Cohere")
+  func websiteSecondRulesValidate() throws {
+    let data = try Data(contentsOf: RepoRoot.url.appending(path: Self.websiteSecond))
+    let rules = try SetupRules.validated(from: data)
+    #expect(rules == SetupRules.builtIn)
+    #expect(rules.speechChoice.map(\.pick).contains("cohere-large"))
   }
 }
