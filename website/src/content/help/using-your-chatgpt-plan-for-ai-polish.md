@@ -53,7 +53,7 @@ You keep your words. The card shows **Plan limit reached**, and EnviousWispr sto
 - **Files** are transcribed without AI polish.
 - **Meeting summaries** are not written.
 
-EnviousWispr does not start using the plan again on its own. When your plan has usage again, go to **Settings** > **AI Polish**, choose **OpenAI** and **ChatGPT plan**, then click **Try plan again**. To keep polishing dictations in the meantime, click **Use on-device polish**, which switches dictation to a model that runs on your Mac. For files and meeting summaries, choose a provider other than OpenAI on their own screens, or switch OpenAI to **API key** and use a saved key.
+EnviousWispr does not start using the plan again on its own. When your plan has usage again, go to **Settings** > **AI Polish** and choose **OpenAI** and **ChatGPT plan**. If **Try plan again** is shown, click it. To keep polishing dictations in the meantime, click **Use on-device polish**, which switches dictation to a model that runs on your Mac. For files and meeting summaries, choose a provider other than OpenAI on their own screens, or switch OpenAI to **API key** and use a saved key.
 
 ### Why does it say my account can't use its plan here?
 

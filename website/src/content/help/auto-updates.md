@@ -16,7 +16,7 @@ You can control automatic installation in **App Settings** > **Appearance** with
 
 | Setting | What happens when an update arrives |
 | --- | --- |
-| **Off (default)** | EnviousWispr can tell you with gold lips in the menu bar, a Settings banner and a macOS notification. The menu bar alert and the notification depend on your settings. If you are 1 release behind, no popup interrupts your work. If you are 2 or more releases behind, EnviousWispr can ask once for that version at launch or while your Mac is awake, unlocked and idle. |
+| **Off (default)** | EnviousWispr can tell you with gold lips in the menu bar, a Settings banner and a macOS notification. The menu bar alert and the notification depend on your settings. When a background check finds 1 new release for your Mac, no popup interrupts your work. When it finds 2 or more new releases for your Mac, EnviousWispr can ask once for that version at launch or while your Mac is awake, unlocked and idle. |
 | **On** | EnviousWispr downloads non-critical updates automatically and installs them quietly while your Mac is idle with no EnviousWispr window open. |
 
 When **Install updates automatically** is **Off**, **Remind Me Later** closes the update prompt and leaves the menu bar and Settings cues in place. **Skip This Version** clears those cues and skips that version in background checks. **Check for Updates…** can still offer it again. Critical updates, if ever issued, use the update prompt and do not wait for the 2-release rule.
