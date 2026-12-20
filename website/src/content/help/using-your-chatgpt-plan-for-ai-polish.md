@@ -6,7 +6,7 @@ section: "Polish"
 order: 8
 keywords: ["chatgpt plan", "switch chatgpt account", "use another account", "different chatgpt account", "chatgpt plus", "chatgpt pro", "chatgpt subscription", "sign in with chatgpt", "continue with chatgpt", "log in to chatgpt", "use chatgpt without api key", "plan limit reached", "manage usage", "sign out of chatgpt", "sign in again", "signed out of chatgpt", "sign-in did not finish", "plan use is off"]
 related: ["choosing-an-ai-provider-none-apple-intelligence-ollama-openai-gemini", "ai-polish-and-cloud-data", "api-key-security"]
-updated: 2026-12-15
+updated: 2026-12-20
 deflection: "can_resolve"
 ---
 If you pay for ChatGPT Plus or Pro, EnviousWispr can use that plan to polish your text with OpenAI. You sign in once and do not need an API key. You need version 2.6.4 or later.

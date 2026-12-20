@@ -6,7 +6,7 @@ section: "Recording"
 order: 6
 keywords: ["escape recovery", "cancelled by mistake", "i cancelled by accident", "get my dictation back", "undo cancel", "recover a cancelled recording", "keep a cancelled recording", "pressed escape by mistake", "lost what i said", "accidental cancel", "dictation cancelled", "undo button", "deleted in 23h", "cancelled recording disappeared"]
 related: ["canceling-a-recording", "transcript-history"]
-updated: 2026-12-15
+updated: 2026-12-20
 deflection: "can_resolve"
 ---
 Escape Recovery keeps a recording when you cancel it with your cancel keybind, instead of throwing it away. It is on from the start. If you cancelled by mistake, press **Undo** on the **Dictation cancelled** notice, or find the text in your History.

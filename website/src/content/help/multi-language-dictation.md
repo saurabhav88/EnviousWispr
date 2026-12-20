@@ -6,7 +6,7 @@ section: "Transcription"
 order: 2
 keywords: ["language", "languages", "spanish", "french", "german", "hindi", "not english", "foreign language", "bilingual", "multilingual", "change language", "accent", "british english", "british spelling", "uk english", "english uk", "colour", "organise", "american spelling", "wrong language", "greek letters", "cyrillic", "lock language", "greek", "final sigma", "translate", "translation", "record and translate", "translate into", "dictate in one language"]
 related: ["choosing-a-speech-engine-parakeet-vs-whisperkit", "filler-word-removal", "live-preview-words-on-screen"]
-updated: 2026-12-15
+updated: 2026-12-20
 deflection: "can_resolve"
 ---
 EnviousWispr handles dozens of languages. The **Fast** engine (Parakeet) recognizes 25 European languages without needing you to pick one first. For other languages, switch to the **All Languages** engine (Whisper), which supports 99+.

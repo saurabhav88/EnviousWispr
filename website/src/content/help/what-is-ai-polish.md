@@ -6,7 +6,7 @@ section: "Polish"
 order: 1
 keywords: ["polish", "ai polish", "cleanup", "clean up my text", "grammar", "punctuation", "tidy", "what does ai do", "editing", "email", "dictate an email", "email formatting", "paragraphs", "paragraph breaks", "bullet list", "make a list", "polish not working", "turn off polish"]
 related: ["choosing-an-ai-provider-none-apple-intelligence-ollama-openai-gemini", "s1-mini-by-superwhisper-and-writing-style"]
-updated: 2026-12-15
+updated: 2026-12-20
 deflection: "can_resolve"
 ---
 AI Polish is the optional step EnviousWispr runs after transcribing your speech. It fixes grammar and punctuation, cuts filler words, and is told to keep your meaning and your language.

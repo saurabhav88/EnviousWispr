@@ -6,7 +6,7 @@ section: "Privacy"
 order: 4
 keywords: ["api key", "chatgpt sign-in", "where is my key stored", "keychain", "secret", "token", "is my key safe", "billing", "remove api key", "delete api key", "revoke key", "clear key"]
 related: ["using-your-chatgpt-plan-for-ai-polish", "choosing-an-ai-provider-none-apple-intelligence-ollama-openai-gemini"]
-updated: 2026-12-15
+updated: 2026-12-20
 deflection: "can_resolve"
 ---
 An API key is a private password that lets EnviousWispr use your own account with OpenAI, Gemini or Claude to polish your dictation. This page covers where that key is kept and how to take it back out. The on-device options, EG-1, Apple Intelligence and S1-mini, need no key at all. Neither does OpenAI when you [use your ChatGPT plan](/help/using-your-chatgpt-plan-for-ai-polish/); that sign-in is kept in the Keychain too.

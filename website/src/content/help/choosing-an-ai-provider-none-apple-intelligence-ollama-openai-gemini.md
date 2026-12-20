@@ -6,7 +6,7 @@ section: "Polish"
 order: 2
 keywords: ["turn off ai", "turn ai off", "disable ai", "no ai", "none", "provider", "openai", "chatgpt", "gemini", "claude", "apple intelligence", "ollama", "s1-mini", "superwhisper", "eg-1", "which ai", "api key", "faster polish", "fast mode", "speed up polish", "change provider", "stop rewriting my words"]
 related: ["using-your-chatgpt-plan-for-ai-polish", "ai-polish-and-cloud-data", "api-key-security", "s1-mini-by-superwhisper-and-writing-style"]
-updated: 2026-12-15
+updated: 2026-12-20
 deflection: "can_resolve"
 ---
 AI Polish tidies up your dictation after transcription, and you choose which provider does the work. Your audio stays on your Mac on every option. Open **Settings** > **AI Polish** to choose.

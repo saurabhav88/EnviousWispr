@@ -6,7 +6,7 @@ section: "Recording"
 order: 5
 keywords: ["cancel", "stop without pasting", "throw away", "discard", "escape", "abort", "undo", "didnt mean to record", "delete recording", "cancel recording", "started recording by accident", "cancel button", "triple press"]
 related: ["recording-won-t-stop-or-seems-stuck", "escape-recovery"]
-updated: 2026-12-15
+updated: 2026-12-20
 deflection: "can_resolve"
 ---
 To stop a recording without pasting anything, press your cancel keybind, Escape by default. EnviousWispr keeps what you said for 24 hours in case you want it back. To throw it away for good, click **Cancel** in the main EnviousWispr window.
