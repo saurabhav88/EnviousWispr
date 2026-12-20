@@ -1,0 +1,75 @@
+name: macOS error triage
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/issue-triage.yml'
+      - 'scripts/ci/triage/**'
+      - 'workers/sentry-triage/tik_eligibility.py'
+  schedule:
+    - cron: '37 14 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: triage-${{ github.event.pull_request.number || 'main' }}
+  cancel-in-progress: false
+
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: python3 -B scripts/ci/triage/test_triage.py
+
+  shadow:
+    needs: replay
+    if: >-
+      github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+      && github.repository == 'saurabhav88/EnviousWispr' && vars.TIK_MODE == 'shadow'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      issues: read
+      actions: read
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Compare decisions without issue writes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TRIAGE_READ: ${{ secrets.TIK_SENTRY_READONLY_TOKEN }}
+          TIK_MODE: shadow
+        run: python3 -B scripts/ci/triage/run.py
+
+  live:
+    needs: replay
+    if: >-
+      github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+      && github.repository == 'saurabhav88/EnviousWispr' && vars.TIK_MODE == 'live'
+      && vars.TIK_PAUSED_AT != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      issues: write
+      actions: read
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Publish after the old writer is paused
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TRIAGE_READ: ${{ secrets.TIK_SENTRY_READONLY_TOKEN }}
+          TIK_MODE: live
+          TIK_PAUSED_AT: ${{ vars.TIK_PAUSED_AT }}
+        run: python3 -B scripts/ci/triage/run.py

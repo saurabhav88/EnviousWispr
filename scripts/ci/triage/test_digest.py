@@ -16,19 +16,34 @@ class Digest(unittest.TestCase):
         # 5412 had a clean receipt followed by a real finding on the same HEAD.
         # 5426 had a stale unresolved marker but a resolved review conversation.
         for n, cid, resolved in [(5412, 4925775661, False), (5426, 4941174726, True)]:
-            comment = dict(author=dict(login=tok.BOT), url=f"#discussion_r{cid}")
+            review = dict(url="#pullrequestreview-123", author=dict(login=tok.BOT), state="COMMENTED",
+                          body="### 💡 Codex Review\n<!-- codex-review-turn:ab12:findings -->")
+            comment = dict(body="file.swift loses data", pullRequestReview=review, author=dict(login=tok.BOT), url=f"#discussion_r{cid}")
             replies = [dict(authorAssociation="OWNER")] if resolved else []
             thread = dict(isResolved=resolved, isOutdated=False, path="a", comments=[comment, *replies])
-            pr = dict(number=n, body="## Known limits\nA caveat", reviewThreads=[thread],
+            pr = dict(number=n, reviews=[review], body="## Known limits\nA caveat", reviewThreads=[thread],
                       mergeCommit=dict(oid="merge"), comments=[dict(body="codex-review-receipt:v1")])
             first, = tok.assess(pr, {}, lambda *_: True)
             self.assertEqual(first[1], "resolved" if resolved else "review")
             if not resolved:
                 self.assertIn("file changed after merge", first[2])
-                later, = tok.assess(pr, {(5412, cid): 5422}, lambda *_: True)
+                later, = tok.assess(pr, {(5412, 123, str(cid)): 5422}, lambda *_: True)
                 self.assertEqual(later[1], "tracked")
             else:
                 self.assertIn("maintainer replied", first[2])
+
+    def test_review_body(self):
+        review = dict(url="#pullrequestreview-456", author=dict(login=tok.BOT),
+                      state="COMMENTED", body="File.swift drops updates")
+        pr = dict(number=123, body="", reviewThreads=[], reviews=[review])
+        self.assertEqual(list(tok.assess(pr, {}, None))[0][1], "review")
+        for key in ("*", tok.hashlib.sha256(review["body"].encode()).hexdigest()[:16]):
+            self.assertEqual(list(tok.assess(pr, {(123, 456, key): 1}, None))[0][1], "tracked")
+        comment = dict(review, url="#discussion_r42", pullRequestReview=review)
+        pr["reviewThreads"].append(dict(comments=[comment], isOutdated=False, isResolved=True))
+        self.assertEqual(len(list(tok.assess(pr, {}, None))), 1)
+        review["body"] = "Second.swift does not launch"
+        self.assertEqual(len(list(tok.assess(pr, {}, None))), 2)
 
     def test_one_recipe_per_explicit_parent(self):
         class Reader:
