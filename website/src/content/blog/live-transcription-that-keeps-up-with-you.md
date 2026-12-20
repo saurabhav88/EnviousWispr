@@ -19,12 +19,12 @@ faqs:
   - question: "Why does live transcription turn off when Auto-detect language is on?"
     answer: "On Whisper, Faster Transcription has to commit to one language within the first couple of seconds of your recording, which is not enough audio to detect a language reliably. With Spoken language on Automatic, EnviousWispr waits until you stop and decides the language from more of your opening audio instead. Set a specific language on the Spoken language row under Dictation Settings > Engine so Whisper can transcribe while you speak."
   - question: "Does live transcription work with the Fast engine too?"
-    answer: "Faster Transcription is available on Parakeet Ultra, the model once called Fast, and on Whisper when Spoken language is set to a specific language. Cohere Large and Cohere Small transcribe after you stop. The setting is off by default, and we recommend leaving it off on Parakeet Ultra, where it raised word errors from 2.0% to 3.7% in our tests and saves no noticeable time under a minute."
+    answer: "Faster Transcription is available on Parakeet, including Parakeet Ultra, the model once called Fast, and on Whisper when Spoken language is set to a specific language. Cohere Large and Cohere Small transcribe after you stop. The setting is off by default, and we recommend leaving it off on Parakeet Ultra, where it raised word errors from 2.0% to 3.7% in our tests and saves no noticeable time under a minute."
   - question: "Is live transcription less accurate?"
     answer: "On Whisper, transcribing while you speak is about as accurate as waiting until you stop. It can still occasionally drop a final word or two."
 ---
 
-*Update, December 20, 2026: as of version 2.6.4, the Fast engine is labelled **Parakeet Ultra** and the All Languages engine is labelled **Whisper**. Faster Transcription is not available with the two new models, Cohere Large and Cohere Small. The rest of this post describes the app as it was in July 2026.*
+*Update, December 20, 2026: as of version 2.6.4, the current model names are **Parakeet Ultra** and **Whisper**. A Mac still waiting for the Parakeet upgrade may show **Parakeet v3**. Faster Transcription is not available with the two new models, Cohere Large and Cohere Small. The rest of this post uses the names and settings from when it was written.*
 
 The slowest part of dictation is not the talking. It is the moment after you stop, when you are waiting for your words to show up.
 

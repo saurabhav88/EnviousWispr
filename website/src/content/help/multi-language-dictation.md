@@ -28,7 +28,7 @@ The **Dictation language** window lists the languages your model knows under **W
 
 1. **Open the language list.** Click the EnviousWispr icon in your menu bar, choose **Open EnviousWispr**, go to **Dictation Settings** > **Engine**, and click the button on the **Spoken language** row.
 2. **Pick your language.** Choose it under **NEEDS ANOTHER MODEL**. A box opens. If a model that knows it is on your Mac, the box names that model. If none is, it names the models that know it.
-3. **Switch models.** Click **Use** with the model's name if the box offers it. Otherwise click **See models** and click **Download & use** beside a model that knows your language.
+3. **Switch models.** Click **Use** with the model's name if the box offers it. Otherwise click **See models** and click **Download & use** beside a model that knows your language. When it is ready, go back to **Spoken language** and choose your language.
 
 Your next dictation should come back in the language you spoke.
 

@@ -55,7 +55,7 @@ The conversion covers the everyday spelling families: -our words (colour, favour
 | A name in the middle of a sentence | Kept as written, so "Kennedy Center" stays "Center" (a name at the very start of a sentence can still change) |
 | A word in your Custom Words | Kept exactly as you saved it |
 | Vocabulary | Unchanged: "apartment" stays "apartment", it does not become "flat" |
-| Spoken language is on Automatic | American spelling, because British spelling needs English (UK) chosen |
+| Spoken language is on Automatic | Spelling stays as the speech model wrote it; choose English (UK) for British spelling |
 
 The meaning-dependent words are left alone on purpose. "Program" is British for a computer program and "programme" for a television one, and the app cannot know which you meant, so it does not guess.
 
