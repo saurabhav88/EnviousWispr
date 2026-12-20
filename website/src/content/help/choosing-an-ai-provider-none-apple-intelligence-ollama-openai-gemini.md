@@ -4,9 +4,9 @@ description: "The AI Polish options, what each one costs, and which ones keep yo
 category: "ai-polish"
 section: "Polish"
 order: 2
-keywords: ["turn off ai", "turn ai off", "disable ai", "no ai", "none", "provider", "openai", "chatgpt", "gemini", "claude", "apple intelligence", "ollama", "s1-mini", "superwhisper", "eg-1", "which ai", "api key", "change provider", "stop rewriting my words"]
-related: ["ai-polish-and-cloud-data", "api-key-security", "s1-mini-by-superwhisper-and-writing-style"]
-updated: 2026-10-30
+keywords: ["turn off ai", "turn ai off", "disable ai", "no ai", "none", "provider", "openai", "chatgpt", "gemini", "claude", "apple intelligence", "ollama", "s1-mini", "superwhisper", "eg-1", "which ai", "api key", "faster polish", "fast mode", "speed up polish", "change provider", "stop rewriting my words"]
+related: ["using-your-chatgpt-plan-for-ai-polish", "ai-polish-and-cloud-data", "api-key-security", "s1-mini-by-superwhisper-and-writing-style"]
+updated: 2026-12-20
 deflection: "can_resolve"
 ---
 AI Polish tidies up your dictation after transcription, and you choose which provider does the work. Your audio stays on your Mac on every option. Open **Settings** > **AI Polish** to choose.
@@ -33,9 +33,20 @@ Ollama is a free app that runs AI models on your Mac. You install it yourself, t
 
 ### Which options send my text to a company?
 
-OpenAI, Gemini, and Claude need an account and an API key from that company. An API key is a private password that lets EnviousWispr use your account. You pay the company directly for what you use. Your transcribed text goes to them, never your audio.
+OpenAI, Gemini, and Claude. Your transcribed text goes to them, never your audio.
+
+- **OpenAI** works with your ChatGPT Plus or Pro plan, so you need no API key. Read [_Using Your ChatGPT Plan for AI Polish_](/help/using-your-chatgpt-plan-for-ai-polish/). It also works with an OpenAI API key.
+- **Gemini and Claude** need an account and an API key from that company.
+
+An API key is a private password that lets EnviousWispr use your account. With a key, you pay the company directly for what you use.
 
 With OpenAI and Gemini, EnviousWispr also asks them not to keep a copy of your request. For the full list of what is sent, read [_AI Polish and Cloud Data_](/help/ai-polish-and-cloud-data/).
+
+### What does Faster polish do?
+
+**Faster polish** is a switch for dictation on the OpenAI and Claude cards, for people who use an API key. It asks OpenAI or Anthropic to put your cleanup in its fast lane, and the company charges its higher fast-lane rate when it serves the request that way. The rate depends on the model. When the fast lane is busy or slow, EnviousWispr polishes at normal speed instead.
+
+The switch is off until you turn it on, and only some models have a fast lane. In the model menu, those models are marked **Fast mode**. With any other model, the switch is greyed out and says **This model has no fast mode.** This option is not available with a ChatGPT plan, and the switch does not apply to files or meeting summaries.
 
 ### How do the AI Polish options compare?
 
@@ -45,6 +56,6 @@ With OpenAI and Gemini, EnviousWispr also asks them not to keep a copy of your r
 | EG-1 | Stays on your Mac | Free | Three sizes, an 805 MB to 4.7 GB download |
 | S1-mini | Stays on your Mac | Free | A 484 MB download |
 | Ollama | Your Mac, or Ollama's servers if you pick a hosted model | Free on your Mac; a hosted model may need a paid Ollama plan | Ollama installed and running |
-| OpenAI | To OpenAI | You pay OpenAI | An API key |
+| OpenAI | To OpenAI | Part of your ChatGPT plan, or you pay OpenAI for what you use | ChatGPT Plus or Pro, or an API key |
 | Gemini | To Google | You pay Google | An API key |
 | Claude | To Anthropic | You pay Anthropic | An API key |

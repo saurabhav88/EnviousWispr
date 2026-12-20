@@ -432,7 +432,7 @@ const faqs = [
       <div class="advantage-card reveal">
         <div class="advantage-icon">🧠</div>
         <div class="advantage-title">AI polish cleans your words</div>
-        <p class="advantage-desc">Apple Dictation gives you raw transcription. EnviousWispr pipes text through <a href="/features/dictation/" style="color: var(--accent); text-decoration: underline;">AI polish</a> to remove filler words, fix grammar, and format paragraphs. Choose EG-1, S1-mini by Superwhisper, Ollama, Apple Intelligence (macOS 26+), or your own OpenAI, Gemini, or Claude key.</p>
+        <p class="advantage-desc">Apple Dictation gives you raw transcription. EnviousWispr pipes text through <a href="/features/dictation/" style="color: var(--accent); text-decoration: underline;">AI polish</a> to remove filler words, fix grammar, and format paragraphs. Choose EG-1, S1-mini by Superwhisper, Ollama, Apple Intelligence (macOS 26+), OpenAI with your ChatGPT plan, or your own OpenAI, Gemini, or Claude key.</p>
       </div>
       <div class="advantage-card reveal">
         <div class="advantage-icon">📖</div>
@@ -518,7 +518,7 @@ const faqs = [
         <div class="deep-dive-title">AI polish transforms raw speech</div>
         <div class="deep-dive-body">
           <p>Apple Dictation gives you exactly what you said, including every "um," "uh," "you know," and false start. For quick one-liners, that is fine. For anything longer, you end up editing the transcript to make it readable.</p>
-          <p>EnviousWispr pipes transcription through an AI polish step that removes filler words, fixes grammar, formats paragraphs, and adjusts tone. You can choose EG-1 (our own on-device model), S1-mini by Superwhisper (a lighter on-device model), Ollama (local open-source models), Apple Intelligence (on-device, requires macOS 26+), or bring your own OpenAI, Gemini, or Claude API key.</p>
+          <p>EnviousWispr pipes transcription through an AI polish step that removes filler words, fixes grammar, formats paragraphs, and adjusts tone. You can choose EG-1 (our own on-device model), S1-mini by Superwhisper (a lighter on-device model), Ollama (local open-source models), Apple Intelligence (on-device, requires macOS 26+), OpenAI with your ChatGPT plan, or bring your own OpenAI, Gemini, or Claude API key.</p>
           <p>The polish layer includes hallucination safeguards: short transcripts bypass the LLM entirely, output length is validated against input length, and preamble artifacts ("Certainly! Here is...") are stripped automatically. Your dictated text is wrapped in XML tags with explicit instructions to polish, not answer or rewrite.</p>
           <div class="deep-dive-detail">
             <strong>How it works:</strong> Context-aware prompts include the target app name, detected language, and ASR error patterns. Sandwich framing wraps the transcript in &lt;transcript&gt; tags to prevent prompt injection. Output exceeding 3x input length is rejected as probable hallucination, falling back to raw text.

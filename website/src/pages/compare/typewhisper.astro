@@ -30,7 +30,7 @@ const faqs = [
   },
   {
     "q": "Can I use EnviousWispr completely offline?",
-    "a": "Yes. After the one-time model download, transcription runs entirely on-device with no internet required. AI polish can also run offline using EG-1 (our own model, macOS 14+), S1-mini by Superwhisper, Apple Intelligence (macOS 26+), or Ollama with a local model. Cloud providers like OpenAI, Claude, or Gemini are optional and require your own API key."
+    "a": "Yes. After the one-time model download, transcription runs entirely on-device with no internet required. AI polish can also run offline using EG-1 (our own model, macOS 14+), S1-mini by Superwhisper, Apple Intelligence (macOS 26+), or Ollama with a local model. Cloud providers are optional: OpenAI with your ChatGPT plan or your own API key, and Claude or Gemini with your own API key."
   },
   {
     "q": "Is EnviousWispr open source like TypeWhisper?",
@@ -466,7 +466,7 @@ const faqs = [
         </div>
         <div class="privacy-step">
           <div class="privacy-step-num">3</div>
-          <div>AI polish runs locally by default (EG-1 or Apple Intelligence). If you choose a cloud provider instead, your transcript, custom words, and the app you're dictating into are sent, with your own key. Audio is never sent, either way.</div>
+          <div>AI polish runs locally by default (EG-1 or Apple Intelligence). If you choose a cloud provider instead, your transcript and cleanup instructions are sent under your own account with that provider. The instructions can include your custom words and the name of the app you're dictating into. Audio is never sent, either way.</div>
         </div>
         <div class="privacy-step">
           <div class="privacy-step-num">4</div>

@@ -6,7 +6,7 @@ section: "Transcription"
 order: 2
 keywords: ["language", "languages", "spanish", "french", "german", "hindi", "not english", "foreign language", "bilingual", "multilingual", "change language", "accent", "british english", "british spelling", "uk english", "english uk", "colour", "organise", "american spelling", "wrong language", "greek letters", "cyrillic", "lock language", "greek", "final sigma", "translate", "translation", "record and translate", "translate into", "dictate in one language"]
 related: ["choosing-a-speech-engine-parakeet-vs-whisperkit", "filler-word-removal", "live-preview-words-on-screen"]
-updated: 2026-12-12
+updated: 2026-12-20
 deflection: "can_resolve"
 ---
 EnviousWispr handles dozens of languages. The **Fast** engine (Parakeet) recognizes 25 European languages without needing you to pick one first. For other languages, switch to the **All Languages** engine (Whisper), which supports 99+.
@@ -58,7 +58,7 @@ What to expect:
 
 **Record and translate** is an optional keybind that translates one dictation into the language you choose, from 100 languages. Only this key translates. Your normal record key never does.
 
-- **Choose a cloud model.** In **Settings** > **AI Polish**, select a Claude, OpenAI or Gemini model, or a supported Ollama cloud model. Until the selected model can translate, the **Record and translate** row is greyed out and the key does nothing.
+- **Choose a cloud model.** In **Settings** > **AI Polish**, select a Claude, OpenAI or Gemini model, or a supported Ollama cloud model. Until the selected model can translate, the **Record and translate** row shows only a note that links to **AI Polish**, and the key does nothing.
 - **Set the key.** In **Settings** > **Keybinds** > **Recording**, set the keys you want in the **Record and translate** field. It has no key until you set one.
 - **Pick the language.** Next to **Translate into**, click **Change** and pick a language from the searchable list. It starts on English, or on the language you picked for translation in an earlier version.
 - **Dictate.** The key starts and stops recording the same way as your **Recording mode**. The translation follows your usual paste and clipboard settings.

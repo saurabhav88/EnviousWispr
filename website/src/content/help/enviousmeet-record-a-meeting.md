@@ -6,7 +6,7 @@ section: "EnviousMeet"
 order: 10
 keywords: ["enviousmeet", "record a meeting", "meeting recorder", "record a call", "zoom transcript", "Zoom webinar", "town hall", "google meet transcript", "teams transcript", "meeting notes", "who said what", "speaker labels", "speaker names", "meeting summary", "summary engine", "call sound", "system audio", "record without a bot", "consent", "calendar meeting names", "invited people", "meeting audio", "probable echo", "echo", "mute", "leave my voice out when muted", "turn off dictation during meetings", "live preview", "live words", "transcript engine", "transcription model", "transcription tab", "transcript language", "long meeting summary"]
 related: ["enviousmeet-when-a-call-starts", "transcript-history", "transcribe-a-file-speaker-labels", "ai-polish-and-cloud-data", "privacy-overview"]
-updated: 2026-12-12
+updated: 2026-12-20
 deflection: "show_but_always_send"
 ---
 EnviousMeet records a call or a meeting on your Mac and writes a transcript that shows who said what. No bot joins your call. The audio stays on your Mac, and the transcript is written on your Mac.
@@ -137,7 +137,8 @@ Choose the engine under **Summary engine** on the **Summaries** tab of the Envio
 | Apple Intelligence (macOS 26) | Stay on your Mac. |
 | Ollama, a model on this Mac | Stay on your Mac. |
 | Ollama, a hosted model | Sent to Ollama's servers. |
-| OpenAI, Gemini or Claude | Sent to that provider under your own key. Needs a saved key and a chosen model. |
+| OpenAI | Sent to OpenAI under your own account. Needs a [ChatGPT plan sign-in](/help/using-your-chatgpt-plan-for-ai-polish/) or a saved key, and a chosen model. |
+| Gemini or Claude | Sent to that provider under your own key. Needs a saved key and a chosen model. |
 
 A summary can use the meeting's start time, recorded length, call app and any optional **About you** details you add in **EnviousMeet > Summaries**. If there is a matching calendar invite, it can also use the event title, scheduled length, your email domain, whether you organized it, and details about invited people: names (or an email address when a name is missing), email domains, and who organized or declined. For a large invite, the summary may get a count of the remaining invited people. If you leave **Your name** blank, a cloud summary can still include your name from the matched calendar invite or, if that gives none, from your macOS account.
 

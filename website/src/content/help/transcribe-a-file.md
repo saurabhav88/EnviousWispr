@@ -6,7 +6,7 @@ section: "Transcribe a File"
 order: 8
 keywords: ["transcribe a file", "share menu", "transcribe with enviouswispr", "import audio", "voice memo", "meeting recording", "lecture", "podcast", "mp3", "m4a", "video to text", "transcript", "file transcription", "audio to text", "file won't open", "no speech found", "no sound in file", "drag a file", "how long will it take"]
 related: ["transcribe-a-file-speaker-labels", "transcript-history", "choosing-a-speech-engine-parakeet-vs-whisperkit", "choosing-an-ai-provider-none-apple-intelligence-ollama-openai-gemini", "ai-polish-and-cloud-data"]
-updated: 2026-11-20
+updated: 2026-12-20
 deflection: "can_resolve"
 ---
 Your recording never leaves your Mac. When it has more than one voice and the app can tell them apart, the transcript comes back as speaker turns; see [speaker labels](/help/transcribe-a-file-speaker-labels/).
@@ -60,13 +60,13 @@ The polisher rewrites the text for punctuation, capitalisation and flow, and lay
 | **EG-1** | On this Mac | Our own model for cleanup and list-making. It uses the EG-1 size you chose on the AI Polish page. |
 | **Apple Intelligence** | On this Mac | Apple's on-device model. Needs macOS 26 or later. |
 | **Ollama** | Depends on the model | Any model you run in Ollama. A model downloaded to your Mac sends nothing; a model that runs on Ollama's servers receives the text. The page says which kind your pick is when Ollama reports it. |
-| **OpenAI** | Their servers, under your own key | The transcript, cleanup instructions and any custom words it needs are sent; the audio never is. |
-| **Gemini** | Their servers, under your own key | The transcript, cleanup instructions and any custom words it needs are sent; the audio never is. |
-| **Claude** | Their servers, under your own key | The transcript, cleanup instructions and any custom words it needs are sent; the audio never is. |
+| **OpenAI** | Their servers, with your ChatGPT plan or your own key | The transcript and cleanup instructions are sent; the audio never is. |
+| **Gemini** | Their servers, under your own key | The transcript and cleanup instructions are sent; the audio never is. |
+| **Claude** | Their servers, under your own key | The transcript and cleanup instructions are sent; the audio never is. |
 
 There is no card for None or S1-mini. Until you click a card, files use the same polish choice as your dictation, including S1-mini or no polish. Once you click a card, the polisher for files is separate from the one your dictation uses, so you can clean files with one and dictations with another. A link on the step, **Use dictation's polish settings**, makes files follow your dictation choice again.
 
-If a polisher needs setting up (a key, a download, Ollama not running), the same setup box you see on the AI Polish page appears on this step, and **Continue** waits until it is ready. [Choosing an AI provider](/help/choosing-an-ai-provider-none-apple-intelligence-ollama-openai-gemini/) covers the trade-offs.
+If a polisher needs setting up (a key, a ChatGPT sign-in, a download, Ollama not running), the same setup box you see on the AI Polish page appears on this step, and **Continue** waits until it is ready. [Choosing an AI provider](/help/choosing-an-ai-provider-none-apple-intelligence-ollama-openai-gemini/) covers the trade-offs.
 
 ### What cleanup runs if I choose no polisher?
 

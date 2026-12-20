@@ -25,7 +25,7 @@ const faqs = [
   },
   {
     "q": "Does EnviousWispr work offline?",
-    "a": "Transcription runs entirely on-device and works without internet. AI polish requires an LLM; you can use a local model for fully offline operation or bring your own API key for a cloud provider."
+    "a": "Transcription runs entirely on-device and works without internet. AI polish requires an LLM; you can use a local model for fully offline operation or connect a cloud provider with your own API key or, for OpenAI, your ChatGPT plan."
   },
   {
     "q": "Does Google Docs voice typing send my audio to the cloud?",
@@ -324,7 +324,7 @@ const faqs = [
           </tr>
           <tr>
             <td>AI polish</td>
-            <td><span class="table-highlight">EG-1, S1-mini by Superwhisper, Ollama</span> on-device, <span class="table-highlight">Apple Intelligence</span> on-device (macOS 26+); OpenAI, Gemini, or Claude with your own key</td>
+            <td><span class="table-highlight">EG-1, S1-mini by Superwhisper, Ollama</span> on-device, <span class="table-highlight">Apple Intelligence</span> on-device (macOS 26+); OpenAI with your ChatGPT plan or your own key, Gemini or Claude with your own key</td>
             <td><span class="table-cross">None</span></td>
           </tr>
           <tr>
@@ -437,7 +437,7 @@ const faqs = [
       <div class="advantage-card reveal">
         <div class="advantage-icon">✨</div>
         <div class="advantage-title">AI polish and cleanup</div>
-        <p class="advantage-desc">EnviousWispr removes filler words, fixes grammar, and polishes your text with AI. Use EG-1, S1-mini by Superwhisper, or Ollama on-device (or Apple Intelligence on macOS 26+), or bring your own OpenAI, Gemini, or Claude API key. Google's voice typing gives you raw dictation only.</p>
+        <p class="advantage-desc">EnviousWispr removes filler words, fixes grammar, and polishes your text with AI. Use EG-1, S1-mini by Superwhisper, or Ollama on-device (or Apple Intelligence on macOS 26+), use OpenAI with your ChatGPT plan, or bring your own OpenAI, Gemini, or Claude API key. Google's voice typing gives you raw dictation only.</p>
       </div>
       <div class="advantage-card reveal">
         <div class="advantage-icon">📝</div>
@@ -477,7 +477,7 @@ const faqs = [
         </div>
         <div class="privacy-step">
           <div class="privacy-step-num">3</div>
-          <div>AI polish runs locally or with your own API key. If you use a cloud provider, only the text transcript is sent; you control the key.</div>
+          <div>AI polish runs locally or with a cloud provider you connect yourself, using your own API key or, for OpenAI, your ChatGPT plan. With a cloud provider, text is sent, never audio.</div>
         </div>
         <div class="privacy-step">
           <div class="privacy-step-num">4</div>
@@ -537,9 +537,9 @@ const faqs = [
         <div class="deep-dive-body">
           <p>Google says your browser controls how voice typing processes your speech. In Chrome, the most common setup, it needs a constant internet connection: your audio is streamed to Google's servers, processed by their speech recognition, and the text result is sent back. Google's <a href="https://policies.google.com/privacy" style="color: var(--accent); text-decoration: underline;">privacy policy</a> governs how that audio data is handled.</p>
           <p>EnviousWispr processes audio entirely on your Mac, on the Apple Silicon Neural Engine or GPU. The audio buffer never leaves your device. After transcription, the audio is discarded. If you use on-device AI polish (EG-1, S1-mini by Superwhisper, Ollama, or Apple Intelligence on macOS 26+), the entire pipeline is local. No audio or text is uploaded anywhere.</p>
-          <p>If you opt into a cloud LLM for polish (OpenAI, Gemini, or Claude), only the text transcript is sent, never the audio, and you provide your own API key. You control the relationship with the provider directly.</p>
+          <p>If you opt into a cloud LLM for polish (OpenAI, Gemini, or Claude), only text is sent, never the audio, and you connect your own account: an API key, or for OpenAI your ChatGPT plan. You control the relationship with the provider directly.</p>
           <div class="deep-dive-detail">
-            <strong>Privacy by architecture:</strong> EnviousWispr does not have a server. There is no account system, no cloud backend, and no telemetry on your dictated content. The app sends anonymous usage analytics (PostHog) and crash reports (Sentry). Your audio never leaves your Mac; your text stays local too, unless you opt into cloud polish, in which case only the transcript goes directly to your chosen provider under your own API key.
+            <strong>Privacy by architecture:</strong> EnviousWispr does not have a server. There is no account system, no cloud backend, and no telemetry on your dictated content. The app sends anonymous usage analytics (PostHog) and crash reports (Sentry). Your audio never leaves your Mac; your text stays local too, unless you opt into cloud polish, in which case the transcript and cleanup instructions, which can include your custom words and the active app name, go directly to your chosen provider under your own account.
           </div>
         </div>
       </div>

@@ -41,7 +41,7 @@ Read the result once before you send it. Check names, dates, numbers, and anythi
 
 ## Choose where polishing happens
 
-EnviousWispr transcribes your audio on your Mac. You can also choose how your text is polished. Local polishing keeps the text on your Mac; if you choose a cloud polishing provider, the selected text goes directly to that provider under your own key.
+EnviousWispr transcribes your audio on your Mac. You can also choose how your text is polished. Local polishing keeps the text on your Mac; if you choose a cloud polishing provider, the selected text goes directly to that provider under your own account.
 
 Learn more about [on-device and cloud dictation](/blog/on-device-vs-cloud-dictation-privacy/) before deciding what fits your work.
 

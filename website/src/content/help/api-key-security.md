@@ -4,12 +4,12 @@ description: "Where EnviousWispr keeps your API key, who can read it, and how to
 category: "privacy-and-security"
 section: "Privacy"
 order: 4
-keywords: ["api key", "where is my key stored", "keychain", "secret", "token", "is my key safe", "billing", "remove api key", "delete api key", "revoke key", "clear key"]
-related: ["choosing-an-ai-provider-none-apple-intelligence-ollama-openai-gemini"]
-updated: 2026-11-20
+keywords: ["api key", "chatgpt sign-in", "where is my key stored", "keychain", "secret", "token", "is my key safe", "billing", "remove api key", "delete api key", "revoke key", "clear key"]
+related: ["using-your-chatgpt-plan-for-ai-polish", "choosing-an-ai-provider-none-apple-intelligence-ollama-openai-gemini"]
+updated: 2026-12-20
 deflection: "can_resolve"
 ---
-An API key is a private password that lets EnviousWispr use your own account with OpenAI, Gemini or Claude to polish your dictation. This page covers where that key is kept and how to take it back out. The on-device options, EG-1, Apple Intelligence and S1-mini, need no key at all.
+An API key is a private password that lets EnviousWispr use your own account with OpenAI, Gemini or Claude to polish your dictation. This page covers where that key is kept and how to take it back out. The on-device options, EG-1, Apple Intelligence and S1-mini, need no key at all. Neither does OpenAI when you [use your ChatGPT plan](/help/using-your-chatgpt-plan-for-ai-polish/); that sign-in is kept in the Keychain too.
 
 ### Where is my API key stored?
 
@@ -24,12 +24,12 @@ Your key goes nowhere except the provider you chose, where it proves the request
 - It is never written to logs.
 - It is never included in usage or crash data.
 
-After setup, EnviousWispr checks the saved key for the cloud provider you use for AI Polish each time the app starts, and the key for meeting summaries once EnviousMeet is set up. It asks your provider for its model list and, when that answer is usable, sends a small test request to the model you chose, so it can tell you if the key has stopped working. The check goes only to your provider, never to Envious Labs.
+After setup, EnviousWispr checks the saved key for the cloud provider you use for AI Polish each time the app starts, and the key for meeting summaries once EnviousMeet is set up. If you use OpenAI with your ChatGPT plan, there is no key to check. The check asks your provider for its model list and, when that answer is usable, sends a small test request to the model you chose, so it can tell you if the key has stopped working. The check goes only to your provider, never to Envious Labs.
 
 ### How do I remove my API key?
 
 1. Open **Settings** > **AI Polish**.
-2. Choose your provider.
+2. Choose your provider. For OpenAI, also choose **API key** on the card.
 3. Click **Clear** beside the key field. The stored key goes with it.
 
 ### How do I revoke my API key?

@@ -56,7 +56,7 @@ After speech turns into text on your Mac, two layers refine it:
 | **S1-mini** | On your Mac | ~484 MB free download for macOS 14+ |
 | **Ollama (downloaded)** | On your Mac | Models downloaded directly to your Mac |
 | **Ollama (hosted)** | Ollama's servers | Listed under **Runs on Ollama's servers**; uses Ollama sign-in and may need a paid plan |
-| **OpenAI, Gemini, Claude** | Provider's servers | Opt-in using your own API key |
+| **OpenAI, Gemini, Claude** | Provider's servers | Opt-in. OpenAI works with an eligible ChatGPT Plus or Pro plan or your own API key, and Gemini and Claude use your own API key. |
 
 With cloud polish enabled, audio still stays on your Mac. Requests travel straight from your Mac to that provider, never through Envious Labs. Each request carries your transcript text, cleanup instructions, applicable custom words, the target app name, and any locked or translation language. It also carries your API key or Ollama sign-in plus ordinary connection details like your IP address.
 

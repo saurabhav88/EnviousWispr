@@ -84,7 +84,7 @@ You can turn **Enable AI Polish** off and rely purely on local filler cleanup, f
 | **S1-mini** | Stays on your Mac | Free ~484 MB download for macOS 14+ with Tone, Structure, and Context controls |
 | **Ollama (downloaded)** | Stays on your Mac | Free local models pulled directly to your Mac |
 | **Ollama (hosted)** | Ollama's servers | Listed separately; sends clinical text to Ollama and requires sign-in |
-| **OpenAI, Gemini, Claude** | Provider's servers | Opt-in under your own API key; sends clinical text straight to that provider |
+| **OpenAI, Gemini, Claude** | Provider's servers | Opt-in; sends clinical text straight to that provider. OpenAI works with an eligible ChatGPT Plus or Pro plan or your own API key, and Gemini and Claude use your own API key. |
 
 Avoid any cloud polish route unless your organization explicitly approves and covers that provider.
 

@@ -29,7 +29,7 @@ const faqs = [
   },
   {
     "q": "Does EnviousWispr work offline?",
-    "a": "Transcription runs entirely on-device and works without internet. AI polish requires an LLM; you can use a local model for fully offline operation or bring your own API key for a cloud provider."
+    "a": "Transcription runs entirely on-device and works without internet. AI polish requires an LLM; you can use a local model for fully offline operation or connect a cloud provider with your own API key or, for OpenAI, your ChatGPT plan."
   },
   {
     "q": "Will my audio be used for training?",
@@ -353,7 +353,7 @@ const faqs = [
           </tr>
           <tr>
             <td>AI polish / AI features</td>
-            <td><span class="table-highlight">EG-1, S1-mini by Superwhisper, Ollama</span> on-device, <span class="table-highlight">Apple Intelligence</span> on-device (macOS 26+); OpenAI, Gemini, or Claude with your own key; meeting summaries have their own engine choice: EG-M, Apple Intelligence, Ollama, OpenAI, Gemini or Claude</td>
+            <td><span class="table-highlight">EG-1, S1-mini by Superwhisper, Ollama</span> on-device, <span class="table-highlight">Apple Intelligence</span> on-device (macOS 26+); OpenAI with your ChatGPT plan or your own key, Gemini or Claude with your own key; meeting summaries have their own engine choice: EG-M, Apple Intelligence, Ollama, OpenAI, Gemini or Claude</td>
             <td>AI summaries, action items, chat with transcripts (cloud)</td>
           </tr>
           <tr>
@@ -481,7 +481,7 @@ const faqs = [
         </div>
         <div class="privacy-step">
           <div class="privacy-step-num">3</div>
-          <div>AI polish runs locally or with your own API key. If you use a cloud provider, only the text transcript is sent; you control the key.</div>
+          <div>AI polish runs locally or with a cloud provider you connect yourself, using your own API key or, for OpenAI, your ChatGPT plan. With a cloud provider, text is sent, never audio.</div>
         </div>
         <div class="privacy-step">
           <div class="privacy-step-num">4</div>
@@ -570,7 +570,7 @@ const faqs = [
         <div class="deep-dive-title">Privacy: on-device vs cloud</div>
         <div class="deep-dive-body">
           <p>Otter.ai uploads all audio to its cloud servers. Transcripts are stored online and processed by Otter's AI for summaries, action items, and search indexing. Your voice data lives on their infrastructure.</p>
-          <p>EnviousWispr processes audio entirely on your Mac's Apple Silicon chip. Nothing is uploaded. Dictation audio is cleared after transcription; meeting audio stays on your Mac until you delete it. If you choose a cloud AI provider, only text is sent (the transcript for polish, and the transcript, your notes and meeting details such as the calendar title and invited people, for a meeting summary). OpenAI, Gemini and Claude receive it under your own key; a hosted Ollama model sends it to Ollama's servers.</p>
+          <p>EnviousWispr processes audio entirely on your Mac's Apple Silicon chip. No audio is uploaded. Dictation audio is cleared after transcription; meeting audio stays on your Mac until you delete it. If you choose a cloud AI provider, only text is sent (the transcript and cleanup instructions for polish, and the transcript, your notes and meeting details such as the calendar title and invited people, for a meeting summary). OpenAI, Gemini and Claude receive it under your own account, with your API key or, for OpenAI, your ChatGPT plan; a hosted Ollama model sends it to Ollama's servers.</p>
           <p>Cloud processing is what gives Otter team sharing. EnviousWispr transcribes meetings and labels speakers on your Mac, so the audio never leaves it. For personal messages, medical notes, legal correspondence, or anything sensitive, on-device processing means your words never leave your control.</p>
           <div class="deep-dive-detail">
             <strong>The tradeoff:</strong> Otter's cloud approach enables team sharing and shared meeting libraries. EnviousWispr's local approach keeps meeting audio and transcripts on your Mac, with speakers labelled live and in the transcript.

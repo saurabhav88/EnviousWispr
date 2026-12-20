@@ -63,6 +63,6 @@ Transcription always runs locally on your Mac, and your audio never leaves it. D
 
 Under **AI Polish**, turn **Enable AI Polish** off or choose EG-1, S1-mini, or a downloaded Ollama model to keep text on your Mac. Apple Intelligence stays local too on macOS 26 or later when available and enabled; earlier macOS versions run deterministic cleanup instead.
 
-Cloud polish options work differently. Hosted Ollama models run on Ollama's servers, require Ollama sign-in, and may need a paid plan. OpenAI, Gemini, and Claude are separate providers that use your own API key. Any cloud option sends selected text, cleanup instructions, applicable custom words, and the destination app name straight to that provider.
+Cloud polish options work differently. Hosted Ollama models run on Ollama's servers, require Ollama sign-in, and may need a paid plan. OpenAI, Gemini, and Claude are separate providers. OpenAI works with an eligible ChatGPT Plus or Pro plan or your own API key, and Gemini and Claude use your own API key. Any cloud option sends selected text, cleanup instructions, applicable custom words, and the destination app name straight to that provider.
 
 Check [Dictation for Writers: Skip the Blank Page](/blog/dictation-for-writers-skip-blank-page/) and [Dictate First Drafts That Sound Like You](/blog/dictate-first-drafts-sound-like-you/) for setup details, or [download EnviousWispr free](/#download) to test the four-stage loop on your next piece.

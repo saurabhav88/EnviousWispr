@@ -6,7 +6,7 @@ section: "Transcribe a File"
 order: 9
 keywords: ["speaker labels", "speakers", "who said what", "Speaker 1", "Speaker 2", "rename speaker", "Both", "Not fully polished", "transcribe a file", "diarization", "two people", "interview", "meeting recording", "podcast", "no speaker labels", "couldn't add speaker labels", "speaker detection didn't finish"]
 related: ["transcribe-a-file", "transcript-history", "choosing-a-speech-engine-parakeet-vs-whisperkit", "ai-polish-and-cloud-data"]
-updated: 2026-10-15
+updated: 2026-12-20
 deflection: "show_but_always_send"
 ---
 When a recording has more than one voice, [Transcribe a File](/help/transcribe-a-file/) labels each turn with the person who said it, if the app can tell the voices apart and match the words to them. The labels start as **Speaker 1**, **Speaker 2** and so on, in the order the voices first appear. A recording with one voice comes back as plain text with no labels.
@@ -70,4 +70,4 @@ If the engine reports no usable times on a recording with more than one voice, s
 
 ### Does my recording leave my Mac?
 
-No. Transcription, finding the speakers and any on-device cleanup all run locally. If you chose a cloud polisher (your own OpenAI, Gemini or Claude key, or a hosted Ollama model), only the text of the transcript goes to that provider for the cleanup. The page says so while the file is running and again when it is done: "Your audio stayed on this Mac. Only the text went to OpenAI, under your own key." The full explanation is in [Transcribe a File](/help/transcribe-a-file/) and [AI polish and cloud data](/help/ai-polish-and-cloud-data/).
+No. Transcription, finding the speakers and any on-device cleanup all run locally. If you chose a cloud polisher (OpenAI, Gemini, Claude, or a hosted Ollama model), only the text of the transcript and the cleanup instructions go to that provider. The page names the provider while the file is running, and says this when it is done: "Your audio stayed on this Mac. Only the text went to OpenAI." The full explanation is in [Transcribe a File](/help/transcribe-a-file/) and [AI polish and cloud data](/help/ai-polish-and-cloud-data/).

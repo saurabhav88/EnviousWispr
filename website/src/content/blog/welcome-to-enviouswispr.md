@@ -55,7 +55,7 @@ Pick where text rewriting runs under **AI Polish**:
 | **S1-mini** | On your Mac | Free ~484 MB download for macOS 14+ with tone, structure, and context options |
 | **Ollama (downloaded)** | On your Mac | Models pulled to your Mac run free and offline |
 | **Ollama (hosted)** | Ollama's servers | Listed under **Runs on Ollama's servers**; needs Ollama sign-in and may need a paid plan |
-| **OpenAI, Gemini, or Claude** | Provider's servers | Opt-in with your own API key; text goes straight from your Mac to that provider |
+| **OpenAI, Gemini, or Claude** | Provider's servers | Opt-in; text goes straight from your Mac to that provider. OpenAI works with an eligible ChatGPT Plus or Pro plan or your own API key, and Gemini and Claude use your own API key. |
 
 You can also switch **Enable AI Polish** off to keep local filler cleanup, formatting, and custom words alone.
 

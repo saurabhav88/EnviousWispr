@@ -60,6 +60,6 @@ During dictation, an encrypted backup sits locally and deletion is requested onc
 Under **AI Polish**, you control where text goes:
 
 - **On your Mac:** Turn **Enable AI Polish** off for deterministic cleanup only, or choose EG-1, S1-mini, or a downloaded Ollama model. Apple Intelligence stays local too on macOS 26 or later with Apple Intelligence available and enabled; earlier macOS versions run deterministic cleanup.
-- **In the cloud (opt-in):** Hosted Ollama models run on Ollama's servers with Ollama sign-in and may need a paid plan. OpenAI, Gemini, and Claude are separate providers that use your own API key. Any cloud option sends your selected text, cleanup instructions, applicable custom words, and the destination app name straight to that provider.
+- **In the cloud (opt-in):** Hosted Ollama models run on Ollama's servers with Ollama sign-in and may need a paid plan. OpenAI, Gemini, and Claude are separate providers. OpenAI works with an eligible ChatGPT Plus or Pro plan or your own API key, and Gemini and Claude use your own API key. Any cloud option sends your selected text, cleanup instructions, applicable custom words, and the destination app name straight to that provider.
 
 Pick one high-volume channel today, such as Slack replies or email, and [download EnviousWispr free](/#download) to move part of your afternoon typing onto your voice.

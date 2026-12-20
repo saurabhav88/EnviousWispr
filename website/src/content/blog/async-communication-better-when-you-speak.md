@@ -62,7 +62,7 @@ Where your text gets cleaned up depends on your choice under **AI Polish**:
 | **Apple Intelligence** | Stays on your Mac | Needs macOS 26 or later with Apple Intelligence available and enabled. Older macOS runs deterministic cleanup. |
 | **Ollama (downloaded)** | Stays on your Mac | Free local models you download yourself. |
 | **Ollama (hosted)** | Ollama's servers | Needs Ollama sign-in and may need a paid plan. |
-| **OpenAI, Gemini, or Claude** | That provider | Uses your own API key straight from your Mac, never through Envious Labs. |
+| **OpenAI, Gemini, or Claude** | That provider | Straight from your Mac, never through Envious Labs. OpenAI works with an eligible ChatGPT Plus or Pro plan or your own API key, and Gemini and Claude use your own API key. |
 
 If you pick a cloud option for dictation polish, EnviousWispr sends the selected text, cleanup instructions, applicable custom words, and the destination app name straight to that provider. Audio stays on your Mac either way. Your text stays on your Mac whenever you use local polish or turn **AI Polish** off.
 

@@ -6,7 +6,7 @@ section: "Privacy"
 order: 2
 keywords: ["what data", "analytics", "telemetry", "collected", "do you see my text", "do you store", "opt out", "turn off", "tracking", "crash reports", "usage metrics", "diagnostics", "send feedback privacy", "help check", "TypeSafe", "share usage metrics"]
 related: ["privacy-overview"]
-updated: 2026-11-05
+updated: 2026-12-20
 deflection: "show_but_always_send"
 ---
 EnviousWispr collects anonymous usage data and crash reports, and you can turn either one off. Nothing you say is part of that. Usage data can include a Settings search that found nothing, after the app filters it. Your audio never reaches Envious Labs, the company that makes the app. The app never sends us your dictations or transcripts, unless you type them into a feedback message yourself.
@@ -15,7 +15,7 @@ EnviousWispr collects anonymous usage data and crash reports, and you can turn e
 
 Your dictations and transcripts are saved to your History so you can find them later. They sit in your user folder, and Envious Labs never receives a copy.
 
-Your custom words, settings, and API keys live there too. An API key is a private password that lets the app use an AI service under your own account. Cloud polish sends the selected text and, when applicable, your custom words and API key directly to the provider you picked. EnviousMeet summaries have a separate engine choice; a cloud summary engine receives the meeting transcript, your notes and meeting details. Envious Labs receives none of that.
+Your custom words, settings, API keys and ChatGPT sign-in stay on your Mac too. An API key is a private password that lets the app use an AI service under your own account. Cloud polish sends the selected text and, when applicable, your custom words directly to the provider you picked, with your API key or sign-in to show that the request is yours. EnviousMeet summaries have a separate engine choice; a cloud summary engine receives the meeting transcript, your notes and meeting details. Envious Labs receives none of that.
 
 The app also keeps a short diagnostics diary on your Mac. It stays there unless you choose to attach it to a feedback report.
 
@@ -29,14 +29,14 @@ While you dictate, the app keeps an encrypted backup of the recording on your Ma
 
 ## What does the app never send?
 
-None of these is ever included in usage data or crash reports, or attached to a feedback report. (If you choose cloud polish, your text goes directly to the provider you picked, under your own key.)
+None of these is ever included in usage data or crash reports, or attached to a feedback report. (If you choose cloud polish, your text goes directly to the provider you picked, under your own account.)
 
 - Your audio
 - Your dictations and transcripts, before or after polish, including files you transcribe
 - Your History
 - Your custom words and snippets
 - The text around your cursor, or any other text on your screen
-- Your API keys
+- Your API keys or your ChatGPT sign-in
 - Your name or email address, unless you choose to include either in a feedback report
 
 Two kinds of text you type do leave your Mac. A feedback message is sent only when you choose to send it, and pressing Send also runs a help check on it. In recent versions, the words of a Settings search that finds nothing are sent with usage data, as explained in [Does the app send what I type in Settings search?](#does-the-app-send-what-i-type-in-settings-search).
@@ -125,7 +125,7 @@ Your report is saved on your Mac first. It is sent as soon as the app can reach 
 
 ## Does cloud AI polish send my text?
 
-Only if you choose it. Polish runs on your Mac by default. If you choose OpenAI, Gemini, or Claude instead, you add your own API key. Your text is then sent to that provider, along with your custom words and the name of the app you are dictating into, so the model gets your spellings and tone right. Audio is never sent. The app tells you this when you set it up. That connection is your account with that company, governed by their terms.
+Only if you choose it. Polish runs on your Mac by default. If you choose OpenAI, Gemini, or Claude instead, you connect your own account: an API key, or for OpenAI your ChatGPT plan. The text of a dictation is then sent to that provider, along with cleanup instructions that can include your custom words, the name of the app you are dictating into and the language you chose, so the model gets your spellings and tone right. For a file you transcribe, only the transcript and the cleanup instructions are sent. Audio is never sent. The app tells you this when you set it up. That connection is your account with that company, governed by their terms.
 
 Ollama works in two ways, and only one of them keeps your text on your Mac. A model you download runs on your Mac and sends nothing anywhere. A hosted model runs on Ollama's servers, so your text goes to Ollama in the same way it would go to any other cloud provider. EnviousWispr lists the two kinds under separate headings so you can tell which you are picking.
 

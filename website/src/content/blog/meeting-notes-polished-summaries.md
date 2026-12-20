@@ -36,7 +36,7 @@ For hallway chats, informal 1:1s, or fast Slack follow-ups, speaking a quick sum
 
 Saying cue words like "decisions," "action items," and "open question" helps **AI Polish** group notes cleanly. Speech recognition always stays on your Mac, and audio never leaves it.
 
-Under **AI Polish**, you keep text on your Mac with EG-1, S1-mini (set **Structure** to **Lists**), or an Ollama model you downloaded. Apple Intelligence stays local too on macOS 26 or later when available and enabled; earlier macOS versions run deterministic cleanup instead. Cloud options work separately. Hosted Ollama models require Ollama sign-in and may need a paid plan, while OpenAI, Gemini, and Claude use your own API key. Any cloud option receives your selected text, cleanup instructions, applicable custom words, and the destination app name.
+Under **AI Polish**, you keep text on your Mac with EG-1, S1-mini (set **Structure** to **Lists**), or an Ollama model you downloaded. Apple Intelligence stays local too on macOS 26 or later when available and enabled; earlier macOS versions run deterministic cleanup instead. Cloud options work separately. Hosted Ollama models require Ollama sign-in and may need a paid plan, while OpenAI works with an eligible ChatGPT Plus or Pro plan or your own API key, and Gemini and Claude use your own API key. Any cloud option receives your selected text, cleanup instructions, applicable custom words, and the destination app name.
 
 ## Path 2: Record and summarize full calls with EnviousMeet
 
@@ -58,7 +58,7 @@ Under **EnviousMeet > Summaries**, summary engines are separate from dictation's
 | **Apple Intelligence** | Stays on your Mac | Needs macOS 26 or later with Apple Intelligence available and enabled. Long meetings may be summarized in parts. |
 | **Ollama (downloaded)** | Stays on your Mac | Free models you downloaded locally (requires Ollama 0.12.6+). |
 | **Ollama (hosted)** | Ollama's servers | Needs Ollama sign-in and may need a paid plan (requires Ollama 0.12.6+). |
-| **OpenAI, Gemini, or Claude** | That provider | Separate cloud providers using your own API key straight from your Mac. |
+| **OpenAI, Gemini, or Claude** | That provider | Separate cloud providers, straight from your Mac. OpenAI works with an eligible ChatGPT Plus or Pro plan or your own API key, and Gemini and Claude use your own API key. |
 
 When you pick a cloud summary engine (OpenAI, Gemini, Claude, or a hosted Ollama model), EnviousMeet sends your transcript, typed notes, optional **About you** details, and meeting details straight to that provider. Meeting details include calendar details when available, plus your name from a matched calendar invite or macOS account if **Your name** is blank. Audio stays on your Mac.
 

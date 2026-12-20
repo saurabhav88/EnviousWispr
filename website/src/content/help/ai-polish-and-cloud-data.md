@@ -5,9 +5,9 @@ category: "privacy-and-security"
 section: "Privacy"
 order: 3
 keywords: ["cloud", "does it send my text anywhere", "sent to openai", "sent to google", "leaves my mac", "third party", "who sees my text", "confidential", "work data", "hipaa", "turn off ai polish", "keep my text private", "meeting summary", "enviousmeet summary", "what does a meeting summary send"]
-related: ["privacy-overview", "choosing-an-ai-provider-none-apple-intelligence-ollama-openai-gemini"]
+related: ["privacy-overview", "using-your-chatgpt-plan-for-ai-polish", "choosing-an-ai-provider-none-apple-intelligence-ollama-openai-gemini"]
 seeAlso: "cloud-ai-polish-not-stored"
-updated: 2026-12-12
+updated: 2026-12-20
 deflection: "show_but_always_send"
 ---
 Whether your text leaves your Mac for polishing depends on which AI Polish option you picked. Your audio never leaves your Mac on any option. To check your choice, open **Settings** > **AI Polish**.
@@ -27,10 +27,14 @@ OpenAI, Gemini, Claude, and Ollama's hosted models run on the provider's servers
 
 ### What does the provider receive?
 
+For a dictation:
+
 - The text that needs polishing.
 - The instructions for cleaning it up, plus your custom words.
 - The name of the app you are dictating into.
-- Your API key, a private password from the provider that shows the request is yours. Ollama's hosted models use your Ollama sign-in instead.
+- Your API key, a private password from the provider that shows the request is yours. If you use OpenAI with your ChatGPT plan, your ChatGPT sign-in is used instead. Ollama's hosted models use your Ollama sign-in.
+
+For a file you transcribe, the provider receives the transcript and the cleanup instructions, with the same key or sign-in. Your custom words and the name of an app are not sent.
 
 For dictation, EnviousWispr adds nothing to the request that identifies you or your Mac. The provider still sees the ordinary details of any internet connection, such as your IP address.
 

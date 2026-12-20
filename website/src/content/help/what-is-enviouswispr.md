@@ -6,7 +6,7 @@ section: "Basics"
 order: 1
 keywords: ["what is it", "overview", "how does it work", "dictation app", "voice to text", "speech to text", "talk to type"]
 related: ["is-enviouswispr-free", "privacy-overview", "what-is-ai-polish", "live-preview-words-on-screen", "escape-recovery", "adding-a-word-from-your-selection", "using-snippets"]
-updated: 2026-11-05
+updated: 2026-12-20
 deflection: "can_resolve"
 ---
 EnviousWispr is a free, open-source dictation app for macOS. You hold a keybind, speak into your microphone, and your spoken words appear as written text in whatever app you are using. It needs a Mac with Apple Silicon and macOS 14 or later. There is also a separate [EnviousWispr for Android](/android/) app for phones, with its own [Android help articles](/help/android/). The other articles here cover the Mac app.
@@ -39,7 +39,7 @@ EnviousWispr keeps running in the background with an icon in your menu bar, so t
 
 Yes. An optional polish step cuts filler words like "um" and fixes grammar and punctuation. It is on by default and works with Apple Intelligence on macOS 26 or later. On macOS 14 or 15, choose an engine that runs on your Mac, such as EG-1 or S1-mini by Superwhisper, under **Settings** > **AI Polish**.
 
-You can also use your own Ollama setup, or OpenAI, Gemini, or Claude with your own key, or turn the step off. Read [What Is AI Polish?](/help/what-is-ai-polish/).
+You can also use your own Ollama setup, OpenAI with your ChatGPT plan or your own key, or Gemini or Claude with your own key, or turn the step off. Read [What Is AI Polish?](/help/what-is-ai-polish/).
 
 ### What else can it do?
 

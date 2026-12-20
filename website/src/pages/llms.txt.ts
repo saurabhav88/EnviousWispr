@@ -24,7 +24,7 @@ const CATALOG_NOTES: Record<string, string> = {
   features: 'Every feature of the free Mac app, each on its own page.',
   privacy: 'What cloud dictation sends away, what EnviousWispr keeps local, and what goes out only if you choose cloud text polish or cloud meeting summaries.',
   customization: 'Record key, start and stop sounds, how text lands, and the overlay position.',
-  meetings: 'EnviousMeet, built into the free Mac app: meeting notes with no bot, a transcript with who said what, and an optional summary that can run on the Mac or use your own AI key.',
+  meetings: 'EnviousMeet, built into the free Mac app: meeting notes with no bot, a transcript with who said what, and an optional summary that can run on the Mac or use your own AI account.',
   android: 'The free Android app on Google Play: on-device speech recognition and AI polish, with text inserted where you type. Android 13+, 64-bit, 6 GB memory or more.',
 };
 
@@ -69,7 +69,7 @@ export async function GET() {
   const out: string[] = [
     '# EnviousWispr',
     '',
-    '> Free, private voice-to-text for macOS. Hold a keybind, speak, release. Polished text lands on your clipboard or pastes directly. Transcription runs on-device with Parakeet (25 European languages) or Whisper Large v3 Turbo (99+ languages). Optional AI polish can stay on-device with EG-1, Apple Intelligence, or a local Ollama model; Ollama also offers hosted models that run on its servers, and OpenAI, Gemini and Claude are optional bring-your-own-key cloud providers. EnviousMeet, built in, records calls and in-person meetings on the Mac with no bot (the microphone, plus the sound the Mac plays on macOS 14.2+) and writes a transcript on the Mac and tells speakers apart when it can identify separate voices, with notes and an optional summary written on the Mac with EG-M, Apple Intelligence, or local Ollama, or with an optional cloud summary engine the user picks in EnviousMeet. No account, no subscription. Free download.',
+    '> Free, private voice-to-text for macOS. Hold a keybind, speak, release. Polished text lands on your clipboard or pastes directly. Transcription runs on-device with Parakeet (25 European languages) or Whisper Large v3 Turbo (99+ languages). Optional AI polish can stay on-device with EG-1, Apple Intelligence, or a local Ollama model; Ollama also offers hosted models that run on its servers, and OpenAI (with a ChatGPT Plus or Pro plan or an API key), Gemini and Claude (with an API key) are optional cloud providers under the user\'s own account. EnviousMeet, built in, records calls and in-person meetings on the Mac with no bot (the microphone, plus the sound the Mac plays on macOS 14.2+) and writes a transcript on the Mac and tells speakers apart when it can identify separate voices, with notes and an optional summary written on the Mac with EG-M, Apple Intelligence, or local Ollama, or with an optional cloud summary engine the user picks in EnviousMeet. No account, no subscription. Free download.',
     '',
     'Maker: Envious Labs LLC (Connecticut, USA). Founder: Saurabh Vaish.',
     'License: GNU General Public License v3 (GPLv3, open source on GitHub).',

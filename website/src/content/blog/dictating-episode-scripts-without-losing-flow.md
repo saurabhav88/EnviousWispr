@@ -44,7 +44,7 @@ Read that back into a microphone and the cadence already works. The conversation
 Audio stays on your Mac across every option. Under **AI Polish**, you decide whether cleanup text stays local or uses a cloud service:
 
 - **On your Mac for dictation:** Turn **Enable AI Polish** off, or choose EG-1, S1-mini, Apple Intelligence, or an Ollama model you downloaded to your Mac. Apple Intelligence requires macOS 26 or later with Apple Intelligence available and enabled; older macOS versions run deterministic cleanup instead. For **Transcribe a File**, choose a local option on the **Polish** step. To use your dictation choice, including **Enable AI Polish** off, click **Use dictation’s polish settings** if shown.
-- **In the cloud (opt-in):** Hosted Ollama models run on Ollama's servers, need Ollama sign-in, and may need a paid plan. OpenAI, Gemini, and Claude are separate cloud providers that use your own API key. Any cloud option for dictation polish receives your selected text, cleanup instructions, applicable custom words, and the destination app name.
+- **In the cloud (opt-in):** Hosted Ollama models run on Ollama's servers, need Ollama sign-in, and may need a paid plan. OpenAI, Gemini, and Claude are separate cloud providers. OpenAI works with an eligible ChatGPT Plus or Pro plan or your own API key, and Gemini and Claude use your own API key. Any cloud option for dictation polish receives your selected text, cleanup instructions, applicable custom words, and the destination app name.
 
 ## After recording: local transcripts and free subtitles
 

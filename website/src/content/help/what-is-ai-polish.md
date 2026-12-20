@@ -6,7 +6,7 @@ section: "Polish"
 order: 1
 keywords: ["polish", "ai polish", "cleanup", "clean up my text", "grammar", "punctuation", "tidy", "what does ai do", "editing", "email", "dictate an email", "email formatting", "paragraphs", "paragraph breaks", "bullet list", "make a list", "polish not working", "turn off polish"]
 related: ["choosing-an-ai-provider-none-apple-intelligence-ollama-openai-gemini", "s1-mini-by-superwhisper-and-writing-style"]
-updated: 2026-12-12
+updated: 2026-12-20
 deflection: "can_resolve"
 ---
 AI Polish is the optional step EnviousWispr runs after transcribing your speech. It fixes grammar and punctuation, cuts filler words, and is told to keep your meaning and your language.
@@ -39,7 +39,7 @@ Every option is listed under **Settings** > **AI Polish**, in three groups.
 
 - **On this Mac.** EG-1, our own model tuned for dictation, which is marked **Recommended** and comes in three sizes, one marked **Best for this Mac**. Apple Intelligence, built into macOS 26. S1-mini by Superwhisper, a small model that is a 484 MB download. These options polish your dictation text on your Mac.
 - **Your own setup.** Ollama, a free app that runs AI models you choose, on your Mac or hosted on Ollama's servers.
-- **Cloud.** OpenAI, Google Gemini, or Claude, with your own API key. These receive your transcribed text, never your audio.
+- **Cloud.** OpenAI, with your [ChatGPT plan](/help/using-your-chatgpt-plan-for-ai-polish/) or your own API key, and Google Gemini or Claude, with your own API key. These receive your transcribed text, never your audio.
 
 To compare them, read [_Choosing an AI Provider_](/help/choosing-an-ai-provider-none-apple-intelligence-ollama-openai-gemini/).
 

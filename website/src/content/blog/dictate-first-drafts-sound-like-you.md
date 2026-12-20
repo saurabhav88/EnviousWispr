@@ -31,7 +31,7 @@ Both speech engines run locally on your Mac: **Fast** (Parakeet Ultra, 25 Europe
 | **Apple Intelligence** | Stays on your Mac | Built-in cleanup, paragraphs, and counted lists on macOS 26+. |
 | **Ollama (downloaded)** | Stays on your Mac | Free local models you download into Ollama. |
 | **Ollama (hosted)** | Ollama's servers | Hosted models on Ollama's servers (needs sign-in; may need paid plan). |
-| **OpenAI, Gemini, or Claude** | That provider | Cloud polish under your own API key, straight from your Mac. |
+| **OpenAI, Gemini, or Claude** | That provider | Cloud polish, straight from your Mac. OpenAI works with an eligible ChatGPT Plus or Pro plan or your own API key, and Gemini and Claude use your own API key. |
 
 ### Deterministic cleanup only
 
