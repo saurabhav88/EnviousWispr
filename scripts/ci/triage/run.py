@@ -37,7 +37,12 @@ def window(now, history_rows, mode):
     # One hour of overlap for delayed arrival. An outage replays the entire gap.
     start = min(last, now - timedelta(days=1)) - timedelta(hours=1)
     monday = (now - timedelta(days=now.weekday())).replace(hour=0, minute=0, second=0, microsecond=0)
-    week = monday - timedelta(days=7) if last < monday or (last == now and now.weekday() == 0) else None
+    week = None
+    if last < monday:
+        first = (last - timedelta(days=last.weekday())).replace(hour=0, minute=0, second=0, microsecond=0)
+        week = first, monday
+    elif last == now and now.weekday() == 0:
+        week = monday - timedelta(days=7), monday
     return start, week
 
 
@@ -82,7 +87,7 @@ def update_tracker(number, content):
 def publish(entries, daily, weekly, date):
     update_tracker(5306, f"Daily error review, {date}\n\n" + daily)
     if weekly is not None:
-        update_tracker(4604, f"Week ending {date}\n\n" + weekly)
+        update_tracker(4604, weekly)
     for item in entries:
         group, e = item.group, item.evidence
         url = f"https://envious-labs-llc.sentry.io/issues/{group}"
@@ -116,14 +121,14 @@ def build(start, now, weekly):
     closed = {key: v[0]["closedAt"] for key, v in cases.items()
               if len(v) == 1 and v[0]["closedAt"] is not None}
     facts = list(sentry.collect(stamp(start), stamp(now), closed))
-    new = {g for g, e in facts if g not in cases and policy.decide(e, published[:2]) == "new"}
-    entries = report.plan(facts, published, cases, history.unlabelled(new))
+    entries = report.plan(facts, published, cases, lookup=history.unlabelled)
     daily, preview = report.render(entries)
     if weekly:
-        week_start = min(start, weekly)
-        rows = [(k, e) for k, e in sentry.collect(stamp(week_start), stamp(now), {})
+        low, high = map(stamp, weekly)
+        rows = [(k, e) for k, e in sentry.collect(low, high, {})
                 if e.kind in ("hang", "metric")]
-        preview = report.render(report.plan(rows, published, cases))[1]
+        preview = (f"Weekly report from {low} up to but excluding {high}\n\n"
+                   + report.render(report.plan(rows, published, cases))[1])
     return entries, daily, preview
 
 
@@ -149,7 +154,7 @@ def main():
         start = min(start, paused - timedelta(hours=25))
     entries, daily, preview = build(start, now, weekly)
     result = (f"# {mode} since {stamp(start)} through {stamp(now)}\n\n{daily}\n\n"
-              + (f"Weekly report from {stamp(min(weekly, start))}" if weekly else "Daily freeze preview") + "\n\n" + preview)
+              + ("" if weekly else "Daily freeze preview\n\n") + preview)
     Path(os.environ["GITHUB_STEP_SUMMARY"]).write_text(result + "\n")
     print(result)
     if mode == "live":

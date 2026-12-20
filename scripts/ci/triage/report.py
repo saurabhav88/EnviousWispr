@@ -28,7 +28,7 @@ def rank(entry):
     return (e.stack == "app", e.identities, e.events, entry.group)
 
 
-def plan(facts, published, cases, mentions=frozenset()):
+def plan(facts, published, cases, lookup=None):
     by_key = defaultdict(list)
     for group, e in facts:
         matches = cases.get(group, [])
@@ -40,15 +40,20 @@ def plan(facts, published, cases, mentions=frozenset()):
         if (action == "needs-reopen" and e.kind == "error" and nonbug(target)
                 and e.release not in published[:2]):
             action = "previously declined"
-        if action == "new" and (matches or group in mentions):
+        if action == "new" and matches:
             action = "review"
         if action != "omit":
             by_key[group].append(Entry(group, e, action, target["number"] if target else None, fix))
+    candidates = {key for key, rows in by_key.items() if any(i.decision == "new" for i in rows)}
+    mentions = lookup(candidates) if lookup and candidates else set()
     entries = []
     new = []
     for group_rows in by_key.values():
         create = [item for item in group_rows if item.decision == "new"]
-        if create:
+        if create and create[0].group in mentions:
+            for item in create:
+                item.decision = "review"
+        elif create:
             best = min(create, key=lambda x: (priority(x.evidence), -x.evidence.identities))
             new.append(best)
             for item in create:

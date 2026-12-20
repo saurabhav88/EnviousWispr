@@ -73,6 +73,9 @@ class Replay(unittest.TestCase):
         rows = report.plan(cases + cases[:1], tags, {})
         self.assertEqual([r.group for r in rows if r.decision == "new"],
                          ["ENVIOUSWISPR-3", "ENVIOUSWISPR-4", "ENVIOUSWISPR-5"])
+        mentioned = report.plan(cases, tags, {}, lookup=lambda keys: {"ENVIOUSWISPR-5"})
+        self.assertEqual(sum(i.decision == "new" for i in mentioned), 3)
+        self.assertEqual(mentioned[-1].decision, "review")
         self.assertEqual(policy.decide(evidence(), tags, prior="closed"), "needs-reopen")
         self.assertEqual(policy.decide(evidence(), tags, prior="closed", fixed="older-than-fix"), "pre-fix")
         self.assertEqual(policy.decide(evidence(release="v2.6.1"), tags), "review")
@@ -98,7 +101,11 @@ class Replay(unittest.TestCase):
         last = sentry.at("2026-12-13T14:00:00Z")
         start, week = run.window(now, [("shadow", last)], "shadow")
         self.assertLess(start, last)
-        self.assertLessEqual(week, sentry.at("2026-12-07T14:00:00Z"))
+        self.assertEqual(week, (sentry.at("2026-12-07T00:00:00Z"), sentry.at("2026-12-14T00:00:00Z")))
+        _, following = run.window(sentry.at("2026-12-21T14:37:00Z"), [("shadow", now)], "shadow")
+        self.assertEqual(week[1], following[0])
+        _, missed = run.window(sentry.at("2026-12-21T14:37:00Z"), [("shadow", last)], "shadow")
+        self.assertEqual(missed, (week[0], following[1]))
         old = "My own research"
         content = run.replace_section(old, "Report A")
         updated = run.replace_section(content, "Report B")
