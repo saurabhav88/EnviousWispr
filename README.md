@@ -77,7 +77,7 @@ Private meeting notes on your Mac with no bot in the participant list:
 
 - **First-hand audio, AirPods included:** captures mic and call sound on macOS 14.2+, offering to start on Zoom, Teams, FaceTime, Slack, Webex, or active-tab browser calls (with Accessibility).
 - **Speaker names & mute following:** marks your mic **You** on calls with speech in call audio, reads real participant names in supported Zoom, Teams, and Google Meet sessions when evidence suffices (never guessing), and numbers separate voices in-room. With **Leave my voice out when I'm muted** enabled, omits muted side chatter in the Zoom and Teams apps and in Google Meet on Chrome or Safari when Accessibility can read your mute button (a few seconds around a mute change may still be kept).
-- **Local or BYOK summaries:** summarize on-device with **EG-M**, **Apple Intelligence** (macOS 26+), or **local Ollama** (0.12.6+), or via **hosted Ollama**, **OpenAI**, **Gemini**, or **Claude** under your key.
+- **Local or BYOK summaries:** summarize on-device with **EG-M**, **Apple Intelligence** (macOS 26+), or **local Ollama** (0.12.6+), or via **hosted Ollama**, **OpenAI**, **Gemini**, or **Claude** under your key (OpenAI also with your ChatGPT Plus or Pro plan).
 - **Playback & calendar titles:** replay timestamped audio, re-run **Transcribe again**, read optional Calendar titles, and keep dictating during meetings.
 
 Recording laws vary; get participant consent where required. Guide: [Record a Meeting](https://enviouswispr.com/help/enviousmeet-record-a-meeting/).
@@ -90,7 +90,7 @@ Press keybind --> Record --> Transcribe --> Clean up --> Polish (optional) --> P
 ```
 
 1. **Trigger anywhere:** push-to-talk, toggle, or hands-free lock (double-press), with optional Silero VAD auto-stop and silence trimming before batch transcription.
-2. **Transcribe on-device:** Parakeet Ultra (fastest, 25 European languages) or Whisper (99+ languages, with automatic language detection).
+2. **Transcribe on-device:** Parakeet Ultra (fastest, 25 European languages), Cohere Large or Cohere Small (14 languages), or Whisper (99+ languages, with automatic language detection).
 3. **Clean up locally:** expands spoken snippets, applies custom words, removes filler words, converts spoken emoji, and formats English numbers, dates, and times using your cleanup settings, even when AI polish is off.
 4. **Polish (optional):** resolves mid-sentence self-corrections and false starts, fixes grammar and punctuation, and formats spoken lists in your spoken language while treating dictation as text rather than commands; output checks can reject empty, repetitive, or unusually long results and fall back to the last successful cleaned text.
 5. **Paste reliably:** multi-step paste fallback into your active app, or clipboard copy.
@@ -100,6 +100,8 @@ Press keybind --> Record --> Transcribe --> Clean up --> Polish (optional) --> P
 | Model | Best for | Languages | Disk space | Runs on |
 |---|---|---|---|---|
 | **Parakeet Ultra** | Fastest dictation (default) | 25 European languages | ~630 MB | Apple Neural Engine (Core ML) |
+| **Cohere Large** | The larger of the two Cohere models | 14 languages | ~1.4 GB | Apple GPU (`transcribe.cpp` Metal) |
+| **Cohere Small** | Smallest download | 14 languages | ~386 MB | Apple GPU (`transcribe.cpp` Metal) |
 | **Whisper** (Whisper Large v3 Turbo) | Broadest language coverage and automatic language detection | 99+ languages | ~0.9 GB | Apple GPU (`transcribe.cpp` Metal) |
 
 ### Optional AI polish engines
@@ -110,7 +112,7 @@ Press keybind --> Record --> Transcribe --> Clean up --> Polish (optional) --> P
 | **S1-mini** by Superwhisper | Compact open cleanup model with Tone/Structure/Context | On-device, macOS 14+ | ~484 MB |
 | **Apple Intelligence** | Built-in Foundation Models | On-device, macOS 26+ | none |
 | **Ollama** | Downloaded local model or hosted Ollama model | On-device or Ollama's servers | varies (local); none (hosted) |
-| **OpenAI / Gemini / Claude** | Direct bring-your-own-key cloud cleanup (text only, no EnviousWispr markup; provider charges may apply) | Cloud (your API key) | none |
+| **OpenAI / Gemini / Claude** | Direct bring-your-own-key cloud cleanup, or your ChatGPT Plus or Pro plan for OpenAI (text only, no EnviousWispr markup; provider charges may apply) | Cloud (your API key, or ChatGPT sign-in for OpenAI) | none |
 
 ## Features
 
@@ -156,7 +158,7 @@ The runnable `.app` is assembled by Xcode via Tuist, not `swift build`. Use `./s
 ### Architecture & Contributing
 
 - **State machine:** `idle --> recording --> transcribing --> polishing --> complete`, built with **Swift 6 strict concurrency** and full actor isolation.
-- **Heart & Limbs isolation:** the critical path (audio, ASR, paste) is isolated from optional limbs (polish, custom words, history saves, EnviousMeet) so optional failures degrade gracefully without losing your words, with separate Parakeet and Whisper backends.
+- **Heart & Limbs isolation:** the critical path (audio, ASR, paste) is isolated from optional limbs (polish, custom words, history saves, EnviousMeet) so optional failures degrade gracefully without losing your words, with separate Parakeet, Cohere and Whisper backends.
 - **Contributing:** PRs welcome under GPLv3. Open an issue first for larger changes, and use conventional commits (`feat(scope):`, `fix(scope):`, `refactor(scope):`).
 
 ## Privacy
@@ -164,7 +166,7 @@ The runnable `.app` is assembled by Xcode via Tuist, not `swift build`. Use `./s
 EnviousWispr is built on one rule: **your voice is yours.**
 
 - **Audio stays on your Mac:** dictation and meeting audio are processed locally and never uploaded (local crash recovery can temporarily retain audio on disk).
-- **Dictation polish:** runs with zero network calls when using **EG-1**, **S1-mini**, **Apple Intelligence**, or a **local Ollama model**. Choosing **OpenAI**, **Gemini**, or **Claude** sends text (transcript plus polish instructions, never audio) directly to that provider under your own API key; choosing a **hosted Ollama** model sends that text to Ollama under your Ollama sign-in.
+- **Dictation polish:** runs with zero network calls when using **EG-1**, **S1-mini**, **Apple Intelligence**, or a **local Ollama model**. Choosing **OpenAI**, **Gemini**, or **Claude** sends text (transcript plus polish instructions, never audio) directly to that provider under your own API key (or, for OpenAI, your ChatGPT sign-in); choosing a **hosted Ollama** model sends that text to Ollama under your Ollama sign-in.
 - **EnviousMeet summaries:** transcripts, speaker labels, notes, and local summaries (**EG-M**, **Apple Intelligence**, or **local Ollama**) stay on your Mac. Choosing a cloud summary engine sends the transcript, your notes, optional **About you** details, and meeting details directly to that provider under your key (or to Ollama for hosted Ollama); if **Your name** is blank, a cloud summary can still include your name from a matched calendar invite or your macOS account.
 - **Telemetry controls:** anonymous usage analytics (PostHog) and redacted crash reports (Sentry, excluding dictated text and audio) are on by default and can each be turned off in **App Settings > Privacy** (crash-reporting changes apply after restart). Full details: [Why Offline?](https://enviouswispr.com/why-offline/) and [What Data Is Collected](https://enviouswispr.com/help/what-data-is-collected/).
 
