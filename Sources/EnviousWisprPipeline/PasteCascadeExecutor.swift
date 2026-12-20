@@ -2210,8 +2210,10 @@ internal final class PasteCascadeExecutor {
       // it: the newer copy stays, nothing is written.
       heldKeyWaitEnding = .clipboardChanged
     }
-    if tier == .clipboardOnly, heldKeyWaitEnding == nil {
-      if !clipboardSuppressedByNewerWrite {
+    if tier == .clipboardOnly {
+      // #5331 Phase B: a held-key wait that ended writes nothing, and stays out of the
+      // legacy-rewrite branches below.
+      if heldKeyWaitEnding == nil, !clipboardSuppressedByNewerWrite {
         let decisionBoardCount = self.pasteboard.changeCount
         switch Self.tier3FallbackDecision(
           unresolved: unresolvedSubmission,
