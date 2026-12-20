@@ -1,0 +1,31 @@
+name: Review follow-up trial
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/review-digest.yml'
+      - 'scripts/ci/triage/**'
+  schedule:
+    - cron: '17 2 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: read
+  pull-requests: read
+
+jobs:
+  digest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: python3 scripts/ci/triage/test_digest.py
+      - name: Review all merged changes since the trial began
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.TOK_TRIAL_START != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TRIAL_START: ${{ vars.TOK_TRIAL_START }}
+        run: python3 scripts/ci/triage/review_digest.py

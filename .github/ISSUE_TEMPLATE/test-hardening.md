@@ -1,7 +1,7 @@
 ---
 name: Test hardening (mutation recipe)
 about: A test shipped and needs its mutation recipe. The overnight session runs it, fixes survivors, and closes this.
-labels: test-hardening
+labels: test-hardening, P3-low, task, area:dev-infra
 ---
 
 <!--
@@ -12,6 +12,11 @@ labels: test-hardening
   disagree about what was tested. If a comment must carry rows for history, fence
   it as a fenced `text` block.
 
+  Only record core audio, speech recognition and pipeline checks here.
+  For multi-PR work include "parent_issue": 123 in the JSON object. Reuse the
+  open recipe for that parent. Append new rows without changing earlier
+  experiments and use the same Recipe trailer throughout.
+
   VALIDATE TWICE, and they are different checks. Both take under a second, and
   filing is the moment every dead row is cheapest to fix.
 
@@ -19,16 +24,16 @@ labels: test-hardening
   because GitHub only assigns the number when the issue is created:
 
       pbpaste > /tmp/recipe.json   # or save the block however you like
-      python3 scripts/validate-mutation-recipe.py --recipes /tmp/recipe.json
+      python3 scripts/validate-mutation-recipe.py --core-only --recipes /tmp/recipe.json
 
   After you file, against the issue — this is what proves the block survived the
   round trip into the body, which the check above cannot see:
 
-      python3 scripts/validate-mutation-recipe.py --issue <N>
+      python3 scripts/validate-mutation-recipe.py --core-only --issue <N>
 
   The `Test-Hardening Recipe Check` workflow runs that same command against main when
   this issue is opened, edited, labelled or commented on, and posts one comment here
-  only when the validator refused something. Its output names what it refused: a
+  only when the validator refused something. Merges recheck open warnings. Its output names what it refused: a
   missing or doubled ```json block or bad JSON is yours to fix where the block lives;
   an anchor or test not on main is EXPECTED while your PR is still open.
 

@@ -731,7 +731,7 @@ def row_problems(row, index, default_suite, root, battery, names_by_suite):
     return problems, normalized, suite, command
 
 
-def validate(recipes, root, label, fix=False):
+def validate(recipes, root, label, fix=False, core_paths=()):
     names_by_suite = test_oracle(root)
     battery = load_battery()
     root = root.resolve()
@@ -753,6 +753,12 @@ def validate(recipes, root, label, fix=False):
             problems, normalized, suite, command = row_problems(
                 row, index, default_suite, root, battery, names_by_suite)
             suite_names = names_by_suite.get(suite, {})
+            # Use the runner's resolved destination. A lexical prefix lets aliases
+            # target an unrelated module. Manual checks have no mutation target.
+            if core_paths and normalized.get("mode") != "human" and normalized:
+                relative = pathlib.Path(normalized["_resolved"]).relative_to(root).as_posix()
+                if not relative.startswith(core_paths):
+                    problems.append(f"{relative} outside CORE_PATHS. Keep only core experiments.")
 
             if problems:
                 bad += 1
@@ -817,6 +823,7 @@ def validate(recipes, root, label, fix=False):
 
 def main(argv=None):
     parser = argparse.ArgumentParser()
+    parser.add_argument("--core-only", action="store_true", help="enforce filing scope for overnight checks")
     source = parser.add_mutually_exclusive_group(required=True)
     source.add_argument("--issue", type=int)
     source.add_argument("--recipes", type=pathlib.Path)
@@ -851,7 +858,18 @@ def main(argv=None):
         if not recipes:
             print(f"{label}: NO PARSEABLE RECIPE — nothing to validate")
             return 2
-        return validate(recipes, args.checkout, label, fix=args.fix)
+        paths = ()
+        if args.core_only:
+            from ci.recipe_scope import CORE_PATHS, check_parent
+            paths = CORE_PATHS
+            for document in recipes:
+                if isinstance(document, dict):
+                    try:
+                        check_parent(document, args.issue, args.repo or args.checkout, battery)
+                    except ValueError as error:
+                        print(f"{label}: UNRUNNABLE: {error}")
+                        return 1
+        return validate(recipes, args.checkout, label, fix=args.fix, core_paths=paths)
     except (OSError, json.JSONDecodeError, RuntimeError) as error:
         print(f"REFUSED — {error}", file=sys.stderr)
         return 2
