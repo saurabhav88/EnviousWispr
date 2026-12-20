@@ -28,6 +28,15 @@ name: Test-Hardening Recipe Check
 # nothing; a passing recipe that had a comment gets that comment updated to green.
 
 on:
+  push:
+    branches: [main]
+  pull_request:
+    paths:
+      - '.github/workflows/test-hardening-recipe.yml'
+      - 'scripts/ci/triage/check_recipes.py'
+      - 'scripts/ci/recipe_scope.py'
+      - 'scripts/validate-mutation-recipe.py'
+      - 'scripts/ci/check-test-recipe.py'
   issues:
     types: [opened, edited, labeled]
   # A recipe may be supplied in a COMMENT (the runner reads body and comments and requires
@@ -44,16 +53,13 @@ on:
 
 permissions:
   contents: read
-  issues: write
-
-# One verdict per issue at a time: an open-then-edit pair could otherwise run twice, both
-# find no prior comment, and post two; or the older run could overwrite the newer verdict.
-concurrency:
-  group: test-hardening-recipe-${{ github.event.issue.number || inputs.issue }}
-  cancel-in-progress: true
+  issues: read
 
 jobs:
-  validate:
+  select:
+    runs-on: ubuntu-latest
+    outputs:
+      numbers: ${{ steps.pick.outputs.numbers }}
     # Only `test-hardening` issues carry a recipe. On `workflow_dispatch` the label check
     # is skipped so an operator can re-validate any number by hand. Comments on a pull
     # request are excluded (`issue_comment` fires for those too), and so are comments
@@ -62,12 +68,54 @@ jobs:
     # paste to switch the check off for a comment that also carries the recipe (cloud
     # review r1). GitHub also never starts a run from an event the workflow token raised.
     if: >-
-      github.event_name == 'workflow_dispatch'
+      github.event_name == 'push'
+      || github.event_name == 'workflow_dispatch'
       || (
         contains(github.event.issue.labels.*.name, 'test-hardening')
         && !github.event.issue.pull_request
         && github.event.comment.user.login != 'github-actions[bot]'
       )
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        if: github.event_name == 'push'
+        with:
+          persist-credentials: false
+      - id: pick
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE: ${{ inputs.issue || github.event.issue.number }}
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            numbers=$(python3 scripts/ci/triage/check_recipes.py)
+          else
+            [[ "$ISSUE" =~ ^[1-9][0-9]*$ ]] || exit 1
+            numbers="[$ISSUE]"
+          fi
+          echo "numbers=$numbers" >> "$GITHUB_OUTPUT"
+
+  preview:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - run: python3 scripts/ci/check-test-recipe.py --self-test
+
+  validate:
+    needs: select
+    if: github.event_name != 'pull_request' && needs.select.outputs.numbers != '[]'
+    permissions:
+      contents: read
+      issues: write
+    strategy:
+      fail-fast: false
+      matrix:
+        issue: ${{ fromJSON(needs.select.outputs.numbers) }}
+    # All event sources share a lock. Always finish an in-flight comment edit.
+    concurrency:
+      group: test-hardening-recipe-${{ matrix.issue }}
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -78,12 +126,13 @@ jobs:
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           ref: main
+          persist-credentials: false
 
       - name: Validate the recipe against this checkout
         id: validate
         env:
           GH_TOKEN: ${{ github.token }}
-          ISSUE: ${{ github.event_name == 'workflow_dispatch' && inputs.issue || github.event.issue.number }}
+          ISSUE: ${{ matrix.issue }}
         run: |
           set -uo pipefail
           # The validator's exit code is the verdict: 0 runnable, nonzero otherwise. Its
@@ -92,7 +141,7 @@ jobs:
           # nonzero validator would end the step before `rc=$?` ran and the issue would
           # never hear about it (local review r1). Capture the status on the same line.
           rc=0
-          python3 scripts/validate-mutation-recipe.py --issue "$ISSUE" --checkout "$PWD" \
+          python3 scripts/validate-mutation-recipe.py --core-only --issue "$ISSUE" --checkout "$PWD" \
             > validator.txt 2>&1 || rc=$?
           # The commit actually validated against, never the event's sha: on an issue event
           # there is none that means anything, and on a dispatch it is the selected branch.
@@ -101,7 +150,7 @@ jobs:
             echo "issue=$ISSUE"
             echo "sha=$(git rev-parse HEAD)"
           } >> "$GITHUB_OUTPUT"
-          cat validator.txt
+          sed 's/^/  /' validator.txt
           exit 0
 
       - name: Post or update the verdict on the issue
@@ -117,8 +166,14 @@ jobs:
           # The comment to edit is the one the Actions bot wrote: author AND marker, never the
           # marker alone, or a user comment carrying the marker beside the only recipe would be
           # overwritten into a verdict and the recipe lost (cloud review r2).
-          existing=$(gh api "repos/${GITHUB_REPOSITORY}/issues/${ISSUE}/comments" --paginate \
-            --jq "[.[] | select(.user.login == \"github-actions[bot]\") | select(.body | contains(\"$marker\"))] | last | .id // empty")
+          existing=$(python3 scripts/ci/triage/check_recipes.py "$ISSUE")
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            # A merge may clear an existing warning. Do not repeat failures or
+            # post on closed, relabeled, or newly repaired issues.
+            [[ "$RC" == 0 && -n "$existing" ]] || exit 0
+            open=$(gh api "repos/$GITHUB_REPOSITORY/issues/$ISSUE" --jq '.state == "open" and any(.labels[]; .name == "test-hardening")')
+            [[ "$open" == true ]] || exit 0
+          fi
 
           if [ "$RC" = "0" ] && [ -z "$existing" ]; then
             echo "recipe runnable and no prior verdict comment: nothing to post"
@@ -134,16 +189,16 @@ jobs:
             else
               echo "## Recipe check: not runnable as it stands (validator exit ${RC})"
               echo
-              echo "\`scripts/validate-mutation-recipe.py --issue ${ISSUE}\` against main at \`${SHA}\` printed the output below. It names what it refused; the exit code alone does not say whose problem it is, so read the text:"
+              echo "\`scripts/validate-mutation-recipe.py --core-only --issue ${ISSUE}\` against main at \`${SHA}\` printed the output below. It names what it refused; the exit code alone does not say whose problem it is, so read the text:"
               echo
               echo "- **No fenced \`json\` block, two blocks, or invalid JSON:** fix it WHERE THE BLOCK LIVES, the body or the comment that carries it (the runner reads exactly one block across both); this check re-runs on the edit."
               echo "- **A row missing a required field, an empty rows list, a document that is not an object:** the same, in the block that carries it."
-              echo "- **An anchor not found, a file that does not exist, a test name that resolves to nothing:** EXPECTED while this issue's PR is still open, because the code the rows anchor on is not on main yet. Re-check after the merge from the Actions tab (Test-Hardening Recipe Check, Run workflow, issue ${ISSUE}). If the PR is already merged, the row has drifted and needs re-pointing on a new issue."
+              echo "- **An anchor not found, a file that does not exist, a test name that resolves to nothing:** EXPECTED while this issue's PR is still open, because the code the rows anchor on is not on main yet. Merging rechecks open warnings automatically. If the PR is already merged, the row has drifted and needs re-pointing on a new issue."
               echo "- **\`could not read issue\`, or a checkout or test-oracle error:** nothing to do with this recipe. Re-run the workflow."
             fi
             echo
             echo '```text'
-            cat validator.txt
+            tr '\140' "'" < validator.txt
             echo '```'
             echo
             echo "Run: ${RUN_URL}"

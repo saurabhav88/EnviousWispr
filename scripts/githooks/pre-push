@@ -438,7 +438,7 @@ snapshot() {
 }
 
 main() {
-  local local_ref local_sha remote_ref remote_sha seen="" sha tree check rc tip
+  local local_ref local_sha remote_ref _remote_sha seen="" sha tree check rc tip
   local blocked=0 warned=0 checked=0
 
   # Resolve the pushing checkout BEFORE touching any other tree, then drop the variables git
@@ -455,7 +455,7 @@ main() {
   WORK="$(cd "$WORK" && pwd -P)" || hook_fault "cannot resolve the temp directory"
   echo "==> pre-push: CI gap: the website build and check:site take longer than the local cut; website-check in CI remains the authority." >&2
 
-  while read -r local_ref local_sha remote_ref remote_sha; do
+  while read -r local_ref local_sha remote_ref _remote_sha; do
     [ -n "$local_ref" ] || continue
     if [ "$local_sha" = "$ZERO_SHA" ]; then
       echo "==> pre-push: skip $remote_ref (deletion)" >&2
@@ -562,6 +562,7 @@ if [ -e "$tree/SLOW" ]; then
 fi
 [ ! -e "$tree/BROKEN" ]
 STUB
+  cp "$(dirname "$hook")/../ci/recipe_scope.py" "$repo/scripts/ci/"
   cp "$(dirname "$hook")/../ci/check-test-recipe.py" "$repo/scripts/ci/check-test-recipe.py"
   cp "$(dirname "$hook")/../validate-mutation-recipe.py" "$(dirname "$hook")/../mutation-battery.py" "$repo/scripts/"
   # The catalog check (#3524 PR 3): the REAL receipt helper (gating and the pushed commit's input
@@ -833,7 +834,7 @@ wait
 EOF
   chmod +x "$fakebin/gh" "$fakebin/git-remote-sleepy"
   printf '%s\n' 'A test-hardening issue.' '' '```json' \
-    '{"rows": [{"label": "a representative mutation", "file": "Sources/Thing.swift", "anchor": "let guarded = true", "replacement": "let guarded = false", "suite": "EnviousWisprTests/ThingTests", "expect_fail": "the guard holds"}]}' \
+    '{"rows": [{"label": "a representative mutation", "file": "Sources/EnviousWisprAudio/Thing.swift", "anchor": "let guarded = true", "replacement": "let guarded = false", "suite": "EnviousWisprTests/ThingTests", "expect_fail": "the guard holds"}]}' \
     '```' > "$body"
   rpush() { PATH="$fakebin:$PATH" git -C "$repo" push "$@" > "$tmp/push.out" 2>&1; }
   add_test_lines() { # add_test_lines <file> <count>: <count> new lines under Tests/Probe/
@@ -881,7 +882,7 @@ PY
 
   # Main gains the anchored file; the pushed commit still lacks it.
   git -C "$repo" checkout --quiet main
-  mkdir -p "$repo/Sources"; echo "let guarded = true" > "$repo/Sources/Thing.swift"
+  mkdir -p "$repo/Sources/EnviousWisprAudio"; echo "let guarded = true" > "$repo/Sources/EnviousWisprAudio/Thing.swift"
   git -C "$repo" add -A; git -C "$repo" commit --quiet -m "main: thing"
   rpush origin main; rc=$?
   check "precondition: main with the anchored file pushes" "$rc" "0"
@@ -889,18 +890,18 @@ PY
   : > "$ghlog"
   rpush origin rec; rc=$?
   check "R5 the landing tree carries main-only changes: the same commit now passes" \
-    "$rc|$(git -C "$repo" cat-file -e "$r_fix:Sources/Thing.swift" 2> /dev/null && echo has || echo lacks)|$(grep -c '1/1 rows runnable' "$tmp/push.out")" "0|lacks|1"
+    "$rc|$(git -C "$repo" cat-file -e "$r_fix:Sources/EnviousWisprAudio/Thing.swift" 2> /dev/null && echo has || echo lacks)|$(grep -c '1/1 rows runnable' "$tmp/push.out")" "0|lacks|1"
   check "R6 every GitHub lookup ran in the repository" "$(sort -u "$ghlog" | tr '\n' ' ')" "$repo "
 
   git -C "$repo" checkout --quiet main
-  echo "let guarded = maybe" > "$repo/Sources/Thing.swift"
+  echo "let guarded = maybe" > "$repo/Sources/EnviousWisprAudio/Thing.swift"
   git -C "$repo" commit --quiet -am "main: anchor moves"
   rpush origin main
   git -C "$repo" checkout --quiet rec
   rpush origin rec:rec2; rc=$?
   check "R7 the same commit blocks once main has moved its anchor" "$rc|$(grep -c 'row 1: UNRUNNABLE' "$tmp/push.out")" "1|1"
   git -C "$repo" checkout --quiet main
-  echo "let guarded = true" > "$repo/Sources/Thing.swift"
+  echo "let guarded = true" > "$repo/Sources/EnviousWisprAudio/Thing.swift"
   git -C "$repo" commit --quiet -am "main: anchor back"
   rpush origin main
   git -C "$repo" checkout --quiet rec

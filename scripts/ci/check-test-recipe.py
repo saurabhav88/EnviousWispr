@@ -54,20 +54,12 @@ import sys
 import tempfile
 import traceback
 
+from recipe_scope import CORE_PATHS
+
 # The floor is the measurement in #2868: every PR in its table added more than this. Below it a
 # bounded wait, a renamed helper or a settle fix (#2857, #2860) ships without ceremony, and the
 # rule's daytime route for a small bug-fix test is the parent-red proof the reviewer reads.
 FLOOR = 100
-# The heart (architecture-rules.md FACT: heart-and-limbs): trigger, audio capture, ASR, text
-# finalization and paste. Pipeline also holds limbs (polish, file import); it stays whole because
-# the kernel and paste live there and a narrower list would need a file inventory to maintain.
-CORE_PATHS = (
-    "Sources/EnviousWisprAudio/",
-    "Sources/EnviousWisprASR/",
-    "Sources/EnviousWisprFluidAudioBridge/",
-    "Sources/EnviousWisprTranscribeCpp/",
-    "Sources/EnviousWisprPipeline/",
-)
 LABEL = "test-hardening"
 ISSUE_SHAPE = re.compile(r"^#(\d+)$")
 DECLARED_SHAPE = re.compile(r"^(parent-red|resource-control)\s+(\S.*)$")
@@ -179,7 +171,7 @@ def issue_labels(number, repo):
 
 def validate_recipe(number, repo, checkout):
     """The validator's exit code is the verdict; its output is the reason, quoted whole."""
-    rc, out = run([sys.executable, str(VALIDATOR), "--issue", str(number),
+    rc, out = run([sys.executable, str(VALIDATOR), "--core-only", "--issue", str(number),
                    "--repo", str(repo), "--checkout", str(checkout)], cwd=repo)
     # The validator's own read failure is exit 2 like a malformed recipe (mutation-battery.py
     # `could not read issue`); that one is nobody's recipe to fix. Same classification as
@@ -297,7 +289,7 @@ def _commit(repo, *paragraphs, trailer=None):
 # (100 test files, 100 KB, 1,000 suite-scoped names in validate-mutation-recipe.py test_oracle).
 _ROW = {
     "label": "a representative mutation",
-    "file": "Sources/Thing.swift",
+    "file": "Sources/EnviousWisprAudio/Thing.swift",
     "anchor": "let guarded = true",
     "replacement": "let guarded = false",
     "suite": "EnviousWisprTests/ThingTests",
@@ -309,8 +301,8 @@ def _landing_tree(scratch):
     tree = scratch / "landing-snapshot"
     tests = tree / "Tests" / "EnviousWisprTests"
     tests.mkdir(parents=True)
-    (tree / "Sources").mkdir()
-    (tree / "Sources" / "Thing.swift").write_text(_ROW["anchor"] + "\n")
+    (tree / _ROW["file"]).parent.mkdir(parents=True)
+    (tree / _ROW["file"]).write_text(_ROW["anchor"] + "\n")
     (tree / "scripts").mkdir()
     entry = tree / "scripts" / "xcode-test.sh"
     entry.write_text("#!/usr/bin/env bash\nexit 0\n")
@@ -589,7 +581,7 @@ def _self_test(scratch):
     code, out = _cli(*args)
     expect("real validator, anchor present in the landing tree: exit 0",
            (code, "1/1 rows runnable" in out), (0, True))
-    thing = landing / "Sources" / "Thing.swift"
+    thing = landing / _ROW["file"]
     thing.write_text("let guarded = maybe\n")
     code, out = _cli(*args)
     expect("real validator, anchor gone from the landing tree only: exit 1 naming the row",
@@ -598,6 +590,17 @@ def _self_test(scratch):
     code, out = _cli(*args)
     expect("real validator, anchor restored: exit 0, and every gh lookup ran in the repository",
            (code, sorted(set(cwd_log.read_text().split()))), (0, [str(repo.resolve())]))
+
+    outside = landing / "Sources" / "Thing.swift"
+    outside.write_text(thing.read_text())
+    original = issue_body.read_text()
+    for target in ("Sources/Thing.swift", "Sources/EnviousWisprAudio/../Thing.swift"):
+        extra = dict(_ROW, file=target)
+        for rows in ([extra], [_ROW, extra]):
+            issue_body.write_text("```json\n" + json.dumps({"rows": rows}) + "\n```\n")
+            code, out = _cli(*args)
+            expect("reject non-core targets even beside a valid row", (code, "outside CORE_PATHS" in out), (1, True))
+    issue_body.write_text(original)
 
     # 32-35. A tool that cannot start, or a repository path that does not exist, is "could not
     # run" (exit 3) with no traceback; a real recipe failure stays exit 1.
