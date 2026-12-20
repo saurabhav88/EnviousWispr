@@ -196,6 +196,8 @@ struct VocabularyPackDetailSection: View {
         .font(.system(size: 12))
       TextField("Search \(id.displayName) words", text: $searchQuery)
         .textFieldStyle(.plain)
+        // A placeholder is not a name: VoiceOver read this as an empty text field (#4545).
+        .accessibilityLabel(Text("Search \(id.displayName) words"))
       if !searchQuery.isEmpty {
         Button {
           searchQuery = ""
@@ -333,6 +335,7 @@ private struct PackWordRow: View {
     HStack(spacing: 6) {
       TextField("Add a mishearing (e.g. clawed)", text: $newAlias)
         .textFieldStyle(.plain)
+        .accessibilityLabel(Text("Add a mishearing (e.g. clawed)"))
         .font(.stHelper)
         .onSubmit(addAlias)
       Button {

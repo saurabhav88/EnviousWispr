@@ -100,6 +100,8 @@ struct CustomWordEditSheet: View {
         VStack(alignment: .leading, spacing: 5) {
           groupLabel(CustomWordEditSheetCopy.correctWordLabel)
           TextField(CustomWordEditSheetCopy.wordPlaceholder, text: $word.canonical)
+            // A placeholder is not a name: VoiceOver read this as an empty text field (#4545).
+            .accessibilityLabel(Text(CustomWordEditSheetCopy.correctWordLabel))
             .focused($wordFieldFocused)
             .settingsFieldChrome(focused: $wordFieldFocused)
         }
@@ -299,6 +301,7 @@ struct CustomWordEditSheet: View {
 
       HStack(spacing: 8) {
         TextField(CustomWordEditSheetCopy.aliasPlaceholder, text: $newAlias)
+          .accessibilityLabel(Text(CustomWordEditSheetCopy.aliasPlaceholder))
           .focused($aliasFieldFocused)
           .settingsFieldChrome(focused: $aliasFieldFocused)
           .onSubmit { addAlias() }
