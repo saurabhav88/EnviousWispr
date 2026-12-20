@@ -35,7 +35,10 @@
 .fd-formats>span{font-size:10px;color:var(--muted);padding:5px 7px;border-radius:5px;background:var(--card);border:1px solid var(--line)}
 .fd-engines .scene-title{margin-bottom:25px}
 .fd-options{display:flex;gap:10px;margin-bottom:21px}
-.fd-asr>.fd-choice{flex:1;min-width:0}
+/* Four speech models (2.6.4): two rows of two, so no name wraps or clips. */
+.fd-asr{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.fd-asr>.fd-choice{min-width:0;padding:8px 12px}
+.fd-asr .fd-choice small{margin-top:2px}
 .fd-choice{display:flex;gap:9px;align-items:center;padding:16px 12px;border:1px solid var(--line);background:var(--card);border-radius:13px;transition:background .35s,border-color .35s,box-shadow .35s}
 .fd-choice b,.fd-choice small{display:block}
 .fd-choice b{font-size:14px;font-weight:650}

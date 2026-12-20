@@ -15,11 +15,11 @@ keywords:
   - "speech to text uk spelling"
 faqs:
   - question: "How do I get British spelling from dictation on a Mac?"
-    answer: "In EnviousWispr, a free dictation app for Mac, open Settings, Transcription, Language, switch off Auto-detect language, click Change and choose English (UK). Your next dictation writes colour, centre and organise instead of the American spellings."
+    answer: "In EnviousWispr, a free dictation app for Mac, open Dictation Settings, Engine, click the button on the Spoken language row and choose English (UK). Your next dictation writes colour, centre and organise instead of the American spellings."
   - question: "Why does my speech-to-text app spell colour as color?"
     answer: "The speech models EnviousWispr runs usually write English with American spelling. They hear you correctly and spell the word the American way. A separate step after transcription is what turns it into British spelling."
   - question: "Does British spelling still work with AI polish on?"
-    answer: "Yes. EnviousWispr changes the spelling before AI polish runs and checks it again after, which catches American spelling that a polish model puts back. It works with polish on or off, and in Transcribe a File too."
+    answer: "Yes. EnviousWispr changes the spelling before AI polish runs and checks it again after, which catches American spelling that a polish model puts back. It works with polish on or off. Transcribe a File has its own language setting, so choose English (UK) under Language of this file for an imported recording."
   - question: "Which words does it leave alone?"
     answer: "Words whose British spelling depends on meaning, such as program, check, practice, license, meter, story and tire, are left as you said them rather than guessed. Names in the middle of a sentence and anything in your Custom Words are also kept exactly as written."
 ---
@@ -36,13 +36,13 @@ Parakeet and Whisper, two of the four speech models EnviousWispr runs on your Ma
 
 ## How to switch to British spelling
 
-**Turn off auto-detect.** Click the EnviousWispr icon in your menu bar, choose **Open EnviousWispr**, go to **Dictation Settings** > **Engine**, and switch off **Auto-detect language**.
+**Open the language list.** Click the EnviousWispr icon in your menu bar, choose **Open EnviousWispr**, go to **Dictation Settings** > **Engine**, and click the button on the **Spoken language** row. It shows **Automatic** until you set a language.
 
-**Choose English (UK).** Click **Change** and pick **English (UK)**, directly under English. Its line reads "British spelling: colour, organise, centre".
+**Choose English (UK).** Pick **English (UK)**, directly under English. Its line reads "British spelling: colour, organise, centre".
 
 **Dictate a test sentence.** Try "the colour of the organisation's centre". You will know it is working when the result says colour, organisation and centre.
 
-That is the whole setup. It applies to live dictation and to [Transcribe a File](/features/file-transcription/), with AI polish on or off.
+That is the whole setup for dictation, with AI polish on or off. [Transcribe a File](/features/file-transcription/) has its own language setting: in its Transcription step, choose **English (UK)** under **Language of this file**.
 
 ## What changes and what does not
 
@@ -55,7 +55,7 @@ The conversion covers the everyday spelling families: -our words (colour, favour
 | A name in the middle of a sentence | Kept as written, so "Kennedy Center" stays "Center" (a name at the very start of a sentence can still change) |
 | A word in your Custom Words | Kept exactly as you saved it |
 | Vocabulary | Unchanged: "apartment" stays "apartment", it does not become "flat" |
-| Auto-detect is on | American spelling, because British spelling needs English (UK) chosen |
+| Spoken language is on Automatic | American spelling, because British spelling needs English (UK) chosen |
 
 The meaning-dependent words are left alone on purpose. "Program" is British for a computer program and "programme" for a television one, and the app cannot know which you meant, so it does not guess.
 
@@ -65,7 +65,7 @@ If you use Live Preview, the words that appear while you speak come from a separ
 
 ## Other languages and the app's own language
 
-British spelling is one part of a wider set of language options. Parakeet Ultra recognises 25 European languages and works out which one you are speaking, Cohere Large and Cohere Small know 14, and Whisper covers 99+. The app's own menus can also be shown in German. The [Languages page](/features/languages/) covers all of it, and the help article [Multi-Language Dictation](/help/multi-language-dictation/) has the step-by-step detail.
+British spelling is one part of a wider set of language options. Parakeet Ultra recognises 25 European languages and can transcribe any of them with no language set, Cohere Large and Cohere Small know 14, and Whisper covers 99+. The app's own menus can also be shown in German. The [Languages page](/features/languages/) covers all of it, and the help article [Multi-Language Dictation](/help/multi-language-dictation/) has the step-by-step detail.
 
 ## The takeaway
 

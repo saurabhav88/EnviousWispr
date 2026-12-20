@@ -22,7 +22,7 @@ You need three things:
 
 The application file is small. During setup it downloads the speech model you choose, and Setup recommends one for your language and your Mac. The four speech models are Cohere Small (386 MB), Parakeet Ultra (632 MB), Whisper (886 MB) and Cohere Large (1.4 GB). You can add or remove models later: see [Model Downloads and Management](/help/model-downloads-and-management/).
 
-On a Mac with an M1-family chip, or with less than 16 GB of memory, Setup suggests Cohere Small rather than Cohere Large, and Cohere Large is marked **Slower on this Mac**. You can still use it.
+On a Mac with an M1-family chip, or with less than 16 GB of memory, Setup suggests Cohere Small rather than Cohere Large. If Cohere Large knows your language, it is marked **Slower on this Mac**, and you can still use it.
 
 After setup, EnviousWispr can download two more small models for the [Self-Learning Dictionary](/help/self-learning-dictionary/):
 

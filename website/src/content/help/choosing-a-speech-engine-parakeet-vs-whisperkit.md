@@ -25,9 +25,9 @@ All four run on your Mac. None of them sends your audio anywhere, and none needs
 **Wait time** is how long the text took after 30 seconds of speech, measured on one M6 Mac mini with 16 GB of memory and AI Polish off. The model list in the app shows the same figures. Older Macs take longer.
 
 - **Parakeet Ultra** is the quickest choice for the 25 European languages it knows.
-- **Cohere Large** made the fewest mistakes in our tests on public recordings of read speech and conversation, in English and 13 other languages. Those recordings were not dictation, and the models may have heard them during training.
+- **Cohere Large** made the fewest mistakes of the four on our public English test recordings of conversation. On public recordings of read speech in its 13 other languages, it also had the lowest average of the models we tested there. Parakeet Ultra was left out of that average because it does not know all 13. These recordings were not dictation, and the models may have heard them during training.
 - **Cohere Small** knows the same 14 languages as Cohere Large in a much smaller download.
-- **Whisper** is the one to use when no other model knows your language.
+- **Whisper** covers 99+ languages. Choose it if it knows a language the other models do not.
 
 ### Languages the Cohere models know
 
@@ -37,22 +37,23 @@ A Cohere model writes only these languages. With **Spoken language** on **Automa
 
 ### When a model does not know your language
 
-EnviousWispr asks before it lets a model meet a language it does not know.
+When you have set a language, EnviousWispr asks before it lets a model meet a language it does not know. On **Automatic**, no language is set, so there is nothing to check.
 
-- **Switching models.** If your **Spoken language** is set and you pick a model that does not know it, a box says the model does not know that language. If you switch, **Spoken language** changes to **Automatic** and you cannot dictate in that language. Click **Keep** with your current model's name to stay where you are, or **Switch anyway**. When the model is not downloaded yet, the button says **Download & use anyway**.
-- **Choosing a language.** In the **Dictation language** window, languages your model does not know are listed under **NEEDS ANOTHER MODEL**. Choosing one opens a box that names the models that know it. Click **Use** with a model's name when that model is on your Mac, or **See models** to open the model list.
-- **Files and meetings.** [Transcribe a File](/help/transcribe-a-file/) says when the model you picked does not know the file's language and asks you to choose another. In [EnviousMeet](/help/enviousmeet-record-a-meeting/), when the **Transcript language** you set is one the meeting model does not know, the meeting is transcribed with a model on your Mac that knows it, and the meeting notes which model it used.
+- **Switching models.** If your **Spoken language** is set and you pick a model that does not know it, a box says the model does not know that language. If you switch, **Spoken language** changes to **Automatic** and you cannot dictate in that language. Click **Keep** with your current model's name to stay where you are (or **Cancel** if no model is in use), or **Switch anyway**. When the model is not downloaded yet, the button says **Download & use anyway**.
+- **Choosing a language.** In the **Dictation language** window, Whisper lists its languages under **ALL LANGUAGES**. With another model, the languages it knows are under **WORKS WITH** and the model's name, and the ones it does not know are under **NEEDS ANOTHER MODEL**. Choosing one of those opens a box. If a model that knows the language is on your Mac, the box names it: click **Use** with its name. If none is, the box names the models that know it: click **See models** to open the model list.
+- **Files.** In [Transcribe a File](/help/transcribe-a-file/), if you set **Language of this file** and pick a model that does not know it, a box warns you. **Use anyway** or **Download & use anyway** changes the file's language to **Automatic**.
+- **Meetings.** In [EnviousMeet](/help/enviousmeet-record-a-meeting/), if the meeting model is not on your Mac or does not know the **Transcript language** you set, the meeting is transcribed with a model on your Mac that knows it. If none does, it is transcribed on **Automatic**. When another model is used, the meeting in History says which one and why.
 
 ### What Setup suggests
 
-Setup shows all four models and marks one **Recommended**, based on your language and your Mac. A model that does not know your language, or does not fit in your free disk space, is shown but cannot be chosen. Only the model you choose downloads.
+Setup shows all four models and marks the one it suggests **Recommended**, based on your language and your Mac. A model that does not know your language is shown but cannot be chosen. If the download runs out of disk space, Setup can offer **Choose another speech model**; in that list, a model that will not fit says **Not enough space** and cannot be chosen. Only the model you choose downloads.
 
-On a Mac with an M1-family chip, or with less than 16 GB of memory, Setup suggests Cohere Small where it would otherwise suggest Cohere Large. Cohere Large stays in the list with **Slower on this Mac** under it, and you can still choose it. The model list in **Dictation Settings** shows the same note.
+On a Mac with an M1-family chip, or with less than 16 GB of memory, Setup suggests Cohere Small where it would otherwise suggest Cohere Large. If Cohere Large knows your language, it stays available with **Slower on this Mac** under it, and you can still choose it. The model list in **Dictation Settings** shows the same note.
 
 ### Switch to another speech model
 
-1. **Open the model list.** Click the EnviousWispr icon in your menu bar, choose **Open EnviousWispr**, and go to **Dictation Settings** > **Engine**. Under **SPEECH MODEL**, click **Change**.
-2. **Pick a model.** Click **Use** beside a model that is on your Mac, or **Download & use** beside one that is not. A download starts only when you click it, and your current model stays in use until the new one is ready.
+1. **Open the model list.** Click the EnviousWispr icon in your menu bar, choose **Open EnviousWispr**, and go to **Dictation Settings** > **Engine**. Under **SPEECH MODEL**, click **Change**, or **Choose** if the card says **No model in use**.
+2. **Pick a model.** Click **Use** beside a model that is on your Mac, or **Download & use** beside one that is not. Your current model stays in use until the new one is ready. **Pause** stops a download and **Resume** continues it.
 3. **Set the language.** The section under the card is named after your model. Use its **Spoken language** row to set your language, or leave it on **Automatic**.
 
 The change applies to your next recording.

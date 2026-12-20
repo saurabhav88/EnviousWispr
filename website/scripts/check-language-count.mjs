@@ -40,11 +40,11 @@ const SITES = [
   ['README.md', 'Broadest language coverage and automatic language detection | 99+ languages | ~0.9 GB'],
   ['Sources/EnviousWisprAppKit/Views/Settings/DictationLanguageChoice.swift', 'localized: "99+ languages"'],
   ['Sources/EnviousWisprAppKit/Views/Settings/WhatsNewContent.swift', 'title: "Dictate in 99+ languages"'],
-  ['website/src/content/blog/live-transcription-that-keeps-up-with-you.md', 'the one that covers 99+ languages and the toughest audio'],
   ['website/src/content/blog/on-device-dictation-polishing-small-models.md', 'with Whisper available for 99+ languages.'],
   ['website/src/content/blog/getting-started-enviouswispr-under-2-minutes.md', 'and Whisper covers 99+ languages as an ~886 MB download.'],
   ['website/src/content/blog/welcome-to-enviouswispr.md', 'and Whisper Large v3 Turbo covers 99+ languages on your Mac'],
   ['website/src/content/help/choosing-a-speech-engine-parakeet-vs-whisperkit.md', '| Languages | 25 European | 14 | 14 | 99+ |'],
+  ['website/src/content/help/choosing-a-speech-engine-parakeet-vs-whisperkit.md', '**Whisper** covers 99+ languages. Choose it if it knows a language'],
   ['website/src/content/help/multi-language-dictation.md', '**Whisper** knows 99+.'],
   ['website/src/pages/compare/apple-dictation.astro', '25 European (Parakeet Ultra), 14 (Cohere), 99+ languages via Whisper'],
   ['website/src/pages/compare/best-dictation-apps-for-mac.astro', 'ew: "25 European (Parakeet Ultra) + 14 (Cohere) + 99+ (Whisper)"'],
@@ -60,6 +60,7 @@ const SITES = [
   ['website/src/pages/compare/superwhisper.astro', 'language count (99+ via Whisper) re-measured 2026-08-21'],
   ['website/src/pages/compare/superwhisper.astro', '<td>25 European (Parakeet Ultra), 14 (Cohere), 99+ languages via Whisper</td>'],
   ['website/src/pages/compare/typewhisper.astro', '"a": "EnviousWispr runs Parakeet Ultra for 25 European languages, Cohere Large and Cohere Small for 14, and Whisper for 99+ languages, switched in Settings.'],
+  ['website/src/pages/compare/typewhisper.astro', 'and Whisper for 99+ languages, including many the others do not know.'],
   ['website/src/pages/compare/voiceink.astro', '"a": "Yes. Parakeet Ultra covers 25 European languages, and Cohere Large and Cohere Small cover 14, including Japanese, Chinese and Korean. For wider coverage, you can switch EnviousWispr to Whisper, which supports 99+ languages. VoiceInk\'s language coverage depends on the model you pick; its Whisper and Nemotron models cover many languages."'],
   ['website/src/pages/compare/voiceink.astro', '<td>25 European (Parakeet Ultra), 14 (Cohere), 99+ languages via Whisper</td>'],
   ['website/src/pages/compare/voiceink.astro', 'Whisper handles 99+ languages when you need wider coverage'],
@@ -77,9 +78,10 @@ const SITES = [
   ['website/src/pages/features/languages.astro', 'description="Dictate in 99+ languages with four speech models that run on your Mac'],
   ['website/src/pages/features/languages.astro', 'It hears 99+ languages across four speech models'],
   ['website/src/pages/features/languages.astro', '<span class="accent-ink">99+ when you need them.</span>'],
-  ['website/src/pages/features/languages.astro', "copy: '99+ languages for everything else, as a one-time download.'"],
+  ['website/src/pages/features/languages.astro', "copy: '99+ languages, including many the other models do not know.'"],
   ['website/src/pages/llms.txt.ts', 'or Whisper Large v3 Turbo (99+ languages). Optional AI polish'],
   ['website/src/content/blog/british-spelling-dictation-mac.md', 'and Whisper covers 99+.'],
+  ['website/src/content/blog/enviousmeet-free-private-meeting-notes-no-bot.md', 'Cohere Large and Cohere Small cover 14, and Whisper covers 99+ languages.'],
 ];
 
 // A language count in prose: a 1-3 digit number (optionally +) within two

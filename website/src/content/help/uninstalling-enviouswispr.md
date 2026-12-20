@@ -30,9 +30,9 @@ Cohere Large and Cohere Small are kept inside the support folder, in `Models/coh
 
 To remove a Cohere model and keep the app, remove it in EnviousWispr rather than in Finder:
 
-1. **Open the model list.** Go to **Dictation Settings** > **Engine** and click **Change** under **SPEECH MODEL**.
+1. **Open the model list.** Go to **Dictation Settings** > **Engine** and click **Change** under **SPEECH MODEL**, or **Choose** if the card says **No model in use**.
 2. **Open Remove a model.** Click **Remove a model** at the bottom of the list.
-3. **Remove it.** Click **Remove** beside Cohere Large or Cohere Small, then confirm. The box says how much space it frees.
+3. **Remove it.** Click **Remove** beside Cohere Large or Cohere Small, then confirm. If dictation does not use that model, the box says how much space it frees. If dictation uses it, the box says how to get dictation working again.
 
 You can download it again later. [Model Downloads and Management](/help/model-downloads-and-management/) has more on removing models.
 

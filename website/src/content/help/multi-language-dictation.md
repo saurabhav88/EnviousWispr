@@ -16,7 +16,7 @@ Which languages you can dictate in depends on your speech model. **Parakeet Ultr
 Under **Dictation Settings** > **Engine**, the **Spoken language** row sets the language you speak. Every model has it. It shows **Automatic** when no language is set. The language of EnviousWispr's own menus is a separate setting: see [the app's language](/help/sounds-and-appearance/).
 
 - **On Parakeet Ultra**, setting a language narrows the text to your own alphabet. A German dictation stops coming back with stray Greek or Cyrillic characters. It cannot tell apart two languages that share an alphabet, so it will not separate German from Dutch.
-- **On Whisper**, setting a language is more accurate than **Automatic**.
+- **On Whisper**, set your language if **Automatic** guesses it wrong. A set language skips the guessing step.
 - **On Cohere Large and Cohere Small**, setting a language tells the model which of its 14 languages to write. On **Automatic**, no language is set and the model decides. Speech outside its 14 languages often comes out as wrong text.
 - **Dictating in Greek?** Use Cohere Large, Cohere Small or Whisper. Parakeet Ultra leaves the final ς off Greek words, such as "κύριο" for "κύριος".
 
@@ -24,17 +24,17 @@ To set a language, click the button on the **Spoken language** row and pick your
 
 ### Dictate in a language my model does not know
 
-The **Dictation language** window lists the languages your model knows under **WORKS WITH** and the model's name. Languages it does not know are under **NEEDS ANOTHER MODEL**.
+The **Dictation language** window lists the languages your model knows under **WORKS WITH** and the model's name. Languages it does not know are under **NEEDS ANOTHER MODEL**. With Whisper, the list is under **ALL LANGUAGES**.
 
 1. **Open the language list.** Click the EnviousWispr icon in your menu bar, choose **Open EnviousWispr**, go to **Dictation Settings** > **Engine**, and click the button on the **Spoken language** row.
-2. **Pick your language.** Choose it under **NEEDS ANOTHER MODEL**. A box names the models that know it.
-3. **Switch models.** Click **Use** with a model's name if that model is on your Mac. Otherwise click **See models** and click **Download & use** beside a model that knows your language.
+2. **Pick your language.** Choose it under **NEEDS ANOTHER MODEL**. A box opens. If a model that knows it is on your Mac, the box names that model. If none is, it names the models that know it.
+3. **Switch models.** Click **Use** with the model's name if the box offers it. Otherwise click **See models** and click **Download & use** beside a model that knows your language.
 
 Your next dictation should come back in the language you spoke.
 
 ### Write English with British spelling
 
-The speech models usually write English with American spelling, so "organisation" comes out as "organization". Choose **English (UK)** to get British spelling instead: colour, centre, organise, travelled, favourite. It applies to dictation and to Transcribe a File, with AI Polish on or off.
+The speech models usually write English with American spelling, so "organisation" comes out as "organization". Choose **English (UK)** to get British spelling instead: colour, centre, organise, travelled, favourite. It works with AI Polish on or off. Transcribe a File has its own setting: in its Transcription step, choose **English (UK)** under **Language of this file**.
 
 1. **Open the language list.** Go to **Dictation Settings** > **Engine** and click the button on the **Spoken language** row.
 2. **Choose English (UK).** Pick **English (UK)**, directly under **English**. Its line reads "British spelling: colour, organise, centre".

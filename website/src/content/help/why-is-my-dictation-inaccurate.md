@@ -38,7 +38,7 @@ This is the fix for a colleague's name that is spelled wrong every single time. 
 
 ### My language comes out wrong
 
-Each speech model knows its own languages: Parakeet Ultra 25 European languages, Cohere Large and Cohere Small 14, and Whisper 99+. If your model does not know your language, go to **Dictation Settings** > **Engine**, click **Change** under **SPEECH MODEL**, and choose a model that does. Then set your language on the **Spoken language** row. On Whisper, naming your language is more accurate than leaving it on **Automatic**. See [Choosing a Speech Model](/help/choosing-a-speech-engine-parakeet-vs-whisperkit/) and [Multi-Language Dictation](/help/multi-language-dictation/).
+Each speech model knows its own languages: Parakeet Ultra 25 European languages, Cohere Large and Cohere Small 14, and Whisper 99+. If your model does not know your language, go to **Dictation Settings** > **Engine**, click **Change** under **SPEECH MODEL** (or **Choose** if the card says **No model in use**), and choose a model that does. Then set your language on the **Spoken language** row. On Whisper, set your language if **Automatic** guesses it wrong. A set language skips the guessing step. See [Choosing a Speech Model](/help/choosing-a-speech-engine-parakeet-vs-whisperkit/) and [Multi-Language Dictation](/help/multi-language-dictation/).
 
 ### Faster Transcription is making mistakes
 

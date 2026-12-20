@@ -58,9 +58,9 @@ Once the words exist, Stop never throws them away. What was found is what you ge
 
 ### Do speaker labels work in every language?
 
-All four speech models give you speaker labels. The labels are built from the times the model reports for what was said. **Parakeet Ultra** reports a time for each word. **Whisper** reports a time for each phrase, so it labels whole phrases, and a phrase in which two people speak is labelled **Both**. Because Whisper works by phrase, it also labels languages that are written without spaces between words, such as Chinese, Japanese and Thai. **Cohere Large** and **Cohere Small** report a time for each phrase and, where they can, for each word. Which languages each model knows is in [Choosing a Speech Model](/help/choosing-a-speech-engine-parakeet-vs-whisperkit/).
+All four speech models can give you speaker labels, when EnviousWispr can tell the voices apart and match the text to usable times. The labels are built from the times the model reports for what was said. **Parakeet Ultra** reports a time for each word. **Whisper** reports a time for each phrase, so it labels whole phrases, and a phrase in which two people speak is labelled **Both**. Because Whisper works by phrase, it also labels languages that are written without spaces between words, such as Chinese, Japanese and Thai. **Cohere Large** and **Cohere Small** report a time for each phrase and, where they can, for each word. Which languages each model knows is in [Choosing a Speech Model](/help/choosing-a-speech-engine-parakeet-vs-whisperkit/).
 
-If the model reports no usable times on a recording with more than one voice, speaker labels are unavailable. The transcript still comes back complete, as one block, and the page shows "Couldn't add speaker labels to this recording." without a Try again button, because trying again would give the same result.
+If the model reports no usable times on a recording with more than one voice, speaker labels are unavailable. The transcript text still comes back, as one block, and the page shows "Couldn't add speaker labels to this recording." without a Try again button, because trying again would give the same result.
 
 ### Why did my speaker labels not appear?
 

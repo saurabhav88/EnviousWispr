@@ -22,11 +22,11 @@ const localWords = [
 const faq = [
   {
     q: 'Which languages can I dictate in on a Mac with EnviousWispr?',
-    a: 'EnviousWispr, a free dictation app for Mac, has four speech models that run on your Mac. Parakeet Ultra recognises 25 European languages and detects which one you are speaking. Cohere Large and Cohere Small know 14 languages, including Arabic, Chinese, Japanese, Korean and Vietnamese. Whisper supports 99+ languages. Setup suggests a model for your language, and you can switch in Dictation Settings, Engine.',
+    a: 'EnviousWispr, a free dictation app for Mac, has four speech models that run on your Mac. Parakeet Ultra recognises 25 European languages and can transcribe any of them with Spoken language set to Automatic. Cohere Large and Cohere Small know 14 languages, including Arabic, Chinese, Japanese, Korean and Vietnamese. Whisper supports 99+ languages. Setup suggests a model for your language, and you can switch in Dictation Settings, Engine.',
   },
   {
     q: 'How do I get British spelling when I dictate on a Mac?',
-    a: 'In Dictation Settings, Engine, click the button on the Spoken language row and choose English (UK). Your dictation then comes out as colour, centre and organise, with AI polish on or off, and in Transcribe a File too.',
+    a: 'In Dictation Settings, Engine, click the button on the Spoken language row and choose English (UK). Your dictation then comes out as colour, centre and organise, with AI polish on or off. For an imported recording, choose English (UK) under Language of this file in the Transcription step of Transcribe a File.',
   },
   {
     q: 'Does EnviousWispr translate what I say?',
@@ -58,16 +58,16 @@ const faq = [
     <div class="benefit-copy">
       <span class="eyebrow">Four speech models</span>
       <h2>A model for your language.<br /><span class="accent-ink">99+ when you need them.</span></h2>
-      <p>Parakeet Ultra, the fastest, recognises 25 European languages and works out which one you are speaking on its own. Cohere Large and Cohere Small know 14 languages, including Arabic, Chinese, Greek, Japanese, Korean and Vietnamese. Whisper covers 99+. Setup suggests a model for your language, and you can switch under Dictation Settings, Engine, downloading a model once.</p>
-      <p>You can also set your language. On Parakeet Ultra, that keeps a German dictation free of stray Greek or Cyrillic letters. On Whisper, naming your language gives higher accuracy than Automatic. All four models run on your Mac, so your voice does not leave it.</p>
+      <p>Parakeet Ultra, the fastest, recognises 25 European languages and can transcribe any of them on Automatic, with no language set. Cohere Large and Cohere Small know 14 languages, including Arabic, Chinese, Greek, Japanese, Korean and Vietnamese. Whisper covers 99+. Setup suggests a model for your language, and you can switch under Dictation Settings, Engine, with a download the first time you use a model.</p>
+      <p>You can also set your language. On Parakeet Ultra, that keeps a German dictation free of stray Greek or Cyrillic letters. On Whisper, set your language if Automatic guesses it wrong. A set language skips the guessing step. All four models run on your Mac, so your voice does not leave it.</p>
     </div>
     <div class="benefit-visual">
       <ImportReassurance
         wrap={false}
         items={[
-          { title: 'Parakeet Ultra', copy: 'The fastest. 25 European languages, detects which one you speak.' },
+          { title: 'Parakeet Ultra', copy: 'The fastest. 25 European languages, even on Automatic.' },
           { title: 'Cohere Large and Small', copy: '14 languages, including Japanese, Chinese and Korean, in a large and a small size.' },
-          { title: 'Whisper', copy: '99+ languages for everything else, as a one-time download.' },
+          { title: 'Whisper', copy: '99+ languages, including many the other models do not know.' },
           { title: 'One language per sentence', copy: 'Automatic handles one language at a time, so switch between sentences rather than inside one.' },
         ]}
       />
@@ -77,7 +77,7 @@ const faq = [
     <div class="benefit-copy">
       <span class="eyebrow">English (UK)</span>
       <h2>Colour, centre, organise.<br /><span class="accent-ink">British spelling on request.</span></h2>
-      <p>The speech models usually write English with American spelling. Choose English (UK) as your dictation language and EnviousWispr gives you British spelling instead, in dictation and in Transcribe a File, with AI polish on or off. The spelling is checked again after polish, which catches American spelling a polish model puts back.</p>
+      <p>The speech models usually write English with American spelling. Choose English (UK) as your dictation language and EnviousWispr gives you British spelling instead, with AI polish on or off. Transcribe a File has its own language setting, Language of this file, where you can choose English (UK) for one recording. The spelling is checked again after polish, which catches American spelling a polish model puts back.</p>
       <p>Words whose spelling depends on meaning, such as "program", "check" and "license", are left as you said them. A name in the middle of a sentence and your custom words are kept exactly as written.</p>
     </div>
     <div class="benefit-visual">

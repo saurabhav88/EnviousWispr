@@ -19,7 +19,7 @@ Your dictation is not affected when the preview is empty, and an empty preview n
 1. **Read the status bar.** Open **Dictation Settings** > **Live Preview**. The bar at the top says whether the preview is off, ready, waiting for a download, or unavailable for your language. That answers most cases.
 2. **Check the language.** If you speak one language and the preview is set to another, the pill may stay empty or show the wrong words. Click the language at the top of the **Live Preview** tab, or change it under **Dictation Settings** > **Engine**.
 3. **Check for a missing language.** On the Apple engine, a language your Mac does not have needs a download first. The status bar says so and offers **Browse downloads**, which opens the list with that language already searched for. Until you download it, there is nothing to show.
-4. **Check Faster Transcription.** On the Universal engine, the preview pauses when [Faster Transcription](/help/live-transcription-streaming-asr/) is on with Parakeet Ultra, or with Whisper while a language is set, so your dictation keeps its full speed. The status bar says **Paused while Faster Transcription is on** when this is the reason. Turn Faster Transcription off to see the preview again.
+4. **Check Faster Transcription.** On the Universal engine, the preview pauses when [Faster Transcription](/help/live-transcription-streaming-asr/) is on with Parakeet Ultra, or with Whisper while a language is set, so your dictation keeps its full speed. The status bar says **Paused while Faster Transcription works during recording** when this is the reason. Turn Faster Transcription off to see the preview again.
 
 ### Turn Live Preview on or off
 

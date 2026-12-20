@@ -50,7 +50,7 @@ All four speech models run on this Mac. The Transcription step, **Choose a speec
 
 The hour figures are speech to text only, measured on one M6 Mac mini with 16 GB of memory. The list's **Time** column shows the same for your file. Older Macs take longer, and AI Polish and speaker labels add time.
 
-Set **Language of this file** to the main language people speak, or leave it on **Automatic** if you do not know. If the model you picked does not know that language, the step says so and asks you to choose another model. A model that is not downloaded yet says so. More on the four models, including the 14 languages the Cohere models know, is in [Choosing a Speech Model](/help/choosing-a-speech-engine-parakeet-vs-whisperkit/).
+Set **Language of this file** to the main language people speak, or leave it on **Automatic** if you do not know. If you set a language and pick a model that does not know it, a box warns you. **Use anyway** or **Download & use anyway** changes the file's language to **Automatic**. On **Automatic**, no language is set, so there is nothing to check. A model that is not downloaded yet says so. More on the four models, including the 14 languages the Cohere models know, is in [Choosing a Speech Model](/help/choosing-a-speech-engine-parakeet-vs-whisperkit/).
 
 ### Which polisher should I pick?
 
