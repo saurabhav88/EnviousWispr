@@ -20,8 +20,8 @@ name: Release tag
 # branch proves this file before merge.
 #
 # #5506: the bot's v2.6.4 tag push was refused with a 403 once, cause not established. The guard
-# now asks whether the token may write before it tags (nothing is written), retries that check
-# and the push, and prints each answer. A workflow_dispatch on main for a merge that is already
+# now asks whether the token may write before it tags (nothing is written; the answer is only
+# reported), retries that check and the push, and prints each answer. A workflow_dispatch on main for a merge that is already
 # tagged creates nothing and shows in its log whether the token is accepted.
 
 on:
