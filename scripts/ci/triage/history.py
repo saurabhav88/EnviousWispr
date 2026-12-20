@@ -50,7 +50,7 @@ def unlabelled(groups):
 
     def fetch(cursor):
         return graphql('issues(first:100,after:$cursor){' + PAGE +
-                       ' nodes{number title body authorAssociation}}', cursor=cursor)["issues"]
+                       ' nodes{number title body authorAssociation author{login}}}', cursor=cursor)["issues"]
 
     seen = set()
     for issue in connection({"issues": fetch(None)}, "issues", fetch):

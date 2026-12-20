@@ -132,6 +132,23 @@ def build(start, now, weekly):
     return entries, daily, preview
 
 
+def bounds(mode, now, rows, pause):
+    if any(t > now for name, t in rows if name == mode):
+        raise RuntimeError("A newer report already exists")
+    if mode == "shadow":
+        return window(now, rows, mode)
+    # The legacy writer is off. Historical replay and one completed read-only
+    # preview after the pause precede the first write. Audit after a live week.
+    paused = sentry.at(pause)
+    current = [(name, t) for name, t in rows if paused <= t < now]
+    if not current:
+        raise RuntimeError("Missing successful preview since the pause")
+    if not any(name == "live" for name, _ in current):
+        _, weekly = window(now, [("live", paused)], mode)
+        return paused - timedelta(hours=25), weekly
+    return window(now, current, mode)
+
+
 def main():
     mode = os.environ["TIK_MODE"]
     if mode not in ("live", "shadow"):
@@ -139,19 +156,8 @@ def main():
     run = api(f"repos/{REPO}/actions/runs/{int(os.environ['GITHUB_RUN_ID'])}")
     now = sentry.at(run["created_at"])
     rows = list(previous_runs())
-    if mode == "live":
-        paused = sentry.at(os.environ["TIK_PAUSED_AT"])
-        days = {t.date() for name, t in rows if name == "shadow" and t <= paused}
-        # Once cut over, the seven comparison runs will age out of GitHub.
-        established = any(name == "live" and t >= paused for name, t in rows)
-        if paused > now or (not established and len(days) < 7):
-            raise RuntimeError("Shadow comparison or cutover not confirmed")
-    if any(t > now for name, t in rows if name == mode):
-        raise RuntimeError("A newer report already exists")
-    current = [(name, t) for name, t in rows if mode == "shadow" or t >= paused]
-    start, weekly = window(now, current, mode)
-    if mode == "live" and not established:
-        start = min(start, paused - timedelta(hours=25))
+    pause = os.environ.get("TIK_PAUSED_AT")
+    start, weekly = bounds(mode, now, rows, pause)
     entries, daily, preview = build(start, now, weekly)
     result = (f"# {mode} since {stamp(start)} through {stamp(now)}\n\n{daily}\n\n"
               + ("" if weekly else "Daily freeze preview\n\n") + preview)

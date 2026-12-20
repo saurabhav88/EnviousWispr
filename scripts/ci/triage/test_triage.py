@@ -96,6 +96,27 @@ class Replay(unittest.TestCase):
         self.assertEqual(policy.frame_area(dict(module="EnviousWisprAudio")), "recording")
         self.assertEqual(policy.frame_area(dict(absPath="Sources/EnviousWisprLLM/File.swift")), "polish")
 
+    def test_retry_after_label_loss(self):
+        group = "ENVIOUSWISPR-EXAMPLE"
+        def read(query, **kwargs):
+            issue = dict(number=10, title=group, body="<!-- tik:v4 created -->", authorAssociation="CONTRIBUTOR")
+            if "author{login}" in query:
+                issue["author"] = dict(login="github-actions")
+            return {"issues": {"pageInfo": {"hasNextPage": False}, "nodes": [issue]}}
+        with patch.object(history, "graphql", read):
+            retry, = report.plan([(group, evidence())], ["v2.6.3"], {}, lookup=history.unlabelled)
+        self.assertEqual(retry.decision, "review")
+
+    def test_single_writer_trial(self):
+        now = sentry.at("2026-12-20T21:00:00Z")
+        pause = "2026-12-20T19:00:00Z"
+        before = ("shadow", sentry.at("2026-12-20T18:00:00Z"))
+        with self.assertRaises(RuntimeError):
+            run.bounds("live", now, [before], pause)
+        preview = ("shadow", sentry.at("2026-12-20T20:00:00Z"))
+        start, _ = run.bounds("live", now, [preview], pause)
+        self.assertEqual(start, sentry.at("2026-12-19T18:00:00Z"))
+
     def test_recovery_and_update(self):
         now = sentry.at("2026-12-15T14:00:00Z")
         last = sentry.at("2026-12-13T14:00:00Z")
