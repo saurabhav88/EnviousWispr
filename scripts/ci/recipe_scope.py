@@ -34,8 +34,10 @@ def check_parent(document, number, repo, battery):
             if "pull_request" in issue or issue["number"] >= number:
                 continue
             try:
-                other = battery.issue_recipe_document(issue["number"], issue["body"] or "")
-            except (ValueError, battery.Refusal):
+                other = json.loads(battery.recipes_from_issue(issue["number"], repo))
+            except battery.Refusal as error:
+                if str(error).startswith("could not read issue "):
+                    raise RuntimeError(str(error)) from error
                 continue
             if isinstance(other, dict) and other.get("parent_issue") == parent:
                 raise ValueError(f"for #{parent}, append new rows to #{issue['number']} and use its trailer")

@@ -32,10 +32,10 @@ class Digest(unittest.TestCase):
 
     def test_one_recipe_per_explicit_parent(self):
         class Reader:
-            issue_recipe_document = staticmethod(lambda n, body: json.loads(body))
+            recipes_from_issue = staticmethod(lambda n, repo: '{"parent_issue":5414}')
             Refusal = ValueError
 
-        earlier = dict(number=5433, body='{"parent_issue":5414}')
+        earlier = dict(number=5433, body="see comment")
         with patch("recipe_scope.subprocess.run") as run:
             run.return_value.returncode = 0
             run.return_value.stdout = json.dumps([[earlier]])

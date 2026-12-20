@@ -659,7 +659,7 @@ def self_test_problems(battery, suite, root):
     return []
 
 
-def row_problems(row, index, default_suite, root, battery, names_by_suite):
+def row_problems(row, index, default_suite, root, battery, names_by_suite, core_paths=()):
     """Every problem with ONE row, plus what the runner made of it.
 
     Extracted so `--fix` can ask the SAME question of a corrected row that this asks of
@@ -681,6 +681,13 @@ def row_problems(row, index, default_suite, root, battery, names_by_suite):
     except battery.Refusal as error:
         problems.append(re.sub(
             r"^((?:human )?row )1\b", rf"\g<1>{index}", str(error)))
+
+    # Use the runner's resolved destination. A lexical prefix lets aliases
+    # target an unrelated module. Manual checks have no mutation target.
+    if core_paths and normalized.get("_mode") == "mechanical":
+        relative = pathlib.Path(normalized["_resolved"]).relative_to(root).as_posix()
+        if not relative.startswith(core_paths):
+            problems.append(f"{relative} outside CORE_PATHS. Keep only core experiments.")
 
     suite = normalized.get("suite")
     suite_names = names_by_suite.get(suite, {})
@@ -751,15 +758,8 @@ def validate(recipes, root, label, fix=False, core_paths=()):
         for index, row in enumerate(document["rows"], 1):
             total += 1
             problems, normalized, suite, command = row_problems(
-                row, index, default_suite, root, battery, names_by_suite)
+                row, index, default_suite, root, battery, names_by_suite, core_paths)
             suite_names = names_by_suite.get(suite, {})
-            # Use the runner's resolved destination. A lexical prefix lets aliases
-            # target an unrelated module. Manual checks have no mutation target.
-            if core_paths and normalized.get("mode") != "human" and normalized:
-                relative = pathlib.Path(normalized["_resolved"]).relative_to(root).as_posix()
-                if not relative.startswith(core_paths):
-                    problems.append(f"{relative} outside CORE_PATHS. Keep only core experiments.")
-
             if problems:
                 bad += 1
                 print(f"row {index}: UNRUNNABLE — {'; '.join(problems)}")
@@ -787,7 +787,7 @@ def validate(recipes, root, label, fix=False, core_paths=()):
                         # indentation drift AND a second problem would otherwise be
                         # printed as repairable and refused on the very next run.
                         remaining, _, _, _ = row_problems(
-                            corrected, index, default_suite, root, battery, names_by_suite)
+                            corrected, index, default_suite, root, battery, names_by_suite, core_paths)
                         if remaining:
                             refusals.append((
                                 index,
