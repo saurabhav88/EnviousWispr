@@ -1,0 +1,20 @@
+# release-probes for v2.6.4: one exact on-screen string per new feature, copied from the
+# source literal (fact sheet run 20261219-214047-release-v2-6-4-notes-9f72).
+# Sign in with ChatGPT: ChatGPTSignInCopy.swift
+Continue with ChatGPT
+# Cohere speech models: SpeechModelTable.swift
+Wait time: after 30 seconds of speech on an M6 Mac.
+# Faster polish: FasterPolishCopy.swift
+Faster replies, at twice the price.
+# Install updates automatically: SettingsItemCopy.swift
+Download and apply updates quietly while the app is idle.
+# Capsule pill: DictationSettingsCopy.swift
+A compact pill with the rainbow mark and a timer.
+# Setup Accessibility guide: SetupAccessibilityGuide.swift
+Setup continues after approval.
+# Transcribe a File unsaved transcript: TranscribeFileView.swift
+Start over without saving?
+# Clearer Settings, Dictionary switching card: SwitchingFromAnotherAppCard.swift
+Choose your previous dictation app.
+# EnviousMeet calling sites: MeetingsView.swift
+Calling sites in a browser, like Google Voice, HubSpot and Aircall, always ask first.

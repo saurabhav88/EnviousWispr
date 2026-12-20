@@ -100063,6 +100063,636 @@
           }
         }
       }
+    },
+    "whatsNew.sign-in-with-chatgpt.title" : {
+      "comment" : "Settings > What's New: the title of one feature announcement (entry sign-in-with-chatgpt).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Introducing \"Sign in with ChatGPT\""
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neu: „Mit ChatGPT anmelden“"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Découvrez « Se connecter avec ChatGPT »"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Presentamos “Iniciar sesión con ChatGPT”"
+          }
+        }
+      }
+    },
+    "whatsNew.sign-in-with-chatgpt.description" : {
+      "comment" : "Settings > What's New: the paragraph under one feature announcement's title (entry sign-in-with-chatgpt).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use your ChatGPT Plus or Pro plan for AI polish, with no API key. In Settings > AI Polish, choose OpenAI, then ChatGPT plan. One sign-in also works for Transcribe a File and EnviousMeet summaries. Polish counts toward your ChatGPT usage."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nutze dein ChatGPT-Plus- oder -Pro-Abo für die KI-Nachbearbeitung, ganz ohne API-Schlüssel. Wähle unter Einstellungen > KI-Nachbearbeitung zuerst OpenAI und dann „ChatGPT-Abo“. Dieselbe Anmeldung gilt auch für „Datei transkribieren“ und für Zusammenfassungen in EnviousMeet. Die Nachbearbeitung wird auf deine ChatGPT-Nutzung angerechnet."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Utilisez votre forfait ChatGPT Plus ou Pro pour la Retouche IA, sans clé API. Dans Réglages > Retouche IA, choisissez OpenAI, puis Forfait ChatGPT. La même connexion vous permet aussi d’utiliser Transcrire un fichier et les résumés d’EnviousMeet. Les retouches sont comptabilisées dans votre utilisation de ChatGPT."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usa tu plan ChatGPT Plus o Pro para el Pulido con IA, sin necesidad de una clave de API. En Ajustes > Pulido con IA, elige OpenAI y luego Plan de ChatGPT. El mismo inicio de sesión también sirve para Transcribir un archivo y para los resúmenes de EnviousMeet. El pulido se contabiliza como parte de tu uso de ChatGPT."
+          }
+        }
+      }
+    },
+    "whatsNew.cohere-speech-models.title" : {
+      "comment" : "Settings > What's New: the title of one feature announcement (entry cohere-speech-models).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Introducing \"Cohere Large\" and \"Cohere Small\""
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neu: „Cohere Large“ und „Cohere Small“"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Découvrez « Cohere Large » et « Cohere Small »"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Presentamos “Cohere Large” y “Cohere Small”"
+          }
+        }
+      }
+    },
+    "whatsNew.cohere-speech-models.description" : {
+      "comment" : "Settings > What's New: the paragraph under one feature announcement's title (entry cohere-speech-models).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Two new speech models that run on your Mac, for 14 languages. Pick one in Settings > Dictation Settings > Engine, in Transcribe a File, or for EnviousMeet transcripts."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zwei neue Sprachmodelle für 14 Sprachen, die direkt auf deinem Mac laufen. Wähle eines unter Einstellungen > Diktateinstellungen > Engine, in „Datei transkribieren“ oder für Transkripte in EnviousMeet."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deux nouveaux modèles vocaux fonctionnent sur votre Mac et prennent en charge 14 langues. Choisissez-en un dans Réglages > Réglages de dictée > Moteur, dans Transcrire un fichier ou pour les transcriptions d’EnviousMeet."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dos nuevos modelos de voz para 14 idiomas que funcionan en tu Mac. Elige uno en Ajustes > Ajustes del dictado > Motor, en Transcribir un archivo o para las transcripciones de EnviousMeet."
+          }
+        }
+      }
+    },
+    "whatsNew.faster-polish.title" : {
+      "comment" : "Settings > What's New: the title of one feature announcement (entry faster-polish).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Introducing \"Faster polish\""
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neu: „Schnellere Nachbearbeitung“"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Découvrez « Retouche plus rapide »"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Presentamos “Pulido más rápido”"
+          }
+        }
+      }
+    },
+    "whatsNew.faster-polish.description" : {
+      "comment" : "Settings > What's New: the paragraph under one feature announcement's title (entry faster-polish).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "An optional switch for OpenAI and Claude that asks for faster replies, at a higher price. It works with your own API key. Find it in Settings > AI Polish, under Model."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mit diesem optionalen Schalter kannst du bei OpenAI und Claude schnellere Antworten anfordern, zahlst dafür aber mehr. Der Schalter funktioniert mit deinem eigenen API-Schlüssel. Du findest ihn unter Einstellungen > KI-Nachbearbeitung im Abschnitt „Modell“."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cette option vous permet de demander des réponses plus rapides à OpenAI et Claude, à un tarif plus élevé. Elle fonctionne avec votre propre clé API. Vous la trouverez dans Réglages > Retouche IA, sous Modèle."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una opción para pedir respuestas más rápidas a OpenAI y Claude a un precio más alto. Funciona con tu propia clave de API. La encontrarás en Ajustes > Pulido con IA, debajo de Modelo."
+          }
+        }
+      }
+    },
+    "whatsNew.install-updates-automatically.title" : {
+      "comment" : "Settings > What's New: the title of one feature announcement (entry install-updates-automatically).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Introducing \"Install updates automatically\""
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neu: „Updates automatisch installieren“"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Découvrez « Installer automatiquement les mises à jour »"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Presentamos “Instalar actualizaciones automáticamente”"
+          }
+        }
+      }
+    },
+    "whatsNew.install-updates-automatically.description" : {
+      "comment" : "Settings > What's New: the paragraph under one feature announcement's title (entry install-updates-automatically).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Turn it on in Settings > App Settings > Appearance, and updates can install quietly while your Mac is idle and no EnviousWispr window is open. With it off, an ordinary update shows in the menu bar, and a pop-up can come when you are 2 or more versions behind."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aktiviere die Option unter Einstellungen > App-Einstellungen > Erscheinungsbild. Dann können Updates unbemerkt installiert werden, wenn du deinen Mac gerade nicht nutzt und kein EnviousWispr-Fenster geöffnet ist. Ist die Option aus, wird ein reguläres Update in der Menüleiste angezeigt. Wenn du 2 oder mehr Versionen zurückliegst, kann ein Hinweisfenster erscheinen."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activez cette option dans Réglages > Réglages de l’app > Apparence : les mises à jour peuvent alors s’installer discrètement quand votre Mac est inactif et qu’aucune fenêtre d’EnviousWispr n’est ouverte. Si l’option est désactivée, une mise à jour ordinaire s’affiche dans la barre des menus. Une fenêtre peut s’ouvrir si vous avez au moins 2 versions de retard."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activa la opción en Ajustes > Ajustes de la app > Aspecto y las actualizaciones podrán instalarse sin molestar mientras tu Mac esté inactivo y no haya ninguna ventana de EnviousWispr abierta. Si la opción está desactivada, una actualización normal aparece en la barra de menús y puede aparecer un aviso emergente si vas 2 o más versiones por detrás."
+          }
+        }
+      }
+    },
+    "whatsNew.sunlit-light-mode.title" : {
+      "comment" : "Settings > What's New: the title of one feature announcement (entry sunlit-light-mode).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A brighter light mode"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mehr Licht im hellen Modus"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un mode clair plus lumineux"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un modo claro más luminoso"
+          }
+        }
+      }
+    },
+    "whatsNew.sunlit-light-mode.description" : {
+      "comment" : "Settings > What's New: the paragraph under one feature announcement's title (entry sunlit-light-mode).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In light mode, EnviousWispr now has a soft lavender background with warm sunlight and frosted cards. Small text is easier to read in light and dark mode."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Im hellen Modus hat EnviousWispr jetzt einen zart lavendelfarbenen Hintergrund mit warmem Sonnenlicht und Karten in Milchglasoptik. Kleine Schrift ist im hellen und im dunklen Modus leichter zu lesen."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En mode clair, EnviousWispr affiche désormais un fond lavande doux, une lumière du soleil chaleureuse et des cartes à effet givré. Le texte en petits caractères est plus facile à lire en mode clair comme en mode sombre."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En modo claro, EnviousWispr tiene ahora un fondo lavanda suave con luz cálida del sol y tarjetas con efecto de vidrio esmerilado. El texto pequeño es más fácil de leer tanto en modo claro como en modo oscuro."
+          }
+        }
+      }
+    },
+    "whatsNew.capsule-pill.title" : {
+      "comment" : "Settings > What's New: the title of one feature announcement (entry capsule-pill).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A redesigned overlay for our smallest lip design"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein neu gestaltetes Overlay für unser kleinstes Lippendesign"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un affichage superposé repensé pour notre plus petit motif de lèvres"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una interfaz superpuesta rediseñada para nuestro diseño de labios más pequeño"
+          }
+        }
+      }
+    },
+    "whatsNew.capsule-pill.description" : {
+      "comment" : "Settings > What's New: the paragraph under one feature announcement's title (entry capsule-pill).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The Capsule recording pill is smaller and shows the rainbow lips and a timer. The Capsule lips and the Level Rail and Reading Well meters keep moving with your voice, even while the app is busy."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Aufnahmeanzeige „Kapsel“ ist kleiner und zeigt die Regenbogenlippen und einen Timer. Die Lippen der Kapsel und die Pegel in „Pegelanzeige“ und „Lesefeld“ bewegen sich weiter mit deiner Stimme, auch wenn die App beschäftigt ist."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La pastille d’enregistrement Capsule est plus petite et affiche les lèvres arc-en-ciel et un chronomètre. Les lèvres de Capsule et les indicateurs de la Barre de niveau et de la Zone de lecture continuent de bouger au rythme de votre voix, même quand l’app est occupée."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La píldora de grabación Cápsula es más pequeña y muestra los labios arcoíris y un temporizador. Los labios de Cápsula y los medidores de Barra de nivel y Panel de lectura siguen moviéndose con tu voz, incluso mientras la app está ocupada."
+          }
+        }
+      }
+    },
+    "whatsNew.enviousmeet-calling-sites.title" : {
+      "comment" : "Settings > What's New: the title of one feature announcement (entry enviousmeet-calling-sites).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EnviousMeet offers to record more calls"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EnviousMeet bietet an, mehr Anrufe aufzunehmen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EnviousMeet propose d’enregistrer plus d’appels"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EnviousMeet ofrece grabar más llamadas"
+          }
+        }
+      }
+    },
+    "whatsNew.enviousmeet-calling-sites.description" : {
+      "comment" : "Settings > What's New: the paragraph under one feature announcement's title (entry enviousmeet-calling-sites).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "On macOS 14.2 and later, EnviousMeet can now offer to record calls on 22 calling services in supported browsers, such as Google Voice, HubSpot and Aircall. On a Google Voice call, it can name the call and the other speaker."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ab macOS 14.2 kann EnviousMeet jetzt in unterstützten Browsern anbieten, Anrufe über 22 Telefoniedienste aufzunehmen, etwa über Google Voice, HubSpot und Aircall. Bei einem Anruf über Google Voice kann EnviousMeet den Anruf und dein Gegenüber benennen."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sous macOS 14.2 ou version ultérieure, EnviousMeet peut désormais vous proposer d’enregistrer des appels sur 22 services d’appel, dont Google Voice, HubSpot et Aircall, si vous utilisez un navigateur pris en charge. Lors d’un appel Google Voice, EnviousMeet peut indiquer le nom de l’appel et celui de votre interlocuteur."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En macOS 14.2 o posterior, EnviousMeet ahora puede ofrecerte grabar llamadas en 22 servicios de llamadas, como Google Voice, HubSpot y Aircall, si usas un navegador compatible. En una llamada de Google Voice, puede ponerle nombre a la llamada e indicar el nombre de la otra persona."
+          }
+        }
+      }
+    },
+    "whatsNew.paste-crash-and-name-fixes.title" : {
+      "comment" : "Settings > What's New: the title of one feature announcement (entry paste-crash-and-name-fixes).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Smoother paste, a crash fix and cleaner names"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Flüssigeres Einfügen, eine Korrektur für einen Absturz und bereinigte Namen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Collage plus fluide, un plantage corrigé et des noms plus clairs"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pegado más fluido, corrección de un cierre inesperado y nombres más claros"
+          }
+        }
+      }
+    },
+    "whatsNew.paste-crash-and-name-fixes.description" : {
+      "comment" : "Settings > What's New: the paragraph under one feature announcement's title (entry paste-crash-and-name-fixes).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Smaller fixes in this release."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kleinere Korrekturen in dieser Version."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Petites corrections dans cette version."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Correcciones menores en esta versión."
+          }
+        }
+      }
+    },
+    "whatsNew.paste-crash-and-name-fixes.bullet.0" : {
+      "comment" : "Settings > What's New: point 1 of the list under one feature announcement (entry paste-crash-and-name-fixes).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paste works after a quiet clipboard"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einfügen klappt auch, wenn du die Zwischenablage eine Weile nicht genutzt hast"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le collage fonctionne même après une période d’inactivité du presse-papiers"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El pegado funciona tras un periodo de inactividad del portapapeles"
+          }
+        }
+      }
+    },
+    "whatsNew.paste-crash-and-name-fixes.bullet.1" : {
+      "comment" : "Settings > What's New: point 2 of the list under one feature announcement (entry paste-crash-and-name-fixes).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fixed a crash and a freeze"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einen Absturz und einen Hänger behoben"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un plantage et un blocage corrigés"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Corregidos un cierre inesperado y un bloqueo"
+          }
+        }
+      }
+    },
+    "whatsNew.paste-crash-and-name-fixes.bullet.2" : {
+      "comment" : "Settings > What's New: point 3 of the list under one feature announcement (entry paste-crash-and-name-fixes).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clean AI model names"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bereinigte Namen für KI-Modelle"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noms de modèles d’IA clarifiés"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nombres claros para los modelos de IA"
+          }
+        }
+      }
+    },
+    "whatsNew.paste-crash-and-name-fixes.bullet.3" : {
+      "comment" : "Settings > What's New: point 4 of the list under one feature announcement (entry paste-crash-and-name-fixes).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Self-Learning can learn names with 's"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Selbstlernen kann sich Namen mit „'s“ merken"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’Autoapprentissage peut retenir les noms suivis de « 's »"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Autoaprendizaje puede aprender nombres con «'s»"
+          }
+        }
+      }
+    },
+    "whatsNew.paste-crash-and-name-fixes.bullet.4" : {
+      "comment" : "Settings > What's New: point 5 of the list under one feature announcement (entry paste-crash-and-name-fixes).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Steadier Universal Live Preview words"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mit Universal bleiben Wörter in der Live-Vorschau stabiler"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mots plus stables dans l’Aperçu en direct avec Universal"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Palabras más estables en la Vista previa en tiempo real con Universal"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

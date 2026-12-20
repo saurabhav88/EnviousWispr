@@ -54,6 +54,84 @@ enum WhatsNewContent {
   }
 
   static let entries: [Entry] = [
+    // MARK: - v2.6.4
+
+    // v2.6.4: Claude drafts 2026-12-19 (fact sheet run 20261219-214047-release-v2-6-4-notes-9f72),
+    // Codex claim check rounds 1-2; founder edits 2026-12-19: kept entries 1-5 and 10, deleted
+    // Clearer Settings, Setup and Transcribe a File, renamed the Capsule title, folded the five
+    // fixes into one entry of their headlines.
+    Entry(
+      id: "sign-in-with-chatgpt",
+      icon: "person.crop.circle.badge.checkmark",
+      title: "Introducing \"Sign in with ChatGPT\"",
+      description:
+        "Use your ChatGPT Plus or Pro plan for AI polish, with no API key. In Settings > AI Polish, choose OpenAI, then ChatGPT plan. One sign-in also works for Transcribe a File and EnviousMeet summaries. Polish counts toward your ChatGPT usage.",
+      version: "2.6.4"
+    ),
+    Entry(
+      id: "cohere-speech-models",
+      icon: "waveform",
+      title: "Introducing \"Cohere Large\" and \"Cohere Small\"",
+      description:
+        "Two new speech models that run on your Mac, for 14 languages. Pick one in Settings > Dictation Settings > Engine, in Transcribe a File, or for EnviousMeet transcripts.",
+      version: "2.6.4"
+    ),
+    Entry(
+      id: "faster-polish",
+      icon: "hare",
+      title: "Introducing \"Faster polish\"",
+      description:
+        "An optional switch for OpenAI and Claude that asks for faster replies, at a higher price. It works with your own API key. Find it in Settings > AI Polish, under Model.",
+      version: "2.6.4"
+    ),
+    Entry(
+      id: "install-updates-automatically",
+      icon: "arrow.down.circle",
+      title: "Introducing \"Install updates automatically\"",
+      description:
+        "Turn it on in Settings > App Settings > Appearance, and updates can install quietly while your Mac is idle and no EnviousWispr window is open. With it off, an ordinary update shows in the menu bar, and a pop-up can come when you are 2 or more versions behind.",
+      version: "2.6.4"
+    ),
+    Entry(
+      id: "sunlit-light-mode",
+      icon: "sun.max",
+      title: "A brighter light mode",
+      description:
+        "In light mode, EnviousWispr now has a soft lavender background with warm sunlight and frosted cards. Small text is easier to read in light and dark mode.",
+      version: "2.6.4"
+    ),
+    Entry(
+      id: "capsule-pill",
+      icon: "waveform.badge.mic",
+      title: "A redesigned overlay for our smallest lip design",
+      description:
+        "The Capsule recording pill is smaller and shows the rainbow lips and a timer. The Capsule lips and the Level Rail and Reading Well meters keep moving with your voice, even while the app is busy.",
+      version: "2.6.4"
+    ),
+    Entry(
+      id: "enviousmeet-calling-sites",
+      icon: "person.2.wave.2",
+      title: "EnviousMeet offers to record more calls",
+      description:
+        "On macOS 14.2 and later, EnviousMeet can now offer to record calls on 22 calling services in supported browsers, such as Google Voice, HubSpot and Aircall. On a Google Voice call, it can name the call and the other speaker.",
+      version: "2.6.4"
+    ),
+    Entry(
+      id: "paste-crash-and-name-fixes",
+      icon: "wrench.and.screwdriver",
+      title: "Smoother paste, a crash fix and cleaner names",
+      description:
+        "Smaller fixes in this release.",
+      bullets: [
+        "Paste works after a quiet clipboard",
+        "Fixed a crash and a freeze",
+        "Clean AI model names",
+        "Self-Learning can learn names with 's",
+        "Steadier Universal Live Preview words",
+      ],
+      version: "2.6.4"
+    ),
+
     // MARK: - v2.6.3
 
     // All v2.6.3 entries: founder wording 2026-12-11 (walked through one by one); Codex verified the

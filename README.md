@@ -128,19 +128,16 @@ Press keybind --> Record --> Transcribe --> Clean up --> Polish (optional) --> P
 ## Recent improvements
 
 <details>
-<summary>What's new in v2.6.3 (11 highlights)</summary>
+<summary>What's new in v2.6.4 (8 highlights)</summary>
 
-- **Introducing "Record and translate".** Speak in one language and paste in another, in any of 100 languages. Set your key in Settings > Keybinds. It works with Claude, OpenAI, Gemini or an Ollama cloud model in AI Polish. (v2.6.3)
-- **Introducing "EG-M".** A dedicated, custom-tuned local model for high-quality call summaries. It is now the main summary model in EnviousMeet on Macs with 16 GB or more memory. (v2.6.3)
-- **Introducing subtitle export.** Turn transcribed files and meetings into SRT or WebVTT subtitles for your videos. In History, open the transcript or meeting, then choose More > Export subtitles. (v2.6.3)
-- **Dictate into remote desktops.** Paste your dictations into remote desktops and virtual machines. Apple Screen Sharing can paste for you when its Shared Clipboard is on. For other apps, try Remote desktop paste in Settings > Dictation Settings > Clipboard. (v2.6.3)
-- **Your words, without the AI rewrite.** Keep your own wording when you need it. A second record key skips AI Polish for that one dictation, and basic cleanup still runs. Set it up in Settings > Keybinds. (v2.6.3)
-- **Redesigned Dictionary Page.** The dictionary page got a facelift to match the improvements in the rest of the application. (v2.6.3)
-- **New import and export options.** We now support CSV for importing and exporting custom words in the dictionary. (v2.6.3)
-- **Spoken punctuation in Polish, Russian and Portuguese.** Say the start word, then a comma, period or other mark, in three more languages. You can turn this feature on in Settings > Dictation Settings > Engine > Spoken punctuation. (v2.6.3)
-- **Manually Add Words to Self-Learning Dictionary.** Forgot to fix a word before hitting Enter? You can now highlight the misspelling and add it directly to the dictionary as part of the Self-Learning system. (v2.6.3)
-- **Works with Sticky Keys.** Use macOS Sticky Keys? One tap of Option or Control can now start and stop recording. Turn it on in Settings > Keybinds, with Recording mode set to Toggle. (v2.6.3)
-- **A steadier, more helpful app.** Fewer freezes, step-by-step help when a permission stops your dictation key, clearer Apple Intelligence notices, and Live Preview now asks macOS to keep your downloaded languages. (v2.6.3)
+- **Introducing "Sign in with ChatGPT".** Use your ChatGPT Plus or Pro plan for AI polish, with no API key. In Settings > AI Polish, choose OpenAI, then ChatGPT plan. One sign-in also works for Transcribe a File and EnviousMeet summaries. Polish counts toward your ChatGPT usage. (v2.6.4)
+- **Introducing "Cohere Large" and "Cohere Small".** Two new speech models that run on your Mac, for 14 languages. Pick one in Settings > Dictation Settings > Engine, in Transcribe a File, or for EnviousMeet transcripts. (v2.6.4)
+- **Introducing "Faster polish".** An optional switch for OpenAI and Claude that asks for faster replies, at a higher price. It works with your own API key. Find it in Settings > AI Polish, under Model. (v2.6.4)
+- **Introducing "Install updates automatically".** Turn it on in Settings > App Settings > Appearance, and updates can install quietly while your Mac is idle and no EnviousWispr window is open. With it off, an ordinary update shows in the menu bar, and a pop-up can come when you are 2 or more versions behind. (v2.6.4)
+- **A brighter light mode.** In light mode, EnviousWispr now has a soft lavender background with warm sunlight and frosted cards. Small text is easier to read in light and dark mode. (v2.6.4)
+- **A redesigned overlay for our smallest lip design.** The Capsule recording pill is smaller and shows the rainbow lips and a timer. The Capsule lips and the Level Rail and Reading Well meters keep moving with your voice, even while the app is busy. (v2.6.4)
+- **EnviousMeet offers to record more calls.** On macOS 14.2 and later, EnviousMeet can now offer to record calls on 22 calling services in supported browsers, such as Google Voice, HubSpot and Aircall. On a Google Voice call, it can name the call and the other speaker. (v2.6.4)
+- **Smoother paste, a crash fix and cleaner names.** Smaller fixes in this release. (v2.6.4)
 
 </details>
 
