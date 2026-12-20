@@ -819,5 +819,19 @@
       />
     </item>
 
+        <item>
+      <title>Version 2.6.4</title>
+      <pubDate>Sun, 20 Dec 2026 05:05:40 +0000</pubDate>
+      <sparkle:version>2.6.4</sparkle:version>
+      <sparkle:shortVersionString>2.6.4</sparkle:shortVersionString>
+                <sparkle:minimumAutoupdateVersion>2.1.0</sparkle:minimumAutoupdateVersion>
+      <enclosure
+        url="https://github.com/saurabhav88/EnviousWispr/releases/download/v2.6.4/EnviousWispr-2.6.4.dmg"
+        length="264618096"
+        type="application/octet-stream"
+        sparkle:edSignature="9zVon87WiVQd1qzkvYX1V37cGGYqzlr66Ylpd2Xk/WToboaSR93/KomAnZxOWoPMnHfLBXPFGDyBi5Bzt6FtBw=="
+      />
+    </item>
+
     </channel>
 </rss>
