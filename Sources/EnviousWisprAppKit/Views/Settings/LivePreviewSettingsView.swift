@@ -462,8 +462,12 @@ struct LivePreviewSettingsView: View {
   }
 
   private var languageHelp: String {
-    isUsingApple ? LivePreviewSettingsCopy.pickerAppleCaveat
-      : LivePreviewSettingsCopy.pickerUniversalCaveat
+    guard isUsingApple else { return LivePreviewSettingsCopy.pickerUniversalCaveat }
+    // #5508: Cohere dictation does not follow what you speak outside its list, so the Apple
+    // caveat's promise that "dictation follows what you speak" is not made for a Cohere model.
+    guard DictationLanguageModels.automaticCoverage(for: settings.selectedSpeechModel) != nil
+    else { return LivePreviewSettingsCopy.pickerAppleCaveat }
+    return LivePreviewSettingsCopy.pickerAppleCohereCaveat
   }
 
   // MARK: - Engine picker

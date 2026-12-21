@@ -213,11 +213,13 @@ struct DictationLanguageChoiceTests {
     let auto = DictationLanguageRow.make(
       mode: .auto, stored: .american, models: models(.cohereSmall))
     #expect(auto.title == "Spoken language")
-    #expect(auto.shortLine == "Detects the language you speak.")
+    #expect(
+      auto.shortLine == "Cohere supports 14 languages. Check yours here.",
+      "#5508: Cohere sends no language hint on Automatic, so the line must not promise detection")
     #expect(auto.menuValue == "Automatic")
     #expect(
       auto.help
-        == "Cohere Small knows 14 languages. The app can suggest a language when it hears one often."
+        == "Cohere Small knows 14 languages. If your language isn't supported, choose another speech model."
     )
     #expect(auto.resetSuggestionsTitle == "Reset suggestions")
 
@@ -271,5 +273,25 @@ struct DictationLanguageChoiceTests {
           == ParakeetBackend.lockableLanguageCodes.contains(code))
     }
     #expect(LanguageLockOptions.lockableCodes(forModel: .cohereSmall) == CohereLanguages.codes)
+  }
+
+  @Test("#5508: only the Cohere models owe an Automatic limit, and every other model keeps its line")
+  func automaticCoverage() {
+    for model in SpeechModelID.allCases {
+      let expected: Int? = model.family == .cohere ? CohereLanguages.codes.count : nil
+      #expect(DictationLanguageModels.automaticCoverage(for: model) == expected, "\(model)")
+    }
+    #expect(
+      DictationLanguageModels.automaticCoverageSentence(for: .cohereLarge)
+        == "Cohere supports 14 languages. Others may be transcribed incorrectly.")
+    #expect(DictationLanguageModels.automaticCoverageSentence(for: .whisper) == nil)
+    for model in [SpeechModelID.parakeet, .whisper] {
+      let line = DictationLanguageRow.make(mode: .auto, stored: .american, models: models(model))
+      #expect(line.shortLine == "Detects the language you speak.", "\(model)")
+      #expect(line.help.hasSuffix("The app can suggest a language when it hears one often."), "\(model)")
+    }
+    let locked = DictationLanguageRow.make(
+      mode: .locked("de"), stored: .american, models: models(.cohereLarge))
+    #expect(locked.shortLine == "Dictation and preview use this language.")
   }
 }

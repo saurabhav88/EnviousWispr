@@ -203,6 +203,7 @@ struct SetupSpeechScreen: View {
   /// The model's pitch under its name (approved words; "Supports", never "Fluent in").
   private var pitch: String {
     let name = SetupSpeech.languageName(language)
+    let cohereCount = DictationLanguageModels.automaticCoverage(for: shown) ?? 0
     switch (shown, name) {
     case (.parakeet, let name?):
       return String(
@@ -218,16 +219,20 @@ struct SetupSpeechScreen: View {
         comment: "Setup speech card: Cohere Large's pitch. %@ is a language name.")
     case (.cohereLarge, nil):
       return String(
-        localized: "The most accurate way to dictate.",
-        comment: "Setup speech card: Cohere Large's pitch with no language set.")
+        localized: "The most accurate way to dictate, in \(cohereCount) languages.",
+        comment:
+          "Setup speech card: Cohere Large's pitch with no language set. %lld is its language count, such as 14."
+      )
     case (.cohereSmall, let name?):
       return String(
         localized: "Small and quick, in \(name) and 13 more languages.",
         comment: "Setup speech card: Cohere Small's pitch. %@ is a language name.")
     case (.cohereSmall, nil):
       return String(
-        localized: "Small and quick, in 14 languages.",
-        comment: "Setup speech card: Cohere Small's pitch with no language set.")
+        localized: "Small and quick, in \(cohereCount) languages.",
+        comment:
+          "Setup speech card: Cohere Small's pitch with no language set. %lld is its language count, such as 14."
+      )
     case (.whisper, let name?):
       return String(
         localized: "Supports \(name) and 98+ more languages.",
@@ -274,13 +279,23 @@ struct SetupSpeechScreen: View {
         .fixedSize(horizontal: false, vertical: true)  // a long German title wraps, never truncates
         .multilineTextAlignment(.center)
         .accessibilityAddTraits(.isHeader)
+      let coverage = SetupSpeech.coverageSentence(language: language, rows: rows)
       Text("All of them run on your Mac.", comment: "Setup speech compare: line under the title.")
         .font(.firstRunBody)
         .foregroundStyle(Color.obTextSecondary)
         .multilineTextAlignment(.center)
         .fixedSize(horizontal: false, vertical: true)
         .padding(.top, DesignSpacing.md)
-        .padding(.bottom, DesignSpacing.xxl)
+        .padding(.bottom, coverage == nil ? DesignSpacing.xxl : DesignSpacing.xs)
+      // #5508: Cohere's language limit, its own line so Recommended and warnings keep their rows.
+      if let coverage {
+        Text(verbatim: coverage)
+          .font(.firstRunBody)
+          .foregroundStyle(Color.obTextSecondary)
+          .multilineTextAlignment(.center)
+          .fixedSize(horizontal: false, vertical: true)
+          .padding(.bottom, DesignSpacing.xxl)
+      }
       // The model table's headings, in its order (`SetupSpeech.compareColumns`).
       HStack(alignment: .bottom, spacing: DesignSpacing.lg) {
         Spacer(minLength: 0)

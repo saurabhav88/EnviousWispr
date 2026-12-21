@@ -531,6 +531,14 @@ enum LivePreviewSettingsCopy {
         "This changes dictation too, not just the preview. On Automatic, dictation follows what you speak, but the preview must pick one language up front and uses your Mac's.",
       comment: "Live Preview settings: picker apple caveat.")
 
+  /// #5508: the Apple caveat for a Cohere dictation model, which makes no promise about what
+  /// dictation does on Automatic.
+  static let pickerAppleCohereCaveat =
+    String(
+      localized:
+        "Choosing a language here also changes dictation. On Automatic, Apple Live Preview uses your Mac's language.",
+      comment: "Live Preview settings: picker and help text when Cohere is the dictation model.")
+
   static let pickerUniversalCaveat =
     String(
       localized:
