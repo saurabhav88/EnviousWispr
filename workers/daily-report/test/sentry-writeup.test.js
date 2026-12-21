@@ -159,6 +159,8 @@ test("canonical Sentry links keep regional requests scoped through continuation 
   for (const url of r.requests) {
     assert.equal(url.origin, "https://us.sentry.io");
     if (url.pathname.endsWith("/events/")) assert.equal(url.searchParams.get("project"), ENV.SENTRY_PROJECT_ID);
+    // Sentry 410s an events request without a dataset (#5564); the issues endpoint takes none.
+    assert.equal(url.searchParams.get("dataset"), url.pathname.endsWith("/events/") ? "errors" : null);
   }
 });
 

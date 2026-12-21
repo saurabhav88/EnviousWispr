@@ -404,6 +404,10 @@ export async function discoverAggregate(env, params, opts = {}) {
   }
 
   const url = new URL(`${config.regionUrl}/api/0/organizations/${config.org}/events/`);
+  // Sentry retired the implicit `discover` dataset: a request without `dataset`
+  // returns HTTP 410 (first seen in our reports 2026-12-15, #5564). Every
+  // caller reads error events.
+  url.searchParams.set("dataset", "errors");
   if (env.SENTRY_PROJECT_ID) url.searchParams.set("project", String(env.SENTRY_PROJECT_ID));
   for (const field of fields) url.searchParams.append("field", field);
   if (query !== null) url.searchParams.set("query", query);
