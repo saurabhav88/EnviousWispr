@@ -102,7 +102,7 @@ export const catalog = [
     menuTagline: 'Read, copy and recover transcripts.',
     cardBenefit: 'Read, copy and recover your transcripts.',
     heroTagline: 'Your words, kept close',
-    updated: '2026-09-12',
+    updated: '2026-12-21',
     menuProduct: true,
   },
   {

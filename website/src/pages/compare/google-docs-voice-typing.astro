@@ -11,7 +11,7 @@ const meta = {
   "breadcrumb": "EnviousWispr vs Google Docs Voice Typing",
   "ogImage": "/images/og/google-docs-voice-typing.png",
   "datePublished": "2026-04-04T21:41:19Z",
-  "dateModified": "2026-10-28T00:00:00Z"
+  "dateModified": "2026-12-21T00:00:00Z"
 };
 
 const faqs = [
@@ -481,7 +481,7 @@ const faqs = [
         </div>
         <div class="privacy-step">
           <div class="privacy-step-num">4</div>
-          <div>Polished text is pasted into any app. Audio is discarded. No logs, no telemetry on your content.</div>
+          <div>Polished text is pasted into any app. The text and recording are saved in History on your Mac until you delete them. You can turn off saving recordings. No logs, no telemetry on your content.</div>
         </div>
       </div>
       <div class="privacy-card wf reveal">
@@ -536,7 +536,7 @@ const faqs = [
         <div class="deep-dive-title">Privacy: on-device vs cloud</div>
         <div class="deep-dive-body">
           <p>Google says your browser controls how voice typing processes your speech. In Chrome, the most common setup, it needs a constant internet connection: your audio is streamed to Google's servers, processed by their speech recognition, and the text result is sent back. Google's <a href="https://policies.google.com/privacy" style="color: var(--accent); text-decoration: underline;">privacy policy</a> governs how that audio data is handled.</p>
-          <p>EnviousWispr processes audio entirely on your Mac, on the Apple Silicon Neural Engine or GPU. The audio buffer never leaves your device. After transcription, the audio is discarded. If you use on-device AI polish (EG-1, S1-mini by Superwhisper, Ollama, or Apple Intelligence on macOS 26+), the entire pipeline is local. No audio or text is uploaded anywhere.</p>
+          <p>EnviousWispr processes audio entirely on your Mac, on the Apple Silicon Neural Engine or GPU. The audio never leaves your device. A recording stays in your local History until you delete it, and you can turn that off. If you use on-device AI polish (EG-1, S1-mini by Superwhisper, Ollama, or Apple Intelligence on macOS 26+), the entire pipeline is local. No audio or text is uploaded anywhere.</p>
           <p>If you opt into a cloud LLM for polish (OpenAI, Gemini, or Claude), only text is sent, never the audio, and you connect your own account: an API key, or for OpenAI your ChatGPT plan. You control the relationship with the provider directly.</p>
           <div class="deep-dive-detail">
             <strong>Privacy by architecture:</strong> EnviousWispr does not have a server. There is no account system, no cloud backend, and no telemetry on your dictated content. The app sends anonymous usage analytics (PostHog) and crash reports (Sentry). Your audio never leaves your Mac; your text stays local too, unless you opt into cloud polish, in which case the transcript and cleanup instructions, which can include your custom words and the active app name, go directly to your chosen provider under your own account.
