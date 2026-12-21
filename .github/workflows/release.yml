@@ -499,8 +499,8 @@ jobs:
           bash scripts/ci/check-release-probes.sh --manifest "$PROBES" \
             --binary build/EnviousWispr.app/Contents/MacOS/EnviousWispr
 
-      # One archive keeps the framework symlinks intact; no macOS metadata entries
-      # (they would add ._ files that the signing job's handoff check rejects).
+      # One archive keeps the framework symlinks intact. No macOS metadata entries: the
+      # signing job reads only plain files, folders and links.
       - name: Pack unsigned app for the signing job
         id: handoff
         run: |
@@ -574,9 +574,13 @@ jobs:
           ARCHIVE="$RUNNER_TEMP/handoff/unsigned-app.tar"
           [[ -n "$EXPECTED_SHA256" ]] || { echo "::error::compile job reported no archive checksum"; exit 1; }
           echo "${EXPECTED_SHA256}  ${ARCHIVE}" | shasum -a 256 -c -
-          python3 -I scripts/ci/check-release-handoff.py "$ARCHIVE"
+          # Unpack into an empty folder outside the checkout, check the real files there,
+          # then move only the two checked trees into build/.
+          STAGING="$(mktemp -d "$RUNNER_TEMP/unpacked.XXXXXX")"
+          tar -xf "$ARCHIVE" -C "$STAGING"
+          python3 -I scripts/ci/check-release-handoff.py "$STAGING"
           mkdir -p build
-          tar -xf "$ARCHIVE" -C build
+          mv "$STAGING/EnviousWispr.app" "$STAGING/dSYMs" build/
           rm -f "$ARCHIVE"
           test -x build/EnviousWispr.app/Contents/MacOS/EnviousWispr
 
