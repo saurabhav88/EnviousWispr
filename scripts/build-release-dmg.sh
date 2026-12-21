@@ -21,20 +21,49 @@ set -euo pipefail
 #   -> create-dmg
 #
 # Notarization, stapling, Sparkle appcast signing, and Sentry dSYM upload remain
-# separate release.yml steps (job structure unchanged). Outputs:
+# separate release.yml steps. Outputs:
 #   build/EnviousWispr-<version>.dmg
 #   build/EnviousWispr.app
-#   build/dSYMs/
-#   build/DerivedData/  (the appcast step finds Sparkle's sign_update under here)
+#   build/dSYMs/  (with sentry-release-binding.json)
 #
-# Usage: ./scripts/build-release-dmg.sh <version>
-# Required env to sign: CODESIGN_IDENTITY  (unset => assemble unsigned, skip signing)
+# Phases (#5569): release.yml runs each on its own machine, so no signing secret is
+# ever on a machine that ran Tuist, SwiftPM or xcodebuild.
+#   --phase build    [0/9]-[4d/9]: generate, archive unsigned, stamp, check, collect dSYMs.
+#                    Needs mise + tuist. Needs no signing identity.
+#   --phase sign     [5/9]-[8/9]: inside-out codesign, verify, Sentry binding. Needs
+#                    build/EnviousWispr.app + build/dSYMs from the build phase and
+#                    CODESIGN_IDENTITY (fails closed without it).
+#   --phase package  [9/9]: branded DMG with the vendored create-dmg (Vendor/create-dmg).
+#                    Needs no keychain.
+#   --phase all      (default) build, sign (skipped when CODESIGN_IDENTITY is unset),
+#                    package, on one machine, for local use.
+#
+# Usage: ./scripts/build-release-dmg.sh [--phase build|sign|package|all] <version>
+# Env to sign: CODESIGN_IDENTITY  (unset => phase all assembles unsigned, skips signing)
 # Secret env stamped into Info.plist at archive time: POSTHOG_API_KEY, SENTRY_DSN
 # Optional env: SU_FEED_URL  (defaults to the production appcast feed)
 
-VERSION="${1:?Usage: $0 <version>}"
+PHASE="all"
+if [[ "${1:-}" == "--phase" ]]; then
+    PHASE="${2:?Usage: $0 [--phase build|sign|package|all] <version>}"
+    shift 2
+fi
+case "$PHASE" in
+    build|sign|package|all) ;;
+    *) echo "::error::unknown phase '$PHASE' (build|sign|package|all)"; exit 2 ;;
+esac
+VERSION="${1:?Usage: $0 [--phase build|sign|package|all] <version>}"
 PROJ_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$PROJ_ROOT"
+run_phase() { [[ "$PHASE" == "$1" || "$PHASE" == "all" ]]; }
+if [[ "$PHASE" == "sign" && -z "${CODESIGN_IDENTITY:-}" ]]; then
+    echo "::error::--phase sign needs CODESIGN_IDENTITY (#5569: never a silent unsigned build)"
+    exit 1
+fi
+# The exact source this build is (SOURCE.txt, Sentry binding). Every phase runs from a
+# checkout of the same commit; sign and package also check the app's SOURCE.txt names it.
+COMMIT="$(git -C "$PROJ_ROOT" rev-parse HEAD)"
+CREATE_DMG="$PROJ_ROOT/Vendor/create-dmg/create-dmg"
 
 TEAM_ID="9UT54V24XG"
 KEYCHAIN_GROUP="9UT54V24XG.com.enviouswispr.app"
@@ -51,6 +80,8 @@ APP_NAME="EnviousWispr.app"
 BUNDLE="build/${APP_NAME}"   # relative — notarize/create-dmg run with cwd = repo root
 ENTITLEMENTS="$PROJ_ROOT/Sources/EnviousWispr/Resources/EnviousWispr.entitlements"
 PROFILE="$PROJ_ROOT/signing/EnviousWispr_DeveloperID.provisionprofile"
+DECODE_HELPER="$BUNDLE/Contents/MacOS/envious-decode"   # build checks it, sign phase signs it
+DECODE_HELPER_ID="com.enviouswispr.envious-decode"
 
 # --- DMG install-window layout (single source of truth; #1486) ---------------
 # Branded background + real Finder icons in two "landing box" zones. The @2x
@@ -71,6 +102,8 @@ DMG_APP_Y=258            # app icon center Y
 DMG_APPLICATIONS_X=469   # Applications alias center X (right landing box)
 DMG_APPLICATIONS_Y=258   # Applications alias center Y
 
+if run_phase build; then
+# ============================ BUILD PHASE =====================================
 # Resolve mise. GitHub Action `run:` steps are non-interactive, so the `mise`
 # shell function from ~/.zshrc is absent — use an absolute binary path.
 MISE_BIN="$(command -v mise || true)"
@@ -182,7 +215,7 @@ test -f "$NOTICES_SRC" || { echo "::error::THIRD-PARTY-NOTICES.txt missing at $N
 "$PROJ_ROOT/scripts/ci/gen-third-party-notices.sh" --check
 
 # SOURCE.txt: pin the exact corresponding source for this build (GPLv3 §6).
-COMMIT="$(git -C "$PROJ_ROOT" rev-parse HEAD)"
+# COMMIT is read at the top of the script.
 # If the advertised tag already exists, the build commit MUST be that tag's
 # commit, else SOURCE.txt would point at the wrong corresponding source. On a
 # tag-triggered release HEAD == tag commit by construction; this guards the
@@ -306,8 +339,6 @@ echo "==> MLX Metal library present ($(stat -f %z "$MLX_METALLIB") bytes)"
 # newer macOS than the app, or linked to a library outside the system starts for nobody or only
 # on some Macs, while the app still launches and polish silently does not run. Refuse the
 # release instead. These checks need no signature, so an unsigned assembly runs them too.
-DECODE_HELPER="$BUNDLE/Contents/MacOS/envious-decode"
-DECODE_HELPER_ID="com.enviouswispr.envious-decode"
 if [[ ! -f "$DECODE_HELPER" || ! -x "$DECODE_HELPER" ]]; then
     echo "::error::EnviousDecode helper missing or not executable at $DECODE_HELPER (#4473)"
     exit 1
@@ -334,9 +365,36 @@ if [[ -n "$HELPER_FOREIGN_LIBS" ]]; then
 fi
 echo "==> EnviousDecode helper present (minimum macOS $HELPER_MIN_OS, system libraries only)"
 
+echo "==> [4d/9] Collect dSYMs"
+# Hard-fail if the archive lacks the main-app dSYM — a missing dSYM silently
+# strips Sentry symbolication for the release (proof3 PHASE 7).
+test -d "$ARCHIVE_PATH/dSYMs/EnviousWispr.app.dSYM"
+mkdir -p "$PROJ_ROOT/build/dSYMs"
+cp -R "$ARCHIVE_PATH/dSYMs/." "$PROJ_ROOT/build/dSYMs/"
+fi
+# ========================== END BUILD PHASE ===================================
+
+# Sign and package read the build phase's app, which may come from another machine:
+# it must exist, carry exactly this version, and name this checkout's commit in SOURCE.txt.
+if [[ "$PHASE" == "sign" || "$PHASE" == "package" ]]; then
+    test -d "$BUNDLE" || { echo "::error::$BUNDLE missing (run --phase build first)"; exit 1; }
+    for KEY in CFBundleShortVersionString CFBundleVersion; do
+        GOT="$(/usr/libexec/PlistBuddy -c "Print :$KEY" "$BUNDLE/Contents/Info.plist")"
+        [[ "$GOT" == "$VERSION" ]] || { echo "::error::$BUNDLE has $KEY $GOT, not $VERSION"; exit 1; }
+    done
+    grep -Fqx "released as tag v${VERSION}, built from commit ${COMMIT}." "$BUNDLE/Contents/Resources/Licenses/SOURCE.txt" \
+        || { echo "::error::$BUNDLE was not built as v${VERSION} from this checkout's commit ${COMMIT}"; exit 1; }
+fi
+if [[ "$PHASE" == "sign" ]]; then
+    test -d "$PROJ_ROOT/build/dSYMs/EnviousWispr.app.dSYM" || { echo "::error::build/dSYMs missing the main-app dSYM (run --phase build first)"; exit 1; }
+fi
+
+if run_phase sign; then
+# ============================= SIGN PHASE =====================================
 if [[ -z "${CODESIGN_IDENTITY:-}" ]]; then
     echo "==> CODESIGN_IDENTITY not set — skipping signing (unsigned assembly only)"
 else
+    test -f "$ENTITLEMENTS"; test -f "$PROFILE"
     echo "==> [5/9] Inside-out manual codesign (Developer ID + hardened runtime + secure timestamp)"
     SPARKLE_CONTENTS="$BUNDLE/Contents/Frameworks/Sparkle.framework/Versions/B"
     SIGN_FLAGS=(--force --options runtime --timestamp --sign "$CODESIGN_IDENTITY")
@@ -572,16 +630,15 @@ else
     echo "    all Mach-O: team ${TEAM_ID}, hardened runtime, secure timestamp"
 fi
 
-echo "==> [8/9] Collect dSYMs"
-# Hard-fail if the archive lacks the main-app dSYM — a missing dSYM silently
-# strips Sentry symbolication for the release (proof3 PHASE 7).
-test -d "$ARCHIVE_PATH/dSYMs/EnviousWispr.app.dSYM"
-mkdir -p "$PROJ_ROOT/build/dSYMs"
-cp -R "$ARCHIVE_PATH/dSYMs/." "$PROJ_ROOT/build/dSYMs/"
+echo "==> [8/9] Sentry release binding (the final app + its dSYMs)"
 python3 "$PROJ_ROOT/scripts/ci/sentry-release-binding.py" --create "$BUNDLE" \
     --version "$VERSION" --source "$COMMIT" --dsyms "$PROJ_ROOT/build/dSYMs"
 find "$PROJ_ROOT/build/dSYMs" -maxdepth 2 -name '*.dSYM' -print | sort
+fi
+# =========================== END SIGN PHASE ===================================
 
+run_phase package || exit 0
+# ============================ PACKAGE PHASE ===================================
 echo "==> [9/9] Create branded DMG (app + Applications only; #1486)"
 DMG_PATH="build/EnviousWispr-${VERSION}.dmg"
 rm -f "$DMG_PATH"
@@ -606,7 +663,9 @@ sips -s dpiWidth 144 -s dpiHeight 144 "$DMG_BG_BUILD" >/dev/null
 BG_DPI="$(sips -g dpiWidth "$DMG_BG_BUILD" | awk '/dpiWidth/ {print $2}')"
 [[ "$BG_DPI" == "144.000" ]] || { echo "::error::failed to tag DMG background as 144 dpi (got $BG_DPI)"; exit 1; }
 
-create-dmg \
+# #5569: the vendored, byte-pinned copy (Vendor/create-dmg/PROVENANCE.md), never an install.
+test -x "$CREATE_DMG" || { echo "::error::vendored create-dmg missing at $CREATE_DMG"; exit 1; }
+"$CREATE_DMG" \
     --volname "EnviousWispr ${VERSION}" \
     --background "$DMG_BG_BUILD" \
     --window-pos 200 120 \
@@ -674,7 +733,7 @@ NOTICES_IN_APP="$APP_LICENSES/THIRD-PARTY-NOTICES.txt"
 if ! { [[ -f "$GPL_IN_APP" ]] && grep -q "GNU GENERAL PUBLIC LICENSE" "$GPL_IN_APP" && grep -q "Version 3" "$GPL_IN_APP"; }; then
     echo "::error::GPLv3 license missing or wrong in shipped app ($GPL_IN_APP)"; exit 1
 fi
-if ! { [[ -f "$SOURCE_IN_APP" ]] && grep -q "${VERSION}" "$SOURCE_IN_APP" && grep -q "${COMMIT}" "$SOURCE_IN_APP"; }; then
+if ! { [[ -f "$SOURCE_IN_APP" ]] && grep -Fqx "released as tag v${VERSION}, built from commit ${COMMIT}." "$SOURCE_IN_APP"; }; then
     echo "::error::SOURCE.txt missing or not pinned to ${VERSION}/${COMMIT} in shipped app"; exit 1
 fi
 if ! { [[ -f "$NOTICES_IN_APP" ]] && grep -q "THIRD-PARTY NOTICES" "$NOTICES_IN_APP" \
