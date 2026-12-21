@@ -1,0 +1,300 @@
+{
+  "title": "EG-1 and FluidVoice cleanup models on one English dictation cleanup test",
+  "fluidvoice_run_date": "2026-12-21",
+  "eg1_scores_date": "2026-11",
+  "author": "Envious Labs, maker of EnviousWispr and EG-1",
+  "conflict_of_interest": "Envious Labs wrote the test, the answer rules and the grading setup, and used scores from this test when choosing which EG-1 models to ship. It is not an independent benchmark.",
+  "task": "Cleaning up dictated text. Not speech recognition, not a full-app speed test.",
+  "cases": 1462,
+  "inputs": "Short English texts (up to 108 words) written by AI, spoken by a computer voice and transcribed by a real speech recognizer.",
+  "training_overlap": "In the EG-1 training files we checked, we found no whole-text match for any test text or answer of at least four words. The two share a writing style and some names. One test text is a near copy of a training example for EG-1 and EG-1 Micro.",
+  "fluidvoice": {
+    "app": "1.6.15 (build 36)",
+    "path": "the app's local text API with its own instructions, default settings, no app context",
+    "email_mode": "not tested; the API does not turn it on"
+  },
+  "eg1_run": "Answers and grades from November 2026. EnviousWispr's own filler-word step ran before EG-1, as it does in the app. FluidVoice received the recognizer's text through its local text API.",
+  "grading": "An AI grader, the same rules for every model, model names hidden. Some answers got a second check, which changed 25 outcomes across the five models. The scores include those changes. A repeat grading of the EG-1 Mini answers on 2026-12-21 gave 95.2% and 17 serious mistakes.",
+  "definitions": {
+    "good": "no mistake, or only a trivial one",
+    "serious_mistake": "an error the grader rated critical, such as changed meaning or lost content. Across the five models, 38 more answers changed meaning but were rated less severe"
+  },
+  "timing": "Cleanup step only, median of the same 122 texts, one at a time, M1 Mac with 8 GB. FluidVoice timed through its app API, EG-1 Mini and Micro at their local helper. EG-1 was not timed on this Mac.",
+  "not_established": "The gap in serious mistakes between EG-1 or EG-1 Mini and Ripple, and the overall gaps between EG-1 Micro and either Fluid model, are too small to call. Without inline lists, Ripple is ahead of EG-1 Micro.",
+  "results": {
+    "EG-1": {
+      "model_revision": "eg1-1.3-intl-1c-20261109",
+      "cases": 1462,
+      "good": 1415,
+      "good_pct": 96.8,
+      "serious_mistakes": 15,
+      "good_pct_without_inline_lists": 96.7,
+      "by_type": {
+        "clean": {
+          "cases": 309,
+          "good_pct": 98.7
+        },
+        "connected_prose": {
+          "cases": 74,
+          "good_pct": 95.9
+        },
+        "fillers_only": {
+          "cases": 200,
+          "good_pct": 98.0
+        },
+        "inline_enumeration": {
+          "cases": 87,
+          "good_pct": 98.9
+        },
+        "numbers_dates": {
+          "cases": 73,
+          "good_pct": 98.6
+        },
+        "quoted_instruction": {
+          "cases": 30,
+          "good_pct": 93.3
+        },
+        "self_correction": {
+          "cases": 219,
+          "good_pct": 90.4
+        },
+        "spoken_list": {
+          "cases": 114,
+          "good_pct": 96.5
+        },
+        "topic_shift": {
+          "cases": 102,
+          "good_pct": 98.0
+        },
+        "unfinished": {
+          "cases": 120,
+          "good_pct": 98.3
+        },
+        "voice_at_risk": {
+          "cases": 134,
+          "good_pct": 97.8
+        }
+      }
+    },
+    "EG-1 Mini": {
+      "model_revision": "eg1-mini-1.0-g3onestage",
+      "cases": 1462,
+      "good": 1398,
+      "good_pct": 95.6,
+      "serious_mistakes": 17,
+      "good_pct_without_inline_lists": 95.8,
+      "by_type": {
+        "clean": {
+          "cases": 309,
+          "good_pct": 100.0
+        },
+        "connected_prose": {
+          "cases": 74,
+          "good_pct": 94.6
+        },
+        "fillers_only": {
+          "cases": 200,
+          "good_pct": 98.0
+        },
+        "inline_enumeration": {
+          "cases": 87,
+          "good_pct": 93.1
+        },
+        "numbers_dates": {
+          "cases": 73,
+          "good_pct": 100.0
+        },
+        "quoted_instruction": {
+          "cases": 30,
+          "good_pct": 93.3
+        },
+        "self_correction": {
+          "cases": 219,
+          "good_pct": 85.4
+        },
+        "spoken_list": {
+          "cases": 114,
+          "good_pct": 96.5
+        },
+        "topic_shift": {
+          "cases": 102,
+          "good_pct": 97.1
+        },
+        "unfinished": {
+          "cases": 120,
+          "good_pct": 97.5
+        },
+        "voice_at_risk": {
+          "cases": 134,
+          "good_pct": 95.5
+        }
+      },
+      "cleanup_ms_median_m1_8gb": 567
+    },
+    "EG-1 Micro": {
+      "model_revision": "eg1-micro-1.0-g3d",
+      "cases": 1462,
+      "good": 1351,
+      "good_pct": 92.4,
+      "serious_mistakes": 46,
+      "good_pct_without_inline_lists": 92.1,
+      "by_type": {
+        "clean": {
+          "cases": 309,
+          "good_pct": 98.7
+        },
+        "connected_prose": {
+          "cases": 74,
+          "good_pct": 94.6
+        },
+        "fillers_only": {
+          "cases": 200,
+          "good_pct": 97.5
+        },
+        "inline_enumeration": {
+          "cases": 87,
+          "good_pct": 97.7
+        },
+        "numbers_dates": {
+          "cases": 73,
+          "good_pct": 94.5
+        },
+        "quoted_instruction": {
+          "cases": 30,
+          "good_pct": 76.7
+        },
+        "self_correction": {
+          "cases": 219,
+          "good_pct": 73.1
+        },
+        "spoken_list": {
+          "cases": 114,
+          "good_pct": 93.0
+        },
+        "topic_shift": {
+          "cases": 102,
+          "good_pct": 97.1
+        },
+        "unfinished": {
+          "cases": 120,
+          "good_pct": 91.7
+        },
+        "voice_at_risk": {
+          "cases": 134,
+          "good_pct": 96.3
+        }
+      },
+      "cleanup_ms_median_m1_8gb": 285
+    },
+    "Fluid 1.1 Ripple": {
+      "model_revision": "version 2, d07e0c9dab5712fa378c7537d9ad6786edce2e5c",
+      "cases": 1462,
+      "good": 1355,
+      "good_pct": 92.7,
+      "serious_mistakes": 26,
+      "good_pct_without_inline_lists": 94.2,
+      "by_type": {
+        "clean": {
+          "cases": 309,
+          "good_pct": 99.4
+        },
+        "connected_prose": {
+          "cases": 74,
+          "good_pct": 97.3
+        },
+        "fillers_only": {
+          "cases": 200,
+          "good_pct": 99.0
+        },
+        "inline_enumeration": {
+          "cases": 87,
+          "good_pct": 69.0
+        },
+        "numbers_dates": {
+          "cases": 73,
+          "good_pct": 100.0
+        },
+        "quoted_instruction": {
+          "cases": 30,
+          "good_pct": 96.7
+        },
+        "self_correction": {
+          "cases": 219,
+          "good_pct": 75.8
+        },
+        "spoken_list": {
+          "cases": 114,
+          "good_pct": 93.9
+        },
+        "topic_shift": {
+          "cases": 102,
+          "good_pct": 96.1
+        },
+        "unfinished": {
+          "cases": 120,
+          "good_pct": 95.8
+        },
+        "voice_at_risk": {
+          "cases": 134,
+          "good_pct": 97.0
+        }
+      },
+      "cleanup_ms_median_m1_8gb": 182
+    },
+    "Fluid 1.1 Splash": {
+      "model_revision": "version 4, 7db7d66bc77585184e24b06d2ea35c9abacb3fcb",
+      "cases": 1462,
+      "good": 1333,
+      "good_pct": 91.2,
+      "serious_mistakes": 40,
+      "good_pct_without_inline_lists": 92.9,
+      "by_type": {
+        "clean": {
+          "cases": 309,
+          "good_pct": 98.1
+        },
+        "connected_prose": {
+          "cases": 74,
+          "good_pct": 95.9
+        },
+        "fillers_only": {
+          "cases": 200,
+          "good_pct": 96.5
+        },
+        "inline_enumeration": {
+          "cases": 87,
+          "good_pct": 64.4
+        },
+        "numbers_dates": {
+          "cases": 73,
+          "good_pct": 100.0
+        },
+        "quoted_instruction": {
+          "cases": 30,
+          "good_pct": 96.7
+        },
+        "self_correction": {
+          "cases": 219,
+          "good_pct": 77.2
+        },
+        "spoken_list": {
+          "cases": 114,
+          "good_pct": 90.4
+        },
+        "topic_shift": {
+          "cases": 102,
+          "good_pct": 93.1
+        },
+        "unfinished": {
+          "cases": 120,
+          "good_pct": 95.0
+        },
+        "voice_at_risk": {
+          "cases": 134,
+          "good_pct": 94.8
+        }
+      },
+      "cleanup_ms_median_m1_8gb": 382
+    }
+  }
+}

@@ -99,6 +99,19 @@ const faqs = [
 .table-cross { color: var(--text-3); }
 .table-highlight { color: var(--accent); font-weight: 600; }
 
+/* ── Cleanup Test ── */
+.benchmark-table { border-collapse: collapse; width: 100%; background: #fff; }
+.benchmark-table th, .benchmark-table td { padding: 16px; text-align: left; border-bottom: 1px solid var(--border-hover); }
+.benchmark-table th { color: var(--text); font-size: 14px; }
+.benchmark-table td { color: var(--text-2); font-size: 15px; }
+.benchmark-table caption { text-align: left; padding: 18px 16px; color: var(--text-2); font-size: 14px; }
+.benchmark-table tr.ours td:nth-child(2) { color: var(--accent); font-weight: 700; }
+.method-note { max-width: 760px; margin: 24px auto 0; font-size: 14px; color: var(--text-2); line-height: 1.7; }
+.method-note p { margin-bottom: 12px; }
+.method-note a { color: var(--accent); text-decoration: underline; }
+.method-note summary { cursor: pointer; font-weight: 700; color: var(--text); margin-bottom: 12px; }
+@media (max-width: 600px) { .benchmark-table th, .benchmark-table td { padding: 12px 8px; font-size: 13px; } }
+
 /* ── Advantage Cards ── */
 .advantages-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
 .advantage-card {
@@ -397,6 +410,40 @@ const faqs = [
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="16" height="16" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
         Download Free
       </a>
+    </div>
+  </div>
+</section>
+
+<!-- Cleanup Test (#5561). Numbers: public/benchmarks/fluidvoice-2026-12-21.json -->
+<section class="section" id="cleanup-test" aria-labelledby="cleanup-test-heading">
+  <div class="container">
+    <div class="section-head reveal">
+      <div class="section-label-pill">Our Cleanup Test</div>
+      <h2 id="cleanup-test-heading" class="section-title">EG-1 cleaned up more dictations correctly in our test</h2>
+      <p class="section-sub">We tested both apps' own cleanup models on 1,462 short English test dictations, with ums, changes of mind and spoken lists. EG-1 got 96.8% right. FluidVoice's best result was 92.7%.</p>
+    </div>
+    <div class="compare-table-wrap reveal"><table class="benchmark-table">
+      <caption>Text cleanup only. FluidVoice ran on December 21, 2026. EG-1 scores are from November 2026. Serious mistakes are the errors our grader rated critical, such as changed meaning or lost words.</caption>
+      <thead><tr><th scope="col">Cleanup model</th><th scope="col">Cleaned up correctly</th><th scope="col">Serious mistakes</th></tr></thead>
+      <tbody>
+        <tr class="ours"><th scope="row">EG-1</th><td>96.8%</td><td>15</td></tr>
+        <tr class="ours"><th scope="row">EG-1 Mini</th><td>95.6%</td><td>17</td></tr>
+        <tr><th scope="row">Fluid 1.1 Ripple</th><td>92.7%</td><td>26</td></tr>
+        <tr class="ours"><th scope="row">EG-1 Micro</th><td>92.4%</td><td>46</td></tr>
+        <tr><th scope="row">Fluid 1.1 Splash</th><td>91.2%</td><td>40</td></tr>
+      </tbody>
+    </table></div>
+    <div class="method-note reveal">
+      <p><strong>This is our own test.</strong> We make EG-1, we wrote the test, and we used its scores when we chose which EG-1 models to ship.</p>
+      <p><strong>What was different:</strong> EnviousWispr removes filler words before EG-1 runs, so EG-1 received that text. FluidVoice received the speech recognizer's text through its own local text API, with no app context. Our rules also mark down bullets in 87 dictations where a sentence and bullets are both reasonable. Without those 87, EG-1's lead over Ripple goes from 4.1 to 2.5 points.</p>
+      <p><strong>Where FluidVoice did better:</strong> Ripple made fewer serious mistakes than EG-1 Micro. It also had the lowest typical time across 122 short texts on an M1 Mac with 8 GB of memory: 0.18 seconds, against 0.29 for EG-1 Micro, 0.38 for Splash and 0.57 for EG-1 Mini. We timed FluidVoice through its app and the EG-1 models directly at their local helper. We did not time the full-size EG-1 on that Mac.</p>
+      <details><summary>How we tested, and the limits</summary>
+        <p>We used FluidVoice 1.6.15 (build 36), the latest stable version on the test date, with its own instructions and default settings. FluidVoice calls Ripple and Splash research previews. The EG-1 models are the ones in the current EnviousWispr release.</p>
+        <p>AI wrote the test dictations, a computer voice read them aloud, and a real speech recognizer turned them into text. An AI grader scored every answer by the same rules, without seeing which model wrote it, and some answers got a second check. "Correctly" means no mistake, or only a trivial one.</p>
+        <p>In 87 dictations, our rules want a short list to stay inside its sentence. Ripple used bullets in 27 of them and Splash in 31. Without those 87 dictations, the scores are EG-1 96.7%, EG-1 Mini 95.8%, Ripple 94.2%, Splash 92.9% and EG-1 Micro 92.1%. EG-1 and EG-1 Mini stay ahead, and Ripple is clearly ahead of EG-1 Micro.</p>
+        <p>Some gaps in the main table are too small to call: EG-1 Micro's score against either Fluid model, and serious mistakes between Ripple and the two larger EG-1 models. In the EG-1 training files we checked, we found no whole-text match for any test text or answer of at least four words. The two do share a writing style and some names. One test text is a near copy of a training example for EG-1 and EG-1 Micro.</p>
+        <p>The test covers short English texts only, up to 108 words. It does not cover longer texts, speech recognition, other languages, FluidVoice's email mode or the time from speaking to pasting. <a href="/benchmarks/fluidvoice-2026-12-21.json">Download the summary scores and model versions</a>. The test texts are not included.</p>
+      </details>
     </div>
   </div>
 </section>
