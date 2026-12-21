@@ -2,7 +2,8 @@ import EnviousWisprCore
 import EnviousWisprPostProcessing
 import Foundation
 
-/// Immutable per-open inputs. Hint application is Apple policy; other engines retain lookups.
+/// Immutable per-open inputs. Each engine's dictation session applies `dictionaryEnabled` to its
+/// own lookups (#3839); a meeting transcript session gets lookups the producer already gated.
 package struct LivePreviewVocabulary: Sendable {
   package let lookups: WordCorrector.Lookups?
   package let contextualPhrases: [String]

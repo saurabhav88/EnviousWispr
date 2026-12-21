@@ -322,8 +322,10 @@ struct TranscribeCppPreviewRecognizerTests {
     #expect(driver.lanes.allSatisfy { $0 == .preview }, "load and decodes stay on the preview lane")
   }
 
-  @Test("Apple-only dictionary controls preserve Universal's original correction lookups")
-  func appleApplicationFlagDoesNotGateUniversal() async throws {
+  @Test(
+    "Enable Dictionary off shows the raw words on Universal; on corrects them (#3839)",
+    arguments: [(false, "Hello aliasword."), (true, "Hello PreviewWord.")])
+  func dictionaryFlagGatesUniversalDisplay(dictionaryEnabled: Bool, expected: String) async throws {
     let driver = FakeDriver(text: "Hello aliasword.")
     let recognizer = Self.recognizer(driver, residency: .init())
     let (texts, delivered) = AsyncStream<String>.makeStream(bufferingPolicy: .bufferingNewest(1))
@@ -331,9 +333,10 @@ struct TranscribeCppPreviewRecognizerTests {
     let lookups = WordCorrector.buildLookups(words: [
       CustomWord(canonical: "PreviewWord", aliases: ["aliasword"])
     ])
-    let session = try await Self.step("the dictionary-off Universal open", driver) {
+    let session = try await Self.step("the Universal open", driver) {
       try await recognizer.openSession(
-        vocabulary: .init(lookups: lookups, contextualPhrases: ["UnusedHint"], dictionaryEnabled: false),
+        vocabulary: .init(lookups: lookups, contextualPhrases: ["UnusedHint"],
+          dictionaryEnabled: dictionaryEnabled),
         onText: { text in delivered.yield(text); delivered.finish() })
     }
     do {
@@ -342,11 +345,11 @@ struct TranscribeCppPreviewRecognizerTests {
         await driver.until { driver.entered == 1 }
       }
       driver.releaseAll()
-      let text = try await Self.step("the corrected Universal preview", driver) {
+      let text = try await Self.step("the shown Universal preview", driver) {
         for await text in texts { return text }
         throw CancellationError()
       }
-      #expect(text == "Hello PreviewWord.")
+      #expect(text == expected)
     } catch {
       driver.openAll()
       try? await Self.step("the compatibility failure cleanup", driver) { await session.end() }
