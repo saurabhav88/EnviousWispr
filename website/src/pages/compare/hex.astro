@@ -28,7 +28,7 @@ const faqs = [
   },
   {
     "q": "Does Hex have AI polish?",
-    "a": "Yes, as options you turn on. Hex can rewrite dictations through OpenCode, a separate app that must already be running, with a model you choose there. It also has an experimental Apple Intelligence cleanup in Labs. Both are off by default. EnviousWispr's Setup recommends EG-1, our own polish model, which runs on your Mac after a one-time download."
+    "a": "Yes, as options you turn on. Hex can rewrite dictations through OpenCode, a separate app that must already be running, with a model you choose there. On Mac, its Labs section also offers Apple Intelligence cleanup, Neutral voice and Rewrite as a prompt. All of these are off by default. EnviousWispr's Setup recommends EG-1, our own polish model, which runs on your Mac after a one-time download."
   },
   {
     "q": "Can both apps work offline?",
@@ -73,7 +73,7 @@ const rows = [
   },
   {
     "label": "Other platforms",
-    "ew": "Android 13 or later. No Windows, Linux or iPhone app.",
+    "ew": "Android 13 or later, on a 64-bit phone with at least 6 GB of memory. No Windows, Linux or iPhone app.",
     "hex": "Windows, Linux and iPhone, plus an Android preview.",
     "source": "https://anoma.ly/hex/"
   },
@@ -91,39 +91,39 @@ const rows = [
   },
   {
     "label": "Standard cleanup",
-    "ew": "Fixed rules for filler sounds, your custom words, and numbers, dates and money. No AI needed.",
+    "ew": "Fixed rules handle filler sounds, word replacements, numbers, dates and money. A separate on-device model can check words it learned from you.",
     "hex": "A small on-device model, on by default for English. It also catches false starts and spoken corrections.",
     "source": `${HEX}/docs/cleanup-v3-runtime.md`
   },
   {
     "label": "AI polish",
     "ew": "On your Mac with EG-1, S1-mini, Apple Intelligence or a downloaded Ollama model. Cloud options use your own provider account.",
-    "hex": "Optional rewrite through a running OpenCode service. An Apple Intelligence cleanup is in Labs, off by default.",
-    "source": `${HEX}/docs/opencode-compatibility.md`
+    "hex": "Optional rewrite through a running OpenCode service. On Mac, Labs adds Apple Intelligence cleanup, Neutral voice and Rewrite as a prompt. All are off by default.",
+    "source": "https://anoma.ly/hex/labs"
   },
   {
     "label": "Words on screen as you speak",
     "ew": "Live Preview, on by default on Macs that can run it.",
     "hex": "Live text in Labs, off by default.",
-    "source": `${HEX}/src/labs/description.rs`
+    "source": `${HEX}/src/app_settings/labs.rs#L748`
   },
   {
     "label": "Canceled by mistake",
     "ew": "Escape Recovery, on by default: press Undo, or find the text in History for 24 hours.",
-    "hex": "Keep cancelled words, a Labs feature that saves the text to History. Off by default.",
-    "source": `${HEX}/src/labs/description.rs`
+    "hex": "On Mac, Keep cancelled words in Labs saves the text to History. Off by default.",
+    "source": `${HEX}/src/app_settings/labs.rs#L748`
   },
   {
     "label": "Meetings",
     "ew": "EnviousMeet (Beta): no bot, numbered speakers, names from supported call apps, notes and optional summaries.",
-    "hex": "No bot, chapters, short summaries, and a You/Them transcript with names from Slack huddles. More speaker separation is in Labs.",
+    "hex": "No bot, live chapters, optional summaries, and a You/Them transcript. It can name Slack huddle speakers on Mac and Windows. Labs can separate other speakers by voice.",
     "source": `${HEX}/src/app_settings/meetings.rs`
   },
   {
     "label": "Tools for developers",
-    "ew": "None built into the app for scripting.",
+    "ew": "Keyboard shortcuts only. The Mac app has no scripting interface.",
     "hex": "Command line, local API, TypeScript SDK, custom scripts, and an MCP server for your meetings.",
-    "source": `${HEX}/README.md#command-line`
+    "source": `${HEX}/README.md`
   },
   {
     "label": "Usage data",
@@ -326,7 +326,7 @@ const advantages = [
   </div>
 </header>
 <CompareDecisionSummary id="hex-answer" heading="Hex or EnviousWispr: which should you choose?">
-  <p>Choose EnviousWispr if you want finished text on your Mac without extra setup work: AI polish that runs locally, an Undo for canceled dictations, and support for macOS 14. Choose Hex if you also use Windows, Linux or an iPhone, want a larger choice of speech models, or want to script your dictation and connect it to coding tools. Both apps are free and open source, need no account, and keep your audio on your computer.</p>
+  <p>Choose EnviousWispr if you want finished text on your Mac without extra setup work: AI polish that runs locally, an Undo for canceled dictations, and support for macOS 14. Choose Hex if you also use Windows, Linux or an iPhone, want a larger choice of speech models, or want to script your dictation and connect it to coding tools. Both apps are free and open source, need no account, and turn speech into text on your own computer.</p>
 </CompareDecisionSummary>
 <section class="section" aria-labelledby="feature-comparison">
   <div class="container">
@@ -355,7 +355,7 @@ const advantages = [
 </section>
 <section class="section" aria-labelledby="why-enviouswispr">
   <div class="container">
-    <div class="section-head reveal"><div class="section-label-pill">Why EnviousWispr</div><h2 id="why-enviouswispr" class="section-title">Less to set up. Less to fix.</h2><p class="section-sub">You speak, and tidy text lands where you were typing.</p></div>
+    <div class="section-head reveal"><div class="section-label-pill">Why EnviousWispr</div><h2 id="why-enviouswispr" class="section-title">What EnviousWispr handles for you</h2><p class="section-sub">You speak, and tidy text lands where you were typing.</p></div>
     <div class="advantages-grid">{advantages.map(card => <article class="advantage-card reveal"><div class="advantage-icon" aria-hidden="true">{card.number}</div><h3 class="advantage-title">{card.title}</h3><p class="advantage-desc">{card.text}</p></article>)}</div>
     <p class="method-note">Read more about <a href="/help/what-is-ai-polish/">AI Polish</a>, <a href="/help/escape-recovery/">Escape Recovery</a> and <a href="/help/live-preview-words-on-screen/">Live Preview</a>, including their limits.</p>
   </div>
@@ -370,16 +370,16 @@ const advantages = [
         <p>For a fuller rewrite, Hex can send the text to OpenCode. That app has to be running, and where your text goes depends on the model you choose there.</p>
       </div></article>
       <article class="deep-dive-card reveal"><h3 class="deep-dive-title">EnviousWispr polishes the whole thought</h3><div class="deep-dive-body">
-        <p>EnviousWispr starts with fixed rules for filler sounds, your custom words, and numbers, dates and money. Then AI Polish works on the full text: grammar, false starts, repeated words, paragraphs and lists.</p>
+        <p>EnviousWispr starts with fixed rules for filler sounds, word replacements, numbers, dates and money. A separate on-device model can check words it learned from you. Then AI Polish works on the full text: grammar, false starts, repeated words, paragraphs and lists.</p>
         <p>AI can make mistakes. EnviousWispr checks the result and rejects obvious failures. If polish fails, you still get the version from the step before it.</p>
-        <p>If AI Polish is off, Hex’s standard cleanup does more than our fixed rules, because it also catches false starts and spoken corrections in English.</p>
+        <p>If AI Polish is off, our fixed rules do not catch false starts or spoken corrections. Hex’s standard cleanup is built to catch both in English.</p>
       </div></article>
     </div>
   </div>
 </section>
 <section class="section" aria-labelledby="privacy-comparison">
   <div class="container">
-    <div class="section-head reveal"><div class="section-label-pill">Privacy</div><h2 id="privacy-comparison" class="section-title">Your voice stays on your computer in both</h2><p class="section-sub">Neither app sends your audio to the cloud to turn it into text. Only optional AI features can send your text out.</p></div>
+    <div class="section-head reveal"><div class="section-label-pill">Privacy</div><h2 id="privacy-comparison" class="section-title">Both apps transcribe on your device</h2><p class="section-sub">Neither app uses the cloud to turn speech into text. A cloud provider you choose can receive your dictation or meeting text.</p></div>
     <div class="privacy-split">
       <article class="privacy-card ew reveal"><div class="privacy-card-label">EnviousWispr</div>
         <div class="privacy-step"><span class="privacy-step-num">1</span><span>Your audio is turned into text on your Mac and never sent anywhere.</span></div>
@@ -390,8 +390,9 @@ const advantages = [
       <article class="privacy-card other reveal"><div class="privacy-card-label">Hex</div>
         <div class="privacy-step"><span class="privacy-step-num">1</span><span>Your audio is turned into text on your computer. There is no cloud transcription.</span></div>
         <div class="privacy-step"><span class="privacy-step-num">2</span><span>Its standard cleanup runs on your computer too.</span></div>
-        <div class="privacy-step"><span class="privacy-step-num">3</span><span>If you turn on the OpenCode rewrite, your text goes to the model you choose, which may be a cloud model.</span></div>
-        <div class="privacy-step"><span class="privacy-step-num">4</span><span>Hex says its app has no telemetry.</span></div>
+        <div class="privacy-step"><span class="privacy-step-num">3</span><span>If you turn on the OpenCode rewrite, your text goes to the model you choose, which may be a cloud model. Scripts you add and captures you share can send content too.</span></div>
+        <div class="privacy-step"><span class="privacy-step-num">4</span><span>On Mac, an optional Labs feature called Paste dictation audio can pass the recording to OpenCode with the text. It is off by default.</span></div>
+        <div class="privacy-step"><span class="privacy-step-num">5</span><span>Hex says its app has no telemetry.</span></div>
       </article>
     </div>
     <p class="method-note">Read exactly <a href="/help/what-data-is-collected/">what data EnviousWispr collects</a> and <a href="/help/ai-polish-and-cloud-data/">what a cloud provider receives</a>.</p>
@@ -404,8 +405,8 @@ const advantages = [
       <article class="advantage-card reveal"><h3 class="advantage-title">You use more than a Mac</h3><p class="advantage-desc">Hex runs on Windows and Linux and has an iPhone app. EnviousWispr covers Mac and Android only.</p></article>
       <article class="advantage-card reveal"><h3 class="advantage-title">You like to pick your model</h3><p class="advantage-desc">Hex has a longer list of speech models, including models made for one language. You can also add a compatible model file of your own.</p></article>
       <article class="advantage-card reveal"><h3 class="advantage-title">You write code</h3><p class="advantage-desc">Hex has a command line and a local API, and it can run your own scripts on dictated text. Coding agents can also read your meeting transcripts.</p></article>
-      <article class="advantage-card reveal"><h3 class="advantage-title">You already use OpenCode</h3><p class="advantage-desc">Hex comes from the same company. It can send dictations, screenshots and screen recordings with your spoken notes to OpenCode.</p></article>
-      <article class="advantage-card reveal"><h3 class="advantage-title">You want different steps per app</h3><p class="advantage-desc">Hex can use different word replacements, scripts and cleanup steps for each app or website. EnviousWispr keeps one main polish style.</p></article>
+      <article class="advantage-card reveal"><h3 class="advantage-title">You already use OpenCode</h3><p class="advantage-desc">Hex comes from the same company. It can send your dictation text to OpenCode. Its Annotate tool can also send marked-up images with a transcript of what you said.</p></article>
+      <article class="advantage-card reveal"><h3 class="advantage-title">You want different steps per app</h3><p class="advantage-desc">Hex can use different word replacements, scripts and cleanup steps for each app or website. EnviousWispr uses one polish style, except S1-mini, which has settings for tone, structure and context.</p></article>
       <article class="advantage-card reveal"><h3 class="advantage-title">You want no usage reports at all</h3><p class="advantage-desc">Hex says it has no telemetry. EnviousWispr sends anonymous usage and crash reports unless you turn them off.</p></article>
     </div>
   </div>
