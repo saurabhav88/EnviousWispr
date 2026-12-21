@@ -82,9 +82,9 @@ struct StarPartyCardView: View {
   /// The confetti and the count start together, after the card has landed.
   static let popDelay: TimeInterval = 0.34
   private static let countSeconds: TimeInterval = 0.95
-  private static let lipsRoutine = RainbowLipsRoutine([
-    (.still, 0.3), (.cheer, 1.45), (.bigGrin, 1.25),
-  ])
+  /// One cheer, then the logo. The mock-up's grin after it held the bars wide apart for a second,
+  /// which read as a wrong logo at rest (founder 2026-12-21).
+  private static let lipsRoutine = RainbowLipsRoutine([(.still, 0.3), (.cheer, 1.45)])
   static let gold = RainbowLipsGeometry.upper[2].color
 
   /// The person can turn on Reduce Motion while the card is open.
@@ -137,14 +137,15 @@ struct StarPartyCardView: View {
     .task {
       guard model.animates else { return }
       landed = true
-      try? await Task.sleep(for: .seconds(Self.lipsRoutine.duration + RainbowLipsGeometry.softPeriod))
+      try? await Task.sleep(for: .seconds(Self.lipsRoutine.duration))
       lipsRest = true
     }
   }
 
   private var headline: some View {
     VStack(spacing: 0) {
-      // At rest `.voice(.none)` glides to the still logo, so a card nobody answers stops moving.
+      // `.voice(.none)` glides to the still logo and stays there. It takes over as the cheer ends,
+      // before the slow wave a one-shot would settle into.
       RainbowLipsMotionView(
         size: 92, motion: lipsRest ? .voice(.none) : .oneShot(Self.lipsRoutine, take: 1),
         reduceMotion: !animates

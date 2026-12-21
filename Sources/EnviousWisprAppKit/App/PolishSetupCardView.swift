@@ -259,6 +259,7 @@ extension View {
           .strokeBorder(Color.stAccent.opacity(0.18), lineWidth: 1)
           .allowsHitTesting(false)
       )
-      .shadow(color: .black.opacity(0.28), radius: 22, y: 12)
+    // No SwiftUI shadow: the window is exactly the card's size, so it was cut to a square line
+    // around the round corners. The overlay window draws the card's shadow.
   }
 }
