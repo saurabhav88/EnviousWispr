@@ -67,6 +67,9 @@ final class RecordingStarter {
   /// refused by the first tap's claim and letting recording start after the user tapped to stop.
   private var nextToggleStartID: UInt64 = 0
   private var activeToggleStart: InFlightToggleStart?
+  /// #5331 Phase B: a Toggle press that ended a held-key wait and waits for the old take to end
+  /// before it starts as an ordinary Toggle start. A further Toggle press cancels it.
+  private var pendingToggleHandoff: UInt64?
 
   /// #3960 — true while the microphone prompt from a press is on screen, so a
   /// second press neither asks again nor records.
@@ -1145,6 +1148,12 @@ final class RecordingStarter {
     // from idle ends that start. It is the user's second press of the same control, so it means
     // "stop", not another start. Only while nothing records yet: once a session is running, the
     // toggle is its ordinary stop.
+    // #5331 Phase B: a toggle while a handed-off start waits for the old take to end is the
+    // user's second press of that start: it means stop, so the start never runs.
+    if pendingToggleHandoff != nil {
+      pendingToggleHandoff = nil
+      return
+    }
     if !activeDriver.state.isActive {
       endStaleTranslateRequest()
       if cancelActiveToggleStart() { return }
@@ -1152,14 +1161,27 @@ final class RecordingStarter {
     }
     // #5331 Phase B: a toggle while the previous take waits for held keys to paste ends that
     // wait (its text stays in History) and is honored as a new take, never the stop the driver
-    // would drop during delivery.
+    // would drop during delivery. It waits for the old take to end, then runs as an ordinary
+    // Toggle start, so its start keeps the cancellable Toggle-start lifetime.
     if activeDriver.state.isActive, HeldKeyPasteWait.shared.end(.newPress) {
+      // Registered before any await, so a second Toggle press at once cancels this start.
+      nextToggleStartID &+= 1
+      let handoffID = nextToggleStartID
+      pendingToggleHandoff = handoffID
+      let lifecycleGeneration = audioCapture.audioLifecycleGeneration
       await AppLogger.shared.log(
         "Toggle press ended a pending held-key paste; starting a new take after it",
         level: .info, category: "Pipeline")
-      _ = await start(
-        polishIntent: polishIntent, translateEligibilityRevision: translateEligibilityRevision,
-        handoff: true)
+      await Self.waitUntilInactive(activeDriver)
+      guard pendingToggleHandoff == handoffID else { return }
+      pendingToggleHandoff = nil
+      guard !Task.isCancelled, !pendingRequests.isClosed,
+        audioCapture.audioLifecycleGeneration == lifecycleGeneration,
+        !activeDriver.state.isActive
+      else { return }
+      await toggle(
+        source: source, preAdmitted: nil, polishIntent: polishIntent,
+        translateEligibilityRevision: translateEligibilityRevision, stopToken: stopToken)
       return
     }
     await toggle(
@@ -1352,8 +1374,9 @@ final class RecordingStarter {
         // or audio lifecycle reset during arming.
         let stoppedDuringArm = lastUserStopAccess.read().map { $0 > toggleStart } ?? false
         // #5005 §3.9: the last Translate check before the session is created.
+        // #5331: Quit closed dictation admission during arming: no new recording.
         if !isToggleStartCurrent(toggleStartID)
-          || stoppedDuringArm || endedDuringStartUp(preAdmitted)
+          || stoppedDuringArm || endedDuringStartUp(preAdmitted) || pendingRequests.isClosed
           || audioCapture.audioLifecycleGeneration != toggleEntryLifecycleGeneration
           || translateStartIsStale(translateEligibilityRevision)
         {
