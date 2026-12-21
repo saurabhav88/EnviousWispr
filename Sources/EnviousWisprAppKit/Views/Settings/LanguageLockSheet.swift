@@ -184,7 +184,8 @@ struct LanguageLockSheet: View {
     return LanguagePickerContent.dictation(
       mode: settings.languageMode, stored: settings.englishSpelling,
       lockableCodes: lockableCodes, contextSubtitle: contextSubtitle,
-      offersEnglishUK: offersEnglishUK, query: searchText, recents: recents
+      offersEnglishUK: offersEnglishUK, query: searchText, recents: recents,
+      dictationModel: settings.selectedSpeechModel
     ) { entry in
       LanguagePickerContent.commitDictation(entry, to: settings, dismiss: close)
     }

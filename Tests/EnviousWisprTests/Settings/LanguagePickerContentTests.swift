@@ -208,4 +208,34 @@ struct LanguagePickerContentTests {
     #expect(settings.languageMode == .locked("de"), "a caller choice never writes the dictation language")
     #expect(settings.englishSpelling == .american)
   }
+
+  @Test("#5508: Cohere's Automatic row says its limit; the live-preview entry and others keep theirs")
+  func cohereAutomaticRow() throws {
+    let cohere = try #require(
+      LanguagePickerContent.dictation(
+        mode: .auto, stored: .american, lockableCodes: nil, contextSubtitle: nil,
+        offersEnglishUK: true, query: "", recents: [], dictationModel: .cohereSmall,
+        select: { _ in }
+      ).autoRow)
+    #expect(cohere.title == "Automatic")
+    #expect(cohere.subtitle == "Cohere supports 14 languages. Others may be transcribed incorrectly.")
+    #expect(cohere.isSelected, "the selected state is kept")
+    let plain = try #require(dictation(mode: .locked("de")).autoRow)
+    #expect(plain.title == nil && plain.subtitle == nil && plain.isSelected == false)
+    let aware = try #require(
+      LanguagePickerContent.dictation(
+        models: DictationLanguageModels(
+          inUse: .cohereLarge, installed: [], offered: [.cohereLarge, .whisper]),
+        mode: .locked("de"), stored: .american, query: "", recents: [], select: { _ in },
+        askAnotherModel: { _ in }
+      ).autoRow)
+    #expect(aware.title == "Automatic" && aware.subtitle == "Cohere supports 14 languages. Others may be transcribed incorrectly." && !aware.isSelected)
+    let whisper = try #require(
+      LanguagePickerContent.dictation(
+        models: DictationLanguageModels(inUse: .whisper, installed: [], offered: [.whisper]),
+        mode: .auto, stored: .american, query: "", recents: [], select: { _ in },
+        askAnotherModel: { _ in }
+      ).autoRow)
+    #expect(whisper.title == nil && whisper.subtitle == nil)
+  }
 }

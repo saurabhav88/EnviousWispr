@@ -143,6 +143,12 @@ struct SpeechModelCard: View {
             .font(.stRowHelper)
             .foregroundStyle(top.subtitleTone == .warning ? Color.stWarning : Color.stTextSecondary)
             .fixedSize(horizontal: false, vertical: true)
+          if let coverage = top.coverage {
+            Text(verbatim: coverage)
+              .font(.stRowHelper)
+              .foregroundStyle(Color.stTextSecondary)
+              .fixedSize(horizontal: false, vertical: true)
+          }
           noticeLines
         }
         Spacer(minLength: 8)

@@ -37,6 +37,24 @@ struct DictationLanguageModels {
       comment:
         "Speech model list: how many languages a model knows, as in 25 languages or 14 languages.")
   }
+
+  /// #5508: how many languages Automatic covers for `model`, or nil when Automatic needs no
+  /// warning. Only the Cohere models: they send no language hint on Automatic and write wrong
+  /// text for a language outside their list. The one owner of this question for every surface.
+  static func automaticCoverage(for model: SpeechModelID) -> Int? {
+    guard model.family == .cohere else { return nil }
+    return LanguageLockOptions.lockableCodes(forModel: model)?.count
+  }
+
+  /// #5508: the counted sentence above the model lists and under Automatic in the language window.
+  static func automaticCoverageSentence(for model: SpeechModelID) -> String? {
+    guard let count = automaticCoverage(for: model) else { return nil }
+    return String(
+      localized: "Cohere supports \(count) languages. Others may be transcribed incorrectly.",
+      comment:
+        "Speech model list, Setup compare and the Automatic language row: Cohere's language limit. %lld is its language count, such as 14."
+    )
+  }
 }
 
 /// #5414: the box shown after picking a language the model in use does not know
@@ -137,9 +155,17 @@ struct DictationLanguageRow: Equatable {
     let menuValue: String
     switch mode {
     case .auto:
-      shortLine = String(
-        localized: "Detects the language you speak.",
-        comment: "Dictation Settings, Engine: short line under Language on Automatic.")
+      shortLine =
+        DictationLanguageModels.automaticCoverage(for: model).map { count in
+          String(
+            localized: "Cohere supports \(count) languages. Check yours here.",
+            comment:
+              "Dictation Settings, Engine: short line under Language on Automatic when Cohere is in use. %lld is its language count, such as 14."
+          )
+        }
+        ?? String(
+          localized: "Detects the language you speak.",
+          comment: "Dictation Settings, Engine: short line under Language on Automatic.")
       menuValue = String(
         localized: "Automatic",
         comment: "Dictation Settings, Engine: language menu when no language is set.")

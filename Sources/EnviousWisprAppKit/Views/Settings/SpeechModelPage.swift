@@ -222,9 +222,26 @@ enum SpeechModelPage {
     let subtitleTone: Tone
     /// "Close", or "Back" in remove mode.
     let button: String
+    /// #5508: Cohere's language limit, its own line under the subtitle (see `listTop`).
+    var coverage: String? = nil
   }
 
+  /// The list's top. #5508: in the dictation choose list, with Automatic set and a Cohere model
+  /// offered, the counted coverage sentence rides on every branch as its own line, so it never
+  /// competes with a row's Recommended or warning label or with a download's status.
   static func listTop(_ facts: Facts, mode: SpeechModelChoice.Mode) -> ListTop {
+    var top = baseListTop(facts, mode: mode)
+    if mode == .choose, facts.place == .dictation, facts.language == nil,
+      let sentence = facts.rows.lazy.compactMap({
+        DictationLanguageModels.automaticCoverageSentence(for: $0.model)
+      }).first
+    {
+      top.coverage = sentence
+    }
+    return top
+  }
+
+  private static func baseListTop(_ facts: Facts, mode: SpeechModelChoice.Mode) -> ListTop {
     if mode == .remove {
       return ListTop(
         title: String(localized: SpeechModelChoice.removeAModelText),

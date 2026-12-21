@@ -896,8 +896,10 @@ struct TranscribeFileView: View {
         askAnotherModel: ask)
       content.title = TranscribeFileModelStep.languageTitle
       let isAuto = choice.languageCode == nil
+      // #5508: a Cohere file keeps this line and takes the honest "Automatic" title.
       content.autoRow = LanguagePickerAutoRow(
-        isSelected: isAuto, subtitle: TranscribeFileModelStep.noLanguageSet
+        isSelected: isAuto, title: content.autoRow?.title,
+        subtitle: TranscribeFileModelStep.noLanguageSet
       ) {
         coordinator.chooseFileLanguage(code: nil)
         dismiss()

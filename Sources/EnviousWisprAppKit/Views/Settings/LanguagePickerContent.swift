@@ -108,6 +108,23 @@ struct LanguagePickerAutoRow {
 // MARK: - Dictation
 
 extension LanguagePickerContent {
+  /// #5508: the Automatic row of a dictation window. For a model that cannot cover every
+  /// language on Automatic (Cohere) it says so with the model list's counted sentence; for every
+  /// other model, or no model, it is the unchanged default row.
+  @MainActor
+  static func dictationAutoRow(
+    model: SpeechModelID?, mode: LanguageMode, action: @escaping @MainActor () -> Void
+  ) -> LanguagePickerAutoRow {
+    guard let model, let sentence = DictationLanguageModels.automaticCoverageSentence(for: model)
+    else { return LanguagePickerAutoRow(isSelected: isAuto(mode), action: action) }
+    return LanguagePickerAutoRow(
+      isSelected: isAuto(mode),
+      title: String(
+        localized: "Automatic",
+        comment: "Dictation language window: the Automatic row's title when Cohere is in use."),
+      subtitle: sentence, action: action)
+  }
+
   /// The dictation language window over a set of lockable codes, with no model knowledge (Live
   /// Preview's picker). `LanguageLockOptions.pickerRows` owns filtering and search. A choice uses
   /// `select` (nil is Auto).
@@ -120,6 +137,7 @@ extension LanguagePickerContent {
     offersEnglishUK: Bool,
     query: String,
     recents: [LanguageCatalog.Entry],
+    dictationModel: SpeechModelID? = nil,
     select: @escaping @MainActor (LanguageCatalog.Entry?) -> Void
   ) -> LanguagePickerContent {
     func row(_ entry: LanguageCatalog.Entry) -> LanguagePickerRow {
@@ -140,7 +158,7 @@ extension LanguagePickerContent {
       // that this sets the DICTATION language, not a preview-only one.
       title: String(localized: "Dictation language"),
       contextSubtitle: contextSubtitle,
-      autoRow: LanguagePickerAutoRow(isSelected: isAuto(mode)) { select(nil) },
+      autoRow: dictationAutoRow(model: dictationModel, mode: mode) { select(nil) },
       recents: recents.map(row),
       heading: heading,
       emptySearchText: String(localized: "No language matches your search."),
@@ -202,7 +220,7 @@ extension LanguagePickerContent {
     var content = LanguagePickerContent(
       title: String(localized: "Dictation language"),
       contextSubtitle: nil,
-      autoRow: LanguagePickerAutoRow(isSelected: isAuto(mode)) { select(nil) },
+      autoRow: dictationAutoRow(model: inUse, mode: mode) { select(nil) },
       recents: recents.filter { LanguageLockOptions.isLockHonoured($0.lockCode, in: known) }
         .map(row),
       heading: heading,

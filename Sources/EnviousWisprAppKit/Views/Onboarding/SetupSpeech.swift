@@ -68,6 +68,15 @@ enum SetupSpeech {
     return LanguageCatalog.entry(for: code).nameInSentence
   }
 
+  /// #5508: Cohere's counted language limit for the Compare panel, or nil. Shown only while the
+  /// language is Automatic (or not yet chosen) and a Cohere model is one of the rows.
+  static func coverageSentence(language: LanguageMode?, rows: [CompareRow]) -> String? {
+    guard languageName(language) == nil else { return nil }
+    return rows.lazy.compactMap {
+      DictationLanguageModels.automaticCoverageSentence(for: $0.model)
+    }.first
+  }
+
   // MARK: Compare rows
 
   /// Why a Compare row is not offered, or its warning when it is.

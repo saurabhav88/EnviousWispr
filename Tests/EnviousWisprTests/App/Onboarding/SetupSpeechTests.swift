@@ -174,4 +174,15 @@ struct SetupSpeechTests {
     await tour.run(model: .parakeet, reduceMotion: false)
     #expect(tour.index == 0)
   }
+
+  @Test("#5508: Compare says Cohere's limit only on Automatic or before a language is chosen")
+  func compareCoverageSentence() {
+    let all = Self.rows(language: nil)
+    let sentence = "Cohere supports 14 languages. Others may be transcribed incorrectly."
+    #expect(SetupSpeech.coverageSentence(language: nil, rows: all) == sentence)
+    #expect(SetupSpeech.coverageSentence(language: .auto, rows: all) == sentence)
+    #expect(SetupSpeech.coverageSentence(language: .locked("de"), rows: all) == nil)
+    let noCohere = all.filter { $0.model == .parakeet || $0.model == .whisper }
+    #expect(SetupSpeech.coverageSentence(language: .auto, rows: noCohere) == nil)
+  }
 }

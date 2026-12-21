@@ -226,7 +226,7 @@ struct SpeechModelPageTests {
       open
         == P.ListTop(
           title: "Choose a model", subtitle: "All models run on your Mac.", subtitleTone: .plain,
-          button: "Close"))
+          button: "Close", coverage: "Cohere supports 14 languages. Others may be transcribed incorrectly."))
     let off = P.listTop(facts(selected: .whisper, [:]), mode: .choose)
     #expect(off.subtitle == "No model in use. Dictation is off until you choose a model.")
     #expect(off.subtitleTone == .warning)
@@ -628,5 +628,23 @@ struct SpeechModelPageTests {
     for fromCard in [true, false] {
       #expect(P.pageScroll(to: .closed, fromCard: fromCard) == .revealSection)
     }
+  }
+
+  @Test("#5508: the Cohere limit is its own line on every choose branch, never on Remove, Meetings or a set language")
+  func listTopCoverage() {
+    let sentence = "Cohere supports 14 languages. Others may be transcribed incorrectly."
+    #expect(P.listTop(facts(), mode: .choose).coverage == sentence)
+    // A pending or failed download changes the subtitle, never the coverage line.
+    let loading = P.listTop(
+      facts([.parakeet: .ready, .whisper: .downloading(percent: 3)], held: .whisper), mode: .choose)
+    #expect(loading.coverage == sentence && loading.subtitle != "All models run on your Mac.")
+    let failed = P.listTop(
+      facts([.parakeet: .ready, .cohereSmall: .failed(.couldNotLoad, saved: nil)], last: .cohereSmall),
+      mode: .choose)
+    #expect(failed.coverage == sentence)
+    #expect(P.listTop(facts(selected: .whisper, [:]), mode: .choose).coverage == sentence)
+    #expect(P.listTop(facts(), mode: .remove).coverage == nil)
+    #expect(P.listTop(facts(language: "de", languageName: "German"), mode: .choose).coverage == nil)
+    #expect(P.listTop(meeting(.whisper, [:]), mode: .choose).coverage == nil)
   }
 }
