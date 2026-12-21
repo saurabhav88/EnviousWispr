@@ -516,6 +516,9 @@ final class HALDeviceInputSource: AudioInputSource {
   /// terminal path. Abort, a newer attempt and shutdown cancel it, which works before lane
   /// admission too (§5). Its `OpenLease` is attached atomically on admission inside `Attempt`.
   private var pendingAttempt: AudioUnitLane.Attempt?
+  var isDictationInput = false
+  var formatPermission: RevocableStartPermission?
+  private var pendingFormatClaim: BluetoothFormatSession.Claim?
   /// #4934: in-flight `"native_rate"` lane probe and poll sleep for `waitForFormatStabilization`,
   /// withdrawn immediately on teardown or lifecycle reset so an idle unit never lingers up to 1.5 s.
   private var pendingStabilizationAttempt: AudioUnitLane.Attempt?
@@ -1213,6 +1216,10 @@ final class HALDeviceInputSource: AudioInputSource {
   /// worker finishes).
   private func abandonPendingAttempt() {
     cancelPendingStabilization()
+    if let claim = pendingFormatClaim {
+      pendingFormatClaim = nil
+      lane.bluetoothFormat.abandon(claim)
+    }
     guard let attempt = pendingAttempt else { return }
     pendingAttempt = nil
     attempt.cancel()
@@ -1467,6 +1474,8 @@ final class HALDeviceInputSource: AudioInputSource {
 
 extension HALDeviceInputSource {
   func prepare() async throws -> BoundInputDevice {
+    let permission = formatPermission
+    formatPermission = nil
     if let warm = warmReuseBind(hasLiveUnit: audioUnit != nil) {
       onLifecycleSignal?("hal_prepare_already_running")
       return warm
@@ -1481,9 +1490,14 @@ extension HALDeviceInputSource {
     abandonPendingAttempt()
     // Owned before the first suspension, so an abort that lands before lane admission still
     // cancels it (the lane then runs no native work).
-    let attempt = AudioUnitLane.Attempt.make()
+    var attempt = AudioUnitLane.Attempt.make()
     pendingAttempt = attempt
-    let progress = HALUnitNative.Progress()
+    let claim = lane.bluetoothFormat.register(permission, dictation: isDictationInput)
+    pendingFormatClaim = claim
+    defer {
+      if pendingFormatClaim === claim { pendingFormatClaim = nil }
+    }
+    let progress = HALUnitNative.Progress(permission: permission)
     // #3.8: the observer is captured at admission, so the attempt reports exactly once to the
     // owner that started it.
     let finalize = onInputResolutionAttemptFinalized
@@ -1498,7 +1512,7 @@ extension HALDeviceInputSource {
     #else
       let openWork = HALUnitNative.open
     #endif
-    let snapshot = request
+    request.formatClaim = claim
     // Production owners always set `startDeadline` first (the capture manager on every
     // resolution, the meeting microphone on every open). Only a standalone prepare with no owning
     // start (unit tests) falls back to one budget from now.
@@ -1506,50 +1520,80 @@ extension HALDeviceInputSource {
     #if DEBUG
       beforeOpenForTesting?()
     #endif
-    let outcome = await lane.open(
-      "microphone_start", attempt: attempt, deadline: deadline,
-      // #4934: single-lock prepare progress frozen atomically at the winning terminal decision
-      // under `AudioUnitLane.state.withLock` (strict lock order: lane state -> progress leaf lock;
-      // zero external call-outs, zero split-lock race with fact publication).
-      terminalProgress: progress,
-      recoveryDetail: { Self.openRecoveryDetail(for: $0) },
-      { [lane] lease in
-        var leasedRequest = snapshot
-        leasedRequest.retireFailedOpen = { resources in
-          resources.markStopping()
-          let releaseProgress = AudioUnitLane.ReleaseProgress()
-          lane.transitionOpenToRetire(
-            lease: lease,
-            progress: releaseProgress,
-            explicitUnit: .init(
-              deferVia: nil,
-              retireWork: { prog in resources.retire(progress: prog) }))
+    func submit(_ snapshot: HALUnitNative.OpenRequest, _ attempt: AudioUnitLane.Attempt) async
+      -> AudioUnitLane.Outcome<HALUnitNative.OpenResult>
+    {
+      await lane.open(
+        "microphone_start", attempt: attempt, deadline: deadline,
+        // #4934: single-lock prepare progress frozen atomically at the winning terminal decision
+        // under `AudioUnitLane.state.withLock` (strict lock order: lane state -> progress leaf lock;
+        // zero external call-outs, zero split-lock race with fact publication).
+        terminalProgress: progress,
+        recoveryDetail: { Self.openRecoveryDetail(for: $0) },
+        { [lane] lease in
+          var leasedRequest = snapshot
+          leasedRequest.retireFailedOpen = { resources in
+            resources.markStopping()
+            let releaseProgress = AudioUnitLane.ReleaseProgress()
+            lane.transitionOpenToRetire(
+              lease: lease,
+              progress: releaseProgress,
+              explicitUnit: .init(
+                deferVia: nil,
+                retireWork: { prog in resources.retire(progress: prog) }))
+          }
+          let result = openWork(leasedRequest)
+          switch result {
+          case .opened(let opened):
+            let resources = opened.resources
+            lane.stageOpenedUnit(
+              lease: lease,
+              unit: .init(
+                deferVia: { dispatch in resources.claimRetirement(dispatch: dispatch) },
+                retireWork: { prog in resources.retire(progress: prog) }))
+          case .failed, .deferred:
+            lane.confirmNoAllocation(lease)
+          }
+          return result
+        },
+        disposeLate: { [lane] lease, result in
+          // The caller left first: route any opened unit onto `retireQueue` atomically via the
+          // shared lane-owned `OpenLease` (or confirm no allocation if failed pre-allocation).
+          switch result {
+          case .opened:
+            lane.transitionOpenToRetire(
+              lease: lease, progress: AudioUnitLane.ReleaseProgress())
+          case .failed, .deferred:
+            lane.confirmNoAllocation(lease)
+          }
+        })
+    }
+
+    var outcome = await submit(request, attempt)
+    if case .value(.deferred(let resolution, let target)) = outcome, let claim {
+      // The first lease has proved no allocation. Do not block either worker,
+      // renew the deadline, resolve again, or finalize a provisional outcome.
+      if pendingAttempt === attempt && !attempt.isCancelled && !Task.isCancelled, let target {
+        let admission = await lane.bluetoothFormat.admit(claim, target: target, deadline: deadline)
+        if pendingAttempt !== attempt || attempt.isCancelled || Task.isCancelled
+          || claim.permission?.isRevoked == true
+        {
+          outcome = .abandoned
+        } else {
+          switch admission {
+          case .ready:
+            request.resuming = (resolution, target)
+            attempt = AudioUnitLane.Attempt.make()
+            pendingAttempt = attempt
+            outcome = await submit(request, attempt)
+          case .cancelled: outcome = .abandoned
+          case .expired: outcome = .timedOut
+          }
         }
-        let result = openWork(leasedRequest)
-        switch result {
-        case .opened(let opened):
-          let resources = opened.resources
-          lane.stageOpenedUnit(
-            lease: lease,
-            unit: .init(
-              deferVia: { dispatch in resources.claimRetirement(dispatch: dispatch) },
-              retireWork: { prog in resources.retire(progress: prog) }))
-        case .failed:
-          lane.confirmNoAllocation(lease)
-        }
-        return result
-      },
-      disposeLate: { [lane] lease, result in
-        // The caller left first: route any opened unit onto `retireQueue` atomically via the
-        // shared lane-owned `OpenLease` (or confirm no allocation if failed pre-allocation).
-        switch result {
-        case .opened:
-          lane.transitionOpenToRetire(
-            lease: lease, progress: AudioUnitLane.ReleaseProgress())
-        case .failed:
-          lane.confirmNoAllocation(lease)
-        }
-      })
+      } else {
+        outcome = .abandoned
+      }
+    }
     #if DEBUG
       afterOpenReturnedForTesting?()
     #endif
@@ -1591,6 +1635,10 @@ extension HALDeviceInputSource {
       throw CancellationError()
     }
     switch result {
+    case .deferred:
+      // A deferral without its original claim has no authority to allocate.
+      finalize?(progress.terminal(failedStep: "HALDeviceInputSource.prepare.abandoned"))
+      throw CancellationError()
     case .failed(let failure):
       if let bindOK = failure.bindOutcome { lastBindOK = bindOK }
       finalize?(failure.attempt.finalized(resolution: failure.resolution))
@@ -1703,6 +1751,7 @@ extension HALDeviceInputSource {
     for result: HALUnitNative.OpenResult
   ) -> AudioUnitLane.RecoveryDetail {
     switch result {
+    case .deferred: return AudioUnitLane.RecoveryDetail()
     case .opened:
       return AudioUnitLane.RecoveryDetail(openOutcome: .opened)
     case .failed(let failure):
@@ -1877,8 +1926,9 @@ package enum HALUnitNative {
       var frozen = false
     }
     private let state = OSAllocatedUnfairLock(initialState: Facts())
+    private let permission: RevocableStartPermission?
 
-    package init() {}
+    package init(permission: RevocableStartPermission? = nil) { self.permission = permission }
 
     func publish(resolution: InputDeviceResolution) {
       state.withLock {
@@ -1891,7 +1941,12 @@ package enum HALUnitNative {
       }
     }
     /// Non-calling-out leaf freeze invoked by `AudioUnitLane` at the winning terminal decision.
-    package func freeze() { state.withLock { $0.frozen = true } }
+    package func freeze() {
+      state.withLock {
+        $0.frozen = true
+        permission?.revoke()
+      }
+    }
     /// A terminal snapshot of what was published before the freeze, failed at `step`.
     func terminal(failedStep: String) -> FinalizedInputResolutionAttempt {
       let facts = state.withLock { $0 }
@@ -1915,6 +1970,8 @@ package enum HALUnitNative {
     /// so failed-open retirement transfers the open's `UnitSlotToken` onto `retireQueue`.
     /// Nil falls back to synchronous `resources.retire()` (unit tests).
     var retireFailedOpen: (@Sendable (HALUnitResources) -> Void)? = nil
+    var formatClaim: BluetoothFormatSession.Claim?
+    var resuming: (InputDeviceResolution, BluetoothFormatSession.Target)?
     #if DEBUG
       var debugZeroFillController: DebugZeroFillController? = nil
     #endif
@@ -1947,6 +2004,7 @@ package enum HALUnitNative {
   }
 
   enum OpenResult: Sendable {
+    case deferred(InputDeviceResolution, BluetoothFormatSession.Target?)
     case opened(Opened)
     case failed(Failure)
   }
@@ -1967,8 +2025,38 @@ package enum HALUnitNative {
     // the default, the device list, a UID or a transport to decide WHICH device
     // to open — a second read would describe different hardware than the one
     // this attempt resolved against.
-    let resolution = request.resolver.resolve(preferredUID: request.targetDeviceUID)
+    let resolution =
+      request.resuming?.0 ?? request.resolver.resolve(preferredUID: request.targetDeviceUID)
     request.progress.publish(resolution: resolution)
+    if let claim = request.formatClaim, let id = resolution.selectedDeviceID {
+      if let (_, target) = request.resuming {
+        guard !claim.trial, claim.permission?.isRevoked != true,
+          target.input == id, AudioDeviceEnumerator.inputDeviceUID(for: id) == target.uid,
+          !target.followsDefault || request.resolver.defaultInputDeviceID() == id
+        else { return .deferred(resolution, nil) }
+      } else {
+        claim.select(id)
+        let isDefault = resolution.resolutionSource == .systemDefault
+        let direct =
+          (isDefault && request.targetDeviceUID == nil)
+          || (resolution.resolutionSource == .pinnedUID
+            && resolution.enumerationOutcome == .succeeded)
+        let conflict = claim.conflict == id
+        if conflict || claim.trial || (direct && claim.permission != nil) {
+          let uid = AudioDeviceEnumerator.inputDeviceUID(for: id)
+          let candidate =
+            direct && (uid?.hasSuffix(":input") == true)
+            && (isDefault || uid == request.targetDeviceUID)
+          if claim.trial && !candidate { return .deferred(resolution, nil) }
+          if conflict || candidate || claim.trial {
+            let target = uid.map {
+              BluetoothFormatSession.Target(input: id, uid: $0, followsDefault: isDefault)
+            }
+            return .deferred(resolution, target)
+          }
+        }
+      }
+    }
 
     // #1714: the attempt record every cold exit carries back to the caller, which
     // finalises it exactly once (success or failure). Warm reuse never calls
@@ -2031,6 +2119,8 @@ package enum HALUnitNative {
       // statuses go to the retirement report and never replace that step/status
       // (#1851).
       let resources = HALUnitResources(unit: unit, native: request.nativeCalls)
+      resources.formatClaim = request.formatClaim
+      request.formatClaim?.allocated(resources.generation)
       func failOpen(_ step: String, _ status: OSStatus? = nil) -> AudioError {
         HALDeviceInputSource.failedOpenError(
           retiring: resources, failure: setupFailure(step, status), retire: request.retireFailedOpen
@@ -2078,6 +2168,9 @@ package enum HALUnitNative {
       // authority; an unusable preference falls to channel 0, today's behaviour,
       // and says so in the route log.
       let deviceUID = AudioDeviceEnumerator.inputDeviceUID(for: deviceID)
+      if let target = request.resuming?.1, deviceUID != target.uid {
+        throw failOpen("HALDeviceInputSource.prepare.set_device")
+      }
       let nativeChannelCount = AudioDeviceEnumerator.inputChannelCount(for: deviceID)
       let requestedChannel = InputChannelPreference.requested(
         for: deviceUID, in: request.inputChannelByDeviceUID)
@@ -2541,6 +2634,7 @@ final class HALUnitResources: @unchecked Sendable {
   private(set) var listeners: [ListenerRegistration] = []
   fileprivate let native: HALNativeCalls
   private(set) var report: RetirementReport?
+  var formatClaim: BluetoothFormatSession.Claim?
 
   private static let generations = OSAllocatedUnfairLock<UInt64>(initialState: 0)
 
@@ -2716,6 +2810,8 @@ final class HALUnitResources: @unchecked Sendable {
       listenerRemovals: removals, stop: stopStatus, uninitialize: uninitializeStatus,
       dispose: disposeStatus, skippedDispose: stopTimedOut, storageReleased: released)
     report = finished
+    formatClaim?.retired(generation, safe: safe)
+    formatClaim = nil
     return finished
   }
 

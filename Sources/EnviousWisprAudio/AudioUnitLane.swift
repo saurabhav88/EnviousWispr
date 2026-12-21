@@ -403,6 +403,10 @@ package final class AudioUnitLane: Sendable {
   /// The process-wide lane.
   package static let shared = AudioUnitLane()
 
+  // One per physical lifecycle lane, shared with meeting opens. Inert until
+  // AppLive supplies a real capability. Tests may install a fake on a local lane.
+  package let bluetoothFormat = BluetoothFormatSession()
+
   private let queue: DispatchQueue
   private let retireQueue: DispatchQueue
   private let state = OSAllocatedUnfairLock(initialState: State())

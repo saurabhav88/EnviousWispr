@@ -2321,6 +2321,22 @@ package final class WisprBootstrapper {
           return path.hasSuffix("/EnviousWispr")
         },
         isMeetingCapturing: { [meetingBox] in meetingBox.coordinator?.isCapturing ?? false }))
+    // #5416: the same lane admits dictation and meeting microphones. Only
+    // AppLive installs a writer. Neither the hold nor the lane retains the other.
+    let bluetoothFormat = AudioUnitLane.shared.bluetoothFormat
+    if let request = otherAudioEffects.requestBluetoothFormat {
+      bluetoothFormat.install(
+        speakers: .init(
+          reserve: { [weak otherAudioHold] uid, id, revoke in
+            otherAudioHold?.reserveFormatChange(outputUID: uid, id: id, revoke: revoke) == true
+          },
+          finish: { [weak otherAudioHold] id in otherAudioHold?.finishFormatChange(id: id) },
+          manage: { [weak otherAudioHold] uid in otherAudioHold?.setManagedOutput(uid) }),
+        request: request)
+      otherAudioHold.onFormatAvailabilityChanged = { [weak bluetoothFormat] in
+        bluetoothFormat?.speakerChanged()
+      }
+    }
     let dictationLifecycleCoordinator = DictationLifecycleCoordinator(
       drivers: drivers,
       recordingOverlay: recordingOverlay,
@@ -3562,7 +3578,8 @@ package final class WisprBootstrapper {
       detectedStartWanted: { [meetingBox] in
         await meetingBox.callDetection?.detectedStartStillWanted() ?? false
       },
-      onPhaseChange: { [meetingBox] in
+      onPhaseChange: { [meetingBox, bluetoothFormat] in
+        bluetoothFormat.meetingChanged(meetingBox.coordinator?.isCapturing ?? true)
         meetingBox.callDetection?.meetingPhaseChanged()
       })
     meetingInputs.liveWords = meetingLiveWords
@@ -4770,12 +4787,14 @@ package final class WisprBootstrapper {
       observeSnippets: { [snippetsCoordinator] in snippetsCoordinator.observeAcceptedTail($0) },
       closeAdmission: {
         [dictationRuntime, customWordsCoordinator, snippetsCoordinator] deadline, now in
+        AudioUnitLane.shared.bluetoothFormat.closeAdmission()
         dictationRuntime.closeDictationRequests()
         customWordsCoordinator.closeForQuit()
         customWordsCoordinator.learnMemory.closeAdmission(deadline: deadline, now: now)
         snippetsCoordinator.closeAdmission()
       },
       reopenAdmission: { [dictationRuntime, customWordsCoordinator, snippetsCoordinator] in
+        AudioUnitLane.shared.bluetoothFormat.reopenAdmission()
         dictationRuntime.reopenDictationRequestsAfterDeniedQuit()
         customWordsCoordinator.reopenAfterDeniedQuit()
         customWordsCoordinator.learnMemory.reopenAdmission()
@@ -4914,6 +4933,7 @@ package final class WisprBootstrapper {
 
   package func applicationWillTerminate() {
     // #4532 W2'': AppKit committed the quit; persist a requested repair restart before teardown.
+    AudioUnitLane.shared.bluetoothFormat.closeAdmission()
     AppRelauncher.runTerminationCommit()
     #if DEBUG
       // #2885: stop answering, and stop watching, before anything below tears down.

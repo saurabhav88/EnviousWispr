@@ -341,6 +341,10 @@
         pendingQualification = (UUID(), action)
         return "OK qualification_armed"
 
+      case "bluetooth_cancel_before_allocation":
+        guard let audioCapture else { return "ERR no_dependency" }
+        return audioCapture.armBluetoothCancellationTrial() ? "OK" : "ERR unavailable"
+
       case "force_cancel":
         await drivers.driver(for: activeBackend()).forceCancelNow()
         return "OK"

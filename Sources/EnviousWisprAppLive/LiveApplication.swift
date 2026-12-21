@@ -72,7 +72,8 @@ package final class LiveApplication {
           workspace: LiveWorkspaceObserver()),
         // #1413: the two live desktop mutations behind the other-audio hold.
         otherAudioEffects: OtherAudioEffects(
-          volume: LiveOutputVolumeEffects(), media: LiveMediaPlaybackEffects()))
+          volume: LiveOutputVolumeEffects(), media: LiveMediaPlaybackEffects(),
+          requestBluetoothFormat: LiveHeadsetFormatEffect.request))
       bootstrapper.installLiveStickyPasteProvider()
       return bootstrapper
     }
