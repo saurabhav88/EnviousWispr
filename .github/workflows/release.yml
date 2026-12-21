@@ -65,6 +65,11 @@ permissions:
 #   - GITHUB_TOKEN for read-only ops and GitHub Release creation
 #   - GitHub App token (enviouswispr-release-bot) for protected-branch writes
 #   - persist-credentials: false on any checkout before explicit push/PR
+#   - #5578: the release keys are secrets of the `release` environment, not of the
+#     repository. Only main, release/v* branches and v* tags may use it, and rulesets
+#     let only a repository admin or the release bot create those tags. From any other
+#     ref every job that names the environment is refused. Rehearse a change to this
+#     file from a release/v<unused> branch. compile-release-app never names it (#5569).
 # ==========================================================================
 
 jobs:
@@ -73,6 +78,9 @@ jobs:
   # ==========================================================================
   preflight:
     runs-on: ubuntu-latest   # #1117: bash-only (version regex, secret-presence, summary) — no macOS dependency
+    environment:
+      name: release   # #5578: release keys; allowed refs are in the header
+      deployment: false
     timeout-minutes: 5
     permissions:
       contents: read   # checkout
@@ -319,6 +327,9 @@ jobs:
       inputs.mode == 'full' ||
       inputs.mode == 'build-only'
     runs-on: macos-26   # Apple's notarytool only; no checkout, no third-party code (#5569)
+    environment:
+      name: release   # #5578: release keys; allowed refs are in the header
+      deployment: false
     timeout-minutes: 10
     steps:
       # v2.5.3 (run 37720545748): the first Apple notary call was `notarytool submit`, about 16
@@ -529,6 +540,9 @@ jobs:
       inputs.mode == 'full' ||
       inputs.mode == 'build-only'
     runs-on: xcode-27
+    environment:
+      name: release   # #5578: release keys; allowed refs are in the header
+      deployment: false
     timeout-minutes: 330
     steps:
       # Our own reviewed files at the same commit: entitlements, provisioning profile, DMG
@@ -1151,6 +1165,9 @@ jobs:
         needs.launch-on-oldest-macos.result == 'success'
       )
     runs-on: ubuntu-latest   # #1117: Linux-eligible limb
+    environment:
+      name: release   # #5578: release keys; allowed refs are in the header
+      deployment: false
     # #1217: the exact Pages run may wait behind one serialized 10-minute deploy,
     # then use its own 10-minute budget. The delivery owner has a 25-minute
     # elapsed deadline; ten extra minutes cover checkout, purge, and verify.
@@ -1407,6 +1424,9 @@ jobs:
         (inputs.mode == 'sentry-only' && needs.build-release-artifacts.result == 'skipped')
       )
     runs-on: ubuntu-latest   # #1117: Linux-eligible limb (sentry-cli installs + runs on Linux)
+    environment:
+      name: release   # #5578: release keys; allowed refs are in the header
+      deployment: false
     timeout-minutes: 15
     permissions:
       contents: read   # checkout + cross-run download (Sentry upload uses its own token) (#1087)
@@ -1598,6 +1618,9 @@ jobs:
         needs.publish-github-release.result == 'success'
       )
     runs-on: ubuntu-latest
+    environment:
+      name: release   # #5578: release keys; allowed refs are in the header
+      deployment: false
     # 15, not 5: the dispatch step now hashes the published DMG and waits for the
     # cask to actually land (see "Dispatch cask bump and verify it landed"). The
     # cap must EXCEED that step's worst case (~8.5 min) with room for the failure
@@ -1752,6 +1775,9 @@ jobs:
     # reported here like every other failure.
     if: always()
     runs-on: ubuntu-latest   # #1117: pure-bash summary
+    environment:
+      name: release   # #5578: release keys; allowed refs are in the header
+      deployment: false
     timeout-minutes: 5
     steps:
       - name: Checkout summary script
