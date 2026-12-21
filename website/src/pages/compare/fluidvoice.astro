@@ -26,7 +26,7 @@ const faqs = [
   },
   {
     "q": "Does FluidVoice have AI polish like EnviousWispr's EG-1?",
-    "a": "Yes. On Apple Silicon, FluidVoice offers Fluid Intelligence, its own on-device cleanup models. They are an optional download with a working default prompt. Since v1.6.13 the choices include Fluid 1.1 Ripple and Splash, which FluidVoice calls research previews. It also supports OpenAI, Anthropic, xAI, Groq, Cerebras, Google, OpenRouter, Ollama, LM Studio, and custom OpenAI-compatible endpoints, with reusable prompt profiles and app overrides. EnviousWispr offers a shorter, curated provider list, marks the local Ollama models that passed its own cleanup tests, and ships its own EG-1 model with published license and base-model details."
+    "a": "Yes. On Apple Silicon, FluidVoice offers Fluid Intelligence, its own on-device cleanup models. They are an optional download. The documented setup needs no custom prompt, and prompt profiles are optional. Since v1.6.13 the choices include Fluid 1.1 Ripple and Splash, which FluidVoice calls research previews. It also supports OpenAI, Anthropic, xAI, Groq, Cerebras, Google, OpenRouter, Ollama, LM Studio, and custom OpenAI-compatible endpoints, with reusable prompt profiles and app overrides. EnviousWispr offers a shorter, curated provider list, marks the local Ollama models that passed its own cleanup tests, and ships its own EG-1 model with published license and base-model details."
   },
   {
     "q": "Can I use EnviousWispr completely offline?",
@@ -233,7 +233,7 @@ const faqs = [
       <span class="vs-brand">FluidVoice</span>
     </div>
     <h1>Free, GPLv3, and each with its own AI cleanup models.</h1>
-    <p class="page-header-sub">FluidVoice is the rare case where both sides offer their own on-device models for cleaning up dictation. This page is about where the two apps genuinely differ: macOS version support, engine choice, and what happens if you cancel by accident.</p>
+    <p class="page-header-sub">Both apps offer their own on-device models for cleaning up dictation. This page is about where the two apps genuinely differ: macOS version support, engine choice, and what happens if you cancel by accident.</p>
     <div class="hero-pills">
       <span class="hero-pill">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
@@ -259,7 +259,7 @@ const faqs = [
 </header>
 
 <CompareDecisionSummary id="fluidvoice-vs-enviouswispr-answer" heading="FluidVoice or EnviousWispr: which should you choose?">
-  <p>Both apps are free and GPLv3, and both offer local dictation and optional local cleanup. FluidVoice's local cleanup requires Apple Silicon. Choose FluidVoice if you want more than a dozen speech-model choices, an Intel or Windows route, or deeper prompt routing. Choose EnviousWispr if you want ready-made defaults on macOS 14 or later, direct paste with Escape Recovery, and a built-in polish model whose base model and license are published. FluidVoice is the more configurable toolkit; EnviousWispr picks the defaults for you. We set key EnviousWispr defaults from our own tests. Neither choice requires a subscription or account, so the practical decision is how much you want to configure, rather than price. If you dictate mainly on a newer Mac, both cover the core job well. The stronger reason to switch is a missing workflow or compatibility feature, not a basic difference in transcription privacy.</p>
+  <p>Both apps are free and GPLv3, and both offer local dictation and optional local cleanup. FluidVoice's own Fluid Intelligence cleanup models require Apple Silicon. Choose FluidVoice if you want more than a dozen speech-model choices, an Intel or Windows route, or deeper prompt routing. Choose EnviousWispr if you want ready-made defaults on macOS 14 or later, direct paste with Escape Recovery, and a built-in polish model whose base model and license are published. FluidVoice is the more configurable toolkit; EnviousWispr picks the defaults for you. We set key EnviousWispr defaults from our own tests. Neither choice requires a subscription or account, so the practical decision is how much you want to configure, rather than price. If you dictate mainly on a newer Mac, both cover the core job well. The stronger reason to switch is a missing workflow or compatibility feature, not a basic difference in transcription privacy.</p>
 </CompareDecisionSummary>
 
 <!-- Side-by-Side Table -->
@@ -290,10 +290,7 @@ const faqs = [
                  Speech (system languages), real-time transcription overlay (live preview), Fluid Intelligence
                  (Fluid-1) AI polish model included free, about 3.5GB download, no cancelled-dictation
                  recovery documented.
-               - Internal prior research (.claude/knowledge/competitor-fluidvoice.md, 2026-06-23 teardown):
-                 Fluid-1 is a fine-tuned Gemma-based model with a FIXED shipped prompt extracted from the
-                 app binary, not a prompt the user writes; the Fluid-1 runtime and weights are not part of
-                 the GPLv3-licensed app code and are not documented under a public license the way EG-1 is.
+               - Altic publishes model terms for the original Fluid-1 GGUF on Hugging Face (rechecked 2026-12-21).
                - FluidVoice v1.6.9, opened directly on 2026-08-21: also has a File Transcription tab that
                  accepts a dragged-in audio or video file (WAV, MP3, M4A, OGG, MP4, and more) for meeting-style
                  transcription; EnviousWispr's Transcribe a File does the same for audio and video files
@@ -313,8 +310,8 @@ const faqs = [
              Command Mode, and configurable direct or clipboard insertion. Last verified: 2026-08-21.
              2026-12-21 re-check against FluidVoice v1.6.15 release notes, README and source: Fluid 1.1 Ripple
              (~600 MB) and Splash (~750 MB) research previews since v1.6.13, optional download on Apple Silicon;
-             the app marks the original fluid-1 for deprecation. The Gemma note above applies to the original
-             Fluid-1 only. No public Ripple or Splash model card found on Hugging Face (altic-dev, FluidVoice-Labs). -->
+             the app marks the original fluid-1 for deprecation.
+             No public Ripple or Splash model card found on Hugging Face (altic-dev, FluidVoice-Labs). -->
         <tbody>
           <tr>
             <td>Price</td>
@@ -349,7 +346,7 @@ const faqs = [
           <tr>
             <td>Needs a prompt to be written</td>
             <td><span class="table-check">No</span>: EG-1, S1-mini by Superwhisper, and Apple Intelligence ship with a working default</td>
-            <td><span class="table-check">No</span>: a working default ships with the app, and prompt profiles can be edited or routed by app</td>
+            <td><span class="table-check">No</span>: the documented setup needs no custom prompt; prompt profiles are optional and can be routed by app</td>
           </tr>
           <tr>
             <td>AI polish model's license disclosed</td>
@@ -493,7 +490,7 @@ const faqs = [
         </div>
         <div class="privacy-step">
           <div class="privacy-step-num">3</div>
-          <div>Fluid Intelligence, their own models (an optional download on Apple Silicon), can run the polish pass on-device with the working default prompt or an editable prompt profile.</div>
+          <div>Fluid Intelligence, their own models (an optional download on Apple Silicon), can run the polish pass on-device. The documented setup needs no custom prompt, and prompt profiles are optional.</div>
         </div>
         <div class="privacy-step">
           <div class="privacy-step-num">4</div>

@@ -52,7 +52,7 @@ export const groups = [
       flow: cell('Internet required', 'Cloud-connected dictation.'),
       super: cell('With local models', 'Download the models first.'),
       mac: cell('With local models', 'Cloud services need an internet connection.'),
-      fluid: cell('With local models', 'Download a speech model first; Whisper works on Intel. Local cleanup is optional on Apple Silicon.'),
+      fluid: cell('With local models', 'Whisper works offline on Intel after download. Built-in Apple Speech may need language files. Fluid Intelligence is optional on Apple Silicon.'),
       spokenly: cell('With local models', 'Local Only Mode blocks external network access.'),
     } },
     { label: 'AI text cleanup', cells: {
