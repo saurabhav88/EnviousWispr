@@ -230,27 +230,34 @@ final class FileImportCoordinator {
     Int(seconds.rounded()) / 60
   }
 
-  /// How long the run is expected to take, for "Ready in about 3 minutes": one constant
-  /// per audio minute, per engine. Parakeet: calibrated on four Parakeet + EG-1 runs on
-  /// 2026-09-13 (4 to 120 audio minutes; 3.25 to 3.89 s per audio minute from Start to
-  /// stored; the 48-minute run's Start is approximate). Whisper decodes in 30-second
-  /// windows and is the slower engine by a wide margin: the 120-minute file took 741 s from
-  /// Start to stored on the same night (6.2 s per audio minute; #2919's run), against 467 s
-  /// on Parakeet. The run is one polish call per speaker section, except sections too short
-  /// to polish, and the section count is unknown until the transcript lands; this line is
-  /// shown before it does (#2817).
+  /// How long the run is expected to take, for "Ready in about 3 minutes": seconds per audio
+  /// minute, per engine, Start to stored History row.
   ///
-  /// #5414: Cohere is Parakeet's run plus the extra time the same 59.8-minute file took on that
-  /// model in the M1 tune run (2026-12-17, polish off, Start to stored History row: Parakeet
-  /// 59.7 s, Cohere Small 109.1 s, Cohere Large 248.5 s), so the polish both share stays in.
-  nonisolated static func secondsPerAudioMinute(for model: SpeechModelID) -> Double {
+  /// #5510: the four base paces are ONE measurement basis, the M1 8 GB tune run of
+  /// 2026-12-17 (59.8-minute file, polish off; `tune/FIGURES.md`): Parakeet 59.7 s, Cohere
+  /// Small 109.1 s, Cohere Large 248.5 s, Whisper 345.3 s. The September Whisper figure of
+  /// 6.2 came from an older WhisperKit run and put Large above Whisper; it is retired.
+  /// The run is one polish call per speaker section, and the section count is unknown until
+  /// the transcript lands (#2817), so polish is one allowance added when a polisher is
+  /// selected: `polishAllowance`.
+  nonisolated static func secondsPerAudioMinute(for model: SpeechModelID, polishing: Bool)
+    -> Double
+  {
+    let base: Double
     switch model {
-    case .parakeet: return 3.8
-    case .whisper: return 6.2
-    case .cohereSmall: return 4.6  // 3.8 + 0.8
-    case .cohereLarge: return 7.0  // 3.8 + 3.2
+    case .parakeet: base = 1.0
+    case .cohereSmall: base = 1.8
+    case .cohereLarge: base = 4.2
+    case .whisper: base = 5.8
     }
+    return base + (polishing ? polishAllowance : 0)
   }
+
+  /// #5510: an APPROXIMATE extra seconds per audio minute when a polisher runs. It is
+  /// Parakeet's September 2026 polish-on run (3.8 s per audio minute, 4 to 120-minute files)
+  /// minus its December polish-off run (1.0), two different samples, so it is an estimate and
+  /// not a measured cost; it is the same for every model because polish works on the text.
+  nonisolated static let polishAllowance = 2.8
 
   /// #5414: seconds of audio each model turns into text per second on an M1 Mac with 8 GB,
   /// speech to text only, for "Usually about 3 minutes for this file": the person's own file,
@@ -275,35 +282,37 @@ final class FileImportCoordinator {
     audioSeconds / transcriptionSpeed(of: model)
   }
 
-  func estimateText(model: SpeechModelID) -> String {
+  func estimateText(model: SpeechModelID, polishing: Bool) -> String {
     guard let file else { return "" }
-    return Self.estimateText(audioSeconds: file.seconds, model: model)
+    return Self.estimateText(audioSeconds: file.seconds, model: model, polishing: polishing)
   }
 
-  nonisolated static func estimateText(audioSeconds: Double, model: SpeechModelID = .parakeet)
+  nonisolated static func estimateText(audioSeconds: Double, model: SpeechModelID, polishing: Bool)
     -> String
   {
     ImportEstimateWording.text(
-      seconds: estimateSeconds(audioSeconds: audioSeconds, model: model))
+      seconds: estimateSeconds(audioSeconds: audioSeconds, model: model, polishing: polishing))
   }
 
   /// The estimated run time the three estimate sentences are chosen from (#3142).
-  nonisolated static func estimateSeconds(audioSeconds: Double, model: SpeechModelID) -> Double {
-    audioSeconds / 60.0 * secondsPerAudioMinute(for: model)
+  nonisolated static func estimateSeconds(
+    audioSeconds: Double, model: SpeechModelID, polishing: Bool
+  ) -> Double {
+    audioSeconds / 60.0 * secondsPerAudioMinute(for: model, polishing: polishing)
   }
 
   /// "Ready in about 3 minutes" for the chosen file, or "" before one is chosen.
-  func readyInText(model: SpeechModelID) -> String {
+  func readyInText(model: SpeechModelID, polishing: Bool) -> String {
     guard let file else { return "" }
     return ImportEstimateWording.readyIn(
-      seconds: Self.estimateSeconds(audioSeconds: file.seconds, model: model))
+      seconds: Self.estimateSeconds(audioSeconds: file.seconds, model: model, polishing: polishing))
   }
 
   /// The Review step's "Dictation pauses…" sentence for the chosen file, or "" before one.
-  func dictationPauseText(model: SpeechModelID) -> String {
+  func dictationPauseText(model: SpeechModelID, polishing: Bool) -> String {
     guard let file else { return "" }
     return ImportEstimateWording.dictationPauses(
-      seconds: Self.estimateSeconds(audioSeconds: file.seconds, model: model))
+      seconds: Self.estimateSeconds(audioSeconds: file.seconds, model: model, polishing: polishing))
   }
 
   /// #5414: "Usually about 3 minutes for this file", under Transcribing for a model that reports
