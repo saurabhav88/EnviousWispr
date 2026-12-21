@@ -54,6 +54,8 @@ enum PipelineStateChangeHandlerFactory {
       @MainActor (EscapeRecoveryTerminalOutcome, Transcript?) -> Void = { _, _ in }
     /// #5073: offers the once-per-launch remote desktop paste discovery card when eligible.
     var presentRemoteDesktopDiscovery: @MainActor (String) -> Bool = { _ in false }
+    /// #5582: a completed dictation whose words reached the person.
+    var onDictationCompleted: @MainActor (Transcript) -> Void = { _ in }
   }
 
   static func make(backendLabel: String, deps: Deps) -> PipelineStateChangeHandler {
@@ -69,6 +71,7 @@ enum PipelineStateChangeHandlerFactory {
         if let sid = t.recoverySessionID { deps.onDurableSave(sid) }
       },
       reportDictationCompleted: { t in
+        if !deps.driver.lastDeliveryWroteNowhere { deps.onDictationCompleted(t) }
         guard let inputMode = deps.inputMode() else { return }
         // #1376/#1434: route + capture-health + salvage argument assembly lives
         // in `DictationCompletedReporting` (thin-factory discipline).

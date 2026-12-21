@@ -347,6 +347,10 @@ extension Font {
   static let stCardText = Font.system(size: 16, weight: .regular)
   /// A settings row's short grey line under its name (#3385). Held at the 14pt floor by founder decision (2026-10-02) rather than the mockup's 13px; kept as its own token so the row line has one owner.
   static let stRowHelper = Font.system(size: 14)
+  /// The big word count on the star card (approved mock-up 2026-12-21, #5582). One number, never a sentence.
+  static let stCelebrationNumber = Font.system(size: 44, weight: .heavy)
+  /// The line under the star card's big number (#5582).
+  static let stCelebrationTitle = Font.system(size: 18, weight: .bold)
   /// Onboarding step headline.
   static let obDisplay = Font.system(size: 22, weight: .heavy, design: .rounded)
   /// Onboarding subheading and button text.
@@ -371,7 +375,7 @@ extension Font {
   static let firstRunBody = Font.system(size: 15, weight: .regular)
   /// Setup primary button text (founder 2026-11-13).
   static let firstRunButton = Font.system(size: 19, weight: .bold, design: .rounded)
-  /// Setup card name and option name.
+  /// Setup card name and option name, and the star card's button (#5582).
   static let firstRunLabel = Font.system(size: 15, weight: .semibold)
   /// Setup card detail lines, hints and film caption subtitle.
   static let firstRunCaption = Font.system(size: 13, weight: .regular)

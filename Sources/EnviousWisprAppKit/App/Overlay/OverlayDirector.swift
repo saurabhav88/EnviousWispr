@@ -1587,6 +1587,9 @@ extension OverlayDirector: OverlayPresenting {
 
   var featureSlotIsAvailable: Bool { reducer.state.featureSlotIsAvailable }
 
+  /// #5582: where the current pill is on screen, for the confetti around the star card.
+  var placedFrame: CGRect? { host.placedFrame }
+
   @discardableResult
   func present(
     _ request: PillRequest,
@@ -1851,6 +1854,20 @@ extension OverlayDirector: OverlayPresenting {
             }
           },
           onExpire: onExpire, isStillWanted: isStillWanted),
+        relay: relay)
+    case .starParty(let model, let isStillWanted, let onStar, let onNoThanks):
+      // #5582: reducer admission (idle pipeline, empty slot).
+      handle(
+        .starParty(model),
+        binding: .install(
+          deliver: { action in
+            switch action {
+            case .starOnGitHub: onStar()
+            case .dismissStarParty: onNoThanks()
+            default: break
+            }
+          },
+          onExpire: nil, isStillWanted: isStillWanted),
         relay: relay)
     // **Take, DISMISS, then forward — matching the shipped order.**
     // `EscapeRecoveryWiring` dismisses before pasting for ONE stated reason: a

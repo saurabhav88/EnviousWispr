@@ -101,7 +101,9 @@ struct StandingSnapshotBuilder {
       snippetsKeywordIsDefault: snippetsKeywordIsDefault(),
       // Phase 4 (#1173): the comprehensive per-setting projection block (all
       // other user-facing settings) for query-side holistic reconstruction.
+      // #5582: plus the star card's saved state.
       config: SettingsProjection.snapshotConfig(s, list: cloudModelList())
+        .merging([StarPartyLedger.snapshotKey: StarPartyLedger().snapshotValue]) { own, _ in own }
     )
   }
 }

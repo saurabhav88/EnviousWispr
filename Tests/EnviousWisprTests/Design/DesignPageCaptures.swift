@@ -333,6 +333,8 @@ enum DesignPageCaptures {
       "parakeet-upgrade",
       .parakeetUpgrade(ParakeetUpgradePillModel(phase: .downloading(fraction: 0.4)))
     ),
+    // The still card: Reduce Motion shows the same end state the animation reaches.
+    ("star-party", .starParty(StarPartyCardModel(words: 1240, animates: false))),
   ]
 
   /// Which atlas picture shows each kind of pill, so a new `PillCatalogRequest` case does not
@@ -380,6 +382,7 @@ enum DesignPageCaptures {
     // #5073: reuses the shared card chrome; Live UAT captures the remote desktop discovery copy.
     case .remoteDesktopDiscovery: "polish-setup-card"
     case .parakeetUpgrade: "parakeet-upgrade"
+    case .starParty: "star-party"
     // #4845: the Parakeet ready pill's layout (ColdStartNoticeView, ready icon) with other words;
     // PolishDownloadPillTests checks the words and the live UAT captures it.
     case .polishDownloadComplete: nil

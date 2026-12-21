@@ -23,6 +23,8 @@ package protocol OverlayPanelDriving: AnyObject {
   var collectionBehavior: NSWindow.CollectionBehavior { get set }
   var contentView: NSView? { get set }
   var hasShadow: Bool { get set }
+  /// #5582: a window that only draws. Clicks go to whatever is under it.
+  var ignoresMouseEvents: Bool { get set }
   var isMovableByWindowBackground: Bool { get set }
   var isOpaque: Bool { get set }
   var isReleasedWhenClosed: Bool { get set }

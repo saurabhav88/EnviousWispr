@@ -68,6 +68,8 @@ struct PillCatalogParityTests {
     case .parakeetUpgrade: return "parakeetUpgrade"
     // #4845: a feature pill the catalog mints; it has no frozen pre-migration row.
     case .polishDownloadComplete: return "polishDownloadComplete"
+    // #5582: a feature card the catalog mints; it has no frozen pre-migration row.
+    case .starParty: return "starParty"
     }
   }
 
@@ -120,6 +122,8 @@ struct PillCatalogParityTests {
     case .finishPolishSetup: return "finishPolishSetup"
     case .dismissPolishSetup: return "dismissPolishSetup"
     case .openRemoteDesktopSettings: return "openRemoteDesktopSettings"
+    case .starOnGitHub: return "starOnGitHub"
+    case .dismissStarParty: return "dismissStarParty"
     case .dontShowRemoteDesktopDiscoveryAgain: return "dontShowRemoteDesktopDiscoveryAgain"
     case .choosePolishSetupModel: return "choosePolishSetupModel"
     }

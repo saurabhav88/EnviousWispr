@@ -108,6 +108,12 @@
   --ew-font-st-row-helper-size: 14px;
   --ew-font-st-row-helper-weight: 400;
   --ew-font-st-row-helper-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif;
+  --ew-font-st-celebration-number-size: 44px;
+  --ew-font-st-celebration-number-weight: 800;
+  --ew-font-st-celebration-number-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif;
+  --ew-font-st-celebration-title-size: 18px;
+  --ew-font-st-celebration-title-weight: 700;
+  --ew-font-st-celebration-title-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif;
   --ew-font-ob-display-size: 22px;
   --ew-font-ob-display-weight: 800;
   --ew-font-ob-display-family: ui-rounded, "SF Pro Rounded", -apple-system, BlinkMacSystemFont, sans-serif;

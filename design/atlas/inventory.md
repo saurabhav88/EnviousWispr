@@ -353,6 +353,9 @@ Short messages that take the pill's place after or around a recording. Built fro
 ## notice-polish-setup-card
 **AI Polish setup card.** A large card (light in light mode, dark in dark mode): bold title "Choose a model for Claude.", the line "Pasted without AI polish.", a filled purple "Select a new cloud model" button and a quiet purple "Not now" link. Other polish problems reuse this card with other words. `PolishSetupCardView`.
 
+## notice-star-party
+**Star card.** A tall card (light in light mode, dark in dark mode), shown one time only: the rainbow lips, a very large word count "1,240", "words by voice!", the grey line "That's about 5 pages you didn't type.", a divider, "Enjoying it? A star helps others find us.", a filled button with a gold star "Star on GitHub" and a quiet "No thanks" link. In the live app the lips cheer, the number counts up and confetti in the logo colors falls on both sides; the picture shows the still card that Reduce Motion shows. `StarPartyCardView`, `StarPartyConfetti`.
+
 # Logos
 
 Use the files in `logos/`; never redraw a mark. Each SVG names its Swift owner.

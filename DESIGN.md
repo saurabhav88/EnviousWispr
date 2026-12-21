@@ -349,6 +349,14 @@ Edit values only here, then run `python3 scripts/design/generate-tokens.py`. Col
       "size": 14,
       "usage": "A settings row's short grey line under its name (#3385). Held at the 14pt floor by founder decision (2026-10-02) rather than the mockup's 13px; kept as its own token so the row line has one owner."
     },
+    "Font.stCelebrationNumber": {
+      "size": 44, "weight": "heavy",
+      "usage": "The big word count on the star card (approved mock-up 2026-12-21, #5582). One number, never a sentence."
+    },
+    "Font.stCelebrationTitle": {
+      "size": 18, "weight": "bold",
+      "usage": "The line under the star card's big number (#5582)."
+    },
     "Font.obDisplay": {"size": 22, "weight": "heavy", "design": "rounded", "usage": "Onboarding step headline."},
     "Font.obSubheading": {"size": 14, "weight": "semibold", "usage": "Onboarding subheading and button text."},
     "Font.obBody": {"size": 14, "weight": "regular", "usage": "Onboarding body copy."},
@@ -361,7 +369,7 @@ Edit values only here, then run `python3 scripts/design/generate-tokens.py`. Col
     "Font.firstRunSay": {"size": 17, "weight": "semibold", "usage": "Setup practice sentence the person reads aloud."},
     "Font.firstRunBody": {"size": 15, "weight": "regular", "usage": "Setup reading copy under a title."},
     "Font.firstRunButton": {"size": 19, "weight": "bold", "design": "rounded", "usage": "Setup primary button text (founder 2026-11-13)."},
-    "Font.firstRunLabel": {"size": 15, "weight": "semibold", "usage": "Setup card name and option name."},
+    "Font.firstRunLabel": {"size": 15, "weight": "semibold", "usage": "Setup card name and option name, and the star card's button (#5582)."},
     "Font.firstRunCaption": {"size": 13, "weight": "regular", "usage": "Setup card detail lines, hints and film caption subtitle."},
     "Font.firstRunEyebrow": {"size": 11, "weight": "semibold", "usage": "Setup uppercase eyebrow and badge (RECOMMENDED)."},
     "Font.pillNotice": {"size": 11, "weight": "semibold", "usage": "Text of a recording pill notice (bubble or strip).", "note": "#4841, approved mockup 2026-11-22 (Option 2): the notice bubble beside the Capsule and Level Rail and the strip inside the Reading Well."}
@@ -527,6 +535,7 @@ Each drawing has one owner file. Never redraw it elsewhere.
 - Other transitions use the `DesignMotion` scale (ease in-out 0.15, 0.25, 0.3, 0.35 s; 0.3 s is the default). The Setup window adds two entries on the approved mockup's curve, cubic-bezier(0.22, 1, 0.36, 1) (a `timingCurve` token with its points in the values block): `firstRunScreenIn` (0.32 s) and `firstRunRise` (0.4 s). Springs are used for physical movement, such as the switch knob.
 - **Respect Reduce Motion.** Gate every animation on `accessibilityReduceMotion`; the state still changes, without the movement.
 - **Lips motion runs on Core Animation** (`RainbowLipsMotionView`, #5354), so it keeps settling while the app is busy. At rest the lips are always the full logo. The recording pill's lips rise with your voice and glide back to the logo 150 ms after the last reading (the Rail); waiting screens run a slow wave across the bars (the soft rail). The Setup window uses the same lips (#5456) and stays calm so the text keeps the eye: every page rests on the soft rail. Only three moments play a move once (`RainbowLipsMoves`) and then settle back into it: a newly matched language says its greeting, each pick of another speech or AI polish model sends one strong ripple across the bars, and Practice's "It worked" grins. Practice listening is the pill's voice, and the tour film writes one pose per film moment, so Pause holds them. Under Reduce Motion the bars never move: the recording pill's and Practice's bars glow softly with your voice instead, and the soft rail, Setup moves and film show the still logo.
+- **The star card is the one celebration** (`StarPartyCardView` and `StarPartyConfetti`, #5582, approved mock-up 2026-12-21). It shows one time on a Mac. The card appears, the lips cheer and grin once and then rest on the still logo, the word count runs up, and small bars in the nine logo colors fly out behind and in front of the card for about two seconds. The confetti has its own windows, which never take a click. On Star, ten small gold stars jump out of the button. Under Reduce Motion the finished card shows with no movement and no confetti. Do not add confetti anywhere else.
 - **The live level meter runs on Core Animation too** (`RainbowLevelMeterMotionView`, #5373). The Level Rail and Reading Well bars step one slot per poll as before; while the app is busy they keep scrolling left and drain to the floor, the way a pause in speech does. Pictures keep the drawn meter.
 
 ## Sound
@@ -584,6 +593,7 @@ Use these. All live in `Sources/EnviousWisprAppKit/Views/Settings/SettingsCompon
 | `OnboardingButtonStyle` (`OnboardingDesignTokens.swift`) | The onboarding primary button | A new onboarding button |
 | Pill notice bubble and strip (`RecordingOverlayView` `noticeBubble`/`noticeStrip`, `OverlayCapsuleBackground` `.bubble`) | Any notice on the live recording pill: a solid dark 13 pt bubble 4 pt from the Capsule or Level Rail (below at Top, above at Bottom), or a strip inside the Reading Well. Sizes from `PillNoticeLayout`, text `Font.pillNotice`, strong level in `stWarning` (approved mockup #4841) | Text inside the capsule, a second floating panel, a new notice view |
 | `CorrectionLearnedPillFace` (`App/Overlay/Views/CorrectionLearnedPillView.swift`) | The "word learned" pill and its Undone, removed and Pending states: round icon, word, subtitle, filled Undo, quiet ×, brand countdown line. Colors from `PillPalette` and `Color.pillAccent` / `Color.pillAccentWash`, sizes from `LearnedPillMetrics` | A second learned-word card, a hand-drawn Undo pill in a mockup |
+| `.floatingCardSurface()` (`App/PolishSetupCardView.swift`) | The body of a card in the pill's place: 320 pt wide, opaque Sunlit page, 18 pt corners, thin accent border, shadow. `PolishSetupCardChrome` (title, line, buttons) and the star card use it | Your own card background |
 | `DictionaryHelpTour` (`DictionaryHelpTour.swift`, scenes in `DictionaryHelpTourScenes.swift`) | The Dictionary Help guided tour: a strip of three ways, a stage that plays one short pass of a Film-kit picture (`FilmMacScreen`, `FilmWindow`, `FilmKeyCap`, `FilmRecordingPill`, `FilmLearnedPill`) only while it is seen, numbered captions and a footer with Play again and the way's link (approved mock v3, #5268) | A video, a looping animation, a new picture kit |
 | `HelpQuestionRow` (`DictionaryHelpSection.swift`) | A question that opens to show its answer: icon, question in `.stRowLabel`, a chevron that turns 90°, VoiceOver value Expanded or Collapsed | `DisclosureGroup`, an always-open list of answers |
 

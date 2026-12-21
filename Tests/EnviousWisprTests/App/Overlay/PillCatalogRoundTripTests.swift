@@ -73,6 +73,7 @@ struct PillCatalogRoundTripTests {
       .importStatus(message: "x"),
       .meetingSummaryLimit(.egOne),
       .remoteDesktopDiscovery(RemoteDesktopDiscoveryCardModel(appName: "Citrix Viewer")),
+      .starParty(StarPartyCardModel(words: 1240, animates: true)),
       // #996 auto-learn: the Undo pill and its save error are feature routes
       // with no pipeline intent.
       .correctionLearned(LearnedPillFixture.model()),

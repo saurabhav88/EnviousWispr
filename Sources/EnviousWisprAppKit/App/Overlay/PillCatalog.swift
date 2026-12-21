@@ -74,6 +74,8 @@ enum PillCatalogRequest: Equatable, Sendable {
   case parakeetUpgrade(ParakeetUpgradePillModel)
   /// #4845 LIFE-5: the AI polish download completion pill.
   case polishDownloadComplete(PolishDownloadPillModel)
+  /// #5582: the one-time star card. Feature route, announced directly (medium).
+  case starParty(StarPartyCardModel)
 
   // **NINETEEN cases: `.recording`, the sixteen non-recording the migration
   // froze, and the two #996 auto-learn feature routes above.** C2 staged
@@ -184,6 +186,9 @@ enum PillCatalog {
     }
     if case .polishDownloadComplete(let model) = request {
       return .medium(DictationNarrator.polishDownloadCompleteAnnouncement(modelName: model.modelName))
+    }
+    if case .starParty(let model) = request {
+      return .medium("\(model.announcement) \(OverlayCardMenu.menuHint)")
     }
     guard let intent = request.matchingIntent else {
       // **Import status announces NOTHING, and that is preserved rather than
@@ -450,6 +455,12 @@ enum PillCatalog {
         id: id, content: .polishDownloadComplete(model), expiry: .after(seconds: 3),
         requestedWidth: .fixed(messageWidth))
 
+    case .starParty(let model):
+      // #5582: the setup card's shape and lifetime.
+      return PillDefinition(
+        id: id, content: .starParty(model), expiry: .untilReplaced,
+        requestedWidth: .fixed(320))
+
     case .correctionLearned(let model):
       // 2026-09-21 plan §3.1 step 9, widened to three seconds on 2026-09-22
       // (founder, live UAT: "the pill wasn't there long enough"), to four on
@@ -684,7 +695,8 @@ extension PillCatalogRequest {
     case .bluetoothAwareness: return .bluetoothAwareness
     case .escapeRecovery(let transcriptID): return .escapeRecovery(transcriptID: transcriptID)
     case .importStatus, .meetingSummaryLimit, .correctionLearned, .correctionLearnedSaveError,
-      .polishSetupCard, .remoteDesktopDiscovery, .parakeetUpgrade, .polishDownloadComplete:
+      .polishSetupCard, .remoteDesktopDiscovery, .parakeetUpgrade, .polishDownloadComplete,
+      .starParty:
       return nil
     }
   }

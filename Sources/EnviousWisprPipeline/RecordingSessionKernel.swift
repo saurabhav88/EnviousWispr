@@ -186,6 +186,15 @@ enum KernelDeliveryOutcome: Equatable, Sendable {
   /// it owns pipeline-end timing, paste metrics and final metric attachment.
   /// `.suppressed` means "delivered nothing on purpose", not "did not run".
   case suppressed
+
+  /// #5582: the words reached neither the field nor the clipboard.
+  var wroteNowhere: Bool {
+    switch self {
+    case .pasted, .clipboardOnly: false
+    case .intentionalClipboard(let copied): !copied
+    case .suppressed: true
+    }
+  }
 }
 
 /// The user-visible error surface a terminal state renders (PR-1 §B.1.3).

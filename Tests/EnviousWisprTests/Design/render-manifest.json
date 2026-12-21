@@ -3835,6 +3835,24 @@
       "state": "overlay notice from PillCatalog: parakeet-upgrade"
     },
     {
+      "name": "notice-star-party-light",
+      "producer": "DesignRenderHarness",
+      "fixture": "notice-star-party",
+      "pageWidth": 0,
+      "appearance": "light",
+      "locale": "en_US",
+      "state": "overlay notice from PillCatalog: star-party"
+    },
+    {
+      "name": "notice-star-party-dark",
+      "producer": "DesignRenderHarness",
+      "fixture": "notice-star-party",
+      "pageWidth": 0,
+      "appearance": "dark",
+      "locale": "en_US",
+      "state": "overlay notice from PillCatalog: star-party"
+    },
+    {
       "name": "logo-lips-light",
       "producer": "DesignRenderHarness",
       "fixture": "logo-lips",

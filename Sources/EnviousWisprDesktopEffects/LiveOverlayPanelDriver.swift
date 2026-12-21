@@ -66,6 +66,10 @@ package final class LiveOverlayPanelDriver: NSObject, OverlayPanelDriving, NSWin
     get { panel.hasShadow }
     set { panel.hasShadow = newValue }
   }
+  package var ignoresMouseEvents: Bool {
+    get { panel.ignoresMouseEvents }
+    set { panel.ignoresMouseEvents = newValue }
+  }
   package var isMovableByWindowBackground: Bool {
     get { panel.isMovableByWindowBackground }
     set { panel.isMovableByWindowBackground = newValue }
