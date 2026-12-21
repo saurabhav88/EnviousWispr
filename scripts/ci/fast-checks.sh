@@ -84,8 +84,12 @@ MEMBERS=(
   "worker-tests|node|other-job|app"
 )
 
-# What the app is made of, as repository paths. A path that does not match is taken to
-# be one of our own scripts (Tests/RuntimeUAT included), so a new place runs everything.
+# App content, as repository paths: the places no `tool` member reads. That is the test, not
+# the file type: a script under website/ or Tests/Fixtures/ belongs here, because an `app`
+# member or another CI job checks it and every `tool` member prints the same text without it
+# (measured 2026-12-21, #3729). A path that does not match runs everything, so a new place
+# and Tests/RuntimeUAT do. A `tool` member that starts to read one of these places becomes
+# an `app` member.
 APP_CONTENT='^(Sources/|Tests/EnviousWispr[A-Za-z]*Tests/|Tests/Fixtures/|website/|design/|DESIGN\.md$|reference/settings-map\.(json|md)$)'
 
 # ---------------------------------------------------------------------------
