@@ -691,8 +691,11 @@ struct TranscribeFileView: View {
           localized: "Audio found", comment: "Transcribe a File: a check under the chosen file.")
       )
       .frame(maxWidth: .infinity, alignment: .leading)
-      check(coordinator.readyInText(model: coordinator.fileSpeech.model))
-        .frame(maxWidth: .infinity, alignment: .leading)
+      check(
+        coordinator.readyInText(
+          model: coordinator.fileSpeech.model, polishing: estimatePolishes)
+      )
+      .frame(maxWidth: .infinity, alignment: .leading)
     }
     .padding(.horizontal, 14)
     .padding(.vertical, 10)
@@ -1363,7 +1366,9 @@ struct TranscribeFileView: View {
                 String(
                   localized: "Audio found",
                   comment: "Transcribe a File: a check under the chosen file."))
-              check(coordinator.readyInText(model: coordinator.fileSpeech.model))
+              check(
+                coordinator.readyInText(
+                  model: coordinator.fileSpeech.model, polishing: estimatePolishes))
               if file.isSharedMediaCopy {
                 Text(
                   "History keeps the transcript. To play the recording there, locate the original."
@@ -1379,7 +1384,8 @@ struct TranscribeFileView: View {
         // The founder's lock decision, said BEFORE the user commits rather than
         // discovered when their keybind stops working.
         InsetNotice(
-          verbatim: coordinator.dictationPauseText(model: coordinator.fileSpeech.model),
+          verbatim: coordinator.dictationPauseText(
+            model: coordinator.fileSpeech.model, polishing: estimatePolishes),
           systemImage: "mic.slash", tint: .orange)
         // The words change with what the action IS. After a refusal the file is
         // still read and still in memory, so this is a retry, not a fresh start.
@@ -1601,7 +1607,7 @@ struct TranscribeFileView: View {
       polisher: coordinator.runConfiguration?.polishProvider
         ?? settings.effectiveFileImportLLMProvider,
       // The estimate is per engine since #2927; the Working page's is for the engine it names.
-      estimate: coordinator.estimateText(model: model),
+      estimate: coordinator.estimateText(model: model, polishing: estimatePolishes),
       transcribingFraction: coordinator.transcribingFraction,
       transcriptLanded: coordinator.hasDocument,
       speakersFound: coordinator.speakersFoundForDisplay,
@@ -2584,6 +2590,10 @@ struct TranscribeFileView: View {
     }
     return settings.effectiveFileImportLLMProvider
   }
+
+  /// #5510: whether a polisher is selected for the estimate: the frozen one on Working and Done,
+  /// the live one before Start, the same split as `footerProvider`.
+  private var estimatePolishes: Bool { footerProvider != .none }
 
   /// Whether the text this sentence is ABOUT leaves the Mac.
   ///
