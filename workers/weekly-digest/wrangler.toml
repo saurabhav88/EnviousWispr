@@ -51,7 +51,10 @@ CLOUD_MODEL_ROUTINE_WRITER_LOGIN = "saurabhav88"
 #     The same read-only token serves daily-report's independent Sentry modes.
 #     Absent here, the Sentry recap is unavailable and other sections survive.
 #   DISCORD_WEBHOOK_URL       - the session-logs webhook
-#   CF_EMAIL / CF_API_KEY     - Cloudflare Analytics GraphQL auth
+#   CF_ANALYTICS_TOKEN        - Cloudflare Analytics GraphQL Bearer token.
+#     GCP secret `cloudflare-ew-weekly-digest-analytics-token` (Analytics Read
+#     on the `enviouswispr.com` zone only). Never install
+#     `cloudflare-global-api-key` as a Cloudflare Worker secret.
 #   GITHUB_TOKEN              - optional; raises the releases rate limit
 #   TRIGGER_SECRET            - gates the public `fetch` trigger. The workers.dev
 #                               URL is public, so before #1589 anyone who knew it

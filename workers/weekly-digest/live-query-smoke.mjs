@@ -4,7 +4,7 @@
 //
 // Usage (secrets injected by the launcher, never inline):
 //   ~/.claude/bin/get-key launch posthog-personal-api-key POSTHOG_KEY -- \
-//     ~/.claude/bin/get-key launch cloudflare-global-api-key CF_KEY -- \
+//     ~/.claude/bin/get-key launch cloudflare-ew-weekly-digest-analytics-token CF_ANALYTICS_TOKEN -- \
 //     ~/.claude/bin/get-key launch sentry-workers-readonly-token SENTRY_KEY -- \
 //     node workers/weekly-digest/live-query-smoke.mjs
 //
@@ -67,8 +67,7 @@ const vars = wranglerVars(readFileSync(new URL("./wrangler.toml", import.meta.ur
 const env = {
   ...vars,
   POSTHOG_PERSONAL_API_KEY: process.env.POSTHOG_KEY,
-  CF_EMAIL: process.env.CF_EMAIL || "saurabhav@gmail.com",
-  CF_API_KEY: process.env.CF_KEY,
+  CF_ANALYTICS_TOKEN: process.env.CF_ANALYTICS_TOKEN,
   GITHUB_TOKEN: process.env.GITHUB_TOKEN,
   DISCORD_WEBHOOK_URL: CAPTURED_WEBHOOK,
   SENTRY_AUTH_TOKEN: process.env.SENTRY_KEY,
@@ -79,7 +78,7 @@ const env = {
 // silently skips a section proves nothing about it.
 const missing = [
   ["POSTHOG_KEY", env.POSTHOG_PERSONAL_API_KEY],
-  ["CF_KEY", env.CF_API_KEY],
+  ["CF_ANALYTICS_TOKEN", env.CF_ANALYTICS_TOKEN],
   ["SENTRY_KEY", env.SENTRY_AUTH_TOKEN],
 ].filter(([, value]) => !value).map(([name]) => name);
 if (missing.length) {

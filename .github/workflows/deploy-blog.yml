@@ -112,8 +112,7 @@ jobs:
         working-directory: website
         run: npx wrangler pages deploy dist/ --project-name=enviouswispr --branch=main
         env:
-          CLOUDFLARE_API_KEY: ${{ secrets.CLOUDFLARE_API_KEY }}
-          CLOUDFLARE_EMAIL: ${{ secrets.CLOUDFLARE_EMAIL }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_PAGES_DEPLOY_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
 
       # Tell IndexNow (Bing/Yandex/Naver) about posts that go live TODAY only.
