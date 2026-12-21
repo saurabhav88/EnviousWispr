@@ -3653,3 +3653,84 @@ struct FileImportCoordinatorSpeakerTests {
     #expect(displayed.count == 2)
   }
 }
+
+// MARK: - #3904: an on-device timeout marks its own turn, not its neighbours
+
+/// EG-1 that times out on the part starting at "w0" and rewrites every other part: the first
+/// letter capitalised and a closing period, a change the output check accepts. EG-1 hands the
+/// part inside `<TRANSCRIPT>` tags, so the fake reads the words between them.
+private struct TimeoutOnFirstPartPolisher: TranscriptPolisher {
+  func polish(
+    text: String, instructions: PolishInstructions, config: LLMProviderConfig,
+    onToken: (@Sendable (String) -> Void)?
+  ) async throws -> LLMResult {
+    let words = text.replacingOccurrences(of: "<TRANSCRIPT>", with: "")
+      .replacingOccurrences(of: "</TRANSCRIPT>", with: "")
+      .trimmingCharacters(in: .whitespacesAndNewlines)
+    if words.hasPrefix("w0 ") { throw TimeoutError(seconds: 15) }
+    return LLMResult(polishedText: words.prefix(1).uppercased() + words.dropFirst() + ".")
+  }
+}
+
+@MainActor private final class PartOutcomeLog { var outcomes: [FileImportRunner.PartOutcome] = [] }
+
+extension FileImportCoordinatorSpeakerTests {
+  @Test(
+    "a timed-out turn alone is saved and shown as not fully polished",
+    .bug("https://github.com/saurabhav88/EnviousWispr/issues/3904"))
+  func aTimedOutTurnAloneIsMarkedNotFullyPolished() async {
+    let factory: BundledLocalPolisherFactories.Factory = { _ in TimeoutOnFirstPartPolisher() }
+    let runner = FileImportRunner(
+      keychainManager: KeychainManager(),
+      localPolishers: BundledLocalPolisherFactories(egOne: factory, s1Mini: factory),
+      egOneRuntime: ReadyEGOneRuntime(), additionalLocalRuntimes: [:],
+      s1MiniRuntime: ReadyEGOneRuntime(), outputClassifierHolder: nil,
+      languageIdentifier: { _ in ("en", 0.99) }, promptPlanner: DefaultPromptPlanner())
+    runner.freeze(
+      settings: LocalPolisherFactorySpy.snapshot(for: .egOne), vocabulary: nil,
+      cloudModelList: nil)
+    // Speaker A's 300 words are over the local part ceiling, so A's turn is two parts; B is one.
+    let fixture = Self.manyWordFixture(count: 400, split: 300)
+    let log = PartOutcomeLog()
+    let store = FakeHistoryStore()
+    let coordinator = makeStoreBackedCoordinator(
+      store: store, transcribedText: fixture.text, wordTimings: fixture.timings,
+      speakerLabeler: { _, _ in .labeled(count: 2, segments: fixture.segments) },
+      processPart: { part, language in
+        let outcome = try await runner.process(part: part, engineLanguage: language)
+        log.outcomes.append(outcome)
+        return outcome
+      })
+
+    coordinator.choose(url: Self.anyURL)
+    _ = await settleUntil {
+      if case .ready = coordinator.state { return true } else { return false }
+    }
+    coordinator.start()
+    #expect(await settleUntil { coordinator.state == .finished })
+    guard let historyID = coordinator.historyID else {
+      Issue.record("no historyID after the run finished")
+      return
+    }
+    #expect(await settleUntil { store.current(historyID)?.turns != nil })
+
+    // Three real runner calls: A's first part timed out, the other two were rewritten.
+    #expect(log.outcomes.count == 3)
+    #expect(log.outcomes.map(\.wasPolishAttempted) == [true, true, true])
+    #expect(log.outcomes.filter(\.isUnpolished).count == 1)
+
+    let turns = store.current(historyID)?.turns ?? []
+    #expect(turns.map(\.wasPolished) == [false, true])
+    let turnA = turns.first?.processedText ?? ""
+    #expect(turnA.hasPrefix("w0 w1 "), "A's timed-out part keeps its deterministic words: \(turnA)")
+    #expect(turnA.contains(" W"), "A's second part keeps its rewrite: \(turnA)")
+    #expect(turnA.hasSuffix("w299."))
+    #expect(turns.last?.processedText?.hasPrefix("W300 ") == true)
+    #expect(turns.last?.processedText?.hasSuffix("w399.") == true)
+
+    let rendered = TranscriptDocumentPresenter.render(
+      turns: turns, rawText: fixture.text, speakerNames: [:], mode: .cleaned, timesOn: false,
+      documentFinished: true, diffLookup: { _ in nil })
+    #expect(rendered?.map(\.isUncleaned) == [true, false])
+  }
+}

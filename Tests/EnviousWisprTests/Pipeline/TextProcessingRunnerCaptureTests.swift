@@ -645,24 +645,34 @@ struct TextProcessingRunnerCaptureTests {
     }
   }
 
+  // #3904: the on-device timeout stays silent for dictation, and it is not counted as a bypass,
+  // so a file import marks the timed-out section "Not fully polished".
   @Test(
-    "an Apple Intelligence timeout routes its skip through the seam, not TelemetryService",
+    "an on-device polish timeout routes its skip through the seam, stays silent, and is not a bypass",
     .bug(
       "https://github.com/saurabhav88/EnviousWispr/issues/1446",
-      "llm.polish_skipped bypassed the seams and leaked from crash recovery")
+      "llm.polish_skipped bypassed the seams and leaked from crash recovery"),
+    .bug("https://github.com/saurabhav88/EnviousWispr/issues/3904"),
+    arguments: [
+      (LLMProvider.appleIntelligence, "context_window_timeout"),
+      (LLMProvider.egOne, "local_polish_timeout"),
+      (LLMProvider.s1Mini, "local_polish_timeout"),
+    ]
   )
-  func appleIntelligenceTimeoutSkipRoutesThroughTheSeam() async throws {
+  func appleIntelligenceTimeoutSkipRoutesThroughTheSeam(
+    provider: LLMProvider, reason: String
+  ) async throws {
     let spy = CaptureSpy()
     let records = RecordSpy()
     let skips = SkipSpy()
-    // AFM's polish budget is 10s; throwing below 11s injects a TimeoutError.
-    let executor = FakeTimeoutExecutor(throwBelowSeconds: 11.0)
+    // Every on-device polish budget is far below this, so the executor injects a TimeoutError.
+    let executor = FakeTimeoutExecutor(throwBelowSeconds: 10_000)
     let runner = TextProcessingRunner(
       telemetry: .init(
         captureError: spy.sink, recordPolishFailed: records.sink,
         recordPolishSkipped: skips.sink),
       timeoutExecutor: executor.run)
-    let step = makeStep(provider: .appleIntelligence, model: "apple-intelligence") {
+    let step = makeStep(provider: provider, model: provider.rawValue) {
       LLMError.requestFailed("unused")
     }
 
@@ -670,16 +680,39 @@ struct TextProcessingRunnerCaptureTests {
       rawText: Self.longTranscript, evidence: .locked("en"), targetAppName: nil, steps: [step],
       takeID: Self.takeA)
 
-    // An on-device timeout on a long dictation degrades quietly to raw text.
+    // An on-device timeout on a long dictation degrades quietly to the deterministic text.
     #expect(result.polishError == nil)
     #expect(spy.calls.isEmpty)
-    #expect(records.calls.isEmpty)  // never attempted-and-failed; it was skipped
+    #expect(records.calls.isEmpty)  // no llm.polish_failed record; it was skipped
     #expect(skips.calls.count == 1)
     #expect(
       skips.calls.first?.takeID == Self.takeA,
       "the runner-owned llm.polish_skipped route must carry the frozen take key")
-    #expect(skips.calls.first?.provider == "appleIntelligence")
-    #expect(skips.calls.first?.reason == "context_window_timeout")
+    #expect(skips.calls.first?.provider == provider.rawValue)
+    #expect(skips.calls.first?.reason == reason)
+    #expect(result.context.polishWasBypassed == false, "a timeout was asked and did not answer")
+  }
+
+  @Test(
+    "a deliberate silent skip is still counted as a bypass",
+    .bug("https://github.com/saurabhav88/EnviousWispr/issues/3904"),
+    arguments: ["contextWindow", "cancellation", "egOneNotReady"]
+  )
+  func aDeliberateSilentSkipIsStillABypass(arm: String) async throws {
+    let spy = CaptureSpy()
+    let provider: LLMProvider = arm == "egOneNotReady" ? .egOne : .appleIntelligence
+    let step = makeStep(provider: provider, model: provider.rawValue) {
+      switch arm {
+      case "contextWindow": return AFMContextWindowExceeded(stage: .predicted)
+      case "cancellation": return CancellationError()
+      default: return LLMError.egOneSkipped(.notReady)
+      }
+    }
+    let result = try await makeRunner(spy).run(
+      rawText: Self.longTranscript, evidence: .locked("en"), targetAppName: nil, steps: [step])
+    #expect(result.polishError == nil)
+    #expect(spy.calls.isEmpty)
+    #expect(result.context.polishWasBypassed == true)
   }
 
   // MARK: - #4473: the frozen EG-1 size rides the skip and failure seams
