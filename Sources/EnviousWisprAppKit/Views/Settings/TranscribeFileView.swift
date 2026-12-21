@@ -974,6 +974,19 @@ struct TranscribeFileView: View {
     stepHeading(
       String(
         localized: "Select polishing engine", comment: "Transcribe a File, Polish step: heading."))
+    // #5439: the way to a plain transcript. Off is a real choice of this screen's override, so a
+    // blocked or unwanted engine is never the only way forward.
+    RadioChoiceCard(
+      title: "No AI polish",
+      detail: LocalizedStringResource(
+        "Applies to file imports only.",
+        comment:
+          "Transcribe a File, Polish step: the grey line under the \"No AI polish\" choice; it changes file imports only, never dictation."
+      ),
+      isSelected: settings.effectiveFileImportLLMProvider == .none
+    ) {
+      PolishSettings.setProvider(.none, on: .fileImport, in: settings)
+    }
     // Six across at the design's width, three when six would squeeze a card under
     // `polishCardMinimumWidth`, two below that. The prototype steps 6 → 3 → 2 at its own
     // window breakpoints; the app's pane is narrower than its window by the sidebar, so the
@@ -1021,11 +1034,7 @@ struct TranscribeFileView: View {
     }
     actionRow(
       note: polishReadiness.footer
-        ?? String(
-          localized: "Numbers, dates, your saved words and filler removal run either way.",
-          comment:
-            "Transcribe a File, Polish step: the note beside Continue: what runs even without a cleanup engine."
-        ),
+        ?? Self.cleanupSettingsNote,
       forwardTitle: Self.continueTitle, forwardEnabled: polishReadiness.isReady,
       forward: {
         guard polishReadiness.isReady else { return }
@@ -1283,6 +1292,31 @@ struct TranscribeFileView: View {
     }
   }
 
+  static var cleanupSettingsNote: String {
+    String(
+      localized: "Your regular cleanup settings still apply.",
+      comment:
+        "Transcribe a File: beside Continue on the Polish step and on the Review card when polish is off; the person's own cleanup switches decide what runs.")
+  }
+
+  /// The Review card's words for a provider. Off is "No AI polish" with the shared cleanup note
+  /// and no "Runs on" row; an engine keeps its name, blurb and location row (#5439).
+  static func reviewPolishCopy(_ provider: LLMProvider) -> (
+    title: String, blurb: String, showsLocation: Bool
+  ) {
+    if provider == .none {
+      return (String(localized: "No AI polish"), cleanupSettingsNote, false)
+    }
+    return (
+      provider.displayName,
+      String(
+        localized: "Cleans it into readable text.",
+        comment:
+          "Transcribe a File, Review step: the cleanup engine's card in the processing path."),
+      true
+    )
+  }
+
   /// WHERE a polisher runs. Exhaustive over the provider, so a seventh cannot be silently
   /// blank on the screen that confirms what is about to happen to a recording.
   ///
@@ -1475,6 +1509,7 @@ struct TranscribeFileView: View {
       // exists to confirm what is about to happen — while the freeze kept
       // S1-mini and the runner ran it. A hand-written list of what to DISPLAY
       // cannot answer a question about what will RUN. Found by Codex.
+      let reviewCopy = Self.reviewPolishCopy(settings.effectiveFileImportLLMProvider)
       pathCard(
         // #2772 finding 6: the real brand mark here too. `ProviderLogoTile` covers every
         // provider including the ones the six-tile grid does not render, which is the same
@@ -1483,13 +1518,10 @@ struct TranscribeFileView: View {
           ProviderLogoTile(
             provider: settings.effectiveFileImportLLMProvider, size: 22, isSelected: false)
         },
-        title: settings.effectiveFileImportLLMProvider.displayName,
+        title: reviewCopy.title,
         recommended: settings.effectiveFileImportLLMProvider == recommendedPolishProvider,
-        blurb: String(
-          localized: "Cleans it into readable text.",
-          comment:
-            "Transcribe a File, Review step: the cleanup engine's card in the processing path."),
-        rows: [(Self.specRunsOn, selectedPolisherLocation)])
+        blurb: reviewCopy.blurb,
+        rows: reviewCopy.showsLocation ? [(Self.specRunsOn, selectedPolisherLocation)] : [])
     }
   }
 

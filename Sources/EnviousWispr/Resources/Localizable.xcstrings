@@ -192,6 +192,29 @@
         }
       }
     },
+    "Applies to file imports only." : {
+      "comment" : "Transcribe a File, Polish step: the grey line under the \"No AI polish\" choice; it changes file imports only, never dictation.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gilt nur für Dateiimporte."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "S’applique uniquement aux importations de fichiers."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo se aplica a las importaciones de archivos."
+          }
+        }
+      }
+    },
     "Audio stays on this Mac. Only text is sent to OpenAI." : {
       "comment" : "AI Polish: under the Continue with ChatGPT button.",
       "localizations" : {
@@ -44449,29 +44472,6 @@
         }
       }
     },
-    "Numbers, dates, your saved words and filler removal run either way." : {
-      "comment" : "Transcribe a File, Polish step: the note beside Continue: what runs even without a cleanup engine.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Zahlen, Datumsangaben, deine gespeicherten Wörter und das Entfernen von Füllwörtern werden in jedem Fall verarbeitet."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Les nombres, les dates, vos mots enregistrés et la suppression des mots de remplissage sont traités dans tous les cas."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "En ambos casos se ajustan los números y las fechas, se aplican tus palabras guardadas y se eliminan las palabras de relleno."
-          }
-        }
-      }
-    },
     "OK" : {
       "comment" : "AI Polish, notice button.\nButton that closes a message.\nDismisses an alert.\nEnviousMeet: closes the Save error.\nHistory: closes the Paste message.\nHistory: closes the message about a failed action.\nHistory: dismisses the Locate original result.",
       "localizations" : {
@@ -52279,6 +52279,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Se eliminan los nombres importados de Contactos que siguen en “Tus palabras”. Tus contactos en la app Contactos no cambian."
+          }
+        }
+      }
+    },
+    "Your regular cleanup settings still apply." : {
+      "comment" : "Transcribe a File: beside Continue on the Polish step and on the Review card when polish is off; the person's own cleanup switches decide what runs.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine üblichen Bereinigungseinstellungen gelten weiterhin."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vos réglages de nettoyage habituels continuent de s’appliquer."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tus ajustes de limpieza habituales se siguen aplicando."
           }
         }
       }

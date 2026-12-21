@@ -121,11 +121,24 @@ struct OpenAIAuthModeRow: View {
   private func card(
     _ mode: OpenAIAuthMode, _ title: LocalizedStringResource, _ detail: LocalizedStringResource
   ) -> some View {
-    let isSelected = settings.openAIAuthMode == mode
+    RadioChoiceCard(
+      title: title, detail: detail, isSelected: settings.openAIAuthMode == mode
+    ) { settings.openAIAuthMode = mode }
+  }
+}
+
+/// The approved radio choice card (founder #5394): radio circle, one title, one grey line, the
+/// accent fill and border when chosen. The OpenAI switch and Transcribe a File's "No AI polish"
+/// row both draw it, so there is one card.
+struct RadioChoiceCard: View {
+  let title: LocalizedStringResource
+  let detail: LocalizedStringResource
+  let isSelected: Bool
+  let action: () -> Void
+
+  var body: some View {
     let shape = RoundedRectangle(cornerRadius: DesignRadius.lg, style: .continuous)
-    return Button {
-      settings.openAIAuthMode = mode
-    } label: {
+    Button(action: action) {
       HStack(spacing: 12) {
         Image(systemName: isSelected ? "largecircle.fill.circle" : "circle")
           .font(.stBody)
