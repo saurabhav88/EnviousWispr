@@ -732,7 +732,10 @@ ew_catalog_preflight() {  # $1 = the Dev derived-data folder this run just built
     0) ;;
     1)
       echo "       Fix: bash scripts/lib/l10n-catalog-sync.sh --update --configuration Dev --derived-data \"$derived\" --expect-inputs $digest" >&2
-      echo "       then scripts/settings-map/export.sh (the Settings Map records the catalog's SHA-256), and commit both." >&2
+      echo "       After translations are final, run: python3 scripts/lib/settings-map-fingerprint.py check" >&2
+      echo "       If exported text or the Settings Map changed, run and commit: scripts/settings-map/export.sh" >&2
+      echo "       If the check is inconclusive, verify with: scripts/settings-map/export.sh --check" >&2
+      echo "       What the check covers: \"Export and reference\" in scripts/settings-map/README.md" >&2
       ew_push_preflight_fail "the String Catalog check"
       ;;
     *) echo "==> push preflight: String Catalog check COULD NOT RUN (exit $rc, reason above); the pre-push hook and CI still check" ;;

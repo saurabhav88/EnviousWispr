@@ -38,12 +38,13 @@ The Codex session runs from an empty folder outside every repository, with a pri
 
 ## Export and reference
 
-`reference/settings-map.json` is the full export (every node in map order, its owned copy in English, German, French and Spanish, runtime resolvers named, the validated vocabulary and fingerprints of the map metadata, the interface catalog and the vocabulary). `reference/settings-map.md` is rendered from it by `render-reference.py`. Both are generated:
+`reference/settings-map.json` is the full export (every node in map order, its owned copy in English, German, French and Spanish, runtime resolvers named, the validated vocabulary and fingerprints of the map metadata and the vocabulary; its catalog-backed titles and descriptions are resolved from the interface catalog). `reference/settings-map.md` is rendered from it by `render-reference.py`. Both are generated:
 
 - `scripts/settings-map/export.sh` extracts afresh through `SettingsMapExportTests` (it builds the test target), renders, and replaces both files.
 - `scripts/settings-map/export.sh --check` does the same into a staging folder and fails if either committed file is missing or stale; it never writes them.
 - `scripts/settings-map/export.sh --from <export.json> [--check]` renders an export another run already wrote. CI uses it after the Release test run, which executes the export test with `TEST_RUNNER_EW_SETTINGS_MAP_EXPORT` set (`.github/workflows/pr-check.yml`, step "Check the Settings Map export is in sync").
 - `SettingsMapExportSyncTests` also compares the committed JSON with a fresh in-process export in every test run.
+- `scripts/lib/settings-map-fingerprint.py check` is the fast check after a `Localizable.xcstrings` change. Run it once the translations are final. It compares the exported catalog-backed titles and descriptions with the catalog directly (#5106). Exit 0 means current, 1 stale (it prints the `export.sh` fix), 2 inconclusive. Exit 2 is not a pass: verify with `export.sh --check`. The check misses node changes (added, renamed or removed map rows) and arguments supplied by code. Those still need `export.sh`.
 - `--self-test` on `export.sh`, `render-reference.py` and `publish-catalog.py` runs offline.
 
 ## Product catalog publication
