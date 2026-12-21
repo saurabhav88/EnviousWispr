@@ -213,6 +213,10 @@ public struct TextProcessingContext: Sendable {
   /// so Casual mode's English decision is the gate's, never a second one.
   var cleanupRoute: InverseTextNormalizationGate.Route? = nil
 
+  /// #5556: what Casual mode did on this take; nil when it is off or did not finish. Written ONLY by
+  /// `CasualEndingStep`.
+  var casualEnding: CasualEndingResult? = nil
+
   public init(text: String, language: String?) {
     self.text = text
     self.language = language

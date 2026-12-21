@@ -175,6 +175,9 @@ public enum CursorInsertionRepair {
     /// so ours was dropped. Placement only — see `dropDuplicateSeamToken`.
     case droppedDuplicateWord
     case droppedTerminalPeriod
+    /// #5556: a payload that puts back the full stop Casual mode left off the previous dictation was
+    /// offered. The submitted payload kind says whether it was used.
+    case restoredFullStop
     case trailingSpace
     case trailingSpaceSkipped(TrailingSkipReason)
 
@@ -195,6 +198,7 @@ public enum CursorInsertionRepair {
       case .caseKept(let reason): return "case_kept:\(reason.rawValue)"
       case .droppedDuplicateWord: return "dropped_duplicate_word"
       case .droppedTerminalPeriod: return "dropped_terminal_period"
+      case .restoredFullStop: return "restored_full_stop"
       case .trailingSpace: return "trailing_space"
       case .trailingSpaceSkipped(let reason): return "trailing_space_skipped:\(reason.rawValue)"
       }
@@ -220,7 +224,7 @@ public enum CursorInsertionRepair {
       case .droppedDuplicateWord, .droppedTerminalPeriod:
         return true
       case .refusedInsideWord, .refusedNoLeftAnchor, .leadingSpace, .lowercasedFirst,
-        .caseSkipped, .caseKept, .trailingSpace, .trailingSpaceSkipped:
+        .caseSkipped, .caseKept, .restoredFullStop, .trailingSpace, .trailingSpaceSkipped:
         return false
       }
     }
@@ -506,6 +510,37 @@ public enum CursorInsertionRepair {
       oracle: oracle)
     return PreparedPayloads(
       legacyText: legacy, repairedText: repaired, candidateRules: appliedRules)
+  }
+
+  /// #5556: the payload that puts `mark` back after the previous dictation and starts the new one after
+  /// it. Nil when it cannot be done safely.
+  ///
+  /// With word spacing it re-types `lastWord` in front of the mark, because the caller replaces that
+  /// word (see `PasteService.FullStopJoin`). Without word spacing it is a plain insert at the caret,
+  /// and a separator there means the previous text was in another script, so it declines.
+  ///
+  /// `replacesLastWord` says which of the two it is.
+  ///
+  /// The new text goes through the ordinary seam rules with the finished sentence on its left, so the
+  /// capital, the spacing and the trailing space keep their one owner.
+  package static func fullStopJoin(
+    text: String, mark: Character, lastWord: String?, separator: String, right: String,
+    protectedWords: Set<String>, language: String?, oracle: SeamCasingOracle
+  ) -> (text: String, replacesLastWord: Bool)? {
+    guard !text.isEmpty else { return nil }
+    let rules = LanguageRules.forLanguage(language)
+    let lead: String
+    if rules.usesWordSpacing {
+      guard let lastWord, !lastWord.isEmpty else { return nil }
+      lead = lastWord + String(mark) + " "
+    } else {
+      guard separator.isEmpty else { return nil }
+      lead = String(mark)
+    }
+    let (body, _) = contextualPayload(
+      text: text, context: CaretText(left: lead, right: right, leftReachesDocumentStart: false),
+      protectedWords: protectedWords, language: rules, oracle: oracle)
+    return (lead + body, rules.usesWordSpacing)
   }
 
   /// Today's delivery-stage rule, absorbed verbatim from
