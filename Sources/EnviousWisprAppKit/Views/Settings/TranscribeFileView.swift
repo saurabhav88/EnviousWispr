@@ -1530,8 +1530,8 @@ struct TranscribeFileView: View {
       // S1-mini and the runner ran it. A hand-written list of what to DISPLAY
       // cannot answer a question about what will RUN. Found by Codex.
       let reviewProvider = settings.effectiveFileImportLLMProvider
-      // #5442: Review shows what the NEXT run will use, so the live size preference.
-      let reviewEGOneSize = reviewProvider == .egOne ? settings.preferredEGOneSize : nil
+      // #5442: Review shows what the NEXT run will use: the same lookup Start freezes.
+      let reviewEGOneSize = settings.polishModelID(for: reviewProvider).size
       let reviewCopy = Self.reviewPolishCopy(reviewProvider, egOneSize: reviewEGOneSize)
       pathCard(
         // #2772 finding 6: the real brand mark here too. `ProviderLogoTile` covers every
@@ -1652,7 +1652,7 @@ struct TranscribeFileView: View {
   /// it froze none, which reads as plain "EG-1", never the live preference), the live one before.
   private var workingEGOneSize: EGOneSize? {
     if let frozen = coordinator.runConfiguration { return frozen.localPolishModel?.size }
-    return settings.effectiveFileImportLLMProvider == .egOne ? settings.preferredEGOneSize : nil
+    return settings.polishModelID(for: settings.effectiveFileImportLLMProvider).size
   }
 
   /// The page below the step card, from values the coordinator already holds.
