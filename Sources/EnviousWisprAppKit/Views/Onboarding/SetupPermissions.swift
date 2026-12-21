@@ -107,6 +107,17 @@ enum SetupPermissions {
     return "Privacy & Security"
   }
 
+  /// The pane a Settings Accessibility row names (#5544). From macOS 27.3 Setup shows its Add
+  /// guide instead of a breadcrumb, so the row names the pane itself; earlier versions reuse
+  /// Setup's breadcrumb. The version thresholds stay in the two functions above.
+  static func settingsRowAccessibilityPane(
+    version: OperatingSystemVersion = ProcessInfo.processInfo.operatingSystemVersion
+  ) -> LocalizedStringKey {
+    usesAddMenu(version: version)
+      ? "Privacy & Security › System & App Protection Override"
+      : accessibilitySettingsPane(version: version)
+  }
+
   static func title(
     _ microphone: Microphone, accessibilityAllowed: Bool, accessibilityResolved: Bool = true
   ) -> LocalizedStringKey {

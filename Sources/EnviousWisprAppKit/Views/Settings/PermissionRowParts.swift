@@ -142,13 +142,9 @@ struct AccessibilityRowStatus: View {
     } else if permissions.resolvedAccessibilityGranted == false {
       Text("Accessibility needed for modifier keys used on their own and for pasting")
         .settingsHelperCopy()
-      // The next step for a Mac owner: the exact pane. Open System Settings (the row's button)
-      // opens it.
-      Text(
-        "Allow EnviousWispr in System Settings, Privacy & Security, Accessibility.",
-        comment:
-          "Permissions settings and EnviousMeet: shown under a denied Accessibility row; names where to turn EnviousWispr on."
-      )
+      // The next step for a Mac owner: the System Settings pane where EnviousWispr is turned on,
+      // named for this macOS version (#5544).
+      Text(SetupPermissions.settingsRowAccessibilityPane())
       .font(.stRowHelper)
       .foregroundStyle(.stTextSecondary)
       .fixedSize(horizontal: false, vertical: true)

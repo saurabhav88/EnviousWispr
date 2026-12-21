@@ -10593,29 +10593,6 @@
         }
       }
     },
-    "Allow EnviousWispr in System Settings, Privacy & Security, Accessibility." : {
-      "comment" : "Permissions settings and EnviousMeet: shown under a denied Accessibility row; names where to turn EnviousWispr on.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Erlaube EnviousWispr den Zugriff unter „Systemeinstellungen“ > „Datenschutz & Sicherheit“ > „Bedienungshilfen“."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Autorisez EnviousWispr dans « Réglages Système » > « Confidentialité et sécurité » > « Accessibilité »."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Concede acceso a EnviousWispr en “Ajustes del Sistema” > “Privacidad y seguridad” > “Accesibilidad”."
-          }
-        }
-      }
-    },
     "Allow Microphone" : {
       "comment" : "EnviousMeet: asks macOS for microphone access, or opens System Settings if it was refused.",
       "localizations" : {
@@ -49537,6 +49514,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Privacidad y seguridad › Micrófono"
+          }
+        }
+      }
+    },
+    "Privacy & Security › System & App Protection Override" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Datenschutz & Sicherheit › Umgehen von Schutzfunktionen für System und Apps"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Privacidad y seguridad › Anulación de las protecciones del sistema y las apps"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Confidentialité et sécurité › Ignorer les protections du système et des apps"
           }
         }
       }

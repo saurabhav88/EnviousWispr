@@ -72,6 +72,20 @@ struct SetupPermissionsScreenTests {
         == "Privacy & Security")
   }
 
+  /// #5544: the Settings row names the pane where EnviousWispr is listed; Setup keeps its own.
+  @Test("the Settings Accessibility row names the pane for the macOS version")
+  func settingsRowAccessibilityPane() {
+    #expect(
+      P.settingsRowAccessibilityPane(version: .init(majorVersion: 26, minorVersion: 6, patchVersion: 2))
+        == "Privacy & Security › Accessibility")
+    #expect(
+      P.settingsRowAccessibilityPane(version: .init(majorVersion: 27, minorVersion: 2, patchVersion: 0))
+        == "Privacy & Security › Device Control and Data Access")
+    #expect(
+      P.settingsRowAccessibilityPane(version: .init(majorVersion: 27, minorVersion: 3, patchVersion: 0))
+        == "Privacy & Security › System & App Protection Override")
+  }
+
   /// #4590: the small accent buttons (permission rows, recovery cards) keep readable text when
   /// hovered. `firstRunButtonHover` measured 4.07:1 under `firstRunOnAccent` in dark mode.
   @Test("small button text clears 4.5:1 at rest and hovered, in both appearances")
