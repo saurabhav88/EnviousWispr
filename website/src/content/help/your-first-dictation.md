@@ -7,14 +7,12 @@ order: 4
 keywords: ["first dictation", "how to use", "getting started", "try it", "how do i dictate", "speak", "record", "start", "nothing happens", "how do i know it is recording", "where is my dictation saved"]
 related: ["push-to-talk-mode", "how-text-gets-pasted-into-your-app", "live-preview-words-on-screen", "escape-recovery"]
 seeAlso: "getting-started-enviouswispr-under-2-minutes"
-updated: 2026-09-29
+updated: 2026-12-21
 deflection: "can_resolve"
 ---
 You dictate by holding a key, speaking, and letting go. Your first attempt takes about ten seconds, and you can do it in whatever app you already have open.
 
-If you have finished setup, you have already done one. The last setup screen is a practice box where you hold your keybind, say something, and watch it typed. This page is about doing the same in a real app.
-
-If you chose **Skip ahead** in setup because AI polish was still downloading, the practice box shows **Basic cleanup for now**: it fixes filler words and formatting only until AI polish is ready. After you try it, the screen says **Dictation worked**. AI polish turns on by itself when it is ready. After setup, a pill can tell you **AI polish download complete**.
+Near the end of setup, you can try dictating in a practice box or choose **Skip practice**. Either way, you will see a few quick tips next. To dictate in another app, click where you want the words to appear and follow the steps below.
 
 ### Try it now
 
@@ -22,6 +20,8 @@ If you chose **Skip ahead** in setup because AI polish was still downloading, th
 2. **Press and hold.** Hold down your keybind, which is the key you chose during setup.
 3. **Speak.** Talk at your normal pace, as you would to a person.
 4. **Release.** Let go of the key. Your words appear at the cursor a moment later.
+
+**Skip ahead** is a different button. You may see it earlier in setup while AI polish is still downloading. It opens the practice box without waiting for the download. If AI polish is still getting ready, look for **Basic cleanup for now** in the practice box. In the meantime, a practice dictation only fixes filler words and formatting. If a practice dictation works before AI polish is ready, the screen says **Dictation worked**. AI polish turns on by itself when it is ready. If the download stops, the practice box tells you how to finish it. After setup, a pill can tell you **AI polish download complete**.
 
 ### What you see while it works
 
