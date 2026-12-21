@@ -31,6 +31,10 @@ const faqs = [
     "a": "Yes, as options you turn on. Hex can rewrite dictations through OpenCode, a separate app that must already be running, with a model you choose there. On Mac, its Labs section also offers Apple Intelligence cleanup, Neutral voice and Rewrite as a prompt. All of these are off by default. EnviousWispr's Setup recommends EG-1, our own polish model, which runs on your Mac after a one-time download."
   },
   {
+    "q": "Which app cleans up dictation better, Hex or EnviousWispr?",
+    "a": "In our own test of 1,462 short English dictations, EG-1 cleaned up 96.8% correctly and Hex's standard cleanup 78.6%. Without the spoken lists, which Hex keeps as sentences, Hex scored 85.2% and EG-1 stayed at 96.8%. We make EG-1 and wrote the test, so it is not independent. We did not test Hex's optional AI rewrites."
+  },
+  {
     "q": "Can both apps work offline?",
     "a": "Yes. Both turn speech into text on your Mac once the speech model has downloaded. EnviousWispr can also polish offline with EG-1, S1-mini by Superwhisper, Apple Intelligence on macOS 26 or later, or a downloaded Ollama model. Hex's standard cleanup works offline too."
   },
@@ -92,7 +96,7 @@ const rows = [
   {
     "label": "Standard cleanup",
     "ew": "Fixed rules handle filler sounds, word replacements, numbers, dates and money. A separate on-device model can check words it learned from you.",
-    "hex": "A small on-device model, on by default for English. It also catches false starts and spoken corrections.",
+    "hex": "A small on-device model, on by default for English. It is built to remove false starts and spoken corrections too.",
     "source": `${HEX}/docs/cleanup-v3-runtime.md`
   },
   {
@@ -310,6 +314,16 @@ const advantages = [
 .source-link { display: block; margin-top: 6px; font-size: 12px; color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
 .method-note { max-width: 880px; margin: 24px auto 0; font-size: 14px; line-height: 1.75; color: var(--text-2); }
 .method-note p { margin: 0 0 12px; }
+.method-note summary { cursor: pointer; font-weight: 700; color: var(--text); margin-bottom: 12px; }
+
+/* ── Cleanup Test ── */
+.benchmark-table { border-collapse: collapse; width: 100%; background: #fff; }
+.benchmark-table th, .benchmark-table td { padding: 16px; text-align: left; border-bottom: 1px solid var(--border-hover); }
+.benchmark-table th { color: var(--text); font-size: 14px; }
+.benchmark-table td { color: var(--text-2); font-size: 15px; }
+.benchmark-table caption { text-align: left; padding: 18px 16px; color: var(--text-2); font-size: 14px; }
+.benchmark-table tr.ours td:nth-child(2) { color: var(--accent); font-weight: 700; }
+@media (max-width: 600px) { .benchmark-table th, .benchmark-table td { padding: 12px 8px; font-size: 13px; } }
 .method-note a, .deep-dive-body a, .advantage-desc a { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
 .privacy-card.other { border-color: var(--border-hover); background: #fff; }
 .privacy-card.other .privacy-card-label { color: var(--accent); }
@@ -334,7 +348,7 @@ const advantages = [
     <div class="compare-table-wrap reveal">
       <table class="compare-table compare-table--duo">
         <thead><tr><th scope="col">Feature</th><th scope="col">EnviousWispr</th><th scope="col">Hex</th></tr></thead>
-        <!-- Evidence: accessed and verified 2026-12-21. Confidence: source-verified. Hex was NOT installed or run.
+        <!-- Evidence: accessed and verified 2026-12-21. Confidence: source-verified. The Hex app's dictation flow was NOT used; its 3.9.1 binary ran our cleanup test (see #cleanup-test).
           Hex claims: anoma.ly/hex, /hex/mac, /hex/llms.txt and /hex/privacy, plus the anomalyco/hex source at
           tag v3.9.1 (26e54a836bad1398b825bccd436b67eb573004b5).
             - macOS 15 minimum: app/Info.plist LSMinimumSystemVersion.
@@ -346,11 +360,11 @@ const advantages = [
             - Old Swift app archived: github.com/kitlangton/Hex README.
           EnviousWispr claims: public help pages (escape-recovery, what-is-ai-polish, privacy-overview,
           system-requirements, live-preview-words-on-screen, enviousmeet-record-a-meeting) at v2.6.4.
-          No cleanup-quality or speed comparison is asserted. -->
+          Cleanup scores: public/benchmarks/hex-2026-12-21.json. No speed comparison is asserted. -->
         <tbody>{rows.map(row => <tr><td role="rowheader">{row.label}</td><td>{row.ew}</td><td>{row.hex}<a class="source-link" href={row.source} target="_blank" rel="noopener noreferrer" aria-label={`Hex source: ${row.label}`}>Source ↗</a></td></tr>)}</tbody>
       </table>
     </div>
-    <p class="method-note">We checked Hex’s website and the public source code of version 3.9.1 on 21 December 2026. We did not run a hands-on test of Hex, so this page does not rank the two apps on accuracy, cleanup quality or speed. Hex updates often, so check its <a href="https://anoma.ly/hex/changelog" target="_blank" rel="noopener noreferrer">changelog</a> for newer features.</p>
+    <p class="method-note">We checked Hex’s website and the public source code of version 3.9.1 on 21 December 2026. We also ran Hex’s default cleanup on <a href="#cleanup-test">our own cleanup test</a>. We did not test the rest of the app hands-on, so this page does not rank the two apps on speech recognition or speed. Hex updates often, so check its <a href="https://anoma.ly/hex/changelog" target="_blank" rel="noopener noreferrer">changelog</a> for newer features.</p>
   </div>
 </section>
 <section class="section" aria-labelledby="why-enviouswispr">
@@ -374,6 +388,35 @@ const advantages = [
         <p>AI can make mistakes. EnviousWispr checks the result and rejects obvious failures. If polish fails, you still get the version from the step before it.</p>
         <p>If AI Polish is off, our fixed rules do not catch false starts or spoken corrections. Hex’s standard cleanup is built to catch both in English.</p>
       </div></article>
+    </div>
+  </div>
+</section>
+<!-- Cleanup Test. Numbers: public/benchmarks/hex-2026-12-21.json -->
+<section class="section" id="cleanup-test" aria-labelledby="cleanup-test-heading">
+  <div class="container">
+    <div class="section-head reveal"><div class="section-label-pill">Our Cleanup Test</div><h2 id="cleanup-test-heading" class="section-title">EG-1 cleaned up more dictations correctly in our test</h2><p class="section-sub">We ran EG-1 and Hex’s standard cleanup on 1,462 short English test dictations, with ums, changes of mind and spoken lists. EG-1 got 96.8% right. Hex got 78.6%.</p></div>
+    <div class="compare-table-wrap reveal"><table class="benchmark-table">
+      <caption>Text cleanup only. Hex ran on December 21, 2026. EG-1 scores are from November 2026. Serious mistakes are the errors our grader rated critical, such as changed meaning or lost words.</caption>
+      <thead><tr><th scope="col">Cleanup model</th><th scope="col">Cleaned up correctly</th><th scope="col">Without spoken lists</th><th scope="col">Serious mistakes</th></tr></thead>
+      <tbody>
+        <tr class="ours"><th scope="row">EG-1</th><td>96.8%</td><td>96.8%</td><td>15</td></tr>
+        <tr class="ours"><th scope="row">EG-1 Mini</th><td>95.6%</td><td>95.5%</td><td>17</td></tr>
+        <tr class="ours"><th scope="row">EG-1 Micro</th><td>92.4%</td><td>92.4%</td><td>46</td></tr>
+        <tr><th scope="row">Hex standard cleanup</th><td>78.6%</td><td>85.2%</td><td>46</td></tr>
+      </tbody>
+    </table></div>
+    <div class="method-note reveal">
+      <p><strong>This is our own test.</strong> We make EG-1, we wrote the test, and we used its scores when we chose which EG-1 models to ship.</p>
+      <p><strong>Why there are two scores:</strong> In 114 dictations, our rules want a spoken list laid out line by line. Hex kept every one as a sentence. That counts as missed cleanup, not as changed words, so we also show the score without those 114.</p>
+      <p><strong>Where the gap was:</strong> When the speaker corrected themselves, EG-1 got 198 of 219 right and Hex got 82. Hex also sometimes removed the start of a sentence. In about a quarter of the dictations with a phrase such as “I need to” or “I was going to”, that phrase was gone.</p>
+      <p><strong>Where Hex did well:</strong> It left clean text alone as well as EG-1 did, 306 of 309 against 305. It matched EG-1 on short lists inside a sentence, 86 of 87 each. It made as many serious mistakes as EG-1 Micro, our smallest model.</p>
+      <details><summary>How we tested, and the limits</summary>
+        <p>We used the Mac version of Hex 3.9.1 and its default cleanup model, through Hex’s own offline cleanup command. Hex’s source code shows that live dictation uses the same cleanup step. We did not dictate into the app itself. We did not test Hex’s OpenCode rewrite or its Labs rewrite options, which are off by default and could score differently.</p>
+        <p>EnviousWispr removes filler words before EG-1 runs, so EG-1 received that text. Hex received the speech recognizer’s text and removed the fillers itself. Neither got app context.</p>
+        <p>AI wrote the test dictations, a computer voice read them aloud, and a real speech recognizer turned them into text. An AI grader scored every answer by the same rules, without seeing which model wrote it, and some answers got a second check. “Correctly” means no mistake, or only a trivial one.</p>
+        <p>In the EG-1 training files we checked, we found no whole-text match for any test text or answer of at least four words. The two do share a writing style and some names. One test text is a near copy of a training example for EG-1 and EG-1 Micro.</p>
+        <p>The test covers short English texts only, up to 108 words. It does not cover longer texts, speech recognition, other languages or speed. <a href="/benchmarks/hex-2026-12-21.json">Download the summary scores and model versions</a>. The test texts are not included.</p>
+      </details>
     </div>
   </div>
 </section>

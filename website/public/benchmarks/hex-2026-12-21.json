@@ -1,0 +1,287 @@
+{
+  "title": "EG-1 and Hex standard cleanup on one English dictation cleanup test",
+  "hex_run_date": "2026-12-21",
+  "eg1_scores_date": "2026-11",
+  "author": "Envious Labs, maker of EnviousWispr and EG-1",
+  "conflict_of_interest": "Envious Labs wrote the test, the answer rules and the grading setup, and used scores from this test when choosing which EG-1 models to ship. It is not an independent benchmark.",
+  "task": "Cleaning up dictated text. Not speech recognition, not a full-app speed test.",
+  "cases": 1462,
+  "inputs": "Short English texts (up to 108 words) written by AI, spoken by a computer voice and transcribed by a real speech recognizer.",
+  "training_overlap": "In the EG-1 training files we checked, we found no whole-text match for any test text or answer of at least four words. The two share a writing style and some names. One test text is a near copy of a training example for EG-1 and EG-1 Micro.",
+  "hex": {
+    "app": "3.9.1 (macOS, Apple silicon)",
+    "path": "Hex's own offline cleanup command (hex dev cleanup-eval), Parakeet setting, no vocabulary or app context. In the v3.9.1 source it uses the same cleanup decoder as live dictation.",
+    "not_tested": "Hex's optional AI steps, which are off by default: the OpenCode rewrite and the Apple Intelligence cleanup in Labs"
+  },
+  "eg1_run": "Answers and grades from November 2026. EnviousWispr's own filler-word step ran before EG-1, as it does in the app. Hex received the recognizer's text and removed fillers itself.",
+  "grading": "An AI grader, the same rules for every model, model names hidden. Some answers got a second check.",
+  "definitions": {
+    "good": "no mistake, or only a trivial one",
+    "serious_mistake": "an error the grader rated critical, such as changed meaning or lost content"
+  },
+  "spoken_lists": "The test wants spoken lists laid out as vertical lists. Hex kept them as sentences, which counts as missed cleanup here, not as changed words. The score without these texts is included.",
+  "timing": "No speed comparison. Hex and EG-1 were not timed on the same Mac.",
+  "not_established": "EG-1 Micro and Hex have the same number of serious mistakes.",
+  "results": {
+    "EG-1": {
+      "model_revision": "eg1-1.3-intl-1c-20261109",
+      "cases": 1462,
+      "good": 1415,
+      "good_pct": 96.8,
+      "serious_mistakes": 15,
+      "good_pct_without_spoken_lists": 96.8,
+      "by_type": {
+        "clean": {
+          "cases": 309,
+          "good": 305,
+          "good_pct": 98.7
+        },
+        "connected_prose": {
+          "cases": 74,
+          "good": 71,
+          "good_pct": 95.9
+        },
+        "fillers_only": {
+          "cases": 200,
+          "good": 196,
+          "good_pct": 98.0
+        },
+        "inline_enumeration": {
+          "cases": 87,
+          "good": 86,
+          "good_pct": 98.9
+        },
+        "numbers_dates": {
+          "cases": 73,
+          "good": 72,
+          "good_pct": 98.6
+        },
+        "quoted_instruction": {
+          "cases": 30,
+          "good": 28,
+          "good_pct": 93.3
+        },
+        "self_correction": {
+          "cases": 219,
+          "good": 198,
+          "good_pct": 90.4
+        },
+        "spoken_list": {
+          "cases": 114,
+          "good": 110,
+          "good_pct": 96.5
+        },
+        "topic_shift": {
+          "cases": 102,
+          "good": 100,
+          "good_pct": 98.0
+        },
+        "unfinished": {
+          "cases": 120,
+          "good": 118,
+          "good_pct": 98.3
+        },
+        "voice_at_risk": {
+          "cases": 134,
+          "good": 131,
+          "good_pct": 97.8
+        }
+      }
+    },
+    "EG-1 Mini": {
+      "model_revision": "eg1-mini-1.0-g3onestage",
+      "cases": 1462,
+      "good": 1398,
+      "good_pct": 95.6,
+      "serious_mistakes": 17,
+      "good_pct_without_spoken_lists": 95.5,
+      "by_type": {
+        "clean": {
+          "cases": 309,
+          "good": 309,
+          "good_pct": 100.0
+        },
+        "connected_prose": {
+          "cases": 74,
+          "good": 70,
+          "good_pct": 94.6
+        },
+        "fillers_only": {
+          "cases": 200,
+          "good": 196,
+          "good_pct": 98.0
+        },
+        "inline_enumeration": {
+          "cases": 87,
+          "good": 81,
+          "good_pct": 93.1
+        },
+        "numbers_dates": {
+          "cases": 73,
+          "good": 73,
+          "good_pct": 100.0
+        },
+        "quoted_instruction": {
+          "cases": 30,
+          "good": 28,
+          "good_pct": 93.3
+        },
+        "self_correction": {
+          "cases": 219,
+          "good": 187,
+          "good_pct": 85.4
+        },
+        "spoken_list": {
+          "cases": 114,
+          "good": 110,
+          "good_pct": 96.5
+        },
+        "topic_shift": {
+          "cases": 102,
+          "good": 99,
+          "good_pct": 97.1
+        },
+        "unfinished": {
+          "cases": 120,
+          "good": 117,
+          "good_pct": 97.5
+        },
+        "voice_at_risk": {
+          "cases": 134,
+          "good": 128,
+          "good_pct": 95.5
+        }
+      }
+    },
+    "EG-1 Micro": {
+      "model_revision": "eg1-micro-1.0-g3d",
+      "cases": 1462,
+      "good": 1351,
+      "good_pct": 92.4,
+      "serious_mistakes": 46,
+      "good_pct_without_spoken_lists": 92.4,
+      "by_type": {
+        "clean": {
+          "cases": 309,
+          "good": 305,
+          "good_pct": 98.7
+        },
+        "connected_prose": {
+          "cases": 74,
+          "good": 70,
+          "good_pct": 94.6
+        },
+        "fillers_only": {
+          "cases": 200,
+          "good": 195,
+          "good_pct": 97.5
+        },
+        "inline_enumeration": {
+          "cases": 87,
+          "good": 85,
+          "good_pct": 97.7
+        },
+        "numbers_dates": {
+          "cases": 73,
+          "good": 69,
+          "good_pct": 94.5
+        },
+        "quoted_instruction": {
+          "cases": 30,
+          "good": 23,
+          "good_pct": 76.7
+        },
+        "self_correction": {
+          "cases": 219,
+          "good": 160,
+          "good_pct": 73.1
+        },
+        "spoken_list": {
+          "cases": 114,
+          "good": 106,
+          "good_pct": 93.0
+        },
+        "topic_shift": {
+          "cases": 102,
+          "good": 99,
+          "good_pct": 97.1
+        },
+        "unfinished": {
+          "cases": 120,
+          "good": 110,
+          "good_pct": 91.7
+        },
+        "voice_at_risk": {
+          "cases": 134,
+          "good": 129,
+          "good_pct": 96.3
+        }
+      }
+    },
+    "Hex standard cleanup": {
+      "model_revision": "CleanupTaggerV3.1 (release model-cleanup-tagger-3)",
+      "cases": 1462,
+      "good": 1149,
+      "good_pct": 78.6,
+      "serious_mistakes": 46,
+      "good_pct_without_spoken_lists": 85.2,
+      "by_type": {
+        "clean": {
+          "cases": 309,
+          "good": 306,
+          "good_pct": 99.0
+        },
+        "connected_prose": {
+          "cases": 74,
+          "good": 72,
+          "good_pct": 97.3
+        },
+        "fillers_only": {
+          "cases": 200,
+          "good": 183,
+          "good_pct": 91.5
+        },
+        "inline_enumeration": {
+          "cases": 87,
+          "good": 86,
+          "good_pct": 98.9
+        },
+        "numbers_dates": {
+          "cases": 73,
+          "good": 71,
+          "good_pct": 97.3
+        },
+        "quoted_instruction": {
+          "cases": 30,
+          "good": 17,
+          "good_pct": 56.7
+        },
+        "self_correction": {
+          "cases": 219,
+          "good": 82,
+          "good_pct": 37.4
+        },
+        "spoken_list": {
+          "cases": 114,
+          "good": 0,
+          "good_pct": 0.0
+        },
+        "topic_shift": {
+          "cases": 102,
+          "good": 98,
+          "good_pct": 96.1
+        },
+        "unfinished": {
+          "cases": 120,
+          "good": 108,
+          "good_pct": 90.0
+        },
+        "voice_at_risk": {
+          "cases": 134,
+          "good": 126,
+          "good_pct": 94.0
+        }
+      }
+    }
+  }
+}
