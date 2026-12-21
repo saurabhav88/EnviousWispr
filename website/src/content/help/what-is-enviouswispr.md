@@ -47,3 +47,7 @@ You can also use your own Ollama setup, OpenAI with your ChatGPT plan or your ow
 - **Get a cancelled dictation back.** Pressing your cancel keybind keeps the dictation and offers it back instead of throwing it away. Read [Escape Recovery](/help/escape-recovery/).
 - **Teach it your words.** Names and jargon go in your **Dictionary**, and you can add a word from anything you have highlighted with one keybind. Read [Adding a Word From Your Selection](/help/adding-a-word-from-your-selection/).
 - **Paste saved text by voice.** Say a keyword, then the name of a snippet, and the text you saved lands in place. Read [Using Snippets](/help/using-snippets/).
+
+### How did it do in an independent test?
+
+On September 4, 2026, the YouTube channel Mostly Mac published [a test of seven Mac dictation apps](https://www.youtube.com/watch?v=tkV_A_6HFRQ&t=385s). EnviousWispr and FluidVoice tied for first overall, at 8.5 out of 10. EnviousWispr's lowest score was 7, for features. These are the reviewer's scores, not ours, and the test covered dictation only. See [How We Test EnviousWispr](/help/how-we-test-enviouswispr/).
