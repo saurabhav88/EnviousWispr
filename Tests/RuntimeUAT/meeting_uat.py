@@ -22,14 +22,16 @@ the plan's "within 3 points of the AMI bake-off" check, which stays open.
 Audio stays silent: `audio_rig.AudioRig` routes output and the app's microphone to BlackHole.
 The call-sound tap hears every process, so the call track carries the conversation and each
 dictation's TTS; the microphone (BlackHole) hears the same audio, which is the no-headphones
-case: the mic copies of call lines are probable echo and hidden by default (R7 rig C). Every
+case (R7 rig C). The run proves the call reached the raw microphone and that no three-word
+repeat of the script is visible on the mic track; that is not proof of zero echo (#3107). Every
 player this script starts is its own process group, killed and reaped before the rig restores
 the speakers, also on an error.
 
 - feature: Start (call sound on), notes saved, the conversation plays alone (its call-track
   turns are scored against the script), then five dictations land while the meeting still
   records, live words appear, Stop, the transcript is ready, at least two call-track speakers
-  in the conversation, echo hidden, audio on disk, a summary when an AI Polish provider can
+  in the conversation, the call on the raw mic with no script repeat visible on the mic track,
+  audio on disk, a summary when an AI Polish provider can
   write one, Delete audio removes the files.
 - crash: Start, play 40 s, SIGKILL the verified dev PID, relaunch, the meeting is recovered
   as interrupted and transcribed.
@@ -59,8 +61,10 @@ Exit: 0 PASS, 1 FAIL (an app result), 2 COULD NOT TELL, 3 SETUP FAILED. Receipt:
 run made is deleted at the end; no other meeting is touched.
 """
 import argparse
+import array
 import glob
 import json
+import math
 import os
 import re
 import signal
@@ -114,6 +118,17 @@ PLAYER_SECONDS = 600
 # Turns starting this long after the conversation's last word are not part of it.
 WINDOW_SLACK_MS = 2000
 MIN_SAMPLE_COVERAGE = 0.9
+# The echo rows (#3107, folded #4855). The loudness match a raw-mic copy of the call must clear
+# globally and on every turn (offline proof: positives scored 0.82 or more, negatives 0.22 or
+# less). Nearby mic turns read as one passage within MIC_JOIN_GAP_MS (the script's 1.2 s gap plus
+# ASR boundary jitter). AAC_FRAME_TOLERANCE is the app's own AAC length limit
+# (SpeechAudioEncoder.durationToleranceFrames, 50 ms); a recorder CAF must match exactly.
+MIN_SIGNAL_MATCH = 0.5
+MIC_JOIN_GAP_MS = 2000
+MAX_MIC_SEGMENTS = 10
+AAC_FRAME_TOLERANCE = 800
+MIC_RATE = 16000
+ENVELOPE_MS = 20
 
 
 # ---------- pure helpers (self-tested) ----------
@@ -295,6 +310,127 @@ def call_track_text(meeting, window_end_ms=None):
     return " ".join(lines), speakers
 
 
+def word_trigrams(text):
+    words = normalize(text)
+    return {tuple(words[i:i + 3]) for i in range(len(words) - 2)}
+
+
+# Built from the whole script joined, so a repeat across two lines is found too. None of them
+# occurs in DICTATIONS or POST_KILL_SENTENCE (checked in the self-test).
+SCRIPT_TRIGRAMS = word_trigrams(" ".join(line for _, line in CONVERSATION))
+
+
+def visible_mic_groups(meeting, start_ms, end_ms):
+    """(texts, None): the visible mic turns overlapping [start_ms, end_ms], a run of turns read
+    as one text while each starts at most MIC_JOIN_GAP_MS after the last one ended (#3107).
+    (None, problem) whenever the reply cannot show what is visible: an unidentifiable turn or
+    an empty or contradictory visible list never reads as "no mic speech"."""
+    transcript = meeting.get("transcript") if isinstance(meeting, dict) else None
+    turns = transcript.get("turns") if isinstance(transcript, dict) else None
+    if not isinstance(turns, list):
+        return None, "no transcript turns"
+    if transcript.get("turnOffset") != 0 or transcript.get("totalTurns") != len(turns):
+        return None, f"a partial page of turns ({len(turns)} of {transcript.get('totalTurns')})"
+    ids = set()
+    for turn in turns:
+        tid = turn.get("id") if isinstance(turn, dict) else None
+        speaker = turn.get("speakerId") if isinstance(turn, dict) else None
+        if not isinstance(tid, str) or tid in ids:
+            return None, f"a turn without a unique id: {tid!r}"
+        if not isinstance(speaker, str) or not speaker.startswith(("mic:", "sys:")):
+            return None, f"turn {tid} has no track speaker: {speaker!r}"
+        ids.add(tid)
+    projection = transcript.get("projection")
+    kind = projection.get("kind") if isinstance(projection, dict) else None
+    if kind == "everythingHidden":
+        return [], None
+    listed = projection.get("visibleTurnIDs") if kind == "visible" else None
+    if (not isinstance(listed, list) or not listed or not all(isinstance(i, str) for i in listed)
+            or len(set(listed)) != len(listed) or not set(listed) <= ids):
+        return None, f"visibility cannot be read: {kind} {str(listed)[:80]}"
+    visible, picked = set(listed), []
+    for turn in turns:
+        if turn["id"] not in visible or not turn["speakerId"].startswith("mic:"):
+            continue
+        start, end, text = turn.get("startMs"), turn.get("endMs"), turn.get("text")
+        if not (type(start) is int and type(end) is int and start <= end
+                and isinstance(text, str)):
+            return None, f"mic turn {turn['id']} has no timing or text"
+        if start <= end_ms and end >= start_ms:
+            picked.append((start, end, text))
+    groups, last_end = [], None
+    for start, end, text in sorted(picked):
+        if groups and start - last_end <= MIC_JOIN_GAP_MS:
+            groups[-1] += " " + text
+            last_end = max(last_end, end)
+        else:
+            groups.append(text)
+            last_end = end
+    return groups, None
+
+
+def script_repeats(groups):
+    """The script's three-word runs found in the mic texts. Shorter or reworded repeats are not
+    seen, so an empty answer is not proof of zero echo."""
+    found = set()
+    for text in groups:
+        found |= word_trigrams(text) & SCRIPT_TRIGRAMS
+    return sorted(" ".join(t) for t in found)
+
+
+def lag_window(before_start, after_start, play_requested):
+    """The range (ms) where the conversation can start on the meeting's timeline. The timeline
+    starts while the Start request runs (MeetingRecorder.anchorHostTime, before the microphone
+    opens), so between the two Start timestamps; playback starts after `play_requested`, within
+    WINDOW_SLACK_MS (#3107)."""
+    return (round((play_requested - after_start) * 1000),
+            round((play_requested - before_start) * 1000) + WINDOW_SLACK_MS)
+
+
+def pearson(a, b):
+    """None when either side is flat: silence has no score at any cutoff."""
+    n = len(a)
+    if n < 2 or len(b) != n:
+        return None
+    mean_a, mean_b = sum(a) / n, sum(b) / n
+    var_a = sum((x - mean_a) ** 2 for x in a)
+    var_b = sum((y - mean_b) ** 2 for y in b)
+    if var_a <= 1e-12 or var_b <= 1e-12:
+        return None
+    return sum((x - mean_a) * (y - mean_b) for x, y in zip(a, b)) / math.sqrt(var_a * var_b)
+
+
+def signal_scores(reference, spans, mic, lag_lo_ms, lag_hi_ms):
+    """(lag ms, whole r, [turn r]) at the 20 ms lag in [lag_lo_ms, lag_hi_ms] where the mic's
+    loudness best follows the conversation's, or None when no lag scores (#3107)."""
+    best = None
+    for lag in range(max(math.floor(lag_lo_ms / ENVELOPE_MS), 0),
+                     math.ceil(lag_hi_ms / ENVELOPE_MS) + 1):
+        r = pearson(reference, mic[lag:lag + len(reference)])
+        if r is not None and (best is None or r > best[1]):
+            best = (lag, r)
+    if best is None:
+        return None
+    lag, whole = best
+    return lag * ENVELOPE_MS, whole, [pearson(reference[a:b], mic[lag + a:lag + b])
+                                      for a, b in spans]
+
+
+def signal_matches(scores):
+    """The whole conversation AND every turn follow the reference: one missing turn fails."""
+    return (scores is not None and scores[1] >= MIN_SIGNAL_MATCH
+            and all(r is not None and r >= MIN_SIGNAL_MATCH for r in scores[2]))
+
+
+def decoded_length_problem(decoded, saved, compressed):
+    """A recorder CAF decodes to exactly its saved frames; a compressed copy may differ by the
+    app's own AAC limit."""
+    limit = AAC_FRAME_TOLERANCE if compressed else 0
+    if abs(decoded - saved) > limit:
+        return f"decoded {decoded} frames, saved {saved} (limit {limit})"
+    return None
+
+
 # ---------- the app ----------
 
 class Setup(Exception):
@@ -470,6 +606,169 @@ def audio_files(meeting_id):
         return []
     return [p for p in glob.glob(os.path.join(folder, "**", "*"), recursive=True)
             if os.path.isfile(p) and p.endswith((".caf", ".wav", ".m4a"))]
+
+
+# Recorder and compactor names (MeetingSegmentNaming: index, then start ms).
+RAW_MIC_CAF = re.compile(r"^mic-(\d{5})-s(\d{9})\.caf$")
+RAW_MIC_M4A = re.compile(r"^mic-(\d{5})-s(\d{9})-c[0-9a-f]{32}\.m4a$")
+
+
+def raw_mic_sources(folder, expected):
+    """([(path, startMs, frameCount, compressed)], None): THIS meeting's raw microphone
+    segments, chosen from its meeting.json as the app's reader does: the recorder CAF while it
+    exists, else the committed compressed copy of exactly that segment (#3107). Never a
+    cleaned copy or a file the record does not name. (None, problem) on anything else."""
+    try:
+        with open(os.path.join(folder, "meeting.json")) as fh:
+            record = json.load(fh)
+        segments = record["segments"]["microphone"]
+    except (OSError, TypeError, ValueError, KeyError) as error:
+        return None, f"meeting.json has no microphone segments: {error!r}"
+    if not isinstance(segments, list) or len(segments) != expected \
+            or not 0 < len(segments) <= MAX_MIC_SEGMENTS:
+        return None, f"{len(segments) if isinstance(segments, list) else segments} saved " \
+                     f"microphone segments, the app reports {expected}"
+    inventory, committed = record.get("compressedAudio"), {}
+    if inventory is not None:
+        entries = inventory.get("segments") if isinstance(inventory, dict) else None
+        if not isinstance(entries, list) or inventory.get("version") != 1:
+            return None, "the compressed audio list cannot be read"
+        for entry in entries:
+            if not isinstance(entry, dict):
+                return None, "the compressed audio list cannot be read"
+            if entry.get("track") == "microphone" and entry.get("variant") == "raw":
+                source = entry.get("source")
+                key = source.get("fileName") if isinstance(source, dict) else None
+                if key in committed:
+                    return None, f"two compressed copies of {key}"
+                committed[key] = entry
+    picked = []
+    for position, segment in enumerate(segments, 1):
+        name = segment.get("fileName") if isinstance(segment, dict) else None
+        found = RAW_MIC_CAF.match(name) if isinstance(name, str) else None
+        start, frames = (segment.get("startMs"), segment.get("frameCount")) if found else (0, 0)
+        if not (found and segment.get("index") == position == int(found.group(1))
+                and start == int(found.group(2)) and type(frames) is int and frames > 0):
+            return None, f"microphone segment {position} is not a recorder file: {str(segment)[:120]}"
+        if os.path.isfile(os.path.join(folder, name)):
+            picked.append((os.path.join(folder, name), start, frames, False))
+            continue
+        entry = committed.get(name) or {}
+        copy = (entry.get("compressed") or {}).get("fileName") if entry else None
+        copied = RAW_MIC_M4A.match(copy) if isinstance(copy, str) else None
+        if not (entry.get("source") == segment and copied
+                and copied.groups() == found.groups()
+                and os.path.isfile(os.path.join(folder, copy))):
+            return None, f"{name} is gone and no committed copy of it is on disk"
+        picked.append((os.path.join(folder, copy), start, frames, True))
+    return picked, None
+
+
+def wav_envelope(path, frames=None):
+    """20 ms log loudness of a 16-bit mono WAV, read in steps (one value per step kept),
+    trimmed or zero-padded to `frames` when given."""
+    with wave.open(path, "rb") as fh:
+        if fh.getnchannels() != 1 or fh.getsampwidth() != 2:
+            raise wave.Error(f"{os.path.basename(path)} is not 16-bit mono")
+        step = fh.getframerate() * ENVELOPE_MS // 1000
+        total = fh.getnframes() if frames is None else frames
+        out = []
+        for _ in range(total // step):
+            chunk = array.array("h", fh.readframes(step))  # short at the end: zero padding
+            out.append(math.log10(math.sqrt(sum(x * x for x in chunk) / step) + 1))
+    return out
+
+
+def mic_envelope(picked, duration_ms):
+    """(timeline, None): the raw microphone's 20 ms loudness over the recording, each segment
+    placed at its saved start. Decoded copies live only in a temporary folder this function
+    owns, gone on every path. (None, problem) when a segment lies outside the recording,
+    cannot be decoded or decodes to the wrong length."""
+    if type(duration_ms) is not int or not 0 < duration_ms <= 2 * 3_600_000:
+        return None, f"recorded length {duration_ms!r}"
+    for path, start, frames, _ in picked:
+        if start < 0 or start + frames * 1000 // MIC_RATE > duration_ms + WINDOW_SLACK_MS:
+            return None, f"{os.path.basename(path)} lies outside the {duration_ms} ms recording"
+    timeline = [0.0] * ((duration_ms + WINDOW_SLACK_MS) // ENVELOPE_MS)
+    with tempfile.TemporaryDirectory(prefix="meeting-uat-mic-") as tmp:
+        for index, (path, start, frames, compressed) in enumerate(picked):
+            out = os.path.join(tmp, f"mic-{index}.wav")
+            try:
+                subprocess.run(["afconvert", "-f", "WAVE", "-d", f"LEI16@{MIC_RATE}", "-c", "1",
+                                path, out], check=True, capture_output=True, timeout=60)
+                with wave.open(out, "rb") as fh:
+                    problem = decoded_length_problem(fh.getnframes(), frames, compressed)
+                if problem:
+                    return None, f"{os.path.basename(path)}: {problem}"
+                values = wav_envelope(out, frames)
+            except (OSError, subprocess.SubprocessError, wave.Error, EOFError) as error:
+                return None, f"{os.path.basename(path)} could not be decoded: {error!r}"
+            first = start // ENVELOPE_MS
+            for offset, value in enumerate(values[:len(timeline) - first]):
+                timeline[first + offset] = value
+    return timeline, None
+
+
+def conversation_spans(directory):
+    """(spans, None): each turn's 20 ms frames in conversation.wav, from the exact frame counts
+    of the turn files make_conversation joined. (None, problem) when they do not add up."""
+    step = SAMPLE_RATE * ENVELOPE_MS // 1000
+    gap = int(SAMPLE_RATE * GAP_SECONDS)
+    spans, at = [], 0
+    try:
+        for index in range(len(CONVERSATION)):
+            with wave.open(os.path.join(directory, f"turn-{index:02d}.wav"), "rb") as fh:
+                count = fh.getnframes()
+            spans.append((at // step, (at + count) // step))
+            at += count + gap
+        with wave.open(os.path.join(directory, "conversation.wav"), "rb") as fh:
+            total = fh.getnframes()
+    except (OSError, wave.Error, EOFError) as error:
+        return None, f"the conversation's turn files cannot be read: {error!r}"
+    if total != at:
+        return None, f"the turns add up to {at} frames, the conversation has {total}"
+    return spans, None
+
+
+def echo_rows(c, meeting_id, record, meeting, work, window, seconds):
+    """#3107 (folded #4855): the call reached the raw microphone, and no three-word repeat of
+    the script is visible on the mic track. Echo tags cannot answer this: the after-recording
+    pass reads the echo-cleaned microphone when it exists and tags nothing on it."""
+    reached = "the scripted call reached the raw microphone"
+    shown = "no three-word repeat of the call script is visible on the mic track"
+    folder = meeting_folder(meeting_id)
+    expected = ((record.get("tracks") or {}).get("microphone") or {}).get("segments")
+    picked, problem = raw_mic_sources(folder, expected) if folder else (None, "no meeting folder")
+    mic = spans = scores = None
+    if not problem:
+        mic, problem = mic_envelope(picked, record.get("durationMs"))
+    if not problem:
+        spans, problem = conversation_spans(work)
+    if not problem:
+        scores = signal_scores(wav_envelope(os.path.join(work, "conversation.wav")), spans, mic,
+                               *window)
+        if not signal_matches(scores):
+            problem = "the script did not reach the raw microphone: " + (
+                "no loudness at all" if scores is None else
+                f"r {scores[1]:.2f}, lowest turn "
+                f"{min((r for r in scores[2] if r is not None), default=float('nan')):.2f}, "
+                f"{sum(r is None for r in scores[2])} silent turns, lag {scores[0]} ms")
+    if problem:
+        c.cannot_tell(reached, problem)
+        c.cannot_tell(shown, "no matched conversation on the raw microphone")
+        return
+    lowest = min(scores[2])
+    c.check(reached, True, f"r {scores[1]:.2f}, lowest turn {lowest:.2f}, lag {scores[0]} ms "
+                           f"(window {window[0]} to {window[1]} ms)")
+    groups, problem = visible_mic_groups(meeting, scores[0],
+                                         scores[0] + int(seconds * 1000) + WINDOW_SLACK_MS)
+    if problem:
+        c.cannot_tell(shown, problem)
+        return
+    repeats = script_repeats(groups)
+    c.check(shown, not repeats,
+            f"{len(repeats)} repeated: {repeats[:5]}; shorter repeats are not checked; "
+            f"{record.get('echoTurnCount')} echo-tagged turns (information only)")
 
 
 # The two people: built-in macOS voices, so the call has two clearly different speakers on
@@ -653,6 +952,7 @@ def scenario_feature(run_dir, made, checks):
     work = tempfile.mkdtemp(prefix="meeting-uat-", dir=run_dir)
     audio, reference, seconds = make_conversation(work)
     with audio_rig.AudioRig(), Players() as players:
+        before_start = time.monotonic()
         meeting_id = start_meeting(call_sound=True)
         started = time.monotonic()
         made.append(meeting_id)
@@ -663,7 +963,8 @@ def scenario_feature(run_dir, made, checks):
                         "Ask Maria about screenshots")
         c.check("notes typed during the recording are saved", notes.get("saved") is True)
         # The conversation alone: its call-track turns are scored against the script.
-        offset_ms = int((time.monotonic() - started) * 1000)
+        play_requested = time.monotonic()
+        offset_ms = int((play_requested - started) * 1000)
         players.finish(players.play(audio))
         window_end_ms = offset_ms + int(seconds * 1000) + WINDOW_SLACK_MS
         time.sleep(WINDOW_SLACK_MS / 1000 + 1)  # deadline-fallback: dictations start after it
@@ -682,14 +983,15 @@ def scenario_feature(run_dir, made, checks):
         return
     record = ready["meeting"]
     c.check("the transcript is ready after Stop", record["state"] == "ready", record["state"])
-    text, speakers = call_track_text(meeting_get(meeting_id, include_text=True), window_end_ms)
+    meeting = meeting_get(meeting_id, include_text=True)
+    text, speakers = call_track_text(meeting, window_end_ms)
     score = wer(reference, text) if text else 1.0
     c.check("the conversation's call-track words match the script", score <= MAX_CALL_WER,
             f"WER {score:.3f} (limit {MAX_CALL_WER}; turns before {window_end_ms} ms)")
     c.check("at least two speakers in the conversation", len(speakers) >= 2,
             f"{sorted(speakers)}")
-    c.check("probable echo is hidden from the mic track", record["echoTurnCount"] > 0,
-            f"{record['echoTurnCount']} echo turns")
+    echo_rows(c, meeting_id, record, meeting, work,
+              lag_window(before_start, started, play_requested), seconds)
     files = audio_files(meeting_id)
     c.check("the meeting's audio is on disk", bool(files) and record["audioKept"],
             f"{len(files)} files")
@@ -1227,6 +1529,185 @@ def run_scenario(args, delete=None):
     return (checks.status() if status is None else status), checks.rows
 
 
+def echo_self_test(expect, tmp):
+    """#3107: seeded synthetic tone bursts and replies only, no voices or saved meetings."""
+    import random
+    rng = random.Random(3107)
+    patterns = []  # one loudness per 10 ms: syllables of 100 to 300 ms between short pauses
+    for _ in CONVERSATION:
+        steps = []
+        for _ in range(rng.randint(4, 8)):
+            steps += [rng.uniform(0.3, 1.0)] * rng.randint(10, 30) + [0.0] * rng.randint(5, 15)
+        patterns.append(steps)
+    gap = [0.0] * round(GAP_SECONDS * 100)
+
+    def levels(order=None, drop=None):
+        out = []
+        for index in order or range(len(patterns)):
+            out += ([0.0] * len(patterns[index]) if index == drop else patterns[index]) + gap
+        return out
+
+    def render(lv, rate, lead=0.0, volume=1.0, floor=0.002):
+        noise, out = random.Random(7), []
+        for i in range(int((lead + len(lv) / 100) * rate)):
+            k = math.floor((i / rate - lead) * 100)
+            level = volume * lv[k] if 0 <= k < len(lv) else 0.0
+            out.append(int(8000 * (level + floor) * noise.gauss(0, 1)))
+        return out
+
+    def write(name, rate, samples):
+        path = os.path.join(tmp, name)
+        with wave.open(path, "wb") as fh:
+            fh.setnchannels(1)
+            fh.setsampwidth(2)
+            fh.setframerate(rate)
+            fh.writeframes(array.array("h", [max(-32767, min(32767, x)) for x in samples])
+                           .tobytes())
+        return path
+
+    joined = []
+    for index, pattern in enumerate(patterns):
+        turn = render(pattern, SAMPLE_RATE, floor=0.0)
+        write(f"turn-{index:02d}.wav", SAMPLE_RATE, turn)
+        joined += turn + [0] * int(SAMPLE_RATE * GAP_SECONDS)
+    reference = wav_envelope(write("conversation.wav", SAMPLE_RATE, joined))
+    spans, problem = conversation_spans(tmp)
+    expect("turn spans come from the turn files",
+           not problem and len(spans) == len(CONVERSATION)
+           and spans[1][0] == (len(patterns[0]) * 240 + int(SAMPLE_RATE * GAP_SECONDS)) // 480)
+
+    def scores(lv, lead, window=(0, 3000), **kw):
+        mic = wav_envelope(write("mic.wav", MIC_RATE, render(lv, MIC_RATE, lead, **kw)))
+        return signal_scores(reference, spans, mic, *window)
+
+    good = scores(levels(), 1.5, volume=0.5)
+    expect("a delayed half-volume copy matches at its lag",
+           signal_matches(good) and abs(good[0] - 1500) <= ENVELOPE_MS)
+    faint = [scores(levels(), 1.5 + off, volume=0.05) for off in (0.005, 0.015)]
+    expect("a faint copy 5 or 15 ms off the frame grid matches, below a 0.99 cutoff",
+           all(signal_matches(f) and f[1] < 0.99 and min(f[2]) < 0.99 for f in faint))
+    expect("silence has no score", scores(levels(), 1.5, volume=0.0, floor=0.0) is None)
+    expect("low noise does not match", not signal_matches(scores(levels(), 1.5, volume=0.0)))
+    dropped = scores(levels(drop=5), 1.5, volume=0.5)
+    expect("one missing turn fails on that turn alone",
+           dropped[1] >= MIN_SIGNAL_MATCH and not signal_matches(dropped))
+    expect("a start after the window does not match",
+           not signal_matches(scores(levels(), 6.0, volume=0.5)))
+    shuffled = list(range(len(patterns)))
+    rng.shuffle(shuffled)
+    expect("reordered turns do not match",
+           not signal_matches(scores(levels(shuffled), 1.5, volume=0.5)))
+    window = lag_window(10.0, 12.5, 12.6)
+    slow = scores(levels(), 3.5, window, volume=0.5)
+    expect("a Start that took 2.5 s still matches inside its timestamps",
+           window == (100, 4600) and signal_matches(slow) and abs(slow[0] - 3500) <= ENVELOPE_MS)
+
+    caf = os.path.join(tmp, "mic.caf")
+    subprocess.run(["afconvert", "-f", "caff", "-d", f"LEI16@{MIC_RATE}", "-c", "1",
+                    write("mic.wav", MIC_RATE, render(levels(), MIC_RATE, 1.5)), caf],
+                   check=True, capture_output=True)
+    with wave.open(os.path.join(tmp, "mic.wav"), "rb") as fh:
+        frames = fh.getnframes()
+    seconds_ms = frames * 1000 // MIC_RATE
+    timeline, problem = mic_envelope([(caf, 0, frames, False)], seconds_ms)
+    expected = wav_envelope(os.path.join(tmp, "mic.wav"))
+    expect("a 16-bit CAF decodes to its loudness at its start",
+           not problem and timeline[:len(expected)] == expected)
+    expect("a CAF one frame off its saved length is a problem",
+           mic_envelope([(caf, 0, frames + 1, False)], seconds_ms)[1] is not None)
+    expect("AAC within 800 frames is accepted, 801 is not, CAF must be exact",
+           decoded_length_problem(16800, 16000, True) is None
+           and decoded_length_problem(16801, 16000, True)
+           and decoded_length_problem(16001, 16000, False))
+    expect("a segment outside the recording is refused before decoding",
+           mic_envelope([("/nonexistent.caf", 5000, 16000, False)], 3000)[1] is not None)
+
+    seg = {"index": 1, "fileName": "mic-00001-s000000000.caf", "startMs": 0, "frameCount": 16000}
+    m4a = "mic-00001-s000000000-c" + "a" * 32 + ".m4a"
+    inventory = {"version": 1, "segments": [
+        {"track": "microphone", "variant": "raw", "source": seg, "compressed": {"fileName": m4a}}]}
+
+    def sources(segments, files, inv=None, expected=1):
+        folder = tempfile.mkdtemp(dir=tmp)
+        with open(os.path.join(folder, "meeting.json"), "w") as fh:
+            json.dump({"segments": {"microphone": segments},
+                       **({"compressedAudio": inv} if inv else {})}, fh)
+        for name in files:
+            open(os.path.join(folder, name), "w").close()
+        picked, problem = raw_mic_sources(folder, expected)
+        return problem or [(os.path.basename(p), c) for p, _, _, c in picked]
+
+    abandoned = "mic-00001-s000000000-c" + "b" * 32 + ".m4a"
+    expect("the recorder CAF is read while it exists",
+           sources([seg], [seg["fileName"], m4a], inventory) == [(seg["fileName"], False)])
+    expect("a retired CAF is read from its committed copy, never an abandoned one",
+           sources([seg], [m4a, abandoned], inventory) == [(m4a, True)])
+    late = dict(seg, fileName="mic-00001-s000000020.caf", startMs=20)
+    late_copy = "mic-00001-s000000020-c" + "a" * 32 + ".m4a"
+    for label, case in (
+            ("no committed copy", sources([seg], [abandoned])),
+            ("a cleaned copy", sources([dict(seg, fileName="micclean-00001-s000000000.caf")],
+                                       ["micclean-00001-s000000000.caf"])),
+            ("a bad name", sources([dict(seg, fileName="mic-1.caf")], ["mic-1.caf"])),
+            ("a count the app does not report", sources([seg], [seg["fileName"]], expected=2)),
+            ("a wrong index", sources([dict(seg, index=2)], [seg["fileName"]])),
+            ("a committed copy of a different recording", sources([late], [late_copy], dict(
+                inventory, segments=[{"track": "microphone", "variant": "raw",
+                                      "source": dict(late, frameCount=8000),
+                                      "compressed": {"fileName": late_copy}}])))):
+        expect(f"{label} is a problem", isinstance(case, str))
+
+    def turn(tid, speaker, start, end, text):
+        return {"id": tid, "speakerId": speaker, "startMs": start, "endMs": end, "text": text}
+
+    def reply(turns, visible=None, kind="visible", total=None):
+        projection = {"kind": kind}
+        if kind == "visible":
+            projection["visibleTurnIDs"] = [t["id"] for t in turns] if visible is None else visible
+        return {"transcript": {"turns": turns, "turnOffset": 0, "projection": projection,
+                               "totalTurns": len(turns) if total is None else total}}
+
+    def leaks(meeting):
+        groups, problem = visible_mic_groups(meeting, 10_000, 40_000)
+        return problem or script_repeats(groups)
+
+    line = next(text for _, text in CONVERSATION if "Maria has them" in text)
+    first, second = normalize(CONVERSATION[3][1]), normalize(CONVERSATION[4][1])
+    call = turn("s1", "sys:1", 10_000, 12_000, line)
+    expect("the script repeated on a mic turn is found",
+           leaks(reply([call, turn("m1", "mic:1", 12_000, 14_000, line)])))
+    expect("a repeat across two script lines is found",
+           leaks(reply([turn("m1", "mic:1", 12_000, 14_000, " ".join(first[-2:] + second[:1]))])))
+    expect("a repeat split over two nearby mic turns is found",
+           leaks(reply([turn("m1", "mic:1", 12_000, 13_000, "Maria has"),
+                        turn("m2", "mic:1", 14_500, 15_000, "them")])) == ["maria has them"])
+    expect("fragments far apart are not joined",
+           leaks(reply([turn("m1", "mic:1", 12_000, 13_000, "Maria has"),
+                        turn("m2", "mic:1", 16_000, 17_000, "them")])) == [])
+    expect("a mic turn that starts before the window and runs into it is read",
+           leaks(reply([turn("m1", "mic:1", 5_000, 11_000, line)])))
+    expect("dictations share no three words with the script",
+           not any(word_trigrams(t) & SCRIPT_TRIGRAMS for t in DICTATIONS + [POST_KILL_SENTENCE])
+           and leaks(reply([turn(f"m{i}", "mic:1", 12_000 + i, 13_000 + i, t)
+                            for i, t in enumerate(DICTATIONS)])) == [])
+    hidden = [call, turn("m1", "mic:1", 12_000, 14_000, line)]
+    expect("a hidden mic turn is not visible", leaks(reply(hidden, visible=["s1"])) == [])
+    expect("everything hidden shows no mic text",
+           leaks(reply(hidden, kind="everythingHidden")) == [])
+    for label, meeting in (
+            ("an unavailable transcript", reply(hidden, kind="unavailable")),
+            ("a missing projection", {"transcript": {"turns": hidden, "turnOffset": 0,
+                                                     "totalTurns": 2}}),
+            ("an empty visible list", reply(hidden, visible=[])),
+            ("a visible id with no turn", reply(hidden, visible=["s1", "m9"])),
+            ("a duplicate turn id", reply([call, dict(call, speakerId="mic:1")])),
+            ("a turn with no track speaker", reply([call, dict(call, id="m1", speakerId=None)])),
+            ("a mic turn with no end", reply([dict(hidden[1], endMs=None)])),
+            ("a partial page", reply(hidden, total=3)),
+            ("no transcript", {})):
+        expect(f"{label} is a problem", isinstance(leaks(meeting), str))
+
+
 def self_test():
     failures = []
 
@@ -1234,6 +1715,9 @@ def self_test():
         print(f"  {'ok' if cond else 'FAIL'}  {name}")
         if not cond:
             failures.append(name)
+
+    with tempfile.TemporaryDirectory(prefix="meeting-uat-echo-") as tmp:
+        echo_self_test(expect, tmp)
 
     expect("identical text has no errors", wer("Hello, World!", "hello world") == 0.0)
     # #4105: sampling covers the whole single playback and reports how it ended.
