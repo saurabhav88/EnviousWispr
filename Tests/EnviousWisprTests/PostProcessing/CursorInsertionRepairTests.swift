@@ -1046,6 +1046,66 @@ struct CursorInsertionRepairTests {
       payloads.candidateRules.contains(.refusedInsideWord) == false, "\(testCase)")
   }
 
+  // MARK: - Typed dash list marker (#5560)
+
+  typealias DashCase = (left: String, docStart: Bool, screen: Bool, urlBar: Bool)
+
+  static func dashPayloads(_ c: DashCase, text: String = "The store closed.")
+    -> CursorInsertionRepair.PreparedPayloads
+  {
+    CursorInsertionRepair.repair(
+      text: text,
+      context: CursorInsertionRepair.CaretText(
+        left: c.left, right: "", leftReachesDocumentStart: c.docStart,
+        isScreenDerived: c.screen, isURLBarField: c.urlBar),
+      protectedWords: [], language: "en", oracle: Self.prototypeOracle)
+  }
+
+  @Test(
+    "A dash typed as a list marker keeps the dictated case",
+    .bug("https://github.com/saurabhav88/EnviousWispr/issues/5560", "dash list marker case"),
+    arguments: [
+      (left: "Milk\n- ", docStart: false, screen: false, urlBar: false),
+      (left: "Milk\n  - ", docStart: false, screen: false, urlBar: false),
+      (left: "Milk\n-\t", docStart: false, screen: false, urlBar: false),
+      (left: "- ", docStart: true, screen: false, urlBar: false),
+      (left: "-" + String(repeating: " ", count: 19), docStart: true, screen: false, urlBar: false),
+    ] as [DashCase])
+  func dashListMarkerKeepsCase(_ c: DashCase) {
+    let payloads = Self.dashPayloads(c)
+    #expect(payloads.repairedText?.hasPrefix("The store") == true, "\(c)")
+    #expect(payloads.candidateRules.contains(.caseKept(.other)), "\(c)")
+    let lower = Self.dashPayloads(c, text: "the store closed.")
+    #expect(lower.repairedText?.hasPrefix("the store") == true, "\(c)")
+  }
+
+  @Test(
+    "A dash that does not prove a list marker still lowers mid-sentence",
+    .bug("https://github.com/saurabhav88/EnviousWispr/issues/5560", "dash list marker case"),
+    arguments: [
+      (left: "- ", docStart: false, screen: false, urlBar: false),
+      (left: "-" + String(repeating: " ", count: 19), docStart: false, screen: false, urlBar: false),
+      (left: "we need milk - ", docStart: false, screen: false, urlBar: false),
+      (left: "erything is ready - ", docStart: false, screen: false, urlBar: false),
+      (left: "Milk\n-", docStart: false, screen: false, urlBar: false),
+      (left: "word-", docStart: false, screen: false, urlBar: false),
+      (left: "Milk\n-- ", docStart: false, screen: false, urlBar: false),
+      (left: "- ", docStart: true, screen: true, urlBar: false),
+      (left: "- ", docStart: true, screen: false, urlBar: true),
+    ] as [DashCase])
+  func dashWithoutListProofLowers(_ c: DashCase) {
+    let payloads = Self.dashPayloads(c)
+    #expect(payloads.candidateRules.contains(.lowercasedFirst), "\(c)")
+  }
+
+  @Test("An ordinary star list marker keeps the capital, as before (#5560 control)")
+  func starListMarkerKeepsCase() {
+    let payloads = Self.dashPayloads(
+      (left: "Milk\n* ", docStart: false, screen: false, urlBar: false))
+    #expect(payloads.repairedText?.hasPrefix("The store") == true)
+    #expect(payloads.candidateRules.contains(.caseKept(.other)))
+  }
+
   // MARK: - Abbreviations and Unicode whitespace (Codex review r5)
 
   @Test(
