@@ -55,6 +55,7 @@ struct PendingFullStopTests {
     #expect(Self.lastWord(pasted: text, field: "I'm running late. ") == nil, "a full stop is there")
     #expect(Self.lastWord(pasted: text, field: "I'm running late  ") == nil, "two spaces")
     #expect(Self.lastWord(pasted: "Pro ", field: "MacBookPro ") == nil, "a new draft")
+    #expect(Self.lastWord(pasted: "Pro ", field: "GoPro")?.word == nil, "a new draft, one longer")
     #expect(Self.lastWord(pasted: text, field: text, right: "but") == nil, "text follows")
     #expect(Self.lastWord(pasted: text, field: text, selected: 2) == nil, "text is selected")
     #expect(Self.lastWord(pasted: text, field: text, in: Self.otherBox) == nil, "another box")

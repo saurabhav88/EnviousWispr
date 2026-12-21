@@ -19,6 +19,9 @@ struct PendingFullStop {
   /// Where the caret belongs after the paste, in the field's UTF-16 units. The words alone are not
   /// enough: after "Pro", a new draft "MacBookPro" ends the same way.
   private let end: Int
+  /// UTF-16 length of our last word, so a longer word that ends the same way ("GoPro" after "Pro") is
+  /// never taken for it.
+  private let lastWordLength: Int
   private let tailLength: Int
   private let tailDigest: SHA256Digest
 
@@ -33,11 +36,15 @@ struct PendingFullStop {
   ///   - deliveredText: the text that was pasted, with or without its trailing space.
   ///   - start: the UTF-16 offset in the field where it was pasted.
   init?(mark: Character, deliveredText: String, start: Int, element: AXUIElement) {
-    let tail = Self.units(deliveredText.trimmingTrailingSpaces()).suffix(Self.maxTailLength)
+    let body = deliveredText.trimmingTrailingSpaces()
+    let tail = Self.units(body).suffix(Self.maxTailLength)
     guard !tail.isEmpty else { return nil }
     self.mark = mark
     self.element = element
     self.end = start + deliveredText.utf16.count
+    self.lastWordLength =
+      (body.lastIndex(where: \.isWhitespace).map { body[body.index(after: $0)...] } ?? body[...])
+      .utf16.count
     self.tailLength = tail.count
     self.tailDigest = Self.digest(tail)
   }
@@ -45,7 +52,7 @@ struct PendingFullStop {
   /// What sits right before the caret when our last dictation is still there, untouched.
   struct LastWord: Equatable {
     /// The word that ends our text, read from the field. Nil when no word boundary is in view, as in a
-    /// script written without spaces.
+    /// script written without spaces, or when the word there is not ours alone.
     let word: String?
     /// The one separator after it (a space or a no-break space), or "" where the app dropped it
     /// (Slack trims the end of a paste).
@@ -76,7 +83,7 @@ struct PendingFullStop {
       return LastWord(word: nil, separator: separator)
     }
     // U+FFFC stands for an attachment or a mention: never paste over one.
-    guard !word.isEmpty, !word.contains("\u{FFFC}") else {
+    guard word.utf16.count == lastWordLength, !word.isEmpty, !word.contains("\u{FFFC}") else {
       return LastWord(word: nil, separator: separator)
     }
     return LastWord(word: String(word), separator: separator)
