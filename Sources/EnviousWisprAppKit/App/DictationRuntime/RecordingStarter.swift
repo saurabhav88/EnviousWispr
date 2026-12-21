@@ -4,7 +4,6 @@ import EnviousWisprCore
 import EnviousWisprPipeline
 import EnviousWisprServices
 import Foundation
-import Observation
 
 /// PR10 of #763 — owns the start path lifted out of the former root state. `start()` is
 /// the hotkey-onStartRecording path (refresh permissions, show overlay
@@ -67,9 +66,6 @@ final class RecordingStarter {
   /// refused by the first tap's claim and letting recording start after the user tapped to stop.
   private var nextToggleStartID: UInt64 = 0
   private var activeToggleStart: InFlightToggleStart?
-  /// #5331 Phase B: a Toggle press that ended a held-key wait and waits for the old take to end
-  /// before it starts as an ordinary Toggle start. A further Toggle press cancels it.
-  private var pendingToggleHandoff: UInt64?
 
   /// #3960 — true while the microphone prompt from a press is on screen, so a
   /// second press neither asks again nor records.
@@ -416,7 +412,6 @@ final class RecordingStarter {
     gateEntered: ContinuousClock.Instant,
     entryLifecycleGeneration: UInt64,
     preAdmitted: PendingDictationRequests.Admission?,
-    handoff: Bool = false,
     releaseLeaseBeforePrompt: () -> Void
   ) async -> Bool {
     if isAskingForMicrophone { return true }
@@ -443,9 +438,7 @@ final class RecordingStarter {
       audioCapture.audioLifecycleGeneration == entryLifecycleGeneration,
       !audioCapture.isStartAbandoned(startDeadline: originDeadline),
       !(lastUserStopAccess.read().map { $0 > gateEntered } ?? false),
-      // #5331 Phase B: a handed-off press runs while the take it ended still finishes; the engine
-      // claim after this check makes it wait for that take's turn.
-      handoff || !drivers.isAnySessionActive
+      !drivers.isAnySessionActive
     else { return true }
 
     let currentBackend = asrManager.activeBackendType
@@ -500,35 +493,16 @@ final class RecordingStarter {
   ///
   /// `translateEligibilityRevision`: the Record and translate eligibility revision the press was
   /// admitted under (#5005 §3.9); nil for every other start, which ignores eligibility.
-  ///
-  /// `handoff` (#5331 Phase B): this press ended the previous take's pending held-key paste. It is a
-  /// fresh start that waits in the turn queue for that take to finish, never a join of it.
   func start(
     polishIntent: DictationPolishIntent = .configured,
-    translateEligibilityRevision: UInt64? = nil,
-    handoff: Bool = false
+    translateEligibilityRevision: UInt64? = nil
   ) async -> RecordingStartOutcome {
     if !activeDriver.state.isActive, let current = activeToggleStart {
       retireToggleStart(id: current.id, minted: false, markEndedDuringStart: true)
     }
     return await start(
       preAdmitted: nil, polishIntent: polishIntent,
-      translateEligibilityRevision: translateEligibilityRevision, handoff: handoff)
-  }
-
-  /// #5331 Phase B: returns once `driver.state` reads inactive, by observation (no timer). Used only
-  /// after the old take's accepted terminal handed this press the engine, so the state is already
-  /// leaving its active phase.
-  private static func waitUntilInactive(_ driver: KernelDictationDriver) async {
-    while driver.state.isActive, !Task.isCancelled {
-      await withCheckedContinuation { (resume: CheckedContinuation<Void, Never>) in
-        withObservationTracking {
-          _ = driver.state
-        } onChange: {
-          resume.resume()
-        }
-      }
-    }
+      translateEligibilityRevision: translateEligibilityRevision)
   }
 
   /// Whether a Record and translate start lost its key while it started (#5005 §3.9): the start
@@ -695,7 +669,7 @@ final class RecordingStarter {
   /// owns `preAdmitted` from entry and releases it on every path that mints nothing.
   private func start(
     preAdmitted: PendingDictationRequests.Admission?, polishIntent: DictationPolishIntent,
-    translateEligibilityRevision: UInt64?, handoff: Bool = false
+    translateEligibilityRevision: UInt64?
   ) async -> RecordingStartOutcome {
     // #4601 §3a / #4934: the press's microphone-start budget begins HERE, before every preflight
     // wait (installation read, cache warm, recovery arm). Non-microphone preflight awaits are
@@ -723,20 +697,7 @@ final class RecordingStarter {
     // PR-7 (#827): snapshot engine readiness BEFORE prewarm so the cold-start
     // log cohorts warm/cold/mid-flight; snapshot-at-entry avoids retro-labeling.
     let readinessAtEntry = active.engineReadiness
-    // #5331 Phase B: a handed-off press passes while the previous take finishes delivering; the
-    // engine claim below makes it wait for that take's accepted terminal.
-    if handoff {
-      // #5331 Phase B: the turn arrived at the old take's accepted terminal; its driver state can
-      // still read active for a moment after it. Wait for that state to settle, never record over
-      // it and never drop the press.
-      if preAdmitted != nil { await Self.waitUntilInactive(active) }
-    }
-    guard !active.state.isActive || (handoff && preAdmitted == nil) else {
-      if handoff {
-        await AppLogger.shared.log(
-          "Held-key handoff start: the old take is still active; no new take",
-          level: .info, category: "Pipeline")
-      }
+    guard !active.state.isActive else {
       return RecordingStartOutcome.make(
         pipelineActive: true, continuingSessionID: active.continuingSessionID)
     }
@@ -763,7 +724,6 @@ final class RecordingStarter {
       gateEntered: ContinuousClock.now,
       entryLifecycleGeneration: startLifecycleGeneration,
       preAdmitted: preAdmitted,
-      handoff: handoff && preAdmitted == nil,
       releaseLeaseBeforePrompt: {
         if let token = unmintedEngineToken {
           unmintedEngineToken = nil
@@ -789,17 +749,7 @@ final class RecordingStarter {
       switch engineAdmission.claim() {
       case .granted(let token):
         unmintedEngineToken = token
-        // #5331 Phase B: a handoff granted at once found the previous take already done; one
-        // still running without the claim is not a state this start may record over.
-        if handoff, active.state.isActive {
-          await AppLogger.shared.log(
-            "Held-key handoff start: engine free while the old take is still active; no new take",
-            level: .info, category: "Pipeline")
-          return .noRecording
-        }
-      case .refused(let holder) where holder == .meeting || (handoff && holder == .dictation):
-        // #5331 Phase B: a handed-off press waits for the previous dictation's turn exactly as a
-        // press waits for a meeting's: the old take's accepted terminal hands the engine over.
+      case .refused(by: .meeting):
         // #4934: preserve lifecycle generation across `waitForTurn()` so sleep, lock, wake, or
         // CoreAudio restart while waiting for a meeting releases the granted token unused instead
         // of starting a recording without a new press.
@@ -808,11 +758,6 @@ final class RecordingStarter {
           let admission = await waitForTurn(
             translateEligibilityRevision: translateEligibilityRevision)
         else {
-          if handoff {
-            await AppLogger.shared.log(
-              "Held-key handoff start: the turn wait ended without a turn; no new take",
-              level: .info, category: "Pipeline")
-          }
           return .noRecording
         }
         // #5005 §3.9: a Translate press that waited while its key stopped being armed (or whose
@@ -826,7 +771,7 @@ final class RecordingStarter {
         }
         return await start(
           preAdmitted: admission, polishIntent: polishIntent,
-          translateEligibilityRevision: translateEligibilityRevision, handoff: handoff)
+          translateEligibilityRevision: translateEligibilityRevision)
       case .refused(let holder):
         handleSharedEngineBusyPressRefused(holder: holder)
         return .noRecording
@@ -1148,42 +1093,15 @@ final class RecordingStarter {
     // from idle ends that start. It is the user's second press of the same control, so it means
     // "stop", not another start. Only while nothing records yet: once a session is running, the
     // toggle is its ordinary stop.
-    // #5331 Phase B: a toggle while a handed-off start waits for the old take to end is the
-    // user's second press of that start: it means stop, so the start never runs.
-    if pendingToggleHandoff != nil {
-      pendingToggleHandoff = nil
-      return
-    }
     if !activeDriver.state.isActive {
       endStaleTranslateRequest()
       if cancelActiveToggleStart() { return }
       if pendingRequests.cancelPending() { return }
     }
-    // #5331 Phase B: a toggle while the previous take waits for held keys to paste ends that
-    // wait (its text stays in History) and is honored as a new take, never the stop the driver
-    // would drop during delivery. It waits for the old take to end, then runs as an ordinary
-    // Toggle start, so its start keeps the cancellable Toggle-start lifetime.
-    if activeDriver.state.isActive, HeldKeyPasteWait.shared.end(.newPress) {
-      // Registered before any await, so a second Toggle press at once cancels this start.
-      nextToggleStartID &+= 1
-      let handoffID = nextToggleStartID
-      pendingToggleHandoff = handoffID
-      let lifecycleGeneration = audioCapture.audioLifecycleGeneration
-      await AppLogger.shared.log(
-        "Toggle press ended a pending held-key paste; starting a new take after it",
-        level: .info, category: "Pipeline")
-      await Self.waitUntilInactive(activeDriver)
-      guard pendingToggleHandoff == handoffID else { return }
-      pendingToggleHandoff = nil
-      guard !Task.isCancelled, !pendingRequests.isClosed,
-        audioCapture.audioLifecycleGeneration == lifecycleGeneration,
-        !activeDriver.state.isActive
-      else { return }
-      await toggle(
-        source: source, preAdmitted: nil, polishIntent: polishIntent,
-        translateEligibilityRevision: translateEligibilityRevision, stopToken: stopToken)
-      return
-    }
+    // #5331 Phase B: a toggle while the previous take waits for held keys to paste ends only
+    // that wait (no write; its text stays in History). It starts nothing, as a toggle during
+    // delivery does today; the next press records.
+    if activeDriver.state.isActive, HeldKeyPasteWait.shared.end(.newPress) { return }
     await toggle(
       source: source, preAdmitted: nil, polishIntent: polishIntent,
       translateEligibilityRevision: translateEligibilityRevision, stopToken: stopToken)
@@ -1374,9 +1292,8 @@ final class RecordingStarter {
         // or audio lifecycle reset during arming.
         let stoppedDuringArm = lastUserStopAccess.read().map { $0 > toggleStart } ?? false
         // #5005 §3.9: the last Translate check before the session is created.
-        // #5331: Quit closed dictation admission during arming: no new recording.
         if !isToggleStartCurrent(toggleStartID)
-          || stoppedDuringArm || endedDuringStartUp(preAdmitted) || pendingRequests.isClosed
+          || stoppedDuringArm || endedDuringStartUp(preAdmitted)
           || audioCapture.audioLifecycleGeneration != toggleEntryLifecycleGeneration
           || translateStartIsStale(translateEligibilityRevision)
         {

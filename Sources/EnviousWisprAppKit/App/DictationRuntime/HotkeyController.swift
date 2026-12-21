@@ -139,14 +139,11 @@ final class HotkeyController {
       // Read before any await: the service has just found this press current. Nil for every
       // other intent, which ignores eligibility.
       let revision: UInt64? = intent == .translate ? (self?.translateEligibilityRevision ?? 0) : nil
-      // #5331 Phase B: read before any await. A handed-off press ended the previous take's
-      // pending held-key paste: a fresh take, never a join of the one still delivering.
-      let handoff = self?.hotkeyService.takeExecutingStartHandoff() ?? false
       // A start while a recording is already running joins that session (`RecordingStarter.start`).
-      let alreadyRunning = !handoff && starter.activeDriver.state.isActive
+      let alreadyRunning = starter.activeDriver.state.isActive
       if alreadyRunning { self?.hotkeyService.markExecutingStartJoined() }
       let outcome = await starter.start(
-        polishIntent: intent, translateEligibilityRevision: revision, handoff: handoff)
+        polishIntent: intent, translateEligibilityRevision: revision)
       if case .recording(let sessionID) = outcome {
         self?.joinedSessionID = alreadyRunning ? sessionID : nil
       }
@@ -232,13 +229,11 @@ final class HotkeyController {
     hotkeyService.onIsProcessing = { [weak starter] in
       starter?.isProcessing ?? false
     }
-    // #5331 Phase B: the held-key paste wait. A record press during it ends it and starts a new
-    // take; cancel stays armed while it or a waiting press stands; quit admission ends it.
+    // #5331 Phase B: the held-key paste wait. A record press during it ends it (the press starts
+    // nothing, as during any delivery); cancel stays armed while it stands; quit admission ends it.
     let heldKeyWait = HeldKeyPasteWait.shared
-    hotkeyService.onProcessingPressMayHandOff = { heldKeyWait.end(.newPress) }
-    hotkeyService.extraCancelArming = { [weak starter] in
-      heldKeyWait.isActive || (starter?.pendingRequests.isActive ?? false)
-    }
+    hotkeyService.onProcessingStartPress = { heldKeyWait.end(.newPress) }
+    hotkeyService.extraCancelArming = { heldKeyWait.isActive }
     heldKeyWait.onActiveChanged = { [weak starter, weak hotkeyService] active in
       // The old take has stopped recording: its gesture (a hands-free lock that auto-stopped)
       // retires, so the next record press is a fresh start, not a stop of the old take.

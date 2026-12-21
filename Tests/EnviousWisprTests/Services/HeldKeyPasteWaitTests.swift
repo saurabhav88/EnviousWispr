@@ -7,7 +7,7 @@ import Testing
 ///
 /// Product Outcome: when this fails, a dictation either pastes while a key is still held (turning
 /// Cmd+V into another shortcut), never pastes after the key comes up, or keeps waiting after the
-/// user pressed Escape, started a new take, switched apps or copied something else.
+/// user pressed Escape or the record key, switched apps or copied something else.
 @MainActor
 @Suite(.tags(.productOutcome), .timeLimit(.minutes(1)))
 struct HeldKeyPasteWaitTests {

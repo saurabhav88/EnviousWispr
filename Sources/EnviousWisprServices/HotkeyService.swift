@@ -275,11 +275,6 @@ public final class HotkeyService {
   /// #5331: the press of the Toggle callback running now, read by `onToggleRecording` before it
   /// awaits, so an accepted stop can bind its take to that press. Nil for every other press.
   private var executingToggleStopToken: ModifierReleaseGate.StopToken?
-  /// #5331 Phase B: the PTT attempt whose press ended a pending held-key paste. It starts a fresh
-  /// take after the old one finishes, so the processing refusal skips it (its Space-to-lock too).
-  private var handoffAttemptID: UInt64?
-  /// #5331 Phase B: set just before a handed-off start calls `onStartRecording`; read once by it.
-  private var executingStartHandoff = false
   /// Whether this Secure Input period has already been told to the user.
   private var secureInputNoticeShown = false
 
@@ -946,16 +941,9 @@ public final class HotkeyService {
     return executingToggleStopToken
   }
 
-  /// #5331 Phase B: whether the start now calling `onStartRecording` is a handed-off press (a
-  /// fresh take after the pending paste it ended), read before any await. Cleared on read.
-  package func takeExecutingStartHandoff() -> Bool {
-    defer { executingStartHandoff = false }
-    return executingStartHandoff
-  }
-
-  /// #5331 Phase B: asked when a record press arrives while the pipeline is processing. True when
-  /// the press ended a pending held-key paste, so it is honored as a start instead of refused.
-  package var onProcessingPressMayHandOff: (@MainActor () -> Bool)?
+  /// #5331 Phase B: told when a start press arrives while the pipeline is processing, so a
+  /// pending held-key paste ends. The press itself is still refused.
+  package var onProcessingStartPress: (@MainActor () -> Void)?
 
   /// #5331 Phase B: arming the cancel shortcut needs for reasons other than the recording state
   /// (a press waiting for its turn, a held-key paste wait). OR-ed into every arming decision, so
@@ -1327,7 +1315,7 @@ public final class HotkeyService {
   /// The start task keeps running: cancelling it would leave a locked pill with no recording.
   private func executeLockHeld(_ lock: RecordGestureEngine.LockHeld, attemptID: UInt64) {
     guard executingAttemptID == attemptID, !pendingDismissals.contains(attemptID) else { return }
-    if let isProcessing = onIsProcessing, isProcessing(), handoffAttemptID != attemptID {
+    if let isProcessing = onIsProcessing, isProcessing() {
       Task {
         await AppLogger.shared.log(
           "Space while held ignored — pipeline is still processing",
@@ -1376,20 +1364,10 @@ public final class HotkeyService {
     // Anti-spam Layer 1: Block new recordings while pipeline is processing.
     // #3544 P1 (plan §3.5, D3): checked when each press-derived decision EXECUTES; a refusal
     // refuses that attempt, so its later decisions are dropped and a newer attempt is untouched.
-    // #5331 Phase B: a start press that ended a pending held-key paste is honored as a fresh
-    // start; the starter waits for the old take in the existing turn queue.
-    var handsOff = false
-    if let isProcessing = onIsProcessing, isProcessing(), case .start = press.decision,
-      onProcessingPressMayHandOff?() == true
-    {
-      handsOff = true
-      Task {
-        await AppLogger.shared.log(
-          "Record press ended a pending held-key paste; starting a new take after it",
-          level: .info, category: "HotkeyService"
-        )
-      }
-    } else if let isProcessing = onIsProcessing, isProcessing() {
+    if let isProcessing = onIsProcessing, isProcessing() {
+      // #5331 Phase B: a start press during a held-key paste wait ends that wait (no write; the
+      // take stays in History). The press is refused as before; the next press records.
+      if case .start = press.decision { onProcessingStartPress?() }
       Task {
         await AppLogger.shared.log(
           "Key press ignored — pipeline is still processing",
@@ -1409,11 +1387,7 @@ public final class HotkeyService {
       // #1631: a fresh attempt owns a fresh identity, and inherits no acceptance.
       clearExecutionState()
       executingAttemptID = pressID
-      // #5331 Phase B: a handed-off press is a fresh start, never a join of the take it outlived.
-      let joinsRecording = press.joinsRecording && !handsOff
-      if handsOff, press.joinsRecording { engine.unmarkJoined(attempt: pressID) }
-      handoffAttemptID = handsOff ? pressID : nil
-      executingJoinedAttemptID = joinsRecording ? pressID : nil
+      executingJoinedAttemptID = press.joinsRecording ? pressID : nil
       recordingTask?.cancel()
       let pendingCancellation = listenerCancellationTask
       recordingTask = Task { [weak self] in
@@ -1437,7 +1411,7 @@ public final class HotkeyService {
           return
         }
         var outcome: RecordingStartOutcome
-        if joinsRecording {
+        if press.joinsRecording {
           guard let join = self.onJoinRecording else {
             self.resolveStart(pressID: pressID, outcome: .noRecording)
             return
@@ -1450,13 +1424,12 @@ public final class HotkeyService {
             self.resolveStart(pressID: pressID, outcome: .noRecording)
             return
           }
-          self.executingStartHandoff = handsOff
           outcome = await start(press.role.polishIntent)
         }
         // #3544 P4: the session this press was to join ended before main ran it (a stop the engine
         // never saw: menu, window, auto-stop, cap). With no ordinary key held at the press, a
         // fresh take is what the press would have been, so start one rather than drop it.
-        if joinsRecording, press.mayStartIfJoinFails, outcome == .noRecording,
+        if press.joinsRecording, press.mayStartIfJoinFails, outcome == .noRecording,
           !Task.isCancelled, self.executingAttemptID == pressID,
           self.armedRoles.contains(press.role),
           self.engine.translateWorkIsCurrent(

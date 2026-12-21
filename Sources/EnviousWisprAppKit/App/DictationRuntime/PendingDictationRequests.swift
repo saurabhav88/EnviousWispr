@@ -70,9 +70,6 @@ final class PendingDictationRequests {
 
   private var reportedActive = false
 
-  /// Whether a press waits for its turn or starts up after it (#5331 Phase B: cancel arming).
-  var isActive: Bool { pending != nil || starting != nil }
-
   private func reportActivity() {
     let active = pending != nil || starting != nil
     guard active != reportedActive else { return }
