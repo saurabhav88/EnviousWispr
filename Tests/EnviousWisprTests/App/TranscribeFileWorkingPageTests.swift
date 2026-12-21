@@ -15,11 +15,11 @@ struct TranscribeFileWorkingPageTests {
   private func make(
     fraction: Double? = nil, landed: Bool = false, speakers: Int? = nil,
     done: Int? = nil, total: Int? = nil, words: Int? = nil, polisher: LLMProvider = .egOne,
-    model: SpeechModelID = .whisper, fileSeconds: Double = 7_208.7
+    size: EGOneSize? = nil, model: SpeechModelID = .whisper, fileSeconds: Double = 7_208.7
   ) -> WorkingPageModel {
     WorkingPageModel.make(
       fileName: "4-elon-musk-jre-1470.m4a", fileSeconds: fileSeconds, model: model, polisher: polisher,
-      estimate: "about 8 minutes", transcribingFraction: fraction, transcriptLanded: landed,
+      polisherEGOneSize: size, estimate: "about 8 minutes", transcribingFraction: fraction, transcriptLanded: landed,
       speakersFound: speakers, sectionsDone: done, sectionsTotal: total, words: words)
   }
 
@@ -36,6 +36,8 @@ struct TranscribeFileWorkingPageTests {
     #expect(model.summary.polisher == "EG-1")
     #expect(model.summary.estimate == "about 8 minutes")
     #expect(make(polisher: LLMProvider.none).summary.polisher == "None")
+    // #5442: an EG-1 run names the size it froze; no frozen size reads plain "EG-1".
+    #expect(make(size: .mini).summary.polisher == "EG-1 Mini")
     #expect(make(model: .parakeet).summary.engine == SpeechModelTable.row(for: .parakeet).name)
     // #5414: a file on another model names that model, never dictation's.
     #expect(make(model: .cohereSmall).summary.engine == "Cohere Small")

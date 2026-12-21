@@ -1303,20 +1303,34 @@ struct TranscribeFileView: View {
 
   /// The Review card's words for a provider. Off is "No AI polish" with the shared cleanup note
   /// and no "Runs on" row; an engine keeps its name, blurb and location row (#5439).
-  static func reviewPolishCopy(_ provider: LLMProvider) -> (
+  ///
+  /// #5442: an EG-1 engine is titled by the size the next run will use ("EG-1 Mini"), the name its
+  /// size card shows. `egOneSize` is nil for every other provider.
+  static func reviewPolishCopy(_ provider: LLMProvider, egOneSize: EGOneSize?) -> (
     title: String, blurb: String, showsLocation: Bool
   ) {
     if provider == .none {
       return (String(localized: "No AI polish"), cleanupSettingsNote, false)
     }
     return (
-      provider.displayName,
+      PolishSetupSurfaceCopy.engineName(provider, egOneSize: egOneSize),
       String(
         localized: "Cleans it into readable text.",
         comment:
           "Transcribe a File, Review step: the cleanup engine's card in the processing path."),
       true
     )
+  }
+
+  /// #5442: whether the Review card wears the "Recommended" badge. The provider must be the advised
+  /// one, and an EG-1 card named by a size is advised only when that size is the advised size, so
+  /// "EG-1 Micro Recommended" never appears beside an advice of Mini. Other providers have no size.
+  static func reviewShowsRecommended(
+    provider: LLMProvider, recommendedProvider: LLMProvider,
+    egOneSize: EGOneSize?, recommendedEGOneSize: EGOneSize
+  ) -> Bool {
+    guard provider == recommendedProvider else { return false }
+    return provider != .egOne || egOneSize == recommendedEGOneSize
   }
 
   /// WHERE a polisher runs. Exhaustive over the provider, so a seventh cannot be silently
@@ -1515,7 +1529,10 @@ struct TranscribeFileView: View {
       // exists to confirm what is about to happen — while the freeze kept
       // S1-mini and the runner ran it. A hand-written list of what to DISPLAY
       // cannot answer a question about what will RUN. Found by Codex.
-      let reviewCopy = Self.reviewPolishCopy(settings.effectiveFileImportLLMProvider)
+      let reviewProvider = settings.effectiveFileImportLLMProvider
+      // #5442: Review shows what the NEXT run will use: the same lookup Start freezes.
+      let reviewEGOneSize = settings.polishModelID(for: reviewProvider).size
+      let reviewCopy = Self.reviewPolishCopy(reviewProvider, egOneSize: reviewEGOneSize)
       pathCard(
         // #2772 finding 6: the real brand mark here too. `ProviderLogoTile` covers every
         // provider including the ones the six-tile grid does not render, which is the same
@@ -1525,7 +1542,10 @@ struct TranscribeFileView: View {
             provider: settings.effectiveFileImportLLMProvider, size: 22, isSelected: false)
         },
         title: reviewCopy.title,
-        recommended: settings.effectiveFileImportLLMProvider == recommendedPolishProvider,
+        recommended: Self.reviewShowsRecommended(
+          provider: reviewProvider, recommendedProvider: recommendedPolishProvider,
+          egOneSize: reviewEGOneSize,
+          recommendedEGOneSize: SetupAdvice.recommendedEGOneSize(languageMode: settings.languageMode)),
         blurb: reviewCopy.blurb,
         rows: reviewCopy.showsLocation ? [(Self.specRunsOn, selectedPolisherLocation)] : [])
     }
@@ -1628,6 +1648,13 @@ struct TranscribeFileView: View {
     }
   }
 
+  /// #5442: the EG-1 size the Working page names: the run's FROZEN size once a run exists (nil when
+  /// it froze none, which reads as plain "EG-1", never the live preference), the live one before.
+  private var workingEGOneSize: EGOneSize? {
+    if let frozen = coordinator.runConfiguration { return frozen.localPolishModel?.size }
+    return settings.polishModelID(for: settings.effectiveFileImportLLMProvider).size
+  }
+
   /// The page below the step card, from values the coordinator already holds.
   private var workingPageModel: WorkingPageModel {
     var sectionsDone: Int?
@@ -1644,6 +1671,7 @@ struct TranscribeFileView: View {
       model: model,
       polisher: coordinator.runConfiguration?.polishProvider
         ?? settings.effectiveFileImportLLMProvider,
+      polisherEGOneSize: workingEGOneSize,
       // The estimate is per engine since #2927; the Working page's is for the engine it names.
       estimate: coordinator.estimateText(model: model, polishing: estimatePolishes),
       transcribingFraction: coordinator.transcribingFraction,
@@ -2421,6 +2449,7 @@ struct TranscribeFileView: View {
   private var polishCredit: String {
     Self.polishCredit(
       provider: coordinator.runConfiguration?.polishProvider,
+      egOneSize: coordinator.runConfiguration?.localPolishModel?.size,
       anyPartPolished: coordinator.parts.contains(where: \.wasPolished))
   }
 
@@ -2429,7 +2458,12 @@ struct TranscribeFileView: View {
   /// kept its raw words ("Not fully polished" beneath it), never on the chip. No provider,
   /// or the provider `None`, reads "No AI polish"; a provider that polished nothing reads
   /// "No AI polish applied". There is no "Partly polished" any more.
-  static func polishCredit(provider: LLMProvider?, anyPartPolished: Bool) -> String {
+  ///
+  /// #5442: an EG-1 credit names the size the run froze ("Polished by EG-1 Mini"); nil, a frozen
+  /// size this build did not know, reads plain "EG-1".
+  static func polishCredit(
+    provider: LLMProvider?, egOneSize: EGOneSize?, anyPartPolished: Bool
+  ) -> String {
     guard let provider, provider != LLMProvider.none else {
       return String(
         localized: "No AI polish",
@@ -2441,7 +2475,7 @@ struct TranscribeFileView: View {
         comment: "Transcribe a File, Done step: chip: the cleanup engine ran but cleaned nothing.")
     }
     return String(
-      localized: "Polished by \(provider.displayName)",
+      localized: "Polished by \(PolishSetupSurfaceCopy.engineName(provider, egOneSize: egOneSize))",
       comment: "Transcribe a File, Done step: chip. %@ is the cleanup engine's name.")
   }
 

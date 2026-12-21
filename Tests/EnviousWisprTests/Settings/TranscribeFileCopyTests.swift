@@ -144,7 +144,7 @@ struct TranscribeFileCopyTests {
   @Test("the sections count prints large numbers without a separator")
   func sectionsCount() {
     let model = WorkingPageModel.make(
-      fileName: "a.m4a", fileSeconds: 60, model: .parakeet, polisher: .none, estimate: "",
+      fileName: "a.m4a", fileSeconds: 60, model: .parakeet, polisher: .none, polisherEGOneSize: nil, estimate: "",
       transcribingFraction: nil, transcriptLanded: false, speakersFound: nil,
       sectionsDone: 1_200, sectionsTotal: 1_500, words: nil)
     #expect(model.counts.first { $0.kind == .sections }?.value == "1200 of 1500")
@@ -161,12 +161,30 @@ struct TranscribeFileCopyTests {
   @Test("the Review card names polish off and drops the engine's location row")
   @MainActor
   func reviewPolishCopyForOff() {
-    let off = TranscribeFileView.reviewPolishCopy(.none)
+    let off = TranscribeFileView.reviewPolishCopy(.none, egOneSize: nil)
     #expect(off.title == "No AI polish")
     #expect(off.blurb == "Your regular cleanup settings still apply.")
     #expect(!off.showsLocation)
-    let engine = TranscribeFileView.reviewPolishCopy(.egOne)
+    let engine = TranscribeFileView.reviewPolishCopy(.egOne, egOneSize: .full)
     #expect(engine.blurb == "Cleans it into readable text.")
     #expect(engine.showsLocation)
+  }
+
+  /// #5442: the Review card is titled by the size the next run uses, and wears "Recommended" only
+  /// when that size is the advised one.
+  @Test("the Review card names the EG-1 size and recommends only the advised size")
+  @MainActor
+  func reviewNamesTheSize() {
+    #expect(TranscribeFileView.reviewPolishCopy(.egOne, egOneSize: .mini).title == "EG-1 Mini")
+    #expect(TranscribeFileView.reviewPolishCopy(.egOne, egOneSize: .full).title == "EG-1")
+    #expect(TranscribeFileView.reviewPolishCopy(.claude, egOneSize: nil).title == "Claude")
+    func badge(_ provider: LLMProvider, _ size: EGOneSize?) -> Bool {
+      TranscribeFileView.reviewShowsRecommended(
+        provider: provider, recommendedProvider: .egOne, egOneSize: size,
+        recommendedEGOneSize: .mini)
+    }
+    #expect(badge(.egOne, .mini))
+    #expect(!badge(.egOne, .micro))
+    #expect(!badge(.claude, nil))
   }
 }
