@@ -324,14 +324,15 @@ struct CustomWordsImportCompareEngineTests {
 
   @Test("repeated incoming canonical coalesces to the first row, unioning supplied aliases")
   func repeatedIncomingCanonicalCoalescesAndMergesAliases() async throws {
-    let first = candidate("Kubernetes", aliases: .supplied(["k8s"]))
-    let second = candidate("kubernetes", aliases: .supplied(["kube", "K8S"]))
+    let first = candidate("Kubernetes", aliases: .supplied(["k8s", "K8S"]))
+    let second = candidate("kubernetes", aliases: .supplied(["kube", " k8s "]))
     let results = try await compare([first, second], against: [])
     #expect(results.count == 1)
     #expect(results[0].candidate.id == first.id)
     #expect(results[0].candidate.canonical == "Kubernetes")
-    // K8S deduplicates against k8s via the normalization key; first spelling wins.
-    #expect(results[0].candidate.aliases == .supplied(["k8s", "kube"]))
+    // Case twins both survive, so commit's ownership check picks what lands (#5083);
+    // only exact repeats after trimming (" k8s ") drop.
+    #expect(results[0].candidate.aliases == .supplied(["k8s", "K8S", "kube"]))
   }
 
   @Test("candidates the manager would store separately stay separate review rows")

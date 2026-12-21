@@ -257,15 +257,20 @@ package actor CustomWordsImportCompareEngine {
   /// both could never restore the second one. Per field (all eight authority carriers),
   /// the first `.supplied` value in plan order wins, evaluated
   /// independently; `aliases` and `learnedAliases` (#996) each union every
-  /// `.supplied` list in plan order (deduplicated via the normalization key,
-  /// first spelling wins) and stay `.unspecified` only when every duplicate
-  /// row was `.unspecified`.
+  /// `.supplied` list in plan order and stay `.unspecified` only when every
+  /// duplicate row was `.unspecified`. `aliases` drop only exact repeats after
+  /// trimming, so case twins (`twist`, `Twist`) both reach commit, exactly as a
+  /// single row's do: a spaced word can block one twin and admit the other, and
+  /// only commit's shared ownership check knows which lands (#5083). Learned
+  /// marks and suggestions dedupe by `persistenceKey` (first spelling wins),
+  /// because a mark belongs to a key: commit re-places it on the surviving
+  /// alias of that key after enforcing aliases (#5265).
   static func coalesceDuplicates(
     _ candidates: [CustomWordsImportCandidate]
   ) throws -> [CustomWordsImportCandidate] {
     var order: [String] = []
     var byKey: [String: CustomWordsImportCandidate] = [:]
-    // The normalization keys already in each merged list, kept per canonical so a merge
+    // The dedupe keys already in each merged list, kept per canonical so a merge
     // appends in time proportional to the INCOMING list. Recomputing them from the merged
     // list on every duplicate made many rows for one word quadratic: a CSV of misheard
     // spellings that all name one right word (#1698) took 258 ms at 1,600 rows.
@@ -291,12 +296,13 @@ package actor CustomWordsImportCompareEngine {
         case .supplied(let incoming) = candidate.aliases
       {
         merged.aliases = .unspecified
-        appendByNormalizationKey(&existing, incoming, seen: &aliasKeys[key])
+        appendDistinct(&existing, incoming, seen: &aliasKeys[key], key: trimmedKey)
         merged.aliases = .supplied(existing)
       }
       var suggested = merged.suggestedAliases
       merged.suggestedAliases = []
-      appendByNormalizationKey(&suggested, candidate.suggestedAliases, seen: &suggestedKeys[key])
+      appendDistinct(
+        &suggested, candidate.suggestedAliases, seen: &suggestedKeys[key], key: persistenceKey)
       merged.suggestedAliases = suggested
       if case .unspecified = merged.category { merged.category = candidate.category }
       if case .unspecified = merged.priority { merged.priority = candidate.priority }
@@ -313,7 +319,7 @@ package actor CustomWordsImportCompareEngine {
         case .supplied(let incoming) = candidate.learnedAliases
       {
         merged.learnedAliases = .unspecified
-        appendByNormalizationKey(&existing, incoming, seen: &learnedKeys[key])
+        appendDistinct(&existing, incoming, seen: &learnedKeys[key], key: persistenceKey)
         merged.learnedAliases = .supplied(existing)
       }
       if case .unspecified = merged.learnedAt { merged.learnedAt = candidate.learnedAt }
@@ -322,26 +328,32 @@ package actor CustomWordsImportCompareEngine {
     return order.compactMap { byKey[$0] }
   }
 
-  /// Appends the new spellings of `incoming` to `list`, deduplicated by normalization key
-  /// (first spelling wins, empty keys dropped), in place. `seen` holds `list`'s keys between
-  /// calls for the same canonical: nil means not built yet, and then `list` itself is
-  /// deduplicated once, exactly as a fresh union would.
-  private static func appendByNormalizationKey(
-    _ list: inout [String], _ incoming: [String], seen: inout Set<String>?
+  /// Appends the spellings of `incoming` whose `key` is new to `list`, in place (first
+  /// spelling wins, empty keys dropped). `seen` holds `list`'s keys between calls for the
+  /// same canonical: nil means not built yet, and then `list` itself is deduplicated once,
+  /// exactly as a fresh union would.
+  private static func appendDistinct(
+    _ list: inout [String], _ incoming: [String], seen: inout Set<String>?,
+    key: (String) -> String
   ) {
     if seen == nil {
       var keys = Set<String>()
       list = list.filter {
-        let key = persistenceKey($0)
-        return !key.isEmpty && keys.insert(key).inserted
+        let k = key($0)
+        return !k.isEmpty && keys.insert(k).inserted
       }
       seen = keys
     }
     for alias in incoming {
-      let key = persistenceKey(alias)
-      guard !key.isEmpty, seen!.insert(key).inserted else { continue }
+      let k = key(alias)
+      guard !k.isEmpty, seen!.insert(k).inserted else { continue }
       list.append(alias)
     }
+  }
+
+  /// Alias dedupe key: the spelling itself, trimmed. Case twins stay distinct (#5083).
+  private static func trimmedKey(_ s: String) -> String {
+    s.trimmingCharacters(in: .whitespacesAndNewlines)
   }
 
 

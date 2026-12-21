@@ -1017,4 +1017,81 @@ struct CustomWordsImportCommitTests {
     let zed = try #require(live.first { $0.canonical == "Zed" })
     #expect(zed.aliases == ["zedd"] && zed.learnedAliases == ["zedd"])
   }
+
+  // MARK: - Case twins across merged rows (#5083, part of #1698)
+
+  private static let twinHeader = "word,aliases,self_learning,self_learning_word\n"
+
+  /// CSV rows through the real parser, compare and commit, as the import sheet runs them.
+  private func importRows(
+    _ rows: String, manager: CustomWordsManager, live: inout [CustomWord]
+  ) async throws -> ([CustomWordsImportComparison], CustomWordsImportCommitReceipt) {
+    let candidates = try CSVWordsImportFileParser().parse(data: Data((Self.twinHeader + rows).utf8))
+    let review = try await CustomWordsImportCompareEngine().compare(
+      candidates: candidates, against: live, fuzzyPolicy: .disabled)
+    let receipt = try await manager.commitImport(
+      plan(baseline: live, additions: review.map(\.candidate)), to: &live)
+    return (review, receipt)
+  }
+
+  /// The real corrector and learned-word checker over the stored words (Fix words it learned on).
+  private func dictate(_ text: String, with words: [CustomWord]) -> (text: String, asks: [String]) {
+    let vocab = CorrectorVocabulary(terms: words, generation: 1).forLearnedFixes(true)
+    let out = WordCorrector().correct(
+      text, using: WordCorrector.buildLookups(words: vocab.correctingTerms)
+    ).corrected
+    let asks = LearnedWordCandidates.questions(
+      for: out, learned: LearnedWordCandidates.learnedWords(from: vocab.terms),
+      knownSpellings: vocab.terms.filter { $0.source != .pack }.map(\.canonical)
+    ).map(\.word)
+    return (out, asks)
+  }
+
+  @Test(
+    "merged rows keep both case twins, so the twin a spaced word does not block still lands",
+    arguments: [false, true], [false, true])
+  func mergedCaseTwinsLandLikeOneRow(upperFirst: Bool, holderIncoming: Bool) async throws {
+    let (manager, _) = makeManager()
+    var live = try await seed(manager, holderIncoming ? [] : [CustomWord(canonical: "Van Dyke")])
+    let twins = upperFirst ? "VanDyke;vandyke" : "vandyke;VanDyke"
+    let holderRow = holderIncoming ? "Van Dyke,,,\n" : ""
+    let (review, receipt) = try await importRows(
+      holderRow + "Van Dijk,fan dike,,\nVan Dijk,\(twins),,\n", manager: manager, live: &live)
+
+    let row = try #require(review.first { $0.candidate.canonical == "Van Dijk" })
+    #expect(row.collidingAliases.map(\.alias) == ["vandyke"])
+    #expect(receipt.droppedAliasCollisions.map(\.alias) == ["vandyke"])
+    let word = try #require(live.first { $0.canonical == "Van Dijk" })
+    #expect(word.aliases == ["fan dike", "VanDyke"])
+    #expect(dictate("a goal by vandyke today", with: live).text == "a goal by Van Dijk today")
+  }
+
+  @Test("a learned mark follows the case twin that lands when a spaced word blocks the other")
+  func learnedMarkFollowsTheLandedTwin() async throws {
+    let (manager, _) = makeManager()
+    var live = try await seed(manager, [CustomWord(canonical: "Twi st")])
+    _ = try await importRows(
+      "Tuist,to east,,\nTuist,twist;Twist,twist;Twist,\n", manager: manager, live: &live)
+
+    let word = try #require(live.first { $0.canonical == "Tuist" })
+    #expect(word.aliases == ["to east", "Twist"])
+    #expect(word.learnedAliases == ["Twist"])
+    let spoken = dictate("I use twist daily", with: live)
+    #expect(spoken.text == "I use twist daily")
+    #expect(spoken.asks == ["Tuist"])
+  }
+
+  @Test("with no blocking word, merged rows store every case twin once")
+  func mergedCaseTwinsWithoutAHolderStoreEachOnce() async throws {
+    let (manager, _) = makeManager()
+    var live = try await seed(manager, [])
+    let (_, receipt) = try await importRows(
+      "Van Dijk,fan dike,,\nVan Dijk,vandyke;VanDyke,,\nVan Dijk, vandyke ;fan dike,,\n",
+      manager: manager, live: &live)
+
+    #expect(receipt.droppedAliasCollisions.isEmpty)
+    let word = try #require(live.first { $0.canonical == "Van Dijk" })
+    #expect(word.aliases == ["fan dike", "vandyke", "VanDyke"])
+    #expect(dictate("a goal by VanDyke today", with: live).text == "a goal by Van Dijk today")
+  }
 }
