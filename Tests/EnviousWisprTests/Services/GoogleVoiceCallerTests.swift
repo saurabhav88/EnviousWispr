@@ -193,6 +193,12 @@ struct GoogleVoiceCallerTests {
     #expect(Self.propose(.init(stretches: long, multiParty: true)).proposals.isEmpty)
     let short = [CallerStretch(caller: Self.dana, firstMs: 0, lastMs: 10_000)]
     #expect(Self.propose(.init(stretches: short, multiParty: false)).proposals.isEmpty)
+    // The edge itself (#5466 G3: at least 15 s): 14,999 ms names nobody, 15,000 ms names.
+    let under = [CallerStretch(caller: Self.dana, firstMs: 1_000, lastMs: 15_999)]
+    #expect(Self.propose(.init(stretches: under, multiParty: false)).proposals.isEmpty)
+    let edge = [CallerStretch(caller: Self.dana, firstMs: 1_000, lastMs: 16_000)]
+    #expect(
+      Self.propose(.init(stretches: edge, multiParty: false)).proposals == ["sys:S1": Self.dana])
   }
 
   // MARK: - Facts, summary, search and usage counts
