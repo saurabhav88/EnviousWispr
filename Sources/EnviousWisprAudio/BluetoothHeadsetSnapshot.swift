@@ -363,7 +363,17 @@ final class BluetoothHeadsetObservation: Sendable {
     var invalid = false
     var pending = 0
     var occupied = false
+    // One HAL callback carries an array of changed properties. Neither its
+    // length nor the number of deliveries tells us the sequence of values.
     var profiles = 0
+    var mode = BluetoothHeadsetSnapshot.Mode.music
+    var expected: BluetoothHeadsetSnapshot.Mode?
+
+    func canBegin(after count: Int) -> Bool {
+      !stopped && !invalid && !occupied && pending == 0 && expected == nil
+        && profiles == count && (count == 0 || count == 1)
+    }
+
     var inputRunning = false
     // Independent history per selector. A device-list notice cannot consume
     // an input-stream stop that has not yet reached the delivery queue.
@@ -376,6 +386,7 @@ final class BluetoothHeadsetObservation: Sendable {
   private let worker: DispatchQueue
   private let native: HALNativeCalls
   private let clients: @Sendable () -> HeadsetClients?
+  private let readProfile: @Sendable () -> BluetoothHeadsetSnapshot.Mode?
   private let changed: @Sendable () -> Void
   // Exact ObjC block handles, confined to worker. No HAL call inside the lock.
   private let registrations = OSAllocatedUnfairLock(
@@ -385,11 +396,29 @@ final class BluetoothHeadsetObservation: Sendable {
   var profileEvents: Int { state.withLock { $0.profiles } }
   var pendingActivity: Bool { state.withLock { $0.pending > 0 } }
 
+  func permitsCommand(profileEvents expected: Int) -> Bool {
+    state.withLock { $0.canBegin(after: expected) }
+  }
+
   /// The session calls this inside its ticket decision. Take one coherent
   /// measurement without invoking callbacks or reentering Core Audio.
-  func permitsCommand(profileEvents expected: Int) -> Bool {
-    state.withLock {
-      !$0.stopped && !$0.invalid && !$0.occupied && $0.pending == 0 && $0.profiles == expected
+  func beginCommand(profileEvents expected: Int) -> Bool {
+    state.withLock { state in
+      guard state.canBegin(after: expected) else { return false }
+      state.expected = expected == 0 ? .call : .music
+      return true
+    }
+  }
+
+  /// Close the observation window atomically with the final stable sample.
+  /// Any further profile notice outside a submitted switch revokes authority.
+  func confirmChange(profileEvents goal: Int) -> Bool {
+    state.withLock { state in
+      guard !state.stopped, !state.invalid, !state.occupied, state.pending == 0,
+        state.profiles == goal, state.mode == state.expected
+      else { return false }
+      state.expected = nil
+      return true
     }
   }
 
@@ -398,16 +427,25 @@ final class BluetoothHeadsetObservation: Sendable {
     self.init(
       pair: pair, native: .live,
       worker: DispatchQueue(label: "com.enviouswispr.headset.clients", qos: .userInitiated),
-      clients: { HeadsetClients.read(input: pair.input, output: pair.output) }, changed: changed)
+      clients: { HeadsetClients.read(input: pair.input, output: pair.output) },
+      readProfile: {
+        HeadsetHAL.word(pair.output, HeadsetHAL.profile).flatMap {
+          BluetoothHeadsetSnapshot.Mode(rawValue: $0)
+        }
+      },
+      changed: changed)
   }
 
   init?(
     pair: BluetoothHeadsetSnapshot, native: HALNativeCalls, worker: DispatchQueue,
-    clients: @escaping @Sendable () -> HeadsetClients?, changed: @escaping @Sendable () -> Void
+    clients: @escaping @Sendable () -> HeadsetClients?,
+    readProfile: @escaping @Sendable () -> BluetoothHeadsetSnapshot.Mode?,
+    changed: @escaping @Sendable () -> Void
   ) {
     self.native = native
     self.worker = worker
     self.clients = clients
+    self.readProfile = readProfile
     self.changed = changed
     guard pair.eligible, worker.sync(execute: { install(pair) }), !invalidated else {
       stop()
@@ -498,13 +536,16 @@ final class BluetoothHeadsetObservation: Sendable {
   }
 
   /// Fast delivery never reads the driver. Fence issuance until a process
-  /// change has been positively attributed on the separate worker.
+  /// or profile change has been positively attributed on the separate worker.
   private func receive(_ change: Change, key: Key, count: Int) {
     let scan = state.withLock { state -> Bool? in
       guard !state.stopped else { return nil }
       switch change {
       case .invalidate: state.invalid = true
-      case .profile: state.profiles += count
+      case .profile:
+        if state.expected == nil { state.invalid = true }
+        state.pending += 1
+        return true
       case .format: break
       case .client, .running, .processes:
         guard !state.invalid else { return nil }
@@ -515,12 +556,44 @@ final class BluetoothHeadsetObservation: Sendable {
     }
     guard let scan else { return }
     guard scan else {
+      #if DEBUG
+        if case .invalidate = change {
+          worker.async {
+            AudioCaptureManager.btRouteLog("Headset observation: invalid selector=\(key.selector)")
+          }
+        }
+      #endif
       changed()
       return
     }
     worker.async { [weak self] in
       guard let self else { return }
-      let verified = !self.invalidated && self.refresh(change, key: key)
+      let verified: Bool
+      if case .profile = change {
+        // Every delivery is independently corroborated off the callback queue.
+        // Equal readbacks only corroborate the in-flight target. A reversal,
+        // unrecognized profile or stray notice cannot authorize another write.
+        let sample = self.readProfile()
+        verified = self.state.withLock { state in
+          guard let sample else { return false }
+          if state.mode != sample {
+            state.profiles += 1
+            state.mode = sample
+          }
+          return sample == state.expected
+        }
+        #if DEBUG
+          AudioCaptureManager.btRouteLog(
+            "Headset observation: matches=\(count) profile=\(sample?.rawValue ?? 0) verified=\(verified)")
+        #endif
+      } else {
+        verified = !self.invalidated && self.refresh(change, key: key)
+        #if DEBUG
+          if !verified {
+            AudioCaptureManager.btRouteLog("Headset observation: missing coverage=\(key.selector)")
+          }
+        #endif
+      }
       let notify = self.state.withLock { state in
         if !verified { state.invalid = true }
         state.pending -= 1

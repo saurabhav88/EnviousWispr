@@ -9,7 +9,8 @@ protocol BluetoothFormatObservation: AnyObject, Sendable {
   var invalidated: Bool { get }
   var profileEvents: Int { get }
   var pendingActivity: Bool { get }
-  func permitsCommand(profileEvents expected: Int) -> Bool
+  func beginCommand(profileEvents expected: Int) -> Bool
+  func confirmChange(profileEvents goal: Int) -> Bool
   func stop()
 }
 
@@ -83,7 +84,7 @@ package final class BluetoothFormatSession {
     ) -> Bool {
       phase.withLock { value in
         guard value == .preparing, .now < deadline,
-          observation.permitsCommand(profileEvents: entering ? 0 : 1)
+          observation.beginCommand(profileEvents: entering ? 0 : 1)
         else { return false }
         if entering {
           guard permission?.claim(before: deadline) == true else { return false }
@@ -566,9 +567,12 @@ package final class BluetoothFormatSession {
           entering ? "Bluetooth format: requesting entry" : "Bluetooth format: requesting return")
       #endif
       let status = hardware.request(initial.output, entering)
+      #if DEBUG
+        AudioCaptureManager.btRouteLog("Headset observation: request status=\(status)")
+      #endif
       if status != 0 {
         guard let after = hardware.read(initial.input), pair == after,
-          !watch.invalidated, watch.profileEvents == (entering ? 0 : 1)
+          !watch.invalidated, !watch.pendingActivity, watch.profileEvents == (entering ? 0 : 1)
         else { return .unknown(accepted: false) }
         return .refused
       }
@@ -581,10 +585,15 @@ package final class BluetoothFormatSession {
         }
         if !watch.pendingActivity, watch.profileEvents == goal,
           let sample = hardware.read(initial.input), Self.samePair(initial, sample),
-          sample.activity == .idle, sample.mode == (entering ? .call : .music),
           !watch.invalidated, !watch.pendingActivity, watch.profileEvents == goal
         {
-          if sample == prior { return .settled(sample) }
+          guard sample.activity == .idle, sample.mode == (entering ? .call : .music) else {
+            command.disown()
+            return .unknown(accepted: true)
+          }
+          if sample == prior, watch.confirmChange(profileEvents: goal) {
+            return .settled(sample)
+          }
           prior = sample
         } else {
           prior = nil
@@ -638,7 +647,7 @@ package final class BluetoothFormatSession {
       guard settled else { return }
       uncertain = nil
       let watch = interval.observer
-      if command.ownsEntry && !watch.invalidated && watch.profileEvents == 1 {
+      if command.ownsEntry && watch.confirmChange(profileEvents: 1) {
         owned = interval
         speakers?.manage(interval.baseline.outputUID)
       } else {

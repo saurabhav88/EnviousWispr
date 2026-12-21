@@ -34,8 +34,11 @@
       var invalidated: Bool { state.withLock { $0.invalid } }
       var profileEvents: Int { state.withLock { $0.events } }
       var pendingActivity: Bool { state.withLock { $0.pending } }
-      func permitsCommand(profileEvents expected: Int) -> Bool {
+      func beginCommand(profileEvents expected: Int) -> Bool {
         state.withLock { !$0.invalid && !$0.pending && $0.events == expected }
+      }
+      func confirmChange(profileEvents goal: Int) -> Bool {
+        state.withLock { !$0.invalid && !$0.pending && $0.events == goal }
       }
       func stop() { state.withLock { $0.changed = nil } }
 

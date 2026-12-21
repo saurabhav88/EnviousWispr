@@ -146,6 +146,7 @@ struct BluetoothHeadsetSnapshotTests {
     let clients = OSAllocatedUnfairLock<[AudioObjectID: Client]>(
       initialState: [50: playback, 42: playback])
     let notifications = OSAllocatedUnfairLock(initialState: 0)
+    let mode = OSAllocatedUnfairLock<Snapshot.Mode?>(initialState: .music)
     let refuseClient = OSAllocatedUnfairLock<AudioObjectID?>(initialState: nil)
 
     func start() throws -> BluetoothHeadsetObservation {
@@ -179,12 +180,15 @@ struct BluetoothHeadsetSnapshotTests {
             input: 10, output: 11, running: roster[42]?.inputs.contains(10) == true, local: 42,
             processes: roster)
         },
+        readProfile: { [mode] in mode.withLock { $0 } },
         changed: { [notifications] in notifications.withLock { $0 += 1 } })
       return try #require(watch)
     }
 
-    func event(_ id: UInt32, _ selector: UInt32, scope: UInt32 = kAudioObjectPropertyScopeGlobal)
-      throws -> () -> Void
+    func event(
+      _ id: UInt32, _ selector: UInt32, scope: UInt32 = kAudioObjectPropertyScopeGlobal,
+      copies: Int = 1
+    ) throws -> () -> Void
     {
       let item = try #require(
         listeners.withLockUnchecked { entries in
@@ -193,10 +197,60 @@ struct BluetoothHeadsetSnapshotTests {
           }
         })
       return {
-        var address = item.address
-        item.block(1, &address)
+        let addresses = Array(repeating: item.address, count: copies)
+        addresses.withUnsafeBufferPointer { item.block(UInt32(copies), $0.baseAddress!) }
       }
     }
+  }
+
+  @Test("Repeated notices for one confirmed switch allow one return", arguments: [[2], [1, 1]])
+  func repeatedProfileNotices(_ deliveries: [Int]) throws {
+    let driver = Driver()
+    let watch = try driver.start()
+    defer { watch.stop() }
+    for step in 0...1 {
+      try #require(watch.beginCommand(profileEvents: step))
+      #expect(!watch.confirmChange(profileEvents: step + 1))
+      driver.mode.withLock { $0 = step == 0 ? .call : .music }
+      for count in deliveries {
+        let notify = try driver.event(11, 0x6176_6370, copies: count)
+        driver.queue.sync {
+          notify()
+          #expect(!watch.confirmChange(profileEvents: step + 1))
+        }
+        driver.queue.sync {}
+      }
+      #expect(watch.profileEvents == step + 1)
+      try #require(watch.confirmChange(profileEvents: step + 1))
+      #expect(!watch.beginCommand(profileEvents: step))
+    }
+    #expect(!watch.invalidated)
+  }
+
+  @Test("A reversal, unknown reading or out-of-window notice permanently cancels return",
+    arguments: ["reverse", "unknown", "late"])
+  func ambiguousProfile(_ reason: String) throws {
+    let driver = Driver()
+    let watch = try driver.start()
+    defer { watch.stop() }
+    let notice = try driver.event(11, 0x6176_6370)
+    try #require(watch.beginCommand(profileEvents: 0))
+    driver.mode.withLock { $0 = .call }
+    notice()
+    driver.queue.sync {}
+    if reason == "late" {
+      try #require(watch.confirmChange(profileEvents: 1))
+    } else {
+      driver.mode.withLock { $0 = reason == "unknown" ? nil : .music }
+      notice()
+      driver.queue.sync {}
+    }
+    driver.mode.withLock { $0 = .call }
+    notice()
+    driver.queue.sync {}
+    #expect(watch.invalidated)
+    #expect(!watch.confirmChange(profileEvents: 1))
+    #expect(!watch.beginCommand(profileEvents: 1))
   }
 
   @Test("Losing input coverage when a player connects withholds the return command")
@@ -256,7 +310,11 @@ struct BluetoothHeadsetSnapshotTests {
     let driver = Driver()
     let watch = try driver.start()
     let profile = try driver.event(11, 0x6176_6370)
+    try #require(watch.beginCommand(profileEvents: 0))
+    driver.mode.withLock { $0 = .call }
     profile()
+    driver.queue.sync {}
+    try #require(watch.confirmChange(profileEvents: 1))
     #expect(watch.permitsCommand(profileEvents: 0) == false)
     let running = try driver.event(10, kAudioDevicePropertyDeviceIsRunningSomewhere)
     let membership = try driver.event(
@@ -274,8 +332,11 @@ struct BluetoothHeadsetSnapshotTests {
     streaming()
     driver.queue.sync {}
     #expect(watch.invalidated == false)
-    #expect(watch.permitsCommand(profileEvents: 1))
+    try #require(watch.beginCommand(profileEvents: 1))
+    driver.mode.withLock { $0 = .music }
     profile()
+    driver.queue.sync {}
+    try #require(watch.confirmChange(profileEvents: 2))
     #expect(watch.profileEvents == 2)
     #expect(watch.permitsCommand(profileEvents: 1) == false)
     try driver.event(50, kAudioProcessPropertyIsRunningInput)()
