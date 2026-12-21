@@ -8,13 +8,32 @@ the account, and intermittently rendered `Download #?!` in Discord under load
 
 This Worker owns the count instead. PostHog's "Discord: Download Notification"
 CDP destination becomes a thin relay: it POSTs the event's fields here, and
-this Worker decides whether it qualifies, de-duplicates rage-clicks by IP,
-increments its own counter (a single Durable Object, `DownloadCounter`), and
-posts to Discord itself — with retry-safe delivery so a PostHog-side retry of
-the same event resumes instead of double-counting or silently dropping.
+this Worker decides whether it is a new person on a Mac, increments its own
+counter (a single Durable Object, `DownloadCounter`), and posts to Discord
+itself. Delivery is retry-safe: a PostHog-side retry of the same event resumes
+instead of double-counting or silently dropping.
 
 Plan (design rationale, five grounded-review rounds, every finding and fix):
 `docs/feature-requests/issue-1691-2026-07-19-download-counter-worker.md`.
+
+## What counts
+
+One number and one Discord post for each new person on a Mac, in real time.
+
+| Event | Result |
+|---|---|
+| A robot, or the on-site redirect twin (`workers/shared/download-intent.js`) | `excluded` |
+| A click on a `*.pages.dev` preview of the website | `preview-site` |
+| A device that says it is not a Mac (phone, Windows, Linux) | `not-mac` |
+| A browser id or network address that has counted before, at any time | `duplicate` |
+| Everything else, an unknown device included | counted and posted |
+
+The Durable Object remembers a person as two keyed hashes, `person:<hmac>` (PostHog `distinct_id`)
+and `address:<hmac>` (IP), and keeps them for good. A repeat also stores the half that is new, so one
+person stays one person across browsers and networks. It never stores the raw values.
+
+The weekly digest and the marketing tracker count download CLICKS (`DOWNLOAD_INTENT_SQL`), not people, so their
+numbers are higher than this counter by design.
 
 ## Why a Durable Object, not Workers KV
 
@@ -58,9 +77,9 @@ curl -X POST https://enviouswispr-download-counter.saurabhav.workers.dev/adjust 
   -d '{"adjustmentId": "issue-<N>", "delta": -<count>}'
 ```
 
-The response carries `before` and `after`. Also fix the query-time consumers in the same change
-(`workers/shared/download-intent.js`), or the weekly digest and marketing numbers disagree with the
-counter.
+The response carries `before` and `after`. For a new robot, also fix the query-time consumers in the
+same change (`workers/shared/download-intent.js`), or the weekly digest and marketing numbers keep
+counting it.
 
 ## Deploy (one-time)
 
@@ -111,9 +130,10 @@ node workers/download-counter/live-endpoint-smoke.mjs
 ```
 
 Confirms: a real Discord post lands (prefixed `🧪 SMOKE TEST — ignore`), a
-retry of the same event resumes without re-incrementing, a duplicate same-IP
-event is suppressed, and two genuinely concurrent same-event requests never
-both post (the one check an in-memory mock can't reproduce).
+retry of the same event resumes without re-incrementing, a repeat from the same
+person is suppressed on a new network, a phone and a preview site never post,
+and two genuinely concurrent same-event requests never both post (the one check
+an in-memory mock can't reproduce). A passing run posts four test messages.
 
 ## Production seed + cutover
 
@@ -125,7 +145,7 @@ both post (the one check an in-memory mock can't reproduce).
 
 **Then, in immediate succession — measuring and cutting over are two ends of the SAME race window** (a real download landing between "measure" and "PATCH" would be counted by the old script but never reach the new counter's seed, permanently undercounting by one). Minimizing the gap between these three steps is the actual mitigation; do not do anything else between them:
 
-1. Measure the live true count (the intent rule from `workers/shared/download-intent.js`; since #2953 the on-site redirect is the click's twin and is excluded):
+1. Measure the live true count. The query below counts download CLICKS, the rule at the original cutover. A new seed today needs the number of people under "What counts" above:
    ```bash
    ~/.claude/bin/get-key launch posthog-personal-api-key POSTHOG_KEY -- python3 -c "
    import os, json, urllib.request

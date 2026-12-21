@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import worker, { DownloadCounter, pruneOldDeliveryRecords, pruneStaleIpMarkers } from "../src/index.js";
+import worker, { DownloadCounter, deleteRetiredIpMarkers, notAMacPerson, pruneOldDeliveryRecords } from "../src/index.js";
 
 class FakeStorage {
   constructor() {
@@ -323,47 +323,142 @@ test("a cleared lease lets the very next retry take over immediately", async () 
   }
 });
 
-test("same IP within the dedup window suppresses a second distinct event, does not reserve a total", async () => {
+// Sends the events in order through one counter and returns each answer.
+async function answersFor(events) {
   const { counter, storage } = makeCounter();
   const mock = mockFetch(() => new Response(null, { status: 204 }));
   try {
-    await counter.fetch(countRequest(onSiteEvent({ eventId: "evt-a", ip: "9.9.9.9" })));
-    const res = await counter.fetch(countRequest(onSiteEvent({ eventId: "evt-b", ip: "9.9.9.9" })));
-    const body = await res.json();
-    assert.deepEqual(body, { counted: false, reason: "duplicate" });
-    assert.equal(storage.map.get("counter"), 1, "the duplicate must not reserve a second total");
-    assert.equal(storage.map.get("delivery:evt-b"), undefined);
-  } finally {
-    mock.restore();
-  }
-});
-
-test("a different IP is never suppressed by another visitor's dedup marker", async () => {
-  const { counter, storage } = makeCounter();
-  const mock = mockFetch(() => new Response(null, { status: 204 }));
-  try {
-    await counter.fetch(countRequest(onSiteEvent({ eventId: "evt-a", ip: "1.1.1.1" })));
-    const res = await counter.fetch(countRequest(onSiteEvent({ eventId: "evt-b", ip: "2.2.2.2" })));
-    const body = await res.json();
-    assert.equal(body.counted, true);
-    assert.equal(storage.map.get("counter"), 2);
-  } finally {
-    mock.restore();
-  }
-});
-
-test("a missing IP skips dedup entirely and never collides with another missing-IP event", async () => {
-  const { counter, storage } = makeCounter();
-  const mock = mockFetch(() => new Response(null, { status: 204 }));
-  try {
-    await counter.fetch(countRequest(onSiteEvent({ eventId: "evt-a", ip: "" })));
-    const res = await counter.fetch(countRequest(onSiteEvent({ eventId: "evt-b", ip: "" })));
-    const body = await res.json();
-    assert.equal(body.counted, true, "a second missing-IP event must count normally, not collide");
-    assert.equal(storage.map.get("counter"), 2);
-    for (const key of storage.map.keys()) {
-      assert.ok(!key.startsWith("seen:"), "no seen:* key may be written for a missing IP");
+    const answers = [];
+    for (const [i, event] of events.entries()) {
+      const res = await counter.fetch(countRequest(onSiteEvent({ eventId: `evt-${i}`, ...event })));
+      answers.push(await res.json());
     }
+    return { answers, storage, posts: mock.calls.length };
+  } finally {
+    mock.restore();
+  }
+}
+
+test("one person who clicks many times gives one count and one post", async () => {
+  const click = { personId: "ada", ip: "9.9.9.9" };
+  const { answers, storage, posts } = await answersFor([click, click, click]);
+  assert.equal(answers[0].counted, true);
+  assert.deepEqual(answers.slice(1), [
+    { counted: false, reason: "duplicate" },
+    { counted: false, reason: "duplicate" },
+  ]);
+  assert.equal(storage.map.get("counter"), 1, "a repeat must not reserve a second total");
+  assert.equal(storage.map.get("delivery:evt-1"), undefined);
+  assert.equal(posts, 1);
+});
+
+test("the same browser on a new network is a repeat, and so is a new browser on the same network", async () => {
+  const { answers } = await answersFor([
+    { personId: "ada", ip: "9.9.9.9" },
+    { personId: "ada", ip: "8.8.8.8" },
+    { personId: "ada-other-browser", ip: "9.9.9.9" },
+  ]);
+  assert.deepEqual(answers.map((a) => a.counted), [true, false, false]);
+});
+
+test("a repeat teaches the counter its new half: home, then a second browser at home, then that browser at work", async () => {
+  const { answers, storage } = await answersFor([
+    { personId: "ada-safari", ip: "9.9.9.9" },
+    { personId: "ada-chrome", ip: "9.9.9.9" },
+    { personId: "ada-chrome", ip: "8.8.8.8" },
+    { personId: "ada-phone-hotspot", ip: "8.8.8.8" },
+  ]);
+  assert.deepEqual(answers.map((a) => a.counted), [true, false, false, false]);
+  assert.equal(storage.map.get("counter"), 1);
+});
+
+test("a repeat stays a repeat a year later", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: Date.UTC(2026, 0, 1) });
+  const { counter } = makeCounter();
+  const mock = mockFetch(() => new Response(null, { status: 204 }));
+  try {
+    await counter.fetch(countRequest(onSiteEvent({ eventId: "evt-first", personId: "ada" })));
+    t.mock.timers.setTime(Date.UTC(2027, 0, 1));
+    const res = await counter.fetch(countRequest(onSiteEvent({ eventId: "evt-later", personId: "ada" })));
+    assert.deepEqual(await res.json(), { counted: false, reason: "duplicate" });
+  } finally {
+    mock.restore();
+  }
+});
+
+test("a different person on a different network counts", async () => {
+  const { answers } = await answersFor([
+    { personId: "ada", ip: "1.1.1.1" },
+    { personId: "ben", ip: "2.2.2.2" },
+  ]);
+  assert.deepEqual(answers.map((a) => a.total), [1, 2]);
+});
+
+test("a missing person id or address is skipped and never matches another missing one", async () => {
+  const { answers, storage } = await answersFor([
+    { personId: "", ip: "" },
+    { personId: "", ip: "" },
+    { ip: "" },
+  ]);
+  assert.deepEqual(answers.map((a) => a.counted), [true, true, true]);
+  for (const key of storage.map.keys()) {
+    assert.doesNotMatch(key, /^(person|address):/, "no marker may be written for a missing value");
+  }
+});
+
+test("only keyed hashes of the person id and address are stored", async () => {
+  const { storage } = await answersFor([{ personId: "ada", ip: "9.9.9.9" }]);
+  const markers = [...storage.map.keys()].filter((k) => /^(person|address):/.test(k));
+  assert.equal(markers.length, 2);
+  for (const key of markers) assert.match(key, /^(person|address):[0-9a-f]{64}$/);
+  const stored = JSON.stringify([...storage.map.entries()]);
+  assert.ok(!stored.includes("ada") && !stored.includes("9.9.9.9"));
+});
+
+test("a phone, Windows or Linux click never counts or posts, and its owner still counts on a Mac later", async () => {
+  const { answers, posts } = await answersFor([
+    { personId: "phone", ip: "9.9.9.9", os: "iOS" },
+    { personId: "ada", ip: "9.9.9.9", os: "Android" },
+    { personId: "ada", ip: "9.9.9.9", os: "Windows" },
+    { personId: "ada", ip: "9.9.9.9", os: "Linux" },
+    { personId: "ada", ip: "9.9.9.9", os: "Mac OS X" },
+  ]);
+  assert.deepEqual(answers.slice(0, 4), Array(4).fill({ counted: false, reason: "not-mac" }));
+  assert.equal(answers[4].total, 1);
+  assert.equal(posts, 1);
+});
+
+test("a click on a preview site never counts or posts, on-site or through the doorway", async () => {
+  const preview = "https://android-uat.enviouswispr.pages.dev/download?source=reddit";
+  const { answers, posts } = await answersFor([
+    { siteUrl: preview },
+    { siteUrl: preview, event: "download_redirect", sourceBucket: "reddit" },
+  ]);
+  assert.deepEqual(answers, Array(2).fill({ counted: false, reason: "preview-site" }));
+  assert.equal(posts, 0);
+});
+
+test("notAMacPerson: an unknown device or site counts, and only a real preview host is left out", () => {
+  const mac = "Mac OS X";
+  for (const os of [mac, "", null, undefined]) {
+    assert.equal(notAMacPerson({ os, siteUrl: "https://enviouswispr.com/" }), null);
+  }
+  for (const siteUrl of ["", undefined, "not a url", "https://enviouswispr.com/?from=x.pages.dev", "https://notpages.dev/"]) {
+    assert.equal(notAMacPerson({ os: mac, siteUrl }), null, String(siteUrl));
+  }
+  assert.equal(notAMacPerson({ os: mac, siteUrl: "https://a1b2.enviouswispr.pages.dev/" }), "preview-site");
+});
+
+test("a retry of a counted event resumes and is never mistaken for a repeat", async () => {
+  const { counter, storage } = makeCounter();
+  let attempt = 0;
+  const mock = mockFetch(() => new Response(null, { status: (attempt += 1) <= 2 ? 500 : 204 }));
+  const event = onSiteEvent({ personId: "ada" });
+  try {
+    assert.equal((await counter.fetch(countRequest(event))).status, 502);
+    const retry = await (await counter.fetch(countRequest(event))).json();
+    assert.deepEqual(retry, { counted: true, total: 1 });
+    assert.equal(storage.map.get("counter"), 1);
   } finally {
     mock.restore();
   }
@@ -571,18 +666,18 @@ test("two genuinely concurrent DIFFERENT new events never reserve the same total
   }
 });
 
-test("two genuinely concurrent events sharing an IP: exactly one is counted, never both", async () => {
+test("two genuinely concurrent events from one person: exactly one is counted, never both", async () => {
   const { counter } = makeSerializingCounter();
   const mock = mockFetch(() => new Response(null, { status: 204 }));
   try {
     const [resA, resB] = await Promise.all([
-      counter.fetch(countRequest(onSiteEvent({ eventId: "evt-race-c", ip: "10.0.0.9" }))),
-      counter.fetch(countRequest(onSiteEvent({ eventId: "evt-race-d", ip: "10.0.0.9" }))),
+      counter.fetch(countRequest(onSiteEvent({ eventId: "evt-race-c", personId: "ada", ip: "10.0.0.9" }))),
+      counter.fetch(countRequest(onSiteEvent({ eventId: "evt-race-d", personId: "ada", ip: "10.0.0.8" }))),
     ]);
     const bodies = [await resA.json(), await resB.json()];
     const countedTrue = bodies.filter((b) => b.counted === true);
     const duplicates = bodies.filter((b) => b.reason === "duplicate");
-    assert.equal(countedTrue.length, 1, "exactly one of the two concurrent same-IP events must count");
+    assert.equal(countedTrue.length, 1, "exactly one of the two concurrent events must count");
     assert.equal(duplicates.length, 1, "the other must be suppressed as a duplicate, not silently double-counted");
   } finally {
     mock.restore();
@@ -667,22 +762,25 @@ test("pruneOldDeliveryRecords never touches counter or seen: keys", async () => 
   assert.equal(storage.map.get("delivery:ancient"), undefined);
 });
 
-test("pruneStaleIpMarkers deletes seen: markers past their retention window, never delivery: or counter", async () => {
-  const storage = new FakeStorage();
-  const now = Date.now();
-  const SIX_MINUTES_MS = 6 * 60 * 1000;
-  const ONE_MINUTE_MS = 60 * 1000;
-  await storage.put("counter", 7);
-  await storage.put("seen:old", now - SIX_MINUTES_MS);
-  await storage.put("seen:recent", now - ONE_MINUTE_MS);
-  await storage.put("delivery:keep-forever", { status: "delivered", total: 1, createdAt: now });
+test("the retired 30-second markers are deleted by the next download and never block a person", async () => {
+  const { counter, storage } = makeCounter();
+  const mock = mockFetch(() => new Response(null, { status: 204 }));
+  await storage.put({ counter: 7, "seen:one": Date.now(), "seen:two": 0 });
+  try {
+    const res = await counter.fetch(countRequest(onSiteEvent({ personId: "ada" })));
+    assert.equal((await res.json()).total, 8);
+    const kinds = [...storage.map.keys()].map((k) => k.split(":")[0]).sort();
+    assert.deepEqual(kinds, ["address", "counter", "delivery", "person"]);
+  } finally {
+    mock.restore();
+  }
+});
 
-  await pruneStaleIpMarkers(storage, now);
-
-  assert.equal(storage.map.get("seen:old"), undefined, "a seen: marker past its retention window must be pruned");
-  assert.equal(storage.map.get("seen:recent"), now - ONE_MINUTE_MS, "a recent marker must survive pruning");
-  assert.equal(storage.map.get("counter"), 7);
-  assert.ok(storage.map.get("delivery:keep-forever"), "pruneStaleIpMarkers must never touch delivery: records");
+test("deleteRetiredIpMarkers does nothing when none are left", async () => {
+  const { storage } = makeCounter();
+  await storage.put({ counter: 7, "address:a": 1, "person:b": 1 });
+  await deleteRetiredIpMarkers(storage);
+  assert.equal(storage.map.size, 3);
 });
 
 test("/seed succeeds once on a cold counter, then refuses with 409", async () => {
