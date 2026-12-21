@@ -30,6 +30,8 @@ private final class FakeOutputVolume: ManagedOutputObserving {
     /// Setter returns `true` without updating hardware value so immediate post-write read-back stays unconfirmed (#4971).
     var simulateUnconfirmedReadBack = false
     var nextQuantizedVolume: Float?
+    var lostVolumeReads = 0
+    var readsAfterWrite = 0
     var present = true
     var offMain = false
     var writes: [String] = []
@@ -59,6 +61,10 @@ private final class FakeOutputVolume: ManagedOutputObserving {
       let cb = lock.withLock { onReadVolume }
       cb?()
       return lock.withLock {
+        if !writes.isEmpty {
+          readsAfterWrite += 1
+          if readsAfterWrite <= lostVolumeReads { return .unreadable }
+        }
         if volumeUnreadable { return .unreadable }
         guard let volume, volumeSettable else { return .unsupported }
         return .value(volume)
@@ -206,6 +212,9 @@ private final class FakeOutputVolume: ManagedOutputObserving {
   func identity(of id: AudioDeviceID) -> OutputDeviceIdentity? { backing.identity(of: id) }
   func device(forUID uid: String) -> AudioDeviceID? { backing.device(forUID: uid) }
   func readVolume(of device: AudioDeviceID) -> OutputPropertyRead<Float> { backing.readVolume(of: device) }
+  func readWrittenVolume(of device: AudioDeviceID) -> OutputPropertyRead<Float> {
+    backing.readVolume(of: device)
+  }
   func readMute(of device: AudioDeviceID) -> OutputPropertyRead<Bool> { backing.readMute(of: device) }
   func setVolume(_ v: Float, of device: AudioDeviceID) -> Bool { backing.setVolume(v, of: device) }
   func setMute(_ m: Bool, of device: AudioDeviceID) -> Bool { backing.setMute(m, of: device) }
@@ -589,6 +598,48 @@ struct OtherAudioHoldTests {
     rig.stop()
     #expect(rig.volume.volume == 0.44)
     #expect(rig.records().isEmpty)
+  }
+
+  @Test("A rounded reduction survives one missed read without guessing after two")
+  func roundedVolumeReadBack() async throws {
+    for (lost, edited) in [(1, false), (1, true), (2, false)] {
+      let rig = Rig()
+      rig.hold.setManagedOutput("out-7")
+      rig.volume.layout = .shared
+      rig.volume.volume = 0.44
+      rig.volume.backing.withLock {
+        $0.nextQuantizedVolume = 0.21875
+        $0.lostVolumeReads = lost
+      }
+      await rig.start(.turnDown)
+      let record = try #require(rig.records().first)
+      #expect(rig.volume.writes == ["volume=0.22"])
+      #expect(rig.volume.backing.withLock { $0.readsAfterWrite } == 2)
+      #expect(record.appliedVolume == (lost == 1 ? 0.21875 : nil))
+      let current: Float = edited ? 0.219 : 0.21875
+      let shouldRestore = lost == 1 && !edited
+      rig.volume.volume = current
+      rig.stop()
+      #expect(rig.volume.writes.count == (shouldRestore ? 2 : 1))
+      #expect(rig.volume.volume == (shouldRestore ? 0.44 : current))
+      #expect(rig.store.hasSpeakerLease == (lost == 2))
+      #expect(rig.records().isEmpty == (lost == 1))
+
+      // A process exit just after apply would leave this exact snapshot.
+      let next = Rig(pid: 77)
+      next.volume.layout = .shared
+      next.volume.volume = current
+      try next.store.write(record)
+      let settled = HoldTestSignal()
+      next.hold.onFormatAvailabilityChanged = { settled.signal() }
+      next.hold.adoptOrphans()
+      try #require(next.hold.reserveFormatChange(outputUID: "out-7", id: UUID()) { true } == false)
+      try #require(await settled.wait())
+      #expect(next.volume.writes.count == (shouldRestore ? 1 : 0))
+      #expect(next.volume.volume == (shouldRestore ? 0.44 : current))
+      #expect(next.store.hasSpeakerLease == (lost == 2))
+      #expect(next.records().isEmpty == (lost == 1))
+    }
   }
 
   @Test("A new hold takes priority over an unissued command, and a different speaker stays usable")
