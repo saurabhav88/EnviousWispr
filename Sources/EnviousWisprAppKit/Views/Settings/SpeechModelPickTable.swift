@@ -290,7 +290,7 @@ struct SpeechModelPickTable<Footer: View>: View {
       }
     }
     .overlayPreferenceValue(PickLanguageTargetKey.self) { anchor in
-      if let anchor, mode == .choose {
+      if let anchor {
         GeometryReader { proxy in
           let rect = proxy[anchor]
           languageTarget(item)
