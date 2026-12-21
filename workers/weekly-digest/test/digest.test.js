@@ -189,7 +189,7 @@ const RELEASES_PAGE = (count, startTag = 1) =>
  * Cloudflare / GitHub behaviour.
  */
 function harness(overrides = {}) {
-  const state = { posts: [], queryNames: [], inFlight: 0, peakInFlight: 0, posthogCalls: 0, sentryCalls: 0, githubPages: [], sql: [], cloudflareCalls: 0, cloudflareHeaders: null };
+  const state = { posts: [], queryNames: [], inFlight: 0, peakInFlight: 0, posthogCalls: 0, sentryCalls: 0, githubPages: [], sql: [], cloudflareCalls: 0 };
 
   const fetchFn = async (url, init) => {
     if (String(url).includes("posthog.com")) {
@@ -215,8 +215,7 @@ function harness(overrides = {}) {
     }
     if (String(url).includes("api.cloudflare.com")) {
       state.cloudflareCalls += 1;
-      state.cloudflareHeaders = init?.headers || null;
-      return overrides.cloudflare ? overrides.cloudflare(url, init) : ok(CF_BODY);
+      return overrides.cloudflare ? overrides.cloudflare() : ok(CF_BODY);
     }
     if (String(url).startsWith("https://enviouswispr.com/ollama-library.json")) {
       state.feedCalls = (state.feedCalls || 0) + 1;

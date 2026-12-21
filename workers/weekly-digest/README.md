@@ -158,6 +158,8 @@ working daily report. Full rule: `workers/shared/README.md`.
 
 Secrets are listed in `wrangler.toml`. Set with `npx wrangler secret put <NAME>`.
 
+When upgrading an existing deployment from `CF_API_KEY` / `CF_EMAIL`, cut over secrets before deleting the legacy keys: upload `CF_ANALYTICS_TOKEN` first (`~/.claude/bin/get-key launch cloudflare-ew-weekly-digest-analytics-token TOK -- bash -c 'printf "%s" "$TOK" | npx wrangler secret put CF_ANALYTICS_TOKEN'`), then deploy and verify the traffic section, and only then remove `CF_API_KEY` and `CF_EMAIL` (`npx wrangler secret delete CF_API_KEY --force` and `npx wrangler secret delete CF_EMAIL --force`).
+
 ## Numbers that changed in #1589, and why
 
 Each was wrong before, so a jump is a correction rather than a trend:
