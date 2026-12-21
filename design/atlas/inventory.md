@@ -428,3 +428,35 @@ Run with the dev-app lock held, on a dev build, and restore everything after.
 4. Set `appearance` to `light`, then `dark`, through `Tests/RuntimeUAT/dev_control.py settings set appearance <value> --string`, and photograph each with `screencapture -x -o -l <window id>`. Press "Start transcription", wait for "Step 6 of 6", and photograph Done in both appearances.
 5. Crop to the page card, scale to 1x by dividing by the backing scale you observe (photo width in pixels over window width in points; 2 for these photos), convert to sRGB and keep only the IHDR, iCCP, pHYs, IDAT and IEND chunks.
 6. Press "New transcription", delete the sample's History row (`dev_control.py history delete <id>`), set `appearance` back, restore the window size and page, and diff both defaults domains per key.
+
+## hand-setup-welcome
+**Setup, Welcome.** The whole first-run Setup window (`460 x 766 pt`: `SetupLayout.windowWidth` and `contentHeight` plus the title bar) with its frame and corners. Manual photo from the Setup UAT shell run (captured 2026-12-20 on a development build of 29528fdb9). In that run the test jumped straight to each screen (`onboarding goto`), so these photos show how a screen looks, not navigation or a person's choice. The window is active (colored traffic lights) and titled "Setup".
+- **Top to bottom:** the lips mark, "Talk naturally. Capture perfectly.", "Turn spoken thoughts into polished text in the apps you use.", four cards with an icon tile each (Private, "Fast, even offline", "Polished for you", "Free and open source"), the "Set up dictation" button (black in light, purple in dark) and "Six short steps to your first dictation." No step strip on this screen.
+- **Swift:** `SetupWelcomeScreen` inside `SetupWindowRoot`.
+
+## hand-setup-language
+**Setup, Language (step strip 1 of 6).** Same window, same run and build as `hand-setup-welcome`.
+- **Top to bottom:** step strip (`SetupStepStrip`) with the first segment filled, the lips mark with a "Hello!" bubble, "Which language will you dictate in?", "EnviousWispr picks the best speech model for it.", the language field with its text selected and a green border, a green "English" chip, "From your Mac's language settings. Type to change it.", Continue and Back.
+- **Example values:** English is the language of the capture run. Another Mac or setting can show another language.
+- **Swift:** `SetupLanguageScreen`; `SetupLanguage` does the matching and greetings, and `LanguageCatalog.all` owns the language list.
+
+## hand-setup-speechPick
+**Setup, Speech pick (step strip 2 of 6).** Same window, same run and build as `hand-setup-welcome`.
+- **Top to bottom:** step strip, lips mark, "Meet Parakeet Ultra", "The fastest way to dictate.", a speed card ("YOUR WORDS, TRANSCRIBED IN ABOUT", "0.2 s", "after you stop talking", a note about 30 seconds of speech on an M6 Mac, and an inner "About 2x faster than typing first drafts" card), a download row ("632 MB download", "Runs on the Neural Engine. Works offline."), "Use Parakeet Ultra", Back and "Compare speech models".
+- **Example values:** Parakeet Ultra is the model the flow recommended in the capture run. The "0.2 s" is the wait time the app lists for that model, not a measurement on the capture Mac, and the "M6 Mac" line under it is fixed text. Another language or Mac can show another model, time and download size.
+- **Swift:** `SetupSpeechScreen`; the recommended model comes from the flow (`OnboardingRecommended.speech`), and `SetupSpeech` shows its facts (wait time and size text included) from `SpeechModelTable`.
+
+## hand-setup-polishPick
+**Setup, Polish pick (step strip 3 of 6).** Same window, same run and build as `hand-setup-welcome`.
+- **Top to bottom:** step strip, lips mark, "Choose your AI polish", "Both run on your Mac. Start right away, or download our model for the best results.", the Apple Intelligence card ("EASIEST WAY TO START", "Nothing to download", not selected), the EG-1 card ("RECOMMENDED · BEST RESULTS", "4.7 GB download", "Picked for this Mac's memory.", selected with an accent border), "Continue with EG-1", Back, See all and "Skip AI polish".
+- **Example values:** the card order, labels and preselected EG-1 card are the flow's recommendation in the capture run. Another Mac can show other cards or another EG-1 size.
+- **Swift:** `SetupPolishScreen`; order, labels and preselection come from the flow (`OnboardingRecommended.polishCards`), and `SetupPolish` holds the choice rules and words. It ranks no model.
+
+### Refresh the four Setup photos
+Run with the dev-app lock held on a development build made with the pinned Xcode (27B52).
+1. Run `python3 Tests/RuntimeUAT/onboarding_uat.py run --artifacts <private run folder> --scenario shell`. It saves its settings, shows Setup, jumps to each screen in light and dark, writes `shots/shell-<light|dark>-<step>.png`, then quits, restores and relaunches the app.
+2. Use the photos only when the receipt JSON the run writes in its run folder has `scenarios[]` "shell" with `passed` true, `restore.ok` true, empty `restore.discoveries`, no `restore.live_mismatch` and empty `crash_reports`. The runner tolerates its own listed ambient keys (`restore.ambient_changed`); any other unexpected change means do not use the run. The printed summary repeats this as `passed` and `restore_ok`.
+3. Look at every picture, not its file name. Check the screen, the text and the selected state against these sections. The run also saves `permissions` and `practice`; they are not atlas photos.
+4. Convert each picture without changing a pixel's look: turn its embedded profile into sRGB (keep the alpha channel so the window corners and shadow stay transparent), scale it to 1x by an exact half for a 2x photo (Lanczos, to `460 x 766`), keep the whole window frame, and do not crop or retouch.
+5. Save a new PNG with only the IHDR, iCCP (sRGB), pHYs (72 dpi), IDAT and IEND chunks: no eXIf, iTXt, cICP or iDOT. Then check that `xattr` lists nothing on each file.
+6. Release the dev-app lock.
