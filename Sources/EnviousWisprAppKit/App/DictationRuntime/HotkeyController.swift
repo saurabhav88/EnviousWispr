@@ -187,6 +187,9 @@ final class HotkeyController {
         Self.reportNilCollaborator(callback: "onCancelRecording")
         return
       }
+      // #5331 Phase B: Escape during a held-key paste wait ends only that paste; the take is
+      // already in History and nothing else is cancelled.
+      if HeldKeyPasteWait.shared.end(.escape) { return }
       if await finalizer.cancel(trigger: .shortcut) { hotkeyService?.setCancelHotkeyEnabled(false) }
     }
     // #3544 P4 (D2): another key within 1000 ms of a bare push-to-talk press dismisses the take.
@@ -226,6 +229,23 @@ final class HotkeyController {
     hotkeyService.onIsProcessing = { [weak starter] in
       starter?.isProcessing ?? false
     }
+    // #5331 Phase B: the held-key paste wait. A record press during it ends it (the press starts
+    // nothing, as during any delivery); cancel stays armed while it stands; quit admission ends it.
+    let heldKeyWait = HeldKeyPasteWait.shared
+    hotkeyService.onProcessingStartPress = { heldKeyWait.end(.newPress) }
+    hotkeyService.extraCancelArming = { heldKeyWait.isActive }
+    heldKeyWait.onActiveChanged = { [weak starter, weak hotkeyService] active in
+      // The old take has stopped recording: its gesture (a hands-free lock that auto-stopped)
+      // retires, so the next record press is a fresh start, not a stop of the old take.
+      if active { hotkeyService?.setRecordingActive(false) }
+      guard let starter else { return }
+      hotkeyService?.setCancelHotkeyEnabled(
+        CancelAffordancePolicy.isShortcutEnabled(state: starter.activeDriver.state))
+    }
+    heldKeyWait.cancelKeyIsDown = { [weak hotkeyService] in
+      hotkeyService?.cancelKeyReadsDown() ?? false
+    }
+    heldKeyWait.admissionClosed = { [weak starter] in starter?.pendingRequests.isClosed ?? false }
     // #1631: publish the hands-free lock only when the session the press started
     // is still the one running. Services owns the press bookkeeping but cannot
     // see pipeline state, so AppKit answers this one fact. A mismatched or nil id

@@ -941,6 +941,30 @@ public final class HotkeyService {
     return executingToggleStopToken
   }
 
+  /// #5331 Phase B: told when a start press arrives while the pipeline is processing, so a
+  /// pending held-key paste ends. The press itself is still refused.
+  package var onProcessingStartPress: (@MainActor () -> Void)?
+
+  /// #5331 Phase B: arming the cancel shortcut needs for reasons other than the recording state
+  /// (a press waiting for its turn, a held-key paste wait). OR-ed into every arming decision, so
+  /// no writer can disarm cancel while one of them stands.
+  package var extraCancelArming: (@MainActor () -> Bool)?
+
+  /// #5331 Phase B: the cancel shortcut's key reads down on the physical keyboard with its own
+  /// modifiers held. Escape with another modifier held never fires the bare Carbon cancel hotkey,
+  /// so the held-key wait reads this. False for a modifier-only cancel key, which the held keys
+  /// themselves could satisfy.
+  package func cancelKeyReadsDown() -> Bool {
+    guard !ModifierKeyCodes.isModifierOnly(cancelKeyCode),
+      CGEventSource.keyState(.hidSystemState, key: CGKeyCode(cancelKeyCode))
+    else { return false }
+    let required = cancelModifiers.intersection([.command, .control, .option, .shift])
+    guard !required.isEmpty else { return true }
+    let flags = NSEvent.ModifierFlags(
+      rawValue: UInt(CGEventSource.flagsState(.hidSystemState).rawValue))
+    return flags.isSuperset(of: required)
+  }
+
   package func markExecutingStartJoined() {
     guard let attempt = executingAttemptID else { return }
     executingJoinedAttemptID = attempt
@@ -958,7 +982,7 @@ public final class HotkeyService {
   /// returns early when a ref exists, and `unregisterCancelHotkey` no-ops with
   /// none — so repeating the same answer on every transition costs nothing.
   public func setCancelHotkeyEnabled(_ enabled: Bool) {
-    if enabled {
+    if enabled || extraCancelArming?() == true {
       registerCancelHotkey()
     } else {
       unregisterCancelHotkey()
@@ -1341,6 +1365,9 @@ public final class HotkeyService {
     // #3544 P1 (plan §3.5, D3): checked when each press-derived decision EXECUTES; a refusal
     // refuses that attempt, so its later decisions are dropped and a newer attempt is untouched.
     if let isProcessing = onIsProcessing, isProcessing() {
+      // #5331 Phase B: a start press during a held-key paste wait ends that wait (no write; the
+      // take stays in History). The press is refused as before; the next press records.
+      if case .start = press.decision { onProcessingStartPress?() }
       Task {
         await AppLogger.shared.log(
           "Key press ignored — pipeline is still processing",

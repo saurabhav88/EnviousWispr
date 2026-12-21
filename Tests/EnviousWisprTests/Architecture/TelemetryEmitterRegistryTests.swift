@@ -357,8 +357,12 @@ struct TelemetryEmitterRegistryTests {
   /// `settings.model_preparing_impression` retired with its one site.
   /// #5498: one new event, `file_import_journey` (per user action, one site, one row per
   /// Transcribe a File attempt; categories, counts, flags and seconds, no content).
+  /// #5331 Phase B: `dictationCompleted` gained `pasteKeyWait:` and `pasteKeyWaitMs:` (existing
+  /// single site, same per-take cadence; closed labels in `paste_key_wait` and an Int wait time,
+  /// omitted when the take never asked to wait; no content, zero new rows; registry row unchanged
+  /// apart from its named reader).
   static let sitesFingerprint =
-    "aa9942e03864a136ddbf1edfa9ba3078481b31bc89b874413559072c37428377"
+    "15b4c1221f73f10c39f8918b67385872c0b7ad77c327f5bb62cd5f4ddbe1051b"
   /// #4721: `api_key.validation_completed` graded (per_launch, keep) when the launch key check
   /// added `source=launch`; ceiling 106 -> 105. #4930 phase 2: `dictation.completed` graded
   /// (per_take, keep) when it gained the History commit timing fields; ceiling 105 -> 104.

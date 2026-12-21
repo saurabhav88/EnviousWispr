@@ -1098,6 +1098,10 @@ final class RecordingStarter {
       if cancelActiveToggleStart() { return }
       if pendingRequests.cancelPending() { return }
     }
+    // #5331 Phase B: a toggle while the previous take waits for held keys to paste ends only
+    // that wait (no write; its text stays in History). It starts nothing, as a toggle during
+    // delivery does today; the next press records.
+    if activeDriver.state.isActive, HeldKeyPasteWait.shared.end(.newPress) { return }
     await toggle(
       source: source, preAdmitted: nil, polishIntent: polishIntent,
       translateEligibilityRevision: translateEligibilityRevision, stopToken: stopToken)

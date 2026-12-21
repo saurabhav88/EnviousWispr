@@ -447,6 +447,8 @@ public final class TelemetryService {
       deliveryOutcome: m?.deliveryOutcome,
       pasteCGEventFailure: m?.pasteCGEventFailure,
       pasteModifierClear: m?.pasteModifierClear,
+      pasteKeyWait: m?.pasteKeyWait,
+      pasteKeyWaitMs: m?.pasteKeyWaitMs,
       focusOwnerState: m?.focusOwnerState,
       e2eSeconds: m?.e2eSeconds ?? t.processingTime,
       asrSeconds: m?.asrLatencySeconds,
@@ -2376,6 +2378,10 @@ public final class TelemetryService {
     /// nil omits each key.
     pasteCGEventFailure: String? = nil,
     pasteModifierClear: String? = nil,
+    /// #5331 Phase B: the held-key paste wait's closed label and its waited milliseconds; nil
+    /// omits each key.
+    pasteKeyWait: String? = nil,
+    pasteKeyWaitMs: Int? = nil,
     /// #3423: the record-start focus-owner state, one of five closed values; nil omits the key.
     focusOwnerState: String? = nil,
     e2eSeconds: Double, asrSeconds: Double?, llmSeconds: Double?,
@@ -2475,6 +2481,8 @@ public final class TelemetryService {
     if let deliveryOutcome { props["delivery_outcome"] = deliveryOutcome }
     if let pasteCGEventFailure { props["paste_cgevent_failure"] = pasteCGEventFailure }
     if let pasteModifierClear { props["paste_modifier_clear"] = pasteModifierClear }
+    if let pasteKeyWait { props["paste_key_wait"] = pasteKeyWait }
+    if let pasteKeyWaitMs { props["paste_key_wait_ms"] = pasteKeyWaitMs }
     if let asr = asrSeconds { props["asr_seconds"] = asr }
     if let llm = llmSeconds { props["llm_seconds"] = llm }
     // #145: deterministic ITN facts (metadata only — `telemetry-privacy-boundary`).

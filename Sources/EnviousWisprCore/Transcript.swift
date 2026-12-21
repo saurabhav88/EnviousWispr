@@ -240,6 +240,10 @@ public struct ExecutionMetrics: Codable, Sendable {
   /// optional Codable, back-compatible). Closed labels only.
   public var pasteCGEventFailure: String?
   public var pasteModifierClear: String?
+  /// #5331 Phase B: the held-key paste wait (`none`/`released`/`ended_<reason>`) and how long it
+  /// waited. Nil when the delivery never asked to wait (additive optional Codable). Closed labels.
+  public var pasteKeyWait: String?
+  public var pasteKeyWaitMs: Int?
 
   public init(
     asrLatencySeconds: Double? = nil,

@@ -81,7 +81,7 @@ struct SentryScopeWriterFreezeTests {
   /// #4934: `AudioSystemEventReporter.handleServiceRestarted` adds one metadata-only breadcrumb
   /// (`audio.device` / `coreAudio.serviceRestarted`, closed `transport` and `backend` strings).
   static let inventoryFingerprint =
-    "0e5fce7cb71e1bdfe309bf32f2071e0ad81195130a2269b95cb921d11c8e91e4"
+    "f61f38b18394b4c02d426e12f4f68027aea55401122eadae0e4df8e6d1f9b0c0"
 
   struct Site: Hashable, Comparable {
     let file: String
