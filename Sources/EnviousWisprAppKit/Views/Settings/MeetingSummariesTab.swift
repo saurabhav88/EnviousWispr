@@ -246,12 +246,13 @@ struct MeetingSummariesTab: View {
 
       BrandedSection {
         BrandedRow {
+          let nameTitle = LocalizedStringResource(
+            "Your name",
+            comment: "EnviousMeet Summaries: optional user name row title.")
           SettingsRow(
             notInSettingsMap: .statusLine,
             icon: "person",
-            title: LocalizedStringResource(
-              "Your name",
-              comment: "EnviousMeet Summaries: optional user name row title."),
+            title: nameTitle,
             short: LocalizedStringResource(
               "Optional. Learned automatically from your calendar invite when available.",
               comment: "EnviousMeet Summaries: optional user name row subtitle."),
@@ -271,15 +272,17 @@ struct MeetingSummariesTab: View {
             .settingsFieldChrome(focused: $nameFieldFocused)
             .frame(minWidth: 180, maxWidth: 260)
             .accessibilityIdentifier("meetings.summaries.userName")
+            .accessibilityLabel(Text(nameTitle))
           }
         }
         BrandedRow(showDivider: false) {
+          let roleTitle = LocalizedStringResource(
+            "Role or company",
+            comment: "EnviousMeet Summaries: optional user role or company row title.")
           SettingsRow(
             notInSettingsMap: .statusLine,
             icon: "briefcase",
-            title: LocalizedStringResource(
-              "Role or company",
-              comment: "EnviousMeet Summaries: optional user role or company row title."),
+            title: roleTitle,
             short: LocalizedStringResource(
               "Optional background for summaries. A meeting's calendar invite takes priority.",
               comment: "EnviousMeet Summaries: optional user role or company row subtitle."),
@@ -298,6 +301,7 @@ struct MeetingSummariesTab: View {
             .settingsFieldChrome(focused: $contextFieldFocused)
             .frame(minWidth: 180, maxWidth: 260)
             .accessibilityIdentifier("meetings.summaries.userContext")
+            .accessibilityLabel(Text(roleTitle))
           }
         }
       }

@@ -285,15 +285,14 @@ struct FeedbackForm: View {
         .font(.system(size: 14, weight: .medium))
         .foregroundStyle(focus == .email ? Color.stAccent : Color.stTextTertiary)
         .accessibilityHidden(true)
-      TextField(
-        String(
-          localized: "feedback.email.placeholder",
-          defaultValue: "Email (optional, if you'd like a reply)"),
-        text: emailBinding
-      )
-      .textFieldStyle(.plain)
-      .font(.stBody)
-      .focused($focus, equals: .email)
+      let emailPrompt = String(
+        localized: "feedback.email.placeholder",
+        defaultValue: "Email (optional, if you'd like a reply)")
+      TextField(emailPrompt, text: emailBinding)
+        .textFieldStyle(.plain)
+        .font(.stBody)
+        .focused($focus, equals: .email)
+        .accessibilityLabel(emailPrompt)
       if issue == .invalidEmail { warning }
     }
     .padding(.horizontal, 12)
