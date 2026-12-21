@@ -592,10 +592,18 @@ public enum CursorInsertionRepair {
     // Rule 2: leading case. We are continuing a sentence when the last real
     // character is a letter, a digit, or mid-sentence punctuation — and NOT
     // after a terminator, and not at the start of a line.
+    // #5560: a dash the user typed as a list marker opens a new item, like
+    // `* ` or `2. `, so the dictation keeps its case. Only a proven line start
+    // counts; a terminal row or an address bar never proves a list.
+    let opensDashListItem =
+      left.character == "-" && !context.isScreenDerived && !context.isURLBarField
+      && endsWithDashListMarker(
+        context.left, reachesDocumentStart: context.leftReachesDocumentStart)
     let continuing =
-      left.character.map { anchor in
+      !opensDashListItem
+      && (left.character.map { anchor in
         !left.atLineStart && (anchor.isLetter || anchor.isNumber || continuers.contains(anchor))
-      } ?? false
+      } ?? false)
 
     if continuing, let policy = language.casingPolicy {
       let (adjusted, caseRule) = applyLeadingCase(
@@ -1219,6 +1227,29 @@ public enum CursorInsertionRepair {
     if openers.contains(preceding) { return true }
     if quoteIntroducers.contains(preceding) { return true }
     return false
+  }
+
+  /// Whether `window` ends in a typed `- ` list marker (#5560): one ASCII
+  /// hyphen, at least one space or tab after it, and only spaces or tabs before
+  /// it back to a line break or to the document's own start. A window that runs
+  /// out before a line break proves nothing unless it began at offset zero.
+  static func endsWithDashListMarker(_ window: String, reachesDocumentStart: Bool) -> Bool {
+    let isGap: (Character) -> Bool = { $0 == " " || $0 == "\t" }
+    var index = window.endIndex
+    var sawGap = false
+    while index > window.startIndex, isGap(window[window.index(before: index)]) {
+      index = window.index(before: index)
+      sawGap = true
+    }
+    guard sawGap, index > window.startIndex else { return false }
+    index = window.index(before: index)
+    guard window[index] == "-" else { return false }
+    while index > window.startIndex {
+      index = window.index(before: index)
+      if window[index].isNewline { return true }
+      guard isGap(window[index]) else { return false }
+    }
+    return reachesDocumentStart
   }
 
   static func leftAnchor(of window: String) -> LeftAnchor {
