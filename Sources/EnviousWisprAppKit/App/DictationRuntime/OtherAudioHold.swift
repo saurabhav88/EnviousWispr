@@ -747,7 +747,7 @@ final class OtherAudioHold {
         current.record.original.matches(now, original, tolerance: Self.volumeTolerance), currentControls()
       {
         if volume.setVolume(intended, of: device, witness: witness) {
-          if case .value(let readBack) = volume.readVolume(of: device),
+          if case .value(let readBack) = volume.volumeAfterApply(of: device, witness: witness),
             // The slider may quantize the requested value. Own the actual
             // reduction, never a stale read of the unchanged positive level.
             witness == nil || (currentControls() && (0...1).contains(readBack)

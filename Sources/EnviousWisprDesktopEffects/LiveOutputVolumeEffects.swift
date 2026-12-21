@@ -101,6 +101,10 @@ package final class LiveOutputVolumeEffects: ManagedOutputObserving {
     return Self.rawReadVolume(of: device)
   }
 
+  package func readWrittenVolume(of device: AudioDeviceID) -> OutputPropertyRead<Float> {
+    Self.rawReadVolume(of: device)
+  }
+
   package func readMute(of device: AudioDeviceID) -> OutputPropertyRead<Bool> {
     var address = Self.muteAddress
     switch Self.settability(device, &address) {

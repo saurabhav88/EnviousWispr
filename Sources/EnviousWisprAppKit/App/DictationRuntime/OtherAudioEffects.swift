@@ -30,6 +30,8 @@ package struct OutputControlWitness: Sendable {
 package protocol ManagedOutputObserving: OutputVolumeControlling {
   func observeSharedControls(of device: OutputDeviceIdentity) async -> OutputControlWitness?
   func readCueOutput(_ reply: @escaping @MainActor @Sendable (String?) -> Void)
+  /// Direct virtual-main read after a setter that has already checked capability.
+  func readWrittenVolume(of device: AudioDeviceID) -> OutputPropertyRead<Float>
 }
 
 /// The original values of the default output device, captured before any write.
@@ -119,6 +121,22 @@ package protocol OutputVolumeControlling: AnyObject {
 }
 
 extension OutputVolumeControlling {
+  /// Record the actual (possibly rounded) level in the same turn as the
+  /// accepted write. The retry replaces redundant capability probes. Never
+  /// repeat the write or infer its result from a nearby value at stop.
+  func volumeAfterApply(
+    of device: AudioDeviceID, witness: OutputControlWitness?
+  ) -> OutputPropertyRead<Float> {
+    guard let witness else { return readVolume(of: device) }
+    guard let managed = self as? any ManagedOutputObserving,
+      witness.device.id == device, witness.isCurrent() else { return .unreadable }
+    let first = managed.readWrittenVolume(of: device)
+    guard witness.isCurrent() else { return .unreadable }
+    guard first == .unreadable else { return first }
+    let second = managed.readWrittenVolume(of: device)
+    return witness.isCurrent() ? second : .unreadable
+  }
+
   package func setVolume(
     _ volume: Float, of device: AudioDeviceID, witness: OutputControlWitness?
   ) -> Bool {
