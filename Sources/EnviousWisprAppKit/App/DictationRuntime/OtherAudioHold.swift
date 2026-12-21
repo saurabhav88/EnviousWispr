@@ -218,17 +218,21 @@ final class OtherAudioHold {
       case .acquired = deps.store.tryAcquireSpeakerLease()
     else { return false }
     guard deps.cues.reserve(
+      outputUID: outputUID,
       whenIdle: { [weak self] in self?.onFormatAvailabilityChanged?() },
       intercept: { [weak self] cue in
         guard let self, self.reservation?.id == id else {
           cue.submit()
           return
         }
-        if self.withdrawFormatChange() {
-          self.releaseSpeakerLeaseIfIdleAndConfirmed()
-          cue.submit()
-        } else {
-          self.reservation?.queuedCues.append(cue)
+        self.reservation?.queuedCues.append(cue)
+        let cueID = cue.id
+        guard let observer = self.deps.effects.volume as? any ManagedOutputObserving else {
+          self.routeCue(cueID, reservationID: id, outputUID: nil)
+          return
+        }
+        observer.readCueOutput { [weak self] uid in
+          self?.routeCue(cueID, reservationID: id, outputUID: uid)
         }
       })
     else {
@@ -240,10 +244,28 @@ final class OtherAudioHold {
     return true
   }
 
+  private func routeCue(_ cueID: UUID, reservationID: UUID, outputUID: String?) {
+    guard let current = reservation, current.id == reservationID,
+      let index = current.queuedCues.firstIndex(where: { $0.id == cueID }) else { return }
+    if let outputUID, !outputUID.isEmpty, outputUID != current.outputUID {
+      // The default moved. These unsubmitted cues all follow it. Flush in
+      // enqueue order without releasing cues newer than this route sample.
+      let ready = current.queuedCues.prefix(through: index)
+      reservation?.queuedCues.removeFirst(ready.count)
+      submitCues(ready)
+    } else if withdrawFormatChange() {
+      releaseSpeakerLeaseIfIdleAndConfirmed()
+    }
+  }
+
   private func releaseReservation() {
     let cues = reservation?.queuedCues ?? []
     reservation = nil
     deps.cues.release()
+    submitCues(cues[...])
+  }
+
+  private func submitCues(_ cues: ArraySlice<RecordingCueActivity.Submission>) {
     for cue in cues {
       if quitting || deps.isMeetingCapturing() { cue.cancel() } else { cue.submit() }
     }

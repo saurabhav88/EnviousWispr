@@ -29,6 +29,7 @@ package struct OutputControlWitness: Sendable {
 @MainActor
 package protocol ManagedOutputObserving: OutputVolumeControlling {
   func observeSharedControls(of device: OutputDeviceIdentity) async -> OutputControlWitness?
+  func readCueOutput(_ reply: @escaping @MainActor @Sendable (String?) -> Void)
 }
 
 /// The original values of the default output device, captured before any write.
@@ -259,14 +260,14 @@ package struct OutputRestoreRequest: Sendable {
     }
 
     let managed = original.layout != nil
-    if managed, !isOrphan, volume == .appliedUnconfirmed || mute == .appliedUnconfirmed {
-      return pending(found: true)
-    }
-    let volumeActive = isOrphan ? volume.blocksRetirement : volume == .applied
-    let muteActive = isOrphan ? mute.blocksRetirement : mute == .applied
+    // On a managed output a lost immediate read-back still gets the same
+    // guarded check at live stop that a subsequent recovery would perform.
+    let reconcile = isOrphan || managed
+    let volumeActive = reconcile ? volume.blocksRetirement : volume == .applied
+    let muteActive = reconcile ? mute.blocksRetirement : mute == .applied
 
-    var outVolume = (!isOrphan && volume == .appliedUnconfirmed) ? .unresolved : volume
-    var outMute = (!isOrphan && mute == .appliedUnconfirmed) ? .unresolved : mute
+    var outVolume = (!reconcile && volume == .appliedUnconfirmed) ? .unresolved : volume
+    var outMute = (!reconcile && mute == .appliedUnconfirmed) ? .unresolved : mute
 
     guard volumeActive || muteActive else {
       return OutputRestoreResult(
@@ -308,13 +309,11 @@ package struct OutputRestoreRequest: Sendable {
           if actualUID == original.deviceUID {
             switch readVolume(device) {
             case .value(let current):
-              let reference: Float? =
-                if !isOrphan {
-                  volume == .applied ? appliedVolume : nil
-                } else {
-                  volume == .applied ? appliedVolume : intendedVolume
-                }
-              if let reference {
+              let reference = volume == .applied ? appliedVolume : intendedVolume
+              if managed, volume == .appliedUnconfirmed,
+                original.matches(current, targetVolume, tolerance: tolerance) {
+                outVolume = .restored
+              } else if let reference {
                 if managed, !((0...1).contains(current) && (0...1).contains(reference)
                   && (0...1).contains(targetVolume)) {
                   return pending(found: true)
@@ -325,7 +324,7 @@ package struct OutputRestoreRequest: Sendable {
                 } else {
                   // A quantized apply with lost read-back cannot be distinguished
                   // from a manual edit using the intended value alone.
-                  if managed && volume == .appliedUnconfirmed && current != targetVolume {
+                  if managed && volume == .appliedUnconfirmed {
                     return pending(found: true)
                   }
                   outVolume = .skippedUserChanged
@@ -354,13 +353,10 @@ package struct OutputRestoreRequest: Sendable {
           if actualUID == original.deviceUID {
             switch readMute(device) {
             case .value(let current):
-              let reference: Bool? =
-                if !isOrphan {
-                  mute == .applied ? appliedMute : nil
-                } else {
-                  mute == .applied ? appliedMute : intendedMute
-                }
-              if let reference {
+              let reference = mute == .applied ? appliedMute : intendedMute
+              if managed, mute == .appliedUnconfirmed, current == targetMute {
+                outMute = .restored
+              } else if let reference {
                 if current == reference {
                   expectedMute = reference
                   pendingMute = targetMute
@@ -398,7 +394,13 @@ package struct OutputRestoreRequest: Sendable {
       if !original.matches(value, expectedVolume, tolerance: tolerance) {
         guard sameControls() else { return pending(found: true) }
         pendingVolume = nil
-        outVolume = .skippedUserChanged
+        if volume == .appliedUnconfirmed {
+          guard let target = original.volume, original.matches(value, target, tolerance: tolerance)
+          else { return pending(found: true) }
+          outVolume = .restored
+        } else {
+          outVolume = .skippedUserChanged
+        }
       }
     }
     if managed, let expectedMute {
@@ -406,7 +408,7 @@ package struct OutputRestoreRequest: Sendable {
       if value != expectedMute {
         guard sameControls() else { return pending(found: true) }
         pendingMute = nil
-        outMute = .skippedUserChanged
+        outMute = mute == .appliedUnconfirmed ? .restored : .skippedUserChanged
       }
     }
     let abandonedBeforeWrite = phase.wasAbandoned
@@ -419,8 +421,8 @@ package struct OutputRestoreRequest: Sendable {
     guard pendingVolume != nil || pendingMute != nil else {
       let noUnresolved =
         outVolume != .unresolved && outMute != .unresolved
-        && (!volumeActive || outVolume == .skippedUserChanged || outVolume == .skippedDeviceGone)
-        && (!muteActive || outMute == .skippedUserChanged || outMute == .skippedDeviceGone)
+        && (!volumeActive || outVolume == .restored || outVolume == .skippedUserChanged || outVolume == .skippedDeviceGone)
+        && (!muteActive || outMute == .restored || outMute == .skippedUserChanged || outMute == .skippedDeviceGone)
       return OutputRestoreResult(
         volume: outVolume, mute: outMute, foundDevice: !uidMismatch,
         wasAbandoned: phase.wasAbandoned, confirmedRestored: noUnresolved && !phase.wasAbandoned)

@@ -184,40 +184,60 @@ final class RecordingCueActivity {
   nonisolated init() {}
 
   struct Submission: Sendable {
+    let id: UUID
     let submit: @Sendable () -> Void
     let cancel: @Sendable () -> Void
   }
 
-  private var pending: Set<UUID> = []
-  private var onIdle: (@MainActor () -> Void)?
+  private struct Pending { var outputUID: String? }
+  private var pending: [UUID: Pending] = [:]
+  private var waiting: (outputUID: String, notify: @MainActor () -> Void)?
   private var intercept: (@MainActor (Submission) -> Void)?
 
+  // Until actual playback, the default can change under a queued cue (for
+  // example on the restore gate). Never infer its route from a prior take.
+  private func conflicts(with outputUID: String) -> Bool {
+    pending.values.contains { $0.outputUID == nil || $0.outputUID == outputUID }
+  }
+
   func reserve(
+    outputUID: String,
     whenIdle: @escaping @MainActor () -> Void,
     intercept: @escaping @MainActor (Submission) -> Void
   ) -> Bool {
     guard self.intercept == nil else { return false }
-    guard pending.isEmpty else {
-      onIdle = whenIdle
+    guard !conflicts(with: outputUID) else {
+      waiting = (outputUID, whenIdle)
       return false
     }
+    waiting = nil
     self.intercept = intercept
     return true
   }
 
   func release() { intercept = nil }
 
-  func begin() -> @Sendable () -> Void {
+  func begin() -> UUID {
     let id = UUID()
-    pending.insert(id)
-    return { [weak self] in
-      Task { @MainActor in
-        guard let self, self.pending.remove(id) != nil, self.pending.isEmpty else { return }
-        let notify = self.onIdle
-        self.onIdle = nil
-        notify?()
-      }
-    }
+    pending[id] = Pending()
+    return id
+  }
+
+  func playing(_ id: UUID, on outputUID: String) {
+    guard !outputUID.isEmpty, pending[id] != nil else { return }
+    pending[id]?.outputUID = outputUID
+    notifyIfReady()
+  }
+
+  func finish(_ id: UUID) {
+    guard pending.removeValue(forKey: id) != nil else { return }
+    notifyIfReady()
+  }
+
+  private func notifyIfReady() {
+    guard let waiting, !conflicts(with: waiting.outputUID) else { return }
+    self.waiting = nil
+    waiting.notify()
   }
 
   func submit(_ work: Submission) {
@@ -226,12 +246,14 @@ final class RecordingCueActivity {
 }
 
 protocol RecordingSoundPlayback: AnyObject {
+  var outputUID: String? { get }
   var isPlaying: Bool { get }
   func play() -> Bool
   func onFinished(_ completion: @escaping @Sendable () -> Void)
 }
 
 extension RecordingSoundPlayback {
+  var outputUID: String? { nil }
   // Synchronous test players finish as soon as play() returns.
   func onFinished(_ completion: @escaping @Sendable () -> Void) { completion() }
 }
@@ -248,6 +270,7 @@ private nonisolated final class CuePlayback: NSObject, RecordingSoundPlayback, A
     player.delegate = self
   }
 
+  var outputUID: String? { player.currentDevice }
   var isPlaying: Bool { player.isPlaying }
   func play() -> Bool { player.play() }
   func onFinished(_ completion: @escaping @Sendable () -> Void) {
@@ -440,7 +463,10 @@ final class RecordingSoundCuePlayer: Sendable {
     enqueuedAt: ContinuousClock.Instant,
     outputGate: OutputRestoreCueGate?
   ) {
-    let finished = activity.begin()
+    let cueID = activity.begin()
+    let finished: @Sendable () -> Void = { [weak activity] in
+      Task { @MainActor in activity?.finish(cueID) }
+    }
     // Capture epoch at enqueue time: previews drop if a real recording enters,
     // and gated start/stop cues drop if a newer recording replaces the epoch.
     let capturedEpoch = recordingEpoch.withLock { $0 }
@@ -488,6 +514,9 @@ final class RecordingSoundCuePlayer: Sendable {
           return
         }
         ticket?.resolve(now())
+        if let uid = player.outputUID {
+          Task { @MainActor [activity] in activity.playing(cueID, on: uid) }
+        }
         // `AVAudioPlayer.play()` is asynchronous; retain until a later cue prunes
         // finished players and record exact started ticket only after `play()` succeeds.
         state.withLockUnchecked { s in
@@ -504,15 +533,16 @@ final class RecordingSoundCuePlayer: Sendable {
       if ticket?.closeAdmission() != true { ticket?.resolve(nil) }
       finished()
     }
-    activity.submit(.init(
-      submit: {
-        if let outputGate {
-          outputGate.onRestore(submit: submit, cancel: cancel)
-        } else {
-          submit()
-        }
-      },
-      cancel: cancel))
+    // Register on the single replaceable restore slot synchronously. Only
+    // the surviving cue asks which output it will use, at actual submission.
+    let ready: @MainActor @Sendable () -> Void = { [activity] in
+      activity.submit(.init(id: cueID, submit: submit, cancel: cancel))
+    }
+    if let outputGate {
+      outputGate.onRestore(submit: ready, cancel: cancel)
+    } else {
+      ready()
+    }
   }
 
   private func resolvedData(
@@ -573,7 +603,7 @@ final class RecordingSoundCuePlayer: Sendable {
 /// batch finishes, cancelling pending unsubmitted cues cleanly on replacement, quit, or abandonment.
 final class OutputRestoreCueGate: @unchecked Sendable {
   private struct Pending {
-    let submit: @Sendable () -> Void
+    let submit: @MainActor @Sendable () -> Void
     let cancel: @Sendable () -> Void
   }
 
@@ -590,8 +620,8 @@ final class OutputRestoreCueGate: @unchecked Sendable {
 
   private let state = OSAllocatedUnfairLock(initialState: State())
 
-  func onRestore(
-    submit: @escaping @Sendable () -> Void,
+  @MainActor func onRestore(
+    submit: @escaping @MainActor @Sendable () -> Void,
     cancel: @escaping @Sendable () -> Void
   ) {
     enum Outcome {
@@ -621,7 +651,7 @@ final class OutputRestoreCueGate: @unchecked Sendable {
     }
   }
 
-  func release() {
+  @MainActor func release() {
     let pending = state.withLock { s -> Pending? in
       guard s.resolution == .open else { return nil }
       s.resolution = .released

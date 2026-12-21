@@ -21,6 +21,10 @@ import os
 package final class LiveOutputVolumeEffects: ManagedOutputObserving {
   private let restoreQueue = DispatchQueue(
     label: "com.enviouswispr.output-restore", qos: .userInitiated)
+  // A route read for a new chime must never queue behind a stalled speaker
+  // restore (or strand the restore behind it). Replies preserve cue order.
+  private let cueRouteQueue = DispatchQueue(
+    label: "com.enviouswispr.cue-route", qos: .userInitiated)
   private let performRestore: @Sendable (OutputRestoreRequest) -> OutputRestoreResult
 
   package init() {
@@ -44,11 +48,21 @@ package final class LiveOutputVolumeEffects: ManagedOutputObserving {
     }
   }
 
+  package func readCueOutput(_ reply: @escaping @MainActor @Sendable (String?) -> Void) {
+    cueRouteQueue.async {
+      let uid = Self.defaultOutput().flatMap { device -> String? in
+        let current = Self.uid(of: device)
+        return Self.defaultOutput() == device ? current : nil
+      }
+      DispatchQueue.main.async { reply(uid) }
+    }
+  }
+
   package func observeSharedControls(of device: OutputDeviceIdentity) async -> OutputControlWitness? {
     await withCheckedContinuation { done in
       restoreQueue.async {
         guard let observation = OutputControlObservation(device: device.id),
-          Self.isDefaultOutput(device.id), Self.controlLayout(of: device.id) == .shared,
+          Self.defaultOutput() == device.id, Self.controlLayout(of: device.id) == .shared,
           Self.uid(of: device.id) == device.uid, observation.isCurrent
         else {
           done.resume(returning: nil)
@@ -149,7 +163,7 @@ package final class LiveOutputVolumeEffects: ManagedOutputObserving {
       })
   }
 
-  nonisolated private static func isDefaultOutput(_ device: AudioDeviceID) -> Bool {
+  nonisolated private static func defaultOutput() -> AudioDeviceID? {
     var address = AudioObjectPropertyAddress(
       mSelector: kAudioHardwarePropertyDefaultOutputDevice, mScope: kAudioObjectPropertyScopeGlobal,
       mElement: kAudioObjectPropertyElementMain)
@@ -157,7 +171,7 @@ package final class LiveOutputVolumeEffects: ManagedOutputObserving {
     var size = UInt32(MemoryLayout<AudioDeviceID>.size)
     let status = AudioObjectGetPropertyData(
       AudioObjectID(kAudioObjectSystemObject), &address, 0, nil, &size, &current)
-    return status == noErr && size == MemoryLayout<AudioDeviceID>.size && current == device
+    return status == noErr && size == MemoryLayout<AudioDeviceID>.size && current != 0 ? current : nil
   }
 
   /// nil denotes an ordinary output, .unknown a moving or incomplete set of
