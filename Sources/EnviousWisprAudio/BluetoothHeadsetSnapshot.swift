@@ -1,0 +1,630 @@
+import CoreAudio
+import Darwin
+import Foundation
+import os
+
+/// #5416. Evidence about an already chosen device. Never use this to select the microphone.
+/// Keep the peer identifiers local to the format interval.
+struct BluetoothHeadsetSnapshot: Sendable, Equatable {
+  enum Mode: UInt32, Sendable {
+    case music = 0x7461_636C  // tacl
+    case call = 0x7473_636F  // tsco
+  }
+
+  enum Activity: Sendable { case idle, own, foreign }
+
+  let input: AudioDeviceID
+  let output: AudioDeviceID
+  let inputUID: String
+  let outputUID: String
+  let mode: Mode
+  let inputHz: Double
+  let outputHz: Double
+  let activity: Activity
+  let muted: Bool
+  let left: Float?
+  let right: Float?
+  let master: Float?
+
+  var high: Bool { mode == .call && inputHz == 48_000 && outputHz == 48_000 }
+
+  /// Production samples can only come from the tested system and endpoint pair below.
+  /// A previously released mic may still report 48 kHz idle in the music profile.
+  var eligible: Bool {
+    mode == .music && activity == .idle && outputHz == 48_000
+      && (inputHz == 24_000 || inputHz == 48_000) && coherentControls
+  }
+
+  var coherentControls: Bool {
+    switch (mode, left, right, master) {
+    case (.music, let l?, let r?, nil): (0...1).contains(l) && (0...1).contains(r)
+    case (.call, nil, nil, let level?): (0...1).contains(level)
+    default: false
+    }
+  }
+
+  static let isSupportedSystem: Bool = {
+    #if arch(arm64)
+      let os = ProcessInfo.processInfo.operatingSystemVersion
+      guard os.majorVersion == 27, os.minorVersion == 4, os.patchVersion == 0 else { return false }
+      let build = "26D5036g".utf8CString
+      var bytes = [CChar](repeating: 0, count: build.count)
+      var size = bytes.count
+      return sysctlbyname("kern.osversion", &bytes, &size, nil, 0) == 0
+        && size == build.count && bytes.elementsEqual(build)
+    #else
+      return false
+    #endif
+  }()
+
+  /// Both endpoints must be the live physical defaults. The microphone resolver may
+  /// legitimately choose something else, in which case there is nothing to switch.
+  static func read(input: AudioDeviceID) -> Self? {
+    guard isSupportedSystem, !Thread.isMainThread else { return nil }
+    return read(input: input, using: .live)
+  }
+
+  struct Reads {
+    var word: (AudioObjectID, AudioObjectPropertySelector) -> UInt32?
+    var string: (AudioObjectID, AudioObjectPropertySelector) -> String?
+    var devices: () -> [AudioDeviceID]?
+    var related: (AudioDeviceID) -> [AudioDeviceID]?
+    var liveRate: (AudioDeviceID, AudioObjectPropertyScope, Int) -> Double?
+    var supportsStereo: (AudioDeviceID) -> Bool
+    var mute: (AudioDeviceID) -> Bool?
+    /// A missing control is distinct from an unreadable control.
+    var level: (AudioDeviceID, UInt32) throws -> Float?
+    var activity: (AudioDeviceID, AudioDeviceID) -> Activity?
+
+    static var live: Self {
+      .init(
+        word: HeadsetHAL.word, string: HeadsetHAL.string,
+        devices: { AudioDeviceEnumerator.systemDeviceIDs(requireComplete: true) },
+        related: { HeadsetHAL.list($0, kAudioDevicePropertyRelatedDevices) },
+        liveRate: HeadsetHAL.liveRate, supportsStereo: HeadsetHAL.supportsStereo,
+        mute: { HeadsetHAL.flag($0, kAudioDevicePropertyMute, kAudioObjectPropertyScopeOutput) },
+        level: HeadsetHAL.level,
+        activity: { HeadsetClients.read(input: $0, output: $1)?.activity })
+    }
+  }
+
+  static func read(input: AudioDeviceID, using hw: Reads) -> Self? {
+    let system = HeadsetHAL.system
+    guard input != kAudioObjectUnknown,
+      hw.word(system, kAudioHardwarePropertyDefaultInputDevice) == input,
+      let output = hw.word(system, kAudioHardwarePropertyDefaultOutputDevice),
+      output != kAudioObjectUnknown, input != output
+    else { return nil }
+
+    for id in [input, output] {
+      guard hw.word(id, kAudioDevicePropertyTransportType) == kAudioDeviceTransportTypeBluetooth,
+        hw.string(id, kAudioDevicePropertyModelUID) == "2027 4c"
+      else { return nil }
+    }
+
+    // The verified headset reports disjoint self-only lists. Reject a third
+    // endpoint or contradictory relationships, even for identical models.
+    guard let inRelated = hw.related(input), let outRelated = hw.related(output),
+      (inRelated == [input] && outRelated == [output])
+        || (inRelated.count == 2 && outRelated.count == 2
+          && Set(inRelated) == [input, output] && Set(outRelated) == [input, output]),
+      let ids = hw.devices(), ids.contains(input), ids.contains(output)
+    else { return nil }
+    var identities = [AudioDeviceID: String]()
+    var unique = Set<String>()
+    for id in ids {
+      guard id != kAudioObjectUnknown, identities[id] == nil,
+        let uid = hw.string(id, kAudioDevicePropertyDeviceUID), !uid.isEmpty,
+        unique.insert(uid).inserted
+      else { return nil }
+      identities[id] = uid
+    }
+    guard let i = identities[input], let o = identities[output],
+      i.hasSuffix(":input"), o.hasSuffix(":output"), i.utf8.count > 6,
+      i.utf8.dropLast(6).elementsEqual(o.utf8.dropLast(7)),
+      hw.supportsStereo(output),
+      let profile = hw.word(output, HeadsetHAL.profile), let mode = Mode(rawValue: profile),
+      let inputHz = hw.liveRate(input, kAudioObjectPropertyScopeInput, 1),
+      let outputHz = hw.liveRate(output, kAudioObjectPropertyScopeOutput, 2),
+      inputHz == 24_000 || inputHz == 48_000, outputHz == 24_000 || outputHz == 48_000,
+      mode == .call || outputHz == 48_000,
+      let muted = hw.mute(output), let activity = hw.activity(input, output),
+      let sample = try? Self(
+        input: input, output: output, inputUID: i, outputUID: o, mode: mode,
+        inputHz: inputHz, outputHz: outputHz, activity: activity, muted: muted,
+        left: hw.level(output, 1), right: hw.level(output, 2), master: hw.level(output, 0)),
+      sample.coherentControls,
+      hw.word(output, HeadsetHAL.profile) == profile,
+      hw.string(input, kAudioDevicePropertyDeviceUID)?.utf8.elementsEqual(i.utf8) == true,
+      hw.string(output, kAudioDevicePropertyDeviceUID)?.utf8.elementsEqual(o.utf8) == true,
+      hw.word(system, kAudioHardwarePropertyDefaultInputDevice) == input,
+      hw.word(system, kAudioHardwarePropertyDefaultOutputDevice) == output
+    else { return nil }
+    return sample
+  }
+}
+
+// MARK: - Checked native reads, performed only off the main and audio threads
+
+private enum HeadsetHAL {
+  static let system = AudioObjectID(kAudioObjectSystemObject)
+  static let profile: UInt32 = 0x6176_6370  // avcp
+  static let global = kAudioObjectPropertyScopeGlobal
+
+  static func address(_ key: UInt32, _ scope: UInt32 = global, _ element: UInt32 = 0)
+    -> AudioObjectPropertyAddress
+  {
+    .init(mSelector: key, mScope: scope, mElement: element)
+  }
+
+  private static func read<T: BitwiseCopyable>(
+    _ id: AudioObjectID, _ property: AudioObjectPropertyAddress, _ initial: T
+  ) -> T? {
+    var property = property
+    var value = initial
+    var bytes = UInt32(MemoryLayout<T>.size)
+    let status = withUnsafeMutablePointer(to: &value) {
+      AudioObjectGetPropertyData(id, &property, 0, nil, &bytes, $0)
+    }
+    return status == noErr && bytes == MemoryLayout<T>.size ? value : nil
+  }
+
+  static func word(_ id: AudioObjectID, _ key: UInt32) -> UInt32? {
+    read(id, address(key), UInt32(0))
+  }
+
+  static func flag(_ id: AudioObjectID, _ key: UInt32, _ scope: UInt32 = global) -> Bool? {
+    guard let value = read(id, address(key, scope), UInt32(0)), value <= 1 else { return nil }
+    return value == 1
+  }
+
+  static func string(_ id: AudioObjectID, _ key: UInt32) -> String? {
+    var property = address(key)
+    var value: Unmanaged<CFString>?
+    let bytes = UInt32(MemoryLayout.size(ofValue: value))
+    var size = bytes
+    guard AudioObjectGetPropertyData(id, &property, 0, nil, &size, &value) == noErr,
+      size == bytes, let value
+    else { return nil }
+    let text = value.takeRetainedValue()
+    guard CFGetTypeID(text) == CFStringGetTypeID() else { return nil }
+    return text as String
+  }
+
+  static func list(_ id: AudioObjectID, _ key: UInt32, _ scope: UInt32 = global) -> [UInt32]? {
+    AudioDeviceEnumerator.objectIDs(of: id, selector: key, scope: scope, requireComplete: true)
+  }
+
+  static func liveRate(_ id: AudioDeviceID, _ scope: UInt32, _ channels: Int) -> Double? {
+    guard CoreAudioDeviceLiveness.classify(deviceID: id, requireBoolean: true) == .alive,
+      AudioDeviceEnumerator.channelCount(for: id, scope: scope, requireComplete: true) == channels,
+      let nominal = read(id, address(kAudioDevicePropertyNominalSampleRate), Double.zero),
+      let stream = read(
+        id, address(kAudioDevicePropertyStreamFormat, scope), AudioStreamBasicDescription()),
+      stream.mSampleRate == nominal, stream.mChannelsPerFrame == channels
+    else { return nil }
+    return nominal
+  }
+
+  static func supportsStereo(_ output: AudioDeviceID) -> Bool {
+    var property = address(0x6274_666F)  // btfo
+    var settable: DarwinBoolean = false
+    return flag(output, 0x7368_7370) == true  // shsp
+      && flag(output, 0x7368_616C) == true  // shal
+      && list(
+        output, kAudioDevicePropertyPreferredChannelsForStereo, kAudioObjectPropertyScopeOutput)
+        == [1, 2]
+      && AudioObjectIsPropertySettable(output, &property, &settable) == noErr && settable.boolValue
+  }
+
+  private enum ControlError: Error { case unreadable }
+
+  static func level(_ output: AudioDeviceID, _ element: UInt32) throws -> Float? {
+    var property = address(
+      kAudioDevicePropertyVolumeScalar, kAudioObjectPropertyScopeOutput, element)
+    guard AudioObjectHasProperty(output, &property) else { return nil }
+    guard let level = read(output, property, Float.zero), level.isFinite else {
+      throw ControlError.unreadable
+    }
+    return level
+  }
+
+  static func localProcess() -> AudioObjectID? {
+    var pid = getpid()
+    var object: UInt32 = 0
+    var bytes = UInt32(MemoryLayout<UInt32>.size)
+    var property = address(kAudioHardwarePropertyTranslatePIDToProcessObject)
+    let status = withUnsafePointer(to: &pid) {
+      AudioObjectGetPropertyData(
+        system, &property, UInt32(MemoryLayout<pid_t>.size), $0, &bytes, &object)
+    }
+    guard status == noErr, bytes == MemoryLayout<UInt32>.size, object != kAudioObjectUnknown,
+      word(object, kAudioProcessPropertyPID) == UInt32(pid)
+    else { return nil }
+    return object
+  }
+}
+
+// MARK: - Input ownership
+
+/// Reading the device flag alone misses clients joining an already running mic.
+/// Reading IsRunningInput alone misses clients with no active input stream.
+struct HeadsetClients: Sendable {
+  struct Process: Sendable {
+    let running: Bool
+    let recording: Bool
+    let playing: Bool
+    let inputs: Set<AudioDeviceID>
+    let outputs: Set<AudioDeviceID>
+  }
+
+  let input: AudioDeviceID
+  let output: AudioDeviceID
+  let running: Bool
+  let local: AudioObjectID?
+  let processes: [AudioObjectID: Process]
+
+  var activity: BluetoothHeadsetSnapshot.Activity? {
+    guard !processes.isEmpty else { return nil }
+    var localInput = false
+    var localOutputOverlap = false
+    for (id, process) in processes {
+      if process.inputs.contains(input) {
+        guard id == local, process.inputs == [input] else { return .foreign }
+        // A local device can remain attached through the final stream stop.
+        // Keep it occupied until membership AND the running flag have cleared.
+        guard !running || process.running else { return nil }
+        localInput = true
+      } else if !process.inputs.isEmpty && process.outputs.contains(output) {
+        // A call can keep using the laptop mic and move just its speakers
+        // onto this headset. A pure music player has no attached mic.
+        guard id == local else { return .foreign }
+        localOutputOverlap = true
+      }
+      guard process.running || (!process.recording && !process.playing),
+        !process.recording || !process.inputs.isEmpty,
+        !process.playing || !process.outputs.isEmpty,
+        !process.running || !process.inputs.isEmpty || !process.outputs.isEmpty
+      else { return nil }
+    }
+    guard !running || localInput else { return nil }
+    return localInput || localOutputOverlap ? .own : .idle
+  }
+
+  static func read(input: AudioDeviceID, output: AudioDeviceID) -> Self? {
+    let system = HeadsetHAL.system
+    let selector = kAudioHardwarePropertyProcessObjectList
+    guard let ids = HeadsetHAL.list(system, selector), !ids.isEmpty else { return nil }
+    var processes = [AudioObjectID: Process]()
+    var unrelated = Set<AudioDeviceID>()
+    for id in ids {
+      guard id != kAudioObjectUnknown, processes[id] == nil,
+        let io = HeadsetHAL.flag(id, kAudioProcessPropertyIsRunning),
+        let recording = HeadsetHAL.flag(id, kAudioProcessPropertyIsRunningInput),
+        let playing = HeadsetHAL.flag(id, kAudioProcessPropertyIsRunningOutput),
+        let inputs = devices(id, kAudioObjectPropertyScopeInput),
+        let outputs = devices(id, kAudioObjectPropertyScopeOutput),
+        !inputs.contains(output), !outputs.contains(input)
+      else { return nil }
+      // A stale handle or aggregate can hide either side of the headset.
+      // An output-only player needs no extra disjoint-device checks.
+      let routes = inputs.isEmpty ? inputs : inputs.union(outputs)
+      for other in routes
+      where other != input && other != output && unrelated.insert(other).inserted {
+        guard
+          AudioDeviceEnumerator.isAllowedPhysicalInputTransport(
+            HeadsetHAL.word(other, kAudioDevicePropertyTransportType)),
+          CoreAudioDeviceLiveness.classify(deviceID: other, requireBoolean: true) == .alive,
+          let related = HeadsetHAL.list(other, kAudioDevicePropertyRelatedDevices),
+          !related.contains(input), !related.contains(output)
+        else { return nil }
+      }
+      processes[id] = Process(
+        running: io, recording: recording, playing: playing, inputs: inputs, outputs: outputs)
+    }
+    let local = HeadsetHAL.localProcess()
+    guard HeadsetHAL.list(system, selector) == ids,
+      let running = HeadsetHAL.flag(input, kAudioDevicePropertyDeviceIsRunningSomewhere)
+    else { return nil }
+    return Self(input: input, output: output, running: running, local: local, processes: processes)
+  }
+
+  private static func devices(_ id: AudioObjectID, _ scope: UInt32) -> Set<AudioDeviceID>? {
+    guard let ids = HeadsetHAL.list(id, kAudioProcessPropertyDevices, scope) else { return nil }
+    let unique = Set(ids)
+    guard !unique.contains(kAudioObjectUnknown), unique.count == ids.count else { return nil }
+    return unique
+  }
+}
+
+// MARK: - One uninterrupted observation interval
+
+final class BluetoothHeadsetObservation: Sendable {
+  private enum Change: Sendable {
+    case invalidate, profile, format, processes, running, client
+  }
+
+  private struct Key: Hashable, Sendable {
+    let object: AudioObjectID
+    let selector: UInt32
+    let scope: UInt32
+
+    var isOutput: Bool {
+      scope == kAudioObjectPropertyScopeOutput || selector == kAudioProcessPropertyIsRunningOutput
+    }
+
+    func attached(_ process: HeadsetClients.Process) -> Bool {
+      !process.inputs.isEmpty && (!isOutput || !process.outputs.isEmpty)
+    }
+  }
+
+  private struct State: Sendable {
+    var stopped = false
+    var invalid = false
+    var pending = 0
+    var occupied = false
+    var profiles = 0
+    var inputRunning = false
+    // Independent history per selector. A device-list notice cannot consume
+    // an input-stream stop that has not yet reached the delivery queue.
+    var held = Set<Key>()
+  }
+
+  private let state = OSAllocatedUnfairLock(initialState: State())
+  private let delivery = DispatchQueue(
+    label: "com.enviouswispr.headset.events", qos: .userInitiated)
+  private let worker: DispatchQueue
+  private let native: HALNativeCalls
+  private let clients: @Sendable () -> HeadsetClients?
+  private let changed: @Sendable () -> Void
+  // Exact ObjC block handles, confined to worker. No HAL call inside the lock.
+  private let registrations = OSAllocatedUnfairLock(
+    uncheckedState: [HALUnitResources.ListenerRegistration]())
+
+  var invalidated: Bool { state.withLock { $0.invalid || $0.stopped } }
+  var profileEvents: Int { state.withLock { $0.profiles } }
+  var pendingActivity: Bool { state.withLock { $0.pending > 0 } }
+
+  /// The session calls this inside its ticket decision. Take one coherent
+  /// measurement without invoking callbacks or reentering Core Audio.
+  func permitsCommand(profileEvents expected: Int) -> Bool {
+    state.withLock {
+      !$0.stopped && !$0.invalid && !$0.occupied && $0.pending == 0 && $0.profiles == expected
+    }
+  }
+
+  convenience init?(pair: BluetoothHeadsetSnapshot, changed: @escaping @Sendable () -> Void) {
+    guard BluetoothHeadsetSnapshot.isSupportedSystem, !Thread.isMainThread else { return nil }
+    self.init(
+      pair: pair, native: .live,
+      worker: DispatchQueue(label: "com.enviouswispr.headset.clients", qos: .userInitiated),
+      clients: { HeadsetClients.read(input: pair.input, output: pair.output) }, changed: changed)
+  }
+
+  init?(
+    pair: BluetoothHeadsetSnapshot, native: HALNativeCalls, worker: DispatchQueue,
+    clients: @escaping @Sendable () -> HeadsetClients?, changed: @escaping @Sendable () -> Void
+  ) {
+    self.native = native
+    self.worker = worker
+    self.clients = clients
+    self.changed = changed
+    guard pair.eligible, worker.sync(execute: { install(pair) }), !invalidated else {
+      stop()
+      return nil
+    }
+  }
+
+  deinit { stop() }
+
+  func stop() {
+    let remove = state.withLock { state in
+      guard !state.stopped else { return false }
+      state.stopped = true
+      return true
+    }
+    guard remove else { return }
+    // This runs after any in-flight add, including a late success. No reference
+    // to self escapes deinit and an already queued callback has no authority.
+    worker.async { [registrations, native] in
+      let old = registrations.withLockUnchecked {
+        let old = $0
+        $0.removeAll()
+        return old
+      }
+      for item in old.reversed() {
+        _ = native.removeListener(item.object, item.address, item.queue, item.block)
+      }
+    }
+  }
+
+  private func install(_ pair: BluetoothHeadsetSnapshot) -> Bool {
+    let system = HeadsetHAL.system
+    for selector in [
+      kAudioHardwarePropertyDefaultInputDevice, kAudioHardwarePropertyDefaultOutputDevice,
+      kAudioHardwarePropertyDevices, kAudioHardwarePropertyServiceRestarted,
+    ] {
+      guard add(system, selector, .invalidate) else { return false }
+    }
+    for id in [pair.input, pair.output] {
+      for selector in [
+        kAudioDevicePropertyDeviceIsAlive, kAudioDevicePropertyDeviceUID,
+        kAudioDevicePropertyModelUID, kAudioDevicePropertyRelatedDevices,
+        kAudioDevicePropertyTransportType, kAudioDevicePropertyIOStoppedAbnormally,
+      ] {
+        guard add(id, selector, .invalidate) else { return false }
+      }
+      let scope =
+        id == pair.input ? kAudioObjectPropertyScopeInput : kAudioObjectPropertyScopeOutput
+      guard add(id, kAudioDevicePropertyNominalSampleRate, .format),
+        add(id, kAudioDevicePropertyStreamConfiguration, .format, scope),
+        add(id, kAudioDevicePropertyStreamFormat, .format, scope)
+      else { return false }
+    }
+    return add(pair.output, HeadsetHAL.profile, .profile)
+      && add(pair.output, kAudioDevicePropertyDeviceIsRunningSomewhere, .format)
+      && add(pair.output, kAudioObjectPropertyControlList, .format)
+      && add(pair.output, kAudioDevicePropertyMute, .format, kAudioObjectPropertyScopeOutput)
+      && add(pair.input, kAudioDevicePropertyDeviceIsRunningSomewhere, .running)
+      && add(system, kAudioHardwarePropertyProcessObjectList, .processes)
+      && refresh(.processes, key: nil)
+  }
+
+  private func add(
+    _ id: AudioObjectID, _ selector: UInt32, _ change: Change,
+    _ scope: UInt32 = kAudioObjectPropertyScopeGlobal
+  ) -> Bool {
+    guard !invalidated else { return false }
+    let property = HeadsetHAL.address(selector, scope)
+    let key = Key(object: id, selector: selector, scope: scope)
+    let block: HALUnitResources.ListenerBlock = { [weak self] count, addresses in
+      // HAL may include other properties on this object in the same delivery.
+      let matches = UnsafeBufferPointer(start: addresses, count: Int(count)).reduce(into: 0) {
+        if $1.mSelector == selector && $1.mScope == scope && $1.mElement == property.mElement {
+          $0 += 1
+        }
+      }
+      guard matches > 0 else {
+        self?.receive(.invalidate, key: key, count: 0)
+        return
+      }
+      self?.receive(change, key: key, count: matches)
+    }
+    guard native.addListener(id, property, delivery, block) == noErr else { return false }
+    registrations.withLockUnchecked {
+      $0.append(.init(object: id, address: property, queue: delivery, block: block))
+    }
+    return true
+  }
+
+  /// Fast delivery never reads the driver. Fence issuance until a process
+  /// change has been positively attributed on the separate worker.
+  private func receive(_ change: Change, key: Key, count: Int) {
+    let scan = state.withLock { state -> Bool? in
+      guard !state.stopped else { return nil }
+      switch change {
+      case .invalidate: state.invalid = true
+      case .profile: state.profiles += count
+      case .format: break
+      case .client, .running, .processes:
+        guard !state.invalid else { return nil }
+        state.pending += 1
+        return true
+      }
+      return false
+    }
+    guard let scan else { return }
+    guard scan else {
+      changed()
+      return
+    }
+    worker.async { [weak self] in
+      guard let self else { return }
+      let verified = !self.invalidated && self.refresh(change, key: key)
+      let notify = self.state.withLock { state in
+        if !verified { state.invalid = true }
+        state.pending -= 1
+        return !state.stopped
+      }
+      if notify { self.changed() }
+    }
+  }
+
+  private static let processProperties: [(UInt32, UInt32)] = [
+    (kAudioProcessPropertyIsRunning, kAudioObjectPropertyScopeGlobal),
+    (kAudioProcessPropertyIsRunningInput, kAudioObjectPropertyScopeGlobal),
+    (kAudioProcessPropertyIsRunningOutput, kAudioObjectPropertyScopeGlobal),
+    (kAudioProcessPropertyDevices, kAudioObjectPropertyScopeInput),
+    (kAudioProcessPropertyDevices, kAudioObjectPropertyScopeOutput),
+  ]
+
+  private func refresh(_ change: Change, key: Key?) -> Bool {
+    guard let current = clients(), let activity = current.activity, activity != .foreign else {
+      return false
+    }
+    state.withLock { $0.occupied = activity == .own }
+    if activity == .own, let local = current.local {
+      // Device, stream and membership notices can arrive in any order. Any
+      // confirmed local attachment witnesses the start for all three.
+      state.withLock { state in
+        state.held.insert(
+          Key(
+            object: local, selector: kAudioProcessPropertyIsRunningInput,
+            scope: kAudioObjectPropertyScopeGlobal))
+        state.held.insert(
+          Key(
+            object: local, selector: kAudioProcessPropertyDevices,
+            scope: kAudioObjectPropertyScopeInput))
+      }
+    }
+    switch change {
+    case .processes:
+      guard key != nil || activity == .idle else { return false }
+      return reconcile(current)
+    case .client:
+      guard let key, let process = current.processes[key.object] else { return false }
+      guard key.selector != kAudioProcessPropertyIsRunning else { return true }
+      return state.withLock { state in
+        // A player can close and reopen its output during a switch. Its
+        // output notice must never credit or consume an input event.
+        if key.isOutput, process.inputs.isEmpty || key.object == current.local {
+          state.held.remove(key)
+          return true
+        }
+        // A short acquisition may already be over. Do not let a quiet
+        // sample erase a foreign start/stop without a known device.
+        if key.attached(process) {
+          state.held.insert(key)
+          return true
+        }
+        return state.held.remove(key) != nil
+      }
+    case .running:
+      return state.withLock { state in
+        guard current.running != state.inputRunning else { return false }
+        state.inputRunning = current.running
+        return true
+      }
+    case .invalidate, .profile, .format:
+      return false
+    }
+  }
+
+  /// Subscribe before accepting a new roster. If membership moves again
+  /// during registration there is no continuous evidence for this interval.
+  private func reconcile(_ current: HeadsetClients) -> Bool {
+    let ids = Set(current.processes.keys)
+    let previous = registrations.withLockUnchecked {
+      Set($0.filter { $0.address.mSelector == kAudioProcessPropertyIsRunning }.map(\.object))
+    }
+    // A client could have come and gone before this notice was examined.
+    // An unchanged list cannot attribute that activity to another input.
+    guard ids != previous else { return false }
+    let gone = previous.subtracting(ids)
+    if !gone.isEmpty {
+      let removed = registrations.withLockUnchecked { items in
+        let removed = items.filter { gone.contains($0.object) }
+        items.removeAll { gone.contains($0.object) }
+        return removed
+      }
+      state.withLock { $0.held = $0.held.filter { !gone.contains($0.object) } }
+      for item in removed {
+        _ = native.removeListener(item.object, item.address, item.queue, item.block)
+      }
+    }
+    for id in ids.subtracting(previous) {
+      guard let process = current.processes[id] else { return false }
+      for (selector, scope) in Self.processProperties {
+        guard add(id, selector, .client, scope) else { return false }
+        let key = Key(object: id, selector: selector, scope: scope)
+        if key.attached(process) {
+          _ = state.withLock { $0.held.insert(key) }
+        }
+      }
+    }
+    guard let after = clients(), Set(after.processes.keys) == ids,
+      let activity = after.activity, activity == current.activity
+    else { return false }
+    return true
+  }
+}
