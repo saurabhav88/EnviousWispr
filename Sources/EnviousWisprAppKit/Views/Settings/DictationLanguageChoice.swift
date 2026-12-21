@@ -178,17 +178,26 @@ struct DictationLanguageRow: Equatable {
         : nil
       menuValue = LanguageCatalog.entry(forLockedCode: code, spelling: stored).displayName
     }
+    // #5508: Cohere on Automatic cannot promise suggestions; it says what to do instead.
+    let cohereOnAuto = mode == .auto && DictationLanguageModels.automaticCoverage(for: model) != nil
     return DictationLanguageRow(
       title: String(
         localized: "Spoken language", comment: "Dictation Settings, Engine: the language row's name; the language you dictate in."),
       shortLine: shortLine,
       menuValue: menuValue,
-      help: String(
-        localized:
-          "\(models.name(model)) knows \(models.languageCount(of: model)). The app can suggest a language when it hears one often.",
-        comment:
-          "Dictation Settings, Engine: Language help. 1: model name, 2: its language count, such as 14 languages."
-      ),
+      help: cohereOnAuto
+        ? String(
+          localized:
+            "\(models.name(model)) knows \(models.languageCount(of: model)). If your language isn't supported, choose another speech model.",
+          comment:
+            "Dictation Settings, Engine: Language help on Automatic when Cohere is in use. 1: model name, 2: its language count, such as 14 languages."
+        )
+        : String(
+          localized:
+            "\(models.name(model)) knows \(models.languageCount(of: model)). The app can suggest a language when it hears one often.",
+          comment:
+            "Dictation Settings, Engine: Language help. 1: model name, 2: its language count, such as 14 languages."
+        ),
       resetSuggestionsTitle: String(
         localized: "Reset suggestions",
         comment: "Dictation Settings, Engine: link in the Language help."))

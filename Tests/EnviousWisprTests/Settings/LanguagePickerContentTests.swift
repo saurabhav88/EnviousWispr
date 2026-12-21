@@ -220,8 +220,13 @@ struct LanguagePickerContentTests {
     #expect(cohere.title == "Automatic")
     #expect(cohere.subtitle == "Cohere supports 14 languages. Others may be transcribed incorrectly.")
     #expect(cohere.isSelected, "the selected state is kept")
+    #expect(
+      cohere.accessibilityLabel
+        == "Automatic. Cohere supports 14 languages. Others may be transcribed incorrectly.",
+      "VoiceOver reads the limit, not just the title")
     let plain = try #require(dictation(mode: .locked("de")).autoRow)
     #expect(plain.title == nil && plain.subtitle == nil && plain.isSelected == false)
+    #expect(plain.accessibilityLabel == nil)
     let aware = try #require(
       LanguagePickerContent.dictation(
         models: DictationLanguageModels(

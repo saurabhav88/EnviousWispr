@@ -219,7 +219,7 @@ struct DictationLanguageChoiceTests {
     #expect(auto.menuValue == "Automatic")
     #expect(
       auto.help
-        == "Cohere Small knows 14 languages. The app can suggest a language when it hears one often."
+        == "Cohere Small knows 14 languages. If your language isn't supported, choose another speech model."
     )
     #expect(auto.resetSuggestionsTitle == "Reset suggestions")
 
@@ -288,6 +288,7 @@ struct DictationLanguageChoiceTests {
     for model in [SpeechModelID.parakeet, .whisper] {
       let line = DictationLanguageRow.make(mode: .auto, stored: .american, models: models(model))
       #expect(line.shortLine == "Detects the language you speak.", "\(model)")
+      #expect(line.help.hasSuffix("The app can suggest a language when it hears one often."), "\(model)")
     }
     let locked = DictationLanguageRow.make(
       mode: .locked("de"), stored: .american, models: models(.cohereLarge))

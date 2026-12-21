@@ -458,7 +458,9 @@ struct LanguageLockSheet: View {
           .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(autoRow.title ?? String(localized: "Auto-detect language"))
+        .accessibilityLabel(
+          autoRow.accessibilityLabel ?? autoRow.title
+            ?? String(localized: "Auto-detect language"))
         .accessibilityValue(
           isAuto
             ? String(

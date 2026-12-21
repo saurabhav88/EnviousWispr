@@ -92,15 +92,18 @@ struct LanguagePickerAutoRow {
   /// (EnviousMeet's transcript Auto sets no language). nil keeps dictation's.
   var title: String? = nil
   var subtitle: String? = nil
+  /// #5508: what VoiceOver reads for the row when it must carry the subtitle's warning too.
+  var accessibilityLabel: String? = nil
   let action: @MainActor () -> Void
 
   init(
     isSelected: Bool, title: String? = nil, subtitle: String? = nil,
-    action: @escaping @MainActor () -> Void
+    accessibilityLabel: String? = nil, action: @escaping @MainActor () -> Void
   ) {
     self.isSelected = isSelected
     self.title = title
     self.subtitle = subtitle
+    self.accessibilityLabel = accessibilityLabel
     self.action = action
   }
 }
@@ -117,12 +120,12 @@ extension LanguagePickerContent {
   ) -> LanguagePickerAutoRow {
     guard let model, let sentence = DictationLanguageModels.automaticCoverageSentence(for: model)
     else { return LanguagePickerAutoRow(isSelected: isAuto(mode), action: action) }
+    let title = String(
+      localized: "Automatic",
+      comment: "Dictation language window: the Automatic row's title when Cohere is in use.")
     return LanguagePickerAutoRow(
-      isSelected: isAuto(mode),
-      title: String(
-        localized: "Automatic",
-        comment: "Dictation language window: the Automatic row's title when Cohere is in use."),
-      subtitle: sentence, action: action)
+      isSelected: isAuto(mode), title: title, subtitle: sentence,
+      accessibilityLabel: "\(title). \(sentence)", action: action)
   }
 
   /// The dictation language window over a set of lockable codes, with no model knowledge (Live

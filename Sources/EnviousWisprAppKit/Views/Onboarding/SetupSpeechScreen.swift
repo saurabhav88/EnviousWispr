@@ -1,4 +1,3 @@
-import EnviousWisprASR
 import EnviousWisprCore
 import SwiftUI
 
@@ -204,6 +203,7 @@ struct SetupSpeechScreen: View {
   /// The model's pitch under its name (approved words; "Supports", never "Fluent in").
   private var pitch: String {
     let name = SetupSpeech.languageName(language)
+    let cohereCount = DictationLanguageModels.automaticCoverage(for: shown) ?? 0
     switch (shown, name) {
     case (.parakeet, let name?):
       return String(
@@ -219,7 +219,7 @@ struct SetupSpeechScreen: View {
         comment: "Setup speech card: Cohere Large's pitch. %@ is a language name.")
     case (.cohereLarge, nil):
       return String(
-        localized: "The most accurate way to dictate, in \(CohereLanguages.codes.count) languages.",
+        localized: "The most accurate way to dictate, in \(cohereCount) languages.",
         comment:
           "Setup speech card: Cohere Large's pitch with no language set. %lld is its language count, such as 14."
       )
@@ -229,8 +229,10 @@ struct SetupSpeechScreen: View {
         comment: "Setup speech card: Cohere Small's pitch. %@ is a language name.")
     case (.cohereSmall, nil):
       return String(
-        localized: "Small and quick, in 14 languages.",
-        comment: "Setup speech card: Cohere Small's pitch with no language set.")
+        localized: "Small and quick, in \(cohereCount) languages.",
+        comment:
+          "Setup speech card: Cohere Small's pitch with no language set. %lld is its language count, such as 14."
+      )
     case (.whisper, let name?):
       return String(
         localized: "Supports \(name) and 98+ more languages.",
