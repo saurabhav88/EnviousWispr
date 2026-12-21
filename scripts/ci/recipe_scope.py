@@ -40,4 +40,4 @@ def check_parent(document, number, repo, battery):
                     raise RuntimeError(str(error)) from error
                 continue
             if isinstance(other, dict) and other.get("parent_issue") == parent:
-                raise ValueError(f"for #{parent}, append new rows to #{issue['number']} and use its trailer")
+                raise ValueError(f"for #{parent}, append new rows to #{issue['number']}")
