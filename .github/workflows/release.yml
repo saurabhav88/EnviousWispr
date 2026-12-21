@@ -518,6 +518,8 @@ jobs:
           name: unsigned-app-${{ needs.preflight.outputs.version }}
           retention-days: 30
           if-no-files-found: error
+          # "Re-run all jobs" uploads again under the same run; replace, never 409.
+          overwrite: true
           path: build/unsigned-app.tar
 
   build-release-artifacts:

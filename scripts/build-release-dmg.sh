@@ -375,12 +375,18 @@ fi
 # ========================== END BUILD PHASE ===================================
 
 # Sign and package read the build phase's app, which may come from another machine:
-# it must exist and name this checkout's commit in its SOURCE.txt.
+# it must exist, carry exactly this version, and name this checkout's commit in SOURCE.txt.
 if [[ "$PHASE" == "sign" || "$PHASE" == "package" ]]; then
     test -d "$BUNDLE" || { echo "::error::$BUNDLE missing (run --phase build first)"; exit 1; }
+    for KEY in CFBundleShortVersionString CFBundleVersion; do
+        GOT="$(/usr/libexec/PlistBuddy -c "Print :$KEY" "$BUNDLE/Contents/Info.plist")"
+        [[ "$GOT" == "$VERSION" ]] || { echo "::error::$BUNDLE has $KEY $GOT, not $VERSION"; exit 1; }
+    done
+    grep -Fqx "released as tag v${VERSION}, built from commit ${COMMIT}." "$BUNDLE/Contents/Resources/Licenses/SOURCE.txt" \
+        || { echo "::error::$BUNDLE was not built as v${VERSION} from this checkout's commit ${COMMIT}"; exit 1; }
+fi
+if [[ "$PHASE" == "sign" ]]; then
     test -d "$PROJ_ROOT/build/dSYMs/EnviousWispr.app.dSYM" || { echo "::error::build/dSYMs missing the main-app dSYM (run --phase build first)"; exit 1; }
-    grep -qF "${COMMIT}" "$BUNDLE/Contents/Resources/Licenses/SOURCE.txt" \
-        || { echo "::error::$BUNDLE was not built from this checkout's commit ${COMMIT}"; exit 1; }
 fi
 
 if run_phase sign; then
@@ -727,7 +733,7 @@ NOTICES_IN_APP="$APP_LICENSES/THIRD-PARTY-NOTICES.txt"
 if ! { [[ -f "$GPL_IN_APP" ]] && grep -q "GNU GENERAL PUBLIC LICENSE" "$GPL_IN_APP" && grep -q "Version 3" "$GPL_IN_APP"; }; then
     echo "::error::GPLv3 license missing or wrong in shipped app ($GPL_IN_APP)"; exit 1
 fi
-if ! { [[ -f "$SOURCE_IN_APP" ]] && grep -q "${VERSION}" "$SOURCE_IN_APP" && grep -q "${COMMIT}" "$SOURCE_IN_APP"; }; then
+if ! { [[ -f "$SOURCE_IN_APP" ]] && grep -Fqx "released as tag v${VERSION}, built from commit ${COMMIT}." "$SOURCE_IN_APP"; }; then
     echo "::error::SOURCE.txt missing or not pinned to ${VERSION}/${COMMIT} in shipped app"; exit 1
 fi
 if ! { [[ -f "$NOTICES_IN_APP" ]] && grep -q "THIRD-PARTY NOTICES" "$NOTICES_IN_APP" \
