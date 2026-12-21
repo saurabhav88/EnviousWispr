@@ -45,9 +45,11 @@ struct WorkingPageModel: Equatable {
   ///   labeled gives the count, a single voice is 1, a failed or downgraded step is unknown).
   /// - `sectionsDone` / `sectionsTotal`: the cleaning counter.
   /// - `words`: the raw transcript's word count once it is in hand.
+  /// - `polisherEGOneSize`: the EG-1 size the run froze, nil for every other provider and for a frozen
+  ///   size this build did not know (#5442; the Polish row then reads plain "EG-1").
   static func make(
     fileName: String, fileSeconds: Double, model: SpeechModelID, polisher: LLMProvider,
-    estimate: String, transcribingFraction: Double?, transcriptLanded: Bool,
+    polisherEGOneSize: EGOneSize?, estimate: String, transcribingFraction: Double?, transcriptLanded: Bool,
     speakersFound: Int?, sectionsDone: Int?, sectionsTotal: Int?, words: Int?
   ) -> WorkingPageModel {
     // The same whole minutes the Length row shows (`durationText`), so "1 of 1 min" sits
@@ -82,7 +84,7 @@ struct WorkingPageModel: Equatable {
       summary: Summary(
         fileName: fileName, length: FileImportCoordinator.durationText(fileSeconds),
         engine: SpeechModelTable.row(for: model).name,
-        polisher: polisher.displayName,
+        polisher: PolishSetupSurfaceCopy.engineName(polisher, egOneSize: polisherEGOneSize),
         estimate: estimate),
       counts: [
         Count(
