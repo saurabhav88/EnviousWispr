@@ -1,0 +1,417 @@
+---
+import CompareLayout from '../../layouts/CompareLayout.astro';
+import CompareDecisionSummary from '../../components/CompareDecisionSummary.astro';
+import { faqAnswerHtml } from '../../utils/compare-faq.js';
+
+const meta = {
+  "slug": "hex",
+  "title": "Hex vs EnviousWispr: Free Local Mac Dictation Compared",
+  "description": "Compare Hex and EnviousWispr, two free, open-source dictation apps that run on your Mac. See how cleanup, platforms, canceled dictations and meetings differ.",
+  "headline": "EnviousWispr vs Hex: Free, Open Source Mac Dictation",
+  "breadcrumb": "EnviousWispr vs Hex",
+  "ogImage": "/og-image.png",
+  "datePublished": "2026-12-21T12:00:00-05:00",
+  "dateModified": "2026-12-21T12:00:00-05:00"
+};
+
+// Hex source links are pinned to the release this page was checked against.
+const HEX = 'https://github.com/anomalyco/hex/blob/v3.9.1';
+
+const faqs = [
+  {
+    "q": "Is EnviousWispr free, like Hex?",
+    "a": "Yes. Both apps are free and open source, with no account, subscription or word limit. Hex uses the MIT license. EnviousWispr uses GPLv3. If you choose a cloud AI provider in either app, that provider may charge you."
+  },
+  {
+    "q": "What is the main difference between Hex and EnviousWispr?",
+    "a": "How the text gets cleaned up. Hex's standard cleanup is a small English model that removes fillers and false starts, fixes punctuation and capitals, and formats things like numbers. It does not write new words. EnviousWispr offers full AI polish that runs on your Mac and can also repair grammar and lay out lists and emails. Hex runs on more platforms and offers more speech models."
+  },
+  {
+    "q": "Does Hex have AI polish?",
+    "a": "Yes, as options you turn on. Hex can rewrite dictations through OpenCode, a separate app that must already be running, with a model you choose there. On Mac, its Labs section also offers Apple Intelligence cleanup, Neutral voice and Rewrite as a prompt. All of these are off by default. EnviousWispr's Setup recommends EG-1, our own polish model, which runs on your Mac after a one-time download."
+  },
+  {
+    "q": "Can both apps work offline?",
+    "a": "Yes. Both turn speech into text on your Mac once the speech model has downloaded. EnviousWispr can also polish offline with EG-1, S1-mini by Superwhisper, Apple Intelligence on macOS 26 or later, or a downloaded Ollama model. Hex's standard cleanup works offline too."
+  },
+  {
+    "q": "Which Macs do Hex and EnviousWispr support?",
+    "a": "Both need Apple silicon, so neither runs on an Intel Mac. EnviousWispr needs macOS 14 Sonoma or later. Hex needs macOS 15 Sequoia or later."
+  },
+  {
+    "q": "Does EnviousWispr work on Windows, Linux or iPhone like Hex?",
+    "a": "No. EnviousWispr runs on Apple silicon Macs, with a separate [Android app](/android/) on Google Play. Hex runs on Mac, Windows and Linux, has an iPhone app on the App Store, and offers an Android preview."
+  },
+  {
+    "q": "Can I bring my Hex vocabulary into EnviousWispr?",
+    "a": "Yes, as a list. EnviousWispr does not have a one-click import for Hex yet. You can paste your words or open a text or CSV file under Dictionary, then review them before they are added. See [importing custom words](/help/importing-and-exporting-custom-words/)."
+  },
+  {
+    "q": "Is the old Hex app by Kit Langton the same as this one?",
+    "a": "It is the predecessor. The original Swift app is archived and no longer maintained, and its page sends people to the new Hex from Anomaly, the makers of OpenCode. This comparison covers the new app, version 3.9.1."
+  }
+];
+
+const rows = [
+  {
+    "label": "Price",
+    "ew": "Free. No account, subscription or word limit.",
+    "hex": "Free. No account, subscription or word limit.",
+    "source": "https://anoma.ly/hex/"
+  },
+  {
+    "label": "App source code",
+    "ew": "Open source, GPLv3. AI models have their own licenses.",
+    "hex": "Open source, MIT.",
+    "source": `${HEX}/LICENSE`
+  },
+  {
+    "label": "Mac requirements",
+    "ew": "Apple silicon, macOS 14 or later.",
+    "hex": "Apple silicon, macOS 15 or later.",
+    "source": "https://anoma.ly/hex/mac"
+  },
+  {
+    "label": "Other platforms",
+    "ew": "Android 13 or later, on a 64-bit phone with at least 6 GB of memory. No Windows, Linux or iPhone app.",
+    "hex": "Windows, Linux and iPhone, plus an Android preview.",
+    "source": "https://anoma.ly/hex/"
+  },
+  {
+    "label": "Where speech becomes text",
+    "ew": "Always on your Mac.",
+    "hex": "Always on your computer.",
+    "source": "https://anoma.ly/hex/llms.txt"
+  },
+  {
+    "label": "Speech models",
+    "ew": "Four: Parakeet Ultra, Cohere Large, Cohere Small and Whisper.",
+    "hex": "A larger catalog including Parakeet, Whisper, Cohere, Qwen3-ASR, Nemotron and Granite, or a GGUF model you add.",
+    "source": `${HEX}/README.md#speech-models`
+  },
+  {
+    "label": "Standard cleanup",
+    "ew": "Fixed rules handle filler sounds, word replacements, numbers, dates and money. A separate on-device model can check words it learned from you.",
+    "hex": "A small on-device model, on by default for English. It also catches false starts and spoken corrections.",
+    "source": `${HEX}/docs/cleanup-v3-runtime.md`
+  },
+  {
+    "label": "AI polish",
+    "ew": "On your Mac with EG-1, S1-mini, Apple Intelligence or a downloaded Ollama model. Cloud options use your own provider account.",
+    "hex": "Optional rewrite through a running OpenCode service. On Mac, Labs adds Apple Intelligence cleanup, Neutral voice and Rewrite as a prompt. All are off by default.",
+    "source": "https://anoma.ly/hex/labs"
+  },
+  {
+    "label": "Words on screen as you speak",
+    "ew": "Live Preview, on by default on Macs that can run it.",
+    "hex": "Live text in Labs, off by default.",
+    "source": `${HEX}/src/app_settings/labs.rs#L748`
+  },
+  {
+    "label": "Canceled by mistake",
+    "ew": "Escape Recovery, on by default: press Undo, or find the text in History for 24 hours.",
+    "hex": "On Mac, Keep cancelled words in Labs saves the text to History. Off by default.",
+    "source": `${HEX}/src/app_settings/labs.rs#L748`
+  },
+  {
+    "label": "Meetings",
+    "ew": "EnviousMeet (Beta): no bot, numbered speakers, names from supported call apps, notes and optional summaries.",
+    "hex": "No bot, live chapters, optional summaries, and a You/Them transcript. It can name Slack huddle speakers on Mac and Windows. Labs can separate other speakers by voice.",
+    "source": `${HEX}/src/app_settings/meetings.rs`
+  },
+  {
+    "label": "Tools for developers",
+    "ew": "Keyboard shortcuts only. The Mac app has no scripting interface.",
+    "hex": "Command line, local API, TypeScript SDK, custom scripts, and an MCP server for your meetings.",
+    "source": `${HEX}/README.md`
+  },
+  {
+    "label": "Usage data",
+    "ew": "Anonymous usage and crash reports, on by default. Each has an off switch. Never your audio or dictated text.",
+    "hex": "No telemetry in the app, according to Hex.",
+    "source": "https://anoma.ly/hex/llms.txt"
+  }
+];
+
+const advantages = [
+  {
+    "number": "01",
+    "title": "AI polish without a second app",
+    "text": "Setup recommends EG-1, our own model for cleaning up dictation. Download it once and it runs on your Mac, with no account or API key. It comes in three sizes, and the app marks the one that suits your Mac."
+  },
+  {
+    "number": "02",
+    "title": "Lists and emails take shape",
+    "text": "Say you have three points and EG-1 usually gives you three lines. Dictate an email and the greeting usually lands on its own line. It gets this right most of the time, not every time."
+  },
+  {
+    "number": "03",
+    "title": "A canceled dictation comes back",
+    "text": "Press Escape by mistake and you get an Undo button. If you miss it, the text waits in History for 24 hours. This is on from the start."
+  },
+  {
+    "number": "04",
+    "title": "Works on macOS 14",
+    "text": "EnviousWispr supports macOS 14 Sonoma and later. Hex starts at macOS 15 Sequoia."
+  },
+  {
+    "number": "05",
+    "title": "You see that it hears you",
+    "text": "Live Preview shows your words while you talk. The final text still comes from your full recording, so the preview never changes what gets pasted."
+  },
+  {
+    "number": "06",
+    "title": "A short list of choices",
+    "text": "There are four speech models, and Setup suggests one for your language and Mac. We set key defaults from our own tests and publish the results."
+  }
+];
+---
+
+<CompareLayout meta={meta} faqs={faqs}>
+<style>
+/* ── Page Header ── */
+.page-header { padding: 100px 0 48px; text-align: center; position: relative; z-index: 1; }
+.vs-badge {
+  display: inline-flex; align-items: center; gap: 14px; margin-bottom: 20px;
+  font-size: 14px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: var(--text-3);
+}
+.vs-brand { font-size: 18px; font-weight: 800; letter-spacing: -0.5px; color: var(--text); }
+.vs-brand.accent { color: var(--accent); }
+.vs-circle {
+  width: 36px; height: 36px; border-radius: 50%; border: 2px solid var(--border-hover);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 11px; font-weight: 800; color: var(--text-3); background: #fff;
+}
+.page-header h1 { font-size: 48px; font-weight: 800; letter-spacing: -2.5px; line-height: 1.1; color: var(--text); margin-bottom: 14px; max-width: 700px; margin-left: auto; margin-right: auto; }
+.page-header-sub { font-size: 18px; font-weight: 400; color: var(--text-2); max-width: 560px; margin: 0 auto; line-height: 1.6; }
+.hero-pills { display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; margin-top: 20px; }
+.hero-pill {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 6px 14px; border-radius: 100px; font-size: 13px; font-weight: 600;
+  background: rgba(124,58,237,0.06); color: var(--accent); border: 1px solid rgba(124,58,237,0.12);
+}
+.hero-pill svg { flex-shrink: 0; }
+.hero-cta { margin-top: 28px; }
+.hero-meta { font-size: 12px; color: var(--text-3); margin-top: 16px; }
+
+/* ── Comparison Table ── */
+.compare-table-wrap {
+  overflow-x: auto; -webkit-overflow-scrolling: touch;
+  border-radius: var(--radius-card); border: 1px solid var(--border-hover);
+  background: #fff;
+}
+/* Table rules moved to global.css (.compare-table--duo) so one owner serves all
+   head-to-head pages and the phone layout there is not fighting 16 scoped copies. */
+.table-check { color: var(--green); font-weight: 700; }
+.table-cross { color: var(--text-3); }
+.table-highlight { color: var(--accent); font-weight: 600; }
+
+/* ── Advantage Cards ── */
+.advantages-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+.advantage-card {
+  background: #fff; border: 1px solid var(--border-hover);
+  border-radius: var(--radius-card); padding: 28px 24px;
+  position: relative; overflow: hidden;
+  transition: transform 0.2s, box-shadow 0.2s;
+}
+.advantage-card:hover { transform: translateY(-3px); box-shadow: 0 12px 40px rgba(124,58,237,0.10); }
+.advantage-card::before {
+  content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px;
+  background: var(--rainbow-full);
+}
+.advantage-icon { font-size: 28px; margin-bottom: 14px; line-height: 1; }
+.advantage-title { font-size: 18px; font-weight: 700; letter-spacing: -0.5px; margin-bottom: 8px; color: var(--text); }
+.advantage-desc { font-size: 14px; color: var(--text-2); line-height: 1.65; }
+
+/* ── Privacy Section ── */
+.privacy-split { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+.privacy-card {
+  background: #fff; border: 1px solid var(--border-hover);
+  border-radius: var(--radius-card); padding: 32px 28px;
+}
+.privacy-card.ew {
+  border-color: rgba(0,200,128,0.25);
+  background: linear-gradient(135deg, rgba(0,200,128,0.03), rgba(248,245,255,0.5));
+}
+.privacy-card-label {
+  font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 1px;
+  margin-bottom: 16px; display: flex; align-items: center; gap: 8px;
+}
+.privacy-card.ew .privacy-card-label { color: var(--green); }
+.privacy-step {
+  display: flex; align-items: flex-start; gap: 12px;
+  padding: 10px 0; border-bottom: 1px solid var(--border);
+  font-size: 14px; color: var(--text-2); line-height: 1.55;
+}
+.privacy-step:last-child { border-bottom: none; }
+.privacy-step-num {
+  flex-shrink: 0; width: 22px; height: 22px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 11px; font-weight: 700;
+}
+.privacy-card.ew .privacy-step-num { background: rgba(0,200,128,0.12); color: var(--green); }
+
+/* ── Deep Dive ── */
+.deep-dive-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; }
+.deep-dive-card {
+  background: #fff; border: 1px solid var(--border-hover);
+  border-radius: var(--radius-card); padding: 36px 32px;
+  position: relative; overflow: hidden;
+}
+.deep-dive-card::before {
+  content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px;
+  background: var(--rainbow-full);
+}
+.deep-dive-title { font-size: 22px; font-weight: 800; letter-spacing: -0.8px; margin-bottom: 12px; color: var(--text); }
+.deep-dive-body { font-size: 15px; color: var(--text-2); line-height: 1.7; }
+.deep-dive-body p { margin-bottom: 12px; }
+.deep-dive-body p:last-child { margin-bottom: 0; }
+.deep-dive-detail {
+  margin-top: 16px; padding: 14px 18px; border-radius: 10px;
+  background: rgba(124,58,237,0.04); border: 1px solid rgba(124,58,237,0.08);
+  font-size: 13px; color: var(--text-2); line-height: 1.6;
+}
+.deep-dive-detail strong { color: var(--text); }
+@media (max-width: 900px) {
+  .deep-dive-grid { grid-template-columns: 1fr; }
+}
+
+/* ── FAQ ── */
+.faq-list { max-width: 720px; margin: 0 auto; }
+.faq-item {
+  border-bottom: 1px solid var(--border-hover); padding: 24px 0;
+}
+.faq-item:last-child { border-bottom: none; }
+.faq-q {
+  font-size: 17px; font-weight: 700; color: var(--text); margin-bottom: 8px; letter-spacing: -0.3px;
+}
+.faq-a { font-size: 15px; color: var(--text-2); line-height: 1.65; }
+
+/* ── CTA ── */
+.cta-section { padding: var(--section-pad) 0; text-align: center; position: relative; z-index: 1; }
+.cta-section h2 { font-size: 40px; font-weight: 800; letter-spacing: -2px; margin-bottom: 12px; }
+.cta-section p { font-size: 17px; color: var(--text-2); margin-bottom: 36px; }
+.cta-actions { display: flex; align-items: center; justify-content: center; gap: 16px; flex-wrap: wrap; }
+.back-link { font-size: 15px; font-weight: 500; color: var(--text-3); text-decoration: none; transition: color 0.2s; }
+.back-link:hover { color: var(--accent); }
+
+/* ── Responsive ── */
+@media (max-width: 900px) {
+  .advantages-grid { grid-template-columns: repeat(2, 1fr); }
+  .privacy-split { grid-template-columns: 1fr; }
+  .page-header h1 { font-size: 42px; letter-spacing: -2px; }
+}
+@media (max-width: 600px) {
+  .advantages-grid { grid-template-columns: 1fr; }
+  .page-header h1 { font-size: 34px; letter-spacing: -1px; }
+  .compare-table-wrap { margin: 0 -20px; border-radius: 0; border-left: none; border-right: none; }
+}
+
+.source-link { display: block; margin-top: 6px; font-size: 12px; color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
+.method-note { max-width: 880px; margin: 24px auto 0; font-size: 14px; line-height: 1.75; color: var(--text-2); }
+.method-note p { margin: 0 0 12px; }
+.method-note a, .deep-dive-body a, .advantage-desc a { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
+.privacy-card.other { border-color: var(--border-hover); background: #fff; }
+.privacy-card.other .privacy-card-label { color: var(--accent); }
+.privacy-card.other .privacy-step-num { background: var(--accent-soft); color: var(--accent); }
+</style>
+<header class="page-header">
+  <div class="container">
+    <div class="vs-badge"><span class="vs-brand accent">EnviousWispr</span><span class="vs-circle">VS</span><span class="vs-brand">Hex</span></div>
+    <h1>Both free. Both local.<br />The cleanup is different.</h1>
+    <p class="page-header-sub">EnviousWispr and Hex are open-source dictation apps that turn your speech into text on your own Mac. Here is where they differ, and when Hex is the better pick.</p>
+    <div class="hero-pills"><span class="hero-pill">Free, no account</span><span class="hero-pill">AI polish on your Mac</span><span class="hero-pill">macOS 14 or later</span></div>
+    <div class="hero-cta"><a href="/#download" class="btn-primary">Download EnviousWispr free</a></div>
+    <p class="hero-meta">By <a href="/authors/saurabh-vaish/">Saurabh Vaish</a>, EnviousWispr’s developer · Reviewed 21 December 2026 · <a href="/help/how-we-test-enviouswispr/">How we test</a></p>
+  </div>
+</header>
+<CompareDecisionSummary id="hex-answer" heading="Hex or EnviousWispr: which should you choose?">
+  <p>Choose EnviousWispr if you want finished text on your Mac without extra setup work: AI polish that runs locally, an Undo for canceled dictations, and support for macOS 14. Choose Hex if you also use Windows, Linux or an iPhone, want a larger choice of speech models, or want to script your dictation and connect it to coding tools. Both apps are free and open source, need no account, and turn speech into text on your own computer.</p>
+</CompareDecisionSummary>
+<section class="section" aria-labelledby="feature-comparison">
+  <div class="container">
+    <div class="section-head reveal"><div class="section-label-pill">Side by Side</div><h2 id="feature-comparison" class="section-title">What changes in everyday use?</h2><p class="section-sub">Price and privacy are close. Cleanup, platforms and extras are where you will notice a difference.</p></div>
+    <div class="compare-table-wrap reveal">
+      <table class="compare-table compare-table--duo">
+        <thead><tr><th scope="col">Feature</th><th scope="col">EnviousWispr</th><th scope="col">Hex</th></tr></thead>
+        <!-- Evidence: accessed and verified 2026-12-21. Confidence: source-verified. Hex was NOT installed or run.
+          Hex claims: anoma.ly/hex, /hex/mac, /hex/llms.txt and /hex/privacy, plus the anomalyco/hex source at
+          tag v3.9.1 (26e54a836bad1398b825bccd436b67eb573004b5).
+            - macOS 15 minimum: app/Info.plist LSMinimumSystemVersion.
+            - Cleanup on by default, English only: src/app_settings/dictation_defaults.rs; what it may edit:
+              docs/cleanup-v3-runtime.md (keep, delete, punctuation, case, number/email/URL spans, bullets).
+            - Labs, off by default: LiveText, KeepCancelledWords (macOS), CleanUpWithAppleIntelligence,
+              SpeakerDiarization (src/labs/feature.rs and description.rs).
+            - Meetings opt-in, Slack huddle names on by default: src/app_settings/meetings.rs.
+            - Old Swift app archived: github.com/kitlangton/Hex README.
+          EnviousWispr claims: public help pages (escape-recovery, what-is-ai-polish, privacy-overview,
+          system-requirements, live-preview-words-on-screen, enviousmeet-record-a-meeting) at v2.6.4.
+          No cleanup-quality or speed comparison is asserted. -->
+        <tbody>{rows.map(row => <tr><td role="rowheader">{row.label}</td><td>{row.ew}</td><td>{row.hex}<a class="source-link" href={row.source} target="_blank" rel="noopener noreferrer" aria-label={`Hex source: ${row.label}`}>Source ↗</a></td></tr>)}</tbody>
+      </table>
+    </div>
+    <p class="method-note">We checked Hex’s website and the public source code of version 3.9.1 on 21 December 2026. We did not run a hands-on test of Hex, so this page does not rank the two apps on accuracy, cleanup quality or speed. Hex updates often, so check its <a href="https://anoma.ly/hex/changelog" target="_blank" rel="noopener noreferrer">changelog</a> for newer features.</p>
+  </div>
+</section>
+<section class="section" aria-labelledby="why-enviouswispr">
+  <div class="container">
+    <div class="section-head reveal"><div class="section-label-pill">Why EnviousWispr</div><h2 id="why-enviouswispr" class="section-title">What EnviousWispr handles for you</h2><p class="section-sub">You speak, and tidy text lands where you were typing.</p></div>
+    <div class="advantages-grid">{advantages.map(card => <article class="advantage-card reveal"><div class="advantage-icon" aria-hidden="true">{card.number}</div><h3 class="advantage-title">{card.title}</h3><p class="advantage-desc">{card.text}</p></article>)}</div>
+    <p class="method-note">Read more about <a href="/help/what-is-ai-polish/">AI Polish</a>, <a href="/help/escape-recovery/">Escape Recovery</a> and <a href="/help/live-preview-words-on-screen/">Live Preview</a>, including their limits.</p>
+  </div>
+</section>
+<section class="section" aria-labelledby="cleanup-heading">
+  <div class="container">
+    <div class="section-head reveal"><div class="section-label-pill">Under the Hood</div><h2 id="cleanup-heading" class="section-title">Two ways to clean up what you said</h2><p class="section-sub">Nobody speaks in finished sentences. Each app handles that differently.</p></div>
+    <div class="deep-dive-grid">
+      <article class="deep-dive-card reveal"><h3 class="deep-dive-title">Hex edits the words you said</h3><div class="deep-dive-body">
+        <p>Hex’s standard cleanup looks at each word and decides what to do with it. It can remove a filler, a false start or a correction you spoke out loud. It can also change punctuation and capitals, add bullets, and format numbers, emails and links.</p>
+        <p>It does not write new words, so the text stays close to what you said. It works on English dictation and is on by default.</p>
+        <p>For a fuller rewrite, Hex can send the text to OpenCode. That app has to be running, and where your text goes depends on the model you choose there.</p>
+      </div></article>
+      <article class="deep-dive-card reveal"><h3 class="deep-dive-title">EnviousWispr polishes the whole thought</h3><div class="deep-dive-body">
+        <p>EnviousWispr starts with fixed rules for filler sounds, word replacements, numbers, dates and money. A separate on-device model can check words it learned from you. Then AI Polish works on the full text: grammar, false starts, repeated words, paragraphs and lists.</p>
+        <p>AI can make mistakes. EnviousWispr checks the result and rejects obvious failures. If polish fails, you still get the version from the step before it.</p>
+        <p>If AI Polish is off, our fixed rules do not catch false starts or spoken corrections. Hex’s standard cleanup is built to catch both in English.</p>
+      </div></article>
+    </div>
+  </div>
+</section>
+<section class="section" aria-labelledby="privacy-comparison">
+  <div class="container">
+    <div class="section-head reveal"><div class="section-label-pill">Privacy</div><h2 id="privacy-comparison" class="section-title">Both apps transcribe on your device</h2><p class="section-sub">Neither app uses the cloud to turn speech into text. A cloud provider you choose can receive your dictation or meeting text.</p></div>
+    <div class="privacy-split">
+      <article class="privacy-card ew reveal"><div class="privacy-card-label">EnviousWispr</div>
+        <div class="privacy-step"><span class="privacy-step-num">1</span><span>Your audio is turned into text on your Mac and never sent anywhere.</span></div>
+        <div class="privacy-step"><span class="privacy-step-num">2</span><span>EG-1, S1-mini, Apple Intelligence and downloaded Ollama models polish your text on your Mac.</span></div>
+        <div class="privacy-step"><span class="privacy-step-num">3</span><span>If you choose a cloud provider or a hosted Ollama model, your text goes straight to that provider. The request can include your custom words and the name of the app you are using.</span></div>
+        <div class="privacy-step"><span class="privacy-step-num">4</span><span>Anonymous usage and crash reports are on by default and never include what you said. You can turn each one off.</span></div>
+      </article>
+      <article class="privacy-card other reveal"><div class="privacy-card-label">Hex</div>
+        <div class="privacy-step"><span class="privacy-step-num">1</span><span>Your audio is turned into text on your computer. There is no cloud transcription.</span></div>
+        <div class="privacy-step"><span class="privacy-step-num">2</span><span>Its standard cleanup runs on your computer too.</span></div>
+        <div class="privacy-step"><span class="privacy-step-num">3</span><span>If you turn on the OpenCode rewrite, your text goes to the model you choose, which may be a cloud model. Scripts you add and captures you share can send content too.</span></div>
+        <div class="privacy-step"><span class="privacy-step-num">4</span><span>On Mac, an optional Labs feature called Paste dictation audio can pass the recording to OpenCode with the text. It is off by default.</span></div>
+        <div class="privacy-step"><span class="privacy-step-num">5</span><span>Hex says its app has no telemetry.</span></div>
+      </article>
+    </div>
+    <p class="method-note">Read exactly <a href="/help/what-data-is-collected/">what data EnviousWispr collects</a> and <a href="/help/ai-polish-and-cloud-data/">what a cloud provider receives</a>.</p>
+  </div>
+</section>
+<section class="section" aria-labelledby="hex-strengths">
+  <div class="container">
+    <div class="section-head reveal"><div class="section-label-pill">Being Honest</div><h2 id="hex-strengths" class="section-title">Choose Hex if this matters more to you</h2><p class="section-sub">Hex is a capable free app, and it does several things EnviousWispr does not.</p></div>
+    <div class="advantages-grid">
+      <article class="advantage-card reveal"><h3 class="advantage-title">You use more than a Mac</h3><p class="advantage-desc">Hex runs on Windows and Linux and has an iPhone app. EnviousWispr covers Mac and Android only.</p></article>
+      <article class="advantage-card reveal"><h3 class="advantage-title">You like to pick your model</h3><p class="advantage-desc">Hex has a longer list of speech models, including models made for one language. You can also add a compatible model file of your own.</p></article>
+      <article class="advantage-card reveal"><h3 class="advantage-title">You write code</h3><p class="advantage-desc">Hex has a command line and a local API, and it can run your own scripts on dictated text. Coding agents can also read your meeting transcripts.</p></article>
+      <article class="advantage-card reveal"><h3 class="advantage-title">You already use OpenCode</h3><p class="advantage-desc">Hex comes from the same company. It can send your dictation text to OpenCode. Its Annotate tool can also send marked-up images with a transcript of what you said.</p></article>
+      <article class="advantage-card reveal"><h3 class="advantage-title">You want different steps per app</h3><p class="advantage-desc">Hex can use different word replacements, scripts and cleanup steps for each app or website. EnviousWispr uses one polish style, except S1-mini, which has settings for tone, structure and context.</p></article>
+      <article class="advantage-card reveal"><h3 class="advantage-title">You want no usage reports at all</h3><p class="advantage-desc">Hex says it has no telemetry. EnviousWispr sends anonymous usage and crash reports unless you turn them off.</p></article>
+    </div>
+  </div>
+</section>
+<section class="section" aria-labelledby="faq-heading"><div class="container"><div class="section-head reveal"><div class="section-label-pill">Questions</div><h2 id="faq-heading" class="section-title">Before you choose</h2></div><div class="faq-list">{faqs.map(({q,a}) => <article class="faq-item reveal"><h3 class="faq-q">{q}</h3><p class="faq-a" set:html={faqAnswerHtml(a)} /></article>)}</div></div></section>
+<section class="section" aria-label="Related comparisons"><div class="container"><div class="hero-pills"><a class="hero-pill" href="/compare/handy/">Handy</a><a class="hero-pill" href="/compare/fluidvoice/">FluidVoice</a><a class="hero-pill" href="/compare/openwhispr/">OpenWhispr</a><a class="hero-pill" href="/compare/typewhisper/">TypeWhisper</a><a class="hero-pill" href="/compare/superwhisper/">Superwhisper</a><a class="hero-pill" href="/compare/wisprflow/">Wispr Flow</a></div></div></section>
+<section class="cta-section"><div class="container"><h2 class="reveal">Try it with your own words.</h2><p class="reveal">Free dictation for Apple silicon Macs. macOS 14 or later. No account or subscription.</p><div class="cta-actions reveal"><a href="/#download" class="btn-primary">Download EnviousWispr free</a><a href="/compare/" class="back-link">Browse comparisons →</a></div></div></section>
+</CompareLayout>

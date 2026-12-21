@@ -38,6 +38,7 @@ const COMPARISONS: [string, string, string][] = [
   ['voiceink', 'vs VoiceInk', 'Two Mac dictation apps, head to head.'],
   ['fluidvoice', 'vs FluidVoice', 'Two Mac dictation apps compared on engines, languages and cleanup.'],
   ['handy', 'vs Handy', 'Two open-source dictation apps compared.'],
+  ['hex', 'vs Hex', 'Two free, open-source, on-device dictation apps compared on cleanup, platforms and developer tools.'],
   ['spokenly', 'vs Spokenly', 'Two Mac dictation apps compared.'],
   ['typewhisper', 'vs TypeWhisper', 'Two Mac dictation apps compared on engines and cleanup.'],
   ['vox', 'vs Vox', 'Two Mac dictation apps compared.'],
