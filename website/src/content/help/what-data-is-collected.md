@@ -6,7 +6,7 @@ section: "Privacy"
 order: 2
 keywords: ["what data", "analytics", "telemetry", "collected", "do you see my text", "do you store", "opt out", "turn off", "tracking", "crash reports", "usage metrics", "diagnostics", "send feedback privacy", "help check", "TypeSafe", "share usage metrics"]
 related: ["privacy-overview"]
-updated: 2026-12-20
+updated: 2026-12-21
 deflection: "show_but_always_send"
 ---
 EnviousWispr collects anonymous usage data and crash reports, and you can turn either one off. Nothing you say is part of that. Usage data can include a Settings search that found nothing, after the app filters it. Your audio never reaches Envious Labs, the company that makes the app. The app never sends us your dictations or transcripts, unless you type them into a feedback message yourself.
@@ -21,7 +21,7 @@ The app also keeps a short diagnostics diary on your Mac. It stays there unless 
 
 ## What happens to a recording I cancel?
 
-[Escape Recovery](/help/escape-recovery/) is on unless you switch it off. A recording you cancel with your keybind is transcribed and held in your user folder, so you can paste it back or press Keep to make it permanent. It stays available for 24 hours. After that it is removed while the app is running, or the next time you launch it. Its audio is deleted once its text is safely saved, as with any other dictation.
+[Escape Recovery](/help/escape-recovery/) is on unless you switch it off. A recording you cancel with your keybind is transcribed and held in your user folder, so you can paste it back or press Keep to make it permanent. It stays available for 24 hours. After that it is removed while the app is running, or the next time you launch it. Its audio is deleted once its text is safely saved. Dictations you finish are different: by default, EnviousWispr keeps a recording on your Mac so you can play it back. See [Play back your dictations](/help/transcript-history/#play-back-your-dictations).
 
 ## Is my recording backed up?
 
