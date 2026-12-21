@@ -558,7 +558,8 @@ jobs:
           set -euo pipefail
           # One list, run by this job and by the local pre-push hook
           # (scripts/githooks/pre-push), so the Mac checks what this job would
-          # fail on before a push. Every member, with the reason it runs here, is
+          # fail on before a push (on an app-only change the hook leaves out the
+          # tests of our own scripts, #3729). Every member, with the reason it runs here, is
           # in scripts/ci/fast-checks.sh; members run in parallel and each
           # prints PASS, FAIL or SKIP. The runner's own self-test runs first.
           # Notices and worker tests stay in their own jobs (--ci leaves them out).
