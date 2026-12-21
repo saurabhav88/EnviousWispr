@@ -23,10 +23,12 @@ extension BluetoothHeadsetObservation: BluetoothFormatObservation {}
 package final class BluetoothFormatSession {
   typealias Snapshot = BluetoothHeadsetSnapshot
   struct Hardware: Sendable {
-    let read: @Sendable (AudioDeviceID) -> Snapshot?
+    let sample: @Sendable (AudioDeviceID) -> Snapshot.Reading?
     let observe:
-      @Sendable (Snapshot, @escaping @Sendable () -> Void) -> (any BluetoothFormatObservation)?
+      @Sendable (Snapshot.Reading, @escaping @Sendable () -> Void) -> (any BluetoothFormatObservation)?
     let request: @Sendable (UInt32, Bool) -> Int32
+
+    func read(_ input: AudioDeviceID) -> Snapshot? { sample(input)?.pair }
   }
 
   package struct Speakers: Sendable {
@@ -208,8 +210,8 @@ package final class BluetoothFormatSession {
     install(
       speakers: speakers,
       hardware: Hardware(
-        read: { BluetoothHeadsetSnapshot.read(input: $0) },
-        observe: { BluetoothHeadsetObservation(pair: $0, changed: $1) },
+        sample: { BluetoothHeadsetSnapshot.read(input: $0) },
+        observe: { BluetoothHeadsetObservation(initial: $0, changed: $1) },
         request: request))
   }
 
@@ -373,6 +375,16 @@ package final class BluetoothFormatSession {
           Task { @MainActor in self?.cancelWait(id) }
         }
         if mayEnter, let permission = claim.permission {
+          #if DEBUG
+            // Only the provisional shortcut intent can consume the arm. Direct
+            // starts have a take ID. Bind before checking hardware or speakers
+            // so a refusal or cutoff cannot turn a silent test into recording.
+            let press = permission.speakerID
+            if debugArmed && speakerIntents[press.uuidString] == press && !permission.isRevoked {
+              claim.markTrial()
+              cancelTrialUntil = nil
+            }
+          #endif
           let command = Ticket(input: input, entering: true, origin: id)
           ticket = command
           let cutoff = min(deadline, .now + .milliseconds(250))
@@ -429,29 +441,21 @@ package final class BluetoothFormatSession {
   ) async {
     guard let hardware, ticket === command else { return }
     let interval = await onQueue { [weak self] () -> Interval? in
-      guard let pair = hardware.read(target.input), pair.inputUID == target.uid, pair.eligible,
+      guard let first = hardware.sample(target.input), first.pair.inputUID == target.uid,
+        first.pair.eligible, .now < cutoff, !permission.isRevoked,
         let observer = hardware.observe(
-          pair,
+          first,
           { [weak self] in
             Task { @MainActor in self?.changed() }
           })
       else { return nil }
-      return Interval(baseline: pair, observer: observer)
+      return Interval(baseline: first.pair, observer: observer)
     }
     guard let interval, .now < cutoff, reserve(interval.baseline, command: command) else {
       interval?.observer.stop()
       finish(command, .ready)
       return
     }
-    #if DEBUG
-      // Only the provisional shortcut intent can consume the arm, after
-      // observing the actual eligible pair. Direct starts have a take ID.
-      let press = permission.speakerID
-      if debugArmed && speakerIntents[press.uuidString] == press && !permission.isRevoked {
-        claim.markTrial()
-        cancelTrialUntil = nil
-      }
-    #endif
     let result = await issue(command, interval, hardware, permission, cutoff)
     guard ticket === command else {
       interval.observer.stop()

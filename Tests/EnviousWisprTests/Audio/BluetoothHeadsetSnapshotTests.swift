@@ -38,13 +38,16 @@ struct BluetoothHeadsetSnapshotTests {
       },
       supportsStereo: { $0 == 11 }, mute: { _ in false },
       level: { _, index in [1: 0.45, 2: 0.39][index] },
-      activity: { input, output in input == 10 && output == 11 ? .idle : nil })
+      clients: { input, output in
+        HeadsetClients(
+          input: input, output: output, running: false, local: 42, processes: [50: playback])
+      })
   }
 
   @Test("A model, a display name or a remembered input cannot select the output")
   func exactPair() throws {
     let source = Self.fixture()
-    let sample = try #require(Snapshot.read(input: 10, using: source))
+    let sample = try #require(Snapshot.read(input: 10, using: source)).pair
     #expect(sample.eligible)
     #expect(sample.left == 0.45 && sample.right == 0.39)
     #expect(Snapshot.read(input: 20, using: source) == nil)
@@ -78,16 +81,16 @@ struct BluetoothHeadsetSnapshotTests {
   func profileAndControls() throws {
     var hw = Self.fixture()
     hw.liveRate = { _, _, _ in 48_000 }
-    let music = try #require(Snapshot.read(input: 10, using: hw))
+    let music = try #require(Snapshot.read(input: 10, using: hw)).pair
     #expect(music.eligible && music.high == false)
     let word = hw.word
     hw.word = { id, key in key == 0x6176_6370 ? 0x7473_636F : word(id, key) }
     #expect(Snapshot.read(input: 10, using: hw) == nil, "controls are still changing")
     hw.level = { _, index in index == 0 ? 0.44 : nil }
-    let call = try #require(Snapshot.read(input: 10, using: hw))
+    let call = try #require(Snapshot.read(input: 10, using: hw)).pair
     #expect(call.high && call.master == 0.44 && call.eligible == false)
     hw.liveRate = { _, _, _ in 24_000 }
-    let downgraded = try #require(Snapshot.read(input: 10, using: hw))
+    let downgraded = try #require(Snapshot.read(input: 10, using: hw)).pair
     #expect(downgraded.mode == .call && downgraded.high == false)
     hw.level = { _, index in index == 0 ? .nan : nil }
     #expect(Snapshot.read(input: 10, using: hw) == nil)
@@ -149,8 +152,25 @@ struct BluetoothHeadsetSnapshotTests {
     let mode = OSAllocatedUnfairLock<Snapshot.Mode?>(initialState: .music)
     let refuseClient = OSAllocatedUnfairLock<AudioObjectID?>(initialState: nil)
 
+    let reads = OSAllocatedUnfairLock(initialState: 0)
+
     func start() throws -> BluetoothHeadsetObservation {
-      let pair = try #require(Snapshot.read(input: 10, using: fixture()))
+      let watch = try install(afterSample: {})
+      return try #require(watch)
+    }
+
+    func install(afterSample: () -> Void) throws -> BluetoothHeadsetObservation? {
+      let readClients: @Sendable () -> HeadsetClients = { [clients, reads] in
+        reads.withLock { $0 += 1 }
+        let roster = clients.withLock { $0 }
+        return HeadsetClients(
+          input: 10, output: 11, running: roster[42]?.inputs.contains(10) == true, local: 42,
+          processes: roster)
+      }
+      var hw = fixture()
+      hw.clients = { _, _ in readClients() }
+      let first = try #require(Snapshot.read(input: 10, using: hw))
+      afterSample()
       let native = HALNativeCalls(
         stop: { _ in -1 }, uninitialize: { _ in -1 }, dispose: { _ in -1 },
         addListener: { [listeners, refuseClient] id, address, queue, block in
@@ -172,17 +192,10 @@ struct BluetoothHeadsetSnapshotTests {
           return noErr
         },
         storageReleased: {}, isRunning: { _ in false })
-      let watch = BluetoothHeadsetObservation(
-        pair: pair, native: native, worker: queue,
-        clients: { [clients] in
-          let roster = clients.withLock { $0 }
-          return HeadsetClients(
-            input: 10, output: 11, running: roster[42]?.inputs.contains(10) == true, local: 42,
-            processes: roster)
-        },
+      return BluetoothHeadsetObservation(
+        initial: first, native: native, worker: queue, clients: readClients,
         readProfile: { [mode] in mode.withLock { $0 } },
         changed: { [notifications] in notifications.withLock { $0 += 1 } })
-      return try #require(watch)
     }
 
     func event(
@@ -200,6 +213,26 @@ struct BluetoothHeadsetSnapshotTests {
         let addresses = Array(repeating: item.address, count: copies)
         addresses.withUnsafeBufferPointer { item.block(UInt32(copies), $0.baseAddress!) }
       }
+    }
+  }
+
+  @Test("A cold press shares the first client scan but never trusts it after subscribing")
+  func clientHandoff() throws {
+    let driver = Driver()
+    let watch = try driver.start()
+    defer { watch.stop() }
+    #expect(driver.reads.withLock { $0 } == 2)
+    #expect(watch.permitsCommand(profileEvents: 0))
+
+    for (id, client) in [(60, Self.playback), (50, Self.dictation)] {
+      let changed = Driver()
+      let stale = try changed.install {
+        changed.clients.withLock { $0[UInt32(id)] = client }
+      }
+      #expect(stale == nil)
+      stale?.stop()
+      changed.queue.sync {}
+      #expect(changed.listeners.withLockUnchecked { $0.isEmpty })
     }
   }
 

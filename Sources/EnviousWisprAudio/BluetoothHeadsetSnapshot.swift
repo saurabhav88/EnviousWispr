@@ -57,9 +57,13 @@ struct BluetoothHeadsetSnapshot: Sendable, Equatable {
     #endif
   }()
 
+  // Keep the client list only long enough to subscribe to those exact clients.
+  // Membership is not part of pair equality and never survives in the interval.
+  typealias Reading = (pair: BluetoothHeadsetSnapshot, clients: HeadsetClients)
+
   /// Both endpoints must be the live physical defaults. The microphone resolver may
   /// legitimately choose something else, in which case there is nothing to switch.
-  static func read(input: AudioDeviceID) -> Self? {
+  static func read(input: AudioDeviceID) -> Reading? {
     guard isSupportedSystem, !Thread.isMainThread else { return nil }
     return read(input: input, using: .live)
   }
@@ -74,7 +78,7 @@ struct BluetoothHeadsetSnapshot: Sendable, Equatable {
     var mute: (AudioDeviceID) -> Bool?
     /// A missing control is distinct from an unreadable control.
     var level: (AudioDeviceID, UInt32) throws -> Float?
-    var activity: (AudioDeviceID, AudioDeviceID) -> Activity?
+    var clients: (AudioDeviceID, AudioDeviceID) -> HeadsetClients?
 
     static var live: Self {
       .init(
@@ -84,11 +88,11 @@ struct BluetoothHeadsetSnapshot: Sendable, Equatable {
         liveRate: HeadsetHAL.liveRate, supportsStereo: HeadsetHAL.supportsStereo,
         mute: { HeadsetHAL.flag($0, kAudioDevicePropertyMute, kAudioObjectPropertyScopeOutput) },
         level: HeadsetHAL.level,
-        activity: { HeadsetClients.read(input: $0, output: $1)?.activity })
+        clients: HeadsetClients.read)
     }
   }
 
-  static func read(input: AudioDeviceID, using hw: Reads) -> Self? {
+  static func read(input: AudioDeviceID, using hw: Reads) -> Reading? {
     let system = HeadsetHAL.system
     guard input != kAudioObjectUnknown,
       hw.word(system, kAudioHardwarePropertyDefaultInputDevice) == input,
@@ -128,7 +132,8 @@ struct BluetoothHeadsetSnapshot: Sendable, Equatable {
       let outputHz = hw.liveRate(output, kAudioObjectPropertyScopeOutput, 2),
       inputHz == 24_000 || inputHz == 48_000, outputHz == 24_000 || outputHz == 48_000,
       mode == .call || outputHz == 48_000,
-      let muted = hw.mute(output), let activity = hw.activity(input, output),
+      let muted = hw.mute(output), let clients = hw.clients(input, output),
+      clients.input == input, clients.output == output, let activity = clients.activity,
       let sample = try? Self(
         input: input, output: output, inputUID: i, outputUID: o, mode: mode,
         inputHz: inputHz, outputHz: outputHz, activity: activity, muted: muted,
@@ -140,7 +145,7 @@ struct BluetoothHeadsetSnapshot: Sendable, Equatable {
       hw.word(system, kAudioHardwarePropertyDefaultInputDevice) == input,
       hw.word(system, kAudioHardwarePropertyDefaultOutputDevice) == output
     else { return nil }
-    return sample
+    return (sample, clients)
   }
 }
 
@@ -443,10 +448,13 @@ final class BluetoothHeadsetObservation: Sendable {
     }
   }
 
-  convenience init?(pair: BluetoothHeadsetSnapshot, changed: @escaping @Sendable () -> Void) {
+  convenience init?(
+    initial: BluetoothHeadsetSnapshot.Reading, changed: @escaping @Sendable () -> Void
+  ) {
+    let pair = initial.pair
     guard BluetoothHeadsetSnapshot.isSupportedSystem, !Thread.isMainThread else { return nil }
     self.init(
-      pair: pair, native: .live,
+      initial: initial, native: .live,
       worker: DispatchQueue(label: "com.enviouswispr.headset.clients", qos: .userInitiated),
       clients: { HeadsetClients.read(input: pair.input, output: pair.output) },
       readProfile: {
@@ -458,7 +466,7 @@ final class BluetoothHeadsetObservation: Sendable {
   }
 
   init?(
-    pair: BluetoothHeadsetSnapshot, native: HALNativeCalls, worker: DispatchQueue,
+    initial: BluetoothHeadsetSnapshot.Reading, native: HALNativeCalls, worker: DispatchQueue,
     clients: @escaping @Sendable () -> HeadsetClients?,
     readProfile: @escaping @Sendable () -> BluetoothHeadsetSnapshot.Mode?,
     changed: @escaping @Sendable () -> Void
@@ -468,7 +476,7 @@ final class BluetoothHeadsetObservation: Sendable {
     self.clients = clients
     self.readProfile = readProfile
     self.changed = changed
-    guard pair.eligible, worker.sync(execute: { install(pair) }), !invalidated else {
+    guard initial.pair.eligible, worker.sync(execute: { install(initial) }), !invalidated else {
       stop()
       return nil
     }
@@ -497,7 +505,8 @@ final class BluetoothHeadsetObservation: Sendable {
     }
   }
 
-  private func install(_ pair: BluetoothHeadsetSnapshot) -> Bool {
+  private func install(_ initial: BluetoothHeadsetSnapshot.Reading) -> Bool {
+    let (pair, roster) = initial
     let system = HeadsetHAL.system
     for selector in [
       kAudioHardwarePropertyDefaultInputDevice, kAudioHardwarePropertyDefaultOutputDevice,
@@ -526,7 +535,10 @@ final class BluetoothHeadsetObservation: Sendable {
       && add(pair.output, kAudioDevicePropertyMute, .format, kAudioObjectPropertyScopeOutput)
       && add(pair.input, kAudioDevicePropertyDeviceIsRunningSomewhere, .running)
       && add(system, kAudioHardwarePropertyProcessObjectList, .processes)
-      && refresh(.processes, key: nil)
+      // Reconcile installs the listeners and then reads the entire list again.
+      // A client joining or acquiring the mic during installation blocks entry.
+      && roster.input == pair.input && roster.output == pair.output && roster.activity == .idle
+      && reconcile(roster)
   }
 
   private func add(
@@ -683,7 +695,6 @@ final class BluetoothHeadsetObservation: Sendable {
     }
     switch change {
     case .processes:
-      guard key != nil || activity == .idle else { return reject("occupied") }
       return reconcile(current) || reject("roster")
     case .client:
       guard let key, let process = current.processes[key.object] else { return reject("missing") }

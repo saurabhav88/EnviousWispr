@@ -107,7 +107,11 @@
             finish: { [weak self] _ in self?.release = nil },
             manage: { uid in d.log.add(uid == nil ? "music" : "managed") }),
           hardware: .init(
-            read: { d.read($0) },
+            sample: { input in
+              let pair = d.read(input)
+              return (pair, HeadsetClients(
+                input: input, output: pair.output, running: false, local: nil, processes: [:]))
+            },
             observe: { _, callback in
               d.state.withLock { $0.changed = callback }
               return d
@@ -303,6 +307,21 @@
       #expect(rig.log.count("write-format-1") == 1)
       gate.open()
       try #require(await rig.log.waitFor("music"))
+    }
+
+    @Test("Refused speaker clearance cancels only an armed silent press", arguments: [true, false])
+    func refusedSpeaker(armed: Bool) async throws {
+      let rig = Rig()
+      rig.busy = true
+      if armed { try #require(rig.session.armCancellationTrial()) }
+      let permission = RevocableStartPermission()
+      rig.session.speakerStarted(permission.speakerID.uuidString, permission: permission)
+      let claim = try #require(rig.session.register(permission))
+      let result = await rig.session.admit(claim, target: rig.target, deadline: .now + .seconds(5))
+      #expect(result == (armed ? .cancelled : .ready))
+      #expect(claim.trial == armed)
+      #expect(rig.log.count("busy") == 1)
+      #expect(rig.log.count("write-format-1") == 0)
     }
 
     @Test("An unrelated cold open cannot consume an armed cancellation test")
