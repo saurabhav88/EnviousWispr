@@ -591,24 +591,31 @@ internal final class TextProcessingRunner {
           error is CancellationError
           || (error as? URLError)?.code == .cancelled
 
-        // #2648: **the set of silent skips, named ONCE and read twice.**
+        // #2648: **the silent skips, named ONCE and read twice**, in two sets.
         //
-        // These five terms already decided, below, whether the user is shown a
-        // failure. They are therefore also the answer to "was this a bypass",
-        // and the two questions cannot be allowed to disagree — which is exactly
-        // what happened when the bypass flag was derived from
-        // `PolishSkipReason(silentLLMError:)` alone: a context-window skip, an
-        // Apple Intelligence timeout and an EG-1 timeout are all silent HERE and
-        // were reported to the file-import user as failed cleanup. Two rounds of
-        // review found two different members of this set; the third stopped
-        // extending the list and read the expression that produces it.
+        // These terms decide, below, whether the user is shown a failure. When
+        // the bypass flag was derived from `PolishSkipReason(silentLLMError:)`
+        // alone, a context-window skip was silent HERE and was reported to the
+        // file-import user as failed cleanup. Two rounds of review found two
+        // different members of this set; the third stopped extending the list
+        // and read the expression that produces it.
+        //
+        // `polishBypassedSilently`: the step declined the take (a silent skip
+        // reason, some of which arise after the request started; a context-window
+        // skip; cancellation). File import counts these as a bypass, not a try.
+        //
+        // `polishTimedOutOnDevice` (#3904): an on-device polish that was asked
+        // and did not answer in time. It stays silent for dictation, but it is
+        // NOT a bypass, so a timed-out file-import section keeps its "Not fully
+        // polished" disclosure (#2817 finding 4, founder 2026-09-12).
         //
         // `localPolishSkipReason` is deliberately NOT a member: that branch
         // SURFACES a skipped-tone notice, so the user has already been told.
-        let polishSkippedSilently =
-          isSilentPolishSkip || contextWindowSkip != nil || isAppleIntelligencePolishTimeout
-          || isLocalEnginePolishTimeout || isCancellationLike
-        if polishSkippedSilently || summaryBusy != nil || cloudNoModelProvider != nil {
+        let polishBypassedSilently =
+          isSilentPolishSkip || contextWindowSkip != nil || isCancellationLike
+        let polishTimedOutOnDevice = isAppleIntelligencePolishTimeout || isLocalEnginePolishTimeout
+        let polishSkippedSilently = polishBypassedSilently || polishTimedOutOnDevice
+        if polishBypassedSilently || summaryBusy != nil || cloudNoModelProvider != nil {
           context.polishWasBypassed = true
         }
         if step.errorSurfacePolicy == .surface, let summaryBusy {

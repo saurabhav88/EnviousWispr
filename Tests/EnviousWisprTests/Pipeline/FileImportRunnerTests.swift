@@ -279,4 +279,43 @@ struct FileImportRunnerTests {
     #expect(failed.isUnpolished, "a real polish failure stopped being marked")
     #expect(failed.wasPolishAttempted)
   }
+
+  /// #3904: an on-device polish that times out was asked and did not answer, so its part is
+  /// attempted and unpolished and keeps its deterministic text. A deliberate skip stays a
+  /// bypass, so its part is neither.
+  @Test(
+    "an on-device timeout in an import is an attempted, unpolished part; a deliberate skip is not",
+    .bug("https://github.com/saurabhav88/EnviousWispr/issues/3904"),
+    arguments: ["egOne-timeout", "s1Mini-timeout", "egOne-notReady"])
+  func anOnDeviceTimeoutIsAnAttemptedUnpolishedPart(arm: String) async throws {
+    let provider: LLMProvider = arm.hasPrefix("s1Mini") ? .s1Mini : .egOne
+    let error: any Error =
+      arm.hasSuffix("timeout") ? TimeoutError(seconds: 15) : LLMError.egOneSkipped(.notReady)
+    let factory: BundledLocalPolisherFactories.Factory = { _ in ThrowingPartPolisher(error: error) }
+    let runner = FileImportRunner(
+      keychainManager: KeychainManager(),
+      localPolishers: BundledLocalPolisherFactories(egOne: factory, s1Mini: factory),
+      egOneRuntime: ReadyEGOneRuntime(), additionalLocalRuntimes: [:],
+      s1MiniRuntime: ReadyEGOneRuntime(), outputClassifierHolder: nil,
+      languageIdentifier: { _ in ("en", 0.99) }, promptPlanner: DefaultPromptPlanner())
+    runner.freeze(
+      settings: LocalPolisherFactorySpy.snapshot(for: provider), vocabulary: nil,
+      cloudModelList: nil)
+
+    let outcome = try await runner.process(part: LocalPolisherFactorySpy.transcript)
+
+    let timedOut = arm.hasSuffix("timeout")
+    #expect(outcome.polishedText == nil)
+    #expect(outcome.displayText == LocalPolisherFactorySpy.transcript)
+    #expect(outcome.wasPolishAttempted == timedOut)
+    #expect(outcome.isUnpolished == timedOut)
+  }
+}
+
+private struct ThrowingPartPolisher: TranscriptPolisher {
+  let error: any Error
+  func polish(
+    text: String, instructions: PolishInstructions, config: LLMProviderConfig,
+    onToken: (@Sendable (String) -> Void)?
+  ) async throws -> LLMResult { throw error }
 }
