@@ -220,6 +220,7 @@ Light pictures show Sunlit: a still lavender and peach sunlight picture behind t
 - **Buttons:** Choose a file (filled).
 - **Parts:** BrandedPanel, WrappingHStack.
 - **Fixture state:** empty, no file chosen.
+- **Later steps:** Review and Done are hand photos: `hand-transcribeFile-review`, `hand-transcribeFile-done`.
 
 # Recording pill
 
@@ -399,3 +400,31 @@ Taken from the running dev app because the photo test cannot set these screens u
 **Menu bar menu.** The menu from the lips icon in the macOS menu bar. Manual photo, refresh by hand (captured 2026-11-12 on v2.6.0; live `Info.plist` is `2.6.2`). It follows the macOS appearance, so only a dark photo exists. The last dictation preview line is blurred for privacy.
 - **Items top to bottom:** engine and polish model (greyed, e.g. "Parakeet Ultra — EG-1"), "Version: 2.6.0" (greyed; live version string is `2.6.2`); Open EnviousWispr; Start Recording, Transcribe a File..., Start Meeting Recording (followed by a conditional `Auto-stop on silence: On` row when active); Add to Dictionary (^⇧W), Paste Last Dictation (^⌘V) with the last dictation's first words under it; Microphone ›, Appearance ›; Help Center, Check for Updates...; Quit EnviousWispr (⌘Q).
 - **Swift:** `MenuBarController`.
+
+## hand-transcribeFile-review
+**Transcribe a File, Review (step 4 of 6).** The page card only (step bar to footer, no title bar or sidebar), from the window at its default `1100 x 760 pt` (`MainWindowPresenter`). Manual photo, refresh by hand (captured 2026-12-21 on a development build of main f125a6a0e, after v2.6.4). Sample file: a 6 second spoken clip named `Atlas sample.m4a`, Cohere Large, EG-1 Mini polish. In light the Sunlit picture shows through the page background.
+- **Top to bottom:** step bar (Upload, Transcription, Polish filled purple checks; 4 Review selected with its underline; 5 Working, 6 Done as rings), "Review and start" with "Step 4 of 6" on the right.
+- **Left column, SELECTED FILE:** file card (waveform icon, file name, "6 sec · 30 KB · AAC · 22.0 kHz · mono", green checks "Audio found" and "Ready in under a minute"); a notice card with a crossed microphone ("Dictation pauses while this runs..."); an action card with "Nothing has run yet.", Back (outlined) and "Start transcription →" (filled).
+- **Right column, YOUR PROCESSING PATH:** speech model card (target icon, "Cohere Large", "Writes down what was said.", "Language: Automatic"), a down arrow, polish card ("EG-1 Mini" with its logo, "Cleans it into readable text.", "Runs on" / "This Mac").
+- **Footer band:** shield, "Secure. Private. Local." and "Your audio and text both stay on this Mac."
+- **Narrow window:** when two columns do not fit, the cards stack in one column (#5523). This photo shows two columns.
+- **Swift:** `TranscribeFileView.reviewStep` (`Views/Settings/TranscribeFileView.swift`); step state `FileImportCoordinator.step`.
+
+## hand-transcribeFile-done
+**Transcribe a File, Done (step 6 of 6).** The page card only, from the window at `1100 x 760 pt`, after the same sample file finished. Manual photo, refresh by hand (captured 2026-12-21 on a development build of main f125a6a0e, after v2.6.4). The app was behind another window, so macOS draws the Timestamps switch track grey instead of the accent color.
+- **Top to bottom:** step bar (every earlier step checked; Upload and Working checks are grey because those steps cannot be revisited; 6 Done selected), "Your transcript is ready" with "Step 6 of 6".
+- **Summary card:** title "Atlas sample", date, then chips "20 words", "6 sec", a green outlined "Saved to History", "Cohere Large" with a waveform glyph, "Polished by EG-1 Mini" with a purple "Change" link.
+- **View row:** segmented control (Cleaned selected, Marked up, Original) and on the right the "Timestamps" switch (on).
+- **Transcript card:** one section, time "0:00" over the polished text.
+- **Action box (bottom):** "Copy everything" (filled), "Save as..." with a menu chevron, "Share...", and at the far right "↑ New transcription" (all outlined).
+- **Footer band:** "Secure. Private. Local." and "Your untouched words are kept beside this one."
+- **Swift:** `TranscribeFileView.doneLayout`; Timestamps switch `timestampsSwitch`.
+
+### Refresh these two photos
+Run with the dev-app lock held, on a dev build, and restore everything after.
+1. `defaults export` both `com.enviouswispr.app` and `com.enviouswispr.app.dev`.
+2. Make the sample in a private scratch folder outside the checkout (never commit it): `say -v Samantha -o atlas.aiff -- "This is a sample recording for the screen atlas. It shows the review and done steps of Transcribe a File."`, then `afconvert -f m4af -d aac atlas.aiff "Atlas sample.m4a"`. Never play it.
+3. Size the window to `1100 x 760 pt` through AX, open Transcribe a File, and hand the file to the app with `transcribe_file_backend(pid, path, choose_only=True)` (`Tests/RuntimeUAT/import_door.py`). Press Continue to Review. Use a speech model that is already installed, and on the Polish step an already installed local EG-1 model or No AI polish. Never keep a cloud polisher the app remembers, and never download a model for the photos.
+4. Set `appearance` to `light`, then `dark`, through `Tests/RuntimeUAT/dev_control.py settings set appearance <value> --string`, and photograph each with `screencapture -x -o -l <window id>`. Press "Start transcription", wait for "Step 6 of 6", and photograph Done in both appearances.
+5. Crop to the page card, scale to 1x by dividing by the backing scale you observe (photo width in pixels over window width in points; 2 for these photos), convert to sRGB and keep only the IHDR, iCCP, pHYs, IDAT and IEND chunks.
+6. Press "New transcription", delete the sample's History row (`dev_control.py history delete <id>`), set `appearance` back, restore the window size and page, and diff both defaults domains per key.
