@@ -31,7 +31,8 @@ public enum MicrophoneStartBudget {
     // #5416: only the first prepare can receive an offer, even on warm reuse. The session
     // still needs to be able to withdraw that exact offer while arming.
     private var offer: RevocableStartPermission?
-    private weak var withdrawal: RevocableStartPermission?
+    private var withdrawal: RevocableStartPermission?
+    private var provisionalSpeaker: (owner: any BluetoothPressCapture, id: String)?
 
     package convenience init(
       pressOrigin: ContinuousClock.Instant, permission: RevocableStartPermission?
@@ -46,13 +47,37 @@ public enum MicrophoneStartBudget {
       return offer
     }
 
+    /// Prewarm can initiate a change before a session exists. Keep its reservation and
+    /// permission until the accepted session takes over, or the start is withdrawn.
+    package func registerPrewarmIntent(
+      on capture: any BluetoothPressCapture, permission: RevocableStartPermission
+    ) {
+      let id = permission.speakerID.uuidString
+      provisionalSpeaker = (capture, id)
+      capture.registerSpeakerIntent(takeID: id, permission: permission)
+      // A listener can withdraw while prewarm is still suspended. A later wake after
+      // transfer finds no provisional intent, so it cannot close the real take.
+      permission.whenRevoked { [weak self] in
+        Task { @MainActor [weak self] in self?.endPrewarmIntent() }
+      }
+    }
+
+    package func endPrewarmIntent() {
+      guard let speaker = provisionalSpeaker else { return }
+      provisionalSpeaker = nil
+      speaker.owner.endSpeakerIntent(takeID: speaker.id)
+    }
+
     /// Only the accepted session takes over revocation from the starter.
     package func acceptStart() -> RevocableStartPermission? {
       defer { withdrawal = nil }
       return withdrawal
     }
 
-    package func revokeUnacceptedStart() { withdrawal?.revoke() }
+    package func revokeUnacceptedStart() {
+      withdrawal?.revoke()
+      endPrewarmIntent()
+    }
 
     public init(pressOrigin: ContinuousClock.Instant = .now) {
       self.pressOrigin = pressOrigin
@@ -338,7 +363,7 @@ package protocol BluetoothPressCapture: AnyObject {
   func startEnginePhase(
     startDeadline: ContinuousClock.Instant, permission: RevocableStartPermission?
   ) async throws
-  func registerSpeakerIntent(takeID: String)
+  func registerSpeakerIntent(takeID: String, permission: RevocableStartPermission?)
   func endSpeakerIntent(takeID: String)
 }
 

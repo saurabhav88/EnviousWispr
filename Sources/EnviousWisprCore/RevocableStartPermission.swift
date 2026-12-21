@@ -1,4 +1,5 @@
 import Dispatch
+import Foundation
 import os
 
 /// One opportunity to start optional work for a specific request. Withdrawal can still
@@ -12,6 +13,9 @@ package final class RevocableStartPermission: Sendable {
   }
 
   private let state = OSAllocatedUnfairLock(initialState: State())
+
+  /// In-memory identity shared by the provisional and accepted speaker intents.
+  package let speakerID = UUID()
 
   package init() {}
 

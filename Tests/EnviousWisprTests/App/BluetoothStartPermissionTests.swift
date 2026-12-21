@@ -17,16 +17,25 @@ struct BluetoothStartPermissionTests {
 
   private final class Capture: RouterTestAudioCapture, BluetoothPressCapture {
     var offers: [RevocableStartPermission?] = []
-    var registered: [String] = []
-    var ended: [String] = []
+    var speakers: [String] = []
+    var owners: [ObjectIdentifier?] = []
+    let ended = BoundedTestSignal()
     var failStart = false
 
-    func registerSpeakerIntent(takeID: String) { registered.append(takeID) }
-    func endSpeakerIntent(takeID: String) { ended.append(takeID) }
+    func registerSpeakerIntent(takeID: String, permission: RevocableStartPermission?) {
+      speakers.append("register \(takeID)")
+      owners.append(permission.map(ObjectIdentifier.init))
+    }
+
+    func endSpeakerIntent(takeID: String) {
+      speakers.append("end \(takeID)")
+      ended.fire()
+    }
 
     func preWarm(
       startDeadline: ContinuousClock.Instant, permission: RevocableStartPermission?
     ) async throws {
+      speakers.append("prewarm")
       offers.append(permission)
       try await preWarm(startDeadline: startDeadline)
     }
@@ -34,6 +43,7 @@ struct BluetoothStartPermissionTests {
     func startEnginePhase(
       startDeadline: ContinuousClock.Instant, permission: RevocableStartPermission?
     ) async throws {
+      speakers.append("start")
       offers.append(permission)
       try await startEnginePhase(startDeadline: startDeadline)
       if failStart { throw FakeCaptureError.engineStartFailed }
@@ -141,24 +151,39 @@ struct BluetoothStartPermissionTests {
     #expect(permission.claim(before: .now + .seconds(5)) == false)
     engine.drainForTesting()
     try #require(await resolved.wait())
-    #expect(capture.registered.isEmpty)
+    let provisional = permission.speakerID.uuidString
+    #expect(capture.speakers == ["register \(provisional)", "prewarm", "end \(provisional)"])
     #expect(fx.kernelDriver.hasSession == false)
   }
 
-  @Test("A refused prewarm withdraws the offer even before the gesture ends")
-  func noSession() async throws {
+  @Test("A refused or cancelled prewarm releases the speaker before the gesture ends",
+    arguments: [false, true])
+  func noSession(taskCancelled: Bool) async throws {
     let capture = Capture()
-    capture.preWarmError = CancellationError()
+    let held = BoundedTestSignal()
+    capture.onPreWarmHeld = { held.fire() }
+    capture.holdPreWarmUntilAbandoned = taskCancelled
+    if !taskCancelled { capture.preWarmError = CancellationError() }
     let defaults = try #require(TestDefaults.suite(UUID().uuidString))
     let fx = HotkeyControllerInstallTests.makeFixture(
       audio: capture, settings: SettingsManager(defaults: defaults))
     fx.asr.isModelLoaded = true
     let permission = RevocableStartPermission()
-    let result = await fx.starter.start(permission: permission)
+    let press = Task { await fx.starter.start(permission: permission) }
+    if taskCancelled {
+      defer { capture.abandonPendingStart() }
+      try #require(await held.wait())
+      press.cancel()
+      #expect(permission.isRevoked)
+      #expect(await capture.ended.wait())
+    }
+    let result = await press.value
     #expect(result == .noRecording)
     #expect(capture.offers.count == 1 && capture.offers[0] === permission)
     #expect(permission.isRevoked)
-    #expect(capture.registered.isEmpty)
+    let provisional = permission.speakerID.uuidString
+    #expect(capture.speakers == ["register \(provisional)", "prewarm", "end \(provisional)"])
+    #expect(capture.owners == [ObjectIdentifier(permission)])
   }
 
   @Test("Only user controls grant a direct start and another toggle withdraws it",
@@ -224,8 +249,19 @@ struct BluetoothStartPermissionTests {
     try #require(capture.offers.count == attempts)
     #expect(capture.offers[0] === (route == .legacy ? nil : permission))
     #expect(capture.offers.dropFirst().allSatisfy { $0 == nil })
-    #expect(capture.registered == [kernel.currentSessionID.raw.uuidString])
-    #expect(capture.ended == capture.registered)
+    let take = kernel.currentSessionID.raw.uuidString
+    let provisional = permission.speakerID.uuidString
+    let owner = ObjectIdentifier(permission)
+    if route == .prewarm {
+      #expect(capture.owners == [owner, owner])
+      #expect(capture.speakers == [
+        "register \(provisional)", "prewarm", "register \(take)", "end \(provisional)",
+        "start", "end \(take)",
+      ])
+    } else {
+      #expect(capture.owners == [route == .legacy ? nil : owner])
+      #expect(capture.speakers == ["register \(take)", "start", "end \(take)"])
+    }
     #expect(permission.isRevoked == (route != .legacy))
     let expected: RecordingOutcome = switch route {
     case .directCancel: .cancelled

@@ -1218,7 +1218,11 @@ final class RecordingSessionKernel {
     // budget can never reach this one. Install the withdrawal handle before publishing arming.
     let budget = microphoneStartBudget ?? MicrophoneStartBudget.PressBudget()
     armingPermission = budget.acceptStart()
-    (audioCapture as? any BluetoothPressCapture)?.registerSpeakerIntent(takeID: sid.raw.uuidString)
+    // The take owns the same speaker obligation before prewarm lets it go. No await
+    // between registration and handoff, even if the initial audio call used the offer.
+    (audioCapture as? any BluetoothPressCapture)?.registerSpeakerIntent(
+      takeID: sid.raw.uuidString, permission: armingPermission)
+    budget.endPrewarmIntent()
     transition(to: .arming)
     // #4934: snapshot lifecycle generation synchronously at acceptance BEFORE `spawn` so a sleep,
     // lock, wake, or CoreAudio restart landing before `runForwardPath` starts still cancels this
@@ -1687,10 +1691,17 @@ final class RecordingSessionKernel {
     // would let the start path proceed into `.toggleRecording` and fail
     // downstream in a less informative way.
     let preWarmStart = ContinuousClock.now
+    let permission = microphoneStartBudget.takeStartPermission()
+    if let permission, let capture = audioCapture as? any BluetoothPressCapture {
+      microphoneStartBudget.registerPrewarmIntent(on: capture, permission: permission)
+    }
     do {
-      try await audioCapture.preWarm(
-        startDeadline: microphoneStartBudget.deadline,
-        permission: microphoneStartBudget.takeStartPermission())
+      try await withTaskCancellationHandler {
+        try await audioCapture.preWarm(
+          startDeadline: microphoneStartBudget.deadline, permission: permission)
+      } onCancel: {
+        permission?.revoke()
+      }
       log("preWarm audioCapture.preWarm succeeded sid=\(sid.raw)")
       // GAP 3 app.log parity: emit the OLD TP cold-start preWarm timing
       // (TP:317-321) so debug-mode log scans grep this exact prefix.
@@ -1702,6 +1713,7 @@ final class RecordingSessionKernel {
         )
       }
     } catch {
+      microphoneStartBudget.revokeUnacceptedStart()
       log("preWarm audioCapture.preWarm failed sid=\(sid.raw) error=\(error)")
       throw error
     }
