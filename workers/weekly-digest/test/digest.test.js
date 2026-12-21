@@ -46,8 +46,7 @@ const ENV = {
   POSTHOG_PROJECT_ID: "354235",
   POSTHOG_PERSONAL_API_KEY: "k",
   CF_ZONE_ID: "zone",
-  CF_EMAIL: "e",
-  CF_API_KEY: "cfk",
+  CF_ANALYTICS_TOKEN: "cft",
   GITHUB_REPO: "saurabhav88/EnviousWispr",
   DISCORD_WEBHOOK_URL: "https://discord.test/hook",
   TRIGGER_SECRET: "s3cret",
@@ -190,7 +189,7 @@ const RELEASES_PAGE = (count, startTag = 1) =>
  * Cloudflare / GitHub behaviour.
  */
 function harness(overrides = {}) {
-  const state = { posts: [], queryNames: [], inFlight: 0, peakInFlight: 0, posthogCalls: 0, sentryCalls: 0, githubPages: [], sql: [] };
+  const state = { posts: [], queryNames: [], inFlight: 0, peakInFlight: 0, posthogCalls: 0, sentryCalls: 0, githubPages: [], sql: [], cloudflareCalls: 0, cloudflareHeaders: null };
 
   const fetchFn = async (url, init) => {
     if (String(url).includes("posthog.com")) {
@@ -215,7 +214,9 @@ function harness(overrides = {}) {
       }
     }
     if (String(url).includes("api.cloudflare.com")) {
-      return overrides.cloudflare ? overrides.cloudflare() : ok(CF_BODY);
+      state.cloudflareCalls += 1;
+      state.cloudflareHeaders = init?.headers || null;
+      return overrides.cloudflare ? overrides.cloudflare(url, init) : ok(CF_BODY);
     }
     if (String(url).startsWith("https://enviouswispr.com/ollama-library.json")) {
       state.feedCalls = (state.feedCalls || 0) + 1;
@@ -563,6 +564,54 @@ test("a genuine zero-traffic week still renders 0, not 'unavailable'", async () 
   const traffic = h.state.posts[0].embeds[0].description;
   assert.match(traffic, /0 page views/);
   assert.doesNotMatch(traffic, /temporarily unavailable/);
+});
+
+test("fetchCloudflareStats sends trimmed Bearer auth and never legacy global-key headers", async () => {
+  let seenHeaders = null;
+  const w = resolveWeekWindow(NOW);
+  await fetchCloudflareStats(
+    {
+      ...ENV,
+      CF_ANALYTICS_TOKEN: "  scoped-cf-tok \n",
+      CF_EMAIL: "legacy@example.com",
+      CF_API_KEY: "legacy-global-key",
+    },
+    w,
+    {
+      fetchFn: async (_url, init) => {
+        seenHeaders = init.headers;
+        return ok(CF_BODY);
+      },
+    }
+  );
+  assert.equal(seenHeaders.Authorization, "Bearer scoped-cf-tok");
+  assert.equal(seenHeaders["Content-Type"], "application/json");
+  assert.equal("X-Auth-Key" in seenHeaders, false);
+  assert.equal("X-Auth-Email" in seenHeaders, false);
+});
+
+test("missing or blank CF_ANALYTICS_TOKEN fails closed before fetching and degrades its section", async () => {
+  const w = resolveWeekWindow(NOW);
+  for (const token of [undefined, "", "   \n"]) {
+    let calls = 0;
+    await assert.rejects(
+      () => fetchCloudflareStats({ ...ENV, CF_ANALYTICS_TOKEN: token }, w, {
+        fetchFn: async () => {
+          calls += 1;
+          return ok(CF_BODY);
+        },
+      }),
+      /Cloudflare Analytics token is missing/
+    );
+    assert.equal(calls, 0);
+
+    const h = harness();
+    await assert.rejects(() => h.run({ ...ENV, CF_ANALYTICS_TOKEN: token }), /unavailable sections/);
+    assert.equal(h.state.cloudflareCalls, 0);
+    const traffic = h.state.posts[0].embeds[0].description;
+    assert.match(traffic, /temporarily unavailable/);
+    assert.doesNotMatch(traffic, /\b0 page views\b/);
+  }
 });
 
 test("all-time downloads reads every page, not just GitHub's first 30", async () => {

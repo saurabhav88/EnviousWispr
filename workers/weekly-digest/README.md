@@ -119,10 +119,14 @@ Wrangler file that would restore the old timer and duplicate reports.
 
 ```bash
 ~/.claude/bin/get-key launch posthog-personal-api-key POSTHOG_KEY -- \
-  ~/.claude/bin/get-key launch cloudflare-global-api-key CF_KEY -- \
+  ~/.claude/bin/get-key launch cloudflare-ew-weekly-digest-analytics-token CF_ANALYTICS_TOKEN -- \
   ~/.claude/bin/get-key launch sentry-workers-readonly-token SENTRY_KEY -- \
   node workers/weekly-digest/live-query-smoke.mjs
 ```
+
+`CF_ANALYTICS_TOKEN` is the same least-privilege token the deployed Worker holds
+(`Analytics Read` on the `enviouswispr.com` zone only). Never install
+`cloudflare-global-api-key` as a Cloudflare Worker secret.
 
 `SENTRY_KEY` is the same least-privilege token the deployed Worker holds
 (`event:read` + `org:read`), so the smoke exercises exactly the access

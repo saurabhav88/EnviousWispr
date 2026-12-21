@@ -160,6 +160,11 @@ export function resolveWeekWindow(now = new Date()) {
  * unique visitors. Three distinct producers of one silent wrong answer.
  */
 export async function fetchCloudflareStats(env, window, { fetchFn = fetch } = {}) {
+  const token = typeof env?.CF_ANALYTICS_TOKEN === "string" ? env.CF_ANALYTICS_TOKEN.trim() : "";
+  if (!token) {
+    throw new Error("Cloudflare Analytics token is missing");
+  }
+
   const query = `query {
     viewer {
       zones(filter: {zoneTag: "${env.CF_ZONE_ID}"}) {
@@ -192,8 +197,7 @@ export async function fetchCloudflareStats(env, window, { fetchFn = fetch } = {}
   const res = await fetchFn("https://api.cloudflare.com/client/v4/graphql", {
     method: "POST",
     headers: {
-      "X-Auth-Email": env.CF_EMAIL,
-      "X-Auth-Key": env.CF_API_KEY,
+      Authorization: `Bearer ${token}`,
       "Content-Type": "application/json",
     },
     body: JSON.stringify({ query }),
