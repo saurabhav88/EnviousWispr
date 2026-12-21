@@ -41,13 +41,15 @@ permissions:
 # ==========================================================================
 # Architecture: Heart & Limbs
 #
-# Nine jobs (#3729). A tag push normally comes from release-tag.yml, which tags the
+# Eleven jobs (#3729; build split in three by #5569). A tag push normally comes from release-tag.yml, which tags the
 # merged release PR's commit.
 #
 # HEART (must succeed for release to ship):
 #   preflight                — version, mode, secrets; a new build needs committed notes
 #                              and probes (.github/release-notes/v<V>.md, .probes)
-#   build-release-artifacts  — build, sign, notarize, package; probes checked in the binary
+#   notary-preflight         — Apple accepts the notary key (no agreement pending)
+#   compile-release-app      — unsigned build, no signing secrets; probes checked in the binary
+#   build-release-artifacts  — fresh machine: sign, package, notarize, Sparkle-sign (#5569)
 #   launch-on-oldest-macos   — the notarized app, unmodified, launches on the oldest hosted macOS, 15 (#3348, #4239)
 #   publish-github-release   — GitHub Release with both DMGs and the committed notes
 #
@@ -299,42 +301,26 @@ jobs:
           SUMMARY
 
   # ==========================================================================
-  # HEART Job A — Build Release Artifacts
+  # HEART Job A — Build Release Artifacts, in three jobs on three machines (#5569)
   # Pure build: no side effects, no releases, no pushes.
+  #   notary-preflight       asks Apple whether the notary key works; no third-party code.
+  #   compile-release-app    Tuist + SwiftPM + xcodebuild, unsigned. Holds NO signing,
+  #                          notary or Sparkle secret, so a compromised build tool there
+  #                          has no key to steal.
+  #   build-release-artifacts  a fresh machine that runs only this repo's files, Apple's
+  #                          tools and pinned downloads: checks and unpacks the unsigned
+  #                          app, signs, deletes the keychain, packages the DMG, notarizes,
+  #                          Sparkle-signs and uploads. Downstream jobs read this job id.
   # ==========================================================================
-  build-release-artifacts:
+  notary-preflight:
     needs: [preflight]
     if: >
       github.event_name == 'push' ||
       inputs.mode == 'full' ||
       inputs.mode == 'build-only'
-    runs-on: xcode-27
-    timeout-minutes: 330
+    runs-on: macos-26   # Apple's notarytool only; no checkout, no third-party code (#5569)
+    timeout-minutes: 10
     steps:
-      - name: Checkout
-        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
-
-      # #3155: the same Xcode every PR, main and nightly lane tests with (.github/actions/xcode-ci-setup
-      # pins 27.2 and checks build 27B52; scripts/lib/l10n-catalog-sync.sh PINNED_XCODE_BUILD).
-      # `latest-stable` would let a hosted-image update ship a release built on a toolchain no gate
-      # ran. Moving Xcode is one deliberate PR that bumps all three.
-      - name: Select Xcode
-        uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90 # v1
-        with:
-          xcode-version: '27.2'
-
-      - name: Verify pinned Xcode build
-        env:
-          EXPECTED_XCODE_BUILD: 27B52
-        run: |
-          set -euo pipefail
-          xcodebuild -version
-          XCODE_BUILD="$(xcodebuild -version | awk '/^Build version /{print $3}')"
-          if [ "$XCODE_BUILD" != "$EXPECTED_XCODE_BUILD" ]; then
-            echo "::error::Xcode build $XCODE_BUILD selected; pinned build is $EXPECTED_XCODE_BUILD (#3155)"
-            exit 1
-          fi
-
       # v2.5.3 (run 37720545748): the first Apple notary call was `notarytool submit`, about 16
       # minutes in, and it failed with HTTP 403 "A required agreement is missing or has expired"
       # (an updated Apple Developer agreement waited for the account holder). Ask the notary
@@ -365,6 +351,43 @@ jobs:
           else
             printf '%s\n' "$OUT"
             echo "::warning::Could not confirm the Apple notary service (exit $rc); continuing. The Notarize step will report the real result."
+          fi
+
+  compile-release-app:
+    needs: [preflight]
+    if: >
+      github.event_name == 'push' ||
+      inputs.mode == 'full' ||
+      inputs.mode == 'build-only'
+    runs-on: xcode-27
+    timeout-minutes: 330
+    outputs:
+      handoff-sha256: ${{ steps.handoff.outputs.sha256 }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+
+      # #3155: the same Xcode every PR, main and nightly lane tests with (.github/actions/xcode-ci-setup
+      # pins 27.2 and checks build 27B52; scripts/lib/l10n-catalog-sync.sh PINNED_XCODE_BUILD).
+      # `latest-stable` would let a hosted-image update ship a release built on a toolchain no gate
+      # ran. Moving Xcode is one deliberate PR that bumps all three.
+      - name: Select Xcode
+        uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90 # v1
+        with:
+          xcode-version: '27.2'
+
+      - name: Verify pinned Xcode build
+        env:
+          EXPECTED_XCODE_BUILD: 27B52
+        run: |
+          set -euo pipefail
+          xcodebuild -version
+          XCODE_BUILD="$(xcodebuild -version | awk '/^Build version /{print $3}')"
+          if [ "$XCODE_BUILD" != "$EXPECTED_XCODE_BUILD" ]; then
+            echo "::error::Xcode build $XCODE_BUILD selected; pinned build is $EXPECTED_XCODE_BUILD (#3155)"
+            exit 1
           fi
 
       # #3242: MLX (the word check) compiles Metal shaders; hosted images do not always carry the
@@ -412,16 +435,12 @@ jobs:
 
           echo "==> FoundationModels compile probe PASSED"
 
-      - name: Install create-dmg
-        run: brew install create-dmg
-
       - name: Install mise + Tuist
         env:
           # Pin mise to a checksummed GitHub release binary instead of the
-          # unpinned `curl https://mise.run | sh` installer. This step runs in
-          # the signing job immediately before the Developer ID cert import, so a
-          # compromised installer endpoint could otherwise persist a shim that
-          # exfiltrates the signing identity. (#1128)
+          # unpinned `curl https://mise.run | sh` installer (#1128). Since #5569 this
+          # job holds no signing secret, so a bad installer could poison the build
+          # but cannot reach the Developer ID identity, the notary key or the Sparkle key.
           # Bump: set VERSION + SHA256 together — sha256 of
           # mise-<VERSION>-macos-arm64, cross-checked vs the release SHASUMS256.txt.
           MISE_VERSION: v2026.6.11
@@ -452,41 +471,15 @@ jobs:
           "$HOME/.local/bin/mise" install tuist@4.195.11
           "$HOME/.local/bin/mise" x tuist@4.195.11 -- tuist version
 
-      - name: Import Developer ID certificate
+      # #5569: no signing identity here. POSTHOG_API_KEY and SENTRY_DSN are the public
+      # ingest values the app ships in its Info.plist, stamped at archive time (#913 PR6).
+      - name: Build unsigned release app
         env:
-          DEVELOPER_ID_CERT_BASE64: ${{ secrets.DEVELOPER_ID_CERT_BASE64 }}
-          DEVELOPER_ID_CERT_PASSWORD: ${{ secrets.DEVELOPER_ID_CERT_PASSWORD }}
-        run: |
-          CERT_PATH="$RUNNER_TEMP/certificate.p12"
-          KEYCHAIN_PATH="$RUNNER_TEMP/build.keychain-db"
-          KEYCHAIN_PASS="$(openssl rand -base64 32)"
-          echo -n "$DEVELOPER_ID_CERT_BASE64" | base64 --decode -o "$CERT_PATH"
-          security create-keychain -p "$KEYCHAIN_PASS" "$KEYCHAIN_PATH"
-          security set-keychain-settings -lut 21600 "$KEYCHAIN_PATH"
-          security unlock-keychain -p "$KEYCHAIN_PASS" "$KEYCHAIN_PATH"
-          security import "$CERT_PATH" -P "$DEVELOPER_ID_CERT_PASSWORD" \
-            -A -t cert -f pkcs12 -k "$KEYCHAIN_PATH"
-          security set-key-partition-list -S apple-tool:,apple: \
-            -k "$KEYCHAIN_PASS" "$KEYCHAIN_PATH"
-          security list-keychains -d user -s "$KEYCHAIN_PATH" login.keychain-db
-          # Make the ephemeral keychain the default so codesign resolves the
-          # identity (signed by name in build-release-dmg.sh) unambiguously on a
-          # fresh hosted image. (#1087)
-          security default-keychain -s "$KEYCHAIN_PATH"
-
-      - name: Build, sign & package release DMG
-        env:
-          CODESIGN_IDENTITY: "Developer ID Application: ${{ secrets.APPLE_TEAM_NAME }} (${{ secrets.APPLE_TEAM_ID }})"
           POSTHOG_API_KEY: ${{ secrets.POSTHOG_API_KEY }}
           SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
           SU_FEED_URL: "https://enviouswispr.com/appcast.xml"
           VERSION: ${{ needs.preflight.outputs.version }}
-        run: |
-          # Xcode-engine build + sign (embeds the Developer ID provisioning profile
-          # that authorizes the keychain entitlement at launch) + DMG. Secrets and
-          # feed are stamped into Info.plist at archive time via an xcconfig the
-          # script generates from these env vars. (#913 PR6)
-          ./scripts/build-release-dmg.sh "$VERSION"
+        run: ./scripts/build-release-dmg.sh --phase build "$VERSION"
 
       # #3729: the probe list names on-screen words of this release's new features; a
       # missing one means a note promises something the Release build does not contain.
@@ -505,6 +498,134 @@ jobs:
           fi
           bash scripts/ci/check-release-probes.sh --manifest "$PROBES" \
             --binary build/EnviousWispr.app/Contents/MacOS/EnviousWispr
+
+      # One archive keeps the framework symlinks intact; no macOS metadata entries
+      # (they would add ._ files that the signing job's handoff check rejects).
+      - name: Pack unsigned app for the signing job
+        id: handoff
+        run: |
+          set -euo pipefail
+          COPYFILE_DISABLE=1 tar --no-mac-metadata -cf build/unsigned-app.tar -C build EnviousWispr.app dSYMs
+          SHA="$(shasum -a 256 build/unsigned-app.tar | awk '{print $1}')"
+          echo "sha256=$SHA" >> "$GITHUB_OUTPUT"
+          echo "==> unsigned-app.tar sha256 $SHA"
+
+      # 30 days: GitHub keeps failed jobs re-runnable for 30 days, and a re-run of the
+      # signing job reuses this job's result, so it must still find this archive.
+      - name: Upload unsigned app
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: unsigned-app-${{ needs.preflight.outputs.version }}
+          retention-days: 30
+          if-no-files-found: error
+          path: build/unsigned-app.tar
+
+  build-release-artifacts:
+    needs: [preflight, notary-preflight, compile-release-app]
+    if: >
+      github.event_name == 'push' ||
+      inputs.mode == 'full' ||
+      inputs.mode == 'build-only'
+    runs-on: xcode-27
+    timeout-minutes: 330
+    steps:
+      # Our own reviewed files at the same commit: entitlements, provisioning profile, DMG
+      # art, release notes, scripts, Vendor/create-dmg. Nothing here installs or builds.
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+
+      # #3155: the same Xcode every PR, main and nightly lane tests with (.github/actions/xcode-ci-setup
+      # pins 27.2 and checks build 27B52; scripts/lib/l10n-catalog-sync.sh PINNED_XCODE_BUILD).
+      # `latest-stable` would let a hosted-image update ship a release built on a toolchain no gate
+      # ran. Moving Xcode is one deliberate PR that bumps all three.
+      - name: Select Xcode
+        uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90 # v1
+        with:
+          xcode-version: '27.2'
+
+      - name: Verify pinned Xcode build
+        env:
+          EXPECTED_XCODE_BUILD: 27B52
+        run: |
+          set -euo pipefail
+          xcodebuild -version
+          XCODE_BUILD="$(xcodebuild -version | awk '/^Build version /{print $3}')"
+          if [ "$XCODE_BUILD" != "$EXPECTED_XCODE_BUILD" ]; then
+            echo "::error::Xcode build $XCODE_BUILD selected; pinned build is $EXPECTED_XCODE_BUILD (#3155)"
+            exit 1
+          fi
+
+      - name: Download unsigned app
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: unsigned-app-${{ needs.preflight.outputs.version }}
+          path: ${{ runner.temp }}/handoff
+
+      # Before any secret: the archive came from a machine that ran third-party build code.
+      - name: Check and unpack unsigned app
+        env:
+          EXPECTED_SHA256: ${{ needs.compile-release-app.outputs.handoff-sha256 }}
+        run: |
+          set -euo pipefail
+          ARCHIVE="$RUNNER_TEMP/handoff/unsigned-app.tar"
+          [[ -n "$EXPECTED_SHA256" ]] || { echo "::error::compile job reported no archive checksum"; exit 1; }
+          echo "${EXPECTED_SHA256}  ${ARCHIVE}" | shasum -a 256 -c -
+          python3 -I scripts/ci/check-release-handoff.py "$ARCHIVE"
+          mkdir -p build
+          tar -xf "$ARCHIVE" -C build
+          rm -f "$ARCHIVE"
+          test -x build/EnviousWispr.app/Contents/MacOS/EnviousWispr
+
+      # #5569: the certificate file lives only between decode and import; only codesign may
+      # use the key (no -A); the keychain is deleted right after signing.
+      - name: Import Developer ID certificate
+        env:
+          DEVELOPER_ID_CERT_BASE64: ${{ secrets.DEVELOPER_ID_CERT_BASE64 }}
+          DEVELOPER_ID_CERT_PASSWORD: ${{ secrets.DEVELOPER_ID_CERT_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          CERT_PATH="$RUNNER_TEMP/certificate.p12"
+          KEYCHAIN_PATH="$RUNNER_TEMP/build.keychain-db"
+          trap 'rm -f "$CERT_PATH"' EXIT
+          KEYCHAIN_PASS="$(openssl rand -base64 32)"
+          printf '%s' "$DEVELOPER_ID_CERT_BASE64" | base64 --decode -o "$CERT_PATH"
+          security create-keychain -p "$KEYCHAIN_PASS" "$KEYCHAIN_PATH"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN_PATH"
+          security unlock-keychain -p "$KEYCHAIN_PASS" "$KEYCHAIN_PATH"
+          security import "$CERT_PATH" -P "$DEVELOPER_ID_CERT_PASSWORD" \
+            -T /usr/bin/codesign -t cert -f pkcs12 -k "$KEYCHAIN_PATH"
+          rm -f "$CERT_PATH"
+          security set-key-partition-list -S apple-tool:,apple: \
+            -k "$KEYCHAIN_PASS" "$KEYCHAIN_PATH" > /dev/null
+          security list-keychains -d user -s "$KEYCHAIN_PATH" login.keychain-db
+          # Make the ephemeral keychain the default so codesign resolves the
+          # identity (signed by name in build-release-dmg.sh) unambiguously on a
+          # fresh hosted image. (#1087)
+          security default-keychain -s "$KEYCHAIN_PATH"
+
+      - name: Sign release app
+        env:
+          CODESIGN_IDENTITY: "Developer ID Application: ${{ secrets.APPLE_TEAM_NAME }} (${{ secrets.APPLE_TEAM_ID }})"
+          VERSION: ${{ needs.preflight.outputs.version }}
+        run: |
+          # Inside-out codesign, embedding the Developer ID provisioning profile that
+          # authorizes the keychain entitlement at launch, then the Sentry binding.
+          ./scripts/build-release-dmg.sh --phase sign "$VERSION"
+
+      - name: Delete signing keychain
+        if: always()
+        run: |
+          security default-keychain -s login.keychain-db 2>/dev/null || true
+          security delete-keychain "$RUNNER_TEMP/build.keychain-db" 2>/dev/null || true
+          rm -f "$RUNNER_TEMP/certificate.p12"
+
+      - name: Package release DMG
+        env:
+          VERSION: ${{ needs.preflight.outputs.version }}
+        run: ./scripts/build-release-dmg.sh --phase package "$VERSION"
 
       - name: Notarize DMG
         env:
@@ -585,6 +706,31 @@ jobs:
           hdiutil detach "$MOUNT"; rm -rf "$MOUNT"
           trap - EXIT
 
+      # #5569: the official Sparkle release, pinned by checksum, instead of the sign_update
+      # the build left in DerivedData. Bump with Package.resolved: the check below fails
+      # when the app's Sparkle version and this pin differ.
+      - name: Install pinned Sparkle tools
+        env:
+          SPARKLE_VERSION: 2.10.0
+          SPARKLE_SHA256: c2bf58aa8387266ac179357b1415d6f2635f044da8be41042af32425dae6da0c
+        run: |
+          set -euo pipefail
+          RESOLVED="$(python3 -I -c 'import json,sys; pins=json.load(open(sys.argv[1]))["pins"]; print(next(p["state"]["version"] for p in pins if p["identity"]=="sparkle"))' Package.resolved)"
+          if [[ "$RESOLVED" != "$SPARKLE_VERSION" ]]; then
+            echo "::error::Package.resolved has Sparkle $RESOLVED; release.yml pins sign_update $SPARKLE_VERSION. Bump SPARKLE_VERSION and SPARKLE_SHA256 together (Sparkle-<version>.tar.xz from the GitHub release)."
+            exit 1
+          fi
+          URL="https://github.com/sparkle-project/Sparkle/releases/download/${SPARKLE_VERSION}/Sparkle-${SPARKLE_VERSION}.tar.xz"
+          TARBALL="$RUNNER_TEMP/Sparkle-${SPARKLE_VERSION}.tar.xz"
+          curl --proto '=https' --tlsv1.2 --fail --location \
+            --retry 5 --retry-all-errors --retry-delay 3 --retry-connrefused \
+            --connect-timeout 15 --max-time 300 \
+            -sS -o "$TARBALL" "$URL"
+          echo "${SPARKLE_SHA256}  ${TARBALL}" | shasum -a 256 -c -
+          mkdir -p "$RUNNER_TEMP/sparkle"
+          tar -xJf "$TARBALL" -C "$RUNNER_TEMP/sparkle" ./bin/sign_update
+          test -x "$RUNNER_TEMP/sparkle/bin/sign_update"
+
       - name: Generate Sparkle appcast entry
         env:
           SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
@@ -596,6 +742,7 @@ jobs:
           # leave empty for ordinary patches. Empty -> element omitted entirely.
           SPARKLE_MIN_AUTOUPDATE_VERSION: "2.1.0"
         run: |
+          set -euo pipefail
           DMG_PATH="build/EnviousWispr-${VERSION}.dmg"
           DMG_SIZE=$(stat -f%z "$DMG_PATH")
           DATE=$(date -R)
@@ -604,16 +751,17 @@ jobs:
             echo "::error::SPARKLE_PRIVATE_KEY secret is not set — cannot sign update"
             exit 1
           fi
-          SIGN_UPDATE="$(find build/DerivedData -path '*/SourcePackages/artifacts/sparkle/Sparkle/bin/sign_update' -type f -print -quit)"
-          if [[ -z "$SIGN_UPDATE" ]]; then
-            echo "::error::Sparkle sign_update not found under build/DerivedData"
-            exit 1
-          fi
-          EDDSA_SIG=$(echo "${SPARKLE_PRIVATE_KEY}" | "$SIGN_UPDATE" -p "${DMG_PATH}" --ed-key-file /dev/stdin 2>/dev/null || echo "")
+          # #5569: the pinned official sign_update (previous step), never a copy the build made.
+          SIGN_UPDATE="$RUNNER_TEMP/sparkle/bin/sign_update"
+          EDDSA_SIG=$(printf '%s\n' "${SPARKLE_PRIVATE_KEY}" | "$SIGN_UPDATE" -p "${DMG_PATH}" --ed-key-file - 2>/dev/null || echo "")
           if [[ -z "${EDDSA_SIG}" ]]; then
             echo "::error::Sparkle EdDSA signature is empty — sign_update failed"
             exit 1
           fi
+          # Installed apps accept the update only if this signature verifies with the
+          # SUPublicEDKey they carry. Check it with that public key, on the exact stapled DMG.
+          PUBLIC_KEY="$(/usr/libexec/PlistBuddy -c 'Print :SUPublicEDKey' build/EnviousWispr.app/Contents/Info.plist)"
+          swift scripts/ci/verify-sparkle-signature.swift "${DMG_PATH}" "${EDDSA_SIG}" "${PUBLIC_KEY}"
 
           # Issue #953: optional major-upgrade floor. Build the element only when set;
           # an empty element behaves like "absent" to Sparkle but we omit it cleanly.
@@ -665,6 +813,7 @@ jobs:
         with:
           name: release-artifacts-${{ needs.preflight.outputs.version }}
           retention-days: 30
+          # warn, not error: a version at or below 2.5.4 has no curated notes file.
           if-no-files-found: warn
           path: |
             build/EnviousWispr-*.dmg
@@ -678,10 +827,6 @@ jobs:
           name: dsym-artifacts-${{ needs.preflight.outputs.version }}
           retention-days: 30
           path: build/dSYMs/
-
-      - name: Cleanup keychain
-        if: always()
-        run: security delete-keychain "$RUNNER_TEMP/build.keychain-db" 2>/dev/null || true
 
       - name: Write job summary
         if: always()
@@ -1242,6 +1387,8 @@ jobs:
   # ==========================================================================
   upload-sentry-dsyms:
     needs: [preflight, build-release-artifacts, publish-github-release]
+    # #5569: a skipped signer is recovery only in sentry-only mode. In a push/full run it
+    # means the compile or notary-preflight job failed, so there are no dSYMs to upload.
     if: |
       always() && (
         github.event_name == 'push' ||
@@ -1251,7 +1398,7 @@ jobs:
         needs.preflight.result == 'success'
       ) && (
         needs.build-release-artifacts.result == 'success' ||
-        needs.build-release-artifacts.result == 'skipped'
+        (inputs.mode == 'sentry-only' && needs.build-release-artifacts.result == 'skipped')
       )
     runs-on: ubuntu-latest   # #1117: Linux-eligible limb (sentry-cli installs + runs on Linux)
     timeout-minutes: 15
@@ -1594,7 +1741,7 @@ jobs:
   # Always runs. Single truth source for what shipped and what didn't.
   # ==========================================================================
   release-summary:
-    needs: [preflight, build-release-artifacts, launch-on-oldest-macos, publish-github-release, publish-appcast, upload-sentry-dsyms, bump-homebrew-cask, verify-downloads]
+    needs: [preflight, notary-preflight, compile-release-app, build-release-artifacts, launch-on-oldest-macos, publish-github-release, publish-appcast, upload-sentry-dsyms, bump-homebrew-cask, verify-downloads]
     # #3729: runs even when preflight fails, so a missing notes file or a bad tag is
     # reported here like every other failure.
     if: always()
@@ -1615,7 +1762,9 @@ jobs:
           SOURCE_RUN: ${{ needs.preflight.outputs.source-run-id }}
           MODE: ${{ inputs.mode || 'full' }}
           PREFLIGHT_RESULT: ${{ needs.preflight.result }}
-          BUILD_RESULT: ${{ needs.build-release-artifacts.result }}
+          # #5569: Build/Package spans three jobs. A failed or cancelled compile or notary
+          # preflight skips the signer, so report that result instead of `skipped`.
+          BUILD_RESULT: ${{ (needs.compile-release-app.result == 'failure' || needs.compile-release-app.result == 'cancelled') && needs.compile-release-app.result || ((needs.notary-preflight.result == 'failure' || needs.notary-preflight.result == 'cancelled') && needs.notary-preflight.result || needs.build-release-artifacts.result) }}
           LAUNCH_RESULT: ${{ needs.launch-on-oldest-macos.result }}
           RELEASE_RESULT: ${{ needs.publish-github-release.result }}
           APPCAST_JOB_RESULT: ${{ needs.publish-appcast.result }}
