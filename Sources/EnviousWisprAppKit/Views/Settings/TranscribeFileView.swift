@@ -1993,47 +1993,72 @@ struct TranscribeFileView: View {
   /// The view switch on its own row directly above the document, at the regular control
   /// size (#2817 item 6). It was a small control among the header chips, where a caption-size
   /// segmented control read as one more chip rather than as the control that changes what the
-  /// whole document shows. The Times toggle rides with it because it is the other control
+  /// whole document shows. The Timestamps switch rides with it because it is the other control
   /// that changes the document; the chips stay chips.
   ///
   /// Each control keeps the gate it had in the chip run: the picker needs parts (it chooses
-  /// between cleaned and original words), the toggle needs turns (it shows their times). A
+  /// between cleaned and original words), the switch needs turns (it shows their times). A
   /// labeled document can have turns and no parts, when the polisher never started or a
-  /// Stop landed before the first section; Times stays offered there. Found by the cloud
+  /// Stop landed before the first section; the switch stays offered there. Found by the cloud
   /// review of PR #2908.
+  ///
+  /// One row while the picker and the switch fit side by side, the switch under the picker when
+  /// they do not (German and Spanish at the 750 point minimum, #5528), the same choice
+  /// `HistoryDocumentHeader` makes for its view row.
   @ViewBuilder
   private var documentControls: some View {
     if !coordinator.parts.isEmpty || coordinator.turns != nil {
-      HStack(spacing: 12) {
-        // The page promises the untouched words are kept. This is where the user reads them,
-        // and Copy, Save and Share follow Cleaned and Original; Marked up exports Cleaned.
-        // Three states want one picker rather than two links (#2773).
-        if !coordinator.parts.isEmpty {
-          Picker(
-            "View",
-            selection: Binding(
-              get: { coordinator.documentView }, set: { coordinator.documentView = $0 })
-          ) {
-            Text("Cleaned").tag(FileImportCoordinator.DocumentView.cleaned)
-            Text("Marked up").tag(FileImportCoordinator.DocumentView.markedUp)
-            Text("Original").tag(FileImportCoordinator.DocumentView.original)
-          }
-          .pickerStyle(.segmented)
-          .labelsHidden()
-          .controlSize(.regular)
-          .accessibilityLabel("Which words to show")
+      ViewThatFits(in: .horizontal) {
+        HStack(spacing: 12) {
+          documentViewPicker
+          Spacer(minLength: 12)
+          timestampsSwitch
         }
-        Spacer(minLength: 12)
-        // Times on/off (#2811 §2.1) — only meaningful once there are turns to time.
-        if coordinator.turns != nil {
-          Toggle(
-            "Times",
-            isOn: Binding(get: { coordinator.timesOn }, set: { coordinator.timesOn = $0 })
-          )
-          .controlSize(.regular)
-          .toggleStyle(.switch)
+        VStack(alignment: .leading, spacing: 8) {
+          documentViewPicker
+          timestampsSwitch
         }
       }
+    }
+  }
+
+  // The page promises the untouched words are kept. This is where the user reads them,
+  // and Copy, Save and Share follow Cleaned and Original; Marked up exports Cleaned.
+  // Three states want one picker rather than two links (#2773).
+  @ViewBuilder
+  private var documentViewPicker: some View {
+    if !coordinator.parts.isEmpty {
+      Picker(
+        "View",
+        selection: Binding(
+          get: { coordinator.documentView }, set: { coordinator.documentView = $0 })
+      ) {
+        Text("Cleaned").tag(FileImportCoordinator.DocumentView.cleaned)
+        Text("Marked up").tag(FileImportCoordinator.DocumentView.markedUp)
+        Text("Original").tag(FileImportCoordinator.DocumentView.original)
+      }
+      .pickerStyle(.segmented)
+      .labelsHidden()
+      .controlSize(.regular)
+      .accessibilityLabel("Which words to show")
+    }
+  }
+
+  // Timestamps on/off (#2811 §2.1) — only meaningful once there are turns to time. The same
+  // word History uses; `fixedSize` lets the row above report its true width (#5528).
+  @ViewBuilder
+  private var timestampsSwitch: some View {
+    if coordinator.turns != nil {
+      Toggle(
+        isOn: Binding(get: { coordinator.timesOn }, set: { coordinator.timesOn = $0 })
+      ) {
+        Text(
+          "Timestamps",
+          comment: "History transcript and meeting pages: shows or hides each turn's start time.")
+      }
+      .controlSize(.regular)
+      .toggleStyle(.switch)
+      .fixedSize()
     }
   }
 

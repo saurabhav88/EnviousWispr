@@ -214,7 +214,8 @@ struct TranscribeFileDoneLayoutTests {
       "the page scroll must not draw Done; it belongs to `doneLayout`")
   }
 
-  /// The segmented control is in `documentControls`, regular size, and not among the chips.
+  /// The segmented control and the Timestamps switch are in `documentControls`, regular size,
+  /// and not among the chips. The row is one line while both fit and stacks (#5528).
   @Test("the view switch is on its own row at regular size, not in the chip run")
   func viewSwitchIsOnItsOwnRow() {
     guard let source = Self.viewSource else { return }
@@ -222,24 +223,37 @@ struct TranscribeFileDoneLayoutTests {
     #expect(pickers == 1, "expected one segmented picker, found \(pickers)")
 
     guard let controls = Self.member("documentControls", in: source),
+      let picker = Self.member("documentViewPicker", in: source),
+      let timestamps = Self.member("timestampsSwitch", in: source),
       let metadata = Self.member("doneMetadata", in: source)
     else {
-      Issue.record("`documentControls` or `doneMetadata` is gone")
+      Issue.record("`documentControls`, its picker or switch, or `doneMetadata` is gone")
       return
     }
-    #expect(
-      controls.contains("Picker(\n            \"View\""), "the picker left `documentControls`")
+    #expect(picker.contains("Picker(\n        \"View\""), "the picker left `documentViewPicker`")
     // Each control keeps its own gate (cloud review of PR #2908): the row shows for turns OR
-    // parts, the picker needs parts, the toggle needs turns.
+    // parts, the picker needs parts, the switch needs turns.
     #expect(
       controls.contains("if !coordinator.parts.isEmpty || coordinator.turns != nil {")
-        && controls.contains("if !coordinator.parts.isEmpty {\n          Picker(")
-        && controls.contains("if coordinator.turns != nil {\n          Toggle("),
-      "the picker and the Times toggle must keep their separate gates")
-    #expect(controls.contains(".controlSize(.regular)"), "the picker is not at the regular size")
-    #expect(!controls.contains(".fixedSize()"), "the picker takes its natural width on its own row")
+        && picker.contains("if !coordinator.parts.isEmpty {")
+        && timestamps.contains("if coordinator.turns != nil {\n      Toggle("),
+      "the picker and the Timestamps switch must keep their separate gates")
+    // One row when both fit, the switch under the picker when they do not; each control is
+    // built once and used by both layouts.
+    #expect(
+      controls.contains("ViewThatFits(in: .horizontal)")
+        && controls.components(separatedBy: "documentViewPicker").count == 3
+        && controls.components(separatedBy: "timestampsSwitch").count == 3,
+      "the row must choose between one line and a stack, using one picker and one switch")
+    #expect(
+      picker.contains(".controlSize(.regular)") && timestamps.contains(".controlSize(.regular)"),
+      "a control left the regular size")
+    #expect(!picker.contains(".fixedSize()"), "the picker takes its natural width")
+    #expect(
+      timestamps.contains("\"Timestamps\"") && !source.contains("\"Times\""),
+      "the switch is named Timestamps, as in History (#5528)")
     #expect(!metadata.contains("Picker("), "the picker is back among the header chips")
-    #expect(!metadata.contains("Toggle("), "the Times toggle is back among the header chips")
+    #expect(!metadata.contains("Toggle("), "the Timestamps switch is back among the header chips")
 
     guard let top = Self.member("doneFixedTop", in: source) else { return }
     #expect(
