@@ -134,8 +134,10 @@ package actor WhisperPreviewRecognizer: LivePreviewEngine {
     vocabulary: LivePreviewVocabulary,
     onText: @escaping @Sendable (String) -> Void
   ) async throws -> any LivePreviewEngineSession {
-    // #3457: Apple-only hints/application controls do not change Universal (#3839).
-    let lookups = vocabulary.lookups
+    // Enable Dictionary off means no dictionary corrections on the pill, as on Apple, meetings
+    // and the final text (#3839). The flag is this recording's frozen value; British spelling
+    // protection is separate.
+    let lookups = vocabulary.dictionaryEnabled ? vocabulary.lookups : nil
     // Hold the lock across the ENTIRE transaction — end the old session, build
     // the new one, attach it, record it. Every one of those steps suspends, and
     // actor isolation alone lets a second caller in at any of them.

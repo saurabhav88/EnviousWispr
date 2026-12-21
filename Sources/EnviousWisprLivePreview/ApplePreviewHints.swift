@@ -53,7 +53,8 @@ package enum ApplePreviewHints {
     let phrases: [String]
   }
 
-  /// Apple alone follows this application flag. Universal keeps its original lookups.
+  /// Apple's use of the recording's Dictionary switch: off drops lookups and phrases. Universal
+  /// gates its own lookups in `WhisperPreviewRecognizer.openSession` (#3839).
   static func inputs(for vocabulary: LivePreviewVocabulary) -> Inputs {
     Inputs(
       lookups: vocabulary.dictionaryEnabled ? vocabulary.lookups : nil,
