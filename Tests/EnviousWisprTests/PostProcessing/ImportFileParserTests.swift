@@ -402,6 +402,20 @@ struct ImportFileParserTests {
     #expect(batch.candidates.count == words.count)
   }
 
+  @Test("a backup listing one word twice keeps both case twins of a spelling")
+  func backupCaseTwinsAcrossRowsSurviveCompare() async throws {
+    let words = [
+      CustomWord(canonical: "Tuist", aliases: ["twist"]),
+      CustomWord(canonical: "Tuist", aliases: ["Twist"]),
+    ]
+    let url = try write(try CustomWordsTransferDocument(words: words).encoded(), as: "words.json")
+    let batch = try await FileImportSource(url: url).loadCandidates()
+    let review = try await CustomWordsImportCompareEngine().compare(
+      candidates: batch.candidates, against: [], fuzzyPolicy: .disabled)
+
+    #expect(review.map(\.candidate.aliases) == [.supplied(["twist", "Twist"])])
+  }
+
   @Test("a pasted-style text list is still held to the ceiling")
   func plainTextListStillCapped() async throws {
     // The ceiling is not gone, it is scoped: untrusted input still has one.

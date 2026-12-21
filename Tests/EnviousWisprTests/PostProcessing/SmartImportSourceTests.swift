@@ -2268,7 +2268,7 @@ struct SmartImportSourceTests {
 
   // MARK: 4-6. Duplicate canonicals with aliases differing by one axis, preview
 
-  @Test("duplicate canonicals with aliases differing only by case coalesce to one alias")
+  @Test("duplicate canonicals with aliases differing only by case keep both spellings")
   func duplicateCanonicalsWithCaseOnlyAliasesCoalesce() async throws {
     let dir = makeDirectory()
     defer { try? FileManager.default.removeItem(at: dir) }
@@ -2286,8 +2286,8 @@ struct SmartImportSourceTests {
 
     #expect(comparisons.count == 1)
     let comparison = try #require(comparisons.first)
-    // First spelling wins on the union.
-    #expect(comparison.candidate.aliases == .supplied(["k8s"]))
+    // Both spellings reach commit, whose ownership check picks what lands (#5083).
+    #expect(comparison.candidate.aliases == .supplied(["k8s", "K8S"]))
   }
 
   @Test("duplicate canonicals with aliases differing only by internal whitespace both survive")
