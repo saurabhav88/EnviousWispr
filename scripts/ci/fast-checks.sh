@@ -10,6 +10,8 @@
 #
 # Usage:
 #   fast-checks.sh [--ci] [--tree <dir>]   run every member; exit 1 if any FAILS
+#   fast-checks.sh --changed-since <commit> [--tree <dir>]
+#                                          run what the change since <commit> needs
 #   fast-checks.sh --list [--ci]           print member names, one per line
 #   fast-checks.sh --self-test             prove the runner's outcome contract
 #
@@ -19,6 +21,14 @@
 #                 untracked files cannot change the verdict.
 #   --ci          skip members whose CI home is another job (marked `other-job`
 #                 below); pr-check.yml's quick-checks job passes it.
+#   --changed-since <commit>  read every change since the checkout left <commit>
+#                 (committed, staged, unstaged, untracked). When all of them are app
+#                 content (APP_CONTENT), the members that only test our own scripts
+#                 (marked `tool` below) do not run, and one line names them. Any other
+#                 path, no change at all, or a question git cannot answer runs this
+#                 script's --self-test and then every member. The pre-push hook and
+#                 the full local run pass it; cloud CI never does, so every member
+#                 still runs on every PR (founder 2026-12-21, #3729).
 #
 # Outcome contract, one line per member:
 #   ==> <name>: PASS
@@ -39,34 +49,44 @@ set -uo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 DEFAULT_TREE="$(cd "$SCRIPT_DIR/../.." && pwd)"
 
-# name | required tools (space-separated) | CI home (build-check or other-job)
+# name | required tools (space-separated) | CI home (build-check or other-job) | reads
+# reads: `app` when the member's verdict can depend on a file in APP_CONTENT, `tool`
+# when it only tests our own scripts. Measured 2026-12-21 (#3729): with every
+# APP_CONTENT file deleted, each `tool` member still passes with the same result
+# count (language-data-generator-self-test excepted: its suite also runs the
+# generator's --check, which the `app` member language-data-generator owns).
 # Tools are declared transitively (what the member's scripts call), except the
 # POSIX baseline every supported machine has: grep, sed, awk, find, cut, tr.
 # Order is CI's step order, then the members whose CI home is another job.
 MEMBERS=(
-  "ci-self-tests|bash python3 git jq curl iconv ps|build-check"
-  "dependency-direction|bash grep|build-check"
-  "lane-verdict-self-test|bash python3|build-check"
-  "dev-app-lock-self-test|python3 ps|build-check"
-  "seed-cleanup-contracts|python3|build-check"
-  "download-link-lint|bash|build-check"
-  "runtime-uat-self-tests|python3|build-check"
-  "cloud-model-self-tests|python3 git PyYAML|build-check"
-  "judge-contracts|python3|build-check"
-  "eval-harness-self-tests|python3|build-check"
-  "language-data-generator|python3|build-check"
-  "l10n-receipt-self-test|bash python3 git|build-check"
-  "ci-action-pins|python3 yamllint|build-check"
-  "ci-script-refs|python3|build-check"
-  "ci-yaml|python3 yamllint|build-check"
-  "release-notes-self-test|python3|build-check"
-  "appcast-shellcheck|shellcheck|build-check"
-  "appcast-self-test|bash git jq sha256sum|build-check"
-  "settings-map-catalog|python3|build-check"
-  "l10n-build-with-receipt-self-test|bash python3 git xcodebuild|other-job"
-  "third-party-notices|bash python3 perl|other-job"
-  "worker-tests|node|other-job"
+  "ci-self-tests|bash python3 git jq curl iconv ps|build-check|tool"
+  "dependency-direction|bash grep|build-check|app"
+  "lane-verdict-self-test|bash python3|build-check|tool"
+  "dev-app-lock-self-test|python3 ps|build-check|tool"
+  "seed-cleanup-contracts|python3|build-check|tool"
+  "download-link-lint|bash|build-check|app"
+  "runtime-uat-self-tests|python3|build-check|app"
+  "cloud-model-self-tests|python3 git PyYAML|build-check|tool"
+  "judge-contracts|python3|build-check|tool"
+  "eval-harness-self-tests|python3|build-check|app"
+  "language-data-generator|python3|build-check|app"
+  "language-data-generator-self-test|python3|build-check|tool"
+  "l10n-receipt-self-test|bash python3 git|build-check|tool"
+  "ci-action-pins|python3 yamllint|build-check|tool"
+  "ci-script-refs|python3|build-check|app"
+  "ci-yaml|python3 yamllint|build-check|tool"
+  "release-notes-self-test|python3|build-check|app"
+  "appcast-shellcheck|shellcheck|build-check|tool"
+  "appcast-self-test|bash git jq sha256sum|build-check|app"
+  "settings-map-catalog|python3|build-check|app"
+  "l10n-build-with-receipt-self-test|bash python3 git xcodebuild|other-job|tool"
+  "third-party-notices|bash python3 perl|other-job|app"
+  "worker-tests|node|other-job|app"
 )
+
+# What the app is made of, as repository paths. A path that does not match is taken to
+# be one of our own scripts (Tests/RuntimeUAT included), so a new place runs everything.
+APP_CONTENT='^(Sources/|Tests/EnviousWispr[A-Za-z]*Tests/|Tests/Fixtures/|website/|design/|DESIGN\.md$|reference/settings-map\.(json|md)$)'
 
 # ---------------------------------------------------------------------------
 # Members. Bodies are the former pr-check.yml `run:` blocks, verbatim with their
@@ -314,10 +334,16 @@ member_language_data_generator() {
   # reproduces a committed file would pass every other lane, because the Swift
   # tests read the committed bytes, not the generator. --check regenerates all four
   # outputs in a temp dir and byte-compares them. Normal generation and --check
-  # use local inputs. The suite's --refresh rejection test fails on an unpinned
-  # fixture before any network request. Narrow discovery selects generator tests,
-  # not corpus-validator tests. Needs only python3 and the stdlib.
+  # use local inputs. Needs only python3 and the stdlib.
   python3 scripts/itn/generate.py --check
+}
+
+# The generator's own unit tests (split from the check above by #3729: they take most
+# of its time and test scripts/itn, not the app).
+member_language_data_generator_self_test() {
+  # The suite's --refresh rejection test fails on an unpinned fixture before any
+  # network request. Narrow discovery selects generator tests, not corpus-validator
+  # tests. Needs only python3 and the stdlib.
   python3 -m unittest discover -s scripts/itn/tests -p 'test_generate.py'
 }
 
@@ -478,18 +504,74 @@ run_member() {
   return 1
 }
 
-# Prints the records this mode runs. A malformed record (not three fields) is a
-# fault, not a member to skip.
+# selected_members <ci 0|1> [all|app]: prints the records this mode runs. A malformed
+# record (not four fields) is a fault, not a member to skip.
 selected_members() {
-  local ci="$1" record name tools home
+  local ci="$1" scope="${2:-all}" record name tools home reads
   # ${a[@]+...}: bash 3.2 treats an empty array as unset under `set -u`.
   for record in ${MEMBERS[@]+"${MEMBERS[@]}"}; do
-    IFS='|' read -r name tools home <<< "$record" || return 1
+    IFS='|' read -r name tools home reads <<< "$record" || return 1
     case "$home" in build-check | other-job) ;; *) return 1 ;; esac
+    case "$reads" in app | tool) ;; *) return 1 ;; esac
     [ -n "$name" ] || return 1
     if [ "$ci" -eq 1 ] && [ "$home" = "other-job" ]; then continue; fi
+    if [ "$scope" = app ] && [ "$reads" = tool ]; then continue; fi
     printf '%s\n' "$record" || return 1
   done
+}
+
+# read_change <tree> <commit>: sets SCOPE to `app` when every change since the checkout
+# left <commit> is app content, else to `all` with the reason in SCOPE_REASON. Every
+# question git cannot answer is `all`.
+SCOPE=all
+SCOPE_REASON=""
+read_change() {
+  local tree="$1" since="$2" list base path seen=0
+  SCOPE=all
+  SCOPE_REASON=""
+  list="$(mktemp)" || { SCOPE_REASON="cannot create a temp file"; return 0; }
+  # The merge base is its own step: nested in the diff, a failure would leave a plain
+  # working-tree diff that says nothing committed has changed.
+  if ! base="$(git -C "$tree" merge-base "$since" HEAD 2> /dev/null)" || [ -z "$base" ]; then
+    SCOPE_REASON="cannot find where this change left $since"
+  # The index and the working tree are read apart: a staged edit whose working copy was
+  # put back shows in no single comparison with the base. --no-renames names both ends
+  # of a move, so a script moved under Sources/ is still a script change.
+  elif ! { git -C "$tree" diff --cached --name-only --no-renames -z "$base" -- \
+    && git -C "$tree" diff --name-only --no-renames -z -- \
+    && git -C "$tree" ls-files --others --exclude-standard -z; } > "$list" 2> /dev/null; then
+    SCOPE_REASON="git could not list the changed files"
+  else
+    while IFS= read -r -d '' path; do
+      seen=1
+      [[ "$path" =~ $APP_CONTENT ]] || { SCOPE_REASON="$path is not app content"; break; }
+    done < "$list"
+    if [ "$seen" -eq 0 ]; then SCOPE_REASON="no file differs from $since"; fi
+    if [ -z "$SCOPE_REASON" ]; then SCOPE=app; fi
+  fi
+  rm -f "$list"
+}
+
+# run_since <ci> <tree> <commit>: the --changed-since run.
+run_since() {
+  local ci="$1" tree="$2" since="$3" left_out rc
+  read_change "$tree" "$since"
+  if [ "$SCOPE" = app ]; then
+    left_out="$(selected_members "$ci" | awk -F'|' '$4 == "tool" { printf "%s%s", sep, $1; sep = " " }')"
+    echo "==> fast-checks: app-only change; not run here, because they test only our own scripts: $left_out"
+    run_all "$ci" "$tree" app
+    return
+  fi
+  echo "==> fast-checks: the whole list runs ($SCOPE_REASON)"
+  # The runner's own self-test, as a child so an interruption stops it like a member.
+  trap on_interrupt INT TERM
+  "$BASH" "$0" --self-test &
+  ACTIVE_PIDS=" $!"
+  if wait "$!"; then rc=0; else rc=$?; fi
+  ACTIVE_PIDS=""
+  trap - INT TERM
+  [ "$rc" -eq 0 ] || { echo "==> fast-checks: FAIL (the runner's own --self-test exited $rc)"; return 1; }
+  run_all "$ci" "$tree"
 }
 
 without_pid() { # without_pid <pid> <space-separated pids>
@@ -511,18 +593,18 @@ runner_fault() { # prints the FAIL line, removes the logs, returns 1
 # 43 s on the Mac (2026-10-07), too slow for a pre-push hook; in parallel the wait
 # is about the slowest member. Members do not share writes (audit:
 # docs/audits/2026-10-07-ci-failure-audit/, gitignored).
-run_all() {
-  local ci="$1" tree="$2" record name tools home fn failed=0 skipped=0 out i n child_rc
+run_all() { # run_all <ci> <tree> [all|app]
+  local ci="$1" tree="$2" scope="${3:-all}" record name tools home reads fn failed=0 skipped=0 out i n child_rc
   local pids_by_index="" output_ok=1
   have_tool pgrep || { runner_fault "missing runner tool: pgrep"; return 1; }
   RUNNER_LOGS="$(mktemp -d)" || { RUNNER_LOGS=""; runner_fault "cannot create a log directory"; return 1; }
   trap on_interrupt INT TERM
-  selected_members "$ci" > "$RUNNER_LOGS/selected" || { runner_fault "cannot select members"; return 1; }
+  selected_members "$ci" "$scope" > "$RUNNER_LOGS/selected" || { runner_fault "cannot select members"; return 1; }
   [ -s "$RUNNER_LOGS/selected" ] || { runner_fault "no members selected"; return 1; }
   exec 3< "$RUNNER_LOGS/selected" || { runner_fault "cannot open the member selection"; return 1; }
 
   i=0
-  while IFS='|' read -r name tools home <&3; do
+  while IFS='|' read -r name tools home reads <&3; do
     [ -n "$name" ] || { exec 3<&-; runner_fault "blank line in the member selection"; return 1; }
     i=$((i + 1))
     fn="member_${name//-/_}"
@@ -573,7 +655,7 @@ run_all() {
 
 # The member list, frozen independently of MEMBERS. Adding or removing a member
 # is a deliberate edit to both.
-EXPECTED_MEMBERS="ci-self-tests dependency-direction lane-verdict-self-test dev-app-lock-self-test seed-cleanup-contracts download-link-lint runtime-uat-self-tests cloud-model-self-tests judge-contracts eval-harness-self-tests language-data-generator l10n-receipt-self-test ci-action-pins ci-script-refs ci-yaml release-notes-self-test appcast-shellcheck appcast-self-test settings-map-catalog l10n-build-with-receipt-self-test third-party-notices worker-tests"
+EXPECTED_MEMBERS="ci-self-tests dependency-direction lane-verdict-self-test dev-app-lock-self-test seed-cleanup-contracts download-link-lint runtime-uat-self-tests cloud-model-self-tests judge-contracts eval-harness-self-tests language-data-generator language-data-generator-self-test l10n-receipt-self-test ci-action-pins ci-script-refs ci-yaml release-notes-self-test appcast-shellcheck appcast-self-test settings-map-catalog l10n-build-with-receipt-self-test third-party-notices worker-tests"
 
 member_names() { local r; for r in "$@"; do printf '%s ' "${r%%|*}"; done; }
 
@@ -618,8 +700,12 @@ self_test() {
   for name in $EXPECTED_MEMBERS; do
     check "member function exists for $name" "$(declare -F "member_${name//-/_}" > /dev/null && echo yes || echo no)" "yes"
   done
-  check "default selection has exactly twenty-two members" "$(selected_members 0 | wc -l | tr -d ' ')" "22"
-  check "--ci leaves out exactly the other-job members" "$(selected_members 1 | cut -d'|' -f1 | grep -c -e l10n-build-with-receipt-self-test -e third-party-notices -e worker-tests)|$(selected_members 1 | wc -l | tr -d ' ')" "0|19"
+  check "default selection has exactly twenty-three members" "$(selected_members 0 | wc -l | tr -d ' ')" "23"
+  check "--ci leaves out exactly the other-job members" "$(selected_members 1 | cut -d'|' -f1 | grep -c -e l10n-build-with-receipt-self-test -e third-party-notices -e worker-tests)|$(selected_members 1 | wc -l | tr -d ' ')" "0|20"
+  # Frozen apart from the records: moving a member between the two kinds is a deliberate
+  # edit to both, after checking what it reads.
+  check "the app selection is exactly the members that read app content" "$(selected_members 0 app | cut -d'|' -f1 | tr '\n' ' ')" \
+    "dependency-direction download-link-lint runtime-uat-self-tests eval-harness-self-tests language-data-generator ci-script-refs release-notes-self-test appcast-self-test settings-map-catalog third-party-notices worker-tests "
 
   # Exercise the real entrypoint and member body against a distinct tree. A
   # checkout-absolute fixture or helper path could still pass its own suite;
@@ -656,7 +742,7 @@ PYFIXTURE
   else
     {
       sed '/^main "\$@"$/d' "$0"
-      printf '%s\n' 'MEMBERS=("seed-cleanup-contracts|python3|build-check")' 'main "$@"'
+      printf '%s\n' 'MEMBERS=("seed-cleanup-contracts|python3|build-check|tool")' 'main "$@"'
     } > "$selected_copy"
     cp "$SCRIPT_DIR/process-tree.sh" "$tmp/process-tree.sh"
     out="$("$BASH" "$selected_copy" --tree "$selected" 2>&1)"; rc=$?
@@ -673,12 +759,15 @@ PYFIXTURE
   MEMBERS=("bad-record-without-fields")
   out="$(run_all 0 "$tmp" 2>/dev/null)"; rc=$?
   check "a malformed member record is a selection fault" "$rc|$out" "1|==> fast-checks: FAIL (runner fault: cannot select members)"
+  MEMBERS=("p|bash|build-check")
+  out="$(run_all 0 "$tmp" 2>/dev/null)"; rc=$?
+  check "a record that does not say what it reads is a selection fault" "$rc|$out" "1|==> fast-checks: FAIL (runner fault: cannot select members)"
   MEMBERS=()
   out="$(run_all 0 "$tmp" 2>/dev/null)"; rc=$?
   check "an empty selection is a FAIL, never a pass" "$rc|$out" "1|==> fast-checks: FAIL (runner fault: no members selected)"
 
   # --- aggregation
-  MEMBERS=("p|bash|build-check" "q|bash|build-check")
+  MEMBERS=("p|bash|build-check|tool" "q|bash|build-check|tool")
   member_p() { return 0; }
   member_q() { return 3; }
   out="$(run_all 0 "$tmp" 2>/dev/null)"; rc=$?
@@ -689,7 +778,7 @@ PYFIXTURE
   check "a log directory that cannot be created is a FAIL" "$rc|$out" "1|==> fast-checks: FAIL (runner fault: cannot create a log directory)"
 
   # --- status and log must agree (stub run_member in a subshell so the real one is untouched)
-  MEMBERS=("r|bash|build-check")
+  MEMBERS=("r|bash|build-check|tool")
   out="$( run_member() { echo "==> r: PASS (0s)"; return 1; }; run_all 0 "$tmp" 2>/dev/null )"; rc=$?
   check "a nonzero child status fails even when its log says PASS" "$rc|$(last_outcome "$out")" "1|==> r: FAIL (runner fault: exit 1, last line: ==> r: PASS (0s))"
   out="$( run_member() { echo "something else"; return 0; }; run_all 0 "$tmp" 2>/dev/null )"; rc=$?
@@ -706,13 +795,13 @@ PYFIXTURE
   # --- every other runner fault, each with its own control
   out="$( have_tool() { [ "$1" != pgrep ]; }; run_all 0 "$tmp" 2>/dev/null )"; rc=$?
   check "a missing runner tool is a FAIL" "$rc|$out" "1|==> fast-checks: FAIL (runner fault: missing runner tool: pgrep)"
-  MEMBERS=("p|bash|build-check")
-  out="$( selected_members() { command printf 'p|bash|build-check\n'; return 1; }; run_all 0 "$tmp" 2>/dev/null )"; rc=$?
+  MEMBERS=("p|bash|build-check|tool")
+  out="$( selected_members() { command printf 'p|bash|build-check|tool\n'; return 1; }; run_all 0 "$tmp" 2>/dev/null )"; rc=$?
   check "a selection that cannot be written is a FAIL" "$rc|$out" "1|==> fast-checks: FAIL (runner fault: cannot select members)"
   if [ "$(id -u)" -eq 0 ]; then
     check "an unreadable selection is a FAIL (skipped as root)" "skip" "skip"
   else
-    out="$( selected_members() { command printf 'p|bash|build-check\n'; chmod 000 "$RUNNER_LOGS/selected"; }; run_all 0 "$tmp" 2>/dev/null )"; rc=$?
+    out="$( selected_members() { command printf 'p|bash|build-check|tool\n'; chmod 000 "$RUNNER_LOGS/selected"; }; run_all 0 "$tmp" 2>/dev/null )"; rc=$?
     check "an unreadable selection is a FAIL" "$rc|$(printf '%s' "$out" | grep -c 'cannot open the member selection')" "1|1"
   fi
   out="$( selected_members() { command printf '\n'; }; run_all 0 "$tmp" 2>/dev/null )"; rc=$?
@@ -735,7 +824,7 @@ PYFIXTURE
   else
     {
       sed "/^main \"\$@\"\$/d" "$0"
-      printf '%s\n' 'MEMBERS=("s|bash|build-check")'
+      printf '%s\n' 'MEMBERS=("s|bash|build-check|tool")'
       printf 'member_s() { sleep 30 & echo $! > "%s/grandchild"; wait; }\n' "$tmp"
       printf '%s\n' "$marker"
     } > "$copy"
@@ -759,7 +848,7 @@ PYFIXTURE
     rm -f "$tmp/grandchild"
     {
       sed "/^main \"\$@\"\$/d" "$0"
-      printf '%s\n' 'MEMBERS=("s|bash|build-check")'
+      printf '%s\n' 'MEMBERS=("s|bash|build-check|tool")'
       printf 'member_s() { sleep 30 & echo $! > "%s/grandchild"; wait; }\n' "$tmp"
       printf '%s\n' 'pgrep() { return 2; }'
       printf '%s\n' "$marker"
@@ -775,6 +864,88 @@ PYFIXTURE
     [ -n "$gc" ] && kill "$gc" 2> /dev/null
   fi
 
+  # --- what a change needs (#3729). First the list of app places, both ways.
+  local path
+  is_app() { [[ "$1" =~ $APP_CONTENT ]] && echo app || echo other; }
+  for path in Sources/a Tests/EnviousWisprTests/T.swift Tests/EnviousWisprASRTests/T.swift Tests/Fixtures/f.json website/p.md design/atlas/a.html DESIGN.md reference/settings-map.json reference/settings-map.md; do
+    check "$path is app content" "$(is_app "$path")" "app"
+  done
+  for path in Sources2/a x/Sources/a Tests/EnviousWispr/a Tests/Other/a Tests/RuntimeUAT/u.py DESIGN.md.sh docs/DESIGN.md reference/other.json scripts/a.sh .github/workflows/w.yml workers/w.ts Package.swift; do
+    check "$path is not app content" "$(is_app "$path")" "other"
+  done
+
+  # Then read_change against a real repository whose branch `base` holds one app file and
+  # one script; each case edits a fresh checkout of it.
+  local g="$tmp/change" state
+  export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
+  g_() { git -C "$g" -c user.name=t -c user.email=t@example.invalid "$@" > /dev/null 2>&1; }
+  put() { mkdir -p "$g/$(dirname "$1")" && echo "$2" >> "$g/$1"; }
+  back() { g_ checkout -f -q --detach base && g_ clean -fdxq; }
+  scope_since() { read_change "$g" "$1"; echo "$SCOPE|$SCOPE_REASON"; }
+  mkdir -p "$g" && g_ init -q
+  put Sources/A.swift base; put scripts/tool.sh base
+  g_ add -A; g_ commit -q -m base; g_ branch base
+  check "precondition: the fixture repository has its base commit" "$(g_ rev-parse --verify -q 'base^{commit}' && echo yes || echo no)" "yes"
+
+  for state in committed staged unstaged untracked; do
+    back
+    case "$state" in untracked) path=Sources/New.swift ;; *) path=Sources/A.swift ;; esac
+    put "$path" edit
+    case "$state" in committed) g_ commit -q -am edit ;; staged) g_ add -A ;; esac
+    check "a $state app edit is an app-only change" "$(scope_since base)" "app|"
+    back
+    case "$state" in untracked) path=scripts/new.sh ;; *) path=scripts/tool.sh ;; esac
+    put Sources/A.swift edit; put "$path" edit
+    case "$state" in committed) g_ commit -q -am edit ;; staged) g_ add -A ;; esac
+    check "a $state script edit beside an app edit runs everything" "$(scope_since base)" "all|$path is not app content"
+  done
+  back; g_ rm -q scripts/tool.sh; g_ commit -q -m gone
+  check "a deleted script runs everything" "$(scope_since base)" "all|scripts/tool.sh is not app content"
+  back; g_ mv scripts/tool.sh Sources/tool.sh; g_ commit -q -m move
+  check "a script moved under Sources/ is still a script change" "$(scope_since base)" "all|scripts/tool.sh is not app content"
+  back; put Sources/A.swift edit; put scripts/tool.sh edit; g_ add -A; echo base > "$g/scripts/tool.sh"
+  check "a staged script edit whose working copy was put back is still seen" "$(scope_since base)" "all|scripts/tool.sh is not app content"
+  back; path="$(printf 'x\nSources/a')"; put "$path" new
+  check "a line break in a path does not make it app content" "$(scope_since base)" "all|$path is not app content"
+  back
+  check "no change at all runs everything" "$(scope_since base)" "all|no file differs from base"
+  put Sources/A.swift edit
+  check "an unknown commit runs everything" "$(scope_since no-such-ref)" "all|cannot find where this change left no-such-ref"
+  out="$( git() { case "$*" in (*ls-files*) return 1 ;; (*) command git "$@" ;; esac; }; scope_since base )"
+  check "a list git cannot finish runs everything" "$out" "all|git could not list the changed files"
+  back; g_ checkout -q --orphan alone; g_ commit -q -m alone
+  check "no shared history runs everything" "$(scope_since base)" "all|cannot find where this change left base"
+  # main moves on after the branch left it: only the branch's own change counts.
+  back; put scripts/tool.sh moved; g_ commit -q -am moved; g_ branch moved-main
+  back; put Sources/A.swift edit; g_ commit -q -am edit
+  check "a script change only main has does not count" "$(scope_since moved-main)" "app|"
+
+  # The same through the real entrypoint, with one stub member of each kind and a stub
+  # self-test (the real one would start itself again).
+  local since_copy="$tmp/since-runner.sh"
+  {
+    sed '/^main "\$@"$/d' "$0"
+    printf '%s\n' 'MEMBERS=("a|bash|build-check|app" "t|bash|build-check|tool")'
+    printf '%s\n' 'member_a() { echo "ran a"; }' 'member_t() { echo "ran t"; }'
+    printf '%s\n' 'self_test() { echo "ran self-test"; return "${SELF_TEST_RC:-0}"; }' 'main "$@"'
+  } > "$since_copy"
+  ran() { printf '%s\n' "$1" | grep '^ran ' | cut -d' ' -f2 | tr '\n' ' '; }
+  back; put Sources/A.swift edit
+  out="$("$BASH" "$since_copy" --tree "$g" --changed-since base 2>&1)"; rc=$?
+  check "an app-only run leaves out the tool member and names it" "$rc|$(ran "$out")|$(printf '%s\n' "$out" | head -1)|$(printf '%s\n' "$out" | tail -1)" \
+    "0|a |==> fast-checks: app-only change; not run here, because they test only our own scripts: t|==> fast-checks: 1 members, 0 failed, 0 skipped"
+  out="$("$BASH" "$since_copy" --tree "$g" 2>&1)"; rc=$?
+  check "the same tree without --changed-since runs every member" "$rc|$(ran "$out")" "0|a t "
+  put scripts/tool.sh edit
+  out="$("$BASH" "$since_copy" --tree "$g" --changed-since base 2>&1)"; rc=$?
+  check "a script change runs the self-test and then every member" "$rc|$(ran "$out")|$(printf '%s\n' "$out" | head -1)" \
+    "0|self-test a t |==> fast-checks: the whole list runs (scripts/tool.sh is not app content)"
+  out="$(SELF_TEST_RC=1 "$BASH" "$since_copy" --tree "$g" --changed-since base 2>&1)"; rc=$?
+  check "a failing self-test stops the run before any member" "$rc|$(ran "$out")|$(printf '%s\n' "$out" | tail -1)" \
+    "1|self-test |==> fast-checks: FAIL (the runner's own --self-test exited 1)"
+  out="$("$BASH" "$since_copy" --changed-since 2>&1)"; rc=$?
+  check "--changed-since with no commit is a usage error" "$rc|$out" "2|fast-checks: --changed-since needs a commit"
+
   MEMBERS=("${saved_members[@]}")
   rm -rf "$tmp"
   echo "self-test: $cases cases, $fails failure(s)"
@@ -782,11 +953,12 @@ PYFIXTURE
 }
 
 main() {
-  local mode=run ci=0 tree="$DEFAULT_TREE"
+  local mode=run ci=0 tree="$DEFAULT_TREE" since=""
   while [ $# -gt 0 ]; do
     case "$1" in
       --ci) ci=1 ;;
       --tree) [ $# -ge 2 ] || { echo "fast-checks: --tree needs a directory" >&2; exit 2; }; tree="$2"; shift ;;
+      --changed-since) [ $# -ge 2 ] && [ -n "$2" ] || { echo "fast-checks: --changed-since needs a commit" >&2; exit 2; }; since="$2"; shift ;;
       --list) mode=list ;;
       --self-test) mode=self-test ;;
       *) echo "fast-checks: unknown argument: $1" >&2; exit 2 ;;
@@ -798,7 +970,7 @@ main() {
     list) selected_members "$ci" | cut -d'|' -f1 ;;
     run)
       [ -n "$tree" ] && [ -d "$tree" ] || { echo "fast-checks: no such tree: '${tree}' (could not resolve this checkout?)" >&2; exit 2; }
-      run_all "$ci" "$tree"
+      if [ -n "$since" ]; then run_since "$ci" "$tree" "$since"; else run_all "$ci" "$tree"; fi
       ;;
   esac
 }

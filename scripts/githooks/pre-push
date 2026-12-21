@@ -5,7 +5,8 @@
 # scripts/githooks (Claude, Codex and terminal pushes alike). For each branch commit being
 # pushed it makes a detached worktree of THAT commit, so uncommitted and untracked files in
 # the pushing checkout can never change the verdict, and runs that commit's own
-# scripts/ci/fast-checks.sh against it: the same list cloud CI runs in build-check. It then
+# scripts/ci/fast-checks.sh against it: the same list cloud CI runs in build-check, without the
+# tests of our own scripts when the commit changes only app content (#3729). It then
 # runs the commit's own Recipe trailer check (check-test-recipe.py) against the prospective
 # merge of that commit into a freshly fetched origin/main: the tree that would land. When the
 # commit changes app inputs or catalogs, it then checks the String Catalogs from the PUSHING
@@ -190,37 +191,44 @@ parse_check_args() {
     || { echo "==> pre-push: bad check arguments (repo=$CHECK_REPO tree=$CHECK_TREE sha=$CHECK_SHA)" >&2; return 4; }
 }
 
+# Run the pushed commit's fast-checks.sh with <args...> and return its verdict. Same
+# interpreter as this hook, so a hook running under one bash never judges with another.
+run_fast_checks() {
+  local runner="$1" rc
+  shift
+  "$BASH" "$runner" "$@" >&2 &
+  CHILD=$!
+  if wait "$CHILD"; then rc=0; else rc=$?; fi
+  CHILD=""
+  # The runner exits 0 (all PASS or SKIP), 1 (a member or the runner failed) or 2 (usage).
+  case "$rc" in
+    0 | 1) return "$rc" ;;
+    *) echo "==> fast-checks $*: exited $rc, which is not a verdict" >&2; return 4 ;;
+  esac
+}
+
 check_fast_checks() {
-  local runner rc
+  local runner
   parse_check_args "$@" || return 4
   runner="$CHECK_TREE/scripts/ci/fast-checks.sh"
   if [ ! -f "$runner" ]; then
     echo "==> fast-checks: COULD NOT RUN (${CHECK_SHA:0:12} has no scripts/ci/fast-checks.sh; CI will check)" >&2
     return 3
   fi
-  # The runner needs only the tree; history checks (PR 2) use --repo. Same interpreter as
-  # this hook, so a hook running under one bash never judges with another.
-  if grep -q -- '--self-test)' "$runner"; then
-    "$BASH" "$runner" --self-test >&2 &
-    CHILD=$!
-    if wait "$CHILD"; then rc=0; else rc=$?; fi
-    CHILD=""
-    case "$rc" in
-      0) ;;
-      1) return 1 ;;
-      *) echo "==> fast-checks --self-test: exited $rc, which is not a verdict" >&2; return 4 ;;
-    esac
+  # A runner that can read the change decides what it needs, its own self-test included (#3729).
+  if grep -q -- '--changed-since)' "$runner"; then
+    fetch_main
+    if [ "$MAIN_STATE" = "ok" ]; then
+      run_fast_checks "$runner" --tree "$CHECK_TREE" --changed-since "$MAIN_SHA"
+      return
+    fi
+    echo "==> fast-checks: the whole list runs ($MAIN_STATE, so the change is unknown)" >&2
   fi
-  "$BASH" "$runner" --tree "$CHECK_TREE" >&2 &
-  CHILD=$!
-  if wait "$CHILD"; then rc=0; else rc=$?; fi
-  CHILD=""
-  # The runner exits 0 (all PASS or SKIP), 1 (a member or the runner failed) or 2 (usage).
-  case "$rc" in
-    0) return 0 ;;
-    1) return 1 ;;
-    *) echo "==> fast-checks: exited $rc, which is not a verdict" >&2; return 4 ;;
-  esac
+  # An older runner, or an unknown change: its self-test when it has one, then every member.
+  if grep -q -- '--self-test)' "$runner"; then
+    run_fast_checks "$runner" --self-test || return
+  fi
+  run_fast_checks "$runner" --tree "$CHECK_TREE"
 }
 
 # run_bounded <seconds> <command...>: run the command as CHILD (so an interruption stops it
@@ -1201,6 +1209,30 @@ STUB
   git -C "$repo" rm --quiet SELFTEST_FAIL; git -C "$repo" commit --quiet -m "selftest pass"
   push origin fc-selftest:fc-selftest; rc=$?
   check "a passing fast-checks.sh --self-test allows the push" "$rc|$(grep -c 'stub selftest' "$tmp/push.out")" "0|1"
+
+  # #3729: a runner that can read the change gets one call with the freshly fetched main; when
+  # main cannot be fetched it gets the self-test and then the whole list, as an older one does.
+  cat > "$repo/scripts/ci/fast-checks.sh" << 'STUB'
+#!/usr/bin/env bash
+# stand-in; carries the capability markers the hook looks for: --self-test) --changed-since)
+echo "stub call: $*"
+case "${1:-}" in
+  --self-test) [ ! -e "$(dirname "$0")/../../SELFTEST_FAIL" ]; exit $? ;;
+esac
+STUB
+  git -C "$repo" commit --quiet -am "a runner that reads the change"
+  calls() { sed -n 's/^stub call: //p' "$tmp/push.out" | sed 's| /[^ ]*ew-pre-push[^ ]*| TREE|' | tr '\n' ';'; }
+  push origin fc-selftest:fc-since; rc=$?
+  check "a runner that reads the change gets one call, with the fetched main" \
+    "$rc|$(calls)" "0|--tree TREE --changed-since $(git -C "$remote" rev-parse refs/heads/main);"
+  git -C "$repo" remote set-url origin "$tmp/no-such-remote.git"
+  git -C "$repo" push "$remote" fc-selftest:fc-offline > "$tmp/push.out" 2>&1; rc=$?
+  check "main cannot be fetched: the self-test and then the whole list, and the reason" \
+    "$rc|$(calls)|$(grep -c 'fast-checks: the whole list runs (git fetch origin main failed' "$tmp/push.out")" "0|--self-test;--tree TREE;|1"
+  touch "$repo/SELFTEST_FAIL"; git -C "$repo" add -A; git -C "$repo" commit --quiet -m "selftest fail again"
+  git -C "$repo" push "$remote" fc-selftest:fc-offline2 > "$tmp/push.out" 2>&1; rc=$?
+  check "main cannot be fetched and the self-test fails: blocked before the list" "$rc|$(calls)" "1|--self-test;"
+  git -C "$repo" remote set-url origin "$remote"
   git -C "$repo" checkout --quiet main
 
   # 12. every run removed its own snapshots and temp directories

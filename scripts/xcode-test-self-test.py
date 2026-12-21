@@ -66,8 +66,7 @@ class RunnerContract(unittest.TestCase):
         # #4618: the push preflight's boundaries. Each records itself and answers
         # with the real owner's exit contract (0 pass, 1 fail, 2 could not run).
         (ci / 'fast-checks.sh').write_text(
-            '#!/usr/bin/env bash\nif [ "${1:-}" = --self-test ]; then echo fast-checks-self-test >> "$TRACE"; exit "${FASTCHECKS_SELFTEST_RC:-0}"; fi\n'
-            'echo fast-checks >> "$TRACE"\nexit "${FASTCHECKS_RC:-0}"\n')
+            '#!/usr/bin/env bash\necho "fast-checks:$*" >> "$TRACE"\nexit "${FASTCHECKS_RC:-0}"\n')
         (lib / 'settings-map-fingerprint.py').write_text(
             'import os, sys\nopen(os.environ["TRACE"], "a").write("map-fingerprint:" + " ".join(sys.argv[1:]) + "\\n")\n'
             'sys.exit(int(os.environ.get("MAP_RC", "0")))\n')
@@ -679,8 +678,10 @@ print(json.dumps({'testNodes': [{'nodeType': 'Test Plan', 'children': nodes}]}))
         result = self.run_runner('--grouped', execution=None)
         trace = self.trace()
         dev = str(self.root / '.derivedData/Dev')
-        self.assertLess(trace.index('fast-checks-self-test'), trace.index('fast-checks'))
-        self.assertLess(trace.index('fast-checks'), trace.index('generate'))
+        # #3729: one call; the runner reads the change and runs its own self-test if needed.
+        fast = [line for line in trace if line.startswith('fast-checks')]
+        self.assertEqual(fast, ['fast-checks:--changed-since origin/main'])
+        self.assertLess(trace.index(fast[0]), trace.index('generate'))
         self.assertLess(trace.index('map-fingerprint:check --root ' + str(self.root)), trace.index('generate'))
         self.assertIn('l10n-wrap:' + dev, trace)
         catalog = [line for line in trace if line.startswith('catalog-check:')]
@@ -697,12 +698,6 @@ print(json.dumps({'testNodes': [{'nodeType': 'Test Plan', 'children': nodes}]}))
         self.assertEqual(self.calls, [])
         self.assertNotIn('generate', self.trace())
         self.assertFalse(self.receipt.exists())
-
-    def test_a_failing_fast_checks_self_test_stops_before_any_build(self):
-        self.shared_folder_env()
-        result = self.run_runner('--grouped', execution=None, rc=1, FASTCHECKS_SELFTEST_RC='1')
-        self.assertIn('fast-checks.sh --self-test (exit 1) failed', result.stdout)
-        self.assertEqual(self.calls, [])
 
     def test_a_stale_settings_map_fingerprint_stops_before_any_build(self):
         self.shared_folder_env()
@@ -740,9 +735,9 @@ print(json.dumps({'testNodes': [{'nodeType': 'Test Plan', 'children': nodes}]}))
     def test_filtered_and_remote_child_runs_skip_the_push_preflight(self):
         self.shared_folder_env()
         self.run_runner('--filter', 'EnviousWisprTests/A')
-        self.assertNotIn('fast-checks', self.trace())
+        self.assertFalse([line for line in self.trace() if line.startswith('fast-checks')])
         self.run_runner('--grouped', execution=None, EW_REMOTE_CHILD='1')
-        self.assertNotIn('fast-checks', self.trace())
+        self.assertFalse([line for line in self.trace() if line.startswith('fast-checks')])
         self.assertTrue(any(line.startswith('catalog-check:') for line in self.trace()))
 
     def test_without_the_dev_identity_the_debug_lane_keeps_debug_in_the_test_folder(self):

@@ -405,13 +405,12 @@ ew_push_preflight_fail() {  # $1 = what failed
 if [ "$FULL_VALIDATION" = 1 ] && [ -z "$NO_RECEIPT_REASON" ] && [ -z "${EW_REMOTE_CHILD:-}" ]; then
   PREFLIGHT_START=$SECONDS
   echo "==> push preflight: scripts/ci/fast-checks.sh (the pre-push and build-check list)"
-  # The hook's order (check_fast_checks): the runner's own self-test, then every member.
-  for preflight_args in --self-test ""; do
-    bash "$PROJECT_ROOT/scripts/ci/fast-checks.sh" $preflight_args &
-    PREFLIGHT_PID=$!
-    if wait "$PREFLIGHT_PID"; then PREFLIGHT_RC=0; else PREFLIGHT_RC=$?; fi
-    [ "$PREFLIGHT_RC" -eq 0 ] || ew_push_preflight_fail "scripts/ci/fast-checks.sh ${preflight_args:+$preflight_args }(exit $PREFLIGHT_RC)"
-  done
+  # The hook's call (check_fast_checks): the runner reads the change and decides what it
+  # needs (#3729). No fetch here: an old origin/main can only make the change look larger.
+  bash "$PROJECT_ROOT/scripts/ci/fast-checks.sh" --changed-since origin/main &
+  PREFLIGHT_PID=$!
+  if wait "$PREFLIGHT_PID"; then PREFLIGHT_RC=0; else PREFLIGHT_RC=$?; fi
+  [ "$PREFLIGHT_RC" -eq 0 ] || ew_push_preflight_fail "scripts/ci/fast-checks.sh (exit $PREFLIGHT_RC)"
   if python3 "$PROJECT_ROOT/scripts/lib/settings-map-fingerprint.py" check --root "$PROJECT_ROOT"; then PREFLIGHT_RC=0; else PREFLIGHT_RC=$?; fi
   case "$PREFLIGHT_RC" in
     0) ;;
