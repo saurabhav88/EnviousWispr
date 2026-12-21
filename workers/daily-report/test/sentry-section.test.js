@@ -1243,6 +1243,10 @@ test("the prior aggregate ends exactly where the reported window begins", () => 
     const current = parsed.filter((u) => u.searchParams.get("start") === WINDOW.startISO);
     assert.ok(current.length >= 2, "the reported window is used by more than one call");
     for (const u of current) assert.equal(u.searchParams.get("end"), WINDOW.endISO);
+    // Sentry 410s an events request without a dataset (#5564); the issues endpoint takes none.
+    for (const u of parsed) {
+      assert.equal(u.searchParams.get("dataset"), u.pathname.endsWith("/events/") ? "errors" : null);
+    }
   })();
 });
 
