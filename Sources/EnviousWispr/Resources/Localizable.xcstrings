@@ -204,7 +204,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "S’applique uniquement aux imports de fichiers."
+            "value" : "S’applique uniquement aux importations de fichiers."
           }
         },
         "es" : {
@@ -52295,7 +52295,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vos réglages de nettoyage habituels s’appliquent toujours."
+            "value" : "Vos réglages de nettoyage habituels continuent de s’appliquer."
           }
         },
         "es" : {

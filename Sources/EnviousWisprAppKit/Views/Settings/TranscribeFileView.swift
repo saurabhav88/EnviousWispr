@@ -975,7 +975,11 @@ struct TranscribeFileView: View {
     // blocked or unwanted engine is never the only way forward.
     RadioChoiceCard(
       title: "No AI polish",
-      detail: "Applies to file imports only.",
+      detail: LocalizedStringResource(
+        "Applies to file imports only.",
+        comment:
+          "Transcribe a File, Polish step: the grey line under the \"No AI polish\" choice; it changes file imports only, never dictation."
+      ),
       isSelected: settings.effectiveFileImportLLMProvider == .none
     ) {
       PolishSettings.setProvider(.none, on: .fileImport, in: settings)
