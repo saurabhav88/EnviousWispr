@@ -2,6 +2,7 @@ import AudioToolbox
 import CoreAudio
 import EnviousWisprAppKit
 import Foundation
+import os
 
 /// #1413 — the live CoreAudio OUTPUT-scope reads and writes behind
 /// `OutputVolumeControlling`. Lives here, not in Audio or AppKit, for the same
@@ -17,9 +18,13 @@ import Foundation
 /// answers no is `.unsupported`, a read that fails is `.unreadable`, and neither
 /// ever becomes a fabricated value (plan §3.2).
 @MainActor
-package final class LiveOutputVolumeEffects: OutputVolumeControlling {
+package final class LiveOutputVolumeEffects: ManagedOutputObserving {
   private let restoreQueue = DispatchQueue(
     label: "com.enviouswispr.output-restore", qos: .userInitiated)
+  // A route read for a new chime must never queue behind a stalled speaker
+  // restore (or strand the restore behind it). Replies preserve cue order.
+  private let cueRouteQueue = DispatchQueue(
+    label: "com.enviouswispr.cue-route", qos: .userInitiated)
   private let performRestore: @Sendable (OutputRestoreRequest) -> OutputRestoreResult
 
   package init() {
@@ -39,6 +44,31 @@ package final class LiveOutputVolumeEffects: OutputVolumeControlling {
       let result = perform(request)
       DispatchQueue.main.async {
         completion(result)
+      }
+    }
+  }
+
+  package func readCueOutput(_ reply: @escaping @MainActor @Sendable (String?) -> Void) {
+    cueRouteQueue.async {
+      let uid = Self.defaultOutput().flatMap { device -> String? in
+        let current = Self.uid(of: device)
+        return Self.defaultOutput() == device ? current : nil
+      }
+      DispatchQueue.main.async { reply(uid) }
+    }
+  }
+
+  package func observeSharedControls(of device: OutputDeviceIdentity) async -> OutputControlWitness? {
+    await withCheckedContinuation { done in
+      restoreQueue.async {
+        guard let observation = OutputControlObservation(device: device.id),
+          Self.defaultOutput() == device.id, Self.controlLayout(of: device.id) == .shared,
+          Self.uid(of: device.id) == device.uid, observation.isCurrent
+        else {
+          done.resume(returning: nil)
+          return
+        }
+        done.resume(returning: OutputControlWitness(device: device) { observation.isCurrent })
       }
     }
   }
@@ -82,14 +112,26 @@ package final class LiveOutputVolumeEffects: OutputVolumeControlling {
   }
 
   package func setVolume(_ volume: Float, of device: AudioDeviceID) -> Bool {
-    var address = Self.volumeAddress
-    guard Self.isSettable(device, &address) else { return false }
-    return Self.writeVolume(volume, of: device)
+    setVolume(volume, of: device, witness: nil)
   }
 
   package func setMute(_ muted: Bool, of device: AudioDeviceID) -> Bool {
+    setMute(muted, of: device, witness: nil)
+  }
+
+  package func setVolume(
+    _ volume: Float, of device: AudioDeviceID, witness: OutputControlWitness?
+  ) -> Bool {
+    var address = Self.volumeAddress
+    guard Self.isSettable(device, &address), witness?.isCurrent() != false else { return false }
+    return Self.writeVolume(volume, of: device)
+  }
+
+  package func setMute(
+    _ muted: Bool, of device: AudioDeviceID, witness: OutputControlWitness?
+  ) -> Bool {
     var address = Self.muteAddress
-    guard Self.isSettable(device, &address) else { return false }
+    guard Self.isSettable(device, &address), witness?.isCurrent() != false else { return false }
     return Self.writeMute(muted, of: device)
   }
 
@@ -98,15 +140,79 @@ package final class LiveOutputVolumeEffects: OutputVolumeControlling {
   nonisolated private static func performOnHardware(
     _ request: OutputRestoreRequest
   ) -> OutputRestoreResult {
-    request.perform(
-      deviceForUID: findDevice(forUID:),
+    var observation: OutputControlObservation?
+    return request.perform(
+      deviceForUID: { uid in
+        guard let device = findDevice(forUID: uid) else { return nil }
+        if request.original.layout != nil {
+          observation = OutputControlObservation(device: device)
+          guard observation != nil else { return nil }
+        }
+        return device
+      },
       currentUID: uid(of:),
       prepareVolume: prepareVolume(of:),
       prepareMute: prepareMute(of:),
       readVolume: rawReadVolume(of:),
       readMute: rawReadMute(of:),
-      setVolume: writeVolume(_:of:),
-      setMute: writeMute(_:of:))
+      setVolume: { observation?.isCurrent != false && writeVolume($0, of: $1) },
+      setMute: { observation?.isCurrent != false && writeMute($0, of: $1) },
+      controlLayout: {
+        let layout = controlLayout(of: $0)
+        return observation?.isCurrent == false ? .unknown : layout
+      })
+  }
+
+  nonisolated private static func defaultOutput() -> AudioDeviceID? {
+    var address = AudioObjectPropertyAddress(
+      mSelector: kAudioHardwarePropertyDefaultOutputDevice, mScope: kAudioObjectPropertyScopeGlobal,
+      mElement: kAudioObjectPropertyElementMain)
+    var current: AudioDeviceID = 0
+    var size = UInt32(MemoryLayout<AudioDeviceID>.size)
+    let status = AudioObjectGetPropertyData(
+      AudioObjectID(kAudioObjectSystemObject), &address, 0, nil, &size, &current)
+    return status == noErr && size == MemoryLayout<AudioDeviceID>.size && current != 0 ? current : nil
+  }
+
+  /// nil denotes an ordinary output, .unknown a moving or incomplete set of
+  /// headset controls. Runs only on the worker, never in a main-actor setter.
+  nonisolated private static func controlLayout(of device: AudioDeviceID) -> OutputControlLayout? {
+    func global(_ selector: UInt32) -> UInt32? {
+      var address = AudioObjectPropertyAddress(
+        mSelector: selector, mScope: kAudioObjectPropertyScopeGlobal,
+        mElement: kAudioObjectPropertyElementMain)
+      var value: UInt32 = 0
+      var size = UInt32(MemoryLayout<UInt32>.size)
+      guard AudioObjectGetPropertyData(device, &address, 0, nil, &size, &value) == noErr,
+        size == MemoryLayout<UInt32>.size else { return nil }
+      return value
+    }
+    func hasVolume(_ element: UInt32) -> Bool {
+      var address = AudioObjectPropertyAddress(
+        mSelector: kAudioDevicePropertyVolumeScalar, mScope: kAudioObjectPropertyScopeOutput,
+        mElement: element)
+      return AudioObjectHasProperty(device, &address)
+    }
+    guard let transport = transportType(of: device) else { return .unknown }
+    guard transport == kAudioDeviceTransportTypeBluetooth else { return nil }
+    // A legacy orphan on ordinary Bluetooth keeps its existing behavior.
+    // A read failure on an advertised stereo capability is inconclusive.
+    for selector: UInt32 in [0x73687370, 0x7368616C] {  // shsp, shal
+      var address = AudioObjectPropertyAddress(
+        mSelector: selector, mScope: kAudioObjectPropertyScopeGlobal,
+        mElement: kAudioObjectPropertyElementMain)
+      guard AudioObjectHasProperty(device, &address) else { return nil }
+      guard let value = global(selector), value <= 1 else { return .unknown }
+      guard value == 1 else { return nil }
+    }
+    let profile = global(OutputControlObservation.profile)
+    let shared = hasVolume(0), left = hasVolume(1), right = hasVolume(2)
+    guard let profile, global(OutputControlObservation.profile) == profile else { return .unknown }
+    switch (profile, shared, left, right) {
+    case (0x7473636F, true, false, false): return .shared  // tsco
+    case (0x7461636C, false, true, true): return .channels  // tacl
+    default: return .unknown
+    }
   }
 
   nonisolated private static func findDevice(forUID uid: String) -> AudioDeviceID? {
@@ -149,7 +255,8 @@ package final class LiveOutputVolumeEffects: OutputVolumeControlling {
     var value: Float32 = 0
     var size = UInt32(MemoryLayout<Float32>.size)
     let status = AudioObjectGetPropertyData(device, &address, 0, nil, &size, &value)
-    return status == noErr ? .value(value) : .unreadable
+    return status == noErr && size == MemoryLayout<Float32>.size && (0...1).contains(value)
+      ? .value(value) : .unreadable
   }
 
   nonisolated private static func rawReadMute(of device: AudioDeviceID) -> OutputPropertyRead<Bool> {
@@ -157,7 +264,8 @@ package final class LiveOutputVolumeEffects: OutputVolumeControlling {
     var value: UInt32 = 0
     var size = UInt32(MemoryLayout<UInt32>.size)
     let status = AudioObjectGetPropertyData(device, &address, 0, nil, &size, &value)
-    return status == noErr ? .value(value != 0) : .unreadable
+    return status == noErr && size == MemoryLayout<UInt32>.size && value <= 1
+      ? .value(value != 0) : .unreadable
   }
 
   nonisolated private static func writeVolume(_ volume: Float, of device: AudioDeviceID) -> Bool {
@@ -220,9 +328,8 @@ package final class LiveOutputVolumeEffects: OutputVolumeControlling {
       mElement: kAudioObjectPropertyElementMain)
     var value: UInt32 = 0
     var size = UInt32(MemoryLayout<UInt32>.size)
-    guard AudioObjectGetPropertyData(device, &address, 0, nil, &size, &value) == noErr else {
-      return nil
-    }
+    guard AudioObjectGetPropertyData(device, &address, 0, nil, &size, &value) == noErr,
+      size == MemoryLayout<UInt32>.size else { return nil }
     return value
   }
 
@@ -236,6 +343,60 @@ package final class LiveOutputVolumeEffects: OutputVolumeControlling {
     guard AudioObjectGetPropertyData(device, &address, 0, nil, &size, &value) == noErr,
       let value
     else { return nil }
-    return value.takeRetainedValue() as String
+    let uid = value.takeRetainedValue() as String
+    return size == MemoryLayout<Unmanaged<CFString>?>.size && !uid.isEmpty ? uid : nil
+  }
+}
+
+/// Just the invalidation latch crosses threads. Registration tuples are built
+/// on one worker and handed off intact for removal after the last use. The
+/// callbacks retain only the latch, never the observation or the hold.
+private final class OutputControlObservation: Sendable {
+  static let profile: UInt32 = 0x61766370  // avcp
+
+  private typealias Listener =
+    @convention(block) @Sendable (UInt32, UnsafePointer<AudioObjectPropertyAddress>) -> Void
+  private struct Registration: Sendable {
+    let object: AudioObjectID
+    let address: AudioObjectPropertyAddress
+    let block: Listener
+  }
+  private let registrations: [Registration]
+  private let invalid = OSAllocatedUnfairLock(initialState: false)
+  var isCurrent: Bool { invalid.withLock { !$0 } }
+
+  init?(device: AudioDeviceID) {
+    let system = AudioObjectID(kAudioObjectSystemObject)
+    let latch = invalid
+    let block: Listener = { _, _ in latch.withLock { $0 = true } }
+    var installed: [Registration] = []
+    for (object, selector) in [
+      (device, Self.profile), (device, kAudioObjectPropertyControlList),
+      (device, kAudioDevicePropertyDeviceUID), (system, kAudioHardwarePropertyDevices),
+      (system, kAudioHardwarePropertyDefaultOutputDevice), (system, kAudioHardwarePropertyServiceRestarted),
+    ] {
+      var address = AudioObjectPropertyAddress(
+        mSelector: selector, mScope: kAudioObjectPropertyScopeGlobal,
+        mElement: kAudioObjectPropertyElementMain)
+      guard AudioObjectAddPropertyListenerBlock(object, &address, nil, block) == noErr else {
+        Self.remove(installed)
+        return nil
+      }
+      installed.append(Registration(object: object, address: address, block: block))
+    }
+    registrations = installed
+  }
+
+  deinit {
+    DispatchQueue.global(qos: .userInitiated).async { [registrations] in
+      Self.remove(registrations)
+    }
+  }
+
+  private static func remove(_ registrations: [Registration]) {
+    for item in registrations {
+      var address = item.address
+      AudioObjectRemovePropertyListenerBlock(item.object, &address, nil, item.block)
+    }
   }
 }

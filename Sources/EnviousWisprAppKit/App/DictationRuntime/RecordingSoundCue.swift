@@ -177,12 +177,144 @@ struct RecordingSoundCue {
   }
 }
 
-protocol RecordingSoundPlayback: AnyObject {
-  var isPlaying: Bool { get }
-  func play() -> Bool
+/// Independent of the single replaceable restore-gate slot. A cue owns its
+/// place from enqueue through cancellation, refusal or actual end of playback.
+@MainActor
+final class RecordingCueActivity {
+  nonisolated init() {}
+
+  /// A verified binding, ordinary release and cancellation share one claim.
+  /// A failed bind consumes neither playback nor the original cue deadline.
+  struct Submission: Sendable {
+    let id: UUID
+    let attempt: @Sendable (String?, @escaping @Sendable () -> Bool) -> Void
+    let onCancel: @Sendable () -> Void
+    private let available = OSAllocatedUnfairLock(initialState: true)
+
+    var pending: Bool { available.withLock { $0 } }
+
+    private func claim() -> Bool {
+      available.withLock { open in
+        defer { open = false }
+        return open
+      }
+    }
+
+    func submit(boundTo uid: String? = nil) {
+      if pending { attempt(uid, claim) }
+    }
+
+    func cancel() {
+      if claim() { onCancel() }
+    }
+  }
+
+  private struct Pending { var outputUID: String? }
+  private var pending: [UUID: Pending] = [:]
+  private var waiting: (outputUID: String, notify: @MainActor () -> Void)?
+  private var intercept: (@MainActor (Submission) -> Void)?
+
+  // Until actual playback, the default can change under a queued cue (for
+  // example on the restore gate). Never infer its route from a prior take.
+  private func conflicts(with outputUID: String) -> Bool {
+    pending.values.contains { $0.outputUID == nil || $0.outputUID == outputUID }
+  }
+
+  func reserve(
+    outputUID: String,
+    whenIdle: @escaping @MainActor () -> Void,
+    intercept: @escaping @MainActor (Submission) -> Void
+  ) -> Bool {
+    guard self.intercept == nil else { return false }
+    guard !conflicts(with: outputUID) else {
+      waiting = (outputUID, whenIdle)
+      return false
+    }
+    waiting = nil
+    self.intercept = intercept
+    return true
+  }
+
+  func release() { intercept = nil }
+
+  func begin() -> UUID {
+    let id = UUID()
+    pending[id] = Pending()
+    return id
+  }
+
+  func playing(_ id: UUID, on outputUID: String) {
+    guard !outputUID.isEmpty, pending[id] != nil else { return }
+    pending[id]?.outputUID = outputUID
+    notifyIfReady()
+  }
+
+  func finish(_ id: UUID) {
+    guard pending.removeValue(forKey: id) != nil else { return }
+    notifyIfReady()
+  }
+
+  private func notifyIfReady() {
+    guard let waiting, !conflicts(with: waiting.outputUID) else { return }
+    self.waiting = nil
+    waiting.notify()
+  }
+
+  func submit(_ work: Submission) {
+    if let intercept { intercept(work) } else { work.submit() }
+  }
 }
 
-extension AVAudioPlayer: RecordingSoundPlayback {}
+protocol RecordingSoundPlayback: AnyObject {
+  var outputUID: String? { get }
+  func bind(to uid: String) -> Bool
+  var isPlaying: Bool { get }
+  func play() -> Bool
+  func onFinished(_ completion: @escaping @Sendable () -> Void)
+}
+
+extension RecordingSoundPlayback {
+  var outputUID: String? { nil }
+  func bind(to uid: String) -> Bool { false }
+  // Synchronous test players finish as soon as play() returns.
+  func onFinished(_ completion: @escaping @Sendable () -> Void) { completion() }
+}
+
+// Playback remains on the cue worker. The delegate only signals completion
+// through the lock, without touching the player from another actor.
+private nonisolated final class CuePlayback: NSObject, RecordingSoundPlayback, AVAudioPlayerDelegate {
+  private let player: AVAudioPlayer
+  private let finished = OSAllocatedUnfairLock<(@Sendable () -> Void)?>(initialState: nil)
+
+  init(_ player: AVAudioPlayer) {
+    self.player = player
+    super.init()
+    player.delegate = self
+  }
+
+  var outputUID: String? { player.currentDevice }
+  func bind(to uid: String) -> Bool {
+    player.currentDevice = uid
+    return player.currentDevice == uid
+  }
+  var isPlaying: Bool { player.isPlaying }
+  func play() -> Bool { player.play() }
+  func onFinished(_ completion: @escaping @Sendable () -> Void) {
+    finished.withLock { $0 = completion }
+  }
+  func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) { finish() }
+  func audioPlayerDecodeErrorDidOccur(_ player: AVAudioPlayer, error: (any Error)?) { finish() }
+
+  private func finish() {
+    let action = finished.withLock { current in
+      defer { current = nil }
+      return current
+    }
+    action?()
+  }
+
+  deinit { finish() }
+}
 
 /// Runs cue WAV loading and `AVAudioPlayer` playback on one serial worker queue
 /// off `@MainActor` (#4773) so macOS `AudioQueuePrime` / `SpatializationManager`
@@ -191,6 +323,7 @@ extension AVAudioPlayer: RecordingSoundPlayback {}
 /// zero audio hardware open when idle.
 final class RecordingSoundCuePlayer: Sendable {
   static let shared = RecordingSoundCuePlayer()
+  let activity = RecordingCueActivity()
 
   private struct State {
     var activePlayers: [any RecordingSoundPlayback] = []
@@ -297,7 +430,7 @@ final class RecordingSoundCuePlayer: Sendable {
     try? await sleep(remaining)
   }
 
-  @discardableResult
+  @MainActor @discardableResult
   func enqueueStart(
     pairing: RecordingSoundPairing,
     backend: ASRBackendType,
@@ -312,7 +445,7 @@ final class RecordingSoundCuePlayer: Sendable {
     return issued
   }
 
-  @discardableResult
+  @MainActor @discardableResult
   func enqueueStop(
     pairing: RecordingSoundPairing,
     backend: ASRBackendType,
@@ -325,7 +458,7 @@ final class RecordingSoundCuePlayer: Sendable {
     return true
   }
 
-  @discardableResult
+  @MainActor @discardableResult
   func enqueue(
     pairing: RecordingSoundPairing,
     moment: RecordingSoundMoment,
@@ -347,7 +480,7 @@ final class RecordingSoundCuePlayer: Sendable {
     return true
   }
 
-  private func enqueue(
+  @MainActor private func enqueue(
     pairing: RecordingSoundPairing,
     moment: RecordingSoundMoment,
     backend: ASRBackendType?,
@@ -356,6 +489,10 @@ final class RecordingSoundCuePlayer: Sendable {
     enqueuedAt: ContinuousClock.Instant,
     outputGate: OutputRestoreCueGate?
   ) {
+    let cueID = activity.begin()
+    let finished: @Sendable () -> Void = { [weak activity] in
+      Task { @MainActor in activity?.finish(cueID) }
+    }
     // Capture epoch at enqueue time: previews drop if a real recording enters,
     // and gated start/stop cues drop if a newer recording replaces the epoch.
     let capturedEpoch = recordingEpoch.withLock { $0 }
@@ -363,8 +500,26 @@ final class RecordingSoundCuePlayer: Sendable {
       recordingEpoch.withLock { $0 } == capturedEpoch
     }
 
-    let submit: @Sendable () -> Void = { [self] in
+    let attempt: @Sendable (String?, @escaping @Sendable () -> Bool) -> Void = {
+      [self] requiredUID, claim in
       queue.async { [self] in
+        func prepare() -> (any RecordingSoundPlayback)? {
+          guard now() - enqueuedAt <= maxCueDelay, epochStillValid(),
+            let data = resolvedData(pairing, moment), now() - enqueuedAt <= maxCueDelay
+          else { return nil }
+          return makePlayer(data)
+        }
+        var bound: (any RecordingSoundPlayback)?
+        if let requiredUID {
+          // The default may have changed since the probe. Never bypass a
+          // reservation without assigning and reading back this exact UID.
+          // A stop paired with a still-deferred start must wait with it.
+          if let matchingStart, matchingStart.result == nil { return }
+          guard let candidate = prepare() else { return }
+          guard candidate.bind(to: requiredUID), candidate.outputUID == requiredUID else { return }
+          bound = candidate
+        }
+        guard claim() else { return }
         let shouldAttempt = state.withLockUnchecked { s -> Bool in
           guard let backend else { return true }
           switch moment {
@@ -381,22 +536,27 @@ final class RecordingSoundCuePlayer: Sendable {
         }
         guard
           shouldAttempt,
-          now() - enqueuedAt <= maxCueDelay,
-          epochStillValid(),
-          let data = resolvedData(pairing, moment),
-          now() - enqueuedAt <= maxCueDelay,
-          let player = makePlayer(data),
+          let player = bound ?? prepare(),
           now() - enqueuedAt <= maxCueDelay,
           epochStillValid(),
           // #4773: admission is atomic with the waiter's playback cutoff, so a cue
           // either starts in time (and the hold waits it out) or never starts.
-          ticket?.admit(at: now(), maxCueDelay: maxCueDelay) ?? true,
-          player.play()
+          ticket?.admit(at: now(), maxCueDelay: maxCueDelay) ?? true
         else {
           ticket?.resolve(nil)
+          finished()
+          return
+        }
+        player.onFinished(finished)
+        guard player.play() else {
+          ticket?.resolve(nil)
+          finished()
           return
         }
         ticket?.resolve(now())
+        if let uid = requiredUID ?? player.outputUID {
+          Task { @MainActor [activity] in activity.playing(cueID, on: uid) }
+        }
         // `AVAudioPlayer.play()` is asynchronous; retain until a later cue prunes
         // finished players and record exact started ticket only after `play()` succeeds.
         state.withLockUnchecked { s in
@@ -409,17 +569,19 @@ final class RecordingSoundCuePlayer: Sendable {
       }
     }
 
+    let cancel: @Sendable () -> Void = {
+      if ticket?.closeAdmission() != true { ticket?.resolve(nil) }
+      finished()
+    }
+    // Register on the single replaceable restore slot synchronously. Only
+    // the surviving cue asks which output it will use, at actual submission.
+    let ready: @MainActor @Sendable () -> Void = { [activity] in
+      activity.submit(.init(id: cueID, attempt: attempt, onCancel: cancel))
+    }
     if let outputGate {
-      outputGate.onRestore(
-        submit: submit,
-        cancel: {
-          let admitted = ticket?.closeAdmission() ?? false
-          if !admitted {
-            ticket?.resolve(nil)
-          }
-        })
+      outputGate.onRestore(submit: ready, cancel: cancel)
     } else {
-      submit()
+      ready()
     }
   }
 
@@ -461,7 +623,7 @@ final class RecordingSoundCuePlayer: Sendable {
     guard let player = try? AVAudioPlayer(data: data, fileTypeHint: AVFileType.wav.rawValue)
     else { return nil }
     player.volume = 1.0
-    return player
+    return CuePlayback(player)
   }
 
   #if DEBUG
@@ -481,7 +643,7 @@ final class RecordingSoundCuePlayer: Sendable {
 /// batch finishes, cancelling pending unsubmitted cues cleanly on replacement, quit, or abandonment.
 final class OutputRestoreCueGate: @unchecked Sendable {
   private struct Pending {
-    let submit: @Sendable () -> Void
+    let submit: @MainActor @Sendable () -> Void
     let cancel: @Sendable () -> Void
   }
 
@@ -498,8 +660,8 @@ final class OutputRestoreCueGate: @unchecked Sendable {
 
   private let state = OSAllocatedUnfairLock(initialState: State())
 
-  func onRestore(
-    submit: @escaping @Sendable () -> Void,
+  @MainActor func onRestore(
+    submit: @escaping @MainActor @Sendable () -> Void,
     cancel: @escaping @Sendable () -> Void
   ) {
     enum Outcome {
@@ -529,7 +691,7 @@ final class OutputRestoreCueGate: @unchecked Sendable {
     }
   }
 
-  func release() {
+  @MainActor func release() {
     let pending = state.withLock { s -> Pending? in
       guard s.resolution == .open else { return nil }
       s.resolution = .released
