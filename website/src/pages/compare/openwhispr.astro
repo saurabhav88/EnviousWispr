@@ -1,6 +1,10 @@
 ---
 import CompareLayout from '../../layouts/CompareLayout.astro';
+import CleanupTest from '../../components/CleanupTest.astro';
+import { model, pct } from '../../data/cleanup-test.js';
 import CompareDecisionSummary from '../../components/CompareDecisionSummary.astro';
+
+const skill = (key, type) => pct(model(key).by_type[type].good_pct);
 
 const meta = {
   "slug": "openwhispr",
@@ -402,12 +406,19 @@ const advantages = [
       <p>Ultra made 78 English and 1,383 multilingual word errors; Orukeet made 115 and 2,633. Orukeet returned 13 empty transcripts, including two English cases. These remained in the score as missing words. Fresh connections reproduced the empty results.</p>
       <details><summary>Method and limits</summary>
         <p>The Ultra figures reuse frozen October 2026 U1 results: the Ultra model, FluidAudio runtime and EnviousWispr’s custom decoder policies. The new Orukeet run used the downloaded v0.1.0 ONNX INT8 files and the sherpa-onnx binary bundled with OpenWhispr 1.11.0, with its four-thread CPU setting. Ultra used Core ML with CPU and Neural Engine. This compares model-plus-runtime combinations, not isolated model weights or the latest complete EnviousWispr app.</p>
-        <p>AI polish was off. The test bypassed microphone capture, app audio conditioning, segmentation and recovery. It establishes no speed, whole-app or universal accuracy ranking. The corpus does not establish long-form conversational quality or Russian coverage. We did not claim the recordings were unseen by model vendors. General-purpose Qwen polishing was not part of this test.</p>
+        <p>AI polish was off. The test bypassed microphone capture, app audio conditioning, segmentation and recovery. It establishes no speed, whole-app or universal accuracy ranking. The corpus does not establish long-form conversational quality or Russian coverage. We did not claim the recordings were unseen by model vendors. AI cleanup was not part of this test.</p>
         <p><a href="/benchmarks/openwhispr-2026-11-06.json">Download the aggregate results and model identities</a>. No private recordings or transcript text are included. The original Orukeet model is described by <a href="https://oruk.ai/research/orukeet" target="_blank" rel="noopener noreferrer">its maker, Oruk</a>.</p>
       </details>
     </div>
   </div>
 </section>
+<CleanupTest keys={['openwhispr']} heading="EG-1 and OpenWhispr’s own cleanup model, tested on the same dictations." sub="We tested OpenWhispr Text Edit 2B, the cleanup model OpenWhispr recommends.">
+  <p><strong>Where OpenWhispr did well:</strong> Text Edit 2B got every number and date text right, and kept every short list in its sentence. EG-1 got {skill('eg1', 'numbers_dates')} and {skill('eg1', 'inline_enumeration')} on those. In English, Text Edit 2B also made fewer serious mistakes than EG-1 Micro.</p>
+  <p><strong>Where EG-1 did better:</strong> When the speaker changed their mind mid-sentence, EG-1 got {skill('eg1', 'self_correction')} right and Text Edit 2B got {skill('openwhispr', 'self_correction')}.</p>
+  <p><strong>Spoken lists change the score.</strong> Our rules want a spoken list on separate lines. Text Edit 2B used separate lines in 3 of the {model('eg1').by_type.spoken_list.cases} lists. A list kept in a sentence can still be readable, so we also show the score without those {model('eg1').by_type.spoken_list.cases} texts.</p>
+  <p slot="method">We ran the published Text Edit 2B file with OpenWhispr’s published instructions, on its own and not inside the app. Those instructions have an optional language line, which we left out. OpenWhispr also offers smaller and larger Text Edit models, and other local and cloud models. We did not test those here.</p>
+</CleanupTest>
+
 <section class="section" aria-labelledby="cleanup-heading">
   <div class="container">
     <div class="section-head reveal"><div class="section-label-pill">Under the Hood</div><h2 id="cleanup-heading" class="section-title">What happens after recognition?</h2></div>
@@ -431,7 +442,7 @@ const advantages = [
     <div class="section-head reveal"><div class="section-label-pill">Being Honest</div><h2 id="openwhispr-strengths" class="section-title">Where OpenWhispr offers more.</h2><p class="section-sub">These are useful reasons to choose it, especially if dictation is only one part of your workflow.</p></div>
     <div class="deep-dive-grid">
       <article class="deep-dive-card reveal"><h3 class="deep-dive-title">A queue for your recordings</h3><div class="deep-dive-body"><p>OpenWhispr accepts multiple audio files into a batch queue and supports importing from URLs. EnviousWispr’s current file workflow handles one recording at a time. If you regularly transcribe a folder of interviews or voice notes, that queue is a real advantage.</p><p>After transcription, OpenWhispr’s <a href="https://openwhispr.com/audio-to-text-app">AI note actions</a> can summarize, extract action items and format notes. We did not find an automatic dictation-polishing pass in the inspected upload flow, but it would be wrong to say uploaded transcripts cannot be processed with AI.</p></div></article>
-      <article class="deep-dive-card reveal"><h3 class="deep-dive-title">More models and desktop platforms</h3><div class="deep-dive-body"><p>OpenWhispr offers a broader speech and writing model catalog and has desktop versions for Mac, Windows and Linux. That catalog now includes OpenWhispr’s own Text Edit cleanup models, and v1.12.7’s local setup offers Text Edit 2B for cleanup on Macs with at least 16 GB of memory. Standard public models give users a choice of other sizes and capabilities.</p><p>EnviousWispr’s Mac app needs Apple Silicon and macOS 14 or later. It offers four local speech models and local polish options including our own EG-1. We have not benchmarked OpenWhispr’s complete AI-polish setup, so the recognition results above should not be read as a polish-quality comparison.</p><p><a href="https://openwhispr.com/models">OpenWhispr’s model choices</a> · <a href="https://github.com/OpenWhispr/openwhispr">Desktop platforms and source</a></p></div></article>
+      <article class="deep-dive-card reveal"><h3 class="deep-dive-title">More models and desktop platforms</h3><div class="deep-dive-body"><p>OpenWhispr offers a broader speech and writing model catalog and has desktop versions for Mac, Windows and Linux. That catalog now includes OpenWhispr’s own Text Edit cleanup models, and v1.12.7’s local setup offers Text Edit 2B for cleanup on Macs with at least 16 GB of memory. Standard public models give users a choice of other sizes and capabilities.</p><p>EnviousWispr’s Mac app needs Apple Silicon and macOS 14 or later. It offers four local speech models and local polish options including our own EG-1. The recognition results above say nothing about AI cleanup. We tested one of OpenWhispr’s cleanup models separately in <a href="#cleanup-test">our cleanup test</a>, on its own and not inside the app.</p><p><a href="https://openwhispr.com/models">OpenWhispr’s model choices</a> · <a href="https://github.com/OpenWhispr/openwhispr">Desktop platforms and source</a></p></div></article>
     </div>
   </div>
 </section>
