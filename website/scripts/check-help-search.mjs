@@ -81,6 +81,9 @@ const ADVERSARIAL = [
   // #3498: both queries used to mis-rank before the November refresh.
   ['start word', 'spoken-punctuation-and-emoji', ['first-word-gets-cut-off']],
   ['right option not working', 'accessibility-permission-not-working', ['what-is-ai-polish']],
+  // #3498: dictation and meeting keep periods go to their own articles.
+  ['how long do recordings stay', 'transcript-history', ['recording-won-t-stop-or-seems-stuck']],
+  ['how long do meeting recordings stay', 'enviousmeet-record-a-meeting', ['transcript-history']],
 ];
 
 const OFFTOPIC = ['how do i print a document', 'buy a new macbook', 'reset my iphone'];
