@@ -1674,10 +1674,16 @@ def echo_self_test(expect, tmp):
     line = next(text for _, text in CONVERSATION if "Maria has them" in text)
     first, second = normalize(CONVERSATION[3][1]), normalize(CONVERSATION[4][1])
     call = turn("s1", "sys:1", 10_000, 12_000, line)
+    across = " ".join(first[-2:] + second[:1])
+
+    def found(meeting, phrase):
+        result = leaks(meeting)
+        return isinstance(result, list) and phrase in result
+
     expect("the script repeated on a mic turn is found",
-           leaks(reply([call, turn("m1", "mic:1", 12_000, 14_000, line)])))
+           found(reply([call, turn("m1", "mic:1", 12_000, 14_000, line)]), "maria has them"))
     expect("a repeat across two script lines is found",
-           leaks(reply([turn("m1", "mic:1", 12_000, 14_000, " ".join(first[-2:] + second[:1]))])))
+           found(reply([turn("m1", "mic:1", 12_000, 14_000, across)]), across))
     expect("a repeat split over two nearby mic turns is found",
            leaks(reply([turn("m1", "mic:1", 12_000, 13_000, "Maria has"),
                         turn("m2", "mic:1", 14_500, 15_000, "them")])) == ["maria has them"])
@@ -1685,7 +1691,7 @@ def echo_self_test(expect, tmp):
            leaks(reply([turn("m1", "mic:1", 12_000, 13_000, "Maria has"),
                         turn("m2", "mic:1", 16_000, 17_000, "them")])) == [])
     expect("a mic turn that starts before the window and runs into it is read",
-           leaks(reply([turn("m1", "mic:1", 5_000, 11_000, line)])))
+           found(reply([turn("m1", "mic:1", 5_000, 11_000, line)]), "maria has them"))
     expect("dictations share no three words with the script",
            not any(word_trigrams(t) & SCRIPT_TRIGRAMS for t in DICTATIONS + [POST_KILL_SENTENCE])
            and leaks(reply([turn(f"m{i}", "mic:1", 12_000 + i, 13_000 + i, t)
