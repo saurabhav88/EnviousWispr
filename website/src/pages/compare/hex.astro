@@ -396,7 +396,7 @@ const advantages = [
   <div class="container">
     <div class="section-head reveal"><div class="section-label-pill">Our Cleanup Test</div><h2 id="cleanup-test-heading" class="section-title">EG-1 cleaned up more dictations correctly in our test</h2><p class="section-sub">We ran EG-1 and Hex’s standard cleanup on 1,462 short English test dictations, with ums, changes of mind and spoken lists. EG-1 got 96.8% right. Hex got 78.6%.</p></div>
     <div class="compare-table-wrap reveal"><table class="benchmark-table">
-      <caption>Text cleanup only. Hex ran on December 21, 2026. EG-1 scores are from November 2026. Serious mistakes are the errors our grader rated critical, such as changed meaning or lost words.</caption>
+      <caption>Text cleanup only. Hex ran on December 21, 2026. EG-1 scores are from November 2026. Serious mistakes is the number of dictations our grader rated critical, for example because of changed meaning or lost words.</caption>
       <thead><tr><th scope="col">Cleanup model</th><th scope="col">Cleaned up correctly</th><th scope="col">Without spoken lists</th><th scope="col">Serious mistakes</th></tr></thead>
       <tbody>
         <tr class="ours"><th scope="row">EG-1</th><td>96.8%</td><td>96.8%</td><td>15</td></tr>
@@ -408,8 +408,8 @@ const advantages = [
     <div class="method-note reveal">
       <p><strong>This is our own test.</strong> We make EG-1, we wrote the test, and we used its scores when we chose which EG-1 models to ship.</p>
       <p><strong>Why there are two scores:</strong> In 114 dictations, our rules want a spoken list laid out line by line. Hex kept every one as a sentence. That counts as missed cleanup, not as changed words, so we also show the score without those 114.</p>
-      <p><strong>Where the gap was:</strong> When the speaker corrected themselves, EG-1 got 198 of 219 right and Hex got 82. Hex also sometimes removed the start of a sentence. In about a quarter of the dictations with a phrase such as “I need to” or “I was going to”, that phrase was gone.</p>
-      <p><strong>Where Hex did well:</strong> It left clean text alone as well as EG-1 did, 306 of 309 against 305. It matched EG-1 on short lists inside a sentence, 86 of 87 each. It made as many serious mistakes as EG-1 Micro, our smallest model.</p>
+      <p><strong>Where the gap was:</strong> When the speaker corrected themselves, EG-1 got 198 of 219 right and Hex got 82. Hex also dropped a phrase such as “I need to” or “I was going to” in 23 of the 93 dictations that had one. The grader rated 19 of those 23 as serious mistakes and accepted 3 as correct.</p>
+      <p><strong>Where Hex did well:</strong> On 309 dictations that were already clean, the grader accepted 306 Hex answers and 305 EG-1 answers. It matched EG-1 on short lists inside a sentence, 86 of 87 each. Hex and EG-1 Micro, our smallest model, each had a serious mistake in 46 dictations.</p>
       <details><summary>How we tested, and the limits</summary>
         <p>We used the Mac version of Hex 3.9.1 and its default cleanup model, through Hex’s own offline cleanup command. Hex’s source code shows that live dictation uses the same cleanup step. We did not dictate into the app itself. We did not test Hex’s OpenCode rewrite or its Labs rewrite options, which are off by default and could score differently.</p>
         <p>EnviousWispr removes filler words before EG-1 runs, so EG-1 received that text. Hex received the speech recognizer’s text and removed the fillers itself. Neither got app context.</p>

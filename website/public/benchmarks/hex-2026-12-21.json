@@ -17,11 +17,11 @@
   "grading": "An AI grader, the same rules for every model, model names hidden. Some answers got a second check.",
   "definitions": {
     "good": "no mistake, or only a trivial one",
-    "serious_mistake": "an error the grader rated critical, such as changed meaning or lost content"
+    "serious_mistake": "a text the grader rated critical, for example because of changed meaning or lost content"
   },
   "spoken_lists": "The test wants spoken lists laid out as vertical lists. Hex kept them as sentences, which counts as missed cleanup here, not as changed words. The score without these texts is included.",
   "timing": "No speed comparison. Hex and EG-1 were not timed on the same Mac.",
-  "not_established": "EG-1 Micro and Hex have the same number of serious mistakes.",
+  "not_established": "Whether EG-1 Micro or Hex makes fewer serious mistakes. The grader rated 46 texts critical for each in this test.",
   "results": {
     "EG-1": {
       "model_revision": "eg1-1.3-intl-1c-20261109",
