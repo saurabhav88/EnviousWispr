@@ -4,7 +4,9 @@
   validate-feed.py --offline --base <git-revision> --feed website/public/ollama-library.json
       Required CI. No network. Compares the candidate file against the PR base: add-only,
       at most 3 additions, no retained row changed, at most 40 rows, every row well formed,
-      no duplicates, nothing that is shipped, measured or first party.
+      no duplicates, nothing that is shipped, measured or first party. One exception: the
+      reviewed #4385 change (exactly one base document to exactly one candidate document, see
+      RETIRE_4385) may remove rows.
   validate-feed.py --registry --base <git-revision> --feed <path>
       Routine time, network. For each ADDED row: the registry manifest answers 200, the
       layer sizes sum to `sizeBytes`, the size is at most 16 GB, and the library page does
@@ -21,6 +23,7 @@ When the base revision exists but has no feed file, that is also a seed.
 
 import argparse
 import datetime
+import hashlib
 import json
 import re
 import subprocess
@@ -110,6 +113,21 @@ def updated_errors(base, candidate) -> list:
     return errors
 
 
+# #4385: on 2026-12-21 feed rows llama3.2:3b and mistral:7b had the same registry manifest as the shipped
+# llama3.2 and mistral (artifact:enviouswispr/20261221-003300-ollama-alias-4385-ad64). The reviewed change is
+# exactly this base document to exactly this candidate document. Every other pair gets the ordinary rules.
+RETIRE_4385 = (
+    "97beacd38524e436a9765e0491b4d3451826ed8e824f1a4f7fc6b74a98b9f255",
+    "53427f031e116c49f68817c87460385de8630c376003e898dd15696f91f56dda",
+)
+
+
+def document_key(document) -> str:
+    """sha256 of the whole parsed document, so every field and row (and the row order) counts."""
+    canonical_json = json.dumps(document, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    return hashlib.sha256(canonical_json.encode("utf-8")).hexdigest()
+
+
 def offline_errors(base, candidate, known: set) -> list:
     """All offline problems of `candidate` against `base` (None = seed)."""
     errors = document_errors(candidate, "candidate")
@@ -144,7 +162,10 @@ def offline_errors(base, candidate, known: set) -> list:
             and bool(library.known_errors(row, known))
         )
 
-    retained_base = [r for r in base_rows if not retired(r)]
+    if base is not None and (document_key(base), document_key(candidate)) == RETIRE_4385:
+        retained_base = list(rows)  # the reviewed #4385 removal; every check below still runs
+    else:
+        retained_base = [r for r in base_rows if not retired(r)]
     if rows[: len(retained_base)] != retained_base:
         removed = [r for r in retained_base if r not in rows]
         errors.append(
@@ -297,6 +318,37 @@ def self_test() -> int:
             print(f"FAIL [{label}] expected {'pass' if expect_ok else 'fail'}, got {errors}")
         else:
             print(f"ok   [{label}]")
+    # The reviewed #4385 pair, on fixture documents. Only this exact base-to-candidate pair may remove rows.
+    global RETIRE_4385
+    x, y, z, alias1, alias2, w = (_with(name=f"{n}:7b") for n in ("x", "y", "z", "alias1", "alias2", "w"))
+    base_b = _doc(x, y, alias1, z, alias2)
+    reviewed_c = dict(_doc(x, y, z), updated="2026-10-20")
+    real_pair = RETIRE_4385
+    RETIRE_4385 = (document_key(base_b), document_key(reviewed_c))
+    try:
+        pair_cases = [
+            ("reviewed pair", base_b, reviewed_c, True),
+            ("reviewed candidate from another base", dict(base_b, updated="2026-10-15"), reviewed_c, False),
+            ("reviewed rows with another updated stamp", base_b, dict(reviewed_c, updated="2026-10-21"), False),
+            ("partial retirement", base_b, dict(_doc(x, y, z, alias2), updated="2026-10-20"), False),
+            ("reordered remainder", base_b, dict(_doc(y, x, z), updated="2026-10-20"), False),
+            ("changed retained row", base_b, dict(_doc(x, _with(name="y:7b", reason="X"), z), updated="2026-10-20"), False),
+            ("unrelated removal", base_b, dict(_doc(x, z), updated="2026-10-20"), False),
+            ("reviewed pair plus an extra field", base_b, dict(reviewed_c, note="x"), False),
+            ("reviewed pair plus an addition", base_b, dict(_doc(x, y, z, w), updated="2026-10-20"), False),
+            ("identical feed on the reviewed base", base_b, base_b, True),
+            ("ordinary addition on the reviewed base", base_b, _doc(x, y, alias1, z, alias2, w), True),
+            ("ordinary addition after the reviewed pair", reviewed_c, dict(_doc(x, y, z, w), updated="2026-10-20"), True),
+        ]
+        for label, base, candidate, expect_ok in pair_cases:
+            errors = offline_errors(base, candidate, known)
+            if (not errors) != expect_ok:
+                failures += 1
+                print(f"FAIL [{label}] expected {'pass' if expect_ok else 'fail'}, got {errors}")
+            else:
+                print(f"ok   [{label}]")
+    finally:
+        RETIRE_4385 = real_pair
     # Shared name fixtures (also read by the Swift tests).
     fixtures = json.loads((Path(__file__).resolve().parent / "name-fixtures.json").read_text())
     for name in fixtures["valid"]:

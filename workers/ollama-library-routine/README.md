@@ -64,6 +64,11 @@ dropped by the app's parser and would fail the committed-file test. The same cha
 validator permits removing exactly those rows (shipped, measured or first party) and refuses every other
 removal, change or reorder.
 
+One reviewed exception (#4385): `llama3.2:3b` and `mistral:7b` had the same registry manifest as the shipped
+`llama3.2` and `mistral`, so they were removed. The validator accepts only that exact base document going to
+that exact candidate document (`RETIRE_4385` in `validate-feed.py`). It is not a general way to remove rows.
+The routine stays add-only.
+
 ## Recovery
 
 Disabling the routine stops new proposals but does not clear published rows. The add-only validator rejects
