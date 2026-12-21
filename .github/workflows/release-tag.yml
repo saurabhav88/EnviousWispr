@@ -47,6 +47,11 @@ concurrency:
 jobs:
   tag:
     runs-on: ubuntu-latest
+    # #5578: APP_PRIVATE_KEY lives in the `release` environment. A branch run only checks
+    # and needs no key, so it names no environment (its ref would be refused).
+    environment:
+      name: ${{ github.ref == 'refs/heads/main' && 'release' || '' }}
+      deployment: false
     timeout-minutes: 10
     steps:
       - name: Checkout
