@@ -35,15 +35,11 @@ requires exactly one status check:
     test bundle (#4243) when the change needs a build (`scripts/ci/classify-changes.sh` decides)
   - `quick-checks`: `scripts/ci/fast-checks.sh --ci`, the pre-push hook's quick-check list
     minus the members another job covers (#3524), with none skipped; its own job so it runs
-    beside `build-and-test` instead of after it
+    beside `build-and-test` instead of after it. On a change to app content only, the hook
+    leaves out the tests of our own scripts (`--changed-since`, #3729); this job never does
   - `worker-tests`: the worker unit suites
   - `website-check`: the website build and help checks when `scripts/ci/classify-changes.sh`
     requires website validation
-  - `recipe-check`: #2868, when the PR adds more than 100 lines under `Tests/` AND touches
-    core-path source (`CORE_PATHS` in the script: audio, ASR and pipeline folders), the newest
-    first-parent commit in the PR's `base..head` range carrying a `Recipe:` trailer decides
-    and must carry exactly one valid value (`scripts/ci/check-test-recipe.py --trailers`;
-    the PR template lists the shapes)
 - Restrict deletions and block force pushes enabled
 
 The drift checks run in the `quick-checks` job, which `build-check` requires (see "Drift detector" below). Strict

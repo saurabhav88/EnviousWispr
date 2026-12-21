@@ -390,8 +390,7 @@ fi
 # string by string for the strings the map exports (#5106). The
 # catalog check needs the Debug build, so it runs after that build (run_lane). A
 # backup Mac's child run skips this: the dispatching run already did it here, on the
-# same tree. Before the queue, so a failing tree never holds a slot. The Recipe
-# trailer check is left to the hook: its fix changes no build input.
+# same tree. Before the queue, so a failing tree never holds a slot.
 ew_push_preflight_fail() {  # $1 = what failed
   if [ "${EW_ALLOW_NO_RECEIPT:-}" = "1" ]; then
     echo "==> push preflight: $1 failed; EW_ALLOW_NO_RECEIPT=1, so the tests run without push proof"
@@ -405,13 +404,12 @@ ew_push_preflight_fail() {  # $1 = what failed
 if [ "$FULL_VALIDATION" = 1 ] && [ -z "$NO_RECEIPT_REASON" ] && [ -z "${EW_REMOTE_CHILD:-}" ]; then
   PREFLIGHT_START=$SECONDS
   echo "==> push preflight: scripts/ci/fast-checks.sh (the pre-push and build-check list)"
-  # The hook's order (check_fast_checks): the runner's own self-test, then every member.
-  for preflight_args in --self-test ""; do
-    bash "$PROJECT_ROOT/scripts/ci/fast-checks.sh" $preflight_args &
-    PREFLIGHT_PID=$!
-    if wait "$PREFLIGHT_PID"; then PREFLIGHT_RC=0; else PREFLIGHT_RC=$?; fi
-    [ "$PREFLIGHT_RC" -eq 0 ] || ew_push_preflight_fail "scripts/ci/fast-checks.sh ${preflight_args:+$preflight_args }(exit $PREFLIGHT_RC)"
-  done
+  # The hook's call (check_fast_checks): the runner reads the change and decides what it
+  # needs (#3729). No fetch here: an old origin/main can only make the change look larger.
+  bash "$PROJECT_ROOT/scripts/ci/fast-checks.sh" --changed-since origin/main &
+  PREFLIGHT_PID=$!
+  if wait "$PREFLIGHT_PID"; then PREFLIGHT_RC=0; else PREFLIGHT_RC=$?; fi
+  [ "$PREFLIGHT_RC" -eq 0 ] || ew_push_preflight_fail "scripts/ci/fast-checks.sh (exit $PREFLIGHT_RC)"
   if python3 "$PROJECT_ROOT/scripts/lib/settings-map-fingerprint.py" check --root "$PROJECT_ROOT"; then PREFLIGHT_RC=0; else PREFLIGHT_RC=$?; fi
   case "$PREFLIGHT_RC" in
     0) ;;

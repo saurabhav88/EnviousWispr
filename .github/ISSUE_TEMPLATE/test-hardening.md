@@ -15,7 +15,7 @@ labels: test-hardening, P3-low, task, area:dev-infra
   Only record core audio, speech recognition and pipeline checks here.
   For multi-PR work include "parent_issue": 123 in the JSON object. Reuse the
   open recipe for that parent. Append new rows without changing earlier
-  experiments and use the same Recipe trailer throughout.
+  experiments.
 
   VALIDATE TWICE, and they are different checks. Both take under a second, and
   filing is the moment every dead row is cheapest to fix.

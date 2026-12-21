@@ -2,25 +2,12 @@ name: CodeQL
 
 # Swift is blocked by Xcode 27 compatibility (#3828). Autobuild selected
 # AliasRunner and missed the app; do not mistake that partial scan for coverage.
+#
+# Runs after a merge and by hand, never on a pull request (founder 2026-12-21, #3729):
+# it was never a merge gate. Its findings appear in code scanning on main.
 
 on:
   push:
-    branches: [ main ]
-    paths:
-      - '.github/**'
-      - 'scripts/**'
-      - 'website/**'
-      - 'workers/**'
-      - '**/*.py'
-      - '**/*.js'
-      - '**/*.mjs'
-      - '**/*.cjs'
-      - '**/*.jsx'
-      - '**/*.ts'
-      - '**/*.tsx'
-      - '**/*.mts'
-      - '**/*.cts'
-  pull_request:
     branches: [ main ]
     paths:
       - '.github/**'
@@ -42,7 +29,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: codeql-${{ github.event.pull_request.number || github.ref }}
+  group: codeql-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
