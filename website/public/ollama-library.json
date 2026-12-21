@@ -113,6 +113,13 @@
       "parameterCount": "2B",
       "sizeBytes": 2683396637,
       "reason": "A small, fast size of the Qwen 3.5 family (we already offer 4B and 9B), useful for 8 GB Macs."
+    },
+    {
+      "name": "falcon3:7b",
+      "displayName": "Falcon 3 (7B)",
+      "parameterCount": "7B",
+      "sizeBytes": 4569738490,
+      "reason": "A general-purpose 7B chat model from a family we do not offer yet, small enough for 8 to 16 GB Macs."
     }
   ]
 }
