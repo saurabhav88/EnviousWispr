@@ -1,6 +1,10 @@
 ---
 import CompareLayout from '../../layouts/CompareLayout.astro';
+import CleanupTest from '../../components/CleanupTest.astro';
+import { model, pct } from '../../data/cleanup-test.js';
 import { faqAnswerHtml } from '../../utils/compare-faq.js';
+
+const skill = (key, type) => pct(model(key).by_type[type].good_pct);
 
 const meta = {
   "slug": "voiceink",
@@ -352,7 +356,8 @@ const faqs = [
                - AI formatting: system prompts with LLM providers
                - Custom vocabulary: personal dictionary with replacements
                - License: GPL v3, open source on GitHub
-             Firsthand testing: VoiceInk was not tested firsthand for this comparison.
+             Firsthand testing: the VoiceInk app was not tested firsthand. Its published Refine Mini model was tested on its own on
+             2026-12-21 (CleanupTest section, scores in src/data/cleanup-test.js).
              All claims are source-verified from official pages.
              2026-10-17 re-check (tryvoiceink.com/pricing, /docs/local-models, /docs/cloud-providers, /docs/filler-words,
              /docs/modes, GitHub releases v2.0, v2.11, v2.20, v2.21): pricing page shows Solo $25 / Personal $39 / Extended $49
@@ -596,6 +601,13 @@ const faqs = [
     </div>
   </div>
 </section>
+
+<!-- Cleanup test: scores come from src/data/cleanup-test.js -->
+<CleanupTest keys={['voiceink-mini']} heading="EG-1 and VoiceInk’s own cleanup model, tested on the same dictations." sub="We tested VoiceInk Refine Mini, the small model VoiceInk recommends for on-device cleanup.">
+  <p><strong>Where VoiceInk did well:</strong> Refine Mini got {skill('voiceink-mini', 'voice_at_risk')} right on casual wording that should stay as spoken. EG-1 Mini got {skill('eg1-mini', 'voice_at_risk')}. Refine Mini also laid out {skill('voiceink-mini', 'spoken_list')} of spoken lists the way our rules ask, though our rules are not the only good style.</p>
+  <p><strong>Where EG-1 did better:</strong> When the speaker changed their mind mid-sentence, EG-1 got {skill('eg1', 'self_correction')} right and Refine Mini got {skill('voiceink-mini', 'self_correction')}. Refine Mini also often removed the name at the start of a message, such as “Joseph, can you…”. By an automatic count, that happened in 67 of 229 English texts that open with a name. EG-1 did it in 2.</p>
+  <p slot="method">We ran the published Refine Mini file with VoiceInk’s published instructions, on its own and not inside the app. VoiceInk also has a larger model, Refine V1. Its license allows use only with the VoiceInk app, so we did not test it.</p>
+</CleanupTest>
 
 <!-- Speed Section -->
 <section class="section" aria-label="Speed">

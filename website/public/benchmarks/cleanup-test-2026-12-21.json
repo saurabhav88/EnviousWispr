@@ -1,0 +1,1462 @@
+{
+  "title": "Dictation cleanup test: EG-1 and other dictation apps' own local cleanup models",
+  "updated": "2026-12-21",
+  "author": "Envious Labs, maker of EnviousWispr and EG-1",
+  "conflict_of_interest": "Envious Labs wrote the test, the answer rules and the grading setup, and used scores from this test when choosing which EG-1 models to ship. It is not an independent benchmark.",
+  "task": "Cleaning up dictated text. Not speech recognition, not a full-app speed test.",
+  "cases": 1462,
+  "inputs": "Short English texts (up to 108 words) written by AI, spoken by a computer voice and transcribed by a real speech recognizer.",
+  "training_overlap": "In the EG-1 training files we checked, we found no whole-text match for any test text or answer of at least four words. The two share a writing style and some names. One test text is a near copy of a training example for EG-1 and EG-1 Micro.",
+  "input_difference": "EG-1 received text after EnviousWispr's own filler-word step, as it does in the app. Every other model received the speech recognizer's text.",
+  "grading": "An AI grader, the same rules for every model, model names hidden. Some answers got a second check.",
+  "definitions": {
+    "good": "no mistake, or only a trivial one",
+    "serious_mistake": "an error the grader rated critical, such as changed meaning or lost content"
+  },
+  "language_test": {
+    "cases": 2666,
+    "languages": [
+      {
+        "code": "zh",
+        "name": "Chinese",
+        "cases": 270,
+        "no_cleanup_good_pct": 21.5
+      },
+      {
+        "code": "nl",
+        "name": "Dutch",
+        "cases": 277,
+        "no_cleanup_good_pct": 79.4
+      },
+      {
+        "code": "fr",
+        "name": "French",
+        "cases": 261,
+        "no_cleanup_good_pct": 55.9
+      },
+      {
+        "code": "de",
+        "name": "German",
+        "cases": 267,
+        "no_cleanup_good_pct": 62.9
+      },
+      {
+        "code": "hi",
+        "name": "Hindi",
+        "cases": 242,
+        "no_cleanup_good_pct": 47.1
+      },
+      {
+        "code": "it",
+        "name": "Italian",
+        "cases": 279,
+        "no_cleanup_good_pct": 60.9
+      },
+      {
+        "code": "pl",
+        "name": "Polish",
+        "cases": 272,
+        "no_cleanup_good_pct": 53.3
+      },
+      {
+        "code": "pt",
+        "name": "Portuguese",
+        "cases": 269,
+        "no_cleanup_good_pct": 73.6
+      },
+      {
+        "code": "ru",
+        "name": "Russian",
+        "cases": 268,
+        "no_cleanup_good_pct": 54.9
+      },
+      {
+        "code": "es",
+        "name": "Spanish",
+        "cases": 261,
+        "no_cleanup_good_pct": 61.3
+      }
+    ],
+    "inputs": "Synthetic short dictations in ten languages, read by a computer voice and turned into text by a speech recognizer. Hindi and Chinese used Whisper; the other languages used Parakeet Ultra.",
+    "who_was_tested": "Fluid Splash, Refine Mini and Cleanup 1 ran only in languages their makers list. OpenWhispr's maker describes its model as mainly English and says it cleans other languages without translating them, but does not list them; it ran in all ten.",
+    "language_hint": "EG-1 was told the language of each text, as the app does. The other models were not told. OpenWhispr's published instructions have an optional language line, which was left out.",
+    "training_overlap": "No whole-text match of four or more words between any test text or answer and the EG-1 training files we checked."
+  },
+  "not_covered": "Longer texts, speech recognition, languages not listed, speed, custom words, app context, and each app's other cleanup options.",
+  "models": [
+    {
+      "key": "eg1",
+      "name": "EG-1",
+      "app": "EnviousWispr",
+      "ours": true,
+      "compare": null,
+      "model_revision": "eg1-1.3-intl-1c-20261109",
+      "tested": "2026-11",
+      "path": "EG-1's own runtime. EnviousWispr's filler-word step ran first, as it does in the app.",
+      "good": 1415,
+      "good_pct": 96.8,
+      "good_pct_without_spoken_lists": 96.8,
+      "serious_mistakes": 15,
+      "by_type": {
+        "clean": {
+          "cases": 309,
+          "good": 305,
+          "good_pct": 98.7,
+          "serious": 3
+        },
+        "connected_prose": {
+          "cases": 74,
+          "good": 71,
+          "good_pct": 95.9,
+          "serious": 0
+        },
+        "fillers_only": {
+          "cases": 200,
+          "good": 196,
+          "good_pct": 98.0,
+          "serious": 2
+        },
+        "inline_enumeration": {
+          "cases": 87,
+          "good": 86,
+          "good_pct": 98.9,
+          "serious": 0
+        },
+        "numbers_dates": {
+          "cases": 73,
+          "good": 72,
+          "good_pct": 98.6,
+          "serious": 1
+        },
+        "quoted_instruction": {
+          "cases": 30,
+          "good": 28,
+          "good_pct": 93.3,
+          "serious": 0
+        },
+        "self_correction": {
+          "cases": 219,
+          "good": 198,
+          "good_pct": 90.4,
+          "serious": 8
+        },
+        "spoken_list": {
+          "cases": 114,
+          "good": 110,
+          "good_pct": 96.5,
+          "serious": 0
+        },
+        "topic_shift": {
+          "cases": 102,
+          "good": 100,
+          "good_pct": 98.0,
+          "serious": 0
+        },
+        "unfinished": {
+          "cases": 120,
+          "good": 118,
+          "good_pct": 98.3,
+          "serious": 0
+        },
+        "voice_at_risk": {
+          "cases": 134,
+          "good": 131,
+          "good_pct": 97.8,
+          "serious": 1
+        }
+      },
+      "languages": {
+        "de": {
+          "cases": 267,
+          "good": 237,
+          "good_pct": 88.8,
+          "good_pct_without_spoken_lists": 88.7,
+          "serious_mistakes": 3
+        },
+        "es": {
+          "cases": 261,
+          "good": 243,
+          "good_pct": 93.1,
+          "good_pct_without_spoken_lists": 92.4,
+          "serious_mistakes": 2
+        },
+        "fr": {
+          "cases": 261,
+          "good": 234,
+          "good_pct": 89.7,
+          "good_pct_without_spoken_lists": 89.0,
+          "serious_mistakes": 4
+        },
+        "hi": {
+          "cases": 242,
+          "good": 179,
+          "good_pct": 74.0,
+          "good_pct_without_spoken_lists": 72.2,
+          "serious_mistakes": 12
+        },
+        "it": {
+          "cases": 279,
+          "good": 251,
+          "good_pct": 90.0,
+          "good_pct_without_spoken_lists": 89.9,
+          "serious_mistakes": 6
+        },
+        "nl": {
+          "cases": 277,
+          "good": 241,
+          "good_pct": 87.0,
+          "good_pct_without_spoken_lists": 87.5,
+          "serious_mistakes": 5
+        },
+        "pl": {
+          "cases": 272,
+          "good": 222,
+          "good_pct": 81.6,
+          "good_pct_without_spoken_lists": 81.3,
+          "serious_mistakes": 9
+        },
+        "pt": {
+          "cases": 269,
+          "good": 247,
+          "good_pct": 91.8,
+          "good_pct_without_spoken_lists": 91.1,
+          "serious_mistakes": 5
+        },
+        "ru": {
+          "cases": 268,
+          "good": 220,
+          "good_pct": 82.1,
+          "good_pct_without_spoken_lists": 81.7,
+          "serious_mistakes": 8
+        },
+        "zh": {
+          "cases": 270,
+          "good": 239,
+          "good_pct": 88.5,
+          "good_pct_without_spoken_lists": 87.5,
+          "serious_mistakes": 7
+        }
+      }
+    },
+    {
+      "key": "eg1-mini",
+      "name": "EG-1 Mini",
+      "app": "EnviousWispr",
+      "ours": true,
+      "compare": null,
+      "model_revision": "eg1-mini-1.0-g3onestage",
+      "tested": "2026-11",
+      "path": "EG-1's own runtime. EnviousWispr's filler-word step ran first, as it does in the app.",
+      "good": 1398,
+      "good_pct": 95.6,
+      "good_pct_without_spoken_lists": 95.5,
+      "serious_mistakes": 17,
+      "by_type": {
+        "clean": {
+          "cases": 309,
+          "good": 309,
+          "good_pct": 100.0,
+          "serious": 0
+        },
+        "connected_prose": {
+          "cases": 74,
+          "good": 70,
+          "good_pct": 94.6,
+          "serious": 1
+        },
+        "fillers_only": {
+          "cases": 200,
+          "good": 196,
+          "good_pct": 98.0,
+          "serious": 1
+        },
+        "inline_enumeration": {
+          "cases": 87,
+          "good": 81,
+          "good_pct": 93.1,
+          "serious": 0
+        },
+        "numbers_dates": {
+          "cases": 73,
+          "good": 73,
+          "good_pct": 100.0,
+          "serious": 0
+        },
+        "quoted_instruction": {
+          "cases": 30,
+          "good": 28,
+          "good_pct": 93.3,
+          "serious": 0
+        },
+        "self_correction": {
+          "cases": 219,
+          "good": 187,
+          "good_pct": 85.4,
+          "serious": 10
+        },
+        "spoken_list": {
+          "cases": 114,
+          "good": 110,
+          "good_pct": 96.5,
+          "serious": 1
+        },
+        "topic_shift": {
+          "cases": 102,
+          "good": 99,
+          "good_pct": 97.1,
+          "serious": 0
+        },
+        "unfinished": {
+          "cases": 120,
+          "good": 117,
+          "good_pct": 97.5,
+          "serious": 0
+        },
+        "voice_at_risk": {
+          "cases": 134,
+          "good": 128,
+          "good_pct": 95.5,
+          "serious": 4
+        }
+      },
+      "languages": {
+        "de": {
+          "cases": 267,
+          "good": 232,
+          "good_pct": 86.9,
+          "good_pct_without_spoken_lists": 86.2,
+          "serious_mistakes": 8
+        },
+        "es": {
+          "cases": 261,
+          "good": 223,
+          "good_pct": 85.4,
+          "good_pct_without_spoken_lists": 86.1,
+          "serious_mistakes": 6
+        },
+        "fr": {
+          "cases": 261,
+          "good": 214,
+          "good_pct": 82.0,
+          "good_pct_without_spoken_lists": 81.3,
+          "serious_mistakes": 6
+        },
+        "hi": {
+          "cases": 242,
+          "good": 174,
+          "good_pct": 71.9,
+          "good_pct_without_spoken_lists": 70.4,
+          "serious_mistakes": 10
+        },
+        "it": {
+          "cases": 279,
+          "good": 242,
+          "good_pct": 86.7,
+          "good_pct_without_spoken_lists": 86.8,
+          "serious_mistakes": 6
+        },
+        "nl": {
+          "cases": 277,
+          "good": 236,
+          "good_pct": 85.2,
+          "good_pct_without_spoken_lists": 84.8,
+          "serious_mistakes": 8
+        },
+        "pl": {
+          "cases": 272,
+          "good": 210,
+          "good_pct": 77.2,
+          "good_pct_without_spoken_lists": 77.7,
+          "serious_mistakes": 10
+        },
+        "pt": {
+          "cases": 269,
+          "good": 241,
+          "good_pct": 89.6,
+          "good_pct_without_spoken_lists": 89.4,
+          "serious_mistakes": 6
+        },
+        "ru": {
+          "cases": 268,
+          "good": 215,
+          "good_pct": 80.2,
+          "good_pct_without_spoken_lists": 80.2,
+          "serious_mistakes": 13
+        },
+        "zh": {
+          "cases": 270,
+          "good": 216,
+          "good_pct": 80.0,
+          "good_pct_without_spoken_lists": 78.6,
+          "serious_mistakes": 12
+        }
+      }
+    },
+    {
+      "key": "ripple",
+      "name": "Fluid 1.1 Ripple",
+      "app": "FluidVoice",
+      "ours": false,
+      "compare": "/compare/fluidvoice/",
+      "model_revision": "version 2, d07e0c9dab5712fa378c7537d9ad6786edce2e5c",
+      "tested": "2026-12-21",
+      "path": "FluidVoice 1.6.15, through the app's local text API, default settings.",
+      "good": 1355,
+      "good_pct": 92.7,
+      "good_pct_without_spoken_lists": 92.6,
+      "serious_mistakes": 26,
+      "by_type": {
+        "clean": {
+          "cases": 309,
+          "good": 307,
+          "good_pct": 99.4,
+          "serious": 0
+        },
+        "connected_prose": {
+          "cases": 74,
+          "good": 72,
+          "good_pct": 97.3,
+          "serious": 0
+        },
+        "fillers_only": {
+          "cases": 200,
+          "good": 198,
+          "good_pct": 99.0,
+          "serious": 0
+        },
+        "inline_enumeration": {
+          "cases": 87,
+          "good": 60,
+          "good_pct": 69.0,
+          "serious": 1
+        },
+        "numbers_dates": {
+          "cases": 73,
+          "good": 73,
+          "good_pct": 100.0,
+          "serious": 0
+        },
+        "quoted_instruction": {
+          "cases": 30,
+          "good": 29,
+          "good_pct": 96.7,
+          "serious": 0
+        },
+        "self_correction": {
+          "cases": 219,
+          "good": 166,
+          "good_pct": 75.8,
+          "serious": 22
+        },
+        "spoken_list": {
+          "cases": 114,
+          "good": 107,
+          "good_pct": 93.9,
+          "serious": 1
+        },
+        "topic_shift": {
+          "cases": 102,
+          "good": 98,
+          "good_pct": 96.1,
+          "serious": 0
+        },
+        "unfinished": {
+          "cases": 120,
+          "good": 115,
+          "good_pct": 95.8,
+          "serious": 0
+        },
+        "voice_at_risk": {
+          "cases": 134,
+          "good": 130,
+          "good_pct": 97.0,
+          "serious": 2
+        }
+      },
+      "languages": {}
+    },
+    {
+      "key": "eg1-micro",
+      "name": "EG-1 Micro",
+      "app": "EnviousWispr",
+      "ours": true,
+      "compare": null,
+      "model_revision": "eg1-micro-1.0-g3d",
+      "tested": "2026-11",
+      "path": "EG-1's own runtime. EnviousWispr's filler-word step ran first, as it does in the app.",
+      "good": 1351,
+      "good_pct": 92.4,
+      "good_pct_without_spoken_lists": 92.4,
+      "serious_mistakes": 46,
+      "by_type": {
+        "clean": {
+          "cases": 309,
+          "good": 305,
+          "good_pct": 98.7,
+          "serious": 1
+        },
+        "connected_prose": {
+          "cases": 74,
+          "good": 70,
+          "good_pct": 94.6,
+          "serious": 1
+        },
+        "fillers_only": {
+          "cases": 200,
+          "good": 195,
+          "good_pct": 97.5,
+          "serious": 3
+        },
+        "inline_enumeration": {
+          "cases": 87,
+          "good": 85,
+          "good_pct": 97.7,
+          "serious": 0
+        },
+        "numbers_dates": {
+          "cases": 73,
+          "good": 69,
+          "good_pct": 94.5,
+          "serious": 1
+        },
+        "quoted_instruction": {
+          "cases": 30,
+          "good": 23,
+          "good_pct": 76.7,
+          "serious": 0
+        },
+        "self_correction": {
+          "cases": 219,
+          "good": 160,
+          "good_pct": 73.1,
+          "serious": 29
+        },
+        "spoken_list": {
+          "cases": 114,
+          "good": 106,
+          "good_pct": 93.0,
+          "serious": 1
+        },
+        "topic_shift": {
+          "cases": 102,
+          "good": 99,
+          "good_pct": 97.1,
+          "serious": 2
+        },
+        "unfinished": {
+          "cases": 120,
+          "good": 110,
+          "good_pct": 91.7,
+          "serious": 6
+        },
+        "voice_at_risk": {
+          "cases": 134,
+          "good": 129,
+          "good_pct": 96.3,
+          "serious": 2
+        }
+      },
+      "languages": {
+        "de": {
+          "cases": 267,
+          "good": 214,
+          "good_pct": 80.1,
+          "good_pct_without_spoken_lists": 78.9,
+          "serious_mistakes": 5
+        },
+        "es": {
+          "cases": 261,
+          "good": 200,
+          "good_pct": 76.6,
+          "good_pct_without_spoken_lists": 74.8,
+          "serious_mistakes": 12
+        },
+        "fr": {
+          "cases": 261,
+          "good": 207,
+          "good_pct": 79.3,
+          "good_pct_without_spoken_lists": 78.5,
+          "serious_mistakes": 4
+        },
+        "hi": {
+          "cases": 242,
+          "good": 122,
+          "good_pct": 50.4,
+          "good_pct_without_spoken_lists": 48.4,
+          "serious_mistakes": 26
+        },
+        "it": {
+          "cases": 279,
+          "good": 203,
+          "good_pct": 72.8,
+          "good_pct_without_spoken_lists": 71.7,
+          "serious_mistakes": 15
+        },
+        "nl": {
+          "cases": 277,
+          "good": 218,
+          "good_pct": 78.7,
+          "good_pct_without_spoken_lists": 79.7,
+          "serious_mistakes": 17
+        },
+        "pl": {
+          "cases": 272,
+          "good": 171,
+          "good_pct": 62.9,
+          "good_pct_without_spoken_lists": 62.2,
+          "serious_mistakes": 22
+        },
+        "pt": {
+          "cases": 269,
+          "good": 212,
+          "good_pct": 78.8,
+          "good_pct_without_spoken_lists": 78.0,
+          "serious_mistakes": 10
+        },
+        "ru": {
+          "cases": 268,
+          "good": 169,
+          "good_pct": 63.1,
+          "good_pct_without_spoken_lists": 63.1,
+          "serious_mistakes": 20
+        },
+        "zh": {
+          "cases": 270,
+          "good": 168,
+          "good_pct": 62.2,
+          "good_pct_without_spoken_lists": 61.3,
+          "serious_mistakes": 18
+        }
+      }
+    },
+    {
+      "key": "splash",
+      "name": "Fluid 1.1 Splash",
+      "app": "FluidVoice",
+      "ours": false,
+      "compare": "/compare/fluidvoice/",
+      "model_revision": "version 4, 7db7d66bc77585184e24b06d2ea35c9abacb3fcb",
+      "tested": "2026-12-21",
+      "path": "FluidVoice 1.6.15, through the app's local text API, default settings.",
+      "good": 1333,
+      "good_pct": 91.2,
+      "good_pct_without_spoken_lists": 91.2,
+      "serious_mistakes": 40,
+      "by_type": {
+        "clean": {
+          "cases": 309,
+          "good": 303,
+          "good_pct": 98.1,
+          "serious": 3
+        },
+        "connected_prose": {
+          "cases": 74,
+          "good": 71,
+          "good_pct": 95.9,
+          "serious": 2
+        },
+        "fillers_only": {
+          "cases": 200,
+          "good": 193,
+          "good_pct": 96.5,
+          "serious": 4
+        },
+        "inline_enumeration": {
+          "cases": 87,
+          "good": 56,
+          "good_pct": 64.4,
+          "serious": 0
+        },
+        "numbers_dates": {
+          "cases": 73,
+          "good": 73,
+          "good_pct": 100.0,
+          "serious": 0
+        },
+        "quoted_instruction": {
+          "cases": 30,
+          "good": 29,
+          "good_pct": 96.7,
+          "serious": 1
+        },
+        "self_correction": {
+          "cases": 219,
+          "good": 169,
+          "good_pct": 77.2,
+          "serious": 20
+        },
+        "spoken_list": {
+          "cases": 114,
+          "good": 103,
+          "good_pct": 90.4,
+          "serious": 3
+        },
+        "topic_shift": {
+          "cases": 102,
+          "good": 95,
+          "good_pct": 93.1,
+          "serious": 2
+        },
+        "unfinished": {
+          "cases": 120,
+          "good": 114,
+          "good_pct": 95.0,
+          "serious": 2
+        },
+        "voice_at_risk": {
+          "cases": 134,
+          "good": 127,
+          "good_pct": 94.8,
+          "serious": 3
+        }
+      },
+      "languages": {
+        "de": {
+          "cases": 267,
+          "good": 201,
+          "good_pct": 75.3,
+          "good_pct_without_spoken_lists": 75.3,
+          "serious_mistakes": 19
+        },
+        "es": {
+          "cases": 261,
+          "good": 205,
+          "good_pct": 78.5,
+          "good_pct_without_spoken_lists": 79.4,
+          "serious_mistakes": 15
+        },
+        "fr": {
+          "cases": 261,
+          "good": 203,
+          "good_pct": 77.8,
+          "good_pct_without_spoken_lists": 78.0,
+          "serious_mistakes": 8
+        },
+        "pt": {
+          "cases": 269,
+          "good": 201,
+          "good_pct": 74.7,
+          "good_pct_without_spoken_lists": 74.4,
+          "serious_mistakes": 13
+        }
+      }
+    },
+    {
+      "key": "muesli",
+      "name": "Pro Cleanup v15",
+      "app": "Muesli",
+      "ours": false,
+      "compare": null,
+      "model_revision": "qwen35-2b-muesli-cleanup-v15-mlx-8bit, 374bc399edf81f57fdc34b140648ff3ea597e798",
+      "tested": "2026-12-21",
+      "path": "The published model file with its maker's published instructions, run on its own, not inside the app.",
+      "good": 1293,
+      "good_pct": 88.4,
+      "good_pct_without_spoken_lists": 88.2,
+      "serious_mistakes": 103,
+      "by_type": {
+        "clean": {
+          "cases": 309,
+          "good": 289,
+          "good_pct": 93.5,
+          "serious": 19
+        },
+        "connected_prose": {
+          "cases": 74,
+          "good": 66,
+          "good_pct": 89.2,
+          "serious": 5
+        },
+        "fillers_only": {
+          "cases": 200,
+          "good": 186,
+          "good_pct": 93.0,
+          "serious": 8
+        },
+        "inline_enumeration": {
+          "cases": 87,
+          "good": 85,
+          "good_pct": 97.7,
+          "serious": 2
+        },
+        "numbers_dates": {
+          "cases": 73,
+          "good": 72,
+          "good_pct": 98.6,
+          "serious": 1
+        },
+        "quoted_instruction": {
+          "cases": 30,
+          "good": 21,
+          "good_pct": 70.0,
+          "serious": 1
+        },
+        "self_correction": {
+          "cases": 219,
+          "good": 135,
+          "good_pct": 61.6,
+          "serious": 52
+        },
+        "spoken_list": {
+          "cases": 114,
+          "good": 104,
+          "good_pct": 91.2,
+          "serious": 6
+        },
+        "topic_shift": {
+          "cases": 102,
+          "good": 96,
+          "good_pct": 94.1,
+          "serious": 3
+        },
+        "unfinished": {
+          "cases": 120,
+          "good": 113,
+          "good_pct": 94.2,
+          "serious": 3
+        },
+        "voice_at_risk": {
+          "cases": 134,
+          "good": 126,
+          "good_pct": 94.0,
+          "serious": 3
+        }
+      },
+      "languages": {}
+    },
+    {
+      "key": "s1-lists",
+      "name": "S1-mini, lists on",
+      "app": "Superwhisper",
+      "ours": false,
+      "compare": "/compare/superwhisper/",
+      "model_revision": "s1-mini-q4_k_m.gguf (v076)",
+      "tested": "2026-12-21",
+      "path": "The published model file with its maker's published instructions, run on its own, not inside the app. Styling semi-formal, structure lists.",
+      "good": 1269,
+      "good_pct": 86.8,
+      "good_pct_without_spoken_lists": 87.5,
+      "serious_mistakes": 96,
+      "by_type": {
+        "clean": {
+          "cases": 309,
+          "good": 295,
+          "good_pct": 95.5,
+          "serious": 12
+        },
+        "connected_prose": {
+          "cases": 74,
+          "good": 72,
+          "good_pct": 97.3,
+          "serious": 0
+        },
+        "fillers_only": {
+          "cases": 200,
+          "good": 190,
+          "good_pct": 95.0,
+          "serious": 7
+        },
+        "inline_enumeration": {
+          "cases": 87,
+          "good": 62,
+          "good_pct": 71.3,
+          "serious": 3
+        },
+        "numbers_dates": {
+          "cases": 73,
+          "good": 73,
+          "good_pct": 100.0,
+          "serious": 0
+        },
+        "quoted_instruction": {
+          "cases": 30,
+          "good": 23,
+          "good_pct": 76.7,
+          "serious": 1
+        },
+        "self_correction": {
+          "cases": 219,
+          "good": 130,
+          "good_pct": 59.4,
+          "serious": 52
+        },
+        "spoken_list": {
+          "cases": 114,
+          "good": 89,
+          "good_pct": 78.1,
+          "serious": 11
+        },
+        "topic_shift": {
+          "cases": 102,
+          "good": 97,
+          "good_pct": 95.1,
+          "serious": 1
+        },
+        "unfinished": {
+          "cases": 120,
+          "good": 112,
+          "good_pct": 93.3,
+          "serious": 4
+        },
+        "voice_at_risk": {
+          "cases": 134,
+          "good": 126,
+          "good_pct": 94.0,
+          "serious": 5
+        }
+      },
+      "languages": {}
+    },
+    {
+      "key": "openwhispr",
+      "name": "Text Edit 2B",
+      "app": "OpenWhispr",
+      "ours": false,
+      "compare": "/compare/openwhispr/",
+      "model_revision": "openwhispr-text-edit-2b-v1-Q4_K_M.gguf, c4bd05d030210d4da0389a15e17e991e0d932c1b",
+      "tested": "2026-12-21",
+      "path": "The published model file with its maker's published instructions, run on its own, not inside the app.",
+      "good": 1242,
+      "good_pct": 85.0,
+      "good_pct_without_spoken_lists": 91.9,
+      "serious_mistakes": 32,
+      "by_type": {
+        "clean": {
+          "cases": 309,
+          "good": 303,
+          "good_pct": 98.1,
+          "serious": 3
+        },
+        "connected_prose": {
+          "cases": 74,
+          "good": 71,
+          "good_pct": 95.9,
+          "serious": 1
+        },
+        "fillers_only": {
+          "cases": 200,
+          "good": 192,
+          "good_pct": 96.0,
+          "serious": 5
+        },
+        "inline_enumeration": {
+          "cases": 87,
+          "good": 87,
+          "good_pct": 100.0,
+          "serious": 0
+        },
+        "numbers_dates": {
+          "cases": 73,
+          "good": 73,
+          "good_pct": 100.0,
+          "serious": 0
+        },
+        "quoted_instruction": {
+          "cases": 30,
+          "good": 20,
+          "good_pct": 66.7,
+          "serious": 0
+        },
+        "self_correction": {
+          "cases": 219,
+          "good": 153,
+          "good_pct": 69.9,
+          "serious": 19
+        },
+        "spoken_list": {
+          "cases": 114,
+          "good": 3,
+          "good_pct": 2.6,
+          "serious": 1
+        },
+        "topic_shift": {
+          "cases": 102,
+          "good": 98,
+          "good_pct": 96.1,
+          "serious": 0
+        },
+        "unfinished": {
+          "cases": 120,
+          "good": 115,
+          "good_pct": 95.8,
+          "serious": 0
+        },
+        "voice_at_risk": {
+          "cases": 134,
+          "good": 127,
+          "good_pct": 94.8,
+          "serious": 3
+        }
+      },
+      "languages": {
+        "de": {
+          "cases": 267,
+          "good": 200,
+          "good_pct": 74.9,
+          "good_pct_without_spoken_lists": 78.9,
+          "serious_mistakes": 16
+        },
+        "es": {
+          "cases": 261,
+          "good": 190,
+          "good_pct": 72.8,
+          "good_pct_without_spoken_lists": 79.0,
+          "serious_mistakes": 11
+        },
+        "fr": {
+          "cases": 261,
+          "good": 197,
+          "good_pct": 75.5,
+          "good_pct_without_spoken_lists": 78.9,
+          "serious_mistakes": 4
+        },
+        "hi": {
+          "cases": 242,
+          "good": 138,
+          "good_pct": 57.0,
+          "good_pct_without_spoken_lists": 61.9,
+          "serious_mistakes": 7
+        },
+        "it": {
+          "cases": 279,
+          "good": 211,
+          "good_pct": 75.6,
+          "good_pct_without_spoken_lists": 81.4,
+          "serious_mistakes": 7
+        },
+        "nl": {
+          "cases": 277,
+          "good": 214,
+          "good_pct": 77.3,
+          "good_pct_without_spoken_lists": 82.4,
+          "serious_mistakes": 16
+        },
+        "pl": {
+          "cases": 272,
+          "good": 178,
+          "good_pct": 65.4,
+          "good_pct_without_spoken_lists": 70.5,
+          "serious_mistakes": 12
+        },
+        "pt": {
+          "cases": 269,
+          "good": 210,
+          "good_pct": 78.1,
+          "good_pct_without_spoken_lists": 84.1,
+          "serious_mistakes": 5
+        },
+        "ru": {
+          "cases": 268,
+          "good": 179,
+          "good_pct": 66.8,
+          "good_pct_without_spoken_lists": 70.6,
+          "serious_mistakes": 11
+        },
+        "zh": {
+          "cases": 270,
+          "good": 200,
+          "good_pct": 74.1,
+          "good_pct_without_spoken_lists": 78.2,
+          "serious_mistakes": 16
+        }
+      }
+    },
+    {
+      "key": "s1-prose",
+      "name": "S1-mini, lists off",
+      "app": "Superwhisper",
+      "ours": false,
+      "compare": "/compare/superwhisper/",
+      "model_revision": "s1-mini-q4_k_m.gguf (v076)",
+      "tested": "2026-12-21",
+      "path": "The published model file with its maker's published instructions, run on its own, not inside the app. Styling semi-formal, structure prose.",
+      "good": 1201,
+      "good_pct": 82.1,
+      "good_pct_without_spoken_lists": 89.1,
+      "serious_mistakes": 87,
+      "by_type": {
+        "clean": {
+          "cases": 309,
+          "good": 299,
+          "good_pct": 96.8,
+          "serious": 8
+        },
+        "connected_prose": {
+          "cases": 74,
+          "good": 71,
+          "good_pct": 95.9,
+          "serious": 2
+        },
+        "fillers_only": {
+          "cases": 200,
+          "good": 193,
+          "good_pct": 96.5,
+          "serious": 6
+        },
+        "inline_enumeration": {
+          "cases": 87,
+          "good": 86,
+          "good_pct": 98.9,
+          "serious": 1
+        },
+        "numbers_dates": {
+          "cases": 73,
+          "good": 73,
+          "good_pct": 100.0,
+          "serious": 0
+        },
+        "quoted_instruction": {
+          "cases": 30,
+          "good": 22,
+          "good_pct": 73.3,
+          "serious": 1
+        },
+        "self_correction": {
+          "cases": 219,
+          "good": 122,
+          "good_pct": 55.7,
+          "serious": 52
+        },
+        "spoken_list": {
+          "cases": 114,
+          "good": 0,
+          "good_pct": 0.0,
+          "serious": 8
+        },
+        "topic_shift": {
+          "cases": 102,
+          "good": 97,
+          "good_pct": 95.1,
+          "serious": 1
+        },
+        "unfinished": {
+          "cases": 120,
+          "good": 113,
+          "good_pct": 94.2,
+          "serious": 3
+        },
+        "voice_at_risk": {
+          "cases": 134,
+          "good": 125,
+          "good_pct": 93.3,
+          "serious": 5
+        }
+      },
+      "languages": {}
+    },
+    {
+      "key": "voiceink-mini",
+      "name": "Refine Mini",
+      "app": "VoiceInk",
+      "ours": false,
+      "compare": "/compare/voiceink/",
+      "model_revision": "build 1218, 6e32a47630f8dd7639abd72388baff53ff050abd",
+      "tested": "2026-12-21",
+      "path": "The published model file with its maker's published instructions, run on its own, not inside the app.",
+      "good": 1188,
+      "good_pct": 81.3,
+      "good_pct_without_spoken_lists": 82.6,
+      "serious_mistakes": 150,
+      "by_type": {
+        "clean": {
+          "cases": 309,
+          "good": 288,
+          "good_pct": 93.2,
+          "serious": 16
+        },
+        "connected_prose": {
+          "cases": 74,
+          "good": 70,
+          "good_pct": 94.6,
+          "serious": 1
+        },
+        "fillers_only": {
+          "cases": 200,
+          "good": 177,
+          "good_pct": 88.5,
+          "serious": 16
+        },
+        "inline_enumeration": {
+          "cases": 87,
+          "good": 62,
+          "good_pct": 71.3,
+          "serious": 7
+        },
+        "numbers_dates": {
+          "cases": 73,
+          "good": 69,
+          "good_pct": 94.5,
+          "serious": 3
+        },
+        "quoted_instruction": {
+          "cases": 30,
+          "good": 21,
+          "good_pct": 70.0,
+          "serious": 1
+        },
+        "self_correction": {
+          "cases": 219,
+          "good": 98,
+          "good_pct": 44.7,
+          "serious": 84
+        },
+        "spoken_list": {
+          "cases": 114,
+          "good": 74,
+          "good_pct": 64.9,
+          "serious": 8
+        },
+        "topic_shift": {
+          "cases": 102,
+          "good": 88,
+          "good_pct": 86.3,
+          "serious": 8
+        },
+        "unfinished": {
+          "cases": 120,
+          "good": 112,
+          "good_pct": 93.3,
+          "serious": 4
+        },
+        "voice_at_risk": {
+          "cases": 134,
+          "good": 129,
+          "good_pct": 96.3,
+          "serious": 2
+        }
+      },
+      "languages": {
+        "de": {
+          "cases": 267,
+          "good": 176,
+          "good_pct": 65.9,
+          "good_pct_without_spoken_lists": 64.4,
+          "serious_mistakes": 41
+        },
+        "es": {
+          "cases": 261,
+          "good": 143,
+          "good_pct": 54.8,
+          "good_pct_without_spoken_lists": 52.9,
+          "serious_mistakes": 51
+        },
+        "fr": {
+          "cases": 261,
+          "good": 181,
+          "good_pct": 69.3,
+          "good_pct_without_spoken_lists": 69.9,
+          "serious_mistakes": 26
+        },
+        "pl": {
+          "cases": 272,
+          "good": 138,
+          "good_pct": 50.7,
+          "good_pct_without_spoken_lists": 52.2,
+          "serious_mistakes": 26
+        }
+      }
+    },
+    {
+      "key": "hex",
+      "name": "Hex standard cleanup",
+      "app": "Hex",
+      "ours": false,
+      "compare": "/compare/hex/",
+      "model_revision": "CleanupTaggerV3.1, Hex 3.9.1",
+      "tested": "2026-12-21",
+      "path": "Hex 3.9.1, through its own offline cleanup command, default settings.",
+      "good": 1149,
+      "good_pct": 78.6,
+      "good_pct_without_spoken_lists": 85.2,
+      "serious_mistakes": 46,
+      "by_type": {
+        "clean": {
+          "cases": 309,
+          "good": 306,
+          "good_pct": 99.0,
+          "serious": 1
+        },
+        "connected_prose": {
+          "cases": 74,
+          "good": 72,
+          "good_pct": 97.3,
+          "serious": 0
+        },
+        "fillers_only": {
+          "cases": 200,
+          "good": 183,
+          "good_pct": 91.5,
+          "serious": 16
+        },
+        "inline_enumeration": {
+          "cases": 87,
+          "good": 86,
+          "good_pct": 98.9,
+          "serious": 1
+        },
+        "numbers_dates": {
+          "cases": 73,
+          "good": 71,
+          "good_pct": 97.3,
+          "serious": 1
+        },
+        "quoted_instruction": {
+          "cases": 30,
+          "good": 17,
+          "good_pct": 56.7,
+          "serious": 1
+        },
+        "self_correction": {
+          "cases": 219,
+          "good": 82,
+          "good_pct": 37.4,
+          "serious": 24
+        },
+        "spoken_list": {
+          "cases": 114,
+          "good": 0,
+          "good_pct": 0.0,
+          "serious": 0
+        },
+        "topic_shift": {
+          "cases": 102,
+          "good": 98,
+          "good_pct": 96.1,
+          "serious": 0
+        },
+        "unfinished": {
+          "cases": 120,
+          "good": 108,
+          "good_pct": 90.0,
+          "serious": 2
+        },
+        "voice_at_risk": {
+          "cases": 134,
+          "good": 126,
+          "good_pct": 94.0,
+          "serious": 0
+        }
+      },
+      "languages": {}
+    },
+    {
+      "key": "spokenly",
+      "name": "Cleanup 1",
+      "app": "Spokenly",
+      "ours": false,
+      "compare": "/compare/spokenly/",
+      "model_revision": "cleanup-1-q8_0.gguf, 79936c95e5c0ea9162ae7a435e64cb3127020e36",
+      "tested": "2026-12-21",
+      "path": "The published model file with its maker's published instructions, run on its own, not inside the app.",
+      "good": 1124,
+      "good_pct": 76.9,
+      "good_pct_without_spoken_lists": 83.4,
+      "serious_mistakes": 41,
+      "by_type": {
+        "clean": {
+          "cases": 309,
+          "good": 303,
+          "good_pct": 98.1,
+          "serious": 0
+        },
+        "connected_prose": {
+          "cases": 74,
+          "good": 69,
+          "good_pct": 93.2,
+          "serious": 0
+        },
+        "fillers_only": {
+          "cases": 200,
+          "good": 137,
+          "good_pct": 68.5,
+          "serious": 1
+        },
+        "inline_enumeration": {
+          "cases": 87,
+          "good": 83,
+          "good_pct": 95.4,
+          "serious": 0
+        },
+        "numbers_dates": {
+          "cases": 73,
+          "good": 70,
+          "good_pct": 95.9,
+          "serious": 1
+        },
+        "quoted_instruction": {
+          "cases": 30,
+          "good": 20,
+          "good_pct": 66.7,
+          "serious": 0
+        },
+        "self_correction": {
+          "cases": 219,
+          "good": 115,
+          "good_pct": 52.5,
+          "serious": 39
+        },
+        "spoken_list": {
+          "cases": 114,
+          "good": 0,
+          "good_pct": 0.0,
+          "serious": 0
+        },
+        "topic_shift": {
+          "cases": 102,
+          "good": 94,
+          "good_pct": 92.2,
+          "serious": 0
+        },
+        "unfinished": {
+          "cases": 120,
+          "good": 105,
+          "good_pct": 87.5,
+          "serious": 0
+        },
+        "voice_at_risk": {
+          "cases": 134,
+          "good": 128,
+          "good_pct": 95.5,
+          "serious": 0
+        }
+      },
+      "languages": {
+        "de": {
+          "cases": 267,
+          "good": 187,
+          "good_pct": 70.0,
+          "good_pct_without_spoken_lists": 75.7,
+          "serious_mistakes": 29
+        },
+        "es": {
+          "cases": 261,
+          "good": 187,
+          "good_pct": 71.6,
+          "good_pct_without_spoken_lists": 78.6,
+          "serious_mistakes": 15
+        },
+        "fr": {
+          "cases": 261,
+          "good": 189,
+          "good_pct": 72.4,
+          "good_pct_without_spoken_lists": 76.8,
+          "serious_mistakes": 6
+        },
+        "ru": {
+          "cases": 268,
+          "good": 185,
+          "good_pct": 69.0,
+          "good_pct_without_spoken_lists": 73.0,
+          "serious_mistakes": 7
+        },
+        "zh": {
+          "cases": 270,
+          "good": 168,
+          "good_pct": 62.2,
+          "good_pct_without_spoken_lists": 67.3,
+          "serious_mistakes": 27
+        }
+      }
+    }
+  ]
+}

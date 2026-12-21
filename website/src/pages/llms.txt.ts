@@ -16,6 +16,7 @@ import { HELP_CATEGORIES } from '../data/help-categories';
 import { BLOG_TOPICS } from '../data/blog-topics.js';
 import { getPublishedPosts } from '../utils/posts';
 import { updated as comparisonUpdated } from '../data/compare.js';
+import { cleanupTestUpdated } from '../data/cleanup-test.js';
 
 const SITE = 'https://enviouswispr.com';
 
@@ -61,6 +62,7 @@ export async function GET() {
 
   const dates = [
     comparisonUpdated,
+    cleanupTestUpdated,
     ...catalog.map((e) => e.updated),
     ...help.map((a) => iso(a.data.updated)),
     ...posts.map((p) => iso(p.data.updatedDate ?? p.data.pubDate)),
@@ -82,6 +84,7 @@ export async function GET() {
     line('Homepage', '/', 'Download, core value proposition, system requirements (Apple Silicon, macOS 14+).'),
     line('Local speech to text on Mac', '/speech-to-text-mac/', 'How on-device transcription works on Apple Silicon: models, latency, offline behaviour and limits.'),
     line('Compare to alternatives', '/compare/', 'Side-by-side price, privacy and AI cleanup comparisons, plus the full comparison directory.'),
+    line('Cleanup test results', '/benchmarks/', 'Our own test of dictation cleanup models from EnviousWispr and other apps, with scores by skill and language, setup and limits.'),
     '',
     '## Features',
     '',

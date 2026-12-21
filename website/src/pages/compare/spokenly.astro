@@ -1,7 +1,11 @@
 ---
 import CompareLayout from '../../layouts/CompareLayout.astro';
+import CleanupTest from '../../components/CleanupTest.astro';
+import { model, pct } from '../../data/cleanup-test.js';
 import { faqAnswerHtml } from '../../utils/compare-faq.js';
 import CompareDecisionSummary from '../../components/CompareDecisionSummary.astro';
+
+const skill = (key, type) => pct(model(key).by_type[type].good_pct);
 
 const meta = {
   "slug": "spokenly",
@@ -12,7 +16,7 @@ const meta = {
   "breadcrumb": "EnviousWispr vs Spokenly",
   "ogImage": "/og-image.png",
   "datePublished": "2026-08-21T21:00:00Z",
-  "dateModified": "2026-10-28T00:00:00Z"
+  "dateModified": "2026-12-21T00:00:00Z"
 };
 
 const faqs = [
@@ -30,7 +34,7 @@ const faqs = [
   },
   {
     "q": "Does Spokenly have AI cleanup like EnviousWispr's EG-1?",
-    "a": "Yes, through its Modes system. A mode carries its own AI Instructions, transcription model, and AI provider, and instructions can drive translation, cleanup, and formatting. Since October 2026 Spokenly also has Local Model Cleanup, its own small on-device model that removes fillers and fixes punctuation without a prompt; it is off by default and needs macOS 26 on Apple Silicon. EG-1 is also purpose-built for dictation cleanup, ships with the app, needs no prompt to write, and runs on macOS 14 or later."
+    "a": "Yes, through its Modes system. A mode carries its own AI Instructions, transcription model, and AI provider, and instructions can drive translation, cleanup, and formatting. Since October 2026 Spokenly also has Local Model Cleanup, its own small on-device model that removes fillers and fixes punctuation without a prompt; it is off by default and needs macOS 15 or later on Apple Silicon. EG-1 is also purpose-built for dictation cleanup, ships with the app, needs no prompt to write, and runs on macOS 14 or later."
   },
   {
     "q": "Can I use EnviousWispr completely offline?",
@@ -300,7 +304,7 @@ const faqs = [
                current version 2.31.2 (2026-10-13). Free needs "No account needed". New Local+ tier $29 one-time.
                Pro $9.99/month or $99.99/year (pricing page shows $8.33/month billed yearly). Local Model Cleanup
                (2.31.0): "Spokenly Cleanup 1", on-device, removes fillers and repeats, applies spoken corrections,
-               fixes punctuation and numbers; "off by default"; Mac needs Apple silicon and macOS 26 or later.
+               fixes punctuation and numbers; "off by default". Rechecked 2026-12-21: Mac needs Apple silicon and macOS 15 or later (https://spokenly.app/docs/local-model-cleanup).
                New local speech models since 2.26: Cohere Transcribe, Parakeet Ultra, Parakeet Redux, Phonon-2.
                Meeting recording without a bot (2.29.0, macOS 14.4+), batch file transcription with subtitle export,
                speaker labels. MCP setup now also covers Cursor; MCP is in the direct-download build only.
@@ -335,7 +339,7 @@ const faqs = [
           <tr>
             <td>Needs a prompt to be written</td>
             <td><span class="table-check">No</span></td>
-            <td>No for Local Model Cleanup (off by default, macOS 26+); Modes use your own AI Instructions</td>
+            <td>No for Local Model Cleanup (off by default, macOS 15+); Modes use your own AI Instructions</td>
           </tr>
           <tr>
             <td>Voice-triggered actions (web search, open apps, run Shortcuts)</td>
@@ -412,7 +416,7 @@ const faqs = [
       <div class="advantage-card reveal">
         <div class="advantage-icon">🧹</div>
         <div class="advantage-title">Local cleanup on more Macs</div>
-        <p class="advantage-desc">EG-1 ships fine-tuned specifically for dictation cleanup and runs on the same hotkey as transcription, with no prompt to write, on macOS 14 or later. Spokenly's own on-device cleanup model is off by default and needs macOS 26 on Apple Silicon.</p>
+        <p class="advantage-desc">EG-1 ships fine-tuned specifically for dictation cleanup and runs on the same hotkey as transcription, with no prompt to write, on macOS 14 or later. Spokenly's own on-device cleanup model is off by default and needs macOS 15 or later on Apple Silicon.</p>
       </div>
       <div class="advantage-card reveal">
         <div class="advantage-icon">↩️</div>
@@ -494,6 +498,14 @@ const faqs = [
     </div>
   </div>
 </section>
+
+<!-- Cleanup test: scores come from src/data/cleanup-test.js -->
+<CleanupTest keys={['spokenly']} heading="EG-1 and Spokenly’s own cleanup model, tested on the same dictations." sub="We tested Spokenly Cleanup 1, the on-device model behind Spokenly’s Local Model Cleanup.">
+  <p><strong>Where Spokenly did well:</strong> Cleanup 1 left {skill('spokenly', 'clean')} of already clean texts correct, and got {skill('spokenly', 'numbers_dates')} right on numbers and dates. In English, it also made fewer serious mistakes than EG-1 Micro.</p>
+  <p><strong>Where EG-1 did better:</strong> When the speaker changed their mind mid-sentence, EG-1 got {skill('eg1', 'self_correction')} right and Cleanup 1 got {skill('spokenly', 'self_correction')}. On texts that only needed the ums removed, EG-1 got {skill('eg1', 'fillers_only')} and Cleanup 1 got {skill('spokenly', 'fillers_only')}. EnviousWispr’s own filler step ran before EG-1.</p>
+  <p><strong>Spoken lists change the score.</strong> Our rules want a spoken list on separate lines. Cleanup 1 used separate lines in none of the {model('eg1').by_type.spoken_list.cases} lists. A list kept in a sentence can still be readable, so we also show the score without those {model('eg1').by_type.spoken_list.cases} texts.</p>
+  <p slot="method">We ran the published Cleanup 1 file for Windows and Linux with Spokenly’s published instructions, on its own and not inside the app. On the Mac, Spokenly uses another version of the same model. The feature is off by default. We did not test Spokenly’s Modes, or its other local and cloud AI options.</p>
+</CleanupTest>
 
 <!-- Speed Section -->
 <section class="section" aria-label="Speed">

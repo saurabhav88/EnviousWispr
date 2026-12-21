@@ -1,7 +1,11 @@
 ---
 import CompareLayout from '../../layouts/CompareLayout.astro';
+import CleanupTest from '../../components/CleanupTest.astro';
+import { model, pct } from '../../data/cleanup-test.js';
 import { faqAnswerHtml } from '../../utils/compare-faq.js';
 import CompareDecisionSummary from '../../components/CompareDecisionSummary.astro';
+
+const skill = (key, type) => pct(model(key).by_type[type].good_pct);
 
 const meta = {
   "slug": "superwhisper",
@@ -549,6 +553,13 @@ const faqs = [
     </div>
   </div>
 </section>
+
+<!-- Cleanup test: scores come from src/data/cleanup-test.js -->
+<CleanupTest keys={['s1-lists', 's1-prose']} heading="EG-1 and Superwhisper’s S1-mini, tested on the same dictations." sub="S1-mini by Superwhisper is a small public cleanup model. EnviousWispr offers it too, so you can pick it in either app.">
+  <p><strong>Where S1-mini did well:</strong> With either list setting, S1-mini got every number and date text right. EG-1 got {skill('eg1', 'numbers_dates')}. With lists on, S1-mini also did better than EG-1 on several linked sentences: {skill('s1-lists', 'connected_prose')} and {skill('eg1', 'connected_prose')}.</p>
+  <p><strong>Where EG-1 did better:</strong> When the speaker changed their mind mid-sentence, EG-1 got {skill('eg1', 'self_correction')} right. S1-mini got {skill('s1-lists', 'self_correction')} with lists on and {skill('s1-prose', 'self_correction')} with lists off.</p>
+  <p slot="method">We ran the public S1-mini file, which EnviousWispr also uses, with its published instructions and the semi-formal style. We ran it twice: once set to make lists, and once set to write plain sentences. Superwhisper 3.0.2, which we inspected in October 2026, installs a newer build that we did not test, and we did not test its cloud writing modes.</p>
+</CleanupTest>
 
 <!-- Speed Section -->
 <section class="section" aria-label="Speed">

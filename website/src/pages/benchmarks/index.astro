@@ -1,0 +1,172 @@
+---
+// One page for every cleanup-test result. All scores come from data/cleanup-test.js.
+import { ORG_REF } from '../../data/entities.js';
+import ThemedLayout from '../../layouts/ThemedLayout.astro';
+import DownloadClosing from '../../components/DownloadClosing.astro';
+import { cleanupTest, cleanupTestUrl, cleanupTestUpdated, languageTest, model, pct, skills } from '../../data/cleanup-test.js';
+import '../../styles/themed-base.css';
+
+const siteUrl = 'https://enviouswispr.com';
+const models = cleanupTest.models;
+const languageModels = models.filter((m) => Object.keys(m.languages).length);
+const apps = new Set(models.filter((m) => !m.ours).map((m) => m.app));
+const title = 'Dictation Cleanup Test Results | EnviousWispr';
+const description = `Cleanup scores for EG-1 and the local models from ${apps.size} other dictation apps on the same English test cases, plus results in up to ${languageTest.languages.length} other languages.`;
+const checked = new Date(`${cleanupTestUpdated}T12:00:00Z`).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+const label = (m) => (m.ours ? m.name : `${m.app}: ${m.name.replace(/^Hex /, '')}`);
+const ld = [
+  { '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [
+    { '@type': 'ListItem', position: 1, name: 'Home', item: siteUrl },
+    { '@type': 'ListItem', position: 2, name: 'Cleanup test results', item: `${siteUrl}/benchmarks/` },
+  ] },
+  { '@context': 'https://schema.org', '@type': 'Dataset', name: cleanupTest.title, description: `${cleanupTest.task} ${cleanupTest.conflict_of_interest}`,
+    url: `${siteUrl}/benchmarks/`, dateModified: cleanupTestUpdated, creator: ORG_REF, isAccessibleForFree: true,
+    distribution: { '@type': 'DataDownload', encodingFormat: 'application/json', contentUrl: `${siteUrl}${cleanupTestUrl}` } },
+];
+---
+
+<ThemedLayout {title} {description} ogImage="/images/og/compare.png" ogImageAlt="Dictation cleanup test results" activePage="compare" canonicalPath="/benchmarks/">
+  <Fragment slot="head">{ld.map((d) => <script type="application/ld+json" set:html={JSON.stringify(d).replace(/</g, '\\u003c')} />)}</Fragment>
+  <div class="results wrap">
+    <header>
+      <p class="eyebrow">Cleanup test results</p>
+      <h1>How well do dictation apps clean up your words?</h1>
+      <p class="lead">We gave the same {cleanupTest.cases.toLocaleString('en-US')} short English dictations to our own cleanup models and to the local cleanup models that {apps.size} other apps made. A second test has {languageTest.cases.toLocaleString('en-US')} dictations in {languageTest.languages.length} other languages. Some models ran in all ten, some in a few and some in none. Here is every score.</p>
+      <p class="disclosure"><strong>This is our own test.</strong> We make EG-1, we wrote the test, and we used its scores when we chose which EG-1 models to ship. Please read the results with that in mind.</p>
+    </header>
+
+    <section aria-labelledby="overall">
+      <h2 id="overall">Overall scores in English</h2>
+      <p>“Correct” means no mistake, or only a trivial one. A serious mistake is one our grader rated critical, such as changed meaning or lost words.</p>
+      <div class="table-region" tabindex="0" role="region" aria-labelledby="overall">
+        <table>
+          <thead><tr><th scope="col">Cleanup model</th><th scope="col">Correct</th><th scope="col">Without spoken lists</th><th scope="col">Serious mistakes</th></tr></thead>
+          <tbody>
+            {models.map((m) => (
+              <tr class:list={{ ours: m.ours }}>
+                <th scope="row">{m.compare ? <a href={m.compare}>{label(m)}</a> : label(m)}</th>
+                <td><strong>{pct(m.good_pct)}</strong><span class="bar" aria-hidden="true"><span style={`width:${m.good_pct}%`}></span></span></td>
+                <td>{pct(m.good_pct_without_spoken_lists)}</td>
+                <td>{m.serious_mistakes}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p class="small">Updated {checked}. EG-1 scores are from November 2026. All other scores are from December 21, 2026. Small gaps do not mean much: when we graded one model’s answers twice, its score moved by 0.4 points.</p>
+      <p><strong>Why there are two scores:</strong> In {model('eg1').by_type.spoken_list.cases} dictations, our rules want a spoken list laid out line by line. Some apps keep lists as sentences on purpose. That is a different choice, not a changed word, so we also show the score without those dictations.</p>
+    </section>
+
+    <section aria-labelledby="skills">
+      <h2 id="skills">English scores by skill</h2>
+      <p class="scroll-note">Swipe sideways to see every model.</p>
+      <div class="table-region" tabindex="0" role="region" aria-labelledby="skills">
+        <table class="skills">
+          <thead><tr><th scope="col">What we checked</th>{models.map((m) => <th scope="col" class:list={{ ours: m.ours }}>{label(m)}</th>)}</tr></thead>
+          <tbody>
+            {skills.map((s) => (
+              <tr>
+                <th scope="row">{s.name}<small>{s.note} {models[0].by_type[s.key].cases} dictations.</small></th>
+                {models.map((m) => <td class:list={{ ours: m.ours }}>{pct(m.by_type[s.key].good_pct)}</td>)}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section aria-labelledby="languages">
+      <h2 id="languages">Scores in other languages</h2>
+      <p>Each model’s cell shows the share of dictations it cleaned up correctly, then its serious mistakes. We ran Splash, Refine Mini and Cleanup 1 only in languages their makers list. OpenWhispr’s maker says Text Edit handles other languages but does not list them, so we ran it in all ten. A dash means we did not run that language.</p>
+      <p class="scroll-note narrow">Swipe sideways to see every model.</p>
+      <div class="table-region" tabindex="0" role="region" aria-labelledby="languages">
+        <table class="skills">
+          <thead><tr><th scope="col">Language</th>{languageModels.map((m) => <th scope="col" class:list={{ ours: m.ours }}>{label(m)}</th>)}<th scope="col">No cleanup</th></tr></thead>
+          <tbody>
+            {languageTest.languages.map((l) => (
+              <tr>
+                <th scope="row">{l.name}<small>{l.cases} dictations</small></th>
+                {languageModels.map((m) => { const r = m.languages[l.code]; return <td class:list={{ ours: m.ours }}>{r ? <>{pct(r.good_pct)}<span class="serious">{r.serious_mistakes} serious</span></> : <span aria-label="Not run">–</span>}</td>; })}
+                <td>{pct(l.no_cleanup_good_pct)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p>“No cleanup” is the speech recognizer’s text with no AI cleanup, scored the same way. It is the share that was already correct before cleanup. Refine Mini in Spanish and Polish, Text Edit 2B in Dutch and EG-1 Micro in Dutch scored lower than the text with no cleanup.</p>
+      <p>EG-1 was told the language of each dictation, as it is in our app. The other models were not told. OpenWhispr’s published instructions have an optional language line, which we left out, so its scores with that line could differ. These tests are small, so a gap of a few points in one language does not mean much. OpenWhispr’s maker describes Text Edit as mainly an English model. FluidVoice lists other languages for Splash but none for Ripple, so Ripple ran in English only.</p>
+    </section>
+
+    <section aria-labelledby="method">
+      <h2 id="method">How we tested</h2>
+      <ul>
+        <li><strong>The texts.</strong> AI wrote the dictations, a computer voice read them aloud, and a real speech recognizer turned them into text. They are not recordings of real users.</li>
+        <li><strong>The grading.</strong> An AI grader scored every answer by the same rules, without seeing which model wrote it. Some answers got a second check.</li>
+        <li><strong>A head start for EG-1.</strong> EnviousWispr removes filler words before EG-1 runs, so EG-1 received that text. Every other model received the speech recognizer’s text.</li>
+        <li><strong>Other languages.</strong> We made and graded those dictations the same way. Hindi and Chinese used Whisper for speech recognition. The other languages, and English, used Parakeet Ultra.</li>
+        <li><strong>Training overlap.</strong> In the EG-1 training files we checked, we found no whole-text match for any test text or answer of at least four words. The two do share a writing style and some names. One test text is a near copy of a training example for EG-1 and EG-1 Micro.</li>
+      </ul>
+      <h3>How each model ran</h3>
+      <div class="table-region" tabindex="0" role="region" aria-label="How each model ran">
+        <table>
+          <thead><tr><th scope="col">Cleanup model</th><th scope="col">Version</th><th scope="col">Setup</th></tr></thead>
+          <tbody>{models.map((m) => <tr><th scope="row">{label(m)}</th><td class="version">{m.model_revision}</td><td>{m.path}</td></tr>)}</tbody>
+        </table>
+      </div>
+    </section>
+
+    <section aria-labelledby="limits">
+      <h2 id="limits">What this test does not show</h2>
+      <ul>
+        <li>It covers cleanup of short texts only. English texts have up to 108 words, and the other languages have shorter ones. It does not cover speech recognition, longer dictations or speed.</li>
+        <li>In other languages, native speakers did not check the test texts or the grades.</li>
+        <li>It covers one local cleanup model or setup at a time. Many of these apps also offer other models, cloud AI, custom words or app context, which we did not test here.</li>
+        <li>Where we ran a published model file on its own, the app may add steps of its own before or after it.</li>
+        <li>S1-mini here is the public version, which EnviousWispr also offers. Superwhisper 3.0.2, which we inspected in October 2026, installs a newer build that we did not test.</li>
+      </ul>
+      <p><a href={cleanupTestUrl}>Download the summary scores and model versions</a>. The test texts are not included. Read <a href="/help/how-we-test-enviouswispr/">how we test EnviousWispr</a>, or see <a href="/compare/">all the app comparisons</a>.</p>
+      <p>Do you make one of these apps, and did we run your model the wrong way? <a href="/contact/">Tell us</a> and we will run it again.</p>
+    </section>
+  </div>
+  <DownloadClosing title="Try it with your own words." source="benchmarks-closing" android="button" />
+</ThemedLayout>
+
+<style>
+  .results { padding-block: 40px 60px; }
+  header { max-width: 820px; margin-bottom: 48px; }
+  h1 { font-size: clamp(36px, 4.4vw, 58px); line-height: 1.1; letter-spacing: -.045em; margin-block: 10px 20px; }
+  h2 { font-size: clamp(26px, 2.6vw, 34px); letter-spacing: -.035em; margin-bottom: 12px; }
+  h3 { font-size: 19px; margin-block: 28px 12px; }
+  .lead { font-size: 18px; line-height: 1.7; }
+  .disclosure { margin-top: 20px; padding: 18px 20px; border-radius: 16px; background: var(--soft); color: var(--ink); line-height: 1.65; }
+  section { margin-bottom: 60px; }
+  section p, section li { max-width: 820px; line-height: 1.7; margin-block: 12px; }
+  section a { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
+  ul { padding-left: 20px; }
+  .small, small { font-size: 13px; color: var(--body); }
+  .table-region { overflow-x: auto; border: 1px solid var(--line); border-radius: 20px; background: var(--card); margin-block: 20px; }
+  .table-region:focus-visible { outline: 3px solid var(--accent); outline-offset: 4px; }
+  table { border-collapse: collapse; width: 100%; font-size: 15px; }
+  th, td { text-align: left; vertical-align: top; padding: 14px 16px; border-bottom: 1px solid var(--line); }
+  tbody tr:last-child > * { border-bottom: 0; }
+  thead th { font-size: 13px; color: var(--body); }
+  tbody th { color: var(--ink); font-weight: 600; }
+  tr.ours, td.ours, th.ours { background: var(--soft); }
+  td strong { color: var(--ink); }
+  .bar { display: block; height: 6px; border-radius: 3px; background: var(--line); margin-top: 8px; min-width: 120px; }
+  .bar span { display: block; height: 100%; border-radius: 3px; background: var(--accent); }
+  .skills { font-size: 14px; }
+  .skills th[scope='row'] { min-width: 230px; position: sticky; left: 0; background: var(--card); }
+  .skills thead th:first-child { position: sticky; left: 0; background: var(--card); }
+  .skills thead th { min-width: 112px; }
+  .skills small { display: block; font-weight: 400; margin-top: 4px; }
+  @media (min-width: 1240px) { .narrow { display: none; } }
+  .serious { display: block; font-size: 12px; color: var(--body); margin-top: 2px; }
+  .version { font-size: 12px; overflow-wrap: anywhere; min-width: 180px; }
+  @media (max-width: 600px) {
+    th, td { padding: 12px 10px; }
+    .bar { min-width: 70px; }
+    .skills th[scope='row'] { min-width: 150px; }
+    .skills small { display: none; }
+  }
+</style>

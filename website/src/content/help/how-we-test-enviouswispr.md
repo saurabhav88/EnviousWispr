@@ -33,6 +33,8 @@ We grade AI Polish on a fixed set of 1,462 test dictations. When we checked in A
 
 **Clear failures are thrown out before pasting.** EnviousWispr checks the polished text and rejects results that invented text or answered your question instead of tidying it. See [Hallucination protection](/help/hallucination-protection/).
 
+**We also test other apps' cleanup models.** EG-1 and the local cleanup models from other dictation apps have cleaned up the same English test cases. Every score, with the limits, is in [Cleanup test results](/benchmarks/).
+
 ### How do we test numbers, dates and money?
 
 EnviousWispr's formatting step writes numbers, dates, times, prices, phone numbers, email addresses and web addresses with fixed rules, not with AI. If AI Polish is on, it runs after this step and can reword the result. On 2,064 English test cases, the result matched the expected text 99.7% of the time.
@@ -54,6 +56,8 @@ These test cases are English dictation only. To see what gets formatted in other
 ### How do we test other languages?
 
 We found that English clean-up rules were removing real words from dictation in other languages. Before the fix, 161 of 207 non-English test transcripts lost a word. After the fix, 1 did.
+
+We also tested EG-1 and other apps' cleanup models in ten languages other than English. Some models ran in all ten languages and some in only a few. The scores are in [Cleanup test results](/benchmarks/#languages).
 
 ### What did an independent reviewer find?
 
