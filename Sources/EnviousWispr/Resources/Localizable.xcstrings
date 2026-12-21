@@ -468,6 +468,52 @@
         }
       }
     },
+    "Cohere supports %lld languages. Check yours here." : {
+      "comment" : "Dictation Settings, Engine: short line under Language on Automatic when Cohere is in use. %lld is its language count, such as 14.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cohere unterstützt %lld Sprachen. Prüfe hier, ob deine dabei ist."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cohere admite %lld idiomas. Comprueba aquí si el tuyo está incluido."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cohere prend en charge %lld langues. Vérifiez ici si la vôtre en fait partie."
+          }
+        }
+      }
+    },
+    "Cohere supports %lld languages. Others may be transcribed incorrectly." : {
+      "comment" : "Speech model list, Setup compare and the Automatic language row: Cohere's language limit. %lld is its language count, such as 14.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cohere unterstützt %lld Sprachen. Andere werden möglicherweise falsch transkribiert."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cohere admite %lld idiomas. Los demás pueden transcribirse de forma incorrecta."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cohere prend en charge %lld langues. Les autres peuvent être mal transcrites."
+          }
+        }
+      }
+    },
     "Could not replace the existing file. Your original file was kept at %@." : {
       "comment" : "Subtitle export error when replacement failed and original file was restored aside. %@ is the file path.",
       "localizations" : {
@@ -3391,6 +3437,35 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Se han eliminado %@ elementos."
+          }
+        }
+      }
+    },
+    "%@ knows %@. If your language isn't supported, choose another speech model." : {
+      "comment" : "Dictation Settings, Engine: Language help on Automatic when Cohere is in use. 1: model name, 2: its language count, such as 14 languages.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ knows %2$@. If your language isn't supported, choose another speech model."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ versteht %2$@. Wenn deine Sprache nicht unterstützt wird, wähle ein anderes Sprachmodell."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ reconoce %2$@. Si tu idioma no es compatible, elige otro modelo de voz."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ reconnaît %2$@. Si votre langue n’est pas prise en charge, choisissez un autre modèle vocal."
           }
         }
       }
@@ -13249,7 +13324,7 @@
       }
     },
     "Automatic" : {
-      "comment" : "Dictation Settings, Engine: language menu when no language is set.\nEnviousMeet page, Transcript language: no language is set; the in-app label.\nLive Preview settings: language any language. Shown as the language when the preview follows automatic detection.\nTranscribe a File: the file's language when none is set; the in-app label.",
+      "comment" : "Dictation Settings, Engine: language menu when no language is set.\nDictation language window: the Automatic row's title when Cohere is in use.\nEnviousMeet page, Transcript language: no language is set; the in-app label.\nLive Preview settings: language any language. Shown as the language when the preview follows automatic detection.\nTranscribe a File: the file's language when none is set; the in-app label.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -57962,25 +58037,25 @@
         }
       }
     },
-    "Small and quick, in 14 languages." : {
-      "comment" : "Setup speech card: Cohere Small's pitch with no language set.",
+    "Small and quick, in %lld languages." : {
+      "comment" : "Setup speech card: Cohere Small's pitch with no language set. %lld is its language count, such as 14.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Klein und schnell, in 14 Sprachen."
+            "value" : "Klein und schnell, in %lld Sprachen."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pequeño y rápido, en 14 idiomas."
+            "value" : "Pequeño y rápido, en %lld idiomas."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Léger et rapide, dans 14 langues."
+            "value" : "Léger et rapide, dans %lld langues."
           }
         }
       }
@@ -64158,25 +64233,25 @@
         }
       }
     },
-    "The most accurate way to dictate." : {
-      "comment" : "Setup speech card: Cohere Large's pitch with no language set.",
+    "The most accurate way to dictate, in %lld languages." : {
+      "comment" : "Setup speech card: Cohere Large's pitch with no language set. %lld is its language count, such as 14.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Der genaueste Weg zu diktieren."
+            "value" : "Die genaueste Art zu diktieren, in %lld Sprachen."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La forma más precisa de dictar."
+            "value" : "La forma más precisa de dictar, en %lld idiomas."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La façon la plus précise de dicter."
+            "value" : "La façon la plus précise de dicter, dans %lld langues."
           }
         }
       }
@@ -65754,6 +65829,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Al elegir Universal, se descarga su modelo si hace falta, aunque la vista previa en directo esté desactivada. Si hay una reunión en curso, la descarga empieza cuando termina."
+          }
+        }
+      }
+    },
+    "Choosing a language here also changes dictation. On Automatic, Apple Live Preview uses your Mac's language." : {
+      "comment" : "Live Preview settings: picker and help text when Cohere is the dictation model.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wenn du hier eine Sprache wählst, ändert sich auch die Sprache beim Diktieren. Bei „Automatisch“ verwendet die Apple-Livevorschau die Sprache deines Macs."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Al elegir un idioma aquí, también cambia el idioma del dictado. En “Automático”, la vista previa en vivo de Apple usa el idioma de tu Mac."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisir une langue ici modifie aussi la langue de dictée. En mode Automatique, l’aperçu en direct d’Apple utilise la langue de votre Mac."
           }
         }
       }
