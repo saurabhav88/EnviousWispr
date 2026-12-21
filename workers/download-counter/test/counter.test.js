@@ -361,15 +361,15 @@ test("the same browser on a new network is a repeat, and so is a new browser on 
   assert.deepEqual(answers.map((a) => a.counted), [true, false, false]);
 });
 
-test("a repeat teaches the counter its new half: home, then a second browser at home, then that browser at work", async () => {
-  const { answers, storage } = await answersFor([
-    { personId: "ada-safari", ip: "9.9.9.9" },
-    { personId: "ada-chrome", ip: "9.9.9.9" },
-    { personId: "ada-chrome", ip: "8.8.8.8" },
-    { personId: "ada-phone-hotspot", ip: "8.8.8.8" },
+test("a repeat on a shared address does not mark its browser: that person counts at home, and so does a neighbour", async () => {
+  const { answers } = await answersFor([
+    { personId: "alice", ip: "1.1.1.1" },
+    { personId: "ben", ip: "1.1.1.1" },
+    { personId: "ben", ip: "2.2.2.2" },
+    { personId: "alice", ip: "3.3.3.3" },
+    { personId: "carol", ip: "3.3.3.3" },
   ]);
-  assert.deepEqual(answers.map((a) => a.counted), [true, false, false, false]);
-  assert.equal(storage.map.get("counter"), 1);
+  assert.deepEqual(answers.map((r) => r.counted), [true, false, true, false, true]);
 });
 
 test("a repeat stays a repeat a year later", async (t) => {
@@ -762,25 +762,27 @@ test("pruneOldDeliveryRecords never touches counter or seen: keys", async () => 
   assert.equal(storage.map.get("delivery:ancient"), undefined);
 });
 
-test("the retired 30-second markers are deleted by the next download and never block a person", async () => {
+test("a retired 30-second marker never blocks a person", async () => {
   const { counter, storage } = makeCounter();
   const mock = mockFetch(() => new Response(null, { status: 204 }));
-  await storage.put({ counter: 7, "seen:one": Date.now(), "seen:two": 0 });
+  await counter.fetch(countRequest(onSiteEvent({ eventId: "evt-old", personId: "ada" })));
+  const address = [...storage.map.keys()].find((k) => k.startsWith("address:"));
+  await storage.delete([...storage.map.keys()]);
+  await storage.put({ counter: 7, [address.replace("address:", "seen:")]: Date.now() });
   try {
-    const res = await counter.fetch(countRequest(onSiteEvent({ personId: "ada" })));
+    const res = await counter.fetch(countRequest(onSiteEvent({ eventId: "evt-new", personId: "ada" })));
     assert.equal((await res.json()).total, 8);
-    const kinds = [...storage.map.keys()].map((k) => k.split(":")[0]).sort();
-    assert.deepEqual(kinds, ["address", "counter", "delivery", "person"]);
   } finally {
     mock.restore();
   }
 });
 
-test("deleteRetiredIpMarkers does nothing when none are left", async () => {
+test("deleteRetiredIpMarkers deletes only the retired markers", async () => {
   const { storage } = makeCounter();
-  await storage.put({ counter: 7, "address:a": 1, "person:b": 1 });
   await deleteRetiredIpMarkers(storage);
-  assert.equal(storage.map.size, 3);
+  await storage.put({ counter: 7, "seen:a": 1, "seen:b": 2, "address:a": 1, "person:b": 1, "delivery:c": {} });
+  await deleteRetiredIpMarkers(storage);
+  assert.deepEqual([...storage.map.keys()].sort(), ["address:a", "counter", "delivery:c", "person:b"]);
 });
 
 test("/seed succeeds once on a cold counter, then refuses with 409", async () => {

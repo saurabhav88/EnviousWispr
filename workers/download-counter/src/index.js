@@ -93,8 +93,7 @@ export async function pruneOldDeliveryRecords(storage, now) {
 // `seen:` markers belong to the retired 30-second IP window. Nothing reads or
 // writes them now. They cannot be reused as `address:` markers: they also hold
 // phones and preview sites, so a person who looked on a phone first would never
-// count on the Mac at the same address. Each new download deletes a batch until
-// none are left.
+// count on the Mac at the same address. The sampled sweep deletes them.
 export async function deleteRetiredIpMarkers(storage) {
   const entries = await storage.list({ prefix: "seen:", limit: PRUNE_SAMPLE_SIZE });
   if (entries.size > 0) {
@@ -365,33 +364,30 @@ export class DownloadCounter {
       // PostHog id nor the network address has counted before. Both are needed:
       // a cleared cookie or a second browser changes the id, and an off-site
       // redirect with no cookie carries a random one. The markers are kept for
-      // good, so a person counts once ever, the same rule as the founder's
-      // downloads page. Only keyed hashes are stored.
+      // good, so a person counts once ever. Only keyed hashes are stored.
+      //
+      // Only a COUNTED download writes markers. A repeat must not: two people
+      // can share an office address, and remembering the second one's browser
+      // there would also drop them, and everyone near them, at home.
       const markerKeys = await seenBeforeKeys({ personId, ip }, this.env.IP_HASH_SECRET);
-      const newMarkers = {};
       for (const key of markerKeys) {
-        if ((await storage.get(key)) === undefined) newMarkers[key] = now;
-      }
-      const newMarkerCount = Object.keys(newMarkers).length;
-      if (newMarkerCount < markerKeys.length) {
-        // A repeat can still teach us something: a known person on a new
-        // network, or a new browser on a known one. Remember it, so the same
-        // person does not count when only that new half comes back.
-        if (newMarkerCount > 0) await storage.put(newMarkers);
-        return { respond: Response.json({ counted: false, reason: "duplicate" }) };
+        if ((await storage.get(key)) !== undefined) {
+          return { respond: Response.json({ counted: false, reason: "duplicate" }) };
+        }
       }
       const storedCounter = (await storage.get("counter")) ?? 0;
       const total = storedCounter + 1;
       const newRecord = { status: "pending", total, leaseUntil: now + LEASE_MS, createdAt: now };
-      const batch = { counter: total, [deliveryKey]: newRecord, ...newMarkers };
+      const batch = { counter: total, [deliveryKey]: newRecord };
+      for (const key of markerKeys) batch[key] = now;
       // Atomic: counter, seen-before markers, and delivery record commit together or
       // not at all — the counter is never persisted separately from its
       // reservation.
       await storage.put(batch);
       if (Math.random() < PRUNE_PROBABILITY) {
         await pruneOldDeliveryRecords(storage, now);
+        await deleteRetiredIpMarkers(storage);
       }
-      await deleteRetiredIpMarkers(storage);
       return { record: newRecord };
     });
 

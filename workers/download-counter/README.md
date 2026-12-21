@@ -29,8 +29,8 @@ One number and one Discord post for each new person on a Mac, in real time.
 | Everything else, an unknown device included | counted and posted |
 
 The Durable Object remembers a person as two keyed hashes, `person:<hmac>` (PostHog `distinct_id`)
-and `address:<hmac>` (IP), and keeps them for good. A repeat also stores the half that is new, so one
-person stays one person across browsers and networks. It never stores the raw values.
+and `address:<hmac>` (IP), and keeps them for good. Only a counted download stores them: a repeat on a
+shared office address must not mark a second person as already counted. It never stores the raw values.
 
 The weekly digest and the marketing tracker count download CLICKS (`DOWNLOAD_INTENT_SQL`), not people, so their
 numbers are higher than this counter by design.
@@ -59,7 +59,9 @@ For a change to an existing deployment (a new relayed field, a card-format chang
 or send a synthetic production test event. Back up the destination's live `hog` field
 (`GET /api/projects/354235/hog_functions/019d35b0-c128-0000-30a8-5fc2570a8a88/`), run `npx wrangler deploy`
 from `workers/download-counter`, then PATCH only `hog` with the committed `hog-relay.hog`. Preserve
-`inputs`, `inputs_schema`, filters and secrets. Verify with a genuine download.
+`inputs`, `inputs_schema`, filters and secrets. On an enabled destination PostHog stages the PATCH as a
+draft: test it with a mocked invocation (`use_draft` and `mock_async_functions` both true, which sends
+nothing), then publish the draft. Verify with a genuine download.
 
 ## Correcting the counter
 
