@@ -153,6 +153,11 @@ struct PasteCascadeTier1DeclineReasonTests {
           recordedWindowSession: recordedWindow) == expected)
     }
 
+    #expect(
+      tier1DeclineReason(
+        axTrusted: true, classification: .textField, isChromiumOmnibox: false,
+        directWriteSkip: nil, offersFullStopJoin: true) == .fullStopJoinKeyPasteOnly)
+
     for id: String? in [
       nil, "", "com.cmuxterm.app.helper", "COM.CMUXTERM.APP",
       "com.stablyai.orca", "com.google.antigravity-ide",

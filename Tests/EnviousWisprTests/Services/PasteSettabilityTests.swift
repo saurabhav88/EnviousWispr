@@ -117,11 +117,12 @@ struct PasteDeclineReasonTests {
       (.geckoDirectWriteUnconfirmable, "not_attempted_gecko_direct_write_unconfirmable"),
       (.terminalDirectWriteUnconfirmable, "not_attempted_terminal_direct_write_unconfirmable"),
       (.recordedWindowKeyPasteOnly, "not_attempted_recorded_window_key_paste_only"),
+      (.fullStopJoinKeyPasteOnly, "not_attempted_full_stop_join_key_paste_only"),
     ]
     for (reason, rawValue) in expected {
       #expect(reason.rawValue == rawValue, "raw value drifted for \(reason)")
     }
-    #expect(expected.count == 19)
+    #expect(expected.count == 20)
   }
 
 }

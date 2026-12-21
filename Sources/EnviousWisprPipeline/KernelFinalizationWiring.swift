@@ -409,6 +409,10 @@ final class KernelSessionContext {
   /// and delete a repeated leading token, so protecting an expansion through that set would be
   /// a fix that covers one third of the ways the text can move.
   var snippetExpansionFired = false
+  /// #5556: whether Casual mode ran on this take, and the full stop it left off the text that is
+  /// delivered. Written at the end of `processText`; cleared at its start.
+  var casualModeRan = false
+  var casualRemovedMark: Character?
 
   init() {}
 }
@@ -650,6 +654,8 @@ struct KernelFinalizationWiring {
       outcome.cleanupLanguageSource = nil
       outcome.cleanupLanguageBucket = nil
       outcome.learnLanguage = nil
+      context.casualModeRan = false
+      context.casualRemovedMark = nil
       steps.llmPolish.onWillProcess = { onPolishStarted() }
       // PR-5 Rung 5 (#827): wire engine LID -> polish for engines that detect.
       // Parakeet (no LID) returns nil through the cast; polish-step stays nil
@@ -832,6 +838,9 @@ struct KernelFinalizationWiring {
       // value; return "" only when nothing lexical remains — the kernel routes
       // that to the quiet `.noSpeech` terminal (mirrors the #979 downgrade).
       if !(ctx.polishedText ?? ctx.text).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+        context.casualModeRan = ctx.casualEnding != nil
+        context.casualRemovedMark =
+          ctx.polishedText == nil ? ctx.casualEnding?.textMark : ctx.casualEnding?.polishedMark
         return ctx.polishedText ?? ctx.text  // unchanged happy path
       }
       // #2614: the RESOLVED language and the veto, the same pair the chain's
@@ -977,6 +986,8 @@ struct KernelFinalizationWiring {
       recoveredIsInRecordedWindow: recoveredIsInRecordedWindow,
       seamCasingOracle: seamCasingOracle, releaseOracleLease: releaseOracleLease,
       resolveLanguage: resolveLanguage, currentTime: currentTime)
+    // #5556: the full stop Casual mode left off this engine's last delivered dictation.
+    var pendingFullStop: PendingFullStop?
     deliver = { text, disposition in
       let pasteStart = CFAbsoluteTimeGetCurrent()
       let config = context.config
@@ -1028,6 +1039,7 @@ struct KernelFinalizationWiring {
           text: text, smartInsertion: config?.smartInsertion == true,
           targetApp: context.targetApp, targetElement: context.targetElement,
           targetWindow: context.targetWindow, seams: insertionSeams,
+          pendingFullStop: context.casualModeRan ? pendingFullStop : nil,
           afterCaret: { caret in
             context.targetElement = caret.targetElement
             outcome.caretCaptureRetried = caret.retried
@@ -1069,7 +1081,10 @@ struct KernelFinalizationWiring {
         outcome.caretContextOutcome = Self.caretContextOutcome(
           smartInsertion: config?.smartInsertion == true, targetElement: context.targetElement,
           terminalRefusal: terminalRefusal, caretContext: caretContext)
-        outcome.repairRules = Self.repairRulesLabel(payloads)
+        outcome.repairRules = Self.repairRulesLabel(
+          payloads, offersFullStopJoin: computation.repair.fullStopJoin != nil)
+        // Every delivery attempt ends the previous one's claim; only a paste below makes a new one.
+        pendingFullStop = nil
         // #1921. An auto-paste attempt records the resolver outcome here,
         // overwriting the nil defaulted at the top of `deliver`. A
         // language-stage timeout records `none` because it genuinely produced
@@ -1236,8 +1251,17 @@ struct KernelFinalizationWiring {
           // us. Falls back to the legacy payload for `.legacy` and for a
           // delivered route that reported no payload at all.
           let deliveredText =
-            result.submittedPayload == .repaired
-            ? (payloads.repairedText ?? pasteText) : pasteText
+            switch result.submittedPayload {
+            case .repaired: payloads.repairedText ?? pasteText
+            case .fullStopJoin: computation.repair.fullStopJoin?.text ?? pasteText
+            case .legacy, nil: pasteText
+            }
+          if let mark = context.casualRemovedMark, !context.snippetExpansionFired,
+            let element = context.targetElement
+          {
+            pendingFullStop = PendingFullStop(
+              mark: mark, deliveredText: deliveredText, element: element)
+          }
           outcome.practiceVerifiedEditor = result.verifiedPracticeEditor
           pasteCompletionRegistry?.emit(
             PasteCompletionEvent(
@@ -1389,6 +1413,14 @@ struct KernelFinalizationWiring {
     let resolution: DictationLanguageResolver.Resolution?
     let casingSnapshot: LanguageRepairDeadlineGate.Snapshot?
     let gate: LanguageRepairDeadlineGate
+    /// #5556: the payload that also puts back the previous dictation's full stop, or nil.
+    let fullStopJoin: PasteService.FullStopJoin?
+  }
+
+  /// #5556: the previous dictation's ending, found right before the caret.
+  struct FullStopJoinSeam: Sendable {
+    let mark: Character
+    let lastWord: PendingFullStop.LastWord
   }
 
   /// Both halves of one Smart Insertion computation.
@@ -1404,18 +1436,29 @@ struct KernelFinalizationWiring {
   static func computeInsertion(
     text: String, smartInsertion: Bool, targetApp: NSRunningApplication?,
     targetElement: AXUIElement?, targetWindow: AXUIElement?, seams: InsertionSeams,
+    pendingFullStop: PendingFullStop? = nil,
     afterCaret: @MainActor (InsertionCaret) -> InsertionTakeFacts
   ) async -> InsertionComputation {
     let caret = readInsertionCaret(
       smartInsertion: smartInsertion, targetApp: targetApp, targetElement: targetElement,
       targetWindow: targetWindow, seams: seams)
     let facts = afterCaret(caret)
+    let joinAfter: FullStopJoinSeam? =
+      if !facts.snippetFired, let pendingFullStop, let context = caret.caretContext,
+        let element = caret.targetElement,
+        let lastWord = pendingFullStop.lastWord(in: context, element: element)
+      {
+        FullStopJoinSeam(mark: pendingFullStop.mark, lastWord: lastWord)
+      } else {
+        nil
+      }
     let repair = await repairInsertion(
       text: text, caretContext: caret.caretContext, snippetFired: facts.snippetFired,
       lockedLanguageCode: facts.lockedLanguageCode,
       engineDetectsLanguage: facts.engineDetectsLanguage,
       engineReportedLanguage: facts.engineReportedLanguage,
-      protectedSpellings: facts.protectedSpellings, seams: seams)
+      protectedSpellings: facts.protectedSpellings, seams: seams,
+      joinAfter: joinAfter)
     return InsertionComputation(caret: caret, repair: repair)
   }
 
@@ -1489,9 +1532,11 @@ struct KernelFinalizationWiring {
   }
 
   /// The candidate rules as the one comma-joined label stamped and logged, or nil when none.
-  static func repairRulesLabel(_ payloads: CursorInsertionRepair.PreparedPayloads) -> String? {
-    payloads.candidateRules.isEmpty
-      ? nil : payloads.candidateRules.map(\.telemetryName).joined(separator: ",")
+  static func repairRulesLabel(
+    _ payloads: CursorInsertionRepair.PreparedPayloads, offersFullStopJoin: Bool = false
+  ) -> String? {
+    let rules = payloads.candidateRules + (offersFullStopJoin ? [.restoredFullStop] : [])
+    return rules.isEmpty ? nil : rules.map(\.telemetryName).joined(separator: ",")
   }
 
   /// The cascade request for one Smart Insertion computation. #3437: shared by the dictation
@@ -1530,6 +1575,7 @@ struct KernelFinalizationWiring {
       capturedFieldWindow: capturedFieldWindow)
     request.origin = origin
     request.remoteDesktopPasteMode = remoteDesktopPasteMode
+    request.fullStopJoin = computation.repair.fullStopJoin
     return request
   }
 
@@ -1580,7 +1626,8 @@ struct KernelFinalizationWiring {
   static func repairInsertion(
     text: String, caretContext: PasteService.CaretContext?, snippetFired: Bool,
     lockedLanguageCode: String?, engineDetectsLanguage: Bool, engineReportedLanguage: String?,
-    protectedSpellings: Set<String>, seams: InsertionSeams
+    protectedSpellings: Set<String>, seams: InsertionSeams,
+    joinAfter: FullStopJoinSeam? = nil
   ) async -> InsertionRepair {
     // ONE call to the repair, which is the sole owner of the trailing-space
     // rule. Even with no context it returns today's payload, so Pipeline
@@ -1678,7 +1725,7 @@ struct KernelFinalizationWiring {
           return (
             CursorInsertionRepair.legacyOnly(
               text: text, reason: .repairDeadlineMissed, language: resolution.language),
-            resolution
+            resolution, nil as PasteService.FullStopJoin?
           )
         }
         // The oracle asks the gate before every consultation, which both
@@ -1731,11 +1778,25 @@ struct KernelFinalizationWiring {
           protectedWords: protectedSpellings,
           language: resolution.language,
           oracle: gatedOracle)
+        // #5556: the same deadline covers this second, pure pass; past it there is no join.
+        let join = joinAfter.flatMap { seam in
+          CursorInsertionRepair.fullStopJoin(
+            text: text, mark: seam.mark, lastWord: seam.lastWord.word,
+            separator: seam.lastWord.separator, right: repairContext?.right ?? "",
+            protectedWords: protectedSpellings, language: resolution.language, oracle: gatedOracle
+          ).map { joined in
+            let replaced =
+              joined.replacesLastWord
+              ? (seam.lastWord.word ?? "") + seam.lastWord.separator : ""
+            return PasteService.FullStopJoin(
+              text: joined.text, replacedLength: replaced.utf16.count)
+          }
+        }
         // Immediately after repair returns and before this closure does, so
         // the window in which a FINISHED oracle still looks stuck is as
         // small as the runtime allows.
         gate.completeRepair()
-        return (repaired, resolution)
+        return (repaired, resolution, join)
       },
       onTimeout: {
         // One atomic freeze; everything the timeout reports comes from it.
@@ -1768,7 +1829,8 @@ struct KernelFinalizationWiring {
           engineReportedLanguage: engineReportedLanguage))
     let resolution = deadlineResult?.1 ?? casingSnapshot?.resolution
     return InsertionRepair(
-      payloads: payloads, resolution: resolution, casingSnapshot: casingSnapshot, gate: gate)
+      payloads: payloads, resolution: resolution, casingSnapshot: casingSnapshot, gate: gate,
+      fullStopJoin: deadlineResult?.2)
   }
 
   /// #3876: the language for the payload delivered when the repair deadline fires, so a
