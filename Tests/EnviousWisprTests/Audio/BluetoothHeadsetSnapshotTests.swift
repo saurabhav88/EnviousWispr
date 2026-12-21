@@ -210,12 +210,14 @@ struct BluetoothHeadsetSnapshotTests {
     defer { watch.stop() }
     for step in 0...1 {
       try #require(watch.beginCommand(profileEvents: step))
+      #expect(!watch.sawProfileNotice)
       #expect(!watch.confirmChange(profileEvents: step + 1))
       driver.mode.withLock { $0 = step == 0 ? .call : .music }
       for count in deliveries {
         let notify = try driver.event(11, 0x6176_6370, copies: count)
         driver.queue.sync {
           notify()
+          #expect(watch.sawProfileNotice)
           #expect(!watch.confirmChange(profileEvents: step + 1))
         }
         driver.queue.sync {}
@@ -244,6 +246,7 @@ struct BluetoothHeadsetSnapshotTests {
       driver.mode.withLock { $0 = reason == "unknown" ? nil : .music }
       notice()
       driver.queue.sync {}
+      #expect(watch.sawProfileNotice && watch.invalidated)
     }
     driver.mode.withLock { $0 = .call }
     notice()

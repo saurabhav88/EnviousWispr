@@ -368,6 +368,7 @@ final class BluetoothHeadsetObservation: Sendable {
     var profiles = 0
     var mode = BluetoothHeadsetSnapshot.Mode.music
     var expected: BluetoothHeadsetSnapshot.Mode?
+    var sawProfileNotice = false
 
     func canBegin(after count: Int) -> Bool {
       !stopped && !invalid && !occupied && pending == 0 && expected == nil
@@ -394,6 +395,7 @@ final class BluetoothHeadsetObservation: Sendable {
 
   var invalidated: Bool { state.withLock { $0.invalid || $0.stopped } }
   var profileEvents: Int { state.withLock { $0.profiles } }
+  var sawProfileNotice: Bool { state.withLock { $0.sawProfileNotice } }
   var pendingActivity: Bool { state.withLock { $0.pending > 0 } }
 
   func permitsCommand(profileEvents expected: Int) -> Bool {
@@ -405,6 +407,7 @@ final class BluetoothHeadsetObservation: Sendable {
   func beginCommand(profileEvents expected: Int) -> Bool {
     state.withLock { state in
       guard state.canBegin(after: expected) else { return false }
+      state.sawProfileNotice = false
       state.expected = expected == 0 ? .call : .music
       return true
     }
@@ -544,6 +547,9 @@ final class BluetoothHeadsetObservation: Sendable {
       case .invalidate: state.invalid = true
       case .profile:
         if state.expected == nil { state.invalid = true }
+        // Delivery alone can start a fresh settlement check. Only the
+        // verified profile value on the worker can confer return authority.
+        if state.expected != nil { state.sawProfileNotice = true }
         state.pending += 1
         return true
       case .format: break

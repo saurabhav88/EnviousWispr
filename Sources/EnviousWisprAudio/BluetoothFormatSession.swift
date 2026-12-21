@@ -8,6 +8,7 @@ import os
 protocol BluetoothFormatObservation: AnyObject, Sendable {
   var invalidated: Bool { get }
   var profileEvents: Int { get }
+  var sawProfileNotice: Bool { get }
   var pendingActivity: Bool { get }
   func beginCommand(profileEvents expected: Int) -> Bool
   func confirmChange(profileEvents goal: Int) -> Bool
@@ -631,12 +632,16 @@ package final class BluetoothFormatSession {
       let settled = await onQueue {
         let watch = interval.observer
         let id = interval.baseline.input
-        guard let a = hardware.read(id), Self.samePair(a, interval.baseline) else { return false }
+        // A lost first read is not a lost callback. Resolve only the bind
+        // fence from two subsequent target readings, never the inverse right.
+        guard watch.sawProfileNotice, !watch.pendingActivity,
+          let a = hardware.read(id), Self.samePair(a, interval.baseline)
+        else { return false }
         Thread.sleep(forTimeInterval: 0.02)
         guard let b = hardware.read(id), a == b, !watch.pendingActivity,
           b.activity == .idle, b.mode == (command.entering ? .call : .music)
         else { return false }
-        return watch.profileEvents > (command.entering ? 0 : 1)
+        return true
       }
       checkingUncertain = false
       guard ticket === command else { return }

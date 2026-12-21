@@ -19,6 +19,8 @@
     final class Device: BluetoothFormatObservation {
       struct State {
         var events = 0
+        var sawNotice = false
+        var loseReadAt: Int?
         var invalid = false
         var pending = false
         var activity = Session.Snapshot.Activity.idle
@@ -32,10 +34,17 @@
       let state = OSAllocatedUnfairLock(initialState: State())
       let log = Log()
       var invalidated: Bool { state.withLock { $0.invalid } }
-      var profileEvents: Int { state.withLock { $0.events } }
+      var profileEvents: Int {
+        state.withLock { $0.loseReadAt == $0.events ? $0.events - 1 : $0.events }
+      }
+      var sawProfileNotice: Bool { state.withLock { $0.sawNotice } }
       var pendingActivity: Bool { state.withLock { $0.pending } }
       func beginCommand(profileEvents expected: Int) -> Bool {
-        state.withLock { !$0.invalid && !$0.pending && $0.events == expected }
+        state.withLock {
+          guard !$0.invalid && !$0.pending && $0.events == expected else { return false }
+          $0.sawNotice = false
+          return true
+        }
       }
       func confirmChange(profileEvents goal: Int) -> Bool {
         state.withLock { !$0.invalid && !$0.pending && $0.events == goal }
@@ -64,7 +73,11 @@
         let s = state.withLock { $0 }
         guard output == 8, !s.reject else { return -1 }
         if entering { s.afterEntry?.block() } else { s.afterReturn?.block() }
-        state.withLock { $0.events += 1 }
+        state.withLock {
+          $0.events += 1
+          $0.sawNotice = true
+          if $0.loseReadAt == $0.events { $0.invalid = true }
+        }
         return s.changeDespiteFailure ? -1 : 0
       }
     }
@@ -387,6 +400,27 @@
       claim.retired(42, safe: true)
       try #require(await rig.log.waitFor("claim ended"))
       #expect(rig.log.count("write-format-0") == 0)
+    }
+
+    @Test("One lost notification read cannot strand the next dictation or grant a reset",
+      arguments: [1, 2])
+    func lostProfileRead(_ step: Int) async throws {
+      let rig = Rig()
+      rig.device.state.withLock { $0.loseReadAt = step }
+      let permission = RevocableStartPermission()
+      rig.session.speakerStarted("test", permission: permission)
+      let claim = try #require(rig.session.register(permission))
+      let result = await rig.session.admit(claim, target: rig.target, deadline: .now + .seconds(2))
+      try #require(result == .ready)
+      claim.allocated(42)
+      rig.session.speakerHandedOff("test")
+      claim.retired(42, safe: true)
+      try #require(await rig.log.waitFor("unsettled"))
+      let next = try #require(rig.session.register(nil))
+      #expect(await rig.session.admit(next, target: rig.target, deadline: .now + .seconds(2)) == .ready)
+      #expect(rig.log.count("write-format-1") == 1)
+      #expect(rig.log.count("write-format-0") == step - 1)
+      #expect(rig.release == nil)
     }
 
     @Test("A fresh bound mic without format permission still prevents an older release")
