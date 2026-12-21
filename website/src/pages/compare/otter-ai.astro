@@ -11,7 +11,7 @@ const meta = {
   "breadcrumb": "EnviousWispr vs Otter.ai",
   "ogImage": "/images/og/otter-ai.png",
   "datePublished": "2026-04-04T21:41:19Z",
-  "dateModified": "2026-10-28T00:00:00Z"
+  "dateModified": "2026-12-21T00:00:00Z"
 };
 
 const faqs = [
@@ -33,7 +33,7 @@ const faqs = [
   },
   {
     "q": "Will my audio be used for training?",
-    "a": "No. Your audio is transcribed on your Mac and never leaves it. Dictation audio is cleared after processing, and meeting audio stays on your Mac until you delete it. Envious Labs never receives it, so it cannot be used for anything else."
+    "a": "No. Your audio is transcribed on your Mac and never leaves it. By default, dictation and meeting recordings stay on your Mac until you delete them. You can choose a shorter time, and you can turn off saving dictation recordings. Envious Labs never receives your audio, so it cannot be used for anything else."
   },
   {
     "q": "Can I use both Otter.ai and EnviousWispr?",
@@ -485,7 +485,7 @@ const faqs = [
         </div>
         <div class="privacy-step">
           <div class="privacy-step-num">4</div>
-          <div>Polished text is pasted into your active text field. Audio is discarded. No logs, no telemetry on your content.</div>
+          <div>Polished text is pasted into your active text field. The text and recording are saved in History on your Mac. In App Settings, you can choose how long recordings stay or turn saving off. No logs, no telemetry on your content.</div>
         </div>
       </div>
       <div class="privacy-card wf reveal">
@@ -570,7 +570,7 @@ const faqs = [
         <div class="deep-dive-title">Privacy: on-device vs cloud</div>
         <div class="deep-dive-body">
           <p>Otter.ai uploads all audio to its cloud servers. Transcripts are stored online and processed by Otter's AI for summaries, action items, and search indexing. Your voice data lives on their infrastructure.</p>
-          <p>EnviousWispr processes audio entirely on your Mac's Apple Silicon chip. No audio is uploaded. Dictation audio is cleared after transcription; meeting audio stays on your Mac until you delete it. If you choose a cloud AI provider, only text is sent (the transcript and cleanup instructions for polish, and the transcript, your notes and meeting details such as the calendar title and invited people, for a meeting summary). OpenAI, Gemini and Claude receive it under your own account, with your API key or, for OpenAI, your ChatGPT plan; a hosted Ollama model sends it to Ollama's servers.</p>
+          <p>EnviousWispr processes audio entirely on your Mac's Apple Silicon chip. No audio is uploaded. By default, dictation and meeting recordings stay on your Mac until you delete them. You can choose a shorter time, and you can turn off saving dictation recordings. If you choose a cloud AI provider, only text is sent (the transcript and cleanup instructions for polish, and the transcript, your notes and meeting details such as the calendar title and invited people, for a meeting summary). OpenAI, Gemini and Claude receive it under your own account, with your API key or, for OpenAI, your ChatGPT plan; a hosted Ollama model sends it to Ollama's servers.</p>
           <p>Cloud processing is what gives Otter team sharing. EnviousWispr transcribes meetings and labels speakers on your Mac, so the audio never leaves it. For personal messages, medical notes, legal correspondence, or anything sensitive, on-device processing means your words never leave your control.</p>
           <div class="deep-dive-detail">
             <strong>The tradeoff:</strong> Otter's cloud approach enables team sharing and shared meeting libraries. EnviousWispr's local approach keeps meeting audio and transcripts on your Mac, with speakers labelled live and in the transcript.
