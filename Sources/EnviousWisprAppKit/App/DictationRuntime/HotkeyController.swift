@@ -131,7 +131,7 @@ final class HotkeyController {
         source: .toggleHotkey, polishIntent: intent, translateEligibilityRevision: revision,
         stopToken: stopToken)
     }
-    hotkeyService.onStartRecording = { [weak self, weak starter] intent in
+    hotkeyService.onPressStart = { [weak self, weak starter] intent, pressID in
       guard let starter else {
         Self.reportNilCollaborator(callback: "onStartRecording")
         return .noRecording
@@ -141,9 +141,11 @@ final class HotkeyController {
       let revision: UInt64? = intent == .translate ? (self?.translateEligibilityRevision ?? 0) : nil
       // A start while a recording is already running joins that session (`RecordingStarter.start`).
       let alreadyRunning = starter.activeDriver.state.isActive
-      if alreadyRunning { self?.hotkeyService.markExecutingStartJoined() }
+      if alreadyRunning { self?.hotkeyService.markExecutingStartJoined(forPressID: pressID) }
+      let permission = self?.hotkeyService.startPermission(forPressID: pressID)
       let outcome = await starter.start(
-        polishIntent: intent, translateEligibilityRevision: revision)
+        polishIntent: intent, translateEligibilityRevision: revision,
+        permission: permission)
       if case .recording(let sessionID) = outcome {
         self?.joinedSessionID = alreadyRunning ? sessionID : nil
       }

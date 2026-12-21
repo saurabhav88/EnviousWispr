@@ -28,6 +28,32 @@ public enum MicrophoneStartBudget {
     public let pressOrigin: ContinuousClock.Instant
     public private(set) var deadline: ContinuousClock.Instant
 
+    // #5416: only the first prepare can receive an offer, even on warm reuse. The session
+    // still needs to be able to withdraw that exact offer while arming.
+    private var offer: RevocableStartPermission?
+    private weak var withdrawal: RevocableStartPermission?
+
+    package convenience init(
+      pressOrigin: ContinuousClock.Instant, permission: RevocableStartPermission?
+    ) {
+      self.init(pressOrigin: pressOrigin)
+      offer = permission
+      withdrawal = permission
+    }
+
+    package func takeStartPermission() -> RevocableStartPermission? {
+      defer { offer = nil }
+      return offer
+    }
+
+    /// Only the accepted session takes over revocation from the starter.
+    package func acceptStart() -> RevocableStartPermission? {
+      defer { withdrawal = nil }
+      return withdrawal
+    }
+
+    package func revokeUnacceptedStart() { withdrawal?.revoke() }
+
     public init(pressOrigin: ContinuousClock.Instant = .now) {
       self.pressOrigin = pressOrigin
       self.deadline = MicrophoneStartBudget.deadline(from: pressOrigin)
@@ -302,7 +328,41 @@ public protocol AudioCaptureInterface: AnyObject {
   func getVADSegments() async -> [SpeechSegment]
 }
 
+/// #5416: an optional capability of the live dictation manager. An ordinary capture
+/// implementation only sees the original deadline, including on the one format rebuild.
+@MainActor
+package protocol BluetoothPressCapture: AnyObject {
+  func preWarm(
+    startDeadline: ContinuousClock.Instant, permission: RevocableStartPermission?
+  ) async throws
+  func startEnginePhase(
+    startDeadline: ContinuousClock.Instant, permission: RevocableStartPermission?
+  ) async throws
+  func registerSpeakerIntent(takeID: String)
+  func endSpeakerIntent(takeID: String)
+}
+
 extension AudioCaptureInterface {
+  package func preWarm(
+    startDeadline: ContinuousClock.Instant, permission: RevocableStartPermission?
+  ) async throws {
+    if let capture = self as? any BluetoothPressCapture {
+      try await capture.preWarm(startDeadline: startDeadline, permission: permission)
+    } else {
+      try await preWarm(startDeadline: startDeadline)
+    }
+  }
+
+  package func startEnginePhase(
+    startDeadline: ContinuousClock.Instant, permission: RevocableStartPermission?
+  ) async throws {
+    if let capture = self as? any BluetoothPressCapture {
+      try await capture.startEnginePhase(startDeadline: startDeadline, permission: permission)
+    } else {
+      try await startEnginePhase(startDeadline: startDeadline)
+    }
+  }
+
   /// Begin capture without arming crash recovery — the default for every caller
   /// except the recording kernel (which forwards the session's recovery
   /// directive). Keeps all existing no-arg call sites source-compatible after

@@ -94,6 +94,7 @@ final class RecordingFinalizer {
     lastUserStopRequest = ContinuousClock.now
     // #3973 C1: a press still waiting for its engine turn ends here, before any await, so the
     // turn it reserved cannot start a recording after the user let go or pressed Stop.
+    pendingRequests.revokeStarts()
     pendingRequests.cancelPending()
     let active = drivers.driver(for: asrManager.activeBackendType)
     // #4601 §5: a release during a sessionless pre-warm reaches no session (the kernel ignores a
@@ -121,6 +122,7 @@ final class RecordingFinalizer {
     recordingLockedAccess.set(false)
     lastUserStopRequest = ContinuousClock.now
     // #3973 C1: same as `userStop`, before the idle-driver early return below.
+    pendingRequests.revokeStarts()
     pendingRequests.cancelPending()
     // PR-5 Rung 5 (#827): both backends are kernel drivers now; collapse the
     // WhisperKit-specific cancel branch (which used `handle(.cancelRecording)`
