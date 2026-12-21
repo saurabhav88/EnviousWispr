@@ -155,4 +155,18 @@ struct TranscribeFileCopyTests {
   func defaultSaveName() {
     #expect(TranscribeFileExport.defaultName == "Transcript")
   }
+
+  /// #5439: polish off reads "No AI polish" with the shared cleanup note and no location row;
+  /// an engine keeps its own name, blurb and location row.
+  @Test("the Review card names polish off and drops the engine's location row")
+  @MainActor
+  func reviewPolishCopyForOff() {
+    let off = TranscribeFileView.reviewPolishCopy(.none)
+    #expect(off.title == "No AI polish")
+    #expect(off.blurb == "Your regular cleanup settings still apply.")
+    #expect(!off.showsLocation)
+    let engine = TranscribeFileView.reviewPolishCopy(.egOne)
+    #expect(engine.blurb == "Cleans it into readable text.")
+    #expect(engine.showsLocation)
+  }
 }
