@@ -143,6 +143,21 @@ said "temporarily unavailable" is the defect it exists to catch.
 
 Merging deploys nothing. There is no `wrangler deploy` in any workflow.
 
+Secrets are listed in `wrangler.toml`. Set with `npx wrangler secret put <NAME>`.
+When upgrading an existing deployment from `CF_API_KEY` / `CF_EMAIL`, upload
+`CF_ANALYTICS_TOKEN` **before** running `npx wrangler deploy`:
+
+```bash
+cd workers/weekly-digest
+CLOUDFLARE_EMAIL=saurabhav@gmail.com \
+  ~/.claude/bin/get-key launch cloudflare-global-api-key CLOUDFLARE_API_KEY -- \
+  ~/.claude/bin/get-key launch cloudflare-account-id CLOUDFLARE_ACCOUNT_ID -- \
+  ~/.claude/bin/get-key launch cloudflare-ew-weekly-digest-analytics-token TOK -- \
+  bash -c 'printf "%s" "$TOK" | npx wrangler secret put CF_ANALYTICS_TOKEN'
+```
+
+Then deploy:
+
 ```bash
 cd workers/weekly-digest
 CLOUDFLARE_EMAIL=saurabhav@gmail.com \
@@ -151,14 +166,25 @@ CLOUDFLARE_EMAIL=saurabhav@gmail.com \
   npx wrangler deploy
 ```
 
+After verifying the deployed Worker, remove the legacy global-key secrets
+(confirming each prompt):
+
+```bash
+cd workers/weekly-digest
+CLOUDFLARE_EMAIL=saurabhav@gmail.com \
+  ~/.claude/bin/get-key launch cloudflare-global-api-key CLOUDFLARE_API_KEY -- \
+  ~/.claude/bin/get-key launch cloudflare-account-id CLOUDFLARE_ACCOUNT_ID -- \
+  npx wrangler secret delete CF_API_KEY
+CLOUDFLARE_EMAIL=saurabhav@gmail.com \
+  ~/.claude/bin/get-key launch cloudflare-global-api-key CLOUDFLARE_API_KEY -- \
+  ~/.claude/bin/get-key launch cloudflare-account-id CLOUDFLARE_ACCOUNT_ID -- \
+  npx wrangler secret delete CF_EMAIL
+```
+
 **If the change touched `workers/shared/`, deploy this worker FIRST and the
 daily report second.** Each worker bundles its own snapshot, so a broken shared
 change then lands on the worker already being modified rather than on the
 working daily report. Full rule: `workers/shared/README.md`.
-
-Secrets are listed in `wrangler.toml`. Set with `npx wrangler secret put <NAME>`.
-
-When upgrading an existing deployment from `CF_API_KEY` / `CF_EMAIL`, cut over secrets before deleting the legacy keys: upload `CF_ANALYTICS_TOKEN` first (`~/.claude/bin/get-key launch cloudflare-ew-weekly-digest-analytics-token TOK -- bash -c 'printf "%s" "$TOK" | npx wrangler secret put CF_ANALYTICS_TOKEN'`), then deploy and verify the traffic section, and only then remove `CF_API_KEY` and `CF_EMAIL` (`npx wrangler secret delete CF_API_KEY --force` and `npx wrangler secret delete CF_EMAIL --force`).
 
 ## Numbers that changed in #1589, and why
 
