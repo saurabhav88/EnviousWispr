@@ -87,6 +87,10 @@ struct StarPartyCardView: View {
   ])
   static let gold = RainbowLipsGeometry.upper[2].color
 
+  /// The person can turn on Reduce Motion while the card is open.
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  private var animates: Bool { model.animates && !reduceMotion }
+
   @State private var landed: Bool
   @State private var lipsRest: Bool
   @State private var thanked = false
@@ -143,7 +147,7 @@ struct StarPartyCardView: View {
       // At rest `.voice(.none)` glides to the still logo, so a card nobody answers stops moving.
       RainbowLipsMotionView(
         size: 92, motion: lipsRest ? .voice(.none) : .oneShot(Self.lipsRoutine, take: 1),
-        reduceMotion: !model.animates
+        reduceMotion: !animates
       )
       .frame(width: 92, height: 92)
       .padding(.top, -13)
@@ -184,7 +188,7 @@ struct StarPartyCardView: View {
       onStar()
     } label: {
       HStack(spacing: 8) {
-        star
+        if animates { twistingStar } else { star }
         Text(thanked ? StarPartyCopy.thanksLabel : StarPartyCopy.starLabel)
           .font(.firstRunLabel)
           .foregroundStyle(.white)
@@ -197,26 +201,29 @@ struct StarPartyCardView: View {
     }
     .buttonStyle(.plain)
     .onHover { hoversStar = $0 }
-    .animation(model.animates ? SettingsHover.animation : nil, value: hoversStar)
-    .background { if thanked, model.animates { StarBurst() } }
+    .animation(animates ? SettingsHover.animation : nil, value: hoversStar)
+    .background { if thanked, animates { StarBurst() } }
   }
 
-  /// Twists once when the count lands and once more, faster, when it is pressed.
   private var star: some View {
     Image(systemName: "star.fill")
       .resizable()
       .scaledToFit()
       .frame(width: 18, height: 18)
       .foregroundStyle(Self.gold)
-      .keyframeAnimator(initialValue: 0.0, trigger: thanked ? 2 : landed ? 1 : 0) { star, turn in
-        star
-          .rotationEffect(.degrees(72 * turn))
-          .scaleEffect(1 + 0.55 * sin(turn * .pi))
-      } keyframes: { _ in
-        LinearKeyframe(0.0, duration: thanked ? 0 : Self.popDelay + Self.countSeconds + 0.15)
-        LinearKeyframe(1.0, duration: thanked ? 0.5 : 0.7)
-      }
       .accessibilityHidden(true)
+  }
+
+  /// Twists once when the count lands and once more, faster, when it is pressed.
+  private var twistingStar: some View {
+    star.keyframeAnimator(initialValue: 0.0, trigger: thanked ? 2 : landed ? 1 : 0) { star, turn in
+      star
+        .rotationEffect(.degrees(72 * turn))
+        .scaleEffect(1 + 0.55 * sin(turn * .pi))
+    } keyframes: { _ in
+      LinearKeyframe(0.0, duration: thanked ? 0 : Self.popDelay + Self.countSeconds + 0.15)
+      LinearKeyframe(1.0, duration: thanked ? 0.5 : 0.7)
+    }
   }
 }
 

@@ -29,6 +29,10 @@ final class StarPartyPresenter {
   /// A warning about the dictation takes the pill 0.4 s after it completes. The card asks later, so
   /// the warning is on screen first and wins.
   static let settleTime = Duration.milliseconds(1200)
+  /// A notice about the same dictation ("Copied", for example) can hold the pill's place, for each
+  /// dictation of a person who only copies. The longest one leaves by itself after 8 s.
+  static let retryTime = Duration.milliseconds(500)
+  private static let tries = 20
   /// How long "Thank you!" stays before the browser comes forward.
   static let thanksTime = Duration.milliseconds(950)
 
@@ -84,18 +88,28 @@ final class StarPartyPresenter {
     let saved = await inputs.savedWords() ?? 0
     guard !Task.isCancelled else { return }
     let words = max(saved, ledger.progress?.words ?? 0)
+    for _ in 0..<Self.tries {
+      if present(words: words) { return }
+      await inputs.wait(Self.retryTime)
+      guard !Task.isCancelled else { return }
+    }
+  }
+
+  /// False when something else holds the pill's place.
+  private func present(words: Int) -> Bool {
     let animates = !inputs.reducesMotion()
-    overlay.present(
+    let admitted = overlay.present(
       .starParty(
         model: StarPartyCardModel(words: words, animates: animates),
         isStillWanted: { [weak self] in self?.spendShowing() ?? false },
-        onStar: { [weak self] in self?.star(animates: animates) },
+        onStar: { [weak self] in self?.star() },
         onNoThanks: { [weak self] in self?.noThanks() }),
       onResult: { [weak self] result in
         guard let self, case .presented(let receipt) = result else { return }
         self.receipt = receipt
         if animates { self.inputs.startConfetti() }
       })
+    return admitted != nil
   }
 
   private func spendShowing() -> Bool {
@@ -106,9 +120,10 @@ final class StarPartyPresenter {
     return true
   }
 
-  private func star(animates: Bool) {
+  private func star() {
     guard let receipt, overlay.isCurrent(receipt), opening == nil else { return }
     ledger.record(.star)
+    let animates = !inputs.reducesMotion()
     opening = Task { [weak self] in
       if animates { await self?.inputs.wait(Self.thanksTime) }
       guard !Task.isCancelled, let self, self.overlay.isCurrent(receipt) else { return }

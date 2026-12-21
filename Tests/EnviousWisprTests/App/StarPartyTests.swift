@@ -177,6 +177,22 @@ struct StarPartyTests {
     #expect(rig.card?.words == 33, "the 11 dictations counted here")
   }
 
+  @Test("a notice about the same dictation delays the card and does not stop it")
+  func noticeOnlyDelaysTheCard() async throws {
+    let rig = try Rig()
+    await rig.dictate(times: 9)
+    let copied = try #require(rig.overlay.present(.clipboardFallback))
+    var waits = 0
+    rig.duringWait = { time in
+      guard time == StarPartyPresenter.retryTime else { return }
+      waits += 1
+      if waits == 5 { rig.overlay.dismissIfCurrent(copied) }
+    }
+    await rig.dictate()
+    #expect(waits == 5)
+    #expect(rig.card != nil)
+  }
+
   @Test("a recording that starts while the card waits cancels the card, not the showing")
   func newRecordingCancelsTheWait() async throws {
     let rig = try Rig()
@@ -232,6 +248,13 @@ struct StarPartyTests {
     rig.duringWait = { _ in Issue.record("nothing animates, so nothing waits") }
     try await rig.press(.starOnGitHub)
     #expect(rig.pagesOpened == 1)
+
+    let changed = try Rig()
+    await changed.dictate(times: 10)
+    changed.reducesMotion = true
+    changed.duringWait = rig.duringWait
+    try await changed.press(.starOnGitHub)
+    #expect(changed.pagesOpened == 1, "turned on while the card was open")
   }
 
   // MARK: - The number
