@@ -830,10 +830,6 @@ def main(argv=None):
     parser.add_argument("--checkout", type=pathlib.Path, default=pathlib.Path.cwd(),
                         help="the tree whose files the recipe rows are checked against")
     parser.add_argument(
-        "--repo", type=pathlib.Path,
-        help="where the --issue lookup runs gh (default: --checkout). check-test-recipe.py passes "
-             "the repository here and a throwaway snapshot as --checkout (#3524).")
-    parser.add_argument(
         "--fix", action="store_true",
         help="also print corrected rows for the UNRUNNABLE ones whose repair is "
              "mechanical — an anchor that only moved in indentation, or an expectation "
@@ -847,7 +843,7 @@ def main(argv=None):
             if args.issue <= 0:
                 raise RuntimeError("issue number must be positive")
             try:
-                raw = battery.recipes_from_issue(args.issue, args.repo if args.repo is not None else args.checkout)
+                raw = battery.recipes_from_issue(args.issue, args.checkout)
             except battery.Refusal as error:
                 raise RuntimeError(str(error)) from error
             recipes = [json.loads(raw)]
@@ -865,7 +861,7 @@ def main(argv=None):
             for document in recipes:
                 if isinstance(document, dict):
                     try:
-                        check_parent(document, args.issue, args.repo or args.checkout, battery)
+                        check_parent(document, args.issue, args.checkout, battery)
                     except ValueError as error:
                         print(f"{label}: UNRUNNABLE: {error}")
                         return 1

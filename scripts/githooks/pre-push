@@ -6,9 +6,7 @@
 # pushed it makes a detached worktree of THAT commit, so uncommitted and untracked files in
 # the pushing checkout can never change the verdict, and runs that commit's own
 # scripts/ci/fast-checks.sh against it: the same list cloud CI runs in build-check, without the
-# tests of our own scripts when the commit changes only app content (#3729). It then
-# runs the commit's own Recipe trailer check (check-test-recipe.py) against the prospective
-# merge of that commit into a freshly fetched origin/main: the tree that would land. When the
+# tests of our own scripts when the commit changes only app content (#3729). When the
 # commit changes app inputs or catalogs, it then checks the String Catalogs from the PUSHING
 # checkout's own last Dev build, but only if that build's receipt says it is of the pushed code.
 # The full local test run is NOT required to push: run it once before merge (founder 2026-12-18).
@@ -17,7 +15,7 @@
 #   a check FAILS ............ the push is blocked; the check's own output says why
 #   COULD NOT RUN ............ a warning naming what is missing; the push goes ahead and
 #                              cloud CI checks it (e.g. a commit from before fast-checks.sh,
-#                              offline, a fetch slower than 15 s, a conflict with main)
+#                              offline, a fetch slower than 15 s)
 #   hook fault ............... any unexpected error in this hook blocks the push, with the
 #                              rollback command; a broken gate never waves a push through
 #   cleanup failure .......... after a complete verdict, a warning naming the kept temp
@@ -56,11 +54,10 @@ CHILD=""           # the running check, stopped with its whole process tree on i
 SNAP_DIR=""        # set by snapshot(); not command substitution, which would lose SNAPSHOTS
 CLEANUP_ERROR=""   # what cleanup could not do; warned after a verdict, never silent
 FETCH_SECONDS=15   # the plan's cap on waiting for the network (#3524 §3.4)
-RECIPE_SECONDS=15  # the recipe check reads GitHub, so the same network cap applies
 STOP_GRACE=2       # seconds between TERM and KILL when a deadline stops a command
 CATALOG_SECONDS=120 # the catalog check: local only (digest, snapshot copy, two xcstringstool syncs)
 MAIN_STATE=""      # "" until fetched; then "ok", or why origin/main could not be fetched
-MAIN_SHA=""        # origin/main as fetched once for this run; every pushed commit merges with it
+MAIN_SHA=""        # origin/main as fetched once for this run; every pushed commit's change is read against it
 
 # Is <path> registered as a worktree of this repository? Sets REGISTRATION to "registered"
 # or "absent", and ADMIN_ENTRY to the admin directory whose `gitdir` file points at
@@ -161,7 +158,7 @@ on_signal() {
 
 # The checks this hook runs, in order. Each takes `--repo <main worktree> --tree <snapshot>
 # --sha <commit>` and returns 0 PASS, 1 FAIL, 3 COULD NOT RUN; anything else is a hook fault.
-CHECKS="check_fast_checks check_recipe check_catalog"
+CHECKS="check_fast_checks check_catalog"
 
 # Parse the dispatch contract; every check calls this first.
 parse_check_args() {
@@ -261,8 +258,8 @@ run_bounded() {
 }
 
 # Refresh origin/main once per run, within FETCH_SECONDS, and fix MAIN_SHA for the whole run.
-# A failure is remembered in MAIN_STATE and makes the recipe check COULD NOT RUN; it never
-# falls back to a stale origin/main, HEAD or the unmerged commit.
+# A failure is remembered in MAIN_STATE: the quick checks then run their whole list and the
+# catalog check is COULD NOT RUN. It never falls back to a stale origin/main or HEAD.
 fetch_main() {
   local rc
   [ -z "$MAIN_STATE" ] || return 0
@@ -281,75 +278,6 @@ fetch_main() {
   else
     MAIN_STATE="git fetch origin main left no refs/remotes/origin/main"
   fi
-}
-
-# The Recipe trailer check (#3524 §3.2): the pushed commit's own check-test-recipe.py reads
-# the trailers in merge-base(origin/main, sha)..sha, asks GitHub from the repository, and
-# validates an issue recipe against the prospective merge, so a row anchored on code only
-# main has, or on code main has since removed, is judged as it will land.
-check_recipe() {
-  local checker base out merge_tree landing land_tree land rc
-  parse_check_args "$@" || return 4
-  checker="$CHECK_TREE/scripts/ci/check-test-recipe.py"
-  if [ ! -f "$checker" ] || ! grep -q -- '"--trailers"' "$checker"; then
-    echo "==> recipe: COULD NOT RUN (${CHECK_SHA:0:12} has no trailer-reading check-test-recipe.py; recipe-check in CI will check)" >&2
-    return 3
-  fi
-  if ! command -v python3 > /dev/null 2>&1; then
-    echo "==> recipe: COULD NOT RUN (no python3 on PATH; recipe-check in CI will check)" >&2
-    return 3
-  fi
-  fetch_main
-  if [ "$MAIN_STATE" != "ok" ]; then
-    echo "==> recipe: COULD NOT RUN ($MAIN_STATE); recipe-check in CI will check" >&2
-    return 3
-  fi
-  if base="$(git -C "$CHECK_REPO" merge-base "$MAIN_SHA" "$CHECK_SHA")"; then rc=0; else rc=$?; fi
-  case "$rc" in
-    0) ;;
-    1)
-      echo "==> recipe: COULD NOT RUN (${CHECK_SHA:0:12} shares no history with origin/main ${MAIN_SHA:0:12}; recipe-check in CI will check)" >&2
-      return 3
-      ;;
-    *) echo "==> recipe: git merge-base exited $rc" >&2; return 4 ;;
-  esac
-  if out="$(git -C "$CHECK_REPO" merge-tree --write-tree "$MAIN_SHA" "$CHECK_SHA" 2>&1)"; then rc=0; else rc=$?; fi
-  case "$rc" in
-    0) ;;
-    1)
-      echo "==> recipe: COULD NOT RUN (${CHECK_SHA:0:12} conflicts with origin/main ${MAIN_SHA:0:12}, so there is no landing tree; recipe-check in CI will check once the conflict is resolved)" >&2
-      return 3
-      ;;
-    *) echo "==> recipe: git merge-tree exited $rc: ${out:0:300}" >&2; return 4 ;;
-  esac
-  merge_tree="${out%%$'\n'*}"
-  case "$merge_tree" in
-    *[!0-9a-f]* | "") echo "==> recipe: git merge-tree printed no tree id: ${out:0:300}" >&2; return 4 ;;
-  esac
-  [ ${#merge_tree} -eq 40 ] || { echo "==> recipe: git merge-tree printed no tree id: ${out:0:300}" >&2; return 4; }
-  # A throwaway commit only so `git worktree add` can check the tree out; nothing refers to it
-  # and it is never pushed, so signing is turned off for this one command: a signer that is
-  # missing or asks for a passphrase must not decide a push. Repository settings are untouched.
-  landing="$(GIT_AUTHOR_NAME=pre-push GIT_AUTHOR_EMAIL=pre-push@example.invalid \
-    GIT_COMMITTER_NAME=pre-push GIT_COMMITTER_EMAIL=pre-push@example.invalid \
-    git -c commit.gpgSign=false -C "$CHECK_REPO" commit-tree "$merge_tree" -p "$MAIN_SHA" -p "$CHECK_SHA" \
-    -m "pre-push: prospective merge of $CHECK_SHA into origin/main $MAIN_SHA")"
-  snapshot "$landing"
-  land="$SNAP_DIR"
-  land_tree="$(git -C "$land" rev-parse 'HEAD^{tree}')"
-  [ "$land_tree" = "$merge_tree" ] && [ "$land" != "$CHECK_TREE" ] \
-    || { echo "==> recipe: the landing snapshot is not the prospective merge (tree $land_tree)" >&2; return 4; }
-  echo "==> recipe: ${CHECK_SHA:0:12} merged with origin/main ${MAIN_SHA:0:12} (base ${base:0:12})" >&2
-  if run_bounded "$RECIPE_SECONDS" python3 "$checker" --trailers --base "$base" --head "$CHECK_SHA" \
-    --repo "$CHECK_REPO" --checkout "$land" >&2; then rc=0; else rc=$?; fi
-  case "$rc" in
-    0 | 1 | 3) return "$rc" ;;
-    124)
-      echo "==> recipe: COULD NOT RUN (the check took longer than $RECIPE_SECONDS s; recipe-check in CI will check)" >&2
-      return 3
-      ;;
-    *) echo "==> recipe: check-test-recipe.py exited $rc, which is not a verdict" >&2; return 4 ;;
-  esac
 }
 
 # The String Catalog check (#3524 §3.3), only when base..sha changes an app input or catalog
@@ -570,9 +498,6 @@ if [ -e "$tree/SLOW" ]; then
 fi
 [ ! -e "$tree/BROKEN" ]
 STUB
-  cp "$(dirname "$hook")/../ci/recipe_scope.py" "$repo/scripts/ci/"
-  cp "$(dirname "$hook")/../ci/check-test-recipe.py" "$repo/scripts/ci/check-test-recipe.py"
-  cp "$(dirname "$hook")/../validate-mutation-recipe.py" "$(dirname "$hook")/../mutation-battery.py" "$repo/scripts/"
   # The catalog check (#3524 PR 3): the REAL receipt helper (gating and the pushed commit's input
   # digest) and a stand-in catalog script that records how the hook called it and answers with
   # CATALOG_STUB_RC. The real catalog semantics are l10n-catalog-sync-test.sh's job.
@@ -654,13 +579,13 @@ CATSTUB
     | GIT_INDEX_FILE="$tmp/not-an-index" "$BASH" "$hook" origin "$remote" 2>&1)"; rc=$?
   check "inherited GIT_INDEX_FILE is cleared before checks run" "$rc|$(printf '%s' "$out" | grep -c 'GIT_INDEX_FILE=unset')" "0|1"
 
-  # 9. a commit with no fast-checks.sh, no recipe checker and no catalog check is COULD NOT RUN
-  #    three times: warnings, and the push goes ahead.
+  # 9. a commit with no fast-checks.sh and no catalog check is COULD NOT RUN twice: warnings,
+  #    and the push goes ahead.
   git -C "$repo" checkout --quiet --orphan bare-branch
   git -C "$repo" rm --quiet -r --cached . > /dev/null
   echo x > "$repo/only-file"; git -C "$repo" add only-file; git -C "$repo" commit --quiet -m orphan
   push origin bare-branch; rc=$?
-  check "missing evidence warns three times and the push goes ahead" "$rc|$(grep -c 'COULD NOT RUN' "$tmp/push.out")" "0|3"
+  check "missing evidence warns twice and the push goes ahead" "$rc|$(grep -c 'COULD NOT RUN' "$tmp/push.out")" "0|2"
   git -C "$repo" checkout --quiet -f main; git -C "$repo" clean --quiet -fd
 
   # 10. a fault inside the hook blocks, through a private copy that fails mid-run
@@ -815,248 +740,6 @@ CATSTUB
   fi
   cp "$hook" "$tmp/hooks/pre-push"
 
-  # R1-R16. The Recipe trailer check (#3524 PR 2) through real pushes. A fake gh on PATH logs
-  # the directory it ran in and answers the label and recipe reads; the real checker and
-  # validator judge a landing tree large enough for the validator's oracle floors.
-  local fakebin="$tmp/fakebin" ghlog="$tmp/gh-cwd.log" body="$tmp/issue-body.md"
-  local r_dup r_fix base_main started elapsed sleepy sleepy_child bystander
-  mkdir -p "$fakebin"
-  cat > "$fakebin/gh" << EOF
-#!/bin/sh
-pwd -P >> '$ghlog'
-if [ "\${FAKE_GH_FAIL:-}" = 1 ]; then echo "HTTP 502" >&2; exit 1; fi
-case "\$*" in
-  *body,comments*) cat '$body' ;;
-  *) echo test-hardening ;;
-esac
-EOF
-  # A transport that never answers and ignores TERM, as does the child it starts, for the
-  # fetch deadline: only the KILL escalation can stop it.
-  cat > "$fakebin/git-remote-sleepy" << EOF
-#!/bin/sh
-trap '' TERM
-echo \$\$ > '$tmp/sleepy.pid'
-sleep 30 &
-echo \$! > '$tmp/sleepy.child'
-wait
-EOF
-  chmod +x "$fakebin/gh" "$fakebin/git-remote-sleepy"
-  printf '%s\n' 'A test-hardening issue.' '' '```json' \
-    '{"rows": [{"label": "a representative mutation", "file": "Sources/EnviousWisprAudio/Thing.swift", "anchor": "let guarded = true", "replacement": "let guarded = false", "suite": "EnviousWisprTests/ThingTests", "expect_fail": "the guard holds"}]}' \
-    '```' > "$body"
-  rpush() { PATH="$fakebin:$PATH" git -C "$repo" push "$@" > "$tmp/push.out" 2>&1; }
-  add_test_lines() { # add_test_lines <file> <count>: <count> new lines under Tests/Probe/
-    mkdir -p "$repo/Tests/Probe"
-    awk -v n="$2" 'BEGIN { for (i = 0; i < n; i++) print "// line " i }' > "$repo/Tests/Probe/$1"
-  }
-  git -C "$repo" checkout --quiet main
-  python3 - "$repo/Tests/EnviousWisprTests" << 'PY'
-import pathlib, sys
-tests = pathlib.Path(sys.argv[1])
-tests.mkdir(parents=True, exist_ok=True)
-(tests / "ThingTests.swift").write_text(
-    'import Testing\n@Suite struct ThingTests {\n    @Test("the guard holds") func guardHolds() {}\n}\n')
-for i in range(100):
-    cases = "".join(f'    @Test("filler {i} case {j}") func case{j}() {{}}\n' for j in range(11))
-    (tests / f"Filler{i}Tests.swift").write_text(
-        "import Testing\n" + "// padding for the oracle size floor\n" * 30
-        + f"@Suite struct Filler{i}Tests {{\n{cases}}}\n")
-PY
-  # The recipe condition applies only to a change touching core-path source (CORE_PATHS in
-  # check-test-recipe.py), so each judged commit here carries one core-file edit.
-  core_edit() { mkdir -p "$repo/Sources/EnviousWisprAudio"; echo "// $1" >> "$repo/Sources/EnviousWisprAudio/Probe.swift"; }
-  core_edit corpus
-  git -C "$repo" add -A
-  git -C "$repo" commit --quiet --trailer "Recipe: resource-control FillerTests" -m "test corpus"
-  rpush origin main; rc=$?
-  check "R1 a declared route on main passes through the hook" "$rc|$(grep -c 'declares route `resource-control`' "$tmp/push.out")" "0|1"
-  base_main="$(git -C "$repo" rev-parse main)"
-
-  git -C "$repo" checkout --quiet -b rec
-  add_test_lines New.swift 101; core_edit rec
-  git -C "$repo" add -A; git -C "$repo" commit --quiet -m "tests"
-  rpush origin rec; rc=$?
-  check "R2 over the floor with no trailer blocks and prints the repair command" \
-    "$rc|$(grep -c 'no commit in the range carries' "$tmp/push.out")|$(grep -c 'git commit --allow-empty --trailer "Recipe: #N"' "$tmp/push.out")|$(grep -c "base ${base_main:0:12}" "$tmp/push.out")" "1|1|1|1"
-  git -C "$repo" commit --quiet --allow-empty -m "two" -m "$(printf 'Recipe: #7\nRecipe: parent-red X')"
-  r_dup="$(git -C "$repo" rev-parse HEAD)"
-  rpush origin rec; rc=$?
-  check "R3 two trailers on the newest declaring commit block" "$rc|$(grep -c 'carries 2 of them' "$tmp/push.out")" "1|1"
-  git -C "$repo" commit --quiet --allow-empty --trailer "Recipe: #7" -m "test: name recipe #7"
-  r_fix="$(git -C "$repo" rev-parse HEAD)"
-  rpush origin rec; rc=$?
-  check "R4 the correction is judged, and its anchor is missing from the landing tree: blocks" \
-    "$rc|$(grep -c "commit ${r_fix:0:12}" "$tmp/push.out")|$(grep -c 'row 1: UNRUNNABLE' "$tmp/push.out")" "1|1|1"
-
-  # Main gains the anchored file; the pushed commit still lacks it.
-  git -C "$repo" checkout --quiet main
-  mkdir -p "$repo/Sources/EnviousWisprAudio"; echo "let guarded = true" > "$repo/Sources/EnviousWisprAudio/Thing.swift"
-  git -C "$repo" add -A; git -C "$repo" commit --quiet -m "main: thing"
-  rpush origin main; rc=$?
-  check "precondition: main with the anchored file pushes" "$rc" "0"
-  git -C "$repo" checkout --quiet rec
-  : > "$ghlog"
-  rpush origin rec; rc=$?
-  check "R5 the landing tree carries main-only changes: the same commit now passes" \
-    "$rc|$(git -C "$repo" cat-file -e "$r_fix:Sources/EnviousWisprAudio/Thing.swift" 2> /dev/null && echo has || echo lacks)|$(grep -c '1/1 rows runnable' "$tmp/push.out")" "0|lacks|1"
-  check "R6 every GitHub lookup ran in the repository" "$(sort -u "$ghlog" | tr '\n' ' ')" "$repo "
-
-  git -C "$repo" checkout --quiet main
-  echo "let guarded = maybe" > "$repo/Sources/EnviousWisprAudio/Thing.swift"
-  git -C "$repo" commit --quiet -am "main: anchor moves"
-  rpush origin main
-  git -C "$repo" checkout --quiet rec
-  rpush origin rec:rec2; rc=$?
-  check "R7 the same commit blocks once main has moved its anchor" "$rc|$(grep -c 'row 1: UNRUNNABLE' "$tmp/push.out")" "1|1"
-  git -C "$repo" checkout --quiet main
-  echo "let guarded = true" > "$repo/Sources/EnviousWisprAudio/Thing.swift"
-  git -C "$repo" commit --quiet -am "main: anchor back"
-  rpush origin main
-  git -C "$repo" checkout --quiet rec
-
-  git -C "$repo" branch rec-old "$r_dup"
-  rpush origin rec-old; rc=$?
-  check "R8 a non-HEAD branch is judged on its own range" "$rc|$(grep -c 'carries 2 of them' "$tmp/push.out")" "1|1"
-
-  add_test_lines Dirty.swift 500; echo "// dirty" >> "$repo/Tests/Probe/New.swift"
-  rpush origin rec:rec3; rc=$?
-  check "R9 uncommitted and untracked test lines in the pushing checkout change nothing" "$rc" "0"
-  rm -f "$repo/Tests/Probe/Dirty.swift"; git -C "$repo" checkout --quiet -- Tests/Probe/New.swift
-
-  rpush origin rec:rec4 rec-old:rec-old2; rc=$?
-  check "R10 two refs in one push are both judged; the bad one blocks" \
-    "$rc|$(grep -c "recipe: ${r_fix:0:12} merged" "$tmp/push.out")|$(grep -c "recipe: ${r_dup:0:12} merged" "$tmp/push.out")" "1|1|1"
-
-  git -C "$repo" remote set-url origin "$tmp/no-such-remote.git"
-  PATH="$fakebin:$PATH" git -C "$repo" push "$remote" rec-old:rec-old3 > "$tmp/push.out" 2>&1; rc=$?
-  check "R11 a failed fetch of origin/main is COULD NOT RUN: warns and allows" \
-    "$rc|$(grep -c 'recipe: COULD NOT RUN (git fetch origin main failed' "$tmp/push.out")" "0|1"
-  git -C "$repo" remote set-url origin "sleepy::x"
-  if ! inject 'FETCH_SECONDS=15   # the plan'"'"'s cap on waiting for the network (#3524 §3.4)' 'FETCH_SECONDS=1'; then
-    check "the short-deadline copy was made" "no" "yes"
-  else
-    sleep 60 &
-    bystander=$!
-    started="$(date +%s)"
-    PATH="$fakebin:$PATH" git -C "$repo" push "$remote" rec-old:rec-old4 > "$tmp/push.out" 2>&1; rc=$?
-    elapsed=$(($(date +%s) - started))
-    sleepy="$(cat "$tmp/sleepy.pid" 2> /dev/null)"; sleepy_child="$(cat "$tmp/sleepy.child" 2> /dev/null)"
-    check "R12 a fetch past its deadline is COULD NOT RUN and allows, promptly, though it ignores TERM" \
-      "$rc|$(grep -c 'recipe: COULD NOT RUN (git fetch origin main took longer than 1 s' "$tmp/push.out")|$([ "$elapsed" -lt 10 ] && echo prompt || echo "slow ${elapsed}s")" \
-      "0|1|prompt"
-    check "R12b the TERM-ignoring transport and its child are stopped; an unrelated process is not" \
-      "$([ -n "$sleepy" ] && [ -n "$sleepy_child" ] && echo listed || echo missing)|$(kill -0 "$sleepy" 2> /dev/null && echo running || echo stopped)|$(kill -0 "$sleepy_child" 2> /dev/null && echo running || echo stopped)|$(kill -0 "$bystander" 2> /dev/null && echo running || echo stopped)" \
-      "listed|stopped|stopped|running"
-    kill "$bystander" 2> /dev/null
-    wait "$bystander" 2> /dev/null
-    [ -n "$sleepy" ] && kill -KILL "$sleepy" 2> /dev/null
-    [ -n "$sleepy_child" ] && kill -KILL "$sleepy_child" 2> /dev/null
-  fi
-  cp "$hook" "$tmp/hooks/pre-push"
-  git -C "$repo" remote set-url origin "$remote"
-
-  git -C "$repo" checkout --quiet -b conflict "$base_main"
-  echo "branch side" > "$repo/README"; add_test_lines Conflict.swift 101
-  git -C "$repo" add -A; git -C "$repo" commit --quiet -m "conflicting change"
-  git -C "$repo" checkout --quiet main
-  echo "main side" > "$repo/README"; git -C "$repo" commit --quiet -am "main side"
-  rpush origin main
-  rpush origin conflict; rc=$?
-  check "R13 a conflict with origin/main is COULD NOT RUN: warns and allows" \
-    "$rc|$(grep -c 'conflicts with origin/main' "$tmp/push.out")" "0|1"
-
-  git -C "$repo" checkout --quiet rec
-  FAKE_GH_FAIL=1 rpush origin rec:rec5; rc=$?
-  # Two warnings: the recipe check's, and the String Catalog check's COULD NOT RUN, which the
-  # core_edit under Sources/ wakes (this fixture has no Dev build).
-  check "R14 the checker's own could-not-run (exit 3) warns and allows" \
-    "$rc|$(grep -c 'recipe-check::could not run' "$tmp/push.out")|$(grep -c 'catalog: COULD NOT RUN' "$tmp/push.out")|$(grep -c 'OK with 2 warning' "$tmp/push.out")" "0|1|1|1"
-
-  git -C "$repo" checkout --quiet -b odd main
-  printf '%s\n' '#!/usr/bin/env python3' '# "--trailers"' 'import sys' 'sys.exit(7)' > "$repo/scripts/ci/check-test-recipe.py"
-  git -C "$repo" commit --quiet -am "a checker with an unexpected status"
-  rpush origin odd; rc=$?
-  check "R15 an unexpected checker status blocks as a hook fault" \
-    "$rc|$(grep -c 'exited 7, which is not a verdict' "$tmp/push.out")|$(grep -c 'hook fault: check_recipe returned 4' "$tmp/push.out")" "1|1|1"
-
-  # R16. Interruption while the checker runs: both snapshots (pushed commit and landing tree)
-  # exist, the checker is stopped, and both are removed.
-  git -C "$repo" checkout --quiet -b slowcheck main
-  printf '%s\n' '#!/usr/bin/env python3' '# "--trailers"' 'import os, time' \
-    'open(os.environ["SELFTEST_SLOW_PID"], "w").write(str(os.getpid()))' 'time.sleep(30)' > "$repo/scripts/ci/check-test-recipe.py"
-  git -C "$repo" commit --quiet -am "a slow checker"
-  rm -f "$tmp/slow.pid"
-  printf 'refs/heads/slowcheck %s refs/heads/slowcheck %s\n' "$(git -C "$repo" rev-parse HEAD)" "$ZERO_SHA" > "$tmp/stdin"
-  (cd "$repo" && SELFTEST_SLOW_PID="$tmp/slow.pid" exec "$BASH" "$hook" origin "$remote" < "$tmp/stdin" > "$tmp/int.out" 2>&1) &
-  pid=$!
-  waited=0
-  while [ ! -s "$tmp/slow.pid" ] && [ "$waited" -lt 150 ]; do sleep 0.1; waited=$((waited + 1)); done
-  local live_snaps
-  check "R16 precondition: the checker started before the interruption" "$([ -s "$tmp/slow.pid" ] && echo yes || echo no)" "yes"
-  live_snaps="$(git -C "$repo" worktree list --porcelain | grep -c 'ew-pre-push')"
-  kill -TERM "$pid" 2> /dev/null
-  if wait "$pid"; then rc=0; else rc=$?; fi
-  slow="$(cat "$tmp/slow.pid" 2> /dev/null)"
-  sleep 0.2
-  check "R16 interrupting the recipe check blocks, stops the checker, removes both snapshots" \
-    "$rc|$live_snaps|$([ -n "$slow" ] && kill -0 "$slow" 2> /dev/null && echo running || echo stopped)|$(git -C "$repo" worktree list --porcelain | grep -c 'ew-pre-push')" \
-    "130|2|stopped|0"
-  [ -n "$slow" ] && kill "$slow" 2> /dev/null
-  git -C "$repo" checkout --quiet main
-
-  # R17. The checker past its deadline (it ignores TERM): COULD NOT RUN, promptly, stopped.
-  git -C "$repo" checkout --quiet -b stubborn main
-  printf '%s\n' '#!/usr/bin/env python3' '# "--trailers"' 'import os, signal, time' \
-    'signal.signal(signal.SIGTERM, signal.SIG_IGN)' \
-    'open(os.environ["SELFTEST_SLOW_PID"], "w").write(str(os.getpid()))' 'time.sleep(30)' > "$repo/scripts/ci/check-test-recipe.py"
-  git -C "$repo" commit --quiet -am "a checker that ignores TERM"
-  if ! inject 'RECIPE_SECONDS=15  # the recipe check reads GitHub, so the same network cap applies' 'RECIPE_SECONDS=1'; then
-    check "the short-checker-deadline copy was made" "no" "yes"
-  else
-    rm -f "$tmp/slow.pid"
-    started="$(date +%s)"
-    SELFTEST_SLOW_PID="$tmp/slow.pid" rpush origin stubborn; rc=$?
-    elapsed=$(($(date +%s) - started))
-    slow="$(cat "$tmp/slow.pid" 2> /dev/null)"
-    check "R17 precondition: the checker started" "$([ -n "$slow" ] && echo yes || echo no)" "yes"
-    check "R17 a checker past its deadline is COULD NOT RUN, stopped by KILL, and returns promptly" \
-      "$rc|$(grep -c 'the check took longer than 1 s' "$tmp/push.out")|$([ -n "$slow" ] && kill -0 "$slow" 2> /dev/null && echo running || echo stopped)|$([ "$elapsed" -lt 10 ] && echo prompt || echo "slow ${elapsed}s")" \
-      "0|1|stopped|prompt"
-    [ -n "$slow" ] && kill -KILL "$slow" 2> /dev/null
-  fi
-  cp "$hook" "$tmp/hooks/pre-push"
-  git -C "$repo" checkout --quiet main
-
-  # R18. A fetch mapping that does not write origin/main, and a stale origin/main: the hook
-  # still judges against the freshly fetched tip.
-  local fresh stale
-  fresh="$(git -C "$remote" rev-parse refs/heads/main)"
-  stale="$(git -C "$repo" rev-parse "$fresh~1")"
-  git -C "$repo" config remote.origin.fetch "+refs/heads/main:refs/remotes/origin/elsewhere"
-  git -C "$repo" update-ref refs/remotes/origin/main "$stale"
-  git -C "$repo" checkout --quiet -b mapping main
-  git -C "$repo" commit --quiet --allow-empty -m "mapping probe"
-  rpush origin mapping; rc=$?
-  check "R18 a custom fetch mapping and a stale origin/main still judge against the fresh tip" \
-    "$rc|$(grep -c "merged with origin/main ${fresh:0:12}" "$tmp/push.out")|$(git -C "$repo" rev-parse refs/remotes/origin/main)" \
-    "0|1|$fresh"
-  git -C "$repo" config remote.origin.fetch "+refs/heads/*:refs/remotes/origin/*"
-  git -C "$repo" checkout --quiet main
-
-  # R19. Signing turned on with a signer that does not exist: the throwaway landing commit
-  # is still made, and the repository's signing setting is left exactly as it was.
-  git -C "$repo" checkout --quiet -b signing main
-  git -C "$repo" commit --quiet --allow-empty -m "signing probe"
-  git -C "$repo" config commit.gpgSign true
-  git -C "$repo" config gpg.program "$tmp/no-such-signer"
-  rpush origin signing; rc=$?
-  check "R19 an unavailable signer does not stop the landing snapshot; signing config unchanged" \
-    "$rc|$(grep -c 'recipe: .* merged with origin/main' "$tmp/push.out")|$(git -C "$repo" config --get commit.gpgSign)|$(git -C "$repo" config --get gpg.program)" \
-    "0|1|true|$tmp/no-such-signer"
-  git -C "$repo" config --unset commit.gpgSign
-  git -C "$repo" config --unset gpg.program
-  git -C "$repo" checkout --quiet main
-
   # C1-C14. The String Catalog check (#3524 PR 3) through real pushes, with the stand-in catalog
   # script committed in the base: gating by the real receipt helper, the arguments the hook
   # passes, and the status mapping. Needs Xcode for the input digest (`xcodebuild -version`).
@@ -1073,7 +756,7 @@ PY
   echo "let a = 1" > "$repo/Sources/EnviousWisprCore/A.swift"
   printf '.derivedData/\n' > "$repo/.gitignore"
   git -C "$repo" add -A; git -C "$repo" commit --quiet -m "app inputs"
-  rpush origin main; rc=$?
+  push origin main; rc=$?
   check "C0 app inputs changed with no Dev build in this checkout: COULD NOT RUN, allowed" \
     "$rc|$(grep -c "catalog: COULD NOT RUN (no Dev build in $repo" "$tmp/push.out")" "0|1"
   mkdir -p "$repo/.derivedData/Dev"
@@ -1081,7 +764,7 @@ PY
   : > "$CATALOG_TRACE"
   git -C "$repo" checkout --quiet -b cat-docs main
   echo "docs" > "$repo/NOTES.md"; git -C "$repo" add -A; git -C "$repo" commit --quiet -m "docs only"
-  rpush origin cat-docs; rc=$?
+  push origin cat-docs; rc=$?
   check "C1 no app input changed: catalog skipped, the catalog script never runs" \
     "$rc|$(grep -c 'catalog: skipped' "$tmp/push.out")|$(stub_calls)" "0|1|0"
 
@@ -1089,7 +772,7 @@ PY
   echo "let b = 1" > "$repo/Sources/EnviousWisprCore/B.swift"; git -C "$repo" add -A; git -C "$repo" commit --quiet -m "add source"
   cat_a="$(git -C "$repo" rev-parse HEAD)"
   : > "$CATALOG_TRACE"
-  rpush origin cat-add; rc=$?
+  push origin cat-add; rc=$?
   check "C2 an added source runs the pushed commit's catalog script on THIS checkout's Dev build with the pushed commit's digest" \
     "$rc|$(stub_calls)|$(grep -c -- "--derived-data $repo/.derivedData/Dev --expect-inputs $(digest_of "$cat_a")" "$CATALOG_TRACE")|$(grep -c "dir=$tmp/repo " "$CATALOG_TRACE")" \
     "0|1|1|0"
@@ -1099,14 +782,14 @@ PY
     else git -C "$repo" mv Sources/EnviousWisprCore/A.swift NOTES-A.swift; fi
     git -C "$repo" commit --quiet -m "$change"
     : > "$CATALOG_TRACE"
-    rpush origin "cat-$change"; rc=$?
+    push origin "cat-$change"; rc=$?
     check "C3 a source $change is an input change: checked" "$rc|$(stub_calls)" "0|1"
   done
 
   git -C "$repo" checkout --quiet cat-add
   for code in 1 2 7; do
     : > "$CATALOG_TRACE"
-    CATALOG_STUB_RC=$code rpush origin "cat-add:cat-rc$code"; rc=$?
+    CATALOG_STUB_RC=$code push origin "cat-add:cat-rc$code"; rc=$?
     case "$code" in
       1) check "C4 a catalog defect (exit 1) blocks the push" "$rc|$(grep -c 'BLOCKED (1 failing' "$tmp/push.out")" "1|1" ;;
       2) check "C5 could not run (exit 2): warns and allows" "$rc|$(grep -c 'catalog: COULD NOT RUN (see the reason above)' "$tmp/push.out")" "0|1" ;;
@@ -1117,17 +800,17 @@ PY
   echo "let c = 1" > "$repo/Sources/EnviousWisprCore/C.swift"; git -C "$repo" add -A; git -C "$repo" commit --quiet -m "another source"
   cat_b="$(git -C "$repo" rev-parse HEAD)"
   : > "$CATALOG_TRACE"
-  rpush origin "$cat_a:refs/heads/cat-older"; rc=$?
+  push origin "$cat_a:refs/heads/cat-older"; rc=$?
   check "C7 a non-HEAD push is judged with ITS commit's digest, not HEAD's" \
     "$rc|$(grep -c -- "--expect-inputs $(digest_of "$cat_a")" "$CATALOG_TRACE")|$(grep -c -- "--expect-inputs $(digest_of "$cat_b")" "$CATALOG_TRACE")" "0|1|0"
   echo "let a = dirty" > "$repo/Sources/EnviousWisprCore/A.swift"
   : > "$CATALOG_TRACE"
-  rpush origin "cat-add:cat-dirty"; rc=$?
+  push origin "cat-add:cat-dirty"; rc=$?
   check "C8 dirty files in the pushing checkout never change the digest" \
     "$rc|$(grep -c -- "--expect-inputs $(digest_of "$cat_b")" "$CATALOG_TRACE")" "0|1"
   git -C "$repo" checkout --quiet -- Sources/EnviousWisprCore/A.swift
   : > "$CATALOG_TRACE"
-  rpush origin "$cat_a:refs/heads/cat-two-a" "$cat_b:refs/heads/cat-two-b"; rc=$?
+  push origin "$cat_a:refs/heads/cat-two-a" "$cat_b:refs/heads/cat-two-b"; rc=$?
   check "C9 two refs in one push: each commit judged with its own digest" \
     "$rc|$(stub_calls)|$(grep -c -- "--expect-inputs $(digest_of "$cat_a")" "$CATALOG_TRACE")|$(grep -c -- "--expect-inputs $(digest_of "$cat_b")" "$CATALOG_TRACE")" \
     "0|2|1|1"
@@ -1137,13 +820,13 @@ PY
   git -C "$repo" worktree add --quiet -b cat-w2 "$w2" cat-add
   echo "let d = 1" > "$w2/Sources/EnviousWisprCore/D.swift"; git -C "$w2" add -A; git -C "$w2" commit --quiet -m "from w2"
   : > "$CATALOG_TRACE"
-  PATH="$fakebin:$PATH" git -C "$w2" push origin cat-w2 > "$tmp/push.out" 2>&1; rc=$?
+  git -C "$w2" push origin cat-w2 > "$tmp/push.out" 2>&1; rc=$?
   check "C10 no fallback to another checkout's Dev build" \
     "$rc|$(grep -c "catalog: COULD NOT RUN (no Dev build in $w2" "$tmp/push.out")|$(stub_calls)" "0|1|0"
   # With a Dev build in BOTH checkouts, the pushing checkout's is the one passed.
   mkdir -p "$w2/.derivedData/Dev"
   : > "$CATALOG_TRACE"
-  PATH="$fakebin:$PATH" git -C "$w2" push origin cat-w2:cat-w2-again > "$tmp/push.out" 2>&1; rc=$?
+  git -C "$w2" push origin cat-w2:cat-w2-again > "$tmp/push.out" 2>&1; rc=$?
   check "C10b both checkouts have a Dev build: the pushing checkout's is the one judged" \
     "$rc|$(grep -c -- "--derived-data $w2/.derivedData/Dev " "$CATALOG_TRACE")|$(grep -c -- "--derived-data $repo/.derivedData/Dev " "$CATALOG_TRACE")" \
     "0|1|0"
@@ -1154,7 +837,7 @@ PY
     check "the short-catalog-deadline copy was made" "no" "yes"
   else
     rm -f "$CATALOG_TRACE.pid"
-    CATALOG_STUB_SLEEP=30 rpush origin "cat-add:cat-slow"; rc=$?
+    CATALOG_STUB_SLEEP=30 push origin "cat-add:cat-slow"; rc=$?
     cat_pid="$(cat "$CATALOG_TRACE.pid" 2> /dev/null)"
     check "C11 a catalog check past its deadline: COULD NOT RUN, stopped, allowed" \
       "$rc|$(grep -c 'catalog: COULD NOT RUN (took longer than 3 s)' "$tmp/push.out")|$([ -n "$cat_pid" ] && kill -0 "$cat_pid" 2> /dev/null && echo running || echo stopped)" \
@@ -1185,7 +868,7 @@ PY
   printf '%s\n' '#!/usr/bin/env python3' '# "changed-inputs"' 'import sys; sys.exit(2)' > "$repo/scripts/lib/l10n-build-receipt.py"
   git -C "$repo" commit --quiet -am "helper that cannot say"
   : > "$CATALOG_TRACE"
-  rpush origin cat-broken-helper; rc=$?
+  push origin cat-broken-helper; rc=$?
   check "C13 changed paths unknown: COULD NOT RUN, never 'nothing changed'" \
     "$rc|$(grep -c 'catalog: COULD NOT RUN (cannot tell which paths changed' "$tmp/push.out")|$(grep -c 'catalog: skipped' "$tmp/push.out")|$(stub_calls)" \
     "0|1|0|0"
@@ -1227,12 +910,59 @@ STUB
     "$rc|$(calls)" "0|--tree TREE --changed-since $(git -C "$remote" rev-parse refs/heads/main);"
   git -C "$repo" remote set-url origin "$tmp/no-such-remote.git"
   git -C "$repo" push "$remote" fc-selftest:fc-offline > "$tmp/push.out" 2>&1; rc=$?
-  check "main cannot be fetched: the self-test and then the whole list, and the reason" \
-    "$rc|$(calls)|$(grep -c 'fast-checks: the whole list runs (git fetch origin main failed' "$tmp/push.out")" "0|--self-test;--tree TREE;|1"
+  check "main cannot be fetched: the self-test and then the whole list; the catalog check could not run" \
+    "$rc|$(calls)|$(grep -c 'fast-checks: the whole list runs (git fetch origin main failed' "$tmp/push.out")|$(grep -c 'catalog: COULD NOT RUN (git fetch origin main failed' "$tmp/push.out")" \
+    "0|--self-test;--tree TREE;|1|1"
   touch "$repo/SELFTEST_FAIL"; git -C "$repo" add -A; git -C "$repo" commit --quiet -m "selftest fail again"
   git -C "$repo" push "$remote" fc-selftest:fc-offline2 > "$tmp/push.out" 2>&1; rc=$?
   check "main cannot be fetched and the self-test fails: blocked before the list" "$rc|$(calls)" "1|--self-test;"
+  git -C "$repo" rm --quiet SELFTEST_FAIL; git -C "$repo" commit --quiet -m "selftest pass again"
+
+  # A transport that never answers and ignores TERM, as does the child it starts: only the
+  # KILL escalation can stop it at the fetch deadline.
+  local started elapsed sleepy sleepy_child bystander fresh
+  cat > "$tmp/bin/git-remote-sleepy" << EOF
+#!/bin/sh
+trap '' TERM
+echo \$\$ > '$tmp/sleepy.pid'
+sleep 30 &
+echo \$! > '$tmp/sleepy.child'
+wait
+EOF
+  chmod +x "$tmp/bin/git-remote-sleepy"
+  git -C "$repo" remote set-url origin "sleepy::x"
+  if ! inject 'FETCH_SECONDS=15   # the plan'"'"'s cap on waiting for the network (#3524 §3.4)' 'FETCH_SECONDS=1'; then
+    check "the short-deadline copy was made" "no" "yes"
+  else
+    sleep 60 &
+    bystander=$!
+    started="$(date +%s)"
+    git -C "$repo" push "$remote" fc-selftest:fc-slow > "$tmp/push.out" 2>&1; rc=$?
+    elapsed=$(($(date +%s) - started))
+    sleepy="$(cat "$tmp/sleepy.pid" 2> /dev/null)"; sleepy_child="$(cat "$tmp/sleepy.child" 2> /dev/null)"
+    check "a fetch past its deadline runs the whole list and allows, promptly, though it ignores TERM" \
+      "$rc|$(calls)|$(grep -c 'fast-checks: the whole list runs (git fetch origin main took longer than 1 s' "$tmp/push.out")|$([ "$elapsed" -lt 10 ] && echo prompt || echo "slow ${elapsed}s")" \
+      "0|--self-test;--tree TREE;|1|prompt"
+    check "the TERM-ignoring transport and its child are stopped; an unrelated process is not" \
+      "$([ -n "$sleepy" ] && [ -n "$sleepy_child" ] && echo listed || echo missing)|$(kill -0 "$sleepy" 2> /dev/null && echo running || echo stopped)|$(kill -0 "$sleepy_child" 2> /dev/null && echo running || echo stopped)|$(kill -0 "$bystander" 2> /dev/null && echo running || echo stopped)" \
+      "listed|stopped|stopped|running"
+    kill "$bystander" 2> /dev/null
+    wait "$bystander" 2> /dev/null
+    [ -n "$sleepy" ] && kill -KILL "$sleepy" 2> /dev/null
+    [ -n "$sleepy_child" ] && kill -KILL "$sleepy_child" 2> /dev/null
+  fi
+  cp "$hook" "$tmp/hooks/pre-push"
   git -C "$repo" remote set-url origin "$remote"
+
+  # A fetch mapping that does not write origin/main, and a stale origin/main: the change is
+  # still read against the freshly fetched tip.
+  fresh="$(git -C "$remote" rev-parse refs/heads/main)"
+  git -C "$repo" config remote.origin.fetch "+refs/heads/main:refs/remotes/origin/elsewhere"
+  git -C "$repo" update-ref refs/remotes/origin/main "$fresh~1"
+  push origin fc-selftest:fc-mapping; rc=$?
+  check "a custom fetch mapping and a stale origin/main still use the fresh tip" \
+    "$rc|$(calls)|$(git -C "$repo" rev-parse refs/remotes/origin/main)" "0|--tree TREE --changed-since $fresh;|$fresh"
+  git -C "$repo" config remote.origin.fetch "+refs/heads/*:refs/remotes/origin/*"
   git -C "$repo" checkout --quiet main
 
   # 12. every run removed its own snapshots and temp directories

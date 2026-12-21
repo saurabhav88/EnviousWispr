@@ -104,7 +104,6 @@ member_cloud_model_self_tests() {
 member_ci_self_tests() {
   scripts/ci/classify-changes.sh --self-test
   scripts/ci/check-pr-check-fetch-depth.sh
-  python3 scripts/ci/check-test-recipe.py --self-test
   python3 scripts/ci/sentry-release-binding.py --self-test
   python3 scripts/ci/check-release-handoff.py --self-test
   # #3019: the metrics instrument is advisory in every lane, so a broken

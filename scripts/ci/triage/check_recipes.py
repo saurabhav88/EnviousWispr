@@ -1,4 +1,4 @@
-"""Pick open warnings after a squash merge, which can strip Recipe trailers."""
+"""Pick the recipe issues with an open warning, to recheck them after a merge."""
 import json
 import sys
 

@@ -390,8 +390,7 @@ fi
 # string by string for the strings the map exports (#5106). The
 # catalog check needs the Debug build, so it runs after that build (run_lane). A
 # backup Mac's child run skips this: the dispatching run already did it here, on the
-# same tree. Before the queue, so a failing tree never holds a slot. The Recipe
-# trailer check is left to the hook: its fix changes no build input.
+# same tree. Before the queue, so a failing tree never holds a slot.
 ew_push_preflight_fail() {  # $1 = what failed
   if [ "${EW_ALLOW_NO_RECEIPT:-}" = "1" ]; then
     echo "==> push preflight: $1 failed; EW_ALLOW_NO_RECEIPT=1, so the tests run without push proof"
