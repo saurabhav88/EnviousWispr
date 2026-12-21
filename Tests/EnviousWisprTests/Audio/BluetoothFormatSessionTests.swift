@@ -215,13 +215,47 @@
       #expect(rig.log.count("write-format-0") == 1)
     }
 
+    @Test("A release during a committed return cancels the next press before allocation")
+    func withdrawWaitingRepeat() async throws {
+      let rig = Rig()
+      let first = try await rig.enter()
+      let gate = Gate()
+      defer { gate.open() }
+      rig.device.state.withLock { $0.afterReturn = gate }
+      first.retired(42, safe: true)
+      try #require(await rig.log.waitFor("write-format-0"))
+      let permission = RevocableStartPermission()
+      rig.session.speakerStarted(permission.speakerID.uuidString, permission: permission)
+      let next = try #require(rig.session.register(permission))
+      try #require(next.permission === permission && !next.mayOffer)
+      let waiting = Task { @MainActor in
+        await rig.session.admit(next, target: rig.target, deadline: .now + .seconds(2))
+      }
+      await Task.yield()
+      permission.revoke()
+      #expect(await waiting.value == .cancelled)
+      #expect(rig.log.count("write-format-1") == 1)
+      gate.open()
+      try #require(await rig.log.waitFor("music"))
+    }
+
+    @Test("An unrelated cold open cannot consume an armed cancellation test")
+    func trialIgnoresUnrelatedOpen() async throws {
+      let rig = Rig()
+      try #require(rig.session.armCancellationTrial())
+      let unrelated = try #require(rig.session.register(nil))
+      let result = await rig.session.admit(
+        unrelated, target: rig.target, deadline: .now + .seconds(2))
+      #expect(!unrelated.trial && result == .ready)
+      #expect(rig.log.count("write-format-1") == 0)
+    }
+
     @Test(
       "One frozen selection and one committed handoff, even on refusal", arguments: [false, true])
     func resumeOnce(rejected: Bool) async throws {
       let rig = Rig()
       let source = HALDeviceInputSource()
       source.lane = rig.lane
-      source.isDictationInput = true
       let permission = RevocableStartPermission()
       rig.session.speakerStarted("test", permission: permission)
       source.formatPermission = permission
@@ -354,7 +388,6 @@
       try #require(rig.session.armCancellationTrial())
       let source = HALDeviceInputSource()
       source.lane = rig.lane
-      source.isDictationInput = true
       let permission = RevocableStartPermission()
       rig.session.speakerStarted(permission.speakerID.uuidString, permission: permission)
       source.formatPermission = permission

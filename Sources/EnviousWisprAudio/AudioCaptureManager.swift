@@ -1740,7 +1740,6 @@ public final class AudioCaptureManager: AudioCaptureInterface, BluetoothPressCap
     // no channel to choose.
     if let halSource = source as? HALDeviceInputSource {
       halSource.inputChannelByDeviceUID = channelMap
-      halSource.isDictationInput = true
       halSource.lane = lane  // #4601: one lane for every audio-unit call
       halSource.cachedDefaultInputDeviceUID = { [weak self] in
         self?.cachedSystemDefaultInputDeviceUID

@@ -516,7 +516,6 @@ final class HALDeviceInputSource: AudioInputSource {
   /// terminal path. Abort, a newer attempt and shutdown cancel it, which works before lane
   /// admission too (§5). Its `OpenLease` is attached atomically on admission inside `Attempt`.
   private var pendingAttempt: AudioUnitLane.Attempt?
-  var isDictationInput = false
   var formatPermission: RevocableStartPermission?
   private var pendingFormatClaim: BluetoothFormatSession.Claim?
   /// #4934: in-flight `"native_rate"` lane probe and poll sleep for `waitForFormatStabilization`,
@@ -1492,7 +1491,7 @@ extension HALDeviceInputSource {
     // cancels it (the lane then runs no native work).
     var attempt = AudioUnitLane.Attempt.make()
     pendingAttempt = attempt
-    let claim = lane.bluetoothFormat.register(permission, dictation: isDictationInput)
+    let claim = lane.bluetoothFormat.register(permission)
     pendingFormatClaim = claim
     defer {
       if pendingFormatClaim === claim { pendingFormatClaim = nil }
@@ -2042,13 +2041,12 @@ package enum HALUnitNative {
           || (resolution.resolutionSource == .pinnedUID
             && resolution.enumerationOutcome == .succeeded)
         let conflict = claim.conflict == id
-        if conflict || claim.trial || (direct && claim.permission != nil) {
+        if conflict || (direct && claim.mayOffer) {
           let uid = AudioDeviceEnumerator.inputDeviceUID(for: id)
           let candidate =
             direct && (uid?.hasSuffix(":input") == true)
             && (isDefault || uid == request.targetDeviceUID)
-          if claim.trial && !candidate { return .deferred(resolution, nil) }
-          if conflict || candidate || claim.trial {
+          if conflict || candidate {
             let target = uid.map {
               BluetoothFormatSession.Target(input: id, uid: $0, followsDefault: isDefault)
             }
@@ -2075,7 +2073,7 @@ package enum HALUnitNative {
       return error
     }
 
-    func body() throws(AudioError) -> (HALUnitResources, PreRollForwarder, Facts) {
+    func body() throws(AudioError) -> (HALUnitResources, PreRollForwarder, Facts)? {
       // Exhaustive on purpose: a `?? .noBuiltInMicrophoneFound` fallback here
       // would be a second, unreachable error authority that could go wrong
       // silently. The resolver already decided which error is truthful.
@@ -2103,6 +2101,9 @@ package enum HALUnitNative {
         throw setupFailure("HALDeviceInputSource.prepare.find_component")
       }
 
+      // Identity and component discovery are native calls. A held key can
+      // be released during either, before a resumed open owns any resource.
+      if request.resuming != nil, request.formatClaim?.permission?.isRevoked == true { return nil }
       var unit: AudioUnit?
       var status = AudioComponentInstanceNew(component, &unit)
       guard status == noErr, let unit else {
@@ -2363,7 +2364,7 @@ package enum HALUnitNative {
     }
 
     do {
-      let (resources, forwarder, facts) = try body()
+      guard let (resources, forwarder, facts) = try body() else { return .deferred(resolution, nil) }
       return .opened(
         Opened(
           resources: resources, forwarder: forwarder, facts: facts, resolution: resolution,

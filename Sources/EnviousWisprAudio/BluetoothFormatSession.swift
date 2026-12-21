@@ -93,16 +93,25 @@ package final class BluetoothFormatSession {
     let id = UUID()
     let permission: RevocableStartPermission?
     let conflict: AudioDeviceID?
-    let trial: Bool
+    // Eligibility can disappear during a return. A release must still be
+    // able to withdraw the original press while it waits for that return.
+    let mayOffer: Bool
+    #if DEBUG
+      private let trialFlag = OSAllocatedUnfairLock(initialState: false)
+      var trial: Bool { trialFlag.withLock { $0 } }
+      func markTrial() { trialFlag.withLock { $0 = true } }
+    #else
+      var trial: Bool { false }
+    #endif
     private let owner: BluetoothFormatSession
     private let allocation = OSAllocatedUnfairLock<UInt64?>(initialState: nil)
     private let selected = OSAllocatedUnfairLock<AudioDeviceID?>(initialState: nil)
 
     init(
       _ owner: BluetoothFormatSession, _ permission: RevocableStartPermission?,
-      conflict: AudioDeviceID?, trial: Bool
+      conflict: AudioDeviceID?, mayOffer: Bool
     ) {
-      self.trial = trial
+      self.mayOffer = mayOffer
       self.owner = owner
       self.permission = permission
       self.conflict = conflict
@@ -201,17 +210,11 @@ package final class BluetoothFormatSession {
     self.hardware = hardware
   }
 
-  func register(_ permission: RevocableStartPermission?, dictation: Bool = true) -> Claim? {
+  func register(_ permission: RevocableStartPermission?) -> Claim? {
     guard hardware != nil else { return nil }
-    let candidate = !disabled && !quitting && !meeting && ticket == nil && owned == nil
-    var trial = false
-    #if DEBUG
-      if dictation && debugArmed {
-        trial = true
-        cancelTrialUntil = nil
-      }
-    #endif
-    let claim = Claim(self, candidate ? permission : nil, conflict: ticket?.input, trial: trial)
+    let candidate =
+      permission != nil && !disabled && !quitting && !meeting && ticket == nil && owned == nil
+    let claim = Claim(self, permission, conflict: ticket?.input, mayOffer: candidate)
     claims[claim.id] = kAudioObjectUnknown
     withdrawProposed()
     return claim
@@ -334,11 +337,11 @@ package final class BluetoothFormatSession {
     guard .now < deadline else { return .expired }
     claims[claim.id] = input
     let mayEnter =
-      canOffer(claim.permission) && !disabled && !meeting && owned == nil && ticket == nil
+      claim.mayOffer && canOffer(claim.permission) && !disabled && !meeting
+      && owned == nil && ticket == nil
       && !otherUsers(input, except: claim.id) && deadline - .now >= .milliseconds(1750)
-    if !mayEnter && ticket?.input != input { return claim.trial ? .cancelled : .ready }
+    if !mayEnter && ticket?.input != input { return .ready }
     let id = claim.id
-    let trial = claim.trial
     return await withTaskCancellationHandler {
       await withCheckedContinuation { continuation in
         let expiry = Task { @MainActor [weak self] in
@@ -351,21 +354,22 @@ package final class BluetoothFormatSession {
         }
         suspended[id] = { outcome in
           expiry.cancel()
-          continuation.resume(returning: trial && outcome == .ready ? .cancelled : outcome)
+          let withdrawn = claim.trial || claim.permission?.isRevoked == true
+          continuation.resume(returning: withdrawn && outcome == .ready ? .cancelled : outcome)
+        }
+        claim.permission?.whenRevoked { [weak self] in
+          Task { @MainActor in self?.cancelWait(id) }
         }
         if mayEnter, let permission = claim.permission {
           let command = Ticket(input: input, entering: true, origin: id)
           ticket = command
           let cutoff = min(deadline, .now + .milliseconds(250))
-          permission.whenRevoked { [weak self] in
-            Task { @MainActor in self?.cancelWait(id) }
-          }
           Task { @MainActor [weak self] in
             try? await Task.sleep(until: cutoff, clock: .continuous)
             guard let self, ticket === command else { return }
             withdrawProposed()
           }
-          Task { await enter(command, permission, target, cutoff, trial: trial) }
+          Task { await enter(command, permission, target, cutoff, claim: claim) }
         }
         if Task.isCancelled || claim.permission?.isRevoked == true { cancelWait(id) }
       }
@@ -409,7 +413,7 @@ package final class BluetoothFormatSession {
 
   private func enter(
     _ command: Ticket, _ permission: RevocableStartPermission, _ target: Target,
-    _ cutoff: ContinuousClock.Instant, trial: Bool
+    _ cutoff: ContinuousClock.Instant, claim: Claim
   ) async {
     guard let hardware, ticket === command else { return }
     let interval = await onQueue { [weak self] () -> Interval? in
@@ -427,6 +431,15 @@ package final class BluetoothFormatSession {
       finish(command, .ready)
       return
     }
+    #if DEBUG
+      // Only the provisional shortcut intent can consume the arm, after
+      // observing the actual eligible pair. Direct starts have a take ID.
+      let press = permission.speakerID
+      if debugArmed && speakerIntents[press.uuidString] == press && !permission.isRevoked {
+        claim.markTrial()
+        cancelTrialUntil = nil
+      }
+    #endif
     let result = await issue(command, interval, hardware, permission, cutoff)
     guard ticket === command else {
       interval.observer.stop()
@@ -438,7 +451,8 @@ package final class BluetoothFormatSession {
       speakers?.manage(interval.baseline.outputUID)
       log(live.high ? "entry confirmed" : "entry degraded")
       #if DEBUG
-        if trial, live.high, let id = command.origin, let waiter = suspended.removeValue(forKey: id)
+        if claim.trial, live.high, let id = command.origin,
+          let waiter = suspended.removeValue(forKey: id)
         {
           // The next real stop cancels this waiter. Neither an unexpected
           // completion nor the deadline can allocate a native unit.
