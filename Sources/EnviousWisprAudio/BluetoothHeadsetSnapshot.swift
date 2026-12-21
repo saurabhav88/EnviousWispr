@@ -74,7 +74,7 @@ struct BluetoothHeadsetSnapshot: Sendable, Equatable {
     var mute: (AudioDeviceID) -> Bool?
     /// A missing control is distinct from an unreadable control.
     var level: (AudioDeviceID, UInt32) throws -> Float?
-    var activity: (AudioDeviceID) -> Activity?
+    var activity: (AudioDeviceID, AudioDeviceID) -> Activity?
 
     static var live: Self {
       .init(
@@ -84,7 +84,7 @@ struct BluetoothHeadsetSnapshot: Sendable, Equatable {
         liveRate: HeadsetHAL.liveRate, supportsStereo: HeadsetHAL.supportsStereo,
         mute: { HeadsetHAL.flag($0, kAudioDevicePropertyMute, kAudioObjectPropertyScopeOutput) },
         level: HeadsetHAL.level,
-        activity: { HeadsetClients.read(input: $0)?.activity })
+        activity: { HeadsetClients.read(input: $0, output: $1)?.activity })
     }
   }
 
@@ -128,7 +128,7 @@ struct BluetoothHeadsetSnapshot: Sendable, Equatable {
       let outputHz = hw.liveRate(output, kAudioObjectPropertyScopeOutput, 2),
       inputHz == 24_000 || inputHz == 48_000, outputHz == 24_000 || outputHz == 48_000,
       mode == .call || outputHz == 48_000,
-      let muted = hw.mute(output), let activity = hw.activity(input),
+      let muted = hw.mute(output), let activity = hw.activity(input, output),
       let sample = try? Self(
         input: input, output: output, inputUID: i, outputUID: o, mode: mode,
         inputHz: inputHz, outputHz: outputHz, activity: activity, muted: muted,
@@ -255,34 +255,43 @@ struct HeadsetClients: Sendable {
     let recording: Bool
     let playing: Bool
     let inputs: Set<AudioDeviceID>
+    let outputs: Set<AudioDeviceID>
   }
 
   let input: AudioDeviceID
+  let output: AudioDeviceID
   let running: Bool
   let local: AudioObjectID?
   let processes: [AudioObjectID: Process]
 
   var activity: BluetoothHeadsetSnapshot.Activity? {
     guard !processes.isEmpty else { return nil }
-    var own = false
+    var localInput = false
+    var localOutputOverlap = false
     for (id, process) in processes {
       if process.inputs.contains(input) {
         guard id == local, process.inputs == [input] else { return .foreign }
         // A local device can remain attached through the final stream stop.
         // Keep it occupied until membership AND the running flag have cleared.
         guard !running || process.running else { return nil }
-        own = true
+        localInput = true
+      } else if !process.inputs.isEmpty && process.outputs.contains(output) {
+        // A call can keep using the laptop mic and move just its speakers
+        // onto this headset. A pure music player has no attached mic.
+        guard id == local else { return .foreign }
+        localOutputOverlap = true
       }
       guard process.running || (!process.recording && !process.playing),
         !process.recording || !process.inputs.isEmpty,
-        !process.running || process.playing || !process.inputs.isEmpty
+        !process.playing || !process.outputs.isEmpty,
+        !process.running || !process.inputs.isEmpty || !process.outputs.isEmpty
       else { return nil }
     }
-    guard !running || own else { return nil }
-    return own ? .own : .idle
+    guard !running || localInput else { return nil }
+    return localInput || localOutputOverlap ? .own : .idle
   }
 
-  static func read(input: AudioDeviceID) -> Self? {
+  static func read(input: AudioDeviceID, output: AudioDeviceID) -> Self? {
     let system = HeadsetHAL.system
     let selector = kAudioHardwarePropertyProcessObjectList
     guard let ids = HeadsetHAL.list(system, selector), !ids.isEmpty else { return nil }
@@ -293,29 +302,38 @@ struct HeadsetClients: Sendable {
         let io = HeadsetHAL.flag(id, kAudioProcessPropertyIsRunning),
         let recording = HeadsetHAL.flag(id, kAudioProcessPropertyIsRunningInput),
         let playing = HeadsetHAL.flag(id, kAudioProcessPropertyIsRunningOutput),
-        let devices = HeadsetHAL.list(
-          id, kAudioProcessPropertyDevices, kAudioObjectPropertyScopeInput),
-        !devices.contains(kAudioObjectUnknown), Set(devices).count == devices.count
+        let inputs = devices(id, kAudioObjectPropertyScopeInput),
+        let outputs = devices(id, kAudioObjectPropertyScopeOutput),
+        !inputs.contains(output), !outputs.contains(input)
       else { return nil }
-      // A stale handle or an aggregate can hide the very mic being checked.
-      // Only a confirmed, separate physical input is known to be elsewhere.
-      for other in devices where other != input && unrelated.insert(other).inserted {
+      // A stale handle or aggregate can hide either side of the headset.
+      // An output-only player needs no extra disjoint-device checks.
+      let routes = inputs.isEmpty ? inputs : inputs.union(outputs)
+      for other in routes
+      where other != input && other != output && unrelated.insert(other).inserted {
         guard
           AudioDeviceEnumerator.isAllowedPhysicalInputTransport(
             HeadsetHAL.word(other, kAudioDevicePropertyTransportType)),
           CoreAudioDeviceLiveness.classify(deviceID: other, requireBoolean: true) == .alive,
           let related = HeadsetHAL.list(other, kAudioDevicePropertyRelatedDevices),
-          !related.contains(input)
+          !related.contains(input), !related.contains(output)
         else { return nil }
       }
       processes[id] = Process(
-        running: io, recording: recording, playing: playing, inputs: Set(devices))
+        running: io, recording: recording, playing: playing, inputs: inputs, outputs: outputs)
     }
     let local = HeadsetHAL.localProcess()
     guard HeadsetHAL.list(system, selector) == ids,
       let running = HeadsetHAL.flag(input, kAudioDevicePropertyDeviceIsRunningSomewhere)
     else { return nil }
-    return Self(input: input, running: running, local: local, processes: processes)
+    return Self(input: input, output: output, running: running, local: local, processes: processes)
+  }
+
+  private static func devices(_ id: AudioObjectID, _ scope: UInt32) -> Set<AudioDeviceID>? {
+    guard let ids = HeadsetHAL.list(id, kAudioProcessPropertyDevices, scope) else { return nil }
+    let unique = Set(ids)
+    guard !unique.contains(kAudioObjectUnknown), unique.count == ids.count else { return nil }
+    return unique
   }
 }
 
@@ -329,6 +347,15 @@ final class BluetoothHeadsetObservation: Sendable {
   private struct Key: Hashable, Sendable {
     let object: AudioObjectID
     let selector: UInt32
+    let scope: UInt32
+
+    var isOutput: Bool {
+      scope == kAudioObjectPropertyScopeOutput || selector == kAudioProcessPropertyIsRunningOutput
+    }
+
+    func attached(_ process: HeadsetClients.Process) -> Bool {
+      !process.inputs.isEmpty && (!isOutput || !process.outputs.isEmpty)
+    }
   }
 
   private struct State: Sendable {
@@ -371,7 +398,7 @@ final class BluetoothHeadsetObservation: Sendable {
     self.init(
       pair: pair, native: .live,
       worker: DispatchQueue(label: "com.enviouswispr.headset.clients", qos: .userInitiated),
-      clients: { HeadsetClients.read(input: pair.input) }, changed: changed)
+      clients: { HeadsetClients.read(input: pair.input, output: pair.output) }, changed: changed)
   }
 
   init?(
@@ -449,7 +476,7 @@ final class BluetoothHeadsetObservation: Sendable {
   ) -> Bool {
     guard !invalidated else { return false }
     let property = HeadsetHAL.address(selector, scope)
-    let key = Key(object: id, selector: selector)
+    let key = Key(object: id, selector: selector, scope: scope)
     let block: HALUnitResources.ListenerBlock = { [weak self] count, addresses in
       // HAL may include other properties on this object in the same delivery.
       let matches = UnsafeBufferPointer(start: addresses, count: Int(count)).reduce(into: 0) {
@@ -503,9 +530,12 @@ final class BluetoothHeadsetObservation: Sendable {
     }
   }
 
-  private static let processSelectors: Set<UInt32> = [
-    kAudioProcessPropertyIsRunning, kAudioProcessPropertyIsRunningInput,
-    kAudioProcessPropertyDevices,
+  private static let processProperties: [(UInt32, UInt32)] = [
+    (kAudioProcessPropertyIsRunning, kAudioObjectPropertyScopeGlobal),
+    (kAudioProcessPropertyIsRunningInput, kAudioObjectPropertyScopeGlobal),
+    (kAudioProcessPropertyIsRunningOutput, kAudioObjectPropertyScopeGlobal),
+    (kAudioProcessPropertyDevices, kAudioObjectPropertyScopeInput),
+    (kAudioProcessPropertyDevices, kAudioObjectPropertyScopeOutput),
   ]
 
   private func refresh(_ change: Change, key: Key?) -> Bool {
@@ -517,8 +547,14 @@ final class BluetoothHeadsetObservation: Sendable {
       // Device, stream and membership notices can arrive in any order. Any
       // confirmed local attachment witnesses the start for all three.
       state.withLock { state in
-        state.held.insert(Key(object: local, selector: kAudioProcessPropertyIsRunningInput))
-        state.held.insert(Key(object: local, selector: kAudioProcessPropertyDevices))
+        state.held.insert(
+          Key(
+            object: local, selector: kAudioProcessPropertyIsRunningInput,
+            scope: kAudioObjectPropertyScopeGlobal))
+        state.held.insert(
+          Key(
+            object: local, selector: kAudioProcessPropertyDevices,
+            scope: kAudioObjectPropertyScopeInput))
       }
     }
     switch change {
@@ -529,9 +565,15 @@ final class BluetoothHeadsetObservation: Sendable {
       guard let key, let process = current.processes[key.object] else { return false }
       guard key.selector != kAudioProcessPropertyIsRunning else { return true }
       return state.withLock { state in
+        // A player can close and reopen its output during a switch. Its
+        // output notice must never credit or consume an input event.
+        if key.isOutput, process.inputs.isEmpty || key.object == current.local {
+          state.held.remove(key)
+          return true
+        }
         // A short acquisition may already be over. Do not let a quiet
         // sample erase a foreign start/stop without a known device.
-        if !process.inputs.isEmpty {
+        if key.attached(process) {
           state.held.insert(key)
           return true
         }
@@ -553,7 +595,7 @@ final class BluetoothHeadsetObservation: Sendable {
   private func reconcile(_ current: HeadsetClients) -> Bool {
     let ids = Set(current.processes.keys)
     let previous = registrations.withLockUnchecked {
-      Set($0.filter { Self.processSelectors.contains($0.address.mSelector) }.map(\.object))
+      Set($0.filter { $0.address.mSelector == kAudioProcessPropertyIsRunning }.map(\.object))
     }
     // A client could have come and gone before this notice was examined.
     // An unchanged list cannot attribute that activity to another input.
@@ -571,13 +613,12 @@ final class BluetoothHeadsetObservation: Sendable {
       }
     }
     for id in ids.subtracting(previous) {
-      for selector in Self.processSelectors {
-        let scope =
-          selector == kAudioProcessPropertyDevices
-          ? kAudioObjectPropertyScopeInput : kAudioObjectPropertyScopeGlobal
+      guard let process = current.processes[id] else { return false }
+      for (selector, scope) in Self.processProperties {
         guard add(id, selector, .client, scope) else { return false }
-        if current.processes[id]?.inputs.isEmpty == false {
-          _ = state.withLock { $0.held.insert(Key(object: id, selector: selector)) }
+        let key = Key(object: id, selector: selector, scope: scope)
+        if key.attached(process) {
+          _ = state.withLock { $0.held.insert(key) }
         }
       }
     }

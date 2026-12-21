@@ -37,7 +37,8 @@ struct BluetoothHeadsetSnapshotTests {
         return nil
       },
       supportsStereo: { $0 == 11 }, mute: { _ in false },
-      level: { _, index in [1: 0.45, 2: 0.39][index] }, activity: { _ in .idle })
+      level: { _, index in [1: 0.45, 2: 0.39][index] },
+      activity: { input, output in input == 10 && output == 11 ? .idle : nil })
   }
 
   @Test("A model, a display name or a remembered input cannot select the output")
@@ -92,17 +93,42 @@ struct BluetoothHeadsetSnapshotTests {
     #expect(Snapshot.read(input: 10, using: hw) == nil)
   }
 
-  private static let playback = Client(running: true, recording: false, playing: true, inputs: [])
+  private static let playback = Client(
+    running: true, recording: false, playing: true, inputs: [], outputs: [11])
   private static let dictation = Client(
-    running: true, recording: true, playing: false, inputs: [10])
+    running: true, recording: true, playing: false, inputs: [10], outputs: [])
+
+  @Test("A laptop-mic call with an unverified output cannot prove the headset is idle")
+  func unknownCallOutput() {
+    let browser = Client(running: true, recording: true, playing: true, inputs: [20], outputs: [])
+    let clients = HeadsetClients(
+      input: 10, output: 11, running: false, local: 42, processes: [50: browser])
+    #expect(clients.activity == nil)
+  }
+
+  @Test("A call using the Mac mic blocks the headset it plays through, even before speech")
+  func laptopMicrophoneCall() {
+    func occupancy(_ id: UInt32, _ speakers: UInt32, active: Bool) -> Snapshot.Activity? {
+      let browser = Client(
+        running: active, recording: active, playing: active, inputs: [20], outputs: [speakers])
+      return HeadsetClients(
+        input: 10, output: 11, running: false, local: 42, processes: [id: browser]
+      ).activity
+    }
+    #expect(occupancy(50, 11, active: true) == .foreign)
+    #expect(occupancy(50, 11, active: false) == .foreign)
+    #expect(occupancy(50, 21, active: true) == .idle)
+    #expect(occupancy(42, 11, active: true) == .own)
+  }
 
   @Test("A named input elsewhere and playback are allowed. Unknown or overlapping use vetoes")
   func microphoneMembership() {
     func activity(_ processes: [UInt32: Client], running: Bool = false) -> Snapshot.Activity? {
-      HeadsetClients(input: 10, running: running, local: 42, processes: processes).activity
+      HeadsetClients(input: 10, output: 11, running: running, local: 42, processes: processes)
+        .activity
     }
-    let other = Client(running: true, recording: true, playing: false, inputs: [20])
-    let silent = Client(running: true, recording: false, playing: false, inputs: [10])
+    let other = Client(running: true, recording: true, playing: false, inputs: [20], outputs: [])
+    let silent = Client(running: true, recording: false, playing: false, inputs: [10], outputs: [])
     #expect(activity([50: Self.playback, 60: other]) == .idle)
     #expect(activity([42: Self.dictation, 60: other], running: true) == .own)
     #expect(activity([42: Self.dictation, 50: silent], running: true) == .foreign)
@@ -150,16 +176,21 @@ struct BluetoothHeadsetSnapshotTests {
         clients: { [clients] in
           let roster = clients.withLock { $0 }
           return HeadsetClients(
-            input: 10, running: roster[42]?.recording == true, local: 42, processes: roster)
+            input: 10, output: 11, running: roster[42]?.inputs.contains(10) == true, local: 42,
+            processes: roster)
         },
         changed: { [notifications] in notifications.withLock { $0 += 1 } })
       return try #require(watch)
     }
 
-    func event(_ id: UInt32, _ selector: UInt32) throws -> () -> Void {
+    func event(_ id: UInt32, _ selector: UInt32, scope: UInt32 = kAudioObjectPropertyScopeGlobal)
+      throws -> () -> Void
+    {
       let item = try #require(
         listeners.withLockUnchecked { entries in
-          entries.first { $0.object == id && $0.address.mSelector == selector }
+          entries.first {
+            $0.object == id && $0.address.mSelector == selector && $0.address.mScope == scope
+          }
         })
       return {
         var address = item.address
@@ -202,7 +233,8 @@ struct BluetoothHeadsetSnapshotTests {
     try driver.event(10, kAudioDevicePropertyDeviceIsRunningSomewhere)()
     driver.queue.sync {}
     #expect(watch.invalidated == false)
-    let membership = try driver.event(60, kAudioProcessPropertyDevices)
+    let membership = try driver.event(
+      60, kAudioProcessPropertyDevices, scope: kAudioObjectPropertyScopeInput)
     driver.clients.withLock { $0[60] = Self.dictation }
     membership()
     driver.queue.sync {}
@@ -227,7 +259,8 @@ struct BluetoothHeadsetSnapshotTests {
     profile()
     #expect(watch.permitsCommand(profileEvents: 0) == false)
     let running = try driver.event(10, kAudioDevicePropertyDeviceIsRunningSomewhere)
-    let membership = try driver.event(42, kAudioProcessPropertyDevices)
+    let membership = try driver.event(
+      42, kAudioProcessPropertyDevices, scope: kAudioObjectPropertyScopeInput)
     let streaming = try driver.event(42, kAudioProcessPropertyIsRunningInput)
     driver.clients.withLock { $0[42] = Self.dictation }
     streaming()
@@ -254,5 +287,61 @@ struct BluetoothHeadsetSnapshotTests {
     try driver.event(UInt32(kAudioObjectSystemObject), kAudioHardwarePropertyServiceRestarted)()
     #expect(next.invalidated)
     next.stop()
+  }
+
+  @Test("Changing only a browser call's output during warm dictation revokes the later return")
+  func interveningHeadsetCall() throws {
+    let driver = Driver()
+    let elsewhere = Client(
+      running: true, recording: true, playing: true, inputs: [20], outputs: [21])
+    driver.clients.withLock { $0[50] = elsewhere }
+    let watch = try driver.start()
+    defer { watch.stop() }
+    let output = try driver.event(
+      50, kAudioProcessPropertyDevices, scope: kAudioObjectPropertyScopeOutput)
+    let running = try driver.event(10, kAudioDevicePropertyDeviceIsRunningSomewhere)
+    driver.clients.withLock { $0[42] = Self.dictation }
+    running()
+    driver.queue.sync {}
+    #expect(watch.invalidated == false)
+    driver.clients.withLock {
+      $0[50] = Client(running: true, recording: true, playing: true, inputs: [20], outputs: [11])
+    }
+    output()
+    driver.queue.sync {}
+    driver.clients.withLock {
+      $0[50] = elsewhere
+      $0[42] = Self.playback
+    }
+    output()
+    running()
+    driver.queue.sync {}
+    #expect(watch.invalidated)
+    #expect(watch.permitsCommand(profileEvents: 0) == false)
+  }
+
+  @Test("A player may close and reopen the headset without covering an unrelated input event")
+  func independentPlayback() throws {
+    let driver = Driver()
+    let watch = try driver.start()
+    defer { watch.stop() }
+    let output = try driver.event(
+      50, kAudioProcessPropertyDevices, scope: kAudioObjectPropertyScopeOutput)
+    let playing = try driver.event(50, kAudioProcessPropertyIsRunningOutput)
+    driver.clients.withLock {
+      $0[50] = Client(running: false, recording: false, playing: false, inputs: [], outputs: [])
+    }
+    output()
+    playing()
+    driver.queue.sync {}
+    #expect(watch.permitsCommand(profileEvents: 0))
+    driver.clients.withLock { $0[50] = Self.playback }
+    playing()
+    output()
+    driver.queue.sync {}
+    #expect(watch.permitsCommand(profileEvents: 0))
+    try driver.event(50, kAudioProcessPropertyDevices, scope: kAudioObjectPropertyScopeInput)()
+    driver.queue.sync {}
+    #expect(watch.invalidated)
   }
 }
