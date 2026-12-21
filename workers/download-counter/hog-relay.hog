@@ -36,6 +36,8 @@ let res := fetch(f'{inputs.workerUrl}/count', {
         'eventId': event.uuid,
         'event': event.event,
         'ip': event.properties.$ip ?? '',
+        'personId': event.distinct_id ?? '',
+        'siteUrl': event.properties.$current_url ?? '',
         'city': event.properties.$geoip_city_name ?? '',
         'country': event.properties.$geoip_country_name ?? '',
         'countryCode': event.properties.$geoip_country_code ?? '',
