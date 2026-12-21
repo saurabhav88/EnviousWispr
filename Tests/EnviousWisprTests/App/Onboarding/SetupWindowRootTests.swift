@@ -172,6 +172,133 @@ struct SetupWindowRootTests {
       .write(to: folder.appending(path: "setup-speech-compare-reduce-motion.png"))
   }
 
+  // MARK: - #5444 short screen
+
+  /// Setup's normal frame: what a plain titled window gets around the Setup content.
+  private static var normalFrame: NSRect {
+    NSWindow.frameRect(
+      forContentRect: NSRect(
+        x: 0, y: 0, width: SetupLayout.windowWidth, height: SetupLayout.contentHeight),
+      styleMask: [.titled, .closable])
+  }
+
+  /// Opens Setup through the real presenter over a visible area `shortBy` points shorter than the
+  /// normal frame. The area sits inside the host's real screen (AppKit refits a window to its real
+  /// screen when it is shown) with a nonzero origin.
+  private static func openShort(_ coordinator: OnboardingCoordinator, shortBy: CGFloat) throws
+    -> (presenter: SetupWindowPresenter, window: NSWindow, visible: NSRect)
+  {
+    _ = NSApplication.shared
+    let screen = try #require(NSScreen.main).visibleFrame
+    let visible = NSRect(
+      x: screen.minX + 20, y: screen.minY + 10, width: min(screen.width - 40, 1200),
+      height: min(normalFrame.height - shortBy, screen.height - 10))
+    let presenter = SetupWindowPresenter()
+    presenter.isOnScreen = { $0.isVisible }
+    presenter.visibleFrame = { _ in visible }
+    presenter.show(coordinator: coordinator, telemetry: nil)
+    let window = try #require(NSApp.windows.first { $0.title == "Setup" && $0.isVisible })
+    DesignPageCaptures.settle(try #require(window.contentView), window)
+    return (presenter, window, visible)
+  }
+
+  /// How far below its top the page scroll is, and the most it can scroll.
+  private static func offsets(_ scroll: NSScrollView) -> (now: CGFloat, most: CGFloat) {
+    guard let document = scroll.documentView else { return (0, 0) }
+    let most = max(0, document.frame.height - scroll.contentView.bounds.height)
+    let y = scroll.contentView.bounds.origin.y
+    return (document.isFlipped ? y : most - y, most)
+  }
+
+  private static func scrollToEnd(_ scroll: NSScrollView, in window: NSWindow) {
+    scroll.contentView.scroll(
+      to: NSPoint(x: 0, y: scroll.documentView?.isFlipped == true ? offsets(scroll).most : 0))
+    scroll.reflectScrolledClipView(scroll.contentView)
+    DesignPageCaptures.settle(window.contentView ?? scroll, window)
+  }
+
+  @Test("on a short screen Setup fits its visible area; Set up dictation scrolls into reach and works")
+  func shortScreenFitsAndTheButtonWorks() throws {
+    let world = OnboardingCoordinatorTests.World()
+    let coordinator = world.coordinator()
+    coordinator.begin()
+    let (presenter, window, visible) = try Self.openShort(coordinator, shortBy: 93)
+    defer { presenter.dismiss() }
+    #expect(visible.contains(window.frame), "window \(window.frame) is not inside \(visible)")
+    let content = try #require(window.contentView)
+    let scroll = try #require(DesignPageCaptures.pageScrollView(in: content), "no page scroll")
+    #expect(Self.offsets(scroll).most > 0 && Self.offsets(scroll).now == 0)
+    Self.scrollToEnd(scroll, in: window)
+    #expect(Self.offsets(scroll).now == Self.offsets(scroll).most, "the page did not reach its end")
+    // The footer is the button, a gap, then the links row at the bottom of the viewport.
+    let viewport = scroll.convert(scroll.bounds, to: nil)
+    let height = SetupMetrics.linksHeight + DesignSpacing.xxl + SetupMetrics.buttonHeight / 2
+    let button = NSPoint(x: viewport.midX, y: viewport.minY + height)
+    for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+      let event = try #require(
+        NSEvent.mouseEvent(
+          with: type, location: button, modifierFlags: [], timestamp: 0,
+          windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1,
+          pressure: 1))
+      window.sendEvent(event)
+    }
+    #expect(coordinator.state.step == .language, "Set up dictation did not open Language")
+  }
+
+  @Test("Setup keeps its full content height at the normal frame and gives up one point under it")
+  func contentHeightBoundary() {
+    let chrome = Self.normalFrame.height - SetupLayout.contentHeight
+    func height(_ visible: CGFloat?) -> CGFloat {
+      SetupWindowPresenter.contentHeight(
+        in: visible.map { NSRect(x: 0, y: 0, width: 800, height: $0) }, titlebarHeight: chrome)
+    }
+    #expect(height(Self.normalFrame.height) == SetupLayout.contentHeight)
+    #expect(height(Self.normalFrame.height - 1) == SetupLayout.contentHeight - 1)
+    #expect(height(nil) == SetupLayout.contentHeight)
+  }
+
+  @Test("Compare starts at the top of the page even though Speech pick is the same view")
+  func compareStartsAtTheTop() throws {
+    let world = OnboardingCoordinatorTests.World()
+    world.recommended = OnboardingRecommended(
+      speech: .whisper, polish: "eg1.mini", rulesVersion: "r")
+    let coordinator = world.coordinator()
+    coordinator.begin()
+    coordinator.send(.next)
+    coordinator.send(.chooseLanguage(.locked("ja")))
+    coordinator.send(.next)
+    let (presenter, window, _) = try Self.openShort(coordinator, shortBy: 93)
+    defer { presenter.dismiss() }
+    let content = try #require(window.contentView)
+    let model = try #require(presenter.screenModel)
+    let pick = model.screenIdentity
+    let scroll = try #require(DesignPageCaptures.pageScrollView(in: content))
+    Self.scrollToEnd(scroll, in: window)
+    #expect(Self.offsets(scroll).now > 0)
+    coordinator.send(.compareSpeech)
+    DesignPageCaptures.settle(content, window)
+    let after = try #require(DesignPageCaptures.pageScrollView(in: content))
+    #expect(model.state.step == .speechCompare && model.screenIdentity == pick)
+    #expect(Self.offsets(after).now == 0, "Compare opened part way down the page")
+  }
+
+  @Test("Getting ready keeps its own single page scroll on a short screen")
+  func gettingReadyKeepsOneScroll() throws {
+    let coordinator = try OnboardingCoordinatorTests.atGettingReady(
+      OnboardingCoordinatorTests.World())
+    let (presenter, window, _) = try Self.openShort(coordinator, shortBy: 93)
+    defer { presenter.dismiss() }
+    var scrolls: [NSScrollView] = []
+    func walk(_ view: NSView) {
+      if let scroll = view as? NSScrollView, scroll.frame.height > window.frame.height / 2 {
+        scrolls.append(scroll)
+      }
+      view.subviews.forEach(walk)
+    }
+    walk(try #require(window.contentView))
+    #expect(coordinator.state.step == .gettingReady && scrolls.count == 1)
+  }
+
   private static func host(_ view: some View, reduceMotion: Bool) -> NSHostingView<AnyView> {
     let size = CGSize(width: SetupLayout.windowWidth, height: SetupLayout.contentHeight)
     let host = NSHostingView(

@@ -38,6 +38,28 @@ final class SetupWindowPresenter: NSObject, NSWindowDelegate {
       && window.occlusionState.contains(.visible)
   }
 
+  /// The visible area (below the menu bar, above the Dock) of the screen the window opens on, or
+  /// nil for no cap (#5444). Injected in tests; production reads the window's screen, else the
+  /// main screen, else the first one.
+  var visibleFrame: (NSWindow) -> NSRect? = { window in
+    (window.screen ?? NSScreen.main ?? NSScreen.screens.first)?.visibleFrame
+  }
+
+  /// The content height (below the titlebar) Setup gets: the design height, or less when the
+  /// visible area cannot hold it. nil, or an area no taller than the titlebar, means no cap.
+  static func contentHeight(in visible: NSRect?, titlebarHeight: CGFloat) -> CGFloat {
+    guard let visible, visible.height > titlebarHeight else { return SetupLayout.contentHeight }
+    return min(SetupLayout.contentHeight, visible.height - titlebarHeight)
+  }
+
+  /// `frame` moved (never resized) to lie inside `visible`; a frame already inside is unchanged.
+  static func fitted(_ frame: NSRect, in visible: NSRect) -> NSRect {
+    var fitted = frame
+    fitted.origin.x = max(visible.minX, min(frame.minX, visible.maxX - frame.width))
+    fitted.origin.y = max(visible.minY, min(frame.minY, visible.maxY - frame.height))
+    return fitted
+  }
+
   /// Hands the window's current on-screen state to the model (every transition calls this).
   func updateVisibility() {
     guard let window, let model else { return }
@@ -75,20 +97,24 @@ final class SetupWindowPresenter: NSObject, NSWindowDelegate {
     window.identifier = NSUserInterfaceItemIdentifier(LaunchWindowIdentity.onboardingID)
     window.title = AppConstants.onboardingWindowTitle
     window.isReleasedWhenClosed = false
-    window.contentViewController = NSHostingController(rootView: SetupWindowRoot(model: model))
     window.delegate = self
     // #5452: the Sunlit picture runs up under the titlebar; the size below adds the titlebar back.
     let titlebar = SunlitTitlebar(window: window)
     sunlitTitlebar = titlebar
+    // #5444: on a short screen the whole window, titlebar included, must fit the screen's visible
+    // area (below the menu bar, above the Dock). The page then scrolls under the step strip.
+    let visible = visibleFrame(window)
+    let contentHeight = Self.contentHeight(in: visible, titlebarHeight: titlebar.titlebarHeight)
+    window.contentViewController = NSHostingController(
+      rootView: SetupWindowRoot(model: model, availableHeight: contentHeight))
     // Assigning the hosting controller shrinks the window to the hosting view's not-yet-laid-out
     // size (zero), and `center()` reads the frame as it is: a zero-size window centers on the
     // screen's midpoint, then grows right and up to 460 by 734 (seen on a fresh launch, its left
     // edge at the screen's middle). Set the real size first, as QuickAddPanelHost does.
     window.setContentSize(
-      NSSize(
-        width: SetupLayout.windowWidth,
-        height: SetupLayout.contentHeight + titlebar.titlebarHeight))
+      NSSize(width: SetupLayout.windowWidth, height: contentHeight + titlebar.titlebarHeight))
     window.center()
+    if let visible { window.setFrame(Self.fitted(window.frame, in: visible), display: false) }
     self.model = model
     self.window = window
     // Bring the app forward through the desktop-effects owner (dependency direction:
