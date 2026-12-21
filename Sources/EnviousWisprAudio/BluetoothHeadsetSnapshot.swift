@@ -261,6 +261,10 @@ struct HeadsetClients: Sendable {
     let playing: Bool
     let inputs: Set<AudioDeviceID>
     let outputs: Set<AudioDeviceID>
+
+    var idle: Bool {
+      !running && !recording && !playing && inputs.isEmpty && outputs.isEmpty
+    }
   }
 
   let input: AudioDeviceID
@@ -396,6 +400,11 @@ final class BluetoothHeadsetObservation: Sendable {
     }
 
     var inputRunning = false
+    // A list notification invalidates a snapshot. It does not count clients.
+    enum Roster { case settled, pending, repeated }
+    var roster = Roster.settled
+    // Any stream, device or running notice revokes the proof of continued inactivity.
+    var idleArrivals = Set<AudioObjectID>()
     // Only players verified on the headset on BOTH sides of listener setup.
     // Once a client acquires an input or disappears it loses this evidence.
     var players = Set<AudioObjectID>()
@@ -583,8 +592,20 @@ final class BluetoothHeadsetObservation: Sendable {
         state.pending += 1
         return true
       case .format: break
-      case .client, .running, .processes:
+      case .processes:
         guard !state.invalid else { return nil }
+        // Multiple deliveries can describe one change. Only group them until
+        // the first full read returns, never through the confirming read.
+        guard state.roster == .settled else {
+          state.roster = .repeated
+          return nil
+        }
+        state.roster = .pending
+        state.pending += 1
+        return true
+      case .client, .running:
+        guard !state.invalid else { return nil }
+        if case .client = change { state.idleArrivals.remove(key.object) }
         state.pending += 1
         return true
       }
@@ -652,7 +673,18 @@ final class BluetoothHeadsetObservation: Sendable {
       return false
     }
     guard let current = clients() else { return reject("unreadable") }
+    let repeated: Bool
+    if case .processes = change {
+      repeated = state.withLock { state in
+        defer { state.roster = .settled }
+        return state.roster == .repeated
+      }
+    } else {
+      repeated = false
+    }
     let player = state.withLock { state -> AudioObjectID? in
+      // Keep missing IDs only until reconcile checks the departure against the subscriptions.
+      state.idleArrivals = state.idleArrivals.filter { current.processes[$0]?.idle != false }
       state.players = state.players.filter { id in
         guard let process = current.processes[id] else { return false }
         return !process.recording && process.inputs.isEmpty
@@ -695,6 +727,9 @@ final class BluetoothHeadsetObservation: Sendable {
     }
     switch change {
     case .processes:
+      if repeated {
+        return reconcile(current, idleChangesOnly: true) || reject("roster-batch")
+      }
       return reconcile(current) || reject("roster")
     case .client:
       guard let key, let process = current.processes[key.object] else { return reject("missing") }
@@ -735,13 +770,35 @@ final class BluetoothHeadsetObservation: Sendable {
 
   /// Subscribe before accepting a new roster. If membership moves again
   /// during registration there is no continuous evidence for this interval.
-  private func reconcile(_ current: HeadsetClients) -> Bool {
+  private func reconcile(_ current: HeadsetClients, idleChangesOnly: Bool = false) -> Bool {
     let ids = Set(current.processes.keys)
     let previous = subscribedClients()
     // A client could have come and gone before this notice was examined.
     // An unchanged list cannot attribute that activity to another input.
     guard ids != previous else { return false }
     let gone = previous.subtracting(ids)
+    let added = ids.subtracting(previous)
+    // #5416. One idle client produced two notices, two produced three.
+    // Repeated notices need a real one-way change during our own recording.
+    // A departure needs an uninterrupted, previously verified idle arrival.
+    func covered(_ clients: HeadsetClients) -> Bool {
+      guard idleChangesOnly else { return true }
+      guard clients.running,
+        let local = current.local, clients.local == local,
+        let mic = clients.processes[local], mic.recording, mic.inputs == [current.input]
+      else { return false }
+      if !gone.isEmpty {
+        return added.isEmpty && state.withLock { gone.isSubset(of: $0.idleArrivals) }
+      }
+      return added.allSatisfy { clients.processes[$0]?.idle == true }
+    }
+    guard covered(current) else { return false }
+    if !previous.isEmpty, current.running, current.activity == .own {
+      // Record before registering. A notice during installation must be
+      // able to invalidate it before the worker confirms the scan.
+      let idle = added.filter { current.processes[$0]?.idle == true }
+      state.withLock { $0.idleArrivals.formUnion(idle) }
+    }
     if !gone.isEmpty {
       let removed = registrations.withLockUnchecked { items in
         let removed = items.filter { gone.contains($0.object) }
@@ -753,7 +810,7 @@ final class BluetoothHeadsetObservation: Sendable {
         _ = native.removeListener(item.object, item.address, item.queue, item.block)
       }
     }
-    for id in ids.subtracting(previous) {
+    for id in added {
       guard let process = current.processes[id] else { return false }
       for (selector, scope) in Self.processProperties {
         guard add(id, selector, .client, scope) else { return false }
@@ -764,17 +821,18 @@ final class BluetoothHeadsetObservation: Sendable {
       }
     }
     guard let after = clients(), Set(after.processes.keys) == ids,
-      let activity = after.activity, activity == current.activity
+      let activity = after.activity, activity == current.activity, covered(after)
     else { return false }
     @Sendable func playing(_ client: HeadsetClients.Process?) -> Bool {
       guard let client else { return false }
       return client.running && client.playing && !client.recording
         && client.inputs.isEmpty && client.outputs == [current.output]
     }
-    let players = ids.subtracting(previous).filter {
+    let players = added.filter {
       playing(current.processes[$0]) && playing(after.processes[$0])
     }
     state.withLock { state in
+      state.idleArrivals = state.idleArrivals.filter { after.processes[$0]?.idle == true }
       state.players = state.players.filter { playing(after.processes[$0]) }
       state.players.formUnion(players)
     }

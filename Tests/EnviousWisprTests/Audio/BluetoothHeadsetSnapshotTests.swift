@@ -302,6 +302,67 @@ struct BluetoothHeadsetSnapshotTests {
     watch.stop()
   }
 
+  @Test("Only fully observed idle arrivals can share a roster scan during recording",
+    arguments: ["idle", "single", "hidden", "input", "late", "acquired", "install", "exit", "used"])
+  func simultaneousClients(_ kind: String) throws {
+    let driver = Driver()
+    let watch = try driver.start()
+    let roster = try driver.event(
+      UInt32(kAudioObjectSystemObject), kAudioHardwarePropertyProcessObjectList)
+    let running = try driver.event(10, kAudioDevicePropertyDeviceIsRunningSomewhere)
+    try #require(watch.beginCommand(profileEvents: 0))
+    driver.mode.withLock { $0 = .call }
+    try driver.event(11, 0x6176_6370)()
+    driver.queue.sync {}
+    try #require(watch.confirmChange(profileEvents: 1))
+    driver.clients.withLock { $0[42] = Self.dictation }
+    running()
+    driver.queue.sync {}
+    let idle = Client(running: false, recording: false, playing: false, inputs: [], outputs: [])
+    if kind == "install" { driver.refuseClient.withLock { $0 = 61 } }
+    driver.queue.sync {
+      driver.clients.withLock { $0[60] = idle }
+      roster()
+      if kind == "hidden" {
+        driver.clients.withLock { $0[60] = nil }
+      } else if kind != "single" {
+        driver.clients.withLock { $0[61] = kind == "input" ? Self.dictation : idle }
+        roster()
+      }
+      roster()
+      #expect(watch.pendingActivity && !watch.permitsCommand(profileEvents: 1))
+    }
+    driver.queue.sync {}
+    if kind == "exit" || kind == "used" {
+      if kind == "used" {
+        try driver.event(60, kAudioProcessPropertyIsRunning)()
+        driver.queue.sync {}
+      }
+      for id: UInt32 in [60, 61] {
+        driver.queue.sync {
+          driver.clients.withLock { $0[id] = nil }
+          roster()
+          roster()
+        }
+        driver.queue.sync {}
+      }
+    }
+    if kind == "late" { roster() }
+    if kind == "acquired" {
+      driver.clients.withLock { $0[60] = Self.dictation }
+      try driver.event(60, kAudioProcessPropertyIsRunningInput)()
+    }
+    driver.queue.sync {}
+    #expect(!watch.permitsCommand(profileEvents: 1))
+    driver.clients.withLock { $0[42] = Self.playback }
+    running()
+    driver.queue.sync {}
+    #expect(watch.beginCommand(profileEvents: 1) == ["idle", "single", "exit"].contains(kind))
+    watch.stop()
+    driver.queue.sync {}
+    #expect(driver.listeners.withLockUnchecked { $0.isEmpty })
+  }
+
   @Test("A new client joining the same warm mic cancels authority even after it leaves")
   func lateForeignClient() throws {
     let driver = Driver()
