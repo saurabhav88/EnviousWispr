@@ -10,7 +10,7 @@ const meta = {
   "breadcrumb": "EnviousWispr vs OpenWhispr",
   "ogImage": "/og-image.png",
   "datePublished": "2026-11-06T12:00:00-05:00",
-  "dateModified": "2026-11-06T12:00:00-05:00"
+  "dateModified": "2026-12-21T00:00:00-05:00"
 };
 
 const faqs = [
@@ -28,7 +28,7 @@ const faqs = [
   },
   {
     "q": "Does OpenWhispr have local AI polishing?",
-    "a": "Yes. OpenWhispr can run downloadable writing models locally through llama.cpp. The Qwen entries inspected point to standard public model releases and quantized versions, rather than OpenWhispr-specific dictation fine-tunes. EnviousWispr offers its own EG-1 polish model, S1-mini by Superwhisper, Apple Intelligence on macOS 26 or later, and Ollama with a downloaded local model. Model weights have their own licenses."
+    "a": "Yes. OpenWhispr can run downloadable writing models locally through llama.cpp. Since v1.12.5 its catalog includes OpenWhispr Text Edit 0.8B, 2B and 4B, cleanup models it trained for dictation from Qwen3.5, alongside standard public models. EnviousWispr offers its own EG-1 polish model, S1-mini by Superwhisper, Apple Intelligence on macOS 26 or later, and Ollama with a downloaded local model. Model weights have their own licenses."
   },
   {
     "q": "How do the self-learning dictionaries differ?",
@@ -68,8 +68,8 @@ const rows = [
   {
     "label": "Local AI polish",
     "ew": "EG-1, S1-mini, Apple Intelligence on macOS 26+, or a downloaded Ollama model.",
-    "ow": "Downloadable writing models via llama.cpp, including standard Qwen models.",
-    "source": "https://github.com/OpenWhispr/openwhispr/blob/315ee2dea3140fd67f53684e85e9aa66dcc90c69/src/models/modelRegistryData.json"
+    "ow": "Downloadable writing models via llama.cpp, including its own Text Edit models and standard public models.",
+    "source": "https://github.com/OpenWhispr/openwhispr/blob/v1.12.7/src/models/modelRegistryData.json"
   },
   {
     "label": "Cleanup without AI polish",
@@ -345,6 +345,8 @@ const advantages = [
         <!-- Evidence: accessed and verified 2026-11-06. Confidence: source-verified.
           OpenWhispr installed 1.11.0 source/bundles inspected; upstream reference commit
           315ee2dea3140fd67f53684e85e9aa66dcc90c69. Each competitor cell links its primary source.
+          2026-12-21: the writing-model row was rechecked against the v1.12.7 release (model catalog,
+          local setup table, Text Edit model cards) and links that tag.
           Source code: modelRegistryData.json, audioManager.js, prompts.json,
           correctionLearner.js, snippets.ts, UploadAudioView.tsx and LICENSE in OpenWhispr/openwhispr.
           Pricing: https://openwhispr.com/pricing. Local processing/model claims:
@@ -357,7 +359,7 @@ const advantages = [
         <tbody>{rows.map(row => <tr><td role="rowheader">{row.label}</td><td>{row.ew}</td><td>{row.ow}<a class="source-link" href={row.source} target="_blank" rel="noopener noreferrer" aria-label={`OpenWhispr source: ${row.label}`}>Source ↗</a></td></tr>)}</tbody>
       </table>
     </div>
-    <p class="method-note">Sources and code checked on 6 November 2026. We audited OpenWhispr 1.11.0’s installed files and current public source. The recognition test below ran its bundled engine on recorded audio; this is not a hands-on test of every app workflow. Features and prices can change.</p>
+    <p class="method-note">Sources and code checked on 6 November 2026. We audited OpenWhispr 1.11.0’s installed files and current public source. The recognition test below ran its bundled engine on recorded audio; this is not a hands-on test of every app workflow. Features and prices can change. We rechecked OpenWhispr’s writing models on 21 December 2026 in the <a href="https://github.com/OpenWhispr/openwhispr/blob/v1.12.7/src/models/modelRegistryData.json">v1.12.7 model catalog</a>, its <a href="https://github.com/OpenWhispr/openwhispr/blob/v1.12.7/src/models/localSetupTable.json">local setup table</a> and the <a href="https://huggingface.co/OpenWhispr/openwhispr-text-edit-2b-GGUF">Text Edit 2B model card</a>.</p>
   </div>
 </section>
 <section class="section" aria-labelledby="why-enviouswispr">
@@ -429,7 +431,7 @@ const advantages = [
     <div class="section-head reveal"><div class="section-label-pill">Being Honest</div><h2 id="openwhispr-strengths" class="section-title">Where OpenWhispr offers more.</h2><p class="section-sub">These are useful reasons to choose it, especially if dictation is only one part of your workflow.</p></div>
     <div class="deep-dive-grid">
       <article class="deep-dive-card reveal"><h3 class="deep-dive-title">A queue for your recordings</h3><div class="deep-dive-body"><p>OpenWhispr accepts multiple audio files into a batch queue and supports importing from URLs. EnviousWispr’s current file workflow handles one recording at a time. If you regularly transcribe a folder of interviews or voice notes, that queue is a real advantage.</p><p>After transcription, OpenWhispr’s <a href="https://openwhispr.com/audio-to-text-app">AI note actions</a> can summarize, extract action items and format notes. We did not find an automatic dictation-polishing pass in the inspected upload flow, but it would be wrong to say uploaded transcripts cannot be processed with AI.</p></div></article>
-      <article class="deep-dive-card reveal"><h3 class="deep-dive-title">More models and desktop platforms</h3><div class="deep-dive-body"><p>OpenWhispr offers a broader speech and writing model catalog and has desktop versions for Mac, Windows and Linux. Its downloadable Qwen models are standard public releases or quantized versions; that gives users a choice of sizes and capabilities.</p><p>EnviousWispr’s Mac app needs Apple Silicon and macOS 14 or later. It offers four local speech models and local polish options including our own EG-1. We have not benchmarked OpenWhispr’s complete AI-polish setup, so the recognition results above should not be read as a polish-quality comparison.</p><p><a href="https://openwhispr.com/models">OpenWhispr’s model choices</a> · <a href="https://github.com/OpenWhispr/openwhispr">Desktop platforms and source</a></p></div></article>
+      <article class="deep-dive-card reveal"><h3 class="deep-dive-title">More models and desktop platforms</h3><div class="deep-dive-body"><p>OpenWhispr offers a broader speech and writing model catalog and has desktop versions for Mac, Windows and Linux. That catalog now includes OpenWhispr’s own Text Edit cleanup models, and v1.12.7’s local setup offers Text Edit 2B for cleanup on Macs with at least 16 GB of memory. Standard public models give users a choice of other sizes and capabilities.</p><p>EnviousWispr’s Mac app needs Apple Silicon and macOS 14 or later. It offers four local speech models and local polish options including our own EG-1. We have not benchmarked OpenWhispr’s complete AI-polish setup, so the recognition results above should not be read as a polish-quality comparison.</p><p><a href="https://openwhispr.com/models">OpenWhispr’s model choices</a> · <a href="https://github.com/OpenWhispr/openwhispr">Desktop platforms and source</a></p></div></article>
     </div>
   </div>
 </section>

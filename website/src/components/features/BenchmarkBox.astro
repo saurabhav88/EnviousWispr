@@ -4,14 +4,11 @@
 // mock's benchmark_markup(). Tabs are a picker group for scripts/features/pickers.js.
 import { benchmark, speedCards, runDate, provenanceLine } from '../../data/features/benchmark.js';
 const models = benchmark.models;
-const rows = benchmark.rows.map((row) => {
-  const high = Math.max(...row.values.map((v) => v[0]));
-  return { ...row, high, overall: row.category === 'Overall' };
-});
+const rows = benchmark.rows.map((row) => ({ ...row, overall: row.category === 'Overall' }));
 const fmt = (n) => n.toLocaleString('en-US');
 ---
 
-<div class="benchmark-box" data-picker="benchmark">
+<div class="benchmark-box" data-picker="benchmark" style={`--model-count: ${models.length}`}>
   <div class="benchmark-tabs" aria-label="Benchmark view" data-choice-group data-kind="panels">
     <button type="button" class="selected" data-choice="quality" data-panel="quality-results" aria-pressed="true" disabled data-enables>AI polish quality</button>
     <button type="button" data-choice="speed" data-panel="speed-results" aria-pressed="false" disabled data-enables>Polish speed</button>
@@ -19,8 +16,8 @@ const fmt = (n) => n.toLocaleString('en-US');
   </div>
   <div id="quality-results">
     <div class="benchmark-intro">
-      <h3>Complete English results by category</h3>
-      <p>Pass rate includes pass + minor. Serious errors are in parentheses. Bold marks the highest pass rate, including ties.</p>
+      <h3>English results by category</h3>
+      <p>Pass rate includes pass + minor. Serious errors are in parentheses.</p>
     </div>
     <div class="desktop-scores">
       <table>
@@ -37,7 +34,7 @@ const fmt = (n) => n.toLocaleString('en-US');
                 <th scope="row">{row.category}</th>
                 <td>{fmt(row.cases)}</td>
                 {models.map((m, i) => (
-                  <td class:list={{ best: row.values[i][0] === row.high, [m.key]: row.values[i][0] === row.high }}>
+                  <td>
                     {row.values[i][0].toFixed(1)}% <span>({row.values[i][1]})</span>
                   </td>
                 ))}
@@ -57,7 +54,7 @@ const fmt = (n) => n.toLocaleString('en-US');
             </div>
             <div class="mobile-models">
               {models.map((m, i) => (
-                <div class:list={{ best: row.values[i][0] === row.high, [m.key]: row.values[i][0] === row.high }}>
+                <div>
                   <small>{m.name}</small>
                   <strong>{row.values[i][0].toFixed(1)}%</strong>
                   <span>{row.values[i][1]} serious</span>
@@ -68,7 +65,7 @@ const fmt = (n) => n.toLocaleString('en-US');
         ))
       }
     </div>
-    <p class="benchmark-foot">Serious errors changed meaning or dropped content. Lower is better. All models were scored on the same cases.</p>
+    <p class="benchmark-foot">Serious errors changed meaning or dropped content. Lower is better. Both models shown were scored on the same cases.</p>
   </div>
   <div id="speed-results" hidden>
     <div class="benchmark-intro"><h3>One request at a time.</h3><p>Local text-polish timing, including the runtime. Lower is faster.</p></div>

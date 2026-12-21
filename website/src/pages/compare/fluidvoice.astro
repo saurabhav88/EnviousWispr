@@ -8,11 +8,11 @@ const meta = {
   "title": "FluidVoice vs EnviousWispr: Free Mac Dictation, Both GPLv3",
   "description": "Compare FluidVoice and EnviousWispr, two free, GPLv3, on-device Mac dictation apps with custom AI polish. See which fits your Mac and workflow today.",
   "headline": "EnviousWispr vs FluidVoice: Free, Open Source Mac Dictation",
-  "articleDescription": "Compare EnviousWispr and FluidVoice, two free, GPLv3, on-device Mac dictation apps, each with a custom-tuned AI polish model.",
+  "articleDescription": "Compare EnviousWispr and FluidVoice, two free, GPLv3, on-device Mac dictation apps, each with its own AI cleanup models.",
   "breadcrumb": "EnviousWispr vs FluidVoice",
   "ogImage": "/og-image.png",
   "datePublished": "2026-08-21T18:00:00Z",
-  "dateModified": "2026-10-28T00:00:00Z"
+  "dateModified": "2026-12-21T00:00:00Z"
 };
 
 const faqs = [
@@ -22,11 +22,11 @@ const faqs = [
   },
   {
     "q": "How is EnviousWispr different from FluidVoice?",
-    "a": "Both are Mac-native, on-device, GPLv3, and ship a custom AI model tuned specifically for cleaning up dictation. EnviousWispr supports macOS 14 Sonoma and later; FluidVoice needs macOS 15 Sequoia or later. FluidVoice offers more than a dozen speech-model choices across Apple Speech, Cohere, Fluid Speech, Nemotron, Parakeet, and Whisper; EnviousWispr offers four local speech models: Parakeet Ultra, Cohere Large, Cohere Small and Whisper. FluidVoice also has deeper prompt routing, spoken formatting, and Command Mode. EnviousWispr sets key defaults from its own tests. Its Escape Recovery polishes a dictation cancelled by accident and offers Undo to put it back where you were typing, where FluidVoice saves a cancelled dictation to History when History is on."
+    "a": "Both are Mac-native, on-device and GPLv3, and both offer their own on-device models for cleaning up dictation. EnviousWispr supports macOS 14 Sonoma and later; FluidVoice needs macOS 15 Sequoia or later. FluidVoice offers more than a dozen speech-model choices across Apple Speech, Cohere, Fluid Speech, Nemotron, Parakeet, and Whisper; EnviousWispr offers four local speech models: Parakeet Ultra, Cohere Large, Cohere Small and Whisper. FluidVoice also has deeper prompt routing, spoken formatting, and Command Mode. EnviousWispr sets key defaults from its own tests. Its Escape Recovery polishes a dictation cancelled by accident and offers Undo to put it back where you were typing, where FluidVoice saves a cancelled dictation to History when History is on."
   },
   {
     "q": "Does FluidVoice have AI polish like EnviousWispr's EG-1?",
-    "a": "Yes. FluidVoice ships Fluid Intelligence, also called Fluid-1, and a working default prompt. It also supports OpenAI, Anthropic, xAI, Groq, Cerebras, Google, OpenRouter, Ollama, LM Studio, and custom OpenAI-compatible endpoints, with reusable prompt profiles and app overrides. EnviousWispr offers a shorter, curated provider list, marks the local Ollama models that passed its own cleanup tests, and ships its own EG-1 model with published license and base-model details."
+    "a": "Yes. On Apple Silicon, FluidVoice offers Fluid Intelligence, its own on-device cleanup models. They are an optional download. The documented setup needs no custom prompt, and prompt profiles are optional. Since v1.6.13 the choices include Fluid 1.1 Ripple and Splash, which FluidVoice calls research previews. It also supports OpenAI, Anthropic, xAI, Groq, Cerebras, Google, OpenRouter, Ollama, LM Studio, and custom OpenAI-compatible endpoints, with reusable prompt profiles and app overrides. EnviousWispr offers a shorter, curated provider list, marks the local Ollama models that passed its own cleanup tests, and ships its own EG-1 model with published license and base-model details."
   },
   {
     "q": "Can I use EnviousWispr completely offline?",
@@ -34,7 +34,7 @@ const faqs = [
   },
   {
     "q": "Is EnviousWispr open source like FluidVoice?",
-    "a": "Yes, and under the exact same license. Both EnviousWispr and FluidVoice's app code are licensed under the GNU General Public License v3 (GPLv3), an OSI-approved copyleft license. In both cases, the polish model itself sits outside that license under its own separate terms: our EG-1 under the EG-1 Community Model License, and FluidVoice's Fluid-1 under terms it has not published in the same place as its app code."
+    "a": "Yes, and under the exact same license. Both EnviousWispr and FluidVoice's app code are licensed under the GNU General Public License v3 (GPLv3), an OSI-approved copyleft license. In both cases the cleanup model is separate from the app code. EG-1 uses the EG-1 Community Model License. FluidVoice offers its cleanup models as separate downloads."
   },
   {
     "q": "Can I import my FluidVoice custom words into EnviousWispr?",
@@ -232,8 +232,8 @@ const faqs = [
       <span class="vs-circle">VS</span>
       <span class="vs-brand">FluidVoice</span>
     </div>
-    <h1>Free, GPLv3, and each with its own tuned AI model.</h1>
-    <p class="page-header-sub">FluidVoice is the rare case where both sides ship a custom AI model built specifically for cleaning up dictation. This page is about where the two apps genuinely differ: macOS version support, engine choice, and what happens if you cancel by accident.</p>
+    <h1>Free, GPLv3, and each with its own AI cleanup models.</h1>
+    <p class="page-header-sub">Both apps offer their own on-device models for cleaning up dictation. This page is about where the two apps genuinely differ: macOS version support, engine choice, and what happens if you cancel by accident.</p>
     <div class="hero-pills">
       <span class="hero-pill">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
@@ -254,12 +254,12 @@ const faqs = [
         Download Free
       </a>
     </div>
-    <p class="hero-meta">By <a href="/authors/saurabh-vaish/" style="color: var(--text-3); text-decoration: underline;">Saurabh Vaish</a> · Last reviewed: October 2026 · <a href="/help/how-we-test-enviouswispr/" style="color: var(--text-3); text-decoration: underline;">How we test EnviousWispr</a></p>
+    <p class="hero-meta">By <a href="/authors/saurabh-vaish/" style="color: var(--text-3); text-decoration: underline;">Saurabh Vaish</a> · October 2026 comparison · Cleanup models and terms rechecked 21 December 2026 · <a href="/help/how-we-test-enviouswispr/" style="color: var(--text-3); text-decoration: underline;">How we test EnviousWispr</a></p>
   </div>
 </header>
 
 <CompareDecisionSummary id="fluidvoice-vs-enviouswispr-answer" heading="FluidVoice or EnviousWispr: which should you choose?">
-  <p>Both apps are free, GPLv3, and can transcribe and polish speech on your Mac. Choose FluidVoice if you want more than a dozen speech-model choices, an Intel or Windows route, or deeper prompt routing. Choose EnviousWispr if you want ready-made defaults on macOS 14 or later, direct paste with Escape Recovery, and a built-in polish model whose base model and license are published. FluidVoice is the more configurable toolkit; EnviousWispr picks the defaults for you. We set key EnviousWispr defaults from our own tests. Neither choice requires a subscription or account, so the practical decision is how much you want to configure, rather than price. If you dictate mainly on a newer Mac, both cover the core job well. The stronger reason to switch is a missing workflow or compatibility feature, not a basic difference in transcription privacy.</p>
+  <p>Both apps are free and GPLv3, and both offer local dictation and optional local cleanup. FluidVoice's own Fluid Intelligence cleanup models require Apple Silicon. Choose FluidVoice if you want more than a dozen speech-model choices, an Intel or Windows route, or deeper prompt routing. Choose EnviousWispr if you want ready-made defaults on macOS 14 or later, direct paste with Escape Recovery, and a built-in polish model whose base model and license are published. FluidVoice is the more configurable toolkit; EnviousWispr picks the defaults for you. We set key EnviousWispr defaults from our own tests. Neither choice requires a subscription or account, so the practical decision is how much you want to configure, rather than price. If you dictate mainly on a newer Mac, both cover the core job well. The stronger reason to switch is a missing workflow or compatibility feature, not a basic difference in transcription privacy.</p>
 </CompareDecisionSummary>
 
 <!-- Side-by-Side Table -->
@@ -290,10 +290,7 @@ const faqs = [
                  Speech (system languages), real-time transcription overlay (live preview), Fluid Intelligence
                  (Fluid-1) AI polish model included free, about 3.5GB download, no cancelled-dictation
                  recovery documented.
-               - Internal prior research (.claude/knowledge/competitor-fluidvoice.md, 2026-06-23 teardown):
-                 Fluid-1 is a fine-tuned Gemma-based model with a FIXED shipped prompt extracted from the
-                 app binary, not a prompt the user writes; the Fluid-1 runtime and weights are not part of
-                 the GPLv3-licensed app code and are not documented under a public license the way EG-1 is.
+               - Altic publishes model terms for the original Fluid-1 GGUF on Hugging Face (rechecked 2026-12-21).
                - FluidVoice v1.6.9, opened directly on 2026-08-21: also has a File Transcription tab that
                  accepts a dragged-in audio or video file (WAV, MP3, M4A, OGG, MP4, and more) for meeting-style
                  transcription; EnviousWispr's Transcribe a File does the same for audio and video files
@@ -310,7 +307,11 @@ const faqs = [
              prerelease windows-v0.0.10 (2026-09-08). Exact current picker count not re-counted in the app.
              The live app exposed 14 speech choices, 10 named AI providers
              plus a custom endpoint, editable prompt profiles, spoken formatting, Train by Voice,
-             Command Mode, and configurable direct or clipboard insertion. Last verified: 2026-08-21. -->
+             Command Mode, and configurable direct or clipboard insertion. Last verified: 2026-08-21.
+             2026-12-21 re-check against FluidVoice v1.6.15 release notes, README and source: Fluid 1.1 Ripple
+             (~600 MB) and Splash (~750 MB) research previews since v1.6.13, optional download on Apple Silicon;
+             the app marks the original fluid-1 for deprecation.
+             No public Ripple or Splash model card found on Hugging Face (altic-dev, FluidVoice-Labs). -->
         <tbody>
           <tr>
             <td>Price</td>
@@ -340,17 +341,17 @@ const faqs = [
           <tr>
             <td>AI polish (cleanup after transcription)</td>
             <td><span class="table-highlight">EG-1</span> (our own tuned model), S1-mini by Superwhisper, Apple Intelligence, Ollama, OpenAI with your ChatGPT plan, or your own OpenAI, Claude, or Gemini key</td>
-            <td><span class="table-check">Fluid-1 plus broad provider choice</span>: OpenAI, Anthropic, xAI, Groq, Cerebras, Google, OpenRouter, Ollama, LM Studio, or a custom endpoint</td>
+            <td><span class="table-check">Fluid Intelligence, including Fluid 1.1 Ripple and Splash (optional download on Apple Silicon), plus broad provider choice</span>: OpenAI, Anthropic, xAI, Groq, Cerebras, Google, OpenRouter, Ollama, LM Studio, or a custom endpoint</td>
           </tr>
           <tr>
             <td>Needs a prompt to be written</td>
             <td><span class="table-check">No</span>: EG-1, S1-mini by Superwhisper, and Apple Intelligence ship with a working default</td>
-            <td><span class="table-check">No</span>: a working default ships with the app, and prompt profiles can be edited or routed by app</td>
+            <td><span class="table-check">No</span>: the documented setup needs no custom prompt; prompt profiles are optional and can be routed by app</td>
           </tr>
           <tr>
             <td>AI polish model's license disclosed</td>
             <td><span class="table-highlight">Yes</span>: EG-1 Community Model License, with the Qwen3.5 base models listed</td>
-            <td>Not published in the app's own repository as of 2026-08-21</td>
+            <td>Altic publishes terms for <a href="https://huggingface.co/altic-dev/FluidIntelligence" style="color: var(--accent); text-decoration: underline;">Fluid-1 GGUF (Q4_K_M)</a> and <a href="https://huggingface.co/altic-dev/Fluid-1-Quad-4B-MLX-6bit" style="color: var(--accent); text-decoration: underline;">Fluid-1 Quad 4B (MLX 6-bit)</a>. We found no public model card for Fluid 1.1 Ripple or Splash on 2026-12-21.</td>
           </tr>
           <tr>
             <td>Live preview while speaking</td>
@@ -390,7 +391,7 @@ const faqs = [
         </tbody>
       </table>
     </div>
-    <p style="font-size: 12px; color: var(--text-3); margin-top: 12px; text-align: center;">FluidVoice claims sourced from github.com/altic-dev/FluidVoice (README, repo description), the GitHub API, prior internal research (2026-06-23), FluidVoice v1.6.9 opened directly, and release notes through v1.6.12-beta.1. EnviousWispr latency from production PostHog data on Apple Silicon Macs. Competitor claims last verified: 2026-10-17.</p>
+    <p style="font-size: 12px; color: var(--text-3); margin-top: 12px; text-align: center;">FluidVoice claims sourced from github.com/altic-dev/FluidVoice (README, repo description), the GitHub API, prior internal research (2026-06-23), FluidVoice v1.6.9 opened directly, and release notes through v1.6.12-beta.1. Cleanup models and model terms rechecked on 2026-12-21 against the <a href="https://github.com/altic-dev/FluidVoice/releases/tag/v1.6.15" style="color: var(--accent); text-decoration: underline;">v1.6.15 release</a> and its README, the v1.6.13 and v1.6.14 release notes and Altic's Hugging Face model cards. EnviousWispr latency from production PostHog data on Apple Silicon Macs. Other competitor claims last verified: 2026-10-17.</p>
     <div style="text-align: center; margin-top: 28px;">
       <a href="/#download" class="btn-primary">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="16" height="16" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
@@ -405,8 +406,8 @@ const faqs = [
   <div class="container">
     <div class="section-head reveal">
       <div class="section-label-pill green">Why EnviousWispr</div>
-      <h2 class="section-title">Both ship a tuned AI model. Here is what else EnviousWispr adds</h2>
-      <p class="section-sub">FluidVoice built something genuinely impressive in Fluid-1, a model tuned for the exact problem we tuned EG-1 for. This is what separates the two apps around that shared idea.</p>
+      <h2 class="section-title">Both offer their own cleanup models. Here is what else EnviousWispr adds</h2>
+      <p class="section-sub">FluidVoice built something genuinely impressive in Fluid Intelligence, its own on-device models for the exact problem we tuned EG-1 for. This is what separates the two apps around that shared idea.</p>
     </div>
     <div class="advantages-grid">
       <div class="advantage-card reveal">
@@ -422,7 +423,7 @@ const faqs = [
       <div class="advantage-card reveal">
         <div class="advantage-icon">📜</div>
         <div class="advantage-title">Our polish model's license is public</div>
-        <p class="advantage-desc">EG-1, EG-1 Mini and EG-1 Micro are fine-tuned versions of Alibaba Cloud's Qwen3.5-4B, Qwen3.5-2B and Qwen3.5-0.8B, respectively. All three use the published EG-1 Community Model License. FluidVoice's Fluid-1 model and runtime are not part of its GPLv3 app repository and we found no equivalent public license for the model itself.</p>
+        <p class="advantage-desc">EG-1, EG-1 Mini and EG-1 Micro are fine-tuned versions of Alibaba Cloud's Qwen3.5-4B, Qwen3.5-2B and Qwen3.5-0.8B, respectively. All three use the published EG-1 Community Model License.</p>
       </div>
       <div class="advantage-card reveal">
         <div class="advantage-icon">⚡</div>
@@ -489,7 +490,7 @@ const faqs = [
         </div>
         <div class="privacy-step">
           <div class="privacy-step-num">3</div>
-          <div>Fluid-1, their own tuned model, can run the polish pass on-device with the working default prompt or an editable prompt profile.</div>
+          <div>Fluid Intelligence, their own models (an optional download on Apple Silicon), can run the polish pass on-device. The documented setup needs no custom prompt, and prompt profiles are optional.</div>
         </div>
         <div class="privacy-step">
           <div class="privacy-step-num">4</div>
@@ -534,7 +535,7 @@ const faqs = [
   <div class="container">
     <div class="section-head reveal">
       <div class="section-label-pill">Under the Hood</div>
-      <h2 class="section-title">Two tuned models, two different disclosures</h2>
+      <h2 class="section-title">Two sets of cleanup models, two different disclosures</h2>
       <p class="section-sub">Both apps solved the same problem: a general-purpose transcript needs cleanup a raw ASR model cannot do on its own. The difference is what each project tells you about how.</p>
     </div>
     <div class="deep-dive-grid">
@@ -553,10 +554,10 @@ const faqs = [
         <div class="deep-dive-icon">📋</div>
         <div class="deep-dive-title">Same idea, different paper trail</div>
         <div class="deep-dive-body">
-          <p>Fluid-1 is a genuine achievement: a model fine-tuned specifically for turning rough dictation into clean text, shipped free with the app, no prompt required. EG-1 exists for the same reason and works the same way. Neither app makes you write your own cleanup instructions.</p>
-          <p>Where they differ is disclosure. Our README names the base model of each EG-1 size, states its license terms, and explains what you can and cannot do with it. FluidVoice's app code is GPLv3, but the Fluid-1 runtime and weights sit outside that repository, and we could not find a published license or model card for it as of this writing. That may simply mean it has not been written yet, not that it does not exist; we welcome a correction if one is published.</p>
+          <p>Fluid Intelligence is a genuine achievement: FluidVoice's own models for turning rough dictation into clean text, a free download in the app on Apple Silicon. EG-1 exists for the same reason. Neither app makes you write your own cleanup instructions.</p>
+          <p>Where they differ is disclosure. Our README names the base model of each EG-1 size, states its license terms, and explains what you can and cannot do with it. FluidVoice's app code is GPLv3, and its cleanup models are separate downloads. The table above links the terms Altic publishes for two earlier Fluid-1 builds. On December 21, 2026 we checked FluidVoice's v1.6.15 README, its release notes for v1.6.13 to v1.6.15 and Altic's Hugging Face model lists. We found no public model card for the current Fluid 1.1 Ripple or Splash in those places. We welcome a correction if one is published.</p>
           <div class="deep-dive-detail">
-            <strong>Why it matters:</strong> If you care about knowing exactly what model is processing your words and under what terms, that information is public for EG-1 today. For Fluid-1, it was not something we could find.
+            <strong>Why it matters:</strong> If you care about knowing exactly what model is processing your words and under what terms, that information is public for EG-1 today.
           </div>
         </div>
       </div>
