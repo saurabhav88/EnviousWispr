@@ -6,14 +6,14 @@ section: "Text Processing"
 order: 7
 keywords: ["snippets", "text expansion", "voice shortcut", "paste my email", "keyword", "backslash", "signature", "expand phrase", "saved text", "today's date", "paste the time", "paste what I copied", "clipboard snippet", "fill-in", "snippet not working", "snippet did not expand", "change snippet keyword", "import snippets", "export snippets"]
 related: ["adding-custom-words", "ai-polish-and-cloud-data"]
-updated: 2026-09-29
+updated: 2026-12-21
 deflection: "can_resolve"
 ---
-Best for text you type often such as an email address, a sign-off, or a link. Snippets live in **Settings** > **Snippets**.
+Best for text you type often such as an email address, a sign-off, or a link. Snippets live on the **Snippets** page.
 
 ### Add a snippet
 
-1. Open **Settings** > **Snippets**.
+1. Open **Snippets**.
 2. Click **Add snippet**.
 3. Type the words you will say in **Snippet**, and the text you want pasted in **Expands to**. Your keyword sits to the left of the **Snippet** box, so you can read the whole phrase you will say.
 4. Click **Save**.

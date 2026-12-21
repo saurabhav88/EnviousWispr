@@ -6,7 +6,7 @@ section: "Transcription Issues"
 order: 2
 keywords: ["inaccurate", "wrong words", "typos", "bad accuracy", "not accurate", "gets my words wrong", "misheard", "poor quality", "garbled", "names spelled wrong", "improve accuracy", "wrong language", "words changed", "rewrote my text"]
 related: ["adding-custom-words", "choosing-your-microphone"]
-updated: 2026-12-20
+updated: 2026-12-21
 deflection: "show_but_always_send"
 ---
 Dictation gets less accurate when the audio is weak, the wrong microphone is in use, the language setting does not match your speech, or the speech engine meets an unfamiliar word. Start with the fix that matches what you see.
@@ -16,7 +16,7 @@ Dictation gets less accurate when the audio is weak, the wrong microphone is in 
 First find out which half went wrong. Open **History** and read the dictation back.
 
 - **The words themselves are wrong.** That points at the audio, the language setting or the speech engine. Check the microphone, your language setting and your custom words.
-- **The words are right but the phrasing changed.** AI Polish rewrote your text. Go to **Settings** > **AI Polish**, switch **Enable AI Polish** off, and dictate again to confirm.
+- **The words are right but the phrasing changed.** AI Polish rewrote your text. Go to **AI Polish**, switch **Enable AI Polish** off, and dictate again to confirm.
 
 ### Get closer to the microphone
 
@@ -31,7 +31,7 @@ Weak audio lowers accuracy. Try a headset microphone, or move nearer to your Mac
 
 Names, companies and specialised words from your field are not in a general speech model. Teach them to EnviousWispr.
 
-1. **Add the words.** Open **Settings**, go to **Dictionary** > **Your Words**, and add them. Each word appears in the list once you have added it.
+1. **Add the words.** Open **Dictionary** > **Your Words** and add them. Each word appears in the list once you have added it.
 2. **Switch on vocabulary packs.** Open **Vocabulary Packs** and switch on the packs that match your work.
 
 This is the fix for a colleague's name that is spelled wrong every single time. See [Adding Custom Words](/help/adding-custom-words/).

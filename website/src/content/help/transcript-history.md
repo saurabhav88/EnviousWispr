@@ -6,7 +6,7 @@ section: "History"
 order: 1
 keywords: ["history", "past dictations", "transcripts", "speaker labels", "previous", "find an old dictation", "where did my text go", "recover", "lost text", "copy again", "log", "paste again", "paste last dictation", "copy last dictation", "history is empty", "paste last dictation greyed out", "cancelled dictation saved", "delete history", "meetings", "find a meeting", "search by invited person"]
 related: ["transcribe-a-file", "transcribe-a-file-speaker-labels", "clipboard-preservation", "escape-recovery"]
-updated: 2026-11-20
+updated: 2026-12-21
 deflection: "can_resolve"
 ---
 History shows your saved dictations, file transcripts and meetings, so you can come back to them later. Click the EnviousWispr icon in your menu bar and choose **Open EnviousWispr**. The window opens on **History**.
@@ -37,11 +37,11 @@ Each dictation card shows your text, with **Show more** for longer entries.
 
 ### Play back your dictations
 
-When **Save dictation recordings** is on, EnviousWispr saves a recording of each saved dictation on your Mac so you can listen to it from its card. Recordings never leave your Mac. Failed and cancelled dictations are not recorded.
+When **Save new dictation audio** is on, EnviousWispr saves a recording of each saved dictation on your Mac so you can listen to it from its card. Recordings never leave your Mac. Failed and cancelled dictations are not recorded.
 
-- **Choose how long recordings stay.** Go to **Settings** > **App Settings** > **Recordings** to set **Keep dictation recordings** and the **Storage warning threshold**, or to turn off **Save dictation recordings**. Turning it off stops new recordings; existing ones still follow your keep period and storage settings.
+- **Choose how long recordings stay.** Go to **App Settings** > **Recordings**. Under **Keep audio**, use **Dictations** to choose how long dictation audio stays. If you pick a shorter period, check the preview and click **Apply**. Turning off **Save new dictation audio** stops EnviousWispr from saving audio for new dictations. Existing audio still follows your keep period and storage settings. If saving is off and no dictation audio is left, the **Dictations** row is hidden. Under **Audio storage**, **Warn me at** sets how much saved audio triggers a warning. EnviousWispr keeps recording after you reach it. With warnings on, **When exceeded** sets what happens next: **Ask me to free space**, or **Remove oldest dictation recordings**. The second option never removes meeting audio or recordings you marked to keep.
 - **Keep one recording for good.** Click **···** on its card and choose **Keep this recording**. EnviousWispr keeps it regardless of your keep period.
-- **Delete a recording but keep the text.** Click **···** and choose **Delete recording, keep text**. To remove every dictation recording at once, use **Delete all dictation recordings** on the **Recordings** page. Your text always stays.
+- **Delete a recording but keep the text.** Click **···** and choose **Delete recording, keep text**. To remove every dictation recording at once, go to **App Settings** > **Recordings** and click **Review audio**. Next, click **Review deletion** beside **Dictation recordings**. Deleting them also removes recordings you marked to keep, and you can't undo it. Your text always stays. To go ahead, click **Delete all dictation recordings**.
 - **Save a recording as a file.** Click **···** on the card and choose **Save audio…** when it appears. EnviousWispr saves the recording as an M4A file where you choose and shows it in Finder. The saved file is your own copy: deleting the dictation or its recording later does not touch it.
 
 ### Use a transcript

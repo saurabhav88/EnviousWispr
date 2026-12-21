@@ -6,14 +6,14 @@ section: "Polish"
 order: 7
 keywords: ["hallucination", "made up words", "invented text", "wrong words added", "ai changed my meaning", "extra text", "it added things i didnt say", "ai answered my question", "polish removed words", "slash missing"]
 related: ["why-is-my-dictation-inaccurate"]
-updated: 2026-09-29
+updated: 2026-12-21
 deflection: "show_but_always_send"
 ---
 AI Polish sometimes makes mistakes, including inventing content you never spoke. EnviousWispr checks the polished text before it reaches your cursor and throws out the clear failures. If a check rejects the result, you get the tidied-up version from immediately before the AI step.
 
 ### What if AI Polish added or removed words?
 
-The checks catch the obvious failures, not every bad edit. If the polished text looks wrong, read it before you send it, and run the dictation again if needed. To stop the AI step entirely, turn off **Enable AI Polish** in **Settings** > **AI Polish**.
+The checks catch the obvious failures, not every bad edit. If the polished text looks wrong, read it before you send it, and run the dictation again if needed. To stop the AI step entirely, turn off **Enable AI Polish** in **AI Polish**.
 
 ### What does EnviousWispr check?
 

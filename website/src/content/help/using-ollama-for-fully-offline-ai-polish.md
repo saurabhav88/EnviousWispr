@@ -6,7 +6,7 @@ section: "Polish"
 order: 6
 keywords: ["ollama", "offline ai", "local ai", "local model", "llama", "run ai locally", "no internet ai", "free local", "set up ollama", "which ollama model", "ollama hosted models", "polish without internet"]
 related: ["ollama-polish-not-working"]
-updated: 2026-09-29
+updated: 2026-12-21
 deflection: "can_resolve"
 ---
 Ollama is a separate free app that runs AI models on your Mac. EnviousWispr can hand your dictation to one of those models to tidy it up. With a model you downloaded, you need no API key and no account after setup, and your text stays on your Mac.
@@ -21,7 +21,7 @@ No local model handled languages other than English well in our tests. If you di
 
 1. **Install Ollama.** Download the app from [ollama.com](https://ollama.com) and install it.
 2. **Open Ollama.** Launch the app so it runs in the background.
-3. **Choose Ollama in EnviousWispr.** Open **Settings** > **AI Polish** and choose **Ollama** as your provider.
+3. **Choose Ollama in EnviousWispr.** Open **AI Polish** and choose **Ollama** as your provider.
 4. **Download a model.** In the model list, click **Download** next to a model. If you prefer Terminal, run `ollama pull qwen2.5:3b` instead.
 5. **Select your model.** Pick your downloaded model from the list.
 

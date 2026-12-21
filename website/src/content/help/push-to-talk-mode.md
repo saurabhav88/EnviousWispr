@@ -6,7 +6,7 @@ section: "Recording"
 order: 1
 keywords: ["push to talk", "hold to talk", "hold the key", "ptt", "press and hold", "default mode", "recording mode", "release to stop", "hold keybind"]
 related: ["customizing-your-keybind", "first-word-gets-cut-off", "escape-recovery"]
-updated: 2026-10-13
+updated: 2026-12-21
 deflection: "can_resolve"
 video: "/help-media/push-to-talk-modes.mp4"
 videoPoster: "/help-media/push-to-talk-modes-poster.jpg"
@@ -30,7 +30,7 @@ videoDescription: "The clip shows the three ways to record in turn: hold the key
 
 Recording stops the moment you release the key, so a cough, a deep breath, or a passing conversation after you finish never reaches the transcript.
 
-A short sound confirms when recording starts and stops. To switch it off, go to **Dictation Settings** > **Chimes** and turn off **Play recording chimes**.
+A short sound confirms when recording starts and stops. To switch it off, go to **Dictation Settings** > **Chimes** and turn off **Recording chimes**.
 
 ### Switch to Push to Talk
 

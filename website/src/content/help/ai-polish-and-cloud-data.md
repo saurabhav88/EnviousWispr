@@ -7,10 +7,10 @@ order: 3
 keywords: ["cloud", "does it send my text anywhere", "sent to openai", "sent to google", "leaves my mac", "third party", "who sees my text", "confidential", "work data", "hipaa", "turn off ai polish", "keep my text private", "meeting summary", "enviousmeet summary", "what does a meeting summary send"]
 related: ["privacy-overview", "using-your-chatgpt-plan-for-ai-polish", "choosing-an-ai-provider-none-apple-intelligence-ollama-openai-gemini"]
 seeAlso: "cloud-ai-polish-not-stored"
-updated: 2026-12-20
+updated: 2026-12-21
 deflection: "show_but_always_send"
 ---
-Whether your text leaves your Mac for polishing depends on which AI Polish option you picked. Your audio never leaves your Mac on any option. To check your choice, open **Settings** > **AI Polish**.
+Whether your text leaves your Mac for polishing depends on which AI Polish option you picked. Your audio never leaves your Mac on any option. To check your choice, open **AI Polish**.
 
 ### Which AI Polish options keep my text on my Mac?
 
@@ -47,7 +47,7 @@ With OpenAI and Gemini, EnviousWispr also asks them not to keep a copy of the re
 
 ### How do I stop my text from being sent?
 
-Pick an option that stays on your Mac: Apple Intelligence, EG-1, S1-mini, or an Ollama model you downloaded. To run no AI step at all, turn off **Enable AI Polish** at the top of **Settings** > **AI Polish**. Filler-word removal and your custom words still apply.
+Pick an option that stays on your Mac: Apple Intelligence, EG-1, S1-mini, or an Ollama model you downloaded. To run no AI step at all, turn off **Enable AI Polish** at the top of **AI Polish**. Filler-word removal and your custom words still apply.
 
 ### What about EnviousMeet summaries?
 

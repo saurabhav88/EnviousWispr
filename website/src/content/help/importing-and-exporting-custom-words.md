@@ -6,10 +6,10 @@ section: "Dictionary"
 order: 3
 keywords: ["import", "export", "backup my words", "csv", "move to a new mac", "transfer", "share my word list", "switch from another dictation app", "bring my words over", "delete several words", "remove many words"]
 related: ["adding-custom-words", "using-snippets"]
-updated: 2026-12-12
+updated: 2026-12-21
 deflection: "can_resolve"
 ---
-Your custom words are the names and specialised words you have taught EnviousWispr. You can back them up, move them to another Mac, or bring them in from another dictation app. Every control on this page is under **Settings** > **Dictionary** > **Your Words**.
+Your custom words are the names and specialised words you have taught EnviousWispr. You can back them up, move them to another Mac, or bring them in from another dictation app. Every control on this page is under **Dictionary** > **Your Words**.
 
 ### Bring in words from a file, a list or another app
 
@@ -22,7 +22,7 @@ Importing adds new words to your list without changing the words you already hav
 
 ### Import words from another dictation app
 
-EnviousWispr can read your vocabulary from Wispr Flow, FluidVoice, Superwhisper, Vox, TypeWhisper, Spokenly, Juno, or Handy, if they are installed on your Mac. Click **Import** under **Settings** > **Dictionary** > **Your Words**, choose to import from another app, and pick it.
+EnviousWispr can read your vocabulary from Wispr Flow, FluidVoice, Superwhisper, Vox, TypeWhisper, Spokenly, Juno, or Handy, if they are installed on your Mac. Click **Import** under **Dictionary** > **Your Words**, choose to import from another app, and pick it.
 
 It brings over the words you added yourself, along with any misspellings that app was already correcting for you. A few apps store more than a word list, and only the word list comes across:
 
@@ -30,7 +30,7 @@ It brings over the words you added yourself, along with any misspellings that ap
 - **Juno** ships with around 400 built-in words. Only the words you added are imported, so your list stays yours.
 - **Spokenly** can store find-and-replace rules written as patterns rather than plain words. Those are skipped, because a pattern is not a word.
 - **TypeWhisper** entries you have switched off are not imported at all. For the entries that are, its case-sensitivity setting for each word comes across. Its match-strictness setting does not.
-- **Wispr Flow** text shortcuts are skipped, because they are text expansions rather than vocabulary. EnviousWispr's version of those is [Snippets](/help/using-snippets/), and you can import them from Wispr Flow separately under **Settings** > **Snippets**.
+- **Wispr Flow** text shortcuts are skipped, because they are text expansions rather than vocabulary. EnviousWispr's version of those is [Snippets](/help/using-snippets/), and you can import them from Wispr Flow separately under **Snippets**.
 
 If an app holds entries but none of them can come across, EnviousWispr tells you how many it found rather than saying it found nothing.
 
@@ -50,7 +50,7 @@ Exporting creates a file holding your whole custom word list.
 
 Use the complete copy to move to a new Mac or keep a backup. The backup EnviousWispr offers before you delete several words is always the complete copy.
 
-To use the file on another Mac, install EnviousWispr there, open **Settings** > **Dictionary** > **Your Words**, click **Import**, and open the file you saved.
+To use the file on another Mac, install EnviousWispr there, open **Dictionary** > **Your Words**, click **Import**, and open the file you saved.
 
 ### Edit your words in a spreadsheet
 

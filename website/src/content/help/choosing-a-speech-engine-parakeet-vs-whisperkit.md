@@ -6,7 +6,7 @@ section: "Transcription"
 order: 1
 keywords: ["parakeet", "parakeet ultra", "whisper", "whisperkit", "whisper large v3 turbo", "cohere", "cohere large", "cohere small", "speech model", "which model", "which engine", "engine", "speech engine", "model", "accuracy vs speed", "most accurate", "switch model", "switch engine", "transcription engine", "which is better", "fast engine", "all languages", "slower on this mac", "japanese", "chinese", "korean", "arabic", "vietnamese", "engine is slow", "wrong language", "does not know", "needs another model", "download whisper model", "download cohere"]
 related: ["multi-language-dictation", "model-downloads-and-management", "why-is-my-dictation-inaccurate"]
-updated: 2026-12-20
+updated: 2026-12-21
 deflection: "can_resolve"
 ---
 EnviousWispr has four speech models: **Parakeet Ultra**, **Cohere Large**, **Cohere Small** and **Whisper**. Pick the one that knows your language, then choose between speed, accuracy and size.
@@ -86,7 +86,7 @@ When you finish a recording, EnviousWispr does five things in order. Knowing the
 1. **Trim the audio.** EnviousWispr can trim silence before a batch transcription. The exact trimming depends on the model, and it may keep the full recording when trimming would remove too much. Where Faster Transcription is available and on, it also processes audio while you speak.
 2. **Transcribe the speech.** Your chosen model reads the audio and writes out the text.
 3. **Clean up the text.** A snippet you said is expanded first. Then your custom words are applied, filler words are removed, spoken emoji are converted, and numbers, dates and times are written the way you would type them. This step always runs, whatever your AI Polish setting is, and each part has its own setting.
-4. **Polish the text.** If AI Polish is on, it runs on the cleaned-up text. Switch **Enable AI Polish** off under **Settings** > **AI Polish** to skip this step.
+4. **Polish the text.** If AI Polish is on, it runs on the cleaned-up text. Switch **Enable AI Polish** off under **AI Polish** to skip this step.
 5. **Paste the result.** The finished text goes into the text box you were working in.
 
 With AI Polish off, differences can still come from speech recognition or the clean-up settings. Turning off AI Polish rules out its rewrite; it does not rule out a recognition mistake.
