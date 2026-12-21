@@ -457,7 +457,7 @@ enum MeetingsCopy {
     "The summary engine on this tab writes a summary of each meeting.",
     comment: "EnviousMeet page: the short line under Write a summary when a meeting ends.")
   static let writeSummaryHelp = LocalizedStringResource(
-    "The summary engine on this tab writes the summary from the transcript, your notes and meeting details such as the start time, call app, calendar event title and who was invited. OpenAI, Gemini and Claude receive them under your key. An Ollama hosted model sends them to Ollama's servers. Apple Intelligence and Ollama models on this Mac keep them on your Mac. Turning this off does not stop a summary that has already started. In History you can write a summary for any meeting that has a transcript.",
+    "The summary engine on this tab uses the transcript, your notes, your name, any role or company you entered, and meeting details such as the start time, call app, calendar event title and invitees. If you leave your name blank, it can come from the invite or your Mac account. If you choose OpenAI, it receives this information through your ChatGPT plan or API key. If you choose Gemini or Claude, that service receives it through your API key. An Ollama hosted model sends it to Ollama's servers. EG-M, Apple Intelligence and Ollama models on this Mac keep it on your Mac. Turning this off does not stop a summary that has already started. In History you can write a summary for any meeting that has a transcript.",
     comment: "EnviousMeet page: help for Write a summary when a meeting ends.")
   // #4287: the Summaries tab's engine card.
   static let summaryEngineTitle = LocalizedStringResource(
