@@ -3,6 +3,7 @@ title: "Dictation Went Nowhere? How to Get Your Words Back on a Mac"
 description: "Where a dictation goes when no text box was selected, and the two shortcuts that bring it back without saying it all again."
 topic: tips-troubleshooting
 pubDate: 2026-09-28
+updatedDate: 2026-12-21
 tags: ["dictation", "macos", "troubleshooting", "productivity"]
 draft: false
 author: "Saurabh Vaish"
@@ -67,7 +68,7 @@ A few details worth knowing:
 
 Pasting into another app needs one macOS permission: **Accessibility**. Without it, EnviousWispr cannot type into other apps, the Paste Last Dictation menu item opens the permission settings for you, and the paste keys do nothing. Copying still works.
 
-Open **System Settings, Privacy & Security, Accessibility**, find EnviousWispr, and make sure it is switched on. If it already looks on and nothing is typed, remove it with the minus button and add it again. The full checklist is in the help article [When your dictation does not paste](/help/paste-not-working/), and Apple explains the system side of dictation in its [guide to dictation on Mac](https://support.apple.com/guide/mac-help/use-dictation-mh40584/mac).
+In EnviousWispr, open **App Settings**, then **Permissions**, and check the **Accessibility** row. It shows what EnviousWispr sees, which can differ from System Settings. See [Accessibility Permission Not Working](/help/accessibility-permission-not-working/) for steps for each macOS version and row state. For the full checklist, see [When your dictation does not paste](/help/paste-not-working/). Apple also explains the system side of dictation in its [guide to dictation on Mac](https://support.apple.com/guide/mac-help/use-dictation-mh40584/mac).
 
 ## The takeaway
 

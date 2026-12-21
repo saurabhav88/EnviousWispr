@@ -31,7 +31,7 @@ Before version 2.4.7, the shortcut shared the Option key with the record key, so
 The panel always states the reason, and each one has a different fix:
 
 - **Nothing was selected.** Highlight the word and press again.
-- **EnviousWispr needs Accessibility permission.** Grant it in **System Settings** > **Privacy & Security** > **Accessibility**.
+- **EnviousWispr needs Accessibility permission.** In EnviousWispr, open **App Settings** > **Permissions** and check the **Accessibility** row. [_Accessibility Permission Not Working_](/help/accessibility-permission-not-working/) has the steps for your macOS version.
 - **EnviousWispr is in front.** The shortcut is global, so it works even while you are in our own settings window, but there is nothing of yours to read there. Click into the app you are writing in first.
 - **macOS is protecting what you are typing.** Something on your Mac has secure keyboard entry switched on, usually a password field. Click elsewhere and try again.
 - **Your shortcut keys were still held down.** Let go of them, then press the shortcut again.

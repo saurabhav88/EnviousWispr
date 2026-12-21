@@ -6,7 +6,7 @@ section: "Basics"
 order: 5
 keywords: ["permissions", "permission", "allow", "access", "microphone access", "accessibility", "privacy settings", "system settings", "grant", "it is asking for permission", "blocked", "denied", "request access"]
 related: ["accessibility-permission-not-working", "paste-not-working"]
-updated: 2026-10-09
+updated: 2026-12-21
 deflection: "can_resolve"
 ---
 EnviousWispr listens to your microphone and types into other apps, so macOS asks you to grant it permissions first. Microphone is required. Accessibility is needed for a modifier key used on its own as a keybind, such as the default Right Option or Globe, and for pasting. Automation is needed only in rare cases. Setup asks for Microphone and Accessibility before the practice dictation at the end, so most people grant both there.
@@ -27,11 +27,7 @@ You will know it worked when you hold your keybind and the meter on the recordin
 
 ### My keybind does nothing, or text is not pasting: allow Accessibility
 
-This permission lets EnviousWispr recognize a modifier key used on its own as your keybind and place the finished text directly into the app you are working in. Setup offers a **Grant** button for it. Otherwise:
-
-1. Open **System Settings** > **Privacy & Security** > **Accessibility**.
-2. Click **+** and add EnviousWispr from your Applications folder.
-3. Make sure the switch beside it is on.
+This permission lets EnviousWispr recognize a modifier key used on its own as your keybind. It also lets EnviousWispr place finished text directly into the app you are using. In Setup, allow the microphone first, then click **Open Settings** under **Accessibility** (**Open again** if shown). After Setup, open **App Settings** > **Permissions** and check the **Accessibility** row. [_Accessibility Permission Not Working_](/help/accessibility-permission-not-working/) has steps for your macOS version and each state of that row.
 
 You will know it worked when your keybind starts a recording and your next dictation lands in the text box on its own.
 

@@ -3,7 +3,7 @@ title: "Getting Started With EnviousWispr on Mac"
 description: "Install EnviousWispr on Apple Silicon, grant permissions, record your first dictation, and tune AI polish, dictionary learning, and hands-free mode."
 topic: getting-started
 pubDate: 2026-03-11
-updatedDate: 2026-12-20
+updatedDate: 2026-12-21
 tags: ["getting-started", "tutorial", "setup", "dictation"]
 draft: false
 author: "Saurabh Vaish"
@@ -53,7 +53,7 @@ Download time varies with your connection speed and chosen model. If **EG-1** is
 Grant two macOS permissions when asked:
 
 1. **Microphone:** Click **Allow** so EnviousWispr can record locally. Voice audio never leaves your Mac. If you skipped it earlier, enable it in **System Settings > Privacy & Security > Microphone**.
-2. **Accessibility:** Needed for standalone modifier keybinds like Right Option and for inserting text into apps. Enable it in **System Settings > Privacy & Security > Accessibility**.
+2. **Accessibility:** Needed for a modifier key used on its own, like Right Option, and to insert text into apps. In Setup, click **Open Settings** under **Accessibility** (**Open again** if shown). The System Settings steps differ by macOS version. See the [Accessibility help article](/help/accessibility-permission-not-working/) for the steps.
 
 An optional **Automation** prompt for System Events appears only if an app refuses direct insertion and `Cmd+V`.
 
@@ -86,7 +86,7 @@ EnviousWispr delivers text to the window and text box where your cursor sat when
 
 ## Quick troubleshooting
 
-- **Paste is not working:** Check **System Settings > Privacy & Security > Accessibility**. After an app update, remove EnviousWispr with minus and add it back with plus. For VMs or screen sharing, check **Remote desktop paste** under **Dictation Settings** > **Clipboard**.
+- **Paste is not working:** Open **App Settings** > **Permissions** in EnviousWispr and check the **Accessibility** row. The [Accessibility help article](/help/accessibility-permission-not-working/) explains what each state means. For VMs or third-party remote desktop apps, check **Remote desktop paste** under **Dictation Settings** > **Clipboard**. In Apple Screen Sharing, turn on **Edit** > **Use Shared Clipboard**.
 - **First word gets cut off:** On your first dictation after launch, pause a beat after holding the key. EnviousWispr keeps a half-second pre-roll buffer only while the mic stays awake from a recent dictation. Raise **Microphone readiness** under **Dictation Settings** > **Microphone** to **60 sec** or **Always** to keep it warm longer.
 - **No audio captured:** Confirm Microphone permission and check your input device under **Dictation Settings** > **Microphone**.
 
