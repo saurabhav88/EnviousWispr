@@ -13,9 +13,15 @@ struct MeetingsPageSummaryCopyTests {
   @Test("the help and footnote say where the text goes for every kind of provider")
   func privacyCopy() {
     let help = String(localized: MeetingsCopy.writeSummaryHelp)
-    for hosted in ["OpenAI", "Gemini", "Claude"] { #expect(help.contains(hosted)) }
-    #expect(help.contains("Ollama hosted model sends them to Ollama's servers"))
-    #expect(help.contains("Apple Intelligence and Ollama models on this Mac keep them on your Mac"))
+    for claim in [
+      "your name, any role or company you entered",
+      "it can come from the invite or your Mac account",
+      "If you choose OpenAI, it receives this information through your ChatGPT plan or API key",
+      "If you choose Gemini or Claude, that service receives it through your API key",
+      "Ollama hosted model sends it to Ollama's servers",
+      "EG-M, Apple Intelligence and Ollama models on this Mac keep it on your Mac",
+    ] { #expect(help.contains(claim)) }
+    #expect(!help.contains("under your key"))
     #expect(help.contains("does not stop a summary that has already started"))
     #expect(help.contains("any meeting that has a transcript"))
     // #4287: summaries no longer use AI Polish's engine, so the copy must not say they do.

@@ -64929,25 +64929,25 @@
         }
       }
     },
-    "The summary engine on this tab writes the summary from the transcript, your notes and meeting details such as the start time, call app, calendar event title and who was invited. OpenAI, Gemini and Claude receive them under your key. An Ollama hosted model sends them to Ollama's servers. Apple Intelligence and Ollama models on this Mac keep them on your Mac. Turning this off does not stop a summary that has already started. In History you can write a summary for any meeting that has a transcript." : {
+    "The summary engine on this tab uses the transcript, your notes, your name, any role or company you entered, and meeting details such as the start time, call app, calendar event title and invitees. If you leave your name blank, it can come from the invite or your Mac account. If you choose OpenAI, it receives this information through your ChatGPT plan or API key. If you choose Gemini or Claude, that service receives it through your API key. An Ollama hosted model sends it to Ollama's servers. EG-M, Apple Intelligence and Ollama models on this Mac keep it on your Mac. Turning this off does not stop a summary that has already started. In History you can write a summary for any meeting that has a transcript." : {
       "comment" : "EnviousMeet page: help for Write a summary when a meeting ends.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Die Zusammenfassungs-Engine in diesem Tab erstellt die Zusammenfassung aus dem Transkript, deinen Notizen und Meetingdetails wie der Startzeit, der Anruf-App, dem Titel des Kalendertermins und den eingeladenen Personen. OpenAI, Gemini und Claude erhalten sie über deinen eigenen API-Schlüssel. Ein gehostetes Ollama-Modell sendet sie an die Server von Ollama. Apple Intelligence und Ollama-Modelle auf diesem Mac behalten sie auf deinem Mac. Wenn du diese Option ausschaltest, wird eine bereits begonnene Zusammenfassung nicht gestoppt. Im Verlauf kannst du für jedes Meeting mit einem Transkript eine Zusammenfassung erstellen."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Le moteur de résumé de cet onglet crée le résumé à partir de la transcription, de vos notes et des détails de la réunion, comme l’heure de début, l’app d’appel, le titre de l’événement du calendrier et les personnes invitées. OpenAI, Gemini et Claude les reçoivent avec votre clé. Un modèle Ollama hébergé les envoie aux serveurs d’Ollama. Apple Intelligence et les modèles Ollama sur ce Mac les conservent sur votre Mac. Désactiver cette option n’arrête pas un résumé déjà commencé. Dans l’Historique, vous pouvez créer un résumé pour toute réunion dont la transcription est disponible."
+            "value" : "Die Zusammenfassungs-Engine in diesem Tab verwendet das Transkript, deine Notizen, deinen Namen, deine Angaben zu Rolle oder Unternehmen und Meetingdetails wie die Startzeit, die Anruf-App, den Titel des Kalendertermins und die eingeladenen Personen. Bleibt das Namensfeld leer, kann dein Name aus der Einladung oder deinem Mac-Benutzerkonto stammen. Wenn du OpenAI wählst, erhält OpenAI diese Daten über dein ChatGPT-Abo oder deinen API-Schlüssel. Wenn du Gemini oder Claude wählst, erhält der Dienst sie über deinen API-Schlüssel. Ein gehostetes Ollama-Modell sendet sie an die Server von Ollama. EG-M, Apple Intelligence und Ollama-Modelle auf diesem Mac behalten diese Daten auf deinem Mac. Wenn du diese Option ausschaltest, wird eine bereits begonnene Zusammenfassung nicht gestoppt. Im Verlauf kannst du für jedes Meeting mit einem Transkript eine Zusammenfassung erstellen."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "El motor de resúmenes de esta pestaña crea el resumen a partir de la transcripción, tus notas y detalles de la reunión, como la hora de inicio, la app de llamadas, el título del evento del calendario y las personas invitadas. Si eliges OpenAI, Gemini o Claude, los datos se envían al proveedor con tu clave de API. Si eliges un modelo alojado por Ollama, se envían a sus servidores. Con Apple Intelligence o un modelo de Ollama que se ejecuta en este Mac, los datos no salen de tu Mac. Desactivar esta opción no interrumpe la creación de un resumen que ya está en curso. En el Historial puedes crear un resumen de cualquier reunión que tenga una transcripción."
+            "value" : "El motor de resúmenes de esta pestaña usa la transcripción, tus notas, tu nombre, el cargo o la empresa que hayas introducido y detalles de la reunión, como la hora de inicio, la app de llamadas, el título del evento del calendario y las personas invitadas. Si dejas tu nombre en blanco, puede obtenerse de la invitación o de tu cuenta del Mac. Si eliges OpenAI, el servicio recibe los datos mediante tu plan de ChatGPT o tu clave de API. Si eliges Gemini o Claude, ese servicio los recibe mediante tu clave de API. Si eliges un modelo alojado por Ollama, los datos se envían a los servidores de Ollama. Con EG-M, Apple Intelligence o un modelo de Ollama que se ejecuta en este Mac, los datos no salen de tu Mac. Desactivar esta opción no interrumpe la creación de un resumen que ya está en curso. En el Historial puedes crear un resumen de cualquier reunión que tenga una transcripción."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le moteur de résumé de cet onglet utilise la transcription, vos notes, votre nom, les informations saisies sous « Poste ou entreprise » et des détails de la réunion, comme l’heure de début, l’app d’appel, le titre de l’événement du calendrier et les personnes invitées. Si vous ne précisez pas votre nom, il peut provenir de l’invitation ou de votre compte Mac. Si vous choisissez OpenAI, ce service reçoit ces données via votre forfait ChatGPT ou votre clé API. Si vous choisissez Gemini ou Claude, ce service les reçoit via votre clé API. Un modèle Ollama hébergé les envoie aux serveurs d’Ollama. EG-M, Apple Intelligence et les modèles Ollama sur ce Mac conservent ces données sur votre Mac. Désactiver cette option n’arrête pas un résumé déjà commencé. Dans l’Historique, vous pouvez créer un résumé pour toute réunion dont la transcription est disponible."
           }
         }
       }
