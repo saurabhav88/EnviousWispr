@@ -1257,10 +1257,14 @@ struct KernelFinalizationWiring {
             case .legacy, nil: pasteText
             }
           if let mark = context.casualRemovedMark, !context.snippetExpansionFired,
-            let element = context.targetElement
+            let element = context.targetElement, let caretContext
           {
+            let replaced =
+              result.submittedPayload == .fullStopJoin
+              ? computation.repair.fullStopJoin?.replacedLength ?? 0 : 0
             pendingFullStop = PendingFullStop(
-              mark: mark, deliveredText: deliveredText, element: element)
+              mark: mark, deliveredText: deliveredText,
+              start: caretContext.selectionLocation - replaced, element: element)
           }
           outcome.practiceVerifiedEditor = result.verifiedPracticeEditor
           pasteCompletionRegistry?.emit(

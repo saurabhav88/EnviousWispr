@@ -24,26 +24,26 @@ struct PendingFullStopTests {
   }
 
   private static func lastWord(
-    pasted: String, field: String, right: String = "", selected: Int = 0,
+    pasted: String, at start: Int = 0, field: String, right: String = "", selected: Int = 0,
     in element: AXUIElement = box
   ) -> PendingFullStop.LastWord? {
-    PendingFullStop(mark: ".", deliveredText: pasted, element: box)?
+    PendingFullStop(mark: ".", deliveredText: pasted, start: start, element: box)?
       .lastWord(in: caret(after: field, right: right, selected: selected), element: element)
   }
 
   @Test(
     "Our own ending is found right before the caret",
     arguments: [
-      ("I'm running 15 minutes late ", "I'm running 15 minutes late ", "late", " "),
-      ("I'm running 15 minutes late ", "I'm running 15 minutes late\u{A0}", "late", "\u{A0}"),
+      ("I'm running 15 minutes late ", 0, "I'm running 15 minutes late ", "late", " "),
+      ("I'm running 15 minutes late ", 0, "I'm running 15 minutes late\u{A0}", "late", "\u{A0}"),
       // Slack drops the space at the end of a paste.
-      ("I'm running 15 minutes late ", "I'm running 15 minutes late", "late", ""),
-      ("ok ", "ok ", "ok", " "),
-      ("ok ", "Hey Sam ok ", "ok", " "),
+      ("I'm running 15 minutes late ", 0, "I'm running 15 minutes late", "late", ""),
+      ("ok ", 0, "ok ", "ok", " "),
+      ("ok ", 8, "Hey Sam ok ", "ok", " "),
     ])
-  func found(pasted: String, field: String, word: String, separator: String) {
+  func found(pasted: String, start: Int, field: String, word: String, separator: String) {
     #expect(
-      Self.lastWord(pasted: pasted, field: field)
+      Self.lastWord(pasted: pasted, at: start, field: field)
         == PendingFullStop.LastWord(word: word, separator: separator))
   }
 
@@ -54,6 +54,7 @@ struct PendingFullStopTests {
     #expect(Self.lastWord(pasted: text, field: "I'm running late, sorry ") == nil, "the user typed")
     #expect(Self.lastWord(pasted: text, field: "I'm running late. ") == nil, "a full stop is there")
     #expect(Self.lastWord(pasted: text, field: "I'm running late  ") == nil, "two spaces")
+    #expect(Self.lastWord(pasted: "Pro ", field: "MacBookPro ") == nil, "a new draft")
     #expect(Self.lastWord(pasted: text, field: text, right: "but") == nil, "text follows")
     #expect(Self.lastWord(pasted: text, field: text, selected: 2) == nil, "text is selected")
     #expect(Self.lastWord(pasted: text, field: text, in: Self.otherBox) == nil, "another box")

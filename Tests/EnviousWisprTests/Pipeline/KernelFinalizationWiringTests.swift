@@ -2875,7 +2875,7 @@ import os
     #expect(try await dictate("Thanks.").fullStopJoin == nil)
 
     // Casual mode off: today's behaviour, even with a full stop owed.
-    field = "Thanks "
+    field += "Thanks "
     steps.casualEnding.casualModeEnabled = false
     #expect(try await dictate("See you.").fullStopJoin == nil)
   }

@@ -9,24 +9,35 @@ import Foundation
 ///
 /// In memory only, one per engine, replaced or cleared by every delivery attempt. It never says that
 /// the text landed: `lastWord(in:element:)` does, by finding our own ending at the caret. A sent
-/// message, a moved caret or an edit makes that check fail, and the dictation is delivered as before.
+/// message, a moved caret, a new draft or an edit makes that check fail, and the dictation is delivered
+/// as before.
 /// Holds a digest, never the words.
 struct PendingFullStop {
   /// The mark Casual mode removed (`.`, `。` or `।`).
   let mark: Character
   private let element: AXUIElement
+  /// Where the caret belongs after the paste, in the field's UTF-16 units. The words alone are not
+  /// enough: after "Pro", a new draft "MacBookPro" ends the same way.
+  private let end: Int
   private let tailLength: Int
   private let tailDigest: SHA256Digest
 
   /// One less than the caret window, which also has to hold the space that follows our text.
   private static let maxTailLength = PasteService.caretContextWindow - 1
 
-  /// - Parameter deliveredText: the text that was pasted, with or without its trailing space.
-  init?(mark: Character, deliveredText: String, element: AXUIElement) {
+  /// How far the caret may be from `end`: Slack drops the space at the end of a paste, and Messages
+  /// can add one in front.
+  private static let endTolerance = 1
+
+  /// - Parameters:
+  ///   - deliveredText: the text that was pasted, with or without its trailing space.
+  ///   - start: the UTF-16 offset in the field where it was pasted.
+  init?(mark: Character, deliveredText: String, start: Int, element: AXUIElement) {
     let tail = Self.units(deliveredText.trimmingTrailingSpaces()).suffix(Self.maxTailLength)
     guard !tail.isEmpty else { return nil }
     self.mark = mark
     self.element = element
+    self.end = start + deliveredText.utf16.count
     self.tailLength = tail.count
     self.tailDigest = Self.digest(tail)
   }
@@ -44,7 +55,8 @@ struct PendingFullStop {
   /// The last word of our previous dictation, or nil when this is not the place to put the mark back.
   func lastWord(in context: PasteService.CaretContext, element current: AXUIElement) -> LastWord? {
     guard CFEqual(current, element), !context.isScreenDerived, !context.isBrowserAddressBar,
-      context.selectionLength == 0, context.rightWindow.allSatisfy(\.isWhitespace)
+      context.selectionLength == 0, context.rightWindow.allSatisfy(\.isWhitespace),
+      abs(context.selectionLocation - end) <= Self.endTolerance
     else { return nil }
     var body = Substring(context.leftWindow)
     var separator = ""

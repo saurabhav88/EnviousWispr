@@ -84,7 +84,8 @@ extension PasteService {
     }
   }
 
-  /// Put the caret back after a join that was never pasted. Leaves a selection the user made alone.
+  /// Put the caret back after a join that was never pasted, or that the app ignored: a paste that
+  /// landed moved the selection. Leaves a selection the user made alone.
   @MainActor
   package static func abandonJoinSelection(_ selection: JoinSelection) {
     guard selection.selected.length > 0, rangeIsOurs(selection) == true else { return }
@@ -96,18 +97,6 @@ extension PasteService {
     selectedRange(of: selection.element).map {
       $0.location == selection.selected.location && $0.length == selection.selected.length
     }
-  }
-
-  private static func selectedRange(of element: AXUIElement) -> CFRange? {
-    var ref: CFTypeRef?
-    guard
-      AXUIElementCopyAttributeValue(element, kAXSelectedTextRangeAttribute as CFString, &ref)
-        == .success,
-      let ref, CFGetTypeID(ref) == AXValueGetTypeID()
-    else { return nil }
-    var range = CFRange()
-    // swift-format-ignore: NeverForceUnwrap (guarded by the CFGetTypeID check)
-    return AXValueGetValue(ref as! AXValue, .cfRange, &range) ? range : nil
   }
 
   private static func setSelectedRange(_ range: CFRange, on element: AXUIElement) -> Bool {
