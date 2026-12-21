@@ -8,6 +8,29 @@ import os
 // ever see these protocols, for the same reason `DesktopHotkeyEffects` exists:
 // a suite must never lower the developer's speakers or pause their Spotify.
 
+/// A logical control shape only. The same Bluetooth UID can expose two music
+/// channels or a single call control, even at exactly the same slider value.
+package enum OutputControlLayout: String, Codable, Sendable {
+  case shared, channels, unknown
+}
+
+/// A scoped, off-main observation. The main-actor apply only reads its invalidation
+/// latch. Releasing the witness retires the observation on the effect's queue.
+package struct OutputControlWitness: Sendable {
+  let device: OutputDeviceIdentity
+  package let isCurrent: @Sendable () -> Bool
+
+  package init(device: OutputDeviceIdentity, isCurrent: @escaping @Sendable () -> Bool) {
+    self.device = device
+    self.isCurrent = isCurrent
+  }
+}
+
+@MainActor
+package protocol ManagedOutputObserving: OutputVolumeControlling {
+  func observeSharedControls(of device: OutputDeviceIdentity) async -> OutputControlWitness?
+}
+
 /// The original values of the default output device, captured before any write.
 /// `nil` means the device exposes no such (settable) property, which is a fact
 /// about the device, not a read failure.
@@ -15,10 +38,31 @@ package struct OutputVolumeSnapshot: Codable, Equatable, Sendable {
   package var deviceUID: String
   package var volume: Float?
   package var muted: Bool?
-  package init(deviceUID: String, volume: Float? = nil, muted: Bool? = nil) {
+  package var layout: OutputControlLayout?
+
+  package init(
+    deviceUID: String, volume: Float? = nil, muted: Bool? = nil, layout: OutputControlLayout? = nil
+  ) {
+    self.layout = layout
     self.deviceUID = deviceUID
     self.volume = volume
     self.muted = muted
+  }
+
+  package init(from decoder: any Decoder) throws {
+    let c = try decoder.container(keyedBy: CodingKeys.self)
+    deviceUID = try c.decode(String.self, forKey: .deviceUID)
+    volume = try c.decodeIfPresent(Float.self, forKey: .volume)
+    muted = try c.decodeIfPresent(Bool.self, forKey: .muted)
+    // An unrecognizable witness still names a possible write. Keep the record.
+    layout = c.contains(.layout) ? (try? c.decode(OutputControlLayout.self, forKey: .layout)) ?? .unknown : nil
+  }
+
+  func matches(_ value: Float, _ reference: Float, tolerance: Float) -> Bool {
+    guard layout != nil else { return abs(value - reference) <= tolerance }
+    // Preserve small user edits. Permit only Float roundoff on the same control.
+    return (0...1).contains(value) && (0...1).contains(reference)
+      && abs(value - reference) <= 4 * max(value.ulp, reference.ulp)
   }
 }
 
@@ -63,11 +107,28 @@ package protocol OutputVolumeControlling: AnyObject {
   /// Returns false when the write was refused or reported an error.
   func setVolume(_ volume: Float, of device: AudioDeviceID) -> Bool
   func setMute(_ muted: Bool, of device: AudioDeviceID) -> Bool
+  /// A managed setter checks the latch *after* its capability probe.
+  func setVolume(_ volume: Float, of device: AudioDeviceID, witness: OutputControlWitness?) -> Bool
+  func setMute(_ muted: Bool, of device: AudioDeviceID, witness: OutputControlWitness?) -> Bool
   /// #4971: Off-main conditional restore transaction (`reading` -> `writing`/`abandoned`).
   func restore(
     _ request: OutputRestoreRequest,
     completion: @escaping @MainActor @Sendable (OutputRestoreResult) -> Void
   )
+}
+
+extension OutputVolumeControlling {
+  package func setVolume(
+    _ volume: Float, of device: AudioDeviceID, witness: OutputControlWitness?
+  ) -> Bool {
+    witness?.isCurrent() != false && setVolume(volume, of: device)
+  }
+
+  package func setMute(
+    _ muted: Bool, of device: AudioDeviceID, witness: OutputControlWitness?
+  ) -> Bool {
+    witness?.isCurrent() != false && setMute(muted, of: device)
+  }
 }
 
 /// Three-state abandonment phase for one in-flight restore transaction (#4971).
@@ -122,6 +183,7 @@ package struct OutputRestoreResult: Equatable, Sendable {
   package let foundDevice: Bool
   package let wasAbandoned: Bool
   package let confirmedRestored: Bool
+  var missingLayout = false
 
   package init(
     volume: OtherAudioPropertyDisposition,
@@ -185,8 +247,21 @@ package struct OutputRestoreRequest: Sendable {
     readVolume: (AudioDeviceID) -> OutputPropertyRead<Float>,
     readMute: (AudioDeviceID) -> OutputPropertyRead<Bool>,
     setVolume: (Float, AudioDeviceID) -> Bool,
-    setMute: (Bool, AudioDeviceID) -> Bool
+    setMute: (Bool, AudioDeviceID) -> Bool,
+    controlLayout: (AudioDeviceID) -> OutputControlLayout? = { _ in nil }
   ) -> OutputRestoreResult {
+    func pending(found: Bool, missingLayout: Bool = false) -> OutputRestoreResult {
+      var result = OutputRestoreResult(
+        volume: volume, mute: mute, foundDevice: found, wasAbandoned: phase.wasAbandoned,
+        confirmedRestored: false)
+      result.missingLayout = missingLayout
+      return result
+    }
+
+    let managed = original.layout != nil
+    if managed, !isOrphan, volume == .appliedUnconfirmed || mute == .appliedUnconfirmed {
+      return pending(found: true)
+    }
     let volumeActive = isOrphan ? volume.blocksRetirement : volume == .applied
     let muteActive = isOrphan ? mute.blocksRetirement : mute == .applied
 
@@ -201,6 +276,7 @@ package struct OutputRestoreRequest: Sendable {
     }
 
     guard let device = deviceForUID(original.deviceUID) else {
+      if managed { return pending(found: false) }
       return OutputRestoreResult(
         volume: volumeActive ? .skippedDeviceGone : outVolume,
         mute: muteActive ? .skippedDeviceGone : outMute,
@@ -209,8 +285,21 @@ package struct OutputRestoreRequest: Sendable {
         confirmedRestored: false)
     }
 
+    // Old records have no witness. Do not replay them on a headset with
+    // interchangeable controls. Unrelated devices keep their original policy.
+    if !managed && isOrphan, controlLayout(device) != nil {
+      return pending(found: true, missingLayout: true)
+    }
+    func sameControls() -> Bool {
+      !managed || (original.layout == .shared && controlLayout(device) == .shared
+        && currentUID(device) == original.deviceUID)
+    }
+    guard sameControls() else { return pending(found: true) }
+
     var pendingVolume: Float?
     var pendingMute: Bool?
+    var expectedVolume: Float?
+    var expectedMute: Bool?
     var uidMismatch = false
 
     if volumeActive {
@@ -226,9 +315,19 @@ package struct OutputRestoreRequest: Sendable {
                   volume == .applied ? appliedVolume : intendedVolume
                 }
               if let reference {
-                if abs(current - reference) <= tolerance {
+                if managed, !((0...1).contains(current) && (0...1).contains(reference)
+                  && (0...1).contains(targetVolume)) {
+                  return pending(found: true)
+                }
+                if original.matches(current, reference, tolerance: tolerance) {
+                  expectedVolume = reference
                   pendingVolume = targetVolume
                 } else {
+                  // A quantized apply with lost read-back cannot be distinguished
+                  // from a manual edit using the intended value alone.
+                  if managed && volume == .appliedUnconfirmed && current != targetVolume {
+                    return pending(found: true)
+                  }
                   outVolume = .skippedUserChanged
                 }
               } else {
@@ -263,6 +362,7 @@ package struct OutputRestoreRequest: Sendable {
                 }
               if let reference {
                 if current == reference {
+                  expectedMute = reference
                   pendingMute = targetMute
                 } else {
                   outMute = .skippedUserChanged
@@ -285,6 +385,30 @@ package struct OutputRestoreRequest: Sendable {
       }
     }
 
+    if managed && (uidMismatch || outVolume == .unresolved || outMute == .unresolved
+      || !sameControls()) {
+      return pending(found: !uidMismatch)
+    }
+    // The worker's layout and UID probes may themselves take time. Verify
+    // ownership again as the last read, still in the abandonable phase.
+    if managed, let expectedVolume {
+      guard case .value(let value) = readVolume(device), (0...1).contains(value) else {
+        return pending(found: true)
+      }
+      if !original.matches(value, expectedVolume, tolerance: tolerance) {
+        guard sameControls() else { return pending(found: true) }
+        pendingVolume = nil
+        outVolume = .skippedUserChanged
+      }
+    }
+    if managed, let expectedMute {
+      guard case .value(let value) = readMute(device) else { return pending(found: true) }
+      if value != expectedMute {
+        guard sameControls() else { return pending(found: true) }
+        pendingMute = nil
+        outMute = .skippedUserChanged
+      }
+    }
     let abandonedBeforeWrite = phase.wasAbandoned
     if abandonedBeforeWrite {
       return OutputRestoreResult(
@@ -311,7 +435,8 @@ package struct OutputRestoreRequest: Sendable {
     var allConfirmed = true
     if let targetVolume = pendingVolume {
       if setVolume(targetVolume, device) {
-        if case .value(let readBack) = readVolume(device), abs(readBack - targetVolume) <= tolerance
+        if case .value(let readBack) = readVolume(device),
+          original.matches(readBack, targetVolume, tolerance: tolerance), sameControls()
         {
           outVolume = .restored
         } else {
@@ -327,7 +452,7 @@ package struct OutputRestoreRequest: Sendable {
 
     if let targetMute = pendingMute {
       if setMute(targetMute, device) {
-        if case .value(let readBack) = readMute(device), readBack == targetMute {
+        if case .value(let readBack) = readMute(device), readBack == targetMute, sameControls() {
           outMute = .restored
         } else {
           // Keep original recovery obligation when setter returns true without confirmed read-back (#4971).
@@ -340,6 +465,7 @@ package struct OutputRestoreRequest: Sendable {
       }
     }
 
+    if managed && !allConfirmed { return pending(found: true) }
     return OutputRestoreResult(
       volume: outVolume, mute: outMute, foundDevice: !uidMismatch,
       wasAbandoned: false, confirmedRestored: allConfirmed && outVolume != .unresolved && outMute != .unresolved)
@@ -427,7 +553,13 @@ package protocol MediaPlaybackControlling: AnyObject {
 package struct OtherAudioEffects {
   let volume: any OutputVolumeControlling
   let media: any MediaPlaybackControlling
-  package init(volume: any OutputVolumeControlling, media: any MediaPlaybackControlling) {
+  package var requestBluetoothFormat: (@Sendable (UInt32, Bool) -> Int32)?
+
+  package init(
+    volume: any OutputVolumeControlling, media: any MediaPlaybackControlling,
+    requestBluetoothFormat: (@Sendable (UInt32, Bool) -> Int32)? = nil
+  ) {
+    self.requestBluetoothFormat = requestBluetoothFormat
     self.volume = volume
     self.media = media
   }

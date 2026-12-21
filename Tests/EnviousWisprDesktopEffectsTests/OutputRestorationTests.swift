@@ -16,6 +16,8 @@ struct OutputRestorationTests {
     private let lock = NSLock()
     var deviceID: AudioDeviceID? = 7
     var currentUID: String? = "out-7"
+    var layout: OutputControlLayout?
+    var changeOnWrite: OutputControlLayout?
     var volumeSettable = true
     var muteSettable = true
     var volumeRead: OutputPropertyRead<Float> = .value(0.25)
@@ -58,6 +60,7 @@ struct OutputRestorationTests {
       lock.withLock {
         guard setVolumeResult else { return false }
         volumeWrites.append(v)
+        if let changeOnWrite { layout = changeOnWrite }
         if updatesHardwareOnWrite { volumeRead = .value(v) }
         return true
       }
@@ -79,7 +82,8 @@ struct OutputRestorationTests {
         readVolume: readVolume,
         readMute: readMute,
         setVolume: setVolume,
-        setMute: setMute)
+        setMute: setMute,
+        controlLayout: { _ in self.layout })
     }
   }
 
@@ -157,6 +161,30 @@ struct OutputRestorationTests {
     }
     #expect(resultBox.withLock { $0?.volume } == .restored)
     #expect(resultBox.withLock { $0?.confirmedRestored } == true)
+  }
+
+  @Test("Orphan gain needs the recorded control shape before and after the write")
+  func managedOrphanRecovery() throws {
+    var request = makeRequest(isOrphan: true)
+    let hw = FakeHardware()
+    hw.layout = .shared
+    for field in ["", #","layout":null"#, #","layout":"unexpected""#] {
+      let json = #"{"deviceUID":"out-7","volume":0.5\#(field)}"#
+      request.original = try JSONDecoder().decode(OutputVolumeSnapshot.self, from: Data(json.utf8))
+      let result = hw.perform(request)
+      #expect(result.volume == .applied)
+      #expect(result.confirmedRestored == false)
+    }
+    request.original.layout = .shared
+    hw.layout = .channels
+    #expect(hw.perform(request).volume == .applied)
+    #expect(hw.volumeWrites.isEmpty)
+    hw.layout = .shared
+    hw.changeOnWrite = .channels
+    let uncertain = hw.perform(request)
+    #expect(uncertain.volume == .applied)
+    #expect(uncertain.confirmedRestored == false)
+    #expect(hw.volumeWrites == [0.5])
   }
 
   @Test("Post-probe user edit during final UID check skips write with skippedUserChanged")

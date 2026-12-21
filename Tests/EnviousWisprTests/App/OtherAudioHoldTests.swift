@@ -12,11 +12,12 @@ import EnviousWisprAppKitTestSupport
 // state, the surviving record on disk, or the summary the sink received.
 
 @MainActor
-private final class FakeOutputVolume: OutputVolumeControlling {
+private final class FakeOutputVolume: ManagedOutputObserving {
   final class Backing: @unchecked Sendable {
     private let lock = NSLock()
     var device: OutputDeviceIdentity? = OutputDeviceIdentity(
       id: 7, uid: "out-7", transportTypeRaw: kAudioDeviceTransportTypeBuiltIn)
+    var layout: OutputControlLayout?
     var volume: Float? = 0.5
     var muted: Bool? = false
     var volumeSettable = true
@@ -28,6 +29,7 @@ private final class FakeOutputVolume: OutputVolumeControlling {
     var unreadableAfterWrite = false
     /// Setter returns `true` without updating hardware value so immediate post-write read-back stays unconfirmed (#4971).
     var simulateUnconfirmedReadBack = false
+    var nextQuantizedVolume: Float?
     var present = true
     var offMain = false
     var writes: [String] = []
@@ -79,7 +81,8 @@ private final class FakeOutputVolume: OutputVolumeControlling {
       lock.withLock {
         writes.append("volume=\(v)")
         if !simulateUnconfirmedReadBack {
-          volume = v
+          volume = nextQuantizedVolume ?? v
+          nextQuantizedVolume = nil
         }
         if unreadableAfterWrite { volumeUnreadable = true }
       }
@@ -110,7 +113,8 @@ private final class FakeOutputVolume: OutputVolumeControlling {
         readVolume: { self.readVolume(of: $0) },
         readMute: { self.readMute(of: $0) },
         setVolume: { self.setVolume($0, of: $1) },
-        setMute: { self.setMute($0, of: $1) })
+        setMute: { self.setMute($0, of: $1) },
+        controlLayout: { _ in self.withLock { $0.layout } })
     }
     func withLock<T>(_ body: (Backing) -> T) -> T { lock.withLock { body(self) } }
   }
@@ -181,6 +185,18 @@ private final class FakeOutputVolume: OutputVolumeControlling {
   var onRestore: ((OutputRestoreRequest, @escaping @MainActor @Sendable (OutputRestoreResult) -> Void) -> Bool)? {
     get { backing.withLock { $0.onRestore } }
     set { backing.withLock { $0.onRestore = newValue } }
+  }
+
+  var layout: OutputControlLayout? {
+    get { backing.withLock { $0.layout } }
+    set { backing.withLock { $0.layout = newValue } }
+  }
+
+  func observeSharedControls(of device: OutputDeviceIdentity) async -> OutputControlWitness? {
+    guard layout == .shared else { return nil }
+    return OutputControlWitness(device: device) { [backing] in
+      backing.withLock { $0.layout == .shared && $0.device == device && $0.present }
+    }
   }
 
   func identity(of id: AudioDeviceID) -> OutputDeviceIdentity? { backing.identity(of: id) }
@@ -285,8 +301,13 @@ private struct Rig {
   let store: OtherAudioHoldStore
   let dir: URL
   let hold: OtherAudioHold
+  let cues: RecordingCueActivity
 
-  init(pid: Int32 = 4242, alive: @escaping @Sendable (Int32) -> Bool = { _ in false }) {
+  init(
+    pid: Int32 = 4242, alive: @escaping @Sendable (Int32) -> Bool = { _ in false },
+    cues: RecordingCueActivity = RecordingCueActivity()
+  ) {
+    self.cues = cues
     dir = TestTemporaryDirectory.url.appendingPathComponent(
       "other-audio-tests-\(UUID().uuidString)", isDirectory: true)
     store = OtherAudioHoldStore(directory: dir)
@@ -306,7 +327,7 @@ private struct Rig {
         // suspends until released, and cancellation throws like the real one.
         sleep: { _ in try await gate.waitIfArmed() },
         pid: pid, isProcessAlive: alive,
-        isMeetingCapturing: { [meeting] in meeting.capturing }))
+        isMeetingCapturing: { [meeting] in meeting.capturing }, cues: cues))
     logBox = box
   }
   let logBox: LogBox
@@ -407,6 +428,250 @@ private struct Rig {
 @MainActor
 @Suite("Other audio hold", .tags(.productOutcome))
 struct OtherAudioHoldTests {
+
+  @Test("The stop cue remains protected through queueing, gate release and playback completion")
+  func cueOwnsOutputUntilFinished() async throws {
+    final class Player: RecordingSoundPlayback, Sendable {
+      let isPlaying = true
+      let played = DispatchSemaphore(value: 0)
+      let playCount = OSAllocatedUnfairLock(initialState: 0)
+      let ended = OSAllocatedUnfairLock<(@Sendable () -> Void)?>(initialState: nil)
+      func onFinished(_ completion: @escaping @Sendable () -> Void) {
+        ended.withLock { $0 = completion }
+      }
+      func play() -> Bool {
+        playCount.withLock { $0 += 1 }
+        played.signal()
+        return true
+      }
+    }
+    let playback = Player()
+    let now = ContinuousClock.now
+    let player = RecordingSoundCuePlayer(
+      now: { now }, loadData: { _, _ in Data() }, makePlayer: { _ in playback })
+    let rig = Rig(cues: player.activity)
+    let gate = OutputRestoreCueGate()
+    let ready = HoldTestSignal()
+    rig.hold.onFormatAvailabilityChanged = { ready.signal() }
+    player.enqueue(pairing: .airGlint, moment: .stop, backend: nil, outputGate: gate)
+    #expect(rig.hold.reserveFormatChange(outputUID: "out-7", id: UUID()) { true } == false)
+    gate.release()
+    try #require(await Rig.awaitSemaphore(playback.played))
+    #expect(rig.hold.reserveFormatChange(outputUID: "out-7", id: UUID()) { true } == false)
+    let complete = try #require(playback.ended.withLock { $0 })
+    complete()
+    try #require(await ready.wait())
+    let id = UUID()
+    try #require(rig.hold.reserveFormatChange(outputUID: "out-7", id: id) { false })
+    let cancelled = OutputRestoreCueGate()
+    player.enqueueStart(pairing: .airGlint, backend: .parakeet, outputGate: cancelled)
+    cancelled.cancelAll()
+    let released = HoldTestSignal()
+    rig.hold.onFormatAvailabilityChanged = { released.signal() }
+    rig.hold.finishFormatChange(id: id)
+    #expect(rig.hold.reserveFormatChange(outputUID: "out-7", id: UUID()) { true } == false)
+    #expect(await released.wait())
+    #expect(playback.playCount.withLock { $0 } == 1)
+  }
+
+  @Test("A committed switch defers just its output and the surviving take reads the new level")
+  func deferMatchingSpeakerChange() async throws {
+    let rig = Rig()
+    let id = UUID()
+    rig.hold.setManagedOutput("out-7")
+    try #require(rig.hold.reserveFormatChange(outputUID: "out-7", id: id) { false })
+    let contender = OtherAudioHoldStore(directory: rig.dir)
+    #expect(contender.tryAcquireSpeakerLease() == .heldByOtherProcess)
+    rig.hold.handle(.recording, backend: .parakeet, mode: .mute, startDelay: 0, takeID: "A")
+    rig.hold.handle(.idle, backend: .parakeet, mode: .nothing, startDelay: 0, takeID: "A")
+    rig.hold.handle(.recording, backend: .parakeet, mode: .turnDown, startDelay: 0, takeID: "B")
+    rig.hold.handle(.complete, backend: .parakeet, mode: .nothing, startDelay: 0, takeID: "A")
+    rig.hold.finishFormatChange(id: UUID())
+    #expect(rig.volume.writes.isEmpty)
+    #expect(contender.tryAcquireSpeakerLease() == .heldByOtherProcess)
+    rig.volume.volume = 0.44
+    rig.volume.layout = .shared
+    rig.hold.finishFormatChange(id: id)
+    await awaitApplyCompletion(rig.hold.pendingApplyForTesting)
+    #expect(rig.volume.volume == 0.22)
+    #expect(rig.records().first?.original.layout == .shared)
+    #expect(rig.hold.reserveFormatChange(outputUID: "out-7", id: UUID()) { true } == false)
+    let ready = HoldTestSignal()
+    rig.hold.onFormatAvailabilityChanged = { ready.signal() }
+    rig.stop()
+    #expect(await ready.wait())
+    #expect(rig.volume.volume == 0.44)
+    #expect(rig.volume.muted == false)
+    #expect(contender.tryAcquireSpeakerLease() == .acquired)
+  }
+
+  @Test("A quantized reduction is restored only if the actual level stayed untouched")
+  func quantizedVolume() async throws {
+    let rig = Rig()
+    rig.volume.layout = .shared
+    rig.hold.setManagedOutput("out-7")
+    rig.volume.volume = 0.44
+    rig.volume.backing.withLock { $0.nextQuantizedVolume = 0.21875 }
+    await rig.start(.turnDown)
+    let record = try #require(rig.records().first)
+    #expect(record.appliedVolume == 0.21875)
+    rig.stop()
+    #expect(rig.volume.volume == 0.44)
+    #expect(rig.records().isEmpty)
+  }
+
+  @Test("A new hold takes priority over an unissued command, and a different speaker stays usable")
+  func speakerPriority() async throws {
+    let rig = Rig()
+    let withdrawn = OSAllocatedUnfairLock(initialState: false)
+    let old = UUID()
+    try #require(rig.hold.reserveFormatChange(outputUID: "out-7", id: old) {
+      withdrawn.withLock { $0 = true }
+      return true
+    })
+    await rig.start(.mute)
+    #expect(withdrawn.withLock { $0 })
+    #expect(rig.volume.muted == true)
+    rig.stop()
+    let id = UUID()
+    try #require(rig.hold.reserveFormatChange(outputUID: "other", id: id) { false })
+    await rig.start(.turnDown)
+    #expect(rig.volume.volume == 0.25)
+    rig.stop()
+    rig.hold.finishFormatChange(id: old)
+    #expect(rig.store.hasSpeakerLease)
+    rig.hold.finishFormatChange(id: id)
+    #expect(rig.store.hasSpeakerLease == false)
+  }
+
+  @Test("A late player reply cannot block a return, release its lease, or affect another take")
+  func latePlayerAndSwitch() async throws {
+    let rig = Rig()
+    rig.media.deliverPauseImmediately = false
+    await rig.start(.pauseMusic)
+    rig.stop()
+    let id = UUID()
+    try #require(rig.hold.reserveFormatChange(outputUID: "out-7", id: id) { false })
+    rig.media.completeQueuedPause(with: .paused(targets: ["com.apple.Music"]))
+    #expect(rig.store.hasSpeakerLease)
+    #expect(rig.media.resumed.count == 1)
+    await rig.start(.nothing)
+    rig.stop()
+    rig.hold.finishFormatChange(id: id)
+    #expect(rig.store.hasSpeakerLease == false)
+    #expect(rig.volume.writes.isEmpty)
+  }
+
+  @Test("A meeting or quit cancels a deferred edit even after hardware settles")
+  func interruptDeferredHold() async throws {
+    for meeting in [true, false] {
+      let rig = Rig()
+      let id = UUID()
+      try #require(rig.hold.reserveFormatChange(outputUID: "out-7", id: id) { false })
+      await rig.start(.mute)
+      if meeting {
+        #expect(await rig.hold.meetingRecordingWillStart())
+      } else {
+        rig.hold.finishForTermination()
+      }
+      #expect(rig.store.hasSpeakerLease)
+      rig.hold.finishFormatChange(id: id)
+      await awaitApplyCompletion(rig.hold.pendingApplyForTesting)
+      #expect(rig.volume.writes.isEmpty)
+    }
+  }
+
+  @Test("A launch recovery keeps exclusion until the original call layout returns")
+  func managedLaunchRecovery() async throws {
+    let rig = Rig()
+    rig.volume.layout = .channels
+    rig.volume.volume = 0.25
+    let record = OtherAudioHoldRecord(
+      id: UUID(), pid: 99, mode: "turnDown", createdAt: Date(),
+      original: OutputVolumeSnapshot(deviceUID: "out-7", volume: 0.5, layout: .shared),
+      intendedVolume: 0.25, volume: .applied, mute: .notApplied, appliedVolume: 0.25,
+      media: .nothingPaused)
+    try rig.store.write(record)
+    let finished = HoldTestSignal()
+    rig.hold.onFormatAvailabilityChanged = { finished.signal() }
+    rig.hold.adoptOrphans()
+    #expect(rig.hold.reserveFormatChange(outputUID: "out-7", id: UUID()) { true } == false)
+    try #require(await finished.wait())
+    #expect(rig.volume.writes.isEmpty)
+    #expect(rig.store.read(id: record.id)?.volume == .applied)
+    #expect(rig.store.hasSpeakerLease)
+    rig.volume.layout = .shared
+    rig.hold.setManagedOutput("out-7")
+    await rig.start(.mute)
+    rig.stop()
+    #expect(rig.volume.writes == ["volume=0.5", "mute=true", "mute=false"])
+    #expect(rig.records().isEmpty)
+    #expect(rig.store.hasSpeakerLease == false)
+  }
+
+  @Test("An unknown read-back retains the record and lease, and cannot halve the next take again")
+  func managedRecovery() async throws {
+    let rig = Rig()
+    rig.hold.setManagedOutput("out-7")
+    rig.volume.layout = .shared
+    rig.volume.unreadableAfterWrite = true
+    await rig.start(.turnDown)
+    rig.stop()
+    let record = try #require(rig.records().first)
+    #expect(record.volume == .appliedUnconfirmed)
+    #expect(rig.store.hasSpeakerLease)
+    #expect(rig.hold.reserveFormatChange(outputUID: "out-7", id: UUID()) { true } == false)
+    rig.volume.unreadableAfterWrite = false
+    rig.volume.volumeUnreadable = false
+    rig.volume.layout = .channels
+    await rig.start(.turnDown)
+    rig.stop()
+    #expect(rig.volume.writes == ["volume=0.25"])
+    #expect(rig.store.read(id: record.id)?.volume == .appliedUnconfirmed)
+    rig.volume.layout = .shared
+    await rig.start(.turnDown)
+    #expect(rig.volume.writes == ["volume=0.25", "volume=0.5", "volume=0.25"])
+    rig.volume.volume = 0.252
+    rig.stop()
+    #expect(rig.volume.volume == 0.252)
+    #expect(rig.records().isEmpty)
+    #expect(rig.store.hasSpeakerLease == false)
+  }
+
+  @Test("A profile change while waiting for a cue invalidates the pending volume change")
+  func staleCueDelay() async throws {
+    let rig = Rig()
+    rig.volume.layout = .shared
+    rig.hold.setManagedOutput("out-7")
+    rig.delayGate.arm()
+    rig.hold.handle(.recording, backend: .parakeet, mode: .turnDown, startDelay: 0.25)
+    let task = try #require(rig.hold.pendingApplyForTesting)
+    try #require(await rig.delayGate.entered.wait())
+    rig.volume.layout = .channels
+    rig.delayGate.release()
+    await awaitApplyCompletion(task)
+    rig.stop()
+    #expect(rig.volume.writes.isEmpty)
+    #expect(rig.records().isEmpty)
+  }
+
+  @Test("A mute or volume-zero hold cannot restore on the music controls at a coincident level")
+  func muteDoesNotCrossProfiles() async throws {
+    for fallback in [false, true] {
+      let rig = Rig()
+      rig.hold.setManagedOutput("out-7")
+      rig.volume.layout = .shared
+      if fallback { rig.volume.muted = nil }
+      await rig.start(.mute)
+      try #require(rig.volume.writes == [fallback ? "volume=0.0" : "mute=true"])
+      rig.volume.layout = .channels
+      rig.stop()
+      #expect(rig.volume.writes.count == 1)
+      let record = try #require(rig.records().first)
+      #expect((fallback ? record.volume : record.mute) == .applied)
+      #expect(rig.store.hasSpeakerLease)
+    }
+  }
 
   @Test("Turn down lowers to half after the cue delay and restores the exact original")
   func turnDownAppliesAndRestores() async {
