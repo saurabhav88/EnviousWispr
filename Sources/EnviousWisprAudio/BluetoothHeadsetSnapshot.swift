@@ -265,10 +265,25 @@ struct HeadsetClients: Sendable {
   let processes: [AudioObjectID: Process]
 
   var activity: BluetoothHeadsetSnapshot.Activity? {
+    activity(duringOutputChangeOf: nil)
+  }
+
+  /// Only an in-flight player's own output notice can use this narrower
+  /// check. Entry, command and settlement snapshots always use strict reads.
+  fileprivate func activity(duringOutputChangeOf player: AudioObjectID?)
+    -> BluetoothHeadsetSnapshot.Activity?
+  {
     guard !processes.isEmpty else { return nil }
     var localInput = false
     var localOutputOverlap = false
     for (id, process) in processes {
+      // The output flags and output device list are separate HAL reads.
+      // During an output restart they may describe opposite sides of a stop.
+      if id == player, !running, !process.recording, process.inputs.isEmpty,
+        process.outputs.isEmpty || process.outputs == [output]
+      {
+        continue
+      }
       if process.inputs.contains(input) {
         guard id == local, process.inputs == [input] else { return .foreign }
         // A local device can remain attached through the final stream stop.
@@ -376,6 +391,9 @@ final class BluetoothHeadsetObservation: Sendable {
     }
 
     var inputRunning = false
+    // Only players verified on the headset on BOTH sides of listener setup.
+    // Once a client acquires an input or disappears it loses this evidence.
+    var players = Set<AudioObjectID>()
     // Independent history per selector. A device-list notice cannot consume
     // an input-stream stop that has not yet reached the delivery queue.
     var held = Set<Key>()
@@ -593,12 +611,8 @@ final class BluetoothHeadsetObservation: Sendable {
             "Headset observation: matches=\(count) profile=\(sample?.rawValue ?? 0) verified=\(verified)")
         #endif
       } else {
+        // Queued callbacks after an earlier veto are not new read failures.
         verified = !self.invalidated && self.refresh(change, key: key)
-        #if DEBUG
-          if !verified {
-            AudioCaptureManager.btRouteLog("Headset observation: missing coverage=\(key.selector)")
-          }
-        #endif
       }
       let notify = self.state.withLock { state in
         if !verified { state.invalid = true }
@@ -618,9 +632,40 @@ final class BluetoothHeadsetObservation: Sendable {
   ]
 
   private func refresh(_ change: Change, key: Key?) -> Bool {
-    guard let current = clients(), let activity = current.activity, activity != .foreign else {
+    func reject(_ reason: String) -> Bool {
+      #if DEBUG
+        AudioCaptureManager.btRouteLog(
+          "Headset observation: veto=\(reason) selector=\(key?.selector ?? 0) scope=\(key?.scope ?? 0)")
+      #endif
       return false
     }
+    guard let current = clients() else { return reject("unreadable") }
+    let player = state.withLock { state -> AudioObjectID? in
+      state.players = state.players.filter { id in
+        guard let process = current.processes[id] else { return false }
+        return !process.recording && process.inputs.isEmpty
+          && (process.outputs.isEmpty || process.outputs == [current.output])
+      }
+      guard case .client = change, let key, state.expected != nil,
+        key.isOutput || key.selector == kAudioProcessPropertyIsRunning,
+        state.players.contains(key.object)
+      else { return nil }
+      return key.object
+    }
+    // Never relax a write-time snapshot or a veto from another process.
+    // The exception is scoped to this one covered playback row.
+    let activity: BluetoothHeadsetSnapshot.Activity
+    if let strict = current.activity {
+      activity = strict
+    } else if let player,
+      Set(current.processes.keys) == subscribedClients(),
+      let observed = current.activity(duringOutputChangeOf: player)
+    {
+      activity = observed
+    } else {
+      return reject("ambiguous")
+    }
+    guard activity != .foreign else { return reject("foreign") }
     state.withLock { $0.occupied = activity == .own }
     if activity == .own, let local = current.local {
       // Device, stream and membership notices can arrive in any order. Any
@@ -638,12 +683,12 @@ final class BluetoothHeadsetObservation: Sendable {
     }
     switch change {
     case .processes:
-      guard key != nil || activity == .idle else { return false }
-      return reconcile(current)
+      guard key != nil || activity == .idle else { return reject("occupied") }
+      return reconcile(current) || reject("roster")
     case .client:
-      guard let key, let process = current.processes[key.object] else { return false }
+      guard let key, let process = current.processes[key.object] else { return reject("missing") }
       guard key.selector != kAudioProcessPropertyIsRunning else { return true }
-      return state.withLock { state in
+      let covered = state.withLock { state in
         // A player can close and reopen its output during a switch. Its
         // output notice must never credit or consume an input event.
         if key.isOutput, process.inputs.isEmpty || key.object == current.local {
@@ -658,14 +703,22 @@ final class BluetoothHeadsetObservation: Sendable {
         }
         return state.held.remove(key) != nil
       }
+      return covered || reject("unexplained")
     case .running:
-      return state.withLock { state in
+      let covered = state.withLock { state in
         guard current.running != state.inputRunning else { return false }
         state.inputRunning = current.running
         return true
       }
+      return covered || reject("running")
     case .invalidate, .profile, .format:
       return false
+    }
+  }
+
+  private func subscribedClients() -> Set<AudioObjectID> {
+    registrations.withLockUnchecked {
+      Set($0.filter { $0.address.mSelector == kAudioProcessPropertyIsRunning }.map(\.object))
     }
   }
 
@@ -673,9 +726,7 @@ final class BluetoothHeadsetObservation: Sendable {
   /// during registration there is no continuous evidence for this interval.
   private func reconcile(_ current: HeadsetClients) -> Bool {
     let ids = Set(current.processes.keys)
-    let previous = registrations.withLockUnchecked {
-      Set($0.filter { $0.address.mSelector == kAudioProcessPropertyIsRunning }.map(\.object))
-    }
+    let previous = subscribedClients()
     // A client could have come and gone before this notice was examined.
     // An unchanged list cannot attribute that activity to another input.
     guard ids != previous else { return false }
@@ -704,6 +755,18 @@ final class BluetoothHeadsetObservation: Sendable {
     guard let after = clients(), Set(after.processes.keys) == ids,
       let activity = after.activity, activity == current.activity
     else { return false }
+    @Sendable func playing(_ client: HeadsetClients.Process?) -> Bool {
+      guard let client else { return false }
+      return client.running && client.playing && !client.recording
+        && client.inputs.isEmpty && client.outputs == [current.output]
+    }
+    let players = ids.subtracting(previous).filter {
+      playing(current.processes[$0]) && playing(after.processes[$0])
+    }
+    state.withLock { state in
+      state.players = state.players.filter { playing(after.processes[$0]) }
+      state.players.formUnion(players)
+    }
     return true
   }
 }

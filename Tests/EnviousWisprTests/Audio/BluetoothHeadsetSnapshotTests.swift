@@ -384,6 +384,67 @@ struct BluetoothHeadsetSnapshotTests {
     #expect(watch.permitsCommand(profileEvents: 0) == false)
   }
 
+  @Test("Only a known headset player can restart during an issued switch")
+  func playbackRestart() throws {
+    let driver = Driver()
+    let watch = try driver.start()
+    defer { watch.stop() }
+    let output = try driver.event(
+      50, kAudioProcessPropertyDevices, scope: kAudioObjectPropertyScopeOutput)
+    let io = try driver.event(50, kAudioProcessPropertyIsRunning)
+    try #require(watch.beginCommand(profileEvents: 0))
+    for row in [
+      Client(running: true, recording: false, playing: true, inputs: [], outputs: []),
+      Client(running: true, recording: false, playing: false, inputs: [], outputs: []),
+      Client(running: false, recording: false, playing: true, inputs: [], outputs: [11]),
+    ] {
+      let admission = HeadsetClients(
+        input: 10, output: 11, running: false, local: 42, processes: [50: row])
+      #expect(admission.activity == nil, "command and settlement reads remain strict")
+      driver.clients.withLock { $0[50] = row }
+      driver.queue.sync {
+        output()
+        io()
+        #expect(watch.pendingActivity)
+      }
+      driver.queue.sync {}
+      #expect(!watch.invalidated)
+    }
+    driver.clients.withLock { $0[50] = Self.playback }
+    driver.mode.withLock { $0 = .call }
+    try driver.event(11, 0x6176_6370)()
+    driver.queue.sync {}
+    try #require(watch.confirmChange(profileEvents: 1))
+    #expect(watch.beginCommand(profileEvents: 1))
+  }
+
+  @Test("A playback restart cannot hide a call or an unexplained input",
+    arguments: ["input", "recording", "call", "other", "outside", "new", "uncovered"])
+  func playbackVeto(_ reason: String) throws {
+    let driver = Driver()
+    if reason == "new" {
+      driver.clients.withLock {
+        $0[50] = Client(running: false, recording: false, playing: false, inputs: [], outputs: [])
+      }
+    }
+    let watch = try driver.start()
+    defer { watch.stop() }
+    if reason != "outside" { try #require(watch.beginCommand(profileEvents: 0)) }
+    let scope = reason == "input" ? kAudioObjectPropertyScopeInput : kAudioObjectPropertyScopeOutput
+    let notify = try driver.event(50, kAudioProcessPropertyDevices, scope: scope)
+    driver.clients.withLock { roster in
+      roster[50] = Client(
+        running: true, recording: reason == "recording", playing: true,
+        inputs: reason == "call" ? [20] : [], outputs: [])
+      if reason == "other" { roster[42] = Self.dictation }
+      if reason == "uncovered" { roster[60] = Self.playback }
+    }
+    notify()
+    driver.queue.sync {}
+    #expect(watch.invalidated)
+    #expect(!watch.permitsCommand(profileEvents: 1))
+  }
+
   @Test("A player may close and reopen the headset without covering an unrelated input event")
   func independentPlayback() throws {
     let driver = Driver()
