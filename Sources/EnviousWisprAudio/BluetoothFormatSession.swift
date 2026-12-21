@@ -51,7 +51,7 @@ package final class BluetoothFormatSession {
     let input: AudioDeviceID
     let entering: Bool
     let origin: UUID?
-    private enum Phase { case preparing, revoked, issued }
+    private enum Phase { case preparing, revoked, issued, disowned }
     private let phase = OSAllocatedUnfairLock(initialState: Phase.preparing)
 
     init(input: AudioDeviceID, entering: Bool, origin: UUID? = nil) {
@@ -63,11 +63,19 @@ package final class BluetoothFormatSession {
     @discardableResult
     func withdraw() -> Bool {
       phase.withLock {
-        guard $0 != .issued else { return false }
+        guard $0 != .issued, $0 != .disowned else { return false }
         $0 = .revoked
         return true
       }
     }
+
+    // Sleep or failed cleanup cannot retract a submitted command. Keep its
+    // fence until settlement, without granting a right to reverse it.
+    func disown() {
+      phase.withLock { if $0 == .issued { $0 = .disowned } }
+    }
+
+    var ownsEntry: Bool { entering && phase.withLock { $0 == .issued } }
 
     func commit(
       _ observation: any BluetoothFormatObservation, before deadline: ContinuousClock.Instant,
@@ -164,7 +172,6 @@ package final class BluetoothFormatSession {
   private var speakerIntents: [String: UUID] = [:]
   private var meeting = false
   private var quitting = false
-  private var disabled = false
   private var owned: Interval?
   private var ticket: Ticket?
   private var reserved: UUID?
@@ -179,7 +186,7 @@ package final class BluetoothFormatSession {
     private var heldTrial: UUID?
 
     func armCancellationTrial() -> Bool {
-      guard hardware != nil, !quitting, !meeting, ticket == nil, owned == nil, !disabled,
+      guard hardware != nil, !quitting, !meeting, ticket == nil, owned == nil,
         claims.isEmpty, !debugArmed, !otherTrialActive
       else { return false }
       cancelTrialUntil = .now + .seconds(30)
@@ -213,7 +220,7 @@ package final class BluetoothFormatSession {
   func register(_ permission: RevocableStartPermission?) -> Claim? {
     guard hardware != nil else { return nil }
     let candidate =
-      permission != nil && !disabled && !quitting && !meeting && ticket == nil && owned == nil
+      permission != nil && !quitting && !meeting && ticket == nil && owned == nil
     let claim = Claim(self, permission, conflict: ticket?.input, mayOffer: candidate)
     claims[claim.id] = kAudioObjectUnknown
     withdrawProposed()
@@ -282,10 +289,13 @@ package final class BluetoothFormatSession {
   }
 
   func invalidate() {
-    if owned != nil || ticket != nil { disabled = true }
     wake(.cancelled)
     withdrawProposed()
-    if ticket == nil { forgetInterval() }
+    if let ticket {
+      ticket.disown()
+    } else {
+      forgetInterval()
+    }
   }
 
   private func forgetInterval() {
@@ -337,7 +347,7 @@ package final class BluetoothFormatSession {
     guard .now < deadline else { return .expired }
     claims[claim.id] = input
     let mayEnter =
-      claim.mayOffer && canOffer(claim.permission) && !disabled && !meeting
+      claim.mayOffer && canOffer(claim.permission) && !meeting
       && owned == nil && ticket == nil
       && !otherUsers(input, except: claim.id) && deadline - .now >= .milliseconds(1750)
     if !mayEnter && ticket?.input != input { return .ready }
@@ -398,7 +408,7 @@ package final class BluetoothFormatSession {
   }
 
   private func reserve(_ pair: Snapshot, command: Ticket) -> Bool {
-    guard let speakers, ticket === command, !quitting, !disabled, !meeting,
+    guard let speakers, ticket === command, !quitting, !meeting,
       speakers.reserve(
         pair.outputUID, command.id,
         { [weak self] in
@@ -447,6 +457,11 @@ package final class BluetoothFormatSession {
     }
     switch result {
     case .settled(let live):
+      guard command.ownsEntry else {
+        interval.observer.stop()
+        finish(command, .ready)
+        return
+      }
       owned = interval
       speakers?.manage(interval.baseline.outputUID)
       log(live.high ? "entry confirmed" : "entry degraded")
@@ -471,7 +486,7 @@ package final class BluetoothFormatSession {
     case .unknown(let accepted):
       // A failed setter and a coincident external switch confer no ownership,
       // even when the later device readings look exactly like our target.
-      if !accepted { disabled = true }
+      if !accepted { command.disown() }
       quarantine(command, interval)
     }
   }
@@ -482,13 +497,12 @@ package final class BluetoothFormatSession {
     guard let interval = owned, ticket == nil else { return }
     let watch = interval.observer
     if watch.invalidated || watch.profileEvents != 1 {
-      disabled = true
       forgetInterval()
       log("return authority lost")
       return
     }
     let input = interval.baseline.input
-    guard !disabled, !quitting, !meeting, !watch.pendingActivity,
+    guard !quitting, !meeting, !watch.pendingActivity,
       !otherUsers(input), speakerIntents.isEmpty, let hardware
     else { return }
     let command = Ticket(input: input, entering: false)
@@ -507,7 +521,6 @@ package final class BluetoothFormatSession {
         forgetInterval()
         finish(command, .ready)
       case .refused:
-        disabled = true
         log("return refused")
         forgetInterval()
         finish(command, .ready)
@@ -625,11 +638,10 @@ package final class BluetoothFormatSession {
       guard settled else { return }
       uncertain = nil
       let watch = interval.observer
-      if command.entering && !watch.invalidated && watch.profileEvents == 1 && !disabled {
+      if command.ownsEntry && !watch.invalidated && watch.profileEvents == 1 {
         owned = interval
         speakers?.manage(interval.baseline.outputUID)
       } else {
-        disabled = true
         watch.stop()
         owned = nil
         speakers?.manage(nil)

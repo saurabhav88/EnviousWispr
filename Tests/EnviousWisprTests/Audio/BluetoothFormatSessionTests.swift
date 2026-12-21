@@ -24,6 +24,7 @@
         var activity = Session.Snapshot.Activity.idle
         var changed: (@Sendable () -> Void)?
         var beforeReturn: Gate?
+        var afterEntry: Gate?
         var afterReturn: Gate?
         var reject = false
         var changeDespiteFailure = false
@@ -59,7 +60,7 @@
         log.add(entering ? "write-format-1" : "write-format-0")
         let s = state.withLock { $0 }
         guard output == 8, !s.reject else { return -1 }
-        if !entering { s.afterReturn?.block() }
+        if entering { s.afterEntry?.block() } else { s.afterReturn?.block() }
         state.withLock { $0.events += 1 }
         return s.changeDespiteFailure ? -1 : 0
       }
@@ -155,6 +156,55 @@
       }
       claim.retired(cause == "stale-generation" ? 41 : 42, safe: cause != "failed-stop")
       try #require(await rig.log.waitFor("music"))
+      #expect(rig.log.count("write-format-0") == 0)
+    }
+
+    @Test("Sleep discards only the old interval. A new press checks its own music baseline")
+    func freshAfterSleep() async throws {
+      let rig = Rig()
+      let warm = try await rig.enter()
+      rig.session.invalidate()
+      warm.retired(42, safe: true)
+      try #require(await rig.log.waitFor("claim ended"))
+      #expect(rig.log.count("write-format-0") == 0)
+      rig.device.state.withLock { $0.events = 0 }  // New idle music baseline after wake.
+      let permission = RevocableStartPermission()
+      rig.session.speakerStarted("fresh", permission: permission)
+      let next = try #require(rig.session.register(permission))
+      let result = await rig.session.admit(next, target: rig.target, deadline: .now + .seconds(5))
+      #expect(result == .ready)
+      #expect(rig.log.count("write-format-1") == 2)
+      next.allocated(43)
+      rig.session.speakerHandedOff("fresh")
+      next.retired(43, safe: true)
+      try #require(await rig.log.waitFor("return confirmed"))
+      #expect(rig.log.count("write-format-0") == 1)
+    }
+
+    @Test("Sleep while entry is submitted keeps the fence without inheriting a return")
+    func disownIssuedEntry() async throws {
+      let rig = Rig()
+      let gate = Gate()
+      defer { gate.open() }
+      rig.device.state.withLock { $0.afterEntry = gate }
+      let permission = RevocableStartPermission()
+      rig.session.speakerStarted("test", permission: permission)
+      let claim = try #require(rig.session.register(permission))
+      let job = Task { @MainActor in
+        await rig.session.admit(claim, target: rig.target, deadline: .now + .seconds(5))
+      }
+      try #require(await rig.log.waitFor("write-format-1"))
+      rig.session.invalidate()
+      #expect(await job.value == .cancelled)
+      let other = try #require(rig.session.register(nil))
+      #expect(other.conflict == 7 && !other.mayOffer)
+      let waiting = Task { @MainActor in
+        await rig.session.admit(other, target: rig.target, deadline: .now + .seconds(5))
+      }
+      gate.open()
+      #expect(await waiting.value == .ready)
+      #expect(rig.release == nil)
+      #expect(rig.log.count("managed") == 0)
       #expect(rig.log.count("write-format-0") == 0)
     }
 
