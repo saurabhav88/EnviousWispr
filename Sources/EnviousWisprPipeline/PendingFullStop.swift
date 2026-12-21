@@ -95,9 +95,7 @@ struct PendingFullStop {
   }
 
   private static func digest(_ units: ArraySlice<UInt16>) -> SHA256Digest {
-    var hasher = SHA256()
-    for unit in units { withUnsafeBytes(of: unit) { hasher.update(bufferPointer: $0) } }
-    return hasher.finalize()
+    SHA256.hash(data: units.withUnsafeBytes { Data($0) })
   }
 }
 

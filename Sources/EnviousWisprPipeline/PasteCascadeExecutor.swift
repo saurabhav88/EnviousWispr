@@ -279,8 +279,8 @@ internal func mustRewriteClipboardToLegacy(
   willRestoreUserClipboard: Bool,
   fellBackToClipboardOnly: Bool
 ) -> Bool {
-  (submitted == .repaired || submitted == .fullStopJoin) && routeWroteClipboard && !willRestoreUserClipboard
-    && !fellBackToClipboardOnly
+  (submitted == .repaired || submitted == .fullStopJoin) && routeWroteClipboard
+    && !willRestoreUserClipboard && !fellBackToClipboardOnly
 }
 
 /// Whether the pasteboard still holds exactly what this route put there.
@@ -913,7 +913,7 @@ internal final class PasteCascadeExecutor {
 
   func landingCheck(
     for capture: PasteArrivalCapture?, request: PasteDeliveryRequest,
-    after joinRollback: Task<Void, Never>? = nil
+    after joinUndo: Task<Void, Never>? = nil
   ) -> ClipboardCleanup.LandingCheck? {
     // #3304 and #3305: eligibility (no recorded window, a route that may retain) was decided once
     // when the session's context was built (`arrivalContext`). An ineligible paste gets no check;
@@ -930,7 +930,7 @@ internal final class PasteCascadeExecutor {
       // late watch up to the app's patience, and a sighting within it is never kept.
       decision: {
         let verdict = await capture.retentionVerdict()
-        await joinRollback?.value
+        await joinUndo?.value
         return verdict
       },
       // The class is read when the decision is in, not now: a host whose manual-accessibility
@@ -1020,7 +1020,7 @@ internal final class PasteCascadeExecutor {
     var committedArrivalCapture: PasteArrivalCapture? = nil
     // #5556: puts the caret back when the app ignored a posted join. The clipboard cleanup waits for
     // it before it offers a manual paste, which would otherwise replace the user's last word.
-    var joinRollback: Task<Void, Never>? = nil
+    var joinUndo: Task<Void, Never>? = nil
     // #3121: the captured field's window, resolved by the first key tier's activation and reused.
     var targetWindow: PasteTargetWindow? = nil
     // #3437: the receipt of the Tier 3 write, if it ran.
@@ -1718,7 +1718,7 @@ internal final class PasteCascadeExecutor {
               arrivalCapture?.commit()
               committedArrivalCapture = arrivalCapture
               if let joinSelection, let arrivalCapture {
-                joinRollback = Task { @MainActor in
+                joinUndo = Task { @MainActor in
                   _ = await arrivalCapture.retentionVerdict()
                   PasteService.abandonJoinSelection(joinSelection)
                 }
@@ -1760,8 +1760,7 @@ internal final class PasteCascadeExecutor {
                 snapshot, changeCountAfterPaste: dispatchResult.changeCount,
                 markTransient: request.keepDictationsOutOfClipboardHistory, tier: tier,
                 on: self.pasteboard,
-                landing: landingCheck(
-                  for: arrivalCapture, request: request, after: joinRollback))
+                landing: landingCheck(for: arrivalCapture, request: request, after: joinUndo))
             }
           }
         }
@@ -2302,8 +2301,7 @@ internal final class PasteCascadeExecutor {
     } else if classification != .remoteSession, !didScheduleRestore,
       Self.shouldRunLegacyRewrite(unresolved: unresolvedSubmission),
       let submitted = submittedClipboardChangeCount,
-      let landing = landingCheck(
-        for: committedArrivalCapture, request: request, after: joinRollback)
+      let landing = landingCheck(for: committedArrivalCapture, request: request, after: joinUndo)
     {
       ClipboardCleanup.scheduleLegacyRewrite(
         legacyText: request.legacyText, submittedChangeCount: submitted, tier: tier,
