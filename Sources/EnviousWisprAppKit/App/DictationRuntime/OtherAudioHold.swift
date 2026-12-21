@@ -225,6 +225,7 @@ final class OtherAudioHold {
           cue.submit()
           return
         }
+        self.reservation?.queuedCues.removeAll { !$0.pending }
         self.reservation?.queuedCues.append(cue)
         let cueID = cue.id
         guard let observer = self.deps.effects.volume as? any ManagedOutputObserving else {
@@ -246,13 +247,13 @@ final class OtherAudioHold {
 
   private func routeCue(_ cueID: UUID, reservationID: UUID, outputUID: String?) {
     guard let current = reservation, current.id == reservationID,
-      let index = current.queuedCues.firstIndex(where: { $0.id == cueID }) else { return }
-    if let outputUID, !outputUID.isEmpty, outputUID != current.outputUID {
-      // The default moved. These unsubmitted cues all follow it. Flush in
-      // enqueue order without releasing cues newer than this route sample.
-      let ready = current.queuedCues.prefix(through: index)
-      reservation?.queuedCues.removeFirst(ready.count)
-      submitCues(ready)
+      let cue = current.queuedCues.first(where: { $0.id == cueID }) else { return }
+    if quitting || deps.isMeetingCapturing() {
+      cue.cancel()
+    } else if let outputUID, !outputUID.isEmpty, outputUID != current.outputUID {
+      // Keep the fallback queued until the worker claims a verified bind or
+      // the reservation ends. Never redirect other cues on this route sample.
+      cue.submit(boundTo: outputUID)
     } else if withdrawFormatChange() {
       releaseSpeakerLeaseIfIdleAndConfirmed()
     }
@@ -262,20 +263,16 @@ final class OtherAudioHold {
     let cues = reservation?.queuedCues ?? []
     reservation = nil
     deps.cues.release()
-    submitCues(cues[...])
-  }
-
-  private func submitCues(_ cues: ArraySlice<RecordingCueActivity.Submission>) {
     for cue in cues {
       if quitting || deps.isMeetingCapturing() { cue.cancel() } else { cue.submit() }
     }
   }
 
   private func interruptFormatChange() {
-    guard !withdrawFormatChange() else { return }
     let cues = reservation?.queuedCues ?? []
     reservation?.queuedCues.removeAll()
     for cue in cues { cue.cancel() }
+    withdrawFormatChange()
   }
 
   /// The ticket owner serializes this exact withdrawal with actual submission.

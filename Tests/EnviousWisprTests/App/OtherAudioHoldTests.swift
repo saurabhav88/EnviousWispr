@@ -490,7 +490,9 @@ struct OtherAudioHoldTests {
     let cueID = rig.cues.begin()
     let submitted = OSAllocatedUnfairLock(initialState: 0)
     rig.cues.submit(.init(
-      id: cueID, submit: { submitted.withLock { $0 += 1 } }, cancel: {}))
+      id: cueID, attempt: { _, claim in
+        if claim() { submitted.withLock { $0 += 1 } }
+      }, onCancel: {}))
     #expect(submitted.withLock { $0 } == 1)
     #expect(rig.store.hasSpeakerLease)
     rig.cues.playing(cueID, on: "out-7")
@@ -502,6 +504,46 @@ struct OtherAudioHoldTests {
     #expect(rig.hold.reserveFormatChange(outputUID: "out-7", id: UUID()) { false } == false)
     rig.cues.finish(cueID)
   }
+
+  #if DEBUG
+    @Test("A cue cannot follow a changed default back onto a reserved headset")
+    func cueBindsBeforePlayback() throws {
+      final class Player: RecordingSoundPlayback, Sendable {
+        let acceptsBinding: Bool
+        let route = OSAllocatedUnfairLock(initialState: "headset")
+        let played = OSAllocatedUnfairLock(initialState: [String]())
+        init(_ acceptsBinding: Bool) { self.acceptsBinding = acceptsBinding }
+        var outputUID: String? { route.withLock { $0 } }
+        var isPlaying: Bool { false }
+        func bind(to uid: String) -> Bool {
+          if acceptsBinding { route.withLock { $0 = uid } }
+          return true  // Only a read-back reveals whether the device actually changed.
+        }
+        func play() -> Bool {
+          let actual = route.withLock { $0 }
+          played.withLock { $0.append(actual) }
+          return true
+        }
+      }
+      // The read reports out-7. By creation time the default is the headset.
+      for (binds, quit) in [(true, false), (false, false), (false, true)] {
+        let playback = Player(binds)
+        let now = ContinuousClock.now
+        let player = RecordingSoundCuePlayer(
+          now: { now }, loadData: { _, _ in Data() }, makePlayer: { _ in playback })
+        let rig = Rig(cues: player.activity)
+        let id = UUID()
+        try #require(rig.hold.reserveFormatChange(outputUID: "headset", id: id) { false })
+        player.enqueue(pairing: .airGlint, moment: .start, backend: nil)
+        try #require(player.drainForTesting())
+        #expect(playback.played.withLock { $0 } == (binds ? ["out-7"] : []))
+        if quit { rig.hold.finishForTermination() }
+        rig.hold.finishFormatChange(id: id)
+        try #require(player.drainForTesting())
+        #expect(playback.played.withLock { $0 } == (quit ? [] : [binds ? "out-7" : "headset"]))
+      }
+    }
+  #endif
 
   @Test("A committed switch defers just its output and the surviving take reads the new level")
   func deferMatchingSpeakerChange() async throws {
