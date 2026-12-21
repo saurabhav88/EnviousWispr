@@ -67389,28 +67389,6 @@
         }
       }
     },
-    "Times" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mal"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Fois"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Veces"
-          }
-        }
-      }
-    },
     "Timestamps" : {
       "comment" : "History transcript and meeting pages: shows or hides each turn's start time.",
       "localizations" : {
