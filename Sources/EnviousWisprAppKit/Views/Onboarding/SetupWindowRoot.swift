@@ -10,6 +10,9 @@ import SwiftUI
 /// SetupSession (D7a); the old onboarding is gone.
 struct SetupWindowRoot: View {
   let model: SetupScreenModel
+  /// #5444: the content height this window actually has (below the titlebar). Less than
+  /// `SetupLayout.contentHeight` only on a short screen, where the page scrolls under the strip.
+  var availableHeight: CGFloat = SetupLayout.contentHeight
 
   @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
   /// Tests and render fixtures inject Reduce Motion here (the same override the lips read).
@@ -34,7 +37,7 @@ struct SetupWindowRoot: View {
       // showed the old screen over the new one for a moment (founder 2026-11-13, most visible
       // on Back from the key screen). The new screen plays its own entrance instead.
       ZStack {
-        SetupScreenRouter(model: model)
+        SetupScreenRouter(model: model, short: availableHeight < SetupLayout.contentHeight)
           .modifier(
             SetupScreenEntrance(animation: Self.screenAnimation(reduceMotion: reduceMotion))
           )
@@ -47,7 +50,7 @@ struct SetupWindowRoot: View {
     .padding(.horizontal, SetupLayout.contentPadding)
     .padding(.top, SetupLayout.stripTop)
     .padding(.bottom, SetupLayout.contentPadding)
-    .frame(width: SetupLayout.windowWidth, height: SetupLayout.contentHeight)
+    .frame(width: SetupLayout.windowWidth, height: availableHeight)
     // #5452: quiet Sunlit in light (plain lavender, solid cards; founder 2026-12-17: the
     // sunlight distracts in a window this small); dark keeps obCardBg.
     .sunlitBackground(.page, base: .obCardBg)
@@ -65,6 +68,11 @@ enum SetupLayout {
   static let contentPadding: CGFloat = 28
   static let stripTop: CGFloat = 8
   static let stripHeight: CGFloat = 16
+  /// The room a screen has under the strip at the design height (#5444): what a screen is laid
+  /// out for, and the height a short window's scroll gives it.
+  static var screenAreaHeight: CGFloat {
+    contentHeight - stripTop - stripHeight - contentPadding
+  }
   static let segmentWidth: CGFloat = 24
   static let segmentHeight: CGFloat = 4
   static let segmentGap: CGFloat = 4
@@ -417,22 +425,29 @@ struct SetupShortcutSources {
 /// placeholders report nothing.
 struct SetupScreenRouter: View {
   let model: SetupScreenModel
+  /// #5444: the window is shorter than the design. Every screen without a page scroll of its own
+  /// then scrolls as one page (`SetupShortPage`); Downloads, Getting ready and Practice already do.
+  var short = false
 
   var body: some View {
     switch model.state.step {
-    case .welcome: SetupWelcomeScreen(model: model, epoch: model.routeEpoch)
-    case .language: SetupLanguageScreen(model: model, epoch: model.routeEpoch)
+    case .welcome: page { SetupWelcomeScreen(model: model, epoch: model.routeEpoch) }
+    case .language: page { SetupLanguageScreen(model: model, epoch: model.routeEpoch) }
     // One branch per mockup screen, so moving between a pick and its detail keeps the view.
     case .speechPick, .speechCompare:
-      SetupSpeechScreen(
-        model: model, epoch: model.routeEpoch, comparing: model.state.step == .speechCompare)
-    case .polishIntro: SetupPolishIntroScreen(model: model, epoch: model.routeEpoch)
+      page {
+        SetupSpeechScreen(
+          model: model, epoch: model.routeEpoch, comparing: model.state.step == .speechCompare)
+      }
+    case .polishIntro: page { SetupPolishIntroScreen(model: model, epoch: model.routeEpoch) }
     case .polishPick, .polishSeeAll:
-      SetupPolishScreen(
-        model: model, epoch: model.routeEpoch, seeAll: model.state.step == .polishSeeAll)
+      page {
+        SetupPolishScreen(
+          model: model, epoch: model.routeEpoch, seeAll: model.state.step == .polishSeeAll)
+      }
     case .downloads: SetupGateScreen(model: model, epoch: model.routeEpoch, screen: .downloads)
-    case .permissions: SetupPermissionsRoute(model: model, epoch: model.routeEpoch)
-    case .key: SetupKeyRoute(model: model, epoch: model.routeEpoch)
+    case .permissions: page { SetupPermissionsRoute(model: model, epoch: model.routeEpoch) }
+    case .key: page { SetupKeyRoute(model: model, epoch: model.routeEpoch) }
     case .gettingReady:
       SetupGateScreen(model: model, epoch: model.routeEpoch, screen: .gettingReady)
     case .practice:
@@ -440,10 +455,40 @@ struct SetupScreenRouter: View {
         SetupPracticeRoute(
           model: model, epoch: model.routeEpoch, sources: sources, progress: progress)
       } else {
-        SetupPracticeUnavailable(model: model)
+        page { SetupPracticeUnavailable(model: model) }
       }
-    case .film: SetupFilmRoute(model: model, epoch: model.routeEpoch)
+    case .film: page { SetupFilmRoute(model: model, epoch: model.routeEpoch) }
     case .done: EmptyView()
+    }
+  }
+
+  private func page<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
+    SetupShortPage(short: short, epoch: model.routeEpoch, content: content())
+  }
+}
+
+/// A screen that does not scroll by itself, on a short window (#5444): it keeps its design height
+/// (`SetupLayout.screenAreaHeight`) inside one vertical scroll, and a new step (also Speech pick
+/// to Compare, which keeps the same view) starts at the top. On a normal window it is the screen
+/// itself, unchanged.
+private struct SetupShortPage<Content: View>: View {
+  let short: Bool
+  let epoch: Int
+  let content: Content
+
+  private static var top: String { "setup-page-top" }
+
+  var body: some View {
+    if short {
+      ScrollViewReader { proxy in
+        ScrollView {
+          content.frame(height: SetupLayout.screenAreaHeight).id(Self.top)
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .onChange(of: epoch) { proxy.scrollTo(Self.top, anchor: .top) }
+      }
+    } else {
+      content
     }
   }
 }

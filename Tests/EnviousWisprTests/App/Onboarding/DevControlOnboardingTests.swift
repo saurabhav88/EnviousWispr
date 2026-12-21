@@ -285,6 +285,12 @@
       coordinator.begin()
       let presenter = SetupWindowPresenter()
       presenter.isOnScreen = { $0.isVisible }
+      // #5444: a host whose own screen is short would cap the window; this checks the normal size.
+      presenter.visibleFrame = { window in
+        let area = (window.screen ?? NSScreen.main)?.visibleFrame ?? .zero
+        return NSRect(
+          x: area.minX, y: area.minY - 2000, width: area.width, height: area.height + 4000)
+      }
       presenter.show(coordinator: coordinator, telemetry: nil)
       defer { presenter.dismiss() }
       let window = try #require(NSApp.windows.first { $0.title == "Setup" && $0.isVisible })
