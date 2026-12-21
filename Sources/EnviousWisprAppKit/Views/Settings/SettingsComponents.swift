@@ -553,10 +553,26 @@ enum SettingsRowShortLine {
 /// it opened. A pointer click leaves focus alone, so the window does not grow
 /// a focus ring the mouse user never asked for, and VoiceOver is not pulled
 /// away from wherever its user had moved it.
-struct SettingsInfoButton<Content: View>: View {
+struct SettingsInfoButton<Content: View, Leading: View>: View {
   let rowTitle: String
   let tooltip: String?
+  /// #5509: an optional leading part drawn inside this one button, before the glyph, so the
+  /// whole of it (the part, the space and the ?) is one target. Empty for every other caller.
+  private let leading: Leading
+  private let hasLeading: Bool
   @ViewBuilder let content: () -> Content
+
+  init(
+    rowTitle: String, tooltip: String?,
+    @ViewBuilder leading: () -> Leading,
+    @ViewBuilder content: @escaping () -> Content
+  ) {
+    self.rowTitle = rowTitle
+    self.tooltip = tooltip
+    self.leading = leading()
+    self.hasLeading = true
+    self.content = content
+  }
 
   @State private var showPopover = false
   @State private var helpTrace = SettingsHelpTrace.live()
@@ -577,6 +593,21 @@ struct SettingsInfoButton<Content: View>: View {
     SettingsHover.respondsToPointer(pointerInside, true, environmentEnabled)
   }
 
+  /// The ? alone, or (#5509) a leading part, a space and the ?, all one hit area.
+  @ViewBuilder private var labelContent: some View {
+    if hasLeading {
+      HStack(spacing: DesignSpacing.sm) {
+        leading
+        EnviousHelpGlyph(hovering: glyphHovering)
+      }
+      .frame(minHeight: SettingsLayout.minimumHitTarget)
+      .contentShape(Rectangle())
+    } else {
+      EnviousHelpGlyph(hovering: glyphHovering)
+        .minimumHitRegion()
+    }
+  }
+
   var body: some View {
     Button {
       helpTrace.requested(alreadyPresented: showPopover)
@@ -584,8 +615,7 @@ struct SettingsInfoButton<Content: View>: View {
       openedFromAccessibility = accessibilityFocused
       showPopover = true
     } label: {
-      EnviousHelpGlyph(hovering: glyphHovering)
-        .minimumHitRegion()
+      labelContent
         .onHover {
           pointerInside = $0
           helpTrace.pointerChanged($0)
@@ -635,6 +665,16 @@ struct SettingsInfoButton<Content: View>: View {
         accessibilityFocused = true
       }
     }
+  }
+}
+
+extension SettingsInfoButton where Leading == EmptyView {
+  init(rowTitle: String, tooltip: String?, @ViewBuilder content: @escaping () -> Content) {
+    self.rowTitle = rowTitle
+    self.tooltip = tooltip
+    self.leading = EmptyView()
+    self.hasLeading = false
+    self.content = content
   }
 }
 

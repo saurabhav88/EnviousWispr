@@ -417,6 +417,85 @@ struct SpeechModelPickTableTests {
     #expect(presses == 0, "open list, title: \(presses) presses")
   }
 
+  // MARK: - #5509: the language list beside each count
+
+  @Test("each model's list is its count's own authority: 25, 14, 14 and Whisper's whole catalog")
+  func languageListMembership() {
+    let catalog = Set(LanguageCatalog.all.map(\.code))
+    #expect(catalog.count == 100 && catalog == LanguageTypes.whisperSupportedLanguages)
+    let rows = SpeechModelTable.rows()
+    let lists = rows.map { $0.languageEntries.map(\.code) }
+    #expect(lists.map(\.count) == [25, 14, 14, 100])
+    for (row, codes) in zip(rows, lists) {
+      #expect(Set(codes) == (row.languageCodes ?? catalog) && Set(codes).count == codes.count)
+      let text = row.languageCodes == nil ? "99+" : "\(codes.count)"
+      #expect(SpeechModelTable.languagesText(row) == text)
+    }
+    #expect(!lists[0].contains("bs") && lists[3].filter { $0 == "en" }.count == 1)
+  }
+
+  /// The count and its ? are one button that only opens the list. On Whisper's row (the widest
+  /// count) a click on the count, on the gap between them and on the ? runs no row step, while the
+  /// row's name and a click just beside the button still use the downloaded model.
+  @Test("the language button runs no row step; the row around it still does")
+  func languageButtonOnlyOpensTheList() async throws {
+    _ = NSApplication.shared
+    var steps: [String] = []
+    let actions = Choice.Actions(
+      use: { steps.append("use \($0)") }, download: { steps.append("download \($0)") },
+      pause: { _ in }, resume: { _ in }, tryAgain: { _ in },
+      remove: { steps.append("remove \($0)") }, selectInUse: { steps.append("in use") })
+    let rows = SpeechModelTable.rows()
+    let time = SpeechModelTable.TimeColumn.wait(languageSet: false)
+    let cells = SpeechModelTable.cells(rows, time: time, timed: Set(rows.map(\.model)))
+    let whisper = SpeechModelTable.row(for: .whisper)
+    func host(_ mode: Choice.Mode, rows shown: [SpeechModelTable.Row]) -> NSHostingView<AnyView> {
+      let items = shown.map {
+        Choice.Item(row: $0, install: .ready, cells: cells[$0.model] ?? [:])
+      }
+      let table = SpeechModelPickTable(items: items, mode: mode, actions: actions, time: time)
+      let view = NSHostingView(rootView: AnyView(table.frame(width: Self.narrowest)))
+      view.frame.size = view.fittingSize
+      return view
+    }
+    // The row's middle: Remove a model has no note under the rows, so its table with no rows is
+    // the header alone; the Choose table's height grows by exactly one row when one is added.
+    let header = host(.remove, rows: []).frame.height
+    let rowHeight =
+      host(.choose, rows: [whisper]).frame.height - host(.choose, rows: []).frame.height
+    let middle = header + rowHeight / 2
+    let c = Layout.columns(forListWidth: Self.narrowest, needsRight: false)
+    let centre = SettingsLayout.rowPaddingH + c.lead + c.name + Layout.gap + c.value * 1.5
+    let countWidth = ("99+" as NSString).size(
+      withAttributes: [.font: NSFont.systemFont(ofSize: 14, weight: .semibold)]).width
+    let left = centre - (countWidth + DesignSpacing.sm + 18) / 2
+    let spots: [(String, CGFloat, [String])] = [
+      ("count", left + 6, []), ("gap", left + countWidth + DesignSpacing.sm / 2, []),
+      ("mark", centre + 14, []),
+      ("name", SettingsLayout.rowPaddingH + c.lead + 20, ["use whisper"]),
+      ("beside", centre + 40, ["use whisper"]),
+    ]
+    for (spot, x, expected) in spots {
+      steps = []
+      try await Self.click(
+        at: CGPoint(x: x, y: middle), width: Self.narrowest, host(.choose, rows: [whisper]))
+      #expect(steps == expected, "\(spot) at x \(x): \(steps)")
+    }
+    // Remove a model has no language button: the same spot acts on the row.
+    steps = []
+    try await Self.click(
+      at: CGPoint(x: centre, y: middle), width: Self.narrowest, host(.remove, rows: [whisper]))
+    #expect(steps == ["remove whisper"], "remove mode: \(steps)")
+  }
+
+  /// "99+" at its heaviest, a space and the ? fit the narrowest value column.
+  @Test("the count and its ? fit the narrowest value column")
+  func languageButtonFits() {
+    let widest = ("99+" as NSString).size(
+      withAttributes: [.font: NSFont.systemFont(ofSize: 14, weight: .semibold)]).width
+    #expect(widest + DesignSpacing.sm + 20 <= Layout.minimumValue, "\(widest)")
+  }
+
   static func hostedCard(
     _ facts: SpeechModelPage.Facts, shown: SpeechModelCard.Shown = .closed, note: (() -> Void)?,
     open: @escaping () -> Void
