@@ -1385,8 +1385,12 @@ struct TranscribeFileView: View {
         verbatim: Self.sentence(for: reason), systemImage: "exclamationmark.triangle", tint: .orange
       )
     }
-    HStack(alignment: .top, spacing: 14) {
-      VStack(alignment: .leading, spacing: SettingsLayout.sectionSpacing) {
+    // #5523: one container decides two columns or one from the cards' own measured widths.
+    // The cards are declared in reading order (file, processing path, dictation notice,
+    // actions), so VoiceOver and keyboard focus reach what will run before Start in both
+    // layouts. `Group` hands the layout its children one by one.
+    ReviewColumnsLayout {
+      Group {
         BrandedSection(header: "SELECTED FILE") {
           VStack(alignment: .leading, spacing: 12) {
             if let file = coordinator.file {
@@ -1417,6 +1421,7 @@ struct TranscribeFileView: View {
           .padding(.horizontal, SettingsLayout.rowPaddingH)
           .padding(.vertical, SettingsLayout.rowPaddingV)
         }
+        processingPath
         // The founder's lock decision, said BEFORE the user commits rather than
         // discovered when their keybind stops working.
         InsetNotice(
@@ -1472,7 +1477,6 @@ struct TranscribeFileView: View {
             if coordinator.canRetry { coordinator.retry() } else { coordinator.advance() }
           })
       }
-      processingPath.frame(width: 300)
     }
   }
 
@@ -2820,4 +2824,92 @@ struct TranscribeFileView: View {
     .accessibilityLabel(coordinator.exportButtonLabels.share)
   }
 
+}
+
+/// #5523: the Review step's four cards, in two columns while they fit and in one column when
+/// they do not. Declared in reading order, so VoiceOver and keyboard focus follow the same
+/// order in both layouts: the file card, the processing path, the dictation notice, then the
+/// action row. The layout only decides where each one sits.
+///
+/// The choice is measured, not a width constant: the left minimum is the widest of the three
+/// left cards at a zero-width offer, so it follows the real fonts and the translated button
+/// labels. Two columns exactly when the left minimum, the gap and the path column fit.
+struct ReviewColumnsLayout: Layout {
+  static let gap: CGFloat = 14
+  static let pathWidth: CGFloat = 300
+
+  /// An unknown or unbounded offer is the wide design.
+  static func isTwoColumn(width: CGFloat?, leftMinimum: CGFloat) -> Bool {
+    guard let width, width.isFinite else { return true }
+    return width >= leftMinimum + gap + pathWidth
+  }
+
+  private struct Plan {
+    var twoColumn: Bool
+    var leftWidth: CGFloat
+    /// Heights in declaration order: file, path, notice, action.
+    var heights: [CGFloat]
+    var size: CGSize
+  }
+
+  private let spacing = SettingsLayout.sectionSpacing
+
+  private func plan(offered: CGFloat?, subviews: Subviews) -> Plan? {
+    guard subviews.count == 4 else { return nil }
+    let left = [subviews[0], subviews[2], subviews[3]]
+    let width = offered.flatMap { $0.isFinite ? max($0, 0) : nil }
+    let leftMinimum =
+      left.map { $0.sizeThatFits(ProposedViewSize(width: 0, height: nil)).width }.max() ?? 0
+    func height(_ view: LayoutSubview, _ width: CGFloat) -> CGFloat {
+      view.sizeThatFits(ProposedViewSize(width: width, height: nil)).height
+    }
+    if Self.isTwoColumn(width: width, leftMinimum: leftMinimum) {
+      let leftWidth =
+        width.map { $0 - Self.gap - Self.pathWidth }
+        ?? (left.map { $0.sizeThatFits(.unspecified).width }.max() ?? 0)
+      let file = height(subviews[0], leftWidth)
+      let notice = height(subviews[2], leftWidth)
+      let action = height(subviews[3], leftWidth)
+      let path = height(subviews[1], Self.pathWidth)
+      let leftHeight = file + notice + action + spacing * 2
+      return Plan(
+        twoColumn: true, leftWidth: leftWidth, heights: [file, path, notice, action],
+        size: CGSize(
+          width: width ?? leftWidth + Self.gap + Self.pathWidth, height: max(leftHeight, path)))
+    }
+    let full = width ?? 0
+    let heights = subviews.map { height($0, full) }
+    return Plan(
+      twoColumn: false, leftWidth: full, heights: heights,
+      size: CGSize(width: full, height: heights.reduce(0, +) + spacing * 3))
+  }
+
+  func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache _: inout ()) -> CGSize {
+    plan(offered: proposal.width, subviews: subviews)?.size ?? .zero
+  }
+
+  func placeSubviews(
+    in bounds: CGRect, proposal _: ProposedViewSize, subviews: Subviews, cache _: inout ()
+  ) {
+    guard let plan = plan(offered: bounds.width, subviews: subviews) else { return }
+    func place(_ index: Int, x: CGFloat, y: CGFloat, width: CGFloat) {
+      subviews[index].place(
+        at: CGPoint(x: bounds.minX + x, y: bounds.minY + y), anchor: .topLeading,
+        proposal: ProposedViewSize(width: width, height: plan.heights[index]))
+    }
+    if plan.twoColumn {
+      var y: CGFloat = 0
+      for index in [0, 2, 3] {
+        place(index, x: 0, y: y, width: plan.leftWidth)
+        y += plan.heights[index] + spacing
+      }
+      place(1, x: plan.leftWidth + Self.gap, y: 0, width: Self.pathWidth)
+    } else {
+      var y: CGFloat = 0
+      for index in 0..<4 {
+        place(index, x: 0, y: y, width: plan.leftWidth)
+        y += plan.heights[index] + spacing
+      }
+    }
+  }
 }
