@@ -6,7 +6,7 @@ section: "Dictionary"
 order: 2
 keywords: ["how correction works", "why didnt my word work", "fuzzy match", "sounds like", "replacement rules", "custom word still wrong", "word not being caught", "sound-alike", "my word keeps coming out wrong"]
 related: ["adding-custom-words", "using-snippets"]
-updated: 2026-12-12
+updated: 2026-12-21
 deflection: "can_resolve"
 ---
 When you add a custom word, you give EnviousWispr one correct spelling. It then recognises the many ways that word can come out wrong and corrects them for you.
@@ -16,14 +16,14 @@ When you add a custom word, you give EnviousWispr one correct spelling. It then 
 The fix is to add the wrong version as a mishearing of your word. Then EnviousWispr knows to change it.
 
 1. **Find what it heard.** Say the word as you normally would, then open **History** to see exactly what EnviousWispr wrote. That is the wrong version to add.
-2. **Add it as a mishearing.** Go to **Settings** > **Dictionary** > **Your Words**, click **Edit** next to your word, type the wrong version in the mishearing box, and click **Add**. Then click **Save**.
+2. **Add it as a mishearing.** Go to **Dictionary** > **Your Words**, click **Edit** next to your word, type the wrong version in the mishearing box, and click **Add**. Then click **Save**.
 3. **Check your spelling.** Make sure the spelling you saved is exactly what you want to see in your text.
 
 Very short words are harder to match. Matching them broadly enough to catch every slip would also change common words you did not mean to touch. For a short word, adding the exact wrong version is the most reliable fix.
 
 Each word also has a **Match strictness** setting in its **Edit** window: **Loose** catches more slips, **Strict** changes fewer nearby words, and **Default** sits in between. [How Match Strictness Works in Your Dictionary](/blog/how-match-strictness-works-in-your-dictionary/) shows each setting with real examples.
 
-If nothing is corrected at all, check that **Settings** > **Dictionary** > **Your Words** > **Enable Dictionary** is on.
+If nothing is corrected at all, check that **Dictionary** > **Your Words** > **Enable Dictionary** is on.
 
 ### What kinds of mistake does it catch?
 

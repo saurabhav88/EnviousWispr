@@ -6,10 +6,10 @@ section: "Polish"
 order: 4
 keywords: ["s1-mini", "s1 mini", "superwhisper", "writing style", "tone", "casual", "formal", "lists", "prose", "email", "context", "lightweight", "small model", "8 gb mac", "on-device polish", "bullet points", "too formal", "too casual", "polish skipped on long dictation"]
 related: ["choosing-an-ai-provider-none-apple-intelligence-ollama-openai-gemini", "model-downloads-and-management", "using-ollama-for-fully-offline-ai-polish"]
-updated: 2026-11-05
+updated: 2026-12-21
 deflection: "can_resolve"
 ---
-S1-mini is a small AI model, made by Superwhisper, that tidies up dictated text. It is the smallest of the built-in downloadable polish models, next to the three EG-1 sizes. It runs entirely on your Mac, it is free, and there is no API key to manage. To use it, open **Settings** > **AI Polish** and pick **S1-mini**.
+S1-mini is a small AI model, made by Superwhisper, that tidies up dictated text. It is the smallest of the built-in downloadable polish models, next to the three EG-1 sizes. It runs entirely on your Mac, it is free, and there is no API key to manage. To use it, open **AI Polish**, make sure **Enable AI Polish** is on, click **Change** and pick **S1-mini**. If a **Download** button appears, click it.
 
 ### Should I pick S1-mini or EG-1?
 
@@ -20,11 +20,11 @@ EG-1 stays the recommended choice, and its smallest size, EG-1 Micro, suits a Ma
 
 ### Why was my long dictation not polished?
 
-S1-mini works best on short and medium dictations. When a dictation is longer than S1-mini can polish, the app skips polish for that dictation and gives you the cleaned-up transcription instead. The S1-mini card under **Settings** > **AI Polish** shows how long a dictation it can polish. If you often dictate for longer, EG-1 handles longer dictations.
+S1-mini works best on short and medium dictations. When a dictation is longer than S1-mini can polish, the app skips polish for that dictation and gives you the cleaned-up transcription instead. The S1-mini card under **AI Polish** shows how long a dictation it can polish.
 
 ### Make the text more casual or more formal
 
-Set **Tone** on the **Writing style** card. To find the card, open **Settings** > **AI Polish** and pick **S1-mini**. A change applies to your next dictation.
+In **AI Polish**, with **S1-mini** selected, set **Tone**. A change applies to your next dictation.
 
 - **Casual** and **Semi-casual** write the way you would text.
 - **Semi-formal** keeps capitals and full stops. This is the default.
@@ -32,23 +32,23 @@ Set **Tone** on the **Writing style** card. To find the card, open **Settings** 
 
 ### Turn a spoken list into bullet points, or stop it
 
-Set **Structure** on the **Writing style** card.
+Set **Structure** in the same S1-mini settings.
 
 - **Lists** turns "apples, oranges, bananas" into bullet points when you speak a run of items. Ordinary sentences are left alone. This is the default.
 - **Prose** keeps everything as sentences.
 
 ### Get a greeting and sign-off laid out for an email
 
-Set **Context** on the **Writing style** card.
+Set **Context** in the same S1-mini settings.
 
 - **General** is the default and changes nothing about layout.
 - **Email** lays out a greeting line and a sign-off block when you dictate them. It is intended to format the greeting and sign-off you dictated, rather than invent them. Like any AI polish, it can still make a mistake, so check the result before sending it.
 
-Every writing style setting starts on its default. If you never open the card, S1-mini behaves the way it did before the card existed.
+Every writing style setting starts on its default. If you leave them unchanged, S1-mini uses the defaults described above.
 
 ### Use S1-mini through Ollama
 
-If you pulled S1-mini into Ollama yourself and selected it there, EnviousWispr recognises it and sends it the same instructions it sends the built-in copy. The **Writing style** card appears on the Ollama page for that model too. For Ollama setup, see [Using Ollama for Fully Offline AI Polish](/help/using-ollama-for-fully-offline-ai-polish/).
+If you pulled S1-mini into Ollama yourself as `hf.co/superwhisper/s1-mini-GGUF` (with any tag) and selected it there, EnviousWispr recognises it and sends it the same instructions it sends the built-in copy. A copy saved under another name is treated like any other Ollama model. While Ollama is running, the same **Tone**, **Structure** and **Context** settings appear in **AI Polish** when you select that model in **Ollama**. For Ollama setup, see [Using Ollama for Fully Offline AI Polish](/help/using-ollama-for-fully-offline-ai-polish/).
 
 ### Where does the S1-mini name and licence appear?
 

@@ -6,7 +6,7 @@ section: "Recording"
 order: 6
 keywords: ["escape recovery", "cancelled by mistake", "i cancelled by accident", "get my dictation back", "undo cancel", "recover a cancelled recording", "keep a cancelled recording", "pressed escape by mistake", "lost what i said", "accidental cancel", "dictation cancelled", "undo button", "deleted in 23h", "cancelled recording disappeared"]
 related: ["canceling-a-recording", "transcript-history"]
-updated: 2026-12-20
+updated: 2026-12-21
 deflection: "can_resolve"
 ---
 Escape Recovery keeps a recording when you cancel it with your cancel keybind, instead of throwing it away. It is on from the start. If you cancelled by mistake, press **Undo** on the **Dictation cancelled** notice, or find the text in your History.
@@ -17,7 +17,7 @@ EnviousWispr shows a small **Dictation cancelled** notice with an **Undo** butto
 
 If EnviousWispr cannot reach that box, you see **Copied. Press ⌘V to paste**: click where you want the text and press ⌘V. Undo cannot switch back to a browser tab you have left, so go back to that tab yourself, click the box and press ⌘V.
 
-If you miss the notice, the text is waiting in **Settings** > **History** for 24 hours. Open the entry and press **Paste** to put it into the app you are in now.
+If you miss the notice, the text is waiting in **History** for 24 hours. On its card, click **···** and choose **Paste** to put it into the app you were using before you opened EnviousWispr.
 
 ### What happens when I cancel a recording
 
@@ -55,10 +55,10 @@ A kept dictation appears in **History** with a countdown badge that reads someth
 While the countdown is going you have two choices in History.
 
 - **Keep** makes the dictation permanent and stops the clock. The badge changes to **Kept**, and the entry then behaves like any other History entry.
-- **Paste** puts the text into whatever app you are in now, which may not be the one you were dictating into.
+- **Paste** puts the text into the app you were using before you opened EnviousWispr, which may not be the one you were dictating into.
 
 Cancelled dictations are left out of search and out of your dictation counts until you press **Keep**.
 
 ### Where the audio and text go
 
-The audio is deleted once the text is saved, exactly as it is after a normal dictation, and it never leaves your Mac. If you use a cloud provider for AI polish, the text is sent to that provider under your own account in the usual way. Envious Labs receives neither.
+EnviousWispr saves the text in History but does not keep a recording of this dictation. The audio never leaves your Mac. If you use a cloud provider for AI polish, the text is sent to that provider under your own account in the usual way. Envious Labs receives neither.

@@ -6,7 +6,7 @@ section: "Basics"
 order: 6
 keywords: ["uninstall", "remove", "delete", "get rid of it", "clean up", "free up space", "leftover files", "models taking up space", "delete EnviousWispr", "remove models", "remove cohere", "cohere files", "where are the models", "reinstall", "start fresh", "Trash"]
 related: ["model-downloads-and-management"]
-updated: 2026-12-20
+updated: 2026-12-21
 deflection: "show_but_always_send"
 ---
 Removing EnviousWispr takes two parts: deleting the application, and deleting the support files it saved on your Mac. Deleting the application alone leaves your history, custom words, snippets, and downloaded models in place.
@@ -62,7 +62,7 @@ If you cleared the field in EnviousWispr settings before uninstalling, the key i
 
 Revoking the key in that company's own dashboard is worth doing either way.
 
-If you signed in with ChatGPT, click **Sign out** on the OpenAI card in **Settings** > **AI Polish** before you uninstall. That deletes the saved sign-in. A record of which account you used, with its email address when OpenAI provided it, stays in the Keychain on your Mac. If the app is already deleted, you can also disconnect EnviousWispr in your ChatGPT settings.
+If you signed in with ChatGPT, click **Sign out** on the OpenAI card in **AI Polish** before you uninstall. That deletes the saved sign-in. A record of which account you used, with its email address when OpenAI provided it, stays in the Keychain on your Mac. If the app is already deleted, you can also disconnect EnviousWispr in your ChatGPT settings.
 
 ### Keep your data if you might reinstall
 

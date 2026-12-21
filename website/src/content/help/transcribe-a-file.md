@@ -6,7 +6,7 @@ section: "Transcribe a File"
 order: 8
 keywords: ["transcribe a file", "share menu", "transcribe with enviouswispr", "import audio", "voice memo", "meeting recording", "lecture", "podcast", "mp3", "m4a", "video to text", "transcript", "file transcription", "audio to text", "file won't open", "no speech found", "no sound in file", "drag a file", "how long will it take", "speech model", "cohere", "language of this file"]
 related: ["transcribe-a-file-speaker-labels", "transcript-history", "choosing-a-speech-engine-parakeet-vs-whisperkit", "choosing-an-ai-provider-none-apple-intelligence-ollama-openai-gemini", "ai-polish-and-cloud-data"]
-updated: 2026-12-20
+updated: 2026-12-21
 deflection: "can_resolve"
 ---
 Your recording never leaves your Mac. When it has more than one voice and the app can tell them apart, the transcript comes back as speaker turns; see [speaker labels](/help/transcribe-a-file-speaker-labels/).
@@ -74,7 +74,7 @@ If a polisher needs setting up (a key, a ChatGPT sign-in, a download, Ollama not
 The automatic fixes run first, whichever polisher you pick, including none:
 
 - Numbers and dates are written as figures.
-- Your custom words are applied when **Enable Dictionary** is on under **Settings** \> **Dictionary**.
+- Your custom words are applied when **Enable Dictionary** is on under **Dictionary**.
 - Filler words are removed when **Remove filler words** is on under **Dictation Settings** \> **Engine**. Spoken emoji has its own switch there.
 
 ### How long will it take?

@@ -5,14 +5,14 @@ category: "features"
 section: "Appearance and Sounds"
 order: 5
 keywords: ["sound", "sounds", "beep", "chime", "mute the sound", "turn off sound", "appearance", "theme", "dark mode", "pill", "pill design", "recording pill", "overlay", "bar position", "move the bar", "menu bar icon", "dock", "dock icon", "hide dock icon", "show in dock", "language", "app language", "German", "Deutsch", "interface language", "other audio", "stop the beep", "change the language"]
-updated: 2026-09-29
+updated: 2026-12-21
 deflection: "can_resolve"
 ---
 These settings change how EnviousWispr looks and sounds while you use it. Recording sounds, the theme, the recording bar, the Dock icon and the app's language never change what you dictate or how accurately it is transcribed.
 
 ### Turn off the recording sounds
 
-Go to **Dictation Settings** > **Chimes** and switch off **Play recording chimes**.
+Go to **Dictation Settings** > **Chimes** and switch off **Recording chimes**.
 
 A short sound plays when EnviousWispr starts and stops listening. It helps if you dictate without looking at the screen, or you are unsure whether EnviousWispr registered your keybind. This setting is on from the start, using the Whisper Tick pairing.
 
@@ -26,7 +26,7 @@ EnviousWispr follows your macOS appearance setting by default. To override that,
 
 The recording bar shows you when EnviousWispr is listening. To choose where it sits, go to **Dictation Settings** > **Recording Pill** and use **Position on screen** to place it at the top or the bottom of your screen.
 
-You can also drag the bar to any position while it is visible. That placement lasts for the current dictation only. The next dictation returns to the position you chose in Settings.
+You can also drag the bar to any position while it is visible. That placement lasts for the current dictation only. The next dictation returns to the position you chose in **Position on screen**.
 
 ### Change how the recording bar looks
 

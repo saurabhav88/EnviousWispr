@@ -5,7 +5,7 @@ category: "features"
 section: "Text Processing"
 order: 2
 keywords: ["um", "uh", "filler", "filler words", "remove um", "you know", "like", "stop words", "cleaner speech", "keep ums", "turn off filler removal", "er", "hmm", "false starts", "repeated words"]
-updated: 2026-12-12
+updated: 2026-12-21
 deflection: "can_resolve"
 ---
 EnviousWispr removes spoken noises like "um", "uh", "hmm" and "er" from your dictated text before it reaches your app. This is on by default.
@@ -18,7 +18,7 @@ Turn the setting off if you would rather keep your spoken hesitations.
 2. Click **Dictation Settings**, then **Engine**.
 3. Turn off **Remove filler words (um, uh, hmm...)**.
 
-Your next dictation skips this fixed-list removal. AI Polish can still remove hesitations, so also turn off **Enable AI Polish** under **Settings** > **AI Polish** if you want to keep them. The speech engine may still leave some spoken sounds out of its transcription.
+Your next dictation skips this fixed-list removal. AI Polish can still remove hesitations, so also turn off **Enable AI Polish** under **AI Polish** if you want to keep them. The speech engine may still leave some spoken sounds out of its transcription.
 
 ### Does filler removal need AI or the internet?
 
@@ -44,4 +44,4 @@ If the app can tell the dictation is not in English but cannot tell which langua
 
 ### Remove false starts and repeated words too
 
-A fixed list only catches those specific sounds. AI Polish goes further. It also removes false starts, repeated words and general hesitations that no list can anticipate. On a Mac running macOS 26 or later, AI Polish is on by default through Apple Intelligence. On earlier macOS versions, that step is skipped until you choose another option: open **Settings** > **AI Polish** and pick EG-1 or S1-mini.
+A fixed list only catches those specific sounds. AI Polish goes further. It also removes false starts, repeated words and general hesitations that no list can anticipate. On a new install, Setup recommends EG-1, which runs on your Mac. If Apple Intelligence is your polish engine and your Mac runs a version earlier than macOS 26, that step is skipped. To choose another engine, open **AI Polish**, click **Change** and pick EG-1 or S1-mini.

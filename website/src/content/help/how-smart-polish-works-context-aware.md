@@ -5,7 +5,7 @@ category: "ai-polish"
 section: "Polish"
 order: 3
 keywords: ["smart polish", "context", "context aware", "knows what app", "different apps", "tone", "formal", "casual", "does polish know my app", "does the ai see my custom words"]
-updated: 2026-12-12
+updated: 2026-12-21
 deflection: "can_resolve"
 ---
 When EnviousWispr sends your dictation to an AI for polishing, it includes a few background facts with your words. That context helps the AI make better corrections than it could from the transcript alone.
@@ -23,7 +23,7 @@ Short dictations carry an instruction to leave them alone, which stops the AI ov
 
 ### Which AI Polish options get my app name and custom words?
 
-How much context is sent depends on the polish option you chose in **Settings** > **AI Polish**.
+How much context is sent depends on the polish option you chose in **AI Polish**.
 
 | Polish option | App name included | Custom words included |
 | :--- | :--- | :--- |
@@ -37,7 +37,7 @@ Every Ollama model gets the app name, wherever it runs. The two exceptions are E
 
 OpenAI, Gemini, Claude and Ollama do not get your custom words on every dictation. When the app cannot tell with confidence which language you spoke, it holds your word list back for that dictation. This avoids pushing English spellings onto text in another language. It applies to OpenAI, Gemini, Claude, and Ollama.
 
-Your custom words are also applied to your text before AI Polish runs, as long as **Enable Dictionary** is switched on under **Settings** > **Dictionary**. Sending them to the AI as well is a second layer, not the only one.
+Your custom words are also applied to your text before AI Polish runs, as long as **Enable Dictionary** is switched on under **Dictionary**. Sending them to the AI as well is a second layer, not the only one.
 
 ### What if I dictate something that sounds like an instruction?
 

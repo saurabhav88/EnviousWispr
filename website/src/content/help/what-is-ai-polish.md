@@ -6,18 +6,18 @@ section: "Polish"
 order: 1
 keywords: ["polish", "ai polish", "cleanup", "clean up my text", "grammar", "punctuation", "tidy", "what does ai do", "editing", "email", "dictate an email", "email formatting", "paragraphs", "paragraph breaks", "bullet list", "make a list", "polish not working", "turn off polish"]
 related: ["choosing-an-ai-provider-none-apple-intelligence-ollama-openai-gemini", "s1-mini-by-superwhisper-and-writing-style"]
-updated: 2026-12-20
+updated: 2026-12-21
 deflection: "can_resolve"
 ---
 AI Polish is the optional step EnviousWispr runs after transcribing your speech. It fixes grammar and punctuation, cuts filler words, and is told to keep your meaning and your language.
 
 ### How do I change or turn off AI Polish?
 
-Open **Settings** > **AI Polish**. Pick an option from the list, or turn off **Enable AI Polish** at the top to run no AI step. Apple Intelligence is the option you start with.
+Open **AI Polish**. With **Enable AI Polish** on, click **Change** and pick an option from the list. To run no AI step, turn off **Enable AI Polish** at the top. On a new install, Setup recommends EG-1.
 
 ### Why is AI Polish not changing my text?
 
-Apple Intelligence polish needs macOS 26 or later. On a Mac running macOS 14 or 15, the AI step is skipped and you get the cleaned-up text from immediately before it. After a dictation, EnviousWispr can show a card with the next step: **System Settings** on macOS 26 when Apple Intelligence is turned off, or picking another model in **Settings** > **AI Polish**. EG-1 and S1-mini do not need macOS 26. Choose either one in **Settings** > **AI Polish** to get on-device polish on an older Mac. Very short dictations also skip the AI step, and your other clean-up settings still apply.
+Apple Intelligence polish needs macOS 26 or later. If Apple Intelligence is your polish engine on a Mac running macOS 14 or 15, the AI step is skipped and you get the cleaned-up text from immediately before it. After a dictation, EnviousWispr can show a card with the next step: **System Settings** on macOS 26 when Apple Intelligence is turned off, or picking another model in **AI Polish**. EG-1 and S1-mini do not need macOS 26. To get on-device polish on an older Mac, click **Change** in **AI Polish** and choose either one. Very short dictations also skip the AI step, and your other clean-up settings still apply.
 
 ### What is AI Polish told not to do?
 
@@ -25,7 +25,7 @@ The polish step has limits that protect what you said.
 
 - **Add ideas.** The model is not allowed to add new thoughts or expand on your points.
 - **Answer questions.** If you dictate a question, the model tidies the wording instead of replying.
-- **Translate text.** It is told to keep your language. If you dictate in French, you should get French back. The one exception is a key you set yourself: **Record and translate** in **Settings** > **Keybinds** translates one dictation into the language you choose, and needs a cloud model in **AI Polish**. Your normal record key never translates. See [Dictating in other languages](/help/multi-language-dictation/).
+- **Translate text.** It is told to keep your language. If you dictate in French, you should get French back. The one exception is a key you set yourself: **Record and translate** in **Keybinds** translates one dictation into the language you choose, and needs a cloud model in **AI Polish**. Your normal record key never translates. See [Dictating in other languages](/help/multi-language-dictation/).
 
 AI can still make mistakes. EnviousWispr checks the result and rejects the obvious failures. Read [_Hallucination Protection_](/help/hallucination-protection/) for details, and read anything important before you send it.
 
@@ -35,7 +35,7 @@ If polish is unavailable, runs too slowly, or returns something unusable, Enviou
 
 ### Which AI Polish options are there?
 
-Every option is listed under **Settings** > **AI Polish**, in three groups.
+Every option is listed under **AI Polish**, in three groups.
 
 - **On this Mac.** EG-1, our own model tuned for dictation, which is marked **Recommended** and comes in three sizes, one marked **Best for this Mac**. Apple Intelligence, built into macOS 26. S1-mini by Superwhisper, a small model that is a 484 MB download. These options polish your dictation text on your Mac.
 - **Your own setup.** Ollama, a free app that runs AI models you choose, on your Mac or hosted on Ollama's servers.
