@@ -37,7 +37,7 @@ EnviousWispr keeps running in the background with an icon in your menu bar, so t
 
 ### Can AI tidy up what I said?
 
-Yes. An optional polish step cuts filler words like "um" and fixes grammar and punctuation. It is on by default and works with Apple Intelligence on macOS 26 or later. On macOS 14 or 15, choose an engine that runs on your Mac, such as EG-1 or S1-mini by Superwhisper, under **AI Polish**.
+Yes. An optional polish step cuts filler words like "um" and fixes grammar and punctuation. On a new install, Setup recommends EG-1, which runs on your Mac. You can choose another engine under **AI Polish**, such as S1-mini by Superwhisper, or Apple Intelligence on macOS 26 or later.
 
 You can also use your own Ollama setup, OpenAI with your ChatGPT plan or your own key, or Gemini or Claude with your own key, or turn the step off. Read [What Is AI Polish?](/help/what-is-ai-polish/).
 

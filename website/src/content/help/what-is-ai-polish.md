@@ -13,11 +13,11 @@ AI Polish is the optional step EnviousWispr runs after transcribing your speech.
 
 ### How do I change or turn off AI Polish?
 
-Open **AI Polish**. Pick an option from the list, or turn off **Enable AI Polish** at the top to run no AI step. Apple Intelligence is the option you start with.
+Open **AI Polish**. With **Enable AI Polish** on, click **Change** and pick an option from the list. To run no AI step, turn off **Enable AI Polish** at the top. On a new install, Setup recommends EG-1.
 
 ### Why is AI Polish not changing my text?
 
-Apple Intelligence polish needs macOS 26 or later. On a Mac running macOS 14 or 15, the AI step is skipped and you get the cleaned-up text from immediately before it. After a dictation, EnviousWispr can show a card with the next step: **System Settings** on macOS 26 when Apple Intelligence is turned off, or picking another model in **AI Polish**. EG-1 and S1-mini do not need macOS 26. Choose either one in **AI Polish** to get on-device polish on an older Mac. Very short dictations also skip the AI step, and your other clean-up settings still apply.
+Apple Intelligence polish needs macOS 26 or later. If Apple Intelligence is your polish engine on a Mac running macOS 14 or 15, the AI step is skipped and you get the cleaned-up text from immediately before it. After a dictation, EnviousWispr can show a card with the next step: **System Settings** on macOS 26 when Apple Intelligence is turned off, or picking another model in **AI Polish**. EG-1 and S1-mini do not need macOS 26. To get on-device polish on an older Mac, click **Change** in **AI Polish** and choose either one. Very short dictations also skip the AI step, and your other clean-up settings still apply.
 
 ### What is AI Polish told not to do?
 

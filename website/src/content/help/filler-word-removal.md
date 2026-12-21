@@ -44,4 +44,4 @@ If the app can tell the dictation is not in English but cannot tell which langua
 
 ### Remove false starts and repeated words too
 
-A fixed list only catches those specific sounds. AI Polish goes further. It also removes false starts, repeated words and general hesitations that no list can anticipate. On a Mac running macOS 26 or later, AI Polish is on by default through Apple Intelligence. On earlier macOS versions, that step is skipped until you choose another option: open **AI Polish** and pick EG-1 or S1-mini.
+A fixed list only catches those specific sounds. AI Polish goes further. It also removes false starts, repeated words and general hesitations that no list can anticipate. On a new install, Setup recommends EG-1, which runs on your Mac. If Apple Intelligence is your polish engine and your Mac runs a version earlier than macOS 26, that step is skipped. To choose another engine, open **AI Polish**, click **Change** and pick EG-1 or S1-mini.
