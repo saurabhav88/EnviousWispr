@@ -52,7 +52,7 @@ export const groups = [
       flow: cell('Internet required', 'Cloud-connected dictation.'),
       super: cell('With local models', 'Download the models first.'),
       mac: cell('With local models', 'Cloud services need an internet connection.'),
-      fluid: cell('With local models', 'Download speech and Fluid Intelligence models first.'),
+      fluid: cell('With local models', 'Download a speech model first; Whisper works on Intel. Local cleanup is optional on Apple Silicon.'),
       spokenly: cell('With local models', 'Local Only Mode blocks external network access.'),
     } },
     { label: 'AI text cleanup', cells: {
@@ -60,7 +60,7 @@ export const groups = [
       flow: cell('Automatic, in cloud', 'Cleanup is part of the dictation workflow.'),
       super: cell('Local or cloud AI', 'Pro includes local and cloud language models.'),
       mac: cell('Local or cloud AI', 'Pro supports AI prompts and grammar improvement.'),
-      fluid: cell('Local AI included', 'Fluid Intelligence, or a cloud provider you choose.'),
+      fluid: cell('Local or cloud AI', 'Optional Fluid Intelligence download on Apple Silicon, or a cloud provider you choose.'),
       spokenly: cell('Local or cloud AI', 'Its own on-device cleanup model or Apple Intelligence on supported Macs; cloud via your key or Pro.'),
     } },
   ] },
@@ -70,7 +70,7 @@ export const groups = [
       flow: cell('Dictation across devices', 'Mac, Windows, iOS and Android.'),
       super: cell('Dictation & meetings', 'Mac, Windows, iOS and Android. Voice models, custom prompts and modes.'),
       mac: cell('Files, meetings & dictation', 'Includes subtitle and batch workflows.'),
-      fluid: cell('Dictation & voice actions', 'Configurable speech models, Write Mode and Command Mode.'),
+      fluid: cell('Dictation & voice actions', 'Configurable speech models, Edit Mode (Beta) and Command Mode.'),
       spokenly: cell('Dictation across devices', 'Mac, Windows, Linux and iOS. Per-mode prompts and models.'),
     } },
     { label: 'Languages', cells: {
