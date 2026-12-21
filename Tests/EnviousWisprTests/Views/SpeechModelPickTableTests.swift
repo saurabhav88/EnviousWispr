@@ -417,6 +417,82 @@ struct SpeechModelPickTableTests {
     #expect(presses == 0, "open list, title: \(presses) presses")
   }
 
+  // MARK: - #5509: the language list beside each count
+
+  @Test("each model's list is its count's own authority: 25, 14, 14 and Whisper's whole catalog")
+  func languageListMembership() {
+    let catalog = Set(LanguageCatalog.all.map(\.code))
+    #expect(catalog.count == 100 && catalog == LanguageTypes.whisperSupportedLanguages)
+    let rows = SpeechModelTable.rows()
+    let lists = rows.map { $0.languageEntries.map(\.code) }
+    #expect(lists.map(\.count) == [25, 14, 14, 100])
+    for (row, codes) in zip(rows, lists) {
+      #expect(Set(codes) == (row.languageCodes ?? catalog) && Set(codes).count == codes.count)
+      let text = row.languageCodes == nil ? "99+" : "\(codes.count)"
+      #expect(SpeechModelTable.languagesText(row) == text)
+    }
+    #expect(!lists[0].contains("bs") && lists[3].filter { $0 == "en" }.count == 1)
+  }
+
+  /// The count and its ? are one button that only opens the list. Clicking down the Languages
+  /// column through every row, the clicks that run no row step form one band per row, as tall as
+  /// the button, across the count, the space and the ?, and nowhere beside it.
+  @Test("the language button runs no row step, on any row, in any part of it")
+  func languageButtonOnlyOpensTheList() async throws {
+    _ = NSApplication.shared
+    var steps = 0
+    let actions = Choice.Actions(
+      use: { _ in steps += 1 }, download: { _ in steps += 1 }, pause: { _ in }, resume: { _ in },
+      tryAgain: { _ in }, remove: { _ in steps += 1 }, selectInUse: { steps += 1 })
+    let installs: [Install] = [.notDownloaded, .inUse, .ready, .notDownloaded]
+    let rows = SpeechModelTable.rows()
+    let time = SpeechModelTable.TimeColumn.wait(languageSet: false)
+    let cells = SpeechModelTable.cells(rows, time: time, timed: Set(rows.map(\.model)))
+    func host(_ mode: Choice.Mode) -> NSHostingView<AnyView> {
+      let items = rows.enumerated().map { index, row in
+        let install = mode == .remove ? Install.ready : installs[index]
+        return Choice.Item(row: row, install: install, cells: cells[row.model] ?? [:])
+      }
+      let table = SpeechModelPickTable(items: items, mode: mode, actions: actions, time: time)
+      let view = NSHostingView(rootView: AnyView(table.frame(width: Self.narrowest)))
+      view.frame.size = view.fittingSize
+      return view
+    }
+    let c = Layout.columns(forListWidth: Self.narrowest, needsRight: false)
+    let centre = SettingsLayout.rowPaddingH + c.lead + c.name + Layout.gap + c.value * 1.5
+    /// The y of every click at `x` that runs no step, less those the header, the dividers and the
+    /// note under the rows leave quiet anywhere (a click in the name column).
+    func quiet(_ x: CGFloat, _ mode: Choice.Mode) async throws -> [CGFloat] {
+      func scan(_ x: CGFloat) async throws -> [CGFloat] {
+        var ys: [CGFloat] = []
+        for y in stride(from: 4 as CGFloat, to: host(mode).frame.height, by: 4) {
+          steps = 0
+          try await Self.click(at: CGPoint(x: x, y: y), width: Self.narrowest, host(mode))
+          if steps == 0 { ys.append(y) }
+        }
+        return ys
+      }
+      let baseline = try await scan(100)
+      return try await scan(x).filter { !baseline.contains($0) }
+    }
+    for x in [centre - 12, centre + 12] {
+      let ys = try await quiet(x, .choose)
+      let bands = ys.indices.filter { $0 == 0 || ys[$0] - ys[$0 - 1] > 4 }.count
+      #expect(bands == 4 && (12...32).contains(ys.count), "x \(x): \(bands) bands, \(ys)")
+    }
+    // Beside the button, and in Remove a model, every click in a row runs its step.
+    #expect(try await quiet(centre + 40, .choose).isEmpty)
+    #expect(try await quiet(centre, .remove).isEmpty)
+  }
+
+  /// "99+" at its heaviest, a space and the ? fit the narrowest value column.
+  @Test("the count and its ? fit the narrowest value column")
+  func languageButtonFits() {
+    let widest = ("99+" as NSString).size(
+      withAttributes: [.font: NSFont.systemFont(ofSize: 14, weight: .semibold)]).width
+    #expect(widest + DesignSpacing.sm + 20 <= Layout.minimumValue, "\(widest)")
+  }
+
   static func hostedCard(
     _ facts: SpeechModelPage.Facts, shown: SpeechModelCard.Shown = .closed, note: (() -> Void)?,
     open: @escaping () -> Void

@@ -427,6 +427,10 @@ enum SpeechModelChoice {
     static let minimumName: CGFloat = 120
     static let minimumValue: CGFloat = 72
     static let minimumRowHeight: CGFloat = 60
+    /// #5509: the language list a model's count opens: its text width and its height, after
+    /// which it scrolls. The widest row, in German, is 257 pt wide at 14 pt; a longer name wraps.
+    static let languageListWidth: CGFloat = 276
+    static let languageListHeight: CGFloat = 280
     static let barHeight: CGFloat = 4
     /// The room under a row whose control goes below it: a medium button, or the progress text and bar.
     static let belowHeight: CGFloat = 34

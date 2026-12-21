@@ -35631,6 +35631,29 @@
         }
       }
     },
+    "Languages for %@" : {
+      "comment" : "Speech model table: title of the list of languages a model offers, and the name of the ? button beside its language count. %@ is the model's name, such as Whisper.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sprachen für %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Langues de %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Idiomas de %@"
+          }
+        }
+      }
+    },
     "Lao" : {
       "comment" : "A language name (dictation language picker).",
       "localizations" : {

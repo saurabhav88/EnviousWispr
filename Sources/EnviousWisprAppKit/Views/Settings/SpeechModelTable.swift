@@ -56,6 +56,13 @@ enum SpeechModelTable {
     /// The language codes the model knows, or nil when it knows every language (Whisper). The
     /// same authority as the language lock.
     var languageCodes: Set<String>? { LanguageLockOptions.lockableCodes(for: model.family) }
+
+    /// #5509: the languages the app offers for this model, in the order the language picker
+    /// shows them. The same authority as the count and the language lock, so the list and the
+    /// count cannot disagree; Whisper, which claims no restriction, lists the whole catalog.
+    var languageEntries: [LanguageCatalog.Entry] {
+      LanguageCatalog.sortedForDisplay.filter { LanguageLockOptions.knows(model, $0.code) }
+    }
   }
 
   // MARK: - The table
@@ -287,6 +294,15 @@ enum SpeechModelTable {
   }
 
   // MARK: - Text
+
+  /// #5509: the title of the language list a model's count opens, and the "?" button's name.
+  static func languagesTitle(model name: String) -> String {
+    String(
+      localized: "Languages for \(name)",
+      comment:
+        "Speech model table: title of the list of languages a model offers, and the name of the ? button beside its language count. %@ is the model's name, such as Whisper."
+    )
+  }
 
   static let modelHeading = LocalizedStringResource(
     "Model", comment: "Speech model table: column heading over the model names.")

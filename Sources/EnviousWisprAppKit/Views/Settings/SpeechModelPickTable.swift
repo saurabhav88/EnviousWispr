@@ -9,6 +9,42 @@ private struct PickRemoveLinkKey: PreferenceKey {
   }
 }
 
+/// #5509: where a row reserved room for its language count and the ? beside it.
+private struct PickLanguageTargetKey: PreferenceKey {
+  static let defaultValue: Anchor<CGRect>? = nil
+  static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) {
+    value = value ?? nextValue()
+  }
+}
+
+/// #5509: what the ? beside a model's language count opens: its title, then the languages the
+/// app offers for it, one per line, in a list of its own height that scrolls. Read-only.
+private struct SpeechModelLanguageList: View {
+  let title: String
+  let entries: [LanguageCatalog.Entry]
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: DesignSpacing.md) {
+      Text(verbatim: title)
+        .font(.stRowLabel)
+        .foregroundStyle(Color.stTextPrimary)
+      ScrollView {
+        LazyVStack(alignment: .leading, spacing: DesignSpacing.sm) {
+          ForEach(entries, id: \.code) { entry in
+            Text(verbatim: LanguageCatalog.lockDisplayName(for: entry))
+              .font(.stBody)
+              .foregroundStyle(Color.stTextPrimary)
+              .fixedSize(horizontal: false, vertical: true)
+              .frame(maxWidth: .infinity, alignment: .leading)
+          }
+        }
+      }
+      .frame(height: SpeechModelChoice.Layout.languageListHeight)
+    }
+    .frame(width: SpeechModelChoice.Layout.languageListWidth, alignment: .leading)
+  }
+}
+
 /// Lays its content out at exactly the width offered and reports that width, so content wider
 /// than the offer can never feed back into its own measurement.
 private struct OfferedWidthLayout: Layout {
@@ -253,6 +289,15 @@ struct SpeechModelPickTable<Footer: View>: View {
         }
       }
     }
+    .overlayPreferenceValue(PickLanguageTargetKey.self) { anchor in
+      if let anchor, mode == .choose {
+        GeometryReader { proxy in
+          let rect = proxy[anchor]
+          languageTarget(item)
+            .position(x: rect.midX, y: rect.midY)
+        }
+      }
+    }
     .opacity(dimmed ? SpeechModelChoice.Layout.dimmedOpacity : 1)
     .modifier(SpeechModelRowRegistration(id: mapID?(item.row.model)))
   }
@@ -277,7 +322,14 @@ struct SpeechModelPickTable<Footer: View>: View {
         ForEach(Column.allCases, id: \.self) { column in
           // Remove a model shows the size plainly: no column has a best there.
           let cell = shown.contains(column) ? item.cells[column] : nil
-          valueCell(cell?.text, best: mode == .choose && cell?.isBest == true, columns)
+          if column == .languages && mode == .choose {
+            // #5509: the count and its ? are drawn over this room by the row's overlay, as a
+            // sibling of the row's button, so pressing them never runs the row's step.
+            Color.clear.frame(width: columns.value, height: SettingsLayout.minimumHitTarget)
+              .anchorPreference(key: PickLanguageTargetKey.self, value: .bounds) { $0 }
+          } else {
+            valueCell(cell?.text, best: mode == .choose && cell?.isBest == true, columns)
+          }
         }
         if columns.right > 0 {
           Color.clear.frame(width: columns.right + SpeechModelChoice.Layout.gap, height: 0)
@@ -292,6 +344,22 @@ struct SpeechModelPickTable<Footer: View>: View {
     .padding(.horizontal, SettingsLayout.rowPaddingH)
     .padding(.vertical, SettingsPR1Layout.rowPaddingV)
     .frame(minHeight: SpeechModelChoice.Layout.minimumRowHeight)
+  }
+
+  /// #5509: the language count with the ? beside it, one button that only opens the list.
+  private func languageTarget(_ item: Item) -> some View {
+    let cell = item.cells[.languages]
+    let best = cell?.isBest == true
+    let title = SpeechModelTable.languagesTitle(model: item.row.name)
+    return SettingsInfoButton(rowTitle: title, tooltip: nil) {
+      Text(verbatim: cell?.text ?? "")
+        .font(best ? .stRowLabel : .stBody)
+        .monospacedDigit()
+        .foregroundStyle(best ? Color.stSuccess : Color.stTextPrimary)
+        .lineLimit(1)
+    } content: {
+      SpeechModelLanguageList(title: title, entries: item.row.languageEntries)
+    }
   }
 
   @ViewBuilder
