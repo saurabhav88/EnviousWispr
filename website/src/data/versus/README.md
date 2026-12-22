@@ -12,7 +12,7 @@ One file per app: `src/data/versus/<slug>.js`. Copy the shape of `wisprflow.js`.
 
 | id | The rival's side can show |
 |---|---|
-| `polish` | `where`, `did: []` and: `tone` (three tone buttons), or `picks: []` with `picksTitle` (names of AI choices), or neither. `stays: 'text'` when the words come out as they were said (add `added: true` when the app does add something, such as punctuation). `plain: true` when no source says that the app follows "2, actually 3". |
+| `polish` | `where`, `did: []` and: `tone` (three tone buttons), or `picks: []` with `picksTitle` (names of AI choices), or neither. `title` names the window (default: a message to Maya). `stays: 'text'` when the words come out as they were said (add `added: true` when the app does add something, such as punctuation). `plain: true` when no source says that the app follows "2, actually 3". |
 | `files` | It works: `formats: ['SRT', …]`, `formatsTitle`, `speakers: false` (times in place of names) or `speakers: 'none'` (text only), `note`, `file` and `lines: [2 lines]` for another file name and words. It does not: `drop`, `note`. |
 | `privacy` | `film: true` on the round when the app always needs the internet. On this Mac: `app`. Both ways: `app`, `cloud: 'short name'`, and `choices: [on the Mac, in the cloud]` to rename the two buttons. `wifiOn: true` when no source says it works offline. `noPill: true` (also for `polish`) when the tool shows no recording pill. |
 | `meetings` | Notes and a question: `ask`, `reply`, `foot`, `badge`. A bot in the call: `bot`, `joined`. No recorder: `app`, `none`, `foot`. |
