@@ -297,7 +297,7 @@ channel set DEVICE_UID N picks a connected multi-input microphone's input (0 is 
 a whole inputChannelByDeviceUID write is refused toward it, --force stages one.
 shortcut set ROLE KEYCODE MODIFIERS accepts key codes 0 to 127 under the normal dev-tool
 policy, then uses the screen's normalization and conflict checks (ROLE: record, cancel,
-quickAdd, pasteLast, copyLast; recording is stored as
+recordUnpolished, recordTranslated, quickAdd, pasteLast, copyLast; recording is stored as
 toggleKeyCode/toggleModifiers; MODIFIERS is the modifier-flags integer, 0 for none). A lone
 modifier key stores no modifiers. settings set on one active shortcut half checks the pair
 it makes under the same policy. Use settings set --force to stage unusual UInt16 key codes.
@@ -310,6 +310,7 @@ models download|cancel egone --size full|mini|micro does the same for one size o
 polish model; the size is required and the reply carries that size's install state.
 models download|cancel|remove|status cohere-large|cohere-small does the same for one Cohere
 speech model (remove and status are Cohere only); the reply carries that model's state.
+models download|cancel|remove|status egm does the same for EnviousMeet's summary model (EG-M).
 models use cohere-large|cohere-small is Download & use: the model is selected after it is
 downloaded and loaded once; the old model dictates until then.
 dictation start records on the ACTIVE engine and prints a receipt; --receipt takes that
@@ -345,6 +346,14 @@ with no option it reads the panel.
 history delete ID removes ONE dictation or import row through History's own Delete (text
 and recordings); an unknown or expired id is notFound and a meeting's row is refused (use
 meeting delete). Delete only rows you recorded as your own test data (#4798).
+snippets add TRIGGER --text T, update ID, remove ID and keyword WORD save as the Snippets page
+does; the text is kept exactly as sent, and a blank keyword restores the default.
+snippets list prints what fits in one reply; pass its nextOffset as --offset for the next page.
+packs set PACK on|off is one vocabulary pack's switch. updates set on|off is Install updates
+automatically; turning it on also turns on automatic checks.
+pills show ID plays one sample from Diagnostics > Pill Preview (its buttons do nothing); it is
+refused during a dictation or while a real pill shows. pending means read pills status.
+bluetooth set on|off is Fast Bluetooth Mode for the headset in use; replies never name it.
 Changes need the shared dev-app lock (dev-app-lock.py claim) unless run by hand.
 """
 
@@ -360,6 +369,8 @@ EGONE_MODEL = "egone"
 EGONE_SIZES = ("full", "mini", "micro")
 # #4528: the S1-mini local polish model (one size; no --size).
 S1MINI_MODEL = "s1mini"
+# EnviousMeet's summary model (one size; no --size). It has Remove and a read-only Status.
+EGM_MODEL = "egm"
 # #4528 plan §3.9: the new Setup's DEBUG session. Every command but `status` mutates (M31).
 ONBOARDING_STEPS = ("welcome", "language", "speechPick", "speechCompare", "polishIntro",
                     "polishPick", "polishSeeAll", "downloads", "permissions", "key",
@@ -369,14 +380,16 @@ ONBOARDING_AFM_STATES = ("available", "turnedOff", "needsNewerMacOS", "gettingRe
 ONBOARDING_FAULTS = ("download-fail", "slow-network", "disk-short", "key-invalid", "warm-fail",
                      "polish-fail")
 ONBOARDING_EVENTS = ("next", "back", "chooseLanguage", "compareSpeech", "chooseSpeech",
+                     "chooseAnotherSpeech",
                      "seeAllPolish", "choosePolish", "chooseCloud", "skipPolish", "turnPolishOn",
                      "continueWithoutPolish", "reviewPermissions", "practiceSucceeded",
-                     "skipPractice", "filmFinished", "skipFilm")
+                     "skipPractice", "filmFinished", "skipFilm", "skipAhead", "keepWaiting")
 # ShortcutRole raw values; the door refuses anything else.
 SHORTCUT_ROLES = (
     "record", "cancel", "recordUnpolished", "recordTranslated", "quickAdd", "pasteLast", "copyLast",
 )
 MODEL_ACTIONS = ("download", "cancel")
+ON_OFF = ("on", "off")
 # The call panel's buttons `call simulate --press` may name (DevControlCalls.buttons).
 CALL_PANEL_BUTTONS = ("yes", "no", "keepRecording", "stopRecording", "endRecording",
                       "startNewRecording", "openSettings", "open", "close")
@@ -427,6 +440,38 @@ def build_parser():
     remove = words.add_parser("remove")
     remove.add_argument("id")
 
+    snippets = sub.add_parser("snippets", help="edit Snippets").add_subparsers(
+        dest="action", required=True, metavar="ACTION")
+    snippets.add_parser("list").add_argument("--offset", type=int)
+    snippet_add = snippets.add_parser("add")
+    snippet_add.add_argument("trigger")
+    snippet_add.add_argument("--text", required=True, help="what the snippet types")
+    snippet_update = snippets.add_parser("update")
+    snippet_update.add_argument("id")
+    snippet_update.add_argument("--trigger")
+    snippet_update.add_argument("--text")
+    snippets.add_parser("remove").add_argument("id")
+    snippets.add_parser("keyword", help="the word said before a trigger").add_argument("keyword")
+
+    packs = sub.add_parser("packs", help="vocabulary packs").add_subparsers(
+        dest="action", required=True, metavar="ACTION")
+    packs.add_parser("list")
+    packs_set = packs.add_parser("set")
+    packs_set.add_argument("pack")
+    packs_set.add_argument("state", choices=ON_OFF)
+
+    for group, text in (("updates", "automatic updates"), ("bluetooth", "Fast Bluetooth Mode")):
+        switch = sub.add_parser(group, help=text).add_subparsers(
+            dest="action", required=True, metavar="ACTION")
+        switch.add_parser("status")
+        switch.add_parser("set").add_argument("state", choices=ON_OFF)
+
+    pills = sub.add_parser("pills", help="show a sample pill").add_subparsers(
+        dest="action", required=True, metavar="ACTION")
+    for verb in ("list", "status", "dismiss"):
+        pills.add_parser(verb)
+    pills.add_parser("show").add_argument("id")
+
     history = sub.add_parser("history", help="read History, or delete one test row").add_subparsers(
         dest="action", required=True, metavar="ACTION")
     history_list = history.add_parser("list")
@@ -442,16 +487,17 @@ def build_parser():
     for verb in MODEL_ACTIONS:
         model = models.add_parser(verb)
         model.add_argument("backend",
-                           choices=MODEL_BACKENDS + (EGONE_MODEL, S1MINI_MODEL) + COHERE_MODELS)
+                           choices=MODEL_BACKENDS + (EGONE_MODEL, S1MINI_MODEL, EGM_MODEL)
+                           + COHERE_MODELS)
         model.add_argument("--size", choices=EGONE_SIZES,
                            help="required for egone: which EG-1 size")
-    # Remove exists for the EG-1 sizes only (the size card's Remove, with its preference rule).
+    # EG-1's Remove is the size card's, with its preference rule.
     remove = models.add_parser("remove")
-    remove.add_argument("backend", choices=(EGONE_MODEL,) + COHERE_MODELS)
+    remove.add_argument("backend", choices=(EGONE_MODEL, EGM_MODEL) + COHERE_MODELS)
     remove.add_argument("--size", choices=EGONE_SIZES,
                         help="required for egone: which EG-1 size")
-    cohere_status = models.add_parser("status", help="read one Cohere model's state")
-    cohere_status.add_argument("backend", choices=COHERE_MODELS)
+    model_status = models.add_parser("status", help="read a Cohere model's or EG-M's state")
+    model_status.add_argument("backend", choices=(EGM_MODEL,) + COHERE_MODELS)
     cohere_use = models.add_parser("use", help="download one Cohere model, then switch to it")
     cohere_use.add_argument("backend", choices=COHERE_MODELS)
 
@@ -470,6 +516,8 @@ def build_parser():
     send.add_argument("--value", help="chooseLanguage auto|<code>, chooseSpeech, choosePolish id")
     send.add_argument("--provider", help="chooseCloud provider (openAI, gemini, claude)")
     send.add_argument("--model", help="chooseCloud model")
+    send.add_argument("--pick", help="skipAhead, keepWaiting: the polish id the offer is for")
+    send.add_argument("--visit", type=int, help="skipAhead, keepWaiting: the offer's visit")
     profile = onboarding.add_parser("profile", help="fake the Mac for advice only (DEBUG)")
     profile.add_argument("--ram", type=int, help="memory in GiB")
     profile.add_argument("--os", type=int, help="macOS major version")
@@ -478,7 +526,7 @@ def build_parser():
     profile.add_argument("--clear", action="store_true")
     perms = onboarding.add_parser("permissions", help="simulate grants: no prompts, no telemetry")
     perms.add_argument("--mic", choices=("granted", "denied", "notDetermined"))
-    perms.add_argument("--ax", choices=("granted", "denied"))
+    perms.add_argument("--ax", choices=("granted", "limited", "denied"))
     perms.add_argument("--clear", action="store_true")
     fault = onboarding.add_parser("fault", help="turn an approved Setup fault on or off")
     fault.add_argument("name", nargs="?", choices=ONBOARDING_FAULTS)
@@ -636,12 +684,41 @@ def route(args):
         return "words.update", wire, True
     if key == ("words", "remove"):
         return "words.remove", {"id": args.id}, True
+    if key == ("snippets", "list"):
+        return "snippets.list", None if args.offset is None else {"offset": args.offset}, False
+    if key == ("snippets", "add"):
+        return "snippets.add", {"trigger": args.trigger, "expansion": args.text}, True
+    if key == ("snippets", "update"):
+        wire = {"id": args.id}
+        if args.trigger is not None:
+            wire["trigger"] = args.trigger
+        if args.text is not None:
+            wire["expansion"] = args.text
+        if len(wire) == 1:
+            raise CliError("usage", "snippets update needs --trigger, --text or both", EXIT_USAGE)
+        return "snippets.update", wire, True
+    if key == ("snippets", "remove"):
+        return "snippets.remove", {"id": args.id}, True
+    if key == ("snippets", "keyword"):
+        return "snippets.keyword", {"keyword": args.keyword}, True
+    if key == ("packs", "list"):
+        return "packs.list", None, False
+    if key == ("packs", "set"):
+        return "packs.set", {"pack": args.pack, "enabled": args.state == "on"}, True
+    if args.group in ("updates", "bluetooth"):
+        if args.action == "status":
+            return f"{args.group}.status", None, False
+        return f"{args.group}.set", {"enabled": args.state == "on"}, True
+    if key == ("pills", "show"):
+        return "pills.show", {"id": args.id}, True
+    if args.group == "pills":
+        return f"pills.{args.action}", None, args.action == "dismiss"
     if key == ("models", "status"):
         return f"models.{args.backend}.status", None, False
     if key == ("models", "use"):
         return f"models.{args.backend}.use", None, True
     if key == ("models", "remove"):
-        if args.backend in COHERE_MODELS:
+        if args.backend in COHERE_MODELS + (EGM_MODEL,):
             if args.size is not None:
                 raise CliError("usage", "--size applies to models egone only", EXIT_USAGE)
             return f"models.{args.backend}.remove", None, True
@@ -649,10 +726,10 @@ def route(args):
             raise CliError("usage", "models remove egone needs --size full|mini|micro", EXIT_USAGE)
         return f"models.{EGONE_MODEL}.remove", {"size": args.size}, True
     if args.group == "models" and args.action in MODEL_ACTIONS:
-        if args.backend == S1MINI_MODEL:
+        if args.backend in (S1MINI_MODEL, EGM_MODEL):
             if args.size is not None:
                 raise CliError("usage", "--size applies to models egone only", EXIT_USAGE)
-            return f"models.{S1MINI_MODEL}.{args.action}", None, True
+            return f"models.{args.backend}.{args.action}", None, True
         if args.backend == EGONE_MODEL:
             if args.size is None:
                 raise CliError("usage", "models egone needs --size full|mini|micro", EXIT_USAGE)
@@ -671,7 +748,7 @@ def route(args):
             return "onboarding.goto", {"step": args.step}, True
         if args.action == "send":
             wire = {"event": args.event}
-            for name in ("value", "provider", "model"):
+            for name in ("value", "provider", "model", "pick", "visit"):
                 if getattr(args, name) is not None:
                     wire[name] = getattr(args, name)
             return "onboarding.send", wire, True

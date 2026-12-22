@@ -34,7 +34,6 @@ GET_KEY = os.path.expanduser("~/.claude/bin/get-key")
 KEY_ENV = "EW_DEV_CONTROL_KEY"
 SECRET_NAME = re.compile(r"[a-z0-9][a-z0-9._-]{0,63}")
 KEY_PROVIDERS = ("openai", "gemini", "claude")
-MODEL_BACKENDS = ("parakeet", "whisper", "cohere-large", "cohere-small")
 # Seconds a CLI call may take before the tool gives up watching it. A wait or a file
 # transcription adds its own timeout on top.
 CALL_SECONDS = float(os.environ.get("EW_DEV_MCP_CALL_SECONDS", "60"))
@@ -78,6 +77,21 @@ def words_update_args(id, word, aliases, clear_aliases):
     if clear_aliases or aliases == []:
         args.append("--clear-aliases")
     return args + ["--", id]
+
+
+def option(flag, value):
+    """`--flag=value`, or nothing for None: attached, so a leading dash stays a value."""
+    return [] if value is None else [f"{flag}={value}"]
+
+
+def on_off(enabled):
+    return "on" if enabled else "off"
+
+
+def model_args(action, backend, size):
+    """`models ACTION` arguments; the CLI refuses a size the model does not take, or a missing
+    one."""
+    return ["models", action, *option("--size", size), backend]
 
 
 def cli_python():
@@ -125,6 +139,12 @@ def build_server():
 
     from mcp.server import MCPServer
     from mcp.types import CallToolResult, TextContent
+
+    Model = Literal["parakeet", "whisper", "egone", "s1mini", "egm", "cohere-large",
+                    "cohere-small"]
+    EgOneSize = Literal["full", "mini", "micro"]
+    ShortcutRole = Literal["record", "cancel", "recordUnpolished", "recordTranslated",
+                           "quickAdd", "pasteLast", "copyLast"]
 
     server = MCPServer(
         "ew-dev",
@@ -180,8 +200,7 @@ def build_server():
         return call("channel", "set", "--", device_uid, str(int(channel)), mutation=True)
 
     @server.tool()
-    def ew_shortcut_set(role: Literal["record", "cancel", "quickAdd", "pasteLast", "copyLast"],
-                        key_code: int, modifiers: int) -> CallToolResult:
+    def ew_shortcut_set(role: ShortcutRole, key_code: int, modifiers: int) -> CallToolResult:
         """Save a whole shortcut with key_code 0 to 127 under the normal dev-tool policy,
         then apply the screen's normalization and conflict checks. Use ew_settings_set with
         force for unusual UInt16 key codes. `modifiers` is the modifier-flags integer
@@ -285,12 +304,15 @@ def build_server():
 
     @server.tool()
     def ew_meeting_start(entry_point: Literal["history", "menu"] = "menu",
-                         call_sound: bool | None = None) -> CallToolResult:
-        """Ask the EnviousMeet Start the menu and page use; call_sound overrides this request
-        only. waitingForExplainer means a person must answer the page's explainer."""
+                         call_sound: bool | None = None,
+                         live_engine: Literal["auto", "apple", "universal"] | None = None,
+                         ) -> CallToolResult:
+        """Ask the EnviousMeet Start the menu and page use; call_sound and live_engine (Live
+        Preview's engine) override this request only. waitingForExplainer means a person must answer the page's explainer."""
         args = ["meeting", "start", "--entry-point", entry_point]
         if call_sound is not None:
             args.append("--call-sound" if call_sound else "--no-call-sound")
+        args += option("--live-engine", live_engine)
         return call(*args, mutation=True)
 
     @server.tool()
@@ -367,18 +389,220 @@ def build_server():
         return call("meeting", "live")
 
     @server.tool()
-    def ew_models_download(
-        backend: Literal["parakeet", "whisper", "cohere-large", "cohere-small"]
-    ) -> CallToolResult:
-        """Press the model's Download (Whisper, Cohere) or Resume (Parakeet)."""
-        return call("models", "download", backend, mutation=True)
+    def ew_models_download(backend: Model, size: EgOneSize | None = None) -> CallToolResult:
+        """Press the model's Download (Parakeet: Resume). egone (the EG-1 polish model) needs a
+        size; no other model takes one. The reply is never a finished download."""
+        return call(*model_args("download", backend, size), mutation=True)
 
     @server.tool()
-    def ew_models_cancel(
-        backend: Literal["parakeet", "whisper", "cohere-large", "cohere-small"]
-    ) -> CallToolResult:
-        """Cancel the model's download."""
-        return call("models", "cancel", backend, mutation=True)
+    def ew_models_cancel(backend: Model, size: EgOneSize | None = None) -> CallToolResult:
+        """Cancel the model's download; egone needs a size."""
+        return call(*model_args("cancel", backend, size), mutation=True)
+
+    @server.tool()
+    def ew_models_remove(backend: Literal["egone", "egm", "cohere-large", "cohere-small"],
+                         size: EgOneSize | None = None) -> CallToolResult:
+        """Remove a downloaded model from the Mac; egone needs a size."""
+        return call(*model_args("remove", backend, size), mutation=True)
+
+    @server.tool()
+    def ew_models_status(
+        backend: Literal["egm", "cohere-large", "cohere-small"]) -> CallToolResult:
+        """One Cohere or EG-M model's state; ew_status covers the others."""
+        return call("models", "status", backend)
+
+    @server.tool()
+    def ew_models_use(backend: Literal["cohere-large", "cohere-small"]) -> CallToolResult:
+        """Download & use: switch to this Cohere model once it is downloaded and loaded."""
+        return call("models", "use", backend, mutation=True)
+
+    @server.tool()
+    def ew_chatgpt(action: Literal["status", "sign-in", "sign-out", "expire"]) -> CallToolResult:
+        """The ChatGPT account for OpenAI polish: states and counts, never a token, email or id.
+        sign-in opens the browser and returns at once; the person approves there."""
+        return call("chatgpt", action, mutation=action != "status")
+
+    @server.tool()
+    def ew_snippets_list(offset: int | None = None) -> CallToolResult:
+        """Snippets with their ids, and the keyword said before a trigger. A reply holds what
+        fits; pass its nextOffset for the next page."""
+        return call("snippets", "list", *option("--offset", offset))
+
+    @server.tool()
+    def ew_snippets_add(trigger: str, text: str) -> CallToolResult:
+        """Add a snippet: saying the keyword and `trigger` types `text`, kept exactly as sent."""
+        return call("snippets", "add", f"--text={text}", "--", trigger, mutation=True)
+
+    @server.tool()
+    def ew_snippets_update(id: str, trigger: str | None = None,
+                           text: str | None = None) -> CallToolResult:
+        """Change a snippet's trigger, its text, or both."""
+        args = ["snippets", "update"] + option("--trigger", trigger) + option("--text", text)
+        return call(*args, "--", id, mutation=True)
+
+    @server.tool()
+    def ew_snippets_remove(id: str) -> CallToolResult:
+        """Remove a snippet by id."""
+        return call("snippets", "remove", "--", id, mutation=True)
+
+    @server.tool()
+    def ew_snippets_keyword(keyword: str) -> CallToolResult:
+        """Set the word said before a trigger; blank restores the default."""
+        return call("snippets", "keyword", "--", keyword, mutation=True)
+
+    @server.tool()
+    def ew_packs_list() -> CallToolResult:
+        """Vocabulary packs: on or off, and their word counts."""
+        return call("packs", "list")
+
+    @server.tool()
+    def ew_packs_set(pack: str, enabled: bool) -> CallToolResult:
+        """Turn one vocabulary pack on or off."""
+        return call("packs", "set", "--", pack, on_off(enabled), mutation=True)
+
+    @server.tool()
+    def ew_updates_status() -> CallToolResult:
+        """Whether the app installs updates automatically."""
+        return call("updates", "status")
+
+    @server.tool()
+    def ew_updates_set(enabled: bool) -> CallToolResult:
+        """Turn automatic updates on or off; on also turns on automatic checks."""
+        return call("updates", "set", on_off(enabled), mutation=True)
+
+    @server.tool()
+    def ew_pills_list() -> CallToolResult:
+        """The sample pills (pop-up cards) that can be shown."""
+        return call("pills", "list")
+
+    @server.tool()
+    def ew_pills_show(id: str) -> CallToolResult:
+        """Show one sample pill; its buttons do nothing. Refused during a dictation or while a
+        real pill shows. `pending` means read ew_pills_status."""
+        return call("pills", "show", "--", id, mutation=True)
+
+    @server.tool()
+    def ew_pills_status() -> CallToolResult:
+        """What happened to the last sample pill."""
+        return call("pills", "status")
+
+    @server.tool()
+    def ew_pills_dismiss() -> CallToolResult:
+        """Clear the sample pill, never a real one."""
+        return call("pills", "dismiss", mutation=True)
+
+    @server.tool()
+    def ew_bluetooth_status() -> CallToolResult:
+        """Fast Bluetooth Mode's state; never a headset's name or id."""
+        return call("bluetooth", "status")
+
+    @server.tool()
+    def ew_bluetooth_set(enabled: bool) -> CallToolResult:
+        """Turn Fast Bluetooth Mode on or off for the headset in use."""
+        return call("bluetooth", "set", on_off(enabled), mutation=True)
+
+    @server.tool()
+    def ew_shortcut_clear(role: ShortcutRole) -> CallToolResult:
+        """Clear one shortcut."""
+        return call("shortcut", "clear", role, mutation=True)
+
+    @server.tool()
+    def ew_onboarding(action: Literal["status", "begin", "reset", "stop", "present",
+                                      "retry-warmup", "retry-polish"]) -> CallToolResult:
+        """The new Setup's test session. begin starts it, present shows its screens, reset starts
+        it over, stop ends it. Only status is a read."""
+        return call("onboarding", action, mutation=action != "status")
+
+    @server.tool()
+    def ew_onboarding_goto(step: str) -> CallToolResult:
+        """Jump to one Setup screen (DEBUG positioning); a wrong step's error lists them all."""
+        return call("onboarding", "goto", "--", step, mutation=True)
+
+    @server.tool()
+    def ew_onboarding_send(event: str, value: str | None = None, provider: str | None = None,
+                           model: str | None = None, pick: str | None = None,
+                           visit: int | None = None) -> CallToolResult:
+        """Send the event a Setup button sends (next, back, chooseSpeech, ...); a wrong event's
+        error lists them all. value: chooseLanguage, chooseSpeech, choosePolish. provider and
+        model: chooseCloud. pick and visit: skipAhead, keepWaiting."""
+        args = (option("--value", value) + option("--provider", provider)
+                + option("--model", model) + option("--pick", pick) + option("--visit", visit))
+        return call("onboarding", "send", *args, "--", event, mutation=True)
+
+    @server.tool()
+    def ew_onboarding_profile(
+        ram: int | None = None, os: int | None = None,
+        afm: Literal["available", "turnedOff", "needsNewerMacOS", "gettingReady",
+                     "unavailable"] | None = None,
+        lang: str | None = None, clear: bool = False) -> CallToolResult:
+        """Fake the Mac Setup gives advice for: memory in GiB, macOS major version, Apple
+        Intelligence state, language code. clear returns to the real Mac."""
+        args = (option("--ram", ram) + option("--os", os) + option("--afm", afm)
+                + option("--lang", lang) + (["--clear"] if clear else []))
+        return call("onboarding", "profile", *args, mutation=True)
+
+    @server.tool()
+    def ew_onboarding_permissions(
+        mic: Literal["granted", "denied", "notDetermined"] | None = None,
+        ax: Literal["granted", "limited", "denied"] | None = None, clear: bool = False) -> CallToolResult:
+        """Simulate Setup's permission grants (no macOS prompt); clear returns to the real ones."""
+        args = option("--mic", mic) + option("--ax", ax) + (["--clear"] if clear else [])
+        return call("onboarding", "permissions", *args, mutation=True)
+
+    @server.tool()
+    def ew_onboarding_fault(
+        name: Literal["download-fail", "slow-network", "disk-short", "key-invalid", "warm-fail",
+                      "polish-fail"] | None = None,
+        off: bool = False, clear: bool = False) -> CallToolResult:
+        """Turn one Setup fault on, or off with `off`; clear turns every fault off."""
+        args = ([name] if name else []) + (["--off"] if off else []) + (
+            ["--clear"] if clear else [])
+        return call("onboarding", "fault", *args, mutation=True)
+
+    @server.tool()
+    def ew_onboarding_stall_main(seconds: float = 1.5) -> CallToolResult:
+        """Block the app's main thread once, at most 3 seconds."""
+        return call("onboarding", "stall-main", f"--seconds={float(seconds)!r}", mutation=True)
+
+    @server.tool()
+    def ew_meeting_import(audio: str, transcript: str | None = None, title: str | None = None,
+                          request_id: str | None = None,
+                          timeout: float = 900.0) -> CallToolResult:
+        """Load a local audio file (absolute path) as a fixture meeting and wait until it is
+        ready. transcript: absolute path of a JSON array of turns. Reuse request_id to retry."""
+        args = (option("--audio", audio) + option("--transcript", transcript)
+                + option("--title", title) + option("--request-id", request_id)
+                + option("--timeout", repr(float(timeout))))
+        return call("meeting", "import", *args, timeout=CALL_SECONDS + float(timeout),
+                    mutation=True)
+
+    @server.tool()
+    def ew_meeting_import_status(id: str) -> CallToolResult:
+        """An accepted meeting import, on the same launch."""
+        return call("meeting", "import-status", "--", id)
+
+    @server.tool()
+    def ew_meeting_live_words_status() -> CallToolResult:
+        """The Live Preview engine and language a meeting would use now."""
+        return call("meeting", "live-words-status")
+
+    @server.tool()
+    def ew_meeting_eg1_slots() -> CallToolResult:
+        """What EG-1's server slots are doing: ids, busy and token counts, no text."""
+        return call("meeting", "eg1-slots")
+
+    @server.tool()
+    def ew_call_simulate(
+        holders: list[dict[str, Any]] | None = None,
+        press: Literal["yes", "no", "keepRecording", "stopRecording", "endRecording",
+                       "startNewRecording", "openSettings", "open", "close"] | None = None,
+        clear: bool = False) -> CallToolResult:
+        """Fake call apps holding the microphone (holders: {bundleID, input, evidence, url?,
+        pid?}), press a call-panel button, or clear back to the real microphone. Give one; with
+        none it reads the panel."""
+        args = (option("--holders", None if holders is None else json.dumps(holders))
+                + option("--press", press) + (["--clear"] if clear else []))
+        return call("call", "simulate", *args, mutation=bool(args))
 
     @server.tool()
     def ew_file_transcribe(path: str, timeout: float = 900.0) -> CallToolResult:

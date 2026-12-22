@@ -3437,7 +3437,12 @@ package final class WisprBootstrapper {
             sources: DevControlCalls.Sources(
               coordinator: { [meetingBox] in meetingBox.callDetection })),
           onboarding: .live(
-            setupOwners, setupSession: setupSession)))
+            setupOwners, setupSession: setupSession),
+          features: DevControlFeatures(
+            snippets: snippetsCoordinator, packs: vocabularyPackManager,
+            updates: { [updateCoordinatorHolder] in updateCoordinatorHolder.coordinator },
+            pills: pillPreviewController,
+            bluetooth: FastBluetoothMode(settings: settings, devices: audioDeviceList))))
     #endif
     // #3972 C4a: EnviousMeet, bootstrapped here so it lives independently of any view.
     engineCoordinator.onMintingEnded = { [meetingWakes] in meetingWakes.poke() }
