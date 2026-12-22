@@ -179,6 +179,7 @@ html[data-theme=dark] .sc.sc-meetings { background:#e4b286; }
 .sc-tiles figure+figure+figure>i { background:#2b7d8c; }
 .versus .sc-tiles figcaption { position:absolute; left:8px; bottom:7px; margin:0; padding:3px 9px; border-radius:7px; background:rgb(10 6 16/.72); color:#fff; font-size:13px; font-weight:500; line-height:1.4; }
 .sc-tiles .is-bot { background:#4a4360; }
+.versus .sc-tiles .is-bot figcaption { background:#17111f; }
 .versus .sc-tiles .is-bot img { width:auto; height:150px; align-self:start; margin-top:8px; }
 .sc-meetings.is-live .sc-tiles .is-bot:not(.is-on) { display:grid!important; visibility:hidden; }
 .versus .sc.sc-meetings .is-call+.sc-bubble { margin-top:16px; }
