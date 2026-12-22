@@ -216,11 +216,11 @@ struct BluetoothSettingsSection: View {
     SettingsSectionHeading(map: .id(.sectionBluetooth), icon: "dot.radiowaves.left.and.right")
     BrandedSection {
       if supported {
-        let choices = mode.choices
+        let main = mode.mainChoice
         BrandedRow {
-          fastModeRow(choices.first)
+          fastModeRow(main)
         }
-        ForEach(choices.dropFirst()) { device in
+        ForEach(mode.choices.filter { $0 != main }) { device in
           BrandedRow {
             Toggle(isOn: binding(for: device)) {
               Text(verbatim: device.name)

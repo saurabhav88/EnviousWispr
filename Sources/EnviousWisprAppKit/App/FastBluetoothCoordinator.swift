@@ -59,8 +59,9 @@ final class FastBluetoothCoordinator {
       self.mode.devices.fastBluetoothPrepared = ready && self.requested != nil
     }
     format.onTakeStarted = { [weak self] take, tally in
-      guard let facts = self?.facts(tally) else { return false }
+      guard let self, let facts = facts(tally) else { return false }
       return TelemetryService.shared.recordFastBluetooth(takeID: take, facts: facts)
+        && isSelected(tally)
     }
   }
 
@@ -150,13 +151,19 @@ final class FastBluetoothCoordinator {
   }
 
   /// Facts for the usage row of one dictation, only while a capable headset is connected.
+  /// Counts of a headset that is not the selected one wait for its own next dictation.
   func facts(_ tally: FastBluetoothTally) -> FastBluetoothTerminalFacts? {
     guard let answered, answered.support != .none else { return nil }
+    let tally = isSelected(tally) ? tally : .empty
     let on = mode.selectedInput.map { mode.settings.fastBluetoothByDeviceUID[$0.uid] != nil }
     return FastBluetoothTerminalFacts(
       support: answered.support.rawValue, on: on == true, ready: tally.ready,
       switches: tally.switches, start: tally.start?.rawValue, giveBack: tally.giveBack?.rawValue,
       model: answered.model)
+  }
+
+  private func isSelected(_ tally: FastBluetoothTally) -> Bool {
+    tally.headset == nil || tally.headset == mode.selectedInput?.uid
   }
 
   /// A blocked headset is an ordinary headset until macOS allows the mode again. Its
@@ -266,7 +273,8 @@ final class FastBluetoothCoordinator {
   }
 
   /// A Bluetooth keyboard, mouse or controller sends no device notice here. So ask again
-  /// while the connection is held or not possible. Only a changed answer reaches the screen.
+  /// while the connection is held or not possible. Only a changed answer reaches the screen,
+  /// and only after a second read, so one bad moment cannot close a good connection.
   private func tick() async {
     if requested != nil || mode.devices.fastBluetoothDevice == nil {
       let selected = mode.selectedInput

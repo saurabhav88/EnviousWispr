@@ -89,6 +89,13 @@ struct FastBluetoothMode {
     return (selected.map { [$0] } ?? []) + others
   }
 
+  /// The headset of the main row. nil shows a hint there. The text about a block must not
+  /// disappear behind another saved headset.
+  var mainChoice: FastBluetoothDevice? {
+    guard let blockedInput else { return choices.first }
+    return choices.first { $0.id == blockedInput.uid }
+  }
+
   func set(_ enabled: Bool, for device: FastBluetoothDevice) {
     guard !enabled || current == device else { return }
     settings.setFastBluetooth(enabled, for: device.id, name: device.name)

@@ -212,7 +212,7 @@
     func headsetWithoutTheMode(_ why: String) async throws {
       let rig = Rig()
       if why != "blocked" { rig.session.enrolled = why == "off" ? [] : ["other:input"] }
-      rig.device.state.withLock { $0.entry = false }
+      rig.device.state.withLock { $0.entry = why != "blocked" }
       try await rig.press("take", returns: false)
       #expect(rig.log.count("write-format") == 0 && rig.log.count("managed") == 0)
     }
@@ -232,7 +232,7 @@
       }
       if start == "press" {
         try await rig.press("first", returns: true)
-        #expect(rows["first"] == .init(switches: 1, start: .lowRate))
+        #expect(rows["first"] == .init(headset: rig.target.uid, switches: 1, start: .lowRate))
       } else {
         rig.startStandby()
         if start == "ready first" {
@@ -775,7 +775,8 @@
       try #require(await rig.log.waitFor("available"))
       // The first row had no open entry, so its counts stay for the next one.
       for _ in 1...3 { try await rig.enter().retired(42, safe: true) }
-      let first = FastBluetoothTally(ready: true, switches: 1, start: .ready)
+      let first = FastBluetoothTally(
+        headset: rig.target.uid, ready: true, switches: 1, start: .ready)
       #expect(rows == [first, first, .init(ready: true)])
       rig.session.enrolled = []
       try #require(await rig.log.waitFor("return confirmed"))

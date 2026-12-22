@@ -123,6 +123,17 @@ struct FastBluetoothCoordinatorTests {
     #expect(rig.settings.fastBluetoothByDeviceUID == ["pair": "Air"])
     let facts = try #require(rig.coordinator.facts(.init()))
     #expect(facts.support == "blocked" && facts.on && facts.model == "2027")
+    let counts = ["pair", "other"].map {
+      rig.coordinator.facts(.init(headset: $0, switches: 2, start: .lowRate))
+    }
+    #expect(counts.map { $0?.switches } == [2, 0] && counts[1]?.start == nil)
+    // Another saved headset must not take the row that explains the block.
+    #expect(mode.mainChoice?.id == "pair")
+    rig.settings.setFastBluetooth(false, for: "pair", name: "Air")
+    rig.settings.setFastBluetooth(true, for: "other", name: "Second")
+    #expect(mode.mainChoice == nil && mode.choices.map(\.id) == ["other"])
+    rig.settings.setFastBluetooth(false, for: "other", name: "Second")
+    rig.settings.setFastBluetooth(true, for: "pair", name: "Air")
     let before = rig.events.all.filter { $0 == "prepare" }.count
     rig.answer.withLock { $0.support = .ready }
     try #require(await rig.events.next("prepare", occurrence: before + 1))

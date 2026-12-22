@@ -37,6 +37,10 @@ package struct FastBluetoothTally: Sendable, Equatable {
   }
   package enum Return: String, Sendable { case restored, refused, lost }
 
+  package static let empty = Self()
+
+  /// The input UID of the headset that these facts are about. It never leaves this Mac.
+  package var headset: String?
   /// The silent connection was ready when this dictation started.
   package var ready = false
   /// Accepted requests for the two-way mode. Each one can be heard in the music.
@@ -562,7 +566,7 @@ package final class BluetoothFormatSession {
       }
       return (Interval(baseline: first.pair, observer: observer, playing: playing), nil)
     }
-    if let miss { tally.start = miss }
+    if let miss { note(target.uid) { $0.start = miss } }
     if let interval, interval.baseline.mode == .call {
       // #5416. The headset is already in the better call mode and nobody uses its mic.
       // This happens after an interrupted interval. There is nothing to write.
@@ -629,22 +633,31 @@ package final class BluetoothFormatSession {
     }
   }
 
+  /// Facts of two headsets never mix in one usage row.
+  private func note(_ headset: String, _ change: (inout FastBluetoothTally) -> Void) {
+    if tally.headset != headset { tally = .init(headset: headset) }
+    change(&tally)
+  }
+
   private func noteEntry(_ result: Result, _ interval: Interval) {
+    let headset = interval.baseline.inputUID
     switch result {
     case .settled(let live):
-      tally.switches += 1
+      note(headset) { $0.switches += 1 }
       noteLanding(live, interval)
     case .unknown(let accepted):
-      if accepted { tally.switches += 1 }
-      tally.start = .unsettled
-    case .refused: tally.start = .refused
+      note(headset) {
+        if accepted { $0.switches += 1 }
+        $0.start = .unsettled
+      }
+    case .refused: note(headset) { $0.start = .refused }
     case .bypassed: break
     }
   }
 
   private func noteLanding(_ live: Snapshot, _ interval: Interval) {
     guard !live.high else { return }
-    tally.start = .lowRate
+    note(live.inputUID) { $0.start = .lowRate }
     if interval.playing { quietOnly.insert(live.inputUID) }
   }
 
@@ -729,8 +742,8 @@ package final class BluetoothFormatSession {
   }
 
   private func loseReturn() {
+    if let owned { note(owned.baseline.inputUID) { $0.giveBack = .lost } }
     forgetInterval()
-    tally.giveBack = .lost
     log("return authority lost")
   }
 
@@ -761,12 +774,12 @@ package final class BluetoothFormatSession {
       switch result {
       case .settled(let restored):
         log(restored.inputHz == 24_000 ? "return confirmed" : "music restored, input rate changed")
-        tally.giveBack = .restored
+        note(restored.inputUID) { $0.giveBack = .restored }
         forgetInterval()
         finish(command, .ready)
       case .refused:
         log("return refused")
-        tally.giveBack = .refused
+        note(interval.baseline.inputUID) { $0.giveBack = .refused }
         forgetInterval()
         finish(command, .ready)
       case .bypassed:
@@ -1071,7 +1084,7 @@ extension BluetoothFormatSession {
         preparationFailed = false
         standbyDeadline = nil
         standbyReady = true
-        tally.start = .ready
+        note(candidate.target.inputUID) { $0.start = .ready }
         log("standby prepared")
         onStandbyChanged?(true)
       }
@@ -1083,9 +1096,9 @@ extension BluetoothFormatSession {
       if result == .unsafe { standbyBlocked = true }
       // It was ready and then lost 48 kHz. The next try must not interrupt the music again.
       if standbyReady, result == .unavailable { quietOnly.insert(candidate.target.inputUID) }
-      if tally.start != .lowRate {
-        tally.start =
-          result == .unsafe ? .linkUnsafe : result == .lost ? .linkLost : .linkUnavailable
+      note(candidate.target.inputUID) {
+        guard $0.start != .lowRate else { return }
+        $0.start = result == .unsafe ? .linkUnsafe : result == .lost ? .linkLost : .linkUnavailable
       }
       log("standby unavailable")
       endStandby()
@@ -1106,7 +1119,7 @@ extension BluetoothFormatSession {
       if safe {
         log("standby closed")
         if candidate.lost {
-          if owned != nil { tally.giveBack = .lost }
+          if let owned { note(owned.baseline.inputUID) { $0.giveBack = .lost } }
           forgetInterval()
         } else {
           considerReturn()
