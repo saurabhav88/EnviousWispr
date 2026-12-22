@@ -996,8 +996,8 @@ package final class BluetoothFormatSession {
   }
 
   private func quarantine(_ command: Ticket, _ interval: Interval) {
-    // An accepted write can take effect after its caller times out. Do not
-    // infer ownership from its target rate or release this route on a timer.
+    // An accepted write can take effect after its caller times out. Do not infer ownership
+    // from its target rate. A two-way headset is never released on a timer here.
     uncertain = interval
     log("unsettled")
     changed()
