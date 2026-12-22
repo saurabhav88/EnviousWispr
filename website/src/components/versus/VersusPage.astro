@@ -4,6 +4,7 @@
 import DownloadButton from '../features/DownloadButton.astro';
 import RoundVisual from './RoundVisual.astro';
 import VoiceFilm from './VoiceFilm.astro';
+import TestScores from './TestScores.astro';
 import DownloadClosing from '../DownloadClosing.astro';
 import { ours } from '../../data/versus/ours.js';
 import { faqAnswerHtml } from '../../utils/compare-faq.js';
@@ -18,8 +19,13 @@ const { data: d } = Astro.props;
 const apps = [['ours', 'EnviousWispr', '/favicon.svg'], ['theirs', d.rival.name, d.rival.mark]];
 const rounds = d.rounds.map((r) => {
   if (!ours[r.id]) throw new Error(`versus: no EnviousWispr side for round "${r.id}"`);
+  if (r.visual && !r.visual.alt && !r.visual.said && !r.visual.count && !r.visual.devices) throw new Error(`versus: ${d.rival.name} ${r.id} needs visual.alt`);
+  if (r.text && r.text.split(/\s+/).length > 45) throw new Error(`versus: ${d.rival.name} ${r.id} is over 45 words`);
   return { ...r, us: ours[r.id], result: r.win === 'even' ? 'Even' : r.win === 'ours' ? 'EnviousWispr wins' : `${d.rival.name} wins` };
 });
+if (rounds.length < 6 || rounds.length > 9) throw new Error(`versus: ${d.rival.name} needs 6 to 9 rounds, has ${rounds.length}`);
+if (!rounds.some((r) => r.win === 'theirs')) throw new Error(`versus: ${d.rival.name} wins no round, so the page is not an honest comparison`);
+if (/[–—]/.test(JSON.stringify(d))) throw new Error(`versus: ${d.rival.name} has a long dash in its words`);
 ---
 
 <div class="versus" style={`--day:url(${day.src});--night:url(${night.src})`}>
@@ -85,6 +91,8 @@ const rounds = d.rounds.map((r) => {
       </section>
     ))}
   </div>
+
+  {d.test && <TestScores test={d.test} rival={d.rival.name} />}
 
   {d.scores && (
     <section class="vs-scores" aria-labelledby="scores">

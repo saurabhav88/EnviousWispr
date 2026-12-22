@@ -7,12 +7,13 @@ const scenes = [...document.querySelectorAll('.sc[data-steps]')].map((root) => {
   const note = root.querySelector('[data-ai-note]');
   const ais = [...root.querySelectorAll('[data-ai]')];
   const tones = [...root.querySelectorAll('[data-set-tone]')];
+  const order = (root.dataset.order ?? '0,0,2,1').split(','); // which tone button each step shows
   let timers = [];
 
   function show(step) {
     root.dataset.step = step;
     parts.forEach((p) => p.classList.toggle('is-on', step >= Number(p.dataset.at) && step < Number(p.dataset.until ?? 99)));
-    if (tones.length && step > 0) tone(tones[[0, 0, 2, 1][step]].dataset.setTone);
+    if (tones.length && step > 0) tone(tones[order[step]].dataset.setTone);
   }
   function tone(name) {
     root.dataset.tone = name;

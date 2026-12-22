@@ -1,0 +1,47 @@
+---
+// "Can your voice do more than type?" Ours: a saved snippet, an emoji and a slash command (help/using-snippets,
+// help/spoken-punctuation-and-emoji). A rival's: the command it runs, shown in the app that receives it.
+import Pill from '../Pill.astro';
+import Win from '../Win.astro';
+const { us, v, mark, alt } = Astro.props;
+---
+
+<div class="sc-stage" role="img" aria-label={alt}>
+  {us ? <>
+    <Win title="Message to Sam">
+      <p class="sc-was" data-at="1">“sounds good thumbs up emoji, pick a time here, backslash my calendar”</p>
+      <p class="sc-text"><span data-at="0" data-until="1">sounds good <q class="is-hot">thumbs up emoji</q>, pick a time here, <q class="is-hot">backslash my calendar</q></span><span data-at="1">Sounds good <q class="sc-thumb" data-at="1">👍</q> Pick a time here: <q class="is-new is-link" data-at="2">cal.example.com/john-doe</q></span></p>
+      <Pill />
+    </Win>
+    <div class="sc-card is-step" data-at="2"><small>Snippet you saved once</small><b>my calendar</b><span>cal.example.com/john-doe</span></div>
+  </> : <>
+    <p class="sc-bubble">“{v.say}”</p>
+    <Win title={v.app}>
+      <ul class="sc-tasks">{v.items.map((t) => <li><i />{t}</li>)}<li class="is-added" data-at="1"><i />{v.add}{v.when && <small>{v.when}</small>}</li></ul>
+      {v.note && <p class="sc-foot">{v.note}</p>}
+      <Pill mark={mark} />
+    </Win>
+  </>}
+</div>
+
+<style is:global>
+  .sc-say .sc-stage { gap:30px; }
+  .sc-say .sc-text { min-height:124px; }
+  .sc-say.is-live[data-step='0'] .sc-win>.sc-text { min-height:164px; }
+  .sc-text .is-link { text-decoration:underline; text-underline-offset:4px; overflow-wrap:anywhere; display:inline; }
+  .sc-thumb { font-size:1.25em; line-height:1; }
+  .sc.is-live .sc-thumb.is-on { animation:sc-pop .6s cubic-bezier(.2,1.6,.4,1) both; }
+  .sc-card { justify-self:center; display:grid; gap:2px; padding:13px 20px 14px; border-radius:16px; background:var(--glass); backdrop-filter:blur(20px); color:var(--glass-ink); box-shadow:0 0 0 1px color-mix(in srgb,#fff 26%,transparent),0 14px 34px rgb(28 10 56/.24); }
+  .sc-card small { font-size:13px; color:var(--glass-soft); }
+  .sc-card b { font-size:18px; font-weight:600; letter-spacing:-.02em; }
+  .sc-card span { font-size:15px; }
+  .versus .sc.sc-say .sc-bubble { margin:0; }
+  .versus .sc .sc-tasks { padding:10px 20px 14px; min-height:176px; }
+  .sc-tasks li { display:flex; align-items:center; gap:12px; padding:11px 0; border-bottom:1px solid var(--line); font-size:18px; font-weight:500; letter-spacing:-.015em; color:var(--ink); }
+  .sc-tasks li:last-child { border:0; }
+  .sc-tasks i { flex:none; width:20px; height:20px; border-radius:50%; box-shadow:inset 0 0 0 2px var(--body); }
+  .sc-tasks small { margin-left:auto; font-size:14px; color:var(--body); white-space:nowrap; }
+  .sc-tasks .is-added { font-weight:600; }
+  .sc.is-live .sc-tasks .is-added.is-on { animation:sc-pop .6s cubic-bezier(.2,1.3,.4,1) both; }
+  .sc-say .sc-foot+.sc-pill { bottom:-19px; }
+</style>

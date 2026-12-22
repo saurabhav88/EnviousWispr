@@ -7,13 +7,27 @@ import podcaster from '../../assets/home/podcaster.webp';
 import { aiMarks } from '../../data/versus/ai-marks.js';
 import Pill from './Pill.astro';
 import Win from './Win.astro';
+import Privacy from './scenes/Privacy.astro';
+import Models from './scenes/Models.astro';
+import Say from './scenes/Say.astro';
+import Rescue from './scenes/Rescue.astro';
+import Dictionary from './scenes/Dictionary.astro';
+import Setup from './scenes/Setup.astro';
+import Long from './scenes/Long.astro';
 const { side, id, mark, visual: v = {} } = Astro.props;
 const us = side === 'ours';
 // Start of each step in ms. The last one is the finished picture.
 const steps = {
-  polish: us ? [0, 3000, 5400] : [0, 3000, 4700, 6200],
-  files: us ? [0, 2300, 4500, 6500] : [0, 1500, 2300],
+  polish: us ? [0, 3000, 5400] : v.tone ? [0, 3000, 4700, 6200] : [0, 3000, 4700],
+  files: us ? [0, 2300, 4500, 6500] : v.formats ? [0, 1500, 2700] : [0, 1500, 2300],
   meetings: us ? [0, 1700, 3400, 5400] : [0, 1500, 3400],
+  privacy: v.cloud ? [0, 1500, 3200, 5200] : [0, 1500, 3200],
+  models: us ? [0, 600, 1200, 1800] : [0, 300],
+  say: us ? [0, 3000, 4200] : [0, 2000],
+  rescue: us ? [0, 2300, 3600, 5000] : [0, 900],
+  dictionary: us || v.toast ? [0, 1300, 2600, 3700] : [0, 1300, 2600],
+  setup: v.key ? [0, 1200, 2200] : [0, 2000, 3100, 4200],
+  long: [0, 2100, 4000],
   languages: [0, 1200, 2400, 3600, 4800, 6000],
   apps: us ? [0, 1700, 3300, 4900] : [0, 2000, 3400],
   editing: us ? [0, 2600] : [0, 1500, 2700, 4700],
@@ -24,7 +38,15 @@ const alt = {
   meetings: us ? 'A meeting transcript with speaker names turns into decisions and action items, written on this Mac.' : v.alt,
   apps: us ? 'You start in a reply, click on the calendar, and the words still land in the reply.' : v.alt,
   editing: us ? 'A correction made while talking works. Changing text that is already there does not work yet.' : v.alt,
+  privacy: us ? 'A spoken sentence goes into a chip inside the Mac and comes out as text, with the Wi-Fi off.' : v.alt,
+  models: us ? 'Four speech models. Parakeet Ultra waits 0.2 seconds, Cohere Small 0.3, Cohere Large 0.5 and Whisper 1.1.' : v.alt,
+  say: us ? 'You say backslash my calendar and thumbs up emoji. A saved link and an emoji appear in the message.' : v.alt,
+  rescue: us ? 'Escape cancels a dictation. The notice says Dictation cancelled, with an Undo button. Undo brings the words back.' : v.alt,
+  dictionary: us ? 'You change Sasha to Saoirse once. A notice says Saoirse was added to the dictionary.' : v.alt,
+  setup: us ? 'You drag EnviousWispr to Applications. The speech model downloads, you allow two permissions, and it is ready.' : v.alt,
+  long: us ? 'You stop to think in the middle of a dictation. The recording goes on and both sentences arrive.' : v.alt,
 }[id];
+const Scene = { privacy: Privacy, models: Models, say: Say, rescue: Rescue, dictionary: Dictionary, setup: Setup, long: Long }[id];
 const ais = [
   ['EG-1', 'our own model, on your Mac'], ['Apple Intelligence', 'on your Mac, macOS 26 or later', 'apple'], ['S1-mini', 'on your Mac, for English', '/home/marks/superwhisper.png'],
   ['Ollama', 'on your Mac, or in its cloud', 'ollama'], ['ChatGPT', 'in the cloud, with your plan or key', 'openai'], ['Claude', 'in the cloud, with your key', 'claude'], ['Gemini', 'in the cloud, with your key', 'gemini'],
@@ -37,8 +59,9 @@ const wall = [['Español', '日本語', 'Français', 'हिन्दी', 'Pols
 const last = steps && steps.length - 1;
 ---
 
-{steps && (us || v.alt || v.said) && (
-<div class:list={['vs-pic', 'sc', `sc-${id}`]} data-steps={steps.join(',')} data-step={last} data-tone={id === 'polish' && !us ? 'Casual' : undefined}>
+{steps && (us || v.alt || v.said || v.count) && (
+<div class:list={['vs-pic', 'sc', `sc-${id}`]} data-steps={steps.join(',')} data-step={last} data-tone={us ? undefined : v.cloud ? 'on your Mac' : v.tone ? 'Casual' : undefined} data-order={v.cloud ? '0,0,1,0' : undefined}>
+  {Scene && <Scene us={us} v={v} mark={mark} alt={alt} />}
   {id === 'polish' && us && <>
     <div class="sc-stage" role="img" aria-label={alt}>
       <Win title="Message to the team">
@@ -66,19 +89,22 @@ const last = steps && steps.length - 1;
   {id === 'polish' && !us && <>
     <div class="sc-stage" role="img" aria-label={alt}>
       <Win title="Message to Maya">
-        <p class="sc-was" data-at="1">“um, let’s do coffee at 2, actually 3”</p>
-        <p class="sc-text"><span data-at="0" data-until="1"><s>um, </s>let’s do coffee at <q class="is-hot">2, actually 3</q></span>{tones.map(([t, x]) => <span class="sc-tone" data-at="1" data-tone={t}>{x}</span>)}</p>
+        {v.stays ? <p class="sc-text">{v.stays}</p> : <>
+          <p class="sc-was" data-at="1">“um, let’s do coffee at 2, actually 3”</p>
+          <p class="sc-text"><span data-at="0" data-until="1"><s>um, </s>let’s do coffee at <q class="is-hot">2, actually 3</q></span>{v.tone ? tones.map(([t, x]) => <span class="sc-tone" data-at="1" data-tone={t}>{x}</span>) : <span data-at="1">Let’s do coffee at 3.</span>}</p>
+        </>}
         <ul class="sc-layers">
-          <li class="is-step" data-at="1"><i /><b>{v.where}</b>{v.did.map((x) => <span>{x}</span>)}</li>
-          <li class="is-step" data-at="2"><i /><b>Tone</b>{<span data-tone-name>Casual</span>}</li>
+          <li class="is-step" data-at="1"><i class:list={{ 'is-none': v.stays }} /><b>{v.where}</b>{v.did?.map((x) => <span>{x}</span>)}</li>
+          {v.tone && <li class="is-step" data-at="2"><i /><b>Tone</b>{<span data-tone-name>Casual</span>}</li>}
         </ul>
         <Pill mark={mark} />
       </Win>
     </div>
-    <div class="sc-dock">
+    {v.tone && <div class="sc-dock">
       <p><b>Tone</b> {v.tone}</p>
       <div role="group" aria-label="See each tone">{tones.map(([t]) => <button class="is-word" type="button" data-set-tone={t} aria-pressed={t === 'Casual' ? 'true' : 'false'}>{t}</button>)}</div>
-    </div>
+    </div>}
+    {v.picks && <div class="sc-dock"><p>{v.picksTitle ?? 'You choose the AI'}</p><ul class="sc-picks">{v.picks.map((x) => <li>{x}</li>)}</ul></div>}
   </>}
 
   {id === 'files' && us && (
@@ -94,7 +120,17 @@ const last = steps && steps.length - 1;
     </div>
   )}
 
-  {id === 'files' && !us && (
+  {id === 'files' && v.formats && (
+    <div class="sc-stage" role="img" aria-label={alt}>
+      <Win title="interview.mp4">
+        <ul class="sc-lines"><li><b>{v.speakers === false ? '0:01' : 'Speaker 1'}</b>Welcome back to the show.</li><li class="is-step" data-at="1"><b>{v.speakers === false ? '0:04' : 'Speaker 2'}</b>Thanks for having me.</li></ul>
+        <div class="sc-formats"><p>{v.formatsTitle ?? 'Save it as'}</p><ul>{v.formats.map((f, n) => <li style={`--n:${n}`}>{f}</li>)}</ul></div>
+        {v.note && <p class="sc-foot">{v.note}</p>}
+      </Win>
+    </div>
+  )}
+
+  {id === 'files' && !us && !v.formats && (
     <div class="sc-stage" role="img" aria-label={alt}>
       <div class="sc-zone"><img src={mark} alt="" width="52" height="52" /><b class="is-step" data-at="2">{v.drop}</b><span class="is-step" data-at="2">{v.note}</span></div>
       <div class="sc-file is-drag"><Image src={podcaster} alt="" width={200} loading="lazy" /><b>interview.mp4</b></div>
@@ -113,9 +149,16 @@ const last = steps && steps.length - 1;
             <div class="sc-sum" data-at="3"><h4>Decision</h4><p>Ship the beta on Friday if the test passes.</p><h4>Action items</h4><p><b>You:</b> test on a clean Mac.</p><p><b>Marcus:</b> update the pricing page.</p></div>
           </div>
         </Win>
+      ) : v.bot ? <>
+        <Win title="Weekly product sync" class="is-call">
+          <div class="sc-tiles">{[['Priya', 'P'], ['Marcus', 'M'], ['You', 'Y']].map(([n, i]) => <figure><i>{i}</i><figcaption>{n}</figcaption></figure>)}<figure class="is-bot" data-at="1"><img src="/meetings/bot.webp" alt="" width="141" height="280" loading="lazy" /><figcaption>{v.bot}</figcaption></figure></div>
+        </Win>
+        <p class="sc-bubble is-step" data-at="2">{v.joined}</p>
+      </> : v.none ? (
+        <Win title={v.app}><p class="sc-none"><img src={mark} alt="" width="44" height="44" /><b>{v.none}</b>{v.foot}</p></Win>
       ) : (
         <Win title="Meeting notes">
-          <div class="sc-meet-top"><b>Weekly product sync</b><span class="sc-people" data-at="0"><i>P</i><i>M</i><i>Y</i>Shared</span></div>
+          <div class="sc-meet-top"><b>Weekly product sync</b>{v.badge ? <span>{v.badge}</span> : <span class="sc-people" data-at="0"><i>P</i><i>M</i><i>Y</i>Shared</span>}</div>
           <div class="sc-chat"><p class="is-ask" data-at="1">{v.ask}</p><p class="is-answer" data-at="2">{v.reply}</p></div>
           <p class="sc-foot">{v.foot}</p>
         </Win>
@@ -126,7 +169,8 @@ const last = steps && steps.length - 1;
   {id === 'languages' && (
     <div class="sc-stage">
       <div class="sc-wall" aria-hidden="true">{wall.map((row) => <p>{[...row, ...row].map((w) => <span>{w}</span>)}</p>)}</div>
-      {said.map(([lang, name, say, write], n) => (
+      {!us && v.count && <p class="sc-big"><strong>{v.count}</strong>{v.unit}</p>}
+      {said?.map(([lang, name, say, write], n) => (
         <div class="sc-said" data-at={n * 2} lang={lang}><small lang="en">{name}</small><span>“{say}”</span><strong data-at={n * 2 + 1}>{write}</strong></div>
       ))}
     </div>
@@ -146,7 +190,14 @@ const last = steps && steps.length - 1;
     </div>
   )}
 
-  {id === 'apps' && !us && (
+  {id === 'apps' && v.stays && (
+    <div class="sc-stage" role="img" aria-label={alt}>
+      <Win title={v.app}><p class="sc-text">{v.stays}</p><p class="sc-foot sc-copy">{v.note}<b>Copy</b></p></Win>
+      <Win title="Reply to Sam" class="is-empty"><p class="sc-ask">Can we meet on Friday?</p><div class="sc-box"><i class="sc-caret" /></div></Win>
+    </div>
+  )}
+
+  {id === 'apps' && !us && !v.stays && (
     <div class="sc-stage" role="img" aria-label={alt}>
       <Win title="Inbox" class="is-mail">
         <div class="sc-from"><i>S</i><p><b><mark>{v.name}</mark></b>{v.mail}</p></div>

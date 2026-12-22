@@ -93,7 +93,18 @@ html[data-theme=dark] .sc { --wall:var(--night); --glass:color-mix(in srgb,#1a12
 .sc-dock .is-gemini { fill:#7c6cf2; }
 .versus .sc-dock .is-full { width:44px; height:44px; object-fit:cover; }
 
+.is-theirs .sc-layers .is-none { background:none; box-shadow:inset 0 0 0 2px var(--body); }
+.is-theirs .sc-layers .is-none::after { width:9px; height:2px; margin:0; border:0; background:var(--body); rotate:none; }
+.versus .sc .sc-picks { display:flex; flex-wrap:wrap; justify-content:center; gap:7px; max-width:430px; }
+.sc-picks li { padding:7px 13px; border-radius:10px; background:var(--card); color:var(--ink); font-size:14px; font-weight:600; }
+
 /* Files */
+.sc-formats { padding:6px 18px 18px; border-top:1px solid var(--line); }
+.versus .sc .sc-formats p { padding:12px 0 9px; font-size:14px; font-weight:600; color:var(--body); }
+.versus .sc .sc-formats ul { display:flex; flex-wrap:wrap; gap:9px; }
+.sc-formats li { width:58px; height:68px; display:grid; place-items:center; border-radius:9px; background:linear-gradient(225deg,transparent 12px,var(--ink) 12.5px); color:var(--bg); font-size:14px; font-weight:700; }
+.sc-files.is-live:not([data-step='2']) .sc-formats li { opacity:0; }
+.sc-files.is-live[data-step='2'] .sc-formats li { animation:sc-pop .5s calc(var(--n)*90ms) cubic-bezier(.2,1.5,.4,1) both; }
 .sc-files .sc-win { overflow:hidden; }
 .sc-film { position:relative; height:206px; }
 .versus .sc-film img { width:100%; height:100%; object-fit:cover; object-position:50% 34%; }
@@ -160,7 +171,23 @@ html[data-theme=dark] .sc.sc-meetings { background:#e4b286; }
 .versus .sc .sc-chat .is-ask { justify-self:end; background:var(--ink); color:var(--bg); }
 .versus .sc .sc-foot { padding:11px 18px 13px; border-top:1px solid var(--line); font-size:14px; line-height:1.45; }
 
+.sc-tiles { display:grid; grid-template-columns:1fr 1fr; gap:9px; padding:12px; background:#1b1623; border-radius:0 0 14px 14px; }
+.versus .sc-tiles figure { position:relative; margin:0; height:118px; display:grid; place-items:center; border-radius:11px; background:#352b47; overflow:hidden; }
+.sc-tiles figure>i { width:56px; height:56px; border-radius:50%; display:grid; place-items:center; background:#7c5cd6; color:#fff; font-style:normal; font-size:22px; font-weight:600; }
+.sc-tiles figure+figure>i { background:#c4643c; }
+.sc-tiles figure+figure+figure>i { background:#2b7d8c; }
+.versus .sc-tiles figcaption { position:absolute; left:8px; bottom:7px; margin:0; padding:3px 9px; border-radius:7px; background:rgb(10 6 16/.72); color:#fff; font-size:13px; font-weight:500; line-height:1.4; }
+.sc-tiles .is-bot { background:#4a4360; }
+.versus .sc-tiles .is-bot img { width:auto; height:150px; align-self:start; margin-top:8px; }
+.sc-meetings.is-live .sc-tiles .is-bot:not(.is-on) { display:grid!important; visibility:hidden; }
+.versus .sc.sc-meetings .is-call+.sc-bubble { margin-top:16px; }
+.versus .sc .sc-none { display:grid; justify-items:center; gap:8px; padding:36px 24px 38px; text-align:center; font-size:16px; line-height:1.5; }
+.versus .sc .sc-none img { margin-bottom:6px; border-radius:11px; }
+.sc-none b { font-size:22px; font-weight:600; letter-spacing:-.03em; line-height:1.3; color:var(--ink); }
+
 /* Languages */
+.versus .sc .sc-big { justify-self:center; padding:26px 40px 30px; border-radius:26px; background:var(--card); box-shadow:0 0 0 1px var(--line),0 14px 32px rgb(28 10 56/.14); text-align:center; font-size:17px; line-height:1.45; max-width:340px; }
+.sc-big strong { display:block; font-size:92px; line-height:1.05; font-weight:600; letter-spacing:-.06em; color:var(--ink); }
 .sc-languages { background:var(--card); }
 .is-theirs .sc-languages { background:var(--surface); }
 .sc-languages .sc-stage { gap:14px; }
@@ -209,6 +236,11 @@ html[data-theme=dark] .sc.sc-meetings { background:#e4b286; }
 .versus .is-ours .sc-apps .sc-bubble { position:absolute; left:50%; bottom:20px; translate:-50%; margin:0; padding:9px 17px; font-size:15px; white-space:nowrap; border-radius:18px; }
 .is-mail .sc-pill { bottom:-17px; }
 .versus .sc .sc-bubble { position:relative; justify-self:center; margin-top:34px; padding:12px 19px; border-radius:20px 20px 20px 5px; background:var(--glass); backdrop-filter:blur(18px); color:var(--glass-ink); font-size:17px; font-weight:500; line-height:1.4; box-shadow:0 0 0 1px color-mix(in srgb,#fff 26%,transparent),0 14px 34px rgb(28 10 56/.24); }
+
+.is-theirs .sc-apps .sc-stage { gap:22px; }
+.sc-copy { display:flex; align-items:center; justify-content:space-between; gap:14px; }
+.sc-copy b { padding:7px 16px; border-radius:9px; background:var(--ink); color:var(--bg); font-weight:600; }
+.sc-win.is-empty { opacity:.86; }
 
 /* Editing */
 .sc-editing.sc { min-height:390px; }

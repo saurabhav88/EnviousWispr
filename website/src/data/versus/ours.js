@@ -1,6 +1,8 @@
 // EnviousWispr's side of every /compare/<app>/ round: one owner for our own claims.
 // Traces to help/what-is-ai-polish, help/transcribe-a-file, help/enviousmeet-record-a-meeting,
-// help/how-text-gets-pasted-into-your-app and the languages feature page.
+// help/how-text-gets-pasted-into-your-app and the languages feature page. The rounds from `models` down trace to
+// help/choosing-a-speech-engine-parakeet-vs-whisperkit, help/using-snippets, help/spoken-punctuation-and-emoji,
+// help/escape-recovery, help/self-learning-dictionary, help/download-and-install and help/hands-free-mode-long-dictation.
 import { benchmark } from '../features/benchmark.js';
 const eg1 = benchmark.rows.find((r) => r.category === 'Overall').values[benchmark.models.findIndex((m) => m.key === 'eg1')][0];
 
@@ -46,5 +48,35 @@ export const ours = {
   devices: {
     label: 'Devices and teams', ask: 'Where can you use it?', row: 'Mac and Android',
     head: 'Mac and Android today', text: 'Both apps are free. They do not sync with each other. A Windows app is on its way. There are no team features.',
+  },
+  models: {
+    label: 'Speech models', ask: 'Which speech models can you use?', row: 'Four, all on your Mac',
+    head: 'Four models, each with a clear job',
+    text: 'Setup suggests one for your language and your Mac. You can change it at any time. All four work with the Wi‑Fi off.',
+  },
+  say: {
+    label: 'Voice shortcuts', ask: 'Can your voice do more than type?', row: 'Snippets, emoji and slash commands',
+    head: 'Say a short phrase, paste a long one',
+    text: 'Save a link, an address or a sign-off once. Then say your keyword and its name. Emoji and slash commands work too. It does not run tasks for you.',
+  },
+  rescue: {
+    label: 'Cancelled by mistake', ask: 'What if you cancel by mistake?', row: 'Undo brings it back',
+    head: 'Press Undo',
+    text: 'Escape Recovery is on from the start. It writes out the recording you cancelled and offers it back. If you miss the notice, it waits in History for 24 hours.',
+  },
+  dictionary: {
+    label: 'Names and rare words', ask: 'Does it learn how you spell a name?', row: 'Fix it once, and it learns',
+    head: 'Fix a name once',
+    text: 'Correct the word in your own text. A small model on your Mac checks the change, then adds the word. You can undo it.',
+  },
+  setup: {
+    label: 'Setup', ask: 'How long until your first dictation?', row: 'About two minutes',
+    head: 'One download, no account',
+    text: 'Setup takes about two minutes. It downloads a speech model and asks for two permissions. Then you try it in a practice box.',
+  },
+  long: {
+    label: 'Long dictations', ask: 'What if you stop to think?', row: 'Keeps listening, up to one hour',
+    head: 'It waits for you',
+    text: 'Double-press your key to talk with your hands free. A pause does not end the recording unless you turn that on. One recording can be an hour long.',
   },
 };

@@ -1,0 +1,42 @@
+---
+// "Which speech models can you use?" Ours is the app's four-model list with its own labels and wait times
+// (help/choosing-a-speech-engine-parakeet-vs-whisperkit). A rival's is the shelf of names from its own list.
+import Win from '../Win.astro';
+const { us, v, alt } = Astro.props;
+const four = [['Parakeet Ultra', 'Fastest', '25 languages', 0.2], ['Cohere Small', 'Smallest', '14 languages', 0.3], ['Cohere Large', 'Most accurate', '14 languages', 0.5], ['Whisper', 'Most languages', '99+ languages', 1.1]];
+---
+
+<div class="sc-stage" role="img" aria-label={alt}>
+  {us ? (
+    <Win title="Speech model">
+      <ul class="sc-four">{four.map(([name, tag, langs, s], n) => <li class="is-step" data-at={n}><b>{name}</b><em>{tag}</em><i style={`--w:${s / 1.1 * 100}%`}><u /></i><strong>{s} s</strong><small>{langs}</small></li>)}</ul>
+      <p class="sc-foot">Wait after 30 seconds of speech, on an M6 Mac mini. Older Macs take longer.</p>
+    </Win>
+  ) : (
+    <Win title="Speech models">
+      <p class="sc-count"><strong>{v.count}</strong> {v.unit ?? 'models to pick from'}</p>
+      <div class="sc-shelf">{v.models.map((m, n) => <span style={`--n:${n}`}>{m}</span>)}</div>
+      {v.note && <p class="sc-foot">{v.note}</p>}
+    </Win>
+  )}
+</div>
+
+<style is:global>
+  .versus .sc .sc-four { padding:8px 20px 4px; }
+  .sc-four li { display:grid; grid-template-columns:1fr 128px; gap:1px 14px; padding:12px 0; border-bottom:1px solid var(--line); align-items:center; }
+  .sc-four li:last-child { border:0; }
+  .sc-four b { font-size:18px; font-weight:600; letter-spacing:-.025em; color:var(--ink); }
+  .sc-four em { justify-self:end; padding:3px 10px; border-radius:8px; background:var(--soft); color:var(--accent); font-style:normal; font-size:13px; font-weight:600; }
+  .sc-four i { height:9px; border-radius:5px; background:var(--line); overflow:hidden; margin-top:7px; }
+  .sc-four u { display:block; width:var(--w); height:100%; border-radius:5px; background:var(--accent); }
+  .sc-four strong { justify-self:end; font-size:16px; font-weight:600; font-variant-numeric:tabular-nums; color:var(--ink); }
+  .sc-four small { font-size:14px; color:var(--body); }
+  .sc-models.is-live .sc-four li:not(.is-on) u { width:0; }
+  .sc-models.is-live .sc-four li.is-on u { transition:width .8s cubic-bezier(.2,.8,.3,1); }
+  .versus .sc .sc-count { padding:16px 20px 4px; font-size:17px; color:var(--body); }
+  .sc-count strong { margin-right:6px; font-size:58px; line-height:1; font-weight:600; letter-spacing:-.06em; color:var(--ink); }
+  .sc-shelf { display:flex; flex-wrap:wrap; gap:8px; padding:12px 20px 20px; }
+  .sc-shelf span { padding:7px 13px; border-radius:10px; background:var(--surface); box-shadow:0 0 0 1px var(--line); font-size:15px; font-weight:500; color:var(--ink); }
+  .sc-models.is-live[data-step='0'] .sc-shelf span { opacity:0; }
+  .sc-models.is-live:not([data-step='0']) .sc-shelf span { animation:sc-pop .5s calc(var(--n)*75ms) cubic-bezier(.2,1.5,.4,1) both; }
+</style>

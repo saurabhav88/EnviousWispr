@@ -1,0 +1,43 @@
+---
+// Our own cleanup test on a /compare/<app>/ page. Scores come from data/cleanup-test.js, by model key.
+// The page passes `test: { keys, heading, copy, method }`. Keep the "our own test" words next to the scores.
+import { cleanupTest, cleanupTestUrl, languageTest, model, pct } from '../../data/cleanup-test.js';
+import { faqAnswerHtml } from '../../utils/compare-faq.js';
+const { test, rival } = Astro.props;
+const ours = cleanupTest.models.filter((m) => m.ours);
+const theirs = test.keys.map(model);
+const rows = [...ours, ...theirs].sort((a, b) => b.good_pct - a.good_pct);
+const spoken = theirs.filter((m) => Object.keys(m.languages).length);
+const languages = languageTest.languages.filter((l) => spoken.some((m) => m.languages[l.code]));
+const best = (list, code) => list.filter((m) => m.languages[code]).map((m) => m.languages[code].good_pct).sort((a, b) => b - a)[0];
+---
+
+<section class="vs-scores" id="cleanup-test" aria-labelledby="scores">
+  <div class="wrap vs-scores-grid">
+    <div>
+      <h2 id="scores">{test.heading[0]} <span>{test.heading[1]}</span></h2>
+      <p set:html={faqAnswerHtml(test.copy)} />
+      <p><strong>This is our own test.</strong> We make EG-1, we wrote the test, and we used its scores when we chose which EG-1 models to ship.</p>
+      <a class="text-link" href="/benchmarks/">See every app we tested ↗</a>
+    </div>
+    <div class="vs-bars">
+      <h3>Short English dictations cleaned up correctly</h3>
+      {rows.map((m) => <p class:list={['vs-bar', { 'is-ours': m.ours }]}><span>{m.name}</span><i style={`--w:${m.good_pct}%`} /><strong>{pct(m.good_pct)}</strong><small>{m.serious_mistakes} serious mistakes</small></p>)}
+      <small>1,462 dictations, text cleanup only. EG-1 ran in November 2026, the others on 21 December 2026. A serious mistake changes the meaning or loses words.</small>
+    </div>
+  </div>
+  <div class="wrap vs-limits">
+    {languages.length > 0 && <details><summary>Scores in other languages</summary>
+      <table><thead><tr><th scope="col">Language</th><th scope="col">Best EG-1 model</th><th scope="col">{rival}</th></tr></thead>
+        <tbody>{languages.map((l) => <tr><th scope="row">{l.name}</th><td>{pct(best(ours, l.code))}</td><td>{pct(best(spoken, l.code))}</td></tr>)}</tbody></table>
+      <p>Each language has {Math.min(...languages.map((l) => l.cases))} to {Math.max(...languages.map((l) => l.cases))} short dictations, so small gaps do not mean much. EG-1 was told the language, as it is in our app. The other model was not told. Native speakers did not check the texts or the grades.</p>
+    </details>}
+    <details><summary>How we tested, and the limits</summary>
+      {test.method && <p set:html={faqAnswerHtml(test.method)} />}
+      <p>AI wrote the test dictations, a computer voice read them aloud, and a real speech recognizer turned them into text. An AI grader scored every answer by the same rules, without seeing which model wrote it, and some answers got a second check. “Correctly” means no mistake, or only a trivial one.</p>
+      <p>EnviousWispr removes filler words before EG-1 runs, so EG-1 received that text. The other models received the speech recognizer’s text and removed the fillers themselves.</p>
+      <p>In the EG-1 training files we checked, we found no whole-text match for any test text or answer of at least four words. The two do share a writing style and some names. One test text is a near copy of a training example for EG-1 and EG-1 Micro.</p>
+      <p>The longest English text has 108 words. The test does not cover longer texts, speech recognition or speed. <a href={cleanupTestUrl}>Download the summary scores and model versions</a>. The test texts are not included.</p>
+    </details>
+  </div>
+</section>
