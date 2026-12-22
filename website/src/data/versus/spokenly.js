@@ -47,7 +47,7 @@ export default {
     ['Source code', 'Open source, GPLv3', 'Closed'],
     ['Speech model at the start', 'A local one, on your Mac', 'A cloud one by default'],
     ['Custom words', 'Learns from your fix, matches words that sound alike', 'Find and replace with patterns, word hints for some models'],
-    ['Coding agents', 'No dedicated plugin', 'Voice answers over MCP, in the Mac app from spokenly.app'],
+    ['Coding agents', 'No dedicated plugin', 'Voice answers and transcript search over MCP, in the Mac app from spokenly.app'],
     ['Older Macs', 'Apple Silicon, macOS 14 or later', 'macOS 13.3 or later, Intel too, with limits'],
   ],
   moving: {
@@ -67,7 +67,7 @@ export default {
     { q: 'Can I use EnviousWispr completely offline?', a: 'Yes. After the model downloads, transcription needs no internet. AI polish can work offline too, with EG-1, S1-mini by Superwhisper, a downloaded Ollama model, or Apple Intelligence on macOS 26 or later.' },
     { q: 'Can I import my Spokenly custom words into EnviousWispr?', a: 'Yes. [Import](/help/importing-and-exporting-custom-words/) reads your Spokenly words on your Mac and changes nothing in Spokenly. You check the list before it is saved. Rules written as patterns are skipped.' },
     { q: 'Does Spokenly run on Windows or iOS?', a: 'Yes. Spokenly runs on Windows and iPhone, and also on Mac, Linux and Android. EnviousWispr runs on Apple Silicon Macs and Android phones, and a Windows app is on its way.' },
-    { q: 'What is Spokenly’s MCP integration for?', a: 'It lets Claude Code, Codex or Cursor ask you a question, and you answer by voice. The tool is called `ask_user_dictation`. It is in the Mac app from spokenly.app, not the Mac App Store version.' },
+    { q: 'What is Spokenly’s MCP integration for?', a: 'It lets Claude Code, Codex or Cursor ask you a question, and you answer by voice, using `ask_user_dictation`. Since version 2.36.11, MCP can also read and search your transcripts. It is in the Mac app from spokenly.app, not the Mac App Store version.' },
     { q: 'Can I switch from Spokenly to EnviousWispr easily?', a: 'Yes. Download EnviousWispr, choose your shortcut key, and [import your Spokenly words](/help/importing-and-exporting-custom-words/) from Dictionary, then Your Words. Check the list and save.' },
     { q: 'Does Spokenly work on a Mac?', a: 'Yes. It needs macOS 13.3 or later, on Apple silicon or Intel. Some features need Apple silicon, and meeting recording needs macOS 14.4. EnviousWispr needs Apple Silicon and macOS 14 or later.' },
     { q: 'What are some Spokenly alternatives?', a: 'EnviousWispr is free and open source on Apple Silicon Macs. [Handy](/compare/handy/) is free, open source, and also runs on Windows and Linux. [Superwhisper](/compare/superwhisper/) has custom writing modes. Apple Dictation is already on your Mac.' },
