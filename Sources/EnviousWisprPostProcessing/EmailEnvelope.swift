@@ -149,9 +149,18 @@ package enum EmailEnvelope {
       return made(end, name: name)
     }
     // No pause was heard. One capitalised word is a name; two can be a name and the next sentence.
+    guard !phrase.needsMark, !pausedBeforeName, !joined, run.rest.first?.isInlineSpace == true
+    else { return nil }
+    if run.count == 2 {
+      // "Hi Oscar Petra finished it": the second name does something, so it starts the message.
+      let first = rest.prefix { !$0.isWhitespace }
+      guard first.allSatisfy(\.isLetter), words.isAboutSomeone(run.rest) else { return nil }
+      return made(rest[first.endIndex...], name: first)
+    }
     let next = run.rest.drop(while: \.isInlineSpace).prefix(while: \.isLetter)
-    guard !phrase.needsMark, !pausedBeforeName, !joined, run.count == 1,
-      run.rest.first?.isInlineSpace == true, next.first?.isLowercase == true,
+    // A capital here starts the message when the word is never a name: "Hi Maria The plan is ready".
+    guard run.count == 1, let initial = next.first,
+      initial.isLowercase || words.notNames.contains(next.lowercased()),
       next != words.and, !words.verbsAboutName.contains(String(next))
     else { return nil }
     return made(run.rest, name: name)
@@ -228,7 +237,9 @@ package enum EmailEnvelope {
       // "I told him many thanks. Tom": the stop ends that sentence, so one must end before it too.
       if pause == ".", phrase.needsName || !text[..<start].hasSentenceEnd { return nil }
     } else {
-      guard !phrase.needsName, tail.allSatisfy({ ".!,".contains($0) || $0.isWhitespace }) else {
+      guard tail.allSatisfy({ ".!,".contains($0) || $0.isWhitespace }) else { return nil }
+      // "Take care" and "best" alone need a sentence of their own, or a greeting before them.
+      guard !phrase.needsName || greeting != nil || text[..<start].hasSentenceEnd else {
         return nil
       }
     }
@@ -243,15 +254,19 @@ package enum EmailEnvelope {
     case ",", ";":
       // "No, thanks" is an answer. A name, or a greeting and a real sentence, make it a sign-off.
       let sentence = before.split(whereSeparator: { ".!?\n".contains($0) }).last ?? ""
-      guard name != nil || greeting != nil,
-        sentence.split(whereSeparator: \.isWhitespace).count >= (name == nil ? 5 : 3)
-      else { return nil }
+      let needed = name != nil ? 3 : greeting != nil ? 5 : 8
+      guard sentence.split(whereSeparator: \.isWhitespace).count >= needed else { return nil }
       before.removeLast()
       before += "."
     default:
-      guard lead[end].isLetter || lead[end].isNumber, name != nil, phrase.clearWithoutPause,
-        let word = before.split(whereSeparator: \.isWhitespace).last?.lowercased(),
-        !words.carriesOn.contains(word)
+      // No pause was heard. A greeting makes it a letter, and a letter has an end.
+      let spokenWords = before.split(whereSeparator: \.isWhitespace)
+      guard lead[end].isLetter || lead[end].isNumber,
+        greeting != nil
+          ? phrase.allowsNoPause(as: spoken) && (name != nil || !phrase.needsName)
+          : phrase.withoutPause == .always,
+        name != nil || spokenWords.count >= (greeting != nil ? 4 : 8),
+        let word = spokenWords.last?.lowercased(), !words.carriesOn.contains(word)
       else { return nil }
       before += "."
     }
@@ -357,8 +372,19 @@ extension EmailEnvelope {
       let text: String
       /// "Take care" and "best" end ordinary sentences too.
       var needsName = false
-      /// Safe to read as a sign-off when no pause was heard before it.
-      var clearWithoutPause = true
+      /// When it is safe to read as a sign-off although no pause was heard before it.
+      var withoutPause = Pause.always
+
+      enum Pause { case always, afterGreeting, never }
+
+      /// After a greeting. A capital in the middle of a sentence is a name: "at Best Buy".
+      func allowsNoPause(as spoken: Substring) -> Bool {
+        switch withoutPause {
+        case .always: true
+        case .afterGreeting: spoken.first?.isLowercase == true
+        case .never: false
+        }
+      }
     }
 
     let greetings: [Greeting]
@@ -373,6 +399,9 @@ extension EmailEnvelope {
     let and: String
     /// After a name with no pause, these make it a sentence about the name: "Hello world is".
     let verbsAboutName: Set<String>
+    /// "Petra can bring it" is about Petra; "Petra, can you" is not. Empty: not used.
+    var helpers: Set<String> = []
+    var speakers: Set<String> = []
     /// German writes the body after "Hallo Maria," in lower case, and no comma after "Viele Grüße".
     var lowercasesAfterGreeting = false
     var noCommaAfterSignOff = false
@@ -391,8 +420,18 @@ extension EmailEnvelope {
       texts.map { Greeting(text: $0, needsName: true, needsMark: true, formal: true) }
     }
     private static func clear(_ texts: [String]) -> [SignOff] { texts.map { SignOff(text: $0) } }
-    private static func named(_ texts: [String]) -> [SignOff] {
-      texts.map { SignOff(text: $0, needsName: true, clearWithoutPause: false) }
+    private static func named(
+      _ texts: [String], withoutPause: SignOff.Pause = .never
+    ) -> [SignOff] {
+      texts.map { SignOff(text: $0, needsName: true, withoutPause: withoutPause) }
+    }
+
+    /// Whether `text` says what the person named just before it does: "finished it", "can bring it".
+    func isAboutSomeone(_ text: Substring) -> Bool {
+      let next = text.split(whereSeparator: { !$0.isLetter }).prefix(2).map(String.init)
+      guard let verb = next.first else { return false }
+      if helpers.contains(verb) { return next.count == 2 && !speakers.contains(next[1]) }
+      return verbsAboutName.contains(verb) || (!helpers.isEmpty && verb.hasSuffix("ed"))
     }
 
     private static let english = Phrases(
@@ -403,14 +442,17 @@ extension EmailEnvelope {
       titles: ["dr", "mr", "mrs", "ms", "miss", "prof", "professor"],
       signOffs: clear([
         "thank you so much", "thank you very much", "thank you again", "thank you",
-        "thanks so much", "thanks very much", "thanks a lot", "thanks again", "many thanks",
-        "thanks", "best regards", "kind regards", "warm regards", "best wishes", "regards",
+        "thank you bye", "thanks so much", "thanks very much", "thanks a lot", "thanks again",
+        "thanks bye", "many thanks", "thanks", "best regards", "kind regards", "warm regards",
+        "best wishes", "regards",
         "yours sincerely", "yours truly", "sincerely", "cheers", "talk soon", "speak soon",
       ])
-        + named([
-          "all the best", "best", "take care", "see you soon", "see you then", "see you tomorrow",
-          "see you tonight", "much appreciated", "warmly", "respectfully", "love",
-        ]),
+        + named(
+          [
+            "all the best", "best", "take care", "see you soon", "see you then", "see you there",
+            "see you tomorrow", "see you tonight",
+          ], withoutPause: .afterGreeting)
+        + named(["much appreciated", "warmly", "respectfully", "love"]),
       notNames: [
         "i", "a", "an", "the", "this", "that", "these", "those", "it", "it's", "we", "you", "he",
         "she", "they", "my", "our", "your", "can", "could", "would", "will", "should", "do", "does",
@@ -422,9 +464,14 @@ extension EmailEnvelope {
       carriesOn: [
         "say", "says", "said", "saying", "my", "our", "his", "her", "their", "your", "a", "the",
         "of", "to", "with", "and", "or", "for", "no", "many", "big", "send", "sends", "give",
-        "gives", "get", "got", "is", "was", "be", "as", "that", "in", "not", "but",
+        "gives", "get", "got", "is", "was", "be", "as", "that", "in", "not", "but", "are", "were",
+        "at", "it's", "that's", "very", "next", "second", "work", "works", "worked", "look",
+        "looks", "sound", "sounds", "fit", "fits", "do", "does", "did", "know", "knows", "like",
+        "likes", "what", "please", "will", "can", "i'll", "we'll", "i", "we", "him", "them", "you",
+        "us", "me", "owe", "gave", "from", "by", "new", "called",
       ],
-      and: "and", verbsAboutName: ["is", "was", "has", "had", "says", "said"])
+      and: "and", verbsAboutName: ["is", "was", "has", "had", "says", "said", "needs", "wants"],
+      helpers: ["can", "could", "will", "would", "should"], speakers: ["you", "i", "we"])
 
     private static let german = Phrases(
       greetings: plain([

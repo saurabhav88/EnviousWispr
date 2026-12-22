@@ -21,6 +21,21 @@ struct EmailEnvelopeTests {
         "Hi Maria,\n\nCan we move it?\n\nThanks,\nElena"
       ),
       ("en", "Dear John, it's over.", "Dear John,\n\nIt's over."),
+      // Speech with no pause, as it arrives when AI cleanup is off.
+      (
+        "en", "Hi Oscar Petra can send the file by Friday thanks",
+        "Hi Oscar,\n\nPetra can send the file by Friday.\n\nThanks"
+      ),
+      (
+        "en", "Hi Maria, I will bring the spare battery best Jamal.",
+        "Hi Maria,\n\nI will bring the spare battery.\n\nBest,\nJamal"
+      ),
+      ("en", "It rained all day. Take care.", "It rained all day.\n\nTake care."),
+      // Only the greeting is set apart here. The shop and the plain sentence stay whole.
+      ("en", "Hi Maria, you should try Best Buy", "Hi Maria,\n\nYou should try Best Buy"),
+      (
+        "en", "Hi Maria, I just wanted to say thanks", "Hi Maria,\n\nI just wanted to say thanks"
+      ),
       (
         "de", "Hallo Maria, können wir das verschieben? Viele Grüße Elena",
         "Hallo Maria,\n\nkönnen wir das verschieben?\n\nViele Grüße\nElena"
@@ -48,6 +63,8 @@ struct EmailEnvelopeTests {
       ("en", "Dear me, that is a lot."),
       ("en", "I told him many thanks. Tom."),
       ("en", "Hi Monday works for me."),
+      ("en", "Hi Oscar Petra can you send it"),
+      ("en", "He told me at length about the whole trip and gave thanks"),
       ("en", "Hi Maria,\n\nCan we move it?\n\nThanks,\nElena"),
       ("de", "Liebe Grüße an Maria."),
       ("de", "Hallo Welt ist ein Programm."),
