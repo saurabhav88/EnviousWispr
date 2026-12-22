@@ -10,7 +10,7 @@ const four = [['Parakeet Ultra', 'Fastest', '25 languages', 0.2], ['Cohere Small
   {us ? (
     <Win title="Speech model">
       <ul class="sc-four">{four.map(([name, tag, langs, s], n) => <li class="is-step" data-at={n}><b>{name}</b><em>{tag}</em><i style={`--w:${s / 1.1 * 100}%`}><u /></i><strong>{s} s</strong><small>{langs}</small></li>)}</ul>
-      <p class="sc-foot">Wait after 30 seconds of speech, on an M6 Mac mini. Older Macs take longer.</p>
+      <p class="sc-foot">Typical wait after 30 seconds of speech, on an M6 Mac mini with AI polish off. Older Macs take longer.</p>
     </Win>
   ) : (
     <Win title="Speech models">

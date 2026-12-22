@@ -243,6 +243,8 @@ html[data-theme=dark] .sc.sc-meetings { background:#e4b286; }
 .sc-copy { display:flex; align-items:center; justify-content:space-between; gap:14px; }
 .sc-copy b { padding:7px 16px; border-radius:9px; background:var(--ink); color:var(--bg); font-weight:600; }
 .sc-win.is-empty { opacity:.86; }
+.sc-apps.is-live[data-step='0'] .sc-sends li { opacity:0; }
+.sc-apps.is-live:not([data-step='0']) .sc-sends li { animation:sc-pop .5s calc(var(--n)*160ms) cubic-bezier(.2,1.5,.4,1) both; }
 
 /* Editing */
 .sc-editing.sc { min-height:390px; }

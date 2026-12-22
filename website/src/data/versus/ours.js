@@ -10,7 +10,7 @@ export const ours = {
   polish: {
     label: 'AI polish', ask: 'How do they clean up your words?', row: 'You choose the model, on your Mac or in the cloud',
     head: 'Two layers, and you pick the AI',
-    text: `Rules on your Mac fix numbers, dates and names first. Then AI polishes the rest. Use EG-1, Apple Intelligence, S1-mini or Ollama, or connect ChatGPT, Claude or Gemini. In [our own test](/features/dictation/), EG-1 got ${eg1}% of 1,462 short English dictations right.`,
+    text: `Rules on your Mac fix numbers, dates and known names first. Then AI polishes the rest. Use EG-1, Apple Intelligence, S1-mini or Ollama, or connect ChatGPT, Claude or Gemini. In [our own test](/features/dictation/), EG-1 got ${eg1}% of 1,462 short English dictations right.`,
   },
   files: {
     label: 'Audio and video files', ask: 'Can it transcribe a recording?', row: 'Yes, with SRT subtitles',
@@ -24,17 +24,17 @@ export const ours = {
   },
   price: {
     label: 'Price', ask: 'What will it cost you?', row: 'Free, with no word limit',
-    cost: { big: '$0', per: 'No subscription and no account', facts: [['Word limit', 'None'], ['Cloud AI, if you choose one', 'You pay the provider directly']] },
+    cost: { big: '$0', per: 'No subscription and no account', facts: [['Word limit', 'None'], ['Cloud AI, if you choose one', 'Your own plan or key']] },
   },
   meetings: {
     label: 'Meeting notes', ask: 'How do they handle meetings?', row: 'Yes, on your Mac (Beta)',
-    head: 'EnviousMeet keeps it on your Mac',
+    head: 'EnviousMeet records on your Mac',
     text: 'No bot joins your call. It writes who said what. On a Mac with 16 GB of memory, our EG-M model can write the summary offline. EnviousMeet is in [Beta](/meetings/).',
   },
   languages: {
-    label: 'Languages', ask: 'Does it speak your language?', row: '99+',
+    label: 'Languages', ask: 'Does it speak your language?', row: '99+ with Whisper',
     head: '99+ languages, on your Mac',
-    text: 'It understands web and email addresses said in eight more languages, and writes British spelling. A separate key translates into 100 languages with a cloud model you choose.',
+    text: 'It understands web and email addresses said in eight more languages, and can use British spelling. A separate key translates into 100 languages with a cloud model you choose.',
   },
   apps: {
     label: 'Working in your apps', ask: 'How do they fit into your apps?', row: 'Remembers your window',
@@ -43,7 +43,7 @@ export const ours = {
   },
   editing: {
     label: 'Editing by voice', ask: 'Can you edit with your voice?', row: 'Not yet',
-    head: 'Not yet', text: 'AI polish keeps the version you meant when you correct yourself. You cannot select old text and tell the app to change it.',
+    head: 'Not yet', text: 'AI polish can keep the version you meant when you correct yourself. You cannot select old text and tell the app to change it.',
   },
   devices: {
     label: 'Devices and teams', ask: 'Where can you use it?', row: 'Mac and Android',
@@ -52,7 +52,7 @@ export const ours = {
   models: {
     label: 'Speech models', ask: 'Which speech models can you use?', row: 'Four, all on your Mac',
     head: 'Four models, each with a clear job',
-    text: 'Setup suggests one for your language and your Mac. You can change it at any time. All four work with the Wi‑Fi off.',
+    text: 'Setup suggests one for your language and your Mac. You can change it later. All four work with the Wi‑Fi off.',
   },
   say: {
     label: 'Voice shortcuts', ask: 'Can your voice do more than type?', row: 'Snippets, emoji and slash commands',
@@ -65,14 +65,14 @@ export const ours = {
     text: 'Escape Recovery is on from the start. It writes out the recording you cancelled and offers it back. If you miss the notice, it waits in History for 24 hours.',
   },
   dictionary: {
-    label: 'Names and rare words', ask: 'Does it learn how you spell a name?', row: 'Fix it once, and it learns',
+    label: 'Names and rare words', ask: 'Does it learn how you spell a name?', row: 'Learns when you fix a word',
     head: 'Fix a name once',
-    text: 'Correct the word in your own text. A small model on your Mac checks the change, then adds the word. You can undo it.',
+    text: 'Correct a word you just dictated. Your Mac checks the change, and can add the word to your dictionary. You can undo it.',
   },
   setup: {
-    label: 'Setup', ask: 'How long until your first dictation?', row: 'About two minutes',
+    label: 'Setup', ask: 'What does it take to start?', row: 'One free app, no account',
     head: 'One download, no account',
-    text: 'Setup takes about two minutes. It downloads a speech model and asks for two permissions. Then you try it in a practice box.',
+    text: 'A guide walks you through it. It gets a speech model and asks for two permissions. Then you try it in a practice box.',
   },
   long: {
     label: 'Long dictations', ask: 'What if you stop to think?', row: 'Keeps listening, up to one hour',

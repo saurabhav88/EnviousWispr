@@ -34,7 +34,7 @@ const steps = {
 }[id];
 const alt = {
   polish: us ? 'A spoken message is tidied by rules on the Mac, then polished by AI. Seven AI choices sit below.' : v.alt,
-  files: us ? 'A video plays with subtitles, and its transcript is saved as interview.srt.' : v.alt,
+  files: us ? 'An interview video, its transcript with two speakers, and the subtitles saved as interview.srt.' : v.alt,
   meetings: us ? 'A meeting transcript with speaker names turns into decisions and action items, written on this Mac.' : v.alt,
   apps: us ? 'You start in a reply, click on the calendar, and the words still land in the reply.' : v.alt,
   editing: us ? 'A correction made while talking works. Changing text that is already there does not work yet.' : v.alt,
@@ -42,7 +42,7 @@ const alt = {
   models: us ? 'Four speech models. Parakeet Ultra waits 0.2 seconds, Cohere Small 0.3, Cohere Large 0.5 and Whisper 1.1.' : v.alt,
   say: us ? 'You say backslash my calendar and thumbs up emoji. A saved link and an emoji appear in the message.' : v.alt,
   rescue: us ? 'Escape cancels a dictation. The notice says Dictation cancelled, with an Undo button. Undo brings the words back.' : v.alt,
-  dictionary: us ? 'You change Sasha to Saoirse once. A notice says Saoirse was added to the dictionary.' : v.alt,
+  dictionary: us ? 'You change Sasha to Saoirse. A notice says Saoirse was added to the dictionary, with an Undo button.' : v.alt,
   setup: us ? 'You drag EnviousWispr to Applications. The speech model downloads, you allow two permissions, and it is ready.' : v.alt,
   long: us ? 'You stop to think in the middle of a dictation. The recording goes on and both sentences arrive.' : v.alt,
 }[id];
@@ -94,7 +94,7 @@ const last = steps && steps.length - 1;
           <p class="sc-text"><span data-at="0" data-until="1"><s>um, </s>let’s do coffee at {v.plain ? '3' : <q class="is-hot">2, actually 3</q>}</span>{v.tone ? tones.map(([t, x]) => <span class="sc-tone" data-at="1" data-tone={t}>{x}</span>) : <span data-at="1">Let’s do coffee at 3.</span>}</p>
         </>}
         <ul class="sc-layers">
-          <li class="is-step" data-at="1"><i class:list={{ 'is-none': v.stays }} /><b>{v.where}</b>{v.did?.map((x) => <span>{x}</span>)}</li>
+          <li class="is-step" data-at="1"><i class:list={{ 'is-none': v.stays && !v.added }} /><b>{v.where}</b>{v.did?.map((x) => <span>{x}</span>)}</li>
           {v.tone && <li class="is-step" data-at="2"><i /><b>Tone</b>{<span data-tone-name>Casual</span>}</li>}
         </ul>
         <Pill mark={mark} />
@@ -146,7 +146,7 @@ const last = steps && steps.length - 1;
           <div class="sc-tabs"><span data-tab="0">Transcript</span><span>Notes</span><span data-tab="3">Summary</span></div>
           <div class="sc-swap">
             <ul class="sc-lines" data-at="0" data-until="3"><li data-at="0"><b>Priya</b>If the test passes, we ship on Friday.</li><li data-at="1"><b>You</b>I’ll test it on a clean Mac.</li><li data-at="2"><b>Marcus</b>I’ll update the pricing page.</li></ul>
-            <div class="sc-sum" data-at="3"><h4>Decision</h4><p>Ship the beta on Friday if the test passes.</p><h4>Action items</h4><p><b>You:</b> test on a clean Mac.</p><p><b>Marcus:</b> update the pricing page.</p></div>
+            <div class="sc-sum" data-at="3"><h4>Decision</h4><p>Ship on Friday if the test passes.</p><h4>Action items</h4><p><b>You:</b> test on a clean Mac.</p><p><b>Marcus:</b> update the pricing page.</p></div>
           </div>
         </Win>
       ) : v.bot ? <>
@@ -197,7 +197,14 @@ const last = steps && steps.length - 1;
     </div>
   )}
 
-  {id === 'apps' && !us && !v.stays && (
+  {id === 'apps' && v.sends && <>
+    <div class="sc-stage" role="img" aria-label={alt}>
+      <Win title={v.app}><ul class="sc-lines">{v.lines.map(([t, x]) => <li><b>{t}</b>{x}</li>)}</ul><p class="sc-foot sc-copy">{v.note}<b>Share</b></p></Win>
+    </div>
+    <div class="sc-dock"><p>{v.sendsTitle}</p><ul class="sc-picks sc-sends">{v.sends.map((x, n) => <li style={`--n:${n}`}>{x}</li>)}</ul></div>
+  </>}
+
+  {id === 'apps' && !us && !v.stays && !v.sends && (
     <div class="sc-stage" role="img" aria-label={alt}>
       <Win title="Inbox" class="is-mail">
         <div class="sc-from"><i>S</i><p><b><mark>{v.name}</mark></b>{v.mail}</p></div>
