@@ -184,7 +184,7 @@ struct CoreMLCorrectionJudgeTests {
     #expect(try CoreMLCorrectionJudge.treeDigest(of: dir) != "5d73587544d264175acf128df75e48b0fcc925e7c6391e2fc5133f45895a9f1e")
   }
 
-  @Test("identity verification refuses a tampered decision config, a foreign verification receipt and a substituted tokenizer folder")
+  @Test("each identity check refuses under its own name (#3342)")
   func identityRefusals() throws {
     let canonical = #"{"a":1}"#
     let configSHA = "e7c3bc5c9d0a3f0b3b7a4a7e3b6d5c2f1e0d9c8b7a6f5e4d3c2b1a0f9e8d7c6b"  // wrong on purpose
@@ -206,7 +206,7 @@ struct CoreMLCorrectionJudgeTests {
     try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
 
     // Wrong canonical hash.
-    #expect(throws: CoreMLCorrectionJudge.LoadFailure.identityMismatch("config_sha256")) {
+    #expect(throws: CoreMLCorrectionJudge.LoadFailure.identityMismatch(.configSHA256)) {
       try CoreMLCorrectionJudge.verifyIdentity(
         manifest: manifest(canonicalSHA: configSHA), verification: goodVerification, config: config,
         mlpackage: dir, tokenizerFolder: dir)
@@ -216,7 +216,7 @@ struct CoreMLCorrectionJudgeTests {
       var h = SHA256(); h.update(data: Data(text.utf8)); return h.finalize().map { String(format: "%02x", $0) }.joined()
     }
     let other = #"{"a":2}"#
-    #expect(throws: CoreMLCorrectionJudge.LoadFailure.identityMismatch("decision_config_canonical")) {
+    #expect(throws: CoreMLCorrectionJudge.LoadFailure.identityMismatch(.decisionConfigCanonical)) {
       try CoreMLCorrectionJudge.verifyIdentity(
         manifest: manifest(canonicalSHA: sha(other), canonicalText: other), verification: goodVerification,
         config: config, mlpackage: dir, tokenizerFolder: dir)
@@ -226,16 +226,41 @@ struct CoreMLCorrectionJudgeTests {
     m["execution_identity"] = ["checkpoint_sha256": "ck", "tokenizer_sha256": "tk", "config_sha256": sha(canonical)]
     var foreign = goodVerification
     foreign["execution_identity"] = ["checkpoint_sha256": "OTHER", "tokenizer_sha256": "tk", "config_sha256": sha(canonical)]
-    #expect(throws: CoreMLCorrectionJudge.LoadFailure.identityMismatch("verification execution_identity")) {
+    #expect(throws: CoreMLCorrectionJudge.LoadFailure.identityMismatch(.verificationExecutionIdentity)) {
       try CoreMLCorrectionJudge.verifyIdentity(
         manifest: m, verification: foreign, config: config, mlpackage: dir, tokenizerFolder: dir)
     }
     // Everything agrees except the bytes on disk: the tokenizer folder is not "tk".
     var matching = goodVerification
     matching["execution_identity"] = ["checkpoint_sha256": "ck", "tokenizer_sha256": "tk", "config_sha256": sha(canonical)]
-    #expect(throws: CoreMLCorrectionJudge.LoadFailure.identityMismatch("tokenizer_sha256")) {
+    #expect(throws: CoreMLCorrectionJudge.LoadFailure.identityMismatch(.tokenizerTree)) {
       try CoreMLCorrectionJudge.verifyIdentity(
         manifest: m, verification: matching, config: config, mlpackage: dir, tokenizerFolder: dir)
+    }
+    // The receipt's identity agrees, but it was measured on another package.
+    var otherPackage = matching
+    otherPackage["package_sha256"] = "OTHER"
+    #expect(throws: CoreMLCorrectionJudge.LoadFailure.identityMismatch(.verificationPackageSHA256)) {
+      try CoreMLCorrectionJudge.verifyIdentity(
+        manifest: m, verification: otherPackage, config: config, mlpackage: dir, tokenizerFolder: dir)
+    }
+    // The tokenizer folder matches (`dir` is empty: SHA-256 of no bytes); the package is not "pk".
+    let emptySHA = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    let onDisk = ["checkpoint_sha256": "ck", "tokenizer_sha256": emptySHA, "config_sha256": sha(canonical)]
+    m["execution_identity"] = onDisk
+    matching["execution_identity"] = onDisk
+    #expect(throws: CoreMLCorrectionJudge.LoadFailure.identityMismatch(.packageTree)) {
+      try CoreMLCorrectionJudge.verifyIdentity(
+        manifest: m, verification: matching, config: config, mlpackage: dir, tokenizerFolder: dir)
+    }
+    // The tokenizer drops the leading metaspace: `Input` (3), not `\u{2581}Input` (7).
+    let contract = try TokenizerContract.load(from: OutputClassifierTestPaths.contract)
+    let tokenizerJSON: [String: Any] = ["model": ["vocab": ["\u{2581}Input": 7, "Input": 3]]]
+    try CoreMLCorrectionJudge.verifyLeadingMetaspace(
+      tokenizerJSON: tokenizerJSON, contract: contract, encode: { _ in [7] })
+    #expect(throws: CoreMLCorrectionJudge.LoadFailure.identityMismatch(.leadingMetaspace)) {
+      try CoreMLCorrectionJudge.verifyLeadingMetaspace(
+        tokenizerJSON: tokenizerJSON, contract: contract, encode: { _ in [3] })
     }
   }
 

@@ -33,8 +33,8 @@ package actor CoreMLCorrectionJudge: CorrectionJudging {
     case manifestInvalid(String)
     case verificationNotClean(String)
     case contractMismatch
-    /// The bytes on disk are not the bytes the manifest describes.
-    case identityMismatch(String)
+    /// The loaded judge is not the one the manifest describes; the check names how.
+    case identityMismatch(IdentityCheck)
     case contractUnsupported
     case tokenizerLoadFailed
     case modelLoadFailed
@@ -55,6 +55,21 @@ package actor CoreMLCorrectionJudge: CorrectionJudging {
       case .modelIOMismatch: "model_io_mismatch"
       }
     }
+  }
+
+  /// Which identity check refused the load (#3342). Closed and content-free, so
+  /// it goes to Sentry as `identity_check` beside the one `identity_mismatch` cause.
+  package enum IdentityCheck: String, Sendable, CaseIterable {
+    case configSHA256 = "config_sha256"
+    case decisionConfigCanonical = "decision_config_canonical"
+    case verificationExecutionIdentity = "verification_execution_identity"
+    case verificationPackageSHA256 = "verification_package_sha256"
+    /// The tokenizer folder's bytes on disk.
+    case tokenizerTree = "tokenizer_tree"
+    /// The `.mlpackage` folder's bytes on disk.
+    case packageTree = "package_tree"
+    /// The tokenizer's own output, not its bytes (`verifyLeadingMetaspace`).
+    case leadingMetaspace = "leading_metaspace"
   }
 
   /// Why a prediction became `.bypass(.malformed)` (#3105). The caller sees
@@ -405,23 +420,23 @@ package actor CoreMLCorrectionJudge: CorrectionJudging {
     guard let canonical = manifest["decision_config_canonical"] as? String else {
       throw LoadFailure.manifestInvalid("decision_config_canonical missing")
     }
-    guard sha256Hex(Data(canonical.utf8)) == configSHA else { throw LoadFailure.identityMismatch("config_sha256") }
+    guard sha256Hex(Data(canonical.utf8)) == configSHA else { throw LoadFailure.identityMismatch(.configSHA256) }
     guard let canonicalObject = try? JSONSerialization.jsonObject(with: Data(canonical.utf8)) as? [String: Any],
       let decisionObject = manifest["decision_config"] as? [String: Any],
       (canonicalObject as NSDictionary).isEqual(to: decisionObject)
-    else { throw LoadFailure.identityMismatch("decision_config_canonical") }
+    else { throw LoadFailure.identityMismatch(.decisionConfigCanonical) }
     // The verification receipt describes THIS identity.
     guard let verified = verification["execution_identity"] as? [String: Any],
       verified["checkpoint_sha256"] as? String == checkpoint,
       verified["tokenizer_sha256"] as? String == tokenizerSHA,
       verified["config_sha256"] as? String == configSHA
-    else { throw LoadFailure.identityMismatch("verification execution_identity") }
+    else { throw LoadFailure.identityMismatch(.verificationExecutionIdentity) }
     guard verification["package_sha256"] as? String == config.packageSHA256 else {
-      throw LoadFailure.identityMismatch("verification package_sha256")
+      throw LoadFailure.identityMismatch(.verificationPackageSHA256)
     }
     // The bytes on disk.
-    guard try treeDigest(of: tokenizerFolder) == tokenizerSHA else { throw LoadFailure.identityMismatch("tokenizer_sha256") }
-    guard try treeDigest(of: mlpackage) == config.packageSHA256 else { throw LoadFailure.identityMismatch("package_sha256") }
+    guard try treeDigest(of: tokenizerFolder) == tokenizerSHA else { throw LoadFailure.identityMismatch(.tokenizerTree) }
+    guard try treeDigest(of: mlpackage) == config.packageSHA256 else { throw LoadFailure.identityMismatch(.packageTree) }
   }
 
   // MARK: Test seams (production type; these helpers are test-only)
@@ -645,7 +660,7 @@ package actor CoreMLCorrectionJudge: CorrectionJudging {
       throw LoadFailure.tokenizerLoadFailed
     }
     guard encode(contract.inputPrefix).first == expected else {
-      throw LoadFailure.identityMismatch("leading metaspace: \(contract.inputPrefix) does not start with id \(expected)")
+      throw LoadFailure.identityMismatch(.leadingMetaspace)
     }
   }
 

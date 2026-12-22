@@ -81,6 +81,15 @@ struct LearnJudgeFailureReporterTests {
         == ["missing_logits", "prediction_threw", "invalid_probability"])
   }
 
+  @Test("the identity checks Sentry can name are exactly these seven (#3342)")
+  func identityCheckVocabulary() {
+    #expect(
+      Set(CoreMLCorrectionJudge.IdentityCheck.allCases.map(\.rawValue)) == [
+        "config_sha256", "decision_config_canonical", "verification_execution_identity",
+        "verification_package_sha256", "tokenizer_tree", "package_tree", "leading_metaspace",
+      ])
+  }
+
   @Test("request errors and load failures map to closed causes without their values")
   func causeCodes() {
     #expect(CorrectionJudgeRequestError.tooManyCandidates(9).causeCode == "too_many_candidates")
@@ -99,7 +108,7 @@ struct LearnJudgeFailureReporterTests {
     // its event with `makeHandledErrorEvent`, including the audio-environment merge.
     let (reporter, captured) = reporter()
     reporter.reportLoadFailure(
-      CoreMLCorrectionJudge.LoadFailure.identityMismatch("/Users/someone/Library/judge sha mismatch"),
+      CoreMLCorrectionJudge.LoadFailure.identityMismatch(.tokenizerTree),
       judgeRevision: "3b376fbc-ec68ad6e")
     let call = try #require(captured.calls.withLock { $0.first })
     // A deterministic audio environment, so the merged event's whole `extra` is known.
@@ -111,19 +120,26 @@ struct LearnJudgeFailureReporterTests {
     let extra = try #require(loaded.extra)
     #expect(
       Set(extra.keys)
-        == ["kind", "cause", "arm", "os_major", "judge_revision", "audio_environment"])
+        == [
+          "kind", "cause", "arm", "os_major", "judge_revision", "identity_check",
+          "audio_environment",
+        ])
     #expect(extra["kind"] as? String == "learn_judge.model_load_failed")
     #expect(extra["cause"] as? String == "identity_mismatch")
     #expect(extra["arm"] as? String == "classifier")
     #expect(extra["os_major"] as? String == "27")
     #expect(extra["judge_revision"] as? String == "3b376fbc-ec68ad6e")
+    #expect(extra["identity_check"] as? String == "tokenizer_tree")
+    // The check stays out of the fingerprint, so the existing Sentry issue does not split.
+    #expect(
+      loaded.fingerprint
+        == [
+          "handled_error", "learn_judge_failure", "LearnJudgeFailure#model_load_failed",
+          "identity_mismatch", "production",
+        ])
     let environment = try #require(extra["audio_environment"] as? [String: Any])
     #expect(Set(environment.keys) == ["snapshot_status"])
     #expect(environment["snapshot_status"] as? String == "fresh")
-    for (key, value) in extra {
-      #expect(!"\(value)".contains("/Users"), "\(key) carries a path")
-      #expect(!"\(value)".contains("sha mismatch"), "\(key) carries the error's text")
-    }
     #expect(loaded.tags?["pipeline.stage"] == "learn_from_edits")
     let event = SentryBreadcrumb.makeHandledErrorEvent(
       LearnJudgeFailure.outputMalformed, category: .learnJudgeFailure,
