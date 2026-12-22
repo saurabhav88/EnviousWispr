@@ -94,7 +94,10 @@ package enum EmailEnvelope {
     func made(_ end: Substring, name: Substring?) -> Greeting? {
       let rest = end.drop(while: \.isInlineSpace)
       // "Hi Maria... can you call me": never cut between two marks.
-      guard let first = rest.first, !".,!?:;…".contains(first) else { return nil }
+      // "Liebe Maria, lieber Tom", "Hi! Hi Tom": the greeting goes on.
+      guard let first = rest.first, !".,!?:;…".contains(first),
+        !words.greetings.contains(where: { matching($0.text, atStartOf: rest) != nil })
+      else { return nil }
       var line = String(text[..<end.startIndex])
       if let last = line.last, last.isLetter { line += "," }
       return Greeting(
@@ -103,10 +106,6 @@ package enum EmailEnvelope {
     /// The person or group is known. Nil when the greeting may go on after `end`.
     func closed(_ end: Substring, name: Substring?) -> Greeting? {
       let next = end.dropFirst().drop(while: \.isInlineSpace)
-      // "Liebe Maria, lieber Tom", "Hi Maria! Hi Tom".
-      if words.greetings.contains(where: { matching($0.text, atStartOf: next) != nil }) {
-        return nil
-      }
       switch end.first {
       case ",":
         // "Maria, Tom and Priya", "à tous, et à toutes".
@@ -166,10 +165,7 @@ package enum EmailEnvelope {
       }
     }
     guard var run = nameRun(in: rest, words) else {
-      // "Hi, good morning, Maria": the greeting goes on.
-      guard pausesFirst, !phrase.needsName,
-        !words.greetings.contains(where: { matching($0.text, atStartOf: rest) != nil })
-      else { return nil }
+      guard pausesFirst, !phrase.needsName else { return nil }
       return made(after.dropFirst(), name: nil)
     }
     // "Hi Maria and Tom,": both are greeted.
@@ -253,6 +249,19 @@ package enum EmailEnvelope {
     guard let end = lead.lastIndex(where: { !$0.isWhitespace }) else { return nil }
     // Already on its own line.
     guard !lead[end...].contains(where: \.isNewline) else { return nil }
+    // "Tom, could you send it? Thanks, Tom": Tom is the reader.
+    let sentences = lead.split(whereSeparator: { ".!?…\n".contains($0) })
+    if let name,
+      sentences.contains(where: {
+        let sentence = $0.drop(while: \.isWhitespace)
+        guard let reader = nameRun(in: sentence, words), reader.rest.first == "," else {
+          return false
+        }
+        return sharesWord(String(sentence[..<reader.rest.startIndex]), String(name))
+      })
+    {
+      return nil
+    }
     var before = String(lead[...end])
     switch lead[end] {
     case "!", "?", "…": break
@@ -264,9 +273,10 @@ package enum EmailEnvelope {
       else { return nil }
     case ",":
       // "That works for me, thanks Maria" thanks Maria. It is a sign-off when someone else was
-      // greeted by name and a real sentence comes first.
-      let sentence = before.split(whereSeparator: { ".!?…\n".contains($0) }).last ?? ""
-      guard name != nil, greeting?.name != nil, !phrase.isOrdinaryWord, !phrase.saysGoodbye,
+      // greeted by name, a real sentence comes first, and Maria is not in the message.
+      let sentence = sentences.last ?? ""
+      guard let name, greeting?.name != nil, !phrase.isOrdinaryWord, !phrase.saysGoodbye,
+        !sharesWord(before, String(name)),
         sentence.split(whereSeparator: \.isWhitespace).count >= 4
       else { return nil }
       before.removeLast()
