@@ -21,21 +21,37 @@ struct EmailEnvelopeTests {
         "Hi Maria,\n\nCan we move it?\n\nThanks,\nElena"
       ),
       ("en", "Dear John, it's over.", "Dear John,\n\nIt's over."),
-      // Speech with no pause, as it arrives when AI cleanup is off.
-      (
-        "en", "Hi Oscar Petra finished the report by Friday thanks",
-        "Hi Oscar,\n\nPetra finished the report by Friday.\n\nThanks"
-      ),
-      (
-        "en", "Hi Maria, I will bring the spare battery best Jamal.",
-        "Hi Maria,\n\nI will bring the spare battery.\n\nBest,\nJamal"
-      ),
+      // No pause was heard after the name, but the next words open a message.
+      ("en", "hi Maria can you send it", "hi Maria,\n\nCan you send it"),
       ("en", "It rained all day. Take care.", "It rained all day.\n\nTake care."),
-      ("en", "I'll send it after work thanks Elena", "I'll send it after work.\n\nThanks,\nElena"),
-      // Only the greeting is set apart here. The shop and the plain sentence stay whole.
+      (
+        "en", "Can we move it to Friday? Thanks and best regards, Elena",
+        "Can we move it to Friday?\n\nThanks and best regards,\nElena"
+      ),
+      (
+        "en", "Hi Maria, I will send the file tomorrow, thanks, Elena",
+        "Hi Maria,\n\nI will send the file tomorrow.\n\nThanks,\nElena"
+      ),
+      ("en", "Hi. Sorry, I missed your call.", "Hi.\n\nSorry, I missed your call."),
+      ("en", "Hi, everyone, the plan moved.", "Hi, everyone,\n\nThe plan moved."),
+      ("en", "Hi Maria, iPhone orders are in.", "Hi Maria,\n\niPhone orders are in."),
+      // Only the greeting is set apart here. What looks like a sign-off belongs to the sentence.
       ("en", "Hi Maria, you should try Best Buy", "Hi Maria,\n\nYou should try Best Buy"),
       (
-        "en", "Hi Maria, I just wanted to say thanks", "Hi Maria,\n\nI just wanted to say thanks"
+        "en", "Hi Maria, please tell your team thank you",
+        "Hi Maria,\n\nPlease tell your team thank you"
+      ),
+      (
+        "en", "Hi Maria Lopez, I got the file. Thanks, Maria.",
+        "Hi Maria Lopez,\n\nI got the file. Thanks, Maria."
+      ),
+      (
+        "fr", "Bonjour M. Dupont, pouvez-vous m'aider ?",
+        "Bonjour M. Dupont,\n\nPouvez-vous m'aider ?"
+      ),
+      (
+        "es", "Llego a las cinco. ¡Muchas gracias, Elena!",
+        "Llego a las cinco.\n\n¡Muchas gracias,\nElena!"
       ),
       (
         "de", "Hallo Maria, können wir das verschieben? Viele Grüße Elena",
@@ -63,6 +79,23 @@ struct EmailEnvelopeTests {
       ("en", "No, thanks."),
       ("en", "Dear me, that is a lot."),
       ("en", "I told him many thanks. Tom."),
+      ("en", "We loved the show. Let's talk soon, Elena"),
+      ("en", "I'll send it after work thanks Elena"),
+      ("en", "That works for me, thanks Maria."),
+      ("en", "Great news. See you tomorrow, Maria."),
+      ("en", "Where did you buy it? Best Buy."),
+      ("en", "Hi John F. Kennedy, can you send it?"),
+      ("en", "Hi Peter van den Berg, can you send it?"),
+      ("en", "Hi Maria, Tom and Priya, can you send it?"),
+      ("en", "Dear Maria, Tom, and Priya, can you send it?"),
+      ("en", "Hi there is a problem with my order."),
+      ("en", "Hi everyone in sales, the office is closed."),
+      ("en", "Hi Sarah gave me your name."),
+      ("en", "Hi Tom will join us at five."),
+      ("en", "Hi Oscar Petra finished the report by Friday thanks"),
+      ("de", "Lieber erst am Montag, da habe ich mehr Zeit."),
+      ("de", "Liebe Maria, lieber Tom, können wir das verschieben?"),
+      ("fr", "Bonjour à tous et à toutes, la réunion est vendredi."),
       ("en", "Hi Monday works for me."),
       ("en", "Hi Oscar Petra can you send it"),
       ("en", "Hi Mary Jane would it be possible to move the meeting?"),
