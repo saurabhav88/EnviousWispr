@@ -72,7 +72,7 @@ struct FastBluetoothModeTests {
     let audio = AudioCaptureManager()
     audio.lane = AudioUnitLane(label: "test.fast-mode")
     let coordinator = FastBluetoothCoordinator(
-      mode: mode, audio: audio, check: { _ in .init() },
+      mode: mode, audio: audio, check: { _ in .init(support: .connected) },
       authorized: { false }, idleSeconds: { nil },
       update: { _, _ in Issue.record("No standby on a mismatched output") },
       refreshCard: { rig.events.send("checked") })
@@ -87,7 +87,7 @@ struct FastBluetoothModeTests {
     #expect(mode.closesSelectedMic)
     settings.setFastBluetooth(false, for: "uid-1", name: "Headset 1")
     coordinator.settingsChanged(.fastBluetoothByDeviceUID)
-    #expect(!mode.closesSelectedMic && !mode.isShown && settings.warmEnginePolicy == .always)
+    #expect(!mode.closesSelectedMic && mode.isShown && settings.warmEnginePolicy == .always)
   }
 
   @Test("A verified Auto input is saved once and can be turned off while disconnected")

@@ -25,7 +25,10 @@ final class FastBluetoothCoordinator {
   private let recheck: Duration
   /// The last clear answer of macOS. nil after a timeout, so that any later answer counts.
   private var answered: FastBluetoothCapability?
-  private var blockedUID: String?
+  /// The selected headset cannot use the mode now, so it works as if the switch were off.
+  private var unusableUID: String?
+  /// Selected headsets that answered as ordinary since the app started. Never saved.
+  private var ordinary: Set<String> = []
 
   convenience init(
     mode: FastBluetoothMode, audio: AudioCaptureManager, permissions: PermissionsService,
@@ -159,18 +162,19 @@ final class FastBluetoothCoordinator {
     return FastBluetoothTerminalFacts(
       support: answered.support.rawValue, on: on == true, ready: tally.ready,
       switches: tally.switches, start: tally.start?.rawValue, giveBack: tally.giveBack?.rawValue,
-      model: answered.model)
+      kind: answered.kind.rawValue, model: answered.model)
   }
 
   private func isSelected(_ tally: FastBluetoothTally) -> Bool {
     tally.headset == nil || tally.headset == mode.selectedInput?.uid
   }
 
-  /// A blocked headset is an ordinary headset until macOS allows the mode again. Its
-  /// saved choice stays.
+  /// A headset that macOS blocks, or that has no supported pair, follows Microphone
+  /// readiness until the mode can work again. Its saved choice stays.
   private func publishEnrolled() {
     var uids = Set(mode.settings.fastBluetoothByDeviceUID.keys)
-    if let blockedUID { uids.remove(blockedUID) }
+    if let unusableUID { uids.remove(unusableUID) }
+    audio.ordinaryBluetoothInputUIDs = ordinary
     audio.fastBluetoothInputUIDs = uids
   }
 
@@ -203,9 +207,13 @@ final class FastBluetoothCoordinator {
       guard !Task.isCancelled, let self else { return }
       if case .value(let found) = answer {
         answered = found
-        blockedUID = found.support == .blocked ? selected?.uid : nil
+        unusableUID = found.support == .blocked || found.support == .none ? selected?.uid : nil
+        if let uid = selected?.uid, found.support == .ready || found.support == .blocked {
+          if found.kind == .ordinary { ordinary.insert(uid) } else { ordinary.remove(uid) }
+        }
         publishEnrolled()
         devices.fastBluetoothSupport = found.support
+        devices.fastBluetoothKind = found.kind
         devices.fastBluetoothDevice =
           found.support == .ready && mode.selectedInput == selected ? selected : nil
       } else {
@@ -220,11 +228,21 @@ final class FastBluetoothCoordinator {
         // Nothing announces the end of a block, or a headset that becomes ready later.
         let saved = selected.map { mode.settings.fastBluetoothByDeviceUID[$0.uid] != nil } == true
         let support = answered?.support
-        if support == nil || support == .blocked || (saved && support == .connected) { schedule() }
+        if support == nil || support == .blocked || (saved && support != .ready) { schedule() }
         return
       }
       await evaluate(selected)
     }
+  }
+
+  /// The call mode of an ordinary headset can use more battery and gives nothing to a person
+  /// who left. A two-way headset keeps its connection longer.
+  private var idleLimit: TimeInterval { answered?.kind == .ordinary ? 120 : 600 }
+
+  /// A long dictation without a touch is not an idle Mac.
+  private func idleAge() -> TimeInterval? {
+    guard let idle = idleSeconds(), idle.isFinite, idle >= 0 else { return nil }
+    return audio.isCapturing ? 0 : idle
   }
 
   private func evaluate(_ device: AudioInputDevice) async {
@@ -234,8 +252,8 @@ final class FastBluetoothCoordinator {
       release()
       return
     }
-    guard let idle = idleSeconds(), idle.isFinite, idle >= 0, idle < 600,
-      idle < 30 || requested != nil
+    let limit = idleLimit
+    guard let idle = idleAge(), idle < limit, idle < 30 || requested != nil
     else {
       release()
       // Someone who comes back presses soon after the first touch. Notice them early.
@@ -245,7 +263,7 @@ final class FastBluetoothCoordinator {
     let allowed = await authorized()
     guard !Task.isCancelled else { return }
     guard allowed, mode.status == .enabled, mode.devices.fastBluetoothDevice == device,
-      let age = idleSeconds(), age.isFinite, age >= 0, age < 600
+      let age = idleAge(), age < limit
     else {
       release()
       schedule()
@@ -255,7 +273,7 @@ final class FastBluetoothCoordinator {
     // repeated refreshes. Only fresh evidence can extend the idle window.
     expiry?.cancel()
     expiry = Task { [weak self] in
-      try? await Task.sleep(for: .seconds(600 - age))
+      try? await Task.sleep(for: .seconds(limit - age))
       guard !Task.isCancelled else { return }
       self?.release()
     }

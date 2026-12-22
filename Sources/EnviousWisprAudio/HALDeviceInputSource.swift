@@ -2041,10 +2041,10 @@ package enum HALUnitNative {
           || (resolution.resolutionSource == .pinnedUID
             && resolution.enumerationOutcome == .succeeded)
         let conflict = claim.conflict == id
-        if conflict || (direct && claim.mayOffer) {
+        if conflict || (direct && !claim.offers.isEmpty) {
           let uid = AudioDeviceEnumerator.inputDeviceUID(for: id)
           let candidate =
-            direct && (uid?.hasSuffix(":input") == true)
+            direct && uid.map(claim.offers.contains) == true && (uid?.hasSuffix(":input") == true)
             && (isDefault || uid == request.targetDeviceUID)
           if conflict || candidate {
             let target = uid.map {

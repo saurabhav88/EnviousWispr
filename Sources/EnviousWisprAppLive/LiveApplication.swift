@@ -74,6 +74,7 @@ package final class LiveApplication {
         otherAudioEffects: OtherAudioEffects(
           volume: LiveOutputVolumeEffects(), media: LiveMediaPlaybackEffects(),
           requestBluetoothFormat: LiveHeadsetFormatEffect.request,
+          restoreBluetoothRate: LiveHeadsetFormatEffect.restore,
           openBluetoothLink: LiveBluetoothLink.open))
       bootstrapper.installLiveStickyPasteProvider()
       return bootstrapper

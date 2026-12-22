@@ -54,6 +54,11 @@ enum BluetoothTipsCopy {
     localized:
       "While the connection is ready, music may sound less clear and the battery may drain faster.",
     comment: "Disclose the tradeoffs of preparing the Bluetooth connection in advance.")
+  static let ordinaryTradeoff = String(
+    localized: "When you play something, normal sound comes back. The battery may drain faster.",
+    comment:
+      "Microphone settings: Fast Bluetooth Mode on a headset whose microphone connection makes music sound worse."
+  )
   static let media = String(
     localized: "Your choice for Media during dictation still applies.",
     comment: "Refer to the existing setting by its translated title, Media during dictation.")
@@ -68,6 +73,11 @@ enum BluetoothTipsCopy {
   static let waiting = String(
     localized: "Waiting for a compatible Bluetooth connection and an idle microphone.",
     comment: "Current status while the Bluetooth connection is not prepared.")
+  static let ordinaryWaiting = String(
+    localized: "The connection gets ready after each dictation, while nothing plays.",
+    comment:
+      "Current status for an enrolled headset whose Bluetooth connection opens only after a dictation."
+  )
   static let blocked = String(
     localized:
       "macOS is blocking this mode now. A connected Bluetooth keyboard, mouse or game controller can cause this.",

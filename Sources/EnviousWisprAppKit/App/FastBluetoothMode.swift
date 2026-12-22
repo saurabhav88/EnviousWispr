@@ -71,6 +71,9 @@ struct FastBluetoothMode {
     return FastBluetoothDevice(id: device.uid, name: device.name)
   }
 
+  /// The current headset has no two-way mode. Its connection gets ready only after a dictation.
+  var isOrdinary: Bool { current != nil && devices.fastBluetoothKind == .ordinary }
+
   var status: Status {
     guard !devices.fastBluetoothChecking, devices.snapshot != nil else { return .checking }
     guard let current else { return .unavailable }

@@ -140,10 +140,12 @@ struct FastBluetoothCoordinatorTests {
     #expect(rig.audio.fastBluetoothInputUIDs == ["pair"] && mode.blockedInput == nil)
   }
 
-  @Test("Only recent activity can open a connection and ten idle minutes end it")
-  func activity() async throws {
+  @Test("Only recent activity can open a connection. Ten idle minutes, or two, end it",
+    arguments: [(FastBluetoothKind.twoWay, 600.0), (.ordinary, 120)])
+  func activity(_ kind: FastBluetoothKind, _ limit: Double) async throws {
     let rig = Rig()
     defer { rig.finish() }
+    rig.answer.withLock { $0.kind = kind }
     rig.age = 30
     try await rig.start()
     try #require(await rig.events.next("card"))
@@ -151,13 +153,31 @@ struct FastBluetoothCoordinatorTests {
     rig.age = 29.99
     rig.coordinator.devicesChanged()
     try #require(await rig.events.next("prepare"))
-    rig.age = 599
+    rig.age = limit - 1
     rig.coordinator.devicesChanged()
     try #require(await rig.events.next("keep"))
-    rig.age = 600
+    rig.age = limit
     rig.coordinator.devicesChanged()
     try #require(await rig.events.next("release"))
     #expect(rig.events.all.filter { $0 == "prepare" }.count == 1)
+  }
+
+  @Test("A headset without the two-way mode never holds a press, and one without a pair is normal")
+  func ordinary() async throws {
+    let rig = Rig()
+    defer { rig.finish() }
+    let mode = FastBluetoothMode(settings: rig.settings, devices: rig.inventory.list)
+    rig.answer.withLock { $0 = .init(support: .ready, kind: .ordinary, model: "9e:4066") }
+    try await rig.start()
+    try #require(await rig.events.next("prepare"))
+    #expect(rig.audio.ordinaryBluetoothInputUIDs == ["pair"])
+    #expect(rig.audio.fastBluetoothInputUIDs == ["pair"] && mode.isOrdinary && mode.closesSelectedMic)
+    #expect(rig.coordinator.facts(.init())?.kind == "ordinary")
+    rig.answer.withLock { $0 = .init() }
+    rig.coordinator.devicesChanged()
+    try #require(await rig.events.next("release"))
+    #expect(rig.audio.fastBluetoothInputUIDs.isEmpty && !mode.closesSelectedMic)
+    #expect(rig.settings.fastBluetoothByDeviceUID == ["pair": "Air"])
   }
 
   @Test("Unlock alone cannot resume a sleeping Mac or restore a missing pin")

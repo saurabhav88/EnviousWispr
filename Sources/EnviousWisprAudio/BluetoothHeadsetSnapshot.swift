@@ -14,8 +14,18 @@ package enum FastBluetoothSupport: String, Sendable {
   case ready
 }
 
+/// #5416. The driver answers this at each read. The app never saves it and has no brand list.
+package enum FastBluetoothKind: String, Sendable {
+  /// macOS offers a call mode with good sound in both directions. It can be entered early.
+  case twoWay = "two_way"
+  /// Each other headset with a microphone. Its call mode always makes music sound worse,
+  /// so the connection stays open only after a dictation and only while nothing plays.
+  case ordinary
+}
+
 package struct FastBluetoothCapability: Sendable, Equatable {
   package var support = FastBluetoothSupport.none
+  package var kind = FastBluetoothKind.twoWay
   /// The product code, the same for each unit of a model. Never a name or an address.
   package var model: String?
 }
@@ -35,6 +45,9 @@ struct BluetoothHeadsetSnapshot: Sendable, Equatable {
   let inputUID: String
   let outputUID: String
   let mode: Mode
+  let kind: FastBluetoothKind
+  /// The rate that brings an ordinary headset back to music mode. nil when it lists none.
+  let musicHz: Double?
   let inputHz: Double
   let outputHz: Double
   let stereo: Bool
@@ -49,6 +62,10 @@ struct BluetoothHeadsetSnapshot: Sendable, Equatable {
 
   var high: Bool { mode == .call && inputHz == 48_000 && outputHz == 48_000 && stereo }
 
+  /// The silent connection can hold this call mode. It carries no sound, so the rate of an
+  /// ordinary headset does not matter.
+  var linkable: Bool { kind == .ordinary ? mode == .call : high }
+
   var eligible: Bool { mode == .music && entry && activity == .idle && coherentControls }
 
   /// #5416. Already in call mode with no other client on the mic. This can continue
@@ -56,7 +73,12 @@ struct BluetoothHeadsetSnapshot: Sendable, Equatable {
   var resumable: Bool { mode == .call && activity != .foreign && coherentControls }
 
   var coherentControls: Bool {
-    switch (mode, left, right, master) {
+    // An ordinary headset never gets the entry command, and its maker decides which volume
+    // controls it has. The return still waits for two equal readings.
+    if kind == .ordinary {
+      return [left, right, master].compactMap { $0 }.allSatisfy { (0...1).contains($0) }
+    }
+    return switch (mode, left, right, master) {
     case (.music, let l?, let r?, nil): (0...1).contains(l) && (0...1).contains(r)
     case (.call, nil, nil, let level?): (0...1).contains(level)
     default: false
@@ -87,6 +109,7 @@ struct BluetoothHeadsetSnapshot: Sendable, Equatable {
     var related: (AudioDeviceID) -> [AudioDeviceID]?
     var liveRate: (AudioDeviceID, AudioObjectPropertyScope, Int) -> Double?
     var stereo: (AudioDeviceID) -> FastBluetoothSupport
+    var musicRate: (AudioDeviceID) -> Double?
     var mute: (AudioDeviceID) -> Bool?
     /// A missing control is distinct from an unreadable control.
     var level: (AudioDeviceID, UInt32) throws -> Float?
@@ -97,7 +120,7 @@ struct BluetoothHeadsetSnapshot: Sendable, Equatable {
         word: HeadsetHAL.word, string: HeadsetHAL.string,
         devices: { AudioDeviceEnumerator.systemDeviceIDs(requireComplete: true) },
         related: { HeadsetHAL.list($0, kAudioDevicePropertyRelatedDevices) },
-        liveRate: HeadsetHAL.liveRate, stereo: HeadsetHAL.stereo,
+        liveRate: HeadsetHAL.liveRate, stereo: HeadsetHAL.stereo, musicRate: HeadsetHAL.musicRate,
         mute: { HeadsetHAL.flag($0, kAudioDevicePropertyMute, kAudioObjectPropertyScopeOutput) },
         level: HeadsetHAL.level,
         clients: HeadsetClients.read)
@@ -158,6 +181,10 @@ struct BluetoothHeadsetSnapshot: Sendable, Equatable {
       if support == .ready || support == .blocked {
         return .init(support: support, model: product(pair.output, hw))
       }
+      // macOS offers no two-way mode here. The connection can still stay open after a dictation.
+      if support == .none, hw.word(pair.output, HeadsetHAL.profile) != nil {
+        return .init(support: .ready, kind: .ordinary, model: product(pair.output, hw))
+      }
     }
     for id in hw.devices() ?? []
     where hw.word(id, kAudioDevicePropertyTransportType) == kAudioDeviceTransportTypeBluetooth
@@ -169,31 +196,40 @@ struct BluetoothHeadsetSnapshot: Sendable, Equatable {
     return .init()
   }
 
-  /// Apple's model UID is "<product> 4c". Only that number can leave this function.
+  /// The model UID is "<product> <maker>", for example "2027 4c" for Apple. Only these two
+  /// numbers can leave this function, never a name.
   private static func product(_ output: AudioDeviceID, _ hw: Reads) -> String {
     let parts = hw.string(output, kAudioDevicePropertyModelUID)?.split(separator: " ") ?? []
-    guard parts.count == 2, parts[1] == "4c", let code = UInt16(parts[0], radix: 16)
+    guard parts.count == 2, let code = UInt16(parts[0], radix: 16),
+      let maker = UInt16(parts[1], radix: 16)
     else { return "other" }
-    return String(code, radix: 16)
+    let product = String(code, radix: 16)
+    return maker == 0x4c ? product : "\(String(maker, radix: 16)):\(product)"
   }
+
+  /// The call rates of Bluetooth headsets: narrow, wide and super wide band, and Apple's 24 kHz.
+  private static let ordinaryRates: [Double] = [8_000, 16_000, 24_000, 32_000, 48_000]
 
   static func read(input: AudioDeviceID, using hw: Reads) -> Reading? {
     let system = HeadsetHAL.system
     guard let (output, i, o) = endpoints(input: input, using: hw),
       let profile = hw.word(output, HeadsetHAL.profile), let mode = Mode(rawValue: profile),
+      case let offer = hw.stereo(output),
+      case let kind = offer == .none ? FastBluetoothKind.ordinary : .twoWay,
+      case let rates = kind == .ordinary ? ordinaryRates : [16_000, 24_000, 48_000],
       let inputHz = hw.liveRate(input, kAudioObjectPropertyScopeInput, 1),
       case let stereoHz = hw.liveRate(output, kAudioObjectPropertyScopeOutput, 2),
       let outputHz = stereoHz
         ?? (mode == .call ? hw.liveRate(output, kAudioObjectPropertyScopeOutput, 1) : nil),
       // A released mic can still report 48 kHz in the music profile.
-      [16_000, 24_000, 48_000].contains(inputHz),
-      (mode == .call ? [16_000, 24_000, 48_000] : [44_100, 48_000]).contains(outputHz),
+      rates.contains(inputHz), (mode == .call ? rates : [44_100, 48_000]).contains(outputHz),
       let muted = hw.mute(output), let clients = hw.clients(input, output),
       clients.input == input, clients.output == output, let activity = clients.activity,
       let sample = try? Self(
-        input: input, output: output, inputUID: i, outputUID: o, mode: mode,
+        input: input, output: output, inputUID: i, outputUID: o, mode: mode, kind: kind,
+        musicHz: kind == .ordinary ? hw.musicRate(output) : nil,
         inputHz: inputHz, outputHz: outputHz, stereo: stereoHz != nil,
-        entry: mode == .music && hw.stereo(output) == .ready, activity: activity, muted: muted,
+        entry: mode == .music && offer == .ready, activity: activity, muted: muted,
         left: hw.level(output, 1), right: hw.level(output, 2), master: hw.level(output, 0)),
       sample.coherentControls,
       hw.word(output, HeadsetHAL.profile) == profile,
@@ -222,6 +258,8 @@ extension BluetoothFormatSession {
 private enum HeadsetHAL {
   static let system = AudioObjectID(kAudioObjectSystemObject)
   static let profile: UInt32 = 0x6176_6370  // avcp
+  /// The voice connection opened or closed. A notice only, it has no value to read.
+  static let voice: UInt32 = 0x7363_6F6E  // scon
   static let global = kAudioObjectPropertyScopeGlobal
 
   static func address(_ key: UInt32, _ scope: UInt32 = global, _ element: UInt32 = 0)
@@ -282,7 +320,11 @@ private enum HeadsetHAL {
   /// The block comes first: a headset that macOS moved to a lower quality can lose its
   /// stereo channels. A driver without the block property allows the mode.
   static func stereo(_ output: AudioDeviceID) -> FastBluetoothSupport {
-    guard flag(output, 0x7368_7370) == true else { return .none }  // shsp
+    var offered = address(0x7368_7370)  // shsp
+    guard AudioObjectHasProperty(output, &offered) else { return .none }
+    // An unreadable answer is not an ordinary headset. It would get the wrong way back to music.
+    guard let offers = flag(output, offered.mSelector) else { return .connected }
+    guard offers else { return .none }
     var allowed = address(0x7368_616C)  // shal
     if AudioObjectHasProperty(output, &allowed), flag(output, allowed.mSelector) != true {
       return .blocked
@@ -295,6 +337,21 @@ private enum HeadsetHAL {
       AudioObjectIsPropertySettable(output, &format, &settable) == noErr, settable.boolValue
     else { return .connected }
     return .ready
+  }
+
+  /// The highest listed output rate of music quality. The headset lists it also in call mode.
+  static func musicRate(_ output: AudioDeviceID) -> Double? {
+    var property = address(kAudioDevicePropertyAvailableNominalSampleRates)
+    var bytes: UInt32 = 0
+    let size = MemoryLayout<AudioValueRange>.size
+    guard AudioObjectGetPropertyDataSize(output, &property, 0, nil, &bytes) == noErr,
+      bytes > 0, Int(bytes).isMultiple(of: size)
+    else { return nil }
+    var ranges = [AudioValueRange](repeating: .init(), count: Int(bytes) / size)
+    guard AudioObjectGetPropertyData(output, &property, 0, nil, &bytes, &ranges) == noErr,
+      Int(bytes) == ranges.count * size
+    else { return nil }
+    return ranges.map(\.mMaximum).filter { [44_100, 48_000].contains($0) }.max()
   }
 
   private enum ControlError: Error { case unreadable }
@@ -349,6 +406,11 @@ struct HeadsetClients: Sendable {
   let processes: [AudioObjectID: Process]
 
   var playing: Bool { processes.values.contains { $0.playing && $0.outputs.contains(output) } }
+
+  /// Our own start and stop sounds do not count. They would end each fast repeat.
+  var playingElsewhere: Bool {
+    processes.contains { $0.key != local && $0.value.playing && $0.value.outputs.contains(output) }
+  }
 
   var activity: BluetoothHeadsetSnapshot.Activity? {
     activity(duringOutputChangeOf: nil)
@@ -450,7 +512,7 @@ struct HeadsetClients: Sendable {
 
 final class BluetoothHeadsetObservation: Sendable {
   private enum Change: Sendable {
-    case invalidate, profile, format, processes, running, client
+    case invalidate, profile, format, processes, running, client, voice
   }
 
   private struct Key: Hashable, Sendable {
@@ -478,6 +540,7 @@ final class BluetoothHeadsetObservation: Sendable {
     var mode = BluetoothHeadsetSnapshot.Mode.music
     var expected: BluetoothHeadsetSnapshot.Mode?
     var sawProfileNotice = false
+    var voiceChanged = false
 
     func canBegin(after count: Int) -> Bool {
       !stopped && !invalid && !occupied && pending == 0 && expected == nil
@@ -514,6 +577,7 @@ final class BluetoothHeadsetObservation: Sendable {
   var invalidated: Bool { state.withLock { $0.invalid || $0.stopped } }
   var profileEvents: Int { state.withLock { $0.profiles } }
   var sawProfileNotice: Bool { state.withLock { $0.sawProfileNotice } }
+  var voiceChanged: Bool { state.withLock { $0.voiceChanged } }
 
   func setVerifiedStandby(_ local: AudioObjectID?) {
     state.withLock { $0.verifiedStandby = local }
@@ -639,6 +703,8 @@ final class BluetoothHeadsetObservation: Sendable {
         add(id, kAudioDevicePropertyStreamFormat, .format, scope)
       else { return false }
     }
+    // Only a faster answer. Without it, the silence at the end of a dictation still tells us.
+    if pair.kind == .ordinary { _ = add(pair.output, HeadsetHAL.voice, .voice) }
     return add(pair.output, HeadsetHAL.profile, .profile)
       && add(pair.output, kAudioDevicePropertyDeviceIsRunningSomewhere, .format)
       && add(pair.output, kAudioObjectPropertyControlList, .format)
@@ -695,6 +761,7 @@ final class BluetoothHeadsetObservation: Sendable {
         state.pending += 1
         return true
       case .format: break
+      case .voice: state.voiceChanged = true
       case .processes:
         guard !state.invalid else { return nil }
         // Multiple deliveries can describe one change. Only group them until
@@ -860,7 +927,7 @@ final class BluetoothHeadsetObservation: Sendable {
         return true
       }
       return covered || reject("running")
-    case .invalidate, .profile, .format:
+    case .invalidate, .profile, .format, .voice:
       return false
     }
   }

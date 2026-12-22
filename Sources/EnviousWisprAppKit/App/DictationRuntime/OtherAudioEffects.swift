@@ -570,14 +570,17 @@ package struct OtherAudioEffects {
   let volume: any OutputVolumeControlling
   let media: any MediaPlaybackControlling
   package var requestBluetoothFormat: (@Sendable (UInt32, Bool) -> Int32)?
+  package var restoreBluetoothRate: (@Sendable (UInt32, Double) -> Int32)?
   package var openBluetoothLink: FastBluetoothOpen?
 
   package init(
     volume: any OutputVolumeControlling, media: any MediaPlaybackControlling,
     requestBluetoothFormat: (@Sendable (UInt32, Bool) -> Int32)? = nil,
+    restoreBluetoothRate: (@Sendable (UInt32, Double) -> Int32)? = nil,
     openBluetoothLink: FastBluetoothOpen? = nil
   ) {
     self.requestBluetoothFormat = requestBluetoothFormat
+    self.restoreBluetoothRate = restoreBluetoothRate
     self.openBluetoothLink = openBluetoothLink
     self.volume = volume
     self.media = media

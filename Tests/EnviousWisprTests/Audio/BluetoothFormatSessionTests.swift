@@ -39,6 +39,13 @@
         var playing = false
         var low = false
         var entry = true
+        /// No two-way mode: 16 kHz call sound, and a rate command instead of a format command.
+        var ordinary = false
+        var musicHz: Double? = 44_100
+        var ownPlaying = false
+        var voiceChanged = false
+        /// Core Audio can still show our mic for a moment after it closed.
+        var lateReads = 0
       }
       let state = OSAllocatedUnfairLock(initialState: State())
       let log = Log()
@@ -47,6 +54,7 @@
         state.withLock { $0.loseReadAt == $0.events ? $0.events - 1 : $0.events }
       }
       var sawProfileNotice: Bool { state.withLock { $0.sawNotice } }
+      var voiceChanged: Bool { state.withLock { $0.voiceChanged } }
       var pendingActivity: Bool { state.withLock { $0.pending } }
       func beginCommand(profileEvents expected: Int) -> Bool {
         state.withLock {
@@ -74,6 +82,7 @@
         var invalidated: Bool { stopped.withLock { $0 } || device.invalidated }
         var profileEvents: Int { device.profileEvents }
         var sawProfileNotice: Bool { device.sawProfileNotice }
+        var voiceChanged: Bool { device.voiceChanged }
         var pendingActivity: Bool { device.pendingActivity }
         func beginCommand(profileEvents: Int) -> Bool {
           !invalidated && device.beginCommand(profileEvents: profileEvents)
@@ -94,8 +103,13 @@
 
       func read(_ input: UInt32) -> Session.Snapshot {
         let s = state.withLock { s in
-          defer { s.beforeReturn = nil }
-          return s
+          defer {
+            s.beforeReturn = nil
+            s.lateReads = max(0, s.lateReads - 1)
+          }
+          var now = s
+          if s.lateReads > 0 { now.activity = .own }
+          return now
         }
         if let gate = s.beforeReturn {
           log.add("checking")
@@ -105,13 +119,16 @@
         let music = s.events != 1
         return Session.Snapshot(
           input: input, output: 8, inputUID: s.uid + ":input", outputUID: s.uid + ":output",
-          mode: music ? .music : .call, inputHz: music || s.low ? 24_000 : 48_000,
-          outputHz: 48_000, stereo: true, entry: music && s.entry, activity: s.activity, muted: false,
+          mode: music ? .music : .call, kind: s.ordinary ? .ordinary : .twoWay,
+          musicHz: s.ordinary ? s.musicHz : nil,
+          inputHz: s.ordinary ? 16_000 : music || s.low ? 24_000 : 48_000,
+          outputHz: s.ordinary && !music ? 16_000 : 48_000, stereo: !s.ordinary || music,
+          entry: music && s.entry && !s.ordinary, activity: s.activity, muted: false,
           left: music ? 0.45 : nil, right: music ? 0.45 : nil, master: music ? nil : 0.44)
       }
 
-      func send(_ output: UInt32, _ entering: Bool) -> Int32 {
-        log.add(entering ? "write-format-1" : "write-format-0")
+      func send(_ output: UInt32, _ entering: Bool, rate: Double? = nil) -> Int32 {
+        log.add(rate.map { "write-rate-\(Int($0))" } ?? (entering ? "write-format-1" : "write-format-0"))
         let s = state.withLock { $0 }
         guard output == 8, !s.reject else { return -1 }
         if entering { s.afterEntry?.block() } else { s.afterReturn?.block() }
@@ -160,21 +177,24 @@
               }
               if blind { return nil }
               let pair = d.read(input)
-              if pair.activity == .own {
-                let local = HeadsetClients.Process(
-                  running: true, recording: d.state.withLock { $0.recording }, playing: false,
-                  inputs: [input], outputs: [])
-                return (pair, HeadsetClients(
-                  input: input, output: pair.output, running: true, local: 17, processes: [17: local]))
+              let s = d.state.withLock { $0 }
+              let own = pair.activity == .own
+              var processes: [UInt32: HeadsetClients.Process] = [:]
+              if own {
+                processes[17] = .init(
+                  running: true, recording: s.recording, playing: s.ownPlaying,
+                  inputs: [input], outputs: s.ownPlaying ? [pair.output] : [])
               }
-              let player = HeadsetClients.Process(
-                running: true, recording: false, playing: true, inputs: [], outputs: [pair.output])
+              if s.playing {
+                processes[50] = .init(
+                  running: true, recording: false, playing: true, inputs: [], outputs: [pair.output])
+              }
               return (pair, HeadsetClients(
-                input: input, output: pair.output, running: false, local: nil,
-                processes: d.state.withLock { $0.playing } ? [50: player] : [:]))
+                input: input, output: pair.output, running: own, local: own ? 17 : nil,
+                processes: processes))
             },
             observe: { _, callback in Device.Watch(d, callback) },
-            request: { d.send($0, $1) }))
+            request: { d.send($0, $1) }, restore: { d.send($0, false, rate: $1) }))
       }
 
       func enter(pending: Bool = false) async throws -> Session.Claim {
@@ -345,7 +365,7 @@
       rig.session.invalidate()
       #expect(await job.value == .cancelled)
       let other = try #require(rig.session.register(nil))
-      #expect(other.conflict == 7 && !other.mayOffer)
+      #expect(other.conflict == 7 && other.offers.isEmpty)
       let waiting = Task { @MainActor in
         await rig.session.admit(other, target: rig.target, deadline: .now + .seconds(5))
       }
@@ -425,7 +445,7 @@
       let permission = RevocableStartPermission()
       rig.session.speakerStarted(permission.speakerID.uuidString, permission: permission)
       let next = try #require(rig.session.register(permission))
-      try #require(next.permission === permission && !next.mayOffer)
+      try #require(next.permission === permission && next.offers.isEmpty)
       let waiting = Task { @MainActor in
         await rig.session.admit(next, target: rig.target, deadline: .now + .seconds(2))
       }
@@ -781,7 +801,7 @@
       rig.session.enrolled = []
       try #require(await rig.log.waitFor("return confirmed"))
       #expect(rig.log.count("native stop") == 1 && rig.log.count("write-format-0") == 1)
-      #expect(rig.session.register(RevocableStartPermission())?.mayOffer == false)
+      #expect(rig.session.register(RevocableStartPermission())?.offers.isEmpty == true)
     }
 
     @Test("Call mode with another app on the mic is never taken over")
@@ -825,7 +845,7 @@
       rig.session.updateStandby(for: rig.headset, mayStart: true)
       // A retry would already own the ticket, preventing ordinary foreground admission.
       let press = try #require(rig.session.register(RevocableStartPermission()))
-      #expect(press.conflict == nil && press.mayOffer)
+      #expect(press.conflict == nil && !press.offers.isEmpty)
     }
 
     @Test("Fast Bluetooth shares one interval with a take and waits for its physical retirement")
@@ -918,7 +938,7 @@
       rig.session.updateStandby(for: rig.headset, mayStart: true)
       // No speculative command can block a normal, unenhanced recording.
       let press = try #require(rig.session.register(RevocableStartPermission()))
-      #expect(press.mayOffer == false && press.conflict == nil)
+      #expect(press.offers.isEmpty && press.conflict == nil)
       #expect(await rig.session.admit(press, target: rig.target, deadline: .now + .seconds(2)) == .ready)
       #expect(rig.log.count("write-format-1") == 1)
     }
@@ -970,6 +990,147 @@
       rig.session.speakerHandedOff("pending")
       // updateStandby takes its ticket synchronously, before dispatching the hardware read.
       try #require(rig.session.armCancellationTrial())
+    }
+  }
+
+  /// A headset without the two-way mode. macOS opens its call mode only for a real dictation.
+  extension BluetoothFormatSessionTests.Rig {
+    func makeOrdinary(playing: Bool = false, musicHz: Double? = 44_100) {
+      session.ordinary = [target.uid]
+      device.state.withLock {
+        $0.ordinary = true
+        $0.playing = playing
+        $0.musicHz = musicHz
+      }
+      startStandby()
+    }
+
+    /// The press must never wait for a check, a command or a change of mode.
+    func dictate(
+      _ take: String, silent: Bool = false,
+      then end: @Sendable (inout BluetoothFormatSessionTests.Device.State) -> Void = { _ in }
+    ) async throws {
+      let permission = RevocableStartPermission()
+      session.speakerStarted(take, permission: permission)
+      let claim = try #require(session.register(permission))
+      #expect(claim.offers.isEmpty && claim.conflict == nil)
+      let result = await session.admit(claim, target: target, deadline: .now + .seconds(5))
+      try #require(result == .ready)
+      let held = log.count("native start") > log.count("native stop")
+      device.state.withLock {
+        if $0.events != 1 { $0.events = 1 }
+        $0.activity = .own
+        $0.recording = true
+      }
+      claim.allocated(42)
+      session.speakerHandedOff(take)
+      device.state.withLock {
+        $0.recording = false
+        $0.lateReads = held ? 0 : 3
+        if !held { $0.activity = .idle }
+        end(&$0)
+      }
+      if silent { session.dictationEndedSilent() }
+      claim.retired(42, safe: true)
+    }
+  }
+
+  extension BluetoothFormatSessionTests {
+    @Test("Other headsets: nothing before a dictation, then fast repeats, then one return")
+    func ordinaryRepeats() async throws {
+      let rig = Rig()
+      var rows: [FastBluetoothTally] = []
+      rig.session.onTakeStarted = {
+        rows.append($1)
+        return true
+      }
+      rig.makeOrdinary()
+      try await rig.dictate("first")
+      try #require(await rig.log.waitFor("available"))
+      try await rig.dictate("second")
+      // Our own stop sound is not music.
+      let notify = rig.device.state.withLock { state in
+        state.ownPlaying = true
+        state.validation = "checked"
+        return state.changed
+      }
+      notify?()
+      try #require(await rig.log.waitFor("checked"))
+      #expect(rig.log.count("native start") == 1 && rig.log.count("native stop") == 0)
+      #expect(rig.log.count("write-") == 0 && rig.log.count("managed") == 0)
+      #expect(rows.map(\.ready) == [false, true] && rows[1].start == .ready)
+      rig.session.updateStandby(for: nil, mayStart: false)
+      try #require(await rig.log.waitFor("return confirmed"))
+      #expect(rig.log.count("write-rate-44100") == 1 && rig.log.count("write-") == 1)
+    }
+
+    @Test("Other headsets: music gets its sound back, and only a new dictation can hold again",
+      arguments: [true, false])
+    func ordinaryMusic(before: Bool) async throws {
+      let rig = Rig()
+      rig.makeOrdinary(playing: before)
+      try await rig.dictate("first")
+      if !before {
+        try #require(await rig.log.waitFor("available"))
+        let notify = rig.device.state.withLock { state in
+          state.playing = true
+          return state.changed
+        }
+        notify?()
+      }
+      try #require(await rig.log.waitFor("return confirmed"))
+      let opened = before ? 0 : 1
+      #expect(rig.log.count("native start") == opened && rig.log.count("native stop") == opened)
+      #expect(rig.log.count("write-rate-44100") == 1 && rig.log.count("write-") == 1)
+      rig.device.state.withLock { $0.playing = false }
+      rig.session.updateStandby(for: rig.headset, mayStart: true)
+      #expect(rig.log.count("native start") == opened)
+      let log = rig.log
+      rig.session.onStandbyChanged = { log.add($0 ? "held again" : "unavailable") }
+      try await rig.dictate("quiet")
+      try #require(await log.waitFor("held again"))
+      #expect(rig.log.count("write-") == 1)
+    }
+
+    @Test("Other headsets: a connection that the headset closed is not held", arguments: [true, false])
+    func ordinaryDropped(whileHeld: Bool) async throws {
+      let rig = Rig()
+      rig.makeOrdinary()
+      if whileHeld {
+        try await rig.dictate("first")
+        try #require(await rig.log.waitFor("available"))
+        let notify = rig.device.state.withLock { state in
+          state.voiceChanged = true
+          return state.changed
+        }
+        notify?()
+        try #require(await rig.log.waitFor("return confirmed"))
+        #expect(rig.log.count("native stop") == 1 && rig.log.count("write-rate-44100") == 1)
+        rig.device.state.withLock { $0.voiceChanged = false }
+      } else {
+        try await rig.dictate("first", silent: true)
+        try #require(await rig.log.waitFor("claim ended"))
+        #expect(rig.log.count("native start") == 0 && rig.log.count("write-") == 0)
+      }
+      let log = rig.log
+      rig.session.onStandbyChanged = { log.add($0 ? "held again" : "unavailable") }
+      try await rig.dictate("good")
+      try #require(await log.waitFor("held again"))
+    }
+
+    @Test("Other headsets: no hold and no command when another app has the mic, or no music rate",
+      arguments: ["call", "no rate"])
+    func ordinaryHandsOff(_ why: String) async throws {
+      let rig = Rig()
+      rig.makeOrdinary(playing: why == "no rate", musicHz: why == "no rate" ? nil : 44_100)
+      try await rig.dictate("take") {
+        guard why == "call" else { return }
+        $0.lateReads = 0
+        $0.activity = .foreign
+      }
+      try #require(await rig.log.waitFor(why == "call" ? "read foreign" : "return refused"))
+      rig.session.updateStandby(for: nil, mayStart: false)
+      #expect(rig.log.count("native start") == 0 && rig.log.count("write-") == 0)
     }
   }
 #endif

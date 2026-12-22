@@ -258,12 +258,16 @@ struct BluetoothSettingsSection: View {
       .settingsMapRegistration(.bluetoothGuideLearnMore)
       .popover(isPresented: $showGuide, arrowEdge: .bottom) {
         BluetoothGuidePopoverContent(
-          supported: supported, closesSelectedMic: mode.closesSelectedMic
+          supported: supported, tradeoff: tradeoff, closesSelectedMic: mode.closesSelectedMic
         )
         .sunlitPopoverBackground()
       }
     }
     .settingsMapRegistration(.bluetoothGuide)
+  }
+
+  private var tradeoff: String {
+    mode.isOrdinary ? BluetoothTipsCopy.ordinaryTradeoff : BluetoothTipsCopy.tradeoff
   }
 
   private func fastModeRow(_ device: FastBluetoothDevice?) -> some View {
@@ -275,7 +279,7 @@ struct BluetoothSettingsSection: View {
     return SettingsRow(
       map: .id(.fastBluetoothMode), icon: "bolt",
       runtimeShort: device?.name ?? hint,
-      resolvedHelp: [BluetoothTipsCopy.preparation, BluetoothTipsCopy.tradeoff].joined(separator: "\n\n")
+      resolvedHelp: [BluetoothTipsCopy.preparation, tradeoff].joined(separator: "\n\n")
     ) {
       Toggle("", isOn: device.map(binding(for:)) ?? .constant(false))
         .labelsHidden()
@@ -286,11 +290,14 @@ struct BluetoothSettingsSection: View {
     }
     .rowStatus {
       if let device, mode.settings.fastBluetoothByDeviceUID[device.id] != nil {
-        let ready = mode.current == device && mode.devices.fastBluetoothPrepared
+        let current = mode.current == device
+        let ready = current && mode.devices.fastBluetoothPrepared
+        let waiting =
+          current && mode.isOrdinary ? BluetoothTipsCopy.ordinaryWaiting : BluetoothTipsCopy.waiting
         Text(
           blocked?.uid == device.id
             ? BluetoothTipsCopy.blocked
-            : ready ? BluetoothTipsCopy.prepared : BluetoothTipsCopy.waiting
+            : ready ? BluetoothTipsCopy.prepared : waiting
         )
           .font(.stRowHelper)
           .foregroundStyle(ready ? Color.stSuccess : Color.stTextSecondary)
@@ -314,6 +321,7 @@ struct BluetoothSettingsSection: View {
 /// on the Microphone page so the guide can never hide a setting.
 private struct BluetoothGuidePopoverContent: View {
   let supported: Bool
+  let tradeoff: String
   let closesSelectedMic: Bool
 
   var body: some View {
@@ -334,7 +342,7 @@ private struct BluetoothGuidePopoverContent: View {
 
       if supported {
         Text(BluetoothTipsCopy.preparation).settingsReadingCopy()
-        Text(BluetoothTipsCopy.tradeoff).settingsReadingCopy()
+        Text(tradeoff).settingsReadingCopy()
         Text(BluetoothTipsCopy.media).settingsReadingCopy()
       }
 

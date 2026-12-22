@@ -2329,7 +2329,9 @@ package final class WisprBootstrapper {
     // #5416: the same lane admits dictation and meeting microphones. Only
     // AppLive installs a writer. Neither the hold nor the lane retains the other.
     let bluetoothFormat = AudioUnitLane.shared.bluetoothFormat
-    if let request = otherAudioEffects.requestBluetoothFormat {
+    if let request = otherAudioEffects.requestBluetoothFormat,
+      let restore = otherAudioEffects.restoreBluetoothRate
+    {
       bluetoothFormat.install(
         speakers: .init(
           reserve: { [weak otherAudioHold] uid, id, revoke in
@@ -2337,7 +2339,7 @@ package final class WisprBootstrapper {
           },
           finish: { [weak otherAudioHold] id in otherAudioHold?.finishFormatChange(id: id) },
           manage: { [weak otherAudioHold] uid in otherAudioHold?.setManagedOutput(uid) }),
-        request: request, openLink: otherAudioEffects.openBluetoothLink)
+        request: request, restore: restore, openLink: otherAudioEffects.openBluetoothLink)
       otherAudioHold.onFormatAvailabilityChanged = { [weak bluetoothFormat] in
         bluetoothFormat?.speakerChanged()
       }

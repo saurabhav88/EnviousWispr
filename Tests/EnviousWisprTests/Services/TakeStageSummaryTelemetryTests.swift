@@ -323,7 +323,7 @@ import Testing
     func fastBluetoothFoldsOntoItsTake() throws {
       let facts = FastBluetoothTerminalFacts(
         support: "ready", on: true, ready: false, switches: 2, start: "low_rate",
-        giveBack: "restored", model: "2027")
+        giveBack: "restored", kind: "two_way", model: "2027")
       var accepted: [Bool] = []
       let events = capture {
         for take in [Self.takeA, Self.takeB] {
@@ -338,7 +338,10 @@ import Testing
       }
       #expect(accepted == [true, false])
       let a = try terminal(events, take: Self.takeA)
-      let words = ["support": "ready", "start": "low_rate", "return": "restored", "model": "2027"]
+      let words = [
+        "support": "ready", "start": "low_rate", "return": "restored", "kind": "two_way",
+        "model": "2027",
+      ]
       for (key, value) in words { #expect(a.stringProps["fast_bluetooth_" + key] == value) }
       #expect(a.boolProps["fast_bluetooth_on"] == true)
       #expect(a.boolProps["fast_bluetooth_ready"] == false)

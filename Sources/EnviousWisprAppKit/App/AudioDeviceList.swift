@@ -20,6 +20,7 @@ final class AudioDeviceList {
   var fastBluetoothPrepared = false
   /// Set by the Fast Bluetooth coordinator, which exists only on a supported Mac.
   var fastBluetoothSupport = FastBluetoothSupport.none
+  var fastBluetoothKind = FastBluetoothKind.twoWay
   /// The capture policy is installed only on systems with a Fast Bluetooth coordinator.
   var fastBluetoothClosesInput: @MainActor (String) -> Bool = { _ in false }
 

@@ -36,7 +36,7 @@ struct BluetoothHeadsetSnapshotTests {
         if id == 11 && scope == kAudioObjectPropertyScopeOutput && count == 2 { return 48_000 }
         return nil
       },
-      stereo: { $0 == 11 ? .ready : .none }, mute: { _ in false },
+      stereo: { $0 == 11 ? .ready : .none }, musicRate: { _ in 44_100 }, mute: { _ in false },
       level: { _, index in [1: 0.45, 2: 0.39][index] },
       clients: { input, output in
         HeadsetClients(
@@ -133,8 +133,41 @@ struct BluetoothHeadsetSnapshotTests {
     #expect(answer("one:input").support == .blocked && answer(nil).support == .connected)
     hw.string = { $1 == kAudioDevicePropertyModelUID ? "Sam's headset" : string($0, $1) }
     #expect(answer("one:input").model == "other")
+    hw.string = { $1 == kAudioDevicePropertyModelUID ? "4066 9e" : string($0, $1) }
     hw.stereo = { _ in .none }
-    #expect(answer("one:input") == .init())
+    #expect(answer("one:input") == .init(support: .ready, kind: .ordinary, model: "9e:4066"))
+    // Nothing to offer until the person selects it: only its own dictation can use the mode.
+    #expect(answer("other:input") == .init() && answer(nil) == .init())
+  }
+
+  @Test("A headset without the two-way mode is held at any call rate and never entered early",
+    arguments: [8_000.0, 16_000, 32_000])
+  func ordinaryHeadset(_ hz: Double) throws {
+    var hw = Self.fixture()
+    let word = hw.word
+    hw.stereo = { _ in .none }
+    hw.liveRate = { id, _, count in id == 10 ? hz : count == 2 ? 44_100 : nil }
+    hw.level = { _, index in index == 0 ? 0.6 : nil }  // Its maker decides the controls.
+    let music = try #require(Snapshot.read(input: 10, using: hw)).pair
+    #expect(music.kind == .ordinary && music.musicHz == 44_100)
+    #expect(!music.eligible && !music.resumable && !music.linkable)
+    hw.word = { $1 == 0x6176_6370 ? 0x7473_636F : word($0, $1) }
+    hw.liveRate = { _, _, count in count == 1 ? hz : nil }
+    let call = try #require(Snapshot.read(input: 10, using: hw)).pair
+    #expect(call.resumable && call.linkable && !call.high)
+    // An unreadable answer must never turn AirPods into this kind.
+    hw.stereo = { _ in .connected }
+    #expect(Snapshot.read(input: 10, using: hw)?.pair.linkable != true)
+  }
+
+  @Test("Our own sounds are not music that needs its quality back")
+  func playingElsewhere() {
+    func elsewhere(_ id: UInt32, _ output: UInt32) -> Bool {
+      let player = Client(running: true, recording: false, playing: true, inputs: [], outputs: [output])
+      return HeadsetClients(input: 10, output: 11, running: false, local: 42, processes: [id: player])
+        .playingElsewhere
+    }
+    #expect(elsewhere(50, 11) && !elsewhere(42, 11) && !elsewhere(50, 21))
   }
 
   private static let playback = Client(
