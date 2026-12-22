@@ -96,7 +96,9 @@ package enum EmailEnvelope {
       // "Hi Maria... can you call me": never cut between two marks.
       // "Liebe Maria, lieber Tom", "Hi! Hi Tom": the greeting goes on.
       guard let first = rest.first, !".,!?:;…".contains(first),
-        !words.greetings.contains(where: { matching($0.text, atStartOf: rest) != nil })
+        !words.greetings.contains(where: {
+          matching($0.text, atStartOf: rest.drop(while: { $0 == "¡" })) != nil
+        })
       else { return nil }
       var line = String(text[..<end.startIndex])
       if let last = line.last, last.isLetter { line += "," }
@@ -249,15 +251,15 @@ package enum EmailEnvelope {
     guard let end = lead.lastIndex(where: { !$0.isWhitespace }) else { return nil }
     // Already on its own line.
     guard !lead[end...].contains(where: \.isNewline) else { return nil }
-    // "Tom, could you send it? Thanks, Tom": Tom is the reader.
+    // "Tom, could you send it? Thanks, Tom", "Tom and Maria, could you": Tom is the reader.
     let sentences = lead.split(whereSeparator: { ".!?…\n".contains($0) })
     if let name,
       sentences.contains(where: {
         let sentence = $0.drop(while: \.isWhitespace)
-        guard let reader = nameRun(in: sentence, words), reader.rest.first == "," else {
-          return false
-        }
-        return sharesWord(String(sentence[..<reader.rest.startIndex]), String(name))
+        guard let comma = sentence.firstIndex(of: ",") else { return false }
+        let opening = sentence[..<comma]
+        return opening.split(whereSeparator: \.isWhitespace).count <= 5
+          && nameRun(in: opening, words) != nil && sharesWord(String(opening), String(name))
       })
     {
       return nil

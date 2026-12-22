@@ -96,6 +96,8 @@ struct EmailEnvelopeTests {
       ("en", "Hi all I need is the invoice."),
       ("en", "Hi! Hi Tom, please send the file."),
       ("en", "Tom, could you send the invoice? Thanks, Tom."),
+      ("en", "Tom and Maria, could you send the invoice? Thanks, Maria."),
+      ("es", "¡Hola! ¡Hola Tom, ¿puedes enviar el archivo?"),
       ("en", "Hi Maria,\n\nCan Tom send the invoice today, thanks Tom."),
       ("en", "Hi Maria... can you call me?"),
       ("en", "Hi Maria!! Can you call me?"),
