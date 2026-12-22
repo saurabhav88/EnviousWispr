@@ -19,7 +19,7 @@ const both = !us && v.cloud;
 {both && (
   <div class="sc-dock">
     <p>Speech turns into text <b data-tone-name>on your Mac</b></p>
-    <div role="group" aria-label="See both ways">{[['on your Mac', 'Mac model'], ['in the cloud', 'Cloud model']].map(([t, n]) => <button class="is-word" type="button" data-set-tone={t} aria-pressed={t === 'on your Mac' ? 'true' : 'false'}>{n}</button>)}</div>
+    <div role="group" aria-label="See both ways">{[['on your Mac', v.choices?.[0] ?? 'Mac model'], ['in the cloud', v.choices?.[1] ?? 'Cloud model']].map(([t, n]) => <button class="is-word" type="button" data-set-tone={t} aria-pressed={t === 'on your Mac' ? 'true' : 'false'}>{n}</button>)}</div>
   </div>
 )}
 

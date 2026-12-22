@@ -273,6 +273,12 @@ html[data-theme=dark] .sc.sc-meetings { background:#e4b286; }
 .sc-dev.is-lap::after { content:''; position:absolute; left:-14px; right:-14px; bottom:-12px; height:8px; border-radius:2px 2px 9px 9px; background:#8d8799; }
 .sc-dev.is-phone { width:52px; height:98px; border-radius:13px; }
 .sc-dev.is-pad { width:80px; height:102px; border-radius:12px; }
+.sc-dev.is-watch { width:54px; height:62px; border-radius:17px; margin-block:17px; }
+.sc-dev.is-watch::before,.sc-dev.is-watch::after { content:''; position:absolute; left:6px; right:6px; height:16px; background:#8d8799; }
+.sc-dev.is-watch::before { bottom:calc(100% + 5px); border-radius:7px 7px 0 0; }
+.sc-dev.is-watch::after { top:calc(100% + 5px); border-radius:0 0 7px 7px; }
+.sc-dev.is-visor { width:122px; height:62px; border-radius:30px 30px 34px 34px; margin-block:17px; }
+.sc-dev.is-visor::after { content:''; position:absolute; left:50%; bottom:-6px; width:26px; height:12px; translate:-50%; border-radius:14px 14px 0 0; background:#1b1623; }
 .versus .sc-dev img { border-radius:7px; }
 .sc-dev.is-soon { background:var(--glass); border:2.5px dashed var(--glass-ink); box-shadow:none; }
 .sc-dev.is-soon::after { background:transparent; border:2.5px dashed var(--glass-ink); height:9px; bottom:-14px; }
