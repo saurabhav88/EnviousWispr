@@ -109,6 +109,22 @@
       /// #4319: EG-1's bundled server slots, content-free (read only).
       case meetingEgOneSlots = "meeting.egOneSlots"
       case callSimulate = "call.simulate"
+      /// The features that are not plain settings (`DevControlFeatures`).
+      case snippetsList = "snippets.list"
+      case snippetsAdd = "snippets.add"
+      case snippetsUpdate = "snippets.update"
+      case snippetsRemove = "snippets.remove"
+      case snippetsKeyword = "snippets.keyword"
+      case packsList = "packs.list"
+      case packsSet = "packs.set"
+      case updatesStatus = "updates.status"
+      case updatesSet = "updates.set"
+      case pillsList = "pills.list"
+      case pillsShow = "pills.show"
+      case pillsStatus = "pills.status"
+      case pillsDismiss = "pills.dismiss"
+      case bluetoothStatus = "bluetooth.status"
+      case bluetoothSet = "bluetooth.set"
     }
 
     enum ErrorCode: String, CaseIterable {
@@ -267,6 +283,8 @@
     private let calls: DevControlCalls
     /// The new Setup's DEBUG backend session (#4528 C2c.2a); nil when not wired.
     private let onboarding: DevControlOnboarding?
+    /// Snippets, packs, updates, sample pills and Fast Bluetooth Mode; nil when not wired.
+    private let features: DevControlFeatures?
 
     init(
       settings: SettingsManager, writeContext: DevControlSettings.WriteContext,
@@ -274,8 +292,10 @@
       dictation: DevControlDictation, credentials: CredentialWriter,
       chatGPT: ChatGPTSignInCoordinator? = nil,
       words: CustomWordsCoordinator, meetings: DevControlMeetings,
-      calls: DevControlCalls = .unwired(), onboarding: DevControlOnboarding? = nil
+      calls: DevControlCalls = .unwired(), onboarding: DevControlOnboarding? = nil,
+      features: DevControlFeatures? = nil
     ) {
+      self.features = features
       self.onboarding = onboarding
       self.meetings = meetings
       self.calls = calls
@@ -473,7 +493,42 @@
         return await meetings.egOneSlots(args)
       case .callSimulate:
         return calls.simulate(args)
+      case .snippetsList:
+        return await feature { $0.snippetsList(args) }
+      case .snippetsAdd:
+        return await feature { await $0.snippetsAdd(args) }
+      case .snippetsUpdate:
+        return await feature { await $0.snippetsUpdate(args) }
+      case .snippetsRemove:
+        return await feature { await $0.snippetsRemove(args) }
+      case .snippetsKeyword:
+        return await feature { await $0.snippetsKeyword(args) }
+      case .packsList:
+        return await feature { $0.packsList(args) }
+      case .packsSet:
+        return await feature { $0.packsSet(args) }
+      case .updatesStatus:
+        return await feature { $0.updatesStatus(args) }
+      case .updatesSet:
+        return await feature { $0.updatesSet(args) }
+      case .pillsList:
+        return await feature { $0.pillsList(args) }
+      case .pillsShow:
+        return await feature { $0.pillsShow(args) }
+      case .pillsStatus:
+        return await feature { $0.pillsStatus(args) }
+      case .pillsDismiss:
+        return await feature { $0.pillsDismiss(args) }
+      case .bluetoothStatus:
+        return await feature { $0.bluetoothStatus(args) }
+      case .bluetoothSet:
+        return await feature { $0.bluetoothSet(args) }
       }
+    }
+
+    private func feature(_ run: @MainActor (DevControlFeatures) async -> Result) async -> Result {
+      guard let features else { return .failure(.notWired, "this feature is not wired") }
+      return await run(features)
     }
 
     // MARK: - Settings

@@ -37,7 +37,68 @@ EXPECTED_TOOLS = {
     "ew_meeting_get", "ew_meeting_retry", "ew_meeting_delete_audio", "ew_meeting_delete",
     "ew_meeting_notes_get", "ew_meeting_notes_set", "ew_meeting_summary_get",
     "ew_meeting_summary_write", "ew_meeting_live",
+    "ew_models_remove", "ew_models_status", "ew_models_use", "ew_chatgpt",
+    "ew_snippets_list", "ew_snippets_add", "ew_snippets_update", "ew_snippets_remove",
+    "ew_snippets_keyword", "ew_packs_list", "ew_packs_set", "ew_updates_status",
+    "ew_updates_set", "ew_pills_list", "ew_pills_show", "ew_pills_status", "ew_pills_dismiss",
+    "ew_bluetooth_status", "ew_bluetooth_set", "ew_shortcut_clear", "ew_onboarding",
+    "ew_onboarding_goto", "ew_onboarding_send", "ew_onboarding_profile",
+    "ew_onboarding_permissions", "ew_onboarding_fault", "ew_onboarding_stall_main",
+    "ew_meeting_import", "ew_meeting_import_status", "ew_meeting_live_words_status",
+    "ew_meeting_eg1_slots", "ew_call_simulate",
 }
+# A tool call and the door request the SHIPPED CLI makes from the argv the tool built.
+UUID = "5F1D7A3C-0000-4000-8000-000000000002"
+DOOR_REQUESTS = (
+    ("ew_models_download", {"backend": "egone", "size": "mini"},
+     ("models.egone.download", {"size": "mini"}, True)),
+    ("ew_models_cancel", {"backend": "s1mini"}, ("models.s1mini.cancel", None, True)),
+    ("ew_models_remove", {"backend": "egm"}, ("models.egm.remove", None, True)),
+    ("ew_models_status", {"backend": "cohere-small"}, ("models.cohere-small.status", None, False)),
+    ("ew_models_use", {"backend": "cohere-large"}, ("models.cohere-large.use", None, True)),
+    ("ew_chatgpt", {"action": "sign-out"}, ("chatgpt.signOut", None, True)),
+    ("ew_snippets_list", {}, ("snippets.list", None, False)),
+    ("ew_snippets_add", {"trigger": "-t", "text": "-line\n"},
+     ("snippets.add", {"trigger": "-t", "expansion": "-line\n"}, True)),
+    ("ew_snippets_update", {"id": "-i", "text": ""},
+     ("snippets.update", {"id": "-i", "expansion": ""}, True)),
+    ("ew_snippets_remove", {"id": "-i"}, ("snippets.remove", {"id": "-i"}, True)),
+    ("ew_snippets_keyword", {"keyword": ""}, ("snippets.keyword", {"keyword": ""}, True)),
+    ("ew_packs_list", {}, ("packs.list", None, False)),
+    ("ew_packs_set", {"pack": "tech", "enabled": False},
+     ("packs.set", {"pack": "tech", "enabled": False}, True)),
+    ("ew_updates_status", {}, ("updates.status", None, False)),
+    ("ew_updates_set", {"enabled": True}, ("updates.set", {"enabled": True}, True)),
+    ("ew_pills_list", {}, ("pills.list", None, False)),
+    ("ew_pills_show", {"id": "-p"}, ("pills.show", {"id": "-p"}, True)),
+    ("ew_pills_status", {}, ("pills.status", None, False)),
+    ("ew_pills_dismiss", {}, ("pills.dismiss", None, True)),
+    ("ew_bluetooth_status", {}, ("bluetooth.status", None, False)),
+    ("ew_bluetooth_set", {"enabled": False}, ("bluetooth.set", {"enabled": False}, True)),
+    ("ew_shortcut_clear", {"role": "recordTranslated"},
+     ("shortcut.clear", {"role": "recordTranslated"}, True)),
+    ("ew_onboarding", {"action": "retry-polish"}, ("onboarding.retry-polish", None, True)),
+    ("ew_onboarding_goto", {"step": "key"}, ("onboarding.goto", {"step": "key"}, True)),
+    ("ew_onboarding_send", {"event": "keepWaiting", "pick": "eg1", "visit": 0},
+     ("onboarding.send", {"event": "keepWaiting", "pick": "eg1", "visit": 0}, True)),
+    ("ew_onboarding_profile", {"ram": 8, "os": 15, "afm": "turnedOff", "lang": "de"},
+     ("onboarding.profile", {"ram": 8, "os": 15, "afm": "turnedOff", "lang": "de"}, True)),
+    ("ew_onboarding_permissions", {"clear": True},
+     ("onboarding.permissions", {"clear": True}, True)),
+    ("ew_onboarding_fault", {"name": "disk-short", "off": True},
+     ("onboarding.fault", {"name": "disk-short", "off": True}, True)),
+    ("ew_onboarding_stall_main", {"seconds": 1}, ("onboarding.stall-main", {"seconds": 1.0}, True)),
+    ("ew_meeting_start", {"live_engine": "universal"},
+     ("meeting.start", {"entryPoint": "menu", "liveEngine": "universal"}, True)),
+    ("ew_meeting_import", {"audio": "/a.wav", "title": "-T", "request_id": UUID},
+     ("meeting.import", {"meetingID": UUID, "audio": "/a.wav", "title": "-T"}, True)),
+    ("ew_meeting_import_status", {"id": UUID}, ("meeting.importStatus", {"meetingID": UUID}, False)),
+    ("ew_meeting_live_words_status", {}, ("meeting.liveWordsStatus", {}, False)),
+    ("ew_meeting_eg1_slots", {}, ("meeting.egOneSlots", {}, False)),
+    ("ew_call_simulate", {}, ("call.simulate", {}, False)),
+    ("ew_call_simulate", {"holders": [{"bundleID": "us.zoom.xos", "input": "active"}]},
+     ("call.simulate", {"holders": [{"bundleID": "us.zoom.xos", "input": "active"}]}, True)),
+)
 RECEIPT = {"launch": "0b7c2a1e-0000-4000-8000-000000000001", "backend": "parakeet",
            "take": "5f1d7a3c-0000-4000-8000-000000000002"}
 
@@ -263,6 +324,17 @@ async def run_cases(r, base):
             r.check("models download maps to the CLI's models command",
                     not reply.is_error and calls[0]["argv"][2:] == ["models", "download",
                                                                     "whisper"], f"{calls}")
+            sys.path.insert(0, HERE)
+            import dev_control
+            for name, arguments, expected in DOOR_REQUESTS:
+                reply, text, calls = await call(name, arguments)
+                try:
+                    sent = dev_control.route(dev_control.build_parser().parse_args(calls[0]["argv"]))
+                except (dev_control.CliError, SystemExit, IndexError) as error:
+                    sent = repr(error)
+                r.check(f"{name} {arguments}: the CLI makes the right door request",
+                        not reply.is_error and len(calls) == 1 and sent == expected,
+                        f"{sent} {calls} {text}")
             try:
                 reply = await session.call_tool("ew_models_download", {"backend": "sherpa"})
                 refused = reply.is_error

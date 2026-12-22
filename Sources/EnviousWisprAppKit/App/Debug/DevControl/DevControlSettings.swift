@@ -538,7 +538,7 @@
       case .preferredInputDeviceIDOverride:
         return set(Codec.string(value)) { settings.preferredInputDeviceIDOverride = $0 }
       case .fastBluetoothByDeviceUID:
-        return .badValue("Use the Bluetooth guide in Microphone settings")
+        return .badValue("use bluetooth.set, which keeps the headset check")
       case .inputChannelByDeviceUID:
         return set(Codec.channelMap(value)) { settings.inputChannelByDeviceUID = $0 }
       case .useStreamingASR:
@@ -878,7 +878,7 @@
         }
         return outcome(assign(key, value: value, to: settings, forced: false))
       case .bluetoothConsent:
-        return .refused(code: "checkFailed", message: "Use the Bluetooth guide in Microphone settings")
+        return .refused(code: "checkFailed", message: "use bluetooth.set, which keeps the headset check")
       case .channelCommand:
         return .refused(
           code: "checkFailed",
