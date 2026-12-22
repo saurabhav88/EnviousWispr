@@ -109,7 +109,6 @@ html[data-theme=dark] .sc { --wall:var(--night); --glass:color-mix(in srgb,#1a12
 .sc-files .sc-win { overflow:hidden; }
 .sc-film { position:relative; height:206px; }
 .versus .sc-film img { width:100%; height:100%; object-fit:cover; object-position:50% 34%; }
-.versus .sc .sc-film p { position:absolute; left:50%; bottom:14px; translate:-50%; padding:5px 13px; border-radius:7px; background:rgb(10 6 16/.8); color:#fff; font-size:17px; font-weight:500; line-height:1.4; white-space:nowrap; }
 .sc-track { position:relative; display:flex; align-items:center; gap:2px; height:34px; padding:0 16px; border-bottom:1px solid var(--line); }
 .sc-track i { flex:1; height:var(--h); max-height:22px; border-radius:2px; background:color-mix(in srgb,var(--accent) 55%,var(--line)); }
 .sc-track b { position:absolute; left:62%; top:3px; bottom:3px; width:2px; border-radius:2px; background:var(--ink); }

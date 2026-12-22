@@ -110,8 +110,7 @@ const last = steps && steps.length - 1;
   {id === 'files' && us && (
     <div class="sc-stage" role="img" aria-label={alt}>
       <Win title="interview.mp4" class="is-video">
-        <div class="sc-film"><Image src={podcaster} alt="" widths={[520, 1040]} sizes="520px" loading="lazy" />
-          <p data-at="0" data-until="1">Welcome back to the show.</p><p data-at="1">Thanks for having me.</p></div>
+        <div class="sc-film"><Image src={podcaster} alt="" widths={[520, 1040]} sizes="520px" loading="lazy" /></div>
         <div class="sc-track">{Array.from({ length: 56 }, (_, n) => <i style={`--h:${20 + Math.round(70 * Math.abs(Math.sin(n * 1.7) * Math.cos(n * 0.43)))}%`} />)}<b /></div>
         <ul class="sc-lines"><li data-at="0"><b>Speaker 1</b>Welcome back to the show.</li><li data-at="1"><b>Speaker 2</b>Thanks for having me.</li></ul>
       </Win>
