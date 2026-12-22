@@ -37,6 +37,7 @@ final class PendingDictationRequests {
     let id: UUID
     let startedAt: ContinuousClock.Instant
     var reservation: EngineLease.Reservation?
+    let permission: RevocableStartPermission?
   }
 
   /// A granted turn, still owed to the press that waited for it. `ticket` keeps the press's
@@ -45,6 +46,7 @@ final class PendingDictationRequests {
   struct Admission {
     let token: EngineLease.Token
     let ticket: UUID
+    let permission: RevocableStartPermission?
   }
 
   private let access: EngineAdmissionAccess
@@ -67,6 +69,16 @@ final class PendingDictationRequests {
   /// waiting press (`MeetingParakeetRoute.releaseShared`), so the timers are re-armed here
   /// instead; a press that records leaves them to its own session, as every take does.
   var onTurnGivenBackUnused: (@MainActor () -> Void)?
+
+  // A permission check for another key can run while a granted press is opening the mic.
+  // Never let the check replace the only withdrawal handle for that open.
+  weak var checkingPermission: RevocableStartPermission?
+  weak var admittedPermission: RevocableStartPermission?
+
+  func revokeStarts() {
+    checkingPermission?.revoke()
+    admittedPermission?.revoke()
+  }
 
   private var reportedActive = false
 
@@ -103,17 +115,18 @@ final class PendingDictationRequests {
   /// `finishStarting` once its start-up mints or gives up.
   ///
   /// A newer request supersedes a waiting one: the older wait returns nil.
-  func waitForTurn() async -> Admission? {
+  func waitForTurn(permission: RevocableStartPermission?) async -> Admission? {
     let id = UUID()
     let startedAt = now()
     if isClosed {
+      permission?.revoke()
       finish(id: id, startedAt: startedAt, outcome: .refused)
       return nil
     }
     if let older = pending {
       end(older, outcome: .superseded)
     }
-    pending = Pending(id: id, startedAt: startedAt, reservation: nil)
+    pending = Pending(id: id, startedAt: startedAt, reservation: nil, permission: permission)
     log(
       "dictation_turn request=\(id.uuidString) event=waiting startMs=\(Self.milliseconds(startedAt - reference))"
     )
@@ -128,6 +141,7 @@ final class PendingDictationRequests {
       return nil
     }
     guard let token, !Task.isCancelled else {
+      permission?.revoke()
       pending = nil
       if let token { giveBackUnused(token) }
       finish(
@@ -135,10 +149,11 @@ final class PendingDictationRequests {
       return nil
     }
     // Starting before the wait ends, so the cancel shortcut stays armed across the change.
+    admittedPermission = permission
     starting = id
     pending = nil
     finish(id: id, startedAt: startedAt, outcome: .admitted)
-    return Admission(token: token, ticket: id)
+    return Admission(token: token, ticket: id, permission: permission)
   }
 
   /// Whether the admitted press `ticket` may still mint: nothing ended it since admission and
@@ -150,7 +165,10 @@ final class PendingDictationRequests {
   /// The admitted press minted its session (`minted`) or gave up; its ticket stops mattering. A
   /// press that gave up re-arms dictation's unload timers (`onTurnGivenBackUnused`).
   func finishStarting(_ ticket: UUID, minted: Bool) {
-    if starting == ticket { starting = nil }
+    if starting == ticket {
+      if !minted { admittedPermission?.revoke() }
+      starting = nil
+    }
     if !minted { onTurnGivenBackUnused?() }
   }
 
@@ -177,6 +195,7 @@ final class PendingDictationRequests {
   @discardableResult
   func endStarting(_ ticket: UUID) -> Bool {
     guard starting == ticket else { return false }
+    admittedPermission?.revoke()
     starting = nil
     log("dictation_turn request=\(ticket.uuidString) event=ended_during_start")
     return true
@@ -185,6 +204,7 @@ final class PendingDictationRequests {
   /// Quit: no request waits or starts from here on.
   func endForQuit() {
     isClosed = true
+    revokeStarts()
     starting = nil
     if let current = pending { end(current, outcome: .cancelled) }
   }
@@ -194,6 +214,7 @@ final class PendingDictationRequests {
   func reopenAfterDeniedQuit() { isClosed = false }
 
   private func end(_ request: Pending, outcome: Outcome) {
+    request.permission?.revoke()
     pending = nil
     if let reservation = request.reservation { access.cancelReservation(reservation) }
     finish(id: request.id, startedAt: request.startedAt, outcome: outcome)

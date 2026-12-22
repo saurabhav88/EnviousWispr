@@ -1,0 +1,879 @@
+#if DEBUG
+  import CoreAudio
+  import EnviousWisprCore
+  import Foundation
+  import Testing
+  import os
+
+  @testable import EnviousWisprAudio
+
+  /// The real format session and audio-unit lane run against a fake two-way
+  /// device. None of these tests can read or write a system audio property.
+  @Suite("Bluetooth dictation ownership #5416", .tags(.productOutcome))
+  @MainActor
+  struct BluetoothFormatSessionTests {
+    typealias Session = BluetoothFormatSession
+    typealias Log = AudioUnitLaneTests.Log
+    typealias Gate = AudioUnitLaneTests.Gate
+
+    final class Device: BluetoothFormatObservation {
+      struct State {
+        var events = 0
+        var sawNotice = false
+        var loseReadAt: Int?
+        var invalid = false
+        var pending = false
+        var activity = Session.Snapshot.Activity.idle
+        var recording = false
+        var verified: AudioObjectID?
+        var validation = ""
+        var changed: (@Sendable () -> Void)?
+        var beforeReturn: Gate?
+        var afterEntry: Gate?
+        var afterReturn: Gate?
+        var reject = false
+        var changeDespiteFailure = false
+        var uid = "test"
+        var blindReads = 0
+        var failedHandleReads = 0
+      }
+      let state = OSAllocatedUnfairLock(initialState: State())
+      let log = Log()
+      var invalidated: Bool { state.withLock { $0.invalid } }
+      var profileEvents: Int {
+        state.withLock { $0.loseReadAt == $0.events ? $0.events - 1 : $0.events }
+      }
+      var sawProfileNotice: Bool { state.withLock { $0.sawNotice } }
+      var pendingActivity: Bool { state.withLock { $0.pending } }
+      func beginCommand(profileEvents expected: Int) -> Bool {
+        state.withLock {
+          guard !$0.invalid && !$0.pending && $0.events == expected else { return false }
+          $0.sawNotice = false
+          return true
+        }
+      }
+      func confirmChange(profileEvents goal: Int) -> Bool {
+        state.withLock { !$0.invalid && !$0.pending && $0.events == goal }
+      }
+      func stop() {}
+
+      /// Each observation ends on its own. A later one starts from fresh readings.
+      final class Watch: BluetoothFormatObservation {
+        let device: Device
+        let stopped = OSAllocatedUnfairLock(initialState: false)
+        init(_ device: Device, _ changed: @escaping @Sendable () -> Void) {
+          self.device = device
+          device.state.withLock {
+            $0.invalid = false
+            $0.changed = { [stopped] in if !stopped.withLock({ $0 }) { changed() } }
+          }
+        }
+        var invalidated: Bool { stopped.withLock { $0 } || device.invalidated }
+        var profileEvents: Int { device.profileEvents }
+        var sawProfileNotice: Bool { device.sawProfileNotice }
+        var pendingActivity: Bool { device.pendingActivity }
+        func beginCommand(profileEvents: Int) -> Bool {
+          !invalidated && device.beginCommand(profileEvents: profileEvents)
+        }
+        func confirmChange(profileEvents: Int) -> Bool {
+          !invalidated && device.confirmChange(profileEvents: profileEvents)
+        }
+        func stop() { stopped.withLock { $0 = true } }
+        func setVerifiedStandby(_ local: AudioObjectID?) { device.setVerifiedStandby(local) }
+      }
+      func setVerifiedStandby(_ local: AudioObjectID?) {
+        let event = state.withLock {
+          $0.verified = local
+          return $0.validation.isEmpty && $0.recording ? "verified during take" : $0.validation
+        }
+        if local == 17 && !event.isEmpty { log.add(event) }
+      }
+
+      func read(_ input: UInt32) -> Session.Snapshot {
+        let s = state.withLock { s in
+          defer { s.beforeReturn = nil }
+          return s
+        }
+        if let gate = s.beforeReturn {
+          log.add("checking")
+          gate.block()
+        }
+        if s.activity == .foreign { log.add("read foreign") }
+        let music = s.events != 1
+        return Session.Snapshot(
+          input: input, output: 8, inputUID: s.uid + ":input", outputUID: s.uid + ":output",
+          mode: music ? .music : .call, inputHz: music ? 24_000 : 48_000, outputHz: 48_000,
+          activity: s.activity, muted: false,
+          left: music ? 0.45 : nil, right: music ? 0.45 : nil, master: music ? nil : 0.44)
+      }
+
+      func send(_ output: UInt32, _ entering: Bool) -> Int32 {
+        log.add(entering ? "write-format-1" : "write-format-0")
+        let s = state.withLock { $0 }
+        guard output == 8, !s.reject else { return -1 }
+        if entering { s.afterEntry?.block() } else { s.afterReturn?.block() }
+        state.withLock {
+          $0.events += 1
+          $0.sawNotice = true
+          if $0.loseReadAt == $0.events { $0.invalid = true }
+        }
+        return s.changeDespiteFailure ? -1 : 0
+      }
+    }
+
+    @MainActor final class Rig {
+      let lane = AudioUnitLane(label: "test.headset")
+      let device = Device()
+      var session: Session { lane.bluetoothFormat }
+      var log: Log { device.log }
+      var busy = false
+      var release: (@Sendable () -> Bool)?
+      let target = Session.Target(input: 7, uid: "test:input", followsDefault: true)
+
+      init() {
+        let d = device
+        session.onStageForTesting = { d.log.add($0) }
+        session.install(
+          speakers: .init(
+            reserve: { [weak self] _, _, revoke in
+              guard let self, !busy else {
+                d.log.add("busy")
+                return false
+              }
+              release = revoke
+              return true
+            },
+            finish: { [weak self] _ in
+              self?.release = nil
+              d.log.add("reservation ended")
+            },
+            manage: { uid in d.log.add(uid == nil ? "music" : "managed") }),
+          hardware: .init(
+            sample: { input in
+              let blind = d.state.withLock { state in
+                defer { state.blindReads = max(0, state.blindReads - 1) }
+                return state.blindReads > 0
+              }
+              if blind { return nil }
+              let pair = d.read(input)
+              if pair.activity == .own {
+                let local = HeadsetClients.Process(
+                  running: true, recording: d.state.withLock { $0.recording }, playing: false,
+                  inputs: [input], outputs: [])
+                return (pair, HeadsetClients(
+                  input: input, output: pair.output, running: true, local: 17, processes: [17: local]))
+              }
+              return (pair, HeadsetClients(
+                input: input, output: pair.output, running: false, local: nil, processes: [:]))
+            },
+            observe: { _, callback in Device.Watch(d, callback) },
+            request: { d.send($0, $1) }))
+      }
+
+      func enter(pending: Bool = false) async throws -> Session.Claim {
+        let permission = RevocableStartPermission()
+        session.speakerStarted(permission.speakerID.uuidString, permission: permission)
+        let claim = try #require(session.register(permission))
+        let result = await session.admit(claim, target: target, deadline: .now + .seconds(5))
+        try #require(result == .ready)
+        try #require(log.count("managed") == 1)
+        session.speakerStarted("take", permission: permission)
+        if !pending { session.speakerHandedOff("take") }
+        claim.allocated(42)
+        return claim
+      }
+    }
+
+    @Test(
+      "A registered press can enter. Wait for both the actual close and speaker handoff",
+      arguments: [true, false])
+    func twoCompletions(physicalFirst: Bool) async throws {
+      let rig = Rig()
+      let claim = try await rig.enter(pending: true)
+      if physicalFirst {
+        claim.retired(42, safe: true)
+        try #require(await rig.log.waitFor("claim ended"))
+        #expect(rig.log.count("write-format-0") == 0)
+        rig.session.speakerHandedOff("take")
+      } else {
+        rig.session.speakerHandedOff("take")
+        #expect(rig.log.count("write-format-0") == 0)
+        rig.busy = true
+        claim.retired(42, safe: true)
+        try #require(await rig.log.waitFor("busy"))
+        #expect(rig.log.count("write-format-0") == 0)
+        rig.busy = false
+        rig.session.speakerChanged()
+      }
+      try #require(await rig.log.waitFor("music"))
+      rig.session.speakerChanged()
+      #expect(rig.log.count("write-format-0") == 1)
+      #expect(rig.release == nil)
+    }
+
+    @Test(
+      "Loss of authority never resets a live device",
+      arguments: ["failed-stop", "stale-generation", "foreign", "reconnect", "extra-transition"])
+    func rejectUnsafeClose(_ cause: String) async throws {
+      let rig = Rig()
+      let claim = try await rig.enter()
+      rig.device.state.withLock { state in
+        switch cause {
+        case "foreign": state.activity = .foreign
+        case "reconnect":
+          state.invalid = true
+          state.uid = "other"
+        case "extra-transition": state.events = 3
+        default: break
+        }
+      }
+      claim.retired(cause == "stale-generation" ? 41 : 42, safe: cause != "failed-stop")
+      try #require(await rig.log.waitFor("music"))
+      #expect(rig.log.count("write-format-0") == 0)
+    }
+
+    @Test("Sleep discards only the old interval. A new press checks its own music baseline")
+    func freshAfterSleep() async throws {
+      let rig = Rig()
+      let warm = try await rig.enter()
+      rig.session.invalidate()
+      warm.retired(42, safe: true)
+      try #require(await rig.log.waitFor("claim ended"))
+      #expect(rig.log.count("write-format-0") == 0)
+      rig.device.state.withLock { $0.events = 0 }  // New idle music baseline after wake.
+      let permission = RevocableStartPermission()
+      rig.session.speakerStarted("fresh", permission: permission)
+      let next = try #require(rig.session.register(permission))
+      let result = await rig.session.admit(next, target: rig.target, deadline: .now + .seconds(5))
+      #expect(result == .ready)
+      #expect(rig.log.count("write-format-1") == 2)
+      next.allocated(43)
+      rig.session.speakerHandedOff("fresh")
+      next.retired(43, safe: true)
+      try #require(await rig.log.waitFor("return confirmed"))
+      #expect(rig.log.count("write-format-0") == 1)
+    }
+
+    @Test("Sleep while entry is submitted keeps the fence without inheriting a return")
+    func disownIssuedEntry() async throws {
+      let rig = Rig()
+      let gate = Gate()
+      defer { gate.open() }
+      rig.device.state.withLock { $0.afterEntry = gate }
+      let permission = RevocableStartPermission()
+      rig.session.speakerStarted("test", permission: permission)
+      let claim = try #require(rig.session.register(permission))
+      let job = Task { @MainActor in
+        await rig.session.admit(claim, target: rig.target, deadline: .now + .seconds(5))
+      }
+      try #require(await rig.log.waitFor("write-format-1"))
+      rig.session.invalidate()
+      #expect(await job.value == .cancelled)
+      let other = try #require(rig.session.register(nil))
+      #expect(other.conflict == 7 && !other.mayOffer)
+      let waiting = Task { @MainActor in
+        await rig.session.admit(other, target: rig.target, deadline: .now + .seconds(5))
+      }
+      gate.open()
+      #expect(await waiting.value == .ready)
+      #expect(rig.release == nil)
+      #expect(rig.log.count("managed") == 0)
+      #expect(rig.log.count("write-format-0") == 0)
+    }
+
+    @Test(
+      "Meeting or quit wins against a prepared, unissued return",
+      arguments: [true, false])
+    func withdrawWhileChecking(quit: Bool) async throws {
+      let rig = Rig()
+      let claim = try await rig.enter()
+      let gate = Gate()
+      defer { gate.open() }
+      rig.device.state.withLock { $0.beforeReturn = gate }
+      claim.retired(42, safe: true)
+      try #require(await rig.log.waitFor("checking"))
+      if quit {
+        rig.session.closeAdmission()
+        rig.session.reopenAdmission()
+      } else {
+        rig.session.meetingChanged(true)
+      }
+      gate.open()
+      if quit {
+        try #require(await rig.log.waitFor("music"))
+        #expect(rig.log.count("write-format-0") == 0)
+      } else {
+        #expect(rig.log.count("write-format-0") == 0)
+        rig.session.meetingChanged(false)
+        try #require(await rig.log.waitFor("music"))
+        #expect(rig.log.count("write-format-0") == 1)
+      }
+    }
+
+    @Test("Committed return occupies neither lane worker nor slot, but protects the same mic")
+    func committedReturn() async throws {
+      let rig = Rig()
+      let claim = try await rig.enter()
+      let gate = Gate()
+      defer { gate.open() }
+      rig.device.state.withLock { $0.afterReturn = gate }
+      claim.retired(42, safe: true)
+      try #require(await rig.log.waitFor("write-format-0"))
+      #expect(rig.release?() == false)
+      let next = try #require(rig.session.register(nil))
+      #expect(next.conflict == 7)
+      let other = try #require(rig.session.register(nil))
+      other.select(9)
+      #expect(other.conflict != 9)
+      let reentered = Task { @MainActor in
+        await rig.session.admit(next, target: rig.target, deadline: .now + .seconds(5))
+      }
+      guard case .value(17) = await rig.lane.run("other", { 17 }) else {
+        Issue.record("The independent mic worker was blocked")
+        return
+      }
+      #expect(rig.lane.activeUnitSlotCountForTesting == 0)
+      gate.open()
+      #expect(await reentered.value == .ready)
+      #expect(rig.log.count("write-format-0") == 1)
+    }
+
+    @Test("A release during a committed return cancels the next press before allocation")
+    func withdrawWaitingRepeat() async throws {
+      let rig = Rig()
+      let first = try await rig.enter()
+      let gate = Gate()
+      defer { gate.open() }
+      rig.device.state.withLock { $0.afterReturn = gate }
+      first.retired(42, safe: true)
+      try #require(await rig.log.waitFor("write-format-0"))
+      let permission = RevocableStartPermission()
+      rig.session.speakerStarted(permission.speakerID.uuidString, permission: permission)
+      let next = try #require(rig.session.register(permission))
+      try #require(next.permission === permission && !next.mayOffer)
+      let waiting = Task { @MainActor in
+        await rig.session.admit(next, target: rig.target, deadline: .now + .seconds(2))
+      }
+      await Task.yield()
+      permission.revoke()
+      #expect(await waiting.value == .cancelled)
+      #expect(rig.log.count("write-format-1") == 1)
+      gate.open()
+      try #require(await rig.log.waitFor("music"))
+    }
+
+    @Test("Refused speaker clearance cancels only an armed silent press", arguments: [true, false])
+    func refusedSpeaker(armed: Bool) async throws {
+      let rig = Rig()
+      rig.busy = true
+      if armed { try #require(rig.session.armCancellationTrial()) }
+      let permission = RevocableStartPermission()
+      rig.session.speakerStarted(permission.speakerID.uuidString, permission: permission)
+      let claim = try #require(rig.session.register(permission))
+      let result = await rig.session.admit(claim, target: rig.target, deadline: .now + .seconds(5))
+      #expect(result == (armed ? .cancelled : .ready))
+      #expect(claim.trial == armed)
+      #expect(rig.log.count("busy") == 1)
+      #expect(rig.log.count("write-format-1") == 0)
+    }
+
+    @Test("An unrelated cold open cannot consume an armed cancellation test")
+    func trialIgnoresUnrelatedOpen() async throws {
+      let rig = Rig()
+      try #require(rig.session.armCancellationTrial())
+      let unrelated = try #require(rig.session.register(nil))
+      let result = await rig.session.admit(
+        unrelated, target: rig.target, deadline: .now + .seconds(2))
+      #expect(!unrelated.trial && result == .ready)
+      #expect(rig.log.count("write-format-1") == 0)
+    }
+
+    @Test(
+      "One frozen selection and one committed handoff, even on refusal", arguments: [false, true])
+    func resumeOnce(rejected: Bool) async throws {
+      let rig = Rig()
+      let source = HALDeviceInputSource()
+      source.lane = rig.lane
+      let permission = RevocableStartPermission()
+      rig.session.speakerStarted("test", permission: permission)
+      source.formatPermission = permission
+      let device = rig.device
+      device.state.withLock { $0.reject = rejected }
+      let native = HALPrepareLifecycleTests.Natives()
+      let target = rig.target
+      let attempts = HALPrepareLifecycleTests.Attempts()
+      source.onInputResolutionAttemptFinalized = { attempts.all.append($0) }
+      source.openWorkForTesting = { request in
+        if request.resuming == nil {
+          device.log.add("selected")
+          request.formatClaim?.select(7)
+          return .deferred(HALPrepareLifecycleTests.resolution, target)
+        }
+        let result = HALPrepareLifecycleTests.opened(native)
+        if case .opened(let opened) = result {
+          let unit = opened.resources
+          unit.formatClaim = request.formatClaim
+          request.formatClaim?.allocated(unit.generation)
+        }
+        return result
+      }
+      let first = try await source.prepare()
+      let next = try await source.prepare()
+      #expect(first.deviceID == 7 && next.deviceID == 7)
+      #expect(attempts.all.count == 1)
+      #expect(device.log.count("selected") == 1)
+      #expect(device.log.count("write-format-1") == 1)
+      #expect(rig.lane.activeUnitSlotCountForTesting == 1)
+      rig.session.speakerHandedOff("test")
+      source.rebuild()
+      try #require(await rig.lane.drainForTesting())
+      try #require(await device.log.waitFor(rejected ? "claim ended" : "music"))
+      #expect(device.log.count("write-format-0") == (rejected ? 0 : 1))
+      #expect(native.disposals == 1)
+      #expect(rig.lane.activeUnitSlotCountForTesting == 0)
+    }
+
+    @Test("An idle notification during a stale busy read still releases the headset")
+    func idleDuringReturnCheck() async throws {
+      let rig = Rig()
+      let first = try await rig.enter()
+      let gate = Gate()
+      defer { gate.open() }
+      rig.device.state.withLock {
+        $0.activity = .own
+        $0.beforeReturn = gate
+      }
+      first.retired(42, safe: true)
+      try #require(await rig.log.waitFor("checking"))
+      let notify = rig.device.state.withLock { state in
+        state.activity = .idle
+        return state.changed
+      }
+      notify?()
+      await Task.yield()
+      gate.open()
+      try #require(await rig.log.waitFor("music"))
+      #expect(rig.log.count("write-format-0") == 1)
+    }
+
+    @Test("A profile change during a failed entry cannot authorize a return")
+    func uncertainOrigin() async throws {
+      let rig = Rig()
+      let permission = RevocableStartPermission()
+      rig.session.speakerStarted("test", permission: permission)
+      let claim = try #require(rig.session.register(permission))
+      rig.device.state.withLock { $0.changeDespiteFailure = true }
+      let result = await rig.session.admit(claim, target: rig.target, deadline: .now + .seconds(5))
+      #expect(result == .ready)
+      #expect(rig.log.count("managed") == 0)
+      #expect(rig.release == nil)
+      rig.session.speakerHandedOff("test")
+      claim.allocated(42)
+      claim.retired(42, safe: true)
+      try #require(await rig.log.waitFor("claim ended"))
+      #expect(rig.log.count("write-format-0") == 0)
+    }
+
+    @Test("One lost notification read cannot strand the next dictation or grant a reset",
+      arguments: [1, 2])
+    func lostProfileRead(_ step: Int) async throws {
+      let rig = Rig()
+      rig.device.state.withLock { $0.loseReadAt = step }
+      let permission = RevocableStartPermission()
+      rig.session.speakerStarted("test", permission: permission)
+      let claim = try #require(rig.session.register(permission))
+      let result = await rig.session.admit(claim, target: rig.target, deadline: .now + .seconds(2))
+      try #require(result == .ready)
+      claim.allocated(42)
+      rig.session.speakerHandedOff("test")
+      claim.retired(42, safe: true)
+      try #require(await rig.log.waitFor("unsettled"))
+      let next = try #require(rig.session.register(nil))
+      #expect(await rig.session.admit(next, target: rig.target, deadline: .now + .seconds(2)) == .ready)
+      #expect(rig.log.count("write-format-1") == 1)
+      #expect(rig.log.count("write-format-0") == step - 1)
+      #expect(rig.release == nil)
+    }
+
+    @Test("A fresh bound mic without format permission still prevents an older release")
+    func interveningOpen() async throws {
+      let rig = Rig()
+      let first = try await rig.enter()
+      let next = try #require(rig.session.register(nil))
+      next.select(7)
+      next.allocated(43)
+      first.retired(42, safe: true)
+      try #require(await rig.log.waitFor("claim ended"))
+      #expect(rig.log.count("write-format-0") == 0)
+      next.retired(43, safe: true)
+      try #require(await rig.log.waitFor("music"))
+      #expect(rig.log.count("write-format-0") == 1)
+    }
+
+    @Test("Another pending take cannot grant or share a cold press's speaker clearance")
+    func differentPendingTake() async throws {
+      let rig = Rig()
+      rig.session.speakerStarted("other", permission: RevocableStartPermission())
+      let current = RevocableStartPermission()
+      let claim = try #require(rig.session.register(current))
+      let result = await rig.session.admit(claim, target: rig.target, deadline: .now + .seconds(5))
+      #expect(result == .ready)
+      #expect(rig.log.count("write-format-1") == 0)
+    }
+
+    @Test("Release before commitment withdraws the actual offer with no late write")
+    func revokeBeforeEntry() async throws {
+      let rig = Rig()
+      let gate = Gate()
+      let permission = RevocableStartPermission()
+      rig.session.speakerStarted("test", permission: permission)
+      let claim = try #require(rig.session.register(permission))
+      rig.device.state.withLock { $0.beforeReturn = gate }
+      let job = Task { @MainActor in
+        await rig.session.admit(claim, target: rig.target, deadline: .now + .seconds(5))
+      }
+      defer { gate.open() }
+      try #require(await rig.log.waitFor("checking"))
+      permission.revoke()
+      #expect(await job.value == .cancelled)
+      gate.open()
+      #expect(permission.isRevoked)
+      #expect(rig.log.count("write-format-1") == 0)
+    }
+
+    @Test("A cancelled press after verified entry cannot allocate a unit, but still returns")
+    func abandonedBeforeAllocation() async throws {
+      let rig = Rig()
+      try #require(rig.session.armCancellationTrial())
+      let source = HALDeviceInputSource()
+      source.lane = rig.lane
+      let permission = RevocableStartPermission()
+      rig.session.speakerStarted(permission.speakerID.uuidString, permission: permission)
+      source.formatPermission = permission
+      let target = rig.target
+      let log = rig.log
+      source.openWorkForTesting = { request in
+        if request.resuming != nil { log.add("allocated") }
+        request.formatClaim?.select(7)
+        return .deferred(HALPrepareLifecycleTests.resolution, target)
+      }
+      let started = Task { try await source.prepare() }
+      try #require(await log.waitFor("test awaiting release before allocation"))
+      #expect(rig.lane.activeUnitSlotCountForTesting == 0)
+      permission.revoke()
+      do {
+        _ = try await started.value
+        Issue.record("A released press must not record")
+      } catch is CancellationError {}
+      rig.session.speakerHandedOff(permission.speakerID.uuidString)
+      try #require(await log.waitFor("music"))
+      #expect(log.count("allocated") == 0)
+      #expect(log.count("write-format-1") == 1)
+      #expect(log.count("write-format-0") == 1)
+    }
+  }
+
+  extension BluetoothFormatSessionTests.Rig {
+    var headset: AudioInputDevice {
+      AudioInputDevice(id: target.input, name: "Pair", uid: target.uid, inputChannelCount: 1)
+    }
+
+    func startStandby(gate: BluetoothFormatSessionTests.Gate? = nil, stopOK: Bool = true) {
+      let d = device
+      session.onStandbyChanged = { d.log.add($0 ? "available" : "unavailable") }
+      session.installStandbyForTesting { input, uid, permitted in
+        guard input == 7, uid == "test:input", permitted() else { return nil }
+        d.log.add("native start")
+        gate?.block()  // A successful Start can return after revocation.
+        d.state.withLock { $0.activity = .own }
+        return (
+          valid: {
+            d.state.withLock { state in
+              defer { state.failedHandleReads = max(0, state.failedHandleReads - 1) }
+              return state.failedHandleReads == 0
+            }
+          },
+          stop: {
+            d.log.add("native stop")
+            d.state.withLock { $0.activity = .idle }
+            return stopOK
+          })
+      }
+      session.updateStandby(for: headset, mayStart: true)
+    }
+  }
+
+  extension BluetoothFormatSessionTests {
+    @Test("A press during an issued profile change supersedes the old standby intent")
+    func pressSupersedesStandby() async throws {
+      let rig = Rig()
+      let gate = Gate()
+      defer { gate.open() }
+      rig.device.state.withLock { $0.afterEntry = gate }
+      rig.startStandby()
+      try #require(await rig.log.waitFor("write-format-1"))
+      let permission = RevocableStartPermission()
+      rig.session.speakerStarted("take", permission: permission)
+      let claim = try #require(rig.session.register(permission))
+      try #require(claim.conflict == rig.target.input)
+      gate.open()
+      let result = await rig.session.admit(claim, target: rig.target, deadline: .now + .seconds(5))
+      try #require(result == .ready && rig.log.count("managed") == 1)
+      claim.allocated(42)
+      rig.session.speakerHandedOff("take")
+      claim.retired(42, safe: true)
+      try #require(await rig.log.waitFor("claim ended"))
+      #expect(gate.didExpire == false)
+      // The press came first, but Fast Bluetooth is still on. The next press must not
+      // wait for a new wireless connection, so the headset never goes back to music here.
+      try #require(await rig.log.waitFor("available"))
+      #expect(rig.log.count("native start") == 1 && rig.log.count("write-format-0") == 0)
+      rig.session.updateStandby(for: nil, mayStart: false)
+      try #require(await rig.log.waitFor("return confirmed"))
+      #expect(rig.log.count("write-format-1") == 1 && rig.log.count("write-format-0") == 1)
+    }
+
+    @Test("Another app's sound change keeps the connection open and still restores music",
+      arguments: ["unexplained", "unreadable", "handle unreadable", "during take"])
+    func standbySurvivesOtherApps(_ cause: String) async throws {
+      let rig = Rig()
+      rig.startStandby()
+      try #require(await rig.log.waitFor("available"))
+      let claim = cause == "during take" ? try await rig.enter() : nil
+      let notify = rig.device.state.withLock { state in
+        state.invalid = true
+        state.recording = claim != nil
+        // More empty readings than one check allows for.
+        if cause == "unreadable" { state.blindReads = 12 }
+        if cause == "handle unreadable" { state.failedHandleReads = 2 }
+        return state.changed
+      }
+      notify?()
+      try #require(await rig.log.waitFor("observation renewed"))
+      #expect(rig.log.count("native stop") == 0 && rig.log.count("unavailable") == 0)
+      rig.device.state.withLock { $0.recording = false }
+      claim?.retired(42, safe: true)
+      rig.session.updateStandby(for: nil, mayStart: false)
+      try #require(await rig.log.waitFor("return confirmed"))
+      #expect(rig.log.count("native start") == 1 && rig.log.count("native stop") == 1)
+      #expect(rig.log.count("write-format-1") == 1 && rig.log.count("write-format-0") == 1)
+    }
+
+    @Test("A connection that macOS ended is closed and music still comes back")
+    func endedConnection() async throws {
+      let rig = Rig()
+      rig.startStandby()
+      try #require(await rig.log.waitFor("available"))
+      let notify = rig.device.state.withLock { state in
+        state.failedHandleReads = 100
+        return state.changed
+      }
+      notify?()
+      try #require(await rig.log.waitFor("return confirmed"))
+      #expect(rig.log.count("native stop") == 1 && rig.log.count("native start") == 1)
+      #expect(rig.log.count("write-format-0") == 1)
+    }
+
+    @Test("A headset left in call mode is prepared again without another switch")
+    func adoptCallMode() async throws {
+      let rig = Rig()
+      rig.device.state.withLock { $0.events = 1 }
+      rig.startStandby()
+      try #require(await rig.log.waitFor("available"))
+      #expect(rig.log.count("write-format-1") == 0 && rig.log.count("native start") == 1)
+      // One unreadable moment at the end cannot leave the music in call quality.
+      rig.device.state.withLock { $0.blindReads = 1 }
+      rig.session.updateStandby(for: nil, mayStart: false)
+      try #require(await rig.log.waitFor("return confirmed"))
+      #expect(rig.log.count("write-format-0") == 1)
+    }
+
+    @Test("Call mode with another app on the mic is never taken over")
+    func adoptRefusedForCall() async throws {
+      let rig = Rig()
+      rig.device.state.withLock {
+        $0.events = 1
+        $0.activity = .foreign
+      }
+      rig.startStandby()
+      try #require(await rig.log.waitFor("read foreign"))
+      rig.session.updateStandby(for: nil, mayStart: false)
+      #expect(rig.log.count("native start") == 0 && rig.log.count("managed") == 0)
+      #expect(rig.log.count("write-format-0") == 0)
+    }
+
+    @Test("A competing call seen only at the pre-open check vetoes the return")
+    func foreignBeforeStandbyStart() async throws {
+      let rig = Rig()
+      let d = rig.device
+      rig.session.onStageForTesting = { stage in
+        if stage == "preparing standby" { d.state.withLock { $0.activity = .foreign } }
+        if stage == "standby unavailable" { d.state.withLock { $0.activity = .idle } }
+        d.log.add(stage)
+      }
+      rig.startStandby()
+      try #require(await rig.log.waitFor("standby closed"))
+      try #require(await rig.log.waitFor("music"))
+      #expect(rig.log.count("read foreign") == 1 && rig.log.count("native start") == 0)
+      #expect(rig.log.count("write-format-1") == 1 && rig.log.count("write-format-0") == 0)
+    }
+
+    @Test("A refused background profile write cannot be retried at the next activity check")
+    func refusedStandbyCooldown() async throws {
+      let rig = Rig()
+      rig.device.state.withLock { $0.reject = true }
+      rig.startStandby()
+      try #require(await rig.log.waitFor("reservation ended"))
+      try #require(rig.log.count("write-format-1") == 1)
+      rig.device.state.withLock { $0.reject = false }
+      rig.session.updateStandby(for: rig.headset, mayStart: true)
+      // A retry would already own the ticket, preventing ordinary foreground admission.
+      let press = try #require(rig.session.register(RevocableStartPermission()))
+      #expect(press.conflict == nil && press.mayOffer)
+    }
+
+    @Test("Fast Bluetooth shares one interval with a take and waits for its physical retirement")
+    func standbyWithTake() async throws {
+      let rig = Rig()
+      rig.startStandby()
+      try #require(await rig.log.waitFor("available"))
+      #expect(rig.device.state.withLock { $0.verified } == 17)
+      let claim = try await rig.enter()
+      rig.device.state.withLock { $0.recording = true }
+      rig.session.updateStandby(for: rig.headset, mayStart: false)
+      try #require(await rig.log.waitFor("verified during take"))
+      rig.device.state.withLock { $0.recording = false }
+      rig.session.updateStandby(for: nil, mayStart: false)
+      try #require(await rig.log.waitFor("standby closed"))
+      #expect(rig.device.state.withLock { $0.verified } == nil)
+      #expect(rig.release == nil)
+      #expect(rig.log.count("write-format-0") == 0)
+      claim.retired(42, safe: true)
+      try #require(await rig.log.waitFor("return confirmed"))
+      #expect(rig.log.count("native start") == 1 && rig.log.count("native stop") == 1)
+      #expect(rig.log.count("write-format-1") == 1 && rig.log.count("write-format-0") == 1)
+    }
+
+    @Test("Two successive takes close their mics without dropping the prepared connection")
+    func standbyAcrossRepeats() async throws {
+      let rig = Rig()
+      rig.startStandby()
+      try #require(await rig.log.waitFor("available"))
+      for turn in 1...2 {
+        let claim = try await rig.enter()
+        let during = "recording \(turn)"
+        let after = "quiet after \(turn)"
+        rig.device.state.withLock {
+          $0.recording = true
+          $0.validation = during
+        }
+        rig.session.updateStandby(for: rig.headset, mayStart: false)
+        try #require(await rig.log.waitFor(during))
+        rig.device.state.withLock {
+          $0.recording = false
+          $0.validation = after
+        }
+        claim.retired(42, safe: true)
+        try #require(await rig.log.waitFor(after))
+        #expect(rig.log.count("native stop") == 0 && rig.log.count("write-format-0") == 0)
+      }
+      rig.session.updateStandby(for: nil, mayStart: false)
+      try #require(await rig.log.waitFor("return confirmed"))
+      #expect(rig.log.count("available") == 1 && rig.log.count("native start") == 1)
+      #expect(rig.log.count("native stop") == 1 && rig.log.count("write-format-0") == 1)
+    }
+
+    @Test("Disable or quit drains a late Start exactly once without publishing ready",
+      arguments: [false, true])
+    func standbyLateStart(quit: Bool) async throws {
+      let rig = Rig()
+      let gate = Gate()
+      defer { gate.open() }
+      rig.startStandby(gate: gate)
+      try #require(await rig.log.waitFor("native start"))
+      if quit {
+        rig.session.closeAdmission()
+      } else {
+        rig.session.updateStandby(for: nil, mayStart: false)
+      }
+      gate.open()
+      if quit {
+        rig.session.waitForStandbyStop(until: .now + .seconds(2))
+        #expect(rig.log.count("standby release unverified") == 0)
+        #expect(rig.log.count("native stop") == 1)
+      }
+      try #require(await rig.log.waitFor("standby closed"))
+      if quit { rig.session.reopenAdmission() }
+      try #require(await rig.log.waitFor("music"))
+      #expect(gate.didExpire == false)
+      #expect(rig.log.count("available") == 0 && rig.log.count("native stop") == 1)
+      #expect(rig.log.count("write-format-0") == (quit ? 0 : 1))
+    }
+
+    @Test("Failed standby cleanup forbids an inverse and another standby on a fresh route")
+    func standbyStopFailed() async throws {
+      let rig = Rig()
+      rig.startStandby(stopOK: false)
+      try #require(await rig.log.waitFor("available"))
+      rig.session.updateStandby(for: nil, mayStart: false)
+      try #require(await rig.log.waitFor("standby release unverified"))
+      #expect(rig.log.count("native stop") == 1 && rig.log.count("write-format-0") == 0)
+      rig.device.state.withLock { $0.events = 0 }
+      rig.session.updateStandby(for: rig.headset, mayStart: true)
+      // No speculative command can block a normal, unenhanced recording.
+      let press = try #require(rig.session.register(RevocableStartPermission()))
+      #expect(press.mayOffer == false && press.conflict == nil)
+      #expect(await rig.session.admit(press, target: rig.target, deadline: .now + .seconds(2)) == .ready)
+      #expect(rig.log.count("write-format-1") == 1)
+    }
+
+    @Test("A lost standby cannot reset the headset after the client disappears",
+      arguments: ["foreign", "observer and foreign", "unexpected recording"])
+    func standbyLost(_ cause: String) async throws {
+      let rig = Rig()
+      rig.startStandby()
+      try #require(await rig.log.waitFor("available"))
+      let gate = Gate()
+      defer { gate.open() }
+      let notify = rig.device.state.withLock { state in
+        switch cause {
+        case "observer and foreign":
+          state.invalid = true
+          state.activity = .foreign
+        case "foreign":
+          state.activity = .foreign
+          state.beforeReturn = gate
+        default: state.recording = true
+        }
+        return state.changed
+      }
+      notify?()
+      if cause == "foreign" {
+        try #require(await rig.log.waitFor("checking"))
+        rig.session.updateStandby(for: nil, mayStart: false)
+        gate.open()
+      }
+      // Native stop leaves the fixture idle. A later quiet read cannot restore authority.
+      try #require(await rig.log.waitFor("standby closed"))
+      try #require(await rig.log.waitFor("music"))
+      #expect(gate.didExpire == false)
+      #expect(rig.log.count("native stop") == 1 && rig.log.count("unavailable") == 1)
+      #expect(rig.log.count("write-format-0") == 0)
+    }
+
+    @Test("A meeting or a pending speaker obligation blocks fresh standby", arguments: [true, false])
+    func standbyConflict(meeting: Bool) throws {
+      let rig = Rig()
+      if meeting {
+        rig.session.meetingChanged(true)
+      } else {
+        rig.session.speakerStarted("pending", permission: nil)
+      }
+      rig.startStandby()
+      rig.session.meetingChanged(false)
+      rig.session.speakerHandedOff("pending")
+      // updateStandby takes its ticket synchronously, before dispatching the hardware read.
+      try #require(rig.session.armCancellationTrial())
+    }
+  }
+#endif

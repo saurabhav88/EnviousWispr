@@ -373,6 +373,16 @@
       "reviewSHA256": "bf5028a99d27592fce8f2b075026d32ac721627ed8a4dc36be87d4fa9b58e9ce"
     },
     {
+      "id": "fastBluetoothMode",
+      "review": "additions/fastBluetoothMode.json",
+      "reviewSHA256": "6b6e06cb00a93749f8e11c7120a34a42e7d2c9f4ee8c0422e5cc6fa526f470d2"
+    },
+    {
+      "id": "showBluetoothTips",
+      "review": "additions/showBluetoothTips.json",
+      "reviewSHA256": "0ad28a7144183b53e5c5eb0852c3ae57d71c9ef7858245d932ac2c4f2f957a8b"
+    },
+    {
       "id": "screenAwareness",
       "review": "additions/screenAwareness.json",
       "reviewSHA256": "e6b26589abca5a4b791c74d8d80eca275f207946da10414e7c5cef17c968224a"
@@ -456,8 +466,8 @@
     }
   ],
   "resource": {
-    "sha256": "eca0605bf190a72bc363ad18023531a9ccaf56607a818fa88432340a8bb9e7cf",
-    "bytes": 2009571
+    "sha256": "2d70ab3681c8741f2d72ddddbcb48f7f3faef8616d150c4530c32e06e371754b",
+    "bytes": 2022008
   },
   "sources": [
     {
@@ -476,7 +486,7 @@
     {
       "name": "reviewed-edits.json",
       "path": "scripts/settings-map/receipts/reviewed-edits.json",
-      "sha256": "0519b5d978541a602a8f671eeeb7710f126670839cbac0fd199cd5df8958e5d5"
+      "sha256": "074988fb547728b964c08388b8668590cca98a9ae790a36c1fab5b491eff2da2"
     }
   ],
   "excludedIDs": [
@@ -741,7 +751,7 @@
   "languages": [
     {
       "language": "ar",
-      "contentSHA256": "a1607e2db513e94dd1cc8404313cad5f7e9971d4511155ed5d1f41073e51cbb7",
+      "contentSHA256": "d9bcb981881c94c3280d08e7ee8a39f44d2130bcc43a8310817cbb3a638f7226",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -2576,6 +2586,26 @@
         },
         {
           "kind": "addition-content",
+          "id": "fastBluetoothMode, showBluetoothTips",
+          "issue": 5416,
+          "date": "2026-12-21",
+          "method": "Compiled Settings Map drafts, then one isolated review per language for both Bluetooth switches. Cross-checked against the Microphone page and the reminder presenter.",
+          "draft": {
+            "path": "additions/5416-bluetooth/drafts.json",
+            "sha256": "cc1497b2bfddfacbc4100933950ec1df567b2c0bcab976c491bf57d21a5817ed"
+          },
+          "prompt": {
+            "path": "additions/5416-bluetooth/prompt-template.txt",
+            "sha256": "8a5a0a287828886a3021dc91336567bf9351e990034f474ce14621c15e441af8"
+          },
+          "output": {
+            "path": "additions/5416-bluetooth/reviews.json",
+            "sha256": "b26a793070bf02a97dec019329f6d9ecb3a89c561a12d439c91ec2acde110059"
+          },
+          "disposition": "Adopted the ar blocks for both switches in additions/fastBluetoothMode.json and additions/showBluetoothTips.json."
+        },
+        {
+          "kind": "addition-content",
           "id": "screenAwareness",
           "issue": 5556,
           "date": "2026-12-21",
@@ -2599,7 +2629,7 @@
     },
     {
       "language": "bg",
-      "contentSHA256": "fa7c1e8002adfb0bff687bccbf25d5ddc023e3fd0cf10db0e3924f2493ebe4be",
+      "contentSHA256": "0f7bfeeb3037ec494c1fde7b05c606767f96886f71e12aeecd1f9ba34d07a373",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -4425,6 +4455,26 @@
         },
         {
           "kind": "addition-content",
+          "id": "fastBluetoothMode, showBluetoothTips",
+          "issue": 5416,
+          "date": "2026-12-21",
+          "method": "Compiled Settings Map drafts, then one isolated review per language for both Bluetooth switches. Cross-checked against the Microphone page and the reminder presenter.",
+          "draft": {
+            "path": "additions/5416-bluetooth/drafts.json",
+            "sha256": "cc1497b2bfddfacbc4100933950ec1df567b2c0bcab976c491bf57d21a5817ed"
+          },
+          "prompt": {
+            "path": "additions/5416-bluetooth/prompt-template.txt",
+            "sha256": "8a5a0a287828886a3021dc91336567bf9351e990034f474ce14621c15e441af8"
+          },
+          "output": {
+            "path": "additions/5416-bluetooth/reviews.json",
+            "sha256": "b26a793070bf02a97dec019329f6d9ecb3a89c561a12d439c91ec2acde110059"
+          },
+          "disposition": "Adopted the bg blocks for both switches in additions/fastBluetoothMode.json and additions/showBluetoothTips.json."
+        },
+        {
+          "kind": "addition-content",
           "id": "screenAwareness",
           "issue": 5556,
           "date": "2026-12-21",
@@ -4448,7 +4498,7 @@
     },
     {
       "language": "cs",
-      "contentSHA256": "d8e6b1dc9b64a34a7192ed3d92d34f0aaf7f6afe007bf869327bb952e90638d8",
+      "contentSHA256": "0ce69a64a824242a16052f0dfc4bace1d19c6d3bd98b742359a319e986703d3a",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -6274,6 +6324,26 @@
         },
         {
           "kind": "addition-content",
+          "id": "fastBluetoothMode, showBluetoothTips",
+          "issue": 5416,
+          "date": "2026-12-21",
+          "method": "Compiled Settings Map drafts, then one isolated review per language for both Bluetooth switches. Cross-checked against the Microphone page and the reminder presenter.",
+          "draft": {
+            "path": "additions/5416-bluetooth/drafts.json",
+            "sha256": "cc1497b2bfddfacbc4100933950ec1df567b2c0bcab976c491bf57d21a5817ed"
+          },
+          "prompt": {
+            "path": "additions/5416-bluetooth/prompt-template.txt",
+            "sha256": "8a5a0a287828886a3021dc91336567bf9351e990034f474ce14621c15e441af8"
+          },
+          "output": {
+            "path": "additions/5416-bluetooth/reviews.json",
+            "sha256": "b26a793070bf02a97dec019329f6d9ecb3a89c561a12d439c91ec2acde110059"
+          },
+          "disposition": "Adopted the cs blocks for both switches in additions/fastBluetoothMode.json and additions/showBluetoothTips.json."
+        },
+        {
+          "kind": "addition-content",
           "id": "screenAwareness",
           "issue": 5556,
           "date": "2026-12-21",
@@ -6297,7 +6367,7 @@
     },
     {
       "language": "da",
-      "contentSHA256": "552ab6b7e43105dd0005d44472b1186179b61ef2ca039ee5786f9699c49fcdc4",
+      "contentSHA256": "d90a3ae1c3c39dabc392021514ff726c022900c288da7af0f3ef6b8c05da7b58",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -8123,6 +8193,26 @@
         },
         {
           "kind": "addition-content",
+          "id": "fastBluetoothMode, showBluetoothTips",
+          "issue": 5416,
+          "date": "2026-12-21",
+          "method": "Compiled Settings Map drafts, then one isolated review per language for both Bluetooth switches. Cross-checked against the Microphone page and the reminder presenter.",
+          "draft": {
+            "path": "additions/5416-bluetooth/drafts.json",
+            "sha256": "cc1497b2bfddfacbc4100933950ec1df567b2c0bcab976c491bf57d21a5817ed"
+          },
+          "prompt": {
+            "path": "additions/5416-bluetooth/prompt-template.txt",
+            "sha256": "8a5a0a287828886a3021dc91336567bf9351e990034f474ce14621c15e441af8"
+          },
+          "output": {
+            "path": "additions/5416-bluetooth/reviews.json",
+            "sha256": "b26a793070bf02a97dec019329f6d9ecb3a89c561a12d439c91ec2acde110059"
+          },
+          "disposition": "Adopted the da blocks for both switches in additions/fastBluetoothMode.json and additions/showBluetoothTips.json."
+        },
+        {
+          "kind": "addition-content",
           "id": "screenAwareness",
           "issue": 5556,
           "date": "2026-12-21",
@@ -8146,7 +8236,7 @@
     },
     {
       "language": "de",
-      "contentSHA256": "b253b9f3446bc7856deab565aae32e8771b2280e963acc0d3e883e9315789e15",
+      "contentSHA256": "a2494067e276e2642b0733fefeb7f3f76963a77298bb7772a9f66c9a35e64b7a",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -10509,6 +10599,38 @@
         },
         {
           "kind": "addition-content",
+          "id": "fastBluetoothMode, showBluetoothTips",
+          "issue": 5416,
+          "date": "2026-12-21",
+          "method": "Compiled Settings Map drafts, then one isolated review per language for both Bluetooth switches. Cross-checked against the Microphone page and the reminder presenter.",
+          "draft": {
+            "path": "additions/5416-bluetooth/drafts.json",
+            "sha256": "cc1497b2bfddfacbc4100933950ec1df567b2c0bcab976c491bf57d21a5817ed"
+          },
+          "prompt": {
+            "path": "additions/5416-bluetooth/prompt-template.txt",
+            "sha256": "8a5a0a287828886a3021dc91336567bf9351e990034f474ce14621c15e441af8"
+          },
+          "output": {
+            "path": "additions/5416-bluetooth/reviews.json",
+            "sha256": "b26a793070bf02a97dec019329f6d9ecb3a89c561a12d439c91ec2acde110059"
+          },
+          "disposition": "See the de edits in additions/5416-bluetooth/reviews.json. The two addition files hold the adopted blocks."
+        },
+        {
+          "kind": "german-council",
+          "id": "fastBluetoothMode, showBluetoothTips",
+          "issue": 5416,
+          "date": "2026-12-21",
+          "method": "GPT and Gemini Neon reviewed the German search phrases after the independent language check.",
+          "output": {
+            "path": "additions/5416-bluetooth/council-de.md",
+            "sha256": "b4f8bc0c8d38e4a2e07e9610d79901ed43f116d2ec976ff9a7514232199b141d"
+          },
+          "disposition": "Adopted the four infinitive phrases recorded in additions/5416-bluetooth/reviews.json. The delay concerns starting dictation."
+        },
+        {
+          "kind": "addition-content",
           "id": "screenAwareness",
           "issue": 5556,
           "date": "2026-12-21",
@@ -10532,7 +10654,7 @@
     },
     {
       "language": "el",
-      "contentSHA256": "a627561bdb00d9986591e1f8e1fb158c595098e4c321446b93fbd4f83fe6a85b",
+      "contentSHA256": "a1064d98c9c42652e64a6354e0c78539e70d06037e2d762e739148b1a17b5a95",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -12367,6 +12489,26 @@
         },
         {
           "kind": "addition-content",
+          "id": "fastBluetoothMode, showBluetoothTips",
+          "issue": 5416,
+          "date": "2026-12-21",
+          "method": "Compiled Settings Map drafts, then one isolated review per language for both Bluetooth switches. Cross-checked against the Microphone page and the reminder presenter.",
+          "draft": {
+            "path": "additions/5416-bluetooth/drafts.json",
+            "sha256": "cc1497b2bfddfacbc4100933950ec1df567b2c0bcab976c491bf57d21a5817ed"
+          },
+          "prompt": {
+            "path": "additions/5416-bluetooth/prompt-template.txt",
+            "sha256": "8a5a0a287828886a3021dc91336567bf9351e990034f474ce14621c15e441af8"
+          },
+          "output": {
+            "path": "additions/5416-bluetooth/reviews.json",
+            "sha256": "b26a793070bf02a97dec019329f6d9ecb3a89c561a12d439c91ec2acde110059"
+          },
+          "disposition": "See the el edits in additions/5416-bluetooth/reviews.json. The two addition files hold the adopted blocks."
+        },
+        {
+          "kind": "addition-content",
           "id": "screenAwareness",
           "issue": 5556,
           "date": "2026-12-21",
@@ -12390,7 +12532,7 @@
     },
     {
       "language": "en",
-      "contentSHA256": "5c24373d859f1a84d3188f388ff92c99561e7bc7b9c417868c2b701120f7f0b8",
+      "contentSHA256": "cf1f2cc4bb6a51e23d6142d91d2c3cdd08796fcade07836092c5d8e27d29976a",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -14250,6 +14392,26 @@
         },
         {
           "kind": "addition-content",
+          "id": "fastBluetoothMode, showBluetoothTips",
+          "issue": 5416,
+          "date": "2026-12-21",
+          "method": "Compiled Settings Map drafts, then one isolated review per language for both Bluetooth switches. Cross-checked against the Microphone page and the reminder presenter.",
+          "draft": {
+            "path": "additions/5416-bluetooth/drafts.json",
+            "sha256": "cc1497b2bfddfacbc4100933950ec1df567b2c0bcab976c491bf57d21a5817ed"
+          },
+          "prompt": {
+            "path": "additions/5416-bluetooth/prompt-template.txt",
+            "sha256": "8a5a0a287828886a3021dc91336567bf9351e990034f474ce14621c15e441af8"
+          },
+          "output": {
+            "path": "additions/5416-bluetooth/reviews.json",
+            "sha256": "b26a793070bf02a97dec019329f6d9ecb3a89c561a12d439c91ec2acde110059"
+          },
+          "disposition": "Adopted the en blocks for both switches in additions/fastBluetoothMode.json and additions/showBluetoothTips.json."
+        },
+        {
+          "kind": "addition-content",
           "id": "screenAwareness",
           "issue": 5556,
           "date": "2026-12-21",
@@ -14273,7 +14435,7 @@
     },
     {
       "language": "es",
-      "contentSHA256": "1418e5ee74bbc187b80243376c003fde356d79444aa28544600d386021318da4",
+      "contentSHA256": "fcf43e8f1f97f4061fe44f572d15894f56113adc9c5106e6db756b1b3a605485",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -16129,6 +16291,26 @@
         },
         {
           "kind": "addition-content",
+          "id": "fastBluetoothMode, showBluetoothTips",
+          "issue": 5416,
+          "date": "2026-12-21",
+          "method": "Compiled Settings Map drafts, then one isolated review per language for both Bluetooth switches. Cross-checked against the Microphone page and the reminder presenter.",
+          "draft": {
+            "path": "additions/5416-bluetooth/drafts.json",
+            "sha256": "cc1497b2bfddfacbc4100933950ec1df567b2c0bcab976c491bf57d21a5817ed"
+          },
+          "prompt": {
+            "path": "additions/5416-bluetooth/prompt-template.txt",
+            "sha256": "8a5a0a287828886a3021dc91336567bf9351e990034f474ce14621c15e441af8"
+          },
+          "output": {
+            "path": "additions/5416-bluetooth/reviews.json",
+            "sha256": "b26a793070bf02a97dec019329f6d9ecb3a89c561a12d439c91ec2acde110059"
+          },
+          "disposition": "Adopted the es blocks for both switches in additions/fastBluetoothMode.json and additions/showBluetoothTips.json."
+        },
+        {
+          "kind": "addition-content",
           "id": "screenAwareness",
           "issue": 5556,
           "date": "2026-12-21",
@@ -16152,7 +16334,7 @@
     },
     {
       "language": "et",
-      "contentSHA256": "740b7650b20803700801edf0d0d4d43f675947baefaa88751fdf8f8111d847e1",
+      "contentSHA256": "eb2e8783dc4062af2bd00f70c693a6d05a99431f8ebae59ba2d0536b1211d685",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -17978,6 +18160,26 @@
         },
         {
           "kind": "addition-content",
+          "id": "fastBluetoothMode, showBluetoothTips",
+          "issue": 5416,
+          "date": "2026-12-21",
+          "method": "Compiled Settings Map drafts, then one isolated review per language for both Bluetooth switches. Cross-checked against the Microphone page and the reminder presenter.",
+          "draft": {
+            "path": "additions/5416-bluetooth/drafts.json",
+            "sha256": "cc1497b2bfddfacbc4100933950ec1df567b2c0bcab976c491bf57d21a5817ed"
+          },
+          "prompt": {
+            "path": "additions/5416-bluetooth/prompt-template.txt",
+            "sha256": "8a5a0a287828886a3021dc91336567bf9351e990034f474ce14621c15e441af8"
+          },
+          "output": {
+            "path": "additions/5416-bluetooth/reviews.json",
+            "sha256": "b26a793070bf02a97dec019329f6d9ecb3a89c561a12d439c91ec2acde110059"
+          },
+          "disposition": "Adopted the et blocks for both switches in additions/fastBluetoothMode.json and additions/showBluetoothTips.json."
+        },
+        {
+          "kind": "addition-content",
           "id": "screenAwareness",
           "issue": 5556,
           "date": "2026-12-21",
@@ -18001,7 +18203,7 @@
     },
     {
       "language": "fi",
-      "contentSHA256": "1eda404c881eeaa5d88e03b5f37a1109651ddf55c6cb73dd9e1b9e7ff5e0b419",
+      "contentSHA256": "c4b4e2f85d07b28c7e8919bdbe613d2dd876035166f86f60b0e4a791ddcae4a4",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -19827,6 +20029,26 @@
         },
         {
           "kind": "addition-content",
+          "id": "fastBluetoothMode, showBluetoothTips",
+          "issue": 5416,
+          "date": "2026-12-21",
+          "method": "Compiled Settings Map drafts, then one isolated review per language for both Bluetooth switches. Cross-checked against the Microphone page and the reminder presenter.",
+          "draft": {
+            "path": "additions/5416-bluetooth/drafts.json",
+            "sha256": "cc1497b2bfddfacbc4100933950ec1df567b2c0bcab976c491bf57d21a5817ed"
+          },
+          "prompt": {
+            "path": "additions/5416-bluetooth/prompt-template.txt",
+            "sha256": "8a5a0a287828886a3021dc91336567bf9351e990034f474ce14621c15e441af8"
+          },
+          "output": {
+            "path": "additions/5416-bluetooth/reviews.json",
+            "sha256": "b26a793070bf02a97dec019329f6d9ecb3a89c561a12d439c91ec2acde110059"
+          },
+          "disposition": "Adopted the fi blocks for both switches in additions/fastBluetoothMode.json and additions/showBluetoothTips.json."
+        },
+        {
+          "kind": "addition-content",
           "id": "screenAwareness",
           "issue": 5556,
           "date": "2026-12-21",
@@ -19850,7 +20072,7 @@
     },
     {
       "language": "fr",
-      "contentSHA256": "47071dbb4d9f10f780ec99b933197b5ac8bcb47b355f77eb1ccd96fa90695951",
+      "contentSHA256": "7be74491b9bca559a0da8a5ea8949944bae43bb5fe2a92963610d2ada8358202",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -21697,6 +21919,26 @@
         },
         {
           "kind": "addition-content",
+          "id": "fastBluetoothMode, showBluetoothTips",
+          "issue": 5416,
+          "date": "2026-12-21",
+          "method": "Compiled Settings Map drafts, then one isolated review per language for both Bluetooth switches. Cross-checked against the Microphone page and the reminder presenter.",
+          "draft": {
+            "path": "additions/5416-bluetooth/drafts.json",
+            "sha256": "cc1497b2bfddfacbc4100933950ec1df567b2c0bcab976c491bf57d21a5817ed"
+          },
+          "prompt": {
+            "path": "additions/5416-bluetooth/prompt-template.txt",
+            "sha256": "8a5a0a287828886a3021dc91336567bf9351e990034f474ce14621c15e441af8"
+          },
+          "output": {
+            "path": "additions/5416-bluetooth/reviews.json",
+            "sha256": "b26a793070bf02a97dec019329f6d9ecb3a89c561a12d439c91ec2acde110059"
+          },
+          "disposition": "Adopted the fr blocks for both switches in additions/fastBluetoothMode.json and additions/showBluetoothTips.json."
+        },
+        {
+          "kind": "addition-content",
           "id": "screenAwareness",
           "issue": 5556,
           "date": "2026-12-21",
@@ -21720,7 +21962,7 @@
     },
     {
       "language": "hi",
-      "contentSHA256": "2d66f1ba2e8588bd904eb9228b9b0b0d669e5265795ebc8a6d3d07288f3f6b29",
+      "contentSHA256": "f71c6d3493aad1016eafc2f0c5d7ea6b3f925a6c95a1bf3536e42870d5aaa6de",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -23546,6 +23788,26 @@
         },
         {
           "kind": "addition-content",
+          "id": "fastBluetoothMode, showBluetoothTips",
+          "issue": 5416,
+          "date": "2026-12-21",
+          "method": "Compiled Settings Map drafts, then one isolated review per language for both Bluetooth switches. Cross-checked against the Microphone page and the reminder presenter.",
+          "draft": {
+            "path": "additions/5416-bluetooth/drafts.json",
+            "sha256": "cc1497b2bfddfacbc4100933950ec1df567b2c0bcab976c491bf57d21a5817ed"
+          },
+          "prompt": {
+            "path": "additions/5416-bluetooth/prompt-template.txt",
+            "sha256": "8a5a0a287828886a3021dc91336567bf9351e990034f474ce14621c15e441af8"
+          },
+          "output": {
+            "path": "additions/5416-bluetooth/reviews.json",
+            "sha256": "b26a793070bf02a97dec019329f6d9ecb3a89c561a12d439c91ec2acde110059"
+          },
+          "disposition": "Adopted the hi blocks for both switches in additions/fastBluetoothMode.json and additions/showBluetoothTips.json."
+        },
+        {
+          "kind": "addition-content",
           "id": "screenAwareness",
           "issue": 5556,
           "date": "2026-12-21",
@@ -23569,7 +23831,7 @@
     },
     {
       "language": "hr",
-      "contentSHA256": "7c4b922b47b871e9e5bb07b5ed930aa8f4402f1129ae55b06a0ea91419b92a04",
+      "contentSHA256": "dade8894d9a8690fe288cebd028552a944420afe6e8e7f563f3f755510440b06",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -25395,6 +25657,26 @@
         },
         {
           "kind": "addition-content",
+          "id": "fastBluetoothMode, showBluetoothTips",
+          "issue": 5416,
+          "date": "2026-12-21",
+          "method": "Compiled Settings Map drafts, then one isolated review per language for both Bluetooth switches. Cross-checked against the Microphone page and the reminder presenter.",
+          "draft": {
+            "path": "additions/5416-bluetooth/drafts.json",
+            "sha256": "cc1497b2bfddfacbc4100933950ec1df567b2c0bcab976c491bf57d21a5817ed"
+          },
+          "prompt": {
+            "path": "additions/5416-bluetooth/prompt-template.txt",
+            "sha256": "8a5a0a287828886a3021dc91336567bf9351e990034f474ce14621c15e441af8"
+          },
+          "output": {
+            "path": "additions/5416-bluetooth/reviews.json",
+            "sha256": "b26a793070bf02a97dec019329f6d9ecb3a89c561a12d439c91ec2acde110059"
+          },
+          "disposition": "Adopted the hr blocks for both switches in additions/fastBluetoothMode.json and additions/showBluetoothTips.json."
+        },
+        {
+          "kind": "addition-content",
           "id": "screenAwareness",
           "issue": 5556,
           "date": "2026-12-21",
@@ -25418,7 +25700,7 @@
     },
     {
       "language": "hu",
-      "contentSHA256": "32dfc2692ecbe45f7a12df856c8e79d794ee902bfc1dfc83fbfb9007fa162b31",
+      "contentSHA256": "9955736750ef51da34af8df6bf7947b9131ddb215ecee5e3a5179f9730b29b28",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -27244,6 +27526,26 @@
         },
         {
           "kind": "addition-content",
+          "id": "fastBluetoothMode, showBluetoothTips",
+          "issue": 5416,
+          "date": "2026-12-21",
+          "method": "Compiled Settings Map drafts, then one isolated review per language for both Bluetooth switches. Cross-checked against the Microphone page and the reminder presenter.",
+          "draft": {
+            "path": "additions/5416-bluetooth/drafts.json",
+            "sha256": "cc1497b2bfddfacbc4100933950ec1df567b2c0bcab976c491bf57d21a5817ed"
+          },
+          "prompt": {
+            "path": "additions/5416-bluetooth/prompt-template.txt",
+            "sha256": "8a5a0a287828886a3021dc91336567bf9351e990034f474ce14621c15e441af8"
+          },
+          "output": {
+            "path": "additions/5416-bluetooth/reviews.json",
+            "sha256": "b26a793070bf02a97dec019329f6d9ecb3a89c561a12d439c91ec2acde110059"
+          },
+          "disposition": "Adopted the hu blocks for both switches in additions/fastBluetoothMode.json and additions/showBluetoothTips.json."
+        },
+        {
+          "kind": "addition-content",
           "id": "screenAwareness",
           "issue": 5556,
           "date": "2026-12-21",
@@ -27267,7 +27569,7 @@
     },
     {
       "language": "it",
-      "contentSHA256": "c4fef073f2e01d3b8b282f502852de8ace962e56e62463aa2a43172b0beb3db0",
+      "contentSHA256": "c077c4ab5b46653b055dc9e40fd859ff11ad0e54830b6bb9c656309d5b5f7c70",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -29102,6 +29404,26 @@
         },
         {
           "kind": "addition-content",
+          "id": "fastBluetoothMode, showBluetoothTips",
+          "issue": 5416,
+          "date": "2026-12-21",
+          "method": "Compiled Settings Map drafts, then one isolated review per language for both Bluetooth switches. Cross-checked against the Microphone page and the reminder presenter.",
+          "draft": {
+            "path": "additions/5416-bluetooth/drafts.json",
+            "sha256": "cc1497b2bfddfacbc4100933950ec1df567b2c0bcab976c491bf57d21a5817ed"
+          },
+          "prompt": {
+            "path": "additions/5416-bluetooth/prompt-template.txt",
+            "sha256": "8a5a0a287828886a3021dc91336567bf9351e990034f474ce14621c15e441af8"
+          },
+          "output": {
+            "path": "additions/5416-bluetooth/reviews.json",
+            "sha256": "b26a793070bf02a97dec019329f6d9ecb3a89c561a12d439c91ec2acde110059"
+          },
+          "disposition": "Adopted the it blocks for both switches in additions/fastBluetoothMode.json and additions/showBluetoothTips.json."
+        },
+        {
+          "kind": "addition-content",
           "id": "screenAwareness",
           "issue": 5556,
           "date": "2026-12-21",
@@ -29125,7 +29447,7 @@
     },
     {
       "language": "ja",
-      "contentSHA256": "b4f70e0fe86d0b1411088e61aef1b0b0ae57f0d32321b0d6156e5cf53a9edb8d",
+      "contentSHA256": "8e8c3112e372efc1b0af7a7bfe7a4f7a69c273acdcd724f2d3cd92a3aef45a09",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -30951,6 +31273,26 @@
         },
         {
           "kind": "addition-content",
+          "id": "fastBluetoothMode, showBluetoothTips",
+          "issue": 5416,
+          "date": "2026-12-21",
+          "method": "Compiled Settings Map drafts, then one isolated review per language for both Bluetooth switches. Cross-checked against the Microphone page and the reminder presenter.",
+          "draft": {
+            "path": "additions/5416-bluetooth/drafts.json",
+            "sha256": "cc1497b2bfddfacbc4100933950ec1df567b2c0bcab976c491bf57d21a5817ed"
+          },
+          "prompt": {
+            "path": "additions/5416-bluetooth/prompt-template.txt",
+            "sha256": "8a5a0a287828886a3021dc91336567bf9351e990034f474ce14621c15e441af8"
+          },
+          "output": {
+            "path": "additions/5416-bluetooth/reviews.json",
+            "sha256": "b26a793070bf02a97dec019329f6d9ecb3a89c561a12d439c91ec2acde110059"
+          },
+          "disposition": "Adopted the ja blocks for both switches in additions/fastBluetoothMode.json and additions/showBluetoothTips.json."
+        },
+        {
+          "kind": "addition-content",
           "id": "screenAwareness",
           "issue": 5556,
           "date": "2026-12-21",
@@ -30974,7 +31316,7 @@
     },
     {
       "language": "ko",
-      "contentSHA256": "c71a90a25513d5567aeeb7fa1b1292445dd09b038a77f1cd326051991aa6fafe",
+      "contentSHA256": "b102c669464716ec44d044593e5116dfb62a58dceb230488faf4e2e539f0b438",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -32800,6 +33142,26 @@
         },
         {
           "kind": "addition-content",
+          "id": "fastBluetoothMode, showBluetoothTips",
+          "issue": 5416,
+          "date": "2026-12-21",
+          "method": "Compiled Settings Map drafts, then one isolated review per language for both Bluetooth switches. Cross-checked against the Microphone page and the reminder presenter.",
+          "draft": {
+            "path": "additions/5416-bluetooth/drafts.json",
+            "sha256": "cc1497b2bfddfacbc4100933950ec1df567b2c0bcab976c491bf57d21a5817ed"
+          },
+          "prompt": {
+            "path": "additions/5416-bluetooth/prompt-template.txt",
+            "sha256": "8a5a0a287828886a3021dc91336567bf9351e990034f474ce14621c15e441af8"
+          },
+          "output": {
+            "path": "additions/5416-bluetooth/reviews.json",
+            "sha256": "b26a793070bf02a97dec019329f6d9ecb3a89c561a12d439c91ec2acde110059"
+          },
+          "disposition": "Adopted the ko blocks for both switches in additions/fastBluetoothMode.json and additions/showBluetoothTips.json."
+        },
+        {
+          "kind": "addition-content",
           "id": "screenAwareness",
           "issue": 5556,
           "date": "2026-12-21",
@@ -32823,7 +33185,7 @@
     },
     {
       "language": "lt",
-      "contentSHA256": "e7abcfcce068a65c3ffc9b93af6626099ba7d285975139508ff73e8f893ad765",
+      "contentSHA256": "2a113a90904ee7c9e5222f153ab57666a3e4d9aeace00162002b156e34304db7",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -34658,6 +35020,26 @@
         },
         {
           "kind": "addition-content",
+          "id": "fastBluetoothMode, showBluetoothTips",
+          "issue": 5416,
+          "date": "2026-12-21",
+          "method": "Compiled Settings Map drafts, then one isolated review per language for both Bluetooth switches. Cross-checked against the Microphone page and the reminder presenter.",
+          "draft": {
+            "path": "additions/5416-bluetooth/drafts.json",
+            "sha256": "cc1497b2bfddfacbc4100933950ec1df567b2c0bcab976c491bf57d21a5817ed"
+          },
+          "prompt": {
+            "path": "additions/5416-bluetooth/prompt-template.txt",
+            "sha256": "8a5a0a287828886a3021dc91336567bf9351e990034f474ce14621c15e441af8"
+          },
+          "output": {
+            "path": "additions/5416-bluetooth/reviews.json",
+            "sha256": "b26a793070bf02a97dec019329f6d9ecb3a89c561a12d439c91ec2acde110059"
+          },
+          "disposition": "Adopted the lt blocks for both switches in additions/fastBluetoothMode.json and additions/showBluetoothTips.json."
+        },
+        {
+          "kind": "addition-content",
           "id": "screenAwareness",
           "issue": 5556,
           "date": "2026-12-21",
@@ -34681,7 +35063,7 @@
     },
     {
       "language": "lv",
-      "contentSHA256": "7e33bcdd4f09d74b476e50ed49442c5b0a3d9fd1123d5de5258e80a0d0e28c2a",
+      "contentSHA256": "440ae1ec7e243cd3e2bf53305991be84972c2c48099e0606a33912397a61a6e6",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -36507,6 +36889,26 @@
         },
         {
           "kind": "addition-content",
+          "id": "fastBluetoothMode, showBluetoothTips",
+          "issue": 5416,
+          "date": "2026-12-21",
+          "method": "Compiled Settings Map drafts, then one isolated review per language for both Bluetooth switches. Cross-checked against the Microphone page and the reminder presenter.",
+          "draft": {
+            "path": "additions/5416-bluetooth/drafts.json",
+            "sha256": "cc1497b2bfddfacbc4100933950ec1df567b2c0bcab976c491bf57d21a5817ed"
+          },
+          "prompt": {
+            "path": "additions/5416-bluetooth/prompt-template.txt",
+            "sha256": "8a5a0a287828886a3021dc91336567bf9351e990034f474ce14621c15e441af8"
+          },
+          "output": {
+            "path": "additions/5416-bluetooth/reviews.json",
+            "sha256": "b26a793070bf02a97dec019329f6d9ecb3a89c561a12d439c91ec2acde110059"
+          },
+          "disposition": "Adopted the lv blocks for both switches in additions/fastBluetoothMode.json and additions/showBluetoothTips.json."
+        },
+        {
+          "kind": "addition-content",
           "id": "screenAwareness",
           "issue": 5556,
           "date": "2026-12-21",
@@ -36530,7 +36932,7 @@
     },
     {
       "language": "mt",
-      "contentSHA256": "26150154edcca54e24a3c2edc0e3aa9f9e092a2b7941ce420a454b17e114fe8d",
+      "contentSHA256": "e9593bbb23e56042fb7ec6c54b56080fb1be1471b5ef5cea5f8ace18dc7c797d",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -38365,6 +38767,26 @@
         },
         {
           "kind": "addition-content",
+          "id": "fastBluetoothMode, showBluetoothTips",
+          "issue": 5416,
+          "date": "2026-12-21",
+          "method": "Compiled Settings Map drafts, then one isolated review per language for both Bluetooth switches. Cross-checked against the Microphone page and the reminder presenter.",
+          "draft": {
+            "path": "additions/5416-bluetooth/drafts.json",
+            "sha256": "cc1497b2bfddfacbc4100933950ec1df567b2c0bcab976c491bf57d21a5817ed"
+          },
+          "prompt": {
+            "path": "additions/5416-bluetooth/prompt-template.txt",
+            "sha256": "8a5a0a287828886a3021dc91336567bf9351e990034f474ce14621c15e441af8"
+          },
+          "output": {
+            "path": "additions/5416-bluetooth/reviews.json",
+            "sha256": "b26a793070bf02a97dec019329f6d9ecb3a89c561a12d439c91ec2acde110059"
+          },
+          "disposition": "Adopted the mt blocks for both switches in additions/fastBluetoothMode.json and additions/showBluetoothTips.json."
+        },
+        {
+          "kind": "addition-content",
           "id": "screenAwareness",
           "issue": 5556,
           "date": "2026-12-21",
@@ -38388,7 +38810,7 @@
     },
     {
       "language": "nl",
-      "contentSHA256": "3bb67a16edfe450312ef57e046fe25ff39be6d8b2c0f5798e1f200938e7ab534",
+      "contentSHA256": "f87e045c07dc377ea8cff54ed06d19d44486590f39973558ce9d79f1f32384b6",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -40214,6 +40636,26 @@
         },
         {
           "kind": "addition-content",
+          "id": "fastBluetoothMode, showBluetoothTips",
+          "issue": 5416,
+          "date": "2026-12-21",
+          "method": "Compiled Settings Map drafts, then one isolated review per language for both Bluetooth switches. Cross-checked against the Microphone page and the reminder presenter.",
+          "draft": {
+            "path": "additions/5416-bluetooth/drafts.json",
+            "sha256": "cc1497b2bfddfacbc4100933950ec1df567b2c0bcab976c491bf57d21a5817ed"
+          },
+          "prompt": {
+            "path": "additions/5416-bluetooth/prompt-template.txt",
+            "sha256": "8a5a0a287828886a3021dc91336567bf9351e990034f474ce14621c15e441af8"
+          },
+          "output": {
+            "path": "additions/5416-bluetooth/reviews.json",
+            "sha256": "b26a793070bf02a97dec019329f6d9ecb3a89c561a12d439c91ec2acde110059"
+          },
+          "disposition": "Adopted the nl blocks for both switches in additions/fastBluetoothMode.json and additions/showBluetoothTips.json."
+        },
+        {
+          "kind": "addition-content",
           "id": "screenAwareness",
           "issue": 5556,
           "date": "2026-12-21",
@@ -40237,7 +40679,7 @@
     },
     {
       "language": "pl",
-      "contentSHA256": "000ce17801b370ca0e5985056d1c956e66880c18f6f15b73f99730a789be711b",
+      "contentSHA256": "e97bdaab37020db74a62ae73b4fa7ccd89736214a15f3d0cf4183271abcac193",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -42063,6 +42505,26 @@
         },
         {
           "kind": "addition-content",
+          "id": "fastBluetoothMode, showBluetoothTips",
+          "issue": 5416,
+          "date": "2026-12-21",
+          "method": "Compiled Settings Map drafts, then one isolated review per language for both Bluetooth switches. Cross-checked against the Microphone page and the reminder presenter.",
+          "draft": {
+            "path": "additions/5416-bluetooth/drafts.json",
+            "sha256": "cc1497b2bfddfacbc4100933950ec1df567b2c0bcab976c491bf57d21a5817ed"
+          },
+          "prompt": {
+            "path": "additions/5416-bluetooth/prompt-template.txt",
+            "sha256": "8a5a0a287828886a3021dc91336567bf9351e990034f474ce14621c15e441af8"
+          },
+          "output": {
+            "path": "additions/5416-bluetooth/reviews.json",
+            "sha256": "b26a793070bf02a97dec019329f6d9ecb3a89c561a12d439c91ec2acde110059"
+          },
+          "disposition": "Adopted the pl blocks for both switches in additions/fastBluetoothMode.json and additions/showBluetoothTips.json."
+        },
+        {
+          "kind": "addition-content",
           "id": "screenAwareness",
           "issue": 5556,
           "date": "2026-12-21",
@@ -42086,7 +42548,7 @@
     },
     {
       "language": "pt",
-      "contentSHA256": "f1d3cffbb2155d1cb654eb41528c3645decc49ba6e5c291a631426707b938fcb",
+      "contentSHA256": "577dfd9d1b28eba110823c9a5782ad083bb5fda82235e43edceb44c4b35c1ce8",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -43920,6 +44382,26 @@
         },
         {
           "kind": "addition-content",
+          "id": "fastBluetoothMode, showBluetoothTips",
+          "issue": 5416,
+          "date": "2026-12-21",
+          "method": "Compiled Settings Map drafts, then one isolated review per language for both Bluetooth switches. Cross-checked against the Microphone page and the reminder presenter.",
+          "draft": {
+            "path": "additions/5416-bluetooth/drafts.json",
+            "sha256": "cc1497b2bfddfacbc4100933950ec1df567b2c0bcab976c491bf57d21a5817ed"
+          },
+          "prompt": {
+            "path": "additions/5416-bluetooth/prompt-template.txt",
+            "sha256": "8a5a0a287828886a3021dc91336567bf9351e990034f474ce14621c15e441af8"
+          },
+          "output": {
+            "path": "additions/5416-bluetooth/reviews.json",
+            "sha256": "b26a793070bf02a97dec019329f6d9ecb3a89c561a12d439c91ec2acde110059"
+          },
+          "disposition": "Adopted the pt blocks for both switches in additions/fastBluetoothMode.json and additions/showBluetoothTips.json."
+        },
+        {
+          "kind": "addition-content",
           "id": "screenAwareness",
           "issue": 5556,
           "date": "2026-12-21",
@@ -43943,7 +44425,7 @@
     },
     {
       "language": "ro",
-      "contentSHA256": "ea2d1b13e4e6bf6905afe55231ed7200606d4a57aaab99516eba58e831c46f51",
+      "contentSHA256": "3d7d16056f848f2959731ea54752f32aef0aa7f9749094f314d5b5c714a299a3",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -45769,6 +46251,26 @@
         },
         {
           "kind": "addition-content",
+          "id": "fastBluetoothMode, showBluetoothTips",
+          "issue": 5416,
+          "date": "2026-12-21",
+          "method": "Compiled Settings Map drafts, then one isolated review per language for both Bluetooth switches. Cross-checked against the Microphone page and the reminder presenter.",
+          "draft": {
+            "path": "additions/5416-bluetooth/drafts.json",
+            "sha256": "cc1497b2bfddfacbc4100933950ec1df567b2c0bcab976c491bf57d21a5817ed"
+          },
+          "prompt": {
+            "path": "additions/5416-bluetooth/prompt-template.txt",
+            "sha256": "8a5a0a287828886a3021dc91336567bf9351e990034f474ce14621c15e441af8"
+          },
+          "output": {
+            "path": "additions/5416-bluetooth/reviews.json",
+            "sha256": "b26a793070bf02a97dec019329f6d9ecb3a89c561a12d439c91ec2acde110059"
+          },
+          "disposition": "Adopted the ro blocks for both switches in additions/fastBluetoothMode.json and additions/showBluetoothTips.json."
+        },
+        {
+          "kind": "addition-content",
           "id": "screenAwareness",
           "issue": 5556,
           "date": "2026-12-21",
@@ -45792,7 +46294,7 @@
     },
     {
       "language": "ru",
-      "contentSHA256": "fa06312bb08686610afbc0036d999b6e6e47540b9095f91dd4d39ddaabf06dc6",
+      "contentSHA256": "e47a23689e013b1b1bd39ebfbd5285f1fe665159ab0a4dd3c56203ed3792222f",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -47618,6 +48120,26 @@
         },
         {
           "kind": "addition-content",
+          "id": "fastBluetoothMode, showBluetoothTips",
+          "issue": 5416,
+          "date": "2026-12-21",
+          "method": "Compiled Settings Map drafts, then one isolated review per language for both Bluetooth switches. Cross-checked against the Microphone page and the reminder presenter.",
+          "draft": {
+            "path": "additions/5416-bluetooth/drafts.json",
+            "sha256": "cc1497b2bfddfacbc4100933950ec1df567b2c0bcab976c491bf57d21a5817ed"
+          },
+          "prompt": {
+            "path": "additions/5416-bluetooth/prompt-template.txt",
+            "sha256": "8a5a0a287828886a3021dc91336567bf9351e990034f474ce14621c15e441af8"
+          },
+          "output": {
+            "path": "additions/5416-bluetooth/reviews.json",
+            "sha256": "b26a793070bf02a97dec019329f6d9ecb3a89c561a12d439c91ec2acde110059"
+          },
+          "disposition": "Adopted the ru blocks for both switches in additions/fastBluetoothMode.json and additions/showBluetoothTips.json."
+        },
+        {
+          "kind": "addition-content",
           "id": "screenAwareness",
           "issue": 5556,
           "date": "2026-12-21",
@@ -47641,7 +48163,7 @@
     },
     {
       "language": "sk",
-      "contentSHA256": "c76d5e06cbb2cba7f88608cc5d271d5d7c4a3e9739bbb8c22c74c9a82e061a2b",
+      "contentSHA256": "f96dda0d9506c6c8b7107ddb3525b7d1ab9c4fb5e8c49f9e9f91d7967e391f63",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -49467,6 +49989,26 @@
         },
         {
           "kind": "addition-content",
+          "id": "fastBluetoothMode, showBluetoothTips",
+          "issue": 5416,
+          "date": "2026-12-21",
+          "method": "Compiled Settings Map drafts, then one isolated review per language for both Bluetooth switches. Cross-checked against the Microphone page and the reminder presenter.",
+          "draft": {
+            "path": "additions/5416-bluetooth/drafts.json",
+            "sha256": "cc1497b2bfddfacbc4100933950ec1df567b2c0bcab976c491bf57d21a5817ed"
+          },
+          "prompt": {
+            "path": "additions/5416-bluetooth/prompt-template.txt",
+            "sha256": "8a5a0a287828886a3021dc91336567bf9351e990034f474ce14621c15e441af8"
+          },
+          "output": {
+            "path": "additions/5416-bluetooth/reviews.json",
+            "sha256": "b26a793070bf02a97dec019329f6d9ecb3a89c561a12d439c91ec2acde110059"
+          },
+          "disposition": "Adopted the sk blocks for both switches in additions/fastBluetoothMode.json and additions/showBluetoothTips.json."
+        },
+        {
+          "kind": "addition-content",
           "id": "screenAwareness",
           "issue": 5556,
           "date": "2026-12-21",
@@ -49490,7 +50032,7 @@
     },
     {
       "language": "sl",
-      "contentSHA256": "d577622e2ce7b0b57323f41b5a54b253fb7b60fc7067333bd95fb2b8827e1340",
+      "contentSHA256": "bc43ae68654818d2ee4f24aa6841fb7c03e7935bbd4c55af26efa3e6174a5c7c",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -51325,6 +51867,26 @@
         },
         {
           "kind": "addition-content",
+          "id": "fastBluetoothMode, showBluetoothTips",
+          "issue": 5416,
+          "date": "2026-12-21",
+          "method": "Compiled Settings Map drafts, then one isolated review per language for both Bluetooth switches. Cross-checked against the Microphone page and the reminder presenter.",
+          "draft": {
+            "path": "additions/5416-bluetooth/drafts.json",
+            "sha256": "cc1497b2bfddfacbc4100933950ec1df567b2c0bcab976c491bf57d21a5817ed"
+          },
+          "prompt": {
+            "path": "additions/5416-bluetooth/prompt-template.txt",
+            "sha256": "8a5a0a287828886a3021dc91336567bf9351e990034f474ce14621c15e441af8"
+          },
+          "output": {
+            "path": "additions/5416-bluetooth/reviews.json",
+            "sha256": "b26a793070bf02a97dec019329f6d9ecb3a89c561a12d439c91ec2acde110059"
+          },
+          "disposition": "Adopted the sl blocks for both switches in additions/fastBluetoothMode.json and additions/showBluetoothTips.json."
+        },
+        {
+          "kind": "addition-content",
           "id": "screenAwareness",
           "issue": 5556,
           "date": "2026-12-21",
@@ -51348,7 +51910,7 @@
     },
     {
       "language": "sv",
-      "contentSHA256": "8738c190d166fbb2a23aeff1acd771cf5b56fb15f83c472d2f62f75a609fbdf1",
+      "contentSHA256": "806ef2a6559d33681e9c24bd1c59e822cc198cfef782175f37386e536516f517",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -53174,6 +53736,26 @@
         },
         {
           "kind": "addition-content",
+          "id": "fastBluetoothMode, showBluetoothTips",
+          "issue": 5416,
+          "date": "2026-12-21",
+          "method": "Compiled Settings Map drafts, then one isolated review per language for both Bluetooth switches. Cross-checked against the Microphone page and the reminder presenter.",
+          "draft": {
+            "path": "additions/5416-bluetooth/drafts.json",
+            "sha256": "cc1497b2bfddfacbc4100933950ec1df567b2c0bcab976c491bf57d21a5817ed"
+          },
+          "prompt": {
+            "path": "additions/5416-bluetooth/prompt-template.txt",
+            "sha256": "8a5a0a287828886a3021dc91336567bf9351e990034f474ce14621c15e441af8"
+          },
+          "output": {
+            "path": "additions/5416-bluetooth/reviews.json",
+            "sha256": "b26a793070bf02a97dec019329f6d9ecb3a89c561a12d439c91ec2acde110059"
+          },
+          "disposition": "Adopted the sv blocks for both switches in additions/fastBluetoothMode.json and additions/showBluetoothTips.json."
+        },
+        {
+          "kind": "addition-content",
           "id": "screenAwareness",
           "issue": 5556,
           "date": "2026-12-21",
@@ -53197,7 +53779,7 @@
     },
     {
       "language": "tr",
-      "contentSHA256": "507ee5202deee92c69c8a34fedd8b9ec535445efe665e81e6c79bfa03559b7ec",
+      "contentSHA256": "02e8e5627ad577d033241fa563b87dfc48c3c5f79687619052cf259efb48b757",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -55023,6 +55605,26 @@
         },
         {
           "kind": "addition-content",
+          "id": "fastBluetoothMode, showBluetoothTips",
+          "issue": 5416,
+          "date": "2026-12-21",
+          "method": "Compiled Settings Map drafts, then one isolated review per language for both Bluetooth switches. Cross-checked against the Microphone page and the reminder presenter.",
+          "draft": {
+            "path": "additions/5416-bluetooth/drafts.json",
+            "sha256": "cc1497b2bfddfacbc4100933950ec1df567b2c0bcab976c491bf57d21a5817ed"
+          },
+          "prompt": {
+            "path": "additions/5416-bluetooth/prompt-template.txt",
+            "sha256": "8a5a0a287828886a3021dc91336567bf9351e990034f474ce14621c15e441af8"
+          },
+          "output": {
+            "path": "additions/5416-bluetooth/reviews.json",
+            "sha256": "b26a793070bf02a97dec019329f6d9ecb3a89c561a12d439c91ec2acde110059"
+          },
+          "disposition": "Adopted the tr blocks for both switches in additions/fastBluetoothMode.json and additions/showBluetoothTips.json."
+        },
+        {
+          "kind": "addition-content",
           "id": "screenAwareness",
           "issue": 5556,
           "date": "2026-12-21",
@@ -55046,7 +55648,7 @@
     },
     {
       "language": "uk",
-      "contentSHA256": "1da14d1488593564af618193bb418f9905bae9dd066cf87f3e4797e75cd49074",
+      "contentSHA256": "53ecc71d19effcdd41945d50d1fa1493be64f13114c77a78040303a8b48ce3fb",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -56881,6 +57483,26 @@
         },
         {
           "kind": "addition-content",
+          "id": "fastBluetoothMode, showBluetoothTips",
+          "issue": 5416,
+          "date": "2026-12-21",
+          "method": "Compiled Settings Map drafts, then one isolated review per language for both Bluetooth switches. Cross-checked against the Microphone page and the reminder presenter.",
+          "draft": {
+            "path": "additions/5416-bluetooth/drafts.json",
+            "sha256": "cc1497b2bfddfacbc4100933950ec1df567b2c0bcab976c491bf57d21a5817ed"
+          },
+          "prompt": {
+            "path": "additions/5416-bluetooth/prompt-template.txt",
+            "sha256": "8a5a0a287828886a3021dc91336567bf9351e990034f474ce14621c15e441af8"
+          },
+          "output": {
+            "path": "additions/5416-bluetooth/reviews.json",
+            "sha256": "b26a793070bf02a97dec019329f6d9ecb3a89c561a12d439c91ec2acde110059"
+          },
+          "disposition": "Adopted the uk blocks for both switches in additions/fastBluetoothMode.json and additions/showBluetoothTips.json."
+        },
+        {
+          "kind": "addition-content",
           "id": "screenAwareness",
           "issue": 5556,
           "date": "2026-12-21",
@@ -56904,7 +57526,7 @@
     },
     {
       "language": "vi",
-      "contentSHA256": "45205036c4dc6254b5a78ad8cd9df0421dfaf19eb817d97ed921c92f6177392b",
+      "contentSHA256": "4d3e3e00dfde2a786293ce0584e1f1658b5d7d1c76d831f41819cc1316178b34",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -58730,6 +59352,26 @@
         },
         {
           "kind": "addition-content",
+          "id": "fastBluetoothMode, showBluetoothTips",
+          "issue": 5416,
+          "date": "2026-12-21",
+          "method": "Compiled Settings Map drafts, then one isolated review per language for both Bluetooth switches. Cross-checked against the Microphone page and the reminder presenter.",
+          "draft": {
+            "path": "additions/5416-bluetooth/drafts.json",
+            "sha256": "cc1497b2bfddfacbc4100933950ec1df567b2c0bcab976c491bf57d21a5817ed"
+          },
+          "prompt": {
+            "path": "additions/5416-bluetooth/prompt-template.txt",
+            "sha256": "8a5a0a287828886a3021dc91336567bf9351e990034f474ce14621c15e441af8"
+          },
+          "output": {
+            "path": "additions/5416-bluetooth/reviews.json",
+            "sha256": "b26a793070bf02a97dec019329f6d9ecb3a89c561a12d439c91ec2acde110059"
+          },
+          "disposition": "Adopted the vi blocks for both switches in additions/fastBluetoothMode.json and additions/showBluetoothTips.json."
+        },
+        {
+          "kind": "addition-content",
           "id": "screenAwareness",
           "issue": 5556,
           "date": "2026-12-21",
@@ -58753,7 +59395,7 @@
     },
     {
       "language": "zh",
-      "contentSHA256": "d20f44a067abb6793ca1c596d16bb6d791d4e0768d2ecae4169c22f33767c71a",
+      "contentSHA256": "5fc734b4c92cc837228c9162b7b5f8c58423fd950bf3f813d2fa627a5cd89199",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -60579,6 +61221,26 @@
         },
         {
           "kind": "addition-content",
+          "id": "fastBluetoothMode, showBluetoothTips",
+          "issue": 5416,
+          "date": "2026-12-21",
+          "method": "Compiled Settings Map drafts, then one isolated review per language for both Bluetooth switches. Cross-checked against the Microphone page and the reminder presenter.",
+          "draft": {
+            "path": "additions/5416-bluetooth/drafts.json",
+            "sha256": "cc1497b2bfddfacbc4100933950ec1df567b2c0bcab976c491bf57d21a5817ed"
+          },
+          "prompt": {
+            "path": "additions/5416-bluetooth/prompt-template.txt",
+            "sha256": "8a5a0a287828886a3021dc91336567bf9351e990034f474ce14621c15e441af8"
+          },
+          "output": {
+            "path": "additions/5416-bluetooth/reviews.json",
+            "sha256": "b26a793070bf02a97dec019329f6d9ecb3a89c561a12d439c91ec2acde110059"
+          },
+          "disposition": "Adopted the zh blocks for both switches in additions/fastBluetoothMode.json and additions/showBluetoothTips.json."
+        },
+        {
+          "kind": "addition-content",
           "id": "screenAwareness",
           "issue": 5556,
           "date": "2026-12-21",
@@ -60669,6 +61331,7 @@
     "enableAIPolish": "fb1a22e6f3a7c668a31d4b9f0fa3717e347b9cdefc6f541aef4138c1589536ae",
     "enableDictionary": "7e76877a273f5709f241bcde56b33f0f80a9c16e10d0f43a67740381d1effa3c",
     "escapeRecovery": "9b39d29714c68af02ff9a055f55e93590a917e9bdbbf829448a3f02ccc63ccee",
+    "fastBluetoothMode": "40f1ebcace6918099301646ab8a68bfc1558c9de862d3f3203c0d1e6da2ea672",
     "fasterPolish": "b1cba11020964434299af6edff181a3e024729a9c13136948649de77ef973793",
     "fasterTranscription": "4d6f99017de5e7ad13a3ed2ca0e6280f30bc94171cb7a2e6f20988dcb2d69da4",
     "fillerRemoval": "0f0fe9632a686ce0d84717d159b94711294a0aca8217318360855b5397d4d0f4",
@@ -60827,13 +61490,13 @@
     "s1Tone.semiCasual": "062153676d7f17313d101d61ab2d6b69134b61f1f28d224e85655a10c41f32f4",
     "s1Tone.semiFormal": "1502974d8ccf74f594f04a3000e8a3166aaadb5daac96b6e37153d5541318fe2",
     "saveDictationRecordings": "a17435f4b196318bdc58ffa7e332cd28b0ddd145c36dff91eeaa8ad42ce1f745",
-    "screenAwareness": "69d09b730bd77de79d4c22ac6c562e13cc824767998f1110d37a1c92df83f8c3",
     "selfLearningDictionary": "c34c3d5e98acbd760c647bc2f105ca4f9bf902440a1aa08defbddef8c4a5ebaf",
     "selfLearningDictionary.forgetMemory": "ad1af8fde2896fcda2b7f152ebcb9f9537f688fef0de7809067e38e08607bd95",
     "selfLearningDictionary.learnMore": "4d312e93ce5f0565e9506db62ecc1c6a42894567ec5476e1abbce81f4b47cd16",
     "sendCrashReports": "c0168c94a0fd2fe7a8ad8ea4a9eab87da62cb17aff262fc0b1eeb01fb71a3210",
     "sendCrashReports.restart": "911ab31429bc7eb2356eb03182acba8cdb51e0da68f9babbcd0dc043fadb35b9",
     "shareUsageMetrics": "88936d8c74fdd8f951596d6a2dfd0832cc213f40af48fecde642b6e4aef1255b",
+    "showBluetoothTips": "8f8d8e03438fbd66bcf3f7d2ac48bf74de5223e74305ba78e8e51c3be17079d7",
     "showInDock": "91d874f84f77ea2f3b56545f717f3c89650d9c4b90e2b88539b7d91e08ad8696",
     "silentMicWarning": "1ca0df570a1b90116e23622263e988143f6c051d712e87662265ac1c5f4ee6db",
     "smartInsertion": "5be37d3e8bf84fb768bf634705329f6518cbfdc7b767979f221a75cf1f1ec8ed",
@@ -60907,7 +61570,8 @@
     "yourWords.export": "d28e07ce3afffe4cb87d63ae1280d03854e7c90d3da8c047b593b356f77121ef",
     "yourWords.import": "9d9c4a63e66f3bb7799bdd48927c19066f99dab2b41c973d15eebcf19ec1b136",
     "yourWords.massEdit": "a3f4fe070d5e6fc8cf78e3122bc299db26a3c139c8b7b0ad6aff1bbae9d5ce03",
-    "yourWords.search": "e2edb884f10d397e3e04823d498a44c3c820f9115d7192febdf86633014248e0"
+    "yourWords.search": "e2edb884f10d397e3e04823d498a44c3c820f9115d7192febdf86633014248e0",
+    "screenAwareness": "69d09b730bd77de79d4c22ac6c562e13cc824767998f1110d37a1c92df83f8c3"
   },
   "reviewedSourceNote": "Per searchable id, the SHA-256 of the English title and description its translations were reviewed against (reference/settings-map.json; SettingsSearchVocabularyTests.sourceFingerprint). First recorded 2026-10-07 at be0086b6 from the export the Phase 0 and council reviews covered. When a test names an id here, re-review that id's translated blocks, then record the hash the test prints. Limit: dynamic titles are bound by resolver name, not template wording."
 }

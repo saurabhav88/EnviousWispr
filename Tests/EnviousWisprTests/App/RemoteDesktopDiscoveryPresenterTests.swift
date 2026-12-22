@@ -404,11 +404,11 @@ struct RemoteDesktopDiscoveryPresenterTests {
 
     // Re-admit to verify another feature card cannot displace an active discovery card.
     #expect(reducer.reduce(.remoteDesktopDiscovery(model)).presentation != nil)
-    #expect(reducer.reduce(.bluetoothAwareness) == .noChange)
+    #expect(reducer.reduce(.bluetoothAwareness(deviceName: nil)) == .noChange)
 
     // Existing Bluetooth card is protected too.
     _ = reducer.reduce(.pipeline(.hidden))
-    #expect(reducer.reduce(.bluetoothAwareness).presentation != nil)
+    #expect(reducer.reduce(.bluetoothAwareness(deviceName: nil)).presentation != nil)
     #expect(reducer.reduce(.remoteDesktopDiscovery(model)) == .noChange)
   }
 

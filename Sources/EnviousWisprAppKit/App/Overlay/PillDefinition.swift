@@ -449,7 +449,7 @@ enum OverlayContent: Equatable, Sendable {
   /// #5043: the card after a meeting summary hits an engine limit, drawn by `PolishSetupCardChrome`.
   case meetingSummaryLimit(LLMProvider)
   case languageChip(payload: LanguageChipPayload)
-  case bluetoothAwareness
+  case bluetoothAwareness(deviceName: String?, confirmed: Bool = false)
   /// #3438: the AI polish setup card.
   case polishSetupCard(PolishSetupCardModel)
   /// #5073: the remote desktop paste discovery card.

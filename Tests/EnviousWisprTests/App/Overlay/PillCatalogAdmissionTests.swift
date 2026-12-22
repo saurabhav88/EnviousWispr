@@ -43,7 +43,7 @@ struct PillCatalogAdmissionTests {
       // `reduce`, because starting one needs a resolved design.
       reducer.startRecordingForTests(audioLevel: 0)
     case .featureHoldsSlot:
-      _ = reducer.reduce(.bluetoothAwareness)
+      _ = reducer.reduce(.bluetoothAwareness(deviceName: nil))
     }
     return reducer
   }
@@ -78,7 +78,7 @@ struct PillCatalogAdmissionTests {
     ("recoverySucceeded", .pipeline(.recoverySucceeded)),
     ("bluetoothAwareness.pipelineRoute", .pipeline(.bluetoothAwareness)),
     ("escapeRecovery", .pipeline(.escapeRecovery(transcriptID: UUID()))),
-    ("bluetoothAwareness.featureRoute", .bluetoothAwareness),
+    ("bluetoothAwareness.featureRoute", .bluetoothAwareness(deviceName: nil)),
     ("importStatus.featureRoute", .importStatus(message: "Imported 12 words")),
     ("correctionLearned.featureRoute", .correctionLearned(LearnedPillFixture.model())),
     (
@@ -218,7 +218,7 @@ struct PillCatalogAdmissionTests {
 
     // ...but it may not take the slot from another feature.
     var other = OverlayReducer()
-    _ = other.reduce(.bluetoothAwareness)
+    _ = other.reduce(.bluetoothAwareness(deviceName: nil))
     let held = other.state.current
     let refused = other.reduce(.importStatus(message: "Imported 12 words"))
     #expect(refused.didChange == false, "import status took the Bluetooth card's slot")
@@ -232,7 +232,7 @@ struct PillCatalogAdmissionTests {
     var viaPipeline = OverlayReducer()
     var viaFeature = OverlayReducer()
     let a = viaPipeline.reduce(.pipeline(.bluetoothAwareness))
-    let b = viaFeature.reduce(.bluetoothAwareness)
+    let b = viaFeature.reduce(.bluetoothAwareness(deviceName: nil))
 
     #expect(a.presentation?.content == b.presentation?.content)
     #expect(a.presentation?.requestedWidth == b.presentation?.requestedWidth)
@@ -285,7 +285,7 @@ struct PillCatalogAdmissionTests {
         ("recoverySucceeded", .pipeline(.recoverySucceeded)),
         ("bluetoothAwareness.pipelineRoute", .pipeline(.bluetoothAwareness)),
         ("escapeRecovery", .pipeline(.escapeRecovery(transcriptID: _))),
-        ("bluetoothAwareness.featureRoute", .bluetoothAwareness),
+        ("bluetoothAwareness.featureRoute", .bluetoothAwareness(deviceName: nil, confirmed: false)),
         ("importStatus.featureRoute", .importStatus(message: _)),
         ("correctionLearned.featureRoute", .correctionLearned(_)),
         ("correctionLearnedSaveError.featureRoute", .correctionLearnedSaveError(_)),

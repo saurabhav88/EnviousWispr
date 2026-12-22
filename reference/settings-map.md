@@ -12,9 +12,9 @@ Generated from the compiled Settings Map and the validated search vocabulary. Do
 
 The interface ships in English, German, Spanish and French. The other 28 languages (ar, bg, cs, da, el, et, fi, hi, hr, hu, it, ja, ko, lt, lv, mt, nl, pl, pt, ro, ru, sk, sl, sv, tr, uk, vi, zh) are search metadata only: words and titles people may type, matched against the same places. Titles below read English / German / Spanish / French.
 
-334 nodes, 306 searchable, 9792 vocabulary blocks.
+337 nodes, 308 searchable, 9856 vocabulary blocks.
 
-Fingerprints: mapSHA256 `de6a0058a437030d35e0a208ca72832f5b38033b76e6ea169568e89dfcc1bd55`, vocabularyCanonicalization `length-prefixed-v1`, vocabularySHA256 `eca0605bf190a72bc363ad18023531a9ccaf56607a818fa88432340a8bb9e7cf`
+Fingerprints: mapSHA256 `80d9828f8d9206985b8cfcc849723d66cc2ed2a069742ec60fc56c9a76255620`, vocabularyCanonicalization `length-prefixed-v1`, vocabularySHA256 `2d70ab3681c8741f2d72ddddbcb48f7f3faef8616d150c4530c32e06e371754b`
 
 ## Structure
 
@@ -198,6 +198,9 @@ Fingerprints: mapSHA256 `de6a0058a437030d35e0a208ca72832f5b38033b76e6ea169568e89
           - [60 sec / 60 Sek. / 60 s / 60 s](#node-micReadiness-60s) `micReadiness.60s` (choice)
           - [Always / Immer / Siempre / Toujours](#node-micReadiness-always) `micReadiness.always` (choice)
         - [Warn when the microphone is silent / Bei Mikrofonstille warnen / Avisar si el micrófono está en silencio / Avertir en cas de silence du micro](#node-silentMicWarning) `silentMicWarning` (setting)
+      - [Bluetooth / Bluetooth / Bluetooth / Bluetooth](#node-section-bluetooth) `section.bluetooth` (section)
+        - [Fast Bluetooth Mode / Schneller Bluetooth-Modus / Modo Bluetooth rápido / Mode Bluetooth rapide](#node-fastBluetoothMode) `fastBluetoothMode` (setting)
+        - [Show Bluetooth tips / Bluetooth-Tipps anzeigen / Mostrar consejos sobre Bluetooth / Afficher les conseils Bluetooth](#node-showBluetoothTips) `showBluetoothTips` (setting)
         - [Using a Bluetooth microphone? / Verwendest du ein Bluetooth-Mikrofon? / ¿Usas un micrófono Bluetooth? / Vous utilisez un micro Bluetooth ?](#node-bluetoothGuide) `bluetoothGuide` (feature)
           - [Learn more / Mehr erfahren / Más información / En savoir plus](#node-bluetoothGuide-learnMore) `bluetoothGuide.learnMore` (action)
     - [Live Preview / Live-Vorschau / Vista previa en tiempo real / Aperçu en direct](#node-dictation-tab-livePreview) `dictation.tab.livePreview` (feature)
@@ -581,6 +584,24 @@ Fingerprints: mapSHA256 `de6a0058a437030d35e0a208ca72832f5b38033b76e6ea169568e89
 | Kind | structure only, not searchable |
 | Parent | [`dictation.tab.microphone`](#node-dictation-tab-microphone) |
 | Title source | catalog key `INPUT & BEHAVIOR` |
+| Description | none |
+| Destination | `dictation` › `microphone` |
+| Dictionary tab | none |
+| Shown when | `always` |
+| Arrival target | none |
+| Fallbacks, in order | none |
+| Declared in | [Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift](../Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift) |
+
+<a id="node-section-bluetooth"></a>
+
+### Bluetooth / Bluetooth / Bluetooth / Bluetooth (`section.bluetooth`)
+
+| Field | Value |
+|---|---|
+| Structure | section |
+| Kind | structure only, not searchable |
+| Parent | [`dictation.tab.microphone`](#node-dictation-tab-microphone) |
+| Title source | catalog key `Bluetooth` |
 | Description | none |
 | Destination | `dictation` › `microphone` |
 | Dictionary tab | none |
@@ -1632,6 +1653,53 @@ Fingerprints: mapSHA256 `de6a0058a437030d35e0a208ca72832f5b38033b76e6ea169568e89
 | Search (fr) | words: alerte micro, avertissement micro, alerte micro muet<br>phrases: me prévenir si mon micro ne capte rien pendant la dictée; désactiver l’alerte quand aucun son ne vient du micro |
 | Search (other 28 languages) | titles, words and phrases in [settings-map.json](settings-map.json) under this id |
 
+<a id="node-fastBluetoothMode"></a>
+
+### Fast Bluetooth Mode / Schneller Bluetooth-Modus / Modo Bluetooth rápido / Mode Bluetooth rapide (`fastBluetoothMode`)
+
+| Field | Value |
+|---|---|
+| Structure | item |
+| Kind | setting |
+| Parent | [`section.bluetooth`](#node-section-bluetooth) |
+| Title source | catalog key `Fast Bluetooth Mode` |
+| Description | composed at display time from live state (not exported) |
+| Destination | `dictation` › `microphone` |
+| Dictionary tab | none |
+| Shown when | `always` |
+| Arrival target | [`fastBluetoothMode`](#node-fastBluetoothMode) |
+| Fallbacks, in order | none |
+| Declared in | [Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift](../Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift) |
+| Search (en) | phrases: turn on fast Bluetooth mode for my headset; turn off fast Bluetooth mode for my headset |
+| Search (de) | phrases: Diktat mit Bluetooth-Headset schneller starten; Schnellen Bluetooth-Modus für mein Headset ausschalten |
+| Search (es) | phrases: activar el modo rápido del micrófono Bluetooth; desactivar el modo rápido del micrófono Bluetooth |
+| Search (fr) | phrases: activer le mode Bluetooth rapide pour mon casque; réduire l’attente avant de dicter avec mon casque Bluetooth |
+| Search (other 28 languages) | titles, words and phrases in [settings-map.json](settings-map.json) under this id |
+
+<a id="node-showBluetoothTips"></a>
+
+### Show Bluetooth tips / Bluetooth-Tipps anzeigen / Mostrar consejos sobre Bluetooth / Afficher les conseils Bluetooth (`showBluetoothTips`)
+
+| Field | Value |
+|---|---|
+| Structure | item |
+| Kind | setting |
+| Parent | [`section.bluetooth`](#node-section-bluetooth) |
+| Title source | catalog key `Show Bluetooth tips` |
+| Description | Show the Bluetooth reminder once per launch. / Bluetooth-Hinweis einmal pro App-Start anzeigen. / Muestra el recordatorio de Bluetooth una sola vez al abrir la app. / Afficher le rappel Bluetooth une fois par lancement. |
+| Description source | catalog key `Show the Bluetooth reminder once per launch.` |
+| Destination | `dictation` › `microphone` |
+| Dictionary tab | none |
+| Shown when | `always` |
+| Arrival target | [`showBluetoothTips`](#node-showBluetoothTips) |
+| Fallbacks, in order | none |
+| Declared in | [Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift](../Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift) |
+| Search (en) | phrases: hide the Bluetooth mic reminder; show the Bluetooth mic reminder |
+| Search (de) | phrases: Hinweis zum Bluetooth-Mikro ausblenden; Erinnerung zum Bluetooth-Mikro wieder anzeigen |
+| Search (es) | phrases: ocultar el recordatorio del micrófono Bluetooth; mostrar el recordatorio al usar el micrófono Bluetooth |
+| Search (fr) | phrases: masquer le rappel du micro Bluetooth; afficher le rappel pour mon micro Bluetooth |
+| Search (other 28 languages) | titles, words and phrases in [settings-map.json](settings-map.json) under this id |
+
 <a id="node-bluetoothGuide"></a>
 
 ### Using a Bluetooth microphone? / Verwendest du ein Bluetooth-Mikrofon? / ¿Usas un micrófono Bluetooth? / Vous utilisez un micro Bluetooth ? (`bluetoothGuide`)
@@ -1640,7 +1708,7 @@ Fingerprints: mapSHA256 `de6a0058a437030d35e0a208ca72832f5b38033b76e6ea169568e89
 |---|---|
 | Structure | item |
 | Kind | feature |
-| Parent | [`section.microphone`](#node-section-microphone) |
+| Parent | [`section.bluetooth`](#node-section-bluetooth) |
 | Title source | catalog key `Using a Bluetooth microphone?` |
 | Description | Keeping your mic ready reduces Bluetooth startup delay. / Ein bereites Mikrofon verkürzt die Startverzögerung bei Bluetooth. / Mantener listo el micrófono reduce la demora al empezar a grabar por Bluetooth. / Maintenir votre micro prêt réduit le délai de démarrage du Bluetooth. |
 | Description source | catalog key `Keeping your mic ready reduces Bluetooth startup delay.` |

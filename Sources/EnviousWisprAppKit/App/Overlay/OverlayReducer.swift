@@ -31,7 +31,7 @@ enum OverlayEvent: Equatable {
   case meetingSummaryLimit(LLMProvider)
   /// The Bluetooth-microphone card. A feature, so it takes the slot only while
   /// the pipeline is idle, and persists until it is replaced.
-  case bluetoothAwareness
+  case bluetoothAwareness(deviceName: String?, confirmed: Bool = false)
   /// #3438: the AI polish setup card. A feature with the Bluetooth card's admission: idle
   /// pipeline, free slot, persists until replaced.
   case polishSetupCard(PolishSetupCardModel)
@@ -322,8 +322,8 @@ struct OverlayReducer {
     case .meetingSummaryLimit(let provider):
       guard state.pipelineIntent == .hidden, state.current == nil else { return .noChange }
       return admitEntry(PillCatalog.entry(for: .meetingSummaryLimit(provider), id: makeID()))
-    case .bluetoothAwareness:
-      return reduceBluetoothAwareness()
+    case .bluetoothAwareness(let name, let confirmed):
+      return reduceBluetoothAwareness(deviceName: name, confirmed: confirmed)
     case .polishSetupCard(let model):
       return reducePolishSetupCard(model)
     case .remoteDesktopDiscovery(let model):
@@ -739,9 +739,11 @@ struct OverlayReducer {
   /// presenting plan that carried no announcement, so it appeared in silence —
   /// and it is the worst pill for that, being the only one that persists until
   /// dismissed rather than expiring on its own.
-  private mutating func reduceBluetoothAwareness() -> OverlayPlan {
+  private mutating func reduceBluetoothAwareness(deviceName: String?, confirmed: Bool) -> OverlayPlan {
     guard state.featureSlotIsAvailable else { return .noChange }
-    return admitEntry(PillCatalog.entry(for: .bluetoothAwareness, id: makeID()))
+    return admitEntry(
+      PillCatalog.entry(
+        for: .bluetoothAwareness(deviceName: deviceName, confirmed: confirmed), id: makeID()))
   }
 
   /// #3438: the Bluetooth card's admission, exactly. It never displaces another feature and

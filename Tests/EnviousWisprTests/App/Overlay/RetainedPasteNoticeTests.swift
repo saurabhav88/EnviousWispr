@@ -44,9 +44,9 @@ struct RetainedPasteNoticeReducerTests {
   @Test("It never displaces anything: another feature, a notice, or a busy pipeline refuses it")
   func refusedWhenTheSlotIsTakenOrBusy() {
     var bluetooth = OverlayReducer()
-    _ = bluetooth.reduce(.bluetoothAwareness)
+    _ = bluetooth.reduce(.bluetoothAwareness(deviceName: nil))
     #expect(bluetooth.reduce(.retainedClipboardFallback(takeID: "t")) == .noChange)
-    #expect(bluetooth.state.current?.content == .bluetoothAwareness)
+    #expect(bluetooth.state.current?.content == .bluetoothAwareness(deviceName: nil))
 
     var status = OverlayReducer()
     _ = status.reduce(.importStatus(message: "Imported 12 words"))
@@ -83,9 +83,9 @@ struct RetainedPasteNoticeReducerTests {
   func untranslatedUndoNoticeIsRefusedWhenTakenOrBusy(reason: ClipboardFallbackReason?) {
     let event = Self.untranslatedUndoEvent(reason)
     var bluetooth = OverlayReducer()
-    _ = bluetooth.reduce(.bluetoothAwareness)
+    _ = bluetooth.reduce(.bluetoothAwareness(deviceName: nil))
     #expect(bluetooth.reduce(event) == .noChange)
-    #expect(bluetooth.state.current?.content == .bluetoothAwareness)
+    #expect(bluetooth.state.current?.content == .bluetoothAwareness(deviceName: nil))
 
     var recovery = OverlayReducer()
     _ = recovery.reduce(.pipeline(.escapeRecovery(transcriptID: UUID())))

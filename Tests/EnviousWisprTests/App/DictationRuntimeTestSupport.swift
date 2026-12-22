@@ -16,7 +16,7 @@ import EnviousWisprAppKitTestSupport
 /// used elsewhere; centralised here so the three router test files don't
 /// each redeclare a 40-line stub.
 @MainActor
-final class RouterTestAudioCapture: AudioCaptureInterface {
+class RouterTestAudioCapture: AudioCaptureInterface {
   var isCapturing: Bool = false
   var audioLevel: Float = 0
   var audioLevelSample: AudioLevelSample { AudioLevelSample(level: audioLevel, capturedAt: 0) }

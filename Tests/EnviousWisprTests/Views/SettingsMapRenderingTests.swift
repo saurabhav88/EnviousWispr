@@ -365,8 +365,8 @@ struct SettingsMapRenderingTests {
       .fillerRemoval, .spokenEmoji, .spokenPunctuation, .unloadModelAfter, .lockedLanguage,
     ],
     .microphone: [
-      .sectionMicrophone, .inputDevice, .micReadiness, .mediaDuringDictation, .bluetoothGuide,
-      .bluetoothGuideLearnMore,
+      .sectionMicrophone, .inputDevice, .micReadiness, .mediaDuringDictation, .silentMicWarning,
+      .sectionBluetooth, .fastBluetoothMode, .showBluetoothTips, .bluetoothGuide, .bluetoothGuideLearnMore,
     ],
     .livePreview: [
       .sectionLivePreview, .livePreview, .sectionPreviewEngine, .previewEngine,

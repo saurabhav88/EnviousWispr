@@ -819,9 +819,6 @@
   display: block;
   background: var(--soft);
 }
-.article-hero > .artwork-image {
-  height: 310px;
-}
 .card-cover {
   background: var(--soft);
 }
@@ -834,18 +831,11 @@
   .artwork-image {
     height: 225px;
   }
-  .article-hero > .artwork-image {
-    height: 240px;
-  }
 }
-.card-cover > .artwork-image {
+.card-cover > .artwork-image,
+.article-hero > .artwork-image {
   height: auto;
   aspect-ratio: 3/2;
-  object-fit: contain;
-}
-.article-hero > .artwork-image {
-  object-fit: contain;
-  background: #eee8f1;
 }
 .blog-index .article-library {
   padding-top: 0;

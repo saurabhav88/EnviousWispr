@@ -1,0 +1,5 @@
+# German search terms for the Bluetooth section, #5416
+
+The two independently reviewed German entries received a further language consultation in ew-5416-bt-controls-2026-12-21, run-1797914370-0ad4df21 (Azure GPT and Gemini through Antigravity). Both language consultations were successful. The original German draft-review pair was checked against the actual settings. The Fast control prepares an eligible device for the start of dictation. The tips control hides or shows a reminder. It cannot connect a device or turn on Fast Bluetooth Mode.
+
+Adopt a query about starting dictation sooner and a query that explicitly names the mode when turning it off. For the tips switch use short infinitives for hiding and showing. This follows the first reviewer's request to distinguish startup from transcription speed and the second reviewer's preference for common German search constructions. Keep broad Bluetooth and microphone aliases on their existing destinations. No change to the displayed German titles. These are machine-assisted copy checks.

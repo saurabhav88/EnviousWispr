@@ -1,0 +1,42 @@
+---
+// "How long until your first dictation?" Ours: the installer and the setup list (help/download-and-install).
+// A rival's: v.key when it is already on the Mac, v.steps for a list, v.terminal for a command line.
+import Win from '../Win.astro';
+const { us, v, mark, alt } = Astro.props;
+const list = us ? ['Speech model downloads', 'Microphone and Accessibility allowed', 'Ready to Wispr!'] : v.steps;
+---
+
+<div class="sc-stage" role="img" aria-label={alt}>
+  {us && <Win title="EnviousWispr" class="is-dmg"><div class="sc-drag"><img class="sc-app" src="/favicon.svg" alt="" width="66" height="66" /><i>→</i><span class="sc-folder"><b>Applications</b></span></div></Win>}
+  {list && <Win title={us ? 'Setup' : v.app}><ul class="sc-layers sc-todo">{list.map((t, n) => <li class="is-step" data-at={n + 1}><i /><b>{t}</b></li>)}</ul></Win>}
+  {v.key && <>
+    <Win title="Notes"><p class="sc-text"><span data-at="0" data-until="2">&nbsp;</span><q data-at="2">{v.text}</q><i class="sc-caret" /></p></Win>
+    <div class="sc-row">{['F3', 'F4', v.key, 'F6', 'F7'].map((k) => <kbd class:list={{ 'is-mic': k === v.key }}>{k === v.key ? <svg viewBox="0 0 24 24" width="24" height="24"><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3" /></svg> : k}</kbd>)}</div>
+  </>}
+  {v.terminal && <Win title="Terminal" class="is-term"><pre>{v.terminal.map((l, n) => <code data-at={Math.min(n, 3)}>{l}</code>)}</pre></Win>}
+</div>
+
+<style is:global>
+  .sc-setup .sc-stage { gap:18px; }
+  .sc-drag { display:flex; align-items:center; justify-content:center; gap:26px; padding:20px 20px 22px; }
+  .sc-drag>i { font-style:normal; font-size:30px; color:var(--body); }
+  .versus .sc .sc-drag .sc-app { border-radius:16px; }
+  .sc-folder { width:88px; height:66px; display:grid; place-items:end center; padding-bottom:9px; border-radius:4px 10px 10px 10px; background:linear-gradient(#8cc3f7,#5a9fe6); position:relative; }
+  .sc-folder::before { content:''; position:absolute; left:0; top:-8px; width:38px; height:12px; border-radius:6px 8px 0 0; background:#79b4ee; }
+  .sc-folder b { font-size:12px; font-weight:600; color:#0c2c50; }
+  .sc-setup.is-live[data-step='0'] .sc-app { position:relative; z-index:1; animation:sc-install 1.4s .3s cubic-bezier(.5,0,.2,1) both; }
+  @keyframes sc-install { 70%,85% { transform:translateX(166px) scale(.55); } to { transform:none; } }
+  .versus .sc .sc-todo { border:0; padding:8px 20px 12px; }
+  .versus .sc .sc-todo li { flex-wrap:nowrap; font-size:17px; padding:10px 0; }
+  .sc-row { display:flex; justify-content:center; gap:9px; margin-top:12px; }
+  .sc-row kbd { width:58px; height:52px; display:grid; place-items:center; border-radius:10px; background:linear-gradient(#fdfcff,#e9e4f1); color:#5a4a6c; font-family:inherit; font-size:14px; font-weight:600; box-shadow:0 5px 0 #b9afcb,0 14px 26px rgb(28 10 56/.3); }
+  .sc-row svg { fill:none; stroke:#2a1a3f; stroke-width:2; stroke-linecap:round; }
+  .sc-row rect { fill:#2a1a3f; }
+  .sc-row .is-mic { box-shadow:0 5px 0 #b9afcb,0 0 0 4px color-mix(in srgb,#4f8df7 80%,transparent); }
+  .sc-setup.is-live[data-step='1'] .is-mic { animation:sc-press .5s both; }
+  .sc-win.is-term { background:#15111d; }
+  .sc-win.is-term .sc-bar { border-color:#2d2639; }
+  .sc-win.is-term .sc-bar b { color:#c4bad3; }
+  .is-term pre { margin:0; padding:18px 20px 24px; min-height:210px; font:500 14.5px/1.7 ui-monospace,'SF Mono',Menlo,monospace; color:#e9e2f5; white-space:pre-wrap; overflow-wrap:anywhere; }
+  .is-term code { display:block; font:inherit; }
+</style>

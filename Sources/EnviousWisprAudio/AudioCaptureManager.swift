@@ -15,7 +15,7 @@ import os
 /// - Manager does NOT contain conversion logic, tap logic, or route-specific recovery
 @MainActor
 @Observable
-public final class AudioCaptureManager: AudioCaptureInterface {
+public final class AudioCaptureManager: AudioCaptureInterface, BluetoothPressCapture {
   /// Current recording state. `internal(set)` (not `private(set)`) solely so
   /// the #1408 A3 backstop test can arm `ingestSamples` without real hardware;
   /// production writes stay inside this file.
@@ -342,6 +342,24 @@ public final class AudioCaptureManager: AudioCaptureInterface {
     }
   }
 
+  /// Fast Bluetooth keeps a disabled connection, never a real microphone
+  /// between takes. Use the actual committed bind, including prewarm-only
+  /// opens, so a fallback to a different device keeps its normal policy.
+  package var fastBluetoothInputUIDs: Set<String> = [] {
+    didSet {
+      guard oldValue != fastBluetoothInputUIDs, idleSince != nil else { return }
+      reconcileWarmEnginePolicy()
+    }
+  }
+
+  private var effectiveWarmPolicy: WarmEnginePolicy {
+    guard let bound = (activeSource as? HALDeviceInputSource)?.currentBoundInputDevice,
+      bound.transportLabel == "bluetooth", let uid = bound.deviceUID, !uid.isEmpty,
+      fastBluetoothInputUIDs.contains(uid)
+    else { return warmEnginePolicy }
+    return .off
+  }
+
   /// When the engine entered idle-warm state. Used to recalculate remaining
   /// timeout when the policy changes mid-idle.
   private var idleSince: ContinuousClock.Instant?
@@ -503,9 +521,30 @@ public final class AudioCaptureManager: AudioCaptureInterface {
 
   public init() {}
 
+  package func registerSpeakerIntent(takeID: String, permission: RevocableStartPermission?) {
+    lane.bluetoothFormat.speakerStarted(takeID, permission: permission)
+  }
+
+  package func endSpeakerIntent(takeID: String) {
+    lane.bluetoothFormat.speakerHandedOff(takeID)
+  }
+
+  #if DEBUG
+    package func armBluetoothCancellationTrial() -> Bool {
+      !isCapturing && activeSource?.hasCommittedUnit != true &&
+        lane.bluetoothFormat.armCancellationTrial()
+    }
+  #endif
+
   // MARK: - AudioCaptureInterface
 
   public func startEnginePhase(startDeadline: ContinuousClock.Instant) async throws {
+    try await startEnginePhase(startDeadline: startDeadline, permission: nil)
+  }
+
+  package func startEnginePhase(
+    startDeadline: ContinuousClock.Instant, permission: RevocableStartPermission?
+  ) async throws {
     // #1844: invalidate FIRST, so a throwing `prepare()` cannot leave a prior
     // session's device observable. Safe against the #1317 round-6 invariant
     // because a new `startEnginePhase()` requires the kernel to be `.idle`,
@@ -542,7 +581,8 @@ public final class AudioCaptureManager: AudioCaptureInterface {
       // existed to fix is now a data dependency, not a convention. #4601: it returns only while
       // `request` is still current, and the adoption is synchronous after it.
       bound = try await prepareAndAttribute(
-        source, request: resolved.request, lifecycleGeneration: resolved.lifecycleGeneration)
+        source, request: resolved.request, lifecycleGeneration: resolved.lifecycleGeneration,
+        permission: resolved.reusedWarm ? nil : permission)
     } catch {
       if let expectedPending, pendingPrepareOwnership == expectedPending {
         pendingPrepareOwnership = nil
@@ -676,7 +716,7 @@ public final class AudioCaptureManager: AudioCaptureInterface {
   private func prepareAndAttribute(
     _ source: any AudioInputSource,
     request: UInt64,
-    lifecycleGeneration: UInt64
+    lifecycleGeneration: UInt64, permission: RevocableStartPermission?
   ) async throws -> BoundInputDevice {
     // #4601 §5 / #4934: `request` and `lifecycleGeneration` are carried from the resolution that
     // produced `source`. A superseded or lifecycle-invalidated attempt reports its own telemetry
@@ -708,6 +748,7 @@ public final class AudioCaptureManager: AudioCaptureInterface {
     }
     let bound: BoundInputDevice
     do {
+      (source as? HALDeviceInputSource)?.formatPermission = permission
       bound = try await source.prepare()
     } catch {
       // #4934: if sleep, lock, wake, ServiceRestarted, or a newer start invalidated this pending
@@ -1336,6 +1377,12 @@ public final class AudioCaptureManager: AudioCaptureInterface {
   #endif
 
   public func preWarm(startDeadline: ContinuousClock.Instant) async throws {
+    try await preWarm(startDeadline: startDeadline, permission: nil)
+  }
+
+  package func preWarm(
+    startDeadline: ContinuousClock.Instant, permission: RevocableStartPermission?
+  ) async throws {
     let preWarmStart = ContinuousClock.now
     startsInFlight += 1
     defer { startsInFlight -= 1 }
@@ -1364,7 +1411,8 @@ public final class AudioCaptureManager: AudioCaptureInterface {
       // nothing. The bind is discarded for HEALTH purposes only — the shared
       // helper still retains the attempt and exposes its source.
       bound = try await prepareAndAttribute(
-        source, request: resolved.request, lifecycleGeneration: resolved.lifecycleGeneration)
+        source, request: resolved.request, lifecycleGeneration: resolved.lifecycleGeneration,
+        permission: resolved.reusedWarm ? nil : permission)
     } catch {
       if pendingPrepareOwnership == expectedPending {
         pendingPrepareOwnership = nil
@@ -1474,7 +1522,8 @@ public final class AudioCaptureManager: AudioCaptureInterface {
       return
     }
 
-    switch warmEnginePolicy {
+    let policy = effectiveWarmPolicy
+    switch policy {
     case .off:
       performEngineTeardown()
       return
@@ -1485,7 +1534,7 @@ public final class AudioCaptureManager: AudioCaptureInterface {
       break
     }
 
-    let timeout = policyTimeout(warmEnginePolicy)
+    let timeout = policyTimeout(policy)
     idleSince = clock.now
     warmEngineTeardownTask = Task { [weak self] in
       try? await Task.sleep(for: timeout)
@@ -1518,6 +1567,7 @@ public final class AudioCaptureManager: AudioCaptureInterface {
   /// subsequent wake), withdraws any in-flight lane open/probe, and tears down an idle warm AUHAL
   /// unit; never interrupts live capture.
   public func tearDownWarmEngineForSystemSleep() {
+    lane.bluetoothFormat.invalidate()
     audioLifecycleGeneration &+= 1
     guard !isCapturing else { return }
     if startsInFlight > 0 {
@@ -1533,6 +1583,7 @@ public final class AudioCaptureManager: AudioCaptureInterface {
   /// in-flight lane open/probe, and tears down any idle warm AUHAL unit so the next recording opens
   /// fresh against post-wake hardware.
   public func reconcileAfterSystemWake() {
+    lane.bluetoothFormat.invalidate()
     audioLifecycleGeneration &+= 1
     guard !isCapturing else { return }
     if startsInFlight > 0 {
@@ -1550,6 +1601,7 @@ public final class AudioCaptureManager: AudioCaptureInterface {
   /// idle warm units tear down immediately; in-flight starts withdraw their pending lane attempt
   /// and are fenced by `audioLifecycleGeneration`.
   public func handleAudioServiceRestarted() {
+    lane.bluetoothFormat.invalidate()
     audioLifecycleGeneration &+= 1
     warmEngineTeardownTask?.cancel()
     warmEngineTeardownTask = nil
@@ -1645,14 +1697,15 @@ public final class AudioCaptureManager: AudioCaptureInterface {
       return
     }
 
-    switch warmEnginePolicy {
+    let policy = effectiveWarmPolicy
+    switch policy {
     case .off:
       performEngineTeardown()
     case .always:
       // Keep warm indefinitely, preserve idleSince.
       break
     case .seconds10, .seconds30, .seconds60:
-      let timeout = policyTimeout(warmEnginePolicy)
+      let timeout = policyTimeout(policy)
       let elapsed = idleSince.map { clock.now - $0 } ?? .zero
       if elapsed >= timeout {
         performEngineTeardown()

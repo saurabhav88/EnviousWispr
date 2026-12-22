@@ -1448,20 +1448,10 @@ def scan_cases():
     rows.append(("more than six sockets read through their popup", got,
                  ("OK", "segments:Mic is on=Input 7")))
 
-    # Slider and a row's own button.
+    # Slider.
     got = run([_grouped("Pause duration", el("AXSlider", value=1.5, frame=_f(110)))], "slider",
               "Pause duration")
     rows.append(("the row's slider is read", got, ("OK", "slider:Pause duration=1.5")))
-    got = run([_grouped("Using a Bluetooth microphone?", el("AXButton", desc="Learn more", frame=_f(106)))],
-              "rowbtn",
-              ("Using a Bluetooth microphone?", "Learn more"))
-    rows.append(("a row's own button is found inside its row", got[0], "OK"))
-    got = run([_grouped("Using a Bluetooth microphone?", el("AXStaticText", value="x")),
-               el("AXButton", desc="Learn more", frame=_f(400))], "rowbtn",
-              ("Using a Bluetooth microphone?", "Learn more"))
-    rows.append(("a same-named button outside the row is not the row's (FAIL)",
-                 (got[0], "0 AXButton" in got[1]), ("FAIL", True)))
-
     # Switches: the style's spoken On/Off and the classic 1/0 both read.
     got = run([el("AXCheckBox", desc="Smart insertion", value="Off")], "toggle", "Smart insertion")
     rows.append(("a switch reading 'Off' is OFF", got, ("OK", "toggle:Smart insertion=OFF")))
@@ -1478,18 +1468,46 @@ def scan_cases():
               "Vocabulary Packs")
     rows.append(("a text anchor is never satisfied by a button of that name", got[0], None))
 
-    # The popover: the one that opened is read, then closed through AX on EVERY path.
+    # The heading is distinct from the Bluetooth transport badge. A saved device and the
+    # current headset may have the same display name. Neither consent switch is pressed.
+    headings = [el("AXHeading", desc="INPUT & BEHAVIOR"), el("AXHeading", desc="BLUETOOTH")]
+    label = "Fast Bluetooth Mode"
+    tips = "Show Bluetooth tips"
+    guide = ("Learn more", "Using a Bluetooth microphone?")
+    actions = []
+
+    def headset(name="", value="Off"):
+        return dict(el("AXCheckBox", desc=label + name, value=value,
+                       press=lambda: actions.append("headset")), AXEnabled=bool(name))
+
+    choices = [headset(", Studio"), headset(", Studio", "On")]
+    for why, nodes, want in [
+        ("no device leaves a disabled switch", headings + [headset()], "OK"),
+        ("unavailable switch cannot be enabled", headings + [dict(headset(), AXEnabled=True)], "FAIL"),
+        ("a saved switch remains usable", headings + [dict(choices[-1], AXEnabled=False)], "FAIL"),
+        ("one unreadable saved choice fails", headings + choices + [headset(", A", "?")], "FAIL"),
+        ("a transport badge cannot replace a heading", headings[:1] +
+         [el("AXStaticText", value="Bluetooth")] + choices, "FAIL"),
+        ("Bluetooth follows Input & Behavior", headings[::-1] + choices, "FAIL"),
+        ("no inline headset control", headings + [el("AXPopover", children=choices)], None),
+    ]:
+        rows.append((why, run(nodes, "headsets", label)[0], want))
+
     class Pop:
-        def __init__(self, closes=True, wrapped=True, switches=1):
-            self.open, self.closes, self.wrapped, self.switches = False, closes, wrapped, switches
-            self.cancels = 0
+        def __init__(self, closes=True, wrapped=True, titles=1, old_toggle=False, advice=True):
+            self.open, self.closes, self.wrapped = False, closes, wrapped
+            self.titles, self.old_toggle, self.advice, self.cancels = titles, old_toggle, advice, 0
 
         def root(self):
-            kids = [el("AXButton", desc="Learn more", press=lambda: setattr(self, "open", True))]
+            kids = headings + choices + [el("AXCheckBox", desc=tips, value="On"),
+                    el("AXButton", desc="Learn more", press=lambda: setattr(self, "open", True))]
             if self.open:
-                sws = [el("AXCheckBox", desc="Show Bluetooth tips", value="On")
-                       for _ in range(self.switches)] or [el("AXStaticText", value="Tips")]
-                kids += [el("AXPopover", children=sws)] if self.wrapped else sws
+                body = [el("AXStaticText", value=guide[1]) for _ in range(self.titles)]
+                if self.advice:
+                    body.append(el("AXStaticText", value="Your choice for Media during dictation still applies."))
+                if self.old_toggle:
+                    body.append(el("AXCheckBox", desc=tips, value=1))
+                kids += [el("AXPopover", children=body)] if self.wrapped else body
             return _window(kids)
 
         def cancel(self, e):
@@ -1497,19 +1515,34 @@ def scan_cases():
             if self.closes:
                 self.open = False
 
+    def cycle(name, before):
+        actions.append((name, before))
+        return "OK", name
+
+    pop = Pop()
+    controls = next(cs for p, t, cs in sn.SCAN if (p, t) == M)
+    bt = [c for c in controls if c[0] in ("headsets", "guide") or c[1] == tips]
+    checked = sn.scan_surface(ax, pop.root, bt, {}, {"cycle": cycle, "cancel": pop.cancel})
+    rows.append(("only the direct tips switch is cycled, even with two headset choices",
+                 (checked, actions, pop.cancels, pop.open),
+                 ([("OK", "headsets:2 choices, 1 on (read only)"), ("OK", tips),
+                   ("OK", f"guide:{guide[1]} (closed)")], [(tips, "ON")], 1, False)))
+    rows.append(("a tips switch in the old guide cannot be cycled",
+                 run(headings + [el("AXPopover", children=[el("AXCheckBox", desc=tips, value=1)])],
+                     "toggle", tips)[0], None))
+
     def pop_run(pop):
         try:
-            got = sn.scan_control(ax, pop.root(), "popover", ("Learn more", "Show Bluetooth tips"),
+            got = sn.scan_control(ax, pop.root(), "guide", guide,
                                   {"root_of": pop.root, "cancel": pop.cancel})[0]
         except sn.ScanStop:
             got = "STOP"
         return got, pop.cancels, pop.open
     for why, pop, want in [
-        ("a popover switch is read and the popover closed through AX", Pop(), ("OK", 1, False)),
-        ("a popover missing its switch FAILs and is still closed", Pop(switches=0),
-         ("FAIL", 1, False)),
-        ("two switches in the popover FAIL and it is still closed", Pop(switches=2),
-         ("FAIL", 1, False)),
+        ("the guide must have its own title", Pop(titles=0), ("FAIL", 1, False)),
+        ("two guide titles fail and close", Pop(titles=2), ("FAIL", 1, False)),
+        ("a title alone fails and closes", Pop(advice=False), ("FAIL", 1, False)),
+        ("the guide contains no switches", Pop(old_toggle=True), ("FAIL", 1, False)),
         ("a popover that will not close stops the scan", Pop(closes=False), ("STOP", 1, True)),
         ("no recognisable popover appearing stops the scan", Pop(wrapped=False),
          ("STOP", 0, True)),
@@ -1527,8 +1560,7 @@ def scan_cases():
             el("AXButton", desc="Later", press=lambda: later.append("pressed")))
         return r
     try:
-        sn.scan_surface(ax, root_with_later, [("popover", ("Learn more", "Show Bluetooth tips"),
-                                               None), ("button", "Later", None)],
+        sn.scan_surface(ax, root_with_later, [("guide", guide, None), ("button", "Later", None)],
                         {}, {"cancel": pop.cancel})
         got = "returned"
     except sn.ScanStop:
@@ -1728,8 +1760,9 @@ INVENTORY = [
                                                ("Off", "10 sec", "30 sec", "60 sec", "Always")))),
     ("3 Always warning", None, "readiness-always-warning"),
     ("4 Media warnings", None, "media-mode-warnings"),
-    ("3 Bluetooth Learn more", M, ("rowbtn", ("Using a Bluetooth microphone?", "Learn more"))),
-    ("3 Show Bluetooth tips", M, ("popover", ("Learn more", "Show Bluetooth tips"))),
+    ("3 Fast Bluetooth Mode", M, ("headsets", "Fast Bluetooth Mode")),
+    ("3 Show Bluetooth tips", M, ("toggle", "Show Bluetooth tips")),
+    ("3 Bluetooth Learn more", M, ("guide", ("Learn more", "Using a Bluetooth microphone?"))),
     ("5 Language button", L, ("prefix", sn.PREVIEW_LANGUAGE)),
     ("5 Live Preview toggle", L, ("toggle", "Show words while you speak")),
     ("5 Browse downloads", L, ("button", "Browse downloads")),

@@ -2057,7 +2057,8 @@ struct BrandedSegmentedPicker<T: Hashable>: View {
     .disabled(isDisabled(option.value))
     .opacity(isDisabled(option.value) ? 0.55 : 1)
     // The chosen option is where a search arrival lands: it is the picker's current value.
-    .settingsArrivalFocusControl(enabled: isSelected)
+    // A disabled option cannot take focus, so the arrival lands on the row instead.
+    .settingsArrivalFocusControl(enabled: isSelected && !isDisabled(option.value))
     .accessibilityValue(
       isSelected
         ? String(localized: "selected", comment: "VoiceOver: a chosen segmented option.") : "")

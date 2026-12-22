@@ -195,6 +195,19 @@ struct SettingsSearchMatchingTests {
     try check(row)
   }
 
+  @Test("the two Bluetooth switches are distinct search results in every interface language")
+  func bluetoothSwitches() throws {
+    for (language, mode, tips) in [
+      ("en", "Fast Bluetooth Mode", "Show Bluetooth tips"),
+      ("de", "Schneller Bluetooth-Modus", "Bluetooth-Tipps anzeigen"),
+      ("es", "Modo Bluetooth rápido", "Mostrar consejos sobre Bluetooth"),
+      ("fr", "Mode Bluetooth rapide", "Afficher les conseils Bluetooth"),
+    ] {
+      #expect(try Self.search(mode, language).first?.entryID == "fastBluetoothMode")
+      #expect(try Self.search(tips, language).first?.entryID == "showBluetoothTips")
+    }
+  }
+
   @Test("each §18.1b sentence shows the expected setting first", arguments: sentenceTable)
   func sentenceTableRow(_ row: Row) throws {
     try check(row)

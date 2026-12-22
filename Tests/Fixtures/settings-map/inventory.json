@@ -79,6 +79,15 @@
    "parent": "dictation.tab.microphone"
   },
   {
+   "id": "section.bluetooth",
+   "kind": "section",
+   "destination": {
+    "page": "dictation",
+    "tab": "microphone"
+   },
+   "parent": "dictation.tab.microphone"
+  },
+  {
    "id": "section.livePreview",
    "kind": "section",
    "destination": {
@@ -1211,6 +1220,41 @@
    }
   },
   {
+   "id": "fastBluetoothMode",
+   "kind": "setting",
+   "destination": {
+    "page": "dictation",
+    "tab": "microphone"
+   },
+   "disposition": "mapped",
+   "parent": "section.bluetooth",
+   "target": "fastBluetoothMode",
+   "fallbacks": [],
+   "dynamicTitle": false,
+   "seedParent": null,
+   "description": {
+    "kind": "runtime"
+   }
+  },
+  {
+   "id": "showBluetoothTips",
+   "kind": "setting",
+   "destination": {
+    "page": "dictation",
+    "tab": "microphone"
+   },
+   "disposition": "mapped",
+   "parent": "section.bluetooth",
+   "target": "showBluetoothTips",
+   "fallbacks": [],
+   "dynamicTitle": false,
+   "seedParent": null,
+   "description": {
+    "kind": "static",
+    "english": "Show the Bluetooth reminder once per launch."
+   }
+  },
+  {
    "id": "bluetoothGuide",
    "kind": "feature",
    "destination": {
@@ -1218,7 +1262,7 @@
     "tab": "microphone"
    },
    "disposition": "mapped",
-   "parent": "section.microphone",
+   "parent": "section.bluetooth",
    "target": "bluetoothGuide",
    "fallbacks": [],
    "dynamicTitle": false,

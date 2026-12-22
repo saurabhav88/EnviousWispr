@@ -35,9 +35,9 @@ struct PolishDownloadPillTests {
     #expect(busy.reduce(.polishDownloadComplete(Self.model)).didChange == false)
 
     var carded = OverlayReducer()
-    _ = carded.reduce(.bluetoothAwareness)
+    _ = carded.reduce(.bluetoothAwareness(deviceName: nil))
     #expect(carded.reduce(.polishDownloadComplete(Self.model)).didChange == false)
-    #expect(carded.state.current?.content == .bluetoothAwareness)
+    #expect(carded.state.current?.content == .bluetoothAwareness(deviceName: nil))
   }
 
   @Test("the words and the spoken sentence are the approved ones")

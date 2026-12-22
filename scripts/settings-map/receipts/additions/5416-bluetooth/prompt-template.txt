@@ -1,0 +1,27 @@
+def make_prompt(code,blocks,titles,siblings):
+    ui = code in INTERFACE
+    draft={i:blocks[i][code] for i in DRAFT_IDS}
+    labels={i:titles[i].get(code) if ui else titles[i]['en'] for i in DRAFT_IDS}
+    requirements=('No title field. The app supplies its own interface titles in this language.' if ui else
+                  'Include a title field in each block. Use a concise, accurate settings label in this language and preserve the Bluetooth name.')
+    style={'de':'Address a user with du if needed. Capitalize German nouns.',
+           'es':'Use neutral Spanish for Spain and Latin America. Address a user with tú if needed.',
+           'fr':'Use vous if needed. Dictation is dictée. Use French typography.'}.get(code,'Use ordinary local wording appropriate for macOS.')
+    return f"""Review two draft Settings search vocabulary blocks in ONE language, ISO code {code}, for EnviousWispr, a macOS app that turns speech into text in other apps. You are checking naturalness, accuracy and distinct search intent for this language only. This is a language task. Use the facts and data supplied below only. Do not open any files, folders, repositories, websites or other sources. No tools, web searches, file searches, command execution or code changes. For any unlisted source you would require, return UNCHECKED. If something required cannot be verified cheaply, return NOT VERIFIED.
+
+Verified control facts, do NOT re-derive
+Both switches are under Dictation > Microphone > Bluetooth.
+- fastBluetoothMode = Fast Bluetooth Mode. User turns it on or off for one supported Bluetooth headset. The app can prepare that headset’s connection before dictation to shorten the wait. The mic closes after each dictation and the prepared connection does not record while idle. Music quality and battery life can suffer. There is no pairing, OS radio control, faster transcription, guarantee of instant startup, or change of input device. Microphone readiness (a duration), media actions, and the Bluetooth guide are separate.
+- showBluetoothTips = Show Bluetooth tips. Show or hide the Bluetooth microphone reminder popover, at most once per app launch when using a Bluetooth microphone. The guide stays available. This setting does not enable Fast Bluetooth Mode or control the connection, silent-mic warning, permissions, or system notifications.
+
+Title references ({'actual interface labels in this language' if ui else 'English source labels'}):
+{as_json(labels)}
+Draft for {code}:
+{as_json(draft)}
+Other places already searchable in {code}. Do not change them or use generic matches that would fit those just as well:
+{as_json({key:siblings[key][code] for key in SIBLINGS})}
+Preserve correct draft content and improve unnatural or misleading terms. Prefer realistic, short searches a person would actually type, including disabling a setting when useful. Keep intent distinct between the two blocks. Use 0 to 6 short words or terms not already obvious from the title, and 1 to 3 everyday search phrases, in {code}. Avoid filling quotas. Use the established name for Bluetooth in this language, and use lower case except proper names and local rules. Important search ranking rule: Keep the token Bluetooth (or a local spelling of Bluetooth) OUT of every item in the words array, including compounds, since a generic Bluetooth search must still lead to the existing guide. Avoid generic words such as mic or microphone (and their local equivalents) in words, too. Prefer precise alternate terms, or use [] when no distinctive synonym exists. In phrases, do name Bluetooth and the mic or headset where natural, so the right switch can be found. Use distinct, concise wording for speed and for the reminder. In the translated title when required, name Bluetooth as in local settings (for example 蓝牙 in Chinese).
+No blank or repeated entries. {style} {requirements}
+
+Output one JSON object only, under 230 words total, with EXACTLY the two original keys fastBluetoothMode and showBluetoothTips. Each maps to a JSON object with fields words (string array) and phrases (string array){'' if ui else ' and title (string)'}. Do not include a language field. No markdown, review commentary or additional keys. Stop after the JSON object. Do not summarise.
+"""

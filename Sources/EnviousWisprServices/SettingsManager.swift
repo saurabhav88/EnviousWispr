@@ -134,6 +134,7 @@ public final class SettingsManager {
     case preferredInputDeviceIDOverride
     /// #2664: per-device "Microphone socket" choice, keyed by device UID.
     case inputChannelByDeviceUID
+    case fastBluetoothByDeviceUID
     case useStreamingASR
     case livePreviewEnabled
     case livePreviewEngine
@@ -227,7 +228,7 @@ public final class SettingsManager {
     "egOneSize", "whisperKitLanguage", "languageMode", "englishSpelling",
     SettingsManager.translateKeyTargetKey,
     "selectedInputDeviceUID", "preferredInputDeviceIDOverride", "inputChannelByDeviceUID",
-    "useStreamingASR", "livePreviewEnabled", "livePreviewEngine",
+    "fastBluetoothByDeviceUID", "useStreamingASR", "livePreviewEnabled", "livePreviewEngine",
     "warmEnginePolicy", "appearancePreference",
     "overlayPillPosition",
     "recordingPillDesignWithoutWords", "recordingPillDesignWithWords",
@@ -2126,6 +2127,22 @@ public final class SettingsManager {
     }
   }
 
+  /// #5416: only enrolled microphones have entries. Keep their names locally so a
+  /// disconnected device can still be identified and turned off in Settings.
+  package private(set) var fastBluetoothByDeviceUID: [String: String] {
+    didSet {
+      defaults.set(fastBluetoothByDeviceUID, forKey: "fastBluetoothByDeviceUID")
+      onChange?(.fastBluetoothByDeviceUID)
+    }
+  }
+
+  package func setFastBluetooth(_ enabled: Bool, for uid: String, name: String) {
+    guard !uid.isEmpty, enabled != (fastBluetoothByDeviceUID[uid] != nil),
+      !enabled || !name.isEmpty
+    else { return }
+    fastBluetoothByDeviceUID[uid] = enabled ? name : nil
+  }
+
   /// #1480: show the once-per-launch Bluetooth cold-start education popover.
   /// UI-only — no pipeline sync; `BluetoothAwarenessPresenter` reads it via the
   /// injected `tipsEnabled` closure and reconciles a visible card off when it
@@ -2863,6 +2880,10 @@ public final class SettingsManager {
       defaults.string(forKey: "preferredInputDeviceIDOverride")
       ?? SettingsDefaultValues.preferredInputDeviceIDOverride
     inputChannelByDeviceUID = Self.loadInputChannelByDeviceUID(from: defaults)
+    fastBluetoothByDeviceUID =
+      (defaults.dictionary(forKey: "fastBluetoothByDeviceUID") as? [String: String])?
+        .filter { !$0.key.isEmpty && !$0.value.isEmpty }
+      ?? SettingsDefaultValues.fastBluetoothByDeviceUID
     #if DEBUG
       // PER-BUILD EXCEPTION (#923): AFM adapter PoC dev knob, read from the
       // build's own store, default ON. Stays out of unifiedDefaultsKeys + the

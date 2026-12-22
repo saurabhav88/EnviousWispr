@@ -34,11 +34,26 @@ struct OverlayCardMenuTests {
     #expect(
       meeting.choices.map(\.action) == [.chooseMeetingSummaryEngine, .dismissMeetingSummaryLimit])
 
-    let bluetooth = try #require(OverlayCardMenu.make(from: Self.definition(.bluetoothAwareness)))
+    let bluetooth = try #require(OverlayCardMenu.make(from: Self.definition(.bluetoothAwareness(deviceName: nil))))
     #expect(bluetooth.title == BluetoothTipsCopy.cardTitle)
     #expect(
       bluetooth.choices.map(\.action) == [.acknowledgeBluetoothAwareness, .openBluetoothSettings],
       "the x is pointer-only; Got it gives the same visible result")
+
+    let offer = PillCatalog.entry(for: .bluetoothAwareness(deviceName: "Headset"), id: PresentationID())
+    let menuOffer = try #require(OverlayCardMenu.make(from: offer.definition))
+    #expect(menuOffer.title.contains("Headset"))
+    #expect(menuOffer.choices == [
+      .init(title: BluetoothTipsCopy.enable, action: .enableFastBluetooth),
+      .init(title: BluetoothTipsCopy.notNow, action: .deferFastBluetooth),
+    ])
+
+    let confirmation = PillCatalog.entry(
+      for: .bluetoothAwareness(deviceName: "Headset", confirmed: true), id: PresentationID())
+    let undo = try #require(OverlayCardMenu.make(from: confirmation.definition))
+    #expect(undo.title == BluetoothTipsCopy.enabled("Headset"))
+    #expect(undo.choices.map(\.action) == [.undoFastBluetooth, .openBluetoothSettings])
+    #expect(confirmation.definition?.expiry == .after(seconds: 8, hover: .restartFull))
 
     let star = try #require(
       OverlayCardMenu.make(

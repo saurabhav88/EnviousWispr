@@ -30,8 +30,8 @@ const CATALOG_NOTES: Record<string, string> = {
 };
 
 const COMPARISONS: [string, string, string][] = [
-  ['best-dictation-apps-for-mac', 'Best dictation apps for Mac', 'A practical 2026 guide to seven Mac dictation options, with honest picks by workflow.'],
-  ['wisprflow-alternatives', 'Wispr Flow alternatives', 'Nine alternatives ranked by price, privacy and offline support.'],
+  ['best-dictation-apps-for-mac', 'Best dictation apps for Mac', 'Nine Mac dictation apps in 2026, each matched to what you need it for.'],
+  ['wisprflow-alternatives', 'Wispr Flow alternatives', 'Five free alternatives for Mac, matched to what you would miss, and when to stay with Wispr Flow.'],
   ['wisprflow', 'vs Wispr Flow', 'Free and on-device versus a paid cloud subscription.'],
   ['superwhisper', 'vs Superwhisper', 'Both on-device, with different defaults and model coverage.'],
   ['apple-dictation', 'vs Apple Dictation', 'How EnviousWispr extends the dictation built into macOS.'],

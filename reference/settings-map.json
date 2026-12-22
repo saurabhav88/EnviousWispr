@@ -1,13 +1,13 @@
 {
   "counts" : {
-    "nodes" : 334,
-    "searchable" : 306,
-    "vocabularyBlocks" : 9792
+    "nodes" : 337,
+    "searchable" : 308,
+    "vocabularyBlocks" : 9856
   },
   "fingerprints" : {
-    "mapSHA256" : "de6a0058a437030d35e0a208ca72832f5b38033b76e6ea169568e89dfcc1bd55",
+    "mapSHA256" : "80d9828f8d9206985b8cfcc849723d66cc2ed2a069742ec60fc56c9a76255620",
     "vocabularyCanonicalization" : "length-prefixed-v1",
-    "vocabularySHA256" : "eca0605bf190a72bc363ad18023531a9ccaf56607a818fa88432340a8bb9e7cf"
+    "vocabularySHA256" : "2d70ab3681c8741f2d72ddddbcb48f7f3faef8616d150c4530c32e06e371754b"
   },
   "interfaceLanguages" : [
     "en",
@@ -7352,6 +7352,40 @@
         "es" : "ENTRADA Y COMPORTAMIENTO",
         "fr" : "ENTRÉE ET COMPORTEMENT",
         "key" : "INPUT & BEHAVIOR",
+        "source" : "resource",
+        "table" : "Localizable"
+      },
+      "visibility" : "always"
+    },
+    {
+      "context" : [
+        "window.settings",
+        "page.dictation",
+        "dictation.tab.microphone"
+      ],
+      "declaredIn" : "Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift",
+      "description" : null,
+      "destination" : {
+        "page" : "dictation",
+        "tab" : "microphone"
+      },
+      "dictionaryTab" : null,
+      "fallbacks" : [
+
+      ],
+      "id" : "section.bluetooth",
+      "kind" : null,
+      "parent" : "dictation.tab.microphone",
+      "searchable" : false,
+      "structure" : "section",
+      "target" : null,
+      "title" : {
+        "catalog" : "Sources/EnviousWispr/Resources/Localizable.xcstrings",
+        "de" : "Bluetooth",
+        "en" : "Bluetooth",
+        "es" : "Bluetooth",
+        "fr" : "Bluetooth",
+        "key" : "Bluetooth",
         "source" : "resource",
         "table" : "Localizable"
       },
@@ -20735,7 +20769,728 @@
         "window.settings",
         "page.dictation",
         "dictation.tab.microphone",
-        "section.microphone"
+        "section.bluetooth"
+      ],
+      "declaredIn" : "Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift",
+      "description" : {
+        "role" : "composed by the registering row from live state at display time; never sampled",
+        "runtime" : true,
+        "source" : "runtime"
+      },
+      "destination" : {
+        "page" : "dictation",
+        "tab" : "microphone"
+      },
+      "dictionaryTab" : null,
+      "fallbacks" : [
+
+      ],
+      "id" : "fastBluetoothMode",
+      "kind" : "setting",
+      "parent" : "section.bluetooth",
+      "searchable" : true,
+      "structure" : "item",
+      "target" : "fastBluetoothMode",
+      "title" : {
+        "catalog" : "Sources/EnviousWispr/Resources/Localizable.xcstrings",
+        "de" : "Schneller Bluetooth-Modus",
+        "en" : "Fast Bluetooth Mode",
+        "es" : "Modo Bluetooth rápido",
+        "fr" : "Mode Bluetooth rapide",
+        "key" : "Fast Bluetooth Mode",
+        "source" : "resource",
+        "table" : "Localizable"
+      },
+      "visibility" : "always",
+      "vocabulary" : {
+        "ar" : {
+          "phrases" : [
+            "تفعيل وضع البلوتوث السريع للإملاء",
+            "إيقاف الوضع السريع لسماعة البلوتوث"
+          ],
+          "title" : "وضع البلوتوث السريع",
+          "words" : [
+
+          ]
+        },
+        "bg" : {
+          "phrases" : [
+            "бърз режим за Bluetooth микрофона",
+            "включи бързия режим за Bluetooth слушалките",
+            "изключи бързия режим за Bluetooth слушалките"
+          ],
+          "title" : "бърз режим за Bluetooth",
+          "words" : [
+
+          ]
+        },
+        "cs" : {
+          "phrases" : [
+            "zapnout rychlý režim pro sluchátka Bluetooth",
+            "vypnout rychlý režim pro sluchátka Bluetooth"
+          ],
+          "title" : "rychlý režim Bluetooth",
+          "words" : [
+
+          ]
+        },
+        "da" : {
+          "phrases" : [
+            "slå hurtig tilstand til for mit Bluetooth-headset",
+            "gør forbindelsen til mit Bluetooth-headset klar før diktering"
+          ],
+          "title" : "hurtig Bluetooth-tilstand",
+          "words" : [
+
+          ]
+        },
+        "de" : {
+          "phrases" : [
+            "Diktat mit Bluetooth-Headset schneller starten",
+            "Schnellen Bluetooth-Modus für mein Headset ausschalten"
+          ],
+          "words" : [
+
+          ]
+        },
+        "el" : {
+          "phrases" : [
+            "γρήγορη λειτουργία για το μικρόφωνο Bluetooth"
+          ],
+          "title" : "γρήγορη λειτουργία Bluetooth",
+          "words" : [
+
+          ]
+        },
+        "en" : {
+          "phrases" : [
+            "turn on fast Bluetooth mode for my headset",
+            "turn off fast Bluetooth mode for my headset"
+          ],
+          "words" : [
+
+          ]
+        },
+        "es" : {
+          "phrases" : [
+            "activar el modo rápido del micrófono Bluetooth",
+            "desactivar el modo rápido del micrófono Bluetooth"
+          ],
+          "words" : [
+
+          ]
+        },
+        "et" : {
+          "phrases" : [
+            "lülita Bluetooth-mikrofoni kiirrežiim sisse",
+            "lülita Bluetoothi kiirrežiim välja"
+          ],
+          "title" : "Bluetoothi kiirrežiim",
+          "words" : [
+
+          ]
+        },
+        "fi" : {
+          "phrases" : [
+            "Bluetooth-mikin pikatila päälle",
+            "Bluetooth-mikin pikatila pois päältä",
+            "nopeuta sanelun aloitusta Bluetooth-kuulokkeilla"
+          ],
+          "title" : "nopea Bluetooth-tila",
+          "words" : [
+
+          ]
+        },
+        "fr" : {
+          "phrases" : [
+            "activer le mode Bluetooth rapide pour mon casque",
+            "réduire l’attente avant de dicter avec mon casque Bluetooth"
+          ],
+          "words" : [
+
+          ]
+        },
+        "hi" : {
+          "phrases" : [
+            "ब्लूटूथ माइक का फास्ट मोड चालू करें",
+            "डिक्टेशन से पहले ब्लूटूथ हेडसेट का कनेक्शन तैयार रखें"
+          ],
+          "title" : "तेज़ ब्लूटूथ मोड",
+          "words" : [
+
+          ]
+        },
+        "hr" : {
+          "phrases" : [
+            "uključi brzi način rada za Bluetooth slušalice",
+            "skrati čekanje na Bluetooth mikrofon prije diktiranja"
+          ],
+          "title" : "brzi način rada za Bluetooth",
+          "words" : [
+
+          ]
+        },
+        "hu" : {
+          "phrases" : [
+            "gyors mód bekapcsolása a Bluetooth-headsethez",
+            "a Bluetooth-kapcsolat előkészítése diktálás előtt"
+          ],
+          "title" : "gyors Bluetooth-mód",
+          "words" : [
+
+          ]
+        },
+        "it" : {
+          "phrases" : [
+            "attiva la modalità rapida per le cuffie Bluetooth",
+            "disattiva la modalità rapida per le cuffie Bluetooth"
+          ],
+          "title" : "modalità Bluetooth rapida",
+          "words" : [
+
+          ]
+        },
+        "ja" : {
+          "phrases" : [
+            "Bluetoothマイクの高速モードをオンにする",
+            "Bluetoothマイクの高速モードをオフにする"
+          ],
+          "title" : "Bluetooth高速モード",
+          "words" : [
+
+          ]
+        },
+        "ko" : {
+          "phrases" : [
+            "블루투스 헤드셋 빠른 시작 켜기",
+            "받아쓰기 전에 블루투스 헤드셋 연결 준비하기"
+          ],
+          "title" : "Bluetooth 빠른 시작 모드",
+          "words" : [
+
+          ]
+        },
+        "lt" : {
+          "phrases" : [
+            "įjungti spartųjį Bluetooth ausinių režimą",
+            "išjungti spartųjį Bluetooth ausinių režimą"
+          ],
+          "title" : "spartusis Bluetooth režimas",
+          "words" : [
+
+          ]
+        },
+        "lv" : {
+          "phrases" : [
+            "ieslēgt Bluetooth mikrofona ātro režīmu",
+            "izslēgt Bluetooth austiņu ātro režīmu"
+          ],
+          "title" : "ātrais Bluetooth režīms",
+          "words" : [
+
+          ]
+        },
+        "mt" : {
+          "phrases" : [
+            "ixgħel il-modalità rapida għall-mikrofonu Bluetooth",
+            "kif nitfi l-modalità rapida tal-Bluetooth"
+          ],
+          "title" : "modalità rapida tal-Bluetooth",
+          "words" : [
+
+          ]
+        },
+        "nl" : {
+          "phrases" : [
+            "snelle modus voor mijn Bluetooth-headset aanzetten",
+            "snelle modus voor mijn Bluetooth-headset uitzetten"
+          ],
+          "title" : "snelle Bluetooth-modus",
+          "words" : [
+
+          ]
+        },
+        "pl" : {
+          "phrases" : [
+            "włącz szybki tryb mikrofonu Bluetooth",
+            "wyłącz szybki tryb dla słuchawek Bluetooth"
+          ],
+          "title" : "szybki tryb Bluetooth",
+          "words" : [
+
+          ]
+        },
+        "pt" : {
+          "phrases" : [
+            "ativar o modo rápido do microfone Bluetooth",
+            "começar a ditar mais rápido com o fone Bluetooth"
+          ],
+          "title" : "modo Bluetooth rápido",
+          "words" : [
+
+          ]
+        },
+        "ro" : {
+          "phrases" : [
+            "activează modul rapid pentru căștile Bluetooth",
+            "dezactivează modul rapid pentru căștile Bluetooth"
+          ],
+          "title" : "mod Bluetooth rapid",
+          "words" : [
+
+          ]
+        },
+        "ru" : {
+          "phrases" : [
+            "включить быстрый режим блютуз-микрофона",
+            "отключить быстрый режим Bluetooth-гарнитуры"
+          ],
+          "title" : "быстрый режим Bluetooth",
+          "words" : [
+
+          ]
+        },
+        "sk" : {
+          "phrases" : [
+            "zapnúť rýchly režim pre Bluetooth slúchadlá",
+            "pripraviť pripojenie Bluetooth slúchadiel pred diktovaním"
+          ],
+          "title" : "rýchly režim Bluetooth",
+          "words" : [
+
+          ]
+        },
+        "sl" : {
+          "phrases" : [
+            "vklopi hitri način za mikrofon Bluetooth",
+            "izklopi hitri način za slušalke Bluetooth"
+          ],
+          "title" : "hitri način Bluetooth",
+          "words" : [
+
+          ]
+        },
+        "sv" : {
+          "phrases" : [
+            "slå på snabbläget för Bluetooth-micken",
+            "stäng av snabbläget för Bluetooth-headsetet"
+          ],
+          "title" : "snabbt Bluetooth-läge",
+          "words" : [
+
+          ]
+        },
+        "tr" : {
+          "phrases" : [
+            "Bluetooth kulaklık için hızlı modu aç",
+            "Bluetooth kulaklık için hızlı modu kapat",
+            "dikte öncesi Bluetooth kulaklık bağlantısını hazırla"
+          ],
+          "title" : "hızlı Bluetooth modu",
+          "words" : [
+
+          ]
+        },
+        "uk" : {
+          "phrases" : [
+            "увімкнути швидкий режим для Bluetooth-гарнітури",
+            "вимкнути швидкий режим для Bluetooth-гарнітури"
+          ],
+          "title" : "швидкий режим Bluetooth",
+          "words" : [
+
+          ]
+        },
+        "vi" : {
+          "phrases" : [
+            "bật chế độ nhanh cho mic Bluetooth",
+            "tắt chế độ khởi động nhanh cho mic Bluetooth"
+          ],
+          "title" : "chế độ khởi động nhanh cho mic Bluetooth",
+          "words" : [
+
+          ]
+        },
+        "zh" : {
+          "phrases" : [
+            "开启蓝牙麦克风快速模式",
+            "关掉蓝牙耳机快速模式"
+          ],
+          "title" : "蓝牙快速模式",
+          "words" : [
+
+          ]
+        }
+      }
+    },
+    {
+      "context" : [
+        "window.settings",
+        "page.dictation",
+        "dictation.tab.microphone",
+        "section.bluetooth"
+      ],
+      "declaredIn" : "Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift",
+      "description" : {
+        "catalog" : "Sources/EnviousWispr/Resources/Localizable.xcstrings",
+        "de" : "Bluetooth-Hinweis einmal pro App-Start anzeigen.",
+        "en" : "Show the Bluetooth reminder once per launch.",
+        "es" : "Muestra el recordatorio de Bluetooth una sola vez al abrir la app.",
+        "fr" : "Afficher le rappel Bluetooth une fois par lancement.",
+        "key" : "Show the Bluetooth reminder once per launch.",
+        "source" : "resource",
+        "table" : "Localizable"
+      },
+      "destination" : {
+        "page" : "dictation",
+        "tab" : "microphone"
+      },
+      "dictionaryTab" : null,
+      "fallbacks" : [
+
+      ],
+      "id" : "showBluetoothTips",
+      "kind" : "setting",
+      "parent" : "section.bluetooth",
+      "searchable" : true,
+      "structure" : "item",
+      "target" : "showBluetoothTips",
+      "title" : {
+        "catalog" : "Sources/EnviousWispr/Resources/Localizable.xcstrings",
+        "de" : "Bluetooth-Tipps anzeigen",
+        "en" : "Show Bluetooth tips",
+        "es" : "Mostrar consejos sobre Bluetooth",
+        "fr" : "Afficher les conseils Bluetooth",
+        "key" : "Show Bluetooth tips",
+        "source" : "resource",
+        "table" : "Localizable"
+      },
+      "visibility" : "always",
+      "vocabulary" : {
+        "ar" : {
+          "phrases" : [
+            "إخفاء تذكير ميكروفون البلوتوث",
+            "إظهار تذكير ميكروفون البلوتوث"
+          ],
+          "title" : "إظهار نصائح البلوتوث",
+          "words" : [
+
+          ]
+        },
+        "bg" : {
+          "phrases" : [
+            "как да спра напомнянето за Bluetooth микрофона",
+            "покажи напомнянето за Bluetooth микрофона"
+          ],
+          "title" : "показване на съвети за Bluetooth",
+          "words" : [
+
+          ]
+        },
+        "cs" : {
+          "phrases" : [
+            "jak vypnout připomínku k Bluetooth mikrofonu",
+            "zobrazit připomínku k Bluetooth mikrofonu"
+          ],
+          "title" : "zobrazovat tipy k Bluetooth",
+          "words" : [
+
+          ]
+        },
+        "da" : {
+          "phrases" : [
+            "slå Bluetooth-påmindelsen fra",
+            "vis påmindelsen om Bluetooth-mikrofonen"
+          ],
+          "title" : "vis Bluetooth-tips",
+          "words" : [
+
+          ]
+        },
+        "de" : {
+          "phrases" : [
+            "Hinweis zum Bluetooth-Mikro ausblenden",
+            "Erinnerung zum Bluetooth-Mikro wieder anzeigen"
+          ],
+          "words" : [
+
+          ]
+        },
+        "el" : {
+          "phrases" : [
+            "πώς κλείνω την υπενθύμιση για το μικρόφωνο Bluetooth",
+            "να εμφανίζεται η υπενθύμιση όταν χρησιμοποιώ μικρόφωνο Bluetooth"
+          ],
+          "title" : "εμφάνιση συμβουλών για το Bluetooth",
+          "words" : [
+            "αναδυόμενη υπενθύμιση"
+          ]
+        },
+        "en" : {
+          "phrases" : [
+            "hide the Bluetooth mic reminder",
+            "show the Bluetooth mic reminder"
+          ],
+          "words" : [
+
+          ]
+        },
+        "es" : {
+          "phrases" : [
+            "ocultar el recordatorio del micrófono Bluetooth",
+            "mostrar el recordatorio al usar el micrófono Bluetooth"
+          ],
+          "words" : [
+
+          ]
+        },
+        "et" : {
+          "phrases" : [
+            "lülita Bluetooth-mikrofoni meeldetuletus välja",
+            "näita Bluetooth-mikrofoni meeldetuletust"
+          ],
+          "title" : "kuva Bluetoothi nõuandeid",
+          "words" : [
+
+          ]
+        },
+        "fi" : {
+          "phrases" : [
+            "piilota Bluetooth-mikrofonin muistutus",
+            "näytä Bluetooth-mikrofonin muistutus"
+          ],
+          "title" : "näytä Bluetooth-vinkit",
+          "words" : [
+
+          ]
+        },
+        "fr" : {
+          "phrases" : [
+            "masquer le rappel du micro Bluetooth",
+            "afficher le rappel pour mon micro Bluetooth"
+          ],
+          "words" : [
+
+          ]
+        },
+        "hi" : {
+          "phrases" : [
+            "ब्लूटूथ माइक का रिमाइंडर बंद करें",
+            "ब्लूटूथ माइक का रिमाइंडर कैसे चालू करें"
+          ],
+          "title" : "ब्लूटूथ माइक का रिमाइंडर दिखाएँ",
+          "words" : [
+
+          ]
+        },
+        "hr" : {
+          "phrases" : [
+            "kako isključiti podsjetnik za Bluetooth mikrofon",
+            "prikaži podsjetnik kad koristim Bluetooth mikrofon"
+          ],
+          "title" : "prikaži savjete za Bluetooth",
+          "words" : [
+
+          ]
+        },
+        "hu" : {
+          "phrases" : [
+            "Bluetooth-emlékeztető kikapcsolása",
+            "jelenjen meg az emlékeztető Bluetooth-mikrofon használatakor"
+          ],
+          "title" : "Bluetooth-tippek megjelenítése",
+          "words" : [
+
+          ]
+        },
+        "it" : {
+          "phrases" : [
+            "come tolgo il promemoria del microfono Bluetooth",
+            "mostra il promemoria quando uso il microfono Bluetooth"
+          ],
+          "title" : "mostra suggerimenti per il microfono Bluetooth",
+          "words" : [
+
+          ]
+        },
+        "ja" : {
+          "phrases" : [
+            "Bluetoothマイクを使うときの案内を消したい",
+            "Bluetoothマイクを使うときにヒントを表示する"
+          ],
+          "title" : "Bluetoothマイクのヒントを表示",
+          "words" : [
+
+          ]
+        },
+        "ko" : {
+          "phrases" : [
+            "블루투스 마이크 팁 끄기",
+            "블루투스 마이크 안내 팝업 켜기"
+          ],
+          "title" : "Bluetooth 팁 표시",
+          "words" : [
+
+          ]
+        },
+        "lt" : {
+          "phrases" : [
+            "išjungti priminimą apie Bluetooth mikrofoną",
+            "rodyti priminimą apie Bluetooth mikrofoną"
+          ],
+          "title" : "rodyti Bluetooth patarimus",
+          "words" : [
+
+          ]
+        },
+        "lv" : {
+          "phrases" : [
+            "kā izslēgt atgādinājumu par Bluetooth mikrofonu",
+            "rādīt atgādinājumu par Bluetooth mikrofonu"
+          ],
+          "title" : "rādīt Bluetooth padomus",
+          "words" : [
+            "uznirstošs atgādinājums"
+          ]
+        },
+        "mt" : {
+          "phrases" : [
+            "kif nitfi t-tfakkira dwar il-mikrofonu Bluetooth",
+            "uri t-tfakkira dwar il-mikrofonu Bluetooth"
+          ],
+          "title" : "uri pariri dwar il-Bluetooth",
+          "words" : [
+
+          ]
+        },
+        "nl" : {
+          "phrases" : [
+            "herinnering voor mijn Bluetooth-microfoon uitzetten",
+            "herinnering tonen als ik een Bluetooth-microfoon gebruik"
+          ],
+          "title" : "Bluetooth-tips tonen",
+          "words" : [
+
+          ]
+        },
+        "pl" : {
+          "phrases" : [
+            "jak wyłączyć przypomnienie o mikrofonie Bluetooth",
+            "pokazuj przypomnienie o mikrofonie Bluetooth"
+          ],
+          "title" : "pokazuj wskazówki dotyczące Bluetooth",
+          "words" : [
+            "okienko z przypomnieniem"
+          ]
+        },
+        "pt" : {
+          "phrases" : [
+            "ocultar o lembrete sobre o microfone Bluetooth",
+            "mostrar o lembrete ao usar o microfone Bluetooth"
+          ],
+          "title" : "mostrar dicas de Bluetooth",
+          "words" : [
+
+          ]
+        },
+        "ro" : {
+          "phrases" : [
+            "cum ascund mesajul despre microfonul Bluetooth",
+            "arată mesajul despre microfonul Bluetooth"
+          ],
+          "title" : "afișează sfaturi despre microfonul Bluetooth",
+          "words" : [
+
+          ]
+        },
+        "ru" : {
+          "phrases" : [
+            "как отключить напоминание о Bluetooth-микрофоне",
+            "как снова показывать подсказку про блютуз-микрофон"
+          ],
+          "title" : "показывать напоминание о Bluetooth-микрофоне",
+          "words" : [
+
+          ]
+        },
+        "sk" : {
+          "phrases" : [
+            "ako vypnúť pripomienku pre Bluetooth mikrofón",
+            "zobraziť pripomienku pri používaní Bluetooth mikrofónu"
+          ],
+          "title" : "zobrazovať tipy k Bluetooth",
+          "words" : [
+
+          ]
+        },
+        "sl" : {
+          "phrases" : [
+            "kako izklopim opomnik za mikrofon Bluetooth",
+            "prikaži opomnik, ko uporabim mikrofon Bluetooth"
+          ],
+          "title" : "prikaži nasvete za Bluetooth",
+          "words" : [
+
+          ]
+        },
+        "sv" : {
+          "phrases" : [
+            "stäng av påminnelsen om Bluetooth-mikrofonen",
+            "visa påminnelsen när jag använder en Bluetooth-mikrofon"
+          ],
+          "title" : "visa Bluetooth-tips",
+          "words" : [
+
+          ]
+        },
+        "tr" : {
+          "phrases" : [
+            "Bluetooth mikrofon hatırlatmasını kapat",
+            "Bluetooth mikrofon hatırlatmasını göster"
+          ],
+          "title" : "Bluetooth ipuçlarını göster",
+          "words" : [
+
+          ]
+        },
+        "uk" : {
+          "phrases" : [
+            "як вимкнути нагадування про Bluetooth-мікрофон",
+            "показувати підказку про Bluetooth-мікрофон"
+          ],
+          "title" : "показувати поради щодо Bluetooth",
+          "words" : [
+            "спливне нагадування"
+          ]
+        },
+        "vi" : {
+          "phrases" : [
+            "tắt lời nhắc khi dùng mic Bluetooth",
+            "hiện lời nhắc khi dùng mic Bluetooth"
+          ],
+          "title" : "hiện mẹo về mic Bluetooth",
+          "words" : [
+
+          ]
+        },
+        "zh" : {
+          "phrases" : [
+            "关掉蓝牙麦克风的弹窗提醒",
+            "用蓝牙麦克风时显示提醒"
+          ],
+          "title" : "显示蓝牙提示",
+          "words" : [
+
+          ]
+        }
+      }
+    },
+    {
+      "context" : [
+        "window.settings",
+        "page.dictation",
+        "dictation.tab.microphone",
+        "section.bluetooth"
       ],
       "declaredIn" : "Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift",
       "description" : {
@@ -20758,7 +21513,7 @@
       ],
       "id" : "bluetoothGuide",
       "kind" : "feature",
-      "parent" : "section.microphone",
+      "parent" : "section.bluetooth",
       "searchable" : true,
       "structure" : "item",
       "target" : "bluetoothGuide",
@@ -21139,7 +21894,7 @@
         "window.settings",
         "page.dictation",
         "dictation.tab.microphone",
-        "section.microphone",
+        "section.bluetooth",
         "bluetoothGuide"
       ],
       "declaredIn" : "Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift",
