@@ -196,7 +196,8 @@ final class FastBluetoothCoordinator {
       idle < 30 || requested != nil
     else {
       release()
-      schedule()
+      // Someone who comes back presses soon after the first touch. Notice them early.
+      schedule(after: .seconds(2))
       return
     }
     let allowed = await authorized()
@@ -221,9 +222,9 @@ final class FastBluetoothCoordinator {
     schedule()
   }
 
-  private func schedule(recheckDevice: Bool = false) {
+  private func schedule(after delay: Duration = .seconds(10), recheckDevice: Bool = false) {
     pending = Task { [weak self] in
-      try? await Task.sleep(for: .seconds(10))
+      try? await Task.sleep(for: delay)
       guard !Task.isCancelled, let self else { return }
       guard !recheckDevice, let device = mode.devices.fastBluetoothDevice else {
         devicesChanged()

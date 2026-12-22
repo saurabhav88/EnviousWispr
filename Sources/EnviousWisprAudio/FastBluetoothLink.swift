@@ -14,9 +14,11 @@ package typealias FastBluetoothOpen =
 final class FastBluetoothLink: Sendable {
   typealias Sample = BluetoothHeadsetSnapshot.Reading
   typealias Handle = (valid: @Sendable () -> Bool, stop: @Sendable () -> Bool)
-  enum Status: Equatable { case ready, unavailable, lost, unsafe }
+  /// unsettled: the connection is open, but Core Audio could not give one clear answer yet.
+  enum Status: Equatable { case ready, unsettled, unavailable, lost, unsafe }
   let target: BluetoothHeadsetSnapshot
-  let observer: any BluetoothFormatObservation
+  private let watch: OSAllocatedUnfairLock<any BluetoothFormatObservation>
+  var observer: any BluetoothFormatObservation { watch.withLock { $0 } }
   private let queue: DispatchQueue
   private let deadline: ContinuousClock.Instant
   private let prepared = OSAllocatedUnfairLock(initialState: false)
@@ -39,16 +41,25 @@ final class FastBluetoothLink: Sendable {
   ) {
     self.deadline = deadline
     target = pair
-    self.observer = observer
+    watch = OSAllocatedUnfairLock(initialState: observer)
     self.queue = queue
     closed.enter()
   }
 
+  /// #5416. An unexplained notice ends one observer, not the open connection.
+  func adopt(_ observer: any BluetoothFormatObservation) {
+    watch.withLock { $0 = observer }
+  }
+
   var stopping: Bool { cancelled.withLock { $0 } }
 
+  private var active: Bool { !stopping && prepared.withLock { $0 || .now < deadline } }
+
+  /// Only the opening depends on an uninterrupted observer. Once open, the fresh
+  /// native and client checks in inspect decide whether the connection is still ours.
   private var permitted: Bool {
-    !stopping && !observer.invalidated && observer.profileEvents == 1
-      && prepared.withLock { $0 || .now < deadline }
+    active
+      && (prepared.withLock { $0 } || (!observer.invalidated && observer.profileEvents == 1))
   }
 
   func confirmPrepared() -> Bool {
@@ -66,27 +77,46 @@ final class FastBluetoothLink: Sendable {
   /// Native verification and actual process membership are independent.
   /// Never use the device's running flag by itself as proof of a silent client.
   private func inspect(_ read: @Sendable (AudioDeviceID) -> Sample?) -> Status {
-    guard permitted else { return .unavailable }
-    let capturing = recording.withLock { $0 }
-    guard let link = handle.withLock({ $0 }), link.valid() else {
-      if stopping { return .unavailable }
-      authorityLost.withLock { $0 = true }
-      return .lost
+    guard active else { return .unavailable }
+    guard let link = handle.withLock({ $0 }) else { return .unavailable }
+    // Our own take can still show as recording just after its stop, and another app
+    // can be between two states. Neither one is evidence that the connection is lost.
+    var last: Sample?
+    var registered = false
+    for attempt in 0..<Self.attempts {
+      if attempt > 0 { Thread.sleep(forTimeInterval: 0.02) }
+      guard active else { return .unavailable }
+      let capturing = recording.withLock { $0 }
+      registered = link.valid()
+      last = read(target.input)
+      guard let sample = last else { continue }
+      // A clear answer needs no second look. A press can be waiting for this queue.
+      if sample.pair.activity == .foreign {
+        // Retain the veto even if cancellation wins the race to the main actor.
+        authorityLost.withLock { $0 = true }
+        return .lost
+      }
+      if sample.pair.mode == .music || !matches(sample) { break }
+      guard registered else { continue }
+      if matches(sample), sample.pair.high, sample.pair.activity == .own,
+        let local = sample.clients.local, sample.clients.running,
+        let p = sample.clients.processes[local], p.running, p.inputs == [target.input],
+        !p.recording || capturing || recording.withLock({ $0 })
+      {
+        guard active else { return .unavailable }
+        observer.setVerifiedStandby(local)
+        return .ready
+      }
     }
-    guard let sample = read(target.input), matches(sample), sample.pair.high,
-      sample.pair.activity == .own,
-      let local = sample.clients.local, sample.clients.running,
-      let p = sample.clients.processes[local], p.running, p.inputs == [target.input],
-      !p.recording || capturing || recording.withLock({ $0 })
-    else {
-      // Retain the veto even if cancellation wins the race to the main actor.
-      authorityLost.withLock { $0 = true }
-      return .lost
-    }
-    guard permitted else { return .unavailable }
-    observer.setVerifiedStandby(local)
-    return .ready
+    guard active else { return .unavailable }
+    guard last != nil else { return registered ? .unsettled : .lost }
+    // When only our own registration ended, nobody took the mic. Close it. The switch
+    // back to music still needs its own strict check.
+    if registered { authorityLost.withLock { $0 = true } }
+    return .lost
   }
+
+  private static let attempts = 5
 
   func start(
     open: @escaping FastBluetoothOpen, read: @escaping @Sendable (AudioDeviceID) -> Sample?,
@@ -101,9 +131,17 @@ final class FastBluetoothLink: Sendable {
         }
         // A competing client may vanish before Stop completes. Never
         // let a subsequent quiet sample erase the observed conflict.
-        guard let snapshot = read(target.input), matches(snapshot),
-          snapshot.pair.activity != .foreign
-        else {
+        var first: Sample?
+        for attempt in 0..<Self.attempts where first == nil {
+          if attempt > 0 { Thread.sleep(forTimeInterval: 0.02) }
+          first = read(target.input)
+        }
+        guard let snapshot = first else {
+          // Nothing is open and nobody was seen. This is not a reason to give up the return.
+          Task { @MainActor in completion(.unavailable) }
+          return
+        }
+        guard matches(snapshot), snapshot.pair.activity != .foreign else {
           authorityLost.withLock { $0 = true }
           Task { @MainActor in completion(.lost) }
           return

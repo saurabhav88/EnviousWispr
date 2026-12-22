@@ -35,6 +35,10 @@ struct BluetoothHeadsetSnapshot: Sendable, Equatable {
       && (inputHz == 24_000 || inputHz == 48_000) && coherentControls
   }
 
+  /// #5416. Already in call mode with no other client on the mic. This can continue
+  /// or adopt an interval. It never authorizes the write that enters call mode.
+  var resumable: Bool { mode == .call && activity != .foreign && coherentControls }
+
   var coherentControls: Bool {
     switch (mode, left, right, master) {
     case (.music, let l?, let r?, nil): (0...1).contains(l) && (0...1).contains(r)
@@ -327,6 +331,14 @@ struct HeadsetClients: Sendable {
         guard id == local else { return .foreign }
         localOutputOverlap = true
       }
+      // #5416. A recorder of system sound names no device at all. A mic inside a private
+      // aggregate is still listed for its client, so this row is not on the headset.
+      // The device flag below still vetoes a running mic that no listed client explains.
+      if process.running, process.recording, !process.playing, process.inputs.isEmpty,
+        process.outputs.isEmpty
+      {
+        continue
+      }
       guard process.running || (!process.recording && !process.playing),
         !process.recording || !process.inputs.isEmpty,
         !process.playing || !process.outputs.isEmpty,
@@ -512,7 +524,18 @@ final class BluetoothHeadsetObservation: Sendable {
     self.clients = clients
     self.readProfile = readProfile
     self.changed = changed
-    guard initial.pair.eligible, worker.sync(execute: { install(initial) }), !invalidated else {
+    let pair = initial.pair
+    if pair.resumable {
+      // The entry is already behind this observer. It can only witness the return.
+      state.withLock {
+        $0.profiles = 1
+        $0.mode = .call
+        $0.occupied = pair.activity == .own
+        $0.inputRunning = initial.clients.running
+      }
+    }
+    guard pair.eligible || pair.resumable, worker.sync(execute: { install(initial) }), !invalidated
+    else {
       stop()
       return nil
     }
@@ -574,7 +597,8 @@ final class BluetoothHeadsetObservation: Sendable {
       && add(system, kAudioHardwarePropertyProcessObjectList, .processes)
       // Reconcile installs the listeners and then reads the entire list again.
       // A client joining or acquiring the mic during installation blocks entry.
-      && roster.input == pair.input && roster.output == pair.output && roster.activity == .idle
+      && roster.input == pair.input && roster.output == pair.output
+      && roster.activity == pair.activity
       && reconcile(roster)
   }
 

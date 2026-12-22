@@ -195,6 +195,13 @@ package final class BluetoothFormatSession {
   private var standbyBlocked = false
   private var standbyReady = false
   private var nextPreparation = ContinuousClock.now
+  private var preparationFailed = false
+  // The current choice of the coordinator. It outlives one short preparation, so a
+  // press that arrives first gets its connection as soon as its microphone closes.
+  private var fastTarget: Target?
+  private var renewing = false
+  private var settling: Task<Void, Never>?
+  private var settleAttempts = 0
   package var onStandbyChanged: ((Bool) -> Void)?
   package var supportsStandby: Bool { openLink != nil && hardware != nil }
   // A final device notice can arrive while the worker still holds a stale
@@ -342,6 +349,9 @@ package final class BluetoothFormatSession {
   private func forgetInterval() {
     let prior = owned
     owned = nil
+    settling?.cancel()
+    settling = nil
+    settleAttempts = 0
     prior?.observer.stop()
     speakers?.manage(nil)
   }
@@ -482,16 +492,37 @@ package final class BluetoothFormatSession {
     _ cutoff: ContinuousClock.Instant, claim: Claim?
   ) async {
     guard let hardware, ticket === command else { return }
-    let interval = await onQueue { [weak self] () -> Interval? in
+    let background = claim == nil
+    let notify: @Sendable () -> Void = { [weak self] in
+      Task { @MainActor in self?.changed() }
+    }
+    let interval = await onQueue { () -> Interval? in
       guard let first = hardware.sample(target.input), first.pair.inputUID == target.uid,
-        first.pair.eligible, .now < cutoff, !permission.isRevoked,
-        let observer = hardware.observe(
-          first,
-          { [weak self] in
-            Task { @MainActor in self?.changed() }
-          })
+        .now < cutoff, !permission.isRevoked
       else { return nil }
+      if background, first.pair.high, first.pair.activity == .idle {
+        guard case .renewed(let observer) = Self.resume(first.pair, hardware, notify) else {
+          return nil
+        }
+        return Interval(baseline: first.pair, observer: observer)
+      }
+      guard first.pair.eligible, let observer = hardware.observe(first, notify) else { return nil }
       return Interval(baseline: first.pair, observer: observer)
+    }
+    if let interval, interval.baseline.mode == .call {
+      // #5416. The headset is already in the better call mode and nobody uses its mic.
+      // This happens after an interrupted interval. There is nothing to write.
+      guard .now < cutoff, ticket === command, !quitting, !meeting else {
+        interval.observer.stop()
+        finish(command, .ready)
+        return
+      }
+      owned = interval
+      speakers?.manage(interval.baseline.outputUID)
+      log("entry adopted")
+      finish(command, .ready)
+      considerReturn()
+      return
     }
     guard let interval, .now < cutoff, reserve(interval.baseline, command: command) else {
       interval?.observer.stop()
@@ -543,15 +574,95 @@ package final class BluetoothFormatSession {
     }
   }
 
-  /// A new prepare replaces a pending return. Confirmed local users defer it;
-  /// losing the physical route or observation permanently revokes the inverse.
+  private enum Renewal: Sendable {
+    case renewed(any BluetoothFormatObservation)
+    case unsettled, lost
+  }
+
+  /// Start a new observer on a headset that is already in call mode. It reads every
+  /// client again, before and after it subscribes to them.
+  private nonisolated static func resume(
+    _ origin: Snapshot, _ hardware: Hardware, _ changed: @escaping @Sendable () -> Void
+  ) -> Renewal {
+    guard let first = hardware.sample(origin.input) else { return .unsettled }
+    guard samePair(origin, first.pair), first.pair.resumable else { return .lost }
+    guard let observer = hardware.observe(first, changed) else { return .unsettled }
+    guard let live = hardware.read(origin.input), samePair(origin, live), live.resumable,
+      !observer.invalidated
+    else {
+      observer.stop()
+      return .unsettled
+    }
+    return .renewed(observer)
+  }
+
+  /// #5416. Any app that opens, closes or restarts sound can send a notice this observer
+  /// cannot explain. That says nothing about the headset, so look at the headset itself.
+  /// Another client on its mic, a changed route or music mode still ends the interval.
+  private func renew(_ interval: Interval) {
+    guard !quitting else {
+      endStandby()
+      forgetInterval()
+      return
+    }
+    guard !renewing, settling == nil, let hardware else { return }
+    renewing = true
+    let notify: @Sendable () -> Void = { [weak self] in
+      Task { @MainActor in self?.changed() }
+    }
+    Task {
+      let result = await onQueue { Self.resume(interval.baseline, hardware, notify) }
+      renewing = false
+      guard owned?.observer === interval.observer else {
+        if case .renewed(let observer) = result { observer.stop() }
+        considerReturn()
+        return
+      }
+      switch result {
+      case .renewed(let observer):
+        interval.observer.stop()
+        owned = Interval(baseline: interval.baseline, observer: observer)
+        link?.adopt(observer)
+        log("observation renewed")
+        if link != nil { verifyLink() }
+        considerReturn()
+      case .unsettled:
+        settleSoon()
+      case .lost:
+        endStandby()
+        forgetInterval()
+        log("return authority lost")
+      }
+    }
+  }
+
+  /// No clear answer yet. Look again soon and keep an open connection open meanwhile.
+  /// Without a connection, stop after about a minute: the headset is most likely gone.
+  private func settleSoon() {
+    guard settling == nil, owned != nil, !quitting else { return }
+    guard link != nil || settleAttempts < 35 else {
+      forgetInterval()
+      log("return authority lost")
+      return
+    }
+    let delay = min(2_000, 50 << min(settleAttempts, 6))
+    settleAttempts += 1
+    settling = Task { [weak self] in
+      try? await Task.sleep(for: .milliseconds(delay))
+      guard !Task.isCancelled, let self else { return }
+      settling = nil
+      if link != nil { verifyLink() }
+      considerReturn()
+    }
+  }
+
+  /// A new prepare replaces a pending return. Confirmed local users defer it.
+  /// Another client on the mic or a changed route permanently revokes the inverse.
   private func considerReturn() {
     guard let interval = owned, ticket == nil else { return }
     let watch = interval.observer
     if watch.invalidated || watch.profileEvents != 1 {
-      endStandby()
-      forgetInterval()
-      log("return authority lost")
+      renew(interval)
       return
     }
     let input = interval.baseline.input
@@ -581,10 +692,10 @@ package final class BluetoothFormatSession {
       case .bypassed:
         // No write. Pending own I/O or a membership scan wakes us on change.
         finish(command, .ready)
-        if interval.observer.invalidated || interval.observer.profileEvents != 1 {
-          forgetInterval()
-        } else if revision != observationRevision {
+        if revision != observationRevision || interval.observer.invalidated {
           considerReturn()
+        } else {
+          settleSoon()
         }
       case .unknown:
         quarantine(command, interval)
@@ -605,9 +716,8 @@ package final class BluetoothFormatSession {
       let watch = interval.observer
       let initial = interval.baseline
       let entering = command.entering
-      guard let pair = hardware.read(initial.input), Self.samePair(initial, pair) else {
-        return entering ? .bypassed : .refused
-      }
+      guard let pair = hardware.read(initial.input) else { return .bypassed }
+      guard Self.samePair(initial, pair) else { return entering ? .bypassed : .refused }
       if !entering && (pair.activity == .foreign || pair.mode != .call) { return .refused }
       guard pair.activity == .idle, !entering || pair == initial,
         command.commit(watch, before: deadline, permission: permission)
@@ -735,9 +845,12 @@ extension BluetoothFormatSession {
     guard let device, !device.uid.isEmpty, device.id != kAudioObjectUnknown,
       hardware != nil, openLink != nil, !quitting, !meeting, !standbyBlocked
     else {
+      fastTarget = nil
       endStandby()
       return
     }
+    let target = Target(input: device.id, uid: device.uid, followsDefault: true)
+    fastTarget = target
     if let prior = standbyTarget, prior.uid != device.uid || prior.input != device.id {
       endStandby()
     }
@@ -756,18 +869,7 @@ extension BluetoothFormatSession {
     #if DEBUG
       guard !debugArmed, !otherTrialActive else { return }
     #endif
-    let target = Target(input: device.id, uid: device.uid, followsDefault: true)
-    standbyTarget = target
-    // A preparation is short-lived even if a submitted command settles
-    // late. Keep its fence, but never reuse its intent after a real press.
-    let deadline = ContinuousClock.now + .seconds(2)
-    standbyDeadline = deadline
-    Task { [weak self] in
-      try? await Task.sleep(until: deadline, clock: .continuous)
-      guard let self, standbyDeadline == deadline else { return }
-      endStandby()
-      considerReturn()
-    }
+    arm(target)
     if owned != nil {
       considerReturn()
       return
@@ -789,12 +891,44 @@ extension BluetoothFormatSession {
     }
   }
 
+  private func arm(_ target: Target) {
+    standbyTarget = target
+    // A preparation is short-lived even if a submitted command settles
+    // late. Keep its fence, but never reuse its intent after a real press.
+    let deadline = ContinuousClock.now + .seconds(2)
+    standbyDeadline = deadline
+    Task { [weak self] in
+      try? await Task.sleep(until: deadline, clock: .continuous)
+      guard let self, standbyDeadline == deadline else { return }
+      delayPreparation()
+      endStandby()
+      considerReturn()
+    }
+  }
+
+  /// One failure can be bad luck. Do not switch the music back and forth after a second one.
+  private func delayPreparation() {
+    nextPreparation = .now + .seconds(preparationFailed ? 60 : 10)
+    preparationFailed = true
+  }
+
   package func waitForStandbyStop(until deadline: ContinuousClock.Instant) {
     guard let link else { return }
     if !link.waitForClose(until: deadline) { log("standby release unverified") }
   }
 
   private func startLinkIfRequested(_ interval: Interval, _ hardware: Hardware) -> Bool {
+    if standbyTarget == nil, let fastTarget, openLink != nil, !standbyBlocked,
+      .now >= nextPreparation, fastTarget.uid == interval.baseline.inputUID,
+      fastTarget.input == interval.baseline.input
+    {
+      #if DEBUG
+        guard !debugArmed, !otherTrialActive else { return false }
+      #endif
+      // A press just ended and Fast Bluetooth is still on. Going back to music now
+      // would make the next press wait for a new wireless connection.
+      arm(fastTarget)
+    }
     guard let standbyTarget, let standbyDeadline, .now < standbyDeadline,
       let openLink, !standbyBlocked,
       standbyTarget.uid == interval.baseline.inputUID,
@@ -813,10 +947,6 @@ extension BluetoothFormatSession {
 
   private func verifyLink() {
     guard let link, !link.stopping, let hardware else { return }
-    guard !link.observer.invalidated, link.observer.profileEvents == 1 else {
-      endStandby()
-      return
-    }
     // A real take can retire during a check that allowed active input.
     // Always consume that change with fresh evidence before reporting ready.
     if checkingLink {
@@ -836,27 +966,32 @@ extension BluetoothFormatSession {
     checkingLink = false
     switch result {
     case .ready:
-      guard !candidate.observer.invalidated, candidate.observer.profileEvents == 1 else {
-        endStandby()
-        return
-      }
       if recheckLink || candidate.observer.pendingActivity {
         verifyLink()
         return
       }
+      if settling == nil, !candidate.observer.invalidated { settleAttempts = 0 }
       if !standbyReady {
+        if candidate.observer.invalidated {
+          considerReturn()
+          return
+        }
         guard candidate.confirmPrepared() else {
+          delayPreparation()
           endStandby()
           return
         }
+        preparationFailed = false
         standbyDeadline = nil
         standbyReady = true
         log("standby prepared")
         onStandbyChanged?(true)
       }
+    case .unsettled:
+      settleSoon()
     case .lost, .unsafe, .unavailable:
       // A partial start never entitles us to reset a device we no longer own.
-      nextPreparation = .now + .seconds(60)
+      delayPreparation()
       if result == .unsafe { standbyBlocked = true }
       log("standby unavailable")
       endStandby()

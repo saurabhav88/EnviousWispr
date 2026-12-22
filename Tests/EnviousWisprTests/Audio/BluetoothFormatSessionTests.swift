@@ -33,6 +33,9 @@
         var afterReturn: Gate?
         var reject = false
         var changeDespiteFailure = false
+        var uid = "test"
+        var blindReads = 0
+        var failedHandleReads = 0
       }
       let state = OSAllocatedUnfairLock(initialState: State())
       let log = Log()
@@ -52,7 +55,32 @@
       func confirmChange(profileEvents goal: Int) -> Bool {
         state.withLock { !$0.invalid && !$0.pending && $0.events == goal }
       }
-      func stop() { state.withLock { $0.changed = nil } }
+      func stop() {}
+
+      /// Each observation ends on its own. A later one starts from fresh readings.
+      final class Watch: BluetoothFormatObservation {
+        let device: Device
+        let stopped = OSAllocatedUnfairLock(initialState: false)
+        init(_ device: Device, _ changed: @escaping @Sendable () -> Void) {
+          self.device = device
+          device.state.withLock {
+            $0.invalid = false
+            $0.changed = { [stopped] in if !stopped.withLock({ $0 }) { changed() } }
+          }
+        }
+        var invalidated: Bool { stopped.withLock { $0 } || device.invalidated }
+        var profileEvents: Int { device.profileEvents }
+        var sawProfileNotice: Bool { device.sawProfileNotice }
+        var pendingActivity: Bool { device.pendingActivity }
+        func beginCommand(profileEvents: Int) -> Bool {
+          !invalidated && device.beginCommand(profileEvents: profileEvents)
+        }
+        func confirmChange(profileEvents: Int) -> Bool {
+          !invalidated && device.confirmChange(profileEvents: profileEvents)
+        }
+        func stop() { stopped.withLock { $0 = true } }
+        func setVerifiedStandby(_ local: AudioObjectID?) { device.setVerifiedStandby(local) }
+      }
       func setVerifiedStandby(_ local: AudioObjectID?) {
         let event = state.withLock {
           $0.verified = local
@@ -73,7 +101,7 @@
         if s.activity == .foreign { log.add("read foreign") }
         let music = s.events != 1
         return Session.Snapshot(
-          input: input, output: 8, inputUID: "test:input", outputUID: "test:output",
+          input: input, output: 8, inputUID: s.uid + ":input", outputUID: s.uid + ":output",
           mode: music ? .music : .call, inputHz: music ? 24_000 : 48_000, outputHz: 48_000,
           activity: s.activity, muted: false,
           left: music ? 0.45 : nil, right: music ? 0.45 : nil, master: music ? nil : 0.44)
@@ -122,6 +150,11 @@
             manage: { uid in d.log.add(uid == nil ? "music" : "managed") }),
           hardware: .init(
             sample: { input in
+              let blind = d.state.withLock { state in
+                defer { state.blindReads = max(0, state.blindReads - 1) }
+                return state.blindReads > 0
+              }
+              if blind { return nil }
               let pair = d.read(input)
               if pair.activity == .own {
                 let local = HeadsetClients.Process(
@@ -133,10 +166,7 @@
               return (pair, HeadsetClients(
                 input: input, output: pair.output, running: false, local: nil, processes: [:]))
             },
-            observe: { _, callback in
-              d.state.withLock { $0.changed = callback }
-              return d
-            },
+            observe: { _, callback in Device.Watch(d, callback) },
             request: { d.send($0, $1) }))
       }
 
@@ -190,7 +220,9 @@
       rig.device.state.withLock { state in
         switch cause {
         case "foreign": state.activity = .foreign
-        case "reconnect": state.invalid = true
+        case "reconnect":
+          state.invalid = true
+          state.uid = "other"
         case "extra-transition": state.events = 3
         default: break
         }
@@ -555,7 +587,12 @@
         gate?.block()  // A successful Start can return after revocation.
         d.state.withLock { $0.activity = .own }
         return (
-          valid: { true },
+          valid: {
+            d.state.withLock { state in
+              defer { state.failedHandleReads = max(0, state.failedHandleReads - 1) }
+              return state.failedHandleReads == 0
+            }
+          },
           stop: {
             d.log.add("native stop")
             d.state.withLock { $0.activity = .idle }
@@ -587,11 +624,82 @@
       claim.retired(42, safe: true)
       try #require(await rig.log.waitFor("claim ended"))
       #expect(gate.didExpire == false)
-      // Retirement chooses whether to start standby or return before signalling claim ended.
-      try #require(rig.log.count("preparing standby") == 0)
+      // The press came first, but Fast Bluetooth is still on. The next press must not
+      // wait for a new wireless connection, so the headset never goes back to music here.
+      try #require(await rig.log.waitFor("available"))
+      #expect(rig.log.count("native start") == 1 && rig.log.count("write-format-0") == 0)
+      rig.session.updateStandby(for: nil, mayStart: false)
       try #require(await rig.log.waitFor("return confirmed"))
-      #expect(rig.log.count("native start") == 0)
       #expect(rig.log.count("write-format-1") == 1 && rig.log.count("write-format-0") == 1)
+    }
+
+    @Test("Another app's sound change keeps the connection open and still restores music",
+      arguments: ["unexplained", "unreadable", "handle unreadable", "during take"])
+    func standbySurvivesOtherApps(_ cause: String) async throws {
+      let rig = Rig()
+      rig.startStandby()
+      try #require(await rig.log.waitFor("available"))
+      let claim = cause == "during take" ? try await rig.enter() : nil
+      let notify = rig.device.state.withLock { state in
+        state.invalid = true
+        state.recording = claim != nil
+        // More empty readings than one check allows for.
+        if cause == "unreadable" { state.blindReads = 12 }
+        if cause == "handle unreadable" { state.failedHandleReads = 2 }
+        return state.changed
+      }
+      notify?()
+      try #require(await rig.log.waitFor("observation renewed"))
+      #expect(rig.log.count("native stop") == 0 && rig.log.count("unavailable") == 0)
+      rig.device.state.withLock { $0.recording = false }
+      claim?.retired(42, safe: true)
+      rig.session.updateStandby(for: nil, mayStart: false)
+      try #require(await rig.log.waitFor("return confirmed"))
+      #expect(rig.log.count("native start") == 1 && rig.log.count("native stop") == 1)
+      #expect(rig.log.count("write-format-1") == 1 && rig.log.count("write-format-0") == 1)
+    }
+
+    @Test("A connection that macOS ended is closed and music still comes back")
+    func endedConnection() async throws {
+      let rig = Rig()
+      rig.startStandby()
+      try #require(await rig.log.waitFor("available"))
+      let notify = rig.device.state.withLock { state in
+        state.failedHandleReads = 100
+        return state.changed
+      }
+      notify?()
+      try #require(await rig.log.waitFor("return confirmed"))
+      #expect(rig.log.count("native stop") == 1 && rig.log.count("native start") == 1)
+      #expect(rig.log.count("write-format-0") == 1)
+    }
+
+    @Test("A headset left in call mode is prepared again without another switch")
+    func adoptCallMode() async throws {
+      let rig = Rig()
+      rig.device.state.withLock { $0.events = 1 }
+      rig.startStandby()
+      try #require(await rig.log.waitFor("available"))
+      #expect(rig.log.count("write-format-1") == 0 && rig.log.count("native start") == 1)
+      // One unreadable moment at the end cannot leave the music in call quality.
+      rig.device.state.withLock { $0.blindReads = 1 }
+      rig.session.updateStandby(for: nil, mayStart: false)
+      try #require(await rig.log.waitFor("return confirmed"))
+      #expect(rig.log.count("write-format-0") == 1)
+    }
+
+    @Test("Call mode with another app on the mic is never taken over")
+    func adoptRefusedForCall() async throws {
+      let rig = Rig()
+      rig.device.state.withLock {
+        $0.events = 1
+        $0.activity = .foreign
+      }
+      rig.startStandby()
+      try #require(await rig.log.waitFor("read foreign"))
+      rig.session.updateStandby(for: nil, mayStart: false)
+      #expect(rig.log.count("native start") == 0 && rig.log.count("managed") == 0)
+      #expect(rig.log.count("write-format-0") == 0)
     }
 
     @Test("A competing call seen only at the pre-open check vetoes the return")
@@ -720,7 +828,7 @@
     }
 
     @Test("A lost standby cannot reset the headset after the client disappears",
-      arguments: ["observer", "foreign", "unexpected recording"])
+      arguments: ["foreign", "observer and foreign", "unexpected recording"])
     func standbyLost(_ cause: String) async throws {
       let rig = Rig()
       rig.startStandby()
@@ -729,7 +837,9 @@
       defer { gate.open() }
       let notify = rig.device.state.withLock { state in
         switch cause {
-        case "observer": state.invalid = true
+        case "observer and foreign":
+          state.invalid = true
+          state.activity = .foreign
         case "foreign":
           state.activity = .foreign
           state.beforeReturn = gate

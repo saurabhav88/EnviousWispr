@@ -139,6 +139,31 @@ struct BluetoothHeadsetSnapshotTests {
     #expect(activity([42: silent]) == .own)
     #expect(activity([50: Self.playback], running: true) == nil)
     #expect(activity([:]) == nil)
+    // A recorder of system sound has no device. It cannot excuse a running mic nobody explains.
+    let sound = Client(running: true, recording: true, playing: false, inputs: [], outputs: [])
+    #expect(activity([50: Self.playback, 60: sound]) == .idle)
+    #expect(activity([42: Self.dictation, 60: sound], running: true) == .own)
+    #expect(activity([50: Self.playback, 60: sound], running: true) == nil)
+    #expect(activity([50: silent, 60: sound]) == .foreign)
+  }
+
+  @Test("A new observer on a headset in call mode can witness only the return")
+  func resumedObservation() throws {
+    let driver = Driver()
+    driver.mode.withLock { $0 = .call }
+    driver.clients.withLock { $0[42] = Self.dictation }
+    let watch = try #require(try driver.install(afterSample: {}))
+    defer { watch.stop() }
+    #expect(watch.profileEvents == 1)
+    #expect(!watch.permitsCommand(profileEvents: 0) && !watch.permitsCommand(profileEvents: 1))
+    driver.clients.withLock { $0[42] = Self.playback }
+    try driver.event(10, kAudioDevicePropertyDeviceIsRunningSomewhere)()
+    driver.queue.sync {}
+    try #require(watch.beginCommand(profileEvents: 1))
+    driver.mode.withLock { $0 = .music }
+    try driver.event(11, 0x6176_6370)()
+    driver.queue.sync {}
+    #expect(watch.confirmChange(profileEvents: 2))
   }
 
   /// Retain exactly the native argument tuple. No real listener or device access.
@@ -169,6 +194,13 @@ struct BluetoothHeadsetSnapshotTests {
       }
       var hw = fixture()
       hw.clients = { _, _ in readClients() }
+      if mode.withLock({ $0 == .call }) {
+        let word = hw.word
+        hw.word = { $1 == 0x6176_6370 ? 0x7473_636F : word($0, $1) }
+        hw.level = { _, index in index == 0 ? 0.44 : nil }
+        let rate = hw.liveRate
+        hw.liveRate = { $0 == 10 ? rate($0, $1, $2).map { _ in 48_000 } : rate($0, $1, $2) }
+      }
       let first = try #require(Snapshot.read(input: 10, using: hw))
       afterSample()
       let native = HALNativeCalls(
