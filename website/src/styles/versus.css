@@ -167,7 +167,7 @@ html[data-theme=dark] .vf-still.is-light,html:not([data-theme=dark]) .vf-still.i
   .vs-bars .vs-bar { grid-template-columns:104px 1fr 54px; }
   .vs-bars .vs-bar strong { font-size:16px; }
   .vs-faq details p { padding-right:0; }
-  .vs-facts thead { display:none; }
+  .vs-facts thead { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
   .vs-facts tbody tr { display:grid; grid-template-columns:1fr 1fr; padding-block:14px; border-bottom:1px solid var(--line); }
   .vs-facts tbody tr>:first-child { grid-column:1/-1; width:auto; padding:0 0 10px; }
   .vs-facts tbody th,.vs-facts tbody td { border:0; padding:10px 12px; font-size:15px; }

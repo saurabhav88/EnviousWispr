@@ -14,13 +14,15 @@ const file = (p) => `file://${pub}${p}`;
 const art = (p) => `file://${root}/src/assets/${p}`;
 
 const cards = fs.readdirSync(data).filter((f) => f.endsWith('.js')).flatMap((f) => {
-  const m = fs.readFileSync(path.join(data, f), 'utf8').match(/rival: \{ name: '([^']+)', mark: '([^']+)'/);
+  const text = fs.readFileSync(path.join(data, f), 'utf8');
+  const m = text.match(/\brival:\s*\{\s*name:\s*'([^']+)',\s*mark:\s*'([^']+)'/);
+  if (!m && /\brival:/.test(text)) throw new Error(`${f}: write rival as { name: '...', mark: '...' }`);
   return m ? [{ slug: f.replace('.js', ''), title: `EnviousWispr <i>or</i> ${m[1]}?`, sub: 'A fair look, side by side.', marks: [m[2]] }] : [];
 });
 const guides = [
   { slug: 'best-dictation-apps-for-mac', title: 'Dictation apps for Mac', sub: 'Which one fits you?', marks: ['wisprflow', 'handy', 'superwhisper', 'fluidvoice', 'macwhisper'] },
-  { slug: 'wisprflow-alternatives', title: 'Wispr Flow alternatives', sub: 'Which one fits you?', marks: ['handy', 'superwhisper', 'fluidvoice', 'juno', 'vox'] },
-].map((g) => ({ ...g, marks: g.marks.map((m) => `/home/marks/${m}.png`) }));
+  { slug: 'wisprflow-alternatives', title: 'Wispr Flow alternatives', sub: 'Which one fits you?', marks: ['handy', 'fluidvoice', 'juno', 'apple-dictation'] },
+].map((g) => ({ ...g, marks: g.marks.map((slug) => cards.find((c) => c.slug === slug).marks[0]) }));
 
 const html = ({ title, sub, marks }) => `<!doctype html><meta charset="utf-8"><style>
 @font-face{font-family:J;src:url(${art('home/jakarta-600.woff2')});font-weight:600}
@@ -37,6 +39,8 @@ p{font-size:34px;font-weight:500;letter-spacing:-.02em;margin-top:14px;color:#3d
 </style><div class="row"><span class="tile us"><img src="${file('/favicon.svg')}"></span>${marks.map((m) => `<span class="tile"><img src="${file(m)}"></span>`).join('')}</div><h1>${title}</h1><p>${sub}</p>`;
 
 const only = process.argv.slice(2);
+const unknown = only.filter((slug) => ![...cards, ...guides].some((c) => c.slug === slug));
+if (unknown.length) throw new Error(`No comparison page data for: ${unknown.join(', ')}`);
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'compare-cards-'));
 for (const c of [...cards, ...guides].filter((x) => !only.length || only.includes(x.slug))) {
   const page = path.join(tmp, `${c.slug}.html`), png = path.join(tmp, `${c.slug}.png`), out = path.join(pub, 'images/og', `${c.slug}.jpg`);

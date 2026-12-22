@@ -55,10 +55,11 @@ if (!still.matches) {
     scenes.find((s) => s.root === e.target).play();
   }), { threshold: 0.5 });
   scenes.forEach((s) => seen.observe(s.root));
-  document.querySelectorAll('[data-replay]').forEach((b) => {
-    const mine = scenes.filter((s) => b.closest('.vs-round').contains(s.root));
-    b.hidden = !mine.length;
-    b.addEventListener('click', () => mine.forEach((s) => s.play()));
-  });
 }
+// The stylesheet hides Replay while Reduce motion is on, so it can come back without a reload.
+document.querySelectorAll('[data-replay]').forEach((b) => {
+  const mine = scenes.filter((s) => b.closest('.vs-round').contains(s.root));
+  b.hidden = !mine.length;
+  b.addEventListener('click', () => mine.forEach((s) => s.play()));
+});
 still.addEventListener('change', () => still.matches && scenes.forEach((s) => s.finish()));
