@@ -212,25 +212,25 @@ struct BluetoothSettingsSection: View {
 
   var body: some View {
     let supported = mode.devices.fastBluetoothSupported
-    let choices = supported ? mode.choices : []
 
     SettingsSectionHeading(map: .id(.sectionBluetooth), icon: "dot.radiowaves.left.and.right")
     BrandedSection {
       if supported {
+        let choices = mode.choices
         BrandedRow {
           fastModeRow(choices.first)
         }
-      }
-      ForEach(choices.dropFirst()) { device in
-        BrandedRow {
-          Toggle(isOn: binding(for: device)) {
-            Text(verbatim: device.name)
-              .font(.stRowHelper)
-              .foregroundStyle(.stTextSecondary)
-              .fixedSize(horizontal: false, vertical: true)
+        ForEach(choices.dropFirst()) { device in
+          BrandedRow {
+            Toggle(isOn: binding(for: device)) {
+              Text(verbatim: device.name)
+                .font(.stRowHelper)
+                .foregroundStyle(.stTextSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+            }
+            .toggleStyle(BrandedToggleStyle(arrivalFocusEnabled: false))
+            .accessibilityLabel(label(for: device))
           }
-          .toggleStyle(BrandedToggleStyle(arrivalFocusEnabled: false))
-          .accessibilityLabel(label(for: device))
         }
       }
       BrandedRow(showDivider: false) {
@@ -258,8 +258,9 @@ struct BluetoothSettingsSection: View {
       .settingsMapRegistration(.bluetoothGuideLearnMore)
       .popover(isPresented: $showGuide, arrowEdge: .bottom) {
         BluetoothGuidePopoverContent(
-          supported: supported, closesSelectedMic: mode.closesSelectedMic)
-          .sunlitPopoverBackground()
+          supported: supported, closesSelectedMic: mode.closesSelectedMic
+        )
+        .sunlitPopoverBackground()
       }
     }
     .settingsMapRegistration(.bluetoothGuide)
