@@ -14,8 +14,9 @@ import Rescue from './scenes/Rescue.astro';
 import Dictionary from './scenes/Dictionary.astro';
 import Setup from './scenes/Setup.astro';
 import Long from './scenes/Long.astro';
-const { side, id, mark, visual: v = {} } = Astro.props;
+const { side, id, mark, visual: v = {}, phone = false } = Astro.props;
 const us = side === 'ours';
+const here = phone ? 'on your phone' : 'on your Mac';
 // Start of each step in ms. The last one is the finished picture.
 const steps = {
   polish: us ? [0, 3000, 5400] : v.tone ? [0, 3000, 4700, 6200] : [0, 3000, 4700],
@@ -25,7 +26,7 @@ const steps = {
   models: us ? [0, 600, 1200, 1800] : [0, 300],
   say: us ? [0, 3000, 4200] : [0, 2000],
   rescue: us ? [0, 2300, 3600, 5000] : [0, 900],
-  dictionary: us || v.toast ? [0, 1300, 2600, 3700] : [0, 1300, 2600],
+  dictionary: us || v.toast || v.caption ? [0, 1300, 2600, 3700] : [0, 1300, 2600],
   setup: v.key ? [0, 1200, 2200] : [0, 2000, 3100, 4200],
   long: [0, 2100, 4000],
   languages: [0, 1200, 2400, 3600, 4800, 6000],
@@ -60,8 +61,8 @@ const last = steps && steps.length - 1;
 ---
 
 {steps && (us || v.alt || v.said || v.count) && (
-<div class:list={['vs-pic', 'sc', `sc-${id}`]} data-steps={steps.join(',')} data-step={last} data-tone={us ? undefined : v.cloud ? 'on your Mac' : v.tone ? 'Casual' : undefined} data-order={v.cloud ? '0,0,1,0' : undefined}>
-  {Scene && <Scene us={us} v={v} mark={mark} alt={alt} />}
+<div class:list={['vs-pic', 'sc', `sc-${id}`, { 'is-phone': phone }]} data-steps={steps.join(',')} data-step={last} data-tone={us ? undefined : v.cloud ? here : v.tone ? 'Casual' : undefined} data-order={v.cloud ? '0,0,1,0' : undefined}>
+  {Scene && <Scene us={us} v={v} mark={mark} alt={alt} here={here} />}
   {id === 'polish' && us && <>
     <div class="sc-stage" role="img" aria-label={alt}>
       <Win title="Message to the team">
@@ -88,7 +89,7 @@ const last = steps && steps.length - 1;
 
   {id === 'polish' && !us && <>
     <div class="sc-stage" role="img" aria-label={alt}>
-      <Win title="Message to Maya">
+      <Win title={v.title ?? 'Message to Maya'}>
         {v.stays ? <p class="sc-text">{v.stays}</p> : <>
           <p class="sc-was" data-at="1">“um, let’s do coffee at {v.plain ? '3' : '2, actually 3'}”</p>
           <p class="sc-text"><span data-at="0" data-until="1"><s>um, </s>let’s do coffee at {v.plain ? '3' : <q class="is-hot">2, actually 3</q>}</span>{v.tone ? tones.map(([t, x]) => <span class="sc-tone" data-at="1" data-tone={t}>{x}</span>) : <span data-at="1">Let’s do coffee at 3.</span>}</p>
@@ -97,7 +98,7 @@ const last = steps && steps.length - 1;
           <li class="is-step" data-at="1"><i class:list={{ 'is-none': v.stays && !v.added }} /><b>{v.where}</b>{v.did?.map((x) => <span>{x}</span>)}</li>
           {v.tone && <li class="is-step" data-at="2"><i /><b>Tone</b>{<span data-tone-name>Casual</span>}</li>}
         </ul>
-        <Pill mark={mark} />
+        {!v.noPill && <Pill mark={mark} />}
       </Win>
     </div>
     {v.tone && <div class="sc-dock">
@@ -121,8 +122,8 @@ const last = steps && steps.length - 1;
 
   {id === 'files' && v.formats && (
     <div class="sc-stage" role="img" aria-label={alt}>
-      <Win title="interview.mp4">
-        <ul class:list={['sc-lines', { 'is-plain': v.speakers === 'none' }]}><li>{v.speakers !== 'none' && <b>{v.speakers === false ? '0:01' : 'Speaker 1'}</b>}Welcome back to the show.</li><li class="is-step" data-at="1">{v.speakers !== 'none' && <b>{v.speakers === false ? '0:04' : 'Speaker 2'}</b>}Thanks for having me.</li></ul>
+      <Win title={v.file ?? 'interview.mp4'}>
+        <ul class:list={['sc-lines', { 'is-plain': v.speakers === 'none' }]}><li>{v.speakers !== 'none' && <b>{v.speakers === false ? '0:01' : 'Speaker 1'}</b>}{v.lines?.[0] ?? 'Welcome back to the show.'}</li><li class="is-step" data-at="1">{v.speakers !== 'none' && <b>{v.speakers === false ? '0:04' : 'Speaker 2'}</b>}{v.lines?.[1] ?? 'Thanks for having me.'}</li></ul>
         <div class="sc-formats"><p>{v.formatsTitle ?? 'Save it as'}</p><ul>{v.formats.map((f, n) => <li class:list={{ 'is-word': f.length > 5 }} style={`--n:${n}`}>{f}</li>)}</ul></div>
         {v.note && <p class="sc-foot">{v.note}</p>}
       </Win>
@@ -191,7 +192,7 @@ const last = steps && steps.length - 1;
 
   {id === 'apps' && v.stays && (
     <div class="sc-stage" role="img" aria-label={alt}>
-      <Win title={v.app}><p class="sc-text">{v.stays}</p><p class="sc-foot sc-copy">{v.note}<b>Copy</b></p></Win>
+      <Win title={v.app}><p class="sc-text">{v.stays}</p><p class="sc-foot sc-copy">{v.note}{v.action !== false && <b>Copy</b>}</p></Win>
       <Win title="Reply to Sam" class="is-empty"><p class="sc-ask">Can we meet on Friday?</p><div class="sc-box"><i class="sc-caret" /></div></Win>
     </div>
   )}
@@ -224,9 +225,15 @@ const last = steps && steps.length - 1;
     </div>
   )}
 
-  {id === 'editing' && !us && (
+  {id === 'editing' && v.notYet && (
     <div class="sc-stage" role="img" aria-label={alt}>
-      <Win title="Notes">
+      <Win title="Notes"><div class="sc-can is-no"><span>Not yet</span><p class="sc-text"><mark>Please have a look at the plan when you can.</mark></p><small>Select old text and tell the app to change it.</small></div></Win>
+    </div>
+  )}
+
+  {id === 'editing' && !us && !v.notYet && (
+    <div class="sc-stage" role="img" aria-label={alt}>
+      <Win title={v.app ?? 'Notes'}>
         <p class="sc-was" data-at="3"><s>{v.before}</s></p>
         <p class="sc-text"><mark class="sc-pick" data-at="0" data-until="3">{v.before}</mark><q class="is-new" data-at="3">{v.after}</q></p>
         <Pill mark={mark} from={2} until={3} />

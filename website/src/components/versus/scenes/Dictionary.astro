@@ -1,10 +1,11 @@
 ---
 // "Does it learn how you spell a name?" Ours: fix it once and the app's own notice says it was added
 // (help/self-learning-dictionary; notice copied from design/atlas notice-correction-learned).
-// A rival's: v.toast when it learns too, or v.list when you type the words in yourself.
+// A rival's: v.toast when it learns too and shows a notice, v.caption when it learns with no notice
+// that we know of (our own words, so no mark), or v.list when you type the words in yourself.
 import Win from '../Win.astro';
 const { us, v, mark, alt } = Astro.props;
-const learns = us || v.toast;
+const learns = us || v.toast || v.caption;
 ---
 
 <div class="sc-stage" role="img" aria-label={alt}>
@@ -12,7 +13,7 @@ const learns = us || v.toast;
     <Win title="Message to the team">
       <p class="sc-text">Please send the slides to <mark class="sc-pick" data-at="0" data-until="2">Sasha</mark><q class="is-new" data-at="2">Saoirse</q> before noon.</p>
     </Win>
-    <div class="sc-learned" data-at="3"><i>{us ? <svg viewBox="0 0 24 24" width="21" height="21"><path d="M6 3h12v18H7.5A1.5 1.5 0 0 1 6 19.5V3m0 14h12M9.5 13 12 6.5l2.5 6.5M10.4 11h3.2" /></svg> : <img src={mark} alt="" width="26" height="26" />}</i><p><b>Saoirse</b>{us ? 'Added to dictionary' : v.toast}</p>{us && <span>Undo</span>}</div>
+    {v.caption ? <p class="sc-bubble sc-caption" data-at="3">{v.caption}</p> : <div class="sc-learned" data-at="3"><i>{us ? <svg viewBox="0 0 24 24" width="21" height="21"><path d="M6 3h12v18H7.5A1.5 1.5 0 0 1 6 19.5V3m0 14h12M9.5 13 12 6.5l2.5 6.5M10.4 11h3.2" /></svg> : <img src={mark} alt="" width="26" height="26" />}</i><p><b>Saoirse</b>{us ? 'Added to dictionary' : v.toast}</p>{us && <span>Undo</span>}</div>}
   </> : (
     <Win title={v.app ?? 'Custom words'}>
       <p class="sc-add"><span data-at="0" data-until="2">Saoirse<i class="sc-caret" /></span><span data-at="2">Add a word</span><b>Add</b></p>

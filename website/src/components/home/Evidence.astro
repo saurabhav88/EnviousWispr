@@ -1,6 +1,6 @@
 ---
 import { Image } from 'astro:assets';
-import frame from '../../assets/home/review-frame.webp';
+import thumbnail from '../../assets/compare/mostly-mac-thumbnail.jpg';
 import proof from '../../data/home/proof.json';
 const evidence = [
   {
@@ -80,9 +80,9 @@ const evidence = [
           target="_blank"
           rel="noopener"
           ><Image
-            src={frame}
-            alt="Frame from Mostly Mac demonstrating EnviousWispr"
-            widths={[480, 800]}
+            src={thumbnail}
+            alt="YouTube thumbnail: 7 Mac dictation apps tested, price meant nothing. EnviousWispr is one of the seven app icons."
+            widths={[480, 800, 1280]}
             sizes="(max-width:600px) 90vw, 40vw"
             width={800}
             format="webp"

@@ -1,4 +1,5 @@
 ---
+import { existsSync } from 'node:fs';
 import { ORG_REF } from '../data/entities.js';
 // One owner for a /compare/<competitor>/ page's head and structured data.
 //
@@ -36,9 +37,6 @@ export interface CompareMeta {
   articleDescription?: string;
   /** Breadcrumb leaf, e.g. "EnviousWispr vs Notta". */
   breadcrumb: string;
-  /** Site-relative preview image, e.g. "/images/og/notta.png". */
-  ogImage: string;
-  ogImageAlt?: string;
   /** ISO 8601 timestamps. */
   datePublished: string;
   dateModified: string;
@@ -53,7 +51,10 @@ const { meta, faqs = []} = Astro.props;
 const siteUrl = 'https://enviouswispr.com';
 const canonicalPath = `/compare/${meta.slug}/`;
 const url = `${siteUrl}${canonicalPath}`;
-const image = `${siteUrl}${meta.ogImage}`;
+// The picture that shows when somebody shares the link. scripts/compare-cards.mjs makes it.
+const card = `/images/og/${meta.slug}.jpg`;
+if (!existsSync(`public${card}`)) throw new Error(`No sharing picture for ${meta.slug}. Run: node scripts/compare-cards.mjs ${meta.slug}`);
+const image = `${siteUrl}${card}`;
 
 // `<` is escaped so an answer containing markup can never close the script tag
 // (same guard as BlogPost.astro).
@@ -101,8 +102,8 @@ const faqJsonLd =
   title={meta.title}
   description={meta.description}
   activePage="compare"
-  ogImage={meta.ogImage}
-  ogImageAlt={meta.ogImageAlt}
+  ogImage={card}
+  ogImageAlt={meta.breadcrumb}
   ogType="article"
   canonicalPath={canonicalPath}
 >

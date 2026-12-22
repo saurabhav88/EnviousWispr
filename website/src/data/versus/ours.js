@@ -34,7 +34,7 @@ export const ours = {
   languages: {
     label: 'Languages', ask: 'Does it speak your language?', row: '99+ with Whisper',
     head: '99+ languages, on your Mac',
-    text: 'It understands web and email addresses said in eight more languages, and can use British spelling. A separate key translates into 100 languages with a cloud model you choose.',
+    text: 'It formats spoken web and email addresses in English and eight other languages, and can use British spelling. A separate key translates into 100 languages with a cloud model you choose.',
   },
   apps: {
     label: 'Working in your apps', ask: 'How do they fit into your apps?', row: 'Remembers your window',
@@ -47,7 +47,7 @@ export const ours = {
   },
   devices: {
     label: 'Devices and teams', ask: 'Where can you use it?', row: 'Mac and Android',
-    head: 'Mac and Android today', text: 'Both apps are free. They do not sync with each other. A Windows app is on its way. There are no team features.',
+    head: 'Mac and Android today', text: 'Our Mac app and our Android app are both free. They do not sync with each other. A Windows app is on its way. There are no team features.',
   },
   models: {
     label: 'Speech models', ask: 'Which speech models can you use?', row: 'Four, all on your Mac',

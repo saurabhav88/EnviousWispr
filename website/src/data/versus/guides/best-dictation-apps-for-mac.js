@@ -38,7 +38,7 @@ export default {
       text: 'Superwhisper has a large library of speech models and writing models, on your Mac and in the cloud. You build a mode for each kind of text. We like its small S1-mini model, so EnviousWispr offers it too.',
       catch: 'On a Mac, the local Whisper models are free. The other models need Pro.' },
     { slug: 'vox', id: 'best-local-modes-and-tasks', need: 'Voice to-do list', show: 'say',
-      short: 'Talk to a small task list at the top of your screen. Free on Mac and Windows.',
+      short: 'On a Mac, talk to a small task list at the top of your screen. Free, and on Windows too.',
       head: 'You want to talk to your to-do list.',
       text: 'Vox puts a small task list at the top of your Mac screen. You add, move and finish tasks by voice. It also has writing modes that you can edit, and it is free and open source.',
       catch: 'The voice task list is on the Mac only.' },
@@ -50,7 +50,7 @@ export default {
     { slug: 'otter-ai', id: 'best-for-meetings', need: 'Shared meeting notes', show: 'meetings', cells: { polish: 'Skips filler in transcripts, sums up meetings' },
       short: 'A cloud home for meeting notes that the whole team can open.',
       head: 'You live in meetings, and you share the notes.',
-      text: 'Otter keeps meetings, speakers and summaries in one shared place in the cloud. If you want the recording and the notes on your own Mac, [EnviousMeet](/meetings/) does that free, in Beta. [Notta](/compare/notta/) is another cloud choice.',
+      text: 'Otter keeps meetings, speakers and summaries in one shared place in the cloud. If you want the recording and the notes on your own Mac, [EnviousMeet](/meetings/) does that free, in Beta. [Notta](/compare/notta/) uses the cloud too, with a paid Privacy Mode that works on your computer.',
       catch: 'It needs an account and its cloud. The free plan has 300 minutes a month.' },
   ],
   scores: {
