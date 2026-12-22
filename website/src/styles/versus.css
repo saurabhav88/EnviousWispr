@@ -149,6 +149,7 @@ html[data-theme=dark] .vf-still.is-light,html:not([data-theme=dark]) .vf-still.i
   .vs-round { padding-block:52px; }
   .vs-round-top { flex-direction:column-reverse; gap:6px; margin-bottom:22px; }
   .vs-ring:not(.vs-bills) { grid-template-columns:minmax(0,1fr); }
+  .vs-bills>div>strong { font-size:min(11.5vw,60px); }
   .vs-ring:not(.vs-bills)>.is-ours { border-right:0; border-bottom:1px solid var(--line); }
   .vs-ring>div { padding:24px 18px; }
   .vs-ring h3 { font-size:22px; margin-top:16px; }
@@ -172,3 +173,4 @@ html[data-theme=dark] .vf-still.is-light,html:not([data-theme=dark]) .vf-still.i
   .vs-facts tbody td.is-ours { border-radius:12px; }
   .vs-facts tbody td::before { content:attr(data-app); display:block; font-size:12px; font-weight:400; color:var(--body); margin-bottom:3px; }
 }
+@media(max-width:359px) { .vs-bills { grid-template-columns:minmax(0,1fr); } .vs-bills>.is-ours { border-right:0; border-bottom:1px solid var(--line); } }

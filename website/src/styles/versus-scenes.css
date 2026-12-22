@@ -103,6 +103,7 @@ html[data-theme=dark] .sc { --wall:var(--night); --glass:color-mix(in srgb,#1a12
 .versus .sc .sc-formats p { padding:12px 0 9px; font-size:14px; font-weight:600; color:var(--body); }
 .versus .sc .sc-formats ul { display:flex; flex-wrap:wrap; gap:9px; }
 .sc-formats li { width:58px; height:68px; display:grid; place-items:center; border-radius:9px; background:linear-gradient(225deg,transparent 12px,var(--ink) 12.5px); color:var(--bg); font-size:14px; font-weight:700; }
+.sc-formats li.is-word { width:auto; height:auto; padding:11px 17px; background:var(--ink); font-weight:600; align-self:center; }
 .sc-files.is-live:not([data-step='2']) .sc-formats li { opacity:0; }
 .sc-files.is-live[data-step='2'] .sc-formats li { animation:sc-pop .5s calc(var(--n)*90ms) cubic-bezier(.2,1.5,.4,1) both; }
 .sc-files .sc-win { overflow:hidden; }

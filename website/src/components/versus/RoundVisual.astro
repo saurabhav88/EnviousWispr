@@ -124,7 +124,7 @@ const last = steps && steps.length - 1;
     <div class="sc-stage" role="img" aria-label={alt}>
       <Win title="interview.mp4">
         <ul class:list={['sc-lines', { 'is-plain': v.speakers === 'none' }]}><li>{v.speakers !== 'none' && <b>{v.speakers === false ? '0:01' : 'Speaker 1'}</b>}Welcome back to the show.</li><li class="is-step" data-at="1">{v.speakers !== 'none' && <b>{v.speakers === false ? '0:04' : 'Speaker 2'}</b>}Thanks for having me.</li></ul>
-        <div class="sc-formats"><p>{v.formatsTitle ?? 'Save it as'}</p><ul>{v.formats.map((f, n) => <li style={`--n:${n}`}>{f}</li>)}</ul></div>
+        <div class="sc-formats"><p>{v.formatsTitle ?? 'Save it as'}</p><ul>{v.formats.map((f, n) => <li class:list={{ 'is-word': f.length > 5 }} style={`--n:${n}`}>{f}</li>)}</ul></div>
         {v.note && <p class="sc-foot">{v.note}</p>}
       </Win>
     </div>
