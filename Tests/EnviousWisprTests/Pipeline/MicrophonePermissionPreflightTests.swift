@@ -83,14 +83,16 @@ struct MicrophonePermissionPreflightTests {
     #expect(capture.rebuildEngineCallCount == (atRebuild ? 1 : 0))
 
     // The real sink, reading the state the kernel left behind.
-    var reported: [String] = []
+    var reported: [String?] = []
     let sink = KernelLifecycleTelemetrySink(
       backend: .parakeet, audioCapture: capture, context: KernelSessionContext(),
       captureTelemetry: wrapper.captureTelemetry, telemetryState: wrapper.telemetryState,
       updateRecordingState: { _, _, _ in }, updateTakeID: { _ in },
-      captureError: { error, _, _, _ in reported.append(error.sentrySemanticID) })
+      captureError: { error, _, _, extra in
+        reported += [error.sentrySemanticID, extra?["capture.failure_mode"] as? String]
+      })
     sink.emit(.failed(.micNotResponding))
-    #expect(reported == ["kernel.microphone_start_limit_reached"])
+    #expect(reported == ["kernel.microphone_start_limit_reached", "start_limit_reached"])
   }
 
   @MainActor

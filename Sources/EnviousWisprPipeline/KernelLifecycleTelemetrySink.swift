@@ -1003,10 +1003,17 @@ final class KernelLifecycleTelemetrySink {
       let error =
         telemetryState.captureFailureError
         ?? KernelFallbackSentryError.captureStartFailed
+      // #5350: no open was attempted, so nothing threw.
+      let failureMode =
+        if case .microphoneStartLimitReached? = error as? KernelFallbackSentryError {
+          "start_limit_reached"
+        } else {
+          "thrown_start"
+        }
       emitCaptureError(
         error,
         .audioCaptureFailed, "recording",
-        captureFailureExtra(error: error, failureMode: "thrown_start"))
+        captureFailureExtra(error: error, failureMode: failureMode))
     case .noMicrophoneFound:
       // #2968: no usable input device is the user's hardware, not our defect,
       // the same posture as `.permissionDenied` below. Countable in PostHog
