@@ -996,8 +996,9 @@ final class KernelLifecycleTelemetrySink {
         modelError,
         .modelLoadFailed, "asr",
         ["backend": backend.rawValue])
-    // #4601: a not-responding start keeps the start-failure posture; its thrown error carries
-    // its own Sentry identity (`audio.microphone_not_responding`).
+    // #4601: a not-responding start keeps the start-failure posture; its error carries its own
+    // Sentry identity (`audio.microphone_not_responding` when the audio layer did not answer,
+    // `kernel.microphone_start_limit_reached` when the limit ran out before the open, #5350).
     case .captureStartFailed, .micNotResponding:
       let error =
         telemetryState.captureFailureError

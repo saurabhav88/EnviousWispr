@@ -17,6 +17,11 @@ enum KernelFallbackSentryError: Error, LocalizedError, Sendable {
   case transcriptionFailed
   case permissionDenied
   case prepareFailed
+  /// #5350: the press's microphone start limit ran out at the permission check, so the open that
+  /// check guards (the first, or the one after a format rebuild) was never attempted. Set by the
+  /// kernel, not a sink fallback. Kept apart from `AudioError.microphoneNotResponding`, where the
+  /// start reached the audio layer and got no answer in time.
+  case microphoneStartLimitReached
 
   var errorDescription: String? {
     switch self {
@@ -34,6 +39,8 @@ enum KernelFallbackSentryError: Error, LocalizedError, Sendable {
       return "Microphone permission denied"
     case .prepareFailed:
       return "Prepare failed"
+    case .microphoneStartLimitReached:
+      return "The microphone start limit ran out before the microphone could be opened"
     }
   }
 }
@@ -54,6 +61,7 @@ extension KernelFallbackSentryError: StableSentryErrorIdentity {
     case .transcriptionFailed: return "EnviousWispr#-13"
     case .permissionDenied: return "EnviousWispr#-14"
     case .prepareFailed: return "EnviousWispr#-15"
+    case .microphoneStartLimitReached: return "EnviousWispr#-17"
     }
   }
 
@@ -66,6 +74,7 @@ extension KernelFallbackSentryError: StableSentryErrorIdentity {
     case .transcriptionFailed: return "kernel.transcription_failed"
     case .permissionDenied: return "kernel.permission_denied"
     case .prepareFailed: return "kernel.prepare_failed"
+    case .microphoneStartLimitReached: return "kernel.microphone_start_limit_reached"
     }
   }
 }
