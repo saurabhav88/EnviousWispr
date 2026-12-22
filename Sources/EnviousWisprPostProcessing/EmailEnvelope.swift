@@ -254,19 +254,23 @@ package enum EmailEnvelope {
     case ",", ";":
       // "No, thanks" is an answer. A name, or a greeting and a real sentence, make it a sign-off.
       let sentence = before.split(whereSeparator: { ".!?\n".contains($0) }).last ?? ""
-      let needed = name != nil ? 3 : greeting != nil ? 5 : 8
-      guard sentence.split(whereSeparator: \.isWhitespace).count >= needed else { return nil }
+      let said = sentence.split(whereSeparator: \.isWhitespace)
+      guard said.count >= (name != nil ? 3 : greeting != nil ? 5 : 8),
+        // "If you walk home, take care" and "I said no, thanks" are whole sentences.
+        name != nil
+          || !phrase.needsName && (greeting != nil || phrase.isThanks)
+            && !words.keeps(said.last, with: phrase, named: false)
+      else { return nil }
       before.removeLast()
       before += "."
     default:
-      // No pause was heard. A greeting makes it a letter, and a letter has an end.
-      let spokenWords = before.split(whereSeparator: \.isWhitespace)
+      // No pause was heard. With no name, only thanks after a greeting is clear enough.
+      let said = before.split(whereSeparator: \.isWhitespace)
       guard lead[end].isLetter || lead[end].isNumber,
-        greeting != nil
-          ? phrase.allowsNoPause(as: spoken) && (name != nil || !phrase.needsName)
-          : phrase.withoutPause == .always,
-        name != nil || spokenWords.count >= (greeting != nil ? 4 : 8),
-        let word = spokenWords.last?.lowercased(), !words.carriesOn.contains(word)
+        name != nil
+          ? phrase.allowsNoPause(as: spoken, afterGreeting: greeting != nil)
+          : greeting != nil && phrase.isThanks && said.count >= 4,
+        !words.keeps(said.last, with: phrase, named: name != nil)
       else { return nil }
       before += "."
     }
@@ -377,11 +381,15 @@ extension EmailEnvelope {
 
       enum Pause { case always, afterGreeting, never }
 
-      /// After a greeting. A capital in the middle of a sentence is a name: "at Best Buy".
-      func allowsNoPause(as spoken: Substring) -> Bool {
+      /// "Thanks" ends a message without a name. "Regards" with no name can be the last word of a
+      /// sentence: "give them my regards".
+      var isThanks = false
+
+      /// A capital in the middle of a sentence is a name: "at Best Buy".
+      func allowsNoPause(as spoken: Substring, afterGreeting: Bool) -> Bool {
         switch withoutPause {
         case .always: true
-        case .afterGreeting: spoken.first?.isLowercase == true
+        case .afterGreeting: afterGreeting && spoken.first?.isLowercase == true
         case .never: false
         }
       }
@@ -396,12 +404,15 @@ extension EmailEnvelope {
     let notNames: Set<String>
     /// Words before "thanks" that make it part of the sentence.
     let carriesOn: Set<String>
+    /// More of them, for "best Tom" and for thanks with no name: "it works best", "I'm fine, thanks".
+    var carriesOnUnlessSigned: Set<String> = []
     let and: String
     /// After a name with no pause, these make it a sentence about the name: "Hello world is".
     let verbsAboutName: Set<String>
-    /// "Petra can bring it" is about Petra; "Petra, can you" is not. Empty: not used.
+    /// "Petra can bring it" is about Petra. "Mary Jane can the team" asks Mary Jane, because one of
+    /// `determiners` follows the helper. Empty: two names stay together.
     var helpers: Set<String> = []
-    var speakers: Set<String> = []
+    var determiners: Set<String> = []
     /// German writes the body after "Hallo Maria," in lower case, and no comma after "Viele Grüße".
     var lowercasesAfterGreeting = false
     var noCommaAfterSignOff = false
@@ -426,12 +437,25 @@ extension EmailEnvelope {
       texts.map { SignOff(text: $0, needsName: true, withoutPause: withoutPause) }
     }
 
-    /// Whether `text` says what the person named just before it does: "finished it", "can bring it".
+    private static func thanks(_ texts: [String]) -> [SignOff] {
+      texts.map { SignOff(text: $0, isThanks: true) }
+    }
+
+    /// Whether `word`, just before the closing, makes the closing part of the sentence.
+    func keeps(_ word: Substring?, with phrase: SignOff, named: Bool) -> Bool {
+      let word = word.map { $0.trimmingCharacters(in: .punctuationCharacters).lowercased() } ?? ""
+      let isClear = named && phrase.withoutPause == .always
+      return carriesOn.contains(word) || (!isClear && carriesOnUnlessSigned.contains(word))
+    }
+
+    /// Whether `text` says what the person named just before it does: "finished the report".
     func isAboutSomeone(_ text: Substring) -> Bool {
-      let next = text.split(whereSeparator: { !$0.isLetter }).prefix(2).map(String.init)
-      guard let verb = next.first else { return false }
-      if helpers.contains(verb) { return next.count == 2 && !speakers.contains(next[1]) }
-      return verbsAboutName.contains(verb) || (!helpers.isEmpty && verb.hasSuffix("ed"))
+      let next = text.split(whereSeparator: \.isWhitespace).prefix(2).map(String.init)
+      guard next.count == 2, !helpers.isEmpty else { return false }
+      let pointsAt = determiners.contains(next[1].lowercased())
+      if helpers.contains(next[0]) { return !pointsAt && next[1].first?.isLowercase == true }
+      if next[0].hasSuffix("ed") { return pointsAt && !["attached", "enclosed"].contains(next[0]) }
+      return verbsAboutName.contains(next[0])
     }
 
     private static let english = Phrases(
@@ -440,13 +464,15 @@ extension EmailEnvelope {
       ]) + formal(["dear"]),
       groups: ["everyone", "everybody", "all", "team", "folks", "guys", "there", "both"],
       titles: ["dr", "mr", "mrs", "ms", "miss", "prof", "professor"],
-      signOffs: clear([
-        "thank you so much", "thank you very much", "thank you again", "thank you",
-        "thank you bye", "thanks so much", "thanks very much", "thanks a lot", "thanks again",
-        "thanks bye", "many thanks", "thanks", "best regards", "kind regards", "warm regards",
-        "best wishes", "regards",
-        "yours sincerely", "yours truly", "sincerely", "cheers", "talk soon", "speak soon",
+      signOffs: thanks([
+        "thank you so much", "thank you very much", "thank you again", "thank you bye",
+        "thank you", "thanks so much", "thanks very much", "thanks a lot", "thanks again",
+        "thanks bye", "many thanks", "thanks", "cheers",
       ])
+        + clear([
+          "best regards", "kind regards", "warm regards", "best wishes", "regards",
+          "yours sincerely", "yours truly", "sincerely", "talk soon", "speak soon",
+        ])
         + named(
           [
             "all the best", "best", "take care", "see you soon", "see you then", "see you there",
@@ -464,14 +490,24 @@ extension EmailEnvelope {
       carriesOn: [
         "say", "says", "said", "saying", "my", "our", "his", "her", "their", "your", "a", "the",
         "of", "to", "with", "and", "or", "for", "no", "many", "big", "send", "sends", "give",
-        "gives", "get", "got", "is", "was", "be", "as", "that", "in", "not", "but", "are", "were",
-        "at", "it's", "that's", "very", "next", "second", "work", "works", "worked", "look",
-        "looks", "sound", "sounds", "fit", "fits", "do", "does", "did", "know", "knows", "like",
-        "likes", "what", "please", "will", "can", "i'll", "we'll", "i", "we", "him", "them", "you",
-        "us", "me", "owe", "gave", "from", "by", "new", "called",
+        "gives", "get", "got", "is", "was", "be", "as", "that", "in", "not", "but", "warmest",
+        "kindest", "sincere", "deepest", "heartfelt", "special", "huge",
+      ],
+      carriesOnUnlessSigned: [
+        "are", "were", "at", "it's", "that's", "very", "next", "second", "work", "works", "worked",
+        "look", "looks", "sound", "sounds", "fit", "fits", "do", "does", "did", "know", "knows",
+        "like", "likes", "what", "please", "will", "can", "i'll", "we'll", "i", "we", "him", "them",
+        "you", "us", "me", "owe", "gave", "from", "by", "new", "called", "yes", "fine", "good",
+        "okay", "ok",
       ],
       and: "and", verbsAboutName: ["is", "was", "has", "had", "says", "said", "needs", "wants"],
-      helpers: ["can", "could", "will", "would", "should"], speakers: ["you", "i", "we"])
+      helpers: ["can", "could", "will", "would", "should", "is", "was", "has", "had"],
+      determiners: [
+        "i", "you", "we", "he", "she", "it", "they", "this", "that", "these", "those", "there",
+        "the", "a", "an", "my", "your", "our", "his", "her", "their", "someone", "somebody",
+        "anyone", "anybody", "everyone", "everybody", "anything", "something", "everything", "all",
+        "any", "some", "one", "people",
+      ])
 
     private static let german = Phrases(
       greetings: plain([
@@ -481,9 +517,9 @@ extension EmailEnvelope {
       titles: ["herr dr", "frau dr", "herr", "frau", "dr", "prof"],
       signOffs: clear([
         "mit freundlichen grüßen", "mit besten grüßen", "freundliche grüße", "viele grüße",
-        "liebe grüße", "beste grüße", "herzliche grüße", "schöne grüße", "vielen dank",
-        "danke dir", "danke schön", "danke", "lg", "vg", "mfg",
-      ]) + named(["bis bald", "bis dann", "gruß", "alles gute"]),
+        "liebe grüße", "beste grüße", "herzliche grüße", "schöne grüße", "lg", "vg", "mfg",
+      ]) + thanks(["vielen dank", "danke dir", "danke schön", "danke"])
+        + named(["bis bald", "bis dann", "gruß", "alles gute"]),
       notNames: [
         "ich", "wir", "du", "sie", "er", "es", "der", "die", "das", "ein", "eine", "kannst",
         "können", "könntest", "könnten", "ist", "sind", "was", "wann", "wo", "wie", "warum", "wer",
@@ -503,10 +539,11 @@ extension EmailEnvelope {
         + formal(["cher", "chère", "chers", "chères"]),
       groups: ["à toutes et à tous", "à tous", "à toutes", "tout le monde", "l'équipe"],
       titles: ["monsieur", "madame", "mademoiselle", "docteur", "dr"],
-      signOffs: clear([
-        "merci beaucoup", "merci d'avance", "merci encore", "merci", "bien cordialement",
-        "cordialement", "sincères salutations", "amicalement", "bien à vous", "bien à toi",
-      ]) + named(["à bientôt", "à demain", "bonne journée", "bonne soirée", "bises"]),
+      signOffs: thanks(["merci beaucoup", "merci d'avance", "merci encore", "merci"])
+        + clear([
+          "bien cordialement", "cordialement", "sincères salutations", "amicalement", "bien à vous",
+          "bien à toi",
+        ]) + named(["à bientôt", "à demain", "bonne journée", "bonne soirée", "bises"]),
       notNames: [
         "je", "j'ai", "tu", "il", "elle", "on", "nous", "vous", "ils", "elles", "le", "la", "les",
         "un", "une", "des", "ce", "cette", "c'est", "est", "peux", "peut", "pouvez", "pourrais",
@@ -528,10 +565,11 @@ extension EmailEnvelope {
         ]),
       groups: ["a todos", "a todas", "a todos y todas", "equipo", "todos"],
       titles: ["señor", "señora", "sr", "sra", "doctor", "doctora", "dr", "dra", "don", "doña"],
-      signOffs: clear([
-        "muchas gracias", "mil gracias", "gracias de antemano", "gracias", "saludos cordiales",
-        "un cordial saludo", "un saludo", "saludos", "atentamente", "cordialmente",
-      ]) + named(["un abrazo", "abrazos", "hasta pronto", "hasta luego", "hasta mañana"]),
+      signOffs: thanks(["muchas gracias", "mil gracias", "gracias de antemano", "gracias"])
+        + clear([
+          "saludos cordiales", "un cordial saludo", "un saludo", "saludos", "atentamente",
+          "cordialmente",
+        ]) + named(["un abrazo", "abrazos", "hasta pronto", "hasta luego", "hasta mañana"]),
       notNames: [
         "yo", "tú", "él", "ella", "nosotros", "ellos", "ellas", "usted", "ustedes", "el", "la",
         "los", "las", "un", "una", "esto", "esta", "este", "es", "son", "está", "puedes", "puede",
@@ -540,7 +578,8 @@ extension EmailEnvelope {
         "martes", "miércoles", "jueves", "viernes", "sábado", "domingo",
       ],
       carriesOn: [
-        "decir", "dice", "digo", "dar", "da", "doy", "un", "una", "el", "la", "los", "las", "de",
+        "decir", "dice", "digo", "dar", "darte", "darle", "darles", "daros", "da", "doy", "un",
+        "una", "el", "la", "los", "las", "de",
         "y", "o", "con", "para", "mis", "sus", "tus", "no", "es", "muy", "más", "a",
       ],
       and: "y", verbsAboutName: ["es", "era", "está", "ha", "tiene", "dice", "dijo"])

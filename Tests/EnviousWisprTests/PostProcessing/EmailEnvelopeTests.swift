@@ -31,6 +31,7 @@ struct EmailEnvelopeTests {
         "Hi Maria,\n\nI will bring the spare battery.\n\nBest,\nJamal"
       ),
       ("en", "It rained all day. Take care.", "It rained all day.\n\nTake care."),
+      ("en", "I'll send it after work thanks Elena", "I'll send it after work.\n\nThanks,\nElena"),
       // Only the greeting is set apart here. The shop and the plain sentence stay whole.
       ("en", "Hi Maria, you should try Best Buy", "Hi Maria,\n\nYou should try Best Buy"),
       (
@@ -64,6 +65,13 @@ struct EmailEnvelopeTests {
       ("en", "I told him many thanks. Tom."),
       ("en", "Hi Monday works for me."),
       ("en", "Hi Oscar Petra can you send it"),
+      ("en", "Hi Mary Jane would it be possible to move the meeting?"),
+      ("en", "Hi Mary Jane is the meeting still on?"),
+      ("en", "Please let your parents know I send them my warmest regards."),
+      ("en", "When they offered me another drink at dinner I said no, thanks."),
+      ("de", "Ich schicke dir und deiner ganzen Familie ganz liebe Grüße."),
+      ("fr", "Malgré notre désaccord sur le fond je lui ai répondu cordialement."),
+      ("es", "Aunque no estaba de acuerdo con ellos los escuché atentamente."),
       ("en", "He told me at length about the whole trip and gave thanks"),
       ("en", "Hi Maria,\n\nCan we move it?\n\nThanks,\nElena"),
       ("de", "Liebe Grüße an Maria."),
