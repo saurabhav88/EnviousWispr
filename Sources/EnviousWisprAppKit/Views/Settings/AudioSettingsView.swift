@@ -211,23 +211,26 @@ struct BluetoothSettingsSection: View {
   @State private var showGuide = false
 
   var body: some View {
-    let choices = mode.choices
+    let supported = mode.devices.fastBluetoothSupported
 
     SettingsSectionHeading(map: .id(.sectionBluetooth), icon: "dot.radiowaves.left.and.right")
     BrandedSection {
-      BrandedRow {
-        fastModeRow(choices.first)
-      }
-      ForEach(choices.dropFirst()) { device in
+      if supported {
+        let choices = mode.choices
         BrandedRow {
-          Toggle(isOn: binding(for: device)) {
-            Text(verbatim: device.name)
-              .font(.stRowHelper)
-              .foregroundStyle(.stTextSecondary)
-              .fixedSize(horizontal: false, vertical: true)
+          fastModeRow(choices.first)
+        }
+        ForEach(choices.dropFirst()) { device in
+          BrandedRow {
+            Toggle(isOn: binding(for: device)) {
+              Text(verbatim: device.name)
+                .font(.stRowHelper)
+                .foregroundStyle(.stTextSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+            }
+            .toggleStyle(BrandedToggleStyle(arrivalFocusEnabled: false))
+            .accessibilityLabel(label(for: device))
           }
-          .toggleStyle(BrandedToggleStyle(arrivalFocusEnabled: false))
-          .accessibilityLabel(label(for: device))
         }
       }
       BrandedRow(showDivider: false) {
@@ -254,8 +257,10 @@ struct BluetoothSettingsSection: View {
       .help(String(localized: DictationSettingsCopy.Microphone.bluetoothShort))
       .settingsMapRegistration(.bluetoothGuideLearnMore)
       .popover(isPresented: $showGuide, arrowEdge: .bottom) {
-        BluetoothGuidePopoverContent(closesSelectedMic: mode.closesSelectedMic)
-          .sunlitPopoverBackground()
+        BluetoothGuidePopoverContent(
+          supported: supported, closesSelectedMic: mode.closesSelectedMic
+        )
+        .sunlitPopoverBackground()
       }
     }
     .settingsMapRegistration(.bluetoothGuide)
@@ -300,6 +305,7 @@ struct BluetoothSettingsSection: View {
 /// Shared tip wording stays with the Bluetooth card. The switches live only
 /// on the Microphone page so the guide can never hide a setting.
 private struct BluetoothGuidePopoverContent: View {
+  let supported: Bool
   let closesSelectedMic: Bool
 
   var body: some View {
@@ -318,12 +324,14 @@ private struct BluetoothGuidePopoverContent: View {
         .font(.stSectionHeader)
         .foregroundStyle(.stTextPrimary)
 
-      Text(BluetoothTipsCopy.preparation).settingsReadingCopy()
-      Text(BluetoothTipsCopy.tradeoff).settingsReadingCopy()
-      Text(BluetoothTipsCopy.media).settingsReadingCopy()
+      if supported {
+        Text(BluetoothTipsCopy.preparation).settingsReadingCopy()
+        Text(BluetoothTipsCopy.tradeoff).settingsReadingCopy()
+        Text(BluetoothTipsCopy.media).settingsReadingCopy()
+      }
 
       if !closesSelectedMic {
-        Divider().overlay(Color.stDivider)
+        if supported { Divider().overlay(Color.stDivider) }
         regularTips
       }
     }

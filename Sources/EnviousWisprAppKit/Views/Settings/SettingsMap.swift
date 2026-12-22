@@ -393,7 +393,8 @@ enum SettingsMap {
       title: .resource(BluetoothTipsCopy.fastModeResource),
       description: .runtime,
       parent: .sectionBluetooth, destination: .dictation(.microphone), dictionaryTab: nil,
-      visibility: .always, target: .fastBluetoothMode, fallbacks: []),
+      visibility: .fastBluetoothSupported, target: .fastBluetoothMode,
+      fallbacks: [.bluetoothGuide]),
     SettingsMapNode(
       id: .showBluetoothTips, structure: .item, item: .setting,
       title: .resource(BluetoothTipsCopy.showTipsToggleResource),

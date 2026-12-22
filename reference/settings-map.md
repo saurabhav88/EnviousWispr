@@ -14,7 +14,7 @@ The interface ships in English, German, Spanish and French. The other 28 languag
 
 337 nodes, 308 searchable, 9856 vocabulary blocks.
 
-Fingerprints: mapSHA256 `80d9828f8d9206985b8cfcc849723d66cc2ed2a069742ec60fc56c9a76255620`, vocabularyCanonicalization `length-prefixed-v1`, vocabularySHA256 `2d70ab3681c8741f2d72ddddbcb48f7f3faef8616d150c4530c32e06e371754b`
+Fingerprints: mapSHA256 `f03cbbf4b640647f1912ffb7e5bac53fa59bb71e7b0ef1726e5d416833e8d877`, vocabularyCanonicalization `length-prefixed-v1`, vocabularySHA256 `2d70ab3681c8741f2d72ddddbcb48f7f3faef8616d150c4530c32e06e371754b`
 
 ## Structure
 
@@ -1666,9 +1666,9 @@ Fingerprints: mapSHA256 `80d9828f8d9206985b8cfcc849723d66cc2ed2a069742ec60fc56c9
 | Description | composed at display time from live state (not exported) |
 | Destination | `dictation` › `microphone` |
 | Dictionary tab | none |
-| Shown when | `always` |
+| Shown when | `fastBluetoothSupported` |
 | Arrival target | [`fastBluetoothMode`](#node-fastBluetoothMode) |
-| Fallbacks, in order | none |
+| Fallbacks, in order | [`bluetoothGuide`](#node-bluetoothGuide) |
 | Declared in | [Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift](../Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift) |
 | Search (en) | phrases: turn on fast Bluetooth mode for my headset; turn off fast Bluetooth mode for my headset |
 | Search (de) | phrases: Diktat mit Bluetooth-Headset schneller starten; Schnellen Bluetooth-Modus für mein Headset ausschalten |

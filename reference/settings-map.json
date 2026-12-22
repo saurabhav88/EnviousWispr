@@ -5,7 +5,7 @@
     "vocabularyBlocks" : 9856
   },
   "fingerprints" : {
-    "mapSHA256" : "80d9828f8d9206985b8cfcc849723d66cc2ed2a069742ec60fc56c9a76255620",
+    "mapSHA256" : "f03cbbf4b640647f1912ffb7e5bac53fa59bb71e7b0ef1726e5d416833e8d877",
     "vocabularyCanonicalization" : "length-prefixed-v1",
     "vocabularySHA256" : "2d70ab3681c8741f2d72ddddbcb48f7f3faef8616d150c4530c32e06e371754b"
   },
@@ -20783,7 +20783,7 @@
       },
       "dictionaryTab" : null,
       "fallbacks" : [
-
+        "bluetoothGuide"
       ],
       "id" : "fastBluetoothMode",
       "kind" : "setting",
@@ -20801,7 +20801,7 @@
         "source" : "resource",
         "table" : "Localizable"
       },
-      "visibility" : "always",
+      "visibility" : "fastBluetoothSupported",
       "vocabulary" : {
         "ar" : {
           "phrases" : [
