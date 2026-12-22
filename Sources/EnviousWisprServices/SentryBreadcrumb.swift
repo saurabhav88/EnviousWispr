@@ -754,7 +754,7 @@ public enum SentryBreadcrumb {
     /// self-learning dictionary, failed as a model (load, output, or a request
     /// the watcher built). Learning pauses or skips that edit; dictation is
     /// untouched. Captured once per process per kind (`LearnJudgeFailureReporter`),
-    /// no text: kind, closed cause, judge revision, arm, macOS major.
+    /// no text: kind, closed cause, failed identity check, judge revision, arm, macOS major.
     case learnJudgeFailure = "learn_judge_failure"
     /// #1175 (Telemetry Bible Phase 6): a hotkey registration failed — Carbon
     /// `RegisterEventHotKey` returned non-`noErr`, or the keyboard listener's event
