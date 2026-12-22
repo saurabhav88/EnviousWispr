@@ -70,6 +70,7 @@
           log.add("checking")
           gate.block()
         }
+        if s.activity == .foreign { log.add("read foreign") }
         let music = s.events != 1
         return Session.Snapshot(
           input: input, output: 8, inputUID: "test:input", outputUID: "test:output",
@@ -114,7 +115,10 @@
               release = revoke
               return true
             },
-            finish: { [weak self] _ in self?.release = nil },
+            finish: { [weak self] _ in
+              self?.release = nil
+              d.log.add("reservation ended")
+            },
             manage: { uid in d.log.add(uid == nil ? "music" : "managed") }),
           hardware: .init(
             sample: { input in
@@ -563,6 +567,63 @@
   }
 
   extension BluetoothFormatSessionTests {
+    @Test("A press during an issued profile change supersedes the old standby intent")
+    func pressSupersedesStandby() async throws {
+      let rig = Rig()
+      let gate = Gate()
+      defer { gate.open() }
+      rig.device.state.withLock { $0.afterEntry = gate }
+      rig.startStandby()
+      try #require(await rig.log.waitFor("write-format-1"))
+      let permission = RevocableStartPermission()
+      rig.session.speakerStarted("take", permission: permission)
+      let claim = try #require(rig.session.register(permission))
+      try #require(claim.conflict == rig.target.input)
+      gate.open()
+      let result = await rig.session.admit(claim, target: rig.target, deadline: .now + .seconds(5))
+      try #require(result == .ready && rig.log.count("managed") == 1)
+      claim.allocated(42)
+      rig.session.speakerHandedOff("take")
+      claim.retired(42, safe: true)
+      try #require(await rig.log.waitFor("claim ended"))
+      #expect(gate.didExpire == false)
+      // Retirement chooses whether to start standby or return before signalling claim ended.
+      try #require(rig.log.count("preparing standby") == 0)
+      try #require(await rig.log.waitFor("return confirmed"))
+      #expect(rig.log.count("native start") == 0)
+      #expect(rig.log.count("write-format-1") == 1 && rig.log.count("write-format-0") == 1)
+    }
+
+    @Test("A competing call seen only at the pre-open check vetoes the return")
+    func foreignBeforeStandbyStart() async throws {
+      let rig = Rig()
+      let d = rig.device
+      rig.session.onStageForTesting = { stage in
+        if stage == "preparing standby" { d.state.withLock { $0.activity = .foreign } }
+        if stage == "standby unavailable" { d.state.withLock { $0.activity = .idle } }
+        d.log.add(stage)
+      }
+      rig.startStandby()
+      try #require(await rig.log.waitFor("standby closed"))
+      try #require(await rig.log.waitFor("music"))
+      #expect(rig.log.count("read foreign") == 1 && rig.log.count("native start") == 0)
+      #expect(rig.log.count("write-format-1") == 1 && rig.log.count("write-format-0") == 0)
+    }
+
+    @Test("A refused background profile write cannot be retried at the next activity check")
+    func refusedStandbyCooldown() async throws {
+      let rig = Rig()
+      rig.device.state.withLock { $0.reject = true }
+      rig.startStandby()
+      try #require(await rig.log.waitFor("reservation ended"))
+      try #require(rig.log.count("write-format-1") == 1)
+      rig.device.state.withLock { $0.reject = false }
+      rig.session.updateStandby(for: rig.headset, mayStart: true)
+      // A retry would already own the ticket, preventing ordinary foreground admission.
+      let press = try #require(rig.session.register(RevocableStartPermission()))
+      #expect(press.conflict == nil && press.mayOffer)
+    }
+
     @Test("Fast Bluetooth shares one interval with a take and waits for its physical retirement")
     func standbyWithTake() async throws {
       let rig = Rig()

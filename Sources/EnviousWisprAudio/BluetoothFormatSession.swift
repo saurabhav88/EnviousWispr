@@ -188,6 +188,7 @@ package final class BluetoothFormatSession {
   private var checkingUncertain = false
   private var openLink: FastBluetoothOpen?
   private var standbyTarget: Target?
+  private var standbyDeadline: ContinuousClock.Instant?
   private var link: FastBluetoothLink?
   private var checkingLink = false
   private var recheckLink = false
@@ -248,6 +249,7 @@ package final class BluetoothFormatSession {
       permission != nil && !quitting && !meeting && !standbyBlocked && ticket == nil && owned == nil
     let claim = Claim(self, permission, conflict: ticket?.input, mayOffer: candidate)
     claims[claim.id] = kAudioObjectUnknown
+    if !standbyReady { endStandby() }
     link?.allowRecording(true)
     withdrawProposed()
     return claim
@@ -282,6 +284,7 @@ package final class BluetoothFormatSession {
     let identity = permission?.speakerID ?? UUID()
     if permission != nil { speakerIntents.removeValue(forKey: identity.uuidString) }
     speakerIntents[take] = identity
+    if !standbyReady { endStandby() }
     // A different start wins over any not-yet-issued command. A live hold,
     // including one for this press, must independently clear the speaker gate.
     withdrawProposed()
@@ -362,6 +365,10 @@ package final class BluetoothFormatSession {
   private func finish(_ command: Ticket, _ outcome: Admission) {
     guard ticket === command else { return }
     ticket = nil
+    if command.entering, command.origin == nil, owned == nil {
+      standbyTarget = nil
+      standbyDeadline = nil
+    }
     if reserved == command.id {
       reserved = nil
       speakers?.finish(command.id)
@@ -522,12 +529,16 @@ package final class BluetoothFormatSession {
       finish(command, .ready)
       considerReturn()
     case .bypassed, .refused:
+      if claim == nil, case .refused = result { nextPreparation = .now + .seconds(60) }
       interval.observer.stop()
       finish(command, .ready)
     case .unknown(let accepted):
       // A failed setter and a coincident external switch confer no ownership,
       // even when the later device readings look exactly like our target.
-      if !accepted { command.disown() }
+      if !accepted {
+        if claim == nil { nextPreparation = .now + .seconds(60) }
+        command.disown()
+      }
       quarantine(command, interval)
     }
   }
@@ -747,6 +758,16 @@ extension BluetoothFormatSession {
     #endif
     let target = Target(input: device.id, uid: device.uid, followsDefault: true)
     standbyTarget = target
+    // A preparation is short-lived even if a submitted command settles
+    // late. Keep its fence, but never reuse its intent after a real press.
+    let deadline = ContinuousClock.now + .seconds(2)
+    standbyDeadline = deadline
+    Task { [weak self] in
+      try? await Task.sleep(until: deadline, clock: .continuous)
+      guard let self, standbyDeadline == deadline else { return }
+      endStandby()
+      considerReturn()
+    }
     if owned != nil {
       considerReturn()
       return
@@ -774,11 +795,12 @@ extension BluetoothFormatSession {
   }
 
   private func startLinkIfRequested(_ interval: Interval, _ hardware: Hardware) -> Bool {
-    guard let standbyTarget, let openLink, !standbyBlocked,
+    guard let standbyTarget, let standbyDeadline, .now < standbyDeadline,
+      let openLink, !standbyBlocked,
       standbyTarget.uid == interval.baseline.inputUID,
       standbyTarget.input == interval.baseline.input else { return false }
     let candidate = FastBluetoothLink(
-      pair: interval.baseline, observer: interval.observer, queue: queue)
+      pair: interval.baseline, observer: interval.observer, queue: queue, deadline: standbyDeadline)
     link = candidate
     checkingLink = true
     recheckLink = false
@@ -823,6 +845,11 @@ extension BluetoothFormatSession {
         return
       }
       if !standbyReady {
+        guard candidate.confirmPrepared() else {
+          endStandby()
+          return
+        }
+        standbyDeadline = nil
         standbyReady = true
         log("standby prepared")
         onStandbyChanged?(true)
@@ -838,6 +865,7 @@ extension BluetoothFormatSession {
 
   private func endStandby() {
     standbyTarget = nil
+    standbyDeadline = nil
     if let ticket, ticket.entering, ticket.origin == nil { withdrawProposed() }
     guard let candidate = link, !candidate.stopping else { return }
     standbyReady = false

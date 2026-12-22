@@ -18,6 +18,8 @@ final class FastBluetoothLink: Sendable {
   let target: BluetoothHeadsetSnapshot
   let observer: any BluetoothFormatObservation
   private let queue: DispatchQueue
+  private let deadline: ContinuousClock.Instant
+  private let prepared = OSAllocatedUnfairLock(initialState: false)
   private let cancelled = OSAllocatedUnfairLock(initialState: false)
   private let handle = OSAllocatedUnfairLock<Handle?>(initialState: nil)
   private let failed = OSAllocatedUnfairLock(initialState: false)
@@ -32,8 +34,10 @@ final class FastBluetoothLink: Sendable {
   }
 
   init(
-    pair: BluetoothHeadsetSnapshot, observer: any BluetoothFormatObservation, queue: DispatchQueue
+    pair: BluetoothHeadsetSnapshot, observer: any BluetoothFormatObservation, queue: DispatchQueue,
+    deadline: ContinuousClock.Instant
   ) {
+    self.deadline = deadline
     target = pair
     self.observer = observer
     self.queue = queue
@@ -44,12 +48,19 @@ final class FastBluetoothLink: Sendable {
 
   private var permitted: Bool {
     !stopping && !observer.invalidated && observer.profileEvents == 1
+      && prepared.withLock { $0 || .now < deadline }
+  }
+
+  func confirmPrepared() -> Bool {
+    guard permitted else { return false }
+    prepared.withLock { $0 = true }
+    return true
   }
 
   private func matches(_ sample: Sample) -> Bool {
     let p = sample.pair
     return p.input == target.input && p.inputUID == target.inputUID
-      && p.output == target.output && p.outputUID == target.outputUID && p.high
+      && p.output == target.output && p.outputUID == target.outputUID
   }
 
   /// Native verification and actual process membership are independent.
@@ -62,7 +73,8 @@ final class FastBluetoothLink: Sendable {
       authorityLost.withLock { $0 = true }
       return .lost
     }
-    guard let sample = read(target.input), matches(sample), sample.pair.activity == .own,
+    guard let sample = read(target.input), matches(sample), sample.pair.high,
+      sample.pair.activity == .own,
       let local = sample.clients.local, sample.clients.running,
       let p = sample.clients.processes[local], p.running, p.inputs == [target.input],
       !p.recording || capturing || recording.withLock({ $0 })
@@ -83,8 +95,21 @@ final class FastBluetoothLink: Sendable {
     queue.async { [self] in
       let status: Status
       do {
-        guard permitted, let snapshot = read(target.input), matches(snapshot),
-          snapshot.pair.activity == .idle, !observer.pendingActivity, permitted
+        guard permitted else {
+          Task { @MainActor in completion(.unavailable) }
+          return
+        }
+        // A competing client may vanish before Stop completes. Never
+        // let a subsequent quiet sample erase the observed conflict.
+        guard let snapshot = read(target.input), matches(snapshot),
+          snapshot.pair.activity != .foreign
+        else {
+          authorityLost.withLock { $0 = true }
+          Task { @MainActor in completion(.lost) }
+          return
+        }
+        guard snapshot.pair.high, snapshot.pair.activity == .idle,
+          !observer.pendingActivity, permitted
         else {
           Task { @MainActor in completion(.unavailable) }
           return
