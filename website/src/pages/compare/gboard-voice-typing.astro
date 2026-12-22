@@ -17,5 +17,14 @@ const meta = {
 ---
 
 <VersusLayout meta={meta} faqs={data.faqs}>
-  <VersusPage data={data} />
+  <div class="gb-page"><VersusPage data={data} /></div>
 </VersusLayout>
+
+<style is:global>
+  /* No Google page says advanced voice typing works offline, so its side draws no crossed-out Wi-Fi. */
+  .gb-page .is-theirs .sc-privacy .sc-wifi .is-cut { display:none; }
+  /* No Google page shows Gboard displaying a notice, so this line is our caption, not a Gboard message. */
+  .gb-page .is-theirs .sc-dictionary .sc-learned { padding:8px 14px; border-radius:8px; background:var(--glass); box-shadow:none; }
+  .gb-page .is-theirs .sc-dictionary .sc-learned :is(i,b) { display:none; }
+  .gb-page .versus .is-theirs .sc-dictionary .sc-learned p { color:var(--glass-ink); font-style:italic; text-align:center; }
+</style>
