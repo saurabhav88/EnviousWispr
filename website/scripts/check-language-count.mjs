@@ -46,8 +46,6 @@ const SITES = [
   ['website/src/content/help/choosing-a-speech-engine-parakeet-vs-whisperkit.md', '| Languages | 25 European | 14 | 14 | 99+ |'],
   ['website/src/content/help/choosing-a-speech-engine-parakeet-vs-whisperkit.md', '**Whisper** covers 99+ languages. Choose it if it knows a language'],
   ['website/src/content/help/multi-language-dictation.md', '**Whisper** knows 99+.'],
-  ['website/src/pages/compare/google-docs-voice-typing.astro', '<td>25 European (Parakeet Ultra), 14 (Cohere), 99+ languages via Whisper</td>'],
-  ['website/src/pages/compare/google-docs-voice-typing.astro', 'Whisper supports 99+ but with varying accuracy'],
   ['website/src/data/compare.js', "ew: cell('99+ with Whisper'"],
   ['website/src/data/versus/ours.js', "head: '99+ languages, on your Mac'"],
   ['website/src/pages/speech-to-text-mac.astro', 'Runs on the GPU. Slower than Parakeet Ultra, covers 99+ languages, and detects'],

@@ -192,7 +192,7 @@ const last = steps && steps.length - 1;
 
   {id === 'apps' && v.stays && (
     <div class="sc-stage" role="img" aria-label={alt}>
-      <Win title={v.app}><p class="sc-text">{v.stays}</p><p class="sc-foot sc-copy">{v.note}<b>Copy</b></p></Win>
+      <Win title={v.app}><p class="sc-text">{v.stays}</p><p class="sc-foot sc-copy">{v.note}{v.action !== false && <b>Copy</b>}</p></Win>
       <Win title="Reply to Sam" class="is-empty"><p class="sc-ask">Can we meet on Friday?</p><div class="sc-box"><i class="sc-caret" /></div></Win>
     </div>
   )}
@@ -233,7 +233,7 @@ const last = steps && steps.length - 1;
 
   {id === 'editing' && !us && !v.notYet && (
     <div class="sc-stage" role="img" aria-label={alt}>
-      <Win title="Notes">
+      <Win title={v.app ?? 'Notes'}>
         <p class="sc-was" data-at="3"><s>{v.before}</s></p>
         <p class="sc-text"><mark class="sc-pick" data-at="0" data-until="3">{v.before}</mark><q class="is-new" data-at="3">{v.after}</q></p>
         <Pill mark={mark} from={2} until={3} />

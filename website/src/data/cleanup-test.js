@@ -1,5 +1,5 @@
 // The cleanup test's one data owner on the site. Every score on /benchmarks/ and in the
-// CleanupTest section of the comparison pages comes from this JSON, picked by key.
+// test section of the comparison pages comes from this JSON, picked by key.
 // It is also the public download, so the page and the file cannot disagree.
 import data from '../../public/benchmarks/cleanup-test-2026-12-21.json';
 

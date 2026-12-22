@@ -77,7 +77,7 @@ if (/[–—]/.test(JSON.stringify(d))) throw new Error(`versus: ${d.rival.name}
             </div>
           ) : (
             <div class:list={['vs-ring', { 'has-film': r.film }]}>
-              {r.film && <VoiceFilm rival={d.rival.name} mark={d.rival.mark} />}
+              {r.film && <VoiceFilm rival={d.filmRival ?? d.rival.name} mark={d.rival.mark} />}
               {apps.map(([side, name, mark]) => {
                 const x = side === 'ours' ? r.us : r;
                 return (
