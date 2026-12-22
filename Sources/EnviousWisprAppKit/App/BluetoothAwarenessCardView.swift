@@ -28,6 +28,50 @@ enum BluetoothTipsCopy {
     localized: "Dismiss Bluetooth tips",
     comment: "VoiceOver label for the close (x) button of the Bluetooth tip card.")
 
+  // #5416: the card and the guide explain the same per-device choice.
+  static let fastMode = String(
+    localized: "Fast Bluetooth Mode",
+    comment: "Microphone settings: switch for one supported Bluetooth headset.")
+  static let enable = String(
+    localized: "Enable Fast Bluetooth Mode",
+    comment: "Bluetooth microphone card: turn on this mode only for the named headset.")
+  static let notNow = String(
+    localized: "Not now",
+    comment: "Bluetooth microphone card: dismiss without enabling Fast Bluetooth Mode.")
+  static func offerIntro(_ name: String) -> String {
+    String(
+      localized: "Fast Bluetooth Mode can shorten the wait to start dictating with \(name).",
+      comment: "Bluetooth microphone card: the placeholder is the user's headset name.")
+  }
+  static let preparation = String(
+    localized: "EnviousWispr prepares the connection without recording and closes the mic after each dictation.",
+    comment: "Bluetooth mode prepares the connection only. The microphone closes between dictations.")
+  static let tradeoff = String(
+    localized: "While the connection is ready, music may sound less clear and the battery may drain faster.",
+    comment: "Disclose the tradeoffs of preparing the Bluetooth connection in advance.")
+  static let media = String(
+    localized: "Your choice for Media during dictation still applies.",
+    comment: "Refer to the existing setting by its translated title, Media during dictation.")
+  static func enabled(_ name: String) -> String {
+    String(
+      localized: "Fast Bluetooth Mode is on for \(name).",
+      comment: "Microphone settings: the placeholder is the name of the enrolled headset.")
+  }
+  static func available(_ name: String) -> String {
+    String(
+      localized: "Fast Bluetooth Mode is available for \(name).",
+      comment: "Microphone settings: the placeholder is the name of the compatible headset.")
+  }
+  static let prepared = String(
+    localized: "The Bluetooth connection is ready.",
+    comment: "Current status for an enrolled headset. The connection is prepared, not recording.")
+  static let waiting = String(
+    localized: "Waiting for a compatible Bluetooth connection and an idle microphone.",
+    comment: "Current status while the Bluetooth connection is not prepared.")
+  static let savedDevices = String(
+    localized: "Manage Fast Bluetooth Mode for saved devices.",
+    comment: "Microphone settings: the guide also allows disabling disconnected headsets.")
+
   // Shared tips (identical on both surfaces)
   static let tipTiming = String(
     localized: "After your mic has been idle, wait 1 to 2 seconds before speaking.",
@@ -80,9 +124,8 @@ enum BluetoothTipsCopy {
 /// becomes harmless the moment the hosting panel closes (plan §3D supersession
 /// contract — no completion-owned teardown).
 struct BluetoothAwarenessCardView: View {
-  let onGotIt: () -> Void
-  let onClose: () -> Void
-  let onAdjustSettings: () -> Void
+  let deviceName: String?
+  let press: (PillAction) -> Void
 
   private static let cardWidth: CGFloat = 320
 
@@ -95,7 +138,7 @@ struct BluetoothAwarenessCardView: View {
             .font(.system(size: 16, weight: .semibold))
             .foregroundStyle(.stTextPrimary)
             .multilineTextAlignment(.center)
-          Text(BluetoothTipsCopy.cardIntro)
+          Text(deviceName.map(BluetoothTipsCopy.offerIntro) ?? BluetoothTipsCopy.cardIntro)
             .font(.system(size: 13))
             .foregroundStyle(.stTextSecondary)
             .multilineTextAlignment(.center)
@@ -104,9 +147,15 @@ struct BluetoothAwarenessCardView: View {
 
         // Tips (left-aligned rows — icon and sentence on the same line).
         VStack(alignment: .leading, spacing: 12) {
-          tipRow(icon: BluetoothTipsCopy.iconTiming, text: BluetoothTipsCopy.tipTiming)
-          tipRow(icon: BluetoothTipsCopy.iconReadiness, text: BluetoothTipsCopy.tipReadiness)
-          tipRow(icon: BluetoothTipsCopy.iconHeadphones, text: BluetoothTipsCopy.tipHeadphones)
+          if deviceName != nil {
+            tipRow(icon: "mic.slash", text: BluetoothTipsCopy.preparation)
+            tipRow(icon: "battery.50percent", text: BluetoothTipsCopy.tradeoff)
+            tipRow(icon: BluetoothTipsCopy.iconHeadphones, text: BluetoothTipsCopy.media)
+          } else {
+            tipRow(icon: BluetoothTipsCopy.iconTiming, text: BluetoothTipsCopy.tipTiming)
+            tipRow(icon: BluetoothTipsCopy.iconReadiness, text: BluetoothTipsCopy.tipReadiness)
+            tipRow(icon: BluetoothTipsCopy.iconHeadphones, text: BluetoothTipsCopy.tipHeadphones)
+          }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
 
@@ -116,10 +165,13 @@ struct BluetoothAwarenessCardView: View {
           .foregroundStyle(.stTextTertiary)
           .multilineTextAlignment(.center)
 
-        // Actions (centered): primary "Got it" + quiet "Adjust settings".
         VStack(spacing: 10) {
-          Button(action: onGotIt) {
-            Text(BluetoothTipsCopy.gotItButton)
+          Button {
+            press(deviceName == nil ? .acknowledgeBluetoothAwareness : .enableFastBluetooth)
+          } label: {
+            Text(deviceName == nil ? BluetoothTipsCopy.gotItButton : BluetoothTipsCopy.enable)
+              .multilineTextAlignment(.center)
+              .fixedSize(horizontal: false, vertical: true)
               .font(.system(size: 14, weight: .semibold))
               .foregroundStyle(.white)
               .padding(.horizontal, 28)
@@ -129,8 +181,10 @@ struct BluetoothAwarenessCardView: View {
           }
           .buttonStyle(.plain)
 
-          Button(action: onAdjustSettings) {
-            Text(BluetoothTipsCopy.adjustSettingsButton)
+          Button {
+            press(deviceName == nil ? .openBluetoothSettings : .deferFastBluetooth)
+          } label: {
+            Text(deviceName == nil ? BluetoothTipsCopy.adjustSettingsButton : BluetoothTipsCopy.notNow)
               .font(.system(size: 13, weight: .medium))
               .foregroundStyle(.stAccent)
               .contentShape(Rectangle())
@@ -154,7 +208,7 @@ struct BluetoothAwarenessCardView: View {
         .strokeBorder(Color.stAccent.opacity(0.18), lineWidth: 1)
     )
     .overlay(alignment: .topTrailing) {
-      Button(action: onClose) {
+      Button { press(.closeBluetoothAwareness) } label: {
         Image(systemName: "xmark")
           .font(.system(size: 11, weight: .semibold))
           .foregroundStyle(.stTextTertiary)

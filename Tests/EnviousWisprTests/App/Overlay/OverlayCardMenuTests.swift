@@ -34,11 +34,19 @@ struct OverlayCardMenuTests {
     #expect(
       meeting.choices.map(\.action) == [.chooseMeetingSummaryEngine, .dismissMeetingSummaryLimit])
 
-    let bluetooth = try #require(OverlayCardMenu.make(from: Self.definition(.bluetoothAwareness)))
+    let bluetooth = try #require(OverlayCardMenu.make(from: Self.definition(.bluetoothAwareness(deviceName: nil))))
     #expect(bluetooth.title == BluetoothTipsCopy.cardTitle)
     #expect(
       bluetooth.choices.map(\.action) == [.acknowledgeBluetoothAwareness, .openBluetoothSettings],
       "the x is pointer-only; Got it gives the same visible result")
+
+    let offer = PillCatalog.entry(for: .bluetoothAwareness(deviceName: "Headset"), id: PresentationID())
+    let menuOffer = try #require(OverlayCardMenu.make(from: offer.definition))
+    #expect(menuOffer.title.contains("Headset"))
+    #expect(menuOffer.choices == [
+      .init(title: BluetoothTipsCopy.enable, action: .enableFastBluetooth),
+      .init(title: BluetoothTipsCopy.notNow, action: .deferFastBluetooth),
+    ])
 
     // #5087: remote desktop discovery self-vanishes after 3s, so it is omitted from the menu bar
     // menu just like other timed pills.

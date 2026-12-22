@@ -2625,7 +2625,7 @@ struct OverlayDirectorTests {
     #expect(d.visiblePresentation == nil, "a queued first render was offered")
     deferral.fireAll()
     #expect(seenDuringPresent == .some(nil), "the card was visible before the host answered")
-    #expect(d.visiblePresentation?.content == .bluetoothAwareness)
+    #expect(d.visiblePresentation?.content == .bluetoothAwareness(deviceName: nil))
 
     d.dismissCurrent(.silent)
     #expect(d.visiblePresentation == nil, "a dismissed card was still offered")
@@ -2647,7 +2647,7 @@ struct OverlayDirectorTests {
     _ = d.present(
       .meetingSummaryLimit(provider: .egOne, isStillWanted: { true }, onChooseEngine: {}))
     deferral.fireAll()
-    #expect(d.visiblePresentation?.content == .bluetoothAwareness)
+    #expect(d.visiblePresentation?.content == .bluetoothAwareness(deviceName: nil))
   }
 
   @Test("a menu choice reaches the card once, and only a current choice on the current card")

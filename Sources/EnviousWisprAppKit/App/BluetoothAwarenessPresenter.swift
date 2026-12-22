@@ -40,6 +40,8 @@ final class BluetoothAwarenessPresenter {
     case gotIt
     case close
     case adjustSettings
+    case enable(FastBluetoothDevice)
+    case notNow
   }
 
   /// Telemetry actions (event name `bt_awareness.<rawValue>`). Fixed vocab.
@@ -74,6 +76,9 @@ final class BluetoothAwarenessPresenter {
   /// `dismissIfCurrent` is a no-op once the slot has moved on and the two
   /// questions collapse into one the overlay owns.
   private var currentReceipt: PillReceipt?
+  /// Bound at admission and kept through the deferred host result. A second
+  /// Bluetooth input must never inherit the first microphone's offer.
+  private var offeredDevice: FastBluetoothDevice?
 
   /// The card is ADMITTED but the host has not drawn it yet.
   ///
@@ -113,6 +118,8 @@ final class BluetoothAwarenessPresenter {
   private let onboardingCompleted: @MainActor () -> Bool
   private let tipsEnabled: @MainActor () -> Bool
   private let openMicrophoneSettings: @MainActor () -> Void
+  private let fastBluetoothStatus: @MainActor () -> FastBluetoothMode.Status
+  private let enableFastBluetooth: @MainActor (FastBluetoothDevice) -> Void
   private let emit: @MainActor (Action, DismissReason?) -> Void
 
   init(
@@ -122,6 +129,8 @@ final class BluetoothAwarenessPresenter {
     onboardingCompleted: @escaping @MainActor () -> Bool,
     tipsEnabled: @escaping @MainActor () -> Bool,
     openMicrophoneSettings: @escaping @MainActor () -> Void,
+    fastBluetoothStatus: @escaping @MainActor () -> FastBluetoothMode.Status = { .unavailable },
+    enableFastBluetooth: @escaping @MainActor (FastBluetoothDevice) -> Void = { _ in },
     emit: @escaping @MainActor (Action, DismissReason?) -> Void
   ) {
     self.overlay = overlay
@@ -130,6 +139,8 @@ final class BluetoothAwarenessPresenter {
     self.onboardingCompleted = onboardingCompleted
     self.tipsEnabled = tipsEnabled
     self.openMicrophoneSettings = openMicrophoneSettings
+    self.fastBluetoothStatus = fastBluetoothStatus
+    self.enableFastBluetooth = enableFastBluetooth
     self.emit = emit
   }
 
@@ -146,6 +157,8 @@ final class BluetoothAwarenessPresenter {
   /// the CURRENT presentation is a separate question, and `dismissIfCurrent`
   /// asks it atomically instead of this type reading and then acting.
   func reconcile(trigger: Trigger) {
+    let status = fastBluetoothStatus()
+    let changed = status == .enabled || (status != .checking && status.offer != offeredDevice)
     if let receipt = currentReceipt {
       if !tipsEnabled() {
         overlay.dismissIfCurrent(receipt)
@@ -154,7 +167,7 @@ final class BluetoothAwarenessPresenter {
         breadcrumb(trigger, "dismissed", reason: DismissReason.settingDisabled.rawValue)
         return
       }
-      if effectiveInputIsBluetooth() == false {
+      if effectiveInputIsBluetooth() == false || changed {
         overlay.dismissIfCurrent(receipt)
         currentReceipt = nil
         emit(.dismissed, .routeChanged)
@@ -193,7 +206,7 @@ final class BluetoothAwarenessPresenter {
       let invalidation: DismissReason?
       if !tipsEnabled() {
         invalidation = .settingDisabled
-      } else if effectiveInputIsBluetooth() == false {
+      } else if effectiveInputIsBluetooth() == false || changed || status == .checking {
         invalidation = .routeChanged
       } else if !dictationIsIdle() {
         invalidation = .recordStarted
@@ -203,6 +216,7 @@ final class BluetoothAwarenessPresenter {
       if let invalidation {
         overlay.dismissIfCurrent(pending)
         pendingReceipt = nil
+        pendingGeneration &+= 1
         breadcrumb(trigger, "cancelled_before_show", reason: invalidation.rawValue)
       }
       // Either way this reconcile is finished: the card is already admitted, so
@@ -215,7 +229,8 @@ final class BluetoothAwarenessPresenter {
     // onboarding, idle, slot free) — not every opted-out user with a built-in or
     // wired mic who would never see it (Codex r2 P2: gating suppression behind the
     // same eligibility keeps the opt-out metric meaningful).
-    guard !hasShownThisLaunch, onboardingCompleted(), effectiveInputIsBluetooth() == true,
+    guard !hasShownThisLaunch, status != .checking, status != .enabled,
+      onboardingCompleted(), effectiveInputIsBluetooth() == true,
       dictationIsIdle()
     else { return }
 
@@ -254,12 +269,20 @@ final class BluetoothAwarenessPresenter {
     // reconcile once a screen returns.
     pendingGeneration &+= 1
     let attempt = pendingGeneration
+    offeredDevice = status.offer
+    let offer = offeredDevice.map { device in
+      FastBluetoothOffer(
+        deviceName: device.name,
+        enable: { [weak self] in self?.handleUserAction(.enable(device), attempt: attempt) },
+        notNow: { [weak self] in self?.handleUserAction(.notNow, attempt: attempt) })
+    }
     var settledSynchronously = false
     let admitted = overlay.present(
       .bluetoothAwareness(
-        onAcknowledge: { [weak self] in self?.handleUserAction(.gotIt) },
-        onClose: { [weak self] in self?.handleUserAction(.close) },
-        onOpenSettings: { [weak self] in self?.handleUserAction(.adjustSettings) }
+        onAcknowledge: { [weak self] in self?.handleUserAction(.gotIt, attempt: attempt) },
+        onClose: { [weak self] in self?.handleUserAction(.close, attempt: attempt) },
+        onOpenSettings: { [weak self] in self?.handleUserAction(.adjustSettings, attempt: attempt) },
+        offer: offer
       ),
       onResult: { [weak self] result in
         guard let self else { return }
@@ -267,7 +290,8 @@ final class BluetoothAwarenessPresenter {
         // **Only this attempt's ownership.** A result arriving late from an
         // attempt that was already cancelled must not clear the ownership of the
         // attempt that replaced it.
-        if self.pendingGeneration == attempt { self.pendingReceipt = nil }
+        guard self.pendingGeneration == attempt else { return }
+        self.pendingReceipt = nil
         guard case .presented(let receipt) = result else { return }
         self.hasShownThisLaunch = true
         self.currentReceipt = receipt
@@ -292,11 +316,25 @@ final class BluetoothAwarenessPresenter {
   /// emit `.dismissed/.gotIt`, `.dismissed/.closed` and `.settingsOpened`, and
   /// the dashboard reads them apart — collapsing any two would silently merge
   /// two different answers a user gave.
-  private func handleUserAction(_ action: UserAction) {
-    guard let receipt = currentReceipt else { return }
-    overlay.dismissIfCurrent(receipt)
+  private func handleUserAction(_ action: UserAction, attempt: UInt64) {
+    guard attempt == pendingGeneration, let receipt = currentReceipt else { return }
+    if case .enable(let device) = action {
+      guard overlay.isCurrent(receipt), tipsEnabled(), onboardingCompleted(), dictationIsIdle(),
+        effectiveInputIsBluetooth() == true, fastBluetoothStatus() == .available(device)
+      else {
+        reconcile(trigger: .deviceChanged)
+        return
+      }
+    }
     currentReceipt = nil
+    overlay.dismissIfCurrent(receipt)
     switch action {
+    case .enable(let device):
+      enableFastBluetooth(device)
+      // Neither the decision nor the device belongs in telemetry.
+      emit(.dismissed, .closed)
+    case .notNow:
+      emit(.dismissed, .closed)
     case .gotIt:
       emit(.dismissed, .gotIt)
     case .close:

@@ -45,8 +45,8 @@ struct OverlayReducerTests {
     #expect(reducer.reduce(.meetingSummaryLimit(.claude)) == .noChange)
     #expect(reducer.state.current?.id == shown.id)
 
-    let replacement = reducer.reduce(.bluetoothAwareness)
-    #expect(replacement.presentation?.content == .bluetoothAwareness)
+    let replacement = reducer.reduce(.bluetoothAwareness(deviceName: nil))
+    #expect(replacement.presentation?.content == .bluetoothAwareness(deviceName: nil))
   }
 
   /// Deterministic ids, so identity can be asserted rather than inferred.
@@ -106,7 +106,7 @@ struct OverlayReducerTests {
     "every feature request obeys the same arbitration rule",
     arguments: [
       OverlayEvent.importStatus(message: "x"),
-      .bluetoothAwareness,
+      .bluetoothAwareness(deviceName: nil),
     ])
   func everyFeatureObeysTheRule(request: OverlayEvent) {
     // The defect this guards is not one feature getting it wrong; it is the
@@ -946,7 +946,7 @@ struct OverlayReducerTests {
   @Test("import status cannot take the slot from another feature")
   func importStatusCannotStealAFeatureSlot() {
     var r = Self.makeReducer()
-    _ = r.reduce(.bluetoothAwareness)
+    _ = r.reduce(.bluetoothAwareness(deviceName: nil))
 
     let stolen = r.reduce(.importStatus(message: "Importing…"))
 
@@ -1052,7 +1052,7 @@ struct OverlayReducerTests {
     // The paired case: without it, "the chip commits an intent" is also satisfied
     // by a reducer that commits one for everything.
     var card = Self.makeReducer()
-    _ = card.reduce(.bluetoothAwareness)
+    _ = card.reduce(.bluetoothAwareness(deviceName: nil))
     #expect(
       card.state.pipelineIntent == .hidden,
       "a feature changed the PIPELINE intent, which arbitration reads")

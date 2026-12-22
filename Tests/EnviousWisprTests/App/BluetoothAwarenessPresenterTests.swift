@@ -19,6 +19,9 @@ private final class Harness: OverlayPresenting {
   var isIdle = true
   var onboardingDone = true
   var tipsOn = true
+  var status = FastBluetoothMode.Status.unavailable
+  var enabled: [FastBluetoothDevice] = []
+  var offer: FastBluetoothOffer?
 
   var showCount = 0
   var hideCount = 0
@@ -42,9 +45,12 @@ private final class Harness: OverlayPresenting {
   var featureSlotIsAvailable: Bool { slotIsFree }
 
   func present(_ request: PillRequest) -> PillReceipt? {
-    guard case .bluetoothAwareness(let ack, let close, let settings) = request else { return nil }
+    guard case .bluetoothAwareness(let ack, let close, let settings, let offer) = request else {
+      return nil
+    }
     guard slotIsFree else { return nil }
     showCount += 1
+    self.offer = offer
     onAcknowledge = ack
     onClose = close
     onOpenSettings = settings
@@ -164,6 +170,8 @@ private final class Harness: OverlayPresenting {
       onboardingCompleted: { self.onboardingDone },
       tipsEnabled: { self.tipsOn },
       openMicrophoneSettings: { self.openSettingsCount += 1 },
+      fastBluetoothStatus: { self.status },
+      enableFastBluetooth: { self.enabled.append($0) },
       emit: { action, reason in self.emitted.append((action, reason)) }
     )
   }
@@ -183,6 +191,75 @@ private func emitEquals(
 }
 
 @Suite @MainActor struct BluetoothAwarenessPresenterTests {
+
+  @Test("Only Enable on the verified microphone grants consent, once")
+  func fastBluetoothOffer() throws {
+    let device = FastBluetoothDevice(id: "a", name: "Headset")
+    let h = Harness()
+    h.isBluetooth = true
+    let presenter = h.makePresenter()
+    for status in [FastBluetoothMode.Status.checking, .enabled] {
+      h.status = status
+      presenter.reconcile(trigger: .deviceChanged)
+      #expect(h.showCount == 0)
+    }
+    h.status = .available(device)
+    presenter.reconcile(trigger: .deviceChanged)
+    let offer = try #require(h.offer)
+    #expect(offer.deviceName == device.name)
+    offer.enable()
+    offer.enable()
+    #expect(h.enabled == [device])
+    #expect(!h.cardIsShowing && h.hideCount == 1)
+  }
+
+  @Test("Not now, replaced cards, changed inputs and checking cannot grant permission")
+  func noImplicitBluetoothConsent() throws {
+    let one = FastBluetoothDevice(id: "a", name: "Headset")
+    let two = FastBluetoothDevice(id: "b", name: "Headset")
+    for action in ["defer", "replace", "other", "checking", "enabled"] {
+      let h = Harness()
+      h.isBluetooth = true
+      h.status = .available(one)
+      let presenter = h.makePresenter()
+      presenter.reconcile(trigger: .deviceChanged)
+      let offer = try #require(h.offer)
+      switch action {
+      case "defer": offer.notNow()
+      case "replace": h.simulateReplacement()
+      case "other": h.status = .available(two)
+      case "checking": h.status = .checking
+      default: h.status = .enabled
+      }
+      offer.enable()
+      #expect(h.enabled.isEmpty)
+      #expect(h.openSettingsCount == 0 && h.tipsOn)
+      if action != "checking" { #expect(!h.cardIsShowing) }
+    }
+  }
+
+  @Test("A pending offer cancelled by a new check cannot enable its replacement")
+  func pendingOfferChangedBeforeDraw() throws {
+    let h = Harness()
+    h.isBluetooth = true
+    h.defersResult = true
+    h.status = .available(FastBluetoothDevice(id: "a", name: "Mic"))
+    let presenter = h.makePresenter()
+    presenter.reconcile(trigger: .launch)
+    let stale = try #require(h.offer)
+    h.status = .checking
+    presenter.reconcile(trigger: .deviceChanged)
+    h.releaseDeferredResult()
+    #expect(!h.cardIsShowing && h.emitted.isEmpty)
+    let replacement = FastBluetoothDevice(id: "b", name: "Mic")
+    h.status = .available(replacement)
+    presenter.reconcile(trigger: .deviceChanged)
+    h.releaseDeferredResult()
+    stale.enable()
+    #expect(h.enabled.isEmpty && h.cardIsShowing)
+    h.offer?.enable()
+    #expect(h.enabled == [replacement])
+  }
 
   // MARK: - Show / no-show gating (§5 scenarios 1-3, 8, 12)
 

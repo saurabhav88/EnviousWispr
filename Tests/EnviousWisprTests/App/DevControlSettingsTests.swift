@@ -76,10 +76,10 @@
 
     // MARK: - Catalog
 
-    @Test("the table lists exactly the 109 declared keys, once each, in four kinds")
+    @Test("the table lists exactly the 110 declared keys, once each, in four kinds")
     func catalogMatchesDeclaration() throws {
       let declared = try Self.declaredKeyNames()
-      #expect(declared.count == 109)
+      #expect(declared.count == 110)
       #expect(Set(declared).count == declared.count)
       let listed = DevControlSettings.allKeys.map(DevControlSettings.name)
       #expect(listed == declared)
@@ -90,7 +90,7 @@
 
       let (_, _, settings) = Self.fixture()
       let rows = DevControlSettings.catalog(settings)
-      #expect(rows.count == 109)
+      #expect(rows.count == 110)
       #expect(rows.compactMap { $0["key"] as? String } == declared)
       for row in rows {
         #expect(row["value"] != nil)
@@ -103,9 +103,20 @@
       }
       #expect(kinds["direct"]?.count == 68)
       #expect(kinds["viaOwner"]?.count == 8)
-      #expect(kinds["extractedCheck"]?.count == 21)
+      #expect(kinds["extractedCheck"]?.count == 22)
       #expect(kinds["staging"]?.count == 12)
       #expect(kinds.keys.sorted() == ["direct", "extractedCheck", "staging", "viaOwner"])
+    }
+
+    @Test("settings.get and settings.list omit the Bluetooth device identity")
+    func bluetoothConsentIsPrivate() throws {
+      let (_, _, settings) = Self.fixture()
+      settings.setFastBluetooth(true, for: "uid", name: "personal headset")
+      #expect(DevControlSettings.read(.fastBluetoothByDeviceUID, from: settings) is NSNull)
+      let row = try #require(DevControlSettings.catalog(settings).first {
+        $0["key"] as? String == "fastBluetoothByDeviceUID"
+      })
+      #expect(row["value"] is NSNull)
     }
 
     @Test("checked kinds and legacy fields are named as the plan places them")
@@ -116,6 +127,7 @@
       #expect(entry(.toggleKeyCode).kind == .extractedCheck)
       #expect(entry(.copyLastModifiers).kind == .extractedCheck)
       #expect(entry(.inputChannelByDeviceUID).kind == .extractedCheck)
+      #expect(entry(.fastBluetoothByDeviceUID).kind == .extractedCheck)
       #expect(entry(.vadSilenceTimeout).kind == .extractedCheck)
       #expect(
         entry(.selectedInputDeviceUID)
@@ -392,6 +404,9 @@
       Row(
         name: "inputChannelByDeviceUID", wire: { _ in #"{"dev-uid":3}"# },
         holds: { $0.inputChannelByDeviceUID == ["dev-uid": 3] }, fires: .inputChannelByDeviceUID),
+      Row(
+        name: "fastBluetoothByDeviceUID", wire: { _ in #"{"uid":"mic"}"# },
+        holds: { $0.fastBluetoothByDeviceUID.isEmpty }, fires: .fastBluetoothByDeviceUID),
       bool("useStreamingASR", \.useStreamingASR, fires: .useStreamingASR),
       bool("livePreviewEnabled", \.livePreviewEnabled, fires: .livePreviewEnabled),
       choice(
@@ -445,7 +460,7 @@
     ]
 
     @Test(
-      "a forced write lands on the right property for every writable key; both optional record bindings refuse settings.set"
+      "a forced write lands on the right property for every writable key; optional record bindings and Bluetooth consent refuse settings.set"
     )
     func forcedWriteEveryKey() throws {
       let declared = try Self.declaredKeyNames()
@@ -458,8 +473,10 @@
         settings.onChange = { fired.append($0) }
         let key = try #require(DevControlSettings.key(named: row.name), "\(row.name)")
         let text = row.wire(settings)
-        if key == .recordUnpolishedBinding || key == .recordTranslatedBinding {
-          // #5109: readback via settings.get/list only; writes go through shortcut.set / shortcut.clear.
+        if key == .recordUnpolishedBinding || key == .recordTranslatedBinding
+          || key == .fastBluetoothByDeviceUID
+        {
+          // The door cannot grant Bluetooth consent or assign the two optional bindings.
           let forcedOutcome = DevControlSettings.forceWrite(
             key, value: try Self.wire(text), to: settings)
           #expect(
@@ -476,6 +493,7 @@
           #expect(ordinaryOutcome.code == "checkFailed")
           #expect(settings.recordUnpolishedBinding == .unbound && fired.isEmpty)
           #expect(settings.recordTranslatedBinding == .unbound)
+          #expect(settings.fastBluetoothByDeviceUID.isEmpty)
           #expect(DevControlSettings.read(key, from: settings) is NSNull)
           readChecks += 1
           continue
@@ -503,7 +521,7 @@
         exercised += 1
       }
       #expect(exercised == 107)
-      #expect(readChecks == 109)
+      #expect(readChecks == 110)
     }
 
     @Test("hasCompletedOnboarding is the onboarding alias; forcing it moves onboardingState")
@@ -996,9 +1014,10 @@
       #expect(counts[.summaryModel] == 1)
       #expect(counts[.ollamaModel] == 3)
       #expect(counts[.channelCommand] == 1)
+      #expect(counts[.bluetoothConsent] == 1)
       #expect(counts[.shortcutField] == 10)
       #expect(counts[.shortcutBinding] == 2)
-      #expect(counts.values.reduce(0, +) == 109)
+      #expect(counts.values.reduce(0, +) == 110)
       #expect(DevControlSettings.route(.llmModel) == .modelCatalog)
       #expect(DevControlSettings.route(.hasCompletedOnboarding) == .typed)
     }

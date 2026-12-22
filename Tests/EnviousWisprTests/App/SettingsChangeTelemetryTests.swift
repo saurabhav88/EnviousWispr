@@ -57,6 +57,15 @@ import Testing
       box.all.filter { $0.stringProps["setting"] == setting }
     }
 
+    @Test("Per-device Bluetooth permission is absent from setting events and snapshots")
+    func bluetoothPermissionIsLocal() {
+      let settings = SettingsManager(defaults: TestDefaults.suite("private-bt-\(UUID())")!)
+      let before = SettingsProjection.snapshotConfig(settings, list: nil)
+      settings.setFastBluetooth(true, for: "uid", name: "Headset")
+      #expect(SettingsProjection.logicals(for: .fastBluetoothByDeviceUID).isEmpty)
+      #expect(SettingsProjection.snapshotConfig(settings, list: nil) == before)
+    }
+
     // MARK: - #4353 D6: model recognition from the cloud model list
 
     @MainActor final class ListBox { var list: CloudModelList? }

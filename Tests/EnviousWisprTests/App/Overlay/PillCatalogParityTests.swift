@@ -115,6 +115,8 @@ struct PillCatalogParityTests {
     case .acknowledgeBluetoothAwareness: return "acknowledgeBluetoothAwareness"
     case .closeBluetoothAwareness: return "closeBluetoothAwareness"
     case .openBluetoothSettings: return "openBluetoothSettings"
+    case .enableFastBluetooth: return "enableFastBluetooth"
+    case .deferFastBluetooth: return "deferFastBluetooth"
     case .undoLearnedCorrection: return "undoLearnedCorrection"
     case .dismissLearnedCorrection: return "dismissLearnedCorrection"
     case .finishPolishSetup: return "finishPolishSetup"
@@ -174,7 +176,7 @@ struct PillCatalogParityTests {
     ("engineReady", .engineReady),
     ("recoveringLastRecording", .recoveringLastRecording),
     ("recoverySucceeded", .recoverySucceeded),
-    ("bluetoothAwareness.pipelineRoute", .bluetoothAwareness),
+    ("bluetoothAwareness.pipelineRoute", .bluetoothAwareness(deviceName: nil)),
     ("escapeRecovery", .escapeRecovery(transcriptID: UUID())),
     ("importStatus.featureRoute", .importStatus(message: "Imported 12 words")),
   ]
@@ -317,7 +319,7 @@ struct PillCatalogParityTests {
       FrozenPillParity.rows.first { $0.label == Self.bluetoothFeatureRowLabel },
       "the oracle lost the second base-revision route, which is where the duplicate was visible")
     let observed = Self.project(
-      PillCatalog.entry(for: .bluetoothAwareness, id: PresentationID()), label: row.label)
+      PillCatalog.entry(for: .bluetoothAwareness(deviceName: nil), id: PresentationID()), label: row.label)
     #expect(observed == row, "the feature route is not what the single catalog arm produces")
   }
 

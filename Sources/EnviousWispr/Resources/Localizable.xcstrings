@@ -26166,6 +26166,29 @@
         }
       }
     },
+    "Enable Fast Bluetooth Mode" : {
+      "comment" : "Bluetooth microphone card: turn on this mode only for the named headset.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schnellen Bluetooth-Modus aktivieren"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activer le mode Bluetooth rapide"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activar el modo Bluetooth rápido"
+          }
+        }
+      }
+    },
     "Enable your shortcut" : {
       "localizations" : {
         "de" : {
@@ -27242,6 +27265,29 @@
         }
       }
     },
+    "EnviousWispr prepares the connection without recording and closes the mic after each dictation." : {
+      "comment" : "Bluetooth mode prepares the connection only. The microphone closes between dictations.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EnviousWispr bereitet die Verbindung ohne Aufnahme vor und schaltet das Mikrofon nach jedem Diktat aus."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EnviousWispr prépare la connexion sans enregistrer et coupe le micro après chaque dictée."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EnviousWispr prepara la conexión sin grabar y desactiva el micrófono después de cada dictado."
+          }
+        }
+      }
+    },
     "EnviousWispr restarts by itself after step 4." : {
       "localizations" : {
         "de" : {
@@ -28293,6 +28339,121 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Feroés"
+          }
+        }
+      }
+    },
+    "Fast Bluetooth Mode" : {
+      "comment" : "Microphone settings: switch for one supported Bluetooth headset.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schneller Bluetooth-Modus"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mode Bluetooth rapide"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modo Bluetooth rápido"
+          }
+        }
+      }
+    },
+    "Fast Bluetooth Mode can shorten the wait to start dictating with %@." : {
+      "comment" : "Bluetooth microphone card: the placeholder is the user's headset name.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mit dem schnellen Bluetooth-Modus kannst du über %@ möglicherweise früher diktieren."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le mode Bluetooth rapide peut vous permettre de commencer à dicter plus tôt avec %@."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Con el modo Bluetooth rápido, es posible que puedas empezar a dictar antes con %@."
+          }
+        }
+      }
+    },
+    "Fast Bluetooth Mode closes this mic after each dictation. Microphone readiness still applies to other mics." : {
+      "comment" : "Microphone settings: explains why this headset ignores the usual readiness duration.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Im schnellen Bluetooth-Modus wird dieses Mikrofon nach jedem Diktat ausgeschaltet. Die Einstellung „Mikrofonbereitschaft“ gilt weiterhin für andere Mikrofone."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le mode Bluetooth rapide coupe ce micro après chaque dictée. Le réglage « Disponibilité du micro » s’applique toujours aux autres micros."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El modo Bluetooth rápido desactiva este micrófono después de cada dictado. El ajuste «Disponibilidad del micrófono» se sigue aplicando a los demás micrófonos."
+          }
+        }
+      }
+    },
+    "Fast Bluetooth Mode is available for %@." : {
+      "comment" : "Microphone settings: the placeholder is the name of the compatible headset.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der schnelle Bluetooth-Modus ist für %@ verfügbar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le mode Bluetooth rapide est disponible pour %@."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El modo Bluetooth rápido está disponible para %@."
+          }
+        }
+      }
+    },
+    "Fast Bluetooth Mode is on for %@." : {
+      "comment" : "Microphone settings: the placeholder is the name of the enrolled headset.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der schnelle Bluetooth-Modus ist für %@ aktiviert."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le mode Bluetooth rapide est activé pour %@."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El modo Bluetooth rápido está activado para %@."
           }
         }
       }
@@ -38189,6 +38350,29 @@
         }
       }
     },
+    "Manage Fast Bluetooth Mode for saved devices." : {
+      "comment" : "Microphone settings: the guide also allows disabling disconnected headsets.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verwalte den schnellen Bluetooth-Modus für gespeicherte Geräte."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gérez le mode Bluetooth rapide pour les appareils enregistrés."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gestiona el modo Bluetooth rápido para los dispositivos guardados."
+          }
+        }
+      }
+    },
     "Manage usage" : {
       "comment" : "AI Polish: button that opens the usage page on chatgpt.com.",
       "localizations" : {
@@ -43537,7 +43721,7 @@
       }
     },
     "Not now" : {
-      "comment" : "Card after a dictation: closes the card and leaves the setup for later.\nEnviousMeet setup: skips a permission for now.\nEnviousMeet: decline this recording offer; a later microphone-use opportunity may ask again after the cooldown.\nMeeting summary limit card: closes the card and keeps the selected engine.",
+      "comment" : "Bluetooth microphone card: dismiss without enabling Fast Bluetooth Mode.\nCard after a dictation: closes the card and leaves the setup for later.\nEnviousMeet setup: skips a permission for now.\nEnviousMeet: decline this recording offer; a later microphone-use opportunity may ask again after the cooldown.\nMeeting summary limit card: closes the card and keeps the selected engine.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -62900,6 +63084,29 @@
         }
       }
     },
+    "The Bluetooth connection is ready." : {
+      "comment" : "Current status for an enrolled headset. The connection is prepared, not recording.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Bluetooth-Verbindung ist bereit."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La connexion Bluetooth est prête."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La conexión Bluetooth está lista."
+          }
+        }
+      }
+    },
     "The Universal engine is being prepared." : {
       "comment" : "Live Preview settings: status getting ready detail. Universal is the name of the other preview engine.",
       "localizations" : {
@@ -71664,6 +71871,29 @@
         }
       }
     },
+    "Waiting for a compatible Bluetooth connection and an idle microphone." : {
+      "comment" : "Current status while the Bluetooth connection is not prepared.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Warten auf eine kompatible Bluetooth-Verbindung und ein freies Mikrofon."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En attente d’une connexion Bluetooth compatible et d’un micro libre."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esperando una conexión Bluetooth compatible y un micrófono libre."
+          }
+        }
+      }
+    },
     "Waiting for approval in System Settings…" : {
       "localizations" : {
         "de" : {
@@ -72885,6 +73115,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Qué palabras mostrar"
+          }
+        }
+      }
+    },
+    "While the connection is ready, music may sound less clear and the battery may drain faster." : {
+      "comment" : "Disclose the tradeoffs of preparing the Bluetooth connection in advance.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solange die Verbindung bereit ist, klingt Musik möglicherweise weniger klar und der Akku kann sich schneller entladen."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tant que la connexion est prête, la musique peut perdre en clarté et la batterie se décharger plus vite."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mientras la conexión esté lista, la música puede sonar menos clara y la batería puede agotarse más rápido."
           }
         }
       }
@@ -75413,6 +75666,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tu llamada, tu decisión."
+          }
+        }
+      }
+    },
+    "Your choice for Media during dictation still applies." : {
+      "comment" : "Refer to the existing setting by its translated title, Media during dictation.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Einstellung für „Medien beim Diktieren“ gilt weiterhin."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Votre choix pour « Audio pendant la dictée » reste valable."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se mantiene tu elección en «Contenido multimedia durante el dictado»."
           }
         }
       }

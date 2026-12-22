@@ -12,6 +12,13 @@ import Observation
 @MainActor @Observable
 final class AudioDeviceList {
   var availableInputDevices: [AudioInputDevice] = []
+
+  /// #5416: supplied by the off-main compatibility check. Never grant consent
+  /// against this result alone: the selected input can change while it runs.
+  var fastBluetoothDevice: AudioInputDevice?
+  var fastBluetoothChecking = false
+  var fastBluetoothPrepared = false
+
   /// The last accepted snapshot, retained internally for UI display continuity (`microphoneFacts`,
   /// `hasSnapshot`) and explicit freshness inspection (`snapshotState`).
   private var latestSnapshot: AudioDeviceSnapshot?

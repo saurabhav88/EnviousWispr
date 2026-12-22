@@ -539,6 +539,8 @@ final class PipelineSettingsSync {
       break  // #1341: UI-only; read at fresh panel creation.
     case .recordingPillDesignWithoutWords, .recordingPillDesignWithWords:
       break  // #2376: UI-only; read at the start of the next fresh recording.
+    case .fastBluetoothByDeviceUID:
+      break  // #5416: the Bluetooth session reads the selected device's opt-in at use.
     case .showBluetoothTips:
       break  // #1480: UI-only; read by BluetoothAwarenessPresenter, no pipeline sync.
     case .showInDock:

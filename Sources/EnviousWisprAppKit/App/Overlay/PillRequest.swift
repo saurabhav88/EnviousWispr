@@ -17,6 +17,14 @@ import Foundation
 // speaks one vocabulary rather than a pipeline enum and a feature enum that both
 // declared `passiveChip` and `bluetoothAwareness`.
 
+/// A named offer always includes both choices. A generic tip can never
+/// turn into consent by acknowledging it.
+struct FastBluetoothOffer {
+  let deviceName: String
+  let enable: @MainActor () -> Void
+  let notNow: @MainActor () -> Void
+}
+
 // MARK: - What the user did
 
 /// Something the USER did to a live presentation.
@@ -73,6 +81,8 @@ enum PillAction: Equatable, Sendable {
   case closeBluetoothAwareness
   /// bluetoothAwarenessAdjustSettingsHandler.
   case openBluetoothSettings
+  case enableFastBluetooth
+  case deferFastBluetooth
   /// #996 auto-learn: the Undo pill's Undo button. Carries the pill's own UUID
   /// so a press on a pill the slot no longer shows undoes nothing.
   case undoLearnedCorrection(pillID: UUID)
@@ -224,7 +234,8 @@ enum PillRequest {
   case bluetoothAwareness(
     onAcknowledge: () -> Void,
     onClose: () -> Void,
-    onOpenSettings: () -> Void
+    onOpenSettings: () -> Void,
+    offer: FastBluetoothOffer? = nil
   )
   /// #3546 A3: a Parakeet Ultra upgrade pill. No buttons; the reducer admits it only on an
   /// idle pipeline with an empty slot or one already holding an upgrade pill. `isStillWanted`

@@ -43,7 +43,15 @@ struct OverlayCardMenu: Equatable {
             title: MeetingSummaryLimitCopy.cardChooseEngine, action: .chooseMeetingSummaryEngine),
           Choice(title: MeetingSummaryLimitCopy.cardNotNow, action: .dismissMeetingSummaryLimit),
         ])
-    case .bluetoothAwareness:
+    case .bluetoothAwareness(let name):
+      if let name {
+        return OverlayCardMenu(
+          presentation: definition.id, title: BluetoothTipsCopy.offerIntro(name),
+          choices: [
+            Choice(title: BluetoothTipsCopy.enable, action: .enableFastBluetooth),
+            Choice(title: BluetoothTipsCopy.notNow, action: .deferFastBluetooth),
+          ])
+      }
       // The card's x (`.closeBluetoothAwareness`) is not repeated: in a menu it
       // would be a third item with the same visible result as Got it. Its own
       // telemetry reason stays with the pointer surface.

@@ -78,7 +78,7 @@
       .debugLogLevel, .whisperKitLanguage, .languageMode,
       .englishSpelling, .translateKeyTarget, .egOneSize, .selectedInputDeviceUID,
       .preferredInputDeviceIDOverride,
-      .inputChannelByDeviceUID, .useStreamingASR, .livePreviewEnabled, .livePreviewEngine,
+      .inputChannelByDeviceUID, .fastBluetoothByDeviceUID, .useStreamingASR, .livePreviewEnabled, .livePreviewEngine,
       .warmEnginePolicy, .appearance, .overlayPillPosition, .recordingPillDesignWithoutWords,
       .recordingPillDesignWithWords, .showBluetoothTips, .showInDock, .showMenuBarUpdateAlert,
       .playRecordingSounds, .recordingSoundPairing, .otherAudioWhileDictating, .learnFromEdits,
@@ -134,6 +134,7 @@
         .pasteLastKeyCode, .pasteLastModifiers, .copyLastKeyCode, .copyLastModifiers,
         .toggleKeyCode, .toggleModifiers, .vadSilenceTimeout, .fileImportLLMProvider,
         .fileImportLLMModel, .fileImportOllamaModel, .ollamaModel, .inputChannelByDeviceUID,
+        .fastBluetoothByDeviceUID,
         .meetingSummaryLLMProvider, .meetingSummaryLLMModel, .meetingSummaryOllamaModel:
         return make(.extractedCheck)
       case .hotkeyEnabled, .vadSensitivity, .vadEnergyGate, .crashRecoveryEnabled,
@@ -245,6 +246,7 @@
       case .selectedInputDeviceUID: return settings.selectedInputDeviceUID
       case .preferredInputDeviceIDOverride: return settings.preferredInputDeviceIDOverride
       case .inputChannelByDeviceUID: return settings.inputChannelByDeviceUID
+      case .fastBluetoothByDeviceUID: return NSNull()  // Local names and UIDs stay private.
       case .useStreamingASR: return settings.useStreamingASR
       case .livePreviewEnabled: return settings.livePreviewEnabled
       case .livePreviewEngine: return settings.livePreviewEngine.rawValue
@@ -525,6 +527,8 @@
         return set(Codec.string(value)) { settings.selectedInputDeviceUID = $0 }
       case .preferredInputDeviceIDOverride:
         return set(Codec.string(value)) { settings.preferredInputDeviceIDOverride = $0 }
+      case .fastBluetoothByDeviceUID:
+        return .badValue("Use the Bluetooth guide in Microphone settings")
       case .inputChannelByDeviceUID:
         return set(Codec.channelMap(value)) { settings.inputChannelByDeviceUID = $0 }
       case .useStreamingASR:
@@ -673,6 +677,8 @@
       /// The socket row picks one device's input at a time, against that device's inputs, so
       /// a whole-map write is refused toward `channel.set` (`setChannel`).
       case channelCommand
+      /// Per-device opt-in requires the user and a live, verified microphone.
+      case bluetoothConsent
       /// The language picker sets the lock and the spelling together, so a single-field
       /// write is refused toward `language.set` (`setLanguage`).
       case languageCommand
@@ -713,6 +719,8 @@
         return .ollamaModel
       case .inputChannelByDeviceUID:
         return .channelCommand
+      case .fastBluetoothByDeviceUID:
+        return .bluetoothConsent
       case .recordUnpolishedBinding, .recordTranslatedBinding:
         return .shortcutBinding
       case .cancelKeyCode, .cancelModifiers,
@@ -859,6 +867,8 @@
           )
         }
         return outcome(assign(key, value: value, to: settings, forced: false))
+      case .bluetoothConsent:
+        return .refused(code: "checkFailed", message: "Use the Bluetooth guide in Microphone settings")
       case .channelCommand:
         return .refused(
           code: "checkFailed",

@@ -182,11 +182,10 @@ struct OverlayRootView: View {
         onLock: { press(.lockLanguage, on: presentation) },
         onDismiss: { press(.dismissChip, on: presentation) })
 
-    case .bluetoothAwareness:
-      BluetoothAwarenessCardView(
-        onGotIt: { press(.acknowledgeBluetoothAwareness, on: presentation) },
-        onClose: { press(.closeBluetoothAwareness, on: presentation) },
-        onAdjustSettings: { press(.openBluetoothSettings, on: presentation) })
+    case .bluetoothAwareness(let deviceName):
+      BluetoothAwarenessCardView(deviceName: deviceName) { action in
+        press(action, on: presentation)
+      }
 
     case .parakeetUpgrade(let model):
       // #3546 A3: the cold-start pill's look, per the approved mocks.

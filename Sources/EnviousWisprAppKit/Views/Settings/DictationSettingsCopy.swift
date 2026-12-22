@@ -53,6 +53,9 @@ enum DictationSettingsCopy {
     static let bluetoothTipsHelp = LocalizedStringResource(
       "Shows the reminder popover once per launch. This guide always stays.")
 
+    static let fastBluetoothReadiness = LocalizedStringResource(
+      "Fast Bluetooth Mode closes this mic after each dictation. Microphone readiness still applies to other mics.",
+      comment: "Microphone settings: explains why this headset ignores the usual readiness duration.")
     static let readinessHelp = LocalizedStringResource(
       "Keeps the microphone ready for a short time after dictation, so your next recording starts instantly and catches your first words. While it is ready, macOS may show its microphone indicator and your Mac uses a little more power. Always keeps it ready between every recording.",
       comment: "Microphone settings: explains microphone readiness. States the benefit and the cost.")

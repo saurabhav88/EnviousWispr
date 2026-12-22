@@ -10,6 +10,7 @@
  "AppearanceSettingsView.swift | SettingsSectionHeading | map .id(.sectionAppearance)",
  "AppearanceSettingsView.swift | settingsMapRegistration | .appLanguageRelaunch",
  "AudioSettingsView.swift | SettingsRow | exempt .sheetOrPopoverContent",
+ "AudioSettingsView.swift | SettingsRow | exempt .sheetOrPopoverContent",
  "AudioSettingsView.swift | SettingsRow | map .id(.bluetoothGuide)",
  "AudioSettingsView.swift | SettingsRow | map .id(.inputDevice)",
  "AudioSettingsView.swift | SettingsRow | map .id(.inputSocket)",

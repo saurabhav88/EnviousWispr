@@ -47,6 +47,9 @@ struct AudioSettingsView: View {
       settingsManager: settingsManager, facts: audioDeviceList.microphoneFacts,
       choices: audioDeviceList.choices)
 
+    let fastMode = FastBluetoothMode(settings: settingsManager, devices: audioDeviceList)
+    let fastEnabled = fastMode.status == .enabled
+
     SettingsContentView {
       // The frozen-per-recording rule covers every control on this page, so it
       // lives once here rather than inside each card. #3385: it is the
@@ -146,7 +149,9 @@ struct AudioSettingsView: View {
             SettingsRow(
               map: .id(.micReadiness),
               icon: "timer",
-              help: DictationSettingsCopy.Microphone.readinessHelp
+              help: fastEnabled
+                ? DictationSettingsCopy.Microphone.fastBluetoothReadiness
+                : DictationSettingsCopy.Microphone.readinessHelp
             ) {
               BrandedSegmentedPicker(
                 options: SettingsChoicePresentation.micReadiness.map(\.pickerOption),
@@ -156,12 +161,15 @@ struct AudioSettingsView: View {
               .matchingSegmentedWidth(matchedSegmentedWidth)
             }
             .rowStatus {
-              Text(DictationSettingsCopy.Microphone.readinessBenefit)
+              Text(
+                fastEnabled
+                  ? DictationSettingsCopy.Microphone.fastBluetoothReadiness
+                  : DictationSettingsCopy.Microphone.readinessBenefit)
                 .font(.stRowHelper)
                 .foregroundStyle(.stTextSecondary)
                 .fixedSize(horizontal: false, vertical: true)
             }
-            if settings.warmEnginePolicy == .always {
+            if !fastEnabled && settings.warmEnginePolicy == .always {
               InsetNotice(
                 text:
                   "Always keeps the microphone engine active. The macOS microphone indicator may stay visible and power use may increase.",
@@ -201,7 +209,7 @@ struct AudioSettingsView: View {
         // instead of always occupying page space. #3385: it is a row of the
         // same card, in the shared row style.
         BrandedRow(showDivider: false) {
-          BluetoothGuideRow(showBluetoothTips: $settings.showBluetoothTips)
+          BluetoothGuideRow(showBluetoothTips: $settings.showBluetoothTips, fastMode: fastMode)
         }
       }
       .onPreferenceChange(SegmentedControlWidthKey.self) { width in
@@ -219,6 +227,7 @@ struct AudioSettingsView: View {
 /// opens the guide itself, which both "?" and "Learn more" show in full.
 private struct BluetoothGuideRow: View {
   @Binding var showBluetoothTips: Bool
+  let fastMode: FastBluetoothMode
   @State private var showGuide = false
 
   var body: some View {
@@ -226,7 +235,7 @@ private struct BluetoothGuideRow: View {
       map: .id(.bluetoothGuide),
       icon: "dot.radiowaves.left.and.right"
     ) {
-      BluetoothGuidePopoverContent(showBluetoothTips: $showBluetoothTips)
+      BluetoothGuidePopoverContent(showBluetoothTips: $showBluetoothTips, fastMode: fastMode)
     } control: {
       Button {
         showGuide = true
@@ -239,10 +248,26 @@ private struct BluetoothGuideRow: View {
       .settingsButton(size: .large, isEnabled: true)
       .settingsMapRegistration(.bluetoothGuideLearnMore)
       .popover(isPresented: $showGuide, arrowEdge: .bottom) {
-        BluetoothGuidePopoverContent(showBluetoothTips: $showBluetoothTips)
+        BluetoothGuidePopoverContent(showBluetoothTips: $showBluetoothTips, fastMode: fastMode)
           .sunlitPopoverBackground()
       }
     }
+    .rowStatus {
+      if let status {
+        Text(status)
+          .font(.stRowHelper)
+          .foregroundStyle(.stTextSecondary)
+          .fixedSize(horizontal: false, vertical: true)
+      }
+    }
+  }
+
+  private var status: String? {
+    if let device = fastMode.current {
+      return fastMode.status == .enabled
+        ? BluetoothTipsCopy.enabled(device.name) : BluetoothTipsCopy.available(device.name)
+    }
+    return fastMode.settings.fastBluetoothByDeviceUID.isEmpty ? nil : BluetoothTipsCopy.savedDevices
   }
 }
 
@@ -253,33 +278,43 @@ private struct BluetoothGuideRow: View {
 /// turns that popover off (this guide always stays reachable here).
 private struct BluetoothGuidePopoverContent: View {
   @Binding var showBluetoothTips: Bool
+  let fastMode: FastBluetoothMode
 
   var body: some View {
+    ViewThatFits(in: .vertical) {
+      guide.fixedSize(horizontal: false, vertical: true)
+      ScrollView { guide }
+    }
+    .frame(width: 340, alignment: .leading)
+    .frame(maxHeight: 490)
+    .padding(16)
+  }
+
+  private var guide: some View {
     VStack(alignment: .leading, spacing: 14) {
       Text(BluetoothTipsCopy.settingsHeader)
         .font(.stSectionHeader)
         .foregroundStyle(.stTextPrimary)
 
-      // #3385: the row's sentence moved here, unchanged, when the row took the
-      // shared short line.
-      Text(BluetoothTipsCopy.settingsIntro).settingsReadingCopy()
-
-      VStack(alignment: .leading, spacing: 12) {
-        tipRow(icon: BluetoothTipsCopy.iconTiming, text: BluetoothTipsCopy.tipTiming)
-        tipRow(icon: BluetoothTipsCopy.iconReadiness, text: BluetoothTipsCopy.tipReadiness)
-        tipRow(icon: BluetoothTipsCopy.iconHeadphones, text: BluetoothTipsCopy.tipHeadphones)
+      let choices = fastMode.choices
+      if !choices.isEmpty {
+        ForEach(choices) { device in
+          fastBluetoothToggle(device)
+        }
+        if fastMode.status == .enabled {
+          Text(fastMode.devices.fastBluetoothPrepared ? BluetoothTipsCopy.prepared : BluetoothTipsCopy.waiting)
+            .font(.stHelper)
+            .foregroundStyle(.stTextSecondary)
+            .fixedSize(horizontal: false, vertical: true)
+        }
+        Text(BluetoothTipsCopy.preparation).settingsReadingCopy()
+        Text(BluetoothTipsCopy.tradeoff).settingsReadingCopy()
+        Text(BluetoothTipsCopy.media).settingsReadingCopy()
       }
 
-      InsetNotice(
-        verbatim: BluetoothTipsCopy.micOrder,
-        systemImage: "list.bullet",
-        tint: .stAccent
-      )
-
-      Text(BluetoothTipsCopy.settingsPS)
-        .font(.stHelper)
-        .foregroundStyle(.stTextSecondary)
-        .fixedSize(horizontal: false, vertical: true)
+      if fastMode.status != .enabled {
+        regularTips
+      }
 
       Divider().overlay(Color.stDivider)
 
@@ -291,14 +326,52 @@ private struct BluetoothGuidePopoverContent: View {
         resolvedHelp: String(localized: DictationSettingsCopy.Microphone.bluetoothTipsHelp)
       ) {
         Toggle("", isOn: $showBluetoothTips)
+          .labelsHidden()
+          .toggleStyle(BrandedToggleStyle())
+          .fixedSize()
+          .accessibilityLabel(Text(BluetoothTipsCopy.showTipsToggle))
+      }
+    }
+  }
+
+  private func fastBluetoothToggle(_ device: FastBluetoothDevice) -> some View {
+    let enabled = Binding(
+      get: { fastMode.settings.fastBluetoothByDeviceUID[device.id] != nil },
+      set: { fastMode.set($0, for: device) })
+    return SettingsRow(
+      notInSettingsMap: .sheetOrPopoverContent,
+      icon: "bolt",
+      resolvedTitle: BluetoothTipsCopy.fastMode,
+      resolvedShort: device.name,
+      resolvedHelp: BluetoothTipsCopy.offerIntro(device.name)
+    ) {
+      Toggle("", isOn: enabled)
         .labelsHidden()
         .toggleStyle(BrandedToggleStyle())
         .fixedSize()
-        .accessibilityLabel(Text(BluetoothTipsCopy.showTipsToggle))
-      }
+        .accessibilityLabel(Text(verbatim: "\(BluetoothTipsCopy.fastMode), \(device.name)"))
     }
-    .frame(width: 340, alignment: .leading)
-    .padding(16)
+  }
+
+  @ViewBuilder private var regularTips: some View {
+    Text(BluetoothTipsCopy.settingsIntro).settingsReadingCopy()
+
+    VStack(alignment: .leading, spacing: 12) {
+      tipRow(icon: BluetoothTipsCopy.iconTiming, text: BluetoothTipsCopy.tipTiming)
+      tipRow(icon: BluetoothTipsCopy.iconReadiness, text: BluetoothTipsCopy.tipReadiness)
+      tipRow(icon: BluetoothTipsCopy.iconHeadphones, text: BluetoothTipsCopy.tipHeadphones)
+    }
+
+    InsetNotice(
+      verbatim: BluetoothTipsCopy.micOrder,
+      systemImage: "list.bullet",
+      tint: .stAccent
+    )
+
+    Text(BluetoothTipsCopy.settingsPS)
+      .font(.stHelper)
+      .foregroundStyle(.stTextSecondary)
+      .fixedSize(horizontal: false, vertical: true)
   }
 
   /// One tip row: accent icon badge + sentence, matching the overlay

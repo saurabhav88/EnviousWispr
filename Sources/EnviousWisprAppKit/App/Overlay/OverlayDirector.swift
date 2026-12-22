@@ -1782,19 +1782,21 @@ extension OverlayDirector: OverlayPresenting {
           },
           onExpire: onExpire),
         relay: relay)
-    case .bluetoothAwareness(let onAcknowledge, let onClose, let onOpenSettings):
+    case .bluetoothAwareness(let onAcknowledge, let onClose, let onOpenSettings, let offer):
       // Same admission transaction as `.languageChip` above. C3b moves the
       // Bluetooth presenter onto the receipt; the guard belongs here from the
       // moment either feature uses it, so the two cannot drift.
       guard featureSlotIsAvailable else { return nil }
       handle(
-        .bluetoothAwareness,
+        .bluetoothAwareness(deviceName: offer?.deviceName),
         binding: .install(
           deliver: { action in
             switch action {
             case .acknowledgeBluetoothAwareness: onAcknowledge()
             case .closeBluetoothAwareness: onClose()
             case .openBluetoothSettings: onOpenSettings()
+            case .enableFastBluetooth: offer?.enable()
+            case .deferFastBluetooth: offer?.notNow()
             default: break
             }
           },
