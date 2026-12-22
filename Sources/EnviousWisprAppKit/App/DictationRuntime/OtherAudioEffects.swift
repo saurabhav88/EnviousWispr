@@ -203,7 +203,6 @@ package struct OutputRestoreResult: Equatable, Sendable {
   package let foundDevice: Bool
   package let wasAbandoned: Bool
   package let confirmedRestored: Bool
-  var missingLayout = false
 
   package init(
     volume: OtherAudioPropertyDisposition,
@@ -270,12 +269,10 @@ package struct OutputRestoreRequest: Sendable {
     setMute: (Bool, AudioDeviceID) -> Bool,
     controlLayout: (AudioDeviceID) -> OutputControlLayout? = { _ in nil }
   ) -> OutputRestoreResult {
-    func pending(found: Bool, missingLayout: Bool = false) -> OutputRestoreResult {
-      var result = OutputRestoreResult(
+    func pending(found: Bool) -> OutputRestoreResult {
+      OutputRestoreResult(
         volume: volume, mute: mute, foundDevice: found, wasAbandoned: phase.wasAbandoned,
         confirmedRestored: false)
-      result.missingLayout = missingLayout
-      return result
     }
 
     let managed = original.layout != nil
@@ -305,11 +302,9 @@ package struct OutputRestoreRequest: Sendable {
         confirmedRestored: false)
     }
 
-    // Old records have no witness. Do not replay them on a headset with
-    // interchangeable controls. Unrelated devices keep their original policy.
-    if !managed && isOrphan, controlLayout(device) != nil {
-      return pending(found: true, missingLayout: true)
-    }
+    // The saved record decides. One without a layout was written outside a profile
+    // change (#5416), so the UID and applied-value checks below protect it, as they
+    // do on every other output. Only a record that carries a layout needs it back.
     func sameControls() -> Bool {
       !managed || (original.layout == .shared && controlLayout(device) == .shared
         && currentUID(device) == original.deviceUID)

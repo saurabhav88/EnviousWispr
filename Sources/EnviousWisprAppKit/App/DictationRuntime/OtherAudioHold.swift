@@ -1030,13 +1030,11 @@ final class OtherAudioHold {
   /// and a stale recovery record both preclude another reduction on this output.
   private func settleRestore(_ entry: ActiveRestore, result: OutputRestoreResult) {
     var record = entry.record
-    if result.missingLayout { record.original.layout = .unknown }
     record.volume = result.volume
     record.mute = result.mute
     mutateRecord(entry.id) {
       $0.volume = result.volume
       $0.mute = result.mute
-      $0.original.layout = record.original.layout
     }
     let disk = record.original.layout == nil ? nil : deps.store.read(id: entry.id)
     let stale = record.original.layout != nil
