@@ -4,11 +4,11 @@ import Foundation
 ///
 /// It never adds, drops or reorders a word. It changes white space, the punctuation at the two joins,
 /// and the first letter of the body and of the sign-off, which now start a line. When a greeting or a
-/// sign-off is not certain, that end of the text stays as it was. Certain means that a pause was
-/// heard: a sign-off is a sentence of its own, and a greeting ends with a mark or is followed by
-/// words that open a message. Guessing without a pause split ordinary sentences in three separate
-/// checks (#5556, 2026-12-21). Behaviour contract:
-/// `docs/eval-policy/POLICY-EMAIL-v1.md` E1 to E4.
+/// sign-off is not certain, that end of the text stays as it was. A sign-off is certain when it is a
+/// sentence of its own. AI cleanup often glues it to the last sentence ("before Friday thanks Owen"),
+/// so a glued one counts too, unless the words before it make it part of the sentence ("tell them
+/// thanks"). A greeting ends with a mark or is followed by words that open a message.
+/// Behaviour contract: `docs/eval-policy/POLICY-EMAIL-v1.md` E1 to E4.
 package enum EmailEnvelope {
   /// The languages that have a word list. Any other language is never laid out.
   package enum Language: String, CaseIterable, Sendable {
@@ -46,7 +46,13 @@ package enum EmailEnvelope {
     let greeted = startsLine ? greeting(in: body, words) : nil
     let greeting = greeted?.isAlreadySet == true ? nil : greeted
     if let greeting { body = greeting.rest }
-    let signOff = endsLine ? signOff(in: body, greeting: greeted, words) : nil
+    let signOff =
+      endsLine
+      ? signOff(
+        in: body,
+        to: Reader(
+          isGreeted: greeted != nil, name: greeted?.name ?? addressee(in: body, words)), words)
+      : nil
     if let signOff { body = signOff.before }
     guard greeting != nil || signOff != nil, body.contains(where: \.isLetter) else { return nil }
 
@@ -103,7 +109,8 @@ package enum EmailEnvelope {
       var line = String(text[..<end.startIndex])
       if let last = line.last, last.isLetter { line += "," }
       return Greeting(
-        line: line, rest: rest, name: name.map(String.init), isAlreadySet: first.isNewline)
+        line: line, rest: rest.drop(while: \.isWhitespace), name: name.map(String.init),
+        isAlreadySet: rest.prefix(while: \.isWhitespace).filter(\.isNewline).count > 1)
     }
     /// The person or group is known. Nil when the greeting may go on after `end`.
     func closed(_ end: Substring, name: Substring?) -> Greeting? {
@@ -153,7 +160,9 @@ package enum EmailEnvelope {
     for group in words.groups {
       guard let end = matching(group, atStartOf: rest) else { continue }
       // "Hi all I need is the invoice", "Hi, team leads, the office is closed".
-      guard end.first.map(marks.contains) == true else { return nil }
+      guard end.first.map(marks.contains) == true || words.openGroups.contains(group) else {
+        return nil
+      }
       return closed(end, name: nil)
     }
     if phrase.anyAddressee, let comma = rest.firstIndex(of: ",") {
@@ -192,9 +201,21 @@ package enum EmailEnvelope {
     let lines: String
   }
 
-  private static func signOff(
-    in text: Substring, greeting: Greeting?, _ words: Phrases
-  ) -> SignOff? {
+  private struct Reader {
+    let isGreeted: Bool
+    let name: String?
+    var isKnown: Bool { isGreeted || name != nil }
+  }
+
+  /// "Selma, we will leave at eight": the email is for Selma.
+  private static func addressee(in text: Substring, _ words: Phrases) -> String? {
+    guard let run = nameRun(in: text, words), run.count == 1, run.rest.first == "," else {
+      return nil
+    }
+    return String(text[..<run.rest.startIndex])
+  }
+
+  private static func signOff(in text: Substring, to reader: Reader, _ words: Phrases) -> SignOff? {
     // A sign-off is short, so only the last few words can hold one.
     var starts: [Substring.Index] = []
     var index = text.endIndex
@@ -208,12 +229,13 @@ package enum EmailEnvelope {
       }
       index = previous
     }
-    for start in starts.reversed() {
+    // "Send my kind regards": when "kind regards" is refused, "regards" is not tried.
+    var refusedUpTo = text.startIndex
+    for start in starts.reversed() where start >= refusedUpTo {
       for phrase in words.signOffs {
         guard let after = words.closing(phrase, atStartOf: text[start...]) else { continue }
-        if let signOff = signOff(
-          phrase, start: start, after: after, in: text, greeting: greeting, words)
-        {
+        refusedUpTo = max(refusedUpTo, after.startIndex)
+        if let signOff = signOff(phrase, start: start, after: after, in: text, to: reader, words) {
           return signOff
         }
       }
@@ -223,34 +245,50 @@ package enum EmailEnvelope {
 
   private static func signOff(
     _ phrase: Phrases.SignOff, start: Substring.Index, after: Substring, in text: Substring,
-    greeting: Greeting?, _ words: Phrases
+    to reader: Reader, _ words: Phrases
   ) -> SignOff? {
     var tail = after
     var name: Substring?
+    let pauseAfter = tail.first.flatMap { ",.!".contains($0) ? $0 : nil }
     if tail.contains(where: \.isLetter) {
-      let pause = tail.first.flatMap { ",.!".contains($0) ? $0 : nil }
-      if pause != nil { tail = tail.dropFirst() }
-      // "Best Buy", "Love Island", "Cheers Boston".
-      if phrase.isOrdinaryWord, pause != "," { return nil }
-      tail = tail.drop(while: \.isInlineSpace)
+      if pauseAfter != nil { tail = tail.dropFirst() }
+      tail = tail.drop(while: \.isWhitespace)
       guard let run = nameRun(in: tail, words),
-        ["", ".", "!"].contains(run.rest.trimmingCharacters(in: .whitespaces))
+        ["", ".", "!", "?"].contains(run.rest.trimmingCharacters(in: .whitespaces))
       else { return nil }
       let signature = tail[..<run.rest.startIndex]
+      // "Best Buy", "Love Island", "Goodbye Yellow Brick Road".
+      if pauseAfter != ",", phrase.kind == .ordinaryWord || phrase.kind == .goodbye,
+        run.count > 2
+      {
+        return nil
+      }
+      if pauseAfter != ",", !words.brands.isDisjoint(with: Self.words(in: signature)) {
+        return nil
+      }
       // "Hi Maria Lopez ... thanks, Maria": still speaking to Maria, not signed by her.
-      if let to = greeting?.name, sharesWord(to, String(signature)) { return nil }
+      if let to = reader.name, sharesWord(to, String(signature)) { return nil }
       // "See you tomorrow, Maria" says goodbye to Maria, unless someone else was greeted.
-      if phrase.saysGoodbye, greeting?.name == nil { return nil }
+      if phrase.kind == .goodbye, reader.name == nil { return nil }
       name = signature
     } else {
-      guard tail.allSatisfy({ ".!,".contains($0) || $0.isWhitespace }), !phrase.isOrdinaryWord
+      guard tail.allSatisfy({ ".!,?".contains($0) || $0.isWhitespace }),
+        phrase.kind != .ordinaryWord
       else { return nil }
     }
 
     let lead = text[..<start]
     guard let end = lead.lastIndex(where: { !$0.isWhitespace }) else { return nil }
     // Already on its own line.
-    guard !lead[end...].contains(where: \.isNewline) else { return nil }
+    let breaks = lead[end...].filter(\.isNewline).count
+    guard breaks < 2 else { return nil }
+    // "Thanks,\nBye": the line above is the sign-off already.
+    if breaks == 1, let line = lead[...end].split(whereSeparator: \.isNewline).last,
+      line.split(whereSeparator: \.isWhitespace).count <= 4,
+      words.signOffs.contains(where: { matching($0.text, atStartOf: line) != nil })
+    {
+      return nil
+    }
     // "Tom, could you send it? Thanks, Tom", "Tom and Maria, could you": Tom is the reader.
     let sentences = lead.split(whereSeparator: { ".!?…\n".contains($0) })
     if let name,
@@ -265,6 +303,10 @@ package enum EmailEnvelope {
       return nil
     }
     var before = String(lead[...end])
+    let hasNoStop = breaks == 0 && (lead[end] == "," || lead[end].isLetter || lead[end].isNumber)
+    // "Could you send it, thanks?": the question mark belongs to the sentence.
+    let wasAsked = text.last { !$0.isWhitespace } == "?"
+    guard hasNoStop || !wasAsked else { return nil }
     switch lead[end] {
     case "!", "?", "…": break
     case ".":
@@ -273,16 +315,17 @@ package enum EmailEnvelope {
       guard last.count != 1 || last.first?.isUppercase != true,
         !words.titles.contains(last.lowercased())
       else { return nil }
-    case ",":
-      // "That works for me, thanks Maria" thanks Maria. It is a sign-off when someone else was
-      // greeted by name, a real sentence comes first, and Maria is not in the message.
-      let sentence = sentences.last ?? ""
-      guard let name, greeting?.name != nil, !phrase.isOrdinaryWord, !phrase.saysGoodbye,
-        !sharesWord(before, String(name)),
-        sentence.split(whereSeparator: \.isWhitespace).count >= 4
+    case _ where breaks == 1:
+      if "-•*".contains(lead[end]) { return nil }
+    case _ where hasNoStop:
+      let hasPause = lead[end] == ","
+      guard
+        isGlued(
+          phrase, to: sentences.last ?? "", hasPause: hasPause, name: name.map(String.init),
+          pauseAfter: pauseAfter, message: before, reader: reader, words)
       else { return nil }
-      before.removeLast()
-      before += "."
+      if hasPause { before.removeLast() }
+      before += wasAsked || words.asks(sentences.last ?? "") ? "?" : "."
     default: return nil
     }
 
@@ -293,9 +336,53 @@ package enum EmailEnvelope {
       if lines.hasPrefix("¡"), tail.contains("!") { lines += "!" }
     } else {
       let mark = after.trimmingCharacters(in: .whitespaces)
-      lines += mark == "," ? "" : mark
+      lines += mark == "," || mark == "?" ? "" : mark
     }
     return SignOff(before: before[...], lines: lines)
+  }
+
+  /// The closing words follow the last sentence with only a comma or with no pause at all: is it a
+  /// sign-off, or the end of that sentence?
+  private static func isGlued(
+    _ phrase: Phrases.SignOff, to sentence: Substring, hasPause: Bool, name: String?,
+    pauseAfter: Character?, message: String, reader: Reader, _ words: Phrases
+  ) -> Bool {
+    let spoken = Self.words(in: sentence)
+    guard let last = spoken.last, spoken.count >= (reader.isKnown ? 4 : 5),
+      !words.refusals.contains(last),
+      !words.quotesClosing(spoken, within: hasPause ? 2 : 8),
+      phrase.kind != .regards || words.sends.isDisjoint(with: spoken.suffix(3))
+    else { return false }
+    if !hasPause {
+      // "Everyone's best wishes" are not the writer's.
+      guard words.splitsWithoutPause, !words.ownsClosing.contains(last), !last.hasSuffix("'s")
+      else { return false }
+      switch phrase.kind {
+      case .thanks: guard reader.isKnown else { return false }
+      // "The other template uses kind regards" is as likely as a sign-off.
+      case .regards:
+        guard name != nil, words.signs.isDisjoint(with: spoken.suffix(4)) else { return false }
+      case .goodbye, .formal: guard reader.name != nil, name != nil else { return false }
+      case .ordinaryWord:
+        // "On Monday best Elena" is signed, "whatever works best, Elena" is not.
+        guard phrase.text == "best", reader.name != nil, name != nil,
+          words.takesBest.isDisjoint(with: spoken.suffix(5))
+        else { return false }
+      }
+    }
+    guard let name else {
+      return phrase.kind == .thanks || phrase.kind == .regards || reader.isKnown
+    }
+    switch phrase.kind {
+    case .regards, .formal, .ordinaryWord: return true
+    // "Omar fixed it, thanks Omar" thanks Omar.
+    case _ where sharesWord(message, name): return false
+    case .goodbye: return reader.name != nil
+    case .thanks:
+      // "That works for me, thanks Maria" thanks Maria. It is a sign-off when someone else is the
+      // reader, or when a group is ("Hi team, ... by three, thanks, Glenn").
+      return reader.name != nil || (reader.isGreeted && pauseAfter == ",")
+    }
   }
 
   // MARK: - Shared
@@ -356,17 +443,19 @@ package enum EmailEnvelope {
   }
 
   private static func sharesWord(_ lhs: String, _ rhs: String) -> Bool {
-    func words(_ text: String) -> Set<Substring> {
-      Set(text.lowercased().split(whereSeparator: { !$0.isLetter }))
-    }
-    return !words(lhs).isDisjoint(with: words(rhs))
+    !Set(words(in: lhs)).isDisjoint(with: words(in: rhs))
+  }
+
+  private static func words(in text: some StringProtocol) -> [String] {
+    text.lowercased().replacingOccurrences(of: "’", with: "'")
+      .split(whereSeparator: { !$0.isLetter && $0 != "'" }).map(String.init)
   }
 
   /// Same words in the same order, ignoring case. Punctuation inside a word counts.
   private static func sameWords(_ lhs: String, _ rhs: String) -> Bool {
     func words(_ text: String) -> [String] {
       text.lowercased().split(whereSeparator: \.isWhitespace)
-        .map { $0.trimmingCharacters(in: CharacterSet(charactersIn: ",.;")) }
+        .map { $0.trimmingCharacters(in: CharacterSet(charactersIn: ",.;?")) }
         .filter { !$0.isEmpty }
     }
     return words(lhs) == words(rhs)
@@ -391,11 +480,20 @@ extension EmailEnvelope {
       var anyAddressee = false
     }
     struct SignOff: Sendable {
+      enum Kind: Sendable {
+        /// "Thanks", "cheers": can also be said to the person who is named after it.
+        case thanks
+        /// "Kind regards": only the writer's name can follow.
+        case regards
+        /// "Sincerely", "much appreciated": also ends an ordinary sentence, so a pause is needed.
+        case formal
+        /// "Best", "love": a pause and a name are needed.
+        case ordinaryWord
+        /// "See you tomorrow, Maria" can be said to Maria.
+        case goodbye
+      }
       let text: String
-      /// "Best", "love" and "cheers" also start names: "Best Buy". A comma and a name must follow.
-      var isOrdinaryWord = false
-      /// "See you tomorrow, Maria" can be said to Maria.
-      var saysGoodbye = false
+      let kind: Kind
     }
 
     let greetings: [Greeting]
@@ -406,9 +504,33 @@ extension EmailEnvelope {
     /// Capitalised words that are never a name here.
     let notNames: Set<String>
     let and: String
+    /// "It is late, so could you send it".
+    let joins: [String]
+    /// "No, thanks" is an answer, "regards, and best regards" is a list.
+    let refusals: Set<String>
+    /// A few words before "thanks" these make it a part of the sentence: "tell the team thanks".
+    var quotes: Set<String> = []
+    /// The same right before it: "a big thank you", "the note reads thanks".
+    var ownsClosing: Set<String> = []
+    /// "She signed the letter kind regards Omar".
+    var signs: Set<String> = []
+    /// "What suits the team best".
+    var takesBest: Set<String> = []
+    /// "Send her kind regards".
+    var sends: Set<String> = []
+    /// "Best Buy", "Love Actually".
+    var brands: Set<String> = []
     /// After a name with no pause, these start the message. "Will" and "is" are missing on purpose:
     /// "Hi Tom will join us" is news about Tom.
-    let openings: [String]
+    var openings: [String] { questions + statements }
+    let questions: [String]
+    let statements: [String]
+    /// More ways to start a question. After "Hi Tom" these can also be news about Tom.
+    var otherQuestions: [String] = []
+    /// "Hi team please join": groups that need no pause before the message.
+    var openGroups: Set<String> = []
+    /// Only English has the words to tell "before Friday thanks" from "she said thanks".
+    var splitsWithoutPause: Bool { !quotes.isEmpty }
     /// German writes the body after "Hallo Maria," in lower case, and no comma after "Viele Grüße".
     var lowercasesAfterGreeting = false
     var noCommaAfterSignOff = false
@@ -428,17 +550,31 @@ extension EmailEnvelope {
         Greeting(text: $0, needsName: true, needsMark: true, anyAddressee: anyAddressee)
       }
     }
-    private static func clear(_ texts: [String]) -> [SignOff] { texts.map { SignOff(text: $0) } }
-    private static func ordinary(_ texts: [String]) -> [SignOff] {
-      texts.map { SignOff(text: $0, isOrdinaryWord: true) }
-    }
-    private static func goodbye(_ texts: [String]) -> [SignOff] {
-      texts.map { SignOff(text: $0, saysGoodbye: true) }
+    private static func signOffs(_ kind: SignOff.Kind, _ texts: [String]) -> [SignOff] {
+      texts.map { SignOff(text: $0, kind: kind) }
     }
 
     func opensMessage(_ text: Substring) -> Bool {
       let text = text.drop(while: \.isInlineSpace)
       return text.first == "¿" || openings.contains { matching($0, atStartOf: text) != nil }
+    }
+
+    /// "Can you send it", "it is late, so could you send it".
+    func asks(_ sentence: Substring) -> Bool {
+      sentence.split(separator: ",").contains { part in
+        let text = part.drop(while: \.isInlineSpace)
+        let joined = joins.lazy.compactMap { matching($0, atStartOf: text) }.first
+        let start = joined?.drop(while: \.isInlineSpace) ?? text
+        return (questions + otherQuestions).contains { matching($0, atStartOf: start) != nil }
+      }
+    }
+
+    /// "Tell the rest of the crew" makes "thanks" a part of the sentence. "Give me a call" does not.
+    func quotesClosing(_ spoken: [String], within reach: Int) -> Bool {
+      spoken.indices.suffix(reach).contains { index in
+        quotes.contains(spoken[index])
+          && (index >= spoken.count - 2 || !["me", "us"].contains(spoken[index + 1]))
+      }
     }
 
     /// The text after a closing, also after two in one: "Thanks and best regards".
@@ -450,7 +586,7 @@ extension EmailEnvelope {
         return after
       }
       let second = joined.drop(while: \.isInlineSpace)
-      return signOffs.lazy.filter { !$0.isOrdinaryWord }
+      return signOffs.lazy.filter { $0.kind != .ordinaryWord }
         .compactMap { matching($0.text, atStartOf: second) }.first ?? after
     }
 
@@ -463,18 +599,35 @@ extension EmailEnvelope {
         "ladies and gentlemen",
       ],
       titles: ["dr", "mr", "mrs", "ms", "miss", "prof", "professor", "rev"],
-      signOffs: clear([
-        "thank you so much", "thank you very much", "thank you again", "thank you bye",
-        "thank you", "thanks so much", "thanks very much", "thanks a lot", "thanks again",
-        "thanks bye", "many thanks", "thanks", "best regards", "kind regards", "warm regards",
-        "with best regards", "with kind regards", "warmest regards", "best wishes", "regards",
-        "yours sincerely", "yours truly", "sincerely", "all the best", "much appreciated",
-        "respectfully",
-      ]) + ordinary(["best", "love", "cheers", "warmly"])
-        + goodbye([
-          "take care", "talk soon", "speak soon", "see you soon", "see you then", "see you there",
-          "see you tomorrow", "see you tonight",
-        ]),
+      signOffs: signOffs(
+        .thanks,
+        [
+          "thank you so much", "thank you very much", "thank you again", "thank you in advance",
+          "thank you, bye", "thank you bye", "thank you, goodbye", "thank you", "thanks so much",
+          "thanks very much", "thanks a lot", "thanks again", "thanks in advance", "thanks, bye",
+          "thanks bye", "thanks, goodbye", "many thanks", "with thanks", "thanks", "cheers",
+        ])
+        + signOffs(
+          .regards,
+          [
+            "with best regards", "with kind regards", "best regards", "kind regards",
+            "warm regards", "kindest regards", "warmest regards", "best wishes", "warm wishes",
+            "regards",
+          ])
+        + signOffs(
+          .formal,
+          [
+            "yours sincerely", "yours truly", "sincerely", "all the best", "much appreciated",
+            "respectfully",
+          ])
+        + signOffs(.ordinaryWord, ["best", "love", "lots of love", "warmly", "yours"])
+        + signOffs(
+          .goodbye,
+          [
+            "take care", "talk soon", "speak soon", "see you soon", "see you then", "see you there",
+            "see you tomorrow", "see you tonight", "see you later", "see you", "talk to you later",
+            "bye for now", "goodbye", "bye",
+          ]),
       notNames: [
         "i", "a", "an", "the", "this", "that", "these", "those", "it", "it's", "we", "you", "he",
         "she", "they", "my", "our", "your", "can", "could", "would", "will", "should", "do", "does",
@@ -483,12 +636,63 @@ extension EmailEnvelope {
         "just", "please", "thanks", "thank", "yes", "no", "not", "there", "here", "bye", "goodbye",
         "again", "me", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday",
       ],
-      and: "and",
-      openings: [
-        "i", "i'm", "i've", "i'd", "i'll", "we", "we're", "we've", "can you", "can we", "can i",
-        "could you", "could we", "could i", "would you", "will you", "do you", "did you",
-        "have you", "are you", "please", "thanks for", "thank you for", "just wanted",
-      ])
+      and: "and", joins: ["so", "and", "but"],
+      refusals: ["no", "yes", "and", "or", "just"],
+      quotes: [
+        "say", "says", "said", "saying", "tell", "tells", "told", "telling", "reply", "replies",
+        "replied", "wrote", "shout", "shouted", "whisper", "whispered", "yell", "yelled", "answer",
+        "answered", "give", "gives", "gave", "giving", "wish", "wished", "wishes", "waved", "toast",
+        "called", "titled", "named", "labelled", "labeled", "caption", "song", "film", "movie",
+        "word", "words", "phrase", "means", "spells", "repeat", "repeats", "repeated", "repeating",
+      ],
+      ownsClosing: [
+        "a", "an", "the", "my", "our", "your", "his", "her", "its", "their", "this", "that",
+        "these", "of", "with", "to", "for", "from", "at", "in", "on", "by", "but", "than", "as",
+        "not", "nor", "only", "even", "is", "are", "was", "were", "be", "been", "big", "simple",
+        "quick", "warm", "huge", "sincere", "heartfelt", "three", "we", "i", "they", "read",
+        "reads", "text", "type", "typed", "write", "writes", "written", "sign", "signs", "signed",
+        "sing", "sang", "name", "send", "sends", "sent", "pick", "picked", "choose", "chose",
+        "chosen", "use", "used", "add", "added", "everyone", "everybody", "can", "could",
+        "will", "would", "should", "may", "might", "must", "i'll", "we'll", "you'll", "they'll",
+        "he'll", "she'll", "we'd", "i'd", "let's", "please", "always", "also", "really", "very",
+        "quite", "so", "most", "then", "we've", "i've", "apologized", "apologised", "spoke",
+        "under", "into", "onto", "upon", "without", "between", "against", "during", "behind",
+        "toward", "towards", "via", "per", "both", "either", "neither", "each", "every", "any",
+        "some", "no", "another", "such", "own", "much", "many", "more", "several", "two", "actual",
+        "real", "proper", "special", "genuine", "public", "formal", "official", "massive", "brief",
+        "separate", "extra", "little", "usual", "customary", "through", "about", "handwritten",
+      ],
+      signs: ["sign", "signs", "signed", "signing", "ends", "ended", "closes", "closed"],
+      takesBest: [
+        "work", "works", "worked", "fit", "fits", "suit", "suits", "suited", "like", "likes",
+        "liked", "know", "knows", "do", "does", "did", "perform", "performs", "performed", "look",
+        "looks", "looked", "sound", "sounds", "feel", "feels", "second", "next", "personal", "all",
+        "prefer", "love", "loves", "enjoyed", "remember", "sell", "sells", "sold", "taste",
+        "tastes", "try", "trying", "whichever", "whatever",
+      ],
+      sends: ["send", "sends", "sent", "sending", "pass", "extend"],
+      brands: ["buy", "western", "island", "actually", "story", "boston", "beacon", "capital"],
+      questions: [
+        "can you", "can we", "can i", "could you", "could we", "could i", "would you", "will you",
+        "do you", "did you", "have you", "are you",
+      ],
+      statements: [
+        "i", "i'm", "i've", "i'd", "i'll", "we", "we're", "we've", "please", "thanks for",
+        "thank you for", "just wanted", "the", "for the", "for our", "for your", "there is",
+        "there are", "this is", "here is", "here are", "here's", "it's", "sorry", "let me", "let's",
+      ],
+      otherQuestions: [
+        "is the", "is there", "is it", "is this", "is that", "is your", "is our", "are the",
+        "are there", "are they", "are these", "are those", "are we", "has the", "has anyone",
+        "have we", "have they", "do we", "do they", "do i", "does the", "does that", "does this",
+        "does it", "does anyone", "did the", "did we", "did they", "will the", "will we",
+        "will they", "will it", "would it", "should i", "should we", "what is", "what's",
+        "what are",
+        "what time", "which one", "how many", "how much", "how do", "how is", "how are", "when is",
+        "when are", "when does", "when do", "when can", "when will", "when should", "where is",
+        "where are", "where can", "where should", "who is", "who's", "why is", "why are",
+      ],
+      openGroups: ["everyone", "everybody", "team", "folks", "guys"])
 
     private static let german = Phrases(
       greetings: plain([
@@ -496,12 +700,15 @@ extension EmailEnvelope {
       ]) + formal(["sehr geehrte", "sehr geehrter", "liebe", "lieber"]),
       groups: ["zusammen", "alle", "ihr lieben", "ihr"],
       titles: ["herr dr", "frau dr", "herr", "frau", "dr", "prof"],
-      signOffs: clear([
-        "mit freundlichen grüßen", "mit besten grüßen", "freundliche grüße", "viele grüße",
-        "liebe grüße", "beste grüße", "herzliche grüße", "schöne grüße", "lg", "vg", "mfg",
-        "ganz liebe grüße", "viele liebe grüße", "gruß", "vielen dank im voraus", "vielen dank",
-        "danke dir", "danke schön", "danke",
-      ]) + goodbye(["bis bald", "bis dann", "alles gute"]),
+      signOffs: signOffs(
+        .thanks,
+        [
+          "mit freundlichen grüßen", "mit besten grüßen", "freundliche grüße", "viele grüße",
+          "liebe grüße", "beste grüße", "herzliche grüße", "schöne grüße", "lg", "vg", "mfg",
+          "ganz liebe grüße", "viele liebe grüße", "gruß", "vielen dank im voraus", "vielen dank",
+          "danke dir", "danke schön", "danke",
+        ])
+        + signOffs(.goodbye, ["bis bald", "bis dann", "alles gute"]),
       notNames: [
         "ich", "wir", "du", "sie", "er", "es", "der", "die", "das", "ein", "eine", "kannst",
         "können", "könntest", "könnten", "ist", "sind", "was", "wann", "wo", "wie", "warum", "wer",
@@ -509,11 +716,15 @@ extension EmailEnvelope {
         "nein", "nicht", "hier", "heute", "morgen", "grüße", "tschüss", "montag", "dienstag",
         "mittwoch", "donnerstag", "freitag", "samstag", "sonntag",
       ],
-      and: "und",
-      openings: [
-        "ich", "wir", "kannst du", "können wir", "können sie", "könntest du", "könnten wir",
-        "könnten sie", "hast du", "haben sie", "bitte", "danke für", "vielen dank für",
+      and: "und", joins: ["und", "aber", "also"],
+      refusals: [
+        "nein", "ja", "sagt", "sagte", "gesagt", "und", "oder", "nur", "ein", "eine", "einen",
       ],
+      questions: [
+        "kannst du", "können wir", "können sie", "könntest du", "könnten wir", "könnten sie",
+        "hast du", "haben sie",
+      ],
+      statements: ["ich", "wir", "bitte", "danke für", "vielen dank für"],
       lowercasesAfterGreeting: true, noCommaAfterSignOff: true)
 
     private static let french = Phrases(
@@ -521,11 +732,14 @@ extension EmailEnvelope {
         + formal(["cher", "chère", "chers", "chères"]),
       groups: ["à toutes et à tous", "à tous", "à toutes", "tout le monde", "l'équipe"],
       titles: ["m", "mme", "mlle", "monsieur", "madame", "mademoiselle", "docteur", "dr"],
-      signOffs: clear([
-        "merci beaucoup", "merci d'avance", "merci encore", "encore merci", "merci",
-        "bien cordialement", "cordialement", "sincères salutations", "amicalement", "bien à vous",
-        "bien à toi",
-      ]) + goodbye(["à bientôt", "à demain", "bonne journée", "bonne soirée", "bises"]),
+      signOffs: signOffs(
+        .thanks,
+        [
+          "merci beaucoup", "merci d'avance", "merci encore", "encore merci", "merci",
+          "bien cordialement", "cordialement", "sincères salutations", "amicalement", "bien à vous",
+          "bien à toi",
+        ])
+        + signOffs(.goodbye, ["à bientôt", "à demain", "bonne journée", "bonne soirée", "bises"]),
       notNames: [
         "je", "j'ai", "tu", "il", "elle", "on", "nous", "vous", "ils", "elles", "le", "la", "les",
         "un", "une", "des", "ce", "cette", "c'est", "est", "peux", "peut", "pouvez", "pourrais",
@@ -533,11 +747,14 @@ extension EmailEnvelope {
         "pour", "et", "mais", "ou", "merci", "oui", "non", "ici", "lundi", "mardi", "mercredi",
         "jeudi", "vendredi", "samedi", "dimanche",
       ],
-      and: "et",
-      openings: [
-        "je", "j'ai", "nous", "peux-tu", "pouvez-vous", "peut-on", "pourrais-tu", "pourriez-vous",
-        "est-ce que", "merci pour",
-      ])
+      and: "et", joins: ["et", "mais", "donc"],
+      refusals: [
+        "non", "oui", "dit", "et", "ou", "un", "mon", "mes", "nos", "juste",
+      ],
+      questions: [
+        "peux-tu", "pouvez-vous", "peut-on", "pourrais-tu", "pourriez-vous", "est-ce que",
+      ],
+      statements: ["je", "j'ai", "nous", "merci pour"])
 
     private static let spanish = Phrases(
       greetings: plain(["buenos días", "buenas tardes", "buenas noches", "hola", "buenas"])
@@ -550,12 +767,16 @@ extension EmailEnvelope {
         "señor", "señora", "sr", "sra", "srta", "lic", "ing", "prof", "doctor", "doctora", "dr",
         "dra", "don", "doña",
       ],
-      signOffs: clear([
-        "muchas gracias de antemano", "muchas gracias", "mil gracias", "gracias de antemano",
-        "gracias",
-        "saludos cordiales", "un cordial saludo", "un saludo", "saludos", "atentamente",
-        "cordialmente",
-      ]) + goodbye(["un abrazo", "abrazos", "hasta pronto", "hasta luego", "hasta mañana"]),
+      signOffs: signOffs(
+        .thanks,
+        [
+          "muchas gracias de antemano", "muchas gracias", "mil gracias", "gracias de antemano",
+          "gracias",
+          "saludos cordiales", "un cordial saludo", "un saludo", "saludos", "atentamente",
+          "cordialmente",
+        ])
+        + signOffs(
+          .goodbye, ["un abrazo", "abrazos", "hasta pronto", "hasta luego", "hasta mañana"]),
       notNames: [
         "yo", "tú", "él", "ella", "nosotros", "ellos", "ellas", "usted", "ustedes", "el", "la",
         "los", "las", "un", "una", "esto", "esta", "este", "es", "son", "está", "puedes", "puede",
@@ -563,9 +784,12 @@ extension EmailEnvelope {
         "en", "para", "y", "pero", "o", "gracias", "sí", "no", "aquí", "te", "me", "lunes",
         "martes", "miércoles", "jueves", "viernes", "sábado", "domingo",
       ],
-      and: "y",
-      openings: [
-        "puedes", "podemos", "podrías", "quería", "necesito", "gracias por",
-      ])
+      and: "y", joins: ["y", "pero"],
+      refusals: [
+        "no", "sí", "dijo", "dice", "dicho", "y", "o", "un", "mis", "nuestros", "solo", "las",
+        "los",
+      ],
+      questions: ["puedes", "podemos", "podrías"],
+      statements: ["quería", "necesito", "gracias por"])
   }
 }

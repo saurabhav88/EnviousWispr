@@ -36,6 +36,35 @@ struct EmailEnvelopeTests {
       ("en", "Please check the logs. Thanks...", "Please check the logs.\n\nThanks..."),
       ("en", "Hi Maria, that works, thanks Elena.", "Hi Maria,\n\nThat works, thanks Elena."),
       ("en", "Hi, everyone, the plan moved.", "Hi, everyone,\n\nThe plan moved."),
+      (
+        "en", "Hi team the office is closed on Friday", "Hi team,\n\nThe office is closed on Friday"
+      ),
+      // Apple Intelligence often writes the sign-off into the last sentence, with no pause.
+      (
+        "en", "Hi Maria, I will send the file tomorrow thanks Owen",
+        "Hi Maria,\n\nI will send the file tomorrow.\n\nThanks,\nOwen"
+      ),
+      (
+        "en", "Hi Maria, can you send me the file today thanks?",
+        "Hi Maria,\n\nCan you send me the file today?\n\nThanks"
+      ),
+      (
+        "en", "Hi Maria, the invoice is attached kind regards Owen Blake",
+        "Hi Maria,\n\nThe invoice is attached.\n\nKind regards,\nOwen Blake"
+      ),
+      (
+        "en", "Hi Maria, the draft is ready on Monday best Owen",
+        "Hi Maria,\n\nThe draft is ready on Monday.\n\nBest,\nOwen"
+      ),
+      (
+        "en", "Maria, the keys are at the desk take care Owen",
+        "Maria, the keys are at the desk.\n\nTake care,\nOwen"
+      ),
+      // Lines that the AI set too close together.
+      (
+        "en", "Hi Maria,\nThe plan moved to June.\nThanks,\nOwen",
+        "Hi Maria,\n\nThe plan moved to June.\n\nThanks,\nOwen"
+      ),
       ("en", "Hi Maria, iPhone orders are in.", "Hi Maria,\n\niPhone orders are in."),
       // Only the greeting is set apart here. What looks like a sign-off belongs to the sentence.
       ("en", "Hi Maria, you should try Best Buy", "Hi Maria,\n\nYou should try Best Buy"),
@@ -132,6 +161,29 @@ struct EmailEnvelopeTests {
     ])
   func leavesAlone(code: String, text: String) throws {
     #expect(EmailEnvelope.layout(text, language: try #require(Language(code: code))) == nil)
+  }
+
+  @Test(
+    "Words that also close an email stay in a sentence they belong to",
+    arguments: [
+      "I told Omar thanks.",
+      "The rep deserved an actual thank you.",
+      "The card came with everyone's best wishes.",
+      "The other template uses kind regards.",
+      "She signed the letter kind regards Omar.",
+      "Please send the whole team my kind regards.",
+      "We moved our account to Regards Capital.",
+      "Let me know which date works best Omar.",
+      "The blue one looks best, Omar.",
+      "Omar fixed the printer this morning, thanks Omar.",
+      "I hope to see you soon Omar.",
+      "Get some rest and please take care Omar.",
+      "The detective keeps repeating talk soon Omar.",
+    ])
+  func keepsTheLastSentenceWhole(sentence: String) {
+    #expect(
+      EmailEnvelope.layout("Hi Lena, " + sentence, language: .english)?.text
+        == "Hi Lena,\n\n" + sentence)
   }
 
   @Test("In the middle of a line, only the end that is free is laid out")

@@ -52646,25 +52646,25 @@
         }
       }
     },
-    "When you start a dictation, EnviousWispr checks the text box you are in and, in a browser, the address of the page. If it is an email, your greeting and sign-off go on their own lines. What it reads stays on your Mac and is deleted after each dictation. It takes no pictures of your screen. Works in English, German, French and Spanish." : {
+    "When you start a dictation, EnviousWispr checks the text box you are in and, in a browser, the address of the page. If it is an email, your greeting and sign-off go on their own lines. This needs AI polish to be on. What it reads stays on your Mac and is deleted after each dictation. It takes no pictures of your screen. Works in English, German, French and Spanish." : {
       "comment" : "Clipboard settings: explains Use what’s on screen.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Wenn du ein Diktat startest, prüft EnviousWispr das aktive Textfeld und im Browser auch die Seitenadresse. Schreibst du eine E-Mail, setzt EnviousWispr Anrede und Grußformel jeweils in eine eigene Zeile. Die gelesenen Inhalte bleiben auf deinem Mac und werden nach jedem Diktat gelöscht. EnviousWispr macht keine Screenshots. Funktioniert auf Deutsch, Englisch, Französisch und Spanisch."
+            "value" : "Wenn du ein Diktat startest, prüft EnviousWispr das aktive Textfeld und im Browser auch die Seitenadresse. Schreibst du eine E-Mail, setzt EnviousWispr Anrede und Grußformel jeweils in eine eigene Zeile. Dafür muss die KI-Nachbearbeitung eingeschaltet sein. Die gelesenen Inhalte bleiben auf deinem Mac und werden nach jedem Diktat gelöscht. EnviousWispr macht keine Screenshots. Funktioniert auf Deutsch, Englisch, Französisch und Spanisch."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Quand vous commencez une dictée, EnviousWispr vérifie le champ de texte actif et, dans un navigateur, l’adresse de la page. Si vous rédigez un e-mail, EnviousWispr place la formule d’appel et la formule de politesse chacune sur sa propre ligne. Le contenu lu reste sur votre Mac et est supprimé après chaque dictée. EnviousWispr ne fait aucune capture d’écran. Fonctionne en français, anglais, allemand et espagnol."
+            "value" : "Quand vous commencez une dictée, EnviousWispr vérifie le champ de texte actif et, dans un navigateur, l’adresse de la page. Si vous rédigez un e-mail, EnviousWispr place la formule d’appel et la formule de politesse chacune sur sa propre ligne. La Retouche IA doit être activée. Le contenu lu reste sur votre Mac et est supprimé après chaque dictée. EnviousWispr ne fait aucune capture d’écran. Fonctionne en français, anglais, allemand et espagnol."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cuando empiezas un dictado, EnviousWispr comprueba el campo de texto activo y, en un navegador, la dirección de la página. Si estás escribiendo un correo, el saludo y la despedida van en líneas aparte. Lo que lee se queda en tu Mac y se borra después de cada dictado. No hace capturas de pantalla. Funciona en español, inglés, alemán y francés."
+            "value" : "Cuando empiezas un dictado, EnviousWispr comprueba el campo de texto activo y, en un navegador, la dirección de la página. Si estás escribiendo un correo, el saludo y la despedida van en líneas aparte. Para ello, el Pulido con IA debe estar activado. Lo que lee se queda en tu Mac y se borra después de cada dictado. No hace capturas de pantalla. Funciona en español, inglés, alemán y francés."
           }
         }
       }

@@ -107,6 +107,24 @@ import Testing
       // No equality on PolishInstructions to assert further.
     }
 
+    /// #5556: when this fails, the app looks at the screen for a dictation that cannot use it, or an
+    /// email that goes through AI polish stays in one block.
+    @Test(
+      "The app looks at the screen only for a take with AI polish",
+      arguments: [(LLMProvider.none, "off"), (.appleIntelligence, "no_access")])
+    func looksAtTheScreenOnlyWithPolish(provider: LLMProvider, expected: String) async throws {
+      let fx = makeFixture()
+      let reader = ScreenReader(
+        system: ScreenReader.System(
+          isTrusted: { false }, isSecureInputOn: { false }, focusedElement: { _, _ in nil },
+          attribute: { _, _, _ in (.noValue, nil) }, isSettable: { _, _, _ in false },
+          lineEdges: { _ in nil }, wait: { _ in }))
+      fx.context.screenReader = reader
+      try await fx.driver.handle(
+        event: .toggleRecording(.testDefault(screenAwareness: true, llmProvider: provider)))
+      #expect(reader.outcome.rawValue == expected)
+    }
+
     /// #4353 D6: a take polishes under the cloud model list it started with. The start
     /// dispatch reads it once; a refresh during the take and the stop toggle change nothing;
     /// the next take reads the refreshed list.

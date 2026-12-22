@@ -16,6 +16,7 @@ extension DictationSessionConfig {
     // Defaults OFF here while production defaults ON: every existing suite keeps
     // its legacy behaviour until it opts in explicitly.
     smartInsertion: Bool = false,
+    screenAwareness: Bool = false,
     vadAutoStop: Bool = false,
     vadSilenceTimeout: Double = 1.5,
     vadSensitivity: Float = 0.5,
@@ -50,6 +51,7 @@ extension DictationSessionConfig {
       restoreClipboardAfterPaste: restoreClipboardAfterPaste,
       keepDictationsOutOfClipboardHistory: keepDictationsOutOfClipboardHistory,
       smartInsertion: smartInsertion,
+      screenAwareness: screenAwareness,
       vadAutoStop: vadAutoStop,
       vadSilenceTimeout: vadSilenceTimeout,
       vadSensitivity: vadSensitivity,
