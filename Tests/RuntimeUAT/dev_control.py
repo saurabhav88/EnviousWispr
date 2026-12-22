@@ -348,6 +348,7 @@ and recordings); an unknown or expired id is notFound and a meeting's row is ref
 meeting delete). Delete only rows you recorded as your own test data (#4798).
 snippets add TRIGGER --text T, update ID, remove ID and keyword WORD save as the Snippets page
 does; the text is kept exactly as sent, and a blank keyword restores the default.
+snippets list prints what fits in one reply; pass its nextOffset as --offset for the next page.
 packs set PACK on|off is one vocabulary pack's switch. updates set on|off is Install updates
 automatically; turning it on also turns on automatic checks.
 pills show ID plays one sample from Diagnostics > Pill Preview (its buttons do nothing); it is
@@ -379,6 +380,7 @@ ONBOARDING_AFM_STATES = ("available", "turnedOff", "needsNewerMacOS", "gettingRe
 ONBOARDING_FAULTS = ("download-fail", "slow-network", "disk-short", "key-invalid", "warm-fail",
                      "polish-fail")
 ONBOARDING_EVENTS = ("next", "back", "chooseLanguage", "compareSpeech", "chooseSpeech",
+                     "chooseAnotherSpeech",
                      "seeAllPolish", "choosePolish", "chooseCloud", "skipPolish", "turnPolishOn",
                      "continueWithoutPolish", "reviewPermissions", "practiceSucceeded",
                      "skipPractice", "filmFinished", "skipFilm", "skipAhead", "keepWaiting")
@@ -440,7 +442,7 @@ def build_parser():
 
     snippets = sub.add_parser("snippets", help="edit Snippets").add_subparsers(
         dest="action", required=True, metavar="ACTION")
-    snippets.add_parser("list")
+    snippets.add_parser("list").add_argument("--offset", type=int)
     snippet_add = snippets.add_parser("add")
     snippet_add.add_argument("trigger")
     snippet_add.add_argument("--text", required=True, help="what the snippet types")
@@ -524,7 +526,7 @@ def build_parser():
     profile.add_argument("--clear", action="store_true")
     perms = onboarding.add_parser("permissions", help="simulate grants: no prompts, no telemetry")
     perms.add_argument("--mic", choices=("granted", "denied", "notDetermined"))
-    perms.add_argument("--ax", choices=("granted", "denied"))
+    perms.add_argument("--ax", choices=("granted", "limited", "denied"))
     perms.add_argument("--clear", action="store_true")
     fault = onboarding.add_parser("fault", help="turn an approved Setup fault on or off")
     fault.add_argument("name", nargs="?", choices=ONBOARDING_FAULTS)
@@ -683,7 +685,7 @@ def route(args):
     if key == ("words", "remove"):
         return "words.remove", {"id": args.id}, True
     if key == ("snippets", "list"):
-        return "snippets.list", None, False
+        return "snippets.list", None if args.offset is None else {"offset": args.offset}, False
     if key == ("snippets", "add"):
         return "snippets.add", {"trigger": args.trigger, "expansion": args.text}, True
     if key == ("snippets", "update"):

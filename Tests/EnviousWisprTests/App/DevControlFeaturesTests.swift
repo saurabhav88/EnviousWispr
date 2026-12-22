@@ -30,12 +30,13 @@
       channelsComplete: true, identitiesComplete: true, resolvedAutoDeviceID: 1, defaultDeviceID: 1,
       defaultDeviceTransport: kAudioDeviceTransportTypeBluetooth, defaultInputDeviceUID: "private-uid")
 
-    private func features(busy: Bool = false) -> DevControlFeatures {
+    private func features(busy: Bool = false, snippetsFile: URL? = nil) -> DevControlFeatures {
       let folder = TestTemporaryDirectory.url.appendingPathComponent("features-\(UUID())")
       let overlay = OverlayTestDouble.headlessDirector()
       return DevControlFeatures(
         snippets: SnippetsCoordinator(
-          manager: SnippetsManager(fileURL: folder.appendingPathComponent("snippets.json"))),
+          manager: SnippetsManager(
+            fileURL: snippetsFile ?? folder.appendingPathComponent("snippets.json"))),
         packs: VocabularyPackManager(
           overridesStore: VocabularyPackOverridesStore(
             fileURL: folder.appendingPathComponent("packs.json")),
@@ -87,6 +88,34 @@
           == SnippetVocabulary.defaultKeyword)
     }
 
+    @Test("an update keeps text another copy of the app saved, and a big library is paged")
+    func snippetsAreFreshAndPaged() async throws {
+      let file = TestTemporaryDirectory.url.appendingPathComponent("shared-\(UUID()).json")
+      let door = features(snippetsFile: file)
+      await door.snippets.started()
+      let mine = try #require(door.snippets.snippets.first)
+      var edited = mine
+      edited.expansion = "saved elsewhere"
+      let otherCopy = SnippetsManager(fileURL: file)
+      try otherCopy.upsert(edited)
+      _ = try ok(await door.snippetsUpdate(["id": mine.id.uuidString, "trigger": "zebra note"]))
+      #expect(door.snippets.snippets.first { $0.id == mine.id }?.expansion == "saved elsewhere")
+
+      for index in 0..<3 {
+        try otherCopy.upsert(
+          Snippet(trigger: "page \(index)", expansion: String(repeating: "x", count: 250_000)))
+      }
+      var seen = 0
+      var offset: Int? = 0
+      while let start = offset {
+        let page = try ok(await door.snippetsList(["offset": start]))
+        seen += (page["snippets"] as? [Any])?.count ?? 0
+        offset = page["nextOffset"] as? Int
+        #expect(try JSONSerialization.data(withJSONObject: page).count < DevControlDoor.maxFrameBytes)
+      }
+      #expect(seen == door.snippets.snippets.count && seen > 3)
+    }
+
     @Test("a pack is switched by name; an unknown pack and a stopped updater are refused")
     func packsAndUpdates() throws {
       let door = features()
@@ -102,6 +131,8 @@
       let door = features()
       let id = try #require(door.pills.entries.first { $0.kind == .starParty }?.id)
       #expect(try ok(door.pillsShow(["id": id]))["state"] as? String == "shown")
+      door.pills.selectedID = "another"
+      #expect(try ok(door.pillsStatus([:]))["id"] as? String == id, "the one that played")
       #expect(try ok(door.pillsDismiss([:]))["state"] as? String != "shown")
       #expect(code(door.pillsShow(["id": "nope"])) == "notFound")
       #expect(code(features(busy: true).pillsShow(["id": id])) == "checkFailed")
@@ -119,10 +150,11 @@
       let on = try ok(door.bluetoothSet(["enabled": true]))
       #expect(on["status"] as? String == "enabled" && on["savedHeadsets"] as? Int == 1)
       #expect(!"\(on)".lowercased().contains("private"))
+      settings.setFastBluetooth(true, for: "other-uid", name: "Other")
       rig.list.fastBluetoothDevice = nil
-      let off = try ok(door.bluetoothSet(["enabled": false]))
-      #expect(off["savedHeadsets"] as? Int == 0, "a disconnected headset can still be turned off")
-      #expect(settings.fastBluetoothByDeviceUID.isEmpty)
+      _ = try ok(door.bluetoothSet(["enabled": false]))
+      _ = try ok(door.bluetoothSet(["enabled": false]))
+      #expect(settings.fastBluetoothByDeviceUID == ["other-uid": "Other"], "only the one in use")
     }
   }
 #endif

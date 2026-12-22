@@ -29,6 +29,8 @@
     var selectedID: String
 
     private(set) var outcome: Outcome = .idle
+    /// The entry `outcome` is about; the picker's selection can move on without a Play.
+    private(set) var playedID: String?
     /// The last thing a sample button or expiry told us, for the status line.
     private(set) var lastEvent: String?
 
@@ -70,6 +72,7 @@
       attempt += 1
       let thisAttempt = attempt
       lastEvent = nil
+      playedID = selectedID
       guard let entry = selectedEntry else {
         outcome = .notShown("no preview is selected")
         return
@@ -111,6 +114,7 @@
       lastReceipt = nil
       attempt += 1
       outcome = .idle
+      playedID = nil
       lastEvent = nil
     }
   }

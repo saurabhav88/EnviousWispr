@@ -23,12 +23,51 @@
 
     // MARK: - Snippets
 
-    func snippetsList(_ args: [String: Any]) -> Result {
-      guard args.isEmpty else { return .failure(.badArgs, "snippets.list takes no arguments") }
+    /// Half of the door's reply limit, so a page always fits with its envelope.
+    private static let pageBytes = DevControlDoor.maxFrameBytes / 2
+
+    /// `{offset?}`. A library can be larger than one reply, so a page holds what fits and
+    /// `nextOffset` names the next one. An expansion too large for any page is left out and marked.
+    func snippetsList(_ args: [String: Any]) async -> Result {
+      let offset = DevControlSettings.Codec.exactInteger(args["offset"] ?? 0, Int.self)
+      guard Set(args.keys).isSubset(of: ["offset"]), let offset, offset >= 0 else {
+        return .failure(.badArgs, "snippets.list takes offset only, an integer from 0")
+      }
+      if let failure = await refreshSnippets() { return failure }
+      let all = snippets.snippets
+      var page: [[String: Any]] = []
+      var bytes = 0
+      for snippet in all.dropFirst(offset) {
+        var row = Self.project(snippet)
+        var size = Self.encodedBytes(row)
+        if size > Self.pageBytes {
+          row["expansion"] = NSNull()
+          row["expansionOmitted"] = true
+          size = Self.encodedBytes(row)
+        }
+        if !page.isEmpty, bytes + size > Self.pageBytes { break }
+        page.append(row)
+        bytes += size
+      }
+      let next = offset + page.count
       return .ok([
-        "snippets": snippets.snippets.map(Self.project), "keyword": snippets.keyword,
-        "storeUnreadable": snippets.storeUnreadable,
+        "snippets": page, "total": all.count, "keyword": snippets.keyword,
+        "nextOffset": next < all.count ? next as Any : NSNull(),
       ])
+    }
+
+    private static func encodedBytes(_ row: [String: Any]) -> Int {
+      (try? JSONSerialization.data(withJSONObject: row))?.count ?? pageBytes
+    }
+
+    /// Another EnviousWispr copy can write the same file, so every command starts from a fresh
+    /// read: an update that keeps a field must keep the saved one, not this app's older copy.
+    private func refreshSnippets() async -> Result? {
+      switch await snippets.admitRefresh().result() {
+      case .verified: return nil
+      case .unreadable: return .failure(.storeFailed, "the snippets file cannot be read")
+      case .notVerified: return .failure(.busy, "the snippets file is busy; try again")
+      }
     }
 
     /// `{trigger, expansion}`. As in the sheet: neither may be blank, the trigger is trimmed and
@@ -48,7 +87,7 @@
       else {
         return .failure(.badArgs, "snippets.update takes id, and trigger, expansion or both")
       }
-      switch existingSnippet(args) {
+      switch await existingSnippet(args) {
       case .failure(let result): return result
       case .success(let saved):
         return await save(
@@ -61,7 +100,7 @@
       guard Set(args.keys) == ["id"] else {
         return .failure(.badArgs, "snippets.remove takes id only")
       }
-      switch existingSnippet(args) {
+      switch await existingSnippet(args) {
       case .failure(let result): return result
       case .success(let saved):
         if case .failed(let message) = await snippets.admitDelete(saved).result() {
@@ -76,8 +115,7 @@
       guard Set(args.keys) == ["keyword"], let keyword = args["keyword"] as? String else {
         return .failure(.badArgs, "snippets.keyword takes keyword only, a string")
       }
-      if let receipt = snippets.submitKeyword(keyword), case .failed(let message) = await receipt.result()
-      {
+      if case .failed(let message) = await snippets.admitKeyword(keyword).result() {
         return .failure(.rejected, message)
       }
       return .ok(["keyword": snippets.keyword])
@@ -88,10 +126,11 @@
       case failure(Result)
     }
 
-    private func existingSnippet(_ args: [String: Any]) -> SnippetLookup {
+    private func existingSnippet(_ args: [String: Any]) async -> SnippetLookup {
       guard let id = (args["id"] as? String).flatMap(UUID.init(uuidString:)) else {
         return .failure(.failure(.badArgs, "id must be a UUID string"))
       }
+      if let failure = await refreshSnippets() { return .failure(failure) }
       guard let saved = snippets.snippets.first(where: { $0.id == id }) else {
         return .failure(.failure(.notFound, "no snippet has that id"))
       }
@@ -153,14 +192,14 @@
       guard Set(args.keys) == ["enabled"],
         let enabled = args["enabled"].flatMap(DevControlSettings.Codec.bool)
       else { return .failure(.badArgs, "updates.set takes enabled only, a boolean") }
-      updates()?.setAutomaticallyInstallsUpdates(enabled)
-      return updatesReply()
+      return updatesReply { $0.setAutomaticallyInstallsUpdates(enabled) }
     }
 
-    private func updatesReply() -> Result {
+    private func updatesReply(after change: (UpdateCoordinator) -> Void = { _ in }) -> Result {
       guard let coordinator = updates() else {
         return .failure(.notWired, "the updater has not started in this build")
       }
+      change(coordinator)
       return .ok(["automaticallyInstallsUpdates": coordinator.automaticallyInstallsUpdates])
     }
 
@@ -212,7 +251,7 @@
         reason = why
       }
       return .ok([
-        "id": pills.selectedID, "state": state, "reason": reason,
+        "id": pills.playedID ?? NSNull(), "state": state, "reason": reason,
         "lastEvent": pills.lastEvent ?? NSNull(),
       ])
     }
@@ -226,12 +265,11 @@
 
     /// `{enabled}`: the Microphone page's switch. On needs the compatible headset in use now, the
     /// check `FastBluetoothMode.set` makes. Off takes the selected headset, also while macOS blocks
-    /// it, or the only saved one when it is not selected. Replies never carry a headset's name or id.
+    /// it, and never another saved one. Replies never carry a headset's name or id.
     func bluetoothSet(_ args: [String: Any]) -> Result {
       guard Set(args.keys) == ["enabled"],
         let enabled = args["enabled"].flatMap(DevControlSettings.Codec.bool)
       else { return .failure(.badArgs, "bluetooth.set takes enabled only, a boolean") }
-      let saved = bluetooth.settings.fastBluetoothByDeviceUID
       let device: FastBluetoothDevice
       if enabled {
         guard let current = bluetooth.current else {
@@ -239,14 +277,11 @@
             .checkFailed, "no compatible headset is in use (\(statusName)); read bluetooth.status")
         }
         device = current
-      } else if saved.isEmpty {
-        return .ok(bluetoothReply())
-      } else if let input = bluetooth.selectedInput, let name = saved[input.uid] {
-        device = FastBluetoothDevice(id: input.uid, name: name)
-      } else if saved.count == 1, let only = saved.first {
-        device = FastBluetoothDevice(id: only.key, name: only.value)
       } else {
-        return .failure(.checkFailed, "several headsets are saved; connect the one to turn off")
+        guard let input = bluetooth.selectedInput else {
+          return .failure(.checkFailed, "no Bluetooth headset is the microphone in use")
+        }
+        device = FastBluetoothDevice(id: input.uid, name: input.name)
       }
       DevControlSettings.attributed(bluetooth.settings) { bluetooth.set(enabled, for: device) }
       return .ok(bluetoothReply())

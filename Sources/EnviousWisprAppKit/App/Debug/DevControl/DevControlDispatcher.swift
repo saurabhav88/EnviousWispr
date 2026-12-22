@@ -494,7 +494,7 @@
       case .callSimulate:
         return calls.simulate(args)
       case .snippetsList:
-        return await feature { $0.snippetsList(args) }
+        return await feature { await $0.snippetsList(args) }
       case .snippetsAdd:
         return await feature { await $0.snippetsAdd(args) }
       case .snippetsUpdate:
