@@ -1915,7 +1915,8 @@ import os
     #expect(outcome.transcript?.metrics?.emailLayoutApplied == isMail)
   }
 
-  /// #5556: when this fails, an email dictated right after Chrome opens stays in one block, or one
+  /// #5556: when this fails, an email dictated right after Chrome opens or a short one
+  /// whose language is not certain, stays in one block, or one
   /// pasted into a box that was never read gets line breaks.
   @Test("A box found only at the end is laid out when it is the one that was read",
         arguments: [true, false])
@@ -1923,7 +1924,7 @@ import os
     let captured = DeliveryRequestBox()
     let context = KernelSessionContext()
     context.config = .testDefault(
-      autoPasteToActiveApp: true, smartInsertion: true, languageMode: .locked("en"))
+      autoPasteToActiveApp: true, smartInsertion: true, languageMode: .auto)
     context.targetApp = Self.stubTargetApp()
     let box = Self.stubCaretElement()
     nonisolated(unsafe) let read = isSameBox ? box : AXUIElementCreateSystemWide()
@@ -1941,10 +1942,14 @@ import os
     let wiring = makeWiring(
       context: context,
       deliverPaste: { captured.requests.append($0); return Self.deliveredResult },
-      focusedElementInTargetApp: { _ in box })
+      focusedElementInTargetApp: { _ in box },
+      resolveLanguage: { _, _, _, _, _ in
+        DictationLanguageResolver.Resolution(
+          language: nil, learnLanguage: nil, source: .none, confidenceBucket: .f50to70)
+      })
 
     _ = await wiring.deliver(
-      try await wiring.processText("Hi Maria, can we move the review to Tuesday? Thanks, Elena.") {},
+      try await wiring.processText("Hi Maria, see you soon. Thanks, Elena.") {},
       .ordinary)
 
     let request = try #require(captured.requests.first)

@@ -43,9 +43,10 @@ package enum EmailEnvelope {
     let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !trimmed.isEmpty else { return nil }
     var body = Substring(trimmed)
-    let greeting = startsLine ? greeting(in: body, words) : nil
+    let greeted = startsLine ? greeting(in: body, words) : nil
+    let greeting = greeted?.isAlreadySet == true ? nil : greeted
     if let greeting { body = greeting.rest }
-    let signOff = endsLine ? signOff(in: body, greeting: greeting, words) : nil
+    let signOff = endsLine ? signOff(in: body, greeting: greeted, words) : nil
     if let signOff { body = signOff.before }
     guard greeting != nil || signOff != nil, body.contains(where: \.isLetter) else { return nil }
 
@@ -73,6 +74,8 @@ package enum EmailEnvelope {
     let line: String
     let rest: Substring
     let name: String?
+    /// A line break already follows. Who was greeted still matters for the sign-off.
+    let isAlreadySet: Bool
   }
 
   private static func greeting(in text: Substring, _ words: Phrases) -> Greeting? {
@@ -89,21 +92,25 @@ package enum EmailEnvelope {
     _ phrase: Phrases.Greeting, after: Substring, in text: Substring, _ words: Phrases
   ) -> Greeting? {
     func made(_ end: Substring, name: Substring?) -> Greeting? {
-      // What follows on the next line is already laid out.
-      guard let rest = body(after: end) else { return nil }
+      let rest = end.drop(while: \.isInlineSpace)
+      // "Hi Maria... can you call me": never cut between two marks.
+      guard let first = rest.first, !".,!?:;…".contains(first) else { return nil }
       var line = String(text[..<end.startIndex])
       if let last = line.last, last.isLetter { line += "," }
-      return Greeting(line: line, rest: rest, name: name.map(String.init))
+      return Greeting(
+        line: line, rest: rest, name: name.map(String.init), isAlreadySet: first.isNewline)
     }
     /// The person or group is known. Nil when the greeting may go on after `end`.
     func closed(_ end: Substring, name: Substring?) -> Greeting? {
       let next = end.dropFirst().drop(while: \.isInlineSpace)
+      // "Liebe Maria, lieber Tom", "Hi Maria! Hi Tom".
+      if words.greetings.contains(where: { matching($0.text, atStartOf: next) != nil }) {
+        return nil
+      }
       switch end.first {
       case ",":
-        // "Maria, Tom and Priya", "à tous, et à toutes", "Liebe Maria, lieber Tom".
-        guard matching(words.and, atStartOf: next) == nil,
-          !words.greetings.contains(where: { matching($0.text, atStartOf: next) != nil })
-        else { return nil }
+        // "Maria, Tom and Priya", "à tous, et à toutes".
+        guard matching(words.and, atStartOf: next) == nil else { return nil }
         if let second = nameRun(in: next, words) {
           let more = second.rest.drop(while: \.isInlineSpace)
           if more.first == "," { return nil }
@@ -144,8 +151,8 @@ package enum EmailEnvelope {
 
     for group in words.groups {
       guard let end = matching(group, atStartOf: rest) else { continue }
-      // "Hi, team leads, the office is closed": more than the group is greeted.
-      if pausesFirst, end.first.map(marks.contains) != true { return nil }
+      // "Hi all I need is the invoice", "Hi, team leads, the office is closed".
+      guard end.first.map(marks.contains) == true else { return nil }
       return closed(end, name: nil)
     }
     if phrase.anyAddressee, let comma = rest.firstIndex(of: ",") {
@@ -178,13 +185,6 @@ package enum EmailEnvelope {
       return nil
     }
     return closed(run.rest, name: rest[..<run.rest.startIndex])
-  }
-
-  /// Nil when nothing follows, or when a line break already follows.
-  private static func body(after end: Substring) -> Substring? {
-    let rest = end.drop(while: \.isInlineSpace)
-    guard let first = rest.first, !first.isNewline else { return nil }
-    return rest
   }
 
   // MARK: - Sign-off
@@ -236,7 +236,7 @@ package enum EmailEnvelope {
       if phrase.isOrdinaryWord, pause != "," { return nil }
       tail = tail.drop(while: \.isInlineSpace)
       guard let run = nameRun(in: tail, words),
-        run.rest.allSatisfy({ $0 == "." || $0 == "!" || $0.isWhitespace })
+        ["", ".", "!"].contains(run.rest.trimmingCharacters(in: .whitespaces))
       else { return nil }
       let signature = tail[..<run.rest.startIndex]
       // "Hi Maria Lopez ... thanks, Maria": still speaking to Maria, not signed by her.
@@ -255,11 +255,17 @@ package enum EmailEnvelope {
     guard !lead[end...].contains(where: \.isNewline) else { return nil }
     var before = String(lead[...end])
     switch lead[end] {
-    case ".", "!", "?", "…": break
+    case "!", "?", "…": break
+    case ".":
+      // "the report to Dr. Best, Elena": the stop belongs to a title or an initial.
+      let last = before.dropLast().split(whereSeparator: { !$0.isLetter }).last ?? ""
+      guard last.count != 1 || last.first?.isUppercase != true,
+        !words.titles.contains(last.lowercased())
+      else { return nil }
     case ",":
       // "That works for me, thanks Maria" thanks Maria. It is a sign-off when someone else was
       // greeted by name and a real sentence comes first.
-      let sentence = before.split(whereSeparator: { ".!?\n".contains($0) }).last ?? ""
+      let sentence = before.split(whereSeparator: { ".!?…\n".contains($0) }).last ?? ""
       guard name != nil, greeting?.name != nil, !phrase.isOrdinaryWord, !phrase.saysGoodbye,
         sentence.split(whereSeparator: \.isWhitespace).count >= 4
       else { return nil }
@@ -273,8 +279,9 @@ package enum EmailEnvelope {
       let keepsBare = words.noCommaAfterSignOff && after.first.map { !",.!".contains($0) } ?? true
       lines += (keepsBare ? "" : ",") + "\n" + name
       if lines.hasPrefix("¡"), tail.contains("!") { lines += "!" }
-    } else if let mark = after.first(where: { ".!".contains($0) }) {
-      lines.append(mark)
+    } else {
+      let mark = after.trimmingCharacters(in: .whitespaces)
+      lines += mark == "," ? "" : mark
     }
     return SignOff(before: before[...], lines: lines)
   }

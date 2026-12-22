@@ -33,6 +33,8 @@ struct EmailEnvelopeTests {
         "Hi Maria,\n\nI will send the file tomorrow.\n\nThanks,\nElena"
       ),
       ("en", "Hi. Sorry, I missed your call.", "Hi.\n\nSorry, I missed your call."),
+      ("en", "Please check the logs. Thanks...", "Please check the logs.\n\nThanks..."),
+      ("en", "Hi Maria, that works, thanks Elena.", "Hi Maria,\n\nThat works, thanks Elena."),
       ("en", "Hi, everyone, the plan moved.", "Hi, everyone,\n\nThe plan moved."),
       ("en", "Hi Maria, iPhone orders are in.", "Hi Maria,\n\niPhone orders are in."),
       // Only the greeting is set apart here. What looks like a sign-off belongs to the sentence.
@@ -91,6 +93,13 @@ struct EmailEnvelopeTests {
       ("en", "Hi there is a problem with my order."),
       ("en", "Hi everyone in sales, the office is closed."),
       ("en", "Hi Sarah gave me your name."),
+      ("en", "Hi all I need is the invoice."),
+      ("en", "Hi Maria... can you call me?"),
+      ("en", "Hi Maria!! Can you call me?"),
+      ("en", "Hi... can you call me?"),
+      ("en", "Hi Maria! Hi Tom, please send the file."),
+      ("en", "Please forward the report to Dr. Best, Elena."),
+      ("en", "Hi Maria,\n\nI got the file. Thanks, Maria."),
       ("en", "Hi Tom will join us at five."),
       ("en", "Hi Oscar Petra finished the report by Friday thanks"),
       ("de", "Lieber erst am Montag, da habe ich mehr Zeit."),

@@ -1221,7 +1221,10 @@ struct KernelFinalizationWiring {
           request.screenVersion = Self.emailVersion(
             computation: computation,
             languageCode: outcome.acceptedTranslationTarget?.rawValue
-              ?? context.config?.lockedLanguageCode ?? resolution?.language,
+              ?? context.config?.lockedLanguageCode ?? resolution?.language
+              // A short email rarely reaches the certainty the casing repair needs. The best guess
+              // is enough here: the phrases of that language must still match.
+              ?? DictationLanguageResolver.identify(text)?.language,
             isAllowed: { screenReader.isMailBody(element) })
         }
         let result = await deliverPaste(request)
