@@ -1,7 +1,7 @@
 ---
 // Our own cleanup test on a /compare/<app>/ page. Scores come from data/cleanup-test.js, by model key.
 // The page passes `test: { keys, heading, copy, method }`. Keep the "our own test" words next to the scores.
-import { cleanupTest, cleanupTestUrl, languageTest, model, pct } from '../../data/cleanup-test.js';
+import { cleanupTest, cleanupTestUrl, cleanupTestRepo, languageTest, model, pct } from '../../data/cleanup-test.js';
 import { faqAnswerHtml } from '../../utils/compare-faq.js';
 const { test, rival } = Astro.props;
 const ours = cleanupTest.models.filter((m) => m.ours);
@@ -37,7 +37,7 @@ const best = (list, code) => list.filter((m) => m.languages[code]).map((m) => m.
       <p>AI wrote the test dictations, a computer voice read them aloud, and a real speech recognizer turned them into text. An AI grader scored every answer by the same rules, without seeing which model wrote it, and some answers got a second check. “Correctly” means no mistake, or only a trivial one.</p>
       <p>EnviousWispr removes filler words before EG-1 runs, so EG-1 received that text. The other models received the speech recognizer’s text and removed the fillers themselves.</p>
       <p>In the EG-1 training files we checked, we found no whole-text match for any test text or answer of at least four words. The two do share a writing style and some names. One test text is a near copy of a training example for EG-1 and EG-1 Micro.</p>
-      <p>The longest English text has 108 words. The test does not cover longer texts, speech recognition or speed. <a href={cleanupTestUrl}>Download the summary scores and model versions</a>. The test texts are not included.</p>
+      <p>The longest English text has 108 words. The test does not cover longer texts, speech recognition or speed. <a href={cleanupTestUrl}>Download the summary scores and model versions</a>. To run the test yourself, <a href={cleanupTestRepo}>get the test texts and the grader on GitHub</a>.</p>
     </details>
   </div>
 </section>
