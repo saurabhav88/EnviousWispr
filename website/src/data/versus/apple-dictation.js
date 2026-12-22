@@ -19,8 +19,8 @@ export default {
   // win: ours | theirs | even. `row` is the short text for the table at the top.
   rounds: [
     { id: 'setup', win: 'theirs', row: 'Already on your Mac', head: 'It is already there', text: 'Dictation comes with macOS. Turn it on in Keyboard settings. Then press the Microphone key, if your keyboard has one, or your Dictation shortcut.', visual: { alt: 'You press the microphone key and your words appear in a note. There is no app to install.', key: 'F5', text: 'Running five minutes late.' }, why: 'Apple Dictation is already there. EnviousWispr needs a download first.' },
-    { id: 'long', win: 'ours', row: 'Stops after 30 seconds of silence', head: 'It stops after 30 quiet seconds', text: 'You can talk for any length of time. When Dictation hears no speech for 30 seconds, it stops. Start it again to carry on.', visual: { alt: 'You stop to think. After 30 seconds without speech, Dictation stops.', stop: '30', stopped: 'Dictation stopped', lost: 'The rest is not typed.' }, why: 'EnviousWispr waits through a pause. Apple has no length limit, but it stops after a long silence.' },
-    { id: 'polish', win: 'ours', row: 'Punctuation as you speak', head: 'Punctuation as you speak', text: 'It adds commas, periods and question marks in supported languages. With Apple Intelligence on macOS 27, English improves on M3 or later with 12 GB. Writing Tools, a separate step, can rewrite afterwards.', visual: { alt: 'You dictate a short message and Apple Dictation adds the punctuation.', plain: true, stays: 'Let’s do coffee at 3.', where: 'Punctuation added as you talk' }, why: 'EnviousWispr can rewrite rough speech as part of dictation, with the AI you choose.' },
+    { id: 'long', win: 'ours', row: 'Stops after 30 seconds of silence', head: 'It stops after 30 quiet seconds', text: 'You can talk for any length of time. When Dictation hears no speech for 30 seconds, it stops. Start it again to carry on.', visual: { alt: 'You stop to think. After 30 seconds without speech, Dictation stops.', stop: '39', stopped: 'Dictation stopped', lost: 'The rest is not typed.' }, why: 'EnviousWispr waits through a pause. Apple has no length limit, but it stops after a long silence.' },
+    { id: 'polish', win: 'ours', row: 'Punctuation as you speak', head: 'Punctuation as you speak', text: 'It adds commas, periods and question marks in supported languages. Apple Intelligence on macOS 27 improves English spelling, punctuation and capitals on M3 or later with 12 GB. With Apple Intelligence, Writing Tools can rewrite selected text afterwards.', visual: { alt: 'You dictate a short message and Apple Dictation adds the punctuation.', plain: true, stays: 'Let’s do coffee at 3.', where: 'Rewriting is a separate step' }, why: 'EnviousWispr can rewrite rough speech as part of dictation, with the AI you choose.' },
     { id: 'dictionary', win: 'ours', row: 'A word list in Voice Control', head: 'Word lists live in Voice Control', text: 'Voice Control, a separate macOS feature, takes up to 1,000 custom words in supported languages. Standard Dictation is off while it runs. Apple says Dictation may also use your contact names.', visual: { alt: 'A word is typed into the Voice Control vocabulary list and added.', app: 'Voice Control vocabulary', list: ['DIMSTYLE', 'hemianopsia'], note: 'Type each word, or import a list.' }, why: 'EnviousWispr learns from a normal fix. Apple’s word list belongs to a different way of working.' },
     { id: 'privacy', win: 'ours', row: 'On your Mac for some languages', head: 'It depends on your language', text: 'Keyboard settings shows whether your speech is processed on your Mac. If not, Apple processes it on its servers. Apple stores your audio only if you opt in.', visual: { alt: 'Depending on your language, speech becomes text on the Mac or on Apple’s servers.', app: 'Dictation', cloud: 'Apple servers' }, why: 'EnviousWispr always turns speech into text on your Mac. With Apple, it depends on your language.' },
     { id: 'editing', win: 'theirs', row: 'Yes, with Voice Control', head: 'Voice Control edits by voice', text: 'Turn on Voice Control, another macOS feature, and say things like “Replace cat with dog”. It works in supported languages, in place of standard Dictation.', visual: { alt: 'With Voice Control, you say Replace Monday with Tuesday, and the sentence changes.', before: 'The meeting is on Monday.', after: 'The meeting is on Tuesday.', command: '“Replace Monday with Tuesday”' }, why: 'Voice Control can change text you already wrote. EnviousWispr cannot yet.' },
@@ -30,7 +30,7 @@ export default {
   ],
   cost: {
     big: '$0', per: 'It comes with macOS',
-    facts: [['Download', 'None'], ['Setup', 'Turn it on in Keyboard settings']],
+    facts: [['App to install', 'None'], ['Setup', 'Turn it on in Keyboard settings']],
   },
   more: [
     ['Typing while you talk', 'Speak first, then the text appears', 'Yes, on Apple silicon'],
@@ -38,7 +38,7 @@ export default {
     ['Emoji by voice', 'Say the name, then “emoji”', 'Say the name, like “heart emoji”'],
     ['A wrong word', 'Fix it in your text', 'Unclear words are underlined, with other choices'],
     ['Several languages', 'Automatic, or pick one', 'Switch by the cursor or Globe key'],
-    ['History', 'Searchable, on your Mac', 'Kept on your device to personalize Siri'],
+    ['History', 'Searchable, on your Mac', 'Kept on your device, and may personalize Siri'],
     ['Which Macs', 'Apple Silicon, macOS 14 or later', 'Comes with macOS'],
   ],
   faqs: [
