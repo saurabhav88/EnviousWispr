@@ -44,6 +44,8 @@
         var musicHz: Double? = 44_100
         var ownPlaying = false
         var voiceChanged = false
+        // Another app opens the microphone when we ask for the music sound.
+        var callDuringReturn = false
         /// Core Audio can still show our mic for a moment after it closed.
         var lateReads = 0
       }
@@ -133,6 +135,10 @@
         guard output == 8, !s.reject else { return -1 }
         if entering { s.afterEntry?.block() } else { s.afterReturn?.block() }
         state.withLock {
+          guard !$0.callDuringReturn else {
+            $0.activity = .foreign
+            return
+          }
           $0.events += 1
           $0.sawNotice = true
           if $0.loseReadAt == $0.events { $0.invalid = true }
@@ -1091,6 +1097,20 @@
       try await rig.dictate("quiet")
       try #require(await log.waitFor("held again"))
       #expect(rig.log.count("write-") == 1)
+    }
+
+    @Test("Other headsets: a call that starts during the return cannot block the next dictation")
+    func ordinaryCallDuringReturn() async throws {
+      let rig = Rig()
+      rig.makeOrdinary()
+      rig.session.lateReturn = .milliseconds(20)
+      try await rig.dictate("first")
+      try #require(await rig.log.waitFor("available"))
+      rig.device.state.withLock { $0.callDuringReturn = true }
+      rig.session.updateStandby(for: nil, mayStart: false)
+      try #require(await rig.log.waitFor("return given up"))
+      let next = try #require(rig.session.register(RevocableStartPermission()))
+      #expect(next.conflict == nil && rig.log.count("write-rate-44100") == 1)
     }
 
     @Test("Other headsets: a connection that the headset closed is not held",

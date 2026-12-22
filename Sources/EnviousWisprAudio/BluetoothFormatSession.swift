@@ -228,6 +228,8 @@ package final class BluetoothFormatSession {
   private var ticket: Ticket?
   private var reserved: UUID?
   private var uncertain: Interval?
+  /// A Bose needed up to 1.9 seconds for the return. After this extra time it is over.
+  var lateReturn: Duration = .seconds(2)
   private var checkingUncertain = false
   private var openLink: FastBluetoothOpen?
   private var standbyTarget: Target?
@@ -999,6 +1001,18 @@ package final class BluetoothFormatSession {
     uncertain = interval
     log("unsettled")
     changed()
+    guard interval.baseline.kind == .ordinary else { return }
+    // Another app can open the microphone during the return. The headset then stays in call
+    // mode for that whole call, and our own dictations must not wait for its end.
+    Task {
+      try? await Task.sleep(for: lateReturn)
+      guard ticket === command else { return }
+      log("return given up")
+      note(interval.baseline.inputUID) { $0.giveBack = .lost }
+      uncertain = nil
+      forgetInterval()
+      finish(command, .ready)
+    }
   }
 
   private func changed() {
@@ -1034,7 +1048,11 @@ package final class BluetoothFormatSession {
       }
       guard let settled else { return }
       uncertain = nil
-      if command.entering { noteLanding(settled, interval) }
+      if command.entering {
+        noteLanding(settled, interval)
+      } else {
+        note(settled.inputUID) { $0.giveBack = .restored }
+      }
       let watch = interval.observer
       if command.ownsEntry && watch.confirmChange(profileEvents: 1) {
         owned = interval
