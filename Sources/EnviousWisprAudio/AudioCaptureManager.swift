@@ -358,6 +358,12 @@ public final class AudioCaptureManager: AudioCaptureInterface, BluetoothPressCap
     }
   }
 
+  /// The enrolled headsets that have no two-way mode (#5416). A press on them opens directly.
+  package var ordinaryBluetoothInputUIDs: Set<String> {
+    get { lane.bluetoothFormat.ordinary }
+    set { lane.bluetoothFormat.ordinary = newValue }
+  }
+
   private var effectiveWarmPolicy: WarmEnginePolicy {
     guard let bound = (activeSource as? HALDeviceInputSource)?.currentBoundInputDevice,
       bound.transportLabel == "bluetooth", let uid = bound.deviceUID, !uid.isEmpty,
@@ -1056,6 +1062,9 @@ public final class AudioCaptureManager: AudioCaptureInterface, BluetoothPressCap
     pendingStopMetadata = nil
     let stopMetadata = source.captureStopMetadata ?? fallbackMetadata
 
+    if let run = exactZeroRun, run.sampleCount >= AudioConstants.minimumTranscriptionSamples {
+      lane.bluetoothFormat.dictationEndedSilent()
+    }
     isCapturing = false
     // #1317 (cloud review P1, round 6): do NOT clear `effectiveDiscriminatorDevice`
     // here — the kernel's STOP-time backstop reads `zeroSignalDiscriminatorDevice`

@@ -121,12 +121,14 @@ public struct FastBluetoothTerminalFacts: Equatable, Sendable {
   public var start: String?
   /// How the last return to music ended since then: `restored`, `refused` or `lost`.
   public var giveBack: String?
-  /// Apple product code, or `other`.
+  /// `two_way` or `ordinary`: which connection the headset can hold.
+  public var kind: String
+  /// Apple product code, `<maker>:<product>` for each other maker, or `other`.
   public var model: String?
 
   public init(
     support: String, on: Bool, ready: Bool, switches: Int, start: String?, giveBack: String?,
-    model: String?
+    kind: String, model: String?
   ) {
     self.support = support
     self.on = on
@@ -134,13 +136,14 @@ public struct FastBluetoothTerminalFacts: Equatable, Sendable {
     self.switches = switches
     self.start = start
     self.giveBack = giveBack
+    self.kind = kind
     self.model = model
   }
 
   var terminalProperties: [String: Any] {
     var out: [String: Any] = [
       "fast_bluetooth_support": support, "fast_bluetooth_on": on, "fast_bluetooth_ready": ready,
-      "fast_bluetooth_switches": switches,
+      "fast_bluetooth_switches": switches, "fast_bluetooth_kind": kind,
     ]
     if let start { out["fast_bluetooth_start"] = start }
     if let giveBack { out["fast_bluetooth_return"] = giveBack }

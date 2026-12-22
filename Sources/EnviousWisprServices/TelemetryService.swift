@@ -2196,7 +2196,7 @@ public final class TelemetryService {
         "polish_setup_problem", "asr_model", "asr_model_revision", "asr_model_variant",
         "outside_stop_engine", "outside_stop_memory_pressure", "outside_stop_polish_result",
         "silent_mic_notice", "polish_intent", "fast_bluetooth_support", "fast_bluetooth_start",
-        "fast_bluetooth_return", "fast_bluetooth_model",
+        "fast_bluetooth_return", "fast_bluetooth_kind", "fast_bluetooth_model",
       ] {
         if let value = props[key] as? String { stringProps[key] = value }
       }

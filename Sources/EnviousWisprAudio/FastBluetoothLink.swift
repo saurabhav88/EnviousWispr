@@ -15,7 +15,9 @@ final class FastBluetoothLink: Sendable {
   typealias Sample = BluetoothHeadsetSnapshot.Reading
   typealias Handle = (valid: @Sendable () -> Bool, stop: @Sendable () -> Bool)
   /// unsettled: the connection is open, but Core Audio could not give one clear answer yet.
-  enum Status: Equatable { case ready, unsettled, unavailable, lost, unsafe }
+  /// playing: another app plays on an ordinary headset. This is not a failure.
+  /// dropped: the headset closed its voice connection itself, but still shows call mode.
+  enum Status: Equatable { case ready, unsettled, playing, dropped, unavailable, lost, unsafe }
   let target: BluetoothHeadsetSnapshot
   private let watch: OSAllocatedUnfairLock<any BluetoothFormatObservation>
   var observer: any BluetoothFormatObservation { watch.withLock { $0 } }
@@ -68,6 +70,15 @@ final class FastBluetoothLink: Sendable {
     return true
   }
 
+  /// The call mode of an ordinary headset makes music sound worse. Give the sound back.
+  /// macOS does not open a voice connection again while a microphone stays open, so a
+  /// connection that the headset closed gives only silence to the next dictation.
+  private func mustYield(_ sample: Sample) -> Status? {
+    guard target.kind == .ordinary else { return nil }
+    if observer.voiceChanged { return .dropped }
+    return sample.clients.playingElsewhere ? .playing : nil
+  }
+
   private func matches(_ sample: Sample) -> Bool {
     let p = sample.pair
     return p.input == target.input && p.inputUID == target.inputUID
@@ -97,8 +108,9 @@ final class FastBluetoothLink: Sendable {
         return .lost
       }
       if sample.pair.mode == .music || !matches(sample) { break }
+      if let yielded = mustYield(sample) { return yielded }
       guard registered else { continue }
-      if matches(sample), sample.pair.high, sample.pair.activity == .own,
+      if matches(sample), sample.pair.linkable, sample.pair.activity == .own,
         let local = sample.clients.local, sample.clients.running,
         let p = sample.clients.processes[local], p.running, p.inputs == [target.input],
         !p.recording || capturing || recording.withLock({ $0 })
@@ -111,7 +123,7 @@ final class FastBluetoothLink: Sendable {
     guard active else { return .unavailable }
     guard let last else { return registered ? .unsettled : .lost }
     // Ours, but no longer 48 kHz. Close it. The way back to music keeps its own check.
-    if matches(last), last.pair.mode == .call, !last.pair.high { return .unavailable }
+    if matches(last), last.pair.mode == .call, !last.pair.linkable { return .unavailable }
     // When only our own registration ended, nobody took the mic. Close it. The switch
     // back to music still needs its own strict check.
     if registered { authorityLost.withLock { $0 = true } }
@@ -134,7 +146,8 @@ final class FastBluetoothLink: Sendable {
         // A competing client may vanish before Stop completes. Never
         // let a subsequent quiet sample erase the observed conflict.
         var first: Sample?
-        for attempt in 0..<Self.attempts where first == nil {
+        // The microphone of our own dictation can still show just after it closed.
+        for attempt in 0..<Self.attempts where first == nil || first?.pair.activity == .own {
           if attempt > 0 { Thread.sleep(forTimeInterval: 0.02) }
           first = read(target.input)
         }
@@ -148,7 +161,11 @@ final class FastBluetoothLink: Sendable {
           Task { @MainActor in completion(.lost) }
           return
         }
-        guard snapshot.pair.high, snapshot.pair.activity == .idle,
+        if let yielded = mustYield(snapshot) {
+          Task { @MainActor in completion(yielded) }
+          return
+        }
+        guard snapshot.pair.linkable, snapshot.pair.activity == .idle,
           !observer.pendingActivity, permitted
         else {
           Task { @MainActor in completion(.unavailable) }

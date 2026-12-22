@@ -299,6 +299,7 @@
     private func bluetoothReply() -> [String: Any] {
       [
         "shown": bluetooth.isShown, "support": bluetooth.devices.fastBluetoothSupport.rawValue,
+        "kind": bluetooth.devices.fastBluetoothKind.rawValue,
         "status": statusName,
         "savedHeadsets": bluetooth.settings.fastBluetoothByDeviceUID.count,
         "prepared": bluetooth.devices.fastBluetoothPrepared,

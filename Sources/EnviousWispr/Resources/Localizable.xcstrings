@@ -57892,6 +57892,29 @@
         }
       }
     },
+    "When you play something, normal sound comes back. The battery may drain faster." : {
+      "comment" : "Microphone settings: Fast Bluetooth Mode on a headset whose microphone connection makes music sound worse.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wenn du etwas abspielst, kommt der normale Klang zurück. Der Akku kann sich schneller entladen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cuando reproduces algo, vuelve el sonido normal. La batería puede agotarse más rápido."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lorsque vous lancez une lecture, le son normal revient. La batterie peut se décharger plus vite."
+          }
+        }
+      }
+    },
     "When you undo or delete the same learned fix twice, EnviousWispr blocks it and never learns it again. In the list, unblock one to let it be learned again, or reset the learning memory." : {
       "comment" : "Dictionary, Learn from: help for the Learning memory row.",
       "localizations" : {
@@ -63691,6 +63714,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "El motor de pulido no se inició. Tu texto sigue aquí. Pulsa “Volver a pulir” para intentarlo de nuevo."
+          }
+        }
+      }
+    },
+    "The connection gets ready after each dictation, while nothing plays." : {
+      "comment" : "Current status for an enrolled headset whose Bluetooth connection opens only after a dictation.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Verbindung wird nach jedem Diktat vorbereitet, solange nichts abgespielt wird."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La conexión se prepara después de cada dictado, mientras no se reproduzca nada."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La connexion se prépare après chaque dictée, tant qu’aucun son n’est lu."
           }
         }
       }
