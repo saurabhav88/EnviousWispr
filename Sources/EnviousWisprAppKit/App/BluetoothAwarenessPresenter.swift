@@ -79,6 +79,7 @@ final class BluetoothAwarenessPresenter {
   /// Bound at admission and kept through the deferred host result. A second
   /// Bluetooth input must never inherit the first microphone's offer.
   private var offeredDevice: FastBluetoothDevice?
+  private var confirmation: (device: FastBluetoothDevice, receipt: PillReceipt)?
 
   /// The card is ADMITTED but the host has not drawn it yet.
   ///
@@ -119,7 +120,8 @@ final class BluetoothAwarenessPresenter {
   private let tipsEnabled: @MainActor () -> Bool
   private let openMicrophoneSettings: @MainActor () -> Void
   private let fastBluetoothStatus: @MainActor () -> FastBluetoothMode.Status
-  private let enableFastBluetooth: @MainActor (FastBluetoothDevice) -> Void
+  private let setFastBluetooth: @MainActor (Bool, FastBluetoothDevice) -> Void
+  private let enrolled: @MainActor (FastBluetoothDevice) -> Bool
   private let emit: @MainActor (Action, DismissReason?) -> Void
 
   init(
@@ -130,7 +132,8 @@ final class BluetoothAwarenessPresenter {
     tipsEnabled: @escaping @MainActor () -> Bool,
     openMicrophoneSettings: @escaping @MainActor () -> Void,
     fastBluetoothStatus: @escaping @MainActor () -> FastBluetoothMode.Status = { .unavailable },
-    enableFastBluetooth: @escaping @MainActor (FastBluetoothDevice) -> Void = { _ in },
+    setFastBluetooth: @escaping @MainActor (Bool, FastBluetoothDevice) -> Void = { _, _ in },
+    enrolled: @escaping @MainActor (FastBluetoothDevice) -> Bool = { _ in false },
     emit: @escaping @MainActor (Action, DismissReason?) -> Void
   ) {
     self.overlay = overlay
@@ -140,7 +143,8 @@ final class BluetoothAwarenessPresenter {
     self.tipsEnabled = tipsEnabled
     self.openMicrophoneSettings = openMicrophoneSettings
     self.fastBluetoothStatus = fastBluetoothStatus
-    self.enableFastBluetooth = enableFastBluetooth
+    self.setFastBluetooth = setFastBluetooth
+    self.enrolled = enrolled
     self.emit = emit
   }
 
@@ -157,31 +161,33 @@ final class BluetoothAwarenessPresenter {
   /// the CURRENT presentation is a separate question, and `dismissIfCurrent`
   /// asks it atomically instead of this type reading and then acting.
   func reconcile(trigger: Trigger) {
+    if let confirmation {
+      if !overlay.isCurrent(confirmation.receipt) || !tipsEnabled() || !dictationIsIdle()
+        || !enrolled(confirmation.device)
+      {
+        self.confirmation = nil
+        overlay.dismissIfCurrent(confirmation.receipt)
+      }
+      return
+    }
     let status = fastBluetoothStatus()
-    let changed = status == .enabled || (status != .checking && status.offer != offeredDevice)
+    func dismissal(pending: Bool) -> DismissReason? {
+      if !tipsEnabled() { return .settingDisabled }
+      let changed = status == .enabled || (status != .checking && status.offer != offeredDevice)
+      if effectiveInputIsBluetooth() == false || changed || (pending && status == .checking) {
+        return .routeChanged
+      }
+      return dictationIsIdle() ? nil : .recordStarted
+    }
     if let receipt = currentReceipt {
-      if !tipsEnabled() {
-        overlay.dismissIfCurrent(receipt)
-        currentReceipt = nil
-        emit(.dismissed, .settingDisabled)
-        breadcrumb(trigger, "dismissed", reason: DismissReason.settingDisabled.rawValue)
-        return
-      }
-      if effectiveInputIsBluetooth() == false || changed {
-        overlay.dismissIfCurrent(receipt)
-        currentReceipt = nil
-        emit(.dismissed, .routeChanged)
-        breadcrumb(trigger, "dismissed", reason: DismissReason.routeChanged.rawValue)
-        return
-      }
-      if !dictationIsIdle() {
+      if let reason = dismissal(pending: false) {
         // Recording may already own the slot; the dismissal is then a no-op and
         // the telemetry still fires, which is the point of checking ownership
         // rather than visibility.
         overlay.dismissIfCurrent(receipt)
         currentReceipt = nil
-        emit(.dismissed, .recordStarted)
-        breadcrumb(trigger, "dismissed", reason: DismissReason.recordStarted.rawValue)
+        emit(.dismissed, reason)
+        breadcrumb(trigger, "dismissed", reason: reason.rawValue)
         return
       }
       if !overlay.isCurrent(receipt) {
@@ -203,17 +209,7 @@ final class BluetoothAwarenessPresenter {
     // breadcrumb carries the reason instead, and `hasShownThisLaunch` stays
     // false — the user did not see it, so the allowance is not spent.
     if let pending = pendingReceipt {
-      let invalidation: DismissReason?
-      if !tipsEnabled() {
-        invalidation = .settingDisabled
-      } else if effectiveInputIsBluetooth() == false || changed || status == .checking {
-        invalidation = .routeChanged
-      } else if !dictationIsIdle() {
-        invalidation = .recordStarted
-      } else {
-        invalidation = nil
-      }
-      if let invalidation {
+      if let invalidation = dismissal(pending: true) {
         overlay.dismissIfCurrent(pending)
         pendingReceipt = nil
         pendingGeneration &+= 1
@@ -271,7 +267,7 @@ final class BluetoothAwarenessPresenter {
     let attempt = pendingGeneration
     offeredDevice = status.offer
     let offer = offeredDevice.map { device in
-      FastBluetoothOffer(
+      FastBluetoothOffer.choice(
         deviceName: device.name,
         enable: { [weak self] in self?.handleUserAction(.enable(device), attempt: attempt) },
         notNow: { [weak self] in self?.handleUserAction(.notNow, attempt: attempt) })
@@ -330,9 +326,10 @@ final class BluetoothAwarenessPresenter {
     overlay.dismissIfCurrent(receipt)
     switch action {
     case .enable(let device):
-      enableFastBluetooth(device)
+      setFastBluetooth(true, device)
       // Neither the decision nor the device belongs in telemetry.
       emit(.dismissed, .closed)
+      if enrolled(device) { offerUndo(for: device) }
     case .notNow:
       emit(.dismissed, .closed)
     case .gotIt:
@@ -343,6 +340,26 @@ final class BluetoothAwarenessPresenter {
       emit(.settingsOpened, nil)
       openMicrophoneSettings()
     }
+  }
+
+  // The acknowledgement has its own identity and short lifetime. It cannot
+  // spend a second tip allowance, or transfer Undo to a new default input.
+  private func offerUndo(for device: FastBluetoothDevice) {
+    let card = PillRequest.bluetoothAwareness(
+      onAcknowledge: { [weak self] in self?.finishConfirmation() },
+      onClose: { [weak self] in self?.finishConfirmation() },
+      onOpenSettings: { [weak self] in self?.finishConfirmation(settings: true) },
+      offer: .confirmation(
+        deviceName: device.name, undo: { [weak self] in self?.finishConfirmation(undo: true) }))
+    if let receipt = overlay.present(card) { confirmation = (device, receipt) }
+  }
+
+  private func finishConfirmation(undo: Bool = false, settings: Bool = false) {
+    guard let confirmation, overlay.isCurrent(confirmation.receipt) else { return }
+    self.confirmation = nil
+    overlay.dismissIfCurrent(confirmation.receipt)
+    if undo { setFastBluetooth(false, confirmation.device) }
+    if settings { openMicrophoneSettings() }
   }
 
   // MARK: - Configured-input precedence (pure, testable)

@@ -48,6 +48,13 @@ struct OverlayCardMenuTests {
       .init(title: BluetoothTipsCopy.notNow, action: .deferFastBluetooth),
     ])
 
+    let confirmation = PillCatalog.entry(
+      for: .bluetoothAwareness(deviceName: "Headset", confirmed: true), id: PresentationID())
+    let undo = try #require(OverlayCardMenu.make(from: confirmation.definition))
+    #expect(undo.title == BluetoothTipsCopy.enabled("Headset"))
+    #expect(undo.choices.map(\.action) == [.undoFastBluetooth, .openBluetoothSettings])
+    #expect(confirmation.definition?.expiry == .after(seconds: 8, hover: .restartFull))
+
     // #5087: remote desktop discovery self-vanishes after 3s, so it is omitted from the menu bar
     // menu just like other timed pills.
     let remoteModel = RemoteDesktopDiscoveryCardModel(appName: "Citrix Viewer")

@@ -182,8 +182,8 @@ struct OverlayRootView: View {
         onLock: { press(.lockLanguage, on: presentation) },
         onDismiss: { press(.dismissChip, on: presentation) })
 
-    case .bluetoothAwareness(let deviceName):
-      BluetoothAwarenessCardView(deviceName: deviceName) { action in
+    case .bluetoothAwareness(let deviceName, let confirmed):
+      BluetoothAwarenessCardView(deviceName: deviceName, confirmed: confirmed) { action in
         press(action, on: presentation)
       }
 

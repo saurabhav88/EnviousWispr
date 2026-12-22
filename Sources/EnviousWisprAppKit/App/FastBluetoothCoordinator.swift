@@ -71,6 +71,9 @@ final class FastBluetoothCoordinator {
     self.idleSeconds = idleSeconds
     self.update = update
     self.refreshCard = refreshCard
+    mode.devices.fastBluetoothClosesInput = { [weak self] uid in
+      self?.audio.fastBluetoothInputUIDs.contains(uid) == true
+    }
   }
 
   func start(

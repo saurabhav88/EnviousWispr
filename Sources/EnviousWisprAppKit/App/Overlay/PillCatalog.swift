@@ -51,7 +51,7 @@ enum PillCatalogRequest: Equatable, Sendable {
   case engineReady
   case recoveringLastRecording
   case recoverySucceeded
-  case bluetoothAwareness(deviceName: String?)
+  case bluetoothAwareness(deviceName: String?, confirmed: Bool = false)
   case escapeRecovery(transcriptID: UUID)
 
   /// The one request with no matching `OverlayIntent`. It is minted by a feature
@@ -170,8 +170,11 @@ enum PillCatalog {
     if case .correctionLearnedSaveError(let error) = request {
       return .medium(CorrectionLearnedPillCopy.saveError(error))
     }
-    if case .bluetoothAwareness(let name?) = request {
+    if case .bluetoothAwareness(let name?, let confirmed) = request {
       let copy = BluetoothTipsCopy.self
+      if confirmed {
+        return .medium("\(copy.enabled(name)) \(copy.undo). \(OverlayCardMenu.menuHint)")
+      }
       return .medium(
         "\(copy.offerIntro(name)) \(copy.preparation) \(copy.tradeoff) \(copy.media) \(OverlayCardMenu.menuHint)")
     }
@@ -411,12 +414,15 @@ enum PillCatalog {
         width: .fixed(messageWidth),  // #3912; was 300 x 56 (:516)
         expiry: .after(seconds: 3))  // :675
 
-    case .bluetoothAwareness(let name):
+    case .bluetoothAwareness(let name, let confirmed):
+      // Only the post-consent acknowledgement expires. The original prompt
+      // remains until the user answers it or a recording replaces it.
       return PillDefinition(
         // that site calls `showPanel` with NO `scheduleAutoDismiss`: the card is
         // PERSISTENT until something replaces it. The first version gave it a
         // 6-second dwell, which would have made it vanish on its own.
-        id: id, content: .bluetoothAwareness(deviceName: name), expiry: .untilReplaced,
+        id: id, content: .bluetoothAwareness(deviceName: name, confirmed: confirmed),
+        expiry: confirmed ? .after(seconds: 8, hover: .restartFull) : .untilReplaced,
         requestedWidth: .fixed(320))
 
     case .polishSetupCard(let model):

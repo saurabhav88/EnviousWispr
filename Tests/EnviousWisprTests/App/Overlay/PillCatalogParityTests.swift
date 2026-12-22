@@ -117,6 +117,7 @@ struct PillCatalogParityTests {
     case .openBluetoothSettings: return "openBluetoothSettings"
     case .enableFastBluetooth: return "enableFastBluetooth"
     case .deferFastBluetooth: return "deferFastBluetooth"
+    case .undoFastBluetooth: return "undoFastBluetooth"
     case .undoLearnedCorrection: return "undoLearnedCorrection"
     case .dismissLearnedCorrection: return "dismissLearnedCorrection"
     case .finishPolishSetup: return "finishPolishSetup"

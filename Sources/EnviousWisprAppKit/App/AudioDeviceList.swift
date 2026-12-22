@@ -18,6 +18,8 @@ final class AudioDeviceList {
   var fastBluetoothDevice: AudioInputDevice?
   var fastBluetoothChecking = false
   var fastBluetoothPrepared = false
+  /// The capture policy is installed only on systems with a Fast Bluetooth coordinator.
+  var fastBluetoothClosesInput: @MainActor (String) -> Bool = { _ in false }
 
   /// The last accepted snapshot, retained internally for UI display continuity (`microphoneFacts`,
   /// `hasSnapshot`) and explicit freshness inspection (`snapshotState`).

@@ -285,7 +285,7 @@ struct PillCatalogAdmissionTests {
         ("recoverySucceeded", .pipeline(.recoverySucceeded)),
         ("bluetoothAwareness.pipelineRoute", .pipeline(.bluetoothAwareness)),
         ("escapeRecovery", .pipeline(.escapeRecovery(transcriptID: _))),
-        ("bluetoothAwareness.featureRoute", .bluetoothAwareness(deviceName: nil)),
+        ("bluetoothAwareness.featureRoute", .bluetoothAwareness(deviceName: nil, confirmed: false)),
         ("importStatus.featureRoute", .importStatus(message: _)),
         ("correctionLearned.featureRoute", .correctionLearned(_)),
         ("correctionLearnedSaveError.featureRoute", .correctionLearnedSaveError(_)),

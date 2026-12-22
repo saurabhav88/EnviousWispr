@@ -48,7 +48,7 @@ struct AudioSettingsView: View {
       choices: audioDeviceList.choices)
 
     let fastMode = FastBluetoothMode(settings: settingsManager, devices: audioDeviceList)
-    let fastEnabled = fastMode.status == .enabled
+    let fastEnabled = fastMode.closesSelectedMic
 
     SettingsContentView {
       // The frozen-per-recording rule covers every control on this page, so it
@@ -312,7 +312,7 @@ private struct BluetoothGuidePopoverContent: View {
         Text(BluetoothTipsCopy.media).settingsReadingCopy()
       }
 
-      if fastMode.status != .enabled {
+      if !fastMode.closesSelectedMic {
         regularTips
       }
 

@@ -21,7 +21,8 @@ struct OverlayCardMenu: Equatable {
   let choices: [Choice]
 
   /// The menu section for `definition`, or nil when it is not a persistent card
-  /// with choices. Timed pills are left out on purpose: they leave on their own.
+  /// with choices. The short Bluetooth confirmation also keeps Undo reachable
+  /// from the menu that enabled it. Other timed pills leave on their own.
   static func make(from definition: PillDefinition?) -> OverlayCardMenu? {
     guard let definition else { return nil }
     switch definition.content {
@@ -43,7 +44,15 @@ struct OverlayCardMenu: Equatable {
             title: MeetingSummaryLimitCopy.cardChooseEngine, action: .chooseMeetingSummaryEngine),
           Choice(title: MeetingSummaryLimitCopy.cardNotNow, action: .dismissMeetingSummaryLimit),
         ])
-    case .bluetoothAwareness(let name):
+    case .bluetoothAwareness(let name, let confirmed):
+      if let name, confirmed {
+        return OverlayCardMenu(
+          presentation: definition.id, title: BluetoothTipsCopy.enabled(name),
+          choices: [
+            Choice(title: BluetoothTipsCopy.undo, action: .undoFastBluetooth),
+            Choice(title: BluetoothTipsCopy.adjustSettingsButton, action: .openBluetoothSettings),
+          ])
+      }
       if let name {
         return OverlayCardMenu(
           presentation: definition.id, title: BluetoothTipsCopy.offerIntro(name),

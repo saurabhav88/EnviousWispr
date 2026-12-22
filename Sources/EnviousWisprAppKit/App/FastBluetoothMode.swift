@@ -40,6 +40,19 @@ struct FastBluetoothMode {
     return device
   }
 
+  /// Capture closes an enrolled Bluetooth input even when the output no longer
+  /// matches. Use the picker's exact pin or resolved Auto input for readiness
+  /// advice only. New consent and standby still require a compatible pair.
+  var closesSelectedMic: Bool {
+    guard let snapshot = devices.snapshot,
+      let input = InputSocket.socketDevice(
+        preferredInputDeviceIDOverride: settings.preferredInputDeviceIDOverride,
+        devices: snapshot.displayDevices, resolvedAutoInputDeviceID: { snapshot.resolvedAutoDeviceID }),
+      !input.uid.isEmpty, snapshot.uidIsBluetooth(input.uid) == true
+    else { return false }
+    return devices.fastBluetoothClosesInput(input.uid)
+  }
+
   var current: FastBluetoothDevice? {
     guard !devices.fastBluetoothChecking, let device = selectedInput,
       device == devices.fastBluetoothDevice

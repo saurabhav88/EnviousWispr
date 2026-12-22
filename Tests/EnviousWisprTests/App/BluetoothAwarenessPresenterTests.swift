@@ -21,6 +21,7 @@ private final class Harness: OverlayPresenting {
   var tipsOn = true
   var status = FastBluetoothMode.Status.unavailable
   var enabled: [FastBluetoothDevice] = []
+  var disabled: [FastBluetoothDevice] = []
   var offer: FastBluetoothOffer?
 
   var showCount = 0
@@ -171,7 +172,10 @@ private final class Harness: OverlayPresenting {
       tipsEnabled: { self.tipsOn },
       openMicrophoneSettings: { self.openSettingsCount += 1 },
       fastBluetoothStatus: { self.status },
-      enableFastBluetooth: { self.enabled.append($0) },
+      setFastBluetooth: { enable, device in
+        if enable { self.enabled.append(device) } else { self.disabled.append(device) }
+      },
+      enrolled: { self.enabled.contains($0) && !self.disabled.contains($0) },
       emit: { action, reason in self.emitted.append((action, reason)) }
     )
   }
@@ -210,7 +214,29 @@ private func emitEquals(
     offer.enable()
     offer.enable()
     #expect(h.enabled == [device])
-    #expect(!h.cardIsShowing && h.hideCount == 1)
+    #expect(h.cardIsShowing && h.hideCount == 1)
+    let confirmation = try #require(h.offer)
+    #expect(confirmation.confirmed)
+    h.status = .available(.init(id: "other", name: "Headset"))
+    presenter.reconcile(trigger: .deviceChanged)
+    confirmation.undo()
+    confirmation.undo()
+    #expect(h.disabled == [device])
+    #expect(h.emitted.count == 2 && !h.cardIsShowing)
+  }
+
+  @Test("A confirmation replaced by recording cannot undo the choice or close the recording")
+  func staleUndo() throws {
+    let h = Harness()
+    h.isBluetooth = true
+    h.status = .available(.init(id: "a", name: "Headset"))
+    let presenter = h.makePresenter()
+    presenter.reconcile(trigger: .deviceChanged)
+    h.offer?.enable()
+    let confirmation = try #require(h.offer)
+    h.simulateReplacement()
+    confirmation.undo()
+    #expect(h.disabled.isEmpty && h.hideCount == 1)
   }
 
   @Test("Not now, replaced cards, changed inputs and checking cannot grant permission")

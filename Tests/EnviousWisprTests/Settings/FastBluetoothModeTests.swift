@@ -1,4 +1,5 @@
 import CoreAudio
+import EnviousWisprCore
 import Foundation
 import Testing
 
@@ -51,6 +52,39 @@ struct FastBluetoothModeTests {
     rig.list.fastBluetoothChecking = false
     mode.set(true, for: one)
     #expect(settings.fastBluetoothByDeviceUID == ["uid-1": "Headset 1"])
+  }
+
+  @Test("Always still closes the enrolled input when output moves to Mac speakers")
+  func readinessFollowsCaptureWithoutMatchingOutput() async throws {
+    let snapshot = snapshot()
+    let rig = AudioDeviceListSnapshotTests.Rig([.init(snapshot: snapshot, gated: false)])
+    defer { rig.finish() }
+    let settings = SettingsManager(defaults: TestDefaults.suite("fast-\(UUID())")!)
+    settings.onboardingState = .completed
+    settings.warmEnginePolicy = .always
+    settings.setFastBluetooth(true, for: "uid-1", name: "Headset 1")
+    let mode = FastBluetoothMode(settings: settings, devices: rig.list)
+    rig.list.requestRefresh()
+    try #require(await rig.events.next("applied"))
+    #expect(!mode.closesSelectedMic)  // No coordinator on an unsupported system.
+
+    let coordinator = FastBluetoothCoordinator(
+      mode: mode, audio: AudioCaptureManager(), check: { _ in false },
+      authorized: { false }, idleSeconds: { nil },
+      update: { _, _ in Issue.record("No standby on a mismatched output") },
+      refreshCard: { rig.events.send("checked") })
+    coordinator.start(workspace: NotificationCenter(), distributed: NotificationCenter())
+    defer { coordinator.stop() }
+    try #require(await rig.events.next("checked"))
+    #expect(mode.status == .unavailable && mode.current == nil)
+    #expect(mode.closesSelectedMic)
+    settings.preferredInputDeviceIDOverride = "uid-2"
+    #expect(!mode.closesSelectedMic)
+    settings.preferredInputDeviceIDOverride = "uid-1"
+    #expect(mode.closesSelectedMic)
+    settings.setFastBluetooth(false, for: "uid-1", name: "Headset 1")
+    coordinator.settingsChanged(.fastBluetoothByDeviceUID)
+    #expect(!mode.closesSelectedMic && settings.warmEnginePolicy == .always)
   }
 
   @Test("A verified Auto input is saved once and can be turned off while disconnected")

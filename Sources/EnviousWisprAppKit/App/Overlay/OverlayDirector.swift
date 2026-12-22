@@ -1788,7 +1788,7 @@ extension OverlayDirector: OverlayPresenting {
       // moment either feature uses it, so the two cannot drift.
       guard featureSlotIsAvailable else { return nil }
       handle(
-        .bluetoothAwareness(deviceName: offer?.deviceName),
+        .bluetoothAwareness(deviceName: offer?.deviceName, confirmed: offer?.confirmed == true),
         binding: .install(
           deliver: { action in
             switch action {
@@ -1797,6 +1797,7 @@ extension OverlayDirector: OverlayPresenting {
             case .openBluetoothSettings: onOpenSettings()
             case .enableFastBluetooth: offer?.enable()
             case .deferFastBluetooth: offer?.notNow()
+            case .undoFastBluetooth: offer?.undo()
             default: break
             }
           },

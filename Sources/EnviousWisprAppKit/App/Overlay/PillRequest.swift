@@ -19,10 +19,24 @@ import Foundation
 
 /// A named offer always includes both choices. A generic tip can never
 /// turn into consent by acknowledging it.
-struct FastBluetoothOffer {
-  let deviceName: String
-  let enable: @MainActor () -> Void
-  let notNow: @MainActor () -> Void
+enum FastBluetoothOffer {
+  case choice(deviceName: String, enable: @MainActor () -> Void, notNow: @MainActor () -> Void)
+  case confirmation(deviceName: String, undo: @MainActor () -> Void)
+
+  var deviceName: String {
+    switch self {
+    case .choice(let name, _, _), .confirmation(let name, _): name
+    }
+  }
+
+  var confirmed: Bool {
+    if case .confirmation = self { return true }
+    return false
+  }
+
+  @MainActor func enable() { if case .choice(_, let action, _) = self { action() } }
+  @MainActor func notNow() { if case .choice(_, _, let action) = self { action() } }
+  @MainActor func undo() { if case .confirmation(_, let action) = self { action() } }
 }
 
 // MARK: - What the user did
@@ -83,6 +97,7 @@ enum PillAction: Equatable, Sendable {
   case openBluetoothSettings
   case enableFastBluetooth
   case deferFastBluetooth
+  case undoFastBluetooth
   /// #996 auto-learn: the Undo pill's Undo button. Carries the pill's own UUID
   /// so a press on a pill the slot no longer shows undoes nothing.
   case undoLearnedCorrection(pillID: UUID)

@@ -53,9 +53,12 @@ extension BluetoothAwarenessPresenter {
         guard let settings, let audioDeviceList else { return .checking }
         return FastBluetoothMode(settings: settings, devices: audioDeviceList).status
       },
-      enableFastBluetooth: { [weak settings, weak audioDeviceList] device in
+      setFastBluetooth: { [weak settings, weak audioDeviceList] enabled, device in
         guard let settings, let audioDeviceList else { return }
-        FastBluetoothMode(settings: settings, devices: audioDeviceList).set(true, for: device)
+        FastBluetoothMode(settings: settings, devices: audioDeviceList).set(enabled, for: device)
+      },
+      enrolled: { [weak settings] device in
+        settings?.fastBluetoothByDeviceUID[device.id] != nil
       },
       emit: { action, reason in
         TelemetryService.shared.bluetoothAwareness(
