@@ -120,6 +120,7 @@ package final class WisprBootstrapper {
   // periphery:ignore - lifetime: the bootstrapper's reference keeps the menu bar item alive
   let menuBarController: MenuBarController
   let appLifecycleCoordinator: AppLifecycleCoordinator
+  private let fastBluetooth: FastBluetoothCoordinator?
   /// #4934: retained narrow quit closure bound to the concrete `AudioCaptureManager`
   /// (initializer-local) so `applicationWillTerminate()` stops dictation capture and preserves
   /// any unfed recovery-spool tail as `.interrupted` before meeting closes and the shared lane
@@ -1689,6 +1690,7 @@ package final class WisprBootstrapper {
     // #3289 §8b: the same late binding for the idle-memory observer, built further down; a usage
     // metrics change restarts its idle stretch.
     weak var idleMemoryObserverForSettings: IdleMemoryObserver?
+    weak var fastBluetoothForSettings: FastBluetoothCoordinator?
     // #3147: the same late binding for recording retention, built with the meetings below.
     weak var recordingRetentionForSettings: RecordingRetention?
 
@@ -1703,6 +1705,7 @@ package final class WisprBootstrapper {
       in
       guard let settingsSync, let settings else { return }
       settingsSync.handleSettingChanged(key, settings: settings)
+      fastBluetoothForSettings?.settingsChanged(key)
       // #3438, #4321: dictation's and the summary engine's setup monitors, then (#5005 §3.9) the
       // Record and translate eligibility, after the sync applied a provider or model change (it may
       // mirror the model). The order is the helper's: see `TranslateKeyEligibility.settingChanged`.
@@ -1815,7 +1818,7 @@ package final class WisprBootstrapper {
       // review P2). Deferring coalesces the pair into one evaluation over the
       // settled state; the second fires and no-ops.
       switch key {
-      case .showBluetoothTips, .preferredInputDeviceIDOverride, .selectedInputDeviceUID,
+      case .showBluetoothTips, .fastBluetoothByDeviceUID, .preferredInputDeviceIDOverride, .selectedInputDeviceUID,
         .onboardingState:
         DispatchQueue.main.async {
           bluetoothAwarenessPresenterHolder.presenter?.reconcile(trigger: .settingChanged)
@@ -2332,7 +2335,7 @@ package final class WisprBootstrapper {
           },
           finish: { [weak otherAudioHold] id in otherAudioHold?.finishFormatChange(id: id) },
           manage: { [weak otherAudioHold] uid in otherAudioHold?.setManagedOutput(uid) }),
-        request: request)
+        request: request, openLink: otherAudioEffects.openBluetoothLink)
       otherAudioHold.onFormatAvailabilityChanged = { [weak bluetoothFormat] in
         bluetoothFormat?.speakerChanged()
       }
@@ -2613,11 +2616,19 @@ package final class WisprBootstrapper {
       audioDeviceList: audioDeviceList
     )
     bluetoothAwarenessPresenterHolder.presenter = bluetoothAwarenessPresenter
+    let fastBluetooth = bluetoothFormat.supportsStandby && otherAudioEffects.openBluetoothLink != nil
+      ? FastBluetoothCoordinator(
+        mode: .init(settings: settings, devices: audioDeviceList), audio: audioCaptureManager,
+        permissions: permissions, format: bluetoothFormat, presenter: bluetoothAwarenessPresenter)
+      : nil
+    self.fastBluetooth = fastBluetooth
+    fastBluetoothForSettings = fastBluetooth
     // #4021: the card is judged on fresh device facts, after each accepted snapshot
     // (including the first after launch, so that first evaluation's breadcrumb trigger
     // may read `device_changed` rather than `launch`; the trigger labels breadcrumbs and
     // selects no behaviour).
-    audioDeviceList.onSnapshotApplied = { [weak bluetoothAwarenessPresenter] in
+    audioDeviceList.onSnapshotApplied = { [weak bluetoothAwarenessPresenter, weak fastBluetooth] in
+      fastBluetooth?.devicesChanged()
       bluetoothAwarenessPresenter?.reconcile(trigger: .deviceChanged)
     }
 
@@ -4670,6 +4681,7 @@ package final class WisprBootstrapper {
     meetingCoordinator.launch()
     transcriptCoordinator.startHistoryCatalog()
     callDetection.start()
+    fastBluetooth?.start()
     appLifecycleCoordinator.runDidFinishLaunching()
     // #4842: the launch's first window (Setup or the main window), after the close observer is
     // installed above; the window that opens brings the app to the front. On a relocation launch
@@ -4934,6 +4946,7 @@ package final class WisprBootstrapper {
   package func applicationWillTerminate() {
     // #4532 W2'': AppKit committed the quit; persist a requested repair restart before teardown.
     AudioUnitLane.shared.bluetoothFormat.closeAdmission()
+    fastBluetooth?.stop()
     AppRelauncher.runTerminationCommit()
     #if DEBUG
       // #2885: stop answering, and stop watching, before anything below tears down.
@@ -4970,6 +4983,7 @@ package final class WisprBootstrapper {
       },
       waitLane: { remainingDeadline in
         AudioUnitLane.shared.retireAndWait(deadline: remainingDeadline)
+        AudioUnitLane.shared.bluetoothFormat.waitForStandbyStop(until: remainingDeadline)
       })
     // #4799: History's Save audio stops without publishing; the quit does not wait for it.
     historyAudioExport.cancelAll()

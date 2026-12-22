@@ -302,6 +302,40 @@ struct BluetoothHeadsetSnapshotTests {
     watch.stop()
   }
 
+  @Test("A silent attachment needs independent proof for the same process",
+    arguments: [UInt32(0), 42, 50])
+  func disabledHolder(_ proof: UInt32) throws {
+    let driver = Driver()
+    let watch = try driver.start()
+    defer { watch.stop() }
+    let roster = try driver.event(
+      UInt32(kAudioObjectSystemObject), kAudioHardwarePropertyProcessObjectList)
+    let running = try driver.event(10, kAudioDevicePropertyDeviceIsRunningSomewhere)
+    driver.clients.withLock {
+      $0[42] = Client(running: true, recording: false, playing: false, inputs: [10], outputs: [])
+    }
+    running()
+    driver.queue.sync {}
+    watch.setVerifiedStandby(proof == 0 ? nil : proof)
+    driver.queue.sync {
+      driver.clients.withLock {
+        $0[60] = Client(running: false, recording: false, playing: false, inputs: [], outputs: [])
+      }
+      roster()
+      roster()
+    }
+    driver.queue.sync {}
+    #expect(watch.invalidated == (proof != 42))
+    watch.setVerifiedStandby(nil)
+    driver.queue.sync {
+      driver.clients.withLock { $0[60] = nil }
+      roster()
+      roster()
+    }
+    driver.queue.sync {}
+    #expect(watch.invalidated)
+  }
+
   @Test("Only fully observed idle arrivals can share a roster scan during recording",
     arguments: ["idle", "single", "hidden", "input", "late", "acquired", "install", "exit", "used"])
   func simultaneousClients(_ kind: String) throws {

@@ -73,7 +73,8 @@ package final class LiveApplication {
         // #1413: the two live desktop mutations behind the other-audio hold.
         otherAudioEffects: OtherAudioEffects(
           volume: LiveOutputVolumeEffects(), media: LiveMediaPlaybackEffects(),
-          requestBluetoothFormat: LiveHeadsetFormatEffect.request))
+          requestBluetoothFormat: LiveHeadsetFormatEffect.request,
+          openBluetoothLink: LiveBluetoothLink.open))
       bootstrapper.installLiveStickyPasteProvider()
       return bootstrapper
     }

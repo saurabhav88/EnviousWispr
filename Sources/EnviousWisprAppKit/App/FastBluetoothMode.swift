@@ -25,19 +25,25 @@ struct FastBluetoothMode {
     }
   }
 
-  /// Unlike the generic Bluetooth tip, enrollment cannot follow a missing
-  /// explicit pin to a different microphone. Auto must resolve to the verified
-  /// default input, and stale picker data is never evidence.
-  var current: FastBluetoothDevice? {
-    guard !devices.fastBluetoothChecking, let device = devices.fastBluetoothDevice,
-      let snapshot = devices.snapshot, !device.uid.isEmpty, !device.name.isEmpty,
-      snapshot.defaultInputDeviceUID == device.uid, snapshot.uidIsBluetooth(device.uid) == true,
-      snapshot.devices.filter({ $0.uid == device.uid }).map(\.id) == [device.id]
+  /// Shared by discovery, consent and the final check after permission returns.
+  var selectedInput: AudioInputDevice? {
+    guard let snapshot = devices.snapshot, snapshot.provesAbsence,
+      let uid = snapshot.defaultInputDeviceUID, !uid.isEmpty,
+      snapshot.uidIsBluetooth(uid) == true
+    else { return nil }
+    let matches = snapshot.displayDevices.filter { $0.uid == uid }
+    guard matches.count == 1, let device = matches.first, !device.name.isEmpty,
+      device.id != 0, device.inputChannelCount == 1
     else { return nil }
     let pin = settings.preferredInputDeviceIDOverride
-    guard pin.isEmpty ? snapshot.resolvedAutoDeviceID == device.id : pin == device.uid else {
-      return nil
-    }
+    guard pin.isEmpty ? snapshot.resolvedAutoDeviceID == device.id : pin == uid else { return nil }
+    return device
+  }
+
+  var current: FastBluetoothDevice? {
+    guard !devices.fastBluetoothChecking, let device = selectedInput,
+      device == devices.fastBluetoothDevice
+    else { return nil }
     return FastBluetoothDevice(id: device.uid, name: device.name)
   }
 

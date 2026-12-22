@@ -342,6 +342,24 @@ public final class AudioCaptureManager: AudioCaptureInterface, BluetoothPressCap
     }
   }
 
+  /// Fast Bluetooth keeps a disabled connection, never a real microphone
+  /// between takes. Use the actual committed bind, including prewarm-only
+  /// opens, so a fallback to a different device keeps its normal policy.
+  package var fastBluetoothInputUIDs: Set<String> = [] {
+    didSet {
+      guard oldValue != fastBluetoothInputUIDs, idleSince != nil else { return }
+      reconcileWarmEnginePolicy()
+    }
+  }
+
+  private var effectiveWarmPolicy: WarmEnginePolicy {
+    guard let bound = (activeSource as? HALDeviceInputSource)?.currentBoundInputDevice,
+      bound.transportLabel == "bluetooth", let uid = bound.deviceUID, !uid.isEmpty,
+      fastBluetoothInputUIDs.contains(uid)
+    else { return warmEnginePolicy }
+    return .off
+  }
+
   /// When the engine entered idle-warm state. Used to recalculate remaining
   /// timeout when the policy changes mid-idle.
   private var idleSince: ContinuousClock.Instant?
@@ -1504,7 +1522,8 @@ public final class AudioCaptureManager: AudioCaptureInterface, BluetoothPressCap
       return
     }
 
-    switch warmEnginePolicy {
+    let policy = effectiveWarmPolicy
+    switch policy {
     case .off:
       performEngineTeardown()
       return
@@ -1515,7 +1534,7 @@ public final class AudioCaptureManager: AudioCaptureInterface, BluetoothPressCap
       break
     }
 
-    let timeout = policyTimeout(warmEnginePolicy)
+    let timeout = policyTimeout(policy)
     idleSince = clock.now
     warmEngineTeardownTask = Task { [weak self] in
       try? await Task.sleep(for: timeout)
@@ -1678,14 +1697,15 @@ public final class AudioCaptureManager: AudioCaptureInterface, BluetoothPressCap
       return
     }
 
-    switch warmEnginePolicy {
+    let policy = effectiveWarmPolicy
+    switch policy {
     case .off:
       performEngineTeardown()
     case .always:
       // Keep warm indefinitely, preserve idleSince.
       break
     case .seconds10, .seconds30, .seconds60:
-      let timeout = policyTimeout(warmEnginePolicy)
+      let timeout = policyTimeout(policy)
       let elapsed = idleSince.map { clock.now - $0 } ?? .zero
       if elapsed >= timeout {
         performEngineTeardown()

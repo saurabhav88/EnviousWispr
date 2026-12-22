@@ -13,6 +13,11 @@ protocol BluetoothFormatObservation: AnyObject, Sendable {
   func beginCommand(profileEvents expected: Int) -> Bool
   func confirmChange(profileEvents goal: Int) -> Bool
   func stop()
+  func setVerifiedStandby(_ local: AudioObjectID?)
+}
+
+extension BluetoothFormatObservation {
+  func setVerifiedStandby(_ local: AudioObjectID?) {}
 }
 
 extension BluetoothHeadsetObservation: BluetoothFormatObservation {}
@@ -181,6 +186,16 @@ package final class BluetoothFormatSession {
   private var reserved: UUID?
   private var uncertain: Interval?
   private var checkingUncertain = false
+  private var openLink: FastBluetoothOpen?
+  private var standbyTarget: Target?
+  private var link: FastBluetoothLink?
+  private var checkingLink = false
+  private var recheckLink = false
+  private var standbyBlocked = false
+  private var standbyReady = false
+  private var nextPreparation = ContinuousClock.now
+  package var onStandbyChanged: ((Bool) -> Void)?
+  package var supportsStandby: Bool { openLink != nil && hardware != nil }
   // A final device notice can arrive while the worker still holds a stale
   // reading. Consume it on completion instead of waiting for another notice.
   private var observationRevision: UInt64 = 0
@@ -204,9 +219,11 @@ package final class BluetoothFormatSession {
   nonisolated init() {}
 
   package func install(
-    speakers: Speakers, request: @escaping @Sendable (UInt32, Bool) -> Int32
+    speakers: Speakers, request: @escaping @Sendable (UInt32, Bool) -> Int32,
+    openLink: FastBluetoothOpen? = nil
   ) {
     guard BluetoothHeadsetSnapshot.isSupportedSystem else { return }
+    self.openLink = openLink
     install(
       speakers: speakers,
       hardware: Hardware(
@@ -221,12 +238,17 @@ package final class BluetoothFormatSession {
     self.hardware = hardware
   }
 
+  #if DEBUG
+    func installStandbyForTesting(_ open: @escaping FastBluetoothOpen) { openLink = open }
+  #endif
+
   func register(_ permission: RevocableStartPermission?) -> Claim? {
     guard hardware != nil else { return nil }
     let candidate =
-      permission != nil && !quitting && !meeting && ticket == nil && owned == nil
+      permission != nil && !quitting && !meeting && !standbyBlocked && ticket == nil && owned == nil
     let claim = Claim(self, permission, conflict: ticket?.input, mayOffer: candidate)
     claims[claim.id] = kAudioObjectUnknown
+    link?.allowRecording(true)
     withdrawProposed()
     return claim
   }
@@ -234,12 +256,17 @@ package final class BluetoothFormatSession {
   private func selected(_ id: UUID, _ input: AudioDeviceID) {
     guard claims[id] != nil else { return }
     claims[id] = input
+    if let link { link.allowRecording(otherUsers(link.target.input)) }
     considerReturn()
   }
 
   private func closed(_ id: UUID, input: AudioDeviceID?, safe: Bool) {
     guard let selected = claims.removeValue(forKey: id) else { return }
     let device = input ?? selected
+    if let link {
+      link.allowRecording(otherUsers(link.target.input))
+      if safe { verifyLink() }
+    }
     if !safe && (device == owned?.baseline.input || device == ticket?.input) {
       invalidate()
     } else {
@@ -274,11 +301,17 @@ package final class BluetoothFormatSession {
 
   package func meetingChanged(_ active: Bool) {
     meeting = active
-    if active { withdrawProposed() } else { considerReturn() }
+    if active {
+      endStandby()
+      withdrawProposed()
+    } else {
+      considerReturn()
+    }
   }
 
   package func closeAdmission() {
     quitting = true
+    endStandby()
     #if DEBUG
       cancelTrialUntil = nil
     #endif
@@ -293,6 +326,7 @@ package final class BluetoothFormatSession {
   }
 
   func invalidate() {
+    endStandby()
     wake(.cancelled)
     withdrawProposed()
     if let ticket {
@@ -350,6 +384,7 @@ package final class BluetoothFormatSession {
     }
     guard .now < deadline else { return .expired }
     claims[claim.id] = input
+    if let link { link.allowRecording(otherUsers(link.target.input)) }
     let mayEnter =
       claim.mayOffer && canOffer(claim.permission) && !meeting
       && owned == nil && ticket == nil
@@ -437,7 +472,7 @@ package final class BluetoothFormatSession {
 
   private func enter(
     _ command: Ticket, _ permission: RevocableStartPermission, _ target: Target,
-    _ cutoff: ContinuousClock.Instant, claim: Claim
+    _ cutoff: ContinuousClock.Instant, claim: Claim?
   ) async {
     guard let hardware, ticket === command else { return }
     let interval = await onQueue { [weak self] () -> Interval? in
@@ -472,7 +507,7 @@ package final class BluetoothFormatSession {
       speakers?.manage(interval.baseline.outputUID)
       log(live.high ? "entry confirmed" : "entry degraded")
       #if DEBUG
-        if claim.trial, live.high, let id = command.origin,
+        if claim?.trial == true, live.high, let id = command.origin,
           let waiter = suspended.removeValue(forKey: id)
         {
           // The next real stop cancels this waiter. Neither an unexpected
@@ -503,14 +538,16 @@ package final class BluetoothFormatSession {
     guard let interval = owned, ticket == nil else { return }
     let watch = interval.observer
     if watch.invalidated || watch.profileEvents != 1 {
+      endStandby()
       forgetInterval()
       log("return authority lost")
       return
     }
     let input = interval.baseline.input
     guard !quitting, !meeting, !watch.pendingActivity,
-      !otherUsers(input), speakerIntents.isEmpty, let hardware
+      !otherUsers(input), speakerIntents.isEmpty, let hardware, link == nil
     else { return }
+    if startLinkIfRequested(interval, hardware) { return }
     let command = Ticket(input: input, entering: false)
     ticket = command
     guard reserve(interval.baseline, command: command) else {
@@ -625,6 +662,7 @@ package final class BluetoothFormatSession {
 
   private func changed() {
     observationRevision &+= 1
+    if link != nil { verifyLink() }
     guard let interval = uncertain, let command = ticket, let hardware else {
       considerReturn()
       return
@@ -674,5 +712,152 @@ package final class BluetoothFormatSession {
       onStageForTesting?(stage)
     #endif
     AudioCaptureManager.btRouteLog("Bluetooth format: \(stage)")
+  }
+}
+
+// MARK: - Opt-in, disabled-stream standby
+
+extension BluetoothFormatSession {
+  /// Called for a confirmed, selected headset. Recent activity can initiate a
+  /// new interval. Older activity can only keep an existing interval alive.
+  package func updateStandby(for device: AudioInputDevice?, mayStart: Bool) {
+    guard let device, !device.uid.isEmpty, device.id != kAudioObjectUnknown,
+      hardware != nil, openLink != nil, !quitting, !meeting, !standbyBlocked
+    else {
+      endStandby()
+      return
+    }
+    if let prior = standbyTarget, prior.uid != device.uid || prior.input != device.id {
+      endStandby()
+    }
+    if link != nil {
+      verifyLink()
+      return
+    }
+    guard mayStart else {
+      // Never reuse an old intent after an intervening press or a failed start.
+      endStandby()
+      return
+    }
+    guard ticket == nil, claims.isEmpty, speakerIntents.isEmpty, .now >= nextPreparation else {
+      return
+    }
+    #if DEBUG
+      guard !debugArmed, !otherTrialActive else { return }
+    #endif
+    let target = Target(input: device.id, uid: device.uid, followsDefault: true)
+    standbyTarget = target
+    if owned != nil {
+      considerReturn()
+      return
+    }
+
+    // This is a profile opportunity only. It is never given to HAL prepare,
+    // the microphone manager, or the recording pipeline.
+    let permission = RevocableStartPermission()
+    let command = Ticket(input: device.id, entering: true)
+    ticket = command
+    let cutoff = ContinuousClock.now + .milliseconds(750)
+    Task { [weak self] in
+      try? await Task.sleep(until: cutoff, clock: .continuous)
+      guard let self, ticket === command else { return }
+      withdrawProposed()
+    }
+    Task {
+      await enter(command, permission, target, cutoff, claim: nil)
+    }
+  }
+
+  package func waitForStandbyStop(until deadline: ContinuousClock.Instant) {
+    guard let link else { return }
+    if !link.waitForClose(until: deadline) { log("standby release unverified") }
+  }
+
+  private func startLinkIfRequested(_ interval: Interval, _ hardware: Hardware) -> Bool {
+    guard let standbyTarget, let openLink, !standbyBlocked,
+      standbyTarget.uid == interval.baseline.inputUID,
+      standbyTarget.input == interval.baseline.input else { return false }
+    let candidate = FastBluetoothLink(
+      pair: interval.baseline, observer: interval.observer, queue: queue)
+    link = candidate
+    checkingLink = true
+    recheckLink = false
+    log("preparing standby")
+    candidate.start(open: openLink, read: hardware.sample) { [weak self] status in
+      self?.checked(candidate, status)
+    }
+    return true
+  }
+
+  private func verifyLink() {
+    guard let link, !link.stopping, let hardware else { return }
+    guard !link.observer.invalidated, link.observer.profileEvents == 1 else {
+      endStandby()
+      return
+    }
+    // A real take can retire during a check that allowed active input.
+    // Always consume that change with fresh evidence before reporting ready.
+    if checkingLink {
+      recheckLink = true
+      return
+    }
+    guard !link.observer.pendingActivity else { return }
+    checkingLink = true
+    recheckLink = false
+    link.check(read: hardware.sample) { [weak self] status in
+      self?.checked(link, status)
+    }
+  }
+
+  private func checked(_ candidate: FastBluetoothLink, _ result: FastBluetoothLink.Status) {
+    guard link === candidate, !candidate.stopping else { return }
+    checkingLink = false
+    switch result {
+    case .ready:
+      guard !candidate.observer.invalidated, candidate.observer.profileEvents == 1 else {
+        endStandby()
+        return
+      }
+      if recheckLink || candidate.observer.pendingActivity {
+        verifyLink()
+        return
+      }
+      if !standbyReady {
+        standbyReady = true
+        log("standby prepared")
+        onStandbyChanged?(true)
+      }
+    case .lost, .unsafe, .unavailable:
+      // A partial start never entitles us to reset a device we no longer own.
+      nextPreparation = .now + .seconds(60)
+      if result == .unsafe { standbyBlocked = true }
+      log("standby unavailable")
+      endStandby()
+    }
+  }
+
+  private func endStandby() {
+    standbyTarget = nil
+    if let ticket, ticket.entering, ticket.origin == nil { withdrawProposed() }
+    guard let candidate = link, !candidate.stopping else { return }
+    standbyReady = false
+    onStandbyChanged?(false)
+    candidate.stop { [weak self] safe in
+      guard let self, link === candidate else { return }
+      checkingLink = false
+      link = nil
+      if safe {
+        log("standby closed")
+        if candidate.lost {
+          forgetInterval()
+        } else {
+          considerReturn()
+        }
+      } else {
+        standbyBlocked = true
+        forgetInterval()
+        log("standby release unverified")
+      }
+    }
   }
 }

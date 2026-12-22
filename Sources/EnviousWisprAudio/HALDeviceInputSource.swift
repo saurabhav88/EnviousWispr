@@ -637,7 +637,7 @@ final class HALDeviceInputSource: AudioInputSource {
   /// teardown. All five fields are assigned together in the cold commit block
   /// and cleared together in `teardownUnit()`, so this reads one fact, not five
   /// that could drift.
-  private var currentBoundInputDevice: BoundInputDevice? {
+  var currentBoundInputDevice: BoundInputDevice? {
     guard let boundDeviceID, let boundResolutionSource, let boundInputChannel else { return nil }
     return BoundInputDevice(
       deviceID: boundDeviceID, deviceUID: boundUID, transportLabel: boundTransport,

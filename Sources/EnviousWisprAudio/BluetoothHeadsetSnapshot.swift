@@ -92,7 +92,9 @@ struct BluetoothHeadsetSnapshot: Sendable, Equatable {
     }
   }
 
-  static func read(input: AudioDeviceID, using hw: Reads) -> Reading? {
+  fileprivate static func endpoints(input: AudioDeviceID, using hw: Reads)
+    -> (output: AudioDeviceID, inputUID: String, outputUID: String)?
+  {
     let system = HeadsetHAL.system
     guard input != kAudioObjectUnknown,
       hw.word(system, kAudioHardwarePropertyDefaultInputDevice) == input,
@@ -127,6 +129,15 @@ struct BluetoothHeadsetSnapshot: Sendable, Equatable {
       i.hasSuffix(":input"), o.hasSuffix(":output"), i.utf8.count > 6,
       i.utf8.dropLast(6).elementsEqual(o.utf8.dropLast(7)),
       hw.supportsStereo(output),
+      hw.word(system, kAudioHardwarePropertyDefaultInputDevice) == input,
+      hw.word(system, kAudioHardwarePropertyDefaultOutputDevice) == output
+    else { return nil }
+    return (output, i, o)
+  }
+
+  static func read(input: AudioDeviceID, using hw: Reads) -> Reading? {
+    let system = HeadsetHAL.system
+    guard let (output, i, o) = endpoints(input: input, using: hw),
       let profile = hw.word(output, HeadsetHAL.profile), let mode = Mode(rawValue: profile),
       let inputHz = hw.liveRate(input, kAudioObjectPropertyScopeInput, 1),
       let outputHz = hw.liveRate(output, kAudioObjectPropertyScopeOutput, 2),
@@ -146,6 +157,17 @@ struct BluetoothHeadsetSnapshot: Sendable, Equatable {
       hw.word(system, kAudioHardwarePropertyDefaultOutputDevice) == output
     else { return nil }
     return (sample, clients)
+  }
+}
+
+extension BluetoothFormatSession {
+  /// Display eligibility only. Preparation always repeats the full hardware,
+  /// speaker and client checks before issuing a command.
+  nonisolated package static func supportsFastBluetooth(_ device: AudioInputDevice) -> Bool {
+    guard BluetoothHeadsetSnapshot.isSupportedSystem, !Thread.isMainThread,
+      let endpoints = BluetoothHeadsetSnapshot.endpoints(input: device.id, using: .live)
+    else { return false }
+    return endpoints.inputUID.utf8.elementsEqual(device.uid.utf8)
   }
 }
 
@@ -400,6 +422,7 @@ final class BluetoothHeadsetObservation: Sendable {
     }
 
     var inputRunning = false
+    var verifiedStandby: AudioObjectID?
     // A list notification invalidates a snapshot. It does not count clients.
     enum Roster { case settled, pending, repeated }
     var roster = Roster.settled
@@ -428,6 +451,10 @@ final class BluetoothHeadsetObservation: Sendable {
   var invalidated: Bool { state.withLock { $0.invalid || $0.stopped } }
   var profileEvents: Int { state.withLock { $0.profiles } }
   var sawProfileNotice: Bool { state.withLock { $0.sawProfileNotice } }
+
+  func setVerifiedStandby(_ local: AudioObjectID?) {
+    state.withLock { $0.verifiedStandby = local }
+  }
   var pendingActivity: Bool { state.withLock { $0.pending > 0 } }
 
   func permitsCommand(profileEvents expected: Int) -> Bool {
@@ -543,6 +570,7 @@ final class BluetoothHeadsetObservation: Sendable {
       && add(pair.output, kAudioObjectPropertyControlList, .format)
       && add(pair.output, kAudioDevicePropertyMute, .format, kAudioObjectPropertyScopeOutput)
       && add(pair.input, kAudioDevicePropertyDeviceIsRunningSomewhere, .running)
+      && add(pair.input, kAudioDevicePropertyStreams, .format, kAudioObjectPropertyScopeInput)
       && add(system, kAudioHardwarePropertyProcessObjectList, .processes)
       // Reconcile installs the listeners and then reads the entire list again.
       // A client joining or acquiring the mic during installation blocks entry.
@@ -785,7 +813,8 @@ final class BluetoothHeadsetObservation: Sendable {
       guard idleChangesOnly else { return true }
       guard clients.running,
         let local = current.local, clients.local == local,
-        let mic = clients.processes[local], mic.recording, mic.inputs == [current.input]
+        let mic = clients.processes[local], mic.running, mic.inputs == [current.input],
+        mic.recording || state.withLock({ $0.verifiedStandby == local })
       else { return false }
       if !gone.isEmpty {
         return added.isEmpty && state.withLock { gone.isSubset(of: $0.idleArrivals) }

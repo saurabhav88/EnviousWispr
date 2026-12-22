@@ -1,4 +1,5 @@
 import CoreAudio
+import EnviousWisprAudio
 import Foundation
 import os
 
@@ -574,12 +575,15 @@ package struct OtherAudioEffects {
   let volume: any OutputVolumeControlling
   let media: any MediaPlaybackControlling
   package var requestBluetoothFormat: (@Sendable (UInt32, Bool) -> Int32)?
+  package var openBluetoothLink: FastBluetoothOpen?
 
   package init(
     volume: any OutputVolumeControlling, media: any MediaPlaybackControlling,
-    requestBluetoothFormat: (@Sendable (UInt32, Bool) -> Int32)? = nil
+    requestBluetoothFormat: (@Sendable (UInt32, Bool) -> Int32)? = nil,
+    openBluetoothLink: FastBluetoothOpen? = nil
   ) {
     self.requestBluetoothFormat = requestBluetoothFormat
+    self.openBluetoothLink = openBluetoothLink
     self.volume = volume
     self.media = media
   }
