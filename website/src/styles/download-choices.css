@@ -18,7 +18,7 @@
   flex-shrink: 0;
 }
 .play-button.is-secondary {
-  background: transparent;
+  background: var(--choice-bg, transparent);
   border: 1.5px solid var(--choice-line, var(--accent, #793bd4));
   box-shadow: none;
   color: var(--choice-ink, var(--accent, #793bd4));
@@ -40,7 +40,7 @@ html[data-device='android'] .download-choices .play-button.is-secondary {
 }
 /* The Mac button steps back to an outline on an Android phone. */
 html[data-device='android'] .download-choices > a:not(.play-button) {
-  background: transparent;
+  background: var(--choice-bg, transparent);
   border: 1.5px solid var(--choice-line, var(--accent, #793bd4));
   box-shadow: none;
   color: var(--choice-ink, var(--accent, #793bd4));

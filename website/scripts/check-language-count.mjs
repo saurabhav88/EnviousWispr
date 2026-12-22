@@ -71,7 +71,7 @@ const SITES = [
   ['website/src/pages/compare/willow-voice.astro', 'language count (99+ via Whisper) re-measured 2026-08-21'],
   ['website/src/pages/compare/willow-voice.astro', '<td>25 European (Parakeet Ultra), 14 (Cohere), 99+ languages via Whisper</td>'],
   ['website/src/pages/compare/willow-voice.astro', 'Whisper covers 99+ at higher latency'],
-  ['website/src/pages/compare/wisprflow.astro', '<td>25 European (Parakeet Ultra), 14 (Cohere), 99+ languages via Whisper</td>'],
+  ['website/src/data/versus/ours.js', "head: '99+ languages, on your Mac'"],
   ['website/src/pages/speech-to-text-mac.astro', 'Runs on the GPU. Slower than Parakeet Ultra, covers 99+ languages, and detects'],
   ['website/src/data/site-navigation.js', "cardBenefit: 'Dictate in 25 languages with Parakeet Ultra, 14 with Cohere or 99+ with Whisper, with British spelling too.'"],
   ['website/src/pages/features/languages.astro', 'Whisper supports 99+ languages. Setup suggests a model for your language'],

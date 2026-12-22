@@ -1,11 +1,12 @@
 /* The approved directory closing, shared independently of each page's CSS. */
 .download-closing {
   --closing-ink: #20152c;
-  --closing-body: #57425f;
+  --closing-body: #47334f;
   --closing-kicker: #57425f;
   --closing-button: var(--accent);
   --closing-button-ink: #fff;
   --closing-badge: #fbf9fff0;
+  --choice-bg: var(--closing-badge);
   --closing-overlay: linear-gradient(to bottom, var(--bg) 0%, #f8f3fc30 27%, #f8f3fc10 68%, var(--bg) 100%);
   --closing-dark-display: none;
   --closing-light-display: block;
