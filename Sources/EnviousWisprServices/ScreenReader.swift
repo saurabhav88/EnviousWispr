@@ -50,6 +50,8 @@ package final class ScreenReader {
       @Sendable (_ element: AXUIElement, _ name: String, _ timeout: Float) -> (AXError, CFTypeRef?)
     package var isSettable:
       @Sendable (_ element: AXUIElement, _ name: String, _ timeout: Float) -> Bool
+    /// The one question put at delivery. It is bounded, and "no answer" means no layout.
+    package var lineEdges: @Sendable (_ element: AXUIElement) -> LineEdges?
     package var wait: @Sendable (_ seconds: Double) -> Void
 
     package init(
@@ -58,6 +60,7 @@ package final class ScreenReader {
       focusedElement: @escaping @Sendable (pid_t, Float) -> AXUIElement?,
       attribute: @escaping @Sendable (AXUIElement, String, Float) -> (AXError, CFTypeRef?),
       isSettable: @escaping @Sendable (AXUIElement, String, Float) -> Bool,
+      lineEdges: @escaping @Sendable (AXUIElement) -> LineEdges?,
       wait: @escaping @Sendable (Double) -> Void
     ) {
       self.isTrusted = isTrusted
@@ -65,6 +68,7 @@ package final class ScreenReader {
       self.focusedElement = focusedElement
       self.attribute = attribute
       self.isSettable = isSettable
+      self.lineEdges = lineEdges
       self.wait = wait
     }
   }
@@ -140,6 +144,9 @@ package final class ScreenReader {
   package func isMailBody(_ element: AXUIElement) -> Bool {
     reading?.mailBody.map { CFEqual($0, element) } ?? false
   }
+
+  /// Where the cursor is in `element`'s line, or nil when the app does not say.
+  package func lineEdges(of element: AXUIElement) -> LineEdges? { system.lineEdges(element) }
 
   private func finish(_ result: Reading, take: UInt64) {
     guard generation.withLock({ $0 }) == take, target != nil else { return }
@@ -282,5 +289,6 @@ extension ScreenReader.System {
       return AXUIElementIsAttributeSettable(element, name as CFString, &settable) == .success
         && settable.boolValue
     },
+    lineEdges: { LineEdges.read(from: $0) },
     wait: { Thread.sleep(forTimeInterval: $0) })
 }

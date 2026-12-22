@@ -1216,10 +1216,13 @@ struct KernelFinalizationWiring {
         outcome.screenRead = screenReader?.outcome.rawValue
         // A box found only now (Chrome was still waking at the start) counts when it is the one read.
         if let element = context.targetElement,
-          !context.snippetExpansionFired, let screenReader, screenReader.isMailBody(element)
+          !context.snippetExpansionFired, let screenReader, screenReader.isMailBody(element),
+          // Without them "Thanks, Elena" could be split in the middle of a sentence.
+          let edges = Self.lineEdges(computation.caret.caretContext)
+            ?? screenReader.lineEdges(of: element)
         {
           request.screenVersion = Self.emailVersion(
-            computation: computation,
+            computation: computation, edges: edges,
             languageCode: outcome.acceptedTranslationTarget?.rawValue
               ?? context.config?.lockedLanguageCode ?? resolution?.language
               // A short email rarely reaches the certainty the casing repair needs. The best guess
@@ -1571,24 +1574,30 @@ struct KernelFinalizationWiring {
     return rules.isEmpty ? nil : rules.map(\.telemetryName).joined(separator: ",")
   }
 
+  /// #5556: where the cursor is in its line, from the text Smart Insertion already read.
+  private static func lineEdges(_ caret: PasteService.CaretContext?) -> LineEdges? {
+    caret.map {
+      LineEdges(
+        startsLine: $0.leftWindow.last?.isNewline ?? true,
+        endsLine: $0.rightWindow.first?.isNewline ?? true)
+    }
+  }
+
   /// #5556: the computed payloads laid out as an email, or nil when there is nothing to lay out.
   ///
   /// It changes the FINISHED payloads, so the seam rules run once and decide the same either way.
   static func emailVersion(
-    computation: InsertionComputation, languageCode: String?,
+    computation: InsertionComputation, edges: LineEdges, languageCode: String?,
     isAllowed: @escaping @MainActor () -> Bool
   ) -> PasteDeliveryRequest.ScreenVersion? {
     guard let language = EmailEnvelope.Language(code: languageCode) else { return nil }
-    let caret = computation.caret.caretContext
-    let startsLine = caret?.leftWindow.last.map(\.isNewline) ?? true
-    let endsLine = caret?.rightWindow.first.map(\.isNewline) ?? true
     func layout(_ text: String, startsLine: Bool) -> EmailEnvelope.Layout? {
-      EmailEnvelope.layout(text, language: language, startsLine: startsLine, endsLine: endsLine)
+      EmailEnvelope.layout(text, language: language, startsLine: startsLine, endsLine: edges.endsLine)
     }
     let repair = computation.repair
     var layouts: [PasteService.PastePayloadKind: EmailEnvelope.Layout] = [:]
-    layouts[.legacy] = layout(repair.payloads.legacyText, startsLine: startsLine)
-    layouts[.repaired] = repair.payloads.repairedText.flatMap { layout($0, startsLine: startsLine) }
+    layouts[.legacy] = layout(repair.payloads.legacyText, startsLine: edges.startsLine)
+    layouts[.repaired] = repair.payloads.repairedText.flatMap { layout($0, startsLine: edges.startsLine) }
     // It begins with the last word of the previous dictation, so it never opens the email.
     layouts[.fullStopJoin] = repair.fullStopJoin.flatMap { layout($0.text, startsLine: false) }
     guard !layouts.isEmpty else { return nil }

@@ -1862,10 +1862,17 @@ import os
     #expect(request.caretContext == Self.midSentenceCaret)
   }
 
-  /// #5556: when this fails, an email shows up in one block, or line breaks read off the screen end
+  /// #5556: when this fails, an email shows up in one block or is split in the middle of
+  /// a sentence that was already there, or line breaks read off the screen end
   /// up in History or on the clipboard.
-  @Test("An email is laid out only in what is pasted into the message", arguments: [true, false])
-  func emailLayoutReachesOnlyThePaste(isMail: Bool) async throws {
+  @Test("An email is laid out only in what is pasted into the message", arguments: [
+          (true, LineEdges(startsLine: true, endsLine: true)),
+          (true, LineEdges(startsLine: false, endsLine: false)),
+          (true, nil),
+          (false, LineEdges(startsLine: true, endsLine: true)),
+        ])
+  func emailLayoutReachesOnlyThePaste(isMail: Bool, edges: LineEdges?) async throws {
+    let isLaidOut = isMail && edges?.startsLine == true
     let spoken = "Hi Maria, can we move the review to Tuesday? Thanks, Elena."
     let laidOut = "Hi Maria,\n\nCan we move the review to Tuesday?\n\nThanks,\nElena"
     let captured = DeliveryRequestBox()
@@ -1882,7 +1889,7 @@ import os
         attribute: { _, name, _ in
           name == kAXRoleAttribute ? (.success, "AXTextArea" as CFString) : (.noValue, nil)
         },
-        isSettable: { _, _, _ in true }, wait: { _ in }))
+        isSettable: { _, _, _ in true }, lineEdges: { _ in edges }, wait: { _ in }))
     await reader.begin(
       ScreenReader.Target(
         pid: 1, bundleID: isMail ? "com.microsoft.Outlook" : "com.apple.TextEdit",
@@ -1907,12 +1914,12 @@ import os
     let request = try #require(captured.requests.first)
     #expect(request.legacyText == spoken + " ")
     #expect(
-      request.allowedScreenVersion?.layouts[.legacy]?.text == (isMail ? laidOut + " " : nil))
+      request.allowedScreenVersion?.layouts[.legacy]?.text == (isLaidOut ? laidOut + " " : nil))
     reader.settingsChanged(enabled: false, skippedApps: [])
     #expect(request.allowedScreenVersion == nil, "a paste that still waits goes back to plain text")
     #expect(saved.transcript?.displayText == spoken)
     #expect(outcome.transcript?.metrics?.screenRead == "ready")
-    #expect(outcome.transcript?.metrics?.emailLayoutApplied == isMail)
+    #expect(outcome.transcript?.metrics?.emailLayoutApplied == isLaidOut)
   }
 
   /// #5556: when this fails, an email dictated right after Chrome opens or a short one
@@ -1934,7 +1941,8 @@ import os
         attribute: { _, name, _ in
           name == kAXRoleAttribute ? (.success, "AXTextArea" as CFString) : (.noValue, nil)
         },
-        isSettable: { _, _, _ in true }, wait: { _ in }))
+        isSettable: { _, _, _ in true },
+        lineEdges: { _ in LineEdges(startsLine: true, endsLine: true) }, wait: { _ in }))
     await reader.begin(
       ScreenReader.Target(pid: 1, bundleID: "com.microsoft.Outlook", isRemoteDesktop: false),
       enabled: true, skippedApps: [])?.value

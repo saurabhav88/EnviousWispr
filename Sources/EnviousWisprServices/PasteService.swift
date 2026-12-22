@@ -2907,7 +2907,7 @@ public enum PasteService {
   }
 
   /// Read `length` UTF-16 units starting at `location`. Nil when unreadable.
-  private static func string(of element: AXUIElement, at location: Int, length: Int) -> String? {
+  internal static func string(of element: AXUIElement, at location: Int, length: Int) -> String? {
     guard location >= 0, length >= 0 else { return nil }
     var range = CFRange(location: location, length: length)
     guard let rangeValue = AXValueCreate(.cfRange, &range) else { return nil }

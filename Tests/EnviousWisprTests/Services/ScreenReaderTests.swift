@@ -47,6 +47,7 @@ struct ScreenReaderTests {
           }
         },
         isSettable: { _, _, _ in self.isSettable },
+        lineEdges: { _ in nil },
         wait: { _ in })
     }
   }
