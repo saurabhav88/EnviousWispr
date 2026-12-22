@@ -1229,7 +1229,9 @@
    "disposition": "mapped",
    "parent": "section.bluetooth",
    "target": "fastBluetoothMode",
-   "fallbacks": [],
+   "fallbacks": [
+    "bluetoothGuide"
+   ],
    "dynamicTitle": false,
    "seedParent": null,
    "description": {
