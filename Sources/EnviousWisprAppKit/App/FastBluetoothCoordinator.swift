@@ -173,6 +173,10 @@ final class FastBluetoothCoordinator {
   /// readiness until the mode can work again. Its saved choice stays.
   private func publishEnrolled() {
     var uids = Set(mode.settings.fastBluetoothByDeviceUID.keys)
+    // An ordinary headset is held only as the microphone of the whole Mac. The app can also
+    // record from it while macOS uses another input.
+    let selectedUID = mode.selectedInput?.uid
+    uids = uids.filter { !ordinary.contains($0) || $0 == selectedUID }
     if let unusableUID { uids.remove(unusableUID) }
     audio.ordinaryBluetoothInputUIDs = ordinary
     audio.fastBluetoothInputUIDs = uids

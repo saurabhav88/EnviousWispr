@@ -163,8 +163,8 @@ struct FastBluetoothCoordinatorTests {
   }
 
   @Test("A headset without the two-way mode never holds a press, and one without a pair is normal",
-    arguments: [false, true])
-  func ordinary(besideAirPods: Bool) async throws {
+    arguments: ["no pair", "beside AirPods", "not the macOS input"])
+  func ordinary(_ end: String) async throws {
     let rig = Rig()
     defer { rig.finish() }
     let mode = FastBluetoothMode(settings: rig.settings, devices: rig.inventory.list)
@@ -175,8 +175,11 @@ struct FastBluetoothCoordinatorTests {
     #expect(rig.audio.fastBluetoothInputUIDs == ["pair"] && mode.isOrdinary && mode.closesSelectedMic)
     #expect(rig.coordinator.facts(.init())?.kind == "ordinary")
     rig.answer.withLock {
-      $0 = besideAirPods ? .init(support: .connected, model: "2027", otherHeadset: true) : .init()
+      $0 =
+        end == "beside AirPods"
+        ? .init(support: .connected, model: "2027", otherHeadset: true) : .init()
     }
+    if end == "not the macOS input" { rig.settings.preferredInputDeviceIDOverride = "gone" }
     rig.coordinator.devicesChanged()
     try #require(await rig.events.next("release"))
     #expect(rig.audio.fastBluetoothInputUIDs.isEmpty && !mode.closesSelectedMic)
