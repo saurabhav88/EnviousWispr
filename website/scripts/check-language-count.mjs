@@ -50,8 +50,6 @@ const SITES = [
   ['website/src/pages/compare/google-docs-voice-typing.astro', 'Whisper supports 99+ but with varying accuracy'],
   ['website/src/data/compare.js', "ew: cell('99+ with Whisper'"],
   ['website/src/pages/compare/notta.astro', '<td>25 European (Parakeet Ultra), 14 (Cohere), 99+ languages via Whisper</td>'],
-  ['website/src/pages/compare/typewhisper.astro', '"a": "EnviousWispr runs Parakeet Ultra for 25 European languages, Cohere Large and Cohere Small for 14, and Whisper for 99+ languages, switched in Settings.'],
-  ['website/src/pages/compare/typewhisper.astro', 'and Whisper for 99+ languages, including many the others do not know.'],
   ['website/src/pages/compare/voiceink.astro', '"a": "Yes. Parakeet Ultra covers 25 European languages, and Cohere Large and Cohere Small cover 14, including Japanese, Chinese and Korean. For wider coverage, you can switch EnviousWispr to Whisper, which supports 99+ languages. VoiceInk\'s language coverage depends on the model you pick; its Whisper and Nemotron models cover many languages."'],
   ['website/src/pages/compare/voiceink.astro', '<td>25 European (Parakeet Ultra), 14 (Cohere), 99+ languages via Whisper</td>'],
   ['website/src/pages/compare/voiceink.astro', 'Whisper handles 99+ languages when you need wider coverage'],
