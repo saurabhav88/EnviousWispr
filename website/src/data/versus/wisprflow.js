@@ -57,7 +57,7 @@ export default {
     { q: 'Does EnviousWispr work with Apple Intelligence?', a: 'Yes. On macOS 26 or later, Apple Intelligence can polish your dictation and write meeting summaries on your Mac. On macOS 14 and 15 you can use EG-1, our own free model, for polish.' },
     { q: 'Does EnviousWispr work offline?', a: 'Yes. After you download the models, transcription works with no internet. Cleanup works offline too if you choose a local model.' },
     { q: 'Does Wispr Flow keep my audio on my Mac?', a: 'No. Wispr Flow says transcription always happens in the cloud. EnviousWispr always transcribes on your Mac.' },
-    { q: 'Does EnviousWispr ever use the cloud?', a: 'Only for text, and only if you choose it. If you pick a cloud provider for cleanup, your text and cleanup details go straight to that provider. Your audio does not.' },
+    { q: 'Does EnviousWispr ever use the cloud?', a: 'Your audio stays on your Mac. If you pick a cloud AI, your text and cleanup details go straight to that provider. The app also sends anonymous usage data and crash reports. You can turn both off in App Settings, under Privacy.' },
     { q: 'Can I move my Wispr Flow dictionary?', a: 'Yes. EnviousWispr can [import your custom words](/help/importing-and-exporting-custom-words/) from Wispr Flow on the same Mac. You can import snippets separately.' },
     { q: 'Will my audio be used for training?', a: 'Not by us. Your audio becomes text on your Mac, and Envious Labs never receives it. Your recordings stay in History on your Mac until you delete them. You can choose a shorter time, or turn off saving.' },
     { q: 'Is EnviousWispr open source?', a: 'Yes. The app is open source under the GPLv3 license. Anyone can read the code, build it and suggest a change on GitHub.' },

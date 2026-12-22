@@ -10,7 +10,7 @@ export const ours = {
   polish: {
     label: 'AI polish', ask: 'How do they clean up your words?', row: 'You choose the model, on your Mac or in the cloud',
     head: 'Two layers, and you pick the AI',
-    text: `Rules on your Mac fix numbers, dates and known names first. Then AI polishes the rest. Use EG-1, Apple Intelligence, S1-mini or Ollama, or connect ChatGPT, Claude or Gemini. In [our own test](/features/dictation/), EG-1 got ${eg1}% of 1,462 short English dictations right.`,
+    text: `Rules on your Mac fix numbers, dates and known names first. Then AI polishes the rest. Use EG-1, Apple Intelligence, S1-mini or Ollama, or connect ChatGPT, Claude or Gemini. In [our own test](/features/dictation/), EG-1 cleaned up ${eg1}% of 1,462 short English texts correctly.`,
   },
   files: {
     label: 'Audio and video files', ask: 'Can it transcribe a recording?', row: 'Yes, with SRT subtitles',
@@ -62,7 +62,7 @@ export const ours = {
   rescue: {
     label: 'Cancelled by mistake', ask: 'What if you cancel by mistake?', row: 'Undo brings it back',
     head: 'Press Undo',
-    text: 'Escape Recovery is on from the start. It writes out the recording you cancelled and offers it back. If you miss the notice, it waits in History for 24 hours.',
+    text: 'Escape Recovery is on from the start. It turns the recording you cancelled into text and offers it back. If you miss the notice, the text waits in History for 24 hours.',
   },
   dictionary: {
     label: 'Names and rare words', ask: 'Does it learn how you spell a name?', row: 'Learns when you fix a word',

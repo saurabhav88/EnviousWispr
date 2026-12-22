@@ -36,11 +36,11 @@ export default {
     { id: 'editing', win: 'theirs', row: 'Yes, with Edit Mode (Beta)', head: 'Edit Mode', text: 'Select text, use the Edit Mode shortcut and say what to change. It can also write new text. It runs on a local model on Apple silicon, or on your own AI provider. It is in Beta.', visual: { alt: 'A long sentence is selected. You say make this shorter, and a short sentence replaces it.', before: 'I just wanted to let you know that the meeting we had planned for Monday has now been moved, and it will take place on Tuesday at 10.', after: 'Monday’s meeting is now on Tuesday at 10.', command: '“Make this shorter”' }, why: 'EnviousWispr does not have this yet.' },
     { id: 'models', win: 'theirs', row: 'More than a dozen choices', head: 'A long menu of speech models', text: 'FluidVoice has its own Fluid Speech models, plus Parakeet, Cohere, Nemotron, Qwen3, Whisper and Apple Speech. Dashboard can recommend one for your Mac.', visual: { alt: 'A shelf of speech model families in FluidVoice.', count: '12+', unit: 'speech choices on Apple silicon', models: ['Fluid Speech Pro', 'Fluid Speech Mini', 'Fluid Speech Pico', 'Parakeet', 'Cohere v2', 'Nemotron 3.5', 'Qwen3 ASR', 'Whisper', 'Apple Speech'], note: 'Intel Macs can use Whisper.' }, why: 'FluidVoice gives you far more speech models to try.' },
     { id: 'files', win: 'ours', row: 'Yes, saved as text or JSON', head: 'Drop in audio or video', text: 'File Transcription takes WAV, MP3, M4A, OGG, OPUS, MP4, MOV and more. It can label speakers on Apple silicon. You can save the result as text or JSON.', visual: { alt: 'A transcript with speaker labels, saved as a text or JSON file.', formats: ['TXT', 'JSON'], note: 'No subtitle files.' }, why: 'Only EnviousWispr saves subtitle files.' },
-    { id: 'price', win: 'even', row: 'Free for personal use', why: 'Both cost nothing for your own dictation.' },
+    { id: 'price', win: 'even', row: 'Free Mac app, open source', why: 'Both cost nothing for your own dictation.' },
   ],
   cost: {
-    big: '$0', per: 'Free for personal use, with no account',
-    facts: [['Subscription', 'None'], ['Company rollout', 'Enterprise licensing is offered']],
+    big: '$0', per: 'No subscription and no account',
+    facts: [['License of the Mac app', 'GPLv3'], ['Company rollout', 'Enterprise licensing is offered']],
   },
   test: {
     keys: ['ripple', 'splash'],
@@ -67,7 +67,7 @@ export default {
     link: ['/help/importing-and-exporting-custom-words/', 'Read the import guide'],
   },
   faqs: [
-    { q: 'Is EnviousWispr free, like FluidVoice?', a: 'Yes. EnviousWispr is free, with no subscription and no account. FluidVoice is free for personal use. Its Mac app can be used at work under GPLv3, and enterprise licensing is offered for company rollouts. Both Mac apps are open source.' },
+    { q: 'Is EnviousWispr free, like FluidVoice?', a: 'Yes. EnviousWispr is free, with no subscription and no account. FluidVoice has a free Mac app too. You can use it at work under GPLv3, and enterprise licensing is offered for company rollouts. Both Mac apps are open source.' },
     { q: 'How is EnviousWispr different from FluidVoice?', a: 'EnviousWispr runs on macOS 14, saves subtitle files and offers Undo after a cancelled dictation. FluidVoice needs macOS 15. It offers more speech models, editing by voice and Command Mode.' },
     { q: 'Does FluidVoice have AI polish like EnviousWispr’s EG-1?', a: 'Yes. Fluid 1.1 Ripple and Splash clean up dictation on Apple silicon Macs; FluidVoice calls them research previews. You can also use your own AI provider. EG-1 is our own model, free, on your Mac.' },
     { q: 'Can I use EnviousWispr completely offline?', a: 'Yes. After you download the models, transcription works with no internet. Polish works offline too with a local choice such as EG-1, or Apple Intelligence on macOS 26. Cloud providers are optional.' },

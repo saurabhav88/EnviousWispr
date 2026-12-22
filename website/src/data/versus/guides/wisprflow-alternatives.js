@@ -24,7 +24,7 @@ export default {
     { slug: 'juno', id: 'juno', need: 'A helper that does tasks', show: 'say', cells: { devices: 'Mac, M2 or newer with 24 GB' },
       short: 'Say it, and Juno makes the reminder, the note or the alarm.',
       head: 'You want your voice to do more than type.',
-      text: 'Juno runs its AI on your Mac and can act for you. Ask for a reminder, a note or an alarm, and it makes one. It is free and open source.',
+      text: 'Juno runs its AI on your Mac and can act for you. Turn the actions on, press your shortcut and say “Hey Juno”. It can make a reminder, a note or an alarm. It is free and open source.',
       catch: 'Its download page asks for a strong Mac: M2 or newer, 24 GB of memory, and macOS 15 or later.' },
     { slug: 'apple-dictation', id: 'apple-dictation', need: 'Only short messages', show: 'setup',
       short: 'It is on your Mac now, and it is free.',

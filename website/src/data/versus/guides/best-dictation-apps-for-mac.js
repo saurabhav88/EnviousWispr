@@ -47,7 +47,7 @@ export default {
       head: 'Your whole team dictates, everywhere.',
       text: 'Wispr Flow works on almost every device with one account. Your words and snippets move with you, and a team can share them. That is more than any free app here can do.',
       catch: 'It needs the internet and an account, and the free plan has a weekly word limit.' },
-    { slug: 'otter-ai', id: 'best-for-meetings', need: 'Shared meeting notes', show: 'meetings', cells: { polish: 'Skips filler words, writes a summary' },
+    { slug: 'otter-ai', id: 'best-for-meetings', need: 'Shared meeting notes', show: 'meetings', cells: { polish: 'Skips filler in transcripts, sums up meetings' },
       short: 'A cloud home for meeting notes that the whole team can open.',
       head: 'You live in meetings, and you share the notes.',
       text: 'Otter keeps meetings, speakers and summaries in one shared place in the cloud. If you want the recording and the notes on your own Mac, [EnviousMeet](/meetings/) does that free, in Beta. [Notta](/compare/notta/) is another cloud choice.',

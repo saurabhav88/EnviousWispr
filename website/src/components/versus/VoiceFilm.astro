@@ -98,9 +98,9 @@ const at = (theme: string, shape: string) => `/compare/film/voice-${theme}-${sha
     play.addEventListener('click', () => { wanted = !wanted; asked = true; run(); });
     wifi.disabled = play.disabled = false;
     new IntersectionObserver(([entry]) => { near = entry.isIntersecting; run(); }, { threshold: 0.25 }).observe(film);
-    new MutationObserver(load_and_run).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
-    for (const query of [narrow, night]) query.addEventListener('change', load_and_run);
+    new MutationObserver(run).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+    for (const query of [narrow, night]) query.addEventListener('change', run);
+    calm.addEventListener('change', () => { if (calm.matches) { wanted = false; run(); } });
     document.addEventListener('visibilitychange', run);
-    function load_and_run() { load(); run(); }
   }
 </script>

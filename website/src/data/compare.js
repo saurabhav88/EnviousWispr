@@ -18,7 +18,7 @@ export const groups = [
   { title: 'Cost & setup', rows: [
     { label: 'Price', cells: {
       ew: cell('Free', 'Dictation, file transcription and local AI polish.'),
-      flow: cell('Free + Pro', '2,000 words/week on desktop. Pro $15/month, or $12/month billed annually.'),
+      flow: cell('Free + Pro', 'On Mac and Windows, Free slows down after 2,000 words a week and stops at 5,000. Pro $15/month, or $12/month billed annually.'),
       super: cell('Free + Pro', 'Unlimited Whisper models free. Pro $8.49/month; annual and lifetime options.'),
       fluid: cell('Free', 'Local dictation and Fluid Intelligence. Cloud provider fees may apply.'),
       spokenly: cell('Free + paid', 'Local models free. Local+ $39 one-time. Pro $15/month, or $12/month billed annually.'),
@@ -57,10 +57,10 @@ export const groups = [
   { title: 'Everyday use', rows: [
     { label: 'Workflow', cells: {
       ew: cell('Dictation, files & meetings', 'Dictation into your apps, recordings you import, and meetings on your Mac.'),
-      flow: cell('Dictation across devices', 'Mac, Windows, Linux, iOS and Android.'),
+      flow: cell('Dictation and meetings', 'Mac, Windows, Linux, iOS and Android. Notetaker records meetings, but not on Android.'),
       super: cell('Dictation & meetings', 'Mac, Windows, Linux, iOS and Android. Voice models, custom prompts and modes.'),
       fluid: cell('Dictation, meetings & voice actions', 'Configurable speech models, FluidMeet, Edit Mode (Beta) and Command Mode.'),
-      spokenly: cell('Dictation across devices', 'Mac, Windows, Linux, iOS and Android. Per-mode prompts and models.'),
+      spokenly: cell('Dictation across devices', 'Mac, Windows, Linux, iOS and Android. Per-mode prompts and models. Meetings on Mac.'),
     } },
     { label: 'Languages', cells: {
       ew: cell('99+ with Whisper', 'Parakeet Ultra covers 25 European languages; Cohere Large and Small cover 14.'),

@@ -25,6 +25,7 @@ const scenes = [...document.querySelectorAll('.sc[data-steps]')].map((root) => {
     timers = [];
   }
   function play() {
+    if (still.matches) return;
     stop();
     root.classList.remove('is-live');
     void root.offsetWidth;

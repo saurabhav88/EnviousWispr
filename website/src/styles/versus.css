@@ -41,6 +41,7 @@ html[data-theme='dark'] .is-theirs img,html[data-theme='dark'] .vs-facts th:last
 .vs-replay { min-height:40px; padding:0 16px; border:1px solid var(--line); border-radius:20px; background:var(--card); color:var(--ink); font:inherit; font-weight:600; cursor:pointer; }
 .vs-replay:hover { border-color:var(--accent); color:var(--accent); }
 .vs-replay[hidden] { display:none; }
+@media(prefers-reduced-motion:reduce) { .vs-replay { display:none; } }
 .vs-ring { display:grid; grid-template-columns:1fr 1fr; border:1px solid var(--line); border-radius:var(--radius); overflow:hidden; background:var(--card); }
 .vs-ring>div { padding:32px 36px 36px; display:flex; flex-direction:column; min-width:0; }
 .vs-ring>.is-ours { background:var(--soft); border-right:1px solid var(--line); }
