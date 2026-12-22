@@ -1,0 +1,139 @@
+---
+// One template for every /compare/<app>/ page: comparison table first, then one round per topic with both
+// apps side by side. Rival facts live in src/data/versus/<slug>.js, ours in src/data/versus/ours.js.
+import DownloadButton from '../features/DownloadButton.astro';
+import RoundVisual from './RoundVisual.astro';
+import VoiceFilm from './VoiceFilm.astro';
+import TestScores from './TestScores.astro';
+import DownloadClosing from '../DownloadClosing.astro';
+import { ours } from '../../data/versus/ours.js';
+import { faqAnswerHtml } from '../../utils/compare-faq.js';
+import { getImage } from 'astro:assets';
+import dawn from '../../assets/features/dawn-landscape.png';
+import dusk from '../../assets/features/twilight-landscape.png';
+import '../../styles/versus.css';
+import '../../styles/versus-scenes.css';
+// The wallpaper behind every scene, one picture per theme.
+const [day, night] = await Promise.all([dawn, dusk].map((src) => getImage({ src, width: 1500, format: 'webp' })));
+const { data: d } = Astro.props;
+const apps = [['ours', 'EnviousWispr', '/favicon.svg'], ['theirs', d.rival.name, d.rival.mark]];
+const rounds = d.rounds.map((r) => {
+  if (!ours[r.id]) throw new Error(`versus: no EnviousWispr side for round "${r.id}"`);
+  if (r.visual && !r.visual.alt && !r.visual.said && !r.visual.count && !r.visual.devices) throw new Error(`versus: ${d.rival.name} ${r.id} needs visual.alt`);
+  if (r.text && r.text.split(/\s+/).length > 45) throw new Error(`versus: ${d.rival.name} ${r.id} is over 45 words`);
+  return { ...r, us: ours[r.id], result: r.win === 'even' ? 'Even' : r.win === 'ours' ? 'EnviousWispr wins' : `${d.rival.name} wins` };
+});
+if (rounds.length < 6 || rounds.length > 9) throw new Error(`versus: ${d.rival.name} needs 6 to 9 rounds, has ${rounds.length}`);
+if (!rounds.some((r) => r.win === 'theirs')) throw new Error(`versus: ${d.rival.name} wins no round, so the page is not an honest comparison`);
+if (/[–—]/.test(JSON.stringify(d))) throw new Error(`versus: ${d.rival.name} has a long dash in its words`);
+---
+
+<div class="versus" style={`--day:url(${day.src});--night:url(${night.src})`}>
+  <header class="vs-hero wrap">
+    <div class="vs-hero-copy">
+      <h1>EnviousWispr <span>vs</span> {d.rival.name}</h1>
+      <p>{d.lead}</p>
+    </div>
+    <div class="vs-answer">
+      <h2>The short answer</h2><p>{d.answer}</p>
+      <DownloadButton source="compare-hero" label="Try EnviousWispr free" /><small>macOS 14+ · Apple Silicon · No account</small>
+    </div>
+  </header>
+
+  <section class="vs-facts wrap" aria-labelledby="facts">
+    <h2 id="facts" class="visually-hidden">EnviousWispr and {d.rival.name} compared</h2>
+    <table>
+      <thead><tr><td></td><th scope="col"><img src="/favicon.svg" alt="" width="28" height="28" />EnviousWispr</th><th scope="col"><img src={d.rival.mark} alt="" width="28" height="28" />{d.rival.name}</th></tr></thead>
+      <tbody>{rounds.map((r) => (
+        <tr><th scope="row"><a href={`#${r.id}`}>{r.us.label}</a></th>
+          <td class:list={['is-ours', { 'is-win': r.win === 'ours' }]} data-app="EnviousWispr">{r.us.row}{r.win === 'ours' && <span class="visually-hidden"> (ahead)</span>}</td>
+          <td class:list={{ 'is-win': r.win === 'theirs' }} data-app={d.rival.name}>{r.row}{r.win === 'theirs' && <span class="visually-hidden"> (ahead)</span>}</td></tr>
+      ))}</tbody>
+    </table>
+  </section>
+
+  <div class="vs-rounds">
+    {rounds.map((r, n) => (
+      <section class="vs-round" id={r.id} aria-labelledby={`${r.id}-h`}>
+        <div class="wrap">
+          <div class="vs-round-top"><h2 id={`${r.id}-h`}>{r.us.ask}</h2><span>Round {n + 1} of {rounds.length}<button type="button" class="vs-replay" data-replay hidden>Replay</button></span></div>
+          {r.id === 'price' ? (
+            <div class="vs-ring vs-bills">
+              {apps.map(([side, name, mark]) => {
+                const c = side === 'ours' ? r.us.cost : d.cost;
+                return (
+                  <div class={`is-${side}`}>
+                    <div class="vs-app"><img src={mark} alt="" width="28" height="28" />{name}</div>
+                    <strong>{c.big}</strong><small>{c.per}</small>
+                    <dl>{c.facts.map(([t, x]) => <div><dt>{t}</dt><dd>{x}</dd></div>)}</dl>
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
+            <div class:list={['vs-ring', { 'has-film': r.film }]}>
+              {r.film && <VoiceFilm rival={d.rival.name} mark={d.rival.mark} />}
+              {apps.map(([side, name, mark]) => {
+                const x = side === 'ours' ? r.us : r;
+                return (
+                  <div class={`is-${side}`}>
+                    {!r.film && <div class="vs-app"><img src={mark} alt="" width="28" height="28" />{name}</div>}
+                    <h3>{x.head}</h3>
+                    <p set:html={faqAnswerHtml(x.text)} />
+                    {!r.film && <RoundVisual side={side} id={r.id} mark={d.rival.mark} visual={side === 'theirs' ? r.visual : undefined} />}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+          <p class={`vs-verdict is-${r.win}`}><strong>{r.result}</strong> {r.why}</p>
+        </div>
+      </section>
+    ))}
+  </div>
+
+  {d.test && <TestScores test={d.test} rival={d.rival.name} />}
+
+  {d.scores && (
+    <section class="vs-scores" aria-labelledby="scores">
+      <div class="wrap vs-scores-grid">
+        <div><h2 id="scores">{d.scores.heading[0]} <span>{d.scores.heading[1]}</span></h2><p>{d.scores.copy}</p><a class="text-link" href={d.scores.url} target="_blank" rel="noopener">Watch the test ↗</a></div>
+        <div class="vs-bars">
+          {d.scores.rows.map(([label, a, b]) => (
+            <div><h3>{label}</h3>
+              <p class="is-ours"><span>EnviousWispr</span><i style={`--w:${a * 10}%`} /><strong>{a}</strong></p>
+              <p><span>{d.rival.name}</span><i style={`--w:${b * 10}%`} /><strong>{b}</strong></p>
+            </div>
+          ))}
+          <small>{d.scores.note}</small>
+        </div>
+      </div>
+    </section>
+  )}
+
+  <section class="vs-facts vs-also wrap" aria-labelledby="also">
+    <h2 id="also">Smaller differences</h2>
+    <table>
+      <thead><tr><td></td><th scope="col">EnviousWispr</th><th scope="col">{d.rival.name}</th></tr></thead>
+      <tbody>{d.more.map(([label, a, b]) => <tr><th scope="row">{label}</th><td class="is-ours" data-app="EnviousWispr">{a}</td><td data-app={d.rival.name}>{b}</td></tr>)}</tbody>
+    </table>
+  </section>
+
+  {d.moving && (
+    <section class="vs-moving wrap" aria-labelledby="moving">
+      <div><h2 id="moving">{d.moving.heading[0]} <span>{d.moving.heading[1]}</span></h2><a class="text-link" href={d.moving.link[0]}>{d.moving.link[1]} ↗</a></div>
+      <ol>{d.moving.steps.map(([t, x]) => <li><strong>{t}</strong><span>{x}</span></li>)}</ol>
+    </section>
+  )}
+
+  <section class="vs-faq wrap" aria-labelledby="faq">
+    <h2 id="faq">Good questions.</h2>
+    <div>{d.faqs.map(({ q, a }) => <details><summary>{q}</summary><p set:html={faqAnswerHtml(a)} /></details>)}</div>
+  </section>
+
+  <footer class="vs-foot wrap">
+    <div><h2>Keep comparing</h2><nav aria-label="Related comparisons">{d.related.map(([n, s]) => <a href={`/compare/${s}/`}>{n}</a>)}<a href="/compare/">See every app</a></nav></div>
+    <div><h2>Sources</h2><p>We make EnviousWispr. {d.sources.note} The pictures are examples, not screenshots, and AI results can vary. See <a href="/help/how-we-test-enviouswispr/">how we test</a>. By <a href="/authors/saurabh-vaish/">Saurabh Vaish</a>.</p><p>{d.sources.links.map(([n, u]) => <><a href={u} target="_blank" rel="noopener">{n} ↗</a>{' '}</>)}</p></div>
+  </footer>
+</div>
+<DownloadClosing title="Make room for your words." source="compare-closing" android="button" />

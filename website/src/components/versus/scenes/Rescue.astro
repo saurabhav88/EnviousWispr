@@ -1,0 +1,50 @@
+---
+// "What if you cancel by mistake?" Ours: Escape, the app's own notice with Undo, and the words come back
+// (help/escape-recovery; notice copied from design/atlas notice-escape-recovery). A rival's: what its history keeps.
+import Pill from '../Pill.astro';
+import Win from '../Win.astro';
+const { us, v, mark, alt } = Astro.props;
+---
+
+<div class="sc-stage" role="img" aria-label={alt}>
+  {us ? <>
+    <Win title="Notes">
+      <p class="sc-text"><q data-at="0" data-until="1">Three ideas for the launch: start with a story, show the app in one minute, and end with a question</q><span data-at="1" data-until="3">&nbsp;</span><q class="is-back" data-at="3">Three ideas for the launch: start with a story, show the app in one minute, and end with a question.</q></p>
+      <Pill until={1} />
+      <span class="sc-notice" data-at="1" data-until="3">Dictation cancelled <b>Undo</b></span>
+    </Win>
+    <div class="sc-keys"><kbd>esc</kbd><p class="sc-bubble" data-at="3">You pressed Undo. Your words came back.</p></div>
+    <svg class="sc-mouse" viewBox="0 0 24 24" width="26" height="26"><path d="M5 2.5v17l4.3-4 2.8 6.3 2.9-1.3-2.8-6.2h6z" /></svg>
+  </> : (
+    <Win title={v.app ?? 'History'}>
+      <ul class="sc-past">{v.items.map(([t, when], n) => <li class:list={{ 'is-hit': n === 0 }}><b>{t}</b><small>{when}</small></li>)}</ul>
+      {v.note && <p class="sc-foot">{v.note}</p>}
+    </Win>
+  )}
+</div>
+
+<style is:global>
+  .sc-rescue .sc-text { min-height:166px; }
+  .sc-text .is-back { animation:none; }
+  .sc.is-live .sc-text .is-back.is-on { animation:sc-pop .7s cubic-bezier(.2,1.2,.4,1) both; }
+  .sc-notice { position:absolute; left:50%; bottom:-20px; translate:-50%; display:inline-flex; align-items:center; gap:16px; height:42px; padding:0 7px 0 18px; border-radius:21px; background:#17161f; color:#fff; font-size:15px; font-weight:600; white-space:nowrap; overflow:hidden; box-shadow:inset 0 0 0 .75px rgb(255 255 255/.16),0 8px 22px rgb(12 4 28/.36); }
+  .sc-notice::after { content:''; position:absolute; left:14px; right:14px; bottom:0; height:2px; background:linear-gradient(90deg,#ffd700,#ff8c00,#ff2a40,#8a2be2); transform-origin:left; animation:sc-count 4s linear both; }
+  @keyframes sc-count { to { transform:scaleX(.2); } }
+  .sc-notice b { padding:6px 16px; border-radius:15px; background:rgb(255 255 255/.17); font-weight:600; }
+  .sc-keys { display:flex; align-items:center; gap:18px; margin-top:44px; min-height:62px; }
+  .sc-keys kbd { flex:none; width:76px; height:58px; display:grid; align-items:end; padding:0 0 9px 12px; border-radius:11px; background:linear-gradient(#fdfcff,#e9e4f1); color:#2a1a3f; font:600 15px/1 inherit; font-family:inherit; box-shadow:0 5px 0 #b9afcb,0 14px 26px rgb(28 10 56/.34); }
+  .sc-rescue.is-live[data-step='1'] kbd { animation:sc-press .5s both; }
+  @keyframes sc-press { 40% { transform:translateY(5px); box-shadow:0 0 0 #b9afcb,0 6px 12px rgb(28 10 56/.34); } }
+  .versus .sc.sc-rescue .sc-bubble { margin:0; font-size:15px; padding:10px 16px; }
+  .sc-rescue .sc-mouse { left:91%; top:88%; }
+  .sc-rescue.is-live .sc-mouse { transition:left .9s cubic-bezier(.5,0,.2,1),top .9s cubic-bezier(.5,0,.2,1); }
+  .sc-rescue.is-live[data-step='2'] .sc-mouse { left:67%; top:62%; }
+  .versus .sc .sc-past { padding:8px 20px 6px; }
+  .sc-past li { display:grid; gap:2px; padding:13px 0; border-bottom:1px solid var(--line); }
+  .sc-past li:last-child { border:0; }
+  .sc-past b { font-size:17px; line-height:1.4; font-weight:500; letter-spacing:-.015em; color:var(--ink); }
+  .sc-past small { font-size:14px; color:var(--body); }
+  .sc-past .is-hit b { font-weight:600; }
+  .sc-rescue.is-live:not([data-step='0']) .sc-past .is-hit { animation:sc-pop .7s cubic-bezier(.2,1.2,.4,1) both; }
+  .sc-rescue.is-live[data-step='0'] .sc-past .is-hit { opacity:0; }
+</style>

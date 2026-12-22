@@ -70,8 +70,9 @@
 .compare-evidence .text-link { gap:10px; margin-top:14px; }
 .compare-evidence small { display:block; font-size:11px; color:var(--body); max-width:420px; margin-top:13px; }
 .compare-review-image { display:block; position:relative; border:1px solid var(--line); border-radius:20px; overflow:hidden; background:var(--card); }
-.compare-review-image>img { width:100%; height:auto; display:block; }
-.compare-play { position:absolute; left:50%; top:44%; transform:translate(-50%,-50%); width:58px; height:58px; display:grid; place-items:center; border-radius:50%; padding-left:3px; background:var(--card); color:var(--accent); box-shadow:var(--shadow); font-size:18px; transition:scale .2s; }
+.compare-review-shot { display:block; position:relative; }
+.compare-review-shot>img { width:100%; height:auto; display:block; }
+.compare-play { position:absolute; left:18px; bottom:18px; width:52px; height:52px; display:grid; place-items:center; border-radius:50%; padding-left:3px; background:var(--accent); color:var(--card); box-shadow:var(--shadow); font-size:18px; transition:scale .2s; }
 .compare-review-image:hover .compare-play { scale:1.08; }
 .compare-review-caption { padding:16px 20px; display:flex; justify-content:space-between; align-items:center; gap:12px; font-size:13px; font-weight:600; }
 .compare-review-caption>span { font-size:11px; font-weight:400; color:var(--body); }

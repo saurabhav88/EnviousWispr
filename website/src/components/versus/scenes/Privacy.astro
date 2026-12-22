@@ -1,0 +1,61 @@
+---
+// "Where does your voice go?" without the film: for a rival that can also turn speech into text on the Mac.
+// v.cloud adds a second route, and the reader can switch between the two.
+import Pill from '../Pill.astro';
+const { us, v, mark, alt } = Astro.props;
+const both = !us && v.cloud;
+---
+
+<div class="sc-stage" role="img" aria-label={alt}>
+  {both && <div class="sc-sky"><svg viewBox="0 0 64 40" width="58" height="36" aria-hidden="true"><path d="M17 37a14 14 0 0 1-1-28 18 18 0 0 1 34 5 11.5 11.5 0 0 1-1 23Z" /></svg><b>{v.cloud}</b></div>}
+  <div class="sc-mac">
+    <div class="sc-menubar"><b>{us ? 'EnviousWispr' : v.app}</b><span class="sc-wifi"><svg viewBox="0 0 24 18" width="19" height="15" aria-hidden="true"><path d="M2 6a15 15 0 0 1 20 0M5.5 9.8a10 10 0 0 1 13 0M9 13.5a5 5 0 0 1 6 0" /><path class="is-cut" d="M4 1l16 16" /></svg></span></div>
+    <div class="sc-route"><i class="sc-beam">{Array.from({ length: 14 }, (_, n) => <b style={`--h:${8 + Math.round(20 * Math.abs(Math.sin(n * 1.9)))}px;--n:${n}`} />)}</i><span class="sc-chip"><img src={us ? '/favicon.svg' : mark} alt="" width="34" height="34" /></span></div>
+    <p class="sc-text"><span data-at="0" data-until="2">&nbsp;</span><q data-at="2">See you at the airport at 9.</q></p>
+    <Pill mark={us ? undefined : mark} until={2} />
+  </div>
+  <p class="sc-bubble">“see you at the airport at nine”</p>
+</div>
+{both && (
+  <div class="sc-dock">
+    <p>Speech turns into text <b data-tone-name>on your Mac</b></p>
+    <div role="group" aria-label="See both ways">{[['on your Mac', v.choices?.[0] ?? 'Mac model'], ['in the cloud', v.choices?.[1] ?? 'Cloud model']].map(([t, n]) => <button class="is-word" type="button" data-set-tone={t} aria-pressed={t === 'on your Mac' ? 'true' : 'false'}>{n}</button>)}</div>
+  </div>
+)}
+
+<style is:global>
+  .sc-privacy .sc-stage { padding-top:64px; }
+  .sc-mac { position:relative; padding:0 0 26px; border-radius:16px 16px 5px 5px; border:7px solid #1b1623; background:var(--card); box-shadow:0 0 0 1px rgb(255 255 255/.22),0 24px 50px rgb(28 10 56/.34); }
+  .sc-mac::after { content:''; position:absolute; left:-30px; right:-30px; bottom:-21px; height:14px; border-radius:3px 3px 14px 14px; background:linear-gradient(#b9b3c6,#7f788e); }
+  .sc-menubar { display:flex; justify-content:space-between; align-items:center; padding:7px 13px; border-bottom:1px solid var(--line); font-size:13px; color:var(--ink); }
+  .sc-menubar b { font-weight:600; }
+  .sc-wifi svg { display:block; fill:none; stroke:var(--ink); stroke-width:2.3; stroke-linecap:round; }
+  .sc-wifi .is-cut { stroke:#ff4d5e; stroke-width:2.6; stroke-dasharray:24; }
+  .sc-privacy.is-live[data-step='0'] .sc-wifi .is-cut { stroke-dashoffset:24; }
+  .sc-privacy.is-live .sc-wifi .is-cut { transition:stroke-dashoffset .4s; }
+  .sc-route { display:grid; grid-template-columns:1fr auto 1fr; align-items:center; gap:16px; padding:30px 22px 22px; }
+  .sc-beam { display:flex; align-items:center; justify-content:flex-end; gap:4px; height:34px; }
+  .sc-beam b { width:4px; height:var(--h); border-radius:2px; background:var(--accent); }
+  .is-theirs .sc-beam b { background:var(--body); }
+  .sc-chip { position:relative; width:84px; height:84px; display:grid; place-items:center; border-radius:20px; background:linear-gradient(145deg,#3a2f52,#17111f); box-shadow:0 0 0 1px rgb(255 255 255/.14) inset,0 10px 26px rgb(28 10 56/.4); }
+  .sc-chip::before,.sc-chip::after { content:''; position:absolute; inset:9px -8px; background:repeating-linear-gradient(#a79fb8 0 4px,transparent 4px 11px); mask:linear-gradient(90deg,#000 8px,transparent 8px calc(100% - 8px),#000 calc(100% - 8px)); }
+  .sc-chip::after { rotate:90deg; }
+  .versus .sc .sc-chip img { border-radius:9px; }
+  .versus .sc .sc-mac .sc-text { padding:4px 22px 0; text-align:center; font-size:21px; font-weight:600; }
+  .sc-mac .sc-pill { bottom:12px; }
+  .versus .sc.sc-privacy .sc-bubble { position:absolute; left:20px; top:22px; z-index:2; margin:0; padding:9px 16px; font-size:15px; }
+  .sc-privacy.is-live:is([data-step='0'],[data-step='1']) .sc-beam b { animation:sc-talk .5s calc(var(--n)*-90ms) ease-in-out infinite alternate; }
+  .sc-privacy.is-live[data-step='1'] .sc-chip { animation:sc-hum .7s ease-in-out infinite alternate; }
+  @keyframes sc-hum { to { box-shadow:0 0 0 1px rgb(255 255 255/.2) inset,0 0 40px 6px color-mix(in srgb,var(--accent) 70%,transparent); } }
+  .sc-privacy:not(.is-live) .sc-beam,.sc-privacy.is-live[data-step='2'] .sc-beam { opacity:.35; }
+  .sc-sky { position:absolute; right:22px; top:14px; display:grid; justify-items:center; gap:1px; opacity:.55; transition:opacity .3s,scale .3s; }
+  .sc-sky svg { fill:rgb(255 255 255/.8); filter:drop-shadow(0 6px 14px rgb(28 10 56/.3)); }
+  .sc-sky b { padding:3px 10px; border-radius:8px; background:var(--glass); color:var(--glass-ink); font-size:13px; font-weight:600; }
+  .sc-privacy[data-tone='in the cloud'] .sc-sky { opacity:1; scale:1.12; }
+  .sc-privacy[data-tone='in the cloud'] .sc-wifi .is-cut { opacity:0; }
+  .sc-privacy[data-tone='in the cloud'] .sc-chip { opacity:.3; animation:none!important; }
+  .sc-privacy[data-tone='in the cloud'] .sc-sky::after { content:''; position:absolute; top:100%; height:74px; border-left:3px dashed var(--glass-ink); opacity:.7; }
+  .sc-privacy .sc-dock { margin-top:14px; }
+  .sc-privacy[data-order] .sc-stage { padding-top:104px; padding-bottom:34px; }
+  @media(max-width:720px) { .sc-privacy .sc-stage { padding-inline:26px; } .sc-mac::after { left:-20px; right:-20px; } .versus .sc.sc-privacy .sc-bubble { left:12px; top:20px; font-size:14px; } .versus .sc.sc-privacy[data-order] .sc-bubble { display:none; } .versus .sc .sc-mac .sc-text { font-size:18px; padding-inline:10px; } }
+</style>

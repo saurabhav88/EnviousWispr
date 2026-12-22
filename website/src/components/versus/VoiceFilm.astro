@@ -1,0 +1,106 @@
+---
+// "Where does your voice go?": one film for both apps. Left half: EnviousWispr. Right half: an app that needs
+// its servers. The Wi-Fi goes off at OFF seconds in both halves. Rendered in Blender; the names are page text,
+// so any rival that needs the internet to turn speech into text can use it.
+const { rival, mark } = Astro.props;
+const at = (theme: string, shape: string) => `/compare/film/voice-${theme}-${shape}`;
+---
+
+<div class="vf" data-voice-film>
+  <div class="vf-stage">
+    {['light', 'dark'].map((theme) => (
+      <picture class={`vf-still is-${theme}`}>
+        <source media="(max-width: 760px)" srcset={`${at(theme, 'tall')}.webp`} width="1080" height="1728" />
+        <img src={`${at(theme, 'wide')}.webp`} alt="" width="2160" height="864" loading="lazy" decoding="async" />
+      </picture>
+    ))}
+    <video muted loop playsinline preload="none" aria-hidden="true" tabindex="-1"></video>
+    <p class="vf-name is-ours"><img src="/favicon.svg" alt="" width="26" height="26" />EnviousWispr<span class="vf-state">Still writing</span></p>
+    <p class="vf-name is-theirs"><img src={mark} alt="" width="26" height="26" />{rival}<span class="vf-state">Needs the internet</span></p>
+  </div>
+  <div class="vf-controls">
+    <button type="button" class="vf-wifi" role="switch" aria-checked="true" disabled><span>Wi-Fi</span><i></i></button>
+    <button type="button" class="vf-play" aria-label="Pause the film" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path class="is-pause" d="M8 5v14M16 5v14" /><path class="is-go" d="M8 5l11 7-11 7Z" /></svg></button>
+  </div>
+  <p class="visually-hidden">Film: the same words are spoken to two Macs. On the EnviousWispr Mac, the voice goes to the chip inside. On the {rival} Mac, the voice goes out to a room of servers. Then the Wi-Fi turns off. EnviousWispr writes the next sentence. {rival} does not.</p>
+</div>
+
+<script>
+  const OFF = 6, BACK = 9.6, STILL_ON = 5.6, STILL_OFF = 9.1;
+  for (const film of document.querySelectorAll<HTMLElement>('[data-voice-film]')) {
+    const video = film.querySelector('video')!;
+    const wifi = film.querySelector<HTMLButtonElement>('.vf-wifi')!;
+    const play = film.querySelector<HTMLButtonElement>('.vf-play')!;
+    const calm = matchMedia('(prefers-reduced-motion: reduce)'), narrow = matchMedia('(max-width: 760px)'), night = matchMedia('(prefers-color-scheme: dark)');
+    let near = false, wanted = !calm.matches, asked = wanted, swapping = false, source = '', goal = wanted ? 0 : STILL_ON;
+    const pick = () => {
+      const theme = document.documentElement.dataset.theme || (night.matches ? 'dark' : 'light');
+      const type = video.canPlayType('video/webm; codecs="av01.0.08M.08"') === 'probably' ? 'webm' : 'mp4';
+      return `/compare/film/voice-${theme}-${narrow.matches ? 'tall' : 'wide'}.${type}`;
+    };
+    const open = (url: string) => {
+      film.classList.remove('is-live');
+      video.preload = 'auto';
+      video.src = url;
+    };
+    // With reduced motion the still picture stays until the visitor uses a control.
+    const load = () => {
+      const next = pick();
+      if (!near || !asked || next === source) return;
+      if (source && !swapping && video.readyState) goal = video.currentTime;
+      source = next;
+      swapping = false;
+      open(next);
+    };
+    const run = () => {
+      load();
+      if (near && wanted && !swapping && !document.hidden) video.play().catch(error => { if (error.name === 'NotAllowedError') { wanted = false; label(); } });
+      else video.pause();
+      label();
+    };
+    const seek = (time: number) => {
+      goal = time;
+      asked = true;
+      load();
+      if (video.readyState && !swapping) video.currentTime = time;
+    };
+    video.addEventListener('loadedmetadata', async () => {
+      const from = source;
+      // A host without byte ranges cannot seek. Once the browser has cached the whole file, it can.
+      if (video.seekable.length && video.seekable.end(0) < 1 && !video.src.endsWith('?whole')) {
+        swapping = true;
+        video.pause();
+        await fetch(`${from}?whole`).then(r => r.blob()).catch(() => {});
+        if (from !== source || !swapping) return;
+        swapping = false;
+        open(`${from}?whole`);
+        run();
+      } else video.currentTime = goal;
+    });
+    const label = () => {
+      film.classList.toggle('is-paused', !wanted);
+      play.setAttribute('aria-label', wanted ? 'Pause the film' : 'Play the film');
+    };
+    const state = () => {
+      const on = video.currentTime < OFF || video.currentTime > BACK;
+      if (film.classList.contains('is-off') === !on) return;
+      film.classList.toggle('is-off', !on);
+      wifi.setAttribute('aria-checked', String(on));
+    };
+    const tick = () => { state(); if (!video.paused) requestAnimationFrame(tick); };
+    video.addEventListener('play', tick);
+    video.addEventListener('seeked', () => { film.classList.add('is-live'); state(); });
+    video.addEventListener('playing', () => film.classList.add('is-live'));
+    wifi.addEventListener('click', () => {
+      const off = film.classList.contains('is-off');
+      seek(wanted ? (off ? 0 : OFF) : off ? STILL_ON : STILL_OFF);
+    });
+    play.addEventListener('click', () => { wanted = !wanted; asked = true; run(); });
+    wifi.disabled = play.disabled = false;
+    new IntersectionObserver(([entry]) => { near = entry.isIntersecting; run(); }, { threshold: 0.25 }).observe(film);
+    new MutationObserver(run).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+    for (const query of [narrow, night]) query.addEventListener('change', run);
+    calm.addEventListener('change', () => { if (calm.matches) { wanted = false; run(); } });
+    document.addEventListener('visibilitychange', run);
+  }
+</script>

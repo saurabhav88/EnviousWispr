@@ -1,0 +1,36 @@
+---
+// "What if you stop to think?" One recording with a long pause in it. Ours keeps listening
+// (help/hands-free-mode-long-dictation, help/voice-activity-detection-and-auto-stop). A rival's stops at v.stop.
+import { lips } from '../../../data/versus/lips.js';
+import Win from '../Win.astro';
+const { us, v, mark, alt } = Astro.props;
+const bars = Array.from({ length: 46 }, (_, n) => (n > 14 && n < 31 ? 3 : 8 + Math.round(26 * Math.abs(Math.sin(n * 1.7) * Math.cos(n * 0.51)))));
+---
+
+<div class="sc-stage" role="img" aria-label={alt}>
+  <Win title="Notes">
+    <p class="sc-text">The plan has two parts. <span data-at="0" data-until="2">&nbsp;</span>{us ? <q data-at="2">First we fix the login page, then we write to everyone who had trouble.</q> : <q class="is-lost" data-at="2">{v.lost}</q>}</p>
+  </Win>
+  <div class="sc-take">
+    <div class="sc-take-top">{us ? <svg viewBox="0 0 64 64" width="30" height="30">{lips.map(([x, y, h, c]) => <rect x={x} y={y} width="4.5" height={h} rx="1.5" fill={c} />)}</svg> : <img src={mark} alt="" width="26" height="26" />}<b><span data-at="0" data-until="1">Listening</span><span data-at="1" data-until="2">You stop to think</span><span data-at="2">{us ? 'Still listening' : v.stopped}</span></b><time><span data-at="0" data-until="1">0:09</span><span data-at="1" data-until="2">0:{us ? '32' : v.stop}</span><span data-at="2">{us ? '0:58' : `0:${v.stop}`}</span></time></div>
+    <div class="sc-voice">{bars.map((h, n) => <i class:list={{ 'is-gone': !us && n >= 31 }} style={`--h:${h}px`} />)}</div>
+  </div>
+</div>
+
+<style is:global>
+  .sc-long .sc-stage { gap:26px; }
+  .sc-long .sc-text { min-height:134px; }
+  .sc-text .is-lost { color:var(--body); font-weight:500; font-size:.85em; }
+  .sc-take { padding:14px 20px 18px; border-radius:22px; background:rgb(20 20 28/.94); color:#fff; box-shadow:inset 0 0 0 .75px rgb(255 255 255/.16),0 14px 34px rgb(12 4 28/.4); }
+  .sc-take-top { display:flex; align-items:center; gap:11px; }
+  .sc-take-top b { font-size:16px; font-weight:600; }
+  .sc-take-top time { margin-left:auto; font:500 16px/1 ui-monospace,'SF Mono',Menlo,monospace; color:rgb(255 255 255/.86); }
+  .sc-voice { display:flex; align-items:center; gap:3px; height:44px; margin-top:8px; }
+  .sc-voice i { flex:1; height:var(--h); border-radius:2px; background:#b18cff; }
+  .is-theirs .sc-voice i { background:#cfc7dc; }
+  .sc-voice .is-gone,.is-theirs .sc-voice .is-gone { height:3px; background:rgb(255 255 255/.18); }
+  .sc-long.is-live .sc-voice { mask:linear-gradient(90deg,#000 50%,transparent 50%) 0 0/200% 100% no-repeat; transition:mask-position 1.8s linear; mask-position:0 0; }
+  .sc-long.is-live[data-step='0'] .sc-voice { mask-position:70% 0; animation:sc-sweep-a 2s linear both; }
+  .sc-long.is-live[data-step='1'] .sc-voice { mask-position:33% 0; }
+  @keyframes sc-sweep-a { from { mask-position:100% 0; } to { mask-position:70% 0; } }
+</style>
