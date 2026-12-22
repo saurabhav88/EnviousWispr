@@ -10,7 +10,7 @@
 //   broker_history_cancel_draft (a cancelled dictation keeps its live words in History, to copy),
 //   MemoryManagementView.swift (corrections learned from fixes after a paste). Full search of the source found
 //   no way to open an audio or video file.
-// The docs say "Apple Silicon" without M2 or 24 GB. We follow the home page, the download check and the code.
+// The setup guide lists M1 as Apple Silicon; no 24 GB stated there. We follow the home page, the download check and the code.
 // No source says Juno shows a notice when it learns a word, so the dictionary picture shows its word list.
 export default {
   rival: { name: 'Juno', mark: '/home/marks/juno.png' },
@@ -20,8 +20,8 @@ export default {
   // Our side of each round lives in ./ours.js, shared by every page. This is the rival's side.
   // win: ours | theirs | even. `row` is the short text for the table at the top.
   rounds: [
-    { id: 'say', win: 'theirs', row: 'Reminders, notes and alarms', head: 'Say “Hey Juno” and it gets done', text: 'Start with “Hey Juno” to make a note, a reminder or an alarm. They go to Apple Notes, Reminders and Calendar. One sentence can make several. You switch these actions on first.', visual: { alt: 'You ask Juno to remind you to send the agenda. A new reminder appears in your list.', say: 'Hey Juno, remind me tomorrow at 9 to send the agenda', app: 'Reminders', items: ['Book the meeting room', 'Water the office plant'], add: 'Send the agenda', when: 'Tomorrow 9:00', note: 'Added by voice' }, why: 'Juno can run these tasks. EnviousWispr cannot.' },
-    { id: 'setup', win: 'ours', row: 'M2, 24 GB, macOS 15', head: 'Check your Mac first', text: 'Juno’s download page asks for an M2 or newer chip, 24 GB of memory and macOS 15. Setup asks for two permissions and downloads about 4 GB of models. No account.', visual: { alt: 'Juno setup. Two permissions are allowed, a shortcut is chosen and the voice models download.', app: 'Juno setup', steps: ['Microphone and Accessibility allowed', 'Shortcut chosen', 'Voice models downloaded'] }, why: 'EnviousWispr also runs on M1 and macOS 14, with no 24 GB floor.' },
+    { id: 'say', win: 'theirs', row: 'Reminders, notes and alarms', head: 'Say “Hey Juno” and it gets done', text: 'Press your shortcut, then say “Hey Juno” to make a note, a reminder or an alarm. They go to Apple Notes, Reminders and Calendar. One sentence can make several. You switch these actions on first.', visual: { alt: 'You ask Juno to remind you to send the agenda. A new reminder appears in your list.', say: 'Hey Juno, remind me tomorrow at 9 to send the agenda', app: 'Reminders', items: ['Book the meeting room', 'Water the office plant'], add: 'Send the agenda', when: 'Tomorrow 9:00', note: 'Added by voice' }, why: 'Juno can run these tasks. EnviousWispr cannot.' },
+    { id: 'setup', win: 'ours', row: 'M2, 24 GB, macOS 15', head: 'Check your Mac first', text: 'Juno’s download page asks for an M2 or newer chip, 24 GB of memory and macOS 15. Setup needs two permissions and downloads about 4 GB of models. No account.', visual: { alt: 'Juno setup. Two permissions are allowed, a shortcut is chosen and the voice models download.', app: 'Juno setup', steps: ['Microphone and Accessibility allowed', 'Shortcut chosen', 'Voice models downloaded'] }, why: 'EnviousWispr also runs on M1 and macOS 14, with no 24 GB floor.' },
     { id: 'polish', win: 'even', row: 'On your Mac, with writing styles', head: 'Writing styles for each app', text: 'Juno drops filler and take-backs, and writes numbers and dates the way you would type them. You can give each app its own style. Heavier styles use a Qwen model on your Mac.', visual: { alt: 'A spoken message is cleaned up on the Mac. Six writing styles sit below.', where: 'Cleanup on your Mac', did: ['Filler', 'Correction'], picks: ['Verbatim', 'Casual chat', 'Formal email', 'Structured notes', 'Polished rewrite', 'Commands'], picksTitle: 'Writing styles' }, why: 'EnviousWispr lets you pick the AI. Juno lets you pick a style for each app.' },
     { id: 'editing', win: 'theirs', row: 'Yes, on your Mac', head: 'Select it, then say the change', text: 'Select text and say “make that shorter” or “translate that to Spanish”. It also works on what you just dictated. A model on your Mac does the rewrite.', visual: { alt: 'A long sentence is selected. You say make that shorter, and a short sentence replaces it.', before: 'I just wanted to let you know that the meeting we had planned for Monday has now been moved, and it will take place on Tuesday at 10.', after: 'Monday’s meeting is now on Tuesday at 10.', command: '“Make that shorter”' }, why: 'EnviousWispr does not have this yet.' },
     { id: 'dictionary', win: 'even', row: 'Learns from your fixes', head: 'It learns from your fixes', text: 'When you fix text after Juno pastes it, Juno can learn the correction. You can also add names and terms yourself, and remove any correction that is wrong.', visual: { alt: 'The name Saoirse is added to the word list in Juno.', app: 'Dictionary & Memory', list: ['Avery Chen', 'MLX'], note: 'Juno can also learn from your fixes.' }, why: 'Both can learn from the way you fix your own text.' },
@@ -39,7 +39,7 @@ export default {
     ['Words while you talk', 'Live Preview, on from the start', 'Live text on screen'],
     ['Audio and video files', 'Yes, with subtitles', 'No file import'],
     ['Snippets', 'Yes', 'Yes, for all apps or one kind'],
-    ['Saved recordings', 'Kept until you delete them', 'Kept 30 days by default'],
+    ['Saved recordings', 'Kept until you delete them, by default', 'Kept 30 days by default'],
     ['Beyond the Mac', 'Android app, Windows on its way', 'Made for the Mac'],
   ],
   moving: {
@@ -59,7 +59,7 @@ export default {
     { q: 'Can I use EnviousWispr completely offline?', a: 'Yes. After you download the models, transcription works with no internet. AI polish also works offline with EG-1, S1-mini, Apple Intelligence on macOS 26, or a local Ollama model. Cloud AI is optional.' },
     { q: 'Is EnviousWispr open source like Juno?', a: 'Yes, under a different license. EnviousWispr uses GPLv3, so changed versions that you share must stay open under GPLv3. Juno uses the MIT license, which also lets others use its code in closed products.' },
     { q: 'Can I import my Juno custom words into EnviousWispr?', a: 'Yes. Open Dictionary, then Your Words, click Import and pick Juno. You check the list before you save. Only the words you added come over. Read [the import guide](/help/importing-and-exporting-custom-words/).' },
-    { q: 'Does Juno support Intel Macs or older Apple Silicon?', a: 'No. Juno’s download page asks for an M2 or newer Apple Silicon chip. EnviousWispr runs on M1 and later. It does not run on Intel Macs either.' },
+    { q: 'Does Juno support Intel Macs or older Apple Silicon?', a: 'Not Intel. For M1, Juno’s pages differ: the download page asks for M2 or newer, and the setup guide lists M1. EnviousWispr runs on M1 and later, but not on Intel Macs.' },
     { q: 'Can I recover a dictation I cancelled by accident with Juno?', a: 'Yes, in part. Juno saves the words it has shown so far in History, where you can copy them. EnviousWispr offers an Undo button, and keeps the text in History for 24 hours.' },
     { q: 'Can I switch from Juno to EnviousWispr easily?', a: 'Yes. Download EnviousWispr, set your keybind and import your Juno words. Reminders, notes and alarms by voice stay with Juno, because EnviousWispr does not run tasks for you.' },
   ],
