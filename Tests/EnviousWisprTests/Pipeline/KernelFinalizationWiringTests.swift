@@ -1872,6 +1872,7 @@ import os
           (false, LineEdges(startsLine: true, endsLine: true)),
         ])
   func emailLayoutReachesOnlyThePaste(isMail: Bool, edges: LineEdges?) async throws {
+    let cursor = OSAllocatedUnfairLock(initialState: edges)
     let isLaidOut = isMail && edges?.startsLine == true
     let spoken = "Hi Maria, can we move the review to Tuesday? Thanks, Elena."
     let laidOut = "Hi Maria,\n\nCan we move the review to Tuesday?\n\nThanks,\nElena"
@@ -1889,7 +1890,7 @@ import os
         attribute: { _, name, _ in
           name == kAXRoleAttribute ? (.success, "AXTextArea" as CFString) : (.noValue, nil)
         },
-        isSettable: { _, _, _ in true }, lineEdges: { _ in edges }, wait: { _ in }))
+        isSettable: { _, _, _ in true }, lineEdges: { _ in cursor.withLock { $0 } }, wait: { _ in }))
     await reader.begin(
       ScreenReader.Target(
         pid: 1, bundleID: isMail ? "com.microsoft.Outlook" : "com.apple.TextEdit",
@@ -1915,6 +1916,9 @@ import os
     #expect(request.legacyText == spoken + " ")
     #expect(
       request.allowedScreenVersion?.layouts[.legacy]?.text == (isLaidOut ? laidOut + " " : nil))
+    cursor.withLock { $0 = LineEdges(startsLine: false, endsLine: false) }
+    #expect(request.allowedScreenVersion == nil, "the cursor moved into a sentence")
+    cursor.withLock { $0 = edges }
     reader.settingsChanged(enabled: false, skippedApps: [])
     #expect(request.allowedScreenVersion == nil, "a paste that still waits goes back to plain text")
     #expect(saved.transcript?.displayText == spoken)

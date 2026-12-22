@@ -1228,7 +1228,10 @@ struct KernelFinalizationWiring {
               // A short email rarely reaches the certainty the casing repair needs. The best guess
               // is enough here: the phrases of that language must still match.
               ?? DictationLanguageResolver.identify(text)?.language,
-            isAllowed: { screenReader.isMailBody(element) })
+            // Asked again right before the paste: a click while it waits can move the cursor.
+            isAllowed: {
+              screenReader.isMailBody(element) && screenReader.lineEdges(of: element) == edges
+            })
         }
         let result = await deliverPaste(request)
         pasteResult = result
