@@ -147,7 +147,7 @@ struct DictationSettingsRenderHarness {
     /// Microphones the page lists, and the chosen one's UID ("" follows macOS).
     var devices: [AudioInputDevice] = []
     var preferredInputUID = ""
-    /// #5416: whether this Mac can run Fast Bluetooth Mode; set, so a state never depends on it.
+    /// #5416: whether a connected headset offers Fast Bluetooth Mode.
     var fastBluetoothSupported = true
     /// A Fast model delivery state to show instead of the fixture's own.
     var fastDelivery: DeliveryState?
@@ -190,7 +190,7 @@ struct DictationSettingsRenderHarness {
       choices: MicrophoneChoiceOwner(lane: CoreAudioQueryLane(label: "test.render")),
       startReading: false)
     devices.availableInputDevices = scenario.devices
-    devices.fastBluetoothSupported = scenario.fastBluetoothSupported
+    devices.fastBluetoothSupport = scenario.fastBluetoothSupported ? .ready : .none
     settings.preferredInputDeviceIDOverride = scenario.preferredInputUID
     let audio = RouterTestAudioCapture()
     let asr = RouterTestASRManager()

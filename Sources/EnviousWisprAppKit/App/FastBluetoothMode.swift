@@ -53,6 +53,17 @@ struct FastBluetoothMode {
     return devices.fastBluetoothClosesInput(input.uid)
   }
 
+  /// Settings show the switch when a connected headset offers the mode. A saved choice
+  /// stays visible, so that it can always be turned off.
+  var isShown: Bool {
+    devices.fastBluetoothSupport != .none || !settings.fastBluetoothByDeviceUID.isEmpty
+  }
+
+  /// macOS does not allow the mode on the selected headset now.
+  var blockedInput: AudioInputDevice? {
+    devices.fastBluetoothSupport == .blocked ? selectedInput : nil
+  }
+
   var current: FastBluetoothDevice? {
     guard !devices.fastBluetoothChecking, let device = selectedInput,
       device == devices.fastBluetoothDevice
@@ -70,11 +81,19 @@ struct FastBluetoothMode {
   /// be turned off, even if the headset is no longer connected.
   var choices: [FastBluetoothDevice] {
     let selected = current
+    let blocked = blockedInput?.uid
     let others = settings.fastBluetoothByDeviceUID
       .filter { $0.key != selected?.id }
       .map { FastBluetoothDevice(id: $0.key, name: $0.value) }
-      .sorted { ($0.name, $0.id) < ($1.name, $1.id) }
+      .sorted { ($0.id == blocked ? 0 : 1, $0.name, $0.id) < ($1.id == blocked ? 0 : 1, $1.name, $1.id) }
     return (selected.map { [$0] } ?? []) + others
+  }
+
+  /// The headset of the main row. nil shows a hint there. The text about a block must not
+  /// disappear behind another saved headset.
+  var mainChoice: FastBluetoothDevice? {
+    guard let blockedInput else { return choices.first }
+    return choices.first { $0.id == blockedInput.uid }
   }
 
   func set(_ enabled: Bool, for device: FastBluetoothDevice) {

@@ -36,6 +36,9 @@
         var uid = "test"
         var blindReads = 0
         var failedHandleReads = 0
+        var playing = false
+        var low = false
+        var entry = true
       }
       let state = OSAllocatedUnfairLock(initialState: State())
       let log = Log()
@@ -102,8 +105,8 @@
         let music = s.events != 1
         return Session.Snapshot(
           input: input, output: 8, inputUID: s.uid + ":input", outputUID: s.uid + ":output",
-          mode: music ? .music : .call, inputHz: music ? 24_000 : 48_000, outputHz: 48_000,
-          activity: s.activity, muted: false,
+          mode: music ? .music : .call, inputHz: music || s.low ? 24_000 : 48_000,
+          outputHz: 48_000, stereo: true, entry: music && s.entry, activity: s.activity, muted: false,
           left: music ? 0.45 : nil, right: music ? 0.45 : nil, master: music ? nil : 0.44)
       }
 
@@ -133,6 +136,7 @@
       init() {
         let d = device
         session.onStageForTesting = { d.log.add($0) }
+        session.enrolled = [target.uid]
         session.install(
           speakers: .init(
             reserve: { [weak self] _, _, revoke in
@@ -163,8 +167,11 @@
                 return (pair, HeadsetClients(
                   input: input, output: pair.output, running: true, local: 17, processes: [17: local]))
               }
+              let player = HeadsetClients.Process(
+                running: true, recording: false, playing: true, inputs: [], outputs: [pair.output])
               return (pair, HeadsetClients(
-                input: input, output: pair.output, running: false, local: nil, processes: [:]))
+                input: input, output: pair.output, running: false, local: nil,
+                processes: d.state.withLock { $0.playing } ? [50: player] : [:]))
             },
             observe: { _, callback in Device.Watch(d, callback) },
             request: { d.send($0, $1) }))
@@ -182,6 +189,74 @@
         claim.allocated(42)
         return claim
       }
+
+      /// One complete dictation that starts from music.
+      func press(_ take: String, returns: Bool) async throws {
+        let d = device
+        d.state.withLock { $0.events = 0 }
+        session.onStageForTesting = { d.log.add("\(take): \($0)") }
+        let permission = RevocableStartPermission()
+        session.speakerStarted(take, permission: permission)
+        let claim = try #require(session.register(permission))
+        let result = await session.admit(claim, target: target, deadline: .now + .seconds(5))
+        try #require(result == .ready)
+        session.speakerHandedOff(take)
+        claim.allocated(42)
+        claim.retired(42, safe: true)
+        try #require(await log.waitFor("\(take): " + (returns ? "return confirmed" : "claim ended")))
+      }
+    }
+
+    @Test("A press never changes the sound of a headset that is off or blocked",
+      arguments: ["off", "another headset is on", "blocked"])
+    func headsetWithoutTheMode(_ why: String) async throws {
+      let rig = Rig()
+      if why != "blocked" { rig.session.enrolled = why == "off" ? [] : ["other:input"] }
+      rig.device.state.withLock { $0.entry = why != "blocked" }
+      try await rig.press("take", returns: false)
+      #expect(rig.log.count("write-format") == 0 && rig.log.count("managed") == 0)
+    }
+
+    @Test("A headset that got the lower quality during music is not tried again until it is quiet",
+      arguments: ["press", "preparation", "ready first"])
+    func waitForQuiet(_ start: String) async throws {
+      let rig = Rig()
+      var rows: [String: FastBluetoothTally] = [:]
+      rig.session.onTakeStarted = {
+        rows[$0] = $1
+        return true
+      }
+      rig.device.state.withLock {
+        $0.playing = true
+        $0.low = start != "ready first"
+      }
+      if start == "press" {
+        try await rig.press("first", returns: true)
+        #expect(rows["first"] == .init(headset: rig.target.uid, switches: 1, start: .lowRate))
+      } else {
+        rig.startStandby()
+        if start == "ready first" {
+          try #require(await rig.log.waitFor("available"))
+          let notify = rig.device.state.withLock { state in
+            state.low = true
+            return state.changed
+          }
+          notify?()
+        }
+        try #require(await rig.log.waitFor("return confirmed"))
+        rig.session.updateStandby(for: nil, mayStart: false)
+      }
+      #expect(rig.log.count("write-format-1") == 1 && rig.log.count("write-format-0") == 1)
+      try await rig.press("during music", returns: false)
+      #expect(rig.log.count("write-format-1") == 1)
+      let row = try #require(rows["during music"])
+      #expect(row.start == .waitForQuiet && row.giveBack == .restored)
+      rig.device.state.withLock {
+        $0.playing = false
+        $0.low = false
+      }
+      try await rig.press("quiet", returns: true)
+      #expect(rig.log.count("write-format-1") == 2 && rig.log.count("write-format-0") == 2)
     }
 
     @Test(
@@ -686,6 +761,27 @@
       rig.session.updateStandby(for: nil, mayStart: false)
       try #require(await rig.log.waitFor("return confirmed"))
       #expect(rig.log.count("write-format-0") == 1)
+    }
+
+    @Test("Turning the mode off, or a block, closes a ready connection and brings music back")
+    func turnedOffWhileReady() async throws {
+      let rig = Rig()
+      var rows: [FastBluetoothTally] = []
+      rig.session.onTakeStarted = {
+        rows.append($1)
+        return rows.count > 1
+      }
+      rig.startStandby()
+      try #require(await rig.log.waitFor("available"))
+      // The first row had no open entry, so its counts stay for the next one.
+      for _ in 1...3 { try await rig.enter().retired(42, safe: true) }
+      let first = FastBluetoothTally(
+        headset: rig.target.uid, ready: true, switches: 1, start: .ready)
+      #expect(rows == [first, first, .init(ready: true)])
+      rig.session.enrolled = []
+      try #require(await rig.log.waitFor("return confirmed"))
+      #expect(rig.log.count("native stop") == 1 && rig.log.count("write-format-0") == 1)
+      #expect(rig.session.register(RevocableStartPermission())?.mayOffer == false)
     }
 
     @Test("Call mode with another app on the mic is never taken over")

@@ -115,6 +115,9 @@ enum SettingsProjection {
     case s1Structure = "s1_structure"
     case s1Context = "s1_context"
     case warmEnginePolicy = "warm_engine_policy"
+    /// #5416: whether any headset is switched on (`on` / `off`). Ships off; adoption is the
+    /// question, and who turns it off again. Never which headset: that map is device identity.
+    case fastBluetooth = "fast_bluetooth"
     case appearance = "appearance"
     case overlayPillPosition = "overlay_pill_position"
     case toggleHotkeyShape = "toggle_hotkey_shape"
@@ -258,6 +261,7 @@ enum SettingsProjection {
     case .s1MiniStructure: return [.s1Structure]
     case .s1MiniContext: return [.s1Context]
     case .warmEnginePolicy: return [.warmEnginePolicy]
+    case .fastBluetoothByDeviceUID: return [.fastBluetooth]
     case .appearance: return [.appearance]
     case .overlayPillPosition: return [.overlayPillPosition]
     case .toggleKeyCode, .toggleModifiers: return [.toggleHotkeyShape, .toggleHotkeyIdentity]
@@ -280,7 +284,7 @@ enum SettingsProjection {
       // #2664: a UID-keyed map is device identity, which never leaves the Mac;
       // the effective channel is already carried per take by
       // `capture_input_channel`, so a settings delta would add nothing.
-      .inputChannelByDeviceUID, .fastBluetoothByDeviceUID,
+      .inputChannelByDeviceUID,
       // #1480: the popover's own lifecycle telemetry (`bt_awareness.*`) owns this
       // signal, incl. `suppressed_by_setting`; no separate settings.changed delta.
       .showBluetoothTips,
@@ -403,6 +407,7 @@ enum SettingsProjection {
     case .s1Structure: return settings.s1MiniStructure.rawValue
     case .s1Context: return settings.s1MiniContext.rawValue
     case .warmEnginePolicy: return settings.warmEnginePolicy.rawValue
+    case .fastBluetooth: return onOff(!settings.fastBluetoothByDeviceUID.isEmpty)
     case .appearance: return settings.appearancePreference.rawValue
     case .overlayPillPosition: return settings.overlayPillPosition.rawValue
     case .toggleHotkeyShape: return hotkeyShape(settings.toggleKeyCode)

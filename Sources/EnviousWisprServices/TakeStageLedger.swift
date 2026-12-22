@@ -55,6 +55,8 @@ struct TakeStageSummary: Equatable {
   /// #4841: true once a displayed silent-mic notice was cleared because sound
   /// returned. Never set by a stop, cancel, competing notice or stale clear.
   var silentMicCleared: Bool?
+  /// #5416: Fast Bluetooth Mode, or nil while no capable headset is connected.
+  var fastBluetooth: FastBluetoothTerminalFacts?
 
   /// The terminal-row projection. Keys are prefixed `vad_` beside the #2184 conditioning
   /// fields that already live on the same row; `vad_stage_reached` is always present when
@@ -75,6 +77,7 @@ struct TakeStageSummary: Equatable {
     if let outsideStopRecovery {
       out.merge(outsideStopRecovery.terminalProperties) { current, _ in current }
     }
+    if let fastBluetooth { out.merge(fastBluetooth.terminalProperties) { current, _ in current } }
     // #4841: present whenever a summary exists, so `none` reads as "the take ran and
     // no notice showed", distinct from a take with no summary at all.
     out["silent_mic_notice"] = silentMicNotice ?? "none"
@@ -100,6 +103,49 @@ struct OutsideStopRecoveryTerminalFacts: Equatable {
       "outside_stop_engine": engine, "outside_stop_generation": generation,
       "outside_stop_memory_pressure": memoryPressure, "outside_stop_polish_result": polishResult,
     ]
+  }
+}
+
+/// #5416. Fast Bluetooth Mode for one dictation. Closed words, a count and a product code
+/// that each unit of a model shares. Never a device name, UID or address.
+public struct FastBluetoothTerminalFacts: Equatable, Sendable {
+  /// `connected`, `blocked` or `ready`: what macOS answered for the headset.
+  public var support: String
+  /// The selected microphone is a headset that the person switched on.
+  public var on: Bool
+  /// The silent connection was ready at the press.
+  public var ready: Bool
+  /// Accepted sound mode changes since the previous dictation with these facts.
+  public var switches: Int
+  /// How the last preparation ended since then. nil when nothing was tried.
+  public var start: String?
+  /// How the last return to music ended since then: `restored`, `refused` or `lost`.
+  public var giveBack: String?
+  /// Apple product code, or `other`.
+  public var model: String?
+
+  public init(
+    support: String, on: Bool, ready: Bool, switches: Int, start: String?, giveBack: String?,
+    model: String?
+  ) {
+    self.support = support
+    self.on = on
+    self.ready = ready
+    self.switches = switches
+    self.start = start
+    self.giveBack = giveBack
+    self.model = model
+  }
+
+  var terminalProperties: [String: Any] {
+    var out: [String: Any] = [
+      "fast_bluetooth_support": support, "fast_bluetooth_on": on, "fast_bluetooth_ready": ready,
+      "fast_bluetooth_switches": switches,
+    ]
+    if let start { out["fast_bluetooth_start"] = start }
+    if let giveBack { out["fast_bluetooth_return"] = giveBack }
+    if let model { out["fast_bluetooth_model"] = model }
+    return out
   }
 }
 

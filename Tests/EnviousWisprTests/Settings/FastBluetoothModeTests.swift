@@ -66,11 +66,13 @@ struct FastBluetoothModeTests {
     let mode = FastBluetoothMode(settings: settings, devices: rig.list)
     rig.list.requestRefresh()
     try #require(await rig.events.next("applied"))
-    // No coordinator on an unsupported system, so Settings hide the switch too.
-    #expect(!mode.closesSelectedMic && !rig.list.fastBluetoothSupported)
+    // No coordinator on an unsupported system, so readiness stays as it is.
+    #expect(!mode.closesSelectedMic)
 
+    let audio = AudioCaptureManager()
+    audio.lane = AudioUnitLane(label: "test.fast-mode")
     let coordinator = FastBluetoothCoordinator(
-      mode: mode, audio: AudioCaptureManager(), check: { _ in false },
+      mode: mode, audio: audio, check: { _ in .init() },
       authorized: { false }, idleSeconds: { nil },
       update: { _, _ in Issue.record("No standby on a mismatched output") },
       refreshCard: { rig.events.send("checked") })
@@ -78,14 +80,14 @@ struct FastBluetoothModeTests {
     defer { coordinator.stop() }
     try #require(await rig.events.next("checked"))
     #expect(mode.status == .unavailable && mode.current == nil)
-    #expect(mode.closesSelectedMic && rig.list.fastBluetoothSupported)
+    #expect(mode.closesSelectedMic && mode.isShown)
     settings.preferredInputDeviceIDOverride = "uid-2"
     #expect(!mode.closesSelectedMic)
     settings.preferredInputDeviceIDOverride = "uid-1"
     #expect(mode.closesSelectedMic)
     settings.setFastBluetooth(false, for: "uid-1", name: "Headset 1")
     coordinator.settingsChanged(.fastBluetoothByDeviceUID)
-    #expect(!mode.closesSelectedMic && settings.warmEnginePolicy == .always)
+    #expect(!mode.closesSelectedMic && !mode.isShown && settings.warmEnginePolicy == .always)
   }
 
   @Test("A verified Auto input is saved once and can be turned off while disconnected")

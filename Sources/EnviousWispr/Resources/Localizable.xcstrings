@@ -80710,6 +80710,29 @@
         }
       }
     },
+    "macOS is blocking this mode now. A connected Bluetooth keyboard, mouse or game controller can cause this." : {
+      "comment" : "Current status while macOS does not allow Fast Bluetooth Mode on the headset.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS blockiert diesen Modus gerade. Eine verbundene Bluetooth-Tastatur, eine Bluetooth-Maus oder ein Gamecontroller kann die Ursache sein."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS bloque ce mode pour le moment. Un clavier, une souris ou une manette de jeu Bluetooth connectés peuvent en être la cause."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS bloquea este modo en este momento. Un teclado, un ratón o un mando de juego Bluetooth conectado puede ser la causa."
+          }
+        }
+      }
+    },
     "macOS has it switched off for EnviousWispr. One switch fixes it." : {
       "localizations" : {
         "de" : {

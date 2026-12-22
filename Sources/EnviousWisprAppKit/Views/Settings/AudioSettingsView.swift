@@ -211,16 +211,16 @@ struct BluetoothSettingsSection: View {
   @State private var showGuide = false
 
   var body: some View {
-    let supported = mode.devices.fastBluetoothSupported
+    let supported = mode.isShown
 
     SettingsSectionHeading(map: .id(.sectionBluetooth), icon: "dot.radiowaves.left.and.right")
     BrandedSection {
       if supported {
-        let choices = mode.choices
+        let main = mode.mainChoice
         BrandedRow {
-          fastModeRow(choices.first)
+          fastModeRow(main)
         }
-        ForEach(choices.dropFirst()) { device in
+        ForEach(mode.choices.filter { $0 != main }) { device in
           BrandedRow {
             Toggle(isOn: binding(for: device)) {
               Text(verbatim: device.name)
@@ -267,7 +267,11 @@ struct BluetoothSettingsSection: View {
   }
 
   private func fastModeRow(_ device: FastBluetoothDevice?) -> some View {
-    let hint = String(localized: DictationSettingsCopy.Microphone.bluetoothChooseHeadset)
+    let blocked = mode.blockedInput
+    let hint =
+      blocked == nil
+      ? String(localized: DictationSettingsCopy.Microphone.bluetoothChooseHeadset)
+      : BluetoothTipsCopy.blocked
     return SettingsRow(
       map: .id(.fastBluetoothMode), icon: "bolt",
       runtimeShort: device?.name ?? hint,
@@ -283,7 +287,11 @@ struct BluetoothSettingsSection: View {
     .rowStatus {
       if let device, mode.settings.fastBluetoothByDeviceUID[device.id] != nil {
         let ready = mode.current == device && mode.devices.fastBluetoothPrepared
-        Text(ready ? BluetoothTipsCopy.prepared : BluetoothTipsCopy.waiting)
+        Text(
+          blocked?.uid == device.id
+            ? BluetoothTipsCopy.blocked
+            : ready ? BluetoothTipsCopy.prepared : BluetoothTipsCopy.waiting
+        )
           .font(.stRowHelper)
           .foregroundStyle(ready ? Color.stSuccess : Color.stTextSecondary)
           .fixedSize(horizontal: false, vertical: true)

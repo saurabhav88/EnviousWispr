@@ -345,10 +345,16 @@ public final class AudioCaptureManager: AudioCaptureInterface, BluetoothPressCap
   /// Fast Bluetooth keeps a disabled connection, never a real microphone
   /// between takes. Use the actual committed bind, including prewarm-only
   /// opens, so a fallback to a different device keeps its normal policy.
-  package var fastBluetoothInputUIDs: Set<String> = [] {
-    didSet {
-      guard oldValue != fastBluetoothInputUIDs, idleSince != nil else { return }
-      reconcileWarmEnginePolicy()
+  /// The format session holds the one set, so readiness and the sound mode always agree.
+  package var fastBluetoothInputUIDs: Set<String> {
+    get {
+      access(keyPath: \.fastBluetoothInputUIDs)
+      return lane.bluetoothFormat.enrolled
+    }
+    set {
+      guard newValue != lane.bluetoothFormat.enrolled else { return }
+      withMutation(keyPath: \.fastBluetoothInputUIDs) { lane.bluetoothFormat.enrolled = newValue }
+      if idleSince != nil { reconcileWarmEnginePolicy() }
     }
   }
 

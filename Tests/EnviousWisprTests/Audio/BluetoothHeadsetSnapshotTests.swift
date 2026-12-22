@@ -36,7 +36,7 @@ struct BluetoothHeadsetSnapshotTests {
         if id == 11 && scope == kAudioObjectPropertyScopeOutput && count == 2 { return 48_000 }
         return nil
       },
-      supportsStereo: { $0 == 11 }, mute: { _ in false },
+      stereo: { $0 == 11 ? .ready : .none }, mute: { _ in false },
       level: { _, index in [1: 0.45, 2: 0.39][index] },
       clients: { input, output in
         HeadsetClients(
@@ -94,6 +94,47 @@ struct BluetoothHeadsetSnapshotTests {
     #expect(downgraded.mode == .call && downgraded.high == false)
     hw.level = { _, index in index == 0 ? .nan : nil }
     #expect(Snapshot.read(input: 10, using: hw) == nil)
+  }
+
+  @Test("Any model can use the mode when macOS allows it. A block never stops the way back")
+  func macOSDecides() throws {
+    var hw = Self.fixture()
+    let (string, word) = (hw.string, hw.word)
+    hw.string = { $1 == kAudioDevicePropertyModelUID ? "202d 4c" : string($0, $1) }
+    hw.liveRate = { id, _, count in id == 10 ? 16_000 : count == 2 ? 44_100 : nil }
+    #expect(try #require(Snapshot.read(input: 10, using: hw)).pair.eligible)
+    for answer in [FastBluetoothSupport.none, .connected, .blocked] {
+      hw.stereo = { _ in answer }
+      #expect(try #require(Snapshot.read(input: 10, using: hw)).pair.eligible == false)
+    }
+    hw.word = { $1 == 0x6176_6370 ? 0x7473_636F : word($0, $1) }
+    hw.level = { _, index in index == 0 ? 0.44 : nil }
+    hw.liveRate = { _, _, _ in 48_000 }
+    let held = try #require(Snapshot.read(input: 10, using: hw)).pair
+    #expect(held.high && held.resumable)
+    hw.liveRate = { id, _, count in id == 11 && count == 2 ? nil : 48_000 }
+    let mono = try #require(Snapshot.read(input: 10, using: hw)).pair
+    #expect(mono.resumable && mono.high == false)
+  }
+
+  @Test("Only the selected pair can be ready. The usage value is a product code, never a name")
+  func capabilityAnswer() {
+    var hw = Self.fixture()
+    let string = hw.string
+    func answer(_ uid: String?) -> FastBluetoothCapability {
+      Snapshot.capability(
+        input: uid.map { AudioInputDevice(id: 10, name: "Pair", uid: $0, inputChannelCount: 1) },
+        using: hw)
+    }
+    #expect(answer("one:input") == .init(support: .ready, model: "2027"))
+    #expect(answer("other:input") == .init(support: .connected, model: "2027"))
+    #expect(answer(nil).support == .connected)
+    hw.stereo = { $0 == 11 ? .blocked : .none }
+    #expect(answer("one:input").support == .blocked && answer(nil).support == .connected)
+    hw.string = { $1 == kAudioDevicePropertyModelUID ? "Sam's headset" : string($0, $1) }
+    #expect(answer("one:input").model == "other")
+    hw.stereo = { _ in .none }
+    #expect(answer("one:input") == .init())
   }
 
   private static let playback = Client(

@@ -1,7 +1,24 @@
 import CoreAudio
-import Darwin
 import Foundation
 import os
+
+/// #5416. What macOS says about Fast Bluetooth Mode now. Display only: each sound mode
+/// change repeats the full checks.
+package enum FastBluetoothSupport: String, Sendable {
+  /// No connected headset offers the mode.
+  case none
+  /// A connected headset offers it, but it is not the selected microphone and sound output.
+  case connected
+  /// macOS does not allow it now. A Bluetooth keyboard, mouse or game controller can cause this.
+  case blocked
+  case ready
+}
+
+package struct FastBluetoothCapability: Sendable, Equatable {
+  package var support = FastBluetoothSupport.none
+  /// The product code, the same for each unit of a model. Never a name or an address.
+  package var model: String?
+}
 
 /// #5416. Evidence about an already chosen device. Never use this to select the microphone.
 /// Keep the peer identifiers local to the format interval.
@@ -20,20 +37,19 @@ struct BluetoothHeadsetSnapshot: Sendable, Equatable {
   let mode: Mode
   let inputHz: Double
   let outputHz: Double
+  let stereo: Bool
+  /// macOS permits a new entry now. Read only in music mode: a held headset that macOS
+  /// blocks later must stay readable, so that its music can come back.
+  let entry: Bool
   let activity: Activity
   let muted: Bool
   let left: Float?
   let right: Float?
   let master: Float?
 
-  var high: Bool { mode == .call && inputHz == 48_000 && outputHz == 48_000 }
+  var high: Bool { mode == .call && inputHz == 48_000 && outputHz == 48_000 && stereo }
 
-  /// Production samples can only come from the tested system and endpoint pair below.
-  /// A previously released mic may still report 48 kHz idle in the music profile.
-  var eligible: Bool {
-    mode == .music && activity == .idle && outputHz == 48_000
-      && (inputHz == 24_000 || inputHz == 48_000) && coherentControls
-  }
+  var eligible: Bool { mode == .music && entry && activity == .idle && coherentControls }
 
   /// #5416. Already in call mode with no other client on the mic. This can continue
   /// or adopt an interval. It never authorizes the write that enters call mode.
@@ -47,18 +63,10 @@ struct BluetoothHeadsetSnapshot: Sendable, Equatable {
     }
   }
 
+  /// The oldest system with a passed live check. Each headset answers for itself in `stereo`.
   static let isSupportedSystem: Bool = {
-    #if arch(arm64)
-      let os = ProcessInfo.processInfo.operatingSystemVersion
-      guard os.majorVersion == 27, os.minorVersion == 4, os.patchVersion == 0 else { return false }
-      let build = "26D5036g".utf8CString
-      var bytes = [CChar](repeating: 0, count: build.count)
-      var size = bytes.count
-      return sysctlbyname("kern.osversion", &bytes, &size, nil, 0) == 0
-        && size == build.count && bytes.elementsEqual(build)
-    #else
-      return false
-    #endif
+    if #available(macOS 26, *) { return true }
+    return false
   }()
 
   // Keep the client list only long enough to subscribe to those exact clients.
@@ -78,7 +86,7 @@ struct BluetoothHeadsetSnapshot: Sendable, Equatable {
     var devices: () -> [AudioDeviceID]?
     var related: (AudioDeviceID) -> [AudioDeviceID]?
     var liveRate: (AudioDeviceID, AudioObjectPropertyScope, Int) -> Double?
-    var supportsStereo: (AudioDeviceID) -> Bool
+    var stereo: (AudioDeviceID) -> FastBluetoothSupport
     var mute: (AudioDeviceID) -> Bool?
     /// A missing control is distinct from an unreadable control.
     var level: (AudioDeviceID, UInt32) throws -> Float?
@@ -89,7 +97,7 @@ struct BluetoothHeadsetSnapshot: Sendable, Equatable {
         word: HeadsetHAL.word, string: HeadsetHAL.string,
         devices: { AudioDeviceEnumerator.systemDeviceIDs(requireComplete: true) },
         related: { HeadsetHAL.list($0, kAudioDevicePropertyRelatedDevices) },
-        liveRate: HeadsetHAL.liveRate, supportsStereo: HeadsetHAL.supportsStereo,
+        liveRate: HeadsetHAL.liveRate, stereo: HeadsetHAL.stereo,
         mute: { HeadsetHAL.flag($0, kAudioDevicePropertyMute, kAudioObjectPropertyScopeOutput) },
         level: HeadsetHAL.level,
         clients: HeadsetClients.read)
@@ -106,11 +114,13 @@ struct BluetoothHeadsetSnapshot: Sendable, Equatable {
       output != kAudioObjectUnknown, input != output
     else { return nil }
 
-    for id in [input, output] {
-      guard hw.word(id, kAudioDevicePropertyTransportType) == kAudioDeviceTransportTypeBluetooth,
-        hw.string(id, kAudioDevicePropertyModelUID) == "2027 4c"
+    let models = [input, output].compactMap { id -> String? in
+      guard hw.word(id, kAudioDevicePropertyTransportType) == kAudioDeviceTransportTypeBluetooth
       else { return nil }
+      return hw.string(id, kAudioDevicePropertyModelUID)
     }
+    guard models.count == 2, !models[0].isEmpty, models[0].utf8.elementsEqual(models[1].utf8)
+    else { return nil }
 
     // The verified headset reports disjoint self-only lists. Reject a third
     // endpoint or contradictory relationships, even for identical models.
@@ -132,11 +142,39 @@ struct BluetoothHeadsetSnapshot: Sendable, Equatable {
     guard let i = identities[input], let o = identities[output],
       i.hasSuffix(":input"), o.hasSuffix(":output"), i.utf8.count > 6,
       i.utf8.dropLast(6).elementsEqual(o.utf8.dropLast(7)),
-      hw.supportsStereo(output),
       hw.word(system, kAudioHardwarePropertyDefaultInputDevice) == input,
       hw.word(system, kAudioHardwarePropertyDefaultOutputDevice) == output
     else { return nil }
     return (output, i, o)
+  }
+
+  /// One answer for the screen. A selected pair can be ready or blocked. Any other
+  /// capable output only shows that the person has such a headset.
+  static func capability(input: AudioInputDevice?, using hw: Reads) -> FastBluetoothCapability {
+    if let input, let pair = endpoints(input: input.id, using: hw),
+      pair.inputUID.utf8.elementsEqual(input.uid.utf8)
+    {
+      let support = hw.stereo(pair.output)
+      if support == .ready || support == .blocked {
+        return .init(support: support, model: product(pair.output, hw))
+      }
+    }
+    for id in hw.devices() ?? []
+    where hw.word(id, kAudioDevicePropertyTransportType) == kAudioDeviceTransportTypeBluetooth
+      && hw.string(id, kAudioDevicePropertyDeviceUID)?.hasSuffix(":output") == true
+      && hw.stereo(id) != .none
+    {
+      return .init(support: .connected, model: product(id, hw))
+    }
+    return .init()
+  }
+
+  /// Apple's model UID is "<product> 4c". Only that number can leave this function.
+  private static func product(_ output: AudioDeviceID, _ hw: Reads) -> String {
+    let parts = hw.string(output, kAudioDevicePropertyModelUID)?.split(separator: " ") ?? []
+    guard parts.count == 2, parts[1] == "4c", let code = UInt16(parts[0], radix: 16)
+    else { return "other" }
+    return String(code, radix: 16)
   }
 
   static func read(input: AudioDeviceID, using hw: Reads) -> Reading? {
@@ -144,14 +182,18 @@ struct BluetoothHeadsetSnapshot: Sendable, Equatable {
     guard let (output, i, o) = endpoints(input: input, using: hw),
       let profile = hw.word(output, HeadsetHAL.profile), let mode = Mode(rawValue: profile),
       let inputHz = hw.liveRate(input, kAudioObjectPropertyScopeInput, 1),
-      let outputHz = hw.liveRate(output, kAudioObjectPropertyScopeOutput, 2),
-      inputHz == 24_000 || inputHz == 48_000, outputHz == 24_000 || outputHz == 48_000,
-      mode == .call || outputHz == 48_000,
+      case let stereoHz = hw.liveRate(output, kAudioObjectPropertyScopeOutput, 2),
+      let outputHz = stereoHz
+        ?? (mode == .call ? hw.liveRate(output, kAudioObjectPropertyScopeOutput, 1) : nil),
+      // A released mic can still report 48 kHz in the music profile.
+      [16_000, 24_000, 48_000].contains(inputHz),
+      (mode == .call ? [16_000, 24_000, 48_000] : [44_100, 48_000]).contains(outputHz),
       let muted = hw.mute(output), let clients = hw.clients(input, output),
       clients.input == input, clients.output == output, let activity = clients.activity,
       let sample = try? Self(
         input: input, output: output, inputUID: i, outputUID: o, mode: mode,
-        inputHz: inputHz, outputHz: outputHz, activity: activity, muted: muted,
+        inputHz: inputHz, outputHz: outputHz, stereo: stereoHz != nil,
+        entry: mode == .music && hw.stereo(output) == .ready, activity: activity, muted: muted,
         left: hw.level(output, 1), right: hw.level(output, 2), master: hw.level(output, 0)),
       sample.coherentControls,
       hw.word(output, HeadsetHAL.profile) == profile,
@@ -167,11 +209,11 @@ struct BluetoothHeadsetSnapshot: Sendable, Equatable {
 extension BluetoothFormatSession {
   /// Display eligibility only. Preparation always repeats the full hardware,
   /// speaker and client checks before issuing a command.
-  nonisolated package static func supportsFastBluetooth(_ device: AudioInputDevice) -> Bool {
-    guard BluetoothHeadsetSnapshot.isSupportedSystem, !Thread.isMainThread,
-      let endpoints = BluetoothHeadsetSnapshot.endpoints(input: device.id, using: .live)
-    else { return false }
-    return endpoints.inputUID.utf8.elementsEqual(device.uid.utf8)
+  nonisolated package static func fastBluetoothCapability(_ selected: AudioInputDevice?)
+    -> FastBluetoothCapability
+  {
+    guard BluetoothHeadsetSnapshot.isSupportedSystem, !Thread.isMainThread else { return .init() }
+    return BluetoothHeadsetSnapshot.capability(input: selected, using: .live)
   }
 }
 
@@ -237,15 +279,22 @@ private enum HeadsetHAL {
     return nominal
   }
 
-  static func supportsStereo(_ output: AudioDeviceID) -> Bool {
-    var property = address(0x6274_666F)  // btfo
+  /// The block comes first: a headset that macOS moved to a lower quality can lose its
+  /// stereo channels. A driver without the block property allows the mode.
+  static func stereo(_ output: AudioDeviceID) -> FastBluetoothSupport {
+    guard flag(output, 0x7368_7370) == true else { return .none }  // shsp
+    var allowed = address(0x7368_616C)  // shal
+    if AudioObjectHasProperty(output, &allowed), flag(output, allowed.mSelector) != true {
+      return .blocked
+    }
+    var format = address(0x6274_666F)  // btfo
     var settable: DarwinBoolean = false
-    return flag(output, 0x7368_7370) == true  // shsp
-      && flag(output, 0x7368_616C) == true  // shal
-      && list(
-        output, kAudioDevicePropertyPreferredChannelsForStereo, kAudioObjectPropertyScopeOutput)
-        == [1, 2]
-      && AudioObjectIsPropertySettable(output, &property, &settable) == noErr && settable.boolValue
+    guard
+      list(output, kAudioDevicePropertyPreferredChannelsForStereo, kAudioObjectPropertyScopeOutput)
+        == [1, 2],
+      AudioObjectIsPropertySettable(output, &format, &settable) == noErr, settable.boolValue
+    else { return .connected }
+    return .ready
   }
 
   private enum ControlError: Error { case unreadable }
@@ -298,6 +347,8 @@ struct HeadsetClients: Sendable {
   let running: Bool
   let local: AudioObjectID?
   let processes: [AudioObjectID: Process]
+
+  var playing: Bool { processes.values.contains { $0.playing && $0.outputs.contains(output) } }
 
   var activity: BluetoothHeadsetSnapshot.Activity? {
     activity(duringOutputChangeOf: nil)
