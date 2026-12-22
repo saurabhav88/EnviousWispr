@@ -190,6 +190,7 @@ struct EmailEnvelopeTests {
       "The blue one looks best, Omar.",
       "Omar fixed the printer this morning, thanks Omar.",
       "I used Omar's notes for the review, thanks Omar.",
+      "I used Omar's notes for the review,\nthanks Omar.",
       "I hope to see you soon Omar.",
       "Get some rest and please take care Omar.",
       "The detective keeps repeating talk soon Omar.",

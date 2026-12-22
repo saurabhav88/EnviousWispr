@@ -311,6 +311,12 @@ package enum EmailEnvelope {
     if name == nil, words.deadlines.contains(phrase.text), !".!?…".contains(lead[end]) {
       return nil
     }
+    // "Omar fixed it, thanks Omar" thanks Omar.
+    if let name, phrase.kind == .thanks || phrase.kind == .goodbye,
+      !".!?…".contains(lead[end]), sharesWord(before, String(name))
+    {
+      return nil
+    }
     switch lead[end] {
     case "!", "?", "…": break
     case ".":
@@ -326,7 +332,7 @@ package enum EmailEnvelope {
       guard
         isGlued(
           phrase, to: sentences.last ?? "", hasPause: hasPause, name: name.map(String.init),
-          pauseAfter: pauseAfter, message: before, reader: reader, words)
+          pauseAfter: pauseAfter, reader: reader, words)
       else { return nil }
       if hasPause { before.removeLast() }
       before += wasAsked || words.asks(sentences.last ?? "") ? "?" : "."
@@ -349,7 +355,7 @@ package enum EmailEnvelope {
   /// sign-off, or the end of that sentence?
   private static func isGlued(
     _ phrase: Phrases.SignOff, to sentence: Substring, hasPause: Bool, name: String?,
-    pauseAfter: Character?, message: String, reader: Reader, _ words: Phrases
+    pauseAfter: Character?, reader: Reader, _ words: Phrases
   ) -> Bool {
     let spoken = Self.words(in: sentence)
     guard let last = spoken.last, spoken.count >= (reader.isKnown ? 4 : 5),
@@ -374,19 +380,12 @@ package enum EmailEnvelope {
         else { return false }
       }
     }
-    guard let name else {
+    guard name != nil else {
       return phrase.kind == .thanks || phrase.kind == .regards || reader.isKnown
     }
-    switch phrase.kind {
-    case .regards, .formal, .ordinaryWord: return true
-    // "Omar fixed it, thanks Omar" thanks Omar.
-    case _ where sharesWord(message, name): return false
-    case .goodbye: return true
-    case .thanks:
-      // "That works for me, thanks Maria" thanks Maria. It is a sign-off when someone else is the
-      // reader, or when a group is ("Hi team, ... by three, thanks, Glenn").
-      return reader.name != nil || (reader.isGreeted && pauseAfter == ",")
-    }
+    // "That works for me, thanks Maria" thanks Maria. It is a sign-off when someone else is the
+    // reader, or when a group is ("Hi team, ... by three, thanks, Glenn").
+    return phrase.kind != .thanks || reader.name != nil || (reader.isGreeted && pauseAfter == ",")
   }
 
   // MARK: - Shared
