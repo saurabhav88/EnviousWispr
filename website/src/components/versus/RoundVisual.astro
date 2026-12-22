@@ -14,8 +14,9 @@ import Rescue from './scenes/Rescue.astro';
 import Dictionary from './scenes/Dictionary.astro';
 import Setup from './scenes/Setup.astro';
 import Long from './scenes/Long.astro';
-const { side, id, mark, visual: v = {} } = Astro.props;
+const { side, id, mark, visual: v = {}, phone = false } = Astro.props;
 const us = side === 'ours';
+const here = phone ? 'on your phone' : 'on your Mac';
 // Start of each step in ms. The last one is the finished picture.
 const steps = {
   polish: us ? [0, 3000, 5400] : v.tone ? [0, 3000, 4700, 6200] : [0, 3000, 4700],
@@ -60,8 +61,8 @@ const last = steps && steps.length - 1;
 ---
 
 {steps && (us || v.alt || v.said || v.count) && (
-<div class:list={['vs-pic', 'sc', `sc-${id}`]} data-steps={steps.join(',')} data-step={last} data-tone={us ? undefined : v.cloud ? 'on your Mac' : v.tone ? 'Casual' : undefined} data-order={v.cloud ? '0,0,1,0' : undefined}>
-  {Scene && <Scene us={us} v={v} mark={mark} alt={alt} />}
+<div class:list={['vs-pic', 'sc', `sc-${id}`, { 'is-phone': phone }]} data-steps={steps.join(',')} data-step={last} data-tone={us ? undefined : v.cloud ? here : v.tone ? 'Casual' : undefined} data-order={v.cloud ? '0,0,1,0' : undefined}>
+  {Scene && <Scene us={us} v={v} mark={mark} alt={alt} here={here} />}
   {id === 'polish' && us && <>
     <div class="sc-stage" role="img" aria-label={alt}>
       <Win title="Message to the team">
@@ -224,7 +225,13 @@ const last = steps && steps.length - 1;
     </div>
   )}
 
-  {id === 'editing' && !us && (
+  {id === 'editing' && v.notYet && (
+    <div class="sc-stage" role="img" aria-label={alt}>
+      <Win title="Notes"><div class="sc-can is-no"><span>Not yet</span><p class="sc-text"><mark>Please have a look at the plan when you can.</mark></p><small>Select old text and tell the app to change it.</small></div></Win>
+    </div>
+  )}
+
+  {id === 'editing' && !us && !v.notYet && (
     <div class="sc-stage" role="img" aria-label={alt}>
       <Win title="Notes">
         <p class="sc-was" data-at="3"><s>{v.before}</s></p>

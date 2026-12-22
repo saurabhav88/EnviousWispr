@@ -28,3 +28,7 @@ One file per app: `src/data/versus/<slug>.js`. Copy the shape of `wisprflow.js`.
 | `long` | It stops: `stop` (seconds as two digits), `stopped`, `lost`. |
 
 Optional sections: `test` (our cleanup test: `keys`, `heading`, `copy`, `method`), `scores` (an outside test), `moving` (import steps).
+
+## Pages about Android
+
+Set `platform: 'android'` in the app's file. The page then takes our side from `ours-android.js` (rounds: `polish`, `privacy`, `price`, `editing`, `devices`, `dictionary`, `rescue`, `setup`), shows phones in place of Mac windows, and offers the Google Play button. The rival's `visual` works as in the table above.

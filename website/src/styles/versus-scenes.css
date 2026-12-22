@@ -311,3 +311,29 @@ html[data-theme=dark] .sc-dev:not(.is-soon) { border-color:#8d8799; }
   .sc-menu { right:16px; }
 }
 @media(prefers-reduced-motion:reduce) { .sc *,.sc *::before,.sc *::after { animation:none!important; transition:none!important; } }
+
+/* A phone in place of the Mac window, for pages about Android */
+.sc.is-phone .sc-stage { justify-items:center; padding-block:26px; }
+.sc.is-phone :is(.sc-win,.sc-mac) { width:min(312px,100%); min-height:372px; padding-bottom:58px; border:8px solid #17121f; border-radius:38px; box-shadow:0 0 0 1px rgb(255 255 255/.24),0 24px 50px rgb(28 10 56/.34); overflow:hidden; }
+.sc.is-phone .sc-bar { height:44px; justify-content:center; }
+.sc.is-phone .sc-bar i { display:none; }
+.sc.is-phone .sc-bar b { inset:0 24px; font-size:15px; color:var(--ink); }
+.sc.is-phone .sc-win::after { content:''; position:absolute; left:50%; bottom:9px; width:104px; height:4px; translate:-50%; border-radius:2px; background:var(--body); opacity:.55; }
+.sc.is-phone .sc-pill { bottom:24px; }
+.sc.is-phone .sc-mac::after { left:50%; right:auto; bottom:9px; width:104px; height:4px; translate:-50%; border-radius:2px; background:var(--body); opacity:.55; }
+.sc.is-phone .sc-menubar { padding:12px 22px 10px; }
+.sc.is-phone .sc-route { grid-template-columns:auto; justify-items:center; gap:18px; padding:26px 18px 18px; }
+.versus .sc.is-phone .sc-text { padding-inline:18px; font-size:21px; }
+.versus .sc.is-phone .sc-was { padding-inline:18px; }
+.versus .sc.is-phone :is(.sc-layers,.sc-todo,.sc-words) { padding-inline:18px; }
+.sc.is-phone.sc-privacy .sc-stage { padding-top:64px; }
+/* A plain keyboard under the text */
+.sc.is-phone .sc-win:is(:has(.sc-text),:has(.sc-todo)) { padding-bottom:158px; }
+.sc.is-phone.sc-polish .sc-win { padding-bottom:196px; }
+.sc.is-phone .sc-win:is(:has(.sc-text),:has(.sc-todo))::before { content:''; position:absolute; inset:auto 0 0; height:142px; --key:var(--card); background:
+  linear-gradient(var(--key),var(--key)) 50% 100px/46% 24px no-repeat,
+  repeating-linear-gradient(90deg,var(--key) 0 calc(10% - 5px),transparent calc(10% - 5px) 10%) 6px 10px/calc(100% - 7px) 24px no-repeat,
+  repeating-linear-gradient(90deg,var(--key) 0 calc(11.111% - 5px),transparent calc(11.111% - 5px) 11.111%) 18px 40px/calc(100% - 31px) 24px no-repeat,
+  repeating-linear-gradient(90deg,var(--key) 0 calc(14.286% - 5px),transparent calc(14.286% - 5px) 14.286%) 46px 70px/calc(100% - 87px) 24px no-repeat,
+  color-mix(in srgb,var(--body) 16%,var(--card)); }
+.sc.is-phone .sc-win:is(:has(.sc-text),:has(.sc-todo)) .sc-pill { bottom:150px; }

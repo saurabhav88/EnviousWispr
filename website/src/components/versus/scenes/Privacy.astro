@@ -2,7 +2,7 @@
 // "Where does your voice go?" without the film: for a rival that can also turn speech into text on the Mac.
 // v.cloud adds a second route, and the reader can switch between the two.
 import Pill from '../Pill.astro';
-const { us, v, mark, alt } = Astro.props;
+const { us, v, mark, alt, here } = Astro.props;
 const both = !us && v.cloud;
 ---
 
@@ -18,8 +18,8 @@ const both = !us && v.cloud;
 </div>
 {both && (
   <div class="sc-dock">
-    <p>Speech turns into text <b data-tone-name>on your Mac</b></p>
-    <div role="group" aria-label="See both ways">{[['on your Mac', v.choices?.[0] ?? 'Mac model'], ['in the cloud', v.choices?.[1] ?? 'Cloud model']].map(([t, n]) => <button class="is-word" type="button" data-set-tone={t} aria-pressed={t === 'on your Mac' ? 'true' : 'false'}>{n}</button>)}</div>
+    <p>Speech turns into text <b data-tone-name>{here}</b></p>
+    <div role="group" aria-label="See both ways">{[[here, v.choices?.[0] ?? 'Mac model'], ['in the cloud', v.choices?.[1] ?? 'Cloud model']].map(([t, n]) => <button class="is-word" type="button" data-set-tone={t} aria-pressed={t === here ? 'true' : 'false'}>{n}</button>)}</div>
   </div>
 )}
 
