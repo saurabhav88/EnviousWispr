@@ -107,10 +107,11 @@ Light pictures show Sunlit: a still lavender and peach sunlight picture behind t
 - **Fixture state:** Universal engine unavailable in this build.
 
 ## page-dictation-microphone
-**Dictation > Microphone.** Picks the microphone and sets what media does and how long the mic stays ready.
-- **Top to bottom:** two-row tab strip (Microphone selected), INPUT & BEHAVIOR (with mic icon, "Changes apply to the next recording").
-- **Controls:** Input device: dropdown "Choose a microphone / Auto". Media during dictation: choice bar (Continue, Lower, Mute, Pause; Continue selected). Microphone readiness: choice bar (Off, 10 sec, 30 sec, 60 sec, Always; 30 sec selected), "A ready microphone starts your next recording instantly." Warn when the microphone is silent: switch (on), "Shows a notice on the pill when no sound arrives. The warning does not stop your recording." (#4841). Using a Bluetooth microphone?: text row ("Keeping your mic ready reduces Bluetooth startup delay.").
-- **Buttons:** Learn more (outlined, chevron).
+**Dictation > Microphone.** Picks the microphone and sets what media does and how long the mic stays ready. Bluetooth has its own section below the input controls.
+- **Top to bottom:** two-row tab strip (Microphone selected), INPUT & BEHAVIOR (with mic icon, "Changes apply to the next recording"), BLUETOOTH (with radio waves icon).
+- **Controls:** Input device: dropdown "Choose a microphone / Auto". Media during dictation: choice bar (Continue, Lower, Mute, Pause; Continue selected). Microphone readiness: choice bar (Off, 10 sec, 30 sec, 60 sec, Always; 30 sec selected), "A ready microphone starts your next recording instantly." Warn when the microphone is silent: switch (on), "Shows a notice on the pill when no sound arrives. The warning does not stop your recording." (#4841).
+- **Bluetooth controls** include Fast Bluetooth Mode (off and disabled in the fixture, "Choose a compatible headset for both input and output in macOS.") and Show Bluetooth tips (on, "Show the Bluetooth reminder once per launch.").
+- **Buttons:** Learn more below the two Bluetooth switches (quiet, chevron). The guide contains the explanation only.
 - **Parts:** SettingsTabStrip, SettingsSectionHeading, BrandedSection, SettingsRow, SettingsRowIcon, SettingsInfoButton, BrandedSegmentedPicker, BrandedToggleStyle.
 
 ## page-dictation-pill

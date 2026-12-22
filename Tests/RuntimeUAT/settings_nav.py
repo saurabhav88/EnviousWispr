@@ -1414,8 +1414,8 @@ def restore_input(ax, root_of, read_uid, choice, timeout=5.0, cancel=None):
 #   slider   row title             the AXSlider in that row, its value readable
 #   segments (row title, options)  that row's option buttons, exactly one "selected";
 #                                  options None = numbered sockets ("Input N") or one popup
-#   rowbtn   (row title, label)    the AXButton named label in that row
-#   popover  (opener, toggle)      press opener, read the toggle inside, close it through AX
+#   headsets label                 inspect each Fast Bluetooth Mode switch without changing consent
+#   guide    (opener, header)      press Learn more, verify the guide text, close it through AX
 #   section  (label, kind, spec)   press the Dictionary section button, prove it is
 #                                  selected, then read (kind, spec) inside it
 #   prefix   template              AXButton whose name starts with the template's text before
@@ -1484,8 +1484,9 @@ SCAN = [
         ("segments", ("Media during dictation", ("Continue", "Lower", "Mute", "Pause")), None),
         ("segments", ("Microphone readiness", ("Off", "10 sec", "30 sec", "60 sec", "Always")),
          None),
-        ("rowbtn", ("Using a Bluetooth microphone?", "Learn more"), None),
-        ("popover", ("Learn more", "Show Bluetooth tips"), None),
+        ("headsets", "Fast Bluetooth Mode", None),
+        ("toggle", "Show Bluetooth tips", None),
+        ("guide", ("Learn more", "Using a Bluetooth microphone?"), None),
     ]),
     ("Dictation Settings", "Live Preview", [
         ("toggle", "Show words while you speak", None),
@@ -1561,7 +1562,7 @@ SCAN_EXEMPT = {
     "media-mode-warnings": "sentences, not controls (speaker and Pause-consent conditions)",
     "pill-greyed-reason": "a sentence, not a control",
     "info-buttons": "each row's \"?\" is FOUND for every row the scan reads by row (picker, "
-                    "slider, segments, rowbtn: it anchors the row); its help popover is not "
+                    "slider, segments: it anchors the row); its help popover is not "
                     "opened, which Live UAT does",
 }
 
@@ -1607,8 +1608,49 @@ def switch_state(ax, value):
     return None
 
 
+def _bluetooth_card(ax, root):
+    """Use the Microphone headings in document order, as for the speech model card.
+    A transport badge or a switch in a popover cannot stand in for this section."""
+    nodes = list(ax.walk(root, skip=[sidebar(ax, root), *_popovers(ax, root)]))
+    headings = [i for i, el in enumerate(nodes) if ax.role(el) == "AXHeading"]
+
+    def position(title):
+        return _one([i for i in headings if _card_text(ax, [nodes[i]], title)], title)
+
+    first, start = position("INPUT & BEHAVIOR"), position("Bluetooth")
+    if first is None or start is None or first >= start:
+        raise ControlError("expected Bluetooth after Input & Behavior")
+    return nodes[start + 1:next((i for i in headings if i > start), len(nodes))]
+
+
+def _read_headsets(ax, root, label):
+    # Several saved devices may have the same name. Never select a row or log its name.
+    card = _bluetooth_card(ax, root)
+    switches = [e for e in card if ax.role(e) == "AXCheckBox"
+                and _names_match(ax, e, label, prefix=True)]
+    if not switches:
+        return None, "headsets:absent"
+    titles = _lowered(ax, [label])
+    states = []
+    for el in switches:
+        state = switch_state(ax, ax.get_attr(el, "AXValue"))
+        enabled = ax.get_attr(el, "AXEnabled")
+        if state is None or enabled not in (True, False):
+            raise ControlError("unreadable headset switch")
+        names = [n.lower() for n in ax.label_names(el)]
+        if not any(n.startswith(t + ", ") and n[len(t) + 2:].strip() for n in names for t in titles):
+            if len(switches) != 1 or enabled or state != "OFF" or titles.isdisjoint(names):
+                raise ControlError("expected a single disabled, off placeholder or named devices")
+            return "OK", "headsets:unavailable (disabled)"
+        if not enabled:
+            raise ControlError("a named headset switch is disabled")
+        states.append(state)
+    return "OK", f"headsets:{len(states)} choices, {states.count('ON')} on (read only)"
+
+
 def find_switch(ax, root, label, prefix=False):
-    return _one([el for el in _content(ax, root)
+    content = _bluetooth_card(ax, root) if label == "Show Bluetooth tips" else _content(ax, root)
+    return _one([el for el in content
                  if ax.role(el) == "AXCheckBox" and _names_match(ax, el, label, prefix)],
                 f"switch {label!r}")
 
@@ -1959,12 +2001,10 @@ def _scan_control(ax, root, kind, spec, hooks):
     if kind == "segments":
         title, options = spec
         return read_segments(ax, root, title, options)
-    if kind == "rowbtn":
-        title, label = spec
-        el = read_row_single(ax, root, title, "AXButton", label)
-        return ("OK", f"rowbtn:{title}>{label}") if el is not None else (None, f"rowbtn:{title}=absent")
-    if kind == "popover":
-        return _scan_popover(ax, root, spec, hooks)
+    if kind == "headsets":
+        return _read_headsets(ax, root, spec)
+    if kind == "guide":
+        return _scan_bluetooth_guide(ax, root, spec, hooks)
     if kind == "prefix":
         heads = {t.split("%@")[0].lower() for t in ax.terms(spec) if "%@" in t}
         hits = [el for el in _content(ax, root) if ax.role(el) == "AXButton"
@@ -2069,15 +2109,12 @@ def _popovers(ax, root):
     return [el for el in _content(ax, root) if ax.role(el) == "AXPopover"]
 
 
-def _scan_popover(ax, root, spec, hooks):
-    """Press the opener, read the switch inside the popover that opened, then close THAT
-    popover through AX and observe it gone, on every path (a missing or unreadable switch
-    included). The popover is identified as the AXPopover that was not there before the
-    press, not through the switch. A popover that cannot be closed stops the scan."""
-    opener_label, toggle_label = spec
+def _scan_bluetooth_guide(ax, root, spec, hooks):
+    """Open the section's Learn more button. Always close only the new popover."""
+    opener_label, header = spec
     root_of = hooks["root_of"]
     cancel = hooks.get("cancel")
-    opener = find_button(ax, root, opener_label)
+    opener = _one(_card_buttons(ax, _bluetooth_card(ax, root), [opener_label]), opener_label)
     if opener is None:
         return None, f"popover:{opener_label}=absent"
     if cancel is None:
@@ -2095,14 +2132,13 @@ def _scan_popover(ax, root, spec, hooks):
                        f"scan stopped ({e})") from None
     pop = opened()[0]
     try:
-        hits = [el for el in ax.walk(pop) if ax.role(el) == "AXCheckBox"
-                and _names_match(ax, el, toggle_label)]
-        if len(hits) != 1:
-            raise ControlError(f"{len(hits)} switches {toggle_label!r} in the popover")
-        state = switch_state(ax, ax.get_attr(hits[0], "AXValue"))
-        if state is None:
-            raise ControlError(f"{toggle_label!r} in the popover: value unreadable")
-        return "OK", f"popover:{toggle_label}={state} (closed)"
+        contents = list(ax.walk(pop))
+        titles = [e for e in contents if ax.role(e) in ("AXHeading", "AXStaticText")
+                  and _card_text(ax, [e], header)]
+        body = _card_text(ax, contents, "Your choice for Media during dictation still applies.")
+        if len(titles) != 1 or not body or any(ax.role(e) == "AXCheckBox" for e in contents):
+            raise ControlError("expected the Bluetooth guide title, media advice and no switches")
+        return "OK", f"guide:{header} (closed)"
     finally:
         cancel(pop)
         try:

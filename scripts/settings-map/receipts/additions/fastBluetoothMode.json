@@ -1,0 +1,259 @@
+{
+  "id": "fastBluetoothMode",
+  "blocks": {
+    "ar": {
+      "title": "وضع البلوتوث السريع",
+      "words": [],
+      "phrases": [
+        "تفعيل وضع البلوتوث السريع للإملاء",
+        "إيقاف الوضع السريع لسماعة البلوتوث"
+      ]
+    },
+    "bg": {
+      "words": [],
+      "phrases": [
+        "бърз режим за Bluetooth микрофона",
+        "включи бързия режим за Bluetooth слушалките",
+        "изключи бързия режим за Bluetooth слушалките"
+      ],
+      "title": "бърз режим за Bluetooth"
+    },
+    "cs": {
+      "words": [],
+      "phrases": [
+        "zapnout rychlý režim pro sluchátka Bluetooth",
+        "vypnout rychlý režim pro sluchátka Bluetooth"
+      ],
+      "title": "rychlý režim Bluetooth"
+    },
+    "da": {
+      "title": "hurtig Bluetooth-tilstand",
+      "words": [],
+      "phrases": [
+        "slå hurtig tilstand til for mit Bluetooth-headset",
+        "gør forbindelsen til mit Bluetooth-headset klar før diktering"
+      ]
+    },
+    "de": {
+      "words": [],
+      "phrases": [
+        "Diktat mit Bluetooth-Headset schneller starten",
+        "Schnellen Bluetooth-Modus für mein Headset ausschalten"
+      ]
+    },
+    "el": {
+      "words": [],
+      "phrases": [
+        "γρήγορη λειτουργία για το μικρόφωνο Bluetooth"
+      ],
+      "title": "γρήγορη λειτουργία Bluetooth"
+    },
+    "en": {
+      "words": [],
+      "phrases": [
+        "turn on fast Bluetooth mode for my headset",
+        "turn off fast Bluetooth mode for my headset"
+      ]
+    },
+    "es": {
+      "words": [],
+      "phrases": [
+        "activar el modo rápido del micrófono Bluetooth",
+        "desactivar el modo rápido del micrófono Bluetooth"
+      ]
+    },
+    "et": {
+      "title": "Bluetoothi kiirrežiim",
+      "words": [],
+      "phrases": [
+        "lülita Bluetooth-mikrofoni kiirrežiim sisse",
+        "lülita Bluetoothi kiirrežiim välja"
+      ]
+    },
+    "fi": {
+      "words": [],
+      "phrases": [
+        "Bluetooth-mikin pikatila päälle",
+        "Bluetooth-mikin pikatila pois päältä",
+        "nopeuta sanelun aloitusta Bluetooth-kuulokkeilla"
+      ],
+      "title": "nopea Bluetooth-tila"
+    },
+    "fr": {
+      "words": [],
+      "phrases": [
+        "activer le mode Bluetooth rapide pour mon casque",
+        "réduire l’attente avant de dicter avec mon casque Bluetooth"
+      ]
+    },
+    "hi": {
+      "title": "तेज़ ब्लूटूथ मोड",
+      "words": [],
+      "phrases": [
+        "ब्लूटूथ माइक का फास्ट मोड चालू करें",
+        "डिक्टेशन से पहले ब्लूटूथ हेडसेट का कनेक्शन तैयार रखें"
+      ]
+    },
+    "hr": {
+      "title": "brzi način rada za Bluetooth",
+      "words": [],
+      "phrases": [
+        "uključi brzi način rada za Bluetooth slušalice",
+        "skrati čekanje na Bluetooth mikrofon prije diktiranja"
+      ]
+    },
+    "hu": {
+      "title": "gyors Bluetooth-mód",
+      "words": [],
+      "phrases": [
+        "gyors mód bekapcsolása a Bluetooth-headsethez",
+        "a Bluetooth-kapcsolat előkészítése diktálás előtt"
+      ]
+    },
+    "it": {
+      "title": "modalità Bluetooth rapida",
+      "words": [],
+      "phrases": [
+        "attiva la modalità rapida per le cuffie Bluetooth",
+        "disattiva la modalità rapida per le cuffie Bluetooth"
+      ]
+    },
+    "ja": {
+      "words": [],
+      "phrases": [
+        "Bluetoothマイクの高速モードをオンにする",
+        "Bluetoothマイクの高速モードをオフにする"
+      ],
+      "title": "Bluetooth高速モード"
+    },
+    "ko": {
+      "words": [],
+      "phrases": [
+        "블루투스 헤드셋 빠른 시작 켜기",
+        "받아쓰기 전에 블루투스 헤드셋 연결 준비하기"
+      ],
+      "title": "Bluetooth 빠른 시작 모드"
+    },
+    "lt": {
+      "title": "spartusis Bluetooth režimas",
+      "words": [],
+      "phrases": [
+        "įjungti spartųjį Bluetooth ausinių režimą",
+        "išjungti spartųjį Bluetooth ausinių režimą"
+      ]
+    },
+    "lv": {
+      "title": "ātrais Bluetooth režīms",
+      "words": [],
+      "phrases": [
+        "ieslēgt Bluetooth mikrofona ātro režīmu",
+        "izslēgt Bluetooth austiņu ātro režīmu"
+      ]
+    },
+    "mt": {
+      "words": [],
+      "phrases": [
+        "ixgħel il-modalità rapida għall-mikrofonu Bluetooth",
+        "kif nitfi l-modalità rapida tal-Bluetooth"
+      ],
+      "title": "modalità rapida tal-Bluetooth"
+    },
+    "nl": {
+      "words": [],
+      "phrases": [
+        "snelle modus voor mijn Bluetooth-headset aanzetten",
+        "snelle modus voor mijn Bluetooth-headset uitzetten"
+      ],
+      "title": "snelle Bluetooth-modus"
+    },
+    "pl": {
+      "title": "szybki tryb Bluetooth",
+      "words": [],
+      "phrases": [
+        "włącz szybki tryb mikrofonu Bluetooth",
+        "wyłącz szybki tryb dla słuchawek Bluetooth"
+      ]
+    },
+    "pt": {
+      "words": [],
+      "phrases": [
+        "ativar o modo rápido do microfone Bluetooth",
+        "começar a ditar mais rápido com o fone Bluetooth"
+      ],
+      "title": "modo Bluetooth rápido"
+    },
+    "ro": {
+      "title": "mod Bluetooth rapid",
+      "words": [],
+      "phrases": [
+        "activează modul rapid pentru căștile Bluetooth",
+        "dezactivează modul rapid pentru căștile Bluetooth"
+      ]
+    },
+    "ru": {
+      "title": "быстрый режим Bluetooth",
+      "words": [],
+      "phrases": [
+        "включить быстрый режим блютуз-микрофона",
+        "отключить быстрый режим Bluetooth-гарнитуры"
+      ]
+    },
+    "sk": {
+      "title": "rýchly režim Bluetooth",
+      "words": [],
+      "phrases": [
+        "zapnúť rýchly režim pre Bluetooth slúchadlá",
+        "pripraviť pripojenie Bluetooth slúchadiel pred diktovaním"
+      ]
+    },
+    "sl": {
+      "title": "hitri način Bluetooth",
+      "words": [],
+      "phrases": [
+        "vklopi hitri način za mikrofon Bluetooth",
+        "izklopi hitri način za slušalke Bluetooth"
+      ]
+    },
+    "sv": {
+      "title": "snabbt Bluetooth-läge",
+      "words": [],
+      "phrases": [
+        "slå på snabbläget för Bluetooth-micken",
+        "stäng av snabbläget för Bluetooth-headsetet"
+      ]
+    },
+    "tr": {
+      "title": "hızlı Bluetooth modu",
+      "words": [],
+      "phrases": [
+        "Bluetooth kulaklık için hızlı modu aç",
+        "Bluetooth kulaklık için hızlı modu kapat",
+        "dikte öncesi Bluetooth kulaklık bağlantısını hazırla"
+      ]
+    },
+    "uk": {
+      "title": "швидкий режим Bluetooth",
+      "words": [],
+      "phrases": [
+        "увімкнути швидкий режим для Bluetooth-гарнітури",
+        "вимкнути швидкий режим для Bluetooth-гарнітури"
+      ]
+    },
+    "vi": {
+      "words": [],
+      "phrases": [
+        "bật chế độ nhanh cho mic Bluetooth",
+        "tắt chế độ khởi động nhanh cho mic Bluetooth"
+      ],
+      "title": "chế độ khởi động nhanh cho mic Bluetooth"
+    },
+    "zh": {
+      "words": [],
+      "phrases": [
+        "开启蓝牙麦克风快速模式",
+        "关掉蓝牙耳机快速模式"
+      ],
+      "title": "蓝牙快速模式"
+    }
+  }
+}

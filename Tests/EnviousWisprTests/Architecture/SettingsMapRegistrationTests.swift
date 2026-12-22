@@ -110,7 +110,7 @@ struct SettingsMapRegistrationTests {
   static let customRegistrations: Set<String> = [
     ".aiPolishProvider", ".aiPolishProviderSection", ".apiKeyClear", ".apiKeyGetKeyLink",
     ".apiKeyReveal", ".apiKeySave", ".appLanguageRelaunch", ".appleIntelligenceRecheck",
-    ".autoDetectLanguageResetSuggestions", ".bluetoothGuideLearnMore", ".contactsSyncOnLaunch",
+    ".autoDetectLanguageResetSuggestions", ".bluetoothGuide", ".bluetoothGuideLearnMore", ".contactsSyncOnLaunch",
     ".enableAIPolish", ".fixLearnedWords", ".importContacts",
     ".licenseGplView", ".licenseNoticesView", ".livePreviewBrowseDownloads",
     ".localModelCancel", ".localModelDownload", ".localModelResume",

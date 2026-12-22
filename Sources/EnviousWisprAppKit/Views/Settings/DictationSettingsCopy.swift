@@ -44,6 +44,10 @@ enum DictationSettingsCopy {
     static let socketHelp = LocalizedStringResource(
       "Pick the input your microphone uses. The choice is remembered for this device.",
       comment: "Microphone settings: explains the input socket choice.")
+    static let bluetoothSectionHeading = LocalizedStringResource("Bluetooth")
+    static let bluetoothChooseHeadset = LocalizedStringResource(
+      "Choose a compatible headset for both input and output in macOS.",
+      comment: "Microphone settings: how to make the Fast Bluetooth Mode switch available.")
     static let bluetoothShort = LocalizedStringResource(
       "Keeping your mic ready reduces Bluetooth startup delay.",
       comment: "Microphone settings: short line under the Bluetooth guide row.")

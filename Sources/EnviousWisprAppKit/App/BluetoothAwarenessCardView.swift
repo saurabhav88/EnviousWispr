@@ -29,9 +29,10 @@ enum BluetoothTipsCopy {
     comment: "VoiceOver label for the close (x) button of the Bluetooth tip card.")
 
   // #5416: the card and the guide explain the same per-device choice.
-  static let fastMode = String(
-    localized: "Fast Bluetooth Mode",
+  static let fastModeResource = LocalizedStringResource(
+    "Fast Bluetooth Mode",
     comment: "Microphone settings: switch for one supported Bluetooth headset.")
+  static var fastMode: String { String(localized: fastModeResource) }
   static let enable = String(
     localized: "Enable Fast Bluetooth Mode",
     comment: "Bluetooth microphone card: turn on this mode only for the named headset.")
@@ -61,20 +62,12 @@ enum BluetoothTipsCopy {
       localized: "Fast Bluetooth Mode is on for \(name).",
       comment: "Microphone settings: the placeholder is the name of the enrolled headset.")
   }
-  static func available(_ name: String) -> String {
-    String(
-      localized: "Fast Bluetooth Mode is available for \(name).",
-      comment: "Microphone settings: the placeholder is the name of the compatible headset.")
-  }
   static let prepared = String(
     localized: "The Bluetooth connection is ready.",
     comment: "Current status for an enrolled headset. The connection is prepared, not recording.")
   static let waiting = String(
     localized: "Waiting for a compatible Bluetooth connection and an idle microphone.",
     comment: "Current status while the Bluetooth connection is not prepared.")
-  static let savedDevices = String(
-    localized: "Manage Fast Bluetooth Mode for saved devices.",
-    comment: "Microphone settings: the guide also allows disabling disconnected headsets.")
 
   // Shared tips (identical on both surfaces)
   static let tipTiming = String(
@@ -110,9 +103,10 @@ enum BluetoothTipsCopy {
   static let settingsPS = String(
     localized: "Built-in, wired, and USB mics do not have this Bluetooth startup delay.",
     comment: "Last line of the Bluetooth guide in Microphone settings.")
-  static let showTipsToggle = String(
-    localized: "Show Bluetooth tips",
+  static let showTipsToggleResource = LocalizedStringResource(
+    "Show Bluetooth tips",
     comment: "Microphone settings: switch that turns the Bluetooth tip card on or off.")
+  static var showTipsToggle: String { String(localized: showTipsToggleResource) }
 }
 
 // MARK: - BluetoothAwarenessCardView

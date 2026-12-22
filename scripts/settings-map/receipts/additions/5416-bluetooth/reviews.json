@@ -1,0 +1,754 @@
+{
+  "languages": {
+    "ar": {
+      "promptSHA256": "2306a7ca2f9739e98615e83e0fe6bba124645f20d8c28035e7c15fd32d60922c",
+      "answerSHA256": "9e96d3974c72194eca6539b97fa8b19b0fa127b46586f253e0fdcabd839c60b2",
+      "answer": {
+        "fastBluetoothMode": {
+          "title": "وضع البلوتوث السريع",
+          "words": [],
+          "phrases": [
+            "تفعيل وضع البلوتوث السريع للإملاء",
+            "إيقاف الوضع السريع لسماعة البلوتوث"
+          ]
+        },
+        "showBluetoothTips": {
+          "title": "إظهار نصائح البلوتوث",
+          "words": [],
+          "phrases": [
+            "إخفاء تذكير ميكروفون البلوتوث",
+            "إظهار تذكير ميكروفون البلوتوث"
+          ]
+        }
+      }
+    },
+    "bg": {
+      "promptSHA256": "b804c0504df32e8ddf7b6e0d841f4e2021ccf2e7a622031d25e38af7f58d34f4",
+      "answerSHA256": "ff8faf441d9ba9f69cd5c58d90fe8c5d1cb2ef9868725077571c7fb34584b773",
+      "answer": {
+        "fastBluetoothMode": {
+          "words": [],
+          "phrases": [
+            "бърз режим за Bluetooth микрофона",
+            "включи бързия режим за Bluetooth слушалките",
+            "изключи бързия режим за Bluetooth слушалките"
+          ],
+          "title": "бърз режим за Bluetooth"
+        },
+        "showBluetoothTips": {
+          "words": [],
+          "phrases": [
+            "как да спра напомнянето за Bluetooth микрофона",
+            "покажи напомнянето за Bluetooth микрофона"
+          ],
+          "title": "показване на съвети за Bluetooth"
+        }
+      }
+    },
+    "cs": {
+      "promptSHA256": "e825e9326c51eb199a6bdd88bd5e9dd0ea5e21ce774824c955125a01afb7725f",
+      "answerSHA256": "34a339e08210ffbbb86e64c1f1225be011d38c9fc96ed44612df9e7214f054be",
+      "answer": {
+        "fastBluetoothMode": {
+          "words": [],
+          "phrases": [
+            "zapnout rychlý režim pro sluchátka Bluetooth",
+            "vypnout rychlý režim pro sluchátka Bluetooth"
+          ],
+          "title": "rychlý režim Bluetooth"
+        },
+        "showBluetoothTips": {
+          "words": [],
+          "phrases": [
+            "jak vypnout připomínku k Bluetooth mikrofonu",
+            "zobrazit připomínku k Bluetooth mikrofonu"
+          ],
+          "title": "zobrazovat tipy k Bluetooth"
+        }
+      }
+    },
+    "da": {
+      "promptSHA256": "4cb7c9e952c61f6e5d1bab7fe18b513f250569f6985762b0d810a9090ce0c2d1",
+      "answerSHA256": "010650aced563609f91fbadf52d22f7d57dbf598f9fe41180d48442bd9779c29",
+      "answer": {
+        "fastBluetoothMode": {
+          "title": "hurtig Bluetooth-tilstand",
+          "words": [],
+          "phrases": [
+            "slå hurtig tilstand til for mit Bluetooth-headset",
+            "gør forbindelsen til mit Bluetooth-headset klar før diktering"
+          ]
+        },
+        "showBluetoothTips": {
+          "title": "vis Bluetooth-tips",
+          "words": [],
+          "phrases": [
+            "slå Bluetooth-påmindelsen fra",
+            "vis påmindelsen om Bluetooth-mikrofonen"
+          ]
+        }
+      }
+    },
+    "de": {
+      "promptSHA256": "97c9351fda21970c0f8a05973774c9c530196676e55f5331aa9153e408ccdf2b",
+      "answerSHA256": "6da1aa85a5b899b70cb828dbc27c268dfafb84893100a5c7bacac2f41e3b9637",
+      "answer": {
+        "fastBluetoothMode": {
+          "words": [],
+          "phrases": [
+            "schalte den Schnellmodus fürs Bluetooth-Mikro ein",
+            "deaktiviere den Schnellmodus fürs Bluetooth-Headset"
+          ]
+        },
+        "showBluetoothTips": {
+          "words": [],
+          "phrases": [
+            "blende den Hinweis zum Bluetooth-Mikro aus",
+            "zeig mir die Erinnerung zum Bluetooth-Mikro wieder an"
+          ]
+        }
+      }
+    },
+    "el": {
+      "promptSHA256": "908a382ed97bb5156f76983ac6cd1db2b24e892467c310f9a1466c8f80f70d82",
+      "answerSHA256": "672e9c7006358809066b683cbabcdedde223359993593de695e452983413d417",
+      "answer": {
+        "fastBluetoothMode": {
+          "words": [],
+          "phrases": [
+            "γρήγορη λειτουργία για το μικρόφωνο Bluetooth",
+            "να συνδέονται τα ακουστικά Bluetooth πριν αρχίσω την υπαγόρευση"
+          ],
+          "title": "γρήγορη λειτουργία Bluetooth"
+        },
+        "showBluetoothTips": {
+          "words": [
+            "αναδυόμενη υπενθύμιση"
+          ],
+          "phrases": [
+            "πώς κλείνω την υπενθύμιση για το μικρόφωνο Bluetooth",
+            "να εμφανίζεται η υπενθύμιση όταν χρησιμοποιώ μικρόφωνο Bluetooth"
+          ],
+          "title": "εμφάνιση συμβουλών για το Bluetooth"
+        }
+      }
+    },
+    "en": {
+      "promptSHA256": "72e66da64bd3b16829f86b55fa727858e0b839b85668130931f225b9cd439833",
+      "answerSHA256": "5628dbeb394ef2b5f8fdb41cb495239c7809aeb57c5701bfa2d32cb408b123f0",
+      "answer": {
+        "fastBluetoothMode": {
+          "words": [],
+          "phrases": [
+            "turn on fast Bluetooth mode for my headset",
+            "turn off fast Bluetooth mode for my headset"
+          ]
+        },
+        "showBluetoothTips": {
+          "words": [],
+          "phrases": [
+            "hide the Bluetooth mic reminder",
+            "show the Bluetooth mic reminder"
+          ]
+        }
+      }
+    },
+    "es": {
+      "promptSHA256": "baa9fed07e560f2443add884d267061806e66e9de040c5f54a72d70b53196465",
+      "answerSHA256": "e5ac751a5b7000c0cd612b1745dcd49aecd23b55fea7b2b2c8853b91202e0fd9",
+      "answer": {
+        "fastBluetoothMode": {
+          "words": [],
+          "phrases": [
+            "activar el modo rápido del micrófono Bluetooth",
+            "desactivar el modo rápido del micrófono Bluetooth"
+          ]
+        },
+        "showBluetoothTips": {
+          "words": [],
+          "phrases": [
+            "ocultar el recordatorio del micrófono Bluetooth",
+            "mostrar el recordatorio al usar el micrófono Bluetooth"
+          ]
+        }
+      }
+    },
+    "et": {
+      "promptSHA256": "d83c3cb6cf2e712069f5dffdab6425da468dfbda74d9ccdc67eec7631c9a57c8",
+      "answerSHA256": "1113b2427078cd35a51e154993e529d718342a55847acd0eef74fe22f06c9d25",
+      "answer": {
+        "fastBluetoothMode": {
+          "title": "Bluetoothi kiirrežiim",
+          "words": [],
+          "phrases": [
+            "lülita Bluetooth-mikrofoni kiirrežiim sisse",
+            "lülita Bluetoothi kiirrežiim välja"
+          ]
+        },
+        "showBluetoothTips": {
+          "title": "kuva Bluetoothi nõuandeid",
+          "words": [],
+          "phrases": [
+            "lülita Bluetooth-mikrofoni meeldetuletus välja",
+            "näita Bluetooth-mikrofoni meeldetuletust"
+          ]
+        }
+      }
+    },
+    "fi": {
+      "promptSHA256": "c925bac538a826effa04e84d06146a209ce086a0e78a459c8e5627b0f90a965e",
+      "answerSHA256": "f31107d8cffe5d63dce0988deb49401d7cdae3883d49cb591decbc0b92330270",
+      "answer": {
+        "fastBluetoothMode": {
+          "words": [],
+          "phrases": [
+            "Bluetooth-mikin pikatila päälle",
+            "Bluetooth-mikin pikatila pois päältä",
+            "nopeuta sanelun aloitusta Bluetooth-kuulokkeilla"
+          ],
+          "title": "nopea Bluetooth-tila"
+        },
+        "showBluetoothTips": {
+          "words": [],
+          "phrases": [
+            "piilota Bluetooth-mikrofonin muistutus",
+            "näytä Bluetooth-mikrofonin muistutus"
+          ],
+          "title": "näytä Bluetooth-vinkit"
+        }
+      }
+    },
+    "fr": {
+      "promptSHA256": "566ceaa5fa92d31bafc296a36bb05930ea87c82c35860c60ff56ef1bd86ff1a3",
+      "answerSHA256": "9089f61218665accf031324b6fb0f1da77ed1f87b36f7545cba9c0ae838291a1",
+      "answer": {
+        "fastBluetoothMode": {
+          "words": [],
+          "phrases": [
+            "activer le mode Bluetooth rapide pour mon casque",
+            "réduire l’attente avant de dicter avec mon casque Bluetooth"
+          ]
+        },
+        "showBluetoothTips": {
+          "words": [],
+          "phrases": [
+            "masquer le rappel du micro Bluetooth",
+            "afficher le rappel pour mon micro Bluetooth"
+          ]
+        }
+      }
+    },
+    "hi": {
+      "promptSHA256": "d6f960915bcf44f975a2b8209071b1c117143005c7e96345daf4d8fc69a3d4a0",
+      "answerSHA256": "5ad69d16731312c78c1b4a3ac3bf577b07e588f604384f387bc5f4f68e3ad7f9",
+      "answer": {
+        "fastBluetoothMode": {
+          "title": "तेज़ ब्लूटूथ मोड",
+          "words": [],
+          "phrases": [
+            "ब्लूटूथ माइक का फास्ट मोड चालू करें",
+            "डिक्टेशन से पहले ब्लूटूथ हेडसेट का कनेक्शन तैयार रखें"
+          ]
+        },
+        "showBluetoothTips": {
+          "title": "ब्लूटूथ माइक का रिमाइंडर दिखाएँ",
+          "words": [],
+          "phrases": [
+            "ब्लूटूथ माइक का रिमाइंडर बंद करें",
+            "ब्लूटूथ माइक का रिमाइंडर कैसे चालू करें"
+          ]
+        }
+      }
+    },
+    "hr": {
+      "promptSHA256": "d1294fd26ea48b38499c99895ae023dde78b27c45c21a3552f01596c800407a9",
+      "answerSHA256": "d41ec4a474e7a8013bd01c50fb49a723f04dd7ef61e8fa46d7a7577c6ecd265a",
+      "answer": {
+        "fastBluetoothMode": {
+          "title": "brzi način rada za Bluetooth",
+          "words": [],
+          "phrases": [
+            "uključi brzi način rada za Bluetooth slušalice",
+            "skrati čekanje na Bluetooth mikrofon prije diktiranja"
+          ]
+        },
+        "showBluetoothTips": {
+          "title": "prikaži savjete za Bluetooth",
+          "words": [],
+          "phrases": [
+            "kako isključiti podsjetnik za Bluetooth mikrofon",
+            "prikaži podsjetnik kad koristim Bluetooth mikrofon"
+          ]
+        }
+      }
+    },
+    "hu": {
+      "promptSHA256": "dd9dd25cd42ecd5522a8da1fc0988dc21e5e861e42205698ded8de264124c9fa",
+      "answerSHA256": "f467814dbad511e9732b92c22c1a0917691658695095d12b48dc161d1e3be905",
+      "answer": {
+        "fastBluetoothMode": {
+          "title": "gyors Bluetooth-mód",
+          "words": [],
+          "phrases": [
+            "gyors mód bekapcsolása a Bluetooth-headsethez",
+            "a Bluetooth-kapcsolat előkészítése diktálás előtt"
+          ]
+        },
+        "showBluetoothTips": {
+          "title": "Bluetooth-tippek megjelenítése",
+          "words": [],
+          "phrases": [
+            "Bluetooth-emlékeztető kikapcsolása",
+            "jelenjen meg az emlékeztető Bluetooth-mikrofon használatakor"
+          ]
+        }
+      }
+    },
+    "it": {
+      "promptSHA256": "06e65051cc5de734038d7c8f9b427c691be91df5d47be5f45cb8bd6b860beb97",
+      "answerSHA256": "e283f37c6e0a29d0be6c98199566af378eadaee16ad219d656dab1144fade657",
+      "answer": {
+        "fastBluetoothMode": {
+          "title": "modalità Bluetooth rapida",
+          "words": [],
+          "phrases": [
+            "attiva la modalità rapida per le cuffie Bluetooth",
+            "disattiva la modalità rapida per le cuffie Bluetooth"
+          ]
+        },
+        "showBluetoothTips": {
+          "title": "mostra suggerimenti per il microfono Bluetooth",
+          "words": [],
+          "phrases": [
+            "come tolgo il promemoria del microfono Bluetooth",
+            "mostra il promemoria quando uso il microfono Bluetooth"
+          ]
+        }
+      }
+    },
+    "ja": {
+      "promptSHA256": "d9b2e7b67c9ed89f8c25683594818aede0149479cf9558369e77f50c7e71b062",
+      "answerSHA256": "7dcfb7d337127b2654ef09bce1fc83e750a60de818df20633aa462f410385c93",
+      "answer": {
+        "fastBluetoothMode": {
+          "words": [],
+          "phrases": [
+            "Bluetoothマイクの高速モードをオンにする",
+            "Bluetoothマイクの高速モードをオフにする"
+          ],
+          "title": "Bluetooth高速モード"
+        },
+        "showBluetoothTips": {
+          "words": [],
+          "phrases": [
+            "Bluetoothマイクを使うときの案内を消したい",
+            "Bluetoothマイクを使うときにヒントを表示する"
+          ],
+          "title": "Bluetoothマイクのヒントを表示"
+        }
+      }
+    },
+    "ko": {
+      "promptSHA256": "431e58c59b87724253e7cfcf5a954c3d1f3bfe29b60a36d73da40b0650217073",
+      "answerSHA256": "8f9c6684f2c94b95c443120079cc62f78b037bd8172720b56b758492b04b4e15",
+      "answer": {
+        "fastBluetoothMode": {
+          "words": [],
+          "phrases": [
+            "블루투스 헤드셋 빠른 시작 켜기",
+            "받아쓰기 전에 블루투스 헤드셋 연결 준비하기"
+          ],
+          "title": "Bluetooth 빠른 시작 모드"
+        },
+        "showBluetoothTips": {
+          "words": [],
+          "phrases": [
+            "블루투스 마이크 팁 끄기",
+            "블루투스 마이크 안내 팝업 켜기"
+          ],
+          "title": "Bluetooth 팁 표시"
+        }
+      }
+    },
+    "lt": {
+      "promptSHA256": "f64b1761f702cb825ca8100b60b455398f0ab3143fed53ba05cc75ed382f9539",
+      "answerSHA256": "8f5cfd3376345cea45f230efbc29393fd1f3a68d8ef7ee45ddbe7d71451eade6",
+      "answer": {
+        "fastBluetoothMode": {
+          "title": "spartusis Bluetooth režimas",
+          "words": [],
+          "phrases": [
+            "įjungti spartųjį Bluetooth ausinių režimą",
+            "išjungti spartųjį Bluetooth ausinių režimą"
+          ]
+        },
+        "showBluetoothTips": {
+          "title": "rodyti Bluetooth patarimus",
+          "words": [],
+          "phrases": [
+            "išjungti priminimą apie Bluetooth mikrofoną",
+            "rodyti priminimą apie Bluetooth mikrofoną"
+          ]
+        }
+      }
+    },
+    "lv": {
+      "promptSHA256": "c5bb81ced2ca765541e431ad32c2de45023213cd87432177fa80cea4fe7c3bb1",
+      "answerSHA256": "82689b0237845b3389f842895d8b6e243a8555768f3395a4b5c36486047b7af6",
+      "answer": {
+        "fastBluetoothMode": {
+          "title": "ātrais Bluetooth režīms",
+          "words": [],
+          "phrases": [
+            "ieslēgt Bluetooth mikrofona ātro režīmu",
+            "izslēgt Bluetooth austiņu ātro režīmu"
+          ]
+        },
+        "showBluetoothTips": {
+          "title": "rādīt Bluetooth padomus",
+          "words": [
+            "uznirstošs atgādinājums"
+          ],
+          "phrases": [
+            "kā izslēgt atgādinājumu par Bluetooth mikrofonu",
+            "rādīt atgādinājumu par Bluetooth mikrofonu"
+          ]
+        }
+      }
+    },
+    "mt": {
+      "promptSHA256": "787b8b9b8e9967b1f82672aa1eab392976aadde831c9c753133c63b797a1b5ff",
+      "answerSHA256": "44f8059202a44a0c0182c43331c7c0ede9ddbf8d8f19afb668e9398ce153942c",
+      "answer": {
+        "fastBluetoothMode": {
+          "words": [],
+          "phrases": [
+            "ixgħel il-modalità rapida għall-mikrofonu Bluetooth",
+            "kif nitfi l-modalità rapida tal-Bluetooth"
+          ],
+          "title": "modalità rapida tal-Bluetooth"
+        },
+        "showBluetoothTips": {
+          "words": [],
+          "phrases": [
+            "kif nitfi t-tfakkira dwar il-mikrofonu Bluetooth",
+            "uri t-tfakkira dwar il-mikrofonu Bluetooth"
+          ],
+          "title": "uri pariri dwar il-Bluetooth"
+        }
+      }
+    },
+    "nl": {
+      "promptSHA256": "03a22a648fa4d82e18a8a9acfb3a2aa1df8cf8686bfbd5633f66633203695433",
+      "answerSHA256": "22c6d6352aed7c1f2b2b86ac7542cd6a819e452e74a96bed7cd95657a978afdd",
+      "answer": {
+        "fastBluetoothMode": {
+          "words": [],
+          "phrases": [
+            "snelle modus voor mijn Bluetooth-headset aanzetten",
+            "snelle modus voor mijn Bluetooth-headset uitzetten"
+          ],
+          "title": "snelle Bluetooth-modus"
+        },
+        "showBluetoothTips": {
+          "words": [],
+          "phrases": [
+            "herinnering voor mijn Bluetooth-microfoon uitzetten",
+            "herinnering tonen als ik een Bluetooth-microfoon gebruik"
+          ],
+          "title": "Bluetooth-tips tonen"
+        }
+      }
+    },
+    "pl": {
+      "promptSHA256": "20b4301a14d2efee236a3bbc45ce5f30aefecd897606548fb852b3ed2a23142e",
+      "answerSHA256": "87667a1238066cd1ff5777859db9ad243513cc03c1709ffd8bd7544163ed8381",
+      "answer": {
+        "fastBluetoothMode": {
+          "title": "szybki tryb Bluetooth",
+          "words": [],
+          "phrases": [
+            "włącz szybki tryb mikrofonu Bluetooth",
+            "wyłącz szybki tryb dla słuchawek Bluetooth"
+          ]
+        },
+        "showBluetoothTips": {
+          "title": "pokazuj wskazówki dotyczące Bluetooth",
+          "words": [
+            "okienko z przypomnieniem"
+          ],
+          "phrases": [
+            "jak wyłączyć przypomnienie o mikrofonie Bluetooth",
+            "pokazuj przypomnienie o mikrofonie Bluetooth"
+          ]
+        }
+      }
+    },
+    "pt": {
+      "promptSHA256": "f0f4d7ee2e7b2d31c34f8b874cebbb7f138f44523df2835c5f5d7ce886657d57",
+      "answerSHA256": "f9a51f6f0e2146a47acb406f7c55a861dd46f9e5e84e338e1dc6f45e77ab015e",
+      "answer": {
+        "fastBluetoothMode": {
+          "words": [],
+          "phrases": [
+            "ativar o modo rápido do microfone Bluetooth",
+            "começar a ditar mais rápido com o fone Bluetooth"
+          ],
+          "title": "modo Bluetooth rápido"
+        },
+        "showBluetoothTips": {
+          "words": [],
+          "phrases": [
+            "ocultar o lembrete sobre o microfone Bluetooth",
+            "mostrar o lembrete ao usar o microfone Bluetooth"
+          ],
+          "title": "mostrar dicas de Bluetooth"
+        }
+      }
+    },
+    "ro": {
+      "promptSHA256": "9153b984ff096dbb61f4ad73f1f11b1383e4d1a39dcac2490eb9fc186f46af57",
+      "answerSHA256": "b140a5a40c72e9513590ef438bed2687b0518aaf2b0602c41fa015f781da7c4b",
+      "answer": {
+        "fastBluetoothMode": {
+          "title": "mod Bluetooth rapid",
+          "words": [],
+          "phrases": [
+            "activează modul rapid pentru căștile Bluetooth",
+            "dezactivează modul rapid pentru căștile Bluetooth"
+          ]
+        },
+        "showBluetoothTips": {
+          "title": "afișează sfaturi despre microfonul Bluetooth",
+          "words": [],
+          "phrases": [
+            "cum ascund mesajul despre microfonul Bluetooth",
+            "arată mesajul despre microfonul Bluetooth"
+          ]
+        }
+      }
+    },
+    "ru": {
+      "promptSHA256": "ecd31640ad655e68e665ceb28bbfa4c94416523730f05ae1fe7def71f5cd46ab",
+      "answerSHA256": "a2a04cc501942476b389428d1e7cdf243bdccff273222d882be904f0d9aa9a48",
+      "answer": {
+        "fastBluetoothMode": {
+          "title": "быстрый режим Bluetooth",
+          "words": [],
+          "phrases": [
+            "включить быстрый режим блютуз-микрофона",
+            "отключить быстрый режим Bluetooth-гарнитуры"
+          ]
+        },
+        "showBluetoothTips": {
+          "title": "показывать напоминание о Bluetooth-микрофоне",
+          "words": [],
+          "phrases": [
+            "как отключить напоминание о Bluetooth-микрофоне",
+            "как снова показывать подсказку про блютуз-микрофон"
+          ]
+        }
+      }
+    },
+    "sk": {
+      "promptSHA256": "2cdfb76810e2a942f94f8c36d30067e3906d8cfb056029e90d36777af3586752",
+      "answerSHA256": "612310ca458969f0b3d2436874ec1eaa1c7fdb850b3e44f409572ca742e1cd0b",
+      "answer": {
+        "fastBluetoothMode": {
+          "title": "rýchly režim Bluetooth",
+          "words": [],
+          "phrases": [
+            "zapnúť rýchly režim pre Bluetooth slúchadlá",
+            "pripraviť pripojenie Bluetooth slúchadiel pred diktovaním"
+          ]
+        },
+        "showBluetoothTips": {
+          "title": "zobrazovať tipy k Bluetooth",
+          "words": [],
+          "phrases": [
+            "ako vypnúť pripomienku pre Bluetooth mikrofón",
+            "zobraziť pripomienku pri používaní Bluetooth mikrofónu"
+          ]
+        }
+      }
+    },
+    "sl": {
+      "promptSHA256": "ef2c81fdbb7d5af2b9f7ffd764df67ad7b47f705294f30cac0a800d694234608",
+      "answerSHA256": "debe7d4f5bfe57009fef070f3e4d85ba651ced43aafe2c281926925f8b0a95d3",
+      "answer": {
+        "fastBluetoothMode": {
+          "title": "hitri način Bluetooth",
+          "words": [],
+          "phrases": [
+            "vklopi hitri način za mikrofon Bluetooth",
+            "izklopi hitri način za slušalke Bluetooth"
+          ]
+        },
+        "showBluetoothTips": {
+          "title": "prikaži nasvete za Bluetooth",
+          "words": [],
+          "phrases": [
+            "kako izklopim opomnik za mikrofon Bluetooth",
+            "prikaži opomnik, ko uporabim mikrofon Bluetooth"
+          ]
+        }
+      }
+    },
+    "sv": {
+      "promptSHA256": "d121f91dcb8cab61dd5b4f619e16f0aecb3a0fc356800c2a177c869063136290",
+      "answerSHA256": "f3761ca1e41e1344c518f95c6bd25a3229504720a254e195f400cebc2e08e234",
+      "answer": {
+        "fastBluetoothMode": {
+          "title": "snabbt Bluetooth-läge",
+          "words": [],
+          "phrases": [
+            "slå på snabbläget för Bluetooth-micken",
+            "stäng av snabbläget för Bluetooth-headsetet"
+          ]
+        },
+        "showBluetoothTips": {
+          "title": "visa Bluetooth-tips",
+          "words": [],
+          "phrases": [
+            "stäng av påminnelsen om Bluetooth-mikrofonen",
+            "visa påminnelsen när jag använder en Bluetooth-mikrofon"
+          ]
+        }
+      }
+    },
+    "tr": {
+      "promptSHA256": "85d20ffb1b9847089a8bddd4492b792f293c4373233b2cce393b53fb72767563",
+      "answerSHA256": "82e8a8064bc5642cf94cfac80af3ea48715f48aa88962d54acd235569a613414",
+      "answer": {
+        "fastBluetoothMode": {
+          "title": "hızlı Bluetooth modu",
+          "words": [],
+          "phrases": [
+            "Bluetooth kulaklık için hızlı modu aç",
+            "Bluetooth kulaklık için hızlı modu kapat",
+            "dikte öncesi Bluetooth kulaklık bağlantısını hazırla"
+          ]
+        },
+        "showBluetoothTips": {
+          "title": "Bluetooth ipuçlarını göster",
+          "words": [],
+          "phrases": [
+            "Bluetooth mikrofon hatırlatmasını kapat",
+            "Bluetooth mikrofon hatırlatmasını göster"
+          ]
+        }
+      }
+    },
+    "uk": {
+      "promptSHA256": "a888ca0d4bccaa5377e54bd44269653a8bde9d95788ed908e6bf8425150812bd",
+      "answerSHA256": "0c6c53323f4e98a45778fdbd1fe1bf63b84f6af6603ce35a877a226cb2478312",
+      "answer": {
+        "fastBluetoothMode": {
+          "title": "швидкий режим Bluetooth",
+          "words": [],
+          "phrases": [
+            "увімкнути швидкий режим для Bluetooth-гарнітури",
+            "вимкнути швидкий режим для Bluetooth-гарнітури"
+          ]
+        },
+        "showBluetoothTips": {
+          "title": "показувати поради щодо Bluetooth",
+          "words": [
+            "спливне нагадування"
+          ],
+          "phrases": [
+            "як вимкнути нагадування про Bluetooth-мікрофон",
+            "показувати підказку про Bluetooth-мікрофон"
+          ]
+        }
+      }
+    },
+    "vi": {
+      "promptSHA256": "131447396fce78a2f453d0e3e849dff6b332b82312ed05393fb0ab2582028c5a",
+      "answerSHA256": "1f8680f983600d2544ef49944ec50024bc4390258af7316c848f3a81b4258817",
+      "answer": {
+        "fastBluetoothMode": {
+          "words": [],
+          "phrases": [
+            "bật chế độ nhanh cho mic Bluetooth",
+            "tắt chế độ khởi động nhanh cho mic Bluetooth"
+          ],
+          "title": "chế độ khởi động nhanh cho mic Bluetooth"
+        },
+        "showBluetoothTips": {
+          "words": [],
+          "phrases": [
+            "tắt lời nhắc khi dùng mic Bluetooth",
+            "hiện lời nhắc khi dùng mic Bluetooth"
+          ],
+          "title": "hiện mẹo về mic Bluetooth"
+        }
+      }
+    },
+    "zh": {
+      "promptSHA256": "9abb7ccc24da8bf3fc1a334fb3a70fc1cac565159e36ee4c670aec3ccced9858",
+      "answerSHA256": "8d32599a3941ad5c368b3d7eeedb06a4c7ad6ddbd6745b0e0ed952c0d475f06f",
+      "answer": {
+        "fastBluetoothMode": {
+          "words": [],
+          "phrases": [
+            "开启蓝牙麦克风快速模式",
+            "关掉蓝牙耳机快速模式"
+          ],
+          "title": "蓝牙快速模式"
+        },
+        "showBluetoothTips": {
+          "words": [],
+          "phrases": [
+            "关掉蓝牙麦克风的弹窗提醒",
+            "用蓝牙麦克风时显示提醒"
+          ],
+          "title": "显示蓝牙提示"
+        }
+      }
+    }
+  },
+  "edits": {
+    "el": [
+      {
+        "id": "fastBluetoothMode",
+        "omit": "να συνδέονται τα ακουστικά Bluetooth πριν αρχίσω την υπαγόρευση",
+        "why": "The selected headset must already be connected. Keep the fast microphone mode phrase without suggesting the app connects the headset."
+      }
+    ],
+    "de": [
+      {
+        "id": "fastBluetoothMode",
+        "replace": [
+          "schalte den Schnellmodus fürs Bluetooth-Mikro ein",
+          "Diktat mit Bluetooth-Headset schneller starten"
+        ],
+        "why": "Specify the start of dictation and use a German infinitive search form."
+      },
+      {
+        "id": "fastBluetoothMode",
+        "replace": [
+          "deaktiviere den Schnellmodus fürs Bluetooth-Headset",
+          "Schnellen Bluetooth-Modus für mein Headset ausschalten"
+        ],
+        "why": "Use an infinitive search form as recommended by the German review."
+      },
+      {
+        "id": "showBluetoothTips",
+        "replace": [
+          "blende den Hinweis zum Bluetooth-Mikro aus",
+          "Hinweis zum Bluetooth-Mikro ausblenden"
+        ],
+        "why": "Use an infinitive search form as recommended by the German review."
+      },
+      {
+        "id": "showBluetoothTips",
+        "replace": [
+          "zeig mir die Erinnerung zum Bluetooth-Mikro wieder an",
+          "Erinnerung zum Bluetooth-Mikro wieder anzeigen"
+        ],
+        "why": "Use an infinitive search form as recommended by the German review."
+      }
+    ]
+  }
+}

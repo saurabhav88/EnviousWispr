@@ -93,6 +93,9 @@
   "mac-sec-mic-input": [
    "section.microphone"
   ],
+  "mac-sec-mic-bluetooth": [
+   "section.bluetooth"
+  ],
   "mac-sec-lp-status": [
    "section.livePreview"
   ],
@@ -240,6 +243,12 @@
   ],
   "mac-ctl-silent-mic-warnings": [
    "silentMicWarning"
+  ],
+  "mac-ctl-fast-bluetooth-mode": [
+   "fastBluetoothMode"
+  ],
+  "mac-ctl-show-bt-tips": [
+   "showBluetoothTips"
   ],
   "mac-ctl-bt-learn-more": [
    "bluetoothGuide",
@@ -1045,6 +1054,16 @@
    "kind": "control",
    "parent": "mac-sec-appearance",
    "label": "Install updates automatically"
+  },
+  "mac-sec-mic-bluetooth": {
+   "kind": "section",
+   "parent": "mac-tab-microphone",
+   "label": "Bluetooth"
+  },
+  "mac-ctl-fast-bluetooth-mode": {
+   "kind": "control",
+   "parent": "mac-sec-mic-bluetooth",
+   "label": "Fast Bluetooth Mode [per headset]"
   }
  }
 }

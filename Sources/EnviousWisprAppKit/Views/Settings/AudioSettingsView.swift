@@ -3,24 +3,11 @@ import EnviousWisprCore
 import EnviousWisprServices
 import SwiftUI
 
-/// Audio input device selection and noise processing settings.
-///
-/// The three microphone controls (Input device, Media during dictation,
-/// Microphone readiness) share ONE card as icon-labelled rows with a
-/// trailing control, divided by hairlines (founder mockup, 2026-09-16). Each
-/// row's explainer sentence lives behind its title's "?" instead of always
-/// showing, so the row stays one line (founder, 2026-09-16). The Bluetooth
-/// guide is a compact row below with its own "Learn more" popover, and the
-/// frozen-per-recording rule is a plain tip line at the bottom. A third pass
-/// (founder, 2026-09-16) gave the Auto picker, the "Using X" pill, the two
-/// segmented controls, and "Learn more" roomier padding, and matched the two
-/// segmented controls' widths so they read as the same length.
-///
-/// #3385 (Microphone tab): each row now shows a short line under its
-/// title; the Auto picker and the "Using X" pill became one dropdown card that
-/// names the device Auto would open; the Bluetooth guide is a row of the same
-/// card; the frozen-per-recording rule is the heading's note instead of the
-/// bottom tip line. The matched segmented widths are unchanged.
+/// The input picker, media, readiness and silent-mic warning share a card.
+/// The two segmented controls match widths (founder mockup, 2026-09-16).
+/// #3385 added short descriptions and moved the next-recording note to the
+/// heading. #5416 gives Bluetooth its own section below Input & Behavior.
+/// Learn more is for explanation only.
 struct AudioSettingsView: View {
   @Environment(SettingsManager.self) private var settings
   @Environment(AudioDeviceList.self) private var audioDeviceList
@@ -156,7 +143,11 @@ struct AudioSettingsView: View {
               BrandedSegmentedPicker(
                 options: SettingsChoicePresentation.micReadiness.map(\.pickerOption),
                 selection: $settings.warmEnginePolicy,
-                comfortable: true
+                comfortable: true,
+                // #5416: this choice does nothing for a mic in Fast Bluetooth
+                // Mode, so it is dimmed and keeps its value (founder,
+                // 2026-12-22). It works again when another mic is selected.
+                isDisabled: { _ in fastEnabled }
               )
               .matchingSegmentedWidth(matchedSegmentedWidth)
             }
@@ -182,8 +173,8 @@ struct AudioSettingsView: View {
         }
 
         // #4841: the silent-mic notice switch, after Microphone readiness and
-        // before the Bluetooth row (founder 2026-11-22).
-        BrandedRow {
+        // before Bluetooth (founder 2026-11-22).
+        BrandedRow(showDivider: false) {
           SettingsRow(
             map: .id(.silentMicWarning),
             icon: "mic.slash",
@@ -202,83 +193,114 @@ struct AudioSettingsView: View {
               .fixedSize(horizontal: false, vertical: true)
           }
         }
-
-        // #1480: compact Bluetooth guide row, matching the founder's mockup
-        // (2026-09-16) — the full guide (tips, preferred mic order, the toggle
-        // for the once-per-launch popover) now lives behind "Learn more"
-        // instead of always occupying page space. #3385: it is a row of the
-        // same card, in the shared row style.
-        BrandedRow(showDivider: false) {
-          BluetoothGuideRow(showBluetoothTips: $settings.showBluetoothTips, fastMode: fastMode)
-        }
       }
       .onPreferenceChange(SegmentedControlWidthKey.self) { width in
         matchedSegmentedWidth = width > 0 ? width : nil
       }
+
+      BluetoothSettingsSection(mode: fastMode, showTips: $settings.showBluetoothTips)
     }
   }
 }
 
-/// The compact Bluetooth entry point (founder mockup, 2026-09-16): icon,
-/// title, and a "Learn more" button that opens the full guide as a popover.
-/// #3385: a shared `SettingsRow` now, so it has the page's short line and
-/// "?" like every other row; it used to be a sibling with its own layout
-/// because its sentence stayed visible. That sentence (`settingsIntro`) now
-/// opens the guide itself, which both "?" and "Learn more" show in full.
-private struct BluetoothGuideRow: View {
-  @Binding var showBluetoothTips: Bool
-  let fastMode: FastBluetoothMode
+/// One search destination for Fast Bluetooth Mode. Saved headsets are
+/// individually removable here, including while they are disconnected.
+struct BluetoothSettingsSection: View {
+  let mode: FastBluetoothMode
+  @Binding var showTips: Bool
   @State private var showGuide = false
 
   var body: some View {
-    SettingsRow(
-      map: .id(.bluetoothGuide),
-      icon: "dot.radiowaves.left.and.right"
-    ) {
-      BluetoothGuidePopoverContent(showBluetoothTips: $showBluetoothTips, fastMode: fastMode)
-    } control: {
+    let choices = mode.choices
+
+    SettingsSectionHeading(map: .id(.sectionBluetooth), icon: "dot.radiowaves.left.and.right")
+    BrandedSection {
+      BrandedRow {
+        fastModeRow(choices.first)
+      }
+      ForEach(choices.dropFirst()) { device in
+        BrandedRow {
+          Toggle(isOn: binding(for: device)) {
+            Text(verbatim: device.name)
+              .font(.stRowHelper)
+              .foregroundStyle(.stTextSecondary)
+              .fixedSize(horizontal: false, vertical: true)
+          }
+          .toggleStyle(BrandedToggleStyle(arrivalFocusEnabled: false))
+          .accessibilityLabel(label(for: device))
+        }
+      }
+      BrandedRow(showDivider: false) {
+        SettingsRow(
+          map: .id(.showBluetoothTips), icon: "bell.badge",
+          help: DictationSettingsCopy.Microphone.bluetoothTipsHelp
+        ) {
+          Toggle("", isOn: $showTips)
+            .labelsHidden()
+            .toggleStyle(BrandedToggleStyle())
+            .fixedSize()
+            .accessibilityLabel(Text(BluetoothTipsCopy.showTipsToggle))
+        }
+      }
+    } footer: {
       Button {
         showGuide = true
       } label: {
         EnviousButtonLabel(
-          SettingsItemCopy.Microphone.bluetoothLearnMore,
-          size: .large,
+          SettingsItemCopy.Microphone.bluetoothLearnMore, size: .medium,
           trailingSystemImage: "chevron.right")
       }
-      .settingsButton(size: .large, isEnabled: true)
+      .settingsButton(.quiet, shape: .roundedRect, size: .medium, isEnabled: true)
+      .help(String(localized: DictationSettingsCopy.Microphone.bluetoothShort))
       .settingsMapRegistration(.bluetoothGuideLearnMore)
       .popover(isPresented: $showGuide, arrowEdge: .bottom) {
-        BluetoothGuidePopoverContent(showBluetoothTips: $showBluetoothTips, fastMode: fastMode)
+        BluetoothGuidePopoverContent(closesSelectedMic: mode.closesSelectedMic)
           .sunlitPopoverBackground()
       }
     }
+    .settingsMapRegistration(.bluetoothGuide)
+  }
+
+  private func fastModeRow(_ device: FastBluetoothDevice?) -> some View {
+    let hint = String(localized: DictationSettingsCopy.Microphone.bluetoothChooseHeadset)
+    return SettingsRow(
+      map: .id(.fastBluetoothMode), icon: "bolt",
+      runtimeShort: device?.name ?? hint,
+      resolvedHelp: [BluetoothTipsCopy.preparation, BluetoothTipsCopy.tradeoff].joined(separator: "\n\n")
+    ) {
+      Toggle("", isOn: device.map(binding(for:)) ?? .constant(false))
+        .labelsHidden()
+        .toggleStyle(BrandedToggleStyle(arrivalFocusEnabled: device != nil))
+        .fixedSize()
+        .disabled(device == nil)
+        .accessibilityLabel(device.map(label(for:)) ?? Text(BluetoothTipsCopy.fastMode))
+    }
     .rowStatus {
-      if let status {
-        Text(status)
+      if let device, mode.settings.fastBluetoothByDeviceUID[device.id] != nil {
+        let ready = mode.current == device && mode.devices.fastBluetoothPrepared
+        Text(ready ? BluetoothTipsCopy.prepared : BluetoothTipsCopy.waiting)
           .font(.stRowHelper)
-          .foregroundStyle(.stTextSecondary)
+          .foregroundStyle(ready ? Color.stSuccess : Color.stTextSecondary)
           .fixedSize(horizontal: false, vertical: true)
       }
     }
   }
 
-  private var status: String? {
-    if let device = fastMode.current {
-      return fastMode.status == .enabled
-        ? BluetoothTipsCopy.enabled(device.name) : BluetoothTipsCopy.available(device.name)
-    }
-    return fastMode.settings.fastBluetoothByDeviceUID.isEmpty ? nil : BluetoothTipsCopy.savedDevices
+  private func binding(for device: FastBluetoothDevice) -> Binding<Bool> {
+    Binding(
+      get: { mode.settings.fastBluetoothByDeviceUID[device.id] != nil },
+      set: { mode.set($0, for: device) })
+  }
+
+  private func label(for device: FastBluetoothDevice) -> Text {
+    Text(verbatim: "\(BluetoothTipsCopy.fastMode), \(device.name)")
   }
 }
 
-/// The Bluetooth guide's full content, reached through `BluetoothGuideRow`'s
-/// "Learn more" button. Same icons + tip wording as the once-per-launch
-/// popover (`BluetoothTipsCopy` is the single copy home), plus the
-/// preferred-mic-order line, the authoritative P.S., and the toggle that
-/// turns that popover off (this guide always stays reachable here).
+/// Shared tip wording stays with the Bluetooth card. The switches live only
+/// on the Microphone page so the guide can never hide a setting.
 private struct BluetoothGuidePopoverContent: View {
-  @Binding var showBluetoothTips: Bool
-  let fastMode: FastBluetoothMode
+  let closesSelectedMic: Bool
 
   var body: some View {
     ViewThatFits(in: .vertical) {
@@ -296,60 +318,14 @@ private struct BluetoothGuidePopoverContent: View {
         .font(.stSectionHeader)
         .foregroundStyle(.stTextPrimary)
 
-      let choices = fastMode.choices
-      if !choices.isEmpty {
-        ForEach(choices) { device in
-          fastBluetoothToggle(device)
-        }
-        if fastMode.status == .enabled {
-          Text(fastMode.devices.fastBluetoothPrepared ? BluetoothTipsCopy.prepared : BluetoothTipsCopy.waiting)
-            .font(.stHelper)
-            .foregroundStyle(.stTextSecondary)
-            .fixedSize(horizontal: false, vertical: true)
-        }
-        Text(BluetoothTipsCopy.preparation).settingsReadingCopy()
-        Text(BluetoothTipsCopy.tradeoff).settingsReadingCopy()
-        Text(BluetoothTipsCopy.media).settingsReadingCopy()
-      }
+      Text(BluetoothTipsCopy.preparation).settingsReadingCopy()
+      Text(BluetoothTipsCopy.tradeoff).settingsReadingCopy()
+      Text(BluetoothTipsCopy.media).settingsReadingCopy()
 
-      if !fastMode.closesSelectedMic {
+      if !closesSelectedMic {
+        Divider().overlay(Color.stDivider)
         regularTips
       }
-
-      Divider().overlay(Color.stDivider)
-
-      SettingsRow(
-        notInSettingsMap: .sheetOrPopoverContent,
-        icon: "bell.badge",
-        resolvedTitle: BluetoothTipsCopy.showTipsToggle,
-        resolvedShort: String(localized: DictationSettingsCopy.Microphone.bluetoothTipsShort),
-        resolvedHelp: String(localized: DictationSettingsCopy.Microphone.bluetoothTipsHelp)
-      ) {
-        Toggle("", isOn: $showBluetoothTips)
-          .labelsHidden()
-          .toggleStyle(BrandedToggleStyle())
-          .fixedSize()
-          .accessibilityLabel(Text(BluetoothTipsCopy.showTipsToggle))
-      }
-    }
-  }
-
-  private func fastBluetoothToggle(_ device: FastBluetoothDevice) -> some View {
-    let enabled = Binding(
-      get: { fastMode.settings.fastBluetoothByDeviceUID[device.id] != nil },
-      set: { fastMode.set($0, for: device) })
-    return SettingsRow(
-      notInSettingsMap: .sheetOrPopoverContent,
-      icon: "bolt",
-      resolvedTitle: BluetoothTipsCopy.fastMode,
-      resolvedShort: device.name,
-      resolvedHelp: BluetoothTipsCopy.offerIntro(device.name)
-    ) {
-      Toggle("", isOn: enabled)
-        .labelsHidden()
-        .toggleStyle(BrandedToggleStyle())
-        .fixedSize()
-        .accessibilityLabel(Text(verbatim: "\(BluetoothTipsCopy.fastMode), \(device.name)"))
     }
   }
 

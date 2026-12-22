@@ -28412,29 +28412,6 @@
         }
       }
     },
-    "Fast Bluetooth Mode is available for %@." : {
-      "comment" : "Microphone settings: the placeholder is the name of the compatible headset.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Der schnelle Bluetooth-Modus ist für %@ verfügbar."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Le mode Bluetooth rapide est disponible pour %@."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "El modo Bluetooth rápido está disponible para %@."
-          }
-        }
-      }
-    },
     "Fast Bluetooth Mode is on for %@." : {
       "comment" : "Microphone settings: the placeholder is the name of the enrolled headset.",
       "localizations" : {
@@ -38346,29 +38323,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Maltés"
-          }
-        }
-      }
-    },
-    "Manage Fast Bluetooth Mode for saved devices." : {
-      "comment" : "Microphone settings: the guide also allows disabling disconnected headsets.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Verwalte den schnellen Bluetooth-Modus für gespeicherte Geräte."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Gérez le mode Bluetooth rapide pour les appareils enregistrés."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Gestiona el modo Bluetooth rápido para los dispositivos guardados."
           }
         }
       }
@@ -70794,6 +70748,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Elegir un idioma de Universal"
+          }
+        }
+      }
+    },
+    "Choose a compatible headset for both input and output in macOS." : {
+      "comment" : "Microphone settings: how to make the Fast Bluetooth Mode switch available.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wähle in macOS dasselbe kompatible Headset für die Ein- und Ausgabe aus."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dans macOS, sélectionnez le même casque compatible pour l’entrée et la sortie audio."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En macOS, elige los mismos auriculares compatibles como entrada y salida de audio."
           }
         }
       }

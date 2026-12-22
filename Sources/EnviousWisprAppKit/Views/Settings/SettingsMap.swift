@@ -88,6 +88,12 @@ enum SettingsMap {
       parent: .dictationTabMicrophone, destination: .dictation(.microphone), dictionaryTab: nil,
       visibility: .always, target: nil, fallbacks: []),
     SettingsMapNode(
+      id: .sectionBluetooth, structure: .section, item: nil,
+      title: .resource(DictationSettingsCopy.Microphone.bluetoothSectionHeading),
+      description: nil,
+      parent: .dictationTabMicrophone, destination: .dictation(.microphone), dictionaryTab: nil,
+      visibility: .always, target: nil, fallbacks: []),
+    SettingsMapNode(
       id: .sectionLivePreview, structure: .section, item: nil,
       title: .resource(LivePreviewSettingsCopy.sectionHeaderResource),
       description: nil,
@@ -383,10 +389,22 @@ enum SettingsMap {
       parent: .sectionMicrophone, destination: .dictation(.microphone), dictionaryTab: nil,
       visibility: .always, target: .silentMicWarning, fallbacks: []),
     SettingsMapNode(
+      id: .fastBluetoothMode, structure: .item, item: .setting,
+      title: .resource(BluetoothTipsCopy.fastModeResource),
+      description: .runtime,
+      parent: .sectionBluetooth, destination: .dictation(.microphone), dictionaryTab: nil,
+      visibility: .always, target: .fastBluetoothMode, fallbacks: []),
+    SettingsMapNode(
+      id: .showBluetoothTips, structure: .item, item: .setting,
+      title: .resource(BluetoothTipsCopy.showTipsToggleResource),
+      description: .resource(DictationSettingsCopy.Microphone.bluetoothTipsShort),
+      parent: .sectionBluetooth, destination: .dictation(.microphone), dictionaryTab: nil,
+      visibility: .always, target: .showBluetoothTips, fallbacks: []),
+    SettingsMapNode(
       id: .bluetoothGuide, structure: .item, item: .feature,
       title: .resource(BluetoothTipsCopy.settingsHeaderResource),
       description: .resource(DictationSettingsCopy.Microphone.bluetoothShort),
-      parent: .sectionMicrophone, destination: .dictation(.microphone), dictionaryTab: nil,
+      parent: .sectionBluetooth, destination: .dictation(.microphone), dictionaryTab: nil,
       visibility: .always, target: .bluetoothGuide, fallbacks: []),
     SettingsMapNode(
       id: .bluetoothGuideLearnMore, structure: .item, item: .action,
