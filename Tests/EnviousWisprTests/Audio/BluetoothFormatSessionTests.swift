@@ -1006,10 +1006,11 @@
     }
 
     /// The press must never wait for a check, a command or a change of mode.
+    @discardableResult
     func dictate(
-      _ take: String, silent: Bool = false,
+      _ take: String, closes: Bool = true,
       then end: @Sendable (inout BluetoothFormatSessionTests.Device.State) -> Void = { _ in }
-    ) async throws {
+    ) async throws -> BluetoothFormatSession.Claim {
       let permission = RevocableStartPermission()
       session.speakerStarted(take, permission: permission)
       let claim = try #require(session.register(permission))
@@ -1030,8 +1031,8 @@
         if !held { $0.activity = .idle }
         end(&$0)
       }
-      if silent { session.dictationEndedSilent() }
-      claim.retired(42, safe: true)
+      if closes { claim.retired(42, safe: true) }
+      return claim
     }
   }
 
@@ -1092,11 +1093,28 @@
       #expect(rig.log.count("write-") == 1)
     }
 
-    @Test("Other headsets: a connection that the headset closed is not held", arguments: [true, false])
-    func ordinaryDropped(whileHeld: Bool) async throws {
+    @Test("Other headsets: a connection that the headset closed is not held",
+      arguments: ["while held", "first take", "fast repeat"])
+    func ordinaryDropped(_ when: String) async throws {
       let rig = Rig()
       rig.makeOrdinary()
-      if whileHeld {
+      if when == "fast repeat" {
+        try await rig.dictate("first")
+        try #require(await rig.log.waitFor("available"))
+        let old = try await rig.dictate("silent", closes: false)
+        rig.session.dictationEndedSilent()
+        // The person presses again before the old microphone is closed.
+        do {
+          let next = try #require(rig.session.register(RevocableStartPermission()))
+          #expect(next.conflict == rig.target.input)
+          let admitted = await rig.session.admit(
+            next, target: rig.target, deadline: .now + .seconds(5))
+          #expect(admitted == .ready && rig.log.count("native stop") == 1)
+          old.retired(42, safe: true)
+        }
+        try #require(await rig.log.waitFor("return confirmed"))
+        #expect(rig.log.count("native start") == 1 && rig.log.count("write-rate-44100") == 1)
+      } else if when == "while held" {
         try await rig.dictate("first")
         try #require(await rig.log.waitFor("available"))
         let notify = rig.device.state.withLock { state in
@@ -1108,7 +1126,9 @@
         #expect(rig.log.count("native stop") == 1 && rig.log.count("write-rate-44100") == 1)
         rig.device.state.withLock { $0.voiceChanged = false }
       } else {
-        try await rig.dictate("first", silent: true)
+        let claim = try await rig.dictate("first", closes: false)
+        rig.session.dictationEndedSilent()
+        claim.retired(42, safe: true)
         try #require(await rig.log.waitFor("claim ended"))
         #expect(rig.log.count("native start") == 0 && rig.log.count("write-") == 0)
       }

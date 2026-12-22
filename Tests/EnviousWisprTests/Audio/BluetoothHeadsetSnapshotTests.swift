@@ -127,7 +127,11 @@ struct BluetoothHeadsetSnapshotTests {
         using: hw)
     }
     #expect(answer("one:input") == .init(support: .ready, model: "2027"))
-    #expect(answer("other:input") == .init(support: .connected, model: "2027"))
+    #expect(answer("other:input") == .init(support: .connected, model: "2027", otherHeadset: true))
+    let word = hw.word
+    hw.word = { $1 == kAudioHardwarePropertyDefaultOutputDevice ? 99 : word($0, $1) }
+    #expect(answer("one:input") == .init(support: .connected, model: "2027"))
+    hw.word = word
     #expect(answer(nil).support == .connected)
     hw.stereo = { $0 == 11 ? .blocked : .none }
     #expect(answer("one:input").support == .blocked && answer(nil).support == .connected)

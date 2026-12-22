@@ -265,7 +265,8 @@ package final class BluetoothFormatSession {
   // A dictation just closed its microphone on this ordinary headset. macOS keeps the call
   // connection for about two seconds, and nobody has taken it over yet.
   private var justClosed: Target?
-  private var endedSilent = false
+  // Dictations that ended with exact silence and still have an open microphone.
+  private var endedSilent: Set<UUID> = []
   private var takeOver: UUID?
   private var tally = FastBluetoothTally()
   private var readyTakes: Set<String> = []
@@ -324,11 +325,10 @@ package final class BluetoothFormatSession {
     let candidate =
       permission != nil && !quitting && !meeting && !standbyBlocked && ticket == nil && owned == nil
     let claim = Claim(
-      self, permission, conflict: ticket?.input,
+      self, permission, conflict: ticket?.input ?? closingInput,
       offers: candidate ? enrolled.subtracting(ordinary) : [])
     claims[claim.id] = kAudioObjectUnknown
     justClosed = nil
-    if permission != nil { endedSilent = false }
     if !standbyReady { endStandby() }
     link?.allowRecording(true)
     withdrawProposed()
@@ -344,20 +344,29 @@ package final class BluetoothFormatSession {
 
   /// The microphone gave exact silence until the end of the dictation. An ordinary headset
   /// does that after it closed its voice connection, so there is nothing good to hold.
-  func dictationEndedSilent() { endedSilent = true }
+  func dictationEndedSilent() {
+    guard let fastTarget, ordinary.contains(fastTarget.uid) else { return }
+    endedSilent.formUnion(claims.filter { $0.value == fastTarget.input }.keys)
+    log("dictation ended silent")
+    endStandby()
+  }
+
+  /// The next microphone can get a new voice connection only after our old link is closed.
+  private var closingInput: AudioDeviceID? {
+    guard let link, link.stopping, link.target.kind == .ordinary else { return nil }
+    return link.target.input
+  }
 
   private func closed(_ id: UUID, input: AudioDeviceID?, safe: Bool, dictated: Bool) {
     guard let selected = claims.removeValue(forKey: id) else { return }
     let device = input ?? selected
-    if safe, dictated, let fastTarget, fastTarget.input == device, ordinary.contains(fastTarget.uid) {
-      if endedSilent {
-        log("dictation ended silent")
-        endStandby()
-      } else {
-        if owned == nil { justClosed = fastTarget }
-        if let owned, owned.baseline.input == device, !owned.observer.voiceChanged {
-          self.owned?.mayLink = true
-        }
+    let silent = endedSilent.remove(id) != nil
+    if safe, dictated, !silent, let fastTarget, fastTarget.input == device,
+      ordinary.contains(fastTarget.uid)
+    {
+      if owned == nil { justClosed = fastTarget }
+      if let owned, owned.baseline.input == device, !owned.observer.voiceChanged {
+        self.owned?.mayLink = true
       }
     }
     if let link {
@@ -501,7 +510,7 @@ package final class BluetoothFormatSession {
       claim.offers.contains(target.uid) && enrolled.contains(target.uid) && canOffer(claim.permission) && !meeting
       && owned == nil && ticket == nil
       && !otherUsers(input, except: claim.id) && deadline - .now >= .milliseconds(1750)
-    if !mayEnter && ticket?.input != input { return .ready }
+    if !mayEnter && ticket?.input != input && closingInput != input { return .ready }
     let id = claim.id
     return await withTaskCancellationHandler {
       await withCheckedContinuation { continuation in
@@ -750,6 +759,8 @@ package final class BluetoothFormatSession {
       }
       switch result {
       case .renewed(let observer):
+        // The new observer does not know what the old one already heard.
+        if interval.observer.voiceChanged { endStandby() }
         interval.observer.stop()
         owned?.observer = observer
         link?.adopt(observer)
@@ -1237,6 +1248,7 @@ extension BluetoothFormatSession {
       guard let self, link === candidate else { return }
       checkingLink = false
       link = nil
+      if candidate.target.kind == .ordinary, ticket == nil { wake(.ready) }
       if safe {
         log("standby closed")
         if candidate.lost {

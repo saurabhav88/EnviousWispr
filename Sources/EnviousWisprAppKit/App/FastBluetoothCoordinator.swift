@@ -207,7 +207,8 @@ final class FastBluetoothCoordinator {
       guard !Task.isCancelled, let self else { return }
       if case .value(let found) = answer {
         answered = found
-        unusableUID = found.support == .blocked || found.support == .none ? selected?.uid : nil
+        let unusable = found.support == .blocked || found.support == .none || found.otherHeadset
+        unusableUID = unusable ? selected?.uid : nil
         if let uid = selected?.uid, found.support == .ready || found.support == .blocked {
           if found.kind == .ordinary { ordinary.insert(uid) } else { ordinary.remove(uid) }
         }
@@ -239,10 +240,10 @@ final class FastBluetoothCoordinator {
   /// who left. A two-way headset keeps its connection longer.
   private var idleLimit: TimeInterval { answered?.kind == .ordinary ? 120 : 600 }
 
-  /// A long dictation without a touch is not an idle Mac.
+  /// With the short limit, a long dictation without a touch would count as an idle Mac.
   private func idleAge() -> TimeInterval? {
     guard let idle = idleSeconds(), idle.isFinite, idle >= 0 else { return nil }
-    return audio.isCapturing ? 0 : idle
+    return answered?.kind == .ordinary && audio.isCapturing ? 0 : idle
   }
 
   private func evaluate(_ device: AudioInputDevice) async {

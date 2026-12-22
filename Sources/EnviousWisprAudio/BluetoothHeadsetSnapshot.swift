@@ -28,6 +28,8 @@ package struct FastBluetoothCapability: Sendable, Equatable {
   package var kind = FastBluetoothKind.twoWay
   /// The product code, the same for each unit of a model. Never a name or an address.
   package var model: String?
+  /// The answer is about a connected headset that is not the selected microphone.
+  package var otherHeadset = false
 }
 
 /// #5416. Evidence about an already chosen device. Never use this to select the microphone.
@@ -186,14 +188,20 @@ struct BluetoothHeadsetSnapshot: Sendable, Equatable {
         return .init(support: .ready, kind: .ordinary, model: product(pair.output, hw))
       }
     }
+    var other: FastBluetoothCapability?
     for id in hw.devices() ?? []
-    where hw.word(id, kAudioDevicePropertyTransportType) == kAudioDeviceTransportTypeBluetooth
-      && hw.string(id, kAudioDevicePropertyDeviceUID)?.hasSuffix(":output") == true
-      && hw.stereo(id) != .none
-    {
-      return .init(support: .connected, model: product(id, hw))
+    where hw.word(id, kAudioDevicePropertyTransportType) == kAudioDeviceTransportTypeBluetooth {
+      guard let uid = hw.string(id, kAudioDevicePropertyDeviceUID), uid.hasSuffix(":output"),
+        hw.stereo(id) != .none
+      else { continue }
+      var found = FastBluetoothCapability(support: .connected, model: product(id, hw))
+      guard let input, !input.uid.utf8.dropLast(6).elementsEqual(uid.utf8.dropLast(7)) else {
+        return found
+      }
+      found.otherHeadset = true
+      other = other ?? found
     }
-    return .init()
+    return other ?? .init()
   }
 
   /// The model UID is "<product> <maker>", for example "2027 4c" for Apple. Only these two
