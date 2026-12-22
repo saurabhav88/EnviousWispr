@@ -189,6 +189,8 @@ package final class WisprBootstrapper {
   /// #5073: once-per-launch discovery card when dictating into a remote desktop app while
   /// `remoteDesktopPasteMode == .off`.
   let remoteDesktopDiscovery: RemoteDesktopDiscoveryPresenter
+  /// #5582: the one-time star card.
+  let starParty: StarPartyPresenter
   let vocabularyPackManager: VocabularyPackManager
 
   /// Quick Add (#2381), as ONE slot rather than four.
@@ -4387,11 +4389,22 @@ package final class WisprBootstrapper {
           recordingOverlay?.present(.remoteClipboardFallback)
         })
     }
-    dictationLifecycleCoordinator.onRecordingStartedForRemoteDesktopDiscovery = {
-      [weak remoteDesktopDiscovery] in
-      remoteDesktopDiscovery?.stop()
-    }
     self.remoteDesktopDiscovery = remoteDesktopDiscovery
+    let starParty = StarPartyPresenter.live(
+      overlay: recordingOverlay, makePanel: overlayEffects.makePanel, settings: settings,
+      transcriptStore: transcriptStore, isMeetingActive: meetingIsActive,
+      isDictationIdle: { [liveRecordingState, engineCoordinator] in
+        !liveRecordingState.isDictationActive && !engineCoordinator.isMintingAnySession
+      })
+    dictationLifecycleCoordinator.onDictationCompleted = { [weak starParty] transcript in
+      starParty?.dictationCompleted(text: transcript.displayText)
+    }
+    dictationLifecycleCoordinator.onRecordingStarted = {
+      [weak remoteDesktopDiscovery, weak starParty] in
+      remoteDesktopDiscovery?.stop()
+      starParty?.recordingStarted()
+    }
+    self.starParty = starParty
     self.vocabularyPackManager = vocabularyPackManager
     // #2381. Built from three collaborators this root already holds; it adds no new dependency of
     // its own and reaches nothing the root did not already have.
@@ -4994,6 +5007,7 @@ package final class WisprBootstrapper {
     polishSetup.stop()
     // #5073: drop any pending or shown remote desktop discovery card before teardown.
     remoteDesktopDiscovery.stop()
+    starParty.stop()
     // #3269: best effort; the process may exit first, and every outbox write is atomic anyway.
     Task { await FeedbackReporter.stopDelivery() }
     // #1271: kill the EG-1 child SYNCHRONOUSLY — `Process` children survive

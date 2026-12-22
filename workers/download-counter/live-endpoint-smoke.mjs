@@ -39,16 +39,11 @@ function uniqueId(label) {
   return `smoke-${label}-${process.pid}-${Math.floor(performance.now() * 1000)}`;
 }
 
-// Fresh octet per run (not a fixed literal): if this script is re-run within
-// the 30s dedup window, reusing the same hardcoded IPs would make the FIRST
-// request of several sections look like a duplicate of the PRIOR run's
-// event on that same IP, failing the smoke test on a healthy deployment.
-// Each call returns a distinct octet for one run, so cross-run collisions
-// require the exact same octet to be drawn twice inside the same window —
-// negligible, and irrelevant to correctness (a false, rare re-run collision
-// is a flaky smoke run, not a production defect).
-function freshOctet() {
-  return 1 + Math.floor(Math.random() * 254);
+// The counter remembers a person for good, so every run needs people and
+// addresses no earlier run has used. 2001:db8::/32 is the documentation range.
+function newPerson() {
+  const id = crypto.randomUUID();
+  return { personId: `smoke-${id}`, ip: `2001:db8:${id.slice(0, 4)}:${id.slice(4, 8)}:${id.slice(9, 13)}::1` };
 }
 
 async function postCount(body) {
@@ -77,7 +72,8 @@ function smokeEvent(overrides = {}) {
     referrer: "$direct",
     page: "/",
     browser: "SmokeTest",
-    os: "SmokeOS",
+    os: "Mac OS X",
+    siteUrl: "https://enviouswispr.com/",
     lang: "",
     ...overrides,
   };
@@ -87,33 +83,41 @@ async function main() {
   console.log(`Smoke-testing ${BASE_URL}\n`);
 
   console.log("1. A real new event posts to Discord and returns a total");
-  const first = await postCount(smokeEvent({ ip: `203.0.113.${freshOctet()}` }));
+  const first = await postCount(smokeEvent(newPerson()));
   check("status 200", first.status === 200);
   check("counted true", first.json?.counted === true);
   check("total is a number", typeof first.json?.total === "number");
 
   console.log("\n2. Retrying the SAME event resumes instead of re-incrementing");
   const eventId = uniqueId("retry");
-  const original = smokeEvent({ eventId, ip: `203.0.114.${freshOctet()}` });
+  const original = smokeEvent({ eventId, ...newPerson() });
   const attempt1 = await postCount(original);
   const attempt2 = await postCount(original);
   check("first attempt counted", attempt1.json?.counted === true);
   check("retry reuses the same total", attempt2.json?.total === attempt1.json?.total);
   check("retry reason is already-delivered", attempt2.json?.reason === "already-delivered");
 
-  console.log("\n3. A second distinct event from the same IP within the dedup window is suppressed");
-  const sharedIp = `203.0.115.${freshOctet()}`;
-  const dupA = await postCount(smokeEvent({ eventId: uniqueId("dup-a"), ip: sharedIp }));
-  const dupB = await postCount(smokeEvent({ eventId: uniqueId("dup-b"), ip: sharedIp }));
+  console.log("\n3. A repeat from the same person is suppressed, also on a new network or in a new browser");
+  const ada = newPerson();
+  const dupA = await postCount(smokeEvent({ eventId: uniqueId("dup-a"), ...ada }));
+  const dupB = await postCount(smokeEvent({ eventId: uniqueId("dup-b"), ...ada, ip: newPerson().ip }));
+  const dupC = await postCount(smokeEvent({ eventId: uniqueId("dup-c"), ...ada, personId: newPerson().personId }));
   check("first counts", dupA.json?.counted === true);
-  check("second is suppressed as a duplicate", dupB.json?.counted === false && dupB.json?.reason === "duplicate");
+  check("same browser on a new network is a duplicate", dupB.json?.reason === "duplicate");
+  check("new browser on the same network is a duplicate", dupC.json?.reason === "duplicate");
 
-  console.log("\n4. Two genuinely concurrent requests for the SAME event never both post");
+  console.log("\n4. A phone and a preview site never count or post");
+  const phone = await postCount(smokeEvent({ ...newPerson(), os: "iOS" }));
+  const preview = await postCount(smokeEvent({ ...newPerson(), siteUrl: "https://smoke.enviouswispr.pages.dev/" }));
+  check("phone is left out", phone.json?.counted === false && phone.json?.reason === "not-mac");
+  check("preview site is left out", preview.json?.counted === false && preview.json?.reason === "preview-site");
+
+  console.log("\n5. Two genuinely concurrent requests for the SAME event never both post");
   const concurrentId = uniqueId("concurrent");
-  const concurrentIp = `203.0.116.${freshOctet()}`;
+  const concurrentPerson = newPerson();
   const [concA, concB] = await Promise.all([
-    postCount(smokeEvent({ eventId: concurrentId, ip: concurrentIp })),
-    postCount(smokeEvent({ eventId: concurrentId, ip: concurrentIp })),
+    postCount(smokeEvent({ eventId: concurrentId, ...concurrentPerson })),
+    postCount(smokeEvent({ eventId: concurrentId, ...concurrentPerson })),
   ]);
   const statuses = [concA.status, concB.status].sort();
   check(

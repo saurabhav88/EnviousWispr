@@ -1,0 +1,11 @@
+---
+// The recording pill at the bottom of a scene. Ours copies the app's Capsule pill (design/atlas
+// part pill-capsule: lips and clock); a rival gets a plain dark pill with its own mark.
+import { lips } from '../../data/versus/lips.js';
+const { mark, from = 0, until = 1 } = Astro.props;
+---
+
+<span class="sc-pill" data-at={from} data-until={until}>
+  {mark ? <><img src={mark} alt="" width="20" height="20" /><i class="sc-wave">{[5, 9, 14, 8, 16, 10, 6].map((h, n) => <b style={`--h:${h}px;--n:${n}`} />)}</i></>
+    : <><svg viewBox="0 0 64 64" width="27" height="27">{lips.map(([x, y, h, c], n) => <rect x={x} y={y} width="4.5" height={h} rx="1.5" fill={c} style={`--n:${n % 9}`} />)}</svg><time>0:04</time></>}
+</span>

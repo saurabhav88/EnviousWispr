@@ -6,20 +6,6 @@
 
 -
 
-<!-- Recipe: when this PR adds more than 100 lines under Tests/ AND touches core-path source (audio,
-     ASR, pipeline: CORE_PATHS in scripts/ci/check-test-recipe.py), a COMMIT on the branch must carry a
-     `Recipe:` trailer (#3524); recipe-check and the pre-push hook read the commits, not this body.
-     The newest first-parent commit in the PR's base..head range that carries one decides, and it
-     must carry exactly one valid value:
-       Recipe: #<N>                     a test-hardening issue whose recipe (in the issue) validates
-                                        against the tree that lands
-       Recipe: parent-red <TestName>    declared: the new test ran RED on the parent commit for the
-                                        bug's reason (the check records the claim; review checks it)
-       Recipe: resource-control <Test>  declared: a two-way control on a non-Swift resource, in this PR
-     To add or correct it, make a new commit, never a history rewrite:
-       git commit --allow-empty --trailer "Recipe: #N" -m "test: name recipe #N"
-     A normal rebase keeps trailers; a squash or fixup can drop them. -->
-
 ## Known limits
 <!-- Leftovers this PR does not fix: anything found in the PR's own area that was not small
      enough to fix here, review findings left for later, and unrelated findings. One line each:

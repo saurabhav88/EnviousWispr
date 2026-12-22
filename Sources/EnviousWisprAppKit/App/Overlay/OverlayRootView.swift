@@ -223,6 +223,12 @@ struct OverlayRootView: View {
           },
         ])
 
+    case .starParty(let model):
+      StarPartyCardView(
+        model: model,
+        onStar: { press(.starOnGitHub, on: presentation) },
+        onNoThanks: { press(.dismissStarParty, on: presentation) })
+
     case .correctionLearned(let model):
       // #996 auto-learn: Undo and × are dispatched with the model's own pill id, and
       // only from the `.learned` phase (Pending and a result draw no live button).

@@ -181,7 +181,10 @@ final class DictationLifecycleCoordinator {
   /// #5073: offers the once-per-launch remote desktop discovery card instead of the compact
   /// fallback pill when eligible. Off-cap `var` closures; default no-ops keep tests unchanged.
   var offerRemoteDesktopDiscovery: (@MainActor (String) -> Bool)?
-  var onRecordingStartedForRemoteDesktopDiscovery: (@MainActor () -> Void)?
+  /// #5073, #5582: a recording began, so the feature cards drop what they still wanted to show.
+  var onRecordingStarted: (@MainActor () -> Void)?
+  /// #5582: one completed dictation whose words reached the person.
+  var onDictationCompleted: (@MainActor (Transcript) -> Void)?
 
   /// Per-pipeline side-effect executors, built on a family's first transition so the
   /// closures can capture `self` after all stored properties are initialized (they were
@@ -459,7 +462,7 @@ final class DictationLifecycleCoordinator {
       // recording start. Reset matrix locked in PR7 plan: cancel does NOT
       // clear (prior error stays cleared by next start). Sunset PR11.
       lastRecordingResult.polishError = nil
-      onRecordingStartedForRemoteDesktopDiscovery?()
+      onRecordingStarted?()
     case .loadingModel, .transcribing, .polishing:
       recordingLockedAccess.set(false)
     // #1891: an advisory is a concluded terminal — same teardown as any ending.
@@ -727,6 +730,7 @@ final class DictationLifecycleCoordinator {
         },
         presentRemoteDesktopDiscovery: { [weak self] appName in
           self?.offerRemoteDesktopDiscovery?(appName) ?? false
-        }))
+        },
+        onDictationCompleted: { [weak self] t in self?.onDictationCompleted?(t) }))
   }
 }

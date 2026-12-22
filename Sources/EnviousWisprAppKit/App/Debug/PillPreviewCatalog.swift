@@ -1,4 +1,5 @@
 #if DEBUG
+  import AppKit
   import EnviousWisprCore
   import EnviousWisprLLM
   import EnviousWisprPipeline
@@ -38,6 +39,7 @@
     case polishDownloadComplete
     case polishSetupCard
     case remoteDesktopDiscovery
+    case starParty
     case escapeRecovery
     case correctionLearned
     case correctionLearnedSaveError
@@ -100,6 +102,7 @@
       case .polishDownloadComplete: return .polishDownloadComplete
       case .polishSetupCard: return .polishSetupCard
       case .remoteDesktopDiscovery: return .remoteDesktopDiscovery
+      case .starParty: return .starParty
       case .escapeRecovery: return .escapeRecovery
       case .correctionLearned: return .correctionLearned
       case .correctionLearnedSaveError: return .correctionLearnedSaveError
@@ -132,7 +135,7 @@
         .interruption,
         .cachingModel, .engineReady, .recoverySucceeded, .importStatus, .recoveryNotice,
         .languageChip, .bluetoothAwareness, .parakeetUpgrade, .polishDownloadComplete,
-        .polishSetupCard, .remoteDesktopDiscovery,
+        .polishSetupCard, .remoteDesktopDiscovery, .starParty,
         .escapeRecovery, .correctionLearned, .correctionLearnedSaveError,
         .retainedClipboardFallback:
         return .playable
@@ -436,6 +439,16 @@
             onOpenSettings: { note("Open Settings pressed (preview only)") },
             onDontShowAgain: { note("Don't show again pressed (preview only)") },
             onExpire: { note("Preview ended") })
+        })
+      rows.append(
+        row("starParty", .starParty, "Cards and chips", "Star card (without confetti)") { note in
+          .starParty(
+            model: StarPartyCardModel(
+              words: 1240,
+              animates: !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion),
+            isStillWanted: { true },
+            onStar: { note("Star on GitHub pressed (preview only)") },
+            onNoThanks: { note("No thanks pressed (preview only)") })
         })
       rows.append(
         row("chip.ask", .languageChip, "Cards and chips", "Language chip (ask to lock)") { note in

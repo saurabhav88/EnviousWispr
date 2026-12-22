@@ -26,12 +26,14 @@ struct PasteClipboardHygieneTests {
   /// payload and nothing else is going to take it off the board.
   @Test("A delivered contextual payload is replaced with today's payload")
   func deliveredRepairedIsRewritten() {
-    #expect(
-      mustRewriteClipboardToLegacy(
-        submitted: .repaired,
-        routeWroteClipboard: true,
-        willRestoreUserClipboard: false,
-        fellBackToClipboardOnly: false))
+    for submitted in [PasteService.PastePayloadKind.repaired, .fullStopJoin] {
+      #expect(
+        mustRewriteClipboardToLegacy(
+          submitted: submitted,
+          routeWroteClipboard: true,
+          willRestoreUserClipboard: false,
+          fellBackToClipboardOnly: false))
+    }
   }
 
   @Test("Today's payload never needs rewriting — it is already what stays")

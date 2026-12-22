@@ -1,6 +1,6 @@
 ---
 // Dictation benchmark box (#2816): quality table (desktop) and stacked scores
-// (mobile) from english-polish-benchmark.json, plus the speed cards. The
+// (mobile) plus the speed cards, all from data/features/benchmark.js. The
 // mock's benchmark_markup(). Tabs are a picker group for scripts/features/pickers.js.
 import { benchmark, speedCards, runDate, provenanceLine } from '../../data/features/benchmark.js';
 const models = benchmark.models;
@@ -65,11 +65,11 @@ const fmt = (n) => n.toLocaleString('en-US');
         ))
       }
     </div>
-    <p class="benchmark-foot">Serious errors changed meaning or dropped content. Lower is better. Both models shown were scored on the same cases.</p>
+    <p class="benchmark-foot">Serious errors are those our grader rated critical, such as changed meaning or lost content. Lower is better. All five models were scored on the same cases.</p>
   </div>
   <div id="speed-results" hidden>
     <div class="benchmark-intro"><h3>One request at a time.</h3><p>Local text-polish timing, including the runtime. Lower is faster.</p></div>
-    <div class="speed-cards">
+    <div class="speed-cards" style={`--model-count: ${speedCards.length}`}>
       {
         speedCards.map((card) => (
           <div>
@@ -83,7 +83,7 @@ const fmt = (n) => n.toLocaleString('en-US');
         ))
       }
     </div>
-    <p class="benchmark-foot">200 cases per model. Text-polish time only, not recording-stop-to-paste latency. Runtime differences limit the comparison.</p>
+    <p class="benchmark-foot">122 short texts per model on an M1 Mac with 8 GB. Text-polish time only, not recording-stop-to-paste latency. FluidVoice was timed through its app, and EG-1 Mini and EG-1 Micro directly at their local helper. We did not time the full-size EG-1 on this Mac.</p>
   </div>
   <div class="benchmark-provenance">{provenanceLine[0]}<br />{provenanceLine[1]}</div>
 </div>

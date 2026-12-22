@@ -625,6 +625,7 @@ import os
     let result = await wiring.deliver(text, .ordinary)
 
     #expect(result == .intentionalClipboard(copied: copied))
+    #expect(result.wroteNowhere == !copied, "#5582: a failed copy is not a dictation that counts")
     #expect(recorder.copies == [text])
     #expect(outcome.transcript?.metrics?.pasteTier == nil)
     #expect(outcome.transcript?.metrics?.pasteLatencyMs == nil)
@@ -1748,7 +1749,9 @@ import os
         result.heldKeyWait = .ended(.escape, waitedMs: 400)
         return result
       })
-    #expect(await wiring.deliver("hello", .ordinary) == .suppressed)
+    let result = await wiring.deliver("hello", .ordinary)
+    #expect(result == .suppressed)
+    #expect(result.wroteNowhere, "#5582: not a dictation that counts")
     #expect(outcome.transcript?.metrics?.pasteTier == nil, "no paste tier, so no Copied notice")
     #expect(outcome.transcript?.metrics?.pasteKeyWait == "ended_escape")
     #expect(outcome.transcript?.metrics?.pasteKeyWaitMs == 400)
@@ -2820,6 +2823,64 @@ import os
     #expect(
       secondRequest.repairedText == "Review this before the meeting ",
       "a custom word present at processing time IS honoured")
+  }
+
+  // MARK: - Chat full stop (#5556)
+
+  @Test("Casual mode: a second dictation in the same box offers the first one's full stop back")
+  func secondCasualDictationRestoresTheFullStop() async throws {
+    let context = KernelSessionContext()
+    context.config = .testDefault(autoPasteToActiveApp: true, smartInsertion: true)
+    context.targetElement = Self.stubCaretElement()
+    let steps = makeSteps()
+    steps.casualEnding.casualModeEnabled = true
+    var field = ""
+    var requests: [PasteDeliveryRequest] = []
+    let wiring = makeWiring(
+      context: context, steps: steps,
+      deliverPaste: { request in
+        requests.append(request)
+        var result = Self.deliveredResult
+        result.submittedPayload = request.fullStopJoin == nil ? .legacy : .fullStopJoin
+        return result
+      },
+      readCaretContext: { _, _, _ in
+        PasteService.CaretContext(
+          leftWindow: String(field.suffix(20)), rightWindow: "",
+          selectionLocation: field.utf16.count, selectionLength: 0,
+          leftReachesDocumentStart: field.count <= 20)
+      })
+    func dictate(_ spoken: String) async throws -> PasteDeliveryRequest {
+      let text = try await wiring.processText(spoken) {}
+      _ = await wiring.deliver(text, .ordinary)
+      return try #require(requests.last)
+    }
+
+    let first = try await dictate("I am running late.")
+    #expect(first.legacyText == "I am running late ")
+    #expect(first.fullStopJoin == nil)
+
+    field = first.legacyText
+    let second = try await dictate("The store is closed.")
+    #expect(
+      second.fullStopJoin
+        == PasteService.FullStopJoin(text: "late. The store is closed ", replacedLength: 5))
+    #expect(second.legacyText == "The store is closed ", "every other route keeps today's text")
+    #expect(second.withoutClipboardRestore().fullStopJoin == second.fullStopJoin)
+
+    // The joined text is what the third one continues.
+    field = "I am running late. The store is closed "
+    let third = try await dictate("Is that fine?")
+    #expect(third.fullStopJoin?.text == "closed. Is that fine? ")
+
+    // A question left nothing off, so nothing is owed.
+    field += "Is that fine? "
+    #expect(try await dictate("Thanks.").fullStopJoin == nil)
+
+    // Casual mode off: today's behaviour, even with a full stop owed.
+    field += "Thanks "
+    steps.casualEnding.casualModeEnabled = false
+    #expect(try await dictate("See you.").fullStopJoin == nil)
   }
 
   // MARK: - Snippet startup readiness (#4930 phase 6)

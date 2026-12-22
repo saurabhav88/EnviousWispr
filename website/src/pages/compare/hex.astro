@@ -1,0 +1,19 @@
+---
+import VersusLayout from '../../layouts/VersusLayout.astro';
+import VersusPage from '../../components/versus/VersusPage.astro';
+import data from '../../data/versus/hex.js';
+
+const meta = {
+  "slug": "hex",
+  "title": "Hex vs EnviousWispr: Free Local Mac Dictation Compared",
+  "description": "Compare Hex and EnviousWispr, two free, open-source dictation apps that run on your Mac. See how cleanup, platforms, canceled dictations and meetings differ.",
+  "headline": "EnviousWispr vs Hex: Free, Open Source Mac Dictation",
+  "breadcrumb": "EnviousWispr vs Hex",
+  "datePublished": "2026-12-21T12:00:00-05:00",
+  "dateModified": "2026-12-21T12:00:00-05:00"
+};
+---
+
+<VersusLayout meta={meta} faqs={data.faqs}>
+  <VersusPage data={data} />
+</VersusLayout>

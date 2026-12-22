@@ -29,7 +29,7 @@ import SwiftUI
 /// sheets render on both sides of the before/after comparison. Later additions name their own
 /// issue: `DictionaryHelpTour` and `HelpQuestionRow` (#5268), `OpenAIAuthModeRow` and
 /// `PolishWhyBlock` (#5394), `LibraryToolbar` and `LibraryToolbarButton` (#5472),
-/// `MoreActionsButton` (EG-1 size cards follow-up to #5482).
+/// `MoreActionsButton` (EG-1 size cards follow-up to #5482), `.floatingCardSurface()` (#5582).
 enum DesignPartsSheets {
   /// DESIGN.md "Approved parts" names, mapped to where each appears in the sheets below.
   /// `DesignRenderHarness.partsSheetsCoverTheBook` compares this list with DESIGN.md.
@@ -76,6 +76,7 @@ enum DesignPartsSheets {
     ".sunlitPopoverBackground()": "cards",
     ".sunlitCard(_:)": "cards",
     "SunlitCardStyle": "cards",
+    ".floatingCardSurface()": "cards",
   ]
 
   static func sheet(_ name: String) -> AnyView? {
@@ -384,6 +385,7 @@ enum DesignPartsSheets {
         HelpPartsSample()
         LibraryToolbarSample()
         SunlitPartsSample()
+        FloatingCardSurfaceSample()
       }
     }
   }
@@ -419,6 +421,21 @@ enum DesignPartsSheets {
             .sunlitSurfaceRoot()
             .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         }
+      }
+    }
+  }
+
+  /// `.floatingCardSurface()` with one line on it: the width, page, corners and border that the
+  /// setup card and the star card share (#5582). The shadow is the overlay window's, so none here.
+  private struct FloatingCardSurfaceSample: View {
+    var body: some View {
+      VStack(alignment: .leading, spacing: 6) {
+        DesignPartsSheets.label(".floatingCardSurface")
+        Text(verbatim: "Card in the pill's place").font(.stRowLabel)
+          .foregroundStyle(.stTextPrimary)
+          .padding(.vertical, 24)
+          .floatingCardSurface()
+          .sunlitSurfaceRoot()
       }
     }
   }

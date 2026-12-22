@@ -70,6 +70,13 @@ struct OverlayCardMenu: Equatable {
           Choice(title: BluetoothTipsCopy.gotItButton, action: .acknowledgeBluetoothAwareness),
           Choice(title: BluetoothTipsCopy.adjustSettingsButton, action: .openBluetoothSettings),
         ])
+    case .starParty:
+      return OverlayCardMenu(
+        presentation: definition.id, title: StarPartyCopy.askLine,
+        choices: [
+          Choice(title: StarPartyCopy.starLabel, action: .starOnGitHub),
+          Choice(title: StarPartyCopy.noThanksLabel, action: .dismissStarParty),
+        ])
     case .recording, .notice, .languageChip, .parakeetUpgrade, .polishDownloadComplete,
       .remoteDesktopDiscovery, .escapeRecovery, .correctionLearned, .correctionLearnedSaveError,
       .retainedClipboardFallback:

@@ -26395,6 +26395,29 @@
         }
       }
     },
+    "Enjoying it? A star helps others find us." : {
+      "comment" : "Star card: asks for a star on the app's GitHub page. Also the card's title in the menu bar menu.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gefällt’s dir? Ein Stern hilft anderen, uns zu finden."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ça vous plaît ? Une étoile aide d’autres personnes à nous trouver."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Te gusta? Una estrella ayuda a otras personas a encontrarnos."
+          }
+        }
+      }
+    },
     "EnviousMeet" : {
       "comment" : "Menu bar menu, VoiceOver: the icon beside the meeting recording item.\nSpeech model list, Remove a model: who uses a model.",
       "localizations" : {
@@ -42729,6 +42752,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "¿No has seleccionado ningún campo de texto? EnviousWispr copia lo que dices. Haz clic en cualquier campo de texto y pulsa Comando-V para pegarlo. Después se restaura el contenido anterior del portapapeles."
+          }
+        }
+      }
+    },
+    "No thanks" : {
+      "comment" : "Star card: quiet button that closes the card for good.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nein danke"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non merci"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No, gracias"
           }
         }
       }
@@ -59383,6 +59429,29 @@
         }
       }
     },
+    "Star on GitHub" : {
+      "comment" : "Star card button: opens the app's GitHub page, where the person can give a star.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stern auf GitHub geben"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mettre une étoile sur GitHub"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dar una estrella en GitHub"
+          }
+        }
+      }
+    },
     "Start" : {
       "comment" : "AI Polish, Ollama setup: the second step.",
       "localizations" : {
@@ -61704,6 +61773,29 @@
         }
       }
     },
+    "Thank you!" : {
+      "comment" : "Star card: replaces the button's words for a second after the person presses it.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Danke!"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Merci !"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¡Gracias!"
+          }
+        }
+      }
+    },
     "Thanks so much!" : {
       "comment" : "Closing film: sample email sign-off.",
       "localizations" : {
@@ -62761,6 +62853,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ese es el archivo donde EnviousWispr guarda tus palabras. Elige otro nombre u otra carpeta para no sobrescribirlo al exportar."
+          }
+        }
+      }
+    },
+    "That's about %lld pages you didn't type." : {
+      "comment" : "Star card: how many pages of text the person's dictated words fill, always two or more.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das sind etwa %lld Seiten, die du nicht tippen musstest."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce sont environ %lld pages que vous n’avez pas eu à taper."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Son unas %lld páginas que no has tenido que teclear."
+          }
+        }
+      }
+    },
+    "That's about a page you didn't type." : {
+      "comment" : "Star card: the person's dictated words fill about one page of text.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das ist etwa eine Seite, die du nicht tippen musstest."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "C’est environ une page que vous n’avez pas eu à taper."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Es más o menos una página que no has tenido que teclear."
           }
         }
       }
@@ -81671,6 +81809,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "General"
+          }
+        }
+      }
+    },
+    "words by voice!" : {
+      "comment" : "Star card, right under a big number: how many words the person has dictated so far. Example: 1,240 / words by voice!",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wörter diktiert!"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "mots dictés !"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "palabras dictadas"
           }
         }
       }

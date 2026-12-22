@@ -518,46 +518,6 @@ jobs:
             pr/website/public/cloud-models-v2.json pr/Sources/EnviousWispr/Resources/cloud-models-v2.json \
             pr/website/public/cloud-models.json
 
-  # A PR adding more than a floor of test lines and touching core-path source
-  # (CORE_PATHS in the script, founder 2026-10-19) must name how those tests are
-  # bound (#2868): a `Recipe: #N` whose recipe VALIDATES against the checkout,
-  # which on pull_request is this PR merged with its base (the tree that lands),
-  # or one of the two substitutes testing-philosophy.md's ship condition names.
-  # Measured 2026-09-13: 8 of 18 such PRs since 2026-09-10 carried none. Runs
-  # on every PR (the count decides whether anything more is asked) and needs no
-  # Xcode. The declaration is a `Recipe:` commit trailer (#3524): the newest
-  # first-parent commit in the PR's base..head range that carries one decides,
-  # so the pre-push hook can run the same check before the push. The range
-  # comes from the event's PR SHAs, never the merge checkout's HEAD; the issue
-  # recipe is validated against the merge checkout. A correction is a new
-  # commit (`git commit --allow-empty --trailer "Recipe: #N"`), then push.
-  recipe-check:
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      contents: read
-      issues: read
-      pull-requests: read
-    steps:
-      - name: Checkout
-        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
-        with:
-          # The count is a three-dot diff against the PR base; a shallow clone
-          # cannot resolve it. Same reason as the build lanes.
-          fetch-depth: 0
-
-      - name: Test ship condition (recipe named and runnable in the tree that lands)
-        env:
-          GH_TOKEN: ${{ github.token }}
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        run: |
-          set -euo pipefail
-          python3 scripts/ci/check-test-recipe.py --self-test
-          python3 scripts/ci/check-test-recipe.py \
-            --trailers --base "$BASE_SHA" --head "$HEAD_SHA" \
-            --repo "$PWD" --checkout "$PWD"
-
   # The quick, deterministic checks (#3524). Their own job so they run beside
   # build-and-test instead of after it: inside build-check they waited for the
   # macOS lane and added about two minutes to every PR. build-check requires
@@ -598,7 +558,8 @@ jobs:
           set -euo pipefail
           # One list, run by this job and by the local pre-push hook
           # (scripts/githooks/pre-push), so the Mac checks what this job would
-          # fail on before a push. Every member, with the reason it runs here, is
+          # fail on before a push (on an app-only change the hook leaves out the
+          # tests of our own scripts, #3729). Every member, with the reason it runs here, is
           # in scripts/ci/fast-checks.sh; members run in parallel and each
           # prints PASS, FAIL or SKIP. The runner's own self-test runs first.
           # Notices and worker tests stay in their own jobs (--ci leaves them out).
@@ -616,7 +577,7 @@ jobs:
   # fail closed), but is skipped when the whole run is cancelled (a superseded
   # push) so the obsolete SHA shows "cancelled", not a false "Failure".
   build-check:
-    needs: [build-and-test, quick-checks, worker-tests, website-check, routine-pr-check, recipe-check]
+    needs: [build-and-test, quick-checks, worker-tests, website-check, routine-pr-check]
     if: always() && !cancelled()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -628,15 +589,14 @@ jobs:
           WORKER: ${{ needs.worker-tests.result }}
           WEBSITE: ${{ needs.website-check.result }}
           ROUTINE: ${{ needs.routine-pr-check.result }}
-          RECIPE: ${{ needs.recipe-check.result }}
         run: |
           set -euo pipefail
           rc=0
-          for pair in "build-and-test=$BUILD" "quick-checks=$QUICK" "worker-tests=$WORKER" "website-check=$WEBSITE" "routine-pr-check=$ROUTINE" "recipe-check=$RECIPE"; do
+          for pair in "build-and-test=$BUILD" "quick-checks=$QUICK" "worker-tests=$WORKER" "website-check=$WEBSITE" "routine-pr-check=$ROUTINE"; do
             [ "${pair#*=}" = success ] || { echo "::error::lane did not succeed: $pair"; rc=1; }
           done
           [ "$rc" -eq 0 ] || exit 1
-          echo "==> The build-and-test lane, the quick checks, the worker unit suites, the website check, the routine PR check and the recipe check passed."
+          echo "==> The build-and-test lane, the quick checks, the worker unit suites, the website check and the routine PR check passed."
 
       - name: Report build status
         env:

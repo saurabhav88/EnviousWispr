@@ -5,13 +5,17 @@
  * project-wide 3-concurrent-query ceiling and intermittently rendered
  * "Download #?!" in Discord) with an owned, always-fast counter. PostHog's
  * CDP destination becomes a thin relay: it POSTs the event's fields here,
- * and this Worker owns counting, IP-based rage-click dedup, retry-safe
- * Discord delivery, and message formatting.
+ * and this Worker owns counting, retry-safe Discord delivery, and message
+ * formatting.
+ *
+ * It counts PEOPLE, not clicks: one number and one Discord post for each new
+ * person on a Mac. A repeat click, a device that cannot run the Mac app, and
+ * our own preview sites never count and never post.
  *
  * Plan (design rationale, five grounded-review rounds, all findings):
  * docs/feature-requests/issue-1691-2026-07-19-download-counter-worker.md
  *
- * The counter, IP-dedup markers, and per-event Discord-delivery state all
+ * The counter, the seen-before markers, and per-event Discord-delivery state all
  * live in one singleton Durable Object (`DownloadCounter`, instance name
  * always "global" for production traffic — never taken from the request).
  * A Durable Object was required, not Workers KV: KV enforces a 60s minimum
@@ -28,7 +32,13 @@ const MAX_EVENT_ID_LEN = 200;
 const LEASE_MS = 15_000;
 const DISCORD_ATTEMPT_TIMEOUT_MS = 4_000;
 const MAX_RETRY_DELAY_MS = 2_000;
-const DEDUP_WINDOW_MS = 30_000;
+
+// `$os` as both senders write it: posthog-js in the browser, and
+// platformFromUserAgent in website/functions/download.js.
+const MAC_OS = "Mac OS X";
+// Every Cloudflare Pages preview of the website lives under this domain. The
+// public site never does.
+const PREVIEW_SITE_DOMAIN = "pages.dev";
 
 // /adjust corrects the counter after the fact, e.g. robot downloads counted
 // before the doorway learned to exclude them (#4456). The bound keeps a typo
@@ -64,14 +74,6 @@ const DELIVERY_RETENTION_MS = 90 * 24 * 60 * 60 * 1000;
 const PRUNE_SAMPLE_SIZE = 50;
 const PRUNE_PROBABILITY = 0.02;
 
-// seen:<hmac> markers are functionally useless after DEDUP_WINDOW_MS (30s) —
-// the dedup check already ignores an expired one via the timestamp compare —
-// but nothing previously deleted the key itself, so it persisted forever.
-// 5 minutes gives generous headroom past the functional window before actual
-// deletion (deleting exactly at 30s would work too; the margin is just
-// slack, not a correctness requirement).
-const IP_MARKER_RETENTION_MS = 5 * 60 * 1000;
-
 // Exported for direct unit testing — the real call site is probability-gated
 // (PRUNE_PROBABILITY), so a behavioral test through handleCount would be
 // flaky without this.
@@ -88,18 +90,34 @@ export async function pruneOldDeliveryRecords(storage, now) {
   }
 }
 
-// Exported for direct unit testing, same reasoning as pruneOldDeliveryRecords.
-export async function pruneStaleIpMarkers(storage, now) {
+// `seen:` markers belong to the retired 30-second IP window. Nothing reads or
+// writes them now. They cannot be reused as `address:` markers: they also hold
+// phones and preview sites, so a person who looked on a phone first would never
+// count on the Mac at the same address. The sampled sweep deletes them.
+export async function deleteRetiredIpMarkers(storage) {
   const entries = await storage.list({ prefix: "seen:", limit: PRUNE_SAMPLE_SIZE });
-  const staleKeys = [];
-  for (const [key, value] of entries) {
-    if (typeof value === "number" && now - value > IP_MARKER_RETENTION_MS) {
-      staleKeys.push(key);
-    }
+  if (entries.size > 0) {
+    await storage.delete([...entries.keys()]);
   }
-  if (staleKeys.length > 0) {
-    await storage.delete(staleKeys);
+}
+
+/** Why a download intent is not a possible new Mac person, or null when it is.
+ * An unknown device and an unknown site both count: the doorway cannot name
+ * every User-Agent, and losing a real person is worse than one extra. */
+export function notAMacPerson({ os, siteUrl }) {
+  if (isPreviewSite(siteUrl)) return "preview-site";
+  if (os && os !== MAC_OS) return "not-mac";
+  return null;
+}
+
+function isPreviewSite(siteUrl) {
+  let host;
+  try {
+    host = new URL(siteUrl).hostname;
+  } catch {
+    return false;
   }
+  return host === PREVIEW_SITE_DOMAIN || host.endsWith(`.${PREVIEW_SITE_DOMAIN}`);
 }
 
 // Off-site source_bucket -> human label, ported verbatim from the live Hog
@@ -269,6 +287,8 @@ export class DownloadCounter {
       eventId,
       event,
       ip,
+      personId,
+      siteUrl,
       excludedReason,
       city,
       country,
@@ -290,11 +310,15 @@ export class DownloadCounter {
     if (!qualifies) {
       return Response.json({ counted: false, reason: "excluded" });
     }
+    const notMacReason = notAMacPerson({ os, siteUrl });
+    if (notMacReason) {
+      return Response.json({ counted: false, reason: notMacReason });
+    }
 
     const storage = this.ctx.storage;
     const deliveryKey = `delivery:${eventId}`;
 
-    // The read (does this event/IP already have state?), the decision (is it
+    // The read (does this event/person already have state?), the decision (is it
     // excluded/duplicate/already-resolved?), and the reservation write must
     // all happen as one indivisible step. A Durable Object's storage.put is
     // atomic, but storage.get + a decision + a later storage.put is NOT —
@@ -303,8 +327,8 @@ export class DownloadCounter {
     // docs state "multiple request events may still be processed
     // out-of-order"). Without blockConcurrencyWhile, two genuinely different
     // new events overlapping here could both read the same stale counter and
-    // both reserve the same total, and two events sharing an IP could both
-    // pass the dedup check before either had written its `seen:` marker.
+    // both reserve the same total, and two events from one person could both
+    // pass the seen-before check before either had written its marker.
     // blockConcurrencyWhile defers every OTHER request to this Durable Object
     // instance until this callback resolves; the (potentially slow) Discord
     // POST below stays outside it on purpose, since overlapping requests
@@ -336,12 +360,18 @@ export class DownloadCounter {
         return { record };
       }
 
-      // Genuinely new event.
-      let ipHmac = null;
-      if (ip) {
-        ipHmac = await hmacIp(ip, this.env.IP_HASH_SECRET);
-        const seenAt = await storage.get(`seen:${ipHmac}`);
-        if (seenAt !== undefined && now - seenAt < DEDUP_WINDOW_MS) {
+      // Genuinely new event. It is a new PERSON only when neither the browser's
+      // PostHog id nor the network address has counted before. Both are needed:
+      // a cleared cookie or a second browser changes the id, and an off-site
+      // redirect with no cookie carries a random one. The markers are kept for
+      // good, so a person counts once ever. Only keyed hashes are stored.
+      //
+      // Only a COUNTED download writes markers. A repeat must not: two people
+      // can share an office address, and remembering the second one's browser
+      // there would also drop them, and everyone near them, at home.
+      const markerKeys = await seenBeforeKeys({ personId, ip }, this.env.IP_HASH_SECRET);
+      for (const key of markerKeys) {
+        if ((await storage.get(key)) !== undefined) {
           return { respond: Response.json({ counted: false, reason: "duplicate" }) };
         }
       }
@@ -349,14 +379,14 @@ export class DownloadCounter {
       const total = storedCounter + 1;
       const newRecord = { status: "pending", total, leaseUntil: now + LEASE_MS, createdAt: now };
       const batch = { counter: total, [deliveryKey]: newRecord };
-      if (ipHmac) batch[`seen:${ipHmac}`] = now;
-      // Atomic: counter, seen marker, and delivery record commit together or
+      for (const key of markerKeys) batch[key] = now;
+      // Atomic: counter, seen-before markers, and delivery record commit together or
       // not at all — the counter is never persisted separately from its
       // reservation.
       await storage.put(batch);
       if (Math.random() < PRUNE_PROBABILITY) {
         await pruneOldDeliveryRecords(storage, now);
-        await pruneStaleIpMarkers(storage, now);
+        await deleteRetiredIpMarkers(storage);
       }
       return { record: newRecord };
     });
@@ -413,7 +443,14 @@ export class DownloadCounter {
   }
 }
 
-async function hmacIp(ip, secret) {
+async function seenBeforeKeys({ personId, ip }, secret) {
+  const keys = [];
+  if (personId) keys.push(`person:${await keyedHash(personId, secret)}`);
+  if (ip) keys.push(`address:${await keyedHash(ip, secret)}`);
+  return keys;
+}
+
+async function keyedHash(value, secret) {
   if (!secret) {
     throw new Error("IP_HASH_SECRET is not configured");
   }
@@ -425,7 +462,7 @@ async function hmacIp(ip, secret) {
     false,
     ["sign"],
   );
-  const signature = await crypto.subtle.sign("HMAC", key, encoder.encode(ip));
+  const signature = await crypto.subtle.sign("HMAC", key, encoder.encode(value));
   return Array.from(new Uint8Array(signature))
     .map((byte) => byte.toString(16).padStart(2, "0"))
     .join("");

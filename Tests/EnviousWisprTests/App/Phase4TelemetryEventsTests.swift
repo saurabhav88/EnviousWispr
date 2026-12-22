@@ -130,6 +130,7 @@ import EnviousWisprAppKitTestSupport
       #expect(snap?.stringProps["silent_mic_warnings"] == "on")  // #4841: default ON
       #expect(snap?.stringProps["toggle_hotkey_shape"] == "modifier_only")  // default rightOption
       #expect(snap?.stringProps["language_mode"] == "auto")
+      #expect(snap?.stringProps["star_card"] == "waiting")  // #5582
       // The legacy typed fields are still present and unchanged.
       #expect(snap?.stringProps["recording_mode"] == settings.recordingMode.rawValue)
       // The three typed fields never duplicate into the config block.

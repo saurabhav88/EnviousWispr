@@ -2,6 +2,12 @@ import EnviousWisprCore
 import EnviousWisprPostProcessing
 import Foundation
 
+/// #5556: the full stop Casual mode left off each text of one take, or nil where it removed nothing.
+struct CasualEndingResult: Equatable, Sendable {
+  var textMark: Character?
+  var polishedMark: Character?
+}
+
 /// #3737 Casual mode: the LAST step of the dictation chain. Leaves off the full stop at the very end of
 /// the take (`CasualEnding` owns which mark that is).
 ///
@@ -48,6 +54,16 @@ final class CasualEndingStep: TextProcessingStep {
         polished, language: context.acceptedTranslationTarget?.rawValue ?? language,
         spokenFinalFullStop: context.spokenFinalFullStop)
     }
+    ctx.casualEnding = CasualEndingResult(
+      textMark: Self.removedMark(from: context.text, to: ctx.text),
+      polishedMark: context.polishedText.flatMap { before in
+        ctx.polishedText.flatMap { Self.removedMark(from: before, to: $0) }
+      })
     return ctx
+  }
+
+  /// `CasualEnding` removes at most one mark, and only the last visible character.
+  private static func removedMark(from before: String, to after: String) -> Character? {
+    before == after ? nil : before.last { !$0.isWhitespace }
   }
 }

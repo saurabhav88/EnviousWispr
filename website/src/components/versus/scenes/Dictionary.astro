@@ -1,0 +1,47 @@
+---
+// "Does it learn how you spell a name?" Ours: fix it once and the app's own notice says it was added
+// (help/self-learning-dictionary; notice copied from design/atlas notice-correction-learned).
+// A rival's: v.toast when it learns too and shows a notice, v.caption when it learns with no notice
+// that we know of (our own words, so no mark), or v.list when you type the words in yourself.
+import Win from '../Win.astro';
+const { us, v, mark, alt } = Astro.props;
+const learns = us || v.toast || v.caption;
+---
+
+<div class="sc-stage" role="img" aria-label={alt}>
+  {learns ? <>
+    <Win title="Message to the team">
+      <p class="sc-text">Please send the slides to <mark class="sc-pick" data-at="0" data-until="2">Sasha</mark><q class="is-new" data-at="2">Saoirse</q> before noon.</p>
+    </Win>
+    {v.caption ? <p class="sc-bubble sc-caption" data-at="3">{v.caption}</p> : <div class="sc-learned" data-at="3"><i>{us ? <svg viewBox="0 0 24 24" width="21" height="21"><path d="M6 3h12v18H7.5A1.5 1.5 0 0 1 6 19.5V3m0 14h12M9.5 13 12 6.5l2.5 6.5M10.4 11h3.2" /></svg> : <img src={mark} alt="" width="26" height="26" />}</i><p><b>Saoirse</b>{us ? 'Added to dictionary' : v.toast}</p>{us && <span>Undo</span>}</div>}
+  </> : (
+    <Win title={v.app ?? 'Custom words'}>
+      <p class="sc-add"><span data-at="0" data-until="2">Saoirse<i class="sc-caret" /></span><span data-at="2">Add a word</span><b>Add</b></p>
+      <ul class="sc-words"><li data-at="2">Saoirse</li>{v.list.map((w) => <li>{w}</li>)}</ul>
+      {v.note && <p class="sc-foot">{v.note}</p>}
+    </Win>
+  )}
+</div>
+
+<style is:global>
+  .sc-dictionary .sc-stage { gap:34px; }
+  .sc-dictionary .sc-text { min-height:104px; }
+  .versus .sc.sc-dictionary .sc-text { font-size:23px; }
+  .sc-dictionary[data-step='1'] .sc-pick { background:color-mix(in srgb,#4f8df7 34%,transparent)!important; }
+  .sc-dictionary.is-live .sc-learned:not(.is-on) { display:flex!important; visibility:hidden; }
+  .sc-learned { justify-self:center; display:flex; align-items:center; gap:14px; padding:10px 14px 11px 12px; border-radius:30px; background:#17161f; color:#fff; position:relative; overflow:hidden; box-shadow:inset 0 0 0 .75px rgb(255 255 255/.16),0 14px 34px rgb(12 4 28/.4); }
+  .is-ours .sc-learned::after { content:''; position:absolute; left:20px; width:46%; bottom:0; height:2.5px; background:linear-gradient(90deg,#ffd700,#ff8c00,#ff2a40,#8a2be2); }
+  .sc-learned>i { width:38px; height:38px; border-radius:50%; display:grid; place-items:center; background:#3b2a63; }
+  .is-theirs .sc-learned>i { background:none; }
+  .sc-learned svg { fill:none; stroke:#cdb2ff; stroke-width:1.7; stroke-linejoin:round; stroke-linecap:round; }
+  .versus .sc .sc-learned p { font-size:14px; line-height:1.35; color:#c4bad3; }
+  .sc-learned b { display:block; font-size:17px; font-weight:600; color:#fff; }
+  .sc-learned span { margin-left:14px; padding:8px 17px; border-radius:18px; background:#3b2a63; color:#d9c5ff; font-size:15px; font-weight:600; }
+  .versus .sc .sc-add { display:flex; align-items:center; gap:10px; padding:18px 20px 8px; font-size:17px; }
+  .sc-add>span { flex:1; padding:9px 14px; border-radius:10px; border:1.5px solid var(--line); color:var(--ink); }
+  .sc-add>span+span { color:var(--body); }
+  .sc-add>b { padding:9px 18px; border-radius:10px; background:var(--ink); color:var(--bg); font-size:15px; font-weight:600; }
+  .versus .sc .sc-words { padding:4px 20px 14px; min-height:186px; }
+  .sc-words li { padding:11px 0; border-bottom:1px solid var(--line); font-size:17px; font-weight:500; color:var(--ink); }
+  .sc-words li:last-child { border:0; }
+</style>

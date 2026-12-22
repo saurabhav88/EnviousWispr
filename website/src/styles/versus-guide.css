@@ -1,0 +1,71 @@
+/* The two list pages: a question first, one table, then one app for each need. */
+.gd-hero { align-items:center; }
+.gd-hero h1 { font-size:clamp(40px,4.7vw,64px); }
+.gd-ask { padding:32px 34px 34px; border:1px solid var(--line); border-radius:var(--radius); background:var(--card); box-shadow:var(--shadow); }
+.versus .gd-ask h2 { font-size:25px; }
+.gd-needs { display:flex; flex-wrap:wrap; gap:10px; margin-top:20px; }
+.gd-needs button { min-height:44px; padding:0 17px; border:1px solid var(--line); border-radius:22px; background:transparent; color:var(--ink); font:inherit; font-size:16px; font-weight:500; cursor:pointer; }
+.gd-needs button:hover { border-color:var(--accent); }
+.gd-needs button[aria-pressed=true] { border-color:var(--accent); background:var(--accent); color:#fff; }
+html[data-theme=dark] .gd-needs button[aria-pressed=true] { color:#24132f; }
+@media(prefers-color-scheme:dark) { html:not([data-theme]) .gd-needs button[aria-pressed=true] { color:#24132f; } }
+.gd-needs button:focus-visible { outline:3px solid var(--accent); outline-offset:3px; }
+.gd-replies { margin-top:26px; padding-top:26px; border-top:1px solid var(--line); min-height:158px; }
+.gd-replies>div { display:grid; grid-template-columns:56px 1fr; gap:18px; }
+.gd-replies>div[hidden] { display:none; }
+.versus .gd-replies img { border-radius:14px; }
+.gd-replies strong { font-size:22px; font-weight:600; letter-spacing:-.03em; color:var(--ink); }
+.gd-replies p { font-size:16px; margin:5px 0 8px; }
+.gd-replies a { display:inline-flex; align-items:center; min-height:44px; color:var(--accent); font-weight:600; font-size:16px; text-decoration:underline; text-underline-offset:4px; }
+
+.gd-table h2 { margin-bottom:26px; font-size:clamp(28px,3vw,40px); }
+.gd-table tr>:first-child { width:21%; }
+.gd-table thead th { font-size:16px; }
+.gd-table td { font-size:16px; }
+.gd-table tbody th a { display:inline-flex; align-items:center; gap:12px; text-decoration:none; font-weight:600; }
+.versus .gd-table tbody th img { box-shadow:none; border-radius:8px; }
+.gd-table .is-mine>* { background:color-mix(in srgb,var(--soft) 55%,transparent); }
+.gd-table .is-mine>:first-child { box-shadow:-16px 0 0 color-mix(in srgb,var(--soft) 55%,transparent); }
+
+.gd-pick { padding-block:72px; scroll-margin-top:60px; }
+.gd-pick:nth-child(odd) { background:var(--surface); }
+.gd-pick>.wrap { display:grid; grid-template-columns:1fr 1.12fr; gap:68px; align-items:center; }
+.gd-pick>.wrap>div { min-width:0; display:flex; flex-direction:column; align-items:flex-start; }
+.gd-pick .sc { width:100%; margin-top:0; min-height:440px; box-shadow:var(--shadow); }
+.versus .gd-pick h2 { font-size:clamp(28px,2.9vw,40px); }
+.gd-pick p { font-size:17px; }
+.versus .gd-pick .gd-name { display:flex; align-items:center; gap:13px; margin:22px 0 10px; font-size:22px; font-weight:600; letter-spacing:-.03em; color:var(--ink); }
+.versus .gd-pick .gd-name img { border-radius:10px; }
+.gd-pick p a { color:var(--accent); text-decoration:underline; text-underline-offset:3px; }
+.gd-catch { margin-block:18px 24px; padding-left:18px; border-left:2px solid var(--line); }
+.gd-catch strong { display:block; font-weight:600; color:var(--ink); }
+
+.gd-pick .button { gap:12px; white-space:nowrap; }
+.gd-pick .download-apple { width:23px; height:23px; }
+.gd-pick .text-link { font-size:17px; }
+.guide .vs-foot p+p a { margin-right:0; }
+
+.gd-stay { display:grid; grid-template-columns:64px 1fr; gap:28px; padding-block:84px 0; }
+.versus .gd-stay img { border-radius:16px; }
+.versus .gd-stay h2 { font-size:clamp(28px,2.9vw,40px); }
+.gd-stay p { max-width:760px; margin:14px 0 10px; }
+.gd-faq { padding-top:92px; }
+
+@media(max-width:1000px) {
+  .gd-pick>.wrap { grid-template-columns:minmax(0,1fr); gap:32px; }
+}
+@media(max-width:760px) {
+  .gd-ask { padding:24px 20px; }
+  .gd-needs { gap:8px; margin-top:16px; }
+  .gd-needs button { padding:0 14px; font-size:15px; }
+  .gd-replies { margin-top:20px; padding-top:20px; min-height:182px; }
+  .gd-pick { padding-block:52px; }
+  .gd-pick .sc { min-height:390px; }
+  .gd-stay { grid-template-columns:minmax(0,1fr); gap:18px; padding-top:60px; }
+  .gd-faq { padding-top:64px; }
+  .gd-table tbody tr { padding-block:16px 12px; }
+  .gd-table tbody tr>:first-child { padding-bottom:4px; }
+  .gd-table tbody td { padding:7px 12px 7px 0; font-size:14px; line-height:1.4; }
+  .gd-table .is-mine>* { background:none; }
+  .gd-table .is-mine>:first-child { box-shadow:none; }
+}

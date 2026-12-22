@@ -6,6 +6,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { catalog } from "./src/data/site-navigation.js";
 import { updated as comparisonUpdated } from "./src/data/compare.js";
+import cleanupTest from "./public/benchmarks/cleanup-test-2026-12-21.json" with { type: "json" };
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const SITE = "https://enviouswispr.com";
@@ -137,6 +138,10 @@ export default defineConfig({
           [`${SITE}/compare/`, `${SITE}/compare/macwhisper/`].includes(item.url)
         ) {
           item.lastmod = comparisonUpdated;
+          return item;
+        }
+        if (item.url === `${SITE}/benchmarks/`) {
+          item.lastmod = cleanupTest.updated;
           return item;
         }
         // Help: every help URL has a derived date. THROW rather than fall

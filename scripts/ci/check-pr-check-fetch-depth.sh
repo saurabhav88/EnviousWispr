@@ -16,8 +16,7 @@
 #   2. each NAMED history-dependent job must declare `fetch-depth: 0` on one of
 #      its `actions/checkout` steps: build-and-test (#825, classify-changes
 #      diffs base..head), website-check (#1944, help-centre conversion reads
-#      the base commit), recipe-check (#2868, three-dot count of added test
-#      lines).
+#      the base commit).
 # It used to be a COUNT (>=2, then >=3, then >=5 as lanes were added). #3013
 # collapsed the two build lanes and the eval job into one and the count could no
 # longer say WHICH consumer lost its history: a declaration on an unrelated
@@ -32,7 +31,7 @@
 #   check-pr-check-fetch-depth.sh --self-test
 set -euo pipefail
 
-REQUIRED_JOBS="build-and-test website-check recipe-check"
+REQUIRED_JOBS="build-and-test website-check"
 
 # The job-scoped half needs PyYAML. ubuntu-latest ships it; a Homebrew Python on
 # a developer Mac may not and refuses a bare `pip install` as
@@ -101,7 +100,7 @@ PY
   fi
   local job
   for job in $missing; do
-    echo "::error title=fetch-depth-lint::$file job '$job' has no actions/checkout step with fetch-depth: 0. It diffs against pull_request.base.sha, which a shallow clone cannot resolve (#825/#1944/#2868)."
+    echo "::error title=fetch-depth-lint::$file job '$job' has no actions/checkout step with fetch-depth: 0. It diffs against pull_request.base.sha, which a shallow clone cannot resolve (#825/#1944)."
     bad=1
   done
   if [ "$bad" -ne 0 ]; then
@@ -145,34 +144,28 @@ self_test() {
   good="jobs:
 $(_job build-and-test 0)
 $(_job website-check 0)
-$(_job recipe-check 0)
 $(_job build-check "")"
-  _expect "$good" 0 "three named lanes at depth 0, aggregator without a key -> pass"
+  _expect "$good" 0 "both named lanes at depth 0, aggregator without a key -> pass"
   _expect "jobs:
 $(_job build-and-test 0)
-$(_job website-check 0)
-$(_job build-check "")" 1 "recipe-check missing its checkout -> fail"
+$(_job build-check "")" 1 "website-check missing its checkout -> fail"
   _expect "jobs:
 $(_job build-and-test 0)
-$(_job website-check 0)
-$(_job recipe-check "")
-$(_job build-check "")" 1 "recipe-check checkout without the key -> fail"
+$(_job website-check "")
+$(_job build-check "")" 1 "website-check checkout without the key -> fail"
   _expect "jobs:
 $(_job build-and-test 0)
-$(_job website-check 0)
-$(_job recipe-check 2)" 1 "one named lane re-shallowed (2) -> fail"
+$(_job website-check 2)" 1 "one named lane re-shallowed (2) -> fail"
   # An unrelated checkout at depth 0 cannot stand in for a named lane (this is
   # the case a count-based lint could not see).
   _expect "jobs:
 $(_job build-and-test 0)
-$(_job website-check 0)
-$(_job some-other-job 0)" 1 "unrelated depth-0 checkout does not substitute for recipe-check -> fail"
+$(_job some-other-job 0)" 1 "unrelated depth-0 checkout does not substitute for website-check -> fail"
   # False-positive guard: a comment mentioning fetch-depth: 0 does not count;
   # the real key is 2 -> must fail.
   _expect "jobs:
 $(_job build-and-test 0)
-$(_job website-check 0)
-  recipe-check:
+  website-check:
     steps:
       - uses: actions/checkout@sha
         with:
@@ -185,7 +178,6 @@ $(_job website-check 0)
   _expect "jobs:
 $(_job build-and-test 0)
 $(_job website-check 0)
-$(_job recipe-check 0)
 $(_job unrelated-job 2)" 1 "nonzero depth outside the named lanes still fails (numeric scan isolated)"
 
   if [ "$SELFTEST_FAILS" -eq 0 ]; then

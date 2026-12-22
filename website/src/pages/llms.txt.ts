@@ -16,6 +16,7 @@ import { HELP_CATEGORIES } from '../data/help-categories';
 import { BLOG_TOPICS } from '../data/blog-topics.js';
 import { getPublishedPosts } from '../utils/posts';
 import { updated as comparisonUpdated } from '../data/compare.js';
+import { cleanupTestUpdated } from '../data/cleanup-test.js';
 
 const SITE = 'https://enviouswispr.com';
 
@@ -29,8 +30,8 @@ const CATALOG_NOTES: Record<string, string> = {
 };
 
 const COMPARISONS: [string, string, string][] = [
-  ['best-dictation-apps-for-mac', 'Best dictation apps for Mac', 'A practical 2026 guide to seven Mac dictation options, with honest picks by workflow.'],
-  ['wisprflow-alternatives', 'Wispr Flow alternatives', 'Nine alternatives ranked by price, privacy and offline support.'],
+  ['best-dictation-apps-for-mac', 'Best dictation apps for Mac', 'Nine Mac dictation apps in 2026, each matched to what you need it for.'],
+  ['wisprflow-alternatives', 'Wispr Flow alternatives', 'Five free alternatives for Mac, matched to what you would miss, and when to stay with Wispr Flow.'],
   ['wisprflow', 'vs Wispr Flow', 'Free and on-device versus a paid cloud subscription.'],
   ['superwhisper', 'vs Superwhisper', 'Both on-device, with different defaults and model coverage.'],
   ['apple-dictation', 'vs Apple Dictation', 'How EnviousWispr extends the dictation built into macOS.'],
@@ -38,6 +39,7 @@ const COMPARISONS: [string, string, string][] = [
   ['voiceink', 'vs VoiceInk', 'Two Mac dictation apps, head to head.'],
   ['fluidvoice', 'vs FluidVoice', 'Two Mac dictation apps compared on engines, languages and cleanup.'],
   ['handy', 'vs Handy', 'Two open-source dictation apps compared.'],
+  ['hex', 'vs Hex', 'Two free, open-source, on-device dictation apps compared on cleanup, platforms and developer tools.'],
   ['spokenly', 'vs Spokenly', 'Two Mac dictation apps compared.'],
   ['typewhisper', 'vs TypeWhisper', 'Two Mac dictation apps compared on engines and cleanup.'],
   ['vox', 'vs Vox', 'Two Mac dictation apps compared.'],
@@ -60,6 +62,7 @@ export async function GET() {
 
   const dates = [
     comparisonUpdated,
+    cleanupTestUpdated,
     ...catalog.map((e) => e.updated),
     ...help.map((a) => iso(a.data.updated)),
     ...posts.map((p) => iso(p.data.updatedDate ?? p.data.pubDate)),
@@ -81,6 +84,7 @@ export async function GET() {
     line('Homepage', '/', 'Download, core value proposition, system requirements (Apple Silicon, macOS 14+).'),
     line('Local speech to text on Mac', '/speech-to-text-mac/', 'How on-device transcription works on Apple Silicon: models, latency, offline behaviour and limits.'),
     line('Compare to alternatives', '/compare/', 'Side-by-side price, privacy and AI cleanup comparisons, plus the full comparison directory.'),
+    line('Cleanup test results', '/benchmarks/', 'Our own test of dictation cleanup models from EnviousWispr and other apps, with scores by skill and language, setup and limits.'),
     '',
     '## Features',
     '',

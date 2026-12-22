@@ -117,6 +117,10 @@ enum PillAction: Equatable, Sendable {
   /// #1454: the AI polish setup card's secondary button ("Pick another model" on the Apple
   /// Intelligence card on macOS 26). Also the menu-bar choice for it.
   case choosePolishSetupModel
+  /// #5582: the star card's "Star on GitHub".
+  case starOnGitHub
+  /// #5582: the star card's "No thanks".
+  case dismissStarParty
 }
 
 // MARK: - What the director must tell a feature owner
@@ -278,6 +282,15 @@ enum PillRequest {
     onOpenSettings: () -> Void,
     onDontShowAgain: () -> Void,
     onExpire: () -> Void
+  )
+  /// #5582: the one-time card that celebrates the person's words and asks for a GitHub star.
+  /// Admitted only on an idle, EMPTY slot; stays until answered or replaced. `isStillWanted` is
+  /// read once, immediately before the draw, and its owner saves "shown" there.
+  case starParty(
+    model: StarPartyCardModel,
+    isStillWanted: @MainActor () -> Bool,
+    onStar: () -> Void,
+    onNoThanks: () -> Void
   )
   case escapeRecovery(
     payload: CancelUndoPayload,

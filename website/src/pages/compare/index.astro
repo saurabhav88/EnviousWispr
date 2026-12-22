@@ -4,7 +4,7 @@ import ThemedLayout from '../../layouts/ThemedLayout.astro';
 import DownloadButton from '../../components/features/DownloadButton.astro';
 import DownloadClosing from '../../components/DownloadClosing.astro';
 import { Image } from 'astro:assets';
-import reviewFrame from '../../assets/home/review-frame.webp';
+import reviewThumb from '../../assets/compare/mostly-mac-thumbnail.jpg';
 import proof from '../../data/home/proof.json';
 import { checked, updated, products, groups, directory } from '../../data/compare.js';
 import '../../styles/themed-base.css';
@@ -12,7 +12,7 @@ import '../../styles/compare.css';
 
 const siteUrl = 'https://enviouswispr.com';
 const title = 'Compare Mac Dictation Apps | EnviousWispr';
-const description = 'Compare EnviousWispr, Wispr Flow, Superwhisper, FluidVoice and Spokenly on price, privacy and AI cleanup. Explore 17 detailed comparisons.';
+const description = `Compare EnviousWispr, Wispr Flow, Superwhisper, FluidVoice and Spokenly on price, privacy and AI cleanup. Explore ${directory.length} detailed comparisons.`;
 const breadcrumb = {
   '@context': 'https://schema.org', '@type': 'BreadcrumbList',
   itemListElement: [
@@ -108,7 +108,7 @@ const collection = {
     </div>
     <div class="compare-table-notes">
       <p><strong>¹ Local or cloud, your choice.</strong> EnviousWispr keeps audio on your Mac. If you choose cloud polish, selected text and cleanup context go directly to your provider. Providers may charge for usage. Apple Intelligence polish requires macOS 26+ and availability.</p>
-      <p>Checked {checked}. Prices are in the currencies shown; taxes and regional pricing may vary. Features can depend on your plan, model and setup. FluidVoice cleanup and Edit Mode details checked against v1.6.15 on 21 December 2026. <a href="#comparison-sources">See primary sources ↓</a></p>
+      <p>Checked {checked}. Prices are in the currencies shown; taxes and regional pricing may vary. Features can depend on your plan, model and setup. FluidVoice details checked against v1.6.15. <a href="#comparison-sources">See primary sources ↓</a></p>
     </div>
   </section>
 
@@ -146,8 +146,8 @@ const collection = {
       <small>This is one reviewer’s test, not a guarantee for every voice, language or Mac.</small>
     </div>
     <a class="compare-review-image" href={proof[0].url} target="_blank" rel="noopener" aria-label="Watch Mostly Mac’s EnviousWispr review from 6 minutes 25 seconds">
-      <Image src={reviewFrame} alt="Mostly Mac demonstrating EnviousWispr in a comparison of dictation apps" widths={[480, 800]} sizes="(max-width: 760px) 90vw, 42vw" width={800} format="webp" loading="lazy" />
-      <span class="compare-play" aria-hidden="true">▶</span>
+      <span class="compare-review-shot"><Image src={reviewThumb} alt="YouTube thumbnail: 7 Mac dictation apps tested, price meant nothing. EnviousWispr is one of the seven app icons." widths={[480, 800, 1280]} sizes="(max-width: 760px) 90vw, 42vw" width={800} format="webp" loading="lazy" />
+        <span class="compare-play" aria-hidden="true">▶</span></span>
       <span class="compare-review-caption">Mostly Mac <span>EnviousWispr segment · 6:25 ↗</span></span>
     </a>
   </section>
@@ -169,6 +169,7 @@ const collection = {
     <div class="compare-guides">
       <a href="/compare/best-dictation-apps-for-mac/"><span>Need help narrowing it down?<strong>Best dictation apps by use case</strong></span><span aria-hidden="true">↗</span></a>
       <a href="/compare/wisprflow-alternatives/"><span>Considering a switch?<strong>Free Wispr Flow alternatives</strong></span><span aria-hidden="true">↗</span></a>
+      <a href="/benchmarks/"><span>Want to see scores?<strong>Our cleanup test results</strong></span><span aria-hidden="true">↗</span></a>
     </div>
   </section>
 

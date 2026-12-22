@@ -108,6 +108,9 @@ internal struct PasteDeliveryRequest {
   /// instead of ending Copied. Set only on the ordinary dictation route after this take's History
   /// save succeeded; false for every other delivery (Undo, History, Paste Last).
   var waitsForHeldKeys = false
+  /// #5556: the payload that also puts back the full stop left off the previous dictation. Only the
+  /// Tier 2 Cmd+V may use it, after `PasteService.selectForFullStopJoin` succeeds. Nil otherwise.
+  var fullStopJoin: PasteService.FullStopJoin? = nil
 
   /// Copy with clipboard restore disabled for fallback to `.kept` when snapshot capture fails (#4899).
   func withoutClipboardRestore() -> PasteDeliveryRequest {
@@ -128,7 +131,8 @@ internal struct PasteDeliveryRequest {
       origin: origin,
       remoteDesktopPasteMode: remoteDesktopPasteMode,
       stopToken: stopToken,
-      waitsForHeldKeys: waitsForHeldKeys)
+      waitsForHeldKeys: waitsForHeldKeys,
+      fullStopJoin: fullStopJoin)
   }
 }
 
@@ -259,7 +263,8 @@ internal struct PasteDeliveryResult {
 /// possibly an hour later. Three of the four conditions are what make this rule
 /// narrow rather than a blanket rewrite:
 ///
-/// - `submitted == .repaired`: nothing to undo when today's payload was used.
+/// - `submitted` is contextual (`.repaired`, or #5556's `.fullStopJoin`, which also carries a word of
+///   the previous dictation): nothing to undo when today's payload was used.
 /// - `routeWroteClipboard`: the Tier 1 accessibility write never touches the
 ///   clipboard, so "restoring" after it would CLOBBER whatever the user had
 ///   copied with text they never asked for.
@@ -274,8 +279,8 @@ internal func mustRewriteClipboardToLegacy(
   willRestoreUserClipboard: Bool,
   fellBackToClipboardOnly: Bool
 ) -> Bool {
-  submitted == .repaired && routeWroteClipboard && !willRestoreUserClipboard
-    && !fellBackToClipboardOnly
+  (submitted == .repaired || submitted == .fullStopJoin) && routeWroteClipboard
+    && !willRestoreUserClipboard && !fellBackToClipboardOnly
 }
 
 /// Whether the pasteboard still holds exactly what this route put there.
@@ -485,7 +490,8 @@ extension PasteFocusClassification {
 /// real focused element (#2297).
 internal func tier1DeclineReason(
   axTrusted: Bool, classification: PasteFocusClassification, isChromiumOmnibox: Bool,
-  directWriteSkip: PasteDeliveryPolicy.DirectWriteSkip?, recordedWindowSession: Bool = false
+  directWriteSkip: PasteDeliveryPolicy.DirectWriteSkip?, recordedWindowSession: Bool = false,
+  offersFullStopJoin: Bool = false
 ) -> PasteService.AXDeclineReason? {
   if !axTrusted { return .accessibilityDenied }
   switch classification {
@@ -500,7 +506,7 @@ internal func tier1DeclineReason(
     case .gecko: return .geckoDirectWriteUnconfirmable
     // #3863: the terminal's write lands but cannot be verified, which ends in the Copied notice.
     case .terminal: return .terminalDirectWriteUnconfirmable
-    case nil: return nil
+    case nil: return offersFullStopJoin ? .fullStopJoinKeyPasteOnly : nil
     }
   case .missing: return .focusMissing
   case .nonText: return .focusNonText
@@ -906,7 +912,8 @@ internal final class PasteCascadeExecutor {
   }
 
   func landingCheck(
-    for capture: PasteArrivalCapture?, request: PasteDeliveryRequest
+    for capture: PasteArrivalCapture?, request: PasteDeliveryRequest,
+    after joinUndo: Task<Void, Never>? = nil
   ) -> ClipboardCleanup.LandingCheck? {
     // #3304 and #3305: eligibility (no recorded window, a route that may retain) was decided once
     // when the session's context was built (`arrivalContext`). An ineligible paste gets no check;
@@ -921,7 +928,11 @@ internal final class PasteCascadeExecutor {
     return ClipboardCleanup.LandingCheck(
       // #4426: the retention verdict, not the 300 ms observation: a potential miss waits for its
       // late watch up to the app's patience, and a sighting within it is never kept.
-      decision: { await capture.retentionVerdict() },
+      decision: {
+        let verdict = await capture.retentionVerdict()
+        await joinUndo?.value
+        return verdict
+      },
       // The class is read when the decision is in, not now: a host whose manual-accessibility
       // answer was unknown at prepare can learn it during observation, and the session's own
       // `isMiss` judges the same decision with the class as it then stands.
@@ -1007,6 +1018,9 @@ internal final class PasteCascadeExecutor {
     // #3106: the one arrival session that committed, if any. Every tier below is gated on
     // `tier == .clipboardOnly`, so once one commits no later tier runs: at most one per delivery.
     var committedArrivalCapture: PasteArrivalCapture? = nil
+    // #5556: puts the caret back when the app ignored a posted join. The clipboard cleanup waits for
+    // it before it offers a manual paste, which would otherwise replace the user's last word.
+    var joinUndo: Task<Void, Never>? = nil
     // #3121: the captured field's window, resolved by the first key tier's activation and reused.
     var targetWindow: PasteTargetWindow? = nil
     // #3437: the receipt of the Tier 3 write, if it ran.
@@ -1163,7 +1177,8 @@ internal final class PasteCascadeExecutor {
     var axDeclineReason: PasteService.AXDeclineReason? = tier1DeclineReason(
       axTrusted: axTrusted, classification: classification, isChromiumOmnibox: isChromiumOmnibox,
       directWriteSkip: PasteDeliveryPolicy.directWriteSkip(bundleID: targetBundleID),
-      recordedWindowSession: request.recordedWindow != nil)
+      recordedWindowSession: request.recordedWindow != nil,
+      offersFullStopJoin: request.fullStopJoin != nil)
     var axSettability: PasteService.AXSettability?
     // Which payload was submitted by the route that last attempted a write.
     // Nil until one does. A later route may legitimately overwrite this: Tier 1
@@ -1425,6 +1440,22 @@ internal final class PasteCascadeExecutor {
           candidateDeletesDictatedText: request.candidateDeletesDictatedText,
           requireCaretUnchanged: request.targetElementIsRetried,
           terminalBudget: request.terminalBudget)
+        // #5556: the selection goes in BEFORE the arrival session, so its before-image already knows
+        // which words the paste replaces. Never after a held-key wait, whose last check compares the
+        // caret with the one read before the selection. Every exit that posted nothing puts the caret
+        // back.
+        var joinSelection: PasteService.JoinSelection?
+        if let join = request.fullStopJoin, heldKeyWaitElement == nil, classification == .textField,
+          let context = request.caretContext, let element = request.targetElement,
+          let selection = await PasteService.selectForFullStopJoin(
+            join, context: context, element: element)
+        {
+          joinSelection = selection
+          payload = (join.text, .fullStopJoin)
+        }
+        defer {
+          if let joinSelection, tier != .cgEvent { PasteService.abandonJoinSelection(joinSelection) }
+        }
         // #3106: the arrival session reads the field (AX), so it is prepared HERE, before
         // the omnibox re-check below, which must stay the LAST AX-touching step before the write.
         // Cancelled by the branch-local defer on every exit but a dispatched Cmd+V.
@@ -1522,7 +1553,8 @@ internal final class PasteCascadeExecutor {
               preSnapshotGeneration: preSnapshotGeneration,
               preSnapshotBoardID: preSnapshotBoardID,
               initialPayload: payload,
-              original: arrivalCapture)
+              original: arrivalCapture,
+              joinSelection: joinSelection)
             {
             case .proceed(let refreshedPayload, let refreshedGate, let proceedArrival):
               payload = refreshedPayload
@@ -1685,6 +1717,12 @@ internal final class PasteCascadeExecutor {
               tier = .cgEvent
               arrivalCapture?.commit()
               committedArrivalCapture = arrivalCapture
+              if let joinSelection, let arrivalCapture {
+                joinUndo = Task { @MainActor in
+                  _ = await arrivalCapture.retentionVerdict()
+                  PasteService.abandonJoinSelection(joinSelection)
+                }
+              }
             case .beforeKeystrokeAborted(_, let clipboardStillOurs):
               cgEventFailure =
                 posterFailure.value ?? gateReason.value
@@ -1722,7 +1760,7 @@ internal final class PasteCascadeExecutor {
                 snapshot, changeCountAfterPaste: dispatchResult.changeCount,
                 markTransient: request.keepDictationsOutOfClipboardHistory, tier: tier,
                 on: self.pasteboard,
-                landing: landingCheck(for: arrivalCapture, request: request))
+                landing: landingCheck(for: arrivalCapture, request: request, after: joinUndo))
             }
           }
         }
@@ -2263,7 +2301,7 @@ internal final class PasteCascadeExecutor {
     } else if classification != .remoteSession, !didScheduleRestore,
       Self.shouldRunLegacyRewrite(unresolved: unresolvedSubmission),
       let submitted = submittedClipboardChangeCount,
-      let landing = landingCheck(for: committedArrivalCapture, request: request)
+      let landing = landingCheck(for: committedArrivalCapture, request: request, after: joinUndo)
     {
       ClipboardCleanup.scheduleLegacyRewrite(
         legacyText: request.legacyText, submittedChangeCount: submitted, tier: tier,
@@ -2736,7 +2774,8 @@ internal final class PasteCascadeExecutor {
     preSnapshotGeneration: UInt64,
     preSnapshotBoardID: ObjectIdentifier,
     initialPayload: (text: String, kind: PasteService.PastePayloadKind),
-    original: PasteArrivalCapture?
+    original: PasteArrivalCapture?,
+    joinSelection: PasteService.JoinSelection? = nil
   ) -> PostCaptureRevalidationResult {
     switch capture {
     case .changedDuringRead:
@@ -2750,14 +2789,19 @@ internal final class PasteCascadeExecutor {
           gate: nil,
           arrivalCapture: original)
       }
-      let refreshedPayload = PasteService.payloadAtCommitBoundary(
-        legacy: request.legacyText,
-        repaired: request.repairedText,
-        context: request.caretContext,
-        element: request.targetElement,
-        candidateDeletesDictatedText: request.candidateDeletesDictatedText,
-        requireCaretUnchanged: request.targetElementIsRetried,
-        terminalBudget: request.terminalBudget)
+      let refreshedPayload =
+        if let joinSelection, PasteService.keepJoinSelection(joinSelection) {
+          initialPayload
+        } else {
+          PasteService.payloadAtCommitBoundary(
+            legacy: request.legacyText,
+            repaired: request.repairedText,
+            context: request.caretContext,
+            element: request.targetElement,
+            candidateDeletesDictatedText: request.candidateDeletesDictatedText,
+            requireCaretUnchanged: request.targetElementIsRetried,
+            terminalBudget: request.terminalBudget)
+        }
       #if DEBUG
         // #5311 Live UAT: ties a marker-witness row to a refreshed capture by take ID. The phase is
         // read before `prepare` finishes an armed original.

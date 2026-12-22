@@ -1,0 +1,257 @@
+---
+// One side of a round, shown as a small Mac desktop where the app does the job.
+// Parts carry data-at / data-until (a step number). Without scripts, and with reduced motion, the last
+// step shows. scenes.js plays the steps once when the scene comes into view, and again on Replay.
+import { Image } from 'astro:assets';
+import podcaster from '../../assets/home/podcaster.webp';
+import { aiMarks } from '../../data/versus/ai-marks.js';
+import Pill from './Pill.astro';
+import Win from './Win.astro';
+import Privacy from './scenes/Privacy.astro';
+import Models from './scenes/Models.astro';
+import Say from './scenes/Say.astro';
+import Rescue from './scenes/Rescue.astro';
+import Dictionary from './scenes/Dictionary.astro';
+import Setup from './scenes/Setup.astro';
+import Long from './scenes/Long.astro';
+const { side, id, mark, visual: v = {}, phone = false } = Astro.props;
+const us = side === 'ours';
+const here = phone ? 'on your phone' : 'on your Mac';
+// Start of each step in ms. The last one is the finished picture.
+const steps = {
+  polish: us ? [0, 3000, 5400] : v.tone ? [0, 3000, 4700, 6200] : [0, 3000, 4700],
+  files: us ? [0, 2300, 4500, 6500] : v.formats ? [0, 1500, 2700] : [0, 1500, 2300],
+  meetings: us ? [0, 1700, 3400, 5400] : [0, 1500, 3400],
+  privacy: v.cloud ? [0, 1500, 3200, 5200] : [0, 1500, 3200],
+  models: us ? [0, 600, 1200, 1800] : [0, 300],
+  say: us ? [0, 3000, 4200] : [0, 2000],
+  rescue: us ? [0, 2300, 3600, 5000] : [0, 900],
+  dictionary: us || v.toast || v.caption ? [0, 1300, 2600, 3700] : [0, 1300, 2600],
+  setup: v.key ? [0, 1200, 2200] : [0, 2000, 3100, 4200],
+  long: [0, 2100, 4000],
+  languages: [0, 1200, 2400, 3600, 4800, 6000],
+  apps: us ? [0, 1700, 3300, 4900] : [0, 2000, 3400],
+  editing: us ? [0, 2600] : [0, 1500, 2700, 4700],
+}[id];
+const alt = {
+  polish: us ? 'A spoken message is tidied by rules on the Mac, then polished by AI. Seven AI choices sit below.' : v.alt,
+  files: us ? 'An interview video, its transcript with two speakers, and the subtitles saved as interview.srt.' : v.alt,
+  meetings: us ? 'A meeting transcript with speaker names turns into decisions and action items, written on this Mac.' : v.alt,
+  apps: us ? 'You start in a reply, click on the calendar, and the words still land in the reply.' : v.alt,
+  editing: us ? 'A correction made while talking works. Changing text that is already there does not work yet.' : v.alt,
+  privacy: us ? 'A spoken sentence goes into a chip inside the Mac and comes out as text, with the Wi-Fi off.' : v.alt,
+  models: us ? 'Four speech models. Parakeet Ultra waits 0.2 seconds, Cohere Small 0.3, Cohere Large 0.5 and Whisper 1.1.' : v.alt,
+  say: us ? 'You say backslash my calendar and thumbs up emoji. A saved link and an emoji appear in the message.' : v.alt,
+  rescue: us ? 'Escape cancels a dictation. The notice says Dictation cancelled, with an Undo button. Undo brings the words back.' : v.alt,
+  dictionary: us ? 'You change Sasha to Saoirse. A notice says Saoirse was added to the dictionary, with an Undo button.' : v.alt,
+  setup: us ? 'You drag EnviousWispr to Applications. The speech model downloads, you allow two permissions, and it is ready.' : v.alt,
+  long: us ? 'You stop to think in the middle of a dictation. The recording goes on and both sentences arrive.' : v.alt,
+}[id];
+const Scene = { privacy: Privacy, models: Models, say: Say, rescue: Rescue, dictionary: Dictionary, setup: Setup, long: Long }[id];
+const ais = [
+  ['EG-1', 'our own model, on your Mac'], ['Apple Intelligence', 'on your Mac, macOS 26 or later', 'apple'], ['S1-mini', 'on your Mac, for English', '/home/marks/superwhisper.png'],
+  ['Ollama', 'on your Mac, or in its cloud', 'ollama'], ['ChatGPT', 'in the cloud, with your plan or key', 'openai'], ['Claude', 'in the cloud, with your key', 'claude'], ['Gemini', 'in the cloud, with your key', 'gemini'],
+];
+const tones = [['Formal', 'Let’s do coffee at 3.'], ['Casual', 'Let’s do coffee at 3'], ['very casual', 'let’s do coffee at 3']];
+const said = us
+  ? [['es', 'Spanish', 'maría punto lópez arroba gmail punto com', 'maría.lópez@gmail.com'], ['de', 'German', 'beispiel Punkt de Schrägstrich hilfe', 'beispiel.de/hilfe'], ['en-GB', 'British English', 'organize the color samples', 'organise the colour samples']]
+  : v.said;
+const wall = [['Español', '日本語', 'Français', 'हिन्दी', 'Polski', 'العربية'], ['한국어', 'Deutsch', 'Ελληνικά', 'Português', '中文', 'Türkçe'], ['Italiano', 'Українська', 'ไทย', 'Nederlands', 'עברית', 'Tiếng Việt'], ['Svenska', 'தமிழ்', 'Русский', 'Română', 'বাংলা', 'Suomi']];
+const last = steps && steps.length - 1;
+---
+
+{steps && (us || v.alt || v.said || v.count) && (
+<div class:list={['vs-pic', 'sc', `sc-${id}`, { 'is-phone': phone }]} data-steps={steps.join(',')} data-step={last} data-tone={us ? undefined : v.cloud ? here : v.tone ? 'Casual' : undefined} data-order={v.cloud ? '0,0,1,0' : undefined}>
+  {Scene && <Scene us={us} v={v} mark={mark} alt={alt} here={here} />}
+  {id === 'polish' && us && <>
+    <div class="sc-stage" role="img" aria-label={alt}>
+      <Win title="Message to the team">
+        <p class="sc-was" data-at="1">“um, moving standup to six fifty p m on july eleventh twenty twenty six, send the invite to john, actually jane”</p>
+        <p class="sc-text"><s data-at="0" data-until="1">um, </s><q data-at="0" data-until="2">moving</q><q data-at="2">Moving</q> standup to <q class="is-hot" data-at="0" data-until="1">six fifty p m</q><q class="is-new" data-at="1">6:50 PM</q> on <q class="is-hot" data-at="0" data-until="1">july eleventh twenty twenty six</q><span class="sc-nb"><q class="is-new" data-at="1">July 11, 2026</q><q data-at="0" data-until="2">,</q><q data-at="2">.</q></span> <q data-at="0" data-until="2">send</q><q data-at="2">Send</q> the invite to <q class="is-hot" data-at="0" data-until="2">john, actually jane</q><q class="is-new" data-at="2">Jane.</q></p>
+        <ul class="sc-layers">
+          <li class="is-step" data-at="1"><i /><b>Rules on your Mac</b><span>6:50 PM</span><span>July 11, 2026</span></li>
+          <li class="is-step" data-at="2"><i /><b>AI polish by <em data-ai-name>EG-1</em></b><span>Jane</span></li>
+        </ul>
+        <Pill />
+      </Win>
+    </div>
+    <div class="sc-dock">
+      <p><b data-ai-name>EG-1</b> <span data-ai-note>{ais[0][1]}</span></p>
+      <div role="group" aria-label="See where each AI works">
+        {ais.map(([name, note, m], n) => (
+          <button type="button" data-ai={name} data-note={note} aria-pressed={n === 0 ? 'true' : 'false'} aria-label={name}>
+            {!m ? <img src="/favicon.svg" alt="" width="30" height="30" /> : m.startsWith('/') ? <img class="is-full" src={m} alt="" width="42" height="42" /> : <svg class={`is-${m}`} viewBox={m === 'claude' ? '0 0 256 257' : '0 0 24 24'} width="24" height="24"><path d={aiMarks[m]} /></svg>}
+          </button>
+        ))}
+      </div>
+    </div>
+  </>}
+
+  {id === 'polish' && !us && <>
+    <div class="sc-stage" role="img" aria-label={alt}>
+      <Win title={v.title ?? 'Message to Maya'}>
+        {v.stays ? <p class="sc-text">{v.stays}</p> : <>
+          <p class="sc-was" data-at="1">“um, let’s do coffee at {v.plain ? '3' : '2, actually 3'}”</p>
+          <p class="sc-text"><span data-at="0" data-until="1"><s>um, </s>let’s do coffee at {v.plain ? '3' : <q class="is-hot">2, actually 3</q>}</span>{v.tone ? tones.map(([t, x]) => <span class="sc-tone" data-at="1" data-tone={t}>{x}</span>) : <span data-at="1">Let’s do coffee at 3.</span>}</p>
+        </>}
+        <ul class="sc-layers">
+          <li class="is-step" data-at="1"><i class:list={{ 'is-none': v.stays && !v.added }} /><b>{v.where}</b>{v.did?.map((x) => <span>{x}</span>)}</li>
+          {v.tone && <li class="is-step" data-at="2"><i /><b>Tone</b>{<span data-tone-name>Casual</span>}</li>}
+        </ul>
+        {!v.noPill && <Pill mark={mark} />}
+      </Win>
+    </div>
+    {v.tone && <div class="sc-dock">
+      <p><b>Tone</b> {v.tone}</p>
+      <div role="group" aria-label="See each tone">{tones.map(([t]) => <button class="is-word" type="button" data-set-tone={t} aria-pressed={t === 'Casual' ? 'true' : 'false'}>{t}</button>)}</div>
+    </div>}
+    {v.picks && <div class="sc-dock"><p>{v.picksTitle ?? 'You choose the AI'}</p><ul class="sc-picks">{v.picks.map((x) => <li>{x}</li>)}</ul></div>}
+  </>}
+
+  {id === 'files' && us && (
+    <div class="sc-stage" role="img" aria-label={alt}>
+      <Win title="interview.mp4" class="is-video">
+        <div class="sc-film"><Image src={podcaster} alt="" widths={[520, 1040]} sizes="520px" loading="lazy" /></div>
+        <div class="sc-track">{Array.from({ length: 56 }, (_, n) => <i style={`--h:${20 + Math.round(70 * Math.abs(Math.sin(n * 1.7) * Math.cos(n * 0.43)))}%`} />)}<b /></div>
+        <ul class="sc-lines"><li data-at="0"><b>Speaker 1</b>Welcome back to the show.</li><li data-at="1"><b>Speaker 2</b>Thanks for having me.</li></ul>
+      </Win>
+      <div class="sc-menu" data-at="2" data-until="3"><b>Save as…</b><p class="is-hot">SRT (.srt) <small>Video editors</small></p><p>WebVTT (.vtt) <small>Web players</small></p></div>
+      <div class="sc-file is-done" data-at="3"><i>SRT</i><b>interview.srt</b></div>
+    </div>
+  )}
+
+  {id === 'files' && v.formats && (
+    <div class="sc-stage" role="img" aria-label={alt}>
+      <Win title={v.file ?? 'interview.mp4'}>
+        <ul class:list={['sc-lines', { 'is-plain': v.speakers === 'none' }]}><li>{v.speakers !== 'none' && <b>{v.speakers === false ? '0:01' : 'Speaker 1'}</b>}{v.lines?.[0] ?? 'Welcome back to the show.'}</li><li class="is-step" data-at="1">{v.speakers !== 'none' && <b>{v.speakers === false ? '0:04' : 'Speaker 2'}</b>}{v.lines?.[1] ?? 'Thanks for having me.'}</li></ul>
+        <div class="sc-formats"><p>{v.formatsTitle ?? 'Save it as'}</p><ul>{v.formats.map((f, n) => <li class:list={{ 'is-word': f.length > 5 }} style={`--n:${n}`}>{f}</li>)}</ul></div>
+        {v.note && <p class="sc-foot">{v.note}</p>}
+      </Win>
+    </div>
+  )}
+
+  {id === 'files' && !us && !v.formats && (
+    <div class="sc-stage" role="img" aria-label={alt}>
+      <div class="sc-zone"><img src={mark} alt="" width="52" height="52" /><b class="is-step" data-at="2">{v.drop}</b><span class="is-step" data-at="2">{v.note}</span></div>
+      <div class="sc-file is-drag"><Image src={podcaster} alt="" width={200} loading="lazy" /><b>interview.mp4</b></div>
+    </div>
+  )}
+
+  {id === 'meetings' && (
+    <div class="sc-stage" role="img" aria-label={alt}>
+      <img class="sc-room" src="/meetings/room.webp" alt="" width="720" height="530" loading="lazy" decoding="async" />
+      {us ? (
+        <Win title="EnviousMeet">
+          <div class="sc-meet-top"><b>Weekly product sync</b><span class="is-rec" data-at="0" data-until="3">Recording</span><span data-at="3">Written on this Mac</span></div>
+          <div class="sc-tabs"><span data-tab="0">Transcript</span><span>Notes</span><span data-tab="3">Summary</span></div>
+          <div class="sc-swap">
+            <ul class="sc-lines" data-at="0" data-until="3"><li data-at="0"><b>Priya</b>If the test passes, we ship on Friday.</li><li data-at="1"><b>You</b>I’ll test it on a clean Mac.</li><li data-at="2"><b>Marcus</b>I’ll update the pricing page.</li></ul>
+            <div class="sc-sum" data-at="3"><h4>Decision</h4><p>Ship on Friday if the test passes.</p><h4>Action items</h4><p><b>You:</b> test on a clean Mac.</p><p><b>Marcus:</b> update the pricing page.</p></div>
+          </div>
+        </Win>
+      ) : v.bot ? <>
+        <Win title="Weekly product sync" class="is-call">
+          <div class="sc-tiles">{[['Priya', 'P'], ['Marcus', 'M'], ['You', 'Y']].map(([n, i]) => <figure><i>{i}</i><figcaption>{n}</figcaption></figure>)}<figure class="is-bot" data-at="1"><img src="/meetings/bot.webp" alt="" width="141" height="280" loading="lazy" /><figcaption>{v.bot}</figcaption></figure></div>
+        </Win>
+        <p class="sc-bubble is-step" data-at="2">{v.joined}</p>
+      </> : v.none ? (
+        <Win title={v.app}><p class="sc-none"><img src={mark} alt="" width="44" height="44" /><b>{v.none}</b>{v.foot}</p></Win>
+      ) : (
+        <Win title="Meeting notes">
+          <div class="sc-meet-top"><b>Weekly product sync</b>{v.badge ? <span>{v.badge}</span> : <span class="sc-people" data-at="0"><i>P</i><i>M</i><i>Y</i>Shared</span>}</div>
+          <div class="sc-chat"><p class="is-ask" data-at="1">{v.ask}</p><p class="is-answer" data-at="2">{v.reply}</p></div>
+          <p class="sc-foot">{v.foot}</p>
+        </Win>
+      )}
+    </div>
+  )}
+
+  {id === 'languages' && (
+    <div class="sc-stage">
+      <div class="sc-wall" aria-hidden="true">{wall.map((row) => <p>{[...row, ...row].map((w) => <span>{w}</span>)}</p>)}</div>
+      {!us && v.count && <p class="sc-big"><strong>{v.count}</strong>{v.unit}</p>}
+      {said?.map(([lang, name, say, write], n) => (
+        <div class="sc-said" data-at={n * 2} lang={lang}><small lang="en">{name}</small><span>“{say}”</span><strong data-at={n * 2 + 1}>{write}</strong></div>
+      ))}
+    </div>
+  )}
+
+  {id === 'apps' && us && (
+    <div class="sc-stage" role="img" aria-label={alt}>
+      <Win title="Calendar" class="is-cal"><div class="sc-days">{Array.from({ length: 28 }, (_, n) => <i class:list={{ 'is-day': n === 11 }}>{n + 1}</i>)}</div></Win>
+      <Win title="Reply to Sam" class="is-reply">
+        <p class="sc-ask">Can we meet on Friday?</p>
+        <div class="sc-box"><span data-at="0" data-until="3">&nbsp;</span><strong data-at="3">Yes, Friday at 10 works for me.</strong><i class="sc-caret" /></div>
+      </Win>
+      <Pill until={2} />
+      <span class="sc-pill is-busy" data-at="2" data-until="3"><i />Polishing...</span>
+      <p class="sc-bubble" data-at="3">You clicked away. Your words came back here.</p>
+      <svg class="sc-mouse" viewBox="0 0 24 24" width="26" height="26"><path d="M5 2.5v17l4.3-4 2.8 6.3 2.9-1.3-2.8-6.2h6z" /></svg>
+    </div>
+  )}
+
+  {id === 'apps' && v.stays && (
+    <div class="sc-stage" role="img" aria-label={alt}>
+      <Win title={v.app}><p class="sc-text">{v.stays}</p><p class="sc-foot sc-copy">{v.note}{v.action !== false && <b>Copy</b>}</p></Win>
+      <Win title="Reply to Sam" class="is-empty"><p class="sc-ask">Can we meet on Friday?</p><div class="sc-box"><i class="sc-caret" /></div></Win>
+    </div>
+  )}
+
+  {id === 'apps' && v.sends && <>
+    <div class="sc-stage" role="img" aria-label={alt}>
+      <Win title={v.app}><ul class="sc-lines">{v.lines.map(([t, x]) => <li><b>{t}</b>{x}</li>)}</ul><p class="sc-foot sc-copy">{v.note}<b>Share</b></p></Win>
+    </div>
+    <div class="sc-dock"><p>{v.sendsTitle}</p><ul class="sc-picks sc-sends">{v.sends.map((x, n) => <li style={`--n:${n}`}>{x}</li>)}</ul></div>
+  </>}
+
+  {id === 'apps' && !us && !v.stays && !v.sends && (
+    <div class="sc-stage" role="img" aria-label={alt}>
+      <Win title="Inbox" class="is-mail">
+        <div class="sc-from"><i>S</i><p><b><mark>{v.name}</mark></b>{v.mail}</p></div>
+        <div class="sc-box"><span data-at="0" data-until="2">&nbsp;</span><strong data-at="2">{v.hello} <mark>{v.name}</mark>.</strong><i class="sc-caret" /></div>
+        <Pill mark={mark} until={2} />
+      </Win>
+      <p class="sc-bubble" data-at="0">You say “{v.say}”</p>
+    </div>
+  )}
+
+  {id === 'editing' && us && (
+    <div class="sc-stage" role="img" aria-label={alt}>
+      <Win title="Notes">
+        <div class="sc-can"><span class="is-yes">While you talk</span><p class="sc-text">Send it to <q class="is-hot" data-at="0" data-until="1">John, actually Jane</q><s data-at="1">John, actually</s> <q class="is-new" data-at="1">Jane.</q></p></div>
+        <div class="sc-can is-no"><span>Not yet</span><p class="sc-text"><mark>Please have a look at the plan when you can.</mark></p><small>Select old text and tell the app to change it.</small></div>
+        <Pill />
+      </Win>
+    </div>
+  )}
+
+  {id === 'editing' && v.notYet && (
+    <div class="sc-stage" role="img" aria-label={alt}>
+      <Win title="Notes"><div class="sc-can is-no"><span>Not yet</span><p class="sc-text"><mark>Please have a look at the plan when you can.</mark></p><small>Select old text and tell the app to change it.</small></div></Win>
+    </div>
+  )}
+
+  {id === 'editing' && !us && !v.notYet && (
+    <div class="sc-stage" role="img" aria-label={alt}>
+      <Win title={v.app ?? 'Notes'}>
+        <p class="sc-was" data-at="3"><s>{v.before}</s></p>
+        <p class="sc-text"><mark class="sc-pick" data-at="0" data-until="3">{v.before}</mark><q class="is-new" data-at="3">{v.after}</q></p>
+        <Pill mark={mark} from={2} until={3} />
+      </Win>
+      <p class="sc-bubble" data-at="2">{v.command}</p>
+    </div>
+  )}
+</div>
+)}
+
+{id === 'devices' && (
+  <div class="vs-pic sc sc-devices" ><div class="sc-stage">
+    {(us ? [['Mac', 'lap', '/favicon.svg'], ['Android', 'phone', '/favicon.svg'], ['Windows, on its way', 'lap is-soon']] : v.devices.map(([n, k]) => [n, k, mark])).map(([name, kind, m]) => (
+      <figure><span class={`sc-dev is-${kind}`}>{m && <img src={m} alt="" width="26" height="26" />}</span><figcaption>{name}</figcaption></figure>
+    ))}
+  </div></div>
+)}
+
+<script>
+  import '../../scripts/versus/scenes.js';
+</script>

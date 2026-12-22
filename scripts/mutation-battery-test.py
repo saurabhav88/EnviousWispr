@@ -2116,8 +2116,7 @@ else:
 def make_validator_tree(root):
     """Own the input corpus: app refactors must not change a harness-contract verdict.
 
-    Like check-test-recipe.py's _landing_tree, the filler satisfies the real
-    oracle floors. The named declarations below, not the filler, drive each case.
+    The filler satisfies the real oracle floors. The named declarations below, not the filler, drive each case.
     """
     make_tree(root)
     sources = root / "Sources" / "EnviousWisprAppKit" / "Views" / "Settings"

@@ -46,6 +46,7 @@ package final class RecordingOverlayPanelDriver: OverlayPanelDriving {
     didSet { commands.append(.setContentView(contentView.map(ObjectIdentifier.init))) }
   }
   package var hasShadow = false
+  package var ignoresMouseEvents = false
   package var isMovableByWindowBackground = false
   package var isOpaque = true
   package var isReleasedWhenClosed = true

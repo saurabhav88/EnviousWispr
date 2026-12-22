@@ -1,0 +1,370 @@
+{
+  "provenance": "EG-1 quality results from November 2026; FluidVoice results and all timings from 2026-12-21 (#5561). Same run as public/benchmarks/fluidvoice-2026-12-21.json.",
+  "language": "English",
+  "models": [
+    {
+      "key": "eg1",
+      "name": "EG-1"
+    },
+    {
+      "key": "eg1mini",
+      "name": "EG-1 Mini"
+    },
+    {
+      "key": "eg1micro",
+      "name": "EG-1 Micro"
+    },
+    {
+      "key": "ripple",
+      "name": "Fluid 1.1 Ripple"
+    },
+    {
+      "key": "splash",
+      "name": "Fluid 1.1 Splash"
+    }
+  ],
+  "rows": [
+    {
+      "category": "Overall",
+      "cases": 1462,
+      "values": [
+        [
+          96.8,
+          15
+        ],
+        [
+          95.6,
+          17
+        ],
+        [
+          92.4,
+          46
+        ],
+        [
+          92.7,
+          26
+        ],
+        [
+          91.2,
+          40
+        ]
+      ]
+    },
+    {
+      "category": "Clean speech",
+      "cases": 309,
+      "values": [
+        [
+          98.7,
+          3
+        ],
+        [
+          100.0,
+          0
+        ],
+        [
+          98.7,
+          1
+        ],
+        [
+          99.4,
+          0
+        ],
+        [
+          98.1,
+          3
+        ]
+      ]
+    },
+    {
+      "category": "Self-correction",
+      "cases": 219,
+      "values": [
+        [
+          90.4,
+          8
+        ],
+        [
+          85.4,
+          10
+        ],
+        [
+          73.1,
+          29
+        ],
+        [
+          75.8,
+          22
+        ],
+        [
+          77.2,
+          20
+        ]
+      ]
+    },
+    {
+      "category": "Fillers only",
+      "cases": 200,
+      "values": [
+        [
+          98.0,
+          2
+        ],
+        [
+          98.0,
+          1
+        ],
+        [
+          97.5,
+          3
+        ],
+        [
+          99.0,
+          0
+        ],
+        [
+          96.5,
+          4
+        ]
+      ]
+    },
+    {
+      "category": "Voice at risk",
+      "cases": 134,
+      "values": [
+        [
+          97.8,
+          1
+        ],
+        [
+          95.5,
+          4
+        ],
+        [
+          96.3,
+          2
+        ],
+        [
+          97.0,
+          2
+        ],
+        [
+          94.8,
+          3
+        ]
+      ]
+    },
+    {
+      "category": "Unfinished thought",
+      "cases": 120,
+      "values": [
+        [
+          98.3,
+          0
+        ],
+        [
+          97.5,
+          0
+        ],
+        [
+          91.7,
+          6
+        ],
+        [
+          95.8,
+          0
+        ],
+        [
+          95.0,
+          2
+        ]
+      ]
+    },
+    {
+      "category": "Spoken list",
+      "cases": 114,
+      "values": [
+        [
+          96.5,
+          0
+        ],
+        [
+          96.5,
+          1
+        ],
+        [
+          93.0,
+          1
+        ],
+        [
+          93.9,
+          1
+        ],
+        [
+          90.4,
+          3
+        ]
+      ]
+    },
+    {
+      "category": "Topic shift",
+      "cases": 102,
+      "values": [
+        [
+          98.0,
+          0
+        ],
+        [
+          97.1,
+          0
+        ],
+        [
+          97.1,
+          2
+        ],
+        [
+          96.1,
+          0
+        ],
+        [
+          93.1,
+          2
+        ]
+      ]
+    },
+    {
+      "category": "Inline enumeration",
+      "cases": 87,
+      "values": [
+        [
+          98.9,
+          0
+        ],
+        [
+          93.1,
+          0
+        ],
+        [
+          97.7,
+          0
+        ],
+        [
+          69.0,
+          1
+        ],
+        [
+          64.4,
+          0
+        ]
+      ]
+    },
+    {
+      "category": "Connected prose",
+      "cases": 74,
+      "values": [
+        [
+          95.9,
+          0
+        ],
+        [
+          94.6,
+          1
+        ],
+        [
+          94.6,
+          1
+        ],
+        [
+          97.3,
+          0
+        ],
+        [
+          95.9,
+          2
+        ]
+      ]
+    },
+    {
+      "category": "Numbers and dates",
+      "cases": 73,
+      "values": [
+        [
+          98.6,
+          1
+        ],
+        [
+          100.0,
+          0
+        ],
+        [
+          94.5,
+          1
+        ],
+        [
+          100.0,
+          0
+        ],
+        [
+          100.0,
+          0
+        ]
+      ]
+    },
+    {
+      "category": "Quoted instruction",
+      "cases": 30,
+      "values": [
+        [
+          93.3,
+          0
+        ],
+        [
+          93.3,
+          0
+        ],
+        [
+          76.7,
+          0
+        ],
+        [
+          96.7,
+          0
+        ],
+        [
+          96.7,
+          1
+        ]
+      ]
+    }
+  ],
+  "speed": [
+    {
+      "key": "eg1mini",
+      "name": "EG-1 Mini",
+      "median": 567,
+      "p95": 1041,
+      "cases": 122
+    },
+    {
+      "key": "eg1micro",
+      "name": "EG-1 Micro",
+      "median": 285,
+      "p95": 520,
+      "cases": 122
+    },
+    {
+      "key": "ripple",
+      "name": "Fluid 1.1 Ripple",
+      "median": 182,
+      "p95": 344,
+      "cases": 122
+    },
+    {
+      "key": "splash",
+      "name": "Fluid 1.1 Splash",
+      "median": 382,
+      "p95": 546,
+      "cases": 122
+    }
+  ]
+}

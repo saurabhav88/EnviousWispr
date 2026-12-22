@@ -1,0 +1,6 @@
+---
+// A plain Mac window for a scene.
+const { title, class: cls, ...rest } = Astro.props;
+---
+
+<div class:list={['sc-win', cls]} {...rest}><div class="sc-bar"><i /><i /><i /><b>{title}</b></div><slot /></div>

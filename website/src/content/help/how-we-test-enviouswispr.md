@@ -6,7 +6,7 @@ section: "Source Code"
 order: 4
 keywords: ["how do you test", "benchmark", "benchmarks", "test results", "accuracy test", "why is this the default", "why so few models", "why only two engines", "is it tested", "quality", "independent review", "mostly mac"]
 related: ["source-code-and-contributing", "hallucination-protection", "live-transcription-streaming-asr"]
-updated: 2026-12-20
+updated: 2026-12-21
 deflection: "never_intervene"
 ---
 EnviousWispr is a free, open-source dictation app for Mac. It offers a short list of options. This page lists the tests behind several of its defaults and features, with their results, so you can see the reason for each one.
@@ -33,6 +33,8 @@ We grade AI Polish on a fixed set of 1,462 test dictations. When we checked in A
 
 **Clear failures are thrown out before pasting.** EnviousWispr checks the polished text and rejects results that invented text or answered your question instead of tidying it. See [Hallucination protection](/help/hallucination-protection/).
 
+**We also test other apps' cleanup models.** EG-1 and the local cleanup models from other dictation apps have cleaned up the same English test cases. Every score, with the limits, is in [Cleanup test results](/benchmarks/).
+
 ### How do we test numbers, dates and money?
 
 EnviousWispr's formatting step writes numbers, dates, times, prices, phone numbers, email addresses and web addresses with fixed rules, not with AI. If AI Polish is on, it runs after this step and can reword the result. On 2,064 English test cases, the result matched the expected text 99.7% of the time.
@@ -55,9 +57,20 @@ These test cases are English dictation only. To see what gets formatted in other
 
 We found that English clean-up rules were removing real words from dictation in other languages. Before the fix, 161 of 207 non-English test transcripts lost a word. After the fix, 1 did.
 
+We also tested EG-1 and other apps' cleanup models in ten languages other than English. Some models ran in all ten languages and some in only a few. The scores are in [Cleanup test results](/benchmarks/#languages).
+
 ### What did an independent reviewer find?
 
-The Mostly Mac YouTube channel tested seven Mac dictation apps with the same passages, voice and microphone. In [that review](https://www.youtube.com/watch?v=tkV_A_6HFRQ), EnviousWispr was the only one of the seven to get dictated app names right. These are the reviewer's results, not ours.
+On September 4, 2026, the Mostly Mac YouTube channel published [a test of seven Mac dictation apps](https://www.youtube.com/watch?v=tkV_A_6HFRQ&t=385s) with the same passages, voice and microphone. EnviousWispr and FluidVoice tied for first overall, at 8.5 out of 10.
+
+| What was scored | EnviousWispr |
+| --- | --- |
+| Overall | 8.5 |
+| Value | 10 |
+| Accuracy | 8 |
+| Features | 7 |
+
+WisprFlow scored 7.5 overall, but higher than EnviousWispr on accuracy, with a 9. EnviousWispr was the only one of the seven to get dictated app names right. These are the reviewer's results, not ours. The test covered dictation, not meeting recording, and EnviousWispr has been updated since.
 
 ### Can I check this myself?
 

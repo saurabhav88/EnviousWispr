@@ -25,6 +25,7 @@ struct PipelineStateChangeHandlerFactoryCopyTests {
   @MainActor
   private final class WarningBox {
     var reasons: [RecordingWarningReason] = []
+    var completedTexts: [String] = []
   }
 
   /// A factory-built handler whose only live seam is the warning recorder.
@@ -63,7 +64,7 @@ struct PipelineStateChangeHandlerFactoryCopyTests {
       kernel: kernel, observer: observer, outcome: outcome,
       context: context, steps: steps, adapter: adapter,
       engineMutationScope: .alwaysAllowedForTesting)
-    let deps = PipelineStateChangeHandlerFactory.Deps(
+    var deps = PipelineStateChangeHandlerFactory.Deps(
       showOverlay: { _ in },
       cancelPendingWarning: {},
       schedulePostCompletionWarning: { box.reasons.append($0) },
@@ -71,6 +72,7 @@ struct PipelineStateChangeHandlerFactoryCopyTests {
       onDurableSave: { _ in },
       inputMode: { nil },
       driver: driver)
+    deps.onDictationCompleted = { box.completedTexts.append($0.text) }
     return PipelineStateChangeHandlerFactory.make(backendLabel: "parakeet", deps: deps)
   }
 
@@ -116,6 +118,7 @@ struct PipelineStateChangeHandlerFactoryCopyTests {
       salvagedLead: false,
       interruptionDisclosure: nil)
     #expect(box.reasons.isEmpty)
+    #expect(box.completedTexts == ["hello"], "#5582: the star card counts this dictation once")
   }
 
   /// #5005 §3.7: a factory-built handler given the production lead sentences (the dispatch's

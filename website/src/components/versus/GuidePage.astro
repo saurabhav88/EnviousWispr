@@ -1,0 +1,130 @@
+---
+// The two list pages (/compare/best-dictation-apps-for-mac/ and /compare/wisprflow-alternatives/).
+// They ask what the reader needs, then name one app for each need, also when it is another app than ours.
+// The table and the pictures come from each app's own comparison file, so a fact has one owner.
+import DownloadButton from '../features/DownloadButton.astro';
+import RoundVisual from './RoundVisual.astro';
+import DownloadClosing from '../DownloadClosing.astro';
+import { ours } from '../../data/versus/ours.js';
+import { faqAnswerHtml } from '../../utils/compare-faq.js';
+import { getImage } from 'astro:assets';
+import dawn from '../../assets/features/dawn-landscape.png';
+import dusk from '../../assets/features/twilight-landscape.png';
+import '../../styles/versus.css';
+import '../../styles/versus-scenes.css';
+import '../../styles/versus-guide.css';
+const [day, night] = await Promise.all([dawn, dusk].map((src) => getImage({ src, width: 1500, format: 'webp' })));
+const { data: d } = Astro.props;
+const files = import.meta.glob('../../data/versus/*.js', { eager: true });
+const cols = [['price', 'Price'], ['privacy', 'Your audio'], ['polish', 'AI polish'], ['devices', 'Works on']];
+const picks = d.picks.map((p) => {
+  const mine = p.slug === 'enviouswispr';
+  const app = !mine && files[`../../data/versus/${p.slug}.js`]?.default;
+  if (!mine && !app) throw new Error(`guide: no comparison file for ${p.slug}`);
+  const round = (id) => (mine ? ours[id] : app.rounds.find((r) => r.id === id));
+  const cells = cols.map(([id, label]) => {
+    const text = p.cells?.[id] ?? round(id)?.row;
+    if (!text) throw new Error(`guide: ${p.slug} needs a "${id}" cell`);
+    return [label, text];
+  });
+  const shown = round(p.show);
+  if (!shown || (!mine && !shown.visual)) throw new Error(`guide: ${p.slug} has no "${p.show}" picture`);
+  return { ...p, mine, cells, name: mine ? 'EnviousWispr' : app.rival.name, mark: mine ? '/favicon.svg' : app.rival.mark, visual: shown.visual, href: `/compare/${mine ? 'wisprflow' : p.slug}/` };
+});
+if (/[–—]/.test(JSON.stringify(d))) throw new Error('guide: a long dash in the words');
+---
+
+<div class="versus guide" style={`--day:url(${day.src});--night:url(${night.src})`}>
+  <header class="vs-hero gd-hero wrap">
+    <div class="vs-hero-copy">
+      <h1>{d.h1[0]} <span>{d.h1[1]}</span></h1>
+      <p>{d.lead}</p>
+    </div>
+    <div class="gd-ask">
+      <h2 id="need">What do you need?</h2>
+      <div class="gd-needs" role="group" aria-labelledby="need">
+        {picks.map((p, n) => <button type="button" data-need={p.id} aria-pressed={n === 0 ? 'true' : 'false'}>{p.need}</button>)}
+      </div>
+      <div class="gd-replies" aria-live="polite">
+        {picks.map((p, n) => (
+          <div data-reply={p.id} hidden={n !== 0}>
+            <img src={p.mark} alt="" width="56" height="56" />
+            <div><strong>{p.name}</strong><p>{p.short}</p><a href={`#${p.id}`}>See why</a></div>
+          </div>
+        ))}
+      </div>
+    </div>
+  </header>
+
+  <section class="vs-facts gd-table wrap" aria-labelledby="glance">
+    <h2 id="glance">{d.tableTitle}</h2>
+    <table>
+      <thead><tr><th scope="col">App</th>{cols.map(([, label]) => <th scope="col">{label}</th>)}</tr></thead>
+      <tbody>{picks.map((p) => (
+        <tr class:list={{ 'is-mine': p.mine }}>
+          <th scope="row"><a href={`#${p.id}`}><img src={p.mark} alt="" width="32" height="32" loading="lazy" />{p.name}</a></th>
+          {p.cells.map(([label, text]) => <td data-app={label}>{text}</td>)}
+        </tr>
+      ))}</tbody>
+    </table>
+  </section>
+
+  <div class="gd-picks">
+    {picks.map((p) => (
+      <section class="gd-pick" id={p.id} aria-labelledby={`${p.id}-h`}>
+        <div class="wrap">
+          <div>
+            <h2 id={`${p.id}-h`}>{p.head}</h2>
+            <p class="gd-name"><img src={p.mark} alt="" width="40" height="40" loading="lazy" />{p.name}</p>
+            <p set:html={faqAnswerHtml(p.text)} />
+            <p class="gd-catch"><strong>Before you choose it</strong>{p.catch}</p>
+            {p.mine ? <DownloadButton source={d.source} label="Try EnviousWispr free" /> : <a class="text-link" href={p.href}>{p.name} and EnviousWispr, side by side ↗</a>}
+          </div>
+          <div class={p.mine ? 'is-ours' : 'is-theirs'}><RoundVisual side={p.mine ? 'ours' : 'theirs'} id={p.show} mark={p.mark} visual={p.mine ? undefined : p.visual} /></div>
+        </div>
+      </section>
+    ))}
+  </div>
+
+  {d.stay && (
+    <section class="gd-stay wrap" id={d.stay.id} aria-labelledby="stay">
+      <img src={d.stay.mark} alt="" width="64" height="64" loading="lazy" />
+      <div><h2 id="stay">{d.stay.head}</h2><p>{d.stay.text}</p><a class="text-link" href={d.stay.href}>{d.stay.link} ↗</a></div>
+    </section>
+  )}
+
+  {d.scores && (
+    <section class="vs-scores gd-scores" id="independent-test" aria-labelledby="scores">
+      <div class="wrap vs-scores-grid">
+        <div><h2 id="scores">{d.scores.heading[0]} <span>{d.scores.heading[1]}</span></h2><p>{d.scores.copy}</p><a class="text-link" href={d.scores.url} target="_blank" rel="noopener">Watch the test ↗</a></div>
+        <div class="vs-bars">
+          <div><h3>{d.scores.label}</h3>
+            {d.scores.rows.map(([name, score]) => <p class:list={{ 'is-ours': name === 'EnviousWispr' }}><span>{name}</span><i style={`--w:${score * 10}%`} /><strong>{score}</strong></p>)}
+          </div>
+          <small>{d.scores.note}</small>
+        </div>
+      </div>
+    </section>
+  )}
+
+  <section class="vs-faq gd-faq wrap" aria-labelledby="faq">
+    <h2 id="faq">Good questions.</h2>
+    <div>{d.faqs.map(({ q, a }) => <details><summary>{q}</summary><p set:html={faqAnswerHtml(a)} /></details>)}</div>
+  </section>
+
+  <footer class="vs-foot wrap">
+    <div><h2>Keep comparing</h2><nav aria-label="Related comparisons">{d.related.map(([n, u]) => <a href={u}>{n}</a>)}<a href="/compare/">See every app</a></nav></div>
+    <div><h2>How we chose</h2><p set:html={faqAnswerHtml(d.how)} /><p>By <a href="/authors/saurabh-vaish/">Saurabh Vaish</a>. See <a href="/help/how-we-test-enviouswispr/">how we test</a>.</p></div>
+  </footer>
+</div>
+<DownloadClosing title="Make room for your words." source="compare-closing" android="button" />
+
+<script>
+  import '../../scripts/versus/scenes.js';
+  const needs = [...document.querySelectorAll<HTMLButtonElement>('[data-need]')];
+  const replies = [...document.querySelectorAll<HTMLElement>('[data-reply]')];
+  needs.forEach((b) => b.addEventListener('click', () => {
+    needs.forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    replies.forEach((r) => (r.hidden = r.dataset.reply !== b.dataset.need));
+  }));
+</script>

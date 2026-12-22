@@ -81,7 +81,9 @@ struct LiveOverlayPanelDriverTests {
     driver.hasShadow = true
     driver.isOpaque = false
     driver.isReleasedWhenClosed = false
+    driver.ignoresMouseEvents = true
 
+    #expect(driver.underlyingPanel.ignoresMouseEvents, "confetti would take the user's clicks")
     #expect(driver.level == .floating)
     #expect(driver.collectionBehavior == [.canJoinAllSpaces, .fullScreenAuxiliary])
     #expect(driver.hasShadow)

@@ -1507,6 +1507,9 @@ public enum PasteService {
     /// have inserted and still end in the Copied notice, which that session must never show after a
     /// paste.
     case recordedWindowKeyPasteOnly = "not_attempted_recorded_window_key_paste_only"
+    /// #5556: this delivery may put back a full stop, which only Cmd+V does (`FullStopJoin`). The direct
+    /// write reports success in Chrome and Slack and changes nothing, and Messages refuses it.
+    case fullStopJoinKeyPasteOnly = "not_attempted_full_stop_join_key_paste_only"
   }
 
   /// What a Tier 1 attempt produced, including the evidence behind it.
@@ -1785,6 +1788,8 @@ public enum PasteService {
   package enum PastePayloadKind: String, Equatable, Sendable {
     case legacy
     case repaired
+    /// #5556: a `FullStopJoin`, which also re-types the word it replaced.
+    case fullStopJoin = "full_stop_join"
   }
 
   /// Choose the payload for a destination write, at the route's LAST boundary
