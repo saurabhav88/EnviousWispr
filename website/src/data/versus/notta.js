@@ -11,6 +11,8 @@
 //   18646448413083 (sharing and sync), 4403155631131 (translation), 7410568101019 (vocabulary),
 //   45649026891419 (features by plan), 55339089140123 (monthly and annual prices),
 //   4403163792027 (speaker identification), 4406372484507 (Chrome extension), 15587863912603 (screen).
+// Screen recording in the desktop app too: notta.ai/en/features/bot-free ("Screen and audio") and
+// support.notta.ai 48345161234203 (recording source "Screen & audio or Audio only").
 // Vocabulary: the pricing page says 3 / 200 / 1,000 words and help article 7410568101019 says 3 / 50 / 200.
 // The page states only what both support: 3 words free, more on paid plans.
 // Mac system: help article 48300234055707 says macOS 11+ (13+ for system audio), the bot-free page says
@@ -32,7 +34,7 @@ export default {
     { id: 'files', win: 'ours', row: 'Yes, export on paid plans', head: 'It takes audio and video', text: 'The free plan reads 3 minutes of each file. Pro takes 100 files a month, and Business 200 for each seat. Paid plans can export the transcript.', visual: { alt: 'A video file becomes a transcript with speaker labels. Paid plans can save it as TXT, DOCX, PDF, SRT or XLSX.', formats: ['TXT', 'DOCX', 'PDF', 'SRT', 'XLSX'], formatsTitle: 'Paid plans save it as', note: 'The free plan can copy text.' }, why: 'EnviousWispr does not count your files, and they stay on your Mac.' },
     { id: 'apps', win: 'even', row: 'Sends notes to other tools', head: 'It passes your notes on', text: 'Your transcript is kept in Notta, where you can copy it. Slack and Notion connect on the free plan. Salesforce, HubSpot and Zapier need Business.', visual: { alt: 'Notta meeting notes with a Share button. Below are tools they can go to: Slack, Notion, Salesforce and Zapier.', app: 'Weekly product sync', lines: [['Priya', 'If the test passes, we ship on Friday.'], ['Marcus', 'I will update the pricing page.']], note: 'Notes from your meeting', sendsTitle: 'Send them to', sends: ['Slack', 'Notion', 'Salesforce', 'Zapier'] }, why: 'Notta passes meeting notes on. EnviousWispr puts your words where you started.' },
     { id: 'devices', win: 'theirs', row: 'Web, Mac, Windows, iPhone, iPad, Android', head: 'On the web, desktop and phone', text: 'One account syncs your notes across them, and there is a Chrome extension too. The Mac and Windows apps are in beta. Business plans add team workspaces.', visual: { devices: [['Web', 'lap'], ['Mac', 'lap'], ['Windows', 'lap'], ['iPhone', 'phone'], ['iPad', 'pad'], ['Android', 'phone']] }, why: 'It runs in more places and has more tools for teams.' },
-    { id: 'dictionary', win: 'ours', row: '3 words free, more if you pay', head: 'You add your words', text: 'You can add names and special terms in English or Japanese. The free plan holds 3 words. Paid plans hold more.', visual: { alt: 'Three names are typed into the Notta vocabulary list, which is the size of the free plan.', app: 'My Vocabulary', list: ['Saoirse', 'Siobhán', 'Kubernetes'], note: 'The free plan holds 3 words.' }, why: 'EnviousWispr can learn a name from your fix. Notta’s free plan holds 3 words.' },
+    { id: 'dictionary', win: 'ours', row: '3 words free, more if you pay', head: 'You add your words', text: 'You can add names and special terms in English or Japanese. The free plan holds 3 words. Paid plans hold more.', visual: { alt: 'Three names are typed into the Notta vocabulary list, which is the size of the free plan.', app: 'My Vocabulary', list: ['Siobhán', 'Kubernetes'], note: 'The free plan holds 3 words.' }, why: 'EnviousWispr can learn a name from your fix. Notta’s free plan holds 3 words.' },
   ],
   cost: {
     big: '$8.17', per: 'a month for Pro billed yearly, or $13.49 month to month',
@@ -40,9 +42,9 @@ export default {
   },
   more: [
     ['Account', 'Not needed', 'Needed on web and desktop'],
-    ['Meeting summaries', 'Optional, in Beta. EG-M on a 16 GB Mac, or a cloud AI', '10 a month free, 100 on Pro'],
-    ['Records your screen', 'No, audio only', 'Yes, in the web app'],
-    ['Calendar', 'Can name each meeting', 'Can send its bot to meetings'],
+    ['Meeting summaries', 'Optional, in Beta. On your Mac, or a cloud AI you choose', '10 a month free, 100 on Pro'],
+    ['Records your screen', 'No, audio only', 'Yes, in the web and desktop apps'],
+    ['Calendar', 'Can name meetings from it', 'Can send its bot to meetings'],
     ['Pocket recorder', 'None. Your Mac records', 'Notta Memo, sold separately'],
     ['Mac app needs', 'macOS 14+ and Apple Silicon', 'macOS 13+, Apple Silicon or Intel'],
   ],
