@@ -40,6 +40,10 @@ import Testing
     // (defaulting to `{ nil }`, zero live HAL reads).
     "Sources/EnviousWisprAudio/ResolvedRouteTransports.swift":
       "injected closure parameter with pure nil default (no live CoreAudio read)",
+    // #5416: the ladder already picked the device. When it picked the system default, the open
+    // resumes after a Bluetooth format change only if macOS still names that same device.
+    "Sources/EnviousWisprAudio/HALDeviceInputSource.swift":
+      "checks that an already resolved system-default headset is still the default on resume",
     // DEBUG UAT seam that forces the no-default condition.
     "Sources/EnviousWisprAudio/AudioCaptureManager.swift":
       "DEBUG seam injecting a nil default to exercise the fallback",
