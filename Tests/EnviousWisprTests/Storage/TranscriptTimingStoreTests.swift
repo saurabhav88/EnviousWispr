@@ -375,7 +375,7 @@ struct TranscriptTimingStoreTests {
   }
 
   @Test("single-row deletion succeeds without lock creation when disk/parent refuses O_CREAT on timing-free rows (#5044)")
-  func deleteRowWithoutTimingSucceedsWhenLockCannotBeCreated() throws {
+  func deleteRowWithoutTimingSucceedsWhenLockCannotBeCreated() async throws {
     // 1. Plain dictation row with no `.timings` and no pre-created lock file still deletes when
     //    creating the lock file fails (e.g. full disk / read-only parent).
     let sandbox = Sandbox()
@@ -404,6 +404,8 @@ struct TranscriptTimingStoreTests {
       sandbox2.cleanup()
     }
     let store2 = TranscriptStore(directory: sandbox2.transcripts)
+    // A late start-up pass could make the lock file again after this test removes it.
+    try #require(await store2.waitForTimingReconciliation())
     let (imported, sidecar) = makeImportedTranscript()
     try store2.save(imported)
     #expect(
@@ -422,10 +424,12 @@ struct TranscriptTimingStoreTests {
   }
 
   @Test("single-row deletion removes orphaned temporary timing files under lock while keeping sibling temp files (#5044)")
-  func removeUnlinksOrphanedTemporaryTimingFiles() throws {
+  func removeUnlinksOrphanedTemporaryTimingFiles() async throws {
     let sandbox = Sandbox()
     defer { sandbox.cleanup() }
     let store = TranscriptStore(directory: sandbox.transcripts)
+    // A late start-up pass would sweep the orphaned `.tmp` files that this test makes.
+    try #require(await store.waitForTimingReconciliation())
     let (rowA, sidecarA) = makeImportedTranscript()
     let (rowB, _) = makeImportedTranscript()
     try store.save(rowA)
@@ -460,6 +464,7 @@ struct TranscriptTimingStoreTests {
       sandbox2.cleanup()
     }
     let store2 = TranscriptStore(directory: sandbox2.transcripts)
+    try #require(await store2.waitForTimingReconciliation())
     let (rowC, _) = makeImportedTranscript()
     try store2.save(rowC)
     let stagingDirC = TranscriptTimingStore.timingStagingDirectory(
