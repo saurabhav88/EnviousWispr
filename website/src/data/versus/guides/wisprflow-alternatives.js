@@ -7,7 +7,7 @@ export default {
   source: 'wisprflow-alternatives',
   picks: [
     { slug: 'enviouswispr', id: 'enviouswispr', need: 'Text that is already clean', show: 'polish',
-      short: 'AI polish, files and meetings, with no word limit and no audio upload.',
+      short: 'AI polish, files, and meetings in Beta, with no word limit and no audio upload.',
       head: 'You like that Flow cleans up your words.',
       text: 'EnviousWispr does that part too, and you choose the AI that does it. Your audio stays on your Mac, and there is no weekly word limit. You can bring your Wispr Flow words with you. See [the nine rounds side by side](/compare/wisprflow/).',
       catch: 'It runs on Apple Silicon Macs and Android phones. The two apps do not sync, and there are no team features.' },

@@ -36,7 +36,7 @@ export const groups = [
       ew: cell('Stays on your Mac', 'Transcription always runs on-device.'),
       flow: cell('Cloud', 'Audio is sent for cloud transcription.'),
       super: cell('Local or cloud', 'Depends on the voice model you choose.'),
-      fluid: cell('Stays on your Mac', 'One option, Apple ASR Legacy, may use Apple’s servers. Cloud AI is optional.'),
+      fluid: cell('On your Mac, with one exception', 'Apple ASR Legacy, an option, may use Apple’s servers. Cloud AI is optional.'),
       spokenly: cell('Local or cloud', 'Local models keep audio on-device. Cloud models send it to a provider.'),
     } },
     { label: 'Works offline', cells: {
@@ -56,7 +56,7 @@ export const groups = [
   ] },
   { title: 'Everyday use', rows: [
     { label: 'Workflow', cells: {
-      ew: cell('Dictation, files & meetings', 'Dictation into your apps, recordings you import, and meetings on your Mac.'),
+      ew: cell('Dictation, files & meetings', 'Dictation into your apps, recordings you import, and meetings on your Mac (Beta).'),
       flow: cell('Dictation and meetings', 'Mac, Windows, Linux, iOS and Android. Notetaker records meetings, but not on Android.'),
       super: cell('Dictation & meetings', 'Mac, Windows, Linux, iOS and Android. Voice models, custom prompts and modes.'),
       fluid: cell('Dictation, meetings & voice actions', 'Configurable speech models, FluidMeet, Edit Mode (Beta) and Command Mode.'),

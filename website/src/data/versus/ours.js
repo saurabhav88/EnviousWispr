@@ -34,7 +34,7 @@ export const ours = {
   languages: {
     label: 'Languages', ask: 'Does it speak your language?', row: '99+ with Whisper',
     head: '99+ languages, on your Mac',
-    text: 'It understands web and email addresses said in eight more languages, and can use British spelling. A separate key translates into 100 languages with a cloud model you choose.',
+    text: 'It formats spoken web and email addresses in English and eight other languages, and can use British spelling. A separate key translates into 100 languages with a cloud model you choose.',
   },
   apps: {
     label: 'Working in your apps', ask: 'How do they fit into your apps?', row: 'Remembers your window',

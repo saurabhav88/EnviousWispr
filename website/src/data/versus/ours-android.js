@@ -31,7 +31,7 @@ export const oursAndroid = {
   devices: {
     label: 'Phones', ask: 'Which phones can use it?', row: 'Android 13 or later, 6 GB of memory',
     head: 'Many brands, one set of features',
-    text: 'It needs Android 13 or later, a 64-bit phone and at least 6 GB of memory. It works best on recent flagship phones. Many mid-range phones work too, but a few seconds slower.',
+    text: 'It needs Android 13 or later, a 64-bit phone and at least 6 GB of memory. It works best on recent flagship phones. Many mid-range phones work too, but you wait a few seconds longer.',
     visual: { devices: phones },
   },
   dictionary: {
