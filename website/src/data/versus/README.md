@@ -1,6 +1,6 @@
 # Comparison page data
 
-One file per app: `src/data/versus/<slug>.js`. Copy the shape of `wisprflow.js`. The page is `src/pages/compare/<slug>.astro`, a copy of `wisprflow.astro` with its own `meta`.
+One file per app: `src/data/versus/<slug>.js`. Copy the shape of `wisprflow.js`. The page is `src/pages/compare/<slug>.astro`, a copy of `wisprflow.astro` with its own `meta`. Then run `node scripts/compare-cards.mjs <slug>` to make the picture that shows when somebody shares the link.
 
 - Our side of every round is in `ours.js`. Do not repeat or change it in an app's file.
 - Name the source and the check date of every rival fact in the comment at the top of the file, and in `sources`.
