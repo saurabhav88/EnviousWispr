@@ -257,6 +257,9 @@ extension ScreenReader.System {
     isTrusted: { AXIsProcessTrusted() },
     isSecureInputOn: { IsSecureEventInputEnabled() },
     focusedElement: { pid, timeout in
+      // Chrome shows no text box until it is asked for its role. The question asked when the app
+      // came to the front goes unanswered while Chrome is still opening, so each read asks again.
+      _ = AccessibilityWake.requestRole(ofAppWithPID: pid, messagingTimeout: Double(timeout))
       let app = AXUIElementCreateApplication(pid)
       AXUIElementSetMessagingTimeout(app, timeout)
       var value: CFTypeRef?

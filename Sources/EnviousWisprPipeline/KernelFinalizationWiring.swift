@@ -1214,7 +1214,8 @@ struct KernelFinalizationWiring {
         // #5556: after the History save, so the saved row never carries a layout read off the screen.
         let screenReader = context.screenReader
         outcome.screenRead = screenReader?.outcome.rawValue
-        if let element = context.targetElement, !caretCaptureRetried,
+        // A box found only now (Chrome was still waking at the start) counts when it is the one read.
+        if let element = context.targetElement,
           !context.snippetExpansionFired, let screenReader, screenReader.isMailBody(element)
         {
           request.screenVersion = Self.emailVersion(

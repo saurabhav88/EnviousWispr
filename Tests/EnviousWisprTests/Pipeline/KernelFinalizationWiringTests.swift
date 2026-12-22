@@ -1915,6 +1915,43 @@ import os
     #expect(outcome.transcript?.metrics?.emailLayoutApplied == isMail)
   }
 
+  /// #5556: when this fails, an email dictated right after Chrome opens stays in one block, or one
+  /// pasted into a box that was never read gets line breaks.
+  @Test("A box found only at the end is laid out when it is the one that was read",
+        arguments: [true, false])
+  func emailLayoutAcceptsTheSameBoxFoundLate(isSameBox: Bool) async throws {
+    let captured = DeliveryRequestBox()
+    let context = KernelSessionContext()
+    context.config = .testDefault(
+      autoPasteToActiveApp: true, smartInsertion: true, languageMode: .locked("en"))
+    context.targetApp = Self.stubTargetApp()
+    let box = Self.stubCaretElement()
+    nonisolated(unsafe) let read = isSameBox ? box : AXUIElementCreateSystemWide()
+    let reader = ScreenReader(
+      system: ScreenReader.System(
+        isTrusted: { true }, isSecureInputOn: { false }, focusedElement: { _, _ in read },
+        attribute: { _, name, _ in
+          name == kAXRoleAttribute ? (.success, "AXTextArea" as CFString) : (.noValue, nil)
+        },
+        isSettable: { _, _, _ in true }, wait: { _ in }))
+    await reader.begin(
+      ScreenReader.Target(pid: 1, bundleID: "com.microsoft.Outlook", isRemoteDesktop: false),
+      enabled: true, skippedApps: [])?.value
+    context.screenReader = reader
+    let wiring = makeWiring(
+      context: context,
+      deliverPaste: { captured.requests.append($0); return Self.deliveredResult },
+      focusedElementInTargetApp: { _ in box })
+
+    _ = await wiring.deliver(
+      try await wiring.processText("Hi Maria, can we move the review to Tuesday? Thanks, Elena.") {},
+      .ordinary)
+
+    let request = try #require(captured.requests.first)
+    #expect(request.targetElementIsRetried)
+    #expect((request.allowedScreenVersion != nil) == isSameBox)
+  }
+
   @Test("Paste spacing follows an accepted translation and falls back to the spoken language",
         arguments: [true, false])
   func translatedContinuationUsesWrittenSpacing(accepted: Bool) async throws {
