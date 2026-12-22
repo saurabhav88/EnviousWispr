@@ -50,8 +50,6 @@ const SITES = [
   ['website/src/pages/compare/google-docs-voice-typing.astro', 'Whisper supports 99+ but with varying accuracy'],
   ['website/src/data/compare.js', "ew: cell('99+ with Whisper'"],
   ['website/src/pages/compare/notta.astro', '<td>25 European (Parakeet Ultra), 14 (Cohere), 99+ languages via Whisper</td>'],
-  ['website/src/pages/compare/whisper-cpp.astro', '<td>25 European (Parakeet Ultra), 14 (Cohere), 99+ via Whisper</td>'],
-  ['website/src/pages/compare/whisper-cpp.astro', 'and its Cohere models 14, with 99+ languages via Whisper.'],
   ['website/src/pages/compare/willow-voice.astro', 'language count (99+ via Whisper) re-measured 2026-08-21'],
   ['website/src/pages/compare/willow-voice.astro', '<td>25 European (Parakeet Ultra), 14 (Cohere), 99+ languages via Whisper</td>'],
   ['website/src/pages/compare/willow-voice.astro', 'Whisper covers 99+ at higher latency'],

@@ -9,22 +9,11 @@ const meta = {
   description: 'Compare EnviousWispr for Android with Gboard voice typing: on-device speech and AI polish, your tone and format, a custom dictionary, and where Gboard is the better fit.',
   headline: 'EnviousWispr vs Gboard Voice Typing: Dictation on Android',
   breadcrumb: 'EnviousWispr vs Gboard Voice Typing',
-  ogImage: '/images/og/compare.png',
-  ogImageAlt: 'Compare dictation apps with EnviousWispr by price, privacy and AI cleanup',
   datePublished: '2026-10-28T00:00:00Z',
   dateModified: '2026-12-21T00:00:00Z',
 };
 ---
 
 <VersusLayout meta={meta} faqs={data.faqs}>
-  <div class="gb-page"><VersusPage data={data} /></div>
+  <VersusPage data={data} />
 </VersusLayout>
-
-<style is:global>
-  /* No Google page says advanced voice typing works offline, so its side draws no crossed-out Wi-Fi. */
-  .gb-page .is-theirs .sc-privacy .sc-wifi .is-cut { display:none; }
-  /* No Google page shows Gboard displaying a notice, so this line is our caption, not a Gboard message. */
-  .gb-page .is-theirs .sc-dictionary .sc-learned { padding:8px 14px; border-radius:8px; background:var(--glass); box-shadow:none; }
-  .gb-page .is-theirs .sc-dictionary .sc-learned :is(i,b) { display:none; }
-  .gb-page .versus .is-theirs .sc-dictionary .sc-learned p { color:var(--glass-ink); font-style:italic; text-align:center; }
-</style>

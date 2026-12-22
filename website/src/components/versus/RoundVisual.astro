@@ -89,7 +89,7 @@ const last = steps && steps.length - 1;
 
   {id === 'polish' && !us && <>
     <div class="sc-stage" role="img" aria-label={alt}>
-      <Win title="Message to Maya">
+      <Win title={v.title ?? 'Message to Maya'}>
         {v.stays ? <p class="sc-text">{v.stays}</p> : <>
           <p class="sc-was" data-at="1">“um, let’s do coffee at {v.plain ? '3' : '2, actually 3'}”</p>
           <p class="sc-text"><span data-at="0" data-until="1"><s>um, </s>let’s do coffee at {v.plain ? '3' : <q class="is-hot">2, actually 3</q>}</span>{v.tone ? tones.map(([t, x]) => <span class="sc-tone" data-at="1" data-tone={t}>{x}</span>) : <span data-at="1">Let’s do coffee at 3.</span>}</p>
@@ -98,7 +98,7 @@ const last = steps && steps.length - 1;
           <li class="is-step" data-at="1"><i class:list={{ 'is-none': v.stays && !v.added }} /><b>{v.where}</b>{v.did?.map((x) => <span>{x}</span>)}</li>
           {v.tone && <li class="is-step" data-at="2"><i /><b>Tone</b>{<span data-tone-name>Casual</span>}</li>}
         </ul>
-        <Pill mark={mark} />
+        {!v.noPill && <Pill mark={mark} />}
       </Win>
     </div>
     {v.tone && <div class="sc-dock">

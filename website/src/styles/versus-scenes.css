@@ -236,6 +236,7 @@ html[data-theme=dark] .sc.sc-meetings { background:#e4b286; }
 .is-mail .sc-box mark { margin:-1px 2px; }
 .versus .is-ours .sc-apps .sc-bubble { position:absolute; left:50%; bottom:20px; translate:-50%; margin:0; padding:9px 17px; font-size:15px; white-space:nowrap; border-radius:18px; }
 .is-mail .sc-pill { bottom:-17px; }
+.versus .sc.sc-dictionary .sc-caption { margin-top:0; border-radius:18px; font-size:15px; }
 .versus .sc .sc-bubble { position:relative; justify-self:center; margin-top:34px; padding:12px 19px; border-radius:20px 20px 20px 5px; background:var(--glass); backdrop-filter:blur(18px); color:var(--glass-ink); font-size:17px; font-weight:500; line-height:1.4; box-shadow:0 0 0 1px color-mix(in srgb,#fff 26%,transparent),0 14px 34px rgb(28 10 56/.24); }
 
 .is-theirs .sc-apps .sc-stage { gap:22px; }
@@ -326,7 +327,8 @@ html[data-theme=dark] .sc-dev:not(.is-soon) { border-color:#8d8799; }
 .versus .sc.is-phone .sc-text { padding-inline:18px; font-size:21px; }
 .versus .sc.is-phone .sc-was { padding-inline:18px; }
 .versus .sc.is-phone :is(.sc-layers,.sc-todo,.sc-words) { padding-inline:18px; }
-.sc.is-phone.sc-privacy .sc-stage { padding-top:64px; }
+.sc.is-phone.sc-privacy .sc-stage { padding-top:80px; }
+.sc.is-phone.sc-privacy .sc-stage:has(.sc-sky) { padding-top:92px; }
 /* A plain keyboard under the text */
 .sc.is-phone .sc-win:is(:has(.sc-text),:has(.sc-todo)) { padding-bottom:158px; }
 .sc.is-phone.sc-polish .sc-win { padding-bottom:196px; }

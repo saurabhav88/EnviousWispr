@@ -141,4 +141,4 @@ if (/[–—]/.test(JSON.stringify(d))) throw new Error(`versus: ${d.rival.name}
     <div><h2>Sources</h2><p>We make EnviousWispr. {d.sources.note} The pictures are examples, not screenshots, and AI results can vary. See <a href="/help/how-we-test-enviouswispr/">how we test</a>. By <a href="/authors/saurabh-vaish/">Saurabh Vaish</a>.</p><p>{d.sources.links.map(([n, u]) => <><a href={u} target="_blank" rel="noopener">{n} ↗</a>{' '}</>)}</p></div>
   </footer>
 </div>
-<DownloadClosing title="Make room for your words." source="compare-closing" android={phone ? 'primary' : 'button'} />
+<DownloadClosing title="Make room for your words." source="compare-closing" android={phone ? 'primary' : 'button'} description={phone ? 'Free, private dictation for Android. No account. No subscription.' : undefined} />

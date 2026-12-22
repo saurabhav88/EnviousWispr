@@ -6,11 +6,10 @@ import data from '../../data/versus/whisper-cpp.js';
 const meta = {
   "slug": "whisper-cpp",
   "title": "whisper.cpp vs EnviousWispr: Free Mac App, No Terminal",
-  "description": "whisper.cpp is a command-line tool. EnviousWispr is a free GPLv3 Mac app for on-device dictation: global keybind, AI polish, paste anywhere. No terminal.",
+  "description": "whisper.cpp is a developer library. EnviousWispr is a free GPLv3 Mac app for on-device dictation: global keybind, AI polish, paste anywhere. No Terminal.",
   "headline": "EnviousWispr vs whisper.cpp: Mac Dictation App vs Developer CLI",
   "articleDescription": "Compare EnviousWispr and whisper.cpp for Mac dictation. Same on-device philosophy, but EnviousWispr gives you a hold-to-talk workflow, AI polish, and custom words without touching a terminal.",
   "breadcrumb": "EnviousWispr vs whisper.cpp",
-  "ogImage": "/images/og/whisper-cpp.png",
   "datePublished": "2026-04-04T21:41:19Z",
   "dateModified": "2026-12-21T00:00:00Z"
 };
@@ -19,13 +18,3 @@ const meta = {
 <VersusLayout meta={meta} faqs={data.faqs}>
   <VersusPage data={data} />
 </VersusLayout>
-
-<style is:global>
-  /* whisper.cpp has no recording overlay, and as usually installed it does not read video files. */
-  .versus .is-theirs :is(.sc-polish, .sc-privacy) .sc-pill { display:none; }
-  .versus .is-theirs .sc-files .sc-bar b { font-size:0; }
-  .versus .is-theirs .sc-files .sc-bar b::after { content:'interview.wav'; font-size:13px; }
-  /* It does not paste into Mac apps, so its words sit in a Terminal window, not a message window. */
-  .versus .is-theirs .sc-polish .sc-bar b { font-size:0; }
-  .versus .is-theirs .sc-polish .sc-bar b::after { content:'Terminal'; font-size:13px; }
-</style>
