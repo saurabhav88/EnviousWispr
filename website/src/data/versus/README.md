@@ -12,8 +12,8 @@ One file per app: `src/data/versus/<slug>.js`. Copy the shape of `wisprflow.js`.
 
 | id | The rival's side can show |
 |---|---|
-| `polish` | `where`, `did: []` and: `tone` (three tone buttons), or `picks: []` with `picksTitle` (names of AI choices), or neither. `stays: 'text'` when the words come out as they were said. |
-| `files` | It works: `formats: ['SRT', …]`, `formatsTitle`, `speakers: false`, `note`. It does not: `drop`, `note`. |
+| `polish` | `where`, `did: []` and: `tone` (three tone buttons), or `picks: []` with `picksTitle` (names of AI choices), or neither. `stays: 'text'` when the words come out as they were said. `plain: true` when no source says that the app follows "2, actually 3". |
+| `files` | It works: `formats: ['SRT', …]`, `formatsTitle`, `speakers: false` (times in place of names) or `speakers: 'none'` (text only), `note`. It does not: `drop`, `note`. |
 | `privacy` | `film: true` on the round when the app always needs the internet. On this Mac: `app`. Both ways: `app`, `cloud: 'short name'`. |
 | `meetings` | Notes and a question: `ask`, `reply`, `foot`, `badge`. A bot in the call: `bot`, `joined`. No recorder: `app`, `none`, `foot`. |
 | `languages` | `said: [[lang, name, spoken, written]]` with examples from the maker, or `count` and `unit`. |

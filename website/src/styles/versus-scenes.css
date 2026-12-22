@@ -120,6 +120,7 @@ html[data-theme=dark] .sc { --wall:var(--night); --glass:color-mix(in srgb,#1a12
 .sc-lines li { display:grid; grid-template-columns:86px 1fr; padding:6px 0; font-size:16px; line-height:1.45; color:var(--ink); }
 .sc-lines b { color:var(--accent); font-weight:600; font-size:15px; }
 .sc-files .sc-lines { min-height:88px; }
+.sc-lines.is-plain li { display:block; }
 .sc-menu { position:absolute; right:46px; bottom:52px; width:262px; padding:6px; border-radius:12px; background:var(--card); box-shadow:0 0 0 1px var(--line),0 18px 44px rgb(20 6 44/.4); }
 .sc-menu>b { display:block; padding:7px 12px 5px; font-size:13px; font-weight:600; color:var(--body); }
 .versus .sc .sc-menu p { display:flex; justify-content:space-between; padding:9px 12px; border-radius:8px; font-size:15px; font-weight:500; color:var(--ink); }

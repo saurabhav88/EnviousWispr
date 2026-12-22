@@ -90,8 +90,8 @@ const last = steps && steps.length - 1;
     <div class="sc-stage" role="img" aria-label={alt}>
       <Win title="Message to Maya">
         {v.stays ? <p class="sc-text">{v.stays}</p> : <>
-          <p class="sc-was" data-at="1">“um, let’s do coffee at 2, actually 3”</p>
-          <p class="sc-text"><span data-at="0" data-until="1"><s>um, </s>let’s do coffee at <q class="is-hot">2, actually 3</q></span>{v.tone ? tones.map(([t, x]) => <span class="sc-tone" data-at="1" data-tone={t}>{x}</span>) : <span data-at="1">Let’s do coffee at 3.</span>}</p>
+          <p class="sc-was" data-at="1">“um, let’s do coffee at {v.plain ? '3' : '2, actually 3'}”</p>
+          <p class="sc-text"><span data-at="0" data-until="1"><s>um, </s>let’s do coffee at {v.plain ? '3' : <q class="is-hot">2, actually 3</q>}</span>{v.tone ? tones.map(([t, x]) => <span class="sc-tone" data-at="1" data-tone={t}>{x}</span>) : <span data-at="1">Let’s do coffee at 3.</span>}</p>
         </>}
         <ul class="sc-layers">
           <li class="is-step" data-at="1"><i class:list={{ 'is-none': v.stays }} /><b>{v.where}</b>{v.did?.map((x) => <span>{x}</span>)}</li>
@@ -123,7 +123,7 @@ const last = steps && steps.length - 1;
   {id === 'files' && v.formats && (
     <div class="sc-stage" role="img" aria-label={alt}>
       <Win title="interview.mp4">
-        <ul class="sc-lines"><li><b>{v.speakers === false ? '0:01' : 'Speaker 1'}</b>Welcome back to the show.</li><li class="is-step" data-at="1"><b>{v.speakers === false ? '0:04' : 'Speaker 2'}</b>Thanks for having me.</li></ul>
+        <ul class:list={['sc-lines', { 'is-plain': v.speakers === 'none' }]}><li>{v.speakers !== 'none' && <b>{v.speakers === false ? '0:01' : 'Speaker 1'}</b>}Welcome back to the show.</li><li class="is-step" data-at="1">{v.speakers !== 'none' && <b>{v.speakers === false ? '0:04' : 'Speaker 2'}</b>}Thanks for having me.</li></ul>
         <div class="sc-formats"><p>{v.formatsTitle ?? 'Save it as'}</p><ul>{v.formats.map((f, n) => <li style={`--n:${n}`}>{f}</li>)}</ul></div>
         {v.note && <p class="sc-foot">{v.note}</p>}
       </Win>
