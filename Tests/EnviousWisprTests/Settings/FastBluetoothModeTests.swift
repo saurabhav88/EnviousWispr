@@ -66,7 +66,8 @@ struct FastBluetoothModeTests {
     let mode = FastBluetoothMode(settings: settings, devices: rig.list)
     rig.list.requestRefresh()
     try #require(await rig.events.next("applied"))
-    #expect(!mode.closesSelectedMic)  // No coordinator on an unsupported system.
+    // No coordinator on an unsupported system, so Settings hide the switch too.
+    #expect(!mode.closesSelectedMic && !rig.list.fastBluetoothSupported)
 
     let coordinator = FastBluetoothCoordinator(
       mode: mode, audio: AudioCaptureManager(), check: { _ in false },
@@ -77,7 +78,7 @@ struct FastBluetoothModeTests {
     defer { coordinator.stop() }
     try #require(await rig.events.next("checked"))
     #expect(mode.status == .unavailable && mode.current == nil)
-    #expect(mode.closesSelectedMic)
+    #expect(mode.closesSelectedMic && rig.list.fastBluetoothSupported)
     settings.preferredInputDeviceIDOverride = "uid-2"
     #expect(!mode.closesSelectedMic)
     settings.preferredInputDeviceIDOverride = "uid-1"

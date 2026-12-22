@@ -240,7 +240,8 @@ struct SettingsMapRenderingTests {
       "dictation.engine.allLanguagesPaused", "dictation.engine.allLanguagesFailed",
       "dictation.engine.switchesOn", "dictation.engine.fastDownloading",
       "dictation.engine.allLanguagesReadyOpen",
-      "dictation.microphone.multiInput", "dictation.pill.off",
+      "dictation.microphone.multiInput", "dictation.microphone.fastUnsupported",
+      "dictation.pill.off",
       "dictation.livePreview.universal", "dictation.livePreview.off",
       "dictation.livePreview.noPacks", "dictation.livePreview.languageMissing",
       "dictation.livePreview.appleUnsupported",
@@ -335,6 +336,7 @@ struct SettingsMapRenderingTests {
     case "multiInput":
       scenario.devices = [multiInputDevice]
       scenario.preferredInputUID = multiInputDevice.uid
+    case "fastUnsupported": scenario.fastBluetoothSupported = false
     case "off": scenario.previewOn = false
     case "universal": scenario.previewEngine = .universal
     case "appleUnsupported": scenario.appleSupported = false

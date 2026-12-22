@@ -65,6 +65,8 @@ enum SettingsMapVisibility: Sendable {
   case stopOnSilenceOn
   case spokenPunctuationOn
   case multiInputDevice
+  /// #5416: this Mac can run Fast Bluetooth Mode.
+  case fastBluetoothSupported
   case pillShowsWords
   /// The learning memory holds something Forget would delete (#3975).
   case learnMemoryStored
