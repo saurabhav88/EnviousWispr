@@ -807,8 +807,8 @@ final class BluetoothHeadsetObservation: Sendable {
     let gone = previous.subtracting(ids)
     let added = ids.subtracting(previous)
     // #5416. One idle client produced two notices, two produced three.
-    // Repeated notices need a real one-way change during our own recording.
-    // A departure needs an uninterrupted, previously verified idle arrival.
+    // Grouped notices need a one-way change during local recording or verified standby.
+    // Departures require uninterrupted idle evidence since initial setup or a later arrival.
     func covered(_ clients: HeadsetClients) -> Bool {
       guard idleChangesOnly else { return true }
       guard clients.running,
@@ -822,9 +822,10 @@ final class BluetoothHeadsetObservation: Sendable {
       return added.allSatisfy { clients.processes[$0]?.idle == true }
     }
     guard covered(current) else { return false }
-    if !previous.isEmpty, current.running, current.activity == .own {
-      // Record before registering. A notice during installation must be
-      // able to invalidate it before the worker confirms the scan.
+    if previous.isEmpty || (current.running && current.activity == .own) {
+      // Seed idle clients from the initial roster and new arrivals during our I/O.
+      // Record before subscribing so a notice can revoke the candidate. The second
+      // scan below keeps only clients still idle after all listeners are installed.
       let idle = added.filter { current.processes[$0]?.idle == true }
       state.withLock { $0.idleArrivals.formUnion(idle) }
     }

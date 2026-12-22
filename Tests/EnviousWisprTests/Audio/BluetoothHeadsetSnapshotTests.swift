@@ -336,6 +336,57 @@ struct BluetoothHeadsetSnapshotTests {
     #expect(watch.invalidated)
   }
 
+  @Test("A passive client already present at setup can leave while verified standby continues",
+    arguments: ["idle", "initially busy", "changed at install", "used", "replaced", "unverified"])
+  func initialClientDeparture(_ kind: String) throws {
+    let driver = Driver()
+    let idle = Client(running: false, recording: false, playing: false, inputs: [], outputs: [])
+    driver.clients.withLock { $0[60] = kind == "initially busy" ? Self.playback : idle }
+    let installed = try driver.install {
+      driver.clients.withLock { $0[60] = kind == "changed at install" ? Self.playback : idle }
+    }
+    let watch = try #require(installed)
+    defer { watch.stop() }
+    try #require(watch.beginCommand(profileEvents: 0))
+    driver.mode.withLock { $0 = .call }
+    try driver.event(11, 0x6176_6370)()
+    driver.queue.sync {}
+    try #require(watch.confirmChange(profileEvents: 1))
+    let running = try driver.event(10, kAudioDevicePropertyDeviceIsRunningSomewhere)
+    driver.clients.withLock {
+      $0[60] = idle
+      $0[42] = Client(running: true, recording: false, playing: false, inputs: [10], outputs: [])
+    }
+    running()
+    driver.queue.sync {}
+    if kind != "unverified" { watch.setVerifiedStandby(42) }
+    if kind == "used" {
+      try driver.event(60, kAudioProcessPropertyIsRunning)()
+      driver.queue.sync {}
+    }
+    try #require(watch.invalidated == false)
+    let roster = try driver.event(
+      UInt32(kAudioObjectSystemObject), kAudioHardwarePropertyProcessObjectList)
+    driver.queue.sync {
+      driver.clients.withLock {
+        $0[60] = nil
+        if kind == "replaced" { $0[61] = idle }
+      }
+      roster()
+      roster()
+      #expect(watch.pendingActivity)
+    }
+    driver.queue.sync {}
+    #expect(watch.permitsCommand(profileEvents: 1) == false)
+    let lost = watch.invalidated
+    watch.setVerifiedStandby(nil)
+    driver.clients.withLock { $0[42] = Self.playback }
+    running()
+    driver.queue.sync {}
+    let canReturn = watch.beginCommand(profileEvents: 1)
+    #expect(lost == (kind != "idle") && canReturn == (kind == "idle"))
+  }
+
   @Test("Only fully observed idle arrivals can share a roster scan during recording",
     arguments: ["idle", "single", "hidden", "input", "late", "acquired", "install", "exit", "used"])
   func simultaneousClients(_ kind: String) throws {
