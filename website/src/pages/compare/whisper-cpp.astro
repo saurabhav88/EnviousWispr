@@ -19,3 +19,10 @@ const meta = {
 <VersusLayout meta={meta} faqs={data.faqs}>
   <VersusPage data={data} />
 </VersusLayout>
+
+<style is:global>
+  /* whisper.cpp has no recording overlay, and as usually installed it does not read video files. */
+  .versus .is-theirs :is(.sc-polish, .sc-privacy) .sc-pill { display:none; }
+  .versus .is-theirs .sc-files .sc-bar b { font-size:0; }
+  .versus .is-theirs .sc-files .sc-bar b::after { content:'interview.wav'; font-size:13px; }
+</style>
