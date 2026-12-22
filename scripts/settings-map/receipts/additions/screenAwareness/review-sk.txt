@@ -1,0 +1,17 @@
+{
+  "language": "sk",
+  "title": "používať obsah obrazovky",
+  "words": [
+    "čítanie obrazovky",
+    "formátovanie e-mailu",
+    "rozloženie e-mailu",
+    "oslovenie",
+    "záverečný pozdrav",
+    "výnimky pre aplikácie"
+  ],
+  "phrases": [
+    "dať oslovenie a záverečný pozdrav v e-maile na samostatné riadky",
+    "vypnúť čítanie obrazovky pri diktovaní",
+    "preskočiť aplikáciu pri čítaní obrazovky"
+  ]
+}

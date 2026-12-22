@@ -1,0 +1,388 @@
+{
+ "id": "screenAwareness",
+ "blocks": [
+  {
+   "language": "ar",
+   "title": "استخدام ما يظهر على الشاشة",
+   "words": [
+    "سياق الشاشة",
+    "تنسيق البريد"
+   ],
+   "phrases": [
+    "استفد مما يظهر على الشاشة أثناء الإملاء",
+    "خلّي التحية والختام في البريد كل واحد بسطر"
+   ]
+  },
+  {
+   "language": "bg",
+   "title": "използване на съдържанието на екрана",
+   "words": [
+    "контекст от екрана",
+    "форматиране на имейл"
+   ],
+   "phrases": [
+    "вземай предвид какво има на екрана при диктуване",
+    "сложи поздрава и подписа на отделни редове в имейла"
+   ]
+  },
+  {
+   "language": "cs",
+   "title": "používat obsah obrazovky",
+   "words": [
+    "kontext z obrazovky",
+    "formátování e-mailu"
+   ],
+   "phrases": [
+    "při diktování ber v úvahu, co je na obrazovce",
+    "dej oslovení a závěrečný pozdrav v e-mailu na samostatné řádky"
+   ]
+  },
+  {
+   "language": "da",
+   "title": "brug det, der vises på skærmen",
+   "words": [
+    "skærmindhold",
+    "mailformatering"
+   ],
+   "phrases": [
+    "brug det, jeg har på skærmen, når jeg dikterer",
+    "sæt mailens hilsner først og sidst på hver sin linje"
+   ]
+  },
+  {
+   "language": "de",
+   "words": [
+    "Bildschirmkontext",
+    "E-Mail-Formatierung",
+    "Grußformel"
+   ],
+   "phrases": [
+    "berücksichtige beim Diktieren, was auf dem Bildschirm steht",
+    "setz Anrede und Gruß in der E-Mail jeweils in eine eigene Zeile"
+   ]
+  },
+  {
+   "language": "el",
+   "title": "χρήση του περιεχομένου της οθόνης",
+   "words": [
+    "μορφοποίηση email"
+   ],
+   "phrases": [
+    "λάβε υπόψη ό,τι φαίνεται στην οθόνη όταν υπαγορεύω",
+    "βάλε την προσφώνηση και το κλείσιμο του email σε ξεχωριστές γραμμές"
+   ]
+  },
+  {
+   "language": "en",
+   "words": [
+    "screen context",
+    "email formatting",
+    "sign-off"
+   ],
+   "phrases": [
+    "use what’s on my screen when I dictate",
+    "put the email greeting and sign-off on separate lines"
+   ]
+  },
+  {
+   "language": "es",
+   "words": [
+    "contexto de pantalla",
+    "formato del correo"
+   ],
+   "phrases": [
+    "ten en cuenta lo que se ve en pantalla cuando dicto",
+    "pon el saludo y la despedida del correo en líneas separadas"
+   ]
+  },
+  {
+   "language": "et",
+   "title": "kasuta ekraanil kuvatavat sisu",
+   "words": [
+    "ekraani kontekst",
+    "e-kirja vormindamine"
+   ],
+   "phrases": [
+    "arvesta dikteerimisel sellega, mis ekraanil on",
+    "pane e-kirja tervitus ja lõputervitus eraldi ridadele"
+   ]
+  },
+  {
+   "language": "fi",
+   "title": "käytä näytön sisältöä",
+   "words": [
+    "sähköpostin muotoilu",
+    "lopputervehdys"
+   ],
+   "phrases": [
+    "huomioi sanellessa, mitä näytöllä näkyy",
+    "laita sähköpostin alku- ja lopputervehdys omille riveilleen"
+   ]
+  },
+  {
+   "language": "fr",
+   "words": [
+    "contexte de l’écran",
+    "mise en forme des e-mails",
+    "formule de politesse"
+   ],
+   "phrases": [
+    "tenez compte de ce qui est affiché pendant la dictée",
+    "mettez le bonjour et la formule de fin du mail sur des lignes séparées"
+   ]
+  },
+  {
+   "language": "hi",
+   "title": "स्क्रीन पर दिख रही सामग्री का इस्तेमाल करें",
+   "words": [
+    "स्क्रीन का संदर्भ",
+    "ईमेल फ़ॉर्मैटिंग"
+   ],
+   "phrases": [
+    "डिक्टेशन के दौरान स्क्रीन पर जो दिख रहा है उसका इस्तेमाल करो",
+    "ईमेल की शुरुआत और अंत के अभिवादन अलग-अलग लाइनों में रखो"
+   ]
+  },
+  {
+   "language": "hr",
+   "title": "koristi sadržaj zaslona",
+   "words": [
+    "sadržaj ekrana",
+    "formatiranje e-maila"
+   ],
+   "phrases": [
+    "uzmi u obzir što je na ekranu dok diktiram",
+    "stavi pozdrav na početku i na kraju e-maila u zasebne retke"
+   ]
+  },
+  {
+   "language": "hu",
+   "title": "a képernyő tartalmának használata",
+   "words": [
+    "e-mail-formázás",
+    "elköszönés"
+   ],
+   "phrases": [
+    "diktáláskor vedd figyelembe, mi van a képernyőn",
+    "az e-mailben a megszólítás és az elköszönés kerüljön külön sorba"
+   ]
+  },
+  {
+   "language": "it",
+   "title": "usa ciò che appare sullo schermo",
+   "words": [
+    "contesto dello schermo",
+    "formattazione email"
+   ],
+   "phrases": [
+    "tieni conto di quello che c’è sullo schermo mentre detto",
+    "metti il saluto iniziale e quello finale dell’email su righe separate"
+   ]
+  },
+  {
+   "language": "ja",
+   "title": "画面の内容を使う",
+   "words": [
+    "画面の文脈",
+    "メールの整形"
+   ],
+   "phrases": [
+    "音声入力で画面に表示されている内容を使いたい",
+    "メールの冒頭と締めの挨拶をそれぞれ別の行にしたい"
+   ]
+  },
+  {
+   "language": "ko",
+   "title": "화면 내용 사용",
+   "words": [
+    "화면 맥락",
+    "이메일 서식"
+   ],
+   "phrases": [
+    "받아쓰기할 때 화면에 보이는 내용 반영",
+    "이메일 첫인사와 끝인사를 각각 한 줄에 넣기"
+   ]
+  },
+  {
+   "language": "lt",
+   "title": "naudoti ekrano turinį",
+   "words": [
+    "ekrano kontekstas",
+    "el. laiško formatavimas"
+   ],
+   "phrases": [
+    "diktuojant atsižvelgti į tai, kas rodoma ekrane",
+    "laiške pasisveikinimą ir atsisveikinimą rašyti atskirose eilutėse"
+   ]
+  },
+  {
+   "language": "lv",
+   "title": "izmantot ekrāna saturu",
+   "words": [
+    "ekrāna konteksts",
+    "e-pasta formatēšana"
+   ],
+   "phrases": [
+    "diktējot ņem vērā, kas redzams ekrānā",
+    "e-pasta sveicienu un atvadas liec katru savā rindā"
+   ]
+  },
+  {
+   "language": "mt",
+   "title": "uża dak li jidher fuq l-iskrin",
+   "words": [
+    "kuntest tal-iskrin",
+    "ifformattjar tal-email"
+   ],
+   "phrases": [
+    "qis x’hemm fuq l-iskrin waqt li niddetta",
+    "poġġi t-tislima tal-bidu u dik tal-aħħar tal-email kull waħda fuq linja għaliha"
+   ]
+  },
+  {
+   "language": "nl",
+   "title": "gebruiken wat op het scherm staat",
+   "words": [
+    "scherminhoud",
+    "e-mailopmaak"
+   ],
+   "phrases": [
+    "houd tijdens het dicteren rekening met wat er op mijn scherm staat",
+    "zet de aanhef en afsluiting van de mail elk op een eigen regel"
+   ]
+  },
+  {
+   "language": "pl",
+   "title": "używaj zawartości ekranu",
+   "words": [
+    "kontekst ekranu",
+    "formatowanie maila"
+   ],
+   "phrases": [
+    "uwzględnij to, co jest na ekranie, kiedy dyktuję",
+    "wstaw powitanie i pożegnanie w mailu w osobnych liniach"
+   ]
+  },
+  {
+   "language": "pt",
+   "title": "usar o que aparece no ecrã",
+   "words": [
+    "conteúdo da tela",
+    "contexto do ecrã",
+    "formatação de e-mail"
+   ],
+   "phrases": [
+    "usar o que aparece na tela ao ditar",
+    "colocar a saudação e a despedida do e-mail em linhas separadas"
+   ]
+  },
+  {
+   "language": "ro",
+   "title": "folosește ce apare pe ecran",
+   "words": [
+    "contextul ecranului",
+    "formatare e-mail"
+   ],
+   "phrases": [
+    "ține cont de ce apare pe ecran când dictez",
+    "pune salutul și formula de încheiere din e-mail pe rânduri separate"
+   ]
+  },
+  {
+   "language": "ru",
+   "title": "использовать содержимое экрана",
+   "words": [
+    "контекст с экрана",
+    "форматирование письма"
+   ],
+   "phrases": [
+    "учитывать то, что на экране, при диктовке",
+    "вынести приветствие и прощание в письме на отдельные строки"
+   ]
+  },
+  {
+   "language": "sk",
+   "title": "používať obsah obrazovky",
+   "words": [
+    "kontext z obrazovky",
+    "formátovanie e-mailu"
+   ],
+   "phrases": [
+    "pri diktovaní zohľadni, čo je na obrazovke",
+    "daj oslovenie a záverečný pozdrav v e-maile na samostatné riadky"
+   ]
+  },
+  {
+   "language": "sl",
+   "title": "uporabi vsebino zaslona",
+   "words": [
+    "kontekst zaslona",
+    "oblikovanje e-pošte"
+   ],
+   "phrases": [
+    "pri narekovanju upoštevaj, kaj je na zaslonu",
+    "daj uvodni in zaključni pozdrav v e-pošti vsakega v svojo vrstico"
+   ]
+  },
+  {
+   "language": "sv",
+   "title": "använd det som visas på skärmen",
+   "words": [
+    "skärminnehåll",
+    "mejlformatering"
+   ],
+   "phrases": [
+    "ta hänsyn till vad som syns på skärmen när jag dikterar",
+    "lägg mejlets inlednings- och avslutningsfras på varsin rad"
+   ]
+  },
+  {
+   "language": "tr",
+   "title": "ekrandakileri kullan",
+   "words": [
+    "ekran içeriği",
+    "e-posta biçimlendirme"
+   ],
+   "phrases": [
+    "dikte ederken ekrandakileri dikkate al",
+    "e-postadaki selamı ve kapanış sözünü ayrı satırlara koy"
+   ]
+  },
+  {
+   "language": "uk",
+   "title": "використовувати вміст екрана",
+   "words": [
+    "контекст з екрана",
+    "форматування листа"
+   ],
+   "phrases": [
+    "враховувати те, що на екрані, під час диктування",
+    "винести привітання й прощання в листі в окремі рядки"
+   ]
+  },
+  {
+   "language": "vi",
+   "title": "dùng nội dung trên màn hình",
+   "words": [
+    "ngữ cảnh màn hình",
+    "định dạng email"
+   ],
+   "phrases": [
+    "dùng những gì đang hiện trên màn hình khi đọc chính tả",
+    "để lời chào đầu thư và lời chào cuối thư mỗi lời một dòng"
+   ]
+  },
+  {
+   "language": "zh",
+   "title": "使用屏幕上的内容",
+   "words": [
+    "屏幕上下文",
+    "邮件排版"
+   ],
+   "phrases": [
+    "语音输入时参考屏幕上显示的内容",
+    "邮件开头的称呼和结尾的问候语各占一行"
+   ]
+  }
+ ]
+}

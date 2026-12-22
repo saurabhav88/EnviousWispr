@@ -1,0 +1,14 @@
+{
+  "language": "pl",
+  "title": "korzystaj z zawartości ekranu",
+  "words": [
+    "formatowanie maila",
+    "układ maila",
+    "kontekst ekranu"
+  ],
+  "phrases": [
+    "powitanie i pożegnanie w mailu w osobnych liniach",
+    "wyłącz odczyt zawartości ekranu",
+    "pomijaj tę aplikację przy odczycie ekranu"
+  ]
+}

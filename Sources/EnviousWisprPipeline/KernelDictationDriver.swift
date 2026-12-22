@@ -1472,6 +1472,8 @@ public final class KernelDictationDriver: HeartPathTelemetryTarget {
         outcome.smartInsertionEnabled = nil
         outcome.caretContextOutcome = nil
         outcome.repairRules = nil
+        outcome.screenRead = nil
+        outcome.emailLayoutApplied = nil
         outcome.caretCaptureRetried = nil
         outcome.caretCaptureRetryMs = nil
         // #1946: same hazard, eight more fields. These are written ONLY when the
@@ -1524,6 +1526,16 @@ public final class KernelDictationDriver: HeartPathTelemetryTarget {
         // covers long-idle paths between recordings.
         steps.llmPolish.preWarm()
         kernel.start(config: config, microphoneStartBudget: microphoneStartBudget)
+        // #5556: after the start, so looking at the screen never delays the microphone.
+        context.screenReader?.begin(
+          context.targetApp.map {
+            ScreenReader.Target(
+              pid: $0.processIdentifier, bundleID: $0.bundleIdentifier,
+              isRemoteDesktop: SelectionAcquisition.isKeystrokeForwarding($0.bundleIdentifier))
+          },
+          // The email layout is part of AI polish: without it the app does not look at all.
+          enabled: config.screenAwareness && config.llmProvider != .none,
+          skippedApps: config.screenAwarenessSkippedApps)
       case .live:
         bindStop(accepted: kernel.requestStop(), stopToken)
       case .arming:
@@ -2032,6 +2044,11 @@ public final class KernelDictationDriver: HeartPathTelemetryTarget {
     context.chordModifierClear?.gate?.bind(stopToken)
   }
 
+  /// #5556: the setting went off or an app was skipped; a take in progress stops using the screen.
+  public func screenAwarenessChanged(enabled: Bool, skippedApps: [String]) {
+    context.screenReader?.settingsChanged(enabled: enabled, skippedApps: skippedApps)
+  }
+
   private func clearContextConfigIfTerminalOrIdle() {
     switch kernel.state {
     case .idle:
@@ -2053,6 +2070,7 @@ public final class KernelDictationDriver: HeartPathTelemetryTarget {
       context.targetElement = nil
       context.targetWindow = nil  // #3304: the recorded window ends with the recording
       context.targetFieldWindow = nil  // #3961: so does the field's recorded window
+      context.screenReader?.end()
     case .arming, .live, .stopping, .delivering:
       break
     }

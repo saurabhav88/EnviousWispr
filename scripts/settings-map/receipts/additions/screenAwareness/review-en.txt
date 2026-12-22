@@ -1,0 +1,14 @@
+{
+  "language": "en",
+  "words": [
+    "screen context",
+    "email formatting",
+    "email layout",
+    "sign-off"
+  ],
+  "phrases": [
+    "put the email greeting and sign-off on separate lines",
+    "stop reading my screen when I dictate",
+    "skip an app when checking what's on screen"
+  ]
+}

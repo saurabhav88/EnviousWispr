@@ -125,6 +125,8 @@ enum SettingsDefaultValues {
   /// caret. Default ON — the repair only ever fires where it is positively safe,
   /// and an unrecognised word simply keeps today's behaviour.
   static let smartInsertion = true
+  static let screenAwareness = true
+  static let screenAwarenessSkippedApps: [String] = []
 
   /// Escape Recovery (#2087): keep a dictation the user cancelled with their
   /// cancel shortcut, instead of discarding it. Default ON (founder, 2026-09-01),

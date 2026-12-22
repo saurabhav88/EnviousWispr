@@ -1862,6 +1862,113 @@ import os
     #expect(request.caretContext == Self.midSentenceCaret)
   }
 
+  /// #5556: when this fails, an email shows up in one block or is split in the middle of
+  /// a sentence that was already there, or line breaks read off the screen end
+  /// up in History or on the clipboard.
+  @Test("An email is laid out only in what is pasted into the message", arguments: [
+          (true, LineEdges(startsLine: true, endsLine: true)),
+          (true, LineEdges(startsLine: false, endsLine: false)),
+          (true, nil),
+          (false, LineEdges(startsLine: true, endsLine: true)),
+        ])
+  func emailLayoutReachesOnlyThePaste(isMail: Bool, edges: LineEdges?) async throws {
+    let cursor = OSAllocatedUnfairLock(initialState: edges)
+    let isLaidOut = isMail && edges?.startsLine == true
+    let spoken = "Hi Maria, can we move the review to Tuesday? Thanks, Elena."
+    let laidOut = "Hi Maria,\n\nCan we move the review to Tuesday?\n\nThanks,\nElena"
+    let captured = DeliveryRequestBox()
+    let saved = SavedTranscriptBox()
+    let outcome = KernelFinalizationOutcome()
+    let context = KernelSessionContext()
+    context.config = .testDefault(autoPasteToActiveApp: true, languageMode: .locked("en"))
+    let box = Self.stubCaretElement()
+    context.targetElement = box
+    nonisolated(unsafe) let focused = box
+    let reader = ScreenReader(
+      system: ScreenReader.System(
+        isTrusted: { true }, isSecureInputOn: { false }, focusedElement: { _, _ in focused },
+        attribute: { _, name, _ in
+          name == kAXRoleAttribute ? (.success, "AXTextArea" as CFString) : (.noValue, nil)
+        },
+        isSettable: { _, _, _ in true }, lineEdges: { _ in cursor.withLock { $0 } }, wait: { _ in }))
+    await reader.begin(
+      ScreenReader.Target(
+        pid: 1, bundleID: isMail ? "com.microsoft.Outlook" : "com.apple.TextEdit",
+        isRemoteDesktop: false),
+      enabled: true, skippedApps: [])?.value
+    context.screenReader = reader
+    let wiring = makeWiring(
+      outcome: outcome, context: context,
+      save: { transcript, _ in saved.transcript = transcript; return nil },
+      deliverPaste: { request in
+        captured.requests.append(request)
+        var result = Self.deliveredResult
+        result.submittedPayload = .legacy
+        result.submittedScreenVersion = request.screenVersion != nil
+        return result
+      })
+
+    let processed = try await wiring.processText(spoken) {}
+    try await wiring.store(processed, UUID(), .ordinary)
+    _ = await wiring.deliver(processed, .ordinary)
+
+    let request = try #require(captured.requests.first)
+    #expect(request.legacyText == spoken + " ")
+    #expect(
+      request.allowedScreenVersion?.layouts[.legacy]?.text == (isLaidOut ? laidOut + " " : nil))
+    cursor.withLock { $0 = LineEdges(startsLine: false, endsLine: false) }
+    #expect(request.allowedScreenVersion == nil, "the cursor moved into a sentence")
+    cursor.withLock { $0 = edges }
+    reader.settingsChanged(enabled: false, skippedApps: [])
+    #expect(request.allowedScreenVersion == nil, "a paste that still waits goes back to plain text")
+    #expect(saved.transcript?.displayText == spoken)
+    #expect(outcome.transcript?.metrics?.screenRead == "ready")
+    #expect(outcome.transcript?.metrics?.emailLayoutApplied == isLaidOut)
+  }
+
+  /// #5556: when this fails, an email dictated right after Chrome opens or a short one
+  /// whose language is not certain, stays in one block, or one
+  /// pasted into a box that was never read gets line breaks.
+  @Test("A box found only at the end is laid out when it is the one that was read",
+        arguments: [true, false])
+  func emailLayoutAcceptsTheSameBoxFoundLate(isSameBox: Bool) async throws {
+    let captured = DeliveryRequestBox()
+    let context = KernelSessionContext()
+    context.config = .testDefault(
+      autoPasteToActiveApp: true, smartInsertion: true, languageMode: .auto)
+    context.targetApp = Self.stubTargetApp()
+    let box = Self.stubCaretElement()
+    nonisolated(unsafe) let read = isSameBox ? box : AXUIElementCreateSystemWide()
+    let reader = ScreenReader(
+      system: ScreenReader.System(
+        isTrusted: { true }, isSecureInputOn: { false }, focusedElement: { _, _ in read },
+        attribute: { _, name, _ in
+          name == kAXRoleAttribute ? (.success, "AXTextArea" as CFString) : (.noValue, nil)
+        },
+        isSettable: { _, _, _ in true },
+        lineEdges: { _ in LineEdges(startsLine: true, endsLine: true) }, wait: { _ in }))
+    await reader.begin(
+      ScreenReader.Target(pid: 1, bundleID: "com.microsoft.Outlook", isRemoteDesktop: false),
+      enabled: true, skippedApps: [])?.value
+    context.screenReader = reader
+    let wiring = makeWiring(
+      context: context,
+      deliverPaste: { captured.requests.append($0); return Self.deliveredResult },
+      focusedElementInTargetApp: { _ in box },
+      resolveLanguage: { _, _, _, _, _ in
+        DictationLanguageResolver.Resolution(
+          language: nil, learnLanguage: nil, source: .none, confidenceBucket: .f50to70)
+      })
+
+    _ = await wiring.deliver(
+      try await wiring.processText("Hi Maria, see you soon. Thanks, Elena.") {},
+      .ordinary)
+
+    let request = try #require(captured.requests.first)
+    #expect(request.targetElementIsRetried)
+    #expect((request.allowedScreenVersion != nil) == isSameBox)
+  }
+
   @Test("Paste spacing follows an accepted translation and falls back to the spoken language",
         arguments: [true, false])
   func translatedContinuationUsesWrittenSpacing(accepted: Bool) async throws {

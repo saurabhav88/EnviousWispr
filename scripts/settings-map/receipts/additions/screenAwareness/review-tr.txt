@@ -1,0 +1,15 @@
+{
+  "language": "tr",
+  "title": "ekran içeriğini kullan",
+  "words": [
+    "ekran içeriği",
+    "e-posta biçimlendirme",
+    "e-posta düzeni",
+    "atlanacak uygulamalar"
+  ],
+  "phrases": [
+    "e-postada selamlama ve kapanış ayrı satırlarda olsun",
+    "dikte sırasında ekran okumayı kapat",
+    "bu uygulamada ekran içeriğini kullanma"
+  ]
+}

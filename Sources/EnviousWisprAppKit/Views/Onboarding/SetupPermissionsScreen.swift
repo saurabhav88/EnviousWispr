@@ -258,6 +258,7 @@ struct SetupPermissionsScreen: View {
           VStack(alignment: .leading, spacing: DesignSpacing.xs) {
             reason("It hears your dictation key, such as \(dictationKey).")
             reason("It pastes your words into the app you are using.")
+            reason("It sees when you write an email, to lay it out for you.")
             reason("It stays on your Mac. Nothing you type is sent to us.")
           }
         }

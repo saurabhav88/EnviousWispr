@@ -1,0 +1,15 @@
+{
+  "language": "vi",
+  "title": "dùng nội dung trên màn hình",
+  "words": [
+    "định dạng email",
+    "bố cục email",
+    "ngữ cảnh màn hình",
+    "ứng dụng cần bỏ qua"
+  ],
+  "phrases": [
+    "tách lời chào đầu và cuối email ra từng dòng riêng",
+    "tắt đọc nội dung trên màn hình",
+    "bỏ qua một ứng dụng khi đọc nội dung trên màn hình"
+  ]
+}

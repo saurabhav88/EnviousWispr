@@ -421,6 +421,34 @@ enum DictationSettingsCopy {
       "Matches spacing and capitalisation to the text around your cursor when you dictate into the middle of a sentence.",
       comment: "Clipboard settings: explains Smart insertion.")
 
+    static let screenAwarenessTitle = LocalizedStringResource(
+      "Use what’s on screen", comment: "Clipboard settings: switch title.")
+    static let screenAwarenessShort = LocalizedStringResource(
+      "Puts an email’s greeting and sign-off on their own lines.",
+      comment: "Clipboard settings: short line under Use what’s on screen.")
+    static let screenAwarenessHelp = LocalizedStringResource(
+      "When you start a dictation, EnviousWispr checks the text box you are in and, in a browser, the address of the page. If it is an email, your greeting and sign-off go on their own lines. This needs AI polish to be on. What it reads stays on your Mac and is deleted after each dictation. It takes no pictures of your screen. Works in English, German, French and Spanish.",
+      comment: "Clipboard settings: explains Use what’s on screen.")
+    static let skippedAppsTitle = LocalizedStringResource(
+      "Apps to skip", comment: "Clipboard settings, Use what’s on screen: heading of the list of apps EnviousWispr never looks at.")
+    static let skippedAppsLine = LocalizedStringResource(
+      "Password boxes and password apps are always skipped.",
+      comment: "Clipboard settings, Use what’s on screen: line under Apps to skip.")
+    static let skippedAppsAdd = LocalizedStringResource(
+      "clipboard.skippedApps.add", defaultValue: "Add app",
+      comment: "Clipboard settings, Apps to skip: button that opens a file picker to choose an app.")
+    static let skippedAppsPanel = LocalizedStringResource(
+      "Choose an app to skip", comment: "Clipboard settings, Apps to skip: title of the file picker.")
+    static let skippedAppsRemove = LocalizedStringResource(
+      "clipboard.skippedApps.remove", defaultValue: "Remove",
+      comment: "Clipboard settings, Apps to skip: button beside an app that takes it off the list.")
+
+    static func skippedAppsRemoveLabel(_ app: String) -> String {
+      String(
+        localized: "Remove \(app) from Apps to skip",
+        comment: "Clipboard settings, Apps to skip: VoiceOver name of the Remove button. %@ is an app name.")
+    }
+
     static let quickAddTitle = LocalizedStringResource(
       "Read selections through the clipboard",
       comment: "Clipboard settings, Quick Add: switch title.")

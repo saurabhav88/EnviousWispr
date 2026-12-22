@@ -1064,9 +1064,14 @@ struct ClipboardIsolationFreezeTests {
     // #1070: the two key routes (Cmd+V, AppleScript) take the kind from the per-focus key policy,
     // which equals the request's own kind except in a remote session, where nothing is restored
     // and the write is kept; the menu route (non-text only) still reads the request directly.
+    // #5556: an email laid out from what is on screen goes out through Cmd+V only, and that write
+    // stays off the user's other devices.
     #expect(
       visitor.automaticRouteWrites.map(\.kind)
-        == ["keyClipboard . kind", "keyClipboard . kind", "request . pasteWriteKind"],
+        == [
+          "submittedScreenVersion ? . thisMacOnly : keyClipboard . kind", "keyClipboard . kind",
+          "request . pasteWriteKind",
+        ],
       "each automatic paste route takes its write kind from the request's policy, which is temporary only when the restore will run and the user asked (#3672, #1070)")
     #expect(
       visitor.restoreMarkerArguments

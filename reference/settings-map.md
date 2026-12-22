@@ -12,9 +12,9 @@ Generated from the compiled Settings Map and the validated search vocabulary. Do
 
 The interface ships in English, German, Spanish and French. The other 28 languages (ar, bg, cs, da, el, et, fi, hi, hr, hu, it, ja, ko, lt, lv, mt, nl, pl, pt, ro, ru, sk, sl, sv, tr, uk, vi, zh) are search metadata only: words and titles people may type, matched against the same places. Titles below read English / German / Spanish / French.
 
-336 nodes, 307 searchable, 9824 vocabulary blocks.
+337 nodes, 308 searchable, 9856 vocabulary blocks.
 
-Fingerprints: mapSHA256 `b38a5b183d393409b415f93e89edd95c0f0ed99fb26d55ef69a1773d36c662bb`, vocabularyCanonicalization `length-prefixed-v1`, vocabularySHA256 `43f979464b321e6c4749fdca8b18548c8ac2fdff686733cb83479c2079da8a04`
+Fingerprints: mapSHA256 `f03cbbf4b640647f1912ffb7e5bac53fa59bb71e7b0ef1726e5d416833e8d877`, vocabularyCanonicalization `length-prefixed-v1`, vocabularySHA256 `2d70ab3681c8741f2d72ddddbcb48f7f3faef8616d150c4530c32e06e371754b`
 
 ## Structure
 
@@ -257,6 +257,7 @@ Fingerprints: mapSHA256 `b38a5b183d393409b415f93e89edd95c0f0ed99fb26d55ef69a1773
         - [Hide dictations from clipboard manager apps / Diktate vor Zwischenablage-Managern verbergen / Ocultar los dictados a las apps de gestión del portapapeles / Masquer les dictées aux gestionnaires de presse-papiers](#node-keepOutOfClipboardHistory) `keepOutOfClipboardHistory` (setting)
         - [Remote desktop paste / Einfügen im Remote-Desktop / Pegado en escritorio remoto / Collage sur bureau à distance](#node-remoteDesktopPaste) `remoteDesktopPaste` (setting)
         - [Smart insertion / Intelligentes Einfügen / Inserción inteligente / Insertion intelligente](#node-smartInsertion) `smartInsertion` (setting)
+        - [Use what’s on screen / Bildschirminhalt nutzen / Usar lo que hay en pantalla / Utiliser ce qui est à l’écran](#node-screenAwareness) `screenAwareness` (setting)
       - [Quick Add / Schnell hinzufügen / Añadir rápidamente / Ajout rapide](#node-section-quickAddClipboard) `section.quickAddClipboard` (section)
         - [Read selections through the clipboard / Auswahl über die Zwischenablage lesen / Leer las selecciones mediante el portapapeles / Lire les sélections via le presse-papiers](#node-quickAddClipboardFallback) `quickAddClipboardFallback` (setting)
   - [Dictionary / Wörterbuch / Diccionario / Dictionnaire](#node-page-dictionary) `page.dictionary` (page)
@@ -2355,6 +2356,30 @@ Fingerprints: mapSHA256 `b38a5b183d393409b415f93e89edd95c0f0ed99fb26d55ef69a1773
 | Search (de) | words: Leerzeichen, Großschreibung, Abstände, Cursor<br>phrases: pass die Leerzeichen an den Text um den Cursor an; pass die Großschreibung an den umgebenden Text an |
 | Search (es) | words: espacios, mayúsculas, cursor, Smart Insertion<br>phrases: ajustar los espacios y las mayúsculas al texto que rodea el cursor |
 | Search (fr) | words: espaces, majuscules, curseur, espacement<br>phrases: adapter les espaces et les majuscules au texte autour du curseur |
+| Search (other 28 languages) | titles, words and phrases in [settings-map.json](settings-map.json) under this id |
+
+<a id="node-screenAwareness"></a>
+
+### Use what’s on screen / Bildschirminhalt nutzen / Usar lo que hay en pantalla / Utiliser ce qui est à l’écran (`screenAwareness`)
+
+| Field | Value |
+|---|---|
+| Structure | item |
+| Kind | setting |
+| Parent | [`section.clipboard`](#node-section-clipboard) |
+| Title source | catalog key `Use what’s on screen` |
+| Description | Puts an email’s greeting and sign-off on their own lines. / Setzt Anrede und Grußformel einer E-Mail jeweils in eine eigene Zeile. / Pone el saludo y la despedida de un correo en líneas aparte. / Met la formule d’appel et la formule de politesse d’un e-mail sur deux lignes distinctes. |
+| Description source | catalog key `Puts an email’s greeting and sign-off on their own lines.` |
+| Destination | `dictation` › `clipboard` |
+| Dictionary tab | none |
+| Shown when | `always` |
+| Arrival target | [`screenAwareness`](#node-screenAwareness) |
+| Fallbacks, in order | none |
+| Declared in | [Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift](../Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift) |
+| Search (en) | words: screen context, email formatting, email layout, sign-off<br>phrases: put the email greeting and sign-off on separate lines; stop reading my screen when I dictate; skip an app when checking what's on screen |
+| Search (de) | words: Bildschirmkontext, E-Mail-Formatierung, E-Mail-Layout, Anrede, Grußformel, App-Ausnahmen<br>phrases: setz Anrede und Grußformel in E-Mails jeweils in eine eigene Zeile; lies den Bildschirminhalt nicht mehr aus; überspring diese App beim Auslesen des Bildschirminhalts |
+| Search (es) | words: contexto de pantalla, formato del correo<br>phrases: pon el saludo y la despedida del correo en líneas separadas; desactiva la lectura de pantalla al dictar; excluye una app de la lectura de pantalla |
+| Search (fr) | words: contexte de l’écran, mise en forme des mails, formule de politesse, applications à ignorer<br>phrases: mettre le bonjour et la formule de politesse sur des lignes séparées dans vos mails; désactiver la lecture de l’écran pendant la dictée; exclure une application de la lecture de l’écran |
 | Search (other 28 languages) | titles, words and phrases in [settings-map.json](settings-map.json) under this id |
 
 <a id="node-quickAddClipboardFallback"></a>

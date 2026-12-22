@@ -1,0 +1,12 @@
+{
+  "language": "es",
+  "words": [
+    "contexto de pantalla",
+    "formato del correo"
+  ],
+  "phrases": [
+    "pon el saludo y la despedida del correo en líneas separadas",
+    "desactiva la lectura de pantalla al dictar",
+    "excluye una app de la lectura de pantalla"
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "language": "de",
+  "words": [
+    "Bildschirmkontext",
+    "E-Mail-Formatierung",
+    "E-Mail-Layout",
+    "Anrede",
+    "Grußformel",
+    "App-Ausnahmen"
+  ],
+  "phrases": [
+    "setz Anrede und Grußformel in E-Mails jeweils in eine eigene Zeile",
+    "lies den Bildschirminhalt nicht mehr aus",
+    "überspring diese App beim Auslesen des Bildschirminhalts"
+  ]
+}

@@ -215,6 +215,29 @@
         }
       }
     },
+    "Apps to skip" : {
+      "comment" : "Clipboard settings, Use what’s on screen: heading of the list of apps EnviousWispr never looks at.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ausgenommene Apps"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apps à ignorer"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apps excluidas"
+          }
+        }
+      }
+    },
     "Audio stays on this Mac. Only text is sent to OpenAI." : {
       "comment" : "AI Polish: under the Continue with ChatGPT button.",
       "localizations" : {
@@ -353,6 +376,29 @@
         }
       }
     },
+    "Choose an app to skip" : {
+      "comment" : "Clipboard settings, Apps to skip: title of the file picker.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wähle eine App, die du ausnehmen möchtest"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisissez une app à ignorer"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elige una app que quieras excluir"
+          }
+        }
+      }
+    },
     "Choose app…" : {
       "comment" : "Dictionary and Snippets: button on the import card that opens the list of dictation apps to import from.",
       "localizations" : {
@@ -444,6 +490,66 @@
           }
         }
       }
+    },
+    "clipboard.skippedApps.add" : {
+      "comment" : "Clipboard settings, Apps to skip: button that opens a file picker to choose an app.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Add app"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "App hinzufügen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajouter une app"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añadir app"
+          }
+        }
+      },
+      "extractionState" : "extracted_with_value"
+    },
+    "clipboard.skippedApps.remove" : {
+      "comment" : "Clipboard settings, Apps to skip: button beside an app that takes it off the list.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Remove"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entfernen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retirer"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quitar"
+          }
+        }
+      },
+      "extractionState" : "extracted_with_value"
     },
     "Cohere models transcribe after you stop recording, so Faster Transcription is not available with them. To transcribe while you speak, use Parakeet, or Whisper with a language selected. To see words on screen while you speak, use Live Preview." : {
       "comment" : "Speech engine settings: help behind the question mark on Faster Transcription when a Cohere model is selected. Parakeet, Whisper and Live Preview are names.",
@@ -602,6 +708,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Incluir nombres de hablantes"
+          }
+        }
+      }
+    },
+    "It sees when you write an email, to lay it out for you." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Es erkennt, wenn du eine E-Mail schreibst, und formatiert sie für dich."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elle repère quand vous écrivez un e-mail et le met en forme pour vous."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Detecta cuándo escribes un correo y le da formato por ti."
           }
         }
       }
@@ -835,6 +963,29 @@
         }
       }
     },
+    "Password boxes and password apps are always skipped." : {
+      "comment" : "Clipboard settings, Use what’s on screen: line under Apps to skip.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Passwortfelder und Passwort-Apps sind immer ausgenommen."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les champs de mot de passe et les apps de gestion des mots de passe sont toujours ignorés."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los campos de contraseña y las apps de gestión de contraseñas siempre se omiten."
+          }
+        }
+      }
+    },
     "Picking the right model" : {
       "comment" : "AI Polish, Why use: bold lead-in of a paragraph.\nAI Polish, Why use: title of a short text about which model to pick.",
       "localizations" : {
@@ -1042,6 +1193,29 @@
         }
       }
     },
+    "Puts an email’s greeting and sign-off on their own lines." : {
+      "comment" : "Clipboard settings: short line under Use what’s on screen.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Setzt Anrede und Grußformel einer E-Mail jeweils in eine eigene Zeile."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Met la formule d’appel et la formule de politesse d’un e-mail sur deux lignes distinctes."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pone el saludo y la despedida de un correo en líneas aparte."
+          }
+        }
+      }
+    },
     "Record and translate" : {
       "localizations" : {
         "de" : {
@@ -1105,6 +1279,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Atajo para “Grabar y traducir”"
+          }
+        }
+      }
+    },
+    "Remove %@ from Apps to skip" : {
+      "comment" : "Clipboard settings, Apps to skip: VoiceOver name of the Remove button. %@ is an app name.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ aus der Liste „Ausgenommene Apps“ entfernen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retirer %@ de la liste des apps à ignorer"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quitar %@ de la lista de apps excluidas"
           }
         }
       }
@@ -1725,6 +1922,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Desactiva “Vista previa en tiempo real”."
+          }
+        }
+      }
+    },
+    "Use what’s on screen" : {
+      "comment" : "Clipboard settings: switch title.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bildschirminhalt nutzen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Utiliser ce qui est à l’écran"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usar lo que hay en pantalla"
           }
         }
       }
@@ -52560,6 +52780,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Se eliminan los nombres importados de Contactos que siguen en “Tus palabras”. Tus contactos en la app Contactos no cambian."
+          }
+        }
+      }
+    },
+    "When you start a dictation, EnviousWispr checks the text box you are in and, in a browser, the address of the page. If it is an email, your greeting and sign-off go on their own lines. This needs AI polish to be on. What it reads stays on your Mac and is deleted after each dictation. It takes no pictures of your screen. Works in English, German, French and Spanish." : {
+      "comment" : "Clipboard settings: explains Use what’s on screen.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wenn du ein Diktat startest, prüft EnviousWispr das aktive Textfeld und im Browser auch die Seitenadresse. Schreibst du eine E-Mail, setzt EnviousWispr Anrede und Grußformel jeweils in eine eigene Zeile. Dafür muss die KI-Nachbearbeitung eingeschaltet sein. Die gelesenen Inhalte bleiben auf deinem Mac und werden nach jedem Diktat gelöscht. EnviousWispr macht keine Screenshots. Funktioniert auf Deutsch, Englisch, Französisch und Spanisch."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quand vous commencez une dictée, EnviousWispr vérifie le champ de texte actif et, dans un navigateur, l’adresse de la page. Si vous rédigez un e-mail, EnviousWispr place la formule d’appel et la formule de politesse chacune sur sa propre ligne. La Retouche IA doit être activée. Le contenu lu reste sur votre Mac et est supprimé après chaque dictée. EnviousWispr ne fait aucune capture d’écran. Fonctionne en français, anglais, allemand et espagnol."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cuando empiezas un dictado, EnviousWispr comprueba el campo de texto activo y, en un navegador, la dirección de la página. Si estás escribiendo un correo, el saludo y la despedida van en líneas aparte. Para ello, el Pulido con IA debe estar activado. Lo que lee se queda en tu Mac y se borra después de cada dictado. No hace capturas de pantalla. Funciona en español, inglés, alemán y francés."
           }
         }
       }

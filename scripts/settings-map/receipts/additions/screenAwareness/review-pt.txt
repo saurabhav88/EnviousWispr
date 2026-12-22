@@ -1,0 +1,14 @@
+{
+  "language": "pt",
+  "title": "usar o que aparece na tela",
+  "words": [
+    "conteúdo da tela",
+    "formatação de e-mail",
+    "apps a ignorar"
+  ],
+  "phrases": [
+    "colocar a saudação e a despedida do e-mail em linhas separadas",
+    "desativar a leitura da tela ao ditar",
+    "ignorar um app ao usar o conteúdo da tela"
+  ]
+}

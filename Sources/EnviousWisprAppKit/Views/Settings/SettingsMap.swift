@@ -570,6 +570,12 @@ enum SettingsMap {
       parent: .sectionClipboard, destination: .dictation(.clipboard), dictionaryTab: nil,
       visibility: .always, target: .smartInsertion, fallbacks: []),
     SettingsMapNode(
+      id: .screenAwareness, structure: .item, item: .setting,
+      title: .resource(DictationSettingsCopy.Clipboard.screenAwarenessTitle),
+      description: .resource(DictationSettingsCopy.Clipboard.screenAwarenessShort),
+      parent: .sectionClipboard, destination: .dictation(.clipboard), dictionaryTab: nil,
+      visibility: .always, target: .screenAwareness, fallbacks: []),
+    SettingsMapNode(
       id: .quickAddClipboardFallback, structure: .item, item: .setting,
       title: .resource(DictationSettingsCopy.Clipboard.quickAddTitle),
       description: .resource(DictationSettingsCopy.Clipboard.quickAddShort),

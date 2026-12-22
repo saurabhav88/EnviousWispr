@@ -130,7 +130,7 @@ struct ClipboardSettingsWiringTests {
       sectionNote: quickAdd ? "" : note)
   }
 
-  @Test("seven rows: six toggles plus the Remote desktop paste menu picker (#3385, #1070)")
+  @Test("eight rows: seven toggles plus the Remote desktop paste menu picker (#3385, #1070)")
   func sixRowsWiredToTheirOwnSettings() throws {
     let rows = Self.rows(in: try Self.tree())
     let expected = [
@@ -168,6 +168,8 @@ struct ClipboardSettingsWiringTests {
       Self.expectedRow(
         "text.cursor", "smartInsertion", map: "smartInsertion", binding: "$settings.smartInsertion"),
       Self.expectedRow(
+        "envelope", "screenAwareness", map: "screenAwareness", binding: "$settings.screenAwareness"),
+      Self.expectedRow(
         "text.viewfinder", "quickAdd", map: "quickAddClipboardFallback",
         binding: "$settings.quickAddClipboardFallback",
         quickAdd: true),
@@ -190,6 +192,7 @@ struct ClipboardSettingsWiringTests {
       (.keepOutOfClipboardHistory, DictationSettingsCopy.Clipboard.keepOutOfHistoryShort),
       (.remoteDesktopPaste, DictationSettingsCopy.Clipboard.remoteDesktopPasteShort),
       (.smartInsertion, DictationSettingsCopy.Clipboard.smartInsertionShort),
+      (.screenAwareness, DictationSettingsCopy.Clipboard.screenAwarenessShort),
       (.quickAddClipboardFallback, DictationSettingsCopy.Clipboard.quickAddShort),
     ]
     for (id, copy) in expected {

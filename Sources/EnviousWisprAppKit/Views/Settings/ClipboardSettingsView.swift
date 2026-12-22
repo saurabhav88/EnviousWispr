@@ -1,6 +1,8 @@
+import AppKit
 import EnviousWisprCore
 import EnviousWisprServices
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// Clipboard behavior settings.
 ///
@@ -111,7 +113,7 @@ struct ClipboardSettingsView: View {
             .accessibilityLabel(Text(Copy.remoteDesktopPasteTitle))
           }
         }
-        BrandedRow(showDivider: false) {
+        BrandedRow {
           SettingsRow(
             map: .id(.smartInsertion),
             icon: "text.cursor",
@@ -122,6 +124,24 @@ struct ClipboardSettingsView: View {
               .toggleStyle(BrandedToggleStyle())
               .fixedSize()
               .accessibilityLabel(Text(Copy.smartInsertionTitle))
+          }
+        }
+        BrandedRow(showDivider: false) {
+          VStack(alignment: .leading, spacing: 10) {
+            SettingsRow(
+              map: .id(.screenAwareness),
+              icon: "envelope",
+              help: Copy.screenAwarenessHelp
+            ) {
+              Toggle("", isOn: $settings.screenAwareness)
+                .labelsHidden()
+                .toggleStyle(BrandedToggleStyle())
+                .fixedSize()
+                .accessibilityLabel(Text(Copy.screenAwarenessTitle))
+            }
+            if settings.screenAwareness {
+              SkippedAppsList(apps: $settings.screenAwarenessSkippedApps)
+            }
           }
         }
       }
@@ -159,5 +179,112 @@ struct ClipboardSettingsView: View {
       }
     }
     .environment(\.settingsPR1Density, true)
+  }
+}
+
+/// The apps "Use what's on screen" never looks at (#5556), under its switch.
+private struct SkippedAppsList: View {
+  @Binding var apps: [String]
+
+  private typealias Copy = DictationSettingsCopy.Clipboard
+  private static let tileSize: CGFloat = 30
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 0) {
+      HStack(spacing: 12) {
+        VStack(alignment: .leading, spacing: 1) {
+          Text(Copy.skippedAppsTitle)
+            .font(.stRowLabel)
+            .foregroundStyle(.stTextPrimary)
+          Text(Copy.skippedAppsLine)
+            .font(.stRowHelper)
+            .foregroundStyle(.stTextSecondary)
+            .fixedSize(horizontal: false, vertical: true)
+        }
+        Spacer(minLength: 8)
+        Button {
+          Task {
+            guard let app = await Self.chooseApp() else { return }
+            apps = SkippedApps.adding(app, to: apps)
+          }
+        } label: {
+          EnviousButtonLabel(Copy.skippedAppsAdd, systemImage: "plus")
+        }
+        .fixedSize()
+        .settingsButton(.outlined, isEnabled: true)
+        .accessibilityIdentifier("clipboard.skippedApps.add")
+      }
+      .padding(.vertical, 9)
+      ForEach(apps, id: \.self) { app in
+        Rectangle().fill(Color.stDivider).frame(height: 1)
+        row(app)
+      }
+    }
+  }
+
+  private func row(_ app: String) -> some View {
+    let name = SkippedApps.name(of: app)
+    return HStack(spacing: 12) {
+      Group {
+        if let icon = CallAppIcon.icon(bundleID: app) {
+          Image(nsImage: icon).resizable().aspectRatio(contentMode: .fit)
+        } else {
+          Image(systemName: "app.dashed").foregroundStyle(.stTextSecondary)
+        }
+      }
+      .frame(width: Self.tileSize, height: Self.tileSize)
+      .accessibilityHidden(true)
+      Text(verbatim: name)
+        .font(.stRowLabel)
+        .foregroundStyle(.stTextPrimary)
+      Spacer(minLength: 8)
+      Button {
+        apps.removeAll { $0 == app }
+      } label: {
+        EnviousButtonLabel(Copy.skippedAppsRemove)
+      }
+      .fixedSize()
+      .settingsButton(.quiet, isEnabled: true)
+      .accessibilityLabel(Text(verbatim: Copy.skippedAppsRemoveLabel(name)))
+    }
+    .padding(.vertical, 6)
+    .accessibilityIdentifier("clipboard.skippedApps.\(app)")
+  }
+
+  /// The bundle id of the app the user picks, or nil.
+  private static func chooseApp() async -> String? {
+    await MainRunLoopModal.runPanel {
+      let panel = NSOpenPanel()
+      panel.title = String(localized: Copy.skippedAppsPanel)
+      panel.message = String(localized: Copy.skippedAppsPanel)
+      panel.prompt = String(localized: Copy.skippedAppsAdd)
+      panel.directoryURL = URL(filePath: "/Applications", directoryHint: .isDirectory)
+      panel.allowedContentTypes = [.application]
+      panel.allowsMultipleSelection = false
+      panel.canChooseDirectories = false
+      return (
+        panel,
+        { response in
+          response == .OK ? panel.url.flatMap { Bundle(url: $0)?.bundleIdentifier } : nil
+        }
+      )
+    }
+  }
+}
+
+/// The list's own rules, apart from the view.
+enum SkippedApps {
+  /// Bundle ids differ in case between an app's own file and what macOS reports.
+  static func adding(_ app: String, to apps: [String]) -> [String] {
+    apps.contains { $0.caseInsensitiveCompare(app) == .orderedSame } ? apps : apps + [app]
+  }
+
+  /// The installed app's name, or its id when it is no longer on this Mac.
+  @MainActor static func name(of app: String) -> String {
+    guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: app) else {
+      return app
+    }
+    let name = FileManager.default.displayName(atPath: url.path)
+    return name.hasSuffix(".app") ? String(name.dropLast(4)) : name
   }
 }

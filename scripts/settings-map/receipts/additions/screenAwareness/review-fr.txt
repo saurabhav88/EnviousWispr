@@ -1,0 +1,14 @@
+{
+  "language": "fr",
+  "words": [
+    "contexte de l’écran",
+    "mise en forme des mails",
+    "formule de politesse",
+    "applications à ignorer"
+  ],
+  "phrases": [
+    "mettre le bonjour et la formule de politesse sur des lignes séparées dans vos mails",
+    "désactiver la lecture de l’écran pendant la dictée",
+    "exclure une application de la lecture de l’écran"
+  ]
+}

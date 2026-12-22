@@ -316,6 +316,9 @@
   "mac-ctl-smart-insertion": [
    "smartInsertion"
   ],
+  "mac-ctl-screen-awareness": [
+   "screenAwareness"
+  ],
   "mac-ctl-read-selections-clipboard": [
    "quickAddClipboardFallback"
   ],
@@ -794,6 +797,11 @@
    "kind": "control",
    "parent": "mac-sec-dict-learn-from",
    "label": "Fix words it learned"
+  },
+  "mac-ctl-screen-awareness": {
+   "kind": "control",
+   "parent": "mac-sec-clipboard",
+   "label": "Use what’s on screen"
   },
   "mac-ctl-automatic-dictation-paste": {
    "kind": "control",

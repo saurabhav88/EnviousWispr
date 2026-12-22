@@ -381,6 +381,11 @@
       "id": "showBluetoothTips",
       "review": "additions/showBluetoothTips.json",
       "reviewSHA256": "0ad28a7144183b53e5c5eb0852c3ae57d71c9ef7858245d932ac2c4f2f957a8b"
+    },
+    {
+      "id": "screenAwareness",
+      "review": "additions/screenAwareness.json",
+      "reviewSHA256": "e6b26589abca5a4b791c74d8d80eca275f207946da10414e7c5cef17c968224a"
     }
   ],
   "retiredIDs": [
@@ -461,8 +466,8 @@
     }
   ],
   "resource": {
-    "sha256": "43f979464b321e6c4749fdca8b18548c8ac2fdff686733cb83479c2079da8a04",
-    "bytes": 2011362
+    "sha256": "2d70ab3681c8741f2d72ddddbcb48f7f3faef8616d150c4530c32e06e371754b",
+    "bytes": 2022008
   },
   "sources": [
     {
@@ -746,7 +751,7 @@
   "languages": [
     {
       "language": "ar",
-      "contentSHA256": "d4138b4b8502b26adc5e4a85ea280c10baae69e575da9b43a23c873594811ab2",
+      "contentSHA256": "d9bcb981881c94c3280d08e7ee8a39f44d2130bcc43a8310817cbb3a638f7226",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -2598,13 +2603,33 @@
             "sha256": "b26a793070bf02a97dec019329f6d9ecb3a89c561a12d439c91ec2acde110059"
           },
           "disposition": "Adopted the ar blocks for both switches in additions/fastBluetoothMode.json and additions/showBluetoothTips.json."
+        },
+        {
+          "kind": "addition-content",
+          "id": "screenAwareness",
+          "issue": 5556,
+          "date": "2026-12-21",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the Clipboard tab siblings); first draft by scripts/settings-map/draft-vocabulary.sh in one isolated session for all languages",
+          "draft": {
+            "path": "additions/screenAwareness/draft.json",
+            "sha256": "26458188f6291211dc7e4f20f9c608e966b39b71828be54b840dcc127f3d0c32"
+          },
+          "prompt": {
+            "path": "additions/screenAwareness/review-driver.py.txt",
+            "sha256": "c3a22e7d38408229b9fa7111813191d616b35cebb82d9d41201cc655a29b1ab5"
+          },
+          "output": {
+            "path": "additions/screenAwareness/review-ar.txt",
+            "sha256": "57ac6c42dc6756bb9b72e0a9c17e5dd1938e2bc768abb631c77db5e0d70b7b4b"
+          },
+          "disposition": "adopted as returned by the review (additions/screenAwareness.json)"
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "bg",
-      "contentSHA256": "dcec74326973667aa222b89e29453793e4e7c0f52d3999de5db67a183d4cb55e",
+      "contentSHA256": "0f7bfeeb3037ec494c1fde7b05c606767f96886f71e12aeecd1f9ba34d07a373",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -4447,13 +4472,33 @@
             "sha256": "b26a793070bf02a97dec019329f6d9ecb3a89c561a12d439c91ec2acde110059"
           },
           "disposition": "Adopted the bg blocks for both switches in additions/fastBluetoothMode.json and additions/showBluetoothTips.json."
+        },
+        {
+          "kind": "addition-content",
+          "id": "screenAwareness",
+          "issue": 5556,
+          "date": "2026-12-21",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the Clipboard tab siblings); first draft by scripts/settings-map/draft-vocabulary.sh in one isolated session for all languages",
+          "draft": {
+            "path": "additions/screenAwareness/draft.json",
+            "sha256": "26458188f6291211dc7e4f20f9c608e966b39b71828be54b840dcc127f3d0c32"
+          },
+          "prompt": {
+            "path": "additions/screenAwareness/review-driver.py.txt",
+            "sha256": "c3a22e7d38408229b9fa7111813191d616b35cebb82d9d41201cc655a29b1ab5"
+          },
+          "output": {
+            "path": "additions/screenAwareness/review-bg.txt",
+            "sha256": "8f1af37259d2e0aaadf85bcacae8706dcbb2c6272bd33912baf4f7a59db0c3a2"
+          },
+          "disposition": "adopted as returned by the review (additions/screenAwareness.json)"
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "cs",
-      "contentSHA256": "0c6c27e89fe62e1ad0bb96eb8df395aa4e77ddd31ef453759a4805dda9370b83",
+      "contentSHA256": "0ce69a64a824242a16052f0dfc4bace1d19c6d3bd98b742359a319e986703d3a",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -6296,13 +6341,33 @@
             "sha256": "b26a793070bf02a97dec019329f6d9ecb3a89c561a12d439c91ec2acde110059"
           },
           "disposition": "Adopted the cs blocks for both switches in additions/fastBluetoothMode.json and additions/showBluetoothTips.json."
+        },
+        {
+          "kind": "addition-content",
+          "id": "screenAwareness",
+          "issue": 5556,
+          "date": "2026-12-21",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the Clipboard tab siblings); first draft by scripts/settings-map/draft-vocabulary.sh in one isolated session for all languages",
+          "draft": {
+            "path": "additions/screenAwareness/draft.json",
+            "sha256": "26458188f6291211dc7e4f20f9c608e966b39b71828be54b840dcc127f3d0c32"
+          },
+          "prompt": {
+            "path": "additions/screenAwareness/review-driver.py.txt",
+            "sha256": "c3a22e7d38408229b9fa7111813191d616b35cebb82d9d41201cc655a29b1ab5"
+          },
+          "output": {
+            "path": "additions/screenAwareness/review-cs.txt",
+            "sha256": "d633e5cbc03221c65d14b1a09d2ab3ff44b3b17f23ec62c225cf376b015185d9"
+          },
+          "disposition": "adopted as returned by the review (additions/screenAwareness.json)"
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "da",
-      "contentSHA256": "4805bebaf110bcc453f27ab3b8d7ec4b211194f48233a29fec0f44cca81019a1",
+      "contentSHA256": "d90a3ae1c3c39dabc392021514ff726c022900c288da7af0f3ef6b8c05da7b58",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -8145,13 +8210,33 @@
             "sha256": "b26a793070bf02a97dec019329f6d9ecb3a89c561a12d439c91ec2acde110059"
           },
           "disposition": "Adopted the da blocks for both switches in additions/fastBluetoothMode.json and additions/showBluetoothTips.json."
+        },
+        {
+          "kind": "addition-content",
+          "id": "screenAwareness",
+          "issue": 5556,
+          "date": "2026-12-21",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the Clipboard tab siblings); first draft by scripts/settings-map/draft-vocabulary.sh in one isolated session for all languages",
+          "draft": {
+            "path": "additions/screenAwareness/draft.json",
+            "sha256": "26458188f6291211dc7e4f20f9c608e966b39b71828be54b840dcc127f3d0c32"
+          },
+          "prompt": {
+            "path": "additions/screenAwareness/review-driver.py.txt",
+            "sha256": "c3a22e7d38408229b9fa7111813191d616b35cebb82d9d41201cc655a29b1ab5"
+          },
+          "output": {
+            "path": "additions/screenAwareness/review-da.txt",
+            "sha256": "955f0310fe36041808c1a26bb23bc48c5c0343e0173cab91ac63e18797113e3d"
+          },
+          "disposition": "adopted as returned by the review (additions/screenAwareness.json)"
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "de",
-      "contentSHA256": "d103153cd578af4140e513d15d85221c2fd25c93c2ed0f0b4d1166eea62f5aeb",
+      "contentSHA256": "a2494067e276e2642b0733fefeb7f3f76963a77298bb7772a9f66c9a35e64b7a",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -10543,13 +10628,33 @@
             "sha256": "b4f8bc0c8d38e4a2e07e9610d79901ed43f116d2ec976ff9a7514232199b141d"
           },
           "disposition": "Adopted the four infinitive phrases recorded in additions/5416-bluetooth/reviews.json. The delay concerns starting dictation."
+        },
+        {
+          "kind": "addition-content",
+          "id": "screenAwareness",
+          "issue": 5556,
+          "date": "2026-12-21",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the Clipboard tab siblings); first draft by scripts/settings-map/draft-vocabulary.sh in one isolated session for all languages; no separate German council was run",
+          "draft": {
+            "path": "additions/screenAwareness/draft.json",
+            "sha256": "26458188f6291211dc7e4f20f9c608e966b39b71828be54b840dcc127f3d0c32"
+          },
+          "prompt": {
+            "path": "additions/screenAwareness/review-driver.py.txt",
+            "sha256": "c3a22e7d38408229b9fa7111813191d616b35cebb82d9d41201cc655a29b1ab5"
+          },
+          "output": {
+            "path": "additions/screenAwareness/review-de.txt",
+            "sha256": "ea7fa907db178eff013b63dcc7bab58cc393ec2f5e5d4869d7d2c3005bc86793"
+          },
+          "disposition": "adopted as returned by the review (additions/screenAwareness.json)"
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "el",
-      "contentSHA256": "69adbf8c7b050d631fde54fc13c215476510b3bac3be4b80cc5510ed3060b4fe",
+      "contentSHA256": "a1064d98c9c42652e64a6354e0c78539e70d06037e2d762e739148b1a17b5a95",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -12401,13 +12506,33 @@
             "sha256": "b26a793070bf02a97dec019329f6d9ecb3a89c561a12d439c91ec2acde110059"
           },
           "disposition": "See the el edits in additions/5416-bluetooth/reviews.json. The two addition files hold the adopted blocks."
+        },
+        {
+          "kind": "addition-content",
+          "id": "screenAwareness",
+          "issue": 5556,
+          "date": "2026-12-21",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the Clipboard tab siblings); first draft by scripts/settings-map/draft-vocabulary.sh in one isolated session for all languages",
+          "draft": {
+            "path": "additions/screenAwareness/draft.json",
+            "sha256": "26458188f6291211dc7e4f20f9c608e966b39b71828be54b840dcc127f3d0c32"
+          },
+          "prompt": {
+            "path": "additions/screenAwareness/review-driver.py.txt",
+            "sha256": "c3a22e7d38408229b9fa7111813191d616b35cebb82d9d41201cc655a29b1ab5"
+          },
+          "output": {
+            "path": "additions/screenAwareness/review-el.txt",
+            "sha256": "b18c6be08bf2c0c4c0e97010173652d300ade499bfb3527a24e89956b356b398"
+          },
+          "disposition": "adopted as returned by the review (additions/screenAwareness.json)"
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "en",
-      "contentSHA256": "c343f743fa90adb908a7351884b305237fb065fa746fcae7e737e65d1bcd6fb3",
+      "contentSHA256": "cf1f2cc4bb6a51e23d6142d91d2c3cdd08796fcade07836092c5d8e27d29976a",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -14284,13 +14409,33 @@
             "sha256": "b26a793070bf02a97dec019329f6d9ecb3a89c561a12d439c91ec2acde110059"
           },
           "disposition": "Adopted the en blocks for both switches in additions/fastBluetoothMode.json and additions/showBluetoothTips.json."
+        },
+        {
+          "kind": "addition-content",
+          "id": "screenAwareness",
+          "issue": 5556,
+          "date": "2026-12-21",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the Clipboard tab siblings); first draft by scripts/settings-map/draft-vocabulary.sh in one isolated session for all languages",
+          "draft": {
+            "path": "additions/screenAwareness/draft.json",
+            "sha256": "26458188f6291211dc7e4f20f9c608e966b39b71828be54b840dcc127f3d0c32"
+          },
+          "prompt": {
+            "path": "additions/screenAwareness/review-driver.py.txt",
+            "sha256": "c3a22e7d38408229b9fa7111813191d616b35cebb82d9d41201cc655a29b1ab5"
+          },
+          "output": {
+            "path": "additions/screenAwareness/review-en.txt",
+            "sha256": "0bbdf421117779e84b9a770a0c23e02acc81fb5131c0a9dd3a0079f38abbbccb"
+          },
+          "disposition": "adopted as returned by the review (additions/screenAwareness.json)"
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "es",
-      "contentSHA256": "e32b1d3274d770ab3c9c56a2466f9134a6c694c3c660cdcc429d4fd91b33f9f2",
+      "contentSHA256": "fcf43e8f1f97f4061fe44f572d15894f56113adc9c5106e6db756b1b3a605485",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -16163,13 +16308,33 @@
             "sha256": "b26a793070bf02a97dec019329f6d9ecb3a89c561a12d439c91ec2acde110059"
           },
           "disposition": "Adopted the es blocks for both switches in additions/fastBluetoothMode.json and additions/showBluetoothTips.json."
+        },
+        {
+          "kind": "addition-content",
+          "id": "screenAwareness",
+          "issue": 5556,
+          "date": "2026-12-21",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the Clipboard tab siblings); first draft by scripts/settings-map/draft-vocabulary.sh in one isolated session for all languages",
+          "draft": {
+            "path": "additions/screenAwareness/draft.json",
+            "sha256": "26458188f6291211dc7e4f20f9c608e966b39b71828be54b840dcc127f3d0c32"
+          },
+          "prompt": {
+            "path": "additions/screenAwareness/review-driver.py.txt",
+            "sha256": "c3a22e7d38408229b9fa7111813191d616b35cebb82d9d41201cc655a29b1ab5"
+          },
+          "output": {
+            "path": "additions/screenAwareness/review-es.txt",
+            "sha256": "49198b214ab719b205218677b5a52e53eec0e012de9ce698c9004ea21ae1f247"
+          },
+          "disposition": "adopted as returned by the review (additions/screenAwareness.json)"
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "et",
-      "contentSHA256": "5b0e8274ba78e6169773282379e5f360fc87b882280b3dbecd89c07f909d1769",
+      "contentSHA256": "eb2e8783dc4062af2bd00f70c693a6d05a99431f8ebae59ba2d0536b1211d685",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -18012,13 +18177,33 @@
             "sha256": "b26a793070bf02a97dec019329f6d9ecb3a89c561a12d439c91ec2acde110059"
           },
           "disposition": "Adopted the et blocks for both switches in additions/fastBluetoothMode.json and additions/showBluetoothTips.json."
+        },
+        {
+          "kind": "addition-content",
+          "id": "screenAwareness",
+          "issue": 5556,
+          "date": "2026-12-21",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the Clipboard tab siblings); first draft by scripts/settings-map/draft-vocabulary.sh in one isolated session for all languages",
+          "draft": {
+            "path": "additions/screenAwareness/draft.json",
+            "sha256": "26458188f6291211dc7e4f20f9c608e966b39b71828be54b840dcc127f3d0c32"
+          },
+          "prompt": {
+            "path": "additions/screenAwareness/review-driver.py.txt",
+            "sha256": "c3a22e7d38408229b9fa7111813191d616b35cebb82d9d41201cc655a29b1ab5"
+          },
+          "output": {
+            "path": "additions/screenAwareness/review-et.txt",
+            "sha256": "7404a280580606bbd6ff41c49bcaf6fd114afdd34a6f1c1e76cfe307256f0575"
+          },
+          "disposition": "adopted as returned by the review (additions/screenAwareness.json)"
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "fi",
-      "contentSHA256": "4de984159b9ff4d89614bb2531db1ff4de7b51b02339c7c63c47ffc10563d2e4",
+      "contentSHA256": "c4b4e2f85d07b28c7e8919bdbe613d2dd876035166f86f60b0e4a791ddcae4a4",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -19861,13 +20046,33 @@
             "sha256": "b26a793070bf02a97dec019329f6d9ecb3a89c561a12d439c91ec2acde110059"
           },
           "disposition": "Adopted the fi blocks for both switches in additions/fastBluetoothMode.json and additions/showBluetoothTips.json."
+        },
+        {
+          "kind": "addition-content",
+          "id": "screenAwareness",
+          "issue": 5556,
+          "date": "2026-12-21",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the Clipboard tab siblings); first draft by scripts/settings-map/draft-vocabulary.sh in one isolated session for all languages",
+          "draft": {
+            "path": "additions/screenAwareness/draft.json",
+            "sha256": "26458188f6291211dc7e4f20f9c608e966b39b71828be54b840dcc127f3d0c32"
+          },
+          "prompt": {
+            "path": "additions/screenAwareness/review-driver.py.txt",
+            "sha256": "c3a22e7d38408229b9fa7111813191d616b35cebb82d9d41201cc655a29b1ab5"
+          },
+          "output": {
+            "path": "additions/screenAwareness/review-fi.txt",
+            "sha256": "a56e3085a7b4b46402201cdccfa2c03433e1423e1ce98b0130eaac0fe05b1baa"
+          },
+          "disposition": "adopted as returned by the review (additions/screenAwareness.json)"
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "fr",
-      "contentSHA256": "bcbf3037872e592f6010199432b9cd9c224f0f2555ee0a08693285f073254a08",
+      "contentSHA256": "7be74491b9bca559a0da8a5ea8949944bae43bb5fe2a92963610d2ada8358202",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -21731,13 +21936,33 @@
             "sha256": "b26a793070bf02a97dec019329f6d9ecb3a89c561a12d439c91ec2acde110059"
           },
           "disposition": "Adopted the fr blocks for both switches in additions/fastBluetoothMode.json and additions/showBluetoothTips.json."
+        },
+        {
+          "kind": "addition-content",
+          "id": "screenAwareness",
+          "issue": 5556,
+          "date": "2026-12-21",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the Clipboard tab siblings); first draft by scripts/settings-map/draft-vocabulary.sh in one isolated session for all languages",
+          "draft": {
+            "path": "additions/screenAwareness/draft.json",
+            "sha256": "26458188f6291211dc7e4f20f9c608e966b39b71828be54b840dcc127f3d0c32"
+          },
+          "prompt": {
+            "path": "additions/screenAwareness/review-driver.py.txt",
+            "sha256": "c3a22e7d38408229b9fa7111813191d616b35cebb82d9d41201cc655a29b1ab5"
+          },
+          "output": {
+            "path": "additions/screenAwareness/review-fr.txt",
+            "sha256": "b96bbed8fbb4f9e19d941801b3bde9466c046d628149e786404a99a3e62f930d"
+          },
+          "disposition": "adopted as returned by the review (additions/screenAwareness.json)"
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "hi",
-      "contentSHA256": "c59bd6963747f1c5bf7d97ac870a8cdb028b3a3cdf870ee060ef2b8fcb7094ba",
+      "contentSHA256": "f71c6d3493aad1016eafc2f0c5d7ea6b3f925a6c95a1bf3536e42870d5aaa6de",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -23580,13 +23805,33 @@
             "sha256": "b26a793070bf02a97dec019329f6d9ecb3a89c561a12d439c91ec2acde110059"
           },
           "disposition": "Adopted the hi blocks for both switches in additions/fastBluetoothMode.json and additions/showBluetoothTips.json."
+        },
+        {
+          "kind": "addition-content",
+          "id": "screenAwareness",
+          "issue": 5556,
+          "date": "2026-12-21",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the Clipboard tab siblings); first draft by scripts/settings-map/draft-vocabulary.sh in one isolated session for all languages",
+          "draft": {
+            "path": "additions/screenAwareness/draft.json",
+            "sha256": "26458188f6291211dc7e4f20f9c608e966b39b71828be54b840dcc127f3d0c32"
+          },
+          "prompt": {
+            "path": "additions/screenAwareness/review-driver.py.txt",
+            "sha256": "c3a22e7d38408229b9fa7111813191d616b35cebb82d9d41201cc655a29b1ab5"
+          },
+          "output": {
+            "path": "additions/screenAwareness/review-hi.txt",
+            "sha256": "3a00be9560a8ecf9d12d1ccfd6c5dcda156ad8767326efa0b14843616dd91a32"
+          },
+          "disposition": "adopted as returned by the review (additions/screenAwareness.json)"
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "hr",
-      "contentSHA256": "8b9eb7259d66f68b14b09b839c543bdbed00956a21948fe572b6cf6eb1bad6d5",
+      "contentSHA256": "dade8894d9a8690fe288cebd028552a944420afe6e8e7f563f3f755510440b06",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -25429,13 +25674,33 @@
             "sha256": "b26a793070bf02a97dec019329f6d9ecb3a89c561a12d439c91ec2acde110059"
           },
           "disposition": "Adopted the hr blocks for both switches in additions/fastBluetoothMode.json and additions/showBluetoothTips.json."
+        },
+        {
+          "kind": "addition-content",
+          "id": "screenAwareness",
+          "issue": 5556,
+          "date": "2026-12-21",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the Clipboard tab siblings); first draft by scripts/settings-map/draft-vocabulary.sh in one isolated session for all languages",
+          "draft": {
+            "path": "additions/screenAwareness/draft.json",
+            "sha256": "26458188f6291211dc7e4f20f9c608e966b39b71828be54b840dcc127f3d0c32"
+          },
+          "prompt": {
+            "path": "additions/screenAwareness/review-driver.py.txt",
+            "sha256": "c3a22e7d38408229b9fa7111813191d616b35cebb82d9d41201cc655a29b1ab5"
+          },
+          "output": {
+            "path": "additions/screenAwareness/review-hr.txt",
+            "sha256": "49ee0af85ce673a2d7ec21052bbbd38b48cd58c22a0cb7a97f6b676a548467db"
+          },
+          "disposition": "adopted as returned by the review (additions/screenAwareness.json)"
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "hu",
-      "contentSHA256": "5b0fdeefdd0fd6e227e64731b11304418c369671531715af6330d5dff0a4dca0",
+      "contentSHA256": "9955736750ef51da34af8df6bf7947b9131ddb215ecee5e3a5179f9730b29b28",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -27278,13 +27543,33 @@
             "sha256": "b26a793070bf02a97dec019329f6d9ecb3a89c561a12d439c91ec2acde110059"
           },
           "disposition": "Adopted the hu blocks for both switches in additions/fastBluetoothMode.json and additions/showBluetoothTips.json."
+        },
+        {
+          "kind": "addition-content",
+          "id": "screenAwareness",
+          "issue": 5556,
+          "date": "2026-12-21",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the Clipboard tab siblings); first draft by scripts/settings-map/draft-vocabulary.sh in one isolated session for all languages",
+          "draft": {
+            "path": "additions/screenAwareness/draft.json",
+            "sha256": "26458188f6291211dc7e4f20f9c608e966b39b71828be54b840dcc127f3d0c32"
+          },
+          "prompt": {
+            "path": "additions/screenAwareness/review-driver.py.txt",
+            "sha256": "c3a22e7d38408229b9fa7111813191d616b35cebb82d9d41201cc655a29b1ab5"
+          },
+          "output": {
+            "path": "additions/screenAwareness/review-hu.txt",
+            "sha256": "f1fcf7f52113e67f3309a56ac4d37887f62e59d974568bb2ee95c1509f671b2d"
+          },
+          "disposition": "adopted as returned by the review (additions/screenAwareness.json)"
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "it",
-      "contentSHA256": "c397f72ca52670a08f7196874edcdc998acffea19e3d442b400c710e2030e846",
+      "contentSHA256": "c077c4ab5b46653b055dc9e40fd859ff11ad0e54830b6bb9c656309d5b5f7c70",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -29136,13 +29421,33 @@
             "sha256": "b26a793070bf02a97dec019329f6d9ecb3a89c561a12d439c91ec2acde110059"
           },
           "disposition": "Adopted the it blocks for both switches in additions/fastBluetoothMode.json and additions/showBluetoothTips.json."
+        },
+        {
+          "kind": "addition-content",
+          "id": "screenAwareness",
+          "issue": 5556,
+          "date": "2026-12-21",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the Clipboard tab siblings); first draft by scripts/settings-map/draft-vocabulary.sh in one isolated session for all languages",
+          "draft": {
+            "path": "additions/screenAwareness/draft.json",
+            "sha256": "26458188f6291211dc7e4f20f9c608e966b39b71828be54b840dcc127f3d0c32"
+          },
+          "prompt": {
+            "path": "additions/screenAwareness/review-driver.py.txt",
+            "sha256": "c3a22e7d38408229b9fa7111813191d616b35cebb82d9d41201cc655a29b1ab5"
+          },
+          "output": {
+            "path": "additions/screenAwareness/review-it.txt",
+            "sha256": "3ba4454fd46399f37f8d6ba18714a0de946bc2ec7a0489819a8710d2dd74e15e"
+          },
+          "disposition": "adopted as returned by the review (additions/screenAwareness.json)"
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "ja",
-      "contentSHA256": "4f1996763cab0e8e01965f6c31c60b469d765932d6ee99817dc73a8cacb098da",
+      "contentSHA256": "8e8c3112e372efc1b0af7a7bfe7a4f7a69c273acdcd724f2d3cd92a3aef45a09",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -30985,13 +31290,33 @@
             "sha256": "b26a793070bf02a97dec019329f6d9ecb3a89c561a12d439c91ec2acde110059"
           },
           "disposition": "Adopted the ja blocks for both switches in additions/fastBluetoothMode.json and additions/showBluetoothTips.json."
+        },
+        {
+          "kind": "addition-content",
+          "id": "screenAwareness",
+          "issue": 5556,
+          "date": "2026-12-21",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the Clipboard tab siblings); first draft by scripts/settings-map/draft-vocabulary.sh in one isolated session for all languages",
+          "draft": {
+            "path": "additions/screenAwareness/draft.json",
+            "sha256": "26458188f6291211dc7e4f20f9c608e966b39b71828be54b840dcc127f3d0c32"
+          },
+          "prompt": {
+            "path": "additions/screenAwareness/review-driver.py.txt",
+            "sha256": "c3a22e7d38408229b9fa7111813191d616b35cebb82d9d41201cc655a29b1ab5"
+          },
+          "output": {
+            "path": "additions/screenAwareness/review-ja.txt",
+            "sha256": "a4fff2d815da2b886c03a308ac76858f03b6e3ad14a77a92dcb9e701940b4a07"
+          },
+          "disposition": "adopted as returned by the review (additions/screenAwareness.json)"
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "ko",
-      "contentSHA256": "d82401d6b7fae626b12b937e51a8da44f52c344b507fa28114fe557690d0ff8f",
+      "contentSHA256": "b102c669464716ec44d044593e5116dfb62a58dceb230488faf4e2e539f0b438",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -32834,13 +33159,33 @@
             "sha256": "b26a793070bf02a97dec019329f6d9ecb3a89c561a12d439c91ec2acde110059"
           },
           "disposition": "Adopted the ko blocks for both switches in additions/fastBluetoothMode.json and additions/showBluetoothTips.json."
+        },
+        {
+          "kind": "addition-content",
+          "id": "screenAwareness",
+          "issue": 5556,
+          "date": "2026-12-21",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the Clipboard tab siblings); first draft by scripts/settings-map/draft-vocabulary.sh in one isolated session for all languages",
+          "draft": {
+            "path": "additions/screenAwareness/draft.json",
+            "sha256": "26458188f6291211dc7e4f20f9c608e966b39b71828be54b840dcc127f3d0c32"
+          },
+          "prompt": {
+            "path": "additions/screenAwareness/review-driver.py.txt",
+            "sha256": "c3a22e7d38408229b9fa7111813191d616b35cebb82d9d41201cc655a29b1ab5"
+          },
+          "output": {
+            "path": "additions/screenAwareness/review-ko.txt",
+            "sha256": "a481ebfda2a14fb2232c1708e5795ae92a5d65cf2884ccef681d2321f2e58783"
+          },
+          "disposition": "adopted as returned by the review (additions/screenAwareness.json)"
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "lt",
-      "contentSHA256": "9fd2ee30cfac9c980c61c9e93aa7febf88eb31b2c08e3575d8c7b508319bf4ca",
+      "contentSHA256": "2a113a90904ee7c9e5222f153ab57666a3e4d9aeace00162002b156e34304db7",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -34692,13 +35037,33 @@
             "sha256": "b26a793070bf02a97dec019329f6d9ecb3a89c561a12d439c91ec2acde110059"
           },
           "disposition": "Adopted the lt blocks for both switches in additions/fastBluetoothMode.json and additions/showBluetoothTips.json."
+        },
+        {
+          "kind": "addition-content",
+          "id": "screenAwareness",
+          "issue": 5556,
+          "date": "2026-12-21",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the Clipboard tab siblings); first draft by scripts/settings-map/draft-vocabulary.sh in one isolated session for all languages",
+          "draft": {
+            "path": "additions/screenAwareness/draft.json",
+            "sha256": "26458188f6291211dc7e4f20f9c608e966b39b71828be54b840dcc127f3d0c32"
+          },
+          "prompt": {
+            "path": "additions/screenAwareness/review-driver.py.txt",
+            "sha256": "c3a22e7d38408229b9fa7111813191d616b35cebb82d9d41201cc655a29b1ab5"
+          },
+          "output": {
+            "path": "additions/screenAwareness/review-lt.txt",
+            "sha256": "64390de73a6c753e51fd7c9cedae87565b59aee66f1ea1f68e8a2819af3422d8"
+          },
+          "disposition": "adopted as returned by the review (additions/screenAwareness.json)"
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "lv",
-      "contentSHA256": "0513ee1c9134419436183a2f67e7516cc962e81dd60990f8ff568af4fb6c69f8",
+      "contentSHA256": "440ae1ec7e243cd3e2bf53305991be84972c2c48099e0606a33912397a61a6e6",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -36541,13 +36906,33 @@
             "sha256": "b26a793070bf02a97dec019329f6d9ecb3a89c561a12d439c91ec2acde110059"
           },
           "disposition": "Adopted the lv blocks for both switches in additions/fastBluetoothMode.json and additions/showBluetoothTips.json."
+        },
+        {
+          "kind": "addition-content",
+          "id": "screenAwareness",
+          "issue": 5556,
+          "date": "2026-12-21",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the Clipboard tab siblings); first draft by scripts/settings-map/draft-vocabulary.sh in one isolated session for all languages",
+          "draft": {
+            "path": "additions/screenAwareness/draft.json",
+            "sha256": "26458188f6291211dc7e4f20f9c608e966b39b71828be54b840dcc127f3d0c32"
+          },
+          "prompt": {
+            "path": "additions/screenAwareness/review-driver.py.txt",
+            "sha256": "c3a22e7d38408229b9fa7111813191d616b35cebb82d9d41201cc655a29b1ab5"
+          },
+          "output": {
+            "path": "additions/screenAwareness/review-lv.txt",
+            "sha256": "2b1231397cbcc53eb015679f0b299b9305b973f7b4aa68f470e6e0b1dbbb95c7"
+          },
+          "disposition": "adopted as returned by the review (additions/screenAwareness.json)"
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "mt",
-      "contentSHA256": "a94a2e494be6a92fdc93b3c08151a873279b5490ea62837256fd4669aa496aca",
+      "contentSHA256": "e9593bbb23e56042fb7ec6c54b56080fb1be1471b5ef5cea5f8ace18dc7c797d",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -38399,13 +38784,33 @@
             "sha256": "b26a793070bf02a97dec019329f6d9ecb3a89c561a12d439c91ec2acde110059"
           },
           "disposition": "Adopted the mt blocks for both switches in additions/fastBluetoothMode.json and additions/showBluetoothTips.json."
+        },
+        {
+          "kind": "addition-content",
+          "id": "screenAwareness",
+          "issue": 5556,
+          "date": "2026-12-21",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the Clipboard tab siblings); first draft by scripts/settings-map/draft-vocabulary.sh in one isolated session for all languages",
+          "draft": {
+            "path": "additions/screenAwareness/draft.json",
+            "sha256": "26458188f6291211dc7e4f20f9c608e966b39b71828be54b840dcc127f3d0c32"
+          },
+          "prompt": {
+            "path": "additions/screenAwareness/review-driver.py.txt",
+            "sha256": "c3a22e7d38408229b9fa7111813191d616b35cebb82d9d41201cc655a29b1ab5"
+          },
+          "output": {
+            "path": "additions/screenAwareness/review-mt.txt",
+            "sha256": "08d6bb1449fa899722b440478bfd2ced7f27d3a812bbbbf3a7ae8f9021465963"
+          },
+          "disposition": "adopted as returned by the review (additions/screenAwareness.json)"
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "nl",
-      "contentSHA256": "c9810cbee4d5de2898d4cf0accde2ae4530dbed84bc4f4b1ebd376d978975c16",
+      "contentSHA256": "f87e045c07dc377ea8cff54ed06d19d44486590f39973558ce9d79f1f32384b6",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -40248,13 +40653,33 @@
             "sha256": "b26a793070bf02a97dec019329f6d9ecb3a89c561a12d439c91ec2acde110059"
           },
           "disposition": "Adopted the nl blocks for both switches in additions/fastBluetoothMode.json and additions/showBluetoothTips.json."
+        },
+        {
+          "kind": "addition-content",
+          "id": "screenAwareness",
+          "issue": 5556,
+          "date": "2026-12-21",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the Clipboard tab siblings); first draft by scripts/settings-map/draft-vocabulary.sh in one isolated session for all languages",
+          "draft": {
+            "path": "additions/screenAwareness/draft.json",
+            "sha256": "26458188f6291211dc7e4f20f9c608e966b39b71828be54b840dcc127f3d0c32"
+          },
+          "prompt": {
+            "path": "additions/screenAwareness/review-driver.py.txt",
+            "sha256": "c3a22e7d38408229b9fa7111813191d616b35cebb82d9d41201cc655a29b1ab5"
+          },
+          "output": {
+            "path": "additions/screenAwareness/review-nl.txt",
+            "sha256": "c33d05c06eac9b5ac5519c7121c73a4b312c585228db6cf2c3b801489b976829"
+          },
+          "disposition": "adopted as returned by the review (additions/screenAwareness.json)"
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "pl",
-      "contentSHA256": "3b3186fffb98f2913efbf181571b74d1b4f7892a219d3c38e2a2ea95698aaed3",
+      "contentSHA256": "e97bdaab37020db74a62ae73b4fa7ccd89736214a15f3d0cf4183271abcac193",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -42097,13 +42522,33 @@
             "sha256": "b26a793070bf02a97dec019329f6d9ecb3a89c561a12d439c91ec2acde110059"
           },
           "disposition": "Adopted the pl blocks for both switches in additions/fastBluetoothMode.json and additions/showBluetoothTips.json."
+        },
+        {
+          "kind": "addition-content",
+          "id": "screenAwareness",
+          "issue": 5556,
+          "date": "2026-12-21",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the Clipboard tab siblings); first draft by scripts/settings-map/draft-vocabulary.sh in one isolated session for all languages",
+          "draft": {
+            "path": "additions/screenAwareness/draft.json",
+            "sha256": "26458188f6291211dc7e4f20f9c608e966b39b71828be54b840dcc127f3d0c32"
+          },
+          "prompt": {
+            "path": "additions/screenAwareness/review-driver.py.txt",
+            "sha256": "c3a22e7d38408229b9fa7111813191d616b35cebb82d9d41201cc655a29b1ab5"
+          },
+          "output": {
+            "path": "additions/screenAwareness/review-pl.txt",
+            "sha256": "c534e4c8273eb8d7ea445a47c8893a6c7b420d98c3bf9155ac5c5f4e4291d99d"
+          },
+          "disposition": "adopted as returned by the review (additions/screenAwareness.json)"
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "pt",
-      "contentSHA256": "010aba127e886c9337aa948531fc33004c9448f5fd5cca3d98b578550d4ca689",
+      "contentSHA256": "577dfd9d1b28eba110823c9a5782ad083bb5fda82235e43edceb44c4b35c1ce8",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -43954,13 +44399,33 @@
             "sha256": "b26a793070bf02a97dec019329f6d9ecb3a89c561a12d439c91ec2acde110059"
           },
           "disposition": "Adopted the pt blocks for both switches in additions/fastBluetoothMode.json and additions/showBluetoothTips.json."
+        },
+        {
+          "kind": "addition-content",
+          "id": "screenAwareness",
+          "issue": 5556,
+          "date": "2026-12-21",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the Clipboard tab siblings); first draft by scripts/settings-map/draft-vocabulary.sh in one isolated session for all languages",
+          "draft": {
+            "path": "additions/screenAwareness/draft.json",
+            "sha256": "26458188f6291211dc7e4f20f9c608e966b39b71828be54b840dcc127f3d0c32"
+          },
+          "prompt": {
+            "path": "additions/screenAwareness/review-driver.py.txt",
+            "sha256": "c3a22e7d38408229b9fa7111813191d616b35cebb82d9d41201cc655a29b1ab5"
+          },
+          "output": {
+            "path": "additions/screenAwareness/review-pt.txt",
+            "sha256": "3d1a7c31e31d8d94b2d95c7dd3bd933f849476968fe4a8a15b288bb1ed05238b"
+          },
+          "disposition": "adopted as returned by the review (additions/screenAwareness.json)"
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "ro",
-      "contentSHA256": "12f8636808cae5020611849a81da8b3da337d45d9afb5ff1051a361b0b745df6",
+      "contentSHA256": "3d7d16056f848f2959731ea54752f32aef0aa7f9749094f314d5b5c714a299a3",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -45803,13 +46268,33 @@
             "sha256": "b26a793070bf02a97dec019329f6d9ecb3a89c561a12d439c91ec2acde110059"
           },
           "disposition": "Adopted the ro blocks for both switches in additions/fastBluetoothMode.json and additions/showBluetoothTips.json."
+        },
+        {
+          "kind": "addition-content",
+          "id": "screenAwareness",
+          "issue": 5556,
+          "date": "2026-12-21",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the Clipboard tab siblings); first draft by scripts/settings-map/draft-vocabulary.sh in one isolated session for all languages",
+          "draft": {
+            "path": "additions/screenAwareness/draft.json",
+            "sha256": "26458188f6291211dc7e4f20f9c608e966b39b71828be54b840dcc127f3d0c32"
+          },
+          "prompt": {
+            "path": "additions/screenAwareness/review-driver.py.txt",
+            "sha256": "c3a22e7d38408229b9fa7111813191d616b35cebb82d9d41201cc655a29b1ab5"
+          },
+          "output": {
+            "path": "additions/screenAwareness/review-ro.txt",
+            "sha256": "76e110abf315efba64a13150c20cb7da977c441711772f9cf1a8496c9f51e0a7"
+          },
+          "disposition": "adopted as returned by the review (additions/screenAwareness.json)"
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "ru",
-      "contentSHA256": "1d5755a1e15bf6a6f034540323b940b3f19cab574db21fc069c4d1f195d91e6c",
+      "contentSHA256": "e47a23689e013b1b1bd39ebfbd5285f1fe665159ab0a4dd3c56203ed3792222f",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -47652,13 +48137,33 @@
             "sha256": "b26a793070bf02a97dec019329f6d9ecb3a89c561a12d439c91ec2acde110059"
           },
           "disposition": "Adopted the ru blocks for both switches in additions/fastBluetoothMode.json and additions/showBluetoothTips.json."
+        },
+        {
+          "kind": "addition-content",
+          "id": "screenAwareness",
+          "issue": 5556,
+          "date": "2026-12-21",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the Clipboard tab siblings); first draft by scripts/settings-map/draft-vocabulary.sh in one isolated session for all languages",
+          "draft": {
+            "path": "additions/screenAwareness/draft.json",
+            "sha256": "26458188f6291211dc7e4f20f9c608e966b39b71828be54b840dcc127f3d0c32"
+          },
+          "prompt": {
+            "path": "additions/screenAwareness/review-driver.py.txt",
+            "sha256": "c3a22e7d38408229b9fa7111813191d616b35cebb82d9d41201cc655a29b1ab5"
+          },
+          "output": {
+            "path": "additions/screenAwareness/review-ru.txt",
+            "sha256": "7474d3c300d8acf62902c5e6a55a339c0067d4e1cca2a72363474512b5a74d45"
+          },
+          "disposition": "adopted as returned by the review (additions/screenAwareness.json)"
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "sk",
-      "contentSHA256": "27670b3a771ecab17013c7b805bc2087e20475cf4492f5fe877874bc9a2173ae",
+      "contentSHA256": "f96dda0d9506c6c8b7107ddb3525b7d1ab9c4fb5e8c49f9e9f91d7967e391f63",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -49501,13 +50006,33 @@
             "sha256": "b26a793070bf02a97dec019329f6d9ecb3a89c561a12d439c91ec2acde110059"
           },
           "disposition": "Adopted the sk blocks for both switches in additions/fastBluetoothMode.json and additions/showBluetoothTips.json."
+        },
+        {
+          "kind": "addition-content",
+          "id": "screenAwareness",
+          "issue": 5556,
+          "date": "2026-12-21",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the Clipboard tab siblings); first draft by scripts/settings-map/draft-vocabulary.sh in one isolated session for all languages",
+          "draft": {
+            "path": "additions/screenAwareness/draft.json",
+            "sha256": "26458188f6291211dc7e4f20f9c608e966b39b71828be54b840dcc127f3d0c32"
+          },
+          "prompt": {
+            "path": "additions/screenAwareness/review-driver.py.txt",
+            "sha256": "c3a22e7d38408229b9fa7111813191d616b35cebb82d9d41201cc655a29b1ab5"
+          },
+          "output": {
+            "path": "additions/screenAwareness/review-sk.txt",
+            "sha256": "166edb7022d9b824543fb4e803fd03fcd98c4d7066fcec927cac25fae8e79075"
+          },
+          "disposition": "adopted as returned by the review (additions/screenAwareness.json)"
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "sl",
-      "contentSHA256": "de94a77759e1ce1f3a16688445a425ebae6abfc8d8ab01c8bb437e8c37cba396",
+      "contentSHA256": "bc43ae68654818d2ee4f24aa6841fb7c03e7935bbd4c55af26efa3e6174a5c7c",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -51359,13 +51884,33 @@
             "sha256": "b26a793070bf02a97dec019329f6d9ecb3a89c561a12d439c91ec2acde110059"
           },
           "disposition": "Adopted the sl blocks for both switches in additions/fastBluetoothMode.json and additions/showBluetoothTips.json."
+        },
+        {
+          "kind": "addition-content",
+          "id": "screenAwareness",
+          "issue": 5556,
+          "date": "2026-12-21",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the Clipboard tab siblings); first draft by scripts/settings-map/draft-vocabulary.sh in one isolated session for all languages",
+          "draft": {
+            "path": "additions/screenAwareness/draft.json",
+            "sha256": "26458188f6291211dc7e4f20f9c608e966b39b71828be54b840dcc127f3d0c32"
+          },
+          "prompt": {
+            "path": "additions/screenAwareness/review-driver.py.txt",
+            "sha256": "c3a22e7d38408229b9fa7111813191d616b35cebb82d9d41201cc655a29b1ab5"
+          },
+          "output": {
+            "path": "additions/screenAwareness/review-sl.txt",
+            "sha256": "9eb0a7b89f002501820f0f9475c8101dc2b8478703b139909cbf82afef82e399"
+          },
+          "disposition": "adopted as returned by the review (additions/screenAwareness.json)"
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "sv",
-      "contentSHA256": "675b30243dce7de4268fa2f295ad3ede6ad7223e03df18cd6df4f2a36783c153",
+      "contentSHA256": "806ef2a6559d33681e9c24bd1c59e822cc198cfef782175f37386e536516f517",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -53208,13 +53753,33 @@
             "sha256": "b26a793070bf02a97dec019329f6d9ecb3a89c561a12d439c91ec2acde110059"
           },
           "disposition": "Adopted the sv blocks for both switches in additions/fastBluetoothMode.json and additions/showBluetoothTips.json."
+        },
+        {
+          "kind": "addition-content",
+          "id": "screenAwareness",
+          "issue": 5556,
+          "date": "2026-12-21",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the Clipboard tab siblings); first draft by scripts/settings-map/draft-vocabulary.sh in one isolated session for all languages",
+          "draft": {
+            "path": "additions/screenAwareness/draft.json",
+            "sha256": "26458188f6291211dc7e4f20f9c608e966b39b71828be54b840dcc127f3d0c32"
+          },
+          "prompt": {
+            "path": "additions/screenAwareness/review-driver.py.txt",
+            "sha256": "c3a22e7d38408229b9fa7111813191d616b35cebb82d9d41201cc655a29b1ab5"
+          },
+          "output": {
+            "path": "additions/screenAwareness/review-sv.txt",
+            "sha256": "de8cd5066da4adcae5a5c85b72341197c14a10117ec79606c906a8b9d4df4550"
+          },
+          "disposition": "adopted as returned by the review (additions/screenAwareness.json)"
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "tr",
-      "contentSHA256": "1ce16ef62bd7a22763a8277c5c61f054f3231105c10b9b24336338799acace2e",
+      "contentSHA256": "02e8e5627ad577d033241fa563b87dfc48c3c5f79687619052cf259efb48b757",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -55057,13 +55622,33 @@
             "sha256": "b26a793070bf02a97dec019329f6d9ecb3a89c561a12d439c91ec2acde110059"
           },
           "disposition": "Adopted the tr blocks for both switches in additions/fastBluetoothMode.json and additions/showBluetoothTips.json."
+        },
+        {
+          "kind": "addition-content",
+          "id": "screenAwareness",
+          "issue": 5556,
+          "date": "2026-12-21",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the Clipboard tab siblings); first draft by scripts/settings-map/draft-vocabulary.sh in one isolated session for all languages",
+          "draft": {
+            "path": "additions/screenAwareness/draft.json",
+            "sha256": "26458188f6291211dc7e4f20f9c608e966b39b71828be54b840dcc127f3d0c32"
+          },
+          "prompt": {
+            "path": "additions/screenAwareness/review-driver.py.txt",
+            "sha256": "c3a22e7d38408229b9fa7111813191d616b35cebb82d9d41201cc655a29b1ab5"
+          },
+          "output": {
+            "path": "additions/screenAwareness/review-tr.txt",
+            "sha256": "3d7361388e59622d6d10a06b8478a2b030963c6ada7d0da1abca2bd0fc6891e7"
+          },
+          "disposition": "adopted as returned by the review (additions/screenAwareness.json)"
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "uk",
-      "contentSHA256": "cec7b498e3cc9453ef6fc32c66f4886dd97e731b43f9ac2adc88863f94572aed",
+      "contentSHA256": "53ecc71d19effcdd41945d50d1fa1493be64f13114c77a78040303a8b48ce3fb",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -56915,13 +57500,33 @@
             "sha256": "b26a793070bf02a97dec019329f6d9ecb3a89c561a12d439c91ec2acde110059"
           },
           "disposition": "Adopted the uk blocks for both switches in additions/fastBluetoothMode.json and additions/showBluetoothTips.json."
+        },
+        {
+          "kind": "addition-content",
+          "id": "screenAwareness",
+          "issue": 5556,
+          "date": "2026-12-21",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the Clipboard tab siblings); first draft by scripts/settings-map/draft-vocabulary.sh in one isolated session for all languages",
+          "draft": {
+            "path": "additions/screenAwareness/draft.json",
+            "sha256": "26458188f6291211dc7e4f20f9c608e966b39b71828be54b840dcc127f3d0c32"
+          },
+          "prompt": {
+            "path": "additions/screenAwareness/review-driver.py.txt",
+            "sha256": "c3a22e7d38408229b9fa7111813191d616b35cebb82d9d41201cc655a29b1ab5"
+          },
+          "output": {
+            "path": "additions/screenAwareness/review-uk.txt",
+            "sha256": "4760fde832baaa0d6363bf7d3eb1aa0df8c6cf0420965ffe3c3ec2aa8c822476"
+          },
+          "disposition": "adopted as returned by the review (additions/screenAwareness.json)"
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "vi",
-      "contentSHA256": "aea39ffe3944f1ba001eff6211d1f1ae236536a4a2dcae31ab146de6b9add8f9",
+      "contentSHA256": "4d3e3e00dfde2a786293ce0584e1f1658b5d7d1c76d831f41819cc1316178b34",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -58764,13 +59369,33 @@
             "sha256": "b26a793070bf02a97dec019329f6d9ecb3a89c561a12d439c91ec2acde110059"
           },
           "disposition": "Adopted the vi blocks for both switches in additions/fastBluetoothMode.json and additions/showBluetoothTips.json."
+        },
+        {
+          "kind": "addition-content",
+          "id": "screenAwareness",
+          "issue": 5556,
+          "date": "2026-12-21",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the Clipboard tab siblings); first draft by scripts/settings-map/draft-vocabulary.sh in one isolated session for all languages",
+          "draft": {
+            "path": "additions/screenAwareness/draft.json",
+            "sha256": "26458188f6291211dc7e4f20f9c608e966b39b71828be54b840dcc127f3d0c32"
+          },
+          "prompt": {
+            "path": "additions/screenAwareness/review-driver.py.txt",
+            "sha256": "c3a22e7d38408229b9fa7111813191d616b35cebb82d9d41201cc655a29b1ab5"
+          },
+          "output": {
+            "path": "additions/screenAwareness/review-vi.txt",
+            "sha256": "5835d91c67d8d748403e5305fcfc275ae3e3a5b14fc954ada48971b9944a3067"
+          },
+          "disposition": "adopted as returned by the review (additions/screenAwareness.json)"
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "zh",
-      "contentSHA256": "2b2d995515c1be46c4ab8cd07c2c3d9ccc7d79a319fb92761e518d8632b8aa02",
+      "contentSHA256": "5fc734b4c92cc837228c9162b7b5f8c58423fd950bf3f813d2fa627a5cd89199",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -60613,6 +61238,26 @@
             "sha256": "b26a793070bf02a97dec019329f6d9ecb3a89c561a12d439c91ec2acde110059"
           },
           "disposition": "Adopted the zh blocks for both switches in additions/fastBluetoothMode.json and additions/showBluetoothTips.json."
+        },
+        {
+          "kind": "addition-content",
+          "id": "screenAwareness",
+          "issue": 5556,
+          "date": "2026-12-21",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the Clipboard tab siblings); first draft by scripts/settings-map/draft-vocabulary.sh in one isolated session for all languages",
+          "draft": {
+            "path": "additions/screenAwareness/draft.json",
+            "sha256": "26458188f6291211dc7e4f20f9c608e966b39b71828be54b840dcc127f3d0c32"
+          },
+          "prompt": {
+            "path": "additions/screenAwareness/review-driver.py.txt",
+            "sha256": "c3a22e7d38408229b9fa7111813191d616b35cebb82d9d41201cc655a29b1ab5"
+          },
+          "output": {
+            "path": "additions/screenAwareness/review-zh.txt",
+            "sha256": "fcd3af15b3b79f0cdfda7d85944455a4e0c561ff53367425c44e0ebee4146d3d"
+          },
+          "disposition": "adopted as returned by the review (additions/screenAwareness.json)"
         }
       ],
       "phraseExemptions": []
@@ -60925,7 +61570,8 @@
     "yourWords.export": "d28e07ce3afffe4cb87d63ae1280d03854e7c90d3da8c047b593b356f77121ef",
     "yourWords.import": "9d9c4a63e66f3bb7799bdd48927c19066f99dab2b41c973d15eebcf19ec1b136",
     "yourWords.massEdit": "a3f4fe070d5e6fc8cf78e3122bc299db26a3c139c8b7b0ad6aff1bbae9d5ce03",
-    "yourWords.search": "e2edb884f10d397e3e04823d498a44c3c820f9115d7192febdf86633014248e0"
+    "yourWords.search": "e2edb884f10d397e3e04823d498a44c3c820f9115d7192febdf86633014248e0",
+    "screenAwareness": "69d09b730bd77de79d4c22ac6c562e13cc824767998f1110d37a1c92df83f8c3"
   },
   "reviewedSourceNote": "Per searchable id, the SHA-256 of the English title and description its translations were reviewed against (reference/settings-map.json; SettingsSearchVocabularyTests.sourceFingerprint). First recorded 2026-10-07 at be0086b6 from the export the Phase 0 and council reviews covered. When a test names an id here, re-review that id's translated blocks, then record the hash the test prints. Limit: dynamic titles are bound by resolver name, not template wording."
 }

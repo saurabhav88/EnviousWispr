@@ -254,8 +254,8 @@ struct ManualClipboardTransactionTests {
           case .kept:
             board.clearContents()
             return ClipboardWriteReceipt(wrote: false, changeCount: board.changeCount)
-          case .keptHidden:
-            Issue.record("Manual paste must not use the intentional clipboard-copy write kind")
+          case .keptHidden, .thisMacOnly:
+            Issue.record("Manual paste must not use a dictation-only write kind")
             return ClipboardWriteReceipt(wrote: false, changeCount: board.changeCount)
           }
         }

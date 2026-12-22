@@ -21,14 +21,14 @@
  },
  "placeVectors": {
   "bin": {
-   "bytes": 23453952,
-   "sha256": "cef3423f3c4aa7841e000feea9ecd5aa62e8c4b7274dd52222a300b3df4d5975"
+   "bytes": 23576832,
+   "sha256": "bcbab2a7a9170137fd22caeee4dd6d2907ffc1a9f93b6dedd3d12101f9cb40ef"
   },
   "dimension": 384,
   "dtype": "float16",
   "index": {
-   "bytes": 276167,
-   "sha256": "881a294c42af0ad4e22bfd3abd679f577722df3ab5f49cfe169895299948ebbb"
+   "bytes": 277436,
+   "sha256": "8156c3bd048536216744903d8ef2d73420c9348782348abe696a5e1d02697ef9"
   },
   "model": {
    "base": "intfloat/multilingual-e5-small",
@@ -39,8 +39,8 @@
    "sentenceTransformers": "6.1.0",
    "torch": "2.14.1"
   },
-  "rows": 30539,
-  "textsSHA256": "af573654af5ee44e8c66dca76ad038bd4de0bdf091c5fa3df70aaa175ac7207d"
+  "rows": 30699,
+  "textsSHA256": "c811170d2978a1089c0ac8073e7aa6e400128a55ad2c6f221f59e3fd5bc2e874"
  },
  "schema": "settings-search-meaning-assets",
  "selfTest": [
@@ -1213,8 +1213,8 @@
   }
  ],
  "sources": {
-  "mapSHA256": "5c5bae0aa54a4bb72fc2974a54f6f0c77b1ab5c011483b8ab7d46d1de646cfad",
-  "vocabularySHA256": "43f979464b321e6c4749fdca8b18548c8ac2fdff686733cb83479c2079da8a04"
+  "mapSHA256": "80d9828f8d9206985b8cfcc849723d66cc2ed2a069742ec60fc56c9a76255620",
+  "vocabularySHA256": "2d70ab3681c8741f2d72ddddbcb48f7f3faef8616d150c4530c32e06e371754b"
  },
  "tokenizer": {
   "bytes": 6819027,
