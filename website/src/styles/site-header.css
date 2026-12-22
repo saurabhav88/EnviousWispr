@@ -631,10 +631,10 @@ html[data-nav-js] .chrome-header:not([data-nav-ready]) [data-nav-panel] {
   }
 }
 /* The compact desktop band. The pill and the button need 1123px of header
- * in the 1240px-up layout, so that layout starts there; here the brand, nav
+ * in the 1340px-up layout, so that layout starts there; here the brand, nav
  * gaps and actions tighten so everything fits from 1000px with room to spare
  * (#2849: measured 921px needed inside a 934px header at 1000px). */
-@media (min-width: 1000px) and (max-width: 1239px) {
+@media (min-width: 1000px) and (max-width: 1339px) {
   html[data-nav-js] .chrome-header .main-nav {
     gap: 18px;
   }
@@ -650,7 +650,7 @@ html[data-nav-js] .chrome-header:not([data-nav-ready]) [data-nav-panel] {
     width: calc(100% - 64px);
   }
 }
-@media (max-width: 1239px) {
+@media (max-width: 1339px) {
   .chrome-header .chrome-inner {
     gap: 14px;
     padding: 0 18px;
