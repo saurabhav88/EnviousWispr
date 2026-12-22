@@ -836,6 +836,7 @@ public enum KernelDictationDriverFactory {
     // 2. Shared mutable holders.
     let outcome = KernelFinalizationOutcome()
     let context = KernelSessionContext()
+    context.screenReader = ScreenReader()
     context.chordModifierClear = chordModifierClear
     let telemetryState = KernelTelemetryState()
 

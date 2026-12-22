@@ -1,0 +1,15 @@
+{
+  "language": "cs",
+  "title": "používat obsah obrazovky",
+  "words": [
+    "formátování e-mailu",
+    "rozvržení e-mailu",
+    "kontext obrazovky",
+    "vynechané aplikace"
+  ],
+  "phrases": [
+    "oslovení a závěrečný pozdrav v e-mailu na samostatné řádky",
+    "vypnout čtení obsahu obrazovky",
+    "při diktování v této aplikaci nečíst obsah obrazovky"
+  ]
+}

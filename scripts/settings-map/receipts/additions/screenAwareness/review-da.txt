@@ -1,0 +1,14 @@
+{
+  "language": "da",
+  "title": "brug indholdet på skærmen",
+  "words": [
+    "skærmindhold",
+    "mailformatering",
+    "maillayout"
+  ],
+  "phrases": [
+    "sæt indledende og afsluttende hilsen på hver sin linje i mails",
+    "slå læsning af skærmindhold fra",
+    "brug ikke skærmindhold fra en bestemt app"
+  ]
+}

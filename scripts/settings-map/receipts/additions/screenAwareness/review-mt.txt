@@ -1,0 +1,14 @@
+{
+  "language": "mt",
+  "title": "uża dak li jidher fuq l-iskrin",
+  "words": [
+    "kuntest tal-iskrin",
+    "tqassim tal-email",
+    "apps li taqbeż"
+  ],
+  "phrases": [
+    "poġġi t-tislima tal-bidu u dik tal-għeluq tal-email fuq linji separati",
+    "taqrax l-iskrin waqt id-dettatura",
+    "taqrax l-iskrin f’din l-app"
+  ]
+}

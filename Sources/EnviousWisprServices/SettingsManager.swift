@@ -99,6 +99,9 @@ public final class SettingsManager {
     case remoteDesktopPasteMode
     case quickAddClipboardFallback
     case smartInsertion
+    /// #5556: use what is on screen, and the apps to leave alone.
+    case screenAwareness
+    case screenAwarenessSkippedApps
     case escapeRecoveryEnabled
     /// #5060: opt-in Sticky Keys single-modifier Toggle tap for bare Option or Control.
     case stickyKeysModifierTap
@@ -215,6 +218,7 @@ public final class SettingsManager {
     "restoreClipboardAfterPaste", "keepDictationsOutOfClipboardHistory", "remoteDesktopPasteMode",
     "quickAddClipboardFallback",
     "smartInsertion", "escapeRecoveryEnabled", "stickyKeysModifierTap",
+    "screenAwareness", "screenAwarenessSkippedApps",
     "wordCorrectionEnabled", "switchingCardHiddenYourWords", "switchingCardHiddenSnippets",
     "fillerRemovalEnabled", "emojiFormatterEnabled", "spokenPunctuationEnabled",
     "spokenPunctuationStartWords", "spokenPunctuationEnglishPeriodWord", "casualModeEnabled",
@@ -1702,6 +1706,23 @@ public final class SettingsManager {
     }
   }
 
+  /// #5556: the app may look at the text box and page being dictated into. Frozen into
+  /// `DictationSessionConfig` like `smartInsertion`; turning it off also reaches a take in progress.
+  public var screenAwareness: Bool {
+    didSet {
+      defaults.set(screenAwareness, forKey: "screenAwareness")
+      onChange?(.screenAwareness)
+    }
+  }
+
+  /// #5556: bundle ids of the apps the user told us never to look at.
+  public var screenAwarenessSkippedApps: [String] {
+    didSet {
+      defaults.set(screenAwarenessSkippedApps, forKey: "screenAwarenessSkippedApps")
+      onChange?(.screenAwarenessSkippedApps)
+    }
+  }
+
   /// Escape Recovery (#2087). Frozen into `DictationSessionConfig` at recording
   /// start for the same reason `smartInsertion` is: a change made mid-dictation
   /// governs the NEXT recording, never the one in flight.
@@ -2716,6 +2737,11 @@ public final class SettingsManager {
     smartInsertion =
       defaults.object(forKey: "smartInsertion") as? Bool
       ?? SettingsDefaultValues.smartInsertion
+    screenAwareness =
+      defaults.object(forKey: "screenAwareness") as? Bool ?? SettingsDefaultValues.screenAwareness
+    screenAwarenessSkippedApps =
+      defaults.stringArray(forKey: "screenAwarenessSkippedApps")
+      ?? SettingsDefaultValues.screenAwarenessSkippedApps
     escapeRecoveryEnabled =
       defaults.object(forKey: "escapeRecoveryEnabled") as? Bool
       ?? SettingsDefaultValues.escapeRecoveryEnabled

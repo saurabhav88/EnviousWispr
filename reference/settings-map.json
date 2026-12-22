@@ -1,13 +1,13 @@
 {
   "counts" : {
-    "nodes" : 333,
-    "searchable" : 305,
-    "vocabularyBlocks" : 9760
+    "nodes" : 334,
+    "searchable" : 306,
+    "vocabularyBlocks" : 9792
   },
   "fingerprints" : {
-    "mapSHA256" : "cbefd37ce30f759518f4a8ecbdb7f61719562088de86e9200f271640e85311a8",
+    "mapSHA256" : "de6a0058a437030d35e0a208ca72832f5b38033b76e6ea169568e89dfcc1bd55",
     "vocabularyCanonicalization" : "length-prefixed-v1",
-    "vocabularySHA256" : "44976ebee9b357fc4ffd44f7a5277456b4defe1ad4da2c9cce05fb8012319a95"
+    "vocabularySHA256" : "eca0605bf190a72bc363ad18023531a9ccaf56607a818fa88432340a8bb9e7cf"
   },
   "interfaceLanguages" : [
     "en",
@@ -30955,6 +30955,470 @@
             "空格",
             "大小写",
             "光标间距"
+          ]
+        }
+      }
+    },
+    {
+      "context" : [
+        "window.settings",
+        "page.dictation",
+        "dictation.tab.clipboard",
+        "section.clipboard"
+      ],
+      "declaredIn" : "Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift",
+      "description" : {
+        "catalog" : "Sources/EnviousWispr/Resources/Localizable.xcstrings",
+        "de" : "Setzt Anrede und Grußformel einer E-Mail jeweils in eine eigene Zeile.",
+        "en" : "Puts an email’s greeting and sign-off on their own lines.",
+        "es" : "Pone el saludo y la despedida de un correo en líneas aparte.",
+        "fr" : "Met la formule d’appel et la formule de politesse d’un e-mail sur deux lignes distinctes.",
+        "key" : "Puts an email’s greeting and sign-off on their own lines.",
+        "source" : "resource",
+        "table" : "Localizable"
+      },
+      "destination" : {
+        "page" : "dictation",
+        "tab" : "clipboard"
+      },
+      "dictionaryTab" : null,
+      "fallbacks" : [
+
+      ],
+      "id" : "screenAwareness",
+      "kind" : "setting",
+      "parent" : "section.clipboard",
+      "searchable" : true,
+      "structure" : "item",
+      "target" : "screenAwareness",
+      "title" : {
+        "catalog" : "Sources/EnviousWispr/Resources/Localizable.xcstrings",
+        "de" : "Bildschirminhalt nutzen",
+        "en" : "Use what’s on screen",
+        "es" : "Usar lo que hay en pantalla",
+        "fr" : "Utiliser ce qui est à l’écran",
+        "key" : "Use what’s on screen",
+        "source" : "resource",
+        "table" : "Localizable"
+      },
+      "visibility" : "always",
+      "vocabulary" : {
+        "ar" : {
+          "phrases" : [
+            "كيف أخلي تحية البريد وختامه كل واحد في سطر مستقل",
+            "كيف أوقف قراءة الشاشة أثناء الإملاء",
+            "كيف أمنع قراءة الشاشة في تطبيق معين"
+          ],
+          "title" : "استخدام ما يظهر على الشاشة",
+          "words" : [
+            "سياق الشاشة",
+            "تنسيق البريد الإلكتروني",
+            "تخطي التطبيقات"
+          ]
+        },
+        "bg" : {
+          "phrases" : [
+            "началният и заключителният поздрав на отделни редове в имейла",
+            "изключи четенето на екрана при диктовка",
+            "пропусни приложение при проверка на екрана"
+          ],
+          "title" : "използвай съдържанието на екрана",
+          "words" : [
+            "форматиране на имейл",
+            "четене на екрана",
+            "приложения за пропускане"
+          ]
+        },
+        "cs" : {
+          "phrases" : [
+            "oslovení a závěrečný pozdrav v e-mailu na samostatné řádky",
+            "vypnout čtení obsahu obrazovky",
+            "při diktování v této aplikaci nečíst obsah obrazovky"
+          ],
+          "title" : "používat obsah obrazovky",
+          "words" : [
+            "formátování e-mailu",
+            "rozvržení e-mailu",
+            "kontext obrazovky",
+            "vynechané aplikace"
+          ]
+        },
+        "da" : {
+          "phrases" : [
+            "sæt indledende og afsluttende hilsen på hver sin linje i mails",
+            "slå læsning af skærmindhold fra",
+            "brug ikke skærmindhold fra en bestemt app"
+          ],
+          "title" : "brug indholdet på skærmen",
+          "words" : [
+            "skærmindhold",
+            "mailformatering",
+            "maillayout"
+          ]
+        },
+        "de" : {
+          "phrases" : [
+            "setz Anrede und Grußformel in E-Mails jeweils in eine eigene Zeile",
+            "lies den Bildschirminhalt nicht mehr aus",
+            "überspring diese App beim Auslesen des Bildschirminhalts"
+          ],
+          "words" : [
+            "Bildschirmkontext",
+            "E-Mail-Formatierung",
+            "E-Mail-Layout",
+            "Anrede",
+            "Grußformel",
+            "App-Ausnahmen"
+          ]
+        },
+        "el" : {
+          "phrases" : [
+            "να μπαίνουν ο χαιρετισμός και το κλείσιμο του email σε ξεχωριστές γραμμές",
+            "να σταματήσει να διαβάζει την οθόνη",
+            "να αγνοεί μια εφαρμογή όταν υπαγορεύω"
+          ],
+          "title" : "χρήση περιεχομένου οθόνης",
+          "words" : [
+            "μορφοποίηση email",
+            "εξαίρεση εφαρμογών"
+          ]
+        },
+        "en" : {
+          "phrases" : [
+            "put the email greeting and sign-off on separate lines",
+            "stop reading my screen when I dictate",
+            "skip an app when checking what's on screen"
+          ],
+          "words" : [
+            "screen context",
+            "email formatting",
+            "email layout",
+            "sign-off"
+          ]
+        },
+        "es" : {
+          "phrases" : [
+            "pon el saludo y la despedida del correo en líneas separadas",
+            "desactiva la lectura de pantalla al dictar",
+            "excluye una app de la lectura de pantalla"
+          ],
+          "words" : [
+            "contexto de pantalla",
+            "formato del correo"
+          ]
+        },
+        "et" : {
+          "phrases" : [
+            "pane e-kirja tervitus ja lõputervitus eraldi ridadele",
+            "lülita ekraanil oleva teksti lugemine välja",
+            "jäta see rakendus vahele"
+          ],
+          "title" : "kasuta ekraanil olevat sisu",
+          "words" : [
+            "e-kirja vormindamine",
+            "e-kirja paigutus",
+            "rakenduste erandid"
+          ]
+        },
+        "fi" : {
+          "phrases" : [
+            "laita sähköpostin alku- ja lopputervehdys omille riveilleen",
+            "poista näytön sisällön lukeminen käytöstä",
+            "älä lue näytön sisältöä tässä sovelluksessa"
+          ],
+          "title" : "käytä näytön sisältöä",
+          "words" : [
+            "sähköpostin muotoilu",
+            "sähköpostin asettelu",
+            "alkutervehdys",
+            "lopputervehdys",
+            "ohitettavat sovellukset"
+          ]
+        },
+        "fr" : {
+          "phrases" : [
+            "mettre le bonjour et la formule de politesse sur des lignes séparées dans vos mails",
+            "désactiver la lecture de l’écran pendant la dictée",
+            "exclure une application de la lecture de l’écran"
+          ],
+          "words" : [
+            "contexte de l’écran",
+            "mise en forme des mails",
+            "formule de politesse",
+            "applications à ignorer"
+          ]
+        },
+        "hi" : {
+          "phrases" : [
+            "ईमेल में नमस्ते और धन्यवाद अलग लाइनों में रखें",
+            "डिक्टेशन के दौरान स्क्रीन पढ़ना बंद करें",
+            "किसी ऐप में स्क्रीन पढ़ना बंद करें"
+          ],
+          "title" : "स्क्रीन पर दिख रही सामग्री का इस्तेमाल करें",
+          "words" : [
+            "ईमेल फ़ॉर्मैटिंग",
+            "ईमेल लेआउट"
+          ]
+        },
+        "hr" : {
+          "phrases" : [
+            "stavi uvodni i završni pozdrav u e-mailu u zasebne retke",
+            "isključi čitanje zaslona tijekom diktiranja",
+            "preskoči aplikaciju pri provjeri sadržaja zaslona"
+          ],
+          "title" : "koristi sadržaj zaslona",
+          "words" : [
+            "sadržaj ekrana",
+            "formatiranje e-maila",
+            "raspored e-maila"
+          ]
+        },
+        "hu" : {
+          "phrases" : [
+            "az e-mailben a megszólítás és az elköszönés kerüljön külön sorba",
+            "diktáláskor ne nézze, mi van a képernyőn",
+            "ebben az alkalmazásban ne vegye figyelembe a képernyő tartalmát"
+          ],
+          "title" : "a képernyő tartalmának használata",
+          "words" : [
+            "e-mail-formázás",
+            "megszólítás",
+            "elköszönés",
+            "kihagyott alkalmazások"
+          ]
+        },
+        "it" : {
+          "phrases" : [
+            "mettere il saluto iniziale e quello finale delle email su righe separate",
+            "disattivare la lettura dello schermo durante la dettatura",
+            "escludere un’app dal controllo del contenuto dello schermo"
+          ],
+          "title" : "usa il contenuto dello schermo",
+          "words" : [
+            "formattazione email",
+            "app da escludere"
+          ]
+        },
+        "ja" : {
+          "phrases" : [
+            "メールの最初と最後の挨拶をそれぞれ別の行にしたい",
+            "音声入力で画面の読み取りをオフにしたい",
+            "特定のアプリを画面の読み取り対象から外したい"
+          ],
+          "title" : "画面の内容を利用する",
+          "words" : [
+            "メールの整形",
+            "メールの改行",
+            "画面の読み取り",
+            "除外するアプリ"
+          ]
+        },
+        "ko" : {
+          "phrases" : [
+            "이메일 첫인사와 끝인사를 각각 한 줄에 넣기",
+            "받아쓰기할 때 화면 내용 사용 끄기",
+            "특정 앱의 화면 내용은 확인하지 않기"
+          ],
+          "title" : "화면 내용 사용",
+          "words" : [
+            "이메일 서식",
+            "제외할 앱"
+          ]
+        },
+        "lt" : {
+          "phrases" : [
+            "laiške pasisveikinimą ir atsisveikinimą pateikti atskirose eilutėse",
+            "išjungti ekrano turinio skaitymą diktuojant",
+            "neskaityti ekrano turinio pasirinktoje programoje"
+          ],
+          "title" : "naudoti ekrano turinį",
+          "words" : [
+            "el. laiško formatavimas",
+            "praleidžiamos programos"
+          ]
+        },
+        "lv" : {
+          "phrases" : [
+            "e-pasta sveiciens un atvadu frāze atsevišķās rindās",
+            "diktējot neņemt vērā ekrāna saturu",
+            "neizmantot ekrāna saturu šajā lietotnē"
+          ],
+          "title" : "izmantot ekrāna saturu",
+          "words" : [
+            "ekrāna konteksts",
+            "e-pasta formatēšana",
+            "lietotņu izņēmumi"
+          ]
+        },
+        "mt" : {
+          "phrases" : [
+            "poġġi t-tislima tal-bidu u dik tal-għeluq tal-email fuq linji separati",
+            "taqrax l-iskrin waqt id-dettatura",
+            "taqrax l-iskrin f’din l-app"
+          ],
+          "title" : "uża dak li jidher fuq l-iskrin",
+          "words" : [
+            "kuntest tal-iskrin",
+            "tqassim tal-email",
+            "apps li taqbeż"
+          ]
+        },
+        "nl" : {
+          "phrases" : [
+            "aanhef en afsluiting van een e-mail op aparte regels",
+            "scherm uitlezen uitzetten",
+            "app overslaan"
+          ],
+          "title" : "scherminhoud gebruiken",
+          "words" : [
+            "scherminhoud",
+            "e-mailopmaak"
+          ]
+        },
+        "pl" : {
+          "phrases" : [
+            "powitanie i pożegnanie w mailu w osobnych liniach",
+            "wyłącz odczyt zawartości ekranu",
+            "pomijaj tę aplikację przy odczycie ekranu"
+          ],
+          "title" : "korzystaj z zawartości ekranu",
+          "words" : [
+            "formatowanie maila",
+            "układ maila",
+            "kontekst ekranu"
+          ]
+        },
+        "pt" : {
+          "phrases" : [
+            "colocar a saudação e a despedida do e-mail em linhas separadas",
+            "desativar a leitura da tela ao ditar",
+            "ignorar um app ao usar o conteúdo da tela"
+          ],
+          "title" : "usar o que aparece na tela",
+          "words" : [
+            "conteúdo da tela",
+            "formatação de e-mail",
+            "apps a ignorar"
+          ]
+        },
+        "ro" : {
+          "phrases" : [
+            "pune salutul și formula de încheiere din e-mail pe rânduri separate",
+            "nu mai citi ce apare pe ecran",
+            "sari peste o aplicație când verifici ce apare pe ecran"
+          ],
+          "title" : "folosește ce apare pe ecran",
+          "words" : [
+            "formatare e-mail",
+            "aplicații de ignorat"
+          ]
+        },
+        "ru" : {
+          "phrases" : [
+            "приветствие и прощание в письме на отдельных строках",
+            "отключить чтение экрана при диктовке",
+            "не учитывать содержимое экрана в конкретном приложении"
+          ],
+          "title" : "учитывать содержимое экрана",
+          "words" : [
+            "форматирование письма",
+            "оформление письма",
+            "контекст экрана",
+            "исключения для приложений"
+          ]
+        },
+        "sk" : {
+          "phrases" : [
+            "dať oslovenie a záverečný pozdrav v e-maile na samostatné riadky",
+            "vypnúť čítanie obrazovky pri diktovaní",
+            "preskočiť aplikáciu pri čítaní obrazovky"
+          ],
+          "title" : "používať obsah obrazovky",
+          "words" : [
+            "čítanie obrazovky",
+            "formátovanie e-mailu",
+            "rozloženie e-mailu",
+            "oslovenie",
+            "záverečný pozdrav",
+            "výnimky pre aplikácie"
+          ]
+        },
+        "sl" : {
+          "phrases" : [
+            "uvodni in zaključni pozdrav v e-pošti vsak v svoji vrstici",
+            "izklopi branje vsebine zaslona",
+            "v tej aplikaciji ne uporabljaj vsebine zaslona"
+          ],
+          "title" : "uporabi vsebino zaslona",
+          "words" : [
+            "vsebina zaslona",
+            "oblikovanje e-pošte",
+            "preskočene aplikacije"
+          ]
+        },
+        "sv" : {
+          "phrases" : [
+            "hälsning och avslutning på varsin rad i mejl",
+            "sluta läsa av skärmen när jag dikterar",
+            "hoppa över en app"
+          ],
+          "title" : "använd det som visas på skärmen",
+          "words" : [
+            "skärminnehåll",
+            "mejlformatering",
+            "mejllayout"
+          ]
+        },
+        "tr" : {
+          "phrases" : [
+            "e-postada selamlama ve kapanış ayrı satırlarda olsun",
+            "dikte sırasında ekran okumayı kapat",
+            "bu uygulamada ekran içeriğini kullanma"
+          ],
+          "title" : "ekran içeriğini kullan",
+          "words" : [
+            "ekran içeriği",
+            "e-posta biçimlendirme",
+            "e-posta düzeni",
+            "atlanacak uygulamalar"
+          ]
+        },
+        "uk" : {
+          "phrases" : [
+            "привітання й прощання в листі на окремих рядках",
+            "вимкнути читання вмісту екрана під час диктування",
+            "не читати вміст екрана в певній програмі"
+          ],
+          "title" : "використовувати вміст екрана",
+          "words" : [
+            "форматування листа",
+            "винятки для програм"
+          ]
+        },
+        "vi" : {
+          "phrases" : [
+            "tách lời chào đầu và cuối email ra từng dòng riêng",
+            "tắt đọc nội dung trên màn hình",
+            "bỏ qua một ứng dụng khi đọc nội dung trên màn hình"
+          ],
+          "title" : "dùng nội dung trên màn hình",
+          "words" : [
+            "định dạng email",
+            "bố cục email",
+            "ngữ cảnh màn hình",
+            "ứng dụng cần bỏ qua"
+          ]
+        },
+        "zh" : {
+          "phrases" : [
+            "邮件称呼和结束语各占一行",
+            "关闭读取屏幕内容",
+            "跳过指定应用"
+          ],
+          "title" : "使用屏幕内容",
+          "words" : [
+            "邮件排版",
+            "邮件格式"
           ]
         }
       }

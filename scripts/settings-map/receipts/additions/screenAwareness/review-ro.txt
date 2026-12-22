@@ -1,0 +1,13 @@
+{
+  "language": "ro",
+  "title": "folosește ce apare pe ecran",
+  "words": [
+    "formatare e-mail",
+    "aplicații de ignorat"
+  ],
+  "phrases": [
+    "pune salutul și formula de încheiere din e-mail pe rânduri separate",
+    "nu mai citi ce apare pe ecran",
+    "sari peste o aplicație când verifici ce apare pe ecran"
+  ]
+}

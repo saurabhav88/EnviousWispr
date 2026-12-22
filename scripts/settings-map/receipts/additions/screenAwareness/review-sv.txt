@@ -1,0 +1,14 @@
+{
+  "language": "sv",
+  "title": "använd det som visas på skärmen",
+  "words": [
+    "skärminnehåll",
+    "mejlformatering",
+    "mejllayout"
+  ],
+  "phrases": [
+    "hälsning och avslutning på varsin rad i mejl",
+    "sluta läsa av skärmen när jag dikterar",
+    "hoppa över en app"
+  ]
+}

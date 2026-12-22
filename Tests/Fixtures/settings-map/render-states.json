@@ -469,6 +469,7 @@
    "quickAddClipboardFallback",
    "remoteDesktopPaste",
    "restoreClipboard",
+   "screenAwareness",
    "section.clipboard",
    "section.quickAddClipboard",
    "smartInsertion"

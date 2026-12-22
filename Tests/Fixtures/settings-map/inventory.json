@@ -2025,6 +2025,24 @@
    }
   },
   {
+   "id": "screenAwareness",
+   "kind": "setting",
+   "destination": {
+    "page": "dictation",
+    "tab": "clipboard"
+   },
+   "disposition": "mapped",
+   "parent": "section.clipboard",
+   "target": "screenAwareness",
+   "fallbacks": [],
+   "dynamicTitle": false,
+   "seedParent": null,
+   "description": {
+    "kind": "static",
+    "english": "Puts an email’s greeting and sign-off on their own lines."
+   }
+  },
+  {
    "id": "quickAddClipboardFallback",
    "kind": "setting",
    "destination": {

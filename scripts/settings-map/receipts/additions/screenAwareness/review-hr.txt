@@ -1,0 +1,14 @@
+{
+  "language": "hr",
+  "title": "koristi sadržaj zaslona",
+  "words": [
+    "sadržaj ekrana",
+    "formatiranje e-maila",
+    "raspored e-maila"
+  ],
+  "phrases": [
+    "stavi uvodni i završni pozdrav u e-mailu u zasebne retke",
+    "isključi čitanje zaslona tijekom diktiranja",
+    "preskoči aplikaciju pri provjeri sadržaja zaslona"
+  ]
+}

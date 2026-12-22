@@ -1,0 +1,14 @@
+{
+  "language": "et",
+  "title": "kasuta ekraanil olevat sisu",
+  "words": [
+    "e-kirja vormindamine",
+    "e-kirja paigutus",
+    "rakenduste erandid"
+  ],
+  "phrases": [
+    "pane e-kirja tervitus ja lõputervitus eraldi ridadele",
+    "lülita ekraanil oleva teksti lugemine välja",
+    "jäta see rakendus vahele"
+  ]
+}

@@ -86,6 +86,11 @@ public struct DictationSessionConfig: Sendable {
   /// flight — otherwise flipping the switch would silently rewrite text the
   /// user is still speaking.
   public let smartInsertion: Bool
+  /// #5556: whether the app may look at the target's text box and page, and the apps it must leave
+  /// alone (bundle ids). Frozen like `smartInsertion`; turning it off also ends the take's own read.
+  /// Off unless the construction site says otherwise.
+  public let screenAwareness: Bool
+  public let screenAwarenessSkippedApps: [String]
 
   // MARK: VAD
 
@@ -208,6 +213,8 @@ public struct DictationSessionConfig: Sendable {
     keepDictationsOutOfClipboardHistory: Bool,
     remoteDesktopPasteMode: RemoteDesktopPasteMode = .off,
     smartInsertion: Bool,
+    screenAwareness: Bool = false,
+    screenAwarenessSkippedApps: [String] = [],
     vadAutoStop: Bool,
     vadSilenceTimeout: Double,
     vadSensitivity: Float,
@@ -242,6 +249,8 @@ public struct DictationSessionConfig: Sendable {
     self.keepDictationsOutOfClipboardHistory = keepDictationsOutOfClipboardHistory
     self.remoteDesktopPasteMode = remoteDesktopPasteMode
     self.smartInsertion = smartInsertion
+    self.screenAwareness = screenAwareness
+    self.screenAwarenessSkippedApps = screenAwarenessSkippedApps
     self.vadAutoStop = vadAutoStop
     self.vadSilenceTimeout = vadSilenceTimeout
     self.vadSensitivity = vadSensitivity

@@ -1,0 +1,14 @@
+{
+  "language": "lv",
+  "title": "izmantot ekrāna saturu",
+  "words": [
+    "ekrāna konteksts",
+    "e-pasta formatēšana",
+    "lietotņu izņēmumi"
+  ],
+  "phrases": [
+    "e-pasta sveiciens un atvadu frāze atsevišķās rindās",
+    "diktējot neņemt vērā ekrāna saturu",
+    "neizmantot ekrāna saturu šajā lietotnē"
+  ]
+}

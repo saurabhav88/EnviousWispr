@@ -197,6 +197,10 @@ final class KernelFinalizationOutcome {
   var smartInsertionEnabled: Bool?
   var caretContextOutcome: String?
   var repairRules: String?
+  /// #5556: how this take's screen read ended (`ScreenReader.Outcome`), and whether the text was
+  /// delivered laid out as an email. Nil when the delivery never asked.
+  var screenRead: String?
+  var emailLayoutApplied: Bool?
   /// #1980. Whether the delivery-time retry (record-start capture came back
   /// nil) was ATTEMPTED, independent of whether it recovered an element —
   /// combine with `caretContextOutcome` to distinguish "retried and still
@@ -267,6 +271,8 @@ final class KernelSessionContext {
   /// #5331: the Carbon press whose stop the kernel accepted for this take; nil for any other
   /// ending. Bound once per take (first accepted stop), cleared at the next start and at the end.
   var stopToken: ModifierReleaseGate.StopToken?
+  /// #5556: process-lifetime, not per take. It holds one take's evidence and drops it at the end.
+  var screenReader: ScreenReader?
   /// #5331: process-lifetime, not per take: the release gate this engine's takes ask.
   var chordModifierClear: ChordModifierClearRelay?
   /// #3438: the AI polish setup this recording started under, frozen beside `config` and
@@ -1205,8 +1211,20 @@ struct KernelFinalizationWiring {
         // History (`permanentSaveRowID` is set only by this take's successful ordinary save), so
         // a wait that ends without a write never loses the take. A failed save keeps today's path.
         request.waitsForHeldKeys = outcome.permanentSaveRowID != nil
+        // #5556: after the History save, so the saved row never carries a layout read off the screen.
+        let screenReader = context.screenReader
+        outcome.screenRead = screenReader?.outcome.rawValue
+        if let element = context.targetElement, !caretCaptureRetried,
+          !context.snippetExpansionFired, screenReader?.isMailBody(element) == true
+        {
+          request.screenVersion = Self.emailVersion(
+            computation: computation,
+            languageCode: outcome.acceptedTranslationTarget?.rawValue
+              ?? context.config?.lockedLanguageCode ?? resolution?.language)
+        }
         let result = await deliverPaste(request)
         pasteResult = result
+        outcome.emailLayoutApplied = result.submittedScreenVersion
         outcome.chordModifierClear = result.chordModifierClear
         outcome.heldKeyWait = result.heldKeyWait
 
@@ -1250,13 +1268,21 @@ struct KernelFinalizationWiring {
           // would make our own spacing and casing look like the user correcting
           // us. Falls back to the legacy payload for `.legacy` and for a
           // delivered route that reported no payload at all.
-          let deliveredText =
+          let plainText =
             switch result.submittedPayload {
             case .repaired: payloads.repairedText ?? pasteText
             case .fullStopJoin: computation.repair.fullStopJoin?.text ?? pasteText
             case .legacy, nil: pasteText
             }
-          if let mark = context.casualRemovedMark, !context.snippetExpansionFired,
+          let deliveredText =
+            if result.submittedScreenVersion, let kind = result.submittedPayload {
+              request.screenVersion?.text(for: kind, instead: plainText) ?? plainText
+            } else {
+              plainText
+            }
+          let endsWithSignOff =
+            result.submittedScreenVersion && request.screenVersion?.endsWithSignOff == true
+          if let mark = context.casualRemovedMark, !context.snippetExpansionFired, !endsWithSignOff,
             let element = context.targetElement, let caretContext
           {
             let replaced =
@@ -1541,6 +1567,31 @@ struct KernelFinalizationWiring {
   ) -> String? {
     let rules = payloads.candidateRules + (offersFullStopJoin ? [.restoredFullStop] : [])
     return rules.isEmpty ? nil : rules.map(\.telemetryName).joined(separator: ",")
+  }
+
+  /// #5556: the computed payloads laid out as an email, or nil when there is nothing to lay out.
+  ///
+  /// It changes the FINISHED payloads, so the seam rules run once and decide the same either way.
+  static func emailVersion(
+    computation: InsertionComputation, languageCode: String?
+  ) -> PasteDeliveryRequest.ScreenVersion? {
+    guard let language = EmailEnvelope.Language(code: languageCode) else { return nil }
+    let caret = computation.caret.caretContext
+    let startsLine = caret?.leftWindow.last.map(\.isNewline) ?? true
+    let endsLine = caret?.rightWindow.first.map(\.isNewline) ?? true
+    func layout(_ text: String, startsLine: Bool) -> String? {
+      EmailEnvelope.layout(text, language: language, startsLine: startsLine, endsLine: endsLine)
+    }
+    let repair = computation.repair
+    var texts: [PasteService.PastePayloadKind: String] = [:]
+    texts[.legacy] = layout(repair.payloads.legacyText, startsLine: startsLine)
+    texts[.repaired] = repair.payloads.repairedText.flatMap { layout($0, startsLine: startsLine) }
+    // It begins with the last word of the previous dictation, so it never opens the email.
+    texts[.fullStopJoin] = repair.fullStopJoin.flatMap { layout($0.text, startsLine: false) }
+    guard !texts.isEmpty else { return nil }
+    return PasteDeliveryRequest.ScreenVersion(
+      texts: texts,
+      endsWithSignOff: layout(repair.payloads.legacyText, startsLine: false) != nil)
   }
 
   /// The cascade request for one Smart Insertion computation. #3437: shared by the dictation
@@ -2042,6 +2093,8 @@ struct KernelFinalizationWiring {
       caretCaptureRetried: outcome.caretCaptureRetried,
       caretCaptureRetryMs: outcome.caretCaptureRetryMs,
       repairRules: outcome.repairRules,
+      screenRead: outcome.screenRead,
+      emailLayoutApplied: outcome.emailLayoutApplied,
       pastePayloadKind: outcome.pasteResult?.submittedPayload?.rawValue,
       axDeclineReason: outcome.pasteResult?.axDeclineReason,
       axSettability: outcome.pasteResult?.axSettability,

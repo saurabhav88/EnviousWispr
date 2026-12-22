@@ -1,0 +1,14 @@
+{
+  "language": "sl",
+  "title": "uporabi vsebino zaslona",
+  "words": [
+    "vsebina zaslona",
+    "oblikovanje e-pošte",
+    "preskočene aplikacije"
+  ],
+  "phrases": [
+    "uvodni in zaključni pozdrav v e-pošti vsak v svoji vrstici",
+    "izklopi branje vsebine zaslona",
+    "v tej aplikaciji ne uporabljaj vsebine zaslona"
+  ]
+}

@@ -69,7 +69,7 @@
       .pushToTalkModifiers, .modelUnloadPolicy, .localPolishUnloadPolicy,
       .restoreClipboardAfterPaste,
       .keepDictationsOutOfClipboardHistory, .remoteDesktopPasteMode, .quickAddClipboardFallback,
-      .smartInsertion,
+      .smartInsertion, .screenAwareness, .screenAwarenessSkippedApps,
       .escapeRecoveryEnabled, .stickyKeysModifierTap, .wordCorrectionEnabled,
       .switchingCardHiddenOnYourWords,
       .switchingCardHiddenOnSnippets, .fillerRemovalEnabled,
@@ -113,7 +113,8 @@
         .meetingTranscriptEngine, .meetingLiveWordsEngine, .meetingLiveWordsLanguage, .vadAutoStop,
         .silentMicWarnings, .modelUnloadPolicy, .localPolishUnloadPolicy,
         .restoreClipboardAfterPaste, .keepDictationsOutOfClipboardHistory, .remoteDesktopPasteMode,
-        .quickAddClipboardFallback, .smartInsertion, .escapeRecoveryEnabled,
+        .quickAddClipboardFallback, .smartInsertion, .screenAwareness,
+        .screenAwarenessSkippedApps, .escapeRecoveryEnabled,
         .stickyKeysModifierTap,
         .wordCorrectionEnabled, .switchingCardHiddenOnYourWords, .switchingCardHiddenOnSnippets,
         .fillerRemovalEnabled, .emojiFormatterEnabled,
@@ -218,6 +219,9 @@
       case .remoteDesktopPasteMode: return settings.remoteDesktopPasteMode.rawValue
       case .quickAddClipboardFallback: return settings.quickAddClipboardFallback
       case .smartInsertion: return settings.smartInsertion
+      case .screenAwareness: return settings.screenAwareness
+      case .screenAwarenessSkippedApps:
+        return settings.screenAwarenessSkippedApps.joined(separator: ",")
       case .escapeRecoveryEnabled: return settings.escapeRecoveryEnabled
       case .stickyKeysModifierTap: return settings.stickyKeysModifierTap
       case .wordCorrectionEnabled: return settings.wordCorrectionEnabled
@@ -455,6 +459,12 @@
         return set(Codec.bool(value)) { settings.quickAddClipboardFallback = $0 }
       case .smartInsertion:
         return set(Codec.bool(value)) { settings.smartInsertion = $0 }
+      case .screenAwareness:
+        return set(Codec.bool(value)) { settings.screenAwareness = $0 }
+      case .screenAwarenessSkippedApps:
+        return set(Codec.string(value)) {
+          settings.screenAwarenessSkippedApps = $0.split(separator: ",").map(String.init)
+        }
       case .escapeRecoveryEnabled:
         return set(Codec.bool(value)) { settings.escapeRecoveryEnabled = $0 }
       case .stickyKeysModifierTap:
@@ -736,7 +746,7 @@
         .pushToTalkModifiers, .modelUnloadPolicy, .localPolishUnloadPolicy,
         .restoreClipboardAfterPaste,
         .keepDictationsOutOfClipboardHistory, .remoteDesktopPasteMode, .quickAddClipboardFallback,
-        .smartInsertion,
+        .smartInsertion, .screenAwareness, .screenAwarenessSkippedApps,
         .escapeRecoveryEnabled, .stickyKeysModifierTap, .wordCorrectionEnabled,
         .switchingCardHiddenOnYourWords,
         .switchingCardHiddenOnSnippets, .fillerRemovalEnabled,

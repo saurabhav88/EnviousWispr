@@ -1,0 +1,71 @@
+import Testing
+
+@testable import EnviousWisprPostProcessing
+
+/// #5556: when this fails, the user sees a sentence of their email broken over two lines, a word of
+/// theirs changed, or a greeting stuck to the message.
+@Suite("Email greeting and sign-off (#5556)", .tags(.productOutcome))
+struct EmailEnvelopeTests {
+  private typealias Language = EmailEnvelope.Language
+
+  @Test(
+    "The greeting and the sign-off get their own lines",
+    arguments: [
+      (
+        "en", "Hi Maria, can we move the review to Tuesday? Thanks, Elena. ",
+        "Hi Maria,\n\nCan we move the review to Tuesday?\n\nThanks,\nElena "
+      ),
+      // One end is already set, as an AI model may leave it.
+      (
+        "en", "Hi Maria,\n\nCan we move it? Thanks, Elena.",
+        "Hi Maria,\n\nCan we move it?\n\nThanks,\nElena"
+      ),
+      ("en", "Dear John, it's over.", "Dear John,\n\nIt's over."),
+      (
+        "de", "Hallo Maria, können wir das verschieben? Viele Grüße Elena",
+        "Hallo Maria,\n\nkönnen wir das verschieben?\n\nViele Grüße\nElena"
+      ),
+      (
+        "fr", "Bonjour Marie, peut-on déplacer la réunion ? Merci, Élena.",
+        "Bonjour Marie,\n\nPeut-on déplacer la réunion ?\n\nMerci,\nÉlena"
+      ),
+      (
+        "es", "¡Hola María! ¿Podemos moverla? Saludos, Elena.",
+        "¡Hola María!\n\n¿Podemos moverla?\n\nSaludos,\nElena"
+      ),
+    ])
+  func laysOut(code: String, text: String, expected: String) throws {
+    #expect(EmailEnvelope.layout(text, language: try #require(Language(code: code))) == expected)
+  }
+
+  @Test(
+    "Everything else stays as it was said",
+    arguments: [
+      ("en", "Priya, can you check the invoice?"),
+      ("en", "Thanks for sending the draft."),
+      ("en", "No, thanks."),
+      ("en", "Dear me, that is a lot."),
+      ("en", "I told him many thanks. Tom."),
+      ("en", "Hi Monday works for me."),
+      ("en", "Hi Maria,\n\nCan we move it?\n\nThanks,\nElena"),
+      ("de", "Liebe Grüße an Maria."),
+      ("de", "Hallo Welt ist ein Programm."),
+      ("fr", "Merci pour ton aide."),
+      ("es", "No, gracias."),
+    ])
+  func leavesAlone(code: String, text: String) throws {
+    #expect(EmailEnvelope.layout(text, language: try #require(Language(code: code))) == nil)
+  }
+
+  @Test("In the middle of a line, only the end that is free is laid out")
+  func followsTheCursor() {
+    let text = "Hi Maria, see you at 5. Best, Elena"
+    #expect(
+      EmailEnvelope.layout(text, language: .english, startsLine: false)
+        == "Hi Maria, see you at 5.\n\nBest,\nElena")
+    #expect(
+      EmailEnvelope.layout(text, language: .english, endsLine: false)
+        == "Hi Maria,\n\nSee you at 5. Best, Elena")
+    #expect(Language(code: "ja") == nil)
+  }
+}

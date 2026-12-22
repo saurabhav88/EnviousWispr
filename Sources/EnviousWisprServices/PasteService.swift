@@ -269,6 +269,9 @@ public enum PasteService {
     case kept
     /// The user requested a kept copy and chose to hide it from clipboard history.
     case keptHidden
+    /// #5556: text shaped by what is on screen, on the board only for one Cmd+V. Carries the marker,
+    /// and Universal Clipboard does not offer it to the user's other devices.
+    case thisMacOnly
   }
 
   /// The nspasteboard.org marker for "on the board only briefly, do not record in a history".
@@ -328,12 +331,14 @@ public enum PasteService {
     case .kept:
       clearCount = pasteboard.clearContents()
       didSetOrWrite = pasteboard.setString(text, forType: .string)
-    case .temporary, .keptHidden:
+    case .temporary, .keptHidden, .thisMacOnly:
       let item = NSPasteboardItem()
       item.setString(text, forType: .string)
       // A refused marker leaves the text unmarked, which is today's behaviour (#3528 plan Q7).
       _ = item.setData(Data(), forType: transientMarkerType)
-      clearCount = pasteboard.clearContents()
+      clearCount =
+        kind == .thisMacOnly
+        ? pasteboard.prepareForNewContents(with: .currentHostOnly) : pasteboard.clearContents()
       didSetOrWrite = pasteboard.writeObjects([item])
     }
     let after = pasteboard.changeCount

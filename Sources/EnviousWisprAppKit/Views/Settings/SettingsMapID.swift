@@ -142,6 +142,7 @@ enum SettingsMapID: String, CaseIterable, Hashable, Sendable {
   case keepOutOfClipboardHistory = "keepOutOfClipboardHistory"
   case remoteDesktopPaste = "remoteDesktopPaste"
   case smartInsertion = "smartInsertion"
+  case screenAwareness = "screenAwareness"
   case quickAddClipboardFallback = "quickAddClipboardFallback"
   case recordingMode = "recordingMode"
   case recordingModePushToTalk = "recordingMode.pushToTalk"

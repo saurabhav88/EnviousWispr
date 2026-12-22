@@ -420,6 +420,8 @@ public final class TelemetryService {
           caretCaptureRetried: m.caretCaptureRetried,
           caretCaptureRetryMs: m.caretCaptureRetryMs,
           repairRules: m.repairRules,
+          screenRead: m.screenRead,
+          emailLayoutApplied: m.emailLayoutApplied,
           payloadKind: m.pastePayloadKind,
           axDeclineReason: m.axDeclineReason,
           axSettability: m.axSettability,
@@ -3753,6 +3755,9 @@ public final class TelemetryService {
     public let caretCaptureRetried: Bool?
     public let caretCaptureRetryMs: Double?
     public let repairRules: String?
+    /// #5556: a `ScreenReader.Outcome` name and yes or no. Never an app, a site or a word.
+    public let screenRead: String?
+    public let emailLayoutApplied: Bool?
     public let payloadKind: String?
     /// #1332. Why the Tier 1 route declined, and the settability pair. Both
     /// omit-when-nil, so every prior shape is unchanged.
@@ -3781,6 +3786,8 @@ public final class TelemetryService {
       caretCaptureRetried: Bool? = nil,
       caretCaptureRetryMs: Double? = nil,
       repairRules: String? = nil,
+      screenRead: String? = nil,
+      emailLayoutApplied: Bool? = nil,
       payloadKind: String? = nil,
       axDeclineReason: String? = nil,
       axSettability: String? = nil,
@@ -3800,6 +3807,8 @@ public final class TelemetryService {
       self.caretCaptureRetried = caretCaptureRetried
       self.caretCaptureRetryMs = caretCaptureRetryMs
       self.repairRules = repairRules
+      self.screenRead = screenRead
+      self.emailLayoutApplied = emailLayoutApplied
       self.payloadKind = payloadKind
       self.axDeclineReason = axDeclineReason
       self.axSettability = axSettability
@@ -3825,6 +3834,8 @@ public final class TelemetryService {
       if let caretCaptureRetried { out["caret_capture_retried"] = caretCaptureRetried }
       if let caretCaptureRetryMs { out["caret_capture_retry_ms"] = caretCaptureRetryMs }
       if let repairRules { out["repair_rules"] = repairRules }
+      if let screenRead { out["screen_read"] = screenRead }
+      if let emailLayoutApplied { out["email_layout_applied"] = emailLayoutApplied }
       if let payloadKind { out["payload_kind"] = payloadKind }
       if let axDeclineReason { out["ax_decline_reason"] = axDeclineReason }
       if let axSettability { out["ax_settability"] = axSettability }

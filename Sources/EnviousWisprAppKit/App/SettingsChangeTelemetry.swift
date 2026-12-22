@@ -56,6 +56,9 @@ enum SettingsProjection {
     /// toggle nobody measured cannot answer it.
     case quickAddClipboardFallback = "quick_add_clipboard_fallback"
     case smartInsertion = "smart_insertion"
+    /// #5556: "Use what's on screen" (`on` / `off`). Ships on; the question is how many turn it off.
+    /// The skipped apps are never reported.
+    case screenAwareness = "screen_awareness"
     // #2087. Adoption is the question the feature was built to answer: it ships
     // off, and whether anyone turns it on decides whether the rest of it earns
     // its keep. On/off only — a shape, never content.
@@ -226,6 +229,8 @@ enum SettingsProjection {
     case .remoteDesktopPasteMode: return [.remoteDesktopPasteMode]
     case .quickAddClipboardFallback: return [.quickAddClipboardFallback]
     case .smartInsertion: return [.smartInsertion]
+    case .screenAwareness: return [.screenAwareness]
+    case .screenAwarenessSkippedApps: return []
     case .escapeRecoveryEnabled: return [.escapeRecovery]
     case .stickyKeysModifierTap: return [.stickyKeysModifierTap]
     case .wordCorrectionEnabled: return [.wordCorrection]
@@ -373,6 +378,7 @@ enum SettingsProjection {
       return settings.remoteDesktopPasteMode.rawValue
     case .quickAddClipboardFallback: return onOff(settings.quickAddClipboardFallback)
     case .smartInsertion: return onOff(settings.smartInsertion)
+    case .screenAwareness: return onOff(settings.screenAwareness)
     case .escapeRecovery: return onOff(settings.escapeRecoveryEnabled)
     case .stickyKeysModifierTap: return onOff(settings.stickyKeysModifierTap)
     case .wordCorrection: return onOff(settings.wordCorrectionEnabled)

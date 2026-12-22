@@ -1862,6 +1862,56 @@ import os
     #expect(request.caretContext == Self.midSentenceCaret)
   }
 
+  /// #5556: when this fails, an email shows up in one block, or line breaks read off the screen end
+  /// up in History or on the clipboard.
+  @Test("An email is laid out only in what is pasted into the message", arguments: [true, false])
+  func emailLayoutReachesOnlyThePaste(isMail: Bool) async throws {
+    let spoken = "Hi Maria, can we move the review to Tuesday? Thanks, Elena."
+    let laidOut = "Hi Maria,\n\nCan we move the review to Tuesday?\n\nThanks,\nElena"
+    let captured = DeliveryRequestBox()
+    let saved = SavedTranscriptBox()
+    let outcome = KernelFinalizationOutcome()
+    let context = KernelSessionContext()
+    context.config = .testDefault(autoPasteToActiveApp: true, languageMode: .locked("en"))
+    let box = Self.stubCaretElement()
+    context.targetElement = box
+    nonisolated(unsafe) let focused = box
+    let reader = ScreenReader(
+      system: ScreenReader.System(
+        isTrusted: { true }, isSecureInputOn: { false }, focusedElement: { _, _ in focused },
+        attribute: { _, name, _ in
+          name == kAXRoleAttribute ? (.success, "AXTextArea" as CFString) : (.noValue, nil)
+        },
+        isSettable: { _, _, _ in true }, wait: { _ in }))
+    await reader.begin(
+      ScreenReader.Target(
+        pid: 1, bundleID: isMail ? "com.microsoft.Outlook" : "com.apple.TextEdit",
+        isRemoteDesktop: false),
+      enabled: true, skippedApps: [])?.value
+    context.screenReader = reader
+    let wiring = makeWiring(
+      outcome: outcome, context: context,
+      save: { transcript, _ in saved.transcript = transcript; return nil },
+      deliverPaste: { request in
+        captured.requests.append(request)
+        var result = Self.deliveredResult
+        result.submittedPayload = .legacy
+        result.submittedScreenVersion = request.screenVersion != nil
+        return result
+      })
+
+    let processed = try await wiring.processText(spoken) {}
+    try await wiring.store(processed, UUID(), .ordinary)
+    _ = await wiring.deliver(processed, .ordinary)
+
+    let request = try #require(captured.requests.first)
+    #expect(request.legacyText == spoken + " ")
+    #expect(request.screenVersion?.texts[.legacy] == (isMail ? laidOut + " " : nil))
+    #expect(saved.transcript?.displayText == spoken)
+    #expect(outcome.transcript?.metrics?.screenRead == "ready")
+    #expect(outcome.transcript?.metrics?.emailLayoutApplied == isMail)
+  }
+
   @Test("Paste spacing follows an accepted translation and falls back to the spoken language",
         arguments: [true, false])
   func translatedContinuationUsesWrittenSpacing(accepted: Bool) async throws {

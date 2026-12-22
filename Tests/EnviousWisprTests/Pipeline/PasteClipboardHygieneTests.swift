@@ -36,6 +36,14 @@ struct PasteClipboardHygieneTests {
     }
   }
 
+  @Test("#5556: text laid out from the screen never stays on the clipboard")
+  func screenVersionIsRewritten() {
+    #expect(
+      mustRewriteClipboardToLegacy(
+        submitted: .legacy, routeWroteClipboard: true, willRestoreUserClipboard: false,
+        fellBackToClipboardOnly: false, submittedScreenVersion: true))
+  }
+
   @Test("Today's payload never needs rewriting — it is already what stays")
   func legacyNeverRewrites() {
     for wroteClipboard in [true, false] {

@@ -1,0 +1,13 @@
+{
+  "language": "it",
+  "title": "usa il contenuto dello schermo",
+  "words": [
+    "formattazione email",
+    "app da escludere"
+  ],
+  "phrases": [
+    "mettere il saluto iniziale e quello finale delle email su righe separate",
+    "disattivare la lettura dello schermo durante la dettatura",
+    "escludere un’app dal controllo del contenuto dello schermo"
+  ]
+}

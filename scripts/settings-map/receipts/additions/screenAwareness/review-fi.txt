@@ -1,0 +1,16 @@
+{
+  "language": "fi",
+  "title": "käytä näytön sisältöä",
+  "words": [
+    "sähköpostin muotoilu",
+    "sähköpostin asettelu",
+    "alkutervehdys",
+    "lopputervehdys",
+    "ohitettavat sovellukset"
+  ],
+  "phrases": [
+    "laita sähköpostin alku- ja lopputervehdys omille riveilleen",
+    "poista näytön sisällön lukeminen käytöstä",
+    "älä lue näytön sisältöä tässä sovelluksessa"
+  ]
+}

@@ -371,6 +371,11 @@
       "id": "installUpdatesAutomatically",
       "review": "additions/installUpdatesAutomatically.json",
       "reviewSHA256": "bf5028a99d27592fce8f2b075026d32ac721627ed8a4dc36be87d4fa9b58e9ce"
+    },
+    {
+      "id": "screenAwareness",
+      "review": "additions/screenAwareness.json",
+      "reviewSHA256": "e6b26589abca5a4b791c74d8d80eca275f207946da10414e7c5cef17c968224a"
     }
   ],
   "retiredIDs": [
@@ -451,8 +456,8 @@
     }
   ],
   "resource": {
-    "sha256": "44976ebee9b357fc4ffd44f7a5277456b4defe1ad4da2c9cce05fb8012319a95",
-    "bytes": 1998925
+    "sha256": "eca0605bf190a72bc363ad18023531a9ccaf56607a818fa88432340a8bb9e7cf",
+    "bytes": 2009571
   },
   "sources": [
     {
@@ -736,7 +741,7 @@
   "languages": [
     {
       "language": "ar",
-      "contentSHA256": "4516cfcf5a89731c49a297280edefa208d6c821ced326dc963d7385aa7fa1ab1",
+      "contentSHA256": "a1607e2db513e94dd1cc8404313cad5f7e9971d4511155ed5d1f41073e51cbb7",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -2568,13 +2573,33 @@
             "sha256": "34aa7b679c4f201ac52542408c32fca969394256fcf91b8a54880bcdad248a20"
           },
           "disposition": "See edits/5488-renames/disposition.md."
+        },
+        {
+          "kind": "addition-content",
+          "id": "screenAwareness",
+          "issue": 5556,
+          "date": "2026-12-21",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the Clipboard tab siblings); first draft by scripts/settings-map/draft-vocabulary.sh in one isolated session for all languages",
+          "draft": {
+            "path": "additions/screenAwareness/draft.json",
+            "sha256": "26458188f6291211dc7e4f20f9c608e966b39b71828be54b840dcc127f3d0c32"
+          },
+          "prompt": {
+            "path": "additions/screenAwareness/review-driver.py.txt",
+            "sha256": "c3a22e7d38408229b9fa7111813191d616b35cebb82d9d41201cc655a29b1ab5"
+          },
+          "output": {
+            "path": "additions/screenAwareness/review-ar.txt",
+            "sha256": "57ac6c42dc6756bb9b72e0a9c17e5dd1938e2bc768abb631c77db5e0d70b7b4b"
+          },
+          "disposition": "adopted as returned by the review (additions/screenAwareness.json)"
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "bg",
-      "contentSHA256": "3e918aef18d959be60cbb9d16f0b7f4e2dddf008889cd14e1d18b13f8286d3cb",
+      "contentSHA256": "fa7c1e8002adfb0bff687bccbf25d5ddc023e3fd0cf10db0e3924f2493ebe4be",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -4397,13 +4422,33 @@
             "sha256": "34aa7b679c4f201ac52542408c32fca969394256fcf91b8a54880bcdad248a20"
           },
           "disposition": "See edits/5488-renames/disposition.md."
+        },
+        {
+          "kind": "addition-content",
+          "id": "screenAwareness",
+          "issue": 5556,
+          "date": "2026-12-21",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the Clipboard tab siblings); first draft by scripts/settings-map/draft-vocabulary.sh in one isolated session for all languages",
+          "draft": {
+            "path": "additions/screenAwareness/draft.json",
+            "sha256": "26458188f6291211dc7e4f20f9c608e966b39b71828be54b840dcc127f3d0c32"
+          },
+          "prompt": {
+            "path": "additions/screenAwareness/review-driver.py.txt",
+            "sha256": "c3a22e7d38408229b9fa7111813191d616b35cebb82d9d41201cc655a29b1ab5"
+          },
+          "output": {
+            "path": "additions/screenAwareness/review-bg.txt",
+            "sha256": "8f1af37259d2e0aaadf85bcacae8706dcbb2c6272bd33912baf4f7a59db0c3a2"
+          },
+          "disposition": "adopted as returned by the review (additions/screenAwareness.json)"
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "cs",
-      "contentSHA256": "52419ce478efb1481eafd393b3e2fa2a002704cd99b04f4c4cc43ed65ab8b3f4",
+      "contentSHA256": "d8e6b1dc9b64a34a7192ed3d92d34f0aaf7f6afe007bf869327bb952e90638d8",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -6226,13 +6271,33 @@
             "sha256": "34aa7b679c4f201ac52542408c32fca969394256fcf91b8a54880bcdad248a20"
           },
           "disposition": "See edits/5488-renames/disposition.md."
+        },
+        {
+          "kind": "addition-content",
+          "id": "screenAwareness",
+          "issue": 5556,
+          "date": "2026-12-21",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the Clipboard tab siblings); first draft by scripts/settings-map/draft-vocabulary.sh in one isolated session for all languages",
+          "draft": {
+            "path": "additions/screenAwareness/draft.json",
+            "sha256": "26458188f6291211dc7e4f20f9c608e966b39b71828be54b840dcc127f3d0c32"
+          },
+          "prompt": {
+            "path": "additions/screenAwareness/review-driver.py.txt",
+            "sha256": "c3a22e7d38408229b9fa7111813191d616b35cebb82d9d41201cc655a29b1ab5"
+          },
+          "output": {
+            "path": "additions/screenAwareness/review-cs.txt",
+            "sha256": "d633e5cbc03221c65d14b1a09d2ab3ff44b3b17f23ec62c225cf376b015185d9"
+          },
+          "disposition": "adopted as returned by the review (additions/screenAwareness.json)"
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "da",
-      "contentSHA256": "e8c26537f5c962859c9964dae52da44c33e554db2ccdd255a23b05ca6370a041",
+      "contentSHA256": "552ab6b7e43105dd0005d44472b1186179b61ef2ca039ee5786f9699c49fcdc4",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -8055,13 +8120,33 @@
             "sha256": "34aa7b679c4f201ac52542408c32fca969394256fcf91b8a54880bcdad248a20"
           },
           "disposition": "See edits/5488-renames/disposition.md."
+        },
+        {
+          "kind": "addition-content",
+          "id": "screenAwareness",
+          "issue": 5556,
+          "date": "2026-12-21",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the Clipboard tab siblings); first draft by scripts/settings-map/draft-vocabulary.sh in one isolated session for all languages",
+          "draft": {
+            "path": "additions/screenAwareness/draft.json",
+            "sha256": "26458188f6291211dc7e4f20f9c608e966b39b71828be54b840dcc127f3d0c32"
+          },
+          "prompt": {
+            "path": "additions/screenAwareness/review-driver.py.txt",
+            "sha256": "c3a22e7d38408229b9fa7111813191d616b35cebb82d9d41201cc655a29b1ab5"
+          },
+          "output": {
+            "path": "additions/screenAwareness/review-da.txt",
+            "sha256": "955f0310fe36041808c1a26bb23bc48c5c0343e0173cab91ac63e18797113e3d"
+          },
+          "disposition": "adopted as returned by the review (additions/screenAwareness.json)"
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "de",
-      "contentSHA256": "0a092927e68e1476d2622a5a8ddb25758aca1d3bb159f5e7f687458ac7ff3f82",
+      "contentSHA256": "b253b9f3446bc7856deab565aae32e8771b2280e963acc0d3e883e9315789e15",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -10421,13 +10506,33 @@
             "sha256": "5e9c709a2bba672d07ed45a1fd2d4b57e2051261c4fbfa5aac01101205f7dccf"
           },
           "disposition": "See edits/5488-controls-a/disposition.md."
+        },
+        {
+          "kind": "addition-content",
+          "id": "screenAwareness",
+          "issue": 5556,
+          "date": "2026-12-21",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the Clipboard tab siblings); first draft by scripts/settings-map/draft-vocabulary.sh in one isolated session for all languages; no separate German council was run",
+          "draft": {
+            "path": "additions/screenAwareness/draft.json",
+            "sha256": "26458188f6291211dc7e4f20f9c608e966b39b71828be54b840dcc127f3d0c32"
+          },
+          "prompt": {
+            "path": "additions/screenAwareness/review-driver.py.txt",
+            "sha256": "c3a22e7d38408229b9fa7111813191d616b35cebb82d9d41201cc655a29b1ab5"
+          },
+          "output": {
+            "path": "additions/screenAwareness/review-de.txt",
+            "sha256": "ea7fa907db178eff013b63dcc7bab58cc393ec2f5e5d4869d7d2c3005bc86793"
+          },
+          "disposition": "adopted as returned by the review (additions/screenAwareness.json)"
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "el",
-      "contentSHA256": "4e5c3bcd82f2d1f673f1f9afb2356d50e4efa5b43876e396b83d4258fe4cb004",
+      "contentSHA256": "a627561bdb00d9986591e1f8e1fb158c595098e4c321446b93fbd4f83fe6a85b",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -12259,13 +12364,33 @@
             "sha256": "34aa7b679c4f201ac52542408c32fca969394256fcf91b8a54880bcdad248a20"
           },
           "disposition": "See edits/5488-renames/disposition.md."
+        },
+        {
+          "kind": "addition-content",
+          "id": "screenAwareness",
+          "issue": 5556,
+          "date": "2026-12-21",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the Clipboard tab siblings); first draft by scripts/settings-map/draft-vocabulary.sh in one isolated session for all languages",
+          "draft": {
+            "path": "additions/screenAwareness/draft.json",
+            "sha256": "26458188f6291211dc7e4f20f9c608e966b39b71828be54b840dcc127f3d0c32"
+          },
+          "prompt": {
+            "path": "additions/screenAwareness/review-driver.py.txt",
+            "sha256": "c3a22e7d38408229b9fa7111813191d616b35cebb82d9d41201cc655a29b1ab5"
+          },
+          "output": {
+            "path": "additions/screenAwareness/review-el.txt",
+            "sha256": "b18c6be08bf2c0c4c0e97010173652d300ade499bfb3527a24e89956b356b398"
+          },
+          "disposition": "adopted as returned by the review (additions/screenAwareness.json)"
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "en",
-      "contentSHA256": "59cb62126e2643053514ecfabfec9392a16c14309a9c22509cdad16b62f45e74",
+      "contentSHA256": "5c24373d859f1a84d3188f388ff92c99561e7bc7b9c417868c2b701120f7f0b8",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -14122,13 +14247,33 @@
             "sha256": "5e9c709a2bba672d07ed45a1fd2d4b57e2051261c4fbfa5aac01101205f7dccf"
           },
           "disposition": "See edits/5488-controls-a/disposition.md."
+        },
+        {
+          "kind": "addition-content",
+          "id": "screenAwareness",
+          "issue": 5556,
+          "date": "2026-12-21",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the Clipboard tab siblings); first draft by scripts/settings-map/draft-vocabulary.sh in one isolated session for all languages",
+          "draft": {
+            "path": "additions/screenAwareness/draft.json",
+            "sha256": "26458188f6291211dc7e4f20f9c608e966b39b71828be54b840dcc127f3d0c32"
+          },
+          "prompt": {
+            "path": "additions/screenAwareness/review-driver.py.txt",
+            "sha256": "c3a22e7d38408229b9fa7111813191d616b35cebb82d9d41201cc655a29b1ab5"
+          },
+          "output": {
+            "path": "additions/screenAwareness/review-en.txt",
+            "sha256": "0bbdf421117779e84b9a770a0c23e02acc81fb5131c0a9dd3a0079f38abbbccb"
+          },
+          "disposition": "adopted as returned by the review (additions/screenAwareness.json)"
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "es",
-      "contentSHA256": "6731670fa01c087a2c1ca916e60f27243b6263d854f4d762c0d1c9ce8ce25921",
+      "contentSHA256": "1418e5ee74bbc187b80243376c003fde356d79444aa28544600d386021318da4",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -15981,13 +16126,33 @@
             "sha256": "32400cb7faeab80a0363102f3afb96b352fa86d5a2d54adc3e707e82bbc37f9b"
           },
           "disposition": "Adopted the reviewed 32-language blocks in additions/installUpdatesAutomatically.json; this language's review is additions/installUpdatesAutomatically/review-es.txt."
+        },
+        {
+          "kind": "addition-content",
+          "id": "screenAwareness",
+          "issue": 5556,
+          "date": "2026-12-21",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the Clipboard tab siblings); first draft by scripts/settings-map/draft-vocabulary.sh in one isolated session for all languages",
+          "draft": {
+            "path": "additions/screenAwareness/draft.json",
+            "sha256": "26458188f6291211dc7e4f20f9c608e966b39b71828be54b840dcc127f3d0c32"
+          },
+          "prompt": {
+            "path": "additions/screenAwareness/review-driver.py.txt",
+            "sha256": "c3a22e7d38408229b9fa7111813191d616b35cebb82d9d41201cc655a29b1ab5"
+          },
+          "output": {
+            "path": "additions/screenAwareness/review-es.txt",
+            "sha256": "49198b214ab719b205218677b5a52e53eec0e012de9ce698c9004ea21ae1f247"
+          },
+          "disposition": "adopted as returned by the review (additions/screenAwareness.json)"
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "et",
-      "contentSHA256": "3bcbaa7cf38ecaa289d5ee6aaf8aaa93420394f524b688a12e8c46ebb1cce5f6",
+      "contentSHA256": "740b7650b20803700801edf0d0d4d43f675947baefaa88751fdf8f8111d847e1",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -17810,13 +17975,33 @@
             "sha256": "34aa7b679c4f201ac52542408c32fca969394256fcf91b8a54880bcdad248a20"
           },
           "disposition": "See edits/5488-renames/disposition.md."
+        },
+        {
+          "kind": "addition-content",
+          "id": "screenAwareness",
+          "issue": 5556,
+          "date": "2026-12-21",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the Clipboard tab siblings); first draft by scripts/settings-map/draft-vocabulary.sh in one isolated session for all languages",
+          "draft": {
+            "path": "additions/screenAwareness/draft.json",
+            "sha256": "26458188f6291211dc7e4f20f9c608e966b39b71828be54b840dcc127f3d0c32"
+          },
+          "prompt": {
+            "path": "additions/screenAwareness/review-driver.py.txt",
+            "sha256": "c3a22e7d38408229b9fa7111813191d616b35cebb82d9d41201cc655a29b1ab5"
+          },
+          "output": {
+            "path": "additions/screenAwareness/review-et.txt",
+            "sha256": "7404a280580606bbd6ff41c49bcaf6fd114afdd34a6f1c1e76cfe307256f0575"
+          },
+          "disposition": "adopted as returned by the review (additions/screenAwareness.json)"
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "fi",
-      "contentSHA256": "3ca138844706af20a7bcb914d25cbf562afe5a27681784e145b7b0c42c902638",
+      "contentSHA256": "1eda404c881eeaa5d88e03b5f37a1109651ddf55c6cb73dd9e1b9e7ff5e0b419",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -19639,13 +19824,33 @@
             "sha256": "34aa7b679c4f201ac52542408c32fca969394256fcf91b8a54880bcdad248a20"
           },
           "disposition": "See edits/5488-renames/disposition.md."
+        },
+        {
+          "kind": "addition-content",
+          "id": "screenAwareness",
+          "issue": 5556,
+          "date": "2026-12-21",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the Clipboard tab siblings); first draft by scripts/settings-map/draft-vocabulary.sh in one isolated session for all languages",
+          "draft": {
+            "path": "additions/screenAwareness/draft.json",
+            "sha256": "26458188f6291211dc7e4f20f9c608e966b39b71828be54b840dcc127f3d0c32"
+          },
+          "prompt": {
+            "path": "additions/screenAwareness/review-driver.py.txt",
+            "sha256": "c3a22e7d38408229b9fa7111813191d616b35cebb82d9d41201cc655a29b1ab5"
+          },
+          "output": {
+            "path": "additions/screenAwareness/review-fi.txt",
+            "sha256": "a56e3085a7b4b46402201cdccfa2c03433e1423e1ce98b0130eaac0fe05b1baa"
+          },
+          "disposition": "adopted as returned by the review (additions/screenAwareness.json)"
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "fr",
-      "contentSHA256": "e08a67909ca1aed2007b971202821c6b7974b6571e0fec04bd0732b3d8882af5",
+      "contentSHA256": "47071dbb4d9f10f780ec99b933197b5ac8bcb47b355f77eb1ccd96fa90695951",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -21489,13 +21694,33 @@
             "sha256": "5892209e400223f814a3ffbf0e9839fa88cb3f54649354b0f355b6bb22a1534d"
           },
           "disposition": "Adopted additions/installUpdatesAutomatically/review-fr.txt with \"mise à jour discrète\" added to match the approved French subtitle in additions/installUpdatesAutomatically.json."
+        },
+        {
+          "kind": "addition-content",
+          "id": "screenAwareness",
+          "issue": 5556,
+          "date": "2026-12-21",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the Clipboard tab siblings); first draft by scripts/settings-map/draft-vocabulary.sh in one isolated session for all languages",
+          "draft": {
+            "path": "additions/screenAwareness/draft.json",
+            "sha256": "26458188f6291211dc7e4f20f9c608e966b39b71828be54b840dcc127f3d0c32"
+          },
+          "prompt": {
+            "path": "additions/screenAwareness/review-driver.py.txt",
+            "sha256": "c3a22e7d38408229b9fa7111813191d616b35cebb82d9d41201cc655a29b1ab5"
+          },
+          "output": {
+            "path": "additions/screenAwareness/review-fr.txt",
+            "sha256": "b96bbed8fbb4f9e19d941801b3bde9466c046d628149e786404a99a3e62f930d"
+          },
+          "disposition": "adopted as returned by the review (additions/screenAwareness.json)"
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "hi",
-      "contentSHA256": "3cf82006d3d46826bf9bb2590ea33a99a1d2678246b52bec11f21d7ef57c0dc8",
+      "contentSHA256": "2d66f1ba2e8588bd904eb9228b9b0b0d669e5265795ebc8a6d3d07288f3f6b29",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -23318,13 +23543,33 @@
             "sha256": "34aa7b679c4f201ac52542408c32fca969394256fcf91b8a54880bcdad248a20"
           },
           "disposition": "See edits/5488-renames/disposition.md."
+        },
+        {
+          "kind": "addition-content",
+          "id": "screenAwareness",
+          "issue": 5556,
+          "date": "2026-12-21",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the Clipboard tab siblings); first draft by scripts/settings-map/draft-vocabulary.sh in one isolated session for all languages",
+          "draft": {
+            "path": "additions/screenAwareness/draft.json",
+            "sha256": "26458188f6291211dc7e4f20f9c608e966b39b71828be54b840dcc127f3d0c32"
+          },
+          "prompt": {
+            "path": "additions/screenAwareness/review-driver.py.txt",
+            "sha256": "c3a22e7d38408229b9fa7111813191d616b35cebb82d9d41201cc655a29b1ab5"
+          },
+          "output": {
+            "path": "additions/screenAwareness/review-hi.txt",
+            "sha256": "3a00be9560a8ecf9d12d1ccfd6c5dcda156ad8767326efa0b14843616dd91a32"
+          },
+          "disposition": "adopted as returned by the review (additions/screenAwareness.json)"
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "hr",
-      "contentSHA256": "894d47fc84b127ebb00619358b9c30ed4dc8fde549ffc1e17fce084ca1b8de4f",
+      "contentSHA256": "7c4b922b47b871e9e5bb07b5ed930aa8f4402f1129ae55b06a0ea91419b92a04",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -25147,13 +25392,33 @@
             "sha256": "34aa7b679c4f201ac52542408c32fca969394256fcf91b8a54880bcdad248a20"
           },
           "disposition": "See edits/5488-renames/disposition.md."
+        },
+        {
+          "kind": "addition-content",
+          "id": "screenAwareness",
+          "issue": 5556,
+          "date": "2026-12-21",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the Clipboard tab siblings); first draft by scripts/settings-map/draft-vocabulary.sh in one isolated session for all languages",
+          "draft": {
+            "path": "additions/screenAwareness/draft.json",
+            "sha256": "26458188f6291211dc7e4f20f9c608e966b39b71828be54b840dcc127f3d0c32"
+          },
+          "prompt": {
+            "path": "additions/screenAwareness/review-driver.py.txt",
+            "sha256": "c3a22e7d38408229b9fa7111813191d616b35cebb82d9d41201cc655a29b1ab5"
+          },
+          "output": {
+            "path": "additions/screenAwareness/review-hr.txt",
+            "sha256": "49ee0af85ce673a2d7ec21052bbbd38b48cd58c22a0cb7a97f6b676a548467db"
+          },
+          "disposition": "adopted as returned by the review (additions/screenAwareness.json)"
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "hu",
-      "contentSHA256": "d039118de3b7312804ccad01000370d8b8003740b2929db1b4b0d71a8eedeb42",
+      "contentSHA256": "32dfc2692ecbe45f7a12df856c8e79d794ee902bfc1dfc83fbfb9007fa162b31",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -26976,13 +27241,33 @@
             "sha256": "34aa7b679c4f201ac52542408c32fca969394256fcf91b8a54880bcdad248a20"
           },
           "disposition": "See edits/5488-renames/disposition.md."
+        },
+        {
+          "kind": "addition-content",
+          "id": "screenAwareness",
+          "issue": 5556,
+          "date": "2026-12-21",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the Clipboard tab siblings); first draft by scripts/settings-map/draft-vocabulary.sh in one isolated session for all languages",
+          "draft": {
+            "path": "additions/screenAwareness/draft.json",
+            "sha256": "26458188f6291211dc7e4f20f9c608e966b39b71828be54b840dcc127f3d0c32"
+          },
+          "prompt": {
+            "path": "additions/screenAwareness/review-driver.py.txt",
+            "sha256": "c3a22e7d38408229b9fa7111813191d616b35cebb82d9d41201cc655a29b1ab5"
+          },
+          "output": {
+            "path": "additions/screenAwareness/review-hu.txt",
+            "sha256": "f1fcf7f52113e67f3309a56ac4d37887f62e59d974568bb2ee95c1509f671b2d"
+          },
+          "disposition": "adopted as returned by the review (additions/screenAwareness.json)"
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "it",
-      "contentSHA256": "58654fa192635ab824bff98f3fb03f028d88fc176aa4adf8bfaad0e8c8c1360f",
+      "contentSHA256": "c4fef073f2e01d3b8b282f502852de8ace962e56e62463aa2a43172b0beb3db0",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -28814,13 +29099,33 @@
             "sha256": "34aa7b679c4f201ac52542408c32fca969394256fcf91b8a54880bcdad248a20"
           },
           "disposition": "See edits/5488-renames/disposition.md."
+        },
+        {
+          "kind": "addition-content",
+          "id": "screenAwareness",
+          "issue": 5556,
+          "date": "2026-12-21",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the Clipboard tab siblings); first draft by scripts/settings-map/draft-vocabulary.sh in one isolated session for all languages",
+          "draft": {
+            "path": "additions/screenAwareness/draft.json",
+            "sha256": "26458188f6291211dc7e4f20f9c608e966b39b71828be54b840dcc127f3d0c32"
+          },
+          "prompt": {
+            "path": "additions/screenAwareness/review-driver.py.txt",
+            "sha256": "c3a22e7d38408229b9fa7111813191d616b35cebb82d9d41201cc655a29b1ab5"
+          },
+          "output": {
+            "path": "additions/screenAwareness/review-it.txt",
+            "sha256": "3ba4454fd46399f37f8d6ba18714a0de946bc2ec7a0489819a8710d2dd74e15e"
+          },
+          "disposition": "adopted as returned by the review (additions/screenAwareness.json)"
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "ja",
-      "contentSHA256": "16d28d64b81fd03aee8068643e955dd5048b2f7ae501ad8d223cfd6c0b172895",
+      "contentSHA256": "b4f70e0fe86d0b1411088e61aef1b0b0ae57f0d32321b0d6156e5cf53a9edb8d",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -30643,13 +30948,33 @@
             "sha256": "34aa7b679c4f201ac52542408c32fca969394256fcf91b8a54880bcdad248a20"
           },
           "disposition": "See edits/5488-renames/disposition.md."
+        },
+        {
+          "kind": "addition-content",
+          "id": "screenAwareness",
+          "issue": 5556,
+          "date": "2026-12-21",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the Clipboard tab siblings); first draft by scripts/settings-map/draft-vocabulary.sh in one isolated session for all languages",
+          "draft": {
+            "path": "additions/screenAwareness/draft.json",
+            "sha256": "26458188f6291211dc7e4f20f9c608e966b39b71828be54b840dcc127f3d0c32"
+          },
+          "prompt": {
+            "path": "additions/screenAwareness/review-driver.py.txt",
+            "sha256": "c3a22e7d38408229b9fa7111813191d616b35cebb82d9d41201cc655a29b1ab5"
+          },
+          "output": {
+            "path": "additions/screenAwareness/review-ja.txt",
+            "sha256": "a4fff2d815da2b886c03a308ac76858f03b6e3ad14a77a92dcb9e701940b4a07"
+          },
+          "disposition": "adopted as returned by the review (additions/screenAwareness.json)"
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "ko",
-      "contentSHA256": "421c1ceceb0c3d7c6d813ef0c967da9041c92680793172ca60f7a06df5149d3b",
+      "contentSHA256": "c71a90a25513d5567aeeb7fa1b1292445dd09b038a77f1cd326051991aa6fafe",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -32472,13 +32797,33 @@
             "sha256": "34aa7b679c4f201ac52542408c32fca969394256fcf91b8a54880bcdad248a20"
           },
           "disposition": "See edits/5488-renames/disposition.md."
+        },
+        {
+          "kind": "addition-content",
+          "id": "screenAwareness",
+          "issue": 5556,
+          "date": "2026-12-21",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the Clipboard tab siblings); first draft by scripts/settings-map/draft-vocabulary.sh in one isolated session for all languages",
+          "draft": {
+            "path": "additions/screenAwareness/draft.json",
+            "sha256": "26458188f6291211dc7e4f20f9c608e966b39b71828be54b840dcc127f3d0c32"
+          },
+          "prompt": {
+            "path": "additions/screenAwareness/review-driver.py.txt",
+            "sha256": "c3a22e7d38408229b9fa7111813191d616b35cebb82d9d41201cc655a29b1ab5"
+          },
+          "output": {
+            "path": "additions/screenAwareness/review-ko.txt",
+            "sha256": "a481ebfda2a14fb2232c1708e5795ae92a5d65cf2884ccef681d2321f2e58783"
+          },
+          "disposition": "adopted as returned by the review (additions/screenAwareness.json)"
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "lt",
-      "contentSHA256": "b5edf285668165d4aa5ea4b7dc99aa12a54d296905e011beed67f18ea5f06f27",
+      "contentSHA256": "e7abcfcce068a65c3ffc9b93af6626099ba7d285975139508ff73e8f893ad765",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -34310,13 +34655,33 @@
             "sha256": "34aa7b679c4f201ac52542408c32fca969394256fcf91b8a54880bcdad248a20"
           },
           "disposition": "See edits/5488-renames/disposition.md."
+        },
+        {
+          "kind": "addition-content",
+          "id": "screenAwareness",
+          "issue": 5556,
+          "date": "2026-12-21",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the Clipboard tab siblings); first draft by scripts/settings-map/draft-vocabulary.sh in one isolated session for all languages",
+          "draft": {
+            "path": "additions/screenAwareness/draft.json",
+            "sha256": "26458188f6291211dc7e4f20f9c608e966b39b71828be54b840dcc127f3d0c32"
+          },
+          "prompt": {
+            "path": "additions/screenAwareness/review-driver.py.txt",
+            "sha256": "c3a22e7d38408229b9fa7111813191d616b35cebb82d9d41201cc655a29b1ab5"
+          },
+          "output": {
+            "path": "additions/screenAwareness/review-lt.txt",
+            "sha256": "64390de73a6c753e51fd7c9cedae87565b59aee66f1ea1f68e8a2819af3422d8"
+          },
+          "disposition": "adopted as returned by the review (additions/screenAwareness.json)"
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "lv",
-      "contentSHA256": "62b23d69df0e684dbd1cf352cf5109128a632cd740c983d0b6827a35d5c23ff5",
+      "contentSHA256": "7e33bcdd4f09d74b476e50ed49442c5b0a3d9fd1123d5de5258e80a0d0e28c2a",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -36139,13 +36504,33 @@
             "sha256": "34aa7b679c4f201ac52542408c32fca969394256fcf91b8a54880bcdad248a20"
           },
           "disposition": "See edits/5488-renames/disposition.md."
+        },
+        {
+          "kind": "addition-content",
+          "id": "screenAwareness",
+          "issue": 5556,
+          "date": "2026-12-21",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the Clipboard tab siblings); first draft by scripts/settings-map/draft-vocabulary.sh in one isolated session for all languages",
+          "draft": {
+            "path": "additions/screenAwareness/draft.json",
+            "sha256": "26458188f6291211dc7e4f20f9c608e966b39b71828be54b840dcc127f3d0c32"
+          },
+          "prompt": {
+            "path": "additions/screenAwareness/review-driver.py.txt",
+            "sha256": "c3a22e7d38408229b9fa7111813191d616b35cebb82d9d41201cc655a29b1ab5"
+          },
+          "output": {
+            "path": "additions/screenAwareness/review-lv.txt",
+            "sha256": "2b1231397cbcc53eb015679f0b299b9305b973f7b4aa68f470e6e0b1dbbb95c7"
+          },
+          "disposition": "adopted as returned by the review (additions/screenAwareness.json)"
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "mt",
-      "contentSHA256": "3c6ac352f3ac005d2aeffddbd2ec5f581a63dc9b5414c30c9e5a8a7c78eacb96",
+      "contentSHA256": "26150154edcca54e24a3c2edc0e3aa9f9e092a2b7941ce420a454b17e114fe8d",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -37977,13 +38362,33 @@
             "sha256": "34aa7b679c4f201ac52542408c32fca969394256fcf91b8a54880bcdad248a20"
           },
           "disposition": "See edits/5488-renames/disposition.md."
+        },
+        {
+          "kind": "addition-content",
+          "id": "screenAwareness",
+          "issue": 5556,
+          "date": "2026-12-21",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the Clipboard tab siblings); first draft by scripts/settings-map/draft-vocabulary.sh in one isolated session for all languages",
+          "draft": {
+            "path": "additions/screenAwareness/draft.json",
+            "sha256": "26458188f6291211dc7e4f20f9c608e966b39b71828be54b840dcc127f3d0c32"
+          },
+          "prompt": {
+            "path": "additions/screenAwareness/review-driver.py.txt",
+            "sha256": "c3a22e7d38408229b9fa7111813191d616b35cebb82d9d41201cc655a29b1ab5"
+          },
+          "output": {
+            "path": "additions/screenAwareness/review-mt.txt",
+            "sha256": "08d6bb1449fa899722b440478bfd2ced7f27d3a812bbbbf3a7ae8f9021465963"
+          },
+          "disposition": "adopted as returned by the review (additions/screenAwareness.json)"
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "nl",
-      "contentSHA256": "32bc4ec67355fbbdf36c958bbad02594674c96fe5b7d6dbdbc7545434ae762fd",
+      "contentSHA256": "3bb67a16edfe450312ef57e046fe25ff39be6d8b2c0f5798e1f200938e7ab534",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -39806,13 +40211,33 @@
             "sha256": "34aa7b679c4f201ac52542408c32fca969394256fcf91b8a54880bcdad248a20"
           },
           "disposition": "See edits/5488-renames/disposition.md."
+        },
+        {
+          "kind": "addition-content",
+          "id": "screenAwareness",
+          "issue": 5556,
+          "date": "2026-12-21",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the Clipboard tab siblings); first draft by scripts/settings-map/draft-vocabulary.sh in one isolated session for all languages",
+          "draft": {
+            "path": "additions/screenAwareness/draft.json",
+            "sha256": "26458188f6291211dc7e4f20f9c608e966b39b71828be54b840dcc127f3d0c32"
+          },
+          "prompt": {
+            "path": "additions/screenAwareness/review-driver.py.txt",
+            "sha256": "c3a22e7d38408229b9fa7111813191d616b35cebb82d9d41201cc655a29b1ab5"
+          },
+          "output": {
+            "path": "additions/screenAwareness/review-nl.txt",
+            "sha256": "c33d05c06eac9b5ac5519c7121c73a4b312c585228db6cf2c3b801489b976829"
+          },
+          "disposition": "adopted as returned by the review (additions/screenAwareness.json)"
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "pl",
-      "contentSHA256": "be6793e101c25efbdaabbe4f29dcbcb60ccabdd154eda23a430b9be1e23348f0",
+      "contentSHA256": "000ce17801b370ca0e5985056d1c956e66880c18f6f15b73f99730a789be711b",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -41635,13 +42060,33 @@
             "sha256": "34aa7b679c4f201ac52542408c32fca969394256fcf91b8a54880bcdad248a20"
           },
           "disposition": "See edits/5488-renames/disposition.md."
+        },
+        {
+          "kind": "addition-content",
+          "id": "screenAwareness",
+          "issue": 5556,
+          "date": "2026-12-21",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the Clipboard tab siblings); first draft by scripts/settings-map/draft-vocabulary.sh in one isolated session for all languages",
+          "draft": {
+            "path": "additions/screenAwareness/draft.json",
+            "sha256": "26458188f6291211dc7e4f20f9c608e966b39b71828be54b840dcc127f3d0c32"
+          },
+          "prompt": {
+            "path": "additions/screenAwareness/review-driver.py.txt",
+            "sha256": "c3a22e7d38408229b9fa7111813191d616b35cebb82d9d41201cc655a29b1ab5"
+          },
+          "output": {
+            "path": "additions/screenAwareness/review-pl.txt",
+            "sha256": "c534e4c8273eb8d7ea445a47c8893a6c7b420d98c3bf9155ac5c5f4e4291d99d"
+          },
+          "disposition": "adopted as returned by the review (additions/screenAwareness.json)"
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "pt",
-      "contentSHA256": "418e0a228e3eae9996ba39d519f324a61a9c0fd0bb13af4ad6af49141eec4f85",
+      "contentSHA256": "f1d3cffbb2155d1cb654eb41528c3645decc49ba6e5c291a631426707b938fcb",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -43472,13 +43917,33 @@
             "sha256": "34aa7b679c4f201ac52542408c32fca969394256fcf91b8a54880bcdad248a20"
           },
           "disposition": "See edits/5488-renames/disposition.md."
+        },
+        {
+          "kind": "addition-content",
+          "id": "screenAwareness",
+          "issue": 5556,
+          "date": "2026-12-21",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the Clipboard tab siblings); first draft by scripts/settings-map/draft-vocabulary.sh in one isolated session for all languages",
+          "draft": {
+            "path": "additions/screenAwareness/draft.json",
+            "sha256": "26458188f6291211dc7e4f20f9c608e966b39b71828be54b840dcc127f3d0c32"
+          },
+          "prompt": {
+            "path": "additions/screenAwareness/review-driver.py.txt",
+            "sha256": "c3a22e7d38408229b9fa7111813191d616b35cebb82d9d41201cc655a29b1ab5"
+          },
+          "output": {
+            "path": "additions/screenAwareness/review-pt.txt",
+            "sha256": "3d1a7c31e31d8d94b2d95c7dd3bd933f849476968fe4a8a15b288bb1ed05238b"
+          },
+          "disposition": "adopted as returned by the review (additions/screenAwareness.json)"
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "ro",
-      "contentSHA256": "7963c5ce2e61e884b2596af65e19ae4e150f67411b3a2cb7a7e3de3f541942e2",
+      "contentSHA256": "ea2d1b13e4e6bf6905afe55231ed7200606d4a57aaab99516eba58e831c46f51",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -45301,13 +45766,33 @@
             "sha256": "34aa7b679c4f201ac52542408c32fca969394256fcf91b8a54880bcdad248a20"
           },
           "disposition": "See edits/5488-renames/disposition.md."
+        },
+        {
+          "kind": "addition-content",
+          "id": "screenAwareness",
+          "issue": 5556,
+          "date": "2026-12-21",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the Clipboard tab siblings); first draft by scripts/settings-map/draft-vocabulary.sh in one isolated session for all languages",
+          "draft": {
+            "path": "additions/screenAwareness/draft.json",
+            "sha256": "26458188f6291211dc7e4f20f9c608e966b39b71828be54b840dcc127f3d0c32"
+          },
+          "prompt": {
+            "path": "additions/screenAwareness/review-driver.py.txt",
+            "sha256": "c3a22e7d38408229b9fa7111813191d616b35cebb82d9d41201cc655a29b1ab5"
+          },
+          "output": {
+            "path": "additions/screenAwareness/review-ro.txt",
+            "sha256": "76e110abf315efba64a13150c20cb7da977c441711772f9cf1a8496c9f51e0a7"
+          },
+          "disposition": "adopted as returned by the review (additions/screenAwareness.json)"
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "ru",
-      "contentSHA256": "90374f89b80a0d96c31e48bc51ba6cf3c839255c481a3cb8f4f7a5922ea850b1",
+      "contentSHA256": "fa06312bb08686610afbc0036d999b6e6e47540b9095f91dd4d39ddaabf06dc6",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -47130,13 +47615,33 @@
             "sha256": "34aa7b679c4f201ac52542408c32fca969394256fcf91b8a54880bcdad248a20"
           },
           "disposition": "See edits/5488-renames/disposition.md."
+        },
+        {
+          "kind": "addition-content",
+          "id": "screenAwareness",
+          "issue": 5556,
+          "date": "2026-12-21",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the Clipboard tab siblings); first draft by scripts/settings-map/draft-vocabulary.sh in one isolated session for all languages",
+          "draft": {
+            "path": "additions/screenAwareness/draft.json",
+            "sha256": "26458188f6291211dc7e4f20f9c608e966b39b71828be54b840dcc127f3d0c32"
+          },
+          "prompt": {
+            "path": "additions/screenAwareness/review-driver.py.txt",
+            "sha256": "c3a22e7d38408229b9fa7111813191d616b35cebb82d9d41201cc655a29b1ab5"
+          },
+          "output": {
+            "path": "additions/screenAwareness/review-ru.txt",
+            "sha256": "7474d3c300d8acf62902c5e6a55a339c0067d4e1cca2a72363474512b5a74d45"
+          },
+          "disposition": "adopted as returned by the review (additions/screenAwareness.json)"
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "sk",
-      "contentSHA256": "c33f932132f7cfd3f3da0fc3d385eba83dd4a602894309c0100c6077237de172",
+      "contentSHA256": "c76d5e06cbb2cba7f88608cc5d271d5d7c4a3e9739bbb8c22c74c9a82e061a2b",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -48959,13 +49464,33 @@
             "sha256": "34aa7b679c4f201ac52542408c32fca969394256fcf91b8a54880bcdad248a20"
           },
           "disposition": "See edits/5488-renames/disposition.md."
+        },
+        {
+          "kind": "addition-content",
+          "id": "screenAwareness",
+          "issue": 5556,
+          "date": "2026-12-21",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the Clipboard tab siblings); first draft by scripts/settings-map/draft-vocabulary.sh in one isolated session for all languages",
+          "draft": {
+            "path": "additions/screenAwareness/draft.json",
+            "sha256": "26458188f6291211dc7e4f20f9c608e966b39b71828be54b840dcc127f3d0c32"
+          },
+          "prompt": {
+            "path": "additions/screenAwareness/review-driver.py.txt",
+            "sha256": "c3a22e7d38408229b9fa7111813191d616b35cebb82d9d41201cc655a29b1ab5"
+          },
+          "output": {
+            "path": "additions/screenAwareness/review-sk.txt",
+            "sha256": "166edb7022d9b824543fb4e803fd03fcd98c4d7066fcec927cac25fae8e79075"
+          },
+          "disposition": "adopted as returned by the review (additions/screenAwareness.json)"
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "sl",
-      "contentSHA256": "a16eb6435cacbe22183634f845e4a903bffc110221e511b5d6c29e126ee7dcb4",
+      "contentSHA256": "d577622e2ce7b0b57323f41b5a54b253fb7b60fc7067333bd95fb2b8827e1340",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -50797,13 +51322,33 @@
             "sha256": "34aa7b679c4f201ac52542408c32fca969394256fcf91b8a54880bcdad248a20"
           },
           "disposition": "See edits/5488-renames/disposition.md."
+        },
+        {
+          "kind": "addition-content",
+          "id": "screenAwareness",
+          "issue": 5556,
+          "date": "2026-12-21",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the Clipboard tab siblings); first draft by scripts/settings-map/draft-vocabulary.sh in one isolated session for all languages",
+          "draft": {
+            "path": "additions/screenAwareness/draft.json",
+            "sha256": "26458188f6291211dc7e4f20f9c608e966b39b71828be54b840dcc127f3d0c32"
+          },
+          "prompt": {
+            "path": "additions/screenAwareness/review-driver.py.txt",
+            "sha256": "c3a22e7d38408229b9fa7111813191d616b35cebb82d9d41201cc655a29b1ab5"
+          },
+          "output": {
+            "path": "additions/screenAwareness/review-sl.txt",
+            "sha256": "9eb0a7b89f002501820f0f9475c8101dc2b8478703b139909cbf82afef82e399"
+          },
+          "disposition": "adopted as returned by the review (additions/screenAwareness.json)"
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "sv",
-      "contentSHA256": "14d92857dd2f160f950390679f3459a9a7592a34506663e5fa8ffc74a6832082",
+      "contentSHA256": "8738c190d166fbb2a23aeff1acd771cf5b56fb15f83c472d2f62f75a609fbdf1",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -52626,13 +53171,33 @@
             "sha256": "34aa7b679c4f201ac52542408c32fca969394256fcf91b8a54880bcdad248a20"
           },
           "disposition": "See edits/5488-renames/disposition.md."
+        },
+        {
+          "kind": "addition-content",
+          "id": "screenAwareness",
+          "issue": 5556,
+          "date": "2026-12-21",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the Clipboard tab siblings); first draft by scripts/settings-map/draft-vocabulary.sh in one isolated session for all languages",
+          "draft": {
+            "path": "additions/screenAwareness/draft.json",
+            "sha256": "26458188f6291211dc7e4f20f9c608e966b39b71828be54b840dcc127f3d0c32"
+          },
+          "prompt": {
+            "path": "additions/screenAwareness/review-driver.py.txt",
+            "sha256": "c3a22e7d38408229b9fa7111813191d616b35cebb82d9d41201cc655a29b1ab5"
+          },
+          "output": {
+            "path": "additions/screenAwareness/review-sv.txt",
+            "sha256": "de8cd5066da4adcae5a5c85b72341197c14a10117ec79606c906a8b9d4df4550"
+          },
+          "disposition": "adopted as returned by the review (additions/screenAwareness.json)"
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "tr",
-      "contentSHA256": "79ea4f6eebd47a98bf343acf400b274d151c7e298c21dd2a25c48aa2da78a34c",
+      "contentSHA256": "507ee5202deee92c69c8a34fedd8b9ec535445efe665e81e6c79bfa03559b7ec",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -54455,13 +55020,33 @@
             "sha256": "34aa7b679c4f201ac52542408c32fca969394256fcf91b8a54880bcdad248a20"
           },
           "disposition": "See edits/5488-renames/disposition.md."
+        },
+        {
+          "kind": "addition-content",
+          "id": "screenAwareness",
+          "issue": 5556,
+          "date": "2026-12-21",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the Clipboard tab siblings); first draft by scripts/settings-map/draft-vocabulary.sh in one isolated session for all languages",
+          "draft": {
+            "path": "additions/screenAwareness/draft.json",
+            "sha256": "26458188f6291211dc7e4f20f9c608e966b39b71828be54b840dcc127f3d0c32"
+          },
+          "prompt": {
+            "path": "additions/screenAwareness/review-driver.py.txt",
+            "sha256": "c3a22e7d38408229b9fa7111813191d616b35cebb82d9d41201cc655a29b1ab5"
+          },
+          "output": {
+            "path": "additions/screenAwareness/review-tr.txt",
+            "sha256": "3d7361388e59622d6d10a06b8478a2b030963c6ada7d0da1abca2bd0fc6891e7"
+          },
+          "disposition": "adopted as returned by the review (additions/screenAwareness.json)"
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "uk",
-      "contentSHA256": "de6f236791d8ced458ebf99592006ac6dee6e0bb31a37146dca77369a647bcf9",
+      "contentSHA256": "1da14d1488593564af618193bb418f9905bae9dd066cf87f3e4797e75cd49074",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -56293,13 +56878,33 @@
             "sha256": "34aa7b679c4f201ac52542408c32fca969394256fcf91b8a54880bcdad248a20"
           },
           "disposition": "See edits/5488-renames/disposition.md."
+        },
+        {
+          "kind": "addition-content",
+          "id": "screenAwareness",
+          "issue": 5556,
+          "date": "2026-12-21",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the Clipboard tab siblings); first draft by scripts/settings-map/draft-vocabulary.sh in one isolated session for all languages",
+          "draft": {
+            "path": "additions/screenAwareness/draft.json",
+            "sha256": "26458188f6291211dc7e4f20f9c608e966b39b71828be54b840dcc127f3d0c32"
+          },
+          "prompt": {
+            "path": "additions/screenAwareness/review-driver.py.txt",
+            "sha256": "c3a22e7d38408229b9fa7111813191d616b35cebb82d9d41201cc655a29b1ab5"
+          },
+          "output": {
+            "path": "additions/screenAwareness/review-uk.txt",
+            "sha256": "4760fde832baaa0d6363bf7d3eb1aa0df8c6cf0420965ffe3c3ec2aa8c822476"
+          },
+          "disposition": "adopted as returned by the review (additions/screenAwareness.json)"
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "vi",
-      "contentSHA256": "4c3d7b7ec68cc8143ec7d41186d0cbc067c38a721704c36b9c94813811e5971c",
+      "contentSHA256": "45205036c4dc6254b5a78ad8cd9df0421dfaf19eb817d97ed921c92f6177392b",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -58122,13 +58727,33 @@
             "sha256": "34aa7b679c4f201ac52542408c32fca969394256fcf91b8a54880bcdad248a20"
           },
           "disposition": "See edits/5488-renames/disposition.md."
+        },
+        {
+          "kind": "addition-content",
+          "id": "screenAwareness",
+          "issue": 5556,
+          "date": "2026-12-21",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the Clipboard tab siblings); first draft by scripts/settings-map/draft-vocabulary.sh in one isolated session for all languages",
+          "draft": {
+            "path": "additions/screenAwareness/draft.json",
+            "sha256": "26458188f6291211dc7e4f20f9c608e966b39b71828be54b840dcc127f3d0c32"
+          },
+          "prompt": {
+            "path": "additions/screenAwareness/review-driver.py.txt",
+            "sha256": "c3a22e7d38408229b9fa7111813191d616b35cebb82d9d41201cc655a29b1ab5"
+          },
+          "output": {
+            "path": "additions/screenAwareness/review-vi.txt",
+            "sha256": "5835d91c67d8d748403e5305fcfc275ae3e3a5b14fc954ada48971b9944a3067"
+          },
+          "disposition": "adopted as returned by the review (additions/screenAwareness.json)"
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "zh",
-      "contentSHA256": "12299f8d85426e09f0a9400e7854f10962f7f4bf4a94e5953d09fd28f32cfe5b",
+      "contentSHA256": "d20f44a067abb6793ca1c596d16bb6d791d4e0768d2ecae4169c22f33767c71a",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -59951,6 +60576,26 @@
             "sha256": "34aa7b679c4f201ac52542408c32fca969394256fcf91b8a54880bcdad248a20"
           },
           "disposition": "See edits/5488-renames/disposition.md."
+        },
+        {
+          "kind": "addition-content",
+          "id": "screenAwareness",
+          "issue": 5556,
+          "date": "2026-12-21",
+          "method": "Codex, one fresh isolated session for this language (accuracy, naturalness, collisions with the Clipboard tab siblings); first draft by scripts/settings-map/draft-vocabulary.sh in one isolated session for all languages",
+          "draft": {
+            "path": "additions/screenAwareness/draft.json",
+            "sha256": "26458188f6291211dc7e4f20f9c608e966b39b71828be54b840dcc127f3d0c32"
+          },
+          "prompt": {
+            "path": "additions/screenAwareness/review-driver.py.txt",
+            "sha256": "c3a22e7d38408229b9fa7111813191d616b35cebb82d9d41201cc655a29b1ab5"
+          },
+          "output": {
+            "path": "additions/screenAwareness/review-zh.txt",
+            "sha256": "fcd3af15b3b79f0cdfda7d85944455a4e0c561ff53367425c44e0ebee4146d3d"
+          },
+          "disposition": "adopted as returned by the review (additions/screenAwareness.json)"
         }
       ],
       "phraseExemptions": []
@@ -60182,6 +60827,7 @@
     "s1Tone.semiCasual": "062153676d7f17313d101d61ab2d6b69134b61f1f28d224e85655a10c41f32f4",
     "s1Tone.semiFormal": "1502974d8ccf74f594f04a3000e8a3166aaadb5daac96b6e37153d5541318fe2",
     "saveDictationRecordings": "a17435f4b196318bdc58ffa7e332cd28b0ddd145c36dff91eeaa8ad42ce1f745",
+    "screenAwareness": "69d09b730bd77de79d4c22ac6c562e13cc824767998f1110d37a1c92df83f8c3",
     "selfLearningDictionary": "c34c3d5e98acbd760c647bc2f105ca4f9bf902440a1aa08defbddef8c4a5ebaf",
     "selfLearningDictionary.forgetMemory": "ad1af8fde2896fcda2b7f152ebcb9f9537f688fef0de7809067e38e08607bd95",
     "selfLearningDictionary.learnMore": "4d312e93ce5f0565e9506db62ecc1c6a42894567ec5476e1abbce81f4b47cd16",

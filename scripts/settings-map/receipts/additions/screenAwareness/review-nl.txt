@@ -1,0 +1,13 @@
+{
+  "language": "nl",
+  "title": "scherminhoud gebruiken",
+  "words": [
+    "scherminhoud",
+    "e-mailopmaak"
+  ],
+  "phrases": [
+    "aanhef en afsluiting van een e-mail op aparte regels",
+    "scherm uitlezen uitzetten",
+    "app overslaan"
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "language": "hu",
+  "title": "a képernyő tartalmának használata",
+  "words": [
+    "e-mail-formázás",
+    "megszólítás",
+    "elköszönés",
+    "kihagyott alkalmazások"
+  ],
+  "phrases": [
+    "az e-mailben a megszólítás és az elköszönés kerüljön külön sorba",
+    "diktáláskor ne nézze, mi van a képernyőn",
+    "ebben az alkalmazásban ne vegye figyelembe a képernyő tartalmát"
+  ]
+}

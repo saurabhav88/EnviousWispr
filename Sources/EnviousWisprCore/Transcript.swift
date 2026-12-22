@@ -49,6 +49,10 @@ public struct ExecutionMetrics: Codable, Sendable {
   public var caretCaptureRetried: Bool?
   public var caretCaptureRetryMs: Double?
   public var repairRules: String?
+  /// #5556: how the screen read ended (a closed set of names) and whether the text was delivered laid
+  /// out as an email. Never what was on the screen, or where.
+  public var screenRead: String?
+  public var emailLayoutApplied: Bool?
   /// #1946. Present ONLY when the 100 ms casing deadline actually fired, which
   /// is the only time "which step was slow" has an answer. Names and durations,
   /// never text: `casingDeadlinePhase` is a closed-set label and
@@ -256,6 +260,8 @@ public struct ExecutionMetrics: Codable, Sendable {
     caretCaptureRetried: Bool? = nil,
     caretCaptureRetryMs: Double? = nil,
     repairRules: String? = nil,
+    screenRead: String? = nil,
+    emailLayoutApplied: Bool? = nil,
     pastePayloadKind: String? = nil,
     axDeclineReason: String? = nil,
     axSettability: String? = nil,
@@ -334,6 +340,8 @@ public struct ExecutionMetrics: Codable, Sendable {
     self.caretCaptureRetried = caretCaptureRetried
     self.caretCaptureRetryMs = caretCaptureRetryMs
     self.repairRules = repairRules
+    self.screenRead = screenRead
+    self.emailLayoutApplied = emailLayoutApplied
     self.pastePayloadKind = pastePayloadKind
     self.axDeclineReason = axDeclineReason
     self.axSettability = axSettability

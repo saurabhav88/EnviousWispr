@@ -56,6 +56,21 @@ struct ClipboardSettingsCopyTests {
       Copy.smartInsertionHelp,
       "Matches spacing and capitalisation to the text around your cursor when you dictate into the middle of a sentence."
     ),
+    "screenAwarenessTitle": (Copy.screenAwarenessTitle, "Use what’s on screen"),
+    "screenAwarenessShort": (
+      Copy.screenAwarenessShort, "Puts an email’s greeting and sign-off on their own lines."
+    ),
+    "screenAwarenessHelp": (
+      Copy.screenAwarenessHelp,
+      "When you start a dictation, EnviousWispr checks the text box you are in and, in a browser, the address of the page. If it is an email, your greeting and sign-off go on their own lines. What it reads stays on your Mac and is deleted after each dictation. It takes no pictures of your screen. Works in English, German, French and Spanish."
+    ),
+    "skippedAppsTitle": (Copy.skippedAppsTitle, "Apps to skip"),
+    "skippedAppsLine": (
+      Copy.skippedAppsLine, "Password boxes and password apps are always skipped."
+    ),
+    "skippedAppsAdd": (Copy.skippedAppsAdd, "Add app"),
+    "skippedAppsPanel": (Copy.skippedAppsPanel, "Choose an app to skip"),
+    "skippedAppsRemove": (Copy.skippedAppsRemove, "Remove"),
     "autoCopyLocked": (Copy.autoCopyLocked, "Always on while automatic paste is off."),
     "keepOutOfHistoryLocked": (
       Copy.keepOutOfHistoryLocked, "Turn on Restore clipboard after paste first."
@@ -81,7 +96,7 @@ struct ClipboardSettingsCopyTests {
   func shortLinesFit() {
     for short in [
       Copy.autoCopyShort, Copy.restoreShort, Copy.keepOutOfHistoryShort,
-      Copy.remoteDesktopPasteShort, Copy.smartInsertionShort, Copy.quickAddShort,
+      Copy.remoteDesktopPasteShort, Copy.smartInsertionShort, Copy.quickAddShort, Copy.screenAwarenessShort,
     ] {
       let line = String(localized: short)
       #expect(!line.isEmpty && line.count <= 60, "\(line) is \(line.count) characters")

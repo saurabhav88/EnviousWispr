@@ -18,7 +18,7 @@ struct SettingsSearchMeaningAssets: Sendable {
   /// SHA-256 of the committed `manifest.json`. Regenerating any asset changes the manifest and so
   /// this line; `SettingsSearchMeaningAssetsTests` names the new value.
   static let pinnedManifestSHA256 =
-    "966ca44bf71c562a3655821d303168cd938b8b00c9f326c13b00fd91670bd982"
+    "7fef37544d800c7da3deceba5654f3024f311365a7539f0189a3c7a6fc76bb0c"
 
   let directory: URL
 

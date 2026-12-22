@@ -474,6 +474,12 @@ final class PipelineSettingsSync {
       .keepDictationsOutOfClipboardHistory,
       .remoteDesktopPasteMode, .smartInsertion, .languageMode, .englishSpelling, .useStreamingASR:
       break  // Frozen per recording; see `DictationSessionConfig`.
+    case .screenAwareness, .screenAwarenessSkippedApps:
+      // #5556: frozen per recording, but a "no" also reaches the take in progress.
+      for driver in drivers.all {
+        driver.screenAwarenessChanged(
+          enabled: settings.screenAwareness, skippedApps: settings.screenAwarenessSkippedApps)
+      }
     case .translateKeyTarget:
       // #5005: read once by the Record and translate press (`RecordingStarter.makeSessionConfig`);
       // a take already running keeps the language it started with.

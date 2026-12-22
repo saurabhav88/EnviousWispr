@@ -56,6 +56,8 @@ enum DictationSessionConfigFactory {
       keepDictationsOutOfClipboardHistory: settings.keepDictationsOutOfClipboardHistory,
       remoteDesktopPasteMode: settings.remoteDesktopPasteMode,
       smartInsertion: settings.smartInsertion,
+      screenAwareness: settings.screenAwareness,
+      screenAwarenessSkippedApps: settings.screenAwarenessSkippedApps,
       vadAutoStop: settings.vadAutoStop,
       vadSilenceTimeout: settings.vadSilenceTimeout,
       vadSensitivity: settings.vadSensitivity,

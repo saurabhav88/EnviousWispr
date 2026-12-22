@@ -1,0 +1,13 @@
+{
+  "language": "lt",
+  "title": "naudoti ekrano turinį",
+  "words": [
+    "el. laiško formatavimas",
+    "praleidžiamos programos"
+  ],
+  "phrases": [
+    "laiške pasisveikinimą ir atsisveikinimą pateikti atskirose eilutėse",
+    "išjungti ekrano turinio skaitymą diktuojant",
+    "neskaityti ekrano turinio pasirinktoje programoje"
+  ]
+}
