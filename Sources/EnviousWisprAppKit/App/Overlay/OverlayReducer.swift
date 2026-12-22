@@ -46,6 +46,8 @@ enum OverlayEvent: Equatable {
   case parakeetUpgradeProgress(fraction: Double)
   /// #4845 LIFE-5: the AI polish download completion pill. Idle pipeline and an empty slot only.
   case polishDownloadComplete(PolishDownloadPillModel)
+  /// #5582: the one-time star card. Idle pipeline and an empty slot only.
+  case starParty(StarPartyCardModel)
   /// A notice that morphs a LIVE recording pill rather than replacing it.
   case inPanelNotice(RecordingNoticeReason, dismissAfter: Double?)
   /// #4841: clear the live recording pill's notice only when it is of this kind.
@@ -233,7 +235,8 @@ struct OverlayState: Equatable {
   var featureSlotIsAvailable: Bool {
     guard pipelineIntent == .hidden else { return false }
     switch current?.content {
-    case .bluetoothAwareness, .languageChip, .polishSetupCard, .remoteDesktopDiscovery:
+    case .bluetoothAwareness, .languageChip, .polishSetupCard, .remoteDesktopDiscovery,
+      .starParty:
       return false
     // #996 auto-learn: the Undo pill's own route may replace it (another
     // learned pill or the save-error notice); no other feature may. It leaves
@@ -333,6 +336,10 @@ struct OverlayReducer {
       // #4845: never displaces anything; a busy slot leaves the notice for a later attempt.
       guard state.pipelineIntent == .hidden, state.current == nil else { return .noChange }
       return admitEntry(PillCatalog.entry(for: .polishDownloadComplete(model), id: makeID()))
+    case .starParty(let model):
+      // #5582: never displaces anything; a busy slot leaves the card for a later dictation.
+      guard state.pipelineIntent == .hidden, state.current == nil else { return .noChange }
+      return admitEntry(PillCatalog.entry(for: .starParty(model), id: makeID()))
     case .inPanelNotice(let reason, let dismissAfter):
       return reduceInPanelNotice(reason, dismissAfter: dismissAfter)
     case .clearInPanelNotice(let kind):
@@ -1340,7 +1347,8 @@ struct OverlayReducer {
       effects.append(.recordingStateChanged(false))
     case .notice, .meetingSummaryLimit, .bluetoothAwareness, .polishSetupCard,
       .parakeetUpgrade,
-      .polishDownloadComplete, .correctionLearnedSaveError, .retainedClipboardFallback:
+      .polishDownloadComplete, .correctionLearnedSaveError, .retainedClipboardFallback,
+      .starParty:
       break
     case .remoteDesktopDiscovery:
       effects.append(.remoteDesktopDiscoveryExpired(presentation: current.id))

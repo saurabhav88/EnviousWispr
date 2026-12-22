@@ -200,8 +200,6 @@ struct PolishSetupCardChrome: View {
   /// The quieter buttons, top to bottom.
   let secondary: [Action]
 
-  private static let cardWidth: CGFloat = 320
-
   var body: some View {
     VStack(spacing: 14) {
       VStack(spacing: 6) {
@@ -245,15 +243,23 @@ struct PolishSetupCardChrome: View {
     }
     .padding(.horizontal, 20)
     .padding(.vertical, 18)
-    .frame(width: Self.cardWidth)
-    // #5452: floats over other apps, so the opaque Sunlit page picture (dark keeps stSectionBg).
-    .sunlitBackground(.page, base: .stSectionBg)
-    .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-    .overlay(
-      RoundedRectangle(cornerRadius: 18, style: .continuous)
-        .strokeBorder(Color.stAccent.opacity(0.18), lineWidth: 1)
-        .allowsHitTesting(false)
-    )
-    .shadow(color: .black.opacity(0.28), radius: 22, y: 12)
+    .floatingCardSurface()
+  }
+}
+
+extension View {
+  /// The surface of a card in the pill's place: this one and the star card (#5582).
+  func floatingCardSurface() -> some View {
+    frame(width: 320)
+      // #5452: floats over other apps, so the opaque Sunlit page picture (dark keeps stSectionBg).
+      .sunlitBackground(.page, base: .stSectionBg)
+      .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+      .overlay(
+        RoundedRectangle(cornerRadius: 18, style: .continuous)
+          .strokeBorder(Color.stAccent.opacity(0.18), lineWidth: 1)
+          .allowsHitTesting(false)
+      )
+    // No SwiftUI shadow: the window is exactly the card's size, so it was cut to a square line
+    // around the round corners. The overlay window draws the card's shadow.
   }
 }

@@ -458,6 +458,8 @@ enum OverlayContent: Equatable, Sendable {
   case parakeetUpgrade(ParakeetUpgradePillModel)
   /// #4845 LIFE-5: the AI polish download completion pill.
   case polishDownloadComplete(PolishDownloadPillModel)
+  /// #5582: the one-time star card.
+  case starParty(StarPartyCardModel)
   case escapeRecovery(transcriptID: UUID)
   /// #996 auto-learn: the Undo pill. The model carries the pill UUID and its
   /// phase (learned with the Undo button, or a typed result line); the reducer
@@ -496,6 +498,8 @@ enum OverlayContent: Equatable, Sendable {
     // #5073: eligibility can flip before a deferred first render; refuse unrendered/unannounced
     // and distinguish host refusal / pre-render ineligibility from explicit dismissal.
     if case .remoteDesktopDiscovery = self { return true }
+    // #5582: its owner saves "shown" in this question, so the card can never show twice.
+    if case .starParty = self { return true }
     return false
   }
 }

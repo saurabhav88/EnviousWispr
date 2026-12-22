@@ -625,6 +625,7 @@ import os
     let result = await wiring.deliver(text, .ordinary)
 
     #expect(result == .intentionalClipboard(copied: copied))
+    #expect(result.wroteNowhere == !copied, "#5582: a failed copy is not a dictation that counts")
     #expect(recorder.copies == [text])
     #expect(outcome.transcript?.metrics?.pasteTier == nil)
     #expect(outcome.transcript?.metrics?.pasteLatencyMs == nil)
@@ -1748,7 +1749,9 @@ import os
         result.heldKeyWait = .ended(.escape, waitedMs: 400)
         return result
       })
-    #expect(await wiring.deliver("hello", .ordinary) == .suppressed)
+    let result = await wiring.deliver("hello", .ordinary)
+    #expect(result == .suppressed)
+    #expect(result.wroteNowhere, "#5582: not a dictation that counts")
     #expect(outcome.transcript?.metrics?.pasteTier == nil, "no paste tier, so no Copied notice")
     #expect(outcome.transcript?.metrics?.pasteKeyWait == "ended_escape")
     #expect(outcome.transcript?.metrics?.pasteKeyWaitMs == 400)

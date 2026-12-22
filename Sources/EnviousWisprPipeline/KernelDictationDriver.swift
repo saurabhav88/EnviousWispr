@@ -1269,6 +1269,9 @@ public final class KernelDictationDriver: HeartPathTelemetryTarget {
     return copied
   }
 
+  /// #5582: the last take completed, but its words reached neither the field nor the clipboard.
+  package var lastDeliveryWroteNowhere: Bool { kernel.deliveryOutcome?.wroteNowhere ?? false }
+
   /// The rule `deliverPolishTakeOutcome` applies: only the concluded take's own outcome, and
   /// only once.
   static func deliverablePolishOutcome(
