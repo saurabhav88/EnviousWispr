@@ -2195,7 +2195,8 @@ public final class TelemetryService {
         "vad_stage_reached", "vad_backend", "vad_input_route", "polish_language_hint",
         "polish_setup_problem", "asr_model", "asr_model_revision", "asr_model_variant",
         "outside_stop_engine", "outside_stop_memory_pressure", "outside_stop_polish_result",
-        "silent_mic_notice", "polish_intent",
+        "silent_mic_notice", "polish_intent", "fast_bluetooth_support", "fast_bluetooth_start",
+        "fast_bluetooth_return", "fast_bluetooth_model",
       ] {
         if let value = props[key] as? String { stringProps[key] = value }
       }
@@ -2204,7 +2205,7 @@ public final class TelemetryService {
         "duration_ms", "capture_native_channel_count", "capture_input_channel",
         "vad_raw_sample_count", "vad_filtered_sample_count", "learned_check_flagged",
         "learned_check_approved", "learned_check_applied", "learned_check_contested",
-        "learned_check_latency_ms", "outside_stop_generation",
+        "learned_check_latency_ms", "outside_stop_generation", "fast_bluetooth_switches",
       ] {
         if let value = props[key] as? Int { intProps[key] = value }
       }
@@ -2218,7 +2219,8 @@ public final class TelemetryService {
       var boolProps: [String: Bool] = [:]
       for key in [
         "vad_ready", "vad_model_reused", "vad_first_chunk_should_stop", "asr_model_loaded",
-        "asr_model_inference_reached", "silent_mic_cleared",
+        "asr_model_inference_reached", "silent_mic_cleared", "fast_bluetooth_on",
+        "fast_bluetooth_ready",
       ] {
         if let value = props[key] as? Bool { boolProps[key] = value }
       }
@@ -6175,6 +6177,14 @@ public final class TelemetryService {
   /// Records that a displayed silent-mic notice on `takeID` was cleared because sound returned.
   public func recordSilentMicCleared(takeID: String) {
     takeStages.update(takeID: takeID) { $0.silentMicCleared = true }
+  }
+
+  // MARK: - Fast Bluetooth Mode (#5416)
+
+  /// Folds the mode's facts onto that take's `dictation.terminal` row. Zero new rows. False
+  /// when the take has no open entry, so the caller keeps its counts for the next take.
+  public func recordFastBluetooth(takeID: String, facts: FastBluetoothTerminalFacts) -> Bool {
+    takeStages.update(takeID: takeID) { $0.fastBluetooth = facts }
   }
 
   // MARK: - EG-1 language naming (#3111)

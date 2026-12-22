@@ -109,7 +109,9 @@ final class FastBluetoothLink: Sendable {
       }
     }
     guard active else { return .unavailable }
-    guard last != nil else { return registered ? .unsettled : .lost }
+    guard let last else { return registered ? .unsettled : .lost }
+    // Ours, but no longer 48 kHz. Close it. The way back to music keeps its own check.
+    if matches(last), last.pair.mode == .call, !last.pair.high { return .unavailable }
     // When only our own registration ended, nobody took the mic. Close it. The switch
     // back to music still needs its own strict check.
     if registered { authorityLost.withLock { $0 = true } }

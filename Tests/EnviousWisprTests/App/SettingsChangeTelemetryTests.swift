@@ -57,13 +57,19 @@ import Testing
       box.all.filter { $0.stringProps["setting"] == setting }
     }
 
-    @Test("Per-device Bluetooth permission is absent from setting events and snapshots")
-    func bluetoothPermissionIsLocal() {
-      let settings = SettingsManager(defaults: TestDefaults.suite("private-bt-\(UUID())")!)
-      let before = SettingsProjection.snapshotConfig(settings, list: nil)
+    @Test("Fast Bluetooth Mode reports on or off, never which headset")
+    func fastBluetoothReportsNoHeadset() throws {
+      let (settings, telemetry, box, _) = makeHarness()
+      defer { TelemetryService.shared.testEventHook = nil }
+      var expected = SettingsProjection.snapshotConfig(settings, list: nil)
+      #expect(expected["fast_bluetooth"] == "off")
       settings.setFastBluetooth(true, for: "uid", name: "Headset")
-      #expect(SettingsProjection.logicals(for: .fastBluetoothByDeviceUID).isEmpty)
-      #expect(SettingsProjection.snapshotConfig(settings, list: nil) == before)
+      telemetry.flush()
+      expected["fast_bluetooth"] = "on"
+      #expect(SettingsProjection.snapshotConfig(settings, list: nil) == expected)
+      let delta = try #require(deltas(box, setting: "fast_bluetooth").first)
+      #expect(box.all.count == 1)
+      #expect(delta.stringProps.values.allSatisfy { !$0.contains("uid") && $0 != "Headset" })
     }
 
     // MARK: - #4353 D6: model recognition from the cloud model list

@@ -3,6 +3,7 @@ import CoreAudio
 import EnviousWisprCore
 import Foundation
 import Testing
+import os
 
 @testable import EnviousWisprAppKit
 @testable import EnviousWisprAudio
@@ -24,12 +25,15 @@ struct FastBluetoothCoordinatorTests {
     var age: Double? = 0
     var allowed = true
     var pausePermission = false
+    let recheck: Duration
+    let answer = OSAllocatedUnfairLock(
+      initialState: FastBluetoothCapability(support: .ready, model: "2027"))
     lazy var coordinator = makeCoordinator()
 
     private func makeCoordinator() -> FastBluetoothCoordinator {
       FastBluetoothCoordinator(
         mode: .init(settings: settings, devices: inventory.list), audio: audio,
-        check: { _ in true },
+        check: { [answer] _ in answer.withLock { $0 } }, recheck: recheck,
         authorized: { [unowned self] in
           events.send("permission")
           if pausePermission { return await events.next("answer") }
@@ -41,7 +45,9 @@ struct FastBluetoothCoordinatorTests {
         refreshCard: { [unowned self] in events.send("card") })
     }
 
-    init(enrolled: Bool = true, complete: Bool = true) {
+    init(enrolled: Bool = true, complete: Bool = true, recheck: Duration = .seconds(10)) {
+      self.recheck = recheck
+      audio.lane = AudioUnitLane(label: "test.fast-bt")
       let mic = AudioDeviceSnapshot.Device(
         id: 7, name: "Air", uid: "pair", inputChannelCount: 1,
         rawTransport: kAudioDeviceTransportTypeBluetooth)
@@ -82,6 +88,45 @@ struct FastBluetoothCoordinatorTests {
     rig.coordinator.settingsChanged(.fastBluetoothByDeviceUID)
     #expect(rig.events.all.last == "release")
     #expect(rig.audio.fastBluetoothInputUIDs.isEmpty)
+  }
+
+  @Test("A capable headset that is not selected shows the switch and prepares nothing")
+  func listeningOnly() async throws {
+    let rig = Rig(enrolled: false)
+    defer { rig.finish() }
+    let mode = FastBluetoothMode(settings: rig.settings, devices: rig.inventory.list)
+    rig.answer.withLock { $0.support = .connected }
+    try await rig.start()
+    #expect(!mode.isShown)
+    try #require(await rig.events.next("card"))
+    #expect(mode.isShown && mode.choices.isEmpty && mode.status == .unavailable)
+    #expect(!rig.events.all.contains("permission"))
+    #expect(rig.coordinator.facts(.init(switches: 2))?.support == "connected")
+    rig.answer.withLock { $0 = .init() }
+    rig.coordinator.devicesChanged()
+    try #require(await rig.events.next("card", occurrence: 2))
+    #expect(!mode.isShown && rig.coordinator.facts(.init()) == nil)
+  }
+
+  @Test("A block gives the headset back to normal use. The mode comes back when the block ends")
+  func blocked() async throws {
+    let rig = Rig(recheck: .milliseconds(10))
+    defer { rig.finish() }
+    let mode = FastBluetoothMode(settings: rig.settings, devices: rig.inventory.list)
+    try await rig.start()
+    try #require(await rig.events.next("prepare"))
+    #expect(mode.closesSelectedMic && mode.blockedInput == nil)
+    rig.answer.withLock { $0.support = .blocked }
+    try #require(await rig.events.next("release"))
+    #expect(rig.audio.fastBluetoothInputUIDs.isEmpty && !mode.closesSelectedMic)
+    #expect(mode.blockedInput?.uid == "pair" && mode.choices.map(\.id) == ["pair"])
+    #expect(rig.settings.fastBluetoothByDeviceUID == ["pair": "Air"])
+    let facts = try #require(rig.coordinator.facts(.init()))
+    #expect(facts.support == "blocked" && facts.on && facts.model == "2027")
+    let before = rig.events.all.filter { $0 == "prepare" }.count
+    rig.answer.withLock { $0.support = .ready }
+    try #require(await rig.events.next("prepare", occurrence: before + 1))
+    #expect(rig.audio.fastBluetoothInputUIDs == ["pair"] && mode.blockedInput == nil)
   }
 
   @Test("Only recent activity can open a connection and ten idle minutes end it")
@@ -157,6 +202,7 @@ struct FastBluetoothCoordinatorTests {
       arguments: ["enrolled", "other", "built-in", "unknown", "mid-idle"])
     func actualBind(_ situation: String) {
       let audio = AudioCaptureManager()
+      audio.lane = AudioUnitLane(label: "test.fast-bt")
       audio.warmEnginePolicy = .always
       let source = HALDeviceInputSource()
       source.setBoundInputDeviceForTesting(

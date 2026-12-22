@@ -319,6 +319,35 @@ import Testing
       #expect(events.filter { $0.name == "dictation.terminal" }.count == 3, "no extra rows")
     }
 
+    @Test("#5416 Fast Bluetooth facts land on their own take, and a take without them carries none")
+    func fastBluetoothFoldsOntoItsTake() throws {
+      let facts = FastBluetoothTerminalFacts(
+        support: "ready", on: true, ready: false, switches: 2, start: "low_rate",
+        giveBack: "restored", model: "2027")
+      var accepted: [Bool] = []
+      let events = capture {
+        for take in [Self.takeA, Self.takeB] {
+          TelemetryService.shared.dictationStarted(takeID: take, backend: "parakeet", model: nil)
+        }
+        accepted.append(TelemetryService.shared.recordFastBluetooth(takeID: Self.takeA, facts: facts))
+        for take in [Self.takeA, Self.takeB] {
+          TelemetryService.shared.dictationTerminal(
+            takeID: take, backend: "parakeet", result: "completed", reason: nil, model: nil)
+        }
+        accepted.append(TelemetryService.shared.recordFastBluetooth(takeID: Self.takeA, facts: facts))
+      }
+      #expect(accepted == [true, false])
+      let a = try terminal(events, take: Self.takeA)
+      let words = ["support": "ready", "start": "low_rate", "return": "restored", "model": "2027"]
+      for (key, value) in words { #expect(a.stringProps["fast_bluetooth_" + key] == value) }
+      #expect(a.boolProps["fast_bluetooth_on"] == true)
+      #expect(a.boolProps["fast_bluetooth_ready"] == false)
+      #expect(a.intProps["fast_bluetooth_switches"] == 2)
+      let b = try terminal(events, take: Self.takeB)
+      let names = [b.stringProps.keys.map { $0 }, b.boolProps.keys.map { $0 }, b.intProps.keys.map { $0 }]
+      #expect(names.joined().allSatisfy { !$0.hasPrefix("fast_bluetooth") })
+    }
+
     @Test(
       "#3438 a setup problem recorded after the terminal, or for an unopened take, writes nothing")
     func polishSetupProblemNeedsAnOpenTake() throws {

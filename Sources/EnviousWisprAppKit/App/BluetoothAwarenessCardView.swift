@@ -68,6 +68,10 @@ enum BluetoothTipsCopy {
   static let waiting = String(
     localized: "Waiting for a compatible Bluetooth connection and an idle microphone.",
     comment: "Current status while the Bluetooth connection is not prepared.")
+  static let blocked = String(
+    localized:
+      "macOS is blocking this mode now. A connected Bluetooth keyboard, mouse or game controller can cause this.",
+    comment: "Current status while macOS does not allow Fast Bluetooth Mode on the headset.")
 
   // Shared tips (identical on both surfaces)
   static let tipTiming = String(

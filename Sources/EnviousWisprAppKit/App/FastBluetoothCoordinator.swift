@@ -10,7 +10,7 @@ final class FastBluetoothCoordinator {
   enum Blocker { case sleep, display, session, lock }
   private let mode: FastBluetoothMode
   private let audio: AudioCaptureManager
-  private let check: @Sendable (AudioInputDevice) -> Bool
+  private let check: @Sendable (AudioInputDevice?) -> FastBluetoothCapability
   private let authorized: @MainActor () async -> Bool
   private let idleSeconds: @MainActor () -> TimeInterval?
   private let update: @MainActor (AudioInputDevice?, Bool) -> Void
@@ -22,6 +22,10 @@ final class FastBluetoothCoordinator {
   private var pending: Task<Void, Never>?
   private var expiry: Task<Void, Never>?
   private var requested: AudioInputDevice?
+  private let recheck: Duration
+  /// The last clear answer of macOS. nil after a timeout, so that any later answer counts.
+  private var answered: FastBluetoothCapability?
+  private var blockedUID: String?
 
   convenience init(
     mode: FastBluetoothMode, audio: AudioCaptureManager, permissions: PermissionsService,
@@ -29,7 +33,7 @@ final class FastBluetoothCoordinator {
   ) {
     let probe = LiveSystemIdleProbe()
     self.init(
-      mode: mode, audio: audio, check: BluetoothFormatSession.supportsFastBluetooth,
+      mode: mode, audio: audio, check: BluetoothFormatSession.fastBluetoothCapability,
       authorized: {
         if case .value(.authorized) = await permissions.liveMicrophoneStatus(
           deadline: .now + .milliseconds(500))
@@ -54,11 +58,16 @@ final class FastBluetoothCoordinator {
       guard let self else { return }
       self.mode.devices.fastBluetoothPrepared = ready && self.requested != nil
     }
+    format.onTakeStarted = { [weak self] take, tally in
+      guard let facts = self?.facts(tally) else { return false }
+      return TelemetryService.shared.recordFastBluetooth(takeID: take, facts: facts)
+    }
   }
 
   init(
     mode: FastBluetoothMode, audio: AudioCaptureManager,
-    check: @escaping @Sendable (AudioInputDevice) -> Bool,
+    check: @escaping @Sendable (AudioInputDevice?) -> FastBluetoothCapability,
+    recheck: Duration = .seconds(10),
     authorized: @escaping @MainActor () async -> Bool,
     idleSeconds: @escaping @MainActor () -> TimeInterval?,
     update: @escaping @MainActor (AudioInputDevice?, Bool) -> Void,
@@ -67,11 +76,11 @@ final class FastBluetoothCoordinator {
     self.mode = mode
     self.audio = audio
     self.check = check
+    self.recheck = recheck
     self.authorized = authorized
     self.idleSeconds = idleSeconds
     self.update = update
     self.refreshCard = refreshCard
-    mode.devices.fastBluetoothSupported = true
     mode.devices.fastBluetoothClosesInput = { [weak self] uid in
       self?.audio.fastBluetoothInputUIDs.contains(uid) == true
     }
@@ -140,6 +149,24 @@ final class FastBluetoothCoordinator {
     }
   }
 
+  /// Facts for the usage row of one dictation, only while a capable headset is connected.
+  func facts(_ tally: FastBluetoothTally) -> FastBluetoothTerminalFacts? {
+    guard let answered, answered.support != .none else { return nil }
+    let on = mode.selectedInput.map { mode.settings.fastBluetoothByDeviceUID[$0.uid] != nil }
+    return FastBluetoothTerminalFacts(
+      support: answered.support.rawValue, on: on == true, ready: tally.ready,
+      switches: tally.switches, start: tally.start?.rawValue, giveBack: tally.giveBack?.rawValue,
+      model: answered.model)
+  }
+
+  /// A blocked headset is an ordinary headset until macOS allows the mode again. Its
+  /// saved choice stays.
+  private func publishEnrolled() {
+    var uids = Set(mode.settings.fastBluetoothByDeviceUID.keys)
+    if let blockedUID { uids.remove(blockedUID) }
+    audio.fastBluetoothInputUIDs = uids
+  }
+
   /// A cancelled probe cannot publish a result for a later route, even
   /// if the system has already recycled its numeric device identifier.
   func devicesChanged() {
@@ -149,37 +176,44 @@ final class FastBluetoothCoordinator {
     let devices = mode.devices
     let selected = mode.selectedInput
     let saved = mode.settings.fastBluetoothByDeviceUID
-    audio.fastBluetoothInputUIDs = Set(saved.keys)
+    publishEnrolled()
     if let requested,
       requested != selected || saved[requested.uid] == nil
         || !blockers.isEmpty || mode.settings.onboardingState != .completed
     {
       release()
     }
-    guard let selected, blockers.isEmpty, mode.settings.onboardingState == .completed else {
+    guard blockers.isEmpty, mode.settings.onboardingState == .completed else {
       devices.fastBluetoothDevice = nil
       devices.fastBluetoothChecking = false
       return
     }
-    devices.fastBluetoothChecking = true
+    // Without a selected headset there is nothing to wait for on the screen.
+    devices.fastBluetoothChecking = selected != nil
+    if selected == nil { devices.fastBluetoothDevice = nil }
     pending = Task { [weak self, lane, check] in
       let answer = await lane.bounded("bluetooth_capability") { check(selected) }
       guard !Task.isCancelled, let self else { return }
-      let retry: Bool
-      switch answer {
-      case .value(let supported):
-        devices.fastBluetoothDevice = supported && mode.selectedInput == selected ? selected : nil
-        retry = false
-      case .timedOut, .busy:
+      if case .value(let found) = answer {
+        answered = found
+        blockedUID = found.support == .blocked ? selected?.uid : nil
+        publishEnrolled()
+        devices.fastBluetoothSupport = found.support
+        devices.fastBluetoothDevice =
+          found.support == .ready && mode.selectedInput == selected ? selected : nil
+      } else {
+        answered = nil
         devices.fastBluetoothDevice = nil
-        retry = true
       }
       devices.fastBluetoothChecking = false
-      refreshCard()
+      if selected != nil { refreshCard() }
       guard !Task.isCancelled else { return }
-      guard mode.status == .enabled else {
+      guard mode.status == .enabled, let selected else {
         release()
-        if retry { schedule(recheckDevice: true) }
+        // Nothing announces the end of a block, or a headset that becomes ready later.
+        let saved = selected.map { mode.settings.fastBluetoothByDeviceUID[$0.uid] != nil } == true
+        let support = answered?.support
+        if support == nil || support == .blocked || (saved && support == .connected) { schedule() }
         return
       }
       await evaluate(selected)
@@ -198,7 +232,7 @@ final class FastBluetoothCoordinator {
     else {
       release()
       // Someone who comes back presses soon after the first touch. Notice them early.
-      schedule(after: .seconds(2))
+      schedule(after: min(recheck, .seconds(2)))
       return
     }
     let allowed = await authorized()
@@ -223,15 +257,30 @@ final class FastBluetoothCoordinator {
     schedule()
   }
 
-  private func schedule(after delay: Duration = .seconds(10), recheckDevice: Bool = false) {
-    pending = Task { [weak self] in
-      try? await Task.sleep(for: delay)
-      guard !Task.isCancelled, let self else { return }
-      guard !recheckDevice, let device = mode.devices.fastBluetoothDevice else {
+  private func schedule(after delay: Duration? = nil) {
+    pending = Task { [weak self, recheck] in
+      try? await Task.sleep(for: delay ?? recheck)
+      guard !Task.isCancelled else { return }
+      await self?.tick()
+    }
+  }
+
+  /// A Bluetooth keyboard, mouse or controller sends no device notice here. So ask again
+  /// while the connection is held or not possible. Only a changed answer reaches the screen.
+  private func tick() async {
+    if requested != nil || mode.devices.fastBluetoothDevice == nil {
+      let selected = mode.selectedInput
+      let answer = await lane.bounded("bluetooth_capability") { [check] in check(selected) }
+      guard !Task.isCancelled else { return }
+      if case .value(let found) = answer, found != answered {
         devicesChanged()
         return
       }
-      await evaluate(device)
     }
+    guard let device = mode.devices.fastBluetoothDevice else {
+      schedule()
+      return
+    }
+    await evaluate(device)
   }
 }
