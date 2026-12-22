@@ -271,6 +271,7 @@ package final class RecordGestureEngine: Sendable {
 
   private struct State: Sendable {
     var gesture = RecordGesture()
+    var startPermission: RevocableStartPermission?
     var mode: RecordingMode
     /// Every role's binding, as both the gesture engine and listener read it (#3544 P3, #5109).
     var bindings: ShortcutBindings
@@ -534,12 +535,22 @@ package final class RecordGestureEngine: Sendable {
       cancelArmed: s.cancelArmed, recordTranslatedEligible: s.recordTranslatedEligible)
   }
 
+  /// A queued callback can belong to a gesture the listener has already ended or replaced.
+  /// A joining press only becomes eligible if main first unmarks the failed join.
+  package func startPermission(for attempt: UInt64) -> RevocableStartPermission? {
+    state.withLock { s in
+      guard s.gesture.isLiveAttempt(attempt), s.joinedAttempt != attempt else { return nil }
+      return s.startPermission
+    }
+  }
+
   /// Main found that `attempt`'s start joined a session that began after its press (#3544 P4): it
   /// is a joining attempt from now on. A dismissal already decided for it stands; the controller
   /// still refuses to cancel the joined session.
   package func markJoined(attempt: UInt64) {
     state.withLock { s in
       guard s.gesture.attemptID == attempt else { return }
+      s.startPermission?.revoke()
       s.joinedAttempt = attempt
     }
   }
@@ -1005,6 +1016,10 @@ package final class RecordGestureEngine: Sendable {
   }
 
   private static func cleanupAttempt(_ s: inout State) {
+    // Revoke here, not when the queued stop eventually reaches main. Quick releases
+    // that can still become hands-free never pass through this cleanup.
+    s.startPermission?.revoke()
+    s.startPermission = nil
     s.gesture.cleanup()
     s.activeRole = nil
     s.activeCarbonRegistrationID = nil
@@ -1132,6 +1147,8 @@ package final class RecordGestureEngine: Sendable {
       }
       let decision = s.gesture.classifyPress(input, binding: binding, mode: s.mode)
       if case .start = decision {
+        s.startPermission?.revoke()
+        s.startPermission = RevocableStartPermission()
         s.activeRole = role
         s.activeCarbonRegistrationID = fromMain ? carbonRegistrationID : nil
         s.joinedAttempt = Self.startWouldJoin(s) ? s.gesture.attemptID : nil

@@ -1754,6 +1754,15 @@ import Testing
     CallSite(
       file: "Sources/EnviousWisprAppKit/App/MeetingPlaybackEngineOutput.swift", matcher: "prepare",
       text: "engine.prepare()", classification: .unrelatedDomain),
+    // #5416: a local helper that loads the start/stop cue into an audio player. No ASR model.
+    CallSite(
+      file: "Sources/EnviousWisprAppKit/App/DictationRuntime/RecordingSoundCue.swift",
+      matcher: "prepare",
+      text: "guard let candidate = prepare() else { return }", classification: .unrelatedDomain),
+    CallSite(
+      file: "Sources/EnviousWisprAppKit/App/DictationRuntime/RecordingSoundCue.swift",
+      matcher: "prepare",
+      text: "let player = bound ?? prepare(),", classification: .unrelatedDomain),
     CallSite(
       file: "Sources/EnviousWisprAppKit/App/MeetingPlaybackController.swift",
       matcher: "beginSession",

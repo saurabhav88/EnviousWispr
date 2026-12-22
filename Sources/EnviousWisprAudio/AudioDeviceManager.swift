@@ -76,41 +76,34 @@ public enum AudioDeviceEnumerator {
   ///
   /// An empty list is a successful read of a machine with no devices; only a
   /// nonzero HAL status is a failure. Callers own how failure collapses.
-  private static func systemDeviceIDs() -> [AudioDeviceID]? {
+  static func systemDeviceIDs(requireComplete: Bool = false) -> [AudioDeviceID]? {
+    objectIDs(
+      of: AudioObjectID(kAudioObjectSystemObject), selector: kAudioHardwarePropertyDevices,
+      requireComplete: requireComplete)
+  }
+
+  /// A partial list can supply a picker candidate, but cannot prove an uncontested headset.
+  static func objectIDs(
+    of object: AudioObjectID, selector: AudioObjectPropertySelector,
+    scope: AudioObjectPropertyScope = kAudioObjectPropertyScopeGlobal, requireComplete: Bool
+  ) -> [AudioObjectID]? {
     var propertyAddress = AudioObjectPropertyAddress(
-      mSelector: kAudioHardwarePropertyDevices,
-      mScope: kAudioObjectPropertyScopeGlobal,
-      mElement: kAudioObjectPropertyElementMain
-    )
-
+      mSelector: selector, mScope: scope, mElement: kAudioObjectPropertyElementMain)
     var dataSize: UInt32 = 0
-    var status = AudioObjectGetPropertyDataSize(
-      AudioObjectID(kAudioObjectSystemObject),
-      &propertyAddress,
-      0,
-      nil,
-      &dataSize
-    )
-    guard status == noErr else { return nil }
+    let stride = MemoryLayout<AudioObjectID>.stride
+    guard AudioObjectGetPropertyDataSize(object, &propertyAddress, 0, nil, &dataSize) == noErr,
+      Int(dataSize).isMultiple(of: stride), !requireComplete || dataSize <= 65_536
+    else { return nil }
     guard dataSize > 0 else { return [] }
-
-    let deviceCount = Int(dataSize) / MemoryLayout<AudioDeviceID>.size
-    var deviceIDs = [AudioDeviceID](repeating: 0, count: deviceCount)
-
-    status = AudioObjectGetPropertyData(
-      AudioObjectID(kAudioObjectSystemObject),
-      &propertyAddress,
-      0,
-      nil,
-      &dataSize,
-      &deviceIDs
-    )
-    guard status == noErr else { return nil }
+    let bytes = dataSize
+    var ids = [AudioObjectID](repeating: 0, count: Int(bytes) / stride)
+    guard AudioObjectGetPropertyData(object, &propertyAddress, 0, nil, &dataSize, &ids) == noErr,
+      !requireComplete || dataSize == bytes
+    else { return nil }
 
     // `dataSize` now holds the bytes CoreAudio ACTUALLY wrote. `prefix` clamps,
     // so a list that grew between the calls cannot read past the buffer either.
-    let returnedCount = Int(dataSize) / MemoryLayout<AudioDeviceID>.size
-    return Array(deviceIDs.prefix(returnedCount))
+    return Array(ids.prefix(Int(dataSize) / stride))
   }
 
   /// Returns all audio input devices currently connected.
@@ -442,9 +435,15 @@ public enum AudioDeviceEnumerator {
   /// reason — this is the per-DEVICE twin of the failure-vs-empty distinction
   /// `inputDeviceSnapshot()` already makes for the device LIST.
   static func inputChannelCountRaw(for deviceID: AudioDeviceID) -> Int? {
+    channelCount(for: deviceID, scope: kAudioObjectPropertyScopeInput, requireComplete: false)
+  }
+
+  static func channelCount(
+    for deviceID: AudioDeviceID, scope: AudioObjectPropertyScope, requireComplete: Bool
+  ) -> Int? {
     var propertyAddress = AudioObjectPropertyAddress(
       mSelector: kAudioDevicePropertyStreamConfiguration,
-      mScope: kAudioObjectPropertyScopeInput,
+      mScope: scope,
       mElement: kAudioObjectPropertyElementMain
     )
 
@@ -454,6 +453,8 @@ public enum AudioDeviceEnumerator {
     // A zero-size stream configuration is a SUCCESSFUL read of a device with no
     // input streams — an output-only device, correctly skipped.
     guard dataSize > 0 else { return 0 }
+    let bytes = dataSize
+    guard !requireComplete || bytes <= 65_536 else { return nil }
 
     // AudioBufferList has a variable-length trailing array of AudioBuffer entries.
     // Allocate the exact byte count reported by CoreAudio to avoid heap corruption
@@ -464,12 +465,17 @@ public enum AudioDeviceEnumerator {
     )
     defer { rawPointer.deallocate() }
 
-    let bufferListPointer = rawPointer.bindMemory(to: AudioBufferList.self, capacity: 1)
-
     let getStatus = AudioObjectGetPropertyData(
-      deviceID, &propertyAddress, 0, nil, &dataSize, bufferListPointer)
-    guard getStatus == noErr else { return nil }
+      deviceID, &propertyAddress, 0, nil, &dataSize, rawPointer)
+    guard getStatus == noErr, dataSize <= bytes, !requireComplete || bytes == dataSize,
+      let offset = MemoryLayout<AudioBufferList>.offset(of: \.mBuffers), dataSize >= offset
+    else { return nil }
+    let count = Int(rawPointer.load(as: UInt32.self))
+    let end = offset + count * MemoryLayout<AudioBuffer>.stride
+    guard end <= dataSize, !requireComplete || end == dataSize else { return nil }
+    guard count > 0 else { return 0 }
 
+    let bufferListPointer = rawPointer.bindMemory(to: AudioBufferList.self, capacity: 1)
     let bufferList = UnsafeMutableAudioBufferListPointer(bufferListPointer)
     return bufferList.reduce(0) { $0 + Int($1.mNumberChannels) }
   }

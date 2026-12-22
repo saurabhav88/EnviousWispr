@@ -443,6 +443,11 @@ final class DictationLifecycleCoordinator {
       newState, backend: backend,
       enabled: settings.playRecordingSounds, selectedPairing: settings.recordingSoundPairing,
       outputGate: otherAudioHold?.outputRestoreGate)
+    if newState == .recording {
+      // The actual hold and cue now own this take. The provisional speaker
+      // obligation must not wait for transcription or a final paste.
+      (audioCapture as? any BluetoothPressCapture)?.endSpeakerIntent(takeID: driver.practiceTakeID)
+    }
     // #2087: the cancel affordance is ONE decision, applied identically for every
     // backend, instead of register/unregister calls spread across per-engine
     // switches that could drift apart. The switch keeps its lock, polish and

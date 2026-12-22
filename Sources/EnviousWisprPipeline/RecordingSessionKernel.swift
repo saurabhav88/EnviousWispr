@@ -951,6 +951,7 @@ final class RecordingSessionKernel {
 
   /// Stop-latch (PR-1 §B.1.4 invariant 1) — consumed exactly once.
   private var stopLatched = false
+  @ObservationIgnored private var armingPermission: RevocableStartPermission?
   /// Cancel requested before `recording` (during `preparing` / `warmingUp`).
   private var cancelRequested = false
 
@@ -1222,10 +1223,16 @@ final class RecordingSessionKernel {
     adapter.onInferenceEntryRecorded = { [weak self] entrySession in
       self?.refreshCheckpointAfterInferenceEntry(entrySession)
     }
-    transition(to: .arming)
     // Per-session data, handed to this session's forward path only: a later session's
-    // budget can never reach this one.
+    // budget can never reach this one. Install the withdrawal handle before publishing arming.
     let budget = microphoneStartBudget ?? MicrophoneStartBudget.PressBudget()
+    armingPermission = budget.acceptStart()
+    // The take owns the same speaker obligation before prewarm lets it go. No await
+    // between registration and handoff, even if the initial audio call used the offer.
+    (audioCapture as? any BluetoothPressCapture)?.registerSpeakerIntent(
+      takeID: sid.raw.uuidString, permission: armingPermission)
+    budget.endPrewarmIntent()
+    transition(to: .arming)
     // #4934: snapshot lifecycle generation synchronously at acceptance BEFORE `spawn` so a sleep,
     // lock, wake, or CoreAudio restart landing before `runForwardPath` starts still cancels this
     // take silently without opening the microphone.
@@ -1266,6 +1273,7 @@ final class RecordingSessionKernel {
       // model-warmup await that has no deadline (Whisper) — without it, a stop
       // during a slow cold load would strand the session until the load finished
       // (impl-design consult, Dec 1).
+      armingPermission?.revoke()
       let first = !stopLatched
       stopLatched = true
       detachedAdapterCancel()
@@ -1487,6 +1495,7 @@ final class RecordingSessionKernel {
       // arriving afterward is fully inert, including `detachedAdapterCancel()` (see
       // `requestStop`).
       guard !recordingExitLatched else { return }
+      armingPermission?.revoke()
       latchCancelOrigin(origin)
       cancelRequested = true
       detachedAdapterCancel()
@@ -1691,8 +1700,17 @@ final class RecordingSessionKernel {
     // would let the start path proceed into `.toggleRecording` and fail
     // downstream in a less informative way.
     let preWarmStart = ContinuousClock.now
+    let permission = microphoneStartBudget.takeStartPermission()
+    if let permission, let capture = audioCapture as? any BluetoothPressCapture {
+      microphoneStartBudget.registerPrewarmIntent(on: capture, permission: permission)
+    }
     do {
-      try await audioCapture.preWarm(startDeadline: microphoneStartBudget.deadline)
+      try await withTaskCancellationHandler {
+        try await audioCapture.preWarm(
+          startDeadline: microphoneStartBudget.deadline, permission: permission)
+      } onCancel: {
+        permission?.revoke()
+      }
       log("preWarm audioCapture.preWarm succeeded sid=\(sid.raw)")
       // GAP 3 app.log parity: emit the OLD TP cold-start preWarm timing
       // (TP:317-321) so debug-mode log scans grep this exact prefix.
@@ -1704,6 +1722,7 @@ final class RecordingSessionKernel {
         )
       }
     } catch {
+      microphoneStartBudget.revokeUnacceptedStart()
       log("preWarm audioCapture.preWarm failed sid=\(sid.raw) error=\(error)")
       throw error
     }
@@ -1881,7 +1900,9 @@ final class RecordingSessionKernel {
 
     // Capture start.
     do {
-      try await audioCapture.startEnginePhase(startDeadline: microphoneStartBudget.deadline)
+      try await audioCapture.startEnginePhase(
+        startDeadline: microphoneStartBudget.deadline,
+        permission: microphoneStartBudget.takeStartPermission())
     } catch {
       guard isCurrent(sid) else { return }
       if finishForUserCommandAfterStartFailure(sid) { return }
@@ -2184,6 +2205,7 @@ final class RecordingSessionKernel {
       return
     }
     guard transition(to: .live) else { return }
+    armingPermission = nil
     beginLiveRecording(sid)
 
     let exit = await awaitRecordingExit()
@@ -4593,7 +4615,10 @@ final class RecordingSessionKernel {
       return
     }
     let terminal = outcome  // local alias for the existing telemetry logs below
+    armingPermission?.revoke()
+    armingPermission = nil
     recordingOutcome = outcome
+    (audioCapture as? any BluetoothPressCapture)?.endSpeakerIntent(takeID: sid.raw.uuidString)
     lastTerminalStoppedWaitingForDecode =
       outcome == .cancelled
       && state == .delivering

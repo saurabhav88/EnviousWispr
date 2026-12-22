@@ -16,6 +16,8 @@ struct OutputRestorationTests {
     private let lock = NSLock()
     var deviceID: AudioDeviceID? = 7
     var currentUID: String? = "out-7"
+    var layout: OutputControlLayout?
+    var changeOnWrite: OutputControlLayout?
     var volumeSettable = true
     var muteSettable = true
     var volumeRead: OutputPropertyRead<Float> = .value(0.25)
@@ -58,6 +60,7 @@ struct OutputRestorationTests {
       lock.withLock {
         guard setVolumeResult else { return false }
         volumeWrites.append(v)
+        if let changeOnWrite { layout = changeOnWrite }
         if updatesHardwareOnWrite { volumeRead = .value(v) }
         return true
       }
@@ -79,7 +82,8 @@ struct OutputRestorationTests {
         readVolume: readVolume,
         readMute: readMute,
         setVolume: setVolume,
-        setMute: setMute)
+        setMute: setMute,
+        controlLayout: { _ in self.layout })
     }
   }
 
@@ -157,6 +161,42 @@ struct OutputRestorationTests {
     }
     #expect(resultBox.withLock { $0?.volume } == .restored)
     #expect(resultBox.withLock { $0?.confirmedRestored } == true)
+  }
+
+  @Test("After a crash, a record without a control shape restores AirPods and spares a user's change")
+  func ordinaryOrphanOnSwitchableHeadset() {
+    for layout in [OutputControlLayout.shared, .channels, .unknown] {
+      for (current, restored) in [(Float(0.25), true), (0.8, false)] {
+        let hw = FakeHardware()
+        hw.layout = layout
+        hw.volumeRead = .value(current)
+        let result = hw.perform(makeRequest(isOrphan: true))
+        #expect(result.volume == (restored ? .restored : .skippedUserChanged))
+        #expect(result.confirmedRestored)
+        #expect(hw.volumeWrites == (restored ? [0.5] : []))
+      }
+    }
+  }
+
+  @Test("Orphan gain needs the recorded control shape before and after the write")
+  func managedOrphanRecovery() throws {
+    var request = makeRequest(isOrphan: true)
+    let hw = FakeHardware()
+    hw.layout = .shared
+    let json = #"{"deviceUID":"out-7","volume":0.5,"layout":"unexpected"}"#
+    request.original = try JSONDecoder().decode(OutputVolumeSnapshot.self, from: Data(json.utf8))
+    #expect(hw.perform(request).volume == .applied)
+    #expect(hw.volumeWrites.isEmpty)
+    request.original.layout = .shared
+    hw.layout = .channels
+    #expect(hw.perform(request).volume == .applied)
+    #expect(hw.volumeWrites.isEmpty)
+    hw.layout = .shared
+    hw.changeOnWrite = .channels
+    let uncertain = hw.perform(request)
+    #expect(uncertain.volume == .applied)
+    #expect(uncertain.confirmedRestored == false)
+    #expect(hw.volumeWrites == [0.5])
   }
 
   @Test("Post-probe user edit during final UID check skips write with skippedUserChanged")

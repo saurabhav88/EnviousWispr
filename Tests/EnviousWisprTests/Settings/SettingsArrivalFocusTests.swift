@@ -367,7 +367,12 @@ struct SettingsArrivalFocusTests {
       ],
       [.sectionKeybindsRecording, .recordTranslatedKeybind]
     ),
-    ("dictation.microphone", [.inputDevice, .micReadiness, .silentMicWarning, .bluetoothGuideLearnMore], [.sectionMicrophone, .bluetoothGuide]),
+    (
+      "dictation.microphone",
+      [.inputDevice, .micReadiness, .silentMicWarning, .showBluetoothTips, .bluetoothGuideLearnMore],
+      // The ordinary fixture has no eligible or saved headset. Search lands on the row.
+      [.sectionMicrophone, .sectionBluetooth, .fastBluetoothMode, .bluetoothGuide]
+    ),
     (
       "dictation.engine.switchesOn",
       // #4216: the Start word field moved into the Spoken punctuation window.

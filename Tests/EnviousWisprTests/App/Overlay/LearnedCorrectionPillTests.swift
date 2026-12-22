@@ -479,9 +479,9 @@ struct LearnedCorrectionPillReducerTests {
     #expect(busy.state.current == before)
 
     var bluetooth = OverlayReducer()
-    _ = bluetooth.reduce(.bluetoothAwareness)
+    _ = bluetooth.reduce(.bluetoothAwareness(deviceName: nil))
     #expect(bluetooth.reduce(.correctionLearned(LearnedPillFixture.model())) == .noChange)
-    #expect(bluetooth.state.current?.content == .bluetoothAwareness)
+    #expect(bluetooth.state.current?.content == .bluetoothAwareness(deviceName: nil))
 
     var status = OverlayReducer()
     _ = status.reduce(.importStatus(message: "Imported 12 words"))
@@ -832,7 +832,7 @@ struct LearnedCorrectionPillReducerTests {
     #expect(replaced.effects == [.correctionLearnedEnded(pillID: model.id, presentation: id)])
 
     var b = OverlayReducer()
-    _ = b.reduce(.bluetoothAwareness)
+    _ = b.reduce(.bluetoothAwareness(deviceName: nil))
     #expect(
       b.reduce(.correctionLearnedSaveError(error)) == .noChange, "never displaces another feature")
   }

@@ -35,9 +35,9 @@ struct ParakeetUpgradePillTests {
     #expect(busy.reduce(.parakeetUpgrade(Self.model(.ready))).didChange == false)
 
     var carded = OverlayReducer()
-    _ = carded.reduce(.bluetoothAwareness)
+    _ = carded.reduce(.bluetoothAwareness(deviceName: nil))
     #expect(carded.reduce(.parakeetUpgrade(Self.model(.ready))).didChange == false)
-    #expect(carded.state.current?.content == .bluetoothAwareness)
+    #expect(carded.state.current?.content == .bluetoothAwareness(deviceName: nil))
 
     // A notice another feature may replace still holds the user's text here.
     var retained = OverlayReducer()

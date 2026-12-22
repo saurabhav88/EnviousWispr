@@ -283,7 +283,23 @@ public final class HotkeyService {
   public var onToggleRecording: (@MainActor (DictationPolishIntent) async -> Void)?
   /// #1631: returns whether a session is genuinely continuing when the start path
   /// finishes, and if so its id. `HotkeyService` reconciles its own state on that.
-  package var onStartRecording: (@MainActor (DictationPolishIntent) async -> RecordingStartOutcome)?
+  package var onPressStart:
+    (@MainActor (DictationPolishIntent, UInt64?) async -> RecordingStartOutcome)?
+
+  /// A caller without a gesture can drive the start callback, never grant permission.
+  package var onStartRecording: (@MainActor (DictationPolishIntent) async -> RecordingStartOutcome)? {
+    get {
+      guard let start = onPressStart else { return nil }
+      return { intent in await start(intent, nil) }
+    }
+    set {
+      guard let start = newValue else {
+        onPressStart = nil
+        return
+      }
+      onPressStart = { intent, _ in await start(intent) }
+    }
+  }
   /// #3544 P4: a press made while a session was running joins it and must never create one: if
   /// that session has ended by the time this runs, it returns `.noRecording`. The engine marks
   /// such a press; nil refuses it.
@@ -965,8 +981,13 @@ public final class HotkeyService {
     return flags.isSuperset(of: required)
   }
 
-  package func markExecutingStartJoined() {
-    guard let attempt = executingAttemptID else { return }
+  package func startPermission(forPressID pressID: UInt64?) -> RevocableStartPermission? {
+    guard let pressID, executingAttemptID == pressID else { return nil }
+    return engine.startPermission(for: pressID)
+  }
+
+  package func markExecutingStartJoined(forPressID pressID: UInt64? = nil) {
+    guard let attempt = executingAttemptID, pressID == nil || pressID == attempt else { return }
     executingJoinedAttemptID = attempt
     engine.markJoined(attempt: attempt)
   }
@@ -1418,13 +1439,13 @@ public final class HotkeyService {
           }
           outcome = await join()
         } else {
-          guard let start = self.onStartRecording else {
+          guard let start = self.onPressStart else {
             // No callback wired means nothing was recorded, so the optimistic
             // bookkeeping is exactly as wrong here as on any other refusal.
             self.resolveStart(pressID: pressID, outcome: .noRecording)
             return
           }
-          outcome = await start(press.role.polishIntent)
+          outcome = await start(press.role.polishIntent, pressID)
         }
         // #3544 P4: the session this press was to join ended before main ran it (a stop the engine
         // never saw: menu, window, auto-stop, cap). With no ordinary key held at the press, a
@@ -1434,11 +1455,11 @@ public final class HotkeyService {
           self.armedRoles.contains(press.role),
           self.engine.translateWorkIsCurrent(
             role: press.role, revision: press.translateEligibilityRevision),
-          let start = self.onStartRecording
+          let start = self.onPressStart
         {
           self.engine.unmarkJoined(attempt: pressID)
           if self.executingJoinedAttemptID == pressID { self.executingJoinedAttemptID = nil }
-          outcome = await start(press.role.polishIntent)
+          outcome = await start(press.role.polishIntent, pressID)
         }
         self.resolveStart(pressID: pressID, outcome: outcome)
       }

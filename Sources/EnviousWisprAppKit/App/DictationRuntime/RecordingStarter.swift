@@ -55,6 +55,7 @@ final class RecordingStarter {
     let startedAt: ContinuousClock.Instant
     let entryLifecycleGeneration: UInt64
     let translateRevision: UInt64?
+    let budget: MicrophoneStartBudget.PressBudget
     var claimedEngineToken: EngineLease.Token?
     var preAdmittedTicket: UUID?
     var holdsMintingGate = false
@@ -407,6 +408,7 @@ final class RecordingStarter {
   /// or cancelled/superseded by Stop, quit, lifecycle reset, second idle toggle, or newer PTT press).
   private func askForMicrophoneIfNeeded(
     kind: PendingMicCheck.Kind,
+    permission: RevocableStartPermission?,
     deadline: ContinuousClock.Instant,
     originDeadline: ContinuousClock.Instant,
     gateEntered: ContinuousClock.Instant,
@@ -422,8 +424,11 @@ final class RecordingStarter {
     }
     nextMicCheckID &+= 1
     let checkID = nextMicCheckID
+    if activeMicCheck != nil { pendingRequests.checkingPermission?.revoke() }
     activeMicCheck = PendingMicCheck(id: checkID, kind: kind)
+    pendingRequests.checkingPermission = permission
     defer {
+      if pendingRequests.checkingPermission === permission { pendingRequests.checkingPermission = nil }
       if activeMicCheck?.id == checkID { activeMicCheck = nil }
     }
 
@@ -495,14 +500,15 @@ final class RecordingStarter {
   /// admitted under (#5005 §3.9); nil for every other start, which ignores eligibility.
   func start(
     polishIntent: DictationPolishIntent = .configured,
-    translateEligibilityRevision: UInt64? = nil
+    translateEligibilityRevision: UInt64? = nil,
+    permission: RevocableStartPermission? = nil
   ) async -> RecordingStartOutcome {
     if !activeDriver.state.isActive, let current = activeToggleStart {
       retireToggleStart(id: current.id, minted: false, markEndedDuringStart: true)
     }
     return await start(
       preAdmitted: nil, polishIntent: polishIntent,
-      translateEligibilityRevision: translateEligibilityRevision)
+      translateEligibilityRevision: translateEligibilityRevision, permission: permission)
   }
 
   /// Whether a Record and translate start lost its key while it started (#5005 §3.9): the start
@@ -518,13 +524,16 @@ final class RecordingStarter {
   /// the wait and, once admitted, through its start-up, so `endStaleTranslateRequest` can end it
   /// in either phase. The recheck and the owner's `pending` write have no await between them.
   private func waitForTurn(
-    translateEligibilityRevision: UInt64?
+    translateEligibilityRevision: UInt64?, permission: RevocableStartPermission?
   ) async -> PendingDictationRequests.Admission? {
-    if translateStartIsStale(translateEligibilityRevision) { return nil }
+    if translateStartIsStale(translateEligibilityRevision) {
+      permission?.revoke()
+      return nil
+    }
     waitSerial &+= 1
     let serial = waitSerial
     trackedTranslateRequest = translateEligibilityRevision.map { (serial, $0, nil) }
-    let admission = await pendingRequests.waitForTurn()
+    let admission = await pendingRequests.waitForTurn(permission: permission)
     if trackedTranslateRequest?.wait == serial {
       if let admission {
         trackedTranslateRequest?.ticket = admission.ticket
@@ -567,6 +576,7 @@ final class RecordingStarter {
     startedAt: ContinuousClock.Instant,
     entryLifecycleGeneration: UInt64,
     translateRevision: UInt64?,
+    budget: MicrophoneStartBudget.PressBudget,
     preAdmitted: PendingDictationRequests.Admission?
   ) -> UInt64 {
     if let older = activeToggleStart {
@@ -579,6 +589,7 @@ final class RecordingStarter {
       startedAt: startedAt,
       entryLifecycleGeneration: entryLifecycleGeneration,
       translateRevision: translateRevision,
+      budget: budget,
       claimedEngineToken: preAdmitted?.token,
       preAdmittedTicket: preAdmitted?.ticket)
     return id
@@ -617,10 +628,11 @@ final class RecordingStarter {
   }
 
   private func retireToggleStart(
-    id: UInt64, minted: Bool, markEndedDuringStart: Bool = false
+    id: UInt64, minted: Bool, markEndedDuringStart: Bool = false, waitingForTurn: Bool = false
   ) {
     guard let current = activeToggleStart, current.id == id else { return }
     activeToggleStart = nil
+    if !waitingForTurn { current.budget.revokeUnacceptedStart() }
     if !minted, activeMicCheck?.kind == .toggle {
       activeMicCheck = nil
     }
@@ -669,14 +681,15 @@ final class RecordingStarter {
   /// owns `preAdmitted` from entry and releases it on every path that mints nothing.
   private func start(
     preAdmitted: PendingDictationRequests.Admission?, polishIntent: DictationPolishIntent,
-    translateEligibilityRevision: UInt64?
+    translateEligibilityRevision: UInt64?, permission: RevocableStartPermission?
   ) async -> RecordingStartOutcome {
     // #4601 §3a / #4934: the press's microphone-start budget begins HERE, before every preflight
     // wait (installation read, cache warm, recovery arm). Non-microphone preflight awaits are
     // excluded once their guards pass. A press that waited for its engine turn runs again from
     // the top and starts its budget then: that wait was for the engine, not for the microphone.
     let pressOrigin = monotonicNow()
-    let budget = MicrophoneStartBudget.PressBudget(pressOrigin: pressOrigin)
+    let budget = MicrophoneStartBudget.PressBudget(pressOrigin: pressOrigin, permission: permission)
+    var handedToWait = false
     // Handed to `DictationLifecycleCoordinator` at the moment a session is
     // minted, and released here on every path that mints nothing. `defer` reads
     // this variable's FINAL value, so the single assignment at the hand-off
@@ -686,6 +699,7 @@ final class RecordingStarter {
     // #3973 C1: whether this call dispatched the recording start (the session owns the turn).
     var dispatchedStart = false
     defer {
+      if !handedToWait { budget.revokeUnacceptedStart() }
       if let preAdmitted {
         pendingRequests.finishStarting(preAdmitted.ticket, minted: dispatchedStart)
       }
@@ -718,7 +732,7 @@ final class RecordingStarter {
     // the engine claim, so the claim is never held across the prompt.
     let startLifecycleGeneration = audioCapture.audioLifecycleGeneration
     let didHandleAsk = await askForMicrophoneIfNeeded(
-      kind: .ptt,
+      kind: .ptt, permission: permission,
       deadline: budget.deadline,
       originDeadline: budget.originDeadline,
       gateEntered: ContinuousClock.now,
@@ -748,6 +762,7 @@ final class RecordingStarter {
       if pendingRequests.isClosed { return .noRecording }
       switch engineAdmission.claim() {
       case .granted(let token):
+        pendingRequests.admittedPermission = permission
         unmintedEngineToken = token
       case .refused(by: .meeting):
         // #4934: preserve lifecycle generation across `waitForTurn()` so sleep, lock, wake, or
@@ -756,7 +771,7 @@ final class RecordingStarter {
         let queuedLifecycleGeneration = audioCapture.audioLifecycleGeneration
         guard
           let admission = await waitForTurn(
-            translateEligibilityRevision: translateEligibilityRevision)
+            translateEligibilityRevision: translateEligibilityRevision, permission: permission)
         else {
           return .noRecording
         }
@@ -769,9 +784,10 @@ final class RecordingStarter {
           engineAdmission.release(admission.token)
           return .noRecording
         }
+        handedToWait = true
         return await start(
           preAdmitted: admission, polishIntent: polishIntent,
-          translateEligibilityRevision: translateEligibilityRevision)
+          translateEligibilityRevision: translateEligibilityRevision, permission: admission.permission)
       case .refused(let holder):
         handleSharedEngineBusyPressRefused(holder: holder)
         return .noRecording
@@ -1115,7 +1131,6 @@ final class RecordingStarter {
   ) async {
     // #4601 §3a / #4934: same origin and shared PressBudget rule as `start(preAdmitted:)`.
     let pressOrigin = monotonicNow()
-    let budget = MicrophoneStartBudget.PressBudget(pressOrigin: pressOrigin)
     dictationLifecycleCoordinator?.cancelPendingWarning()
     var backend = asrManager.activeBackendType
     var active = drivers.driver(for: backend)
@@ -1126,6 +1141,18 @@ final class RecordingStarter {
       engineAdmission.release(preAdmitted.token)
       return
     }
+    let permission: RevocableStartPermission?
+    if let preAdmitted {
+      permission = preAdmitted.permission
+    } else {
+      switch source {
+      case .menuBar, .toolbar, .toggleHotkey:
+        permission = isStartingFromIdle && !pendingRequests.isClosed ? RevocableStartPermission() : nil
+      case .pttHotkey, .programmatic, .onboarding:
+        permission = nil
+      }
+    }
+    let budget = MicrophoneStartBudget.PressBudget(pressOrigin: pressOrigin, permission: permission)
     // #4934: snapshot lifecycle generation before Toggle's preflight awaits so sleep, lock, wake,
     // or CoreAudio restart during `isSelectedModelInstalled` or `makeSessionConfig` cancels cleanly
     // (cleaning any armed recovery key) instead of opening the microphone after the reset.
@@ -1139,6 +1166,7 @@ final class RecordingStarter {
         startedAt: ContinuousClock.now,
         entryLifecycleGeneration: toggleEntryLifecycleGeneration,
         translateRevision: translateEligibilityRevision,
+        budget: budget,
         preAdmitted: preAdmitted)
       : nil
     var dispatchedStart = false
@@ -1164,7 +1192,7 @@ final class RecordingStarter {
       }
       // #3960 / #4973 — same microphone ask as the PTT path, in the same position.
       let didHandleAsk = await askForMicrophoneIfNeeded(
-        kind: .toggle,
+        kind: .toggle, permission: permission,
         deadline: budget.deadline,
         originDeadline: budget.originDeadline,
         gateEntered: ContinuousClock.now,
@@ -1188,15 +1216,16 @@ final class RecordingStarter {
         if pendingRequests.isClosed || !isToggleStartCurrent(toggleStartID) { return }
         switch engineAdmission.claim() {
         case .granted(let token):
+          pendingRequests.admittedPermission = permission
           setToggleStartClaimedToken(token, for: toggleStartID)
         case .refused(by: .meeting):
           if let toggleStartID {
-            retireToggleStart(id: toggleStartID, minted: false)
+            retireToggleStart(id: toggleStartID, minted: false, waitingForTurn: true)
           }
           let queuedLifecycleGeneration = audioCapture.audioLifecycleGeneration
           guard
             let admission = await waitForTurn(
-              translateEligibilityRevision: translateEligibilityRevision)
+              translateEligibilityRevision: translateEligibilityRevision, permission: permission)
           else { return }
           // #5005 §3.9: same stale-Translate give-back as the PTT path.
           if audioCapture.audioLifecycleGeneration != queuedLifecycleGeneration

@@ -62,6 +62,11 @@ package enum CoreAudioDeviceLiveness {
 
   /// Performs the read against Core Audio and interprets it.
   package static func classify(deviceID: AudioDeviceID) -> DeviceLiveness {
+    classify(deviceID: deviceID, requireBoolean: false)
+  }
+
+  /// Require positive, full-width evidence before a headset format change.
+  static func classify(deviceID: AudioDeviceID, requireBoolean: Bool) -> DeviceLiveness {
     var isAlive: UInt32 = 0
     var size = UInt32(MemoryLayout<UInt32>.size)
     var addr = AudioObjectPropertyAddress(
@@ -70,6 +75,9 @@ package enum CoreAudioDeviceLiveness {
       mElement: kAudioObjectPropertyElementMain
     )
     let status = AudioObjectGetPropertyData(deviceID, &addr, 0, nil, &size, &isAlive)
+    if requireBoolean, status == noErr, size != MemoryLayout<UInt32>.size || isAlive > 1 {
+      return .unverified
+    }
     return interpret(status: status, isAlive: isAlive)
   }
 }

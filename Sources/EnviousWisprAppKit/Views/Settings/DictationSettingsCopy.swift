@@ -44,6 +44,10 @@ enum DictationSettingsCopy {
     static let socketHelp = LocalizedStringResource(
       "Pick the input your microphone uses. The choice is remembered for this device.",
       comment: "Microphone settings: explains the input socket choice.")
+    static let bluetoothSectionHeading = LocalizedStringResource("Bluetooth")
+    static let bluetoothChooseHeadset = LocalizedStringResource(
+      "Choose a compatible headset for both input and output in macOS.",
+      comment: "Microphone settings: how to make the Fast Bluetooth Mode switch available.")
     static let bluetoothShort = LocalizedStringResource(
       "Keeping your mic ready reduces Bluetooth startup delay.",
       comment: "Microphone settings: short line under the Bluetooth guide row.")
@@ -53,6 +57,9 @@ enum DictationSettingsCopy {
     static let bluetoothTipsHelp = LocalizedStringResource(
       "Shows the reminder popover once per launch. This guide always stays.")
 
+    static let fastBluetoothReadiness = LocalizedStringResource(
+      "Fast Bluetooth Mode closes this mic after each dictation. Microphone readiness still applies to other mics.",
+      comment: "Microphone settings: explains why this headset ignores the usual readiness duration.")
     static let readinessHelp = LocalizedStringResource(
       "Keeps the microphone ready for a short time after dictation, so your next recording starts instantly and catches your first words. While it is ready, macOS may show its microphone indicator and your Mac uses a little more power. Always keeps it ready between every recording.",
       comment: "Microphone settings: explains microphone readiness. States the benefit and the cost.")

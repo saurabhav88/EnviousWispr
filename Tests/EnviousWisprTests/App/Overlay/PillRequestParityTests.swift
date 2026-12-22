@@ -357,6 +357,39 @@ struct PillRequestParityTests {
     #expect(counts == ["lock": 1, "dismiss": 1, "gotIt": 1, "close": 1, "settings": 1])
   }
 
+  @Test("Bluetooth consent and Not now invoke distinct callbacks on the named offer")
+  func bluetoothOfferActions() throws {
+    for action in [PillAction.enableFastBluetooth, .deferFastBluetooth] {
+      let rig = Rig()
+      var answers: [String] = []
+      let receipt = try #require(
+        rig.director.present(
+          .bluetoothAwareness(
+            onAcknowledge: { answers.append("ack") }, onClose: { answers.append("x") },
+            onOpenSettings: { answers.append("settings") },
+            offer: .choice(
+              deviceName: "Mic", enable: { answers.append("enable") },
+              notNow: { answers.append("skip") }))))
+      try rig.host.sendUserActionThroughRoot(action, for: receipt)
+      #expect(answers == [action == .enableFastBluetooth ? "enable" : "skip"])
+    }
+  }
+
+  @Test("The Bluetooth confirmation only accepts Undo, never another Enable")
+  func undoBluetooth() throws {
+    let rig = Rig()
+    var answers: [String] = []
+    let receipt = try #require(
+      rig.director.present(
+        .bluetoothAwareness(
+          onAcknowledge: {}, onClose: {}, onOpenSettings: {},
+          offer: .confirmation(deviceName: "Mic", undo: { answers.append("undo") }))))
+    try rig.host.sendUserActionThroughRoot(.enableFastBluetooth, for: receipt)
+    #expect(answers.isEmpty)
+    try rig.host.sendUserActionThroughRoot(.undoFastBluetooth, for: receipt)
+    #expect(answers == ["undo"])
+  }
+
   /// Grant is app-owned, so it reaches the app sink rather than a presentation
   /// callback.
   ///

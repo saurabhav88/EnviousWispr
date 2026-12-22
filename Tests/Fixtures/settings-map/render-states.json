@@ -868,10 +868,13 @@
    "dictation.tab.livePreview",
    "dictation.tab.microphone",
    "dictation.tab.pill",
+   "fastBluetoothMode",
    "inputDevice",
    "mediaDuringDictation",
    "micReadiness",
+   "section.bluetooth",
    "section.microphone",
+   "showBluetoothTips",
    "silentMicWarning"
   ]
  },
@@ -886,11 +889,14 @@
    "dictation.tab.livePreview",
    "dictation.tab.microphone",
    "dictation.tab.pill",
+   "fastBluetoothMode",
    "inputDevice",
    "inputSocket",
    "mediaDuringDictation",
    "micReadiness",
+   "section.bluetooth",
    "section.microphone",
+   "showBluetoothTips",
    "silentMicWarning"
   ]
  },

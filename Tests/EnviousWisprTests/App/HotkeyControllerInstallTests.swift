@@ -23,7 +23,8 @@ import Testing
 @MainActor
 @Suite struct HotkeyControllerInstallTests {
 
-  private static func makeFixture(
+  static func makeFixture(
+    audio: RouterTestAudioCapture = RouterTestAudioCapture(),
     settings: SettingsManager = SettingsManager(),
     effects: RecordingDesktopHotkeyEffects = RecordingDesktopHotkeyEffects(),
     stickyKeysReader: @escaping @Sendable () -> Bool = { StickyKeysStatus.isOn },
@@ -40,7 +41,6 @@ import Testing
     asr: RouterTestASRManager,
     kernelDriver: KernelDictationDriver
   ) {
-    let audio = RouterTestAudioCapture()
     let asr = RouterTestASRManager()
     let store = DictationRuntimeFixtures.tempStore()
     let pipeline = DictationRuntimeFixtures.makeParakeetDriver(
@@ -87,7 +87,7 @@ import Testing
       recordingLockedAccess: lockAccess,
       languageSuggestionPresenter: nil,
       pendingRequests: pendingRequests,
-      abandonPendingStart: {}
+      abandonPendingStart: { audio.abandonPendingStart() }
     )
     let starter = RecordingStarter(
       audioCapture: audio,

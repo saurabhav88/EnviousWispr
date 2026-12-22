@@ -319,6 +319,8 @@ struct SettingsMapTests {
       (.sectionTranscriptionEngine, "SPEECH MODEL"), (.sectionEngineShared, "APPLIES TO ALL MODELS"),
       (.stopOnSilence, "Stop recording on silence"), (.pauseDuration, "Pause duration"),
       (.unloadModelOneHour, "After 1 hour"), (.micReadiness30s, "30 sec"),
+      (.sectionBluetooth, "Bluetooth"), (.fastBluetoothMode, "Fast Bluetooth Mode"),
+      (.showBluetoothTips, "Show Bluetooth tips"),
       (.aiPolishProviderGemini, "Google Gemini"), (.enableAIPolish, "Enable AI Polish"),
       (.yourWordsAdd, "Add word"), (.dictionaryTabSelfLearning, "Self-Learning"),
       (.sectionKeybindsRecording, "Recording"), (.licenseGpl, "EnviousWispr · GPLv3"),

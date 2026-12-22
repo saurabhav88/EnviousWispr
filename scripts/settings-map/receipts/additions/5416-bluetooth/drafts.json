@@ -1,0 +1,723 @@
+{
+  "fastBluetoothMode": {
+    "metadata": {
+      "context": [
+        "window.settings",
+        "page.dictation",
+        "dictation.tab.microphone",
+        "section.bluetooth"
+      ],
+      "declaredIn": "Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift",
+      "description": {
+        "role": "composed by the registering row from live state at display time; never sampled",
+        "runtime": true,
+        "source": "runtime"
+      },
+      "destination": {
+        "page": "dictation",
+        "tab": "microphone"
+      },
+      "dictionaryTab": null,
+      "fallbacks": [],
+      "id": "fastBluetoothMode",
+      "kind": "setting",
+      "parent": "section.bluetooth",
+      "searchable": true,
+      "structure": "item",
+      "target": "fastBluetoothMode",
+      "title": {
+        "catalog": "Sources/EnviousWispr/Resources/Localizable.xcstrings",
+        "de": "Schneller Bluetooth-Modus",
+        "en": "Fast Bluetooth Mode",
+        "es": "Modo Bluetooth rápido",
+        "fr": "Mode Bluetooth rapide",
+        "key": "Fast Bluetooth Mode",
+        "source": "resource",
+        "table": "Localizable"
+      },
+      "visibility": "always"
+    },
+    "draft": {
+      "id": "fastBluetoothMode",
+      "blocks": [
+        {
+          "language": "ar",
+          "title": "وضع Bluetooth السريع",
+          "words": [],
+          "phrases": [
+            "الوضع السريع لميكروفون البلوتوث",
+            "تفعيل وضع البلوتوث السريع للإملاء"
+          ]
+        },
+        {
+          "language": "bg",
+          "title": "бърз режим за Bluetooth",
+          "words": [],
+          "phrases": [
+            "бърз режим за блутут микрофона"
+          ]
+        },
+        {
+          "language": "cs",
+          "title": "rychlý režim Bluetooth",
+          "words": [],
+          "phrases": [
+            "zapnout rychlý režim mikrofonu přes Bluetooth"
+          ]
+        },
+        {
+          "language": "da",
+          "title": "hurtig Bluetooth-tilstand",
+          "words": [],
+          "phrases": [
+            "slå hurtig tilstand til for Bluetooth-mikrofonen"
+          ]
+        },
+        {
+          "language": "de",
+          "words": [],
+          "phrases": [
+            "schalte den Schnellmodus fürs Bluetooth-Mikro ein",
+            "stell das Bluetooth-Mikro auf schnell"
+          ]
+        },
+        {
+          "language": "el",
+          "title": "γρήγορη λειτουργία Bluetooth",
+          "words": [],
+          "phrases": [
+            "γρήγορη λειτουργία για το μικρόφωνο Bluetooth"
+          ]
+        },
+        {
+          "language": "en",
+          "words": [],
+          "phrases": [
+            "fast mode for bluetooth mic",
+            "turn on fast bt mode for dictation"
+          ]
+        },
+        {
+          "language": "es",
+          "words": [],
+          "phrases": [
+            "activa el modo rápido del micro Bluetooth",
+            "pon el micrófono Bluetooth en modo rápido"
+          ]
+        },
+        {
+          "language": "et",
+          "title": "Bluetoothi kiirrežiim",
+          "words": [],
+          "phrases": [
+            "lülita Bluetoothi mikrofoni kiirrežiim sisse"
+          ]
+        },
+        {
+          "language": "fi",
+          "title": "nopea Bluetooth-tila",
+          "words": [],
+          "phrases": [
+            "Bluetooth-mikin pikatila päälle"
+          ]
+        },
+        {
+          "language": "fr",
+          "words": [],
+          "phrases": [
+            "activez le mode rapide du micro Bluetooth",
+            "passez le micro Bluetooth en mode rapide"
+          ]
+        },
+        {
+          "language": "hi",
+          "title": "तेज़ Bluetooth मोड",
+          "words": [],
+          "phrases": [
+            "ब्लूटूथ माइक का फास्ट मोड चालू करें"
+          ]
+        },
+        {
+          "language": "hr",
+          "title": "brzi način rada za Bluetooth",
+          "words": [],
+          "phrases": [
+            "uključi brzi način rada Bluetooth mikrofona"
+          ]
+        },
+        {
+          "language": "hu",
+          "title": "gyors Bluetooth-mód",
+          "words": [],
+          "phrases": [
+            "Bluetooth-mikrofon gyors mód bekapcsolása"
+          ]
+        },
+        {
+          "language": "it",
+          "title": "modalità Bluetooth rapida",
+          "words": [],
+          "phrases": [
+            "attiva la modalità veloce del microfono Bluetooth"
+          ]
+        },
+        {
+          "language": "ja",
+          "title": "Bluetooth高速モード",
+          "words": [],
+          "phrases": [
+            "Bluetoothマイクの高速モードをオンにする",
+            "音声入力のブルートゥース高速モード"
+          ]
+        },
+        {
+          "language": "ko",
+          "title": "Bluetooth 고속 모드",
+          "words": [],
+          "phrases": [
+            "블루투스 마이크 빠른 모드 켜기"
+          ]
+        },
+        {
+          "language": "lt",
+          "title": "spartusis Bluetooth režimas",
+          "words": [],
+          "phrases": [
+            "įjungti greitąjį Bluetooth mikrofono režimą"
+          ]
+        },
+        {
+          "language": "lv",
+          "title": "ātrais Bluetooth režīms",
+          "words": [],
+          "phrases": [
+            "ieslēgt Bluetooth mikrofona ātro režīmu"
+          ]
+        },
+        {
+          "language": "mt",
+          "title": "modalità rapida tal-Bluetooth",
+          "words": [],
+          "phrases": [
+            "ixgħel il-modalità rapida għall-mikrofonu Bluetooth"
+          ]
+        },
+        {
+          "language": "nl",
+          "title": "snelle Bluetooth-modus",
+          "words": [],
+          "phrases": [
+            "snelle modus voor Bluetooth-microfoon aanzetten"
+          ]
+        },
+        {
+          "language": "pl",
+          "title": "szybki tryb Bluetooth",
+          "words": [],
+          "phrases": [
+            "włącz szybki tryb mikrofonu Bluetooth"
+          ]
+        },
+        {
+          "language": "pt",
+          "title": "modo Bluetooth rápido",
+          "words": [],
+          "phrases": [
+            "ativar modo rápido do microfone Bluetooth"
+          ]
+        },
+        {
+          "language": "ro",
+          "title": "mod Bluetooth rapid",
+          "words": [],
+          "phrases": [
+            "activează modul rapid al microfonului Bluetooth"
+          ]
+        },
+        {
+          "language": "ru",
+          "title": "быстрый режим Bluetooth",
+          "words": [],
+          "phrases": [
+            "включить быстрый режим блютуз-микрофона"
+          ]
+        },
+        {
+          "language": "sk",
+          "title": "rýchly režim Bluetooth",
+          "words": [],
+          "phrases": [
+            "zapnúť rýchly režim mikrofónu cez Bluetooth"
+          ]
+        },
+        {
+          "language": "sl",
+          "title": "hitri način Bluetooth",
+          "words": [],
+          "phrases": [
+            "vklopi hitri način za mikrofon Bluetooth"
+          ]
+        },
+        {
+          "language": "sv",
+          "title": "snabbt Bluetooth-läge",
+          "words": [],
+          "phrases": [
+            "slå på snabbläget för Bluetooth-micken"
+          ]
+        },
+        {
+          "language": "tr",
+          "title": "hızlı Bluetooth modu",
+          "words": [],
+          "phrases": [
+            "Bluetooth mikrofonun hızlı modunu aç"
+          ]
+        },
+        {
+          "language": "uk",
+          "title": "швидкий режим Bluetooth",
+          "words": [],
+          "phrases": [
+            "увімкнути швидкий режим блютуз-мікрофона"
+          ]
+        },
+        {
+          "language": "vi",
+          "title": "chế độ Bluetooth nhanh",
+          "words": [],
+          "phrases": [
+            "bật chế độ nhanh cho mic Bluetooth"
+          ]
+        },
+        {
+          "language": "zh",
+          "title": "蓝牙快速模式",
+          "words": [],
+          "phrases": [
+            "开启蓝牙麦克风快速模式",
+            "開啟藍牙麥克風快速模式"
+          ]
+        }
+      ]
+    },
+    "promptSHA256": "d2ff19652cf1be1f3e93e2c046b58ebd85235647e6833e77275992b8cff0e980"
+  },
+  "showBluetoothTips": {
+    "metadata": {
+      "context": [
+        "window.settings",
+        "page.dictation",
+        "dictation.tab.microphone",
+        "section.bluetooth"
+      ],
+      "declaredIn": "Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift",
+      "description": {
+        "catalog": "Sources/EnviousWispr/Resources/Localizable.xcstrings",
+        "de": "Bluetooth-Hinweis einmal pro App-Start anzeigen.",
+        "en": "Show the Bluetooth reminder once per launch.",
+        "es": "Muestra el recordatorio de Bluetooth una sola vez al abrir la app.",
+        "fr": "Afficher le rappel Bluetooth une fois par lancement.",
+        "key": "Show the Bluetooth reminder once per launch.",
+        "source": "resource",
+        "table": "Localizable"
+      },
+      "destination": {
+        "page": "dictation",
+        "tab": "microphone"
+      },
+      "dictionaryTab": null,
+      "fallbacks": [],
+      "id": "showBluetoothTips",
+      "kind": "setting",
+      "parent": "section.bluetooth",
+      "searchable": true,
+      "structure": "item",
+      "target": "showBluetoothTips",
+      "title": {
+        "catalog": "Sources/EnviousWispr/Resources/Localizable.xcstrings",
+        "de": "Bluetooth-Tipps anzeigen",
+        "en": "Show Bluetooth tips",
+        "es": "Mostrar consejos sobre Bluetooth",
+        "fr": "Afficher les conseils Bluetooth",
+        "key": "Show Bluetooth tips",
+        "source": "resource",
+        "table": "Localizable"
+      },
+      "visibility": "always"
+    },
+    "draft": {
+      "id": "showBluetoothTips",
+      "blocks": [
+        {
+          "language": "ar",
+          "title": "إظهار نصائح البلوتوث",
+          "words": [
+            "تذكير البلوتوث",
+            "تنبيه البلوتوث"
+          ],
+          "phrases": [
+            "إيقاف تذكير البلوتوث عند فتح التطبيق",
+            "كيف أظهر تذكير البلوتوث عند بدء التشغيل؟"
+          ]
+        },
+        {
+          "language": "bg",
+          "title": "показване на съвети за Bluetooth",
+          "words": [
+            "напомняне за Bluetooth"
+          ],
+          "phrases": [
+            "как да спра напомнянето за Bluetooth при стартиране",
+            "покажи напомнянето за Bluetooth при отваряне на приложението"
+          ]
+        },
+        {
+          "language": "cs",
+          "title": "zobrazovat tipy k Bluetooth",
+          "words": [
+            "připomínka Bluetooth"
+          ],
+          "phrases": [
+            "jak vypnout připomínku Bluetooth při spuštění",
+            "zobrazit připomínku Bluetooth při otevření aplikace"
+          ]
+        },
+        {
+          "language": "da",
+          "title": "vis Bluetooth-tips",
+          "words": [
+            "Bluetooth-påmindelse"
+          ],
+          "phrases": [
+            "slå Bluetooth-påmindelsen fra ved opstart",
+            "vis Bluetooth-påmindelsen når appen åbner"
+          ]
+        },
+        {
+          "language": "de",
+          "words": [
+            "Bluetooth-Hinweis",
+            "Bluetooth-Erinnerung"
+          ],
+          "phrases": [
+            "blende den Bluetooth-Hinweis beim App-Start aus",
+            "zeig mir beim Öffnen der App den Bluetooth-Hinweis"
+          ]
+        },
+        {
+          "language": "el",
+          "title": "εμφάνιση συμβουλών για το Bluetooth",
+          "words": [
+            "υπενθύμιση Bluetooth",
+            "μήνυμα Bluetooth"
+          ],
+          "phrases": [
+            "πώς κλείνω την υπενθύμιση Bluetooth στην εκκίνηση",
+            "να εμφανίζεται η υπενθύμιση Bluetooth όταν ανοίγω την εφαρμογή"
+          ]
+        },
+        {
+          "language": "en",
+          "words": [
+            "Bluetooth reminder",
+            "Bluetooth startup message"
+          ],
+          "phrases": [
+            "turn off the Bluetooth reminder at startup",
+            "show the Bluetooth reminder when I open the app"
+          ]
+        },
+        {
+          "language": "es",
+          "words": [
+            "recordatorio de Bluetooth",
+            "aviso de Bluetooth"
+          ],
+          "phrases": [
+            "oculta el aviso de Bluetooth al abrir la app",
+            "muéstrame el recordatorio de Bluetooth al iniciar la app"
+          ]
+        },
+        {
+          "language": "et",
+          "title": "kuva Bluetoothi nõuandeid",
+          "words": [
+            "Bluetoothi meeldetuletus"
+          ],
+          "phrases": [
+            "kuidas Bluetoothi meeldetuletus käivitamisel välja lülitada",
+            "näita rakenduse avamisel Bluetoothi meeldetuletust"
+          ]
+        },
+        {
+          "language": "fi",
+          "title": "näytä Bluetooth-vinkit",
+          "words": [
+            "Bluetooth-muistutus"
+          ],
+          "phrases": [
+            "Bluetooth-muistutus pois käynnistyksessä",
+            "näytä Bluetooth-muistutus, kun avaan sovelluksen"
+          ]
+        },
+        {
+          "language": "fr",
+          "words": [
+            "rappel Bluetooth",
+            "message Bluetooth"
+          ],
+          "phrases": [
+            "masquez le rappel Bluetooth au démarrage",
+            "affichez le rappel Bluetooth à l’ouverture de l’app"
+          ]
+        },
+        {
+          "language": "hi",
+          "title": "Bluetooth के सुझाव दिखाएँ",
+          "words": [
+            "ब्लूटूथ रिमाइंडर",
+            "ब्लूटूथ का संदेश"
+          ],
+          "phrases": [
+            "ऐप खोलते ही आने वाला ब्लूटूथ रिमाइंडर बंद करें",
+            "ऐप खोलने पर ब्लूटूथ का रिमाइंडर कैसे दिखाएँ"
+          ]
+        },
+        {
+          "language": "hr",
+          "title": "prikaži savjete za Bluetooth",
+          "words": [
+            "podsjetnik za Bluetooth"
+          ],
+          "phrases": [
+            "kako isključiti podsjetnik za Bluetooth pri pokretanju",
+            "prikaži podsjetnik za Bluetooth kad otvorim aplikaciju"
+          ]
+        },
+        {
+          "language": "hu",
+          "title": "Bluetooth-tippek megjelenítése",
+          "words": [
+            "Bluetooth-emlékeztető"
+          ],
+          "phrases": [
+            "Bluetooth-emlékeztető kikapcsolása indításkor",
+            "mutassa a Bluetooth-emlékeztetőt az app megnyitásakor"
+          ]
+        },
+        {
+          "language": "it",
+          "title": "mostra suggerimenti per il Bluetooth",
+          "words": [
+            "promemoria Bluetooth",
+            "avviso Bluetooth"
+          ],
+          "phrases": [
+            "come togliere l’avviso Bluetooth all’avvio",
+            "mostra il promemoria Bluetooth quando apro l’app"
+          ]
+        },
+        {
+          "language": "ja",
+          "title": "Bluetoothのヒントを表示",
+          "words": [
+            "Bluetoothリマインダー",
+            "ブルートゥースのお知らせ"
+          ],
+          "phrases": [
+            "起動時のBluetoothのお知らせを消したい",
+            "アプリを開いたときにBluetoothのリマインダーを出す"
+          ]
+        },
+        {
+          "language": "ko",
+          "title": "Bluetooth 팁 표시",
+          "words": [
+            "블루투스 알림",
+            "블루투스 안내"
+          ],
+          "phrases": [
+            "앱을 열 때 뜨는 블루투스 알림 끄기",
+            "앱 시작할 때 블루투스 안내 띄우기"
+          ]
+        },
+        {
+          "language": "lt",
+          "title": "rodyti „Bluetooth“ patarimus",
+          "words": [
+            "„Bluetooth“ priminimas"
+          ],
+          "phrases": [
+            "kaip išjungti „Bluetooth“ priminimą paleidžiant programą",
+            "rodyti „Bluetooth“ priminimą atidarius programą"
+          ]
+        },
+        {
+          "language": "lv",
+          "title": "rādīt Bluetooth padomus",
+          "words": [
+            "Bluetooth atgādinājums"
+          ],
+          "phrases": [
+            "kā izslēgt Bluetooth atgādinājumu lietotnes palaišanas laikā",
+            "rādīt Bluetooth atgādinājumu, atverot lietotni"
+          ]
+        },
+        {
+          "language": "mt",
+          "title": "uri pariri dwar il-Bluetooth",
+          "words": [
+            "tfakkira tal-Bluetooth"
+          ],
+          "phrases": [
+            "kif nitfi t-tfakkira tal-Bluetooth meta niftaħ l-app",
+            "uri t-tfakkira tal-Bluetooth meta tinfetaħ l-app"
+          ]
+        },
+        {
+          "language": "nl",
+          "title": "Bluetooth-tips tonen",
+          "words": [
+            "Bluetooth-herinnering",
+            "Bluetooth-melding"
+          ],
+          "phrases": [
+            "Bluetooth-melding bij het opstarten uitzetten",
+            "toon de Bluetooth-herinnering als ik de app open"
+          ]
+        },
+        {
+          "language": "pl",
+          "title": "pokazuj wskazówki dotyczące Bluetooth",
+          "words": [
+            "przypomnienie o Bluetooth",
+            "komunikat Bluetooth"
+          ],
+          "phrases": [
+            "jak wyłączyć przypomnienie o Bluetooth przy uruchamianiu",
+            "pokaż przypomnienie o Bluetooth po otwarciu aplikacji"
+          ]
+        },
+        {
+          "language": "pt",
+          "title": "mostrar dicas de Bluetooth",
+          "words": [
+            "lembrete de Bluetooth",
+            "aviso de Bluetooth"
+          ],
+          "phrases": [
+            "desativar o aviso de Bluetooth ao abrir a app",
+            "mostrar o lembrete de Bluetooth ao iniciar a aplicação"
+          ]
+        },
+        {
+          "language": "ro",
+          "title": "afișează sfaturi pentru Bluetooth",
+          "words": [
+            "memento Bluetooth",
+            "mesaj Bluetooth"
+          ],
+          "phrases": [
+            "cum opresc mesajul despre Bluetooth la pornire",
+            "arată mesajul despre Bluetooth când deschid aplicația"
+          ]
+        },
+        {
+          "language": "ru",
+          "title": "показывать советы по Bluetooth",
+          "words": [
+            "напоминание о Bluetooth",
+            "подсказка про блютуз"
+          ],
+          "phrases": [
+            "как отключить напоминание о Bluetooth при запуске",
+            "показывать напоминание о блютузе при открытии приложения"
+          ]
+        },
+        {
+          "language": "sk",
+          "title": "zobrazovať tipy k Bluetooth",
+          "words": [
+            "pripomienka Bluetooth"
+          ],
+          "phrases": [
+            "ako vypnúť pripomienku Bluetooth pri spustení",
+            "zobraziť pripomienku Bluetooth pri otvorení aplikácie"
+          ]
+        },
+        {
+          "language": "sl",
+          "title": "prikaži nasvete za Bluetooth",
+          "words": [
+            "opomnik za Bluetooth"
+          ],
+          "phrases": [
+            "kako izklopim opomnik za Bluetooth ob zagonu",
+            "prikaži opomnik za Bluetooth, ko odprem aplikacijo"
+          ]
+        },
+        {
+          "language": "sv",
+          "title": "visa Bluetooth-tips",
+          "words": [
+            "Bluetooth-påminnelse"
+          ],
+          "phrases": [
+            "stäng av Bluetooth-påminnelsen vid start",
+            "visa Bluetooth-påminnelsen när jag öppnar appen"
+          ]
+        },
+        {
+          "language": "tr",
+          "title": "Bluetooth ipuçlarını göster",
+          "words": [
+            "Bluetooth hatırlatması",
+            "Bluetooth uyarısı"
+          ],
+          "phrases": [
+            "uygulama açılırken çıkan Bluetooth hatırlatmasını kapat",
+            "uygulamayı açınca Bluetooth hatırlatmasını göster"
+          ]
+        },
+        {
+          "language": "uk",
+          "title": "показувати поради щодо Bluetooth",
+          "words": [
+            "нагадування про Bluetooth",
+            "підказка про блютуз"
+          ],
+          "phrases": [
+            "як вимкнути нагадування про Bluetooth під час запуску",
+            "показувати нагадування про блютуз, коли відкриваю програму"
+          ]
+        },
+        {
+          "language": "vi",
+          "title": "hiện mẹo về Bluetooth",
+          "words": [
+            "lời nhắc Bluetooth",
+            "thông báo nhắc về Bluetooth"
+          ],
+          "phrases": [
+            "tắt lời nhắc Bluetooth khi mở ứng dụng",
+            "hiện lời nhắc Bluetooth lúc khởi động ứng dụng"
+          ]
+        },
+        {
+          "language": "zh",
+          "title": "显示蓝牙提示",
+          "words": [
+            "蓝牙提醒",
+            "Bluetooth 提醒"
+          ],
+          "phrases": [
+            "关闭打开应用时的蓝牙提示",
+            "每次打开应用时提醒一次蓝牙"
+          ]
+        }
+      ]
+    },
+    "promptSHA256": "15428b4670b3a9d7392652fb7a7b1ce4fc12c1e0b9d20c89f76e3c756f1d0689"
+  }
+}

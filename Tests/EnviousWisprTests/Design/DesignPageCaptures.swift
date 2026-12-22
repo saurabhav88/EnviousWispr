@@ -288,7 +288,7 @@ enum DesignPageCaptures {
     ("engine-ready", .engineReady),
     ("recovering", .recoveringLastRecording),
     ("recovery-succeeded", .recoverySucceeded),
-    ("bluetooth", .bluetoothAwareness),
+    ("bluetooth", .bluetoothAwareness(deviceName: nil)),
     (
       "escape-recovery",
       .escapeRecovery(transcriptID: UUID(uuidString: "4506A71A-0000-0000-0000-000000000001")!)
