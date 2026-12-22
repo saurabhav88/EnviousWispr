@@ -23,13 +23,19 @@ package enum EmailEnvelope {
     }
   }
 
+  package struct Layout: Equatable, Sendable {
+    package let text: String
+    /// This text got its sign-off lines from us, so the email is finished.
+    package let hasSignOff: Bool
+  }
+
   /// Nil when the text has nothing to lay out.
   ///
   /// `startsLine` / `endsLine`: whether the text goes in at the start / the end of a line. A greeting
   /// or a sign-off in the middle of a line is part of what is already written there.
   package static func layout(
     _ text: String, language: Language, startsLine: Bool = true, endsLine: Bool = true
-  ) -> String? {
+  ) -> Layout? {
     let words = Phrases.of(language)
     let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !trimmed.isEmpty else { return nil }
@@ -52,8 +58,10 @@ package enum EmailEnvelope {
     if let signOff { result += "\n\n" + signOff.lines }
     guard sameWords(trimmed, result) else { return nil }
     // The seam owns the white space around the text.
-    return String(text.prefix(while: \.isWhitespace)) + result
-      + String(text.reversed().prefix(while: \.isWhitespace).reversed())
+    return Layout(
+      text: String(text.prefix(while: \.isWhitespace)) + result
+        + String(text.reversed().prefix(while: \.isWhitespace).reversed()),
+      hasSignOff: signOff != nil)
   }
 
   // MARK: - Greeting

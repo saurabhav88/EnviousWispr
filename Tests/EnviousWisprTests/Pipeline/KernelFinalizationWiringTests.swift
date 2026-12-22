@@ -1906,7 +1906,10 @@ import os
 
     let request = try #require(captured.requests.first)
     #expect(request.legacyText == spoken + " ")
-    #expect(request.screenVersion?.texts[.legacy] == (isMail ? laidOut + " " : nil))
+    #expect(
+      request.allowedScreenVersion?.layouts[.legacy]?.text == (isMail ? laidOut + " " : nil))
+    reader.settingsChanged(enabled: false, skippedApps: [])
+    #expect(request.allowedScreenVersion == nil, "a paste that still waits goes back to plain text")
     #expect(saved.transcript?.displayText == spoken)
     #expect(outcome.transcript?.metrics?.screenRead == "ready")
     #expect(outcome.transcript?.metrics?.emailLayoutApplied == isMail)

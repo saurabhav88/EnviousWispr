@@ -35,7 +35,8 @@ struct EmailEnvelopeTests {
       ),
     ])
   func laysOut(code: String, text: String, expected: String) throws {
-    #expect(EmailEnvelope.layout(text, language: try #require(Language(code: code))) == expected)
+    let layout = EmailEnvelope.layout(text, language: try #require(Language(code: code)))
+    #expect(layout?.text == expected)
   }
 
   @Test(
@@ -61,11 +62,22 @@ struct EmailEnvelopeTests {
   func followsTheCursor() {
     let text = "Hi Maria, see you at 5. Best, Elena"
     #expect(
-      EmailEnvelope.layout(text, language: .english, startsLine: false)
+      EmailEnvelope.layout(text, language: .english, startsLine: false)?.text
         == "Hi Maria, see you at 5.\n\nBest,\nElena")
     #expect(
-      EmailEnvelope.layout(text, language: .english, endsLine: false)
+      EmailEnvelope.layout(text, language: .english, endsLine: false)?.text
         == "Hi Maria,\n\nSee you at 5. Best, Elena")
     #expect(Language(code: "ja") == nil)
+  }
+
+  @Test("A full stop is still owed after a greeting, never after a sign-off")
+  func knowsWhenTheEmailIsFinished() {
+    func hasSignOff(_ text: String) -> Bool? {
+      EmailEnvelope.layout(text, language: .english, startsLine: false)?.hasSignOff
+    }
+    #expect(hasSignOff("it. Thanks, Elena") == true)
+    #expect(hasSignOff("Thanks, Elena") == nil, "nothing in front of it to lay out")
+    #expect(
+      EmailEnvelope.layout("Hi Maria, see you at 5", language: .english)?.hasSignOff == false)
   }
 }

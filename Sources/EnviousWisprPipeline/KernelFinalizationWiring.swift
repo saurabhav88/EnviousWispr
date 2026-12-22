@@ -1215,12 +1215,13 @@ struct KernelFinalizationWiring {
         let screenReader = context.screenReader
         outcome.screenRead = screenReader?.outcome.rawValue
         if let element = context.targetElement, !caretCaptureRetried,
-          !context.snippetExpansionFired, screenReader?.isMailBody(element) == true
+          !context.snippetExpansionFired, let screenReader, screenReader.isMailBody(element)
         {
           request.screenVersion = Self.emailVersion(
             computation: computation,
             languageCode: outcome.acceptedTranslationTarget?.rawValue
-              ?? context.config?.lockedLanguageCode ?? resolution?.language)
+              ?? context.config?.lockedLanguageCode ?? resolution?.language,
+            isAllowed: { screenReader.isMailBody(element) })
         }
         let result = await deliverPaste(request)
         pasteResult = result
@@ -1274,15 +1275,12 @@ struct KernelFinalizationWiring {
             case .fullStopJoin: computation.repair.fullStopJoin?.text ?? pasteText
             case .legacy, nil: pasteText
             }
-          let deliveredText =
-            if result.submittedScreenVersion, let kind = result.submittedPayload {
-              request.screenVersion?.text(for: kind, instead: plainText) ?? plainText
-            } else {
-              plainText
-            }
-          let endsWithSignOff =
-            result.submittedScreenVersion && request.screenVersion?.endsWithSignOff == true
-          if let mark = context.casualRemovedMark, !context.snippetExpansionFired, !endsWithSignOff,
+          let submittedLayout =
+            result.submittedScreenVersion
+            ? result.submittedPayload.flatMap { request.screenVersion?.layouts[$0] } : nil
+          let deliveredText = submittedLayout?.text ?? plainText
+          if let mark = context.casualRemovedMark, !context.snippetExpansionFired,
+            submittedLayout?.hasSignOff != true,
             let element = context.targetElement, let caretContext
           {
             let replaced =
@@ -1573,25 +1571,24 @@ struct KernelFinalizationWiring {
   ///
   /// It changes the FINISHED payloads, so the seam rules run once and decide the same either way.
   static func emailVersion(
-    computation: InsertionComputation, languageCode: String?
+    computation: InsertionComputation, languageCode: String?,
+    isAllowed: @escaping @MainActor () -> Bool
   ) -> PasteDeliveryRequest.ScreenVersion? {
     guard let language = EmailEnvelope.Language(code: languageCode) else { return nil }
     let caret = computation.caret.caretContext
     let startsLine = caret?.leftWindow.last.map(\.isNewline) ?? true
     let endsLine = caret?.rightWindow.first.map(\.isNewline) ?? true
-    func layout(_ text: String, startsLine: Bool) -> String? {
+    func layout(_ text: String, startsLine: Bool) -> EmailEnvelope.Layout? {
       EmailEnvelope.layout(text, language: language, startsLine: startsLine, endsLine: endsLine)
     }
     let repair = computation.repair
-    var texts: [PasteService.PastePayloadKind: String] = [:]
-    texts[.legacy] = layout(repair.payloads.legacyText, startsLine: startsLine)
-    texts[.repaired] = repair.payloads.repairedText.flatMap { layout($0, startsLine: startsLine) }
+    var layouts: [PasteService.PastePayloadKind: EmailEnvelope.Layout] = [:]
+    layouts[.legacy] = layout(repair.payloads.legacyText, startsLine: startsLine)
+    layouts[.repaired] = repair.payloads.repairedText.flatMap { layout($0, startsLine: startsLine) }
     // It begins with the last word of the previous dictation, so it never opens the email.
-    texts[.fullStopJoin] = repair.fullStopJoin.flatMap { layout($0.text, startsLine: false) }
-    guard !texts.isEmpty else { return nil }
-    return PasteDeliveryRequest.ScreenVersion(
-      texts: texts,
-      endsWithSignOff: layout(repair.payloads.legacyText, startsLine: false) != nil)
+    layouts[.fullStopJoin] = repair.fullStopJoin.flatMap { layout($0.text, startsLine: false) }
+    guard !layouts.isEmpty else { return nil }
+    return PasteDeliveryRequest.ScreenVersion(layouts: layouts, isAllowed: isAllowed)
   }
 
   /// The cascade request for one Smart Insertion computation. #3437: shared by the dictation
