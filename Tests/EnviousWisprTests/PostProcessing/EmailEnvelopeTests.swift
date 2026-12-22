@@ -76,6 +76,19 @@ struct EmailEnvelopeTests {
         "en", "Hi Maria Lopez, I got the file. Thanks, Maria.",
         "Hi Maria Lopez,\n\nI got the file. Thanks, Maria."
       ),
+      // A name inside a longer word, and a goodbye that is a deadline here.
+      (
+        "fr", "Bonjour Marie, j'ai relu les notes d'Omar hier, merci Omar.",
+        "Bonjour Marie,\n\nJ'ai relu les notes d'Omar hier, merci Omar."
+      ),
+      (
+        "es", "Hola Ana, pueden enviar los cambios por correo, hasta mañana.",
+        "Hola Ana,\n\nPueden enviar los cambios por correo, hasta mañana."
+      ),
+      (
+        "es", "Hola Ana, ya recibí los cambios. Hasta mañana.",
+        "Hola Ana,\n\nYa recibí los cambios.\n\nHasta mañana."
+      ),
       (
         "fr", "Bonjour M. Dupont, pouvez-vous m'aider ?",
         "Bonjour M. Dupont,\n\nPouvez-vous m'aider ?"
@@ -176,6 +189,7 @@ struct EmailEnvelopeTests {
       "Let me know which date works best Omar.",
       "The blue one looks best, Omar.",
       "Omar fixed the printer this morning, thanks Omar.",
+      "I used Omar's notes for the review, thanks Omar.",
       "I hope to see you soon Omar.",
       "Get some rest and please take care Omar.",
       "The detective keeps repeating talk soon Omar.",

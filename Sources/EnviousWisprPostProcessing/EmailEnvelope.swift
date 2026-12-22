@@ -307,6 +307,10 @@ package enum EmailEnvelope {
     // "Could you send it, thanks?": the question mark belongs to the sentence.
     let wasAsked = text.last { !$0.isWhitespace } == "?"
     guard hasNoStop || !wasAsked else { return nil }
+    // "Pueden enviar los cambios, hasta mañana": a deadline, unless it stands alone or is signed.
+    if name == nil, words.deadlines.contains(phrase.text), !".!?…".contains(lead[end]) {
+      return nil
+    }
     switch lead[end] {
     case "!", "?", "…": break
     case ".":
@@ -377,7 +381,7 @@ package enum EmailEnvelope {
     case .regards, .formal, .ordinaryWord: return true
     // "Omar fixed it, thanks Omar" thanks Omar.
     case _ where sharesWord(message, name): return false
-    case .goodbye: return reader.name != nil
+    case .goodbye: return true
     case .thanks:
       // "That works for me, thanks Maria" thanks Maria. It is a sign-off when someone else is the
       // reader, or when a group is ("Hi team, ... by three, thanks, Glenn").
@@ -443,7 +447,11 @@ package enum EmailEnvelope {
   }
 
   private static func sharesWord(_ lhs: String, _ rhs: String) -> Bool {
-    !Set(words(in: lhs)).isDisjoint(with: words(in: rhs))
+    // Letters only: "Maya's notes" name Maya.
+    func letters(_ text: String) -> Set<Substring> {
+      Set(text.lowercased().split(whereSeparator: { !$0.isLetter }))
+    }
+    return !letters(lhs).isDisjoint(with: letters(rhs))
   }
 
   private static func words(in text: some StringProtocol) -> [String] {
@@ -512,6 +520,8 @@ extension EmailEnvelope {
     var quotes: Set<String> = []
     /// The same right before it: "a big thank you", "the note reads thanks".
     var ownsClosing: Set<String> = []
+    /// Goodbyes that also mean "until then".
+    var deadlines: Set<String> = []
     /// "She signed the letter kind regards Omar".
     var signs: Set<String> = []
     /// "What suits the team best".
@@ -720,6 +730,7 @@ extension EmailEnvelope {
       refusals: [
         "nein", "ja", "sagt", "sagte", "gesagt", "und", "oder", "nur", "ein", "eine", "einen",
       ],
+      deadlines: ["bis dann"],
       questions: [
         "kannst du", "können wir", "können sie", "könntest du", "könnten wir", "könnten sie",
         "hast du", "haben sie",
@@ -751,6 +762,7 @@ extension EmailEnvelope {
       refusals: [
         "non", "oui", "dit", "et", "ou", "un", "mon", "mes", "nos", "juste",
       ],
+      deadlines: ["à demain"],
       questions: [
         "peux-tu", "pouvez-vous", "peut-on", "pourrais-tu", "pourriez-vous", "est-ce que",
       ],
@@ -789,6 +801,7 @@ extension EmailEnvelope {
         "no", "sí", "dijo", "dice", "dicho", "y", "o", "un", "mis", "nuestros", "solo", "las",
         "los",
       ],
+      deadlines: ["hasta mañana"],
       questions: ["puedes", "podemos", "podrías"],
       statements: ["quería", "necesito", "gracias por"])
   }
