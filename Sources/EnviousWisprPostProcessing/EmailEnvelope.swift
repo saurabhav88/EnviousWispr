@@ -385,10 +385,10 @@ extension EmailEnvelope {
       /// sentence: "give them my regards".
       var isThanks = false
 
-      /// A capital in the middle of a sentence is a name: "at Best Buy".
+      /// A capital in the middle of a sentence is a name: "at Best Buy", "loved Cheers Boston".
       func allowsNoPause(as spoken: Substring, afterGreeting: Bool) -> Bool {
         switch withoutPause {
-        case .always: true
+        case .always: text != "cheers" || spoken.first?.isLowercase == true
         case .afterGreeting: afterGreeting && spoken.first?.isLowercase == true
         case .never: false
         }
@@ -409,9 +409,8 @@ extension EmailEnvelope {
     let and: String
     /// After a name with no pause, these make it a sentence about the name: "Hello world is".
     let verbsAboutName: Set<String>
-    /// "Petra can bring it" is about Petra. "Mary Jane can the team" asks Mary Jane, because one of
-    /// `determiners` follows the helper. Empty: two names stay together.
-    var helpers: Set<String> = []
+    /// "Oscar Petra finished the report": a word from here after "finished" makes it a statement
+    /// about Petra. Empty: two names stay together.
     var determiners: Set<String> = []
     /// German writes the body after "Hallo Maria," in lower case, and no comma after "Viele Grüße".
     var lowercasesAfterGreeting = false
@@ -448,14 +447,14 @@ extension EmailEnvelope {
       return carriesOn.contains(word) || (!isClear && carriesOnUnlessSigned.contains(word))
     }
 
-    /// Whether `text` says what the person named just before it does: "finished the report".
+    /// Whether `text` says what the person named just before it did: "finished the report". Not "is"
+    /// or "will": "Mary Jane is dinner still on" asks one person with two names.
     func isAboutSomeone(_ text: Substring) -> Bool {
-      let next = text.split(whereSeparator: \.isWhitespace).prefix(2).map(String.init)
-      guard next.count == 2, !helpers.isEmpty else { return false }
-      let pointsAt = determiners.contains(next[1].lowercased())
-      if helpers.contains(next[0]) { return !pointsAt && next[1].first?.isLowercase == true }
-      if next[0].hasSuffix("ed") { return pointsAt && !["attached", "enclosed"].contains(next[0]) }
-      return verbsAboutName.contains(next[0])
+      let next = text.split(whereSeparator: \.isWhitespace).prefix(2)
+        .map { $0.trimmingCharacters(in: .punctuationCharacters) }
+      guard next.count == 2, determiners.contains(next[1].lowercased()) else { return false }
+      return ["needs", "wants", "says", "said"].contains(next[0])
+        || next[0].hasSuffix("ed") && !["attached", "enclosed"].contains(next[0])
     }
 
     private static let english = Phrases(
@@ -491,17 +490,16 @@ extension EmailEnvelope {
         "say", "says", "said", "saying", "my", "our", "his", "her", "their", "your", "a", "the",
         "of", "to", "with", "and", "or", "for", "no", "many", "big", "send", "sends", "give",
         "gives", "get", "got", "is", "was", "be", "as", "that", "in", "not", "but", "warmest",
-        "kindest", "sincere", "deepest", "heartfelt", "special", "huge",
+        "kindest", "sincere", "deepest", "heartfelt", "special", "huge", "are", "were", "at",
+        "it's", "that's", "very", "what", "please", "i", "we", "i'll", "we'll", "from", "by", "new",
+        "called", "gave", "owe", "near", "into", "like",
       ],
       carriesOnUnlessSigned: [
-        "are", "were", "at", "it's", "that's", "very", "next", "second", "work", "works", "worked",
-        "look", "looks", "sound", "sounds", "fit", "fits", "do", "does", "did", "know", "knows",
-        "like", "likes", "what", "please", "will", "can", "i'll", "we'll", "i", "we", "him", "them",
-        "you", "us", "me", "owe", "gave", "from", "by", "new", "called", "yes", "fine", "good",
-        "okay", "ok",
+        "next", "second", "work", "works", "worked", "look", "looks", "sound", "sounds", "fit",
+        "fits", "do", "does", "did", "know", "knows", "likes", "will", "can", "him", "them", "you",
+        "us", "me", "yes", "fine", "good", "okay", "ok",
       ],
       and: "and", verbsAboutName: ["is", "was", "has", "had", "says", "said", "needs", "wants"],
-      helpers: ["can", "could", "will", "would", "should", "is", "was", "has", "had"],
       determiners: [
         "i", "you", "we", "he", "she", "it", "they", "this", "that", "these", "those", "there",
         "the", "a", "an", "my", "your", "our", "his", "her", "their", "someone", "somebody",

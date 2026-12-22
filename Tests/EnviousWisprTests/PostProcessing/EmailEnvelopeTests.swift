@@ -23,8 +23,8 @@ struct EmailEnvelopeTests {
       ("en", "Dear John, it's over.", "Dear John,\n\nIt's over."),
       // Speech with no pause, as it arrives when AI cleanup is off.
       (
-        "en", "Hi Oscar Petra can send the file by Friday thanks",
-        "Hi Oscar,\n\nPetra can send the file by Friday.\n\nThanks"
+        "en", "Hi Oscar Petra finished the report by Friday thanks",
+        "Hi Oscar,\n\nPetra finished the report by Friday.\n\nThanks"
       ),
       (
         "en", "Hi Maria, I will bring the spare battery best Jamal.",
@@ -67,6 +67,10 @@ struct EmailEnvelopeTests {
       ("en", "Hi Oscar Petra can you send it"),
       ("en", "Hi Mary Jane would it be possible to move the meeting?"),
       ("en", "Hi Mary Jane is the meeting still on?"),
+      ("en", "Hi Mary Jane can you, by any chance, send me the file?"),
+      ("en", "Hi Mary Jane is dinner still on?"),
+      ("en", "We're meeting at Cheers Beacon Hill."),
+      ("en", "We loved Cheers Boston"),
       ("en", "Please let your parents know I send them my warmest regards."),
       ("en", "When they offered me another drink at dinner I said no, thanks."),
       ("de", "Ich schicke dir und deiner ganzen Familie ganz liebe Grüße."),
