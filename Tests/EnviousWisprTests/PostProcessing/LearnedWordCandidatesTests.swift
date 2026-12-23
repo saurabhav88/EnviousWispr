@@ -386,6 +386,29 @@ struct LearnedWordCandidatesTests {
     }
   }
 
+  @Test(
+    "#5620: the end of a longer mailbox is someone else's address and is never asked",
+    arguments: [
+      "john_hello@nbslabs.co", "john+hello@nbslabs.co", "john_hello at nbslabs.co",
+      "john dot hello at nbslabs.co", "john Underscore hello at nbslabs.co",
+    ])
+  func longerMailbox(heard: String) {
+    let learned = [
+      LearnedWord(canonical: "hello@enviouslabs.co", observedMisspellings: ["hello@nbslabs.co"])
+    ]
+    #expect(LearnedWordCandidates.questions(for: heard, learned: learned).isEmpty)
+  }
+
+  @Test("#5620: a misspelling of an address that is not itself an address is still searched")
+  func wordsTaughtForAnAddress() {
+    let learned = [
+      LearnedWord(canonical: "kamil@northwind.com", observedMisspellings: ["northwind mail"])
+    ]
+    let text = "send it to northwind mail today"
+    let questions = LearnedWordCandidates.questions(for: text, learned: learned)
+    #expect(Self.spots(text, questions) == ["northwind mail->kamil@northwind.com"])
+  }
+
   @Test("#5620: a saved fix to an ordinary word is searched only as it was taught")
   func addressAliasOfAnOrdinaryWord() {
     let learned = [LearnedWord(canonical: "Northwind", observedMisspellings: ["north@wind.co"])]

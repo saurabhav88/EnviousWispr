@@ -65,7 +65,8 @@ public enum LearnedWordCandidates: Sendable {
   /// spelling of `canonical` in `vocabulary` (#5075). Runs the real search over the spelling
   /// alone, with the same learned words and known spellings the step passes, so its answers
   /// follow the #3105 rule: a spelling that is, or contains, one of the user's own words is
-  /// settled and never asked about, which makes a Self-Learning save of it a no-op.
+  /// settled and never asked about, which makes a Self-Learning save of it a no-op. Also false
+  /// (#5620) for a pair of addresses that is not a mishearing: the search never looks for it.
   package static func checkerWouldAsk(
     about spelling: String, for canonical: String, in vocabulary: [CustomWord]
   ) -> Bool {
@@ -180,9 +181,11 @@ public enum LearnedWordCandidates: Sendable {
         // #5620: an old address is also found in its other written form ("@" or " at "), and
         // is not searched when it reads as a different receiver rather than a mishearing.
         var spellings = [observed]
+        var isOldAddress = false
         if let address, let heard = SavedEmailAddress(observed) {
           guard heard.looksLikeMishearing(of: address) else { continue }
           spellings = heard.writtenForms
+          isOldAddress = true
         }
         for variant in spellings.flatMap({
           variants(of: $0, owner: entry.canonical, misspellings: misspellings)
@@ -198,6 +201,7 @@ public enum LearnedWordCandidates: Sendable {
               variant.text.lowercased().unicodeScalars)
             if sameLettersIgnoringCase
               && isWholeWord(range, in: text, allowPossessive: possessiveAllowed),
+              !(isOldAddress && continuesMailbox(before: range.lowerBound, in: text)),
               add(range, word: entry.canonical, variant: variant)
             {
               added += 1
@@ -386,6 +390,19 @@ public enum LearnedWordCandidates: Sendable {
       scalars.index(range.lowerBound, offsetBy: $0.lowerBound)
         ..< scalars.index(range.lowerBound, offsetBy: $0.upperBound)
     }
+  }
+
+  /// #5620: whether an address found at `index` is only the end of a longer mailbox, so
+  /// someone else's: "john_hello@…", "john+hello@…", or the separator said as a word
+  /// ("john dot hello at …").
+  private static func continuesMailbox(before index: String.Index, in text: String) -> Bool {
+    let head = text[..<index]
+    guard let last = head.last else { return false }
+    if last == "_" || last == "+" { return true }
+    guard last.isWhitespace else { return false }
+    let word = head.reversed().drop(while: \.isWhitespace).prefix { !$0.isWhitespace }
+    return ["dot", "underscore", "hyphen", "dash", "plus"]
+      .contains(String(word.reversed()).lowercased())
   }
 
   /// Whole word in `text`: nothing word-like right before or after, or a sentence-ending
