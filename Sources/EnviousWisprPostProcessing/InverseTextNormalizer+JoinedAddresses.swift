@@ -31,6 +31,13 @@ extension InverseTextNormalizer {
     enquiries inquiries feedback
     """)
 
+  /// Departments. Everyday words in a sentence, so they count only when the phrase stands alone.
+  private static let departmentWords = wordSet(
+    """
+    service marketing management privacy security legal finance media events editor admissions
+    training recruitment booking bookings reservations commercial
+    """)
+
   /// Mailboxes a system writes from.
   static let systemMailboxWords = wordSet("noreply no-reply webmaster postmaster")
 
@@ -112,7 +119,11 @@ extension InverseTextNormalizer {
     holly penny ginger pearl ruby amber jade crystal victor max rich art gene ray jay guy lance
     miles wade glen dale brad chip clay cliff colt dick don ernest harry jean josh ken lee louis
     martin mason parker peter porter robin rusty sandy scott skip smith stew stu terry tony wally
-    warren woody
+    warren woody amir anna ariel barney ben benjamin beth billy bobby bonnie brandy brent carl carol
+    carter charlie christian christie chuck clarence cole curt deb donna earl eddy fletcher franklin
+    fritz ginny graham hank hazel hector henry herb hunter jane jess jill johnny kelly kelvin kent
+    kitty kris kyle laurel marc marcel maria matt mick mickey milo molly morris nancy patty perry
+    randy rick rod roger roman sally sheila sonny spencer tammy ted timothy victoria willie
     """)
   private static let sayWords = wordSet("say says said saying")
   private static let prepositions = wordSet(
@@ -298,11 +309,11 @@ extension InverseTextNormalizer {
       labels.suffix(2).joined(separator: "."))
     if labels.count != (isTwoPart ? 3 : 2) { return false }
     // 10. The whole dictation is this phrase.
+    let ordinary = isOrdinary(lower)
     if previousRange == nil && nothingFollows {
-      return !Self.notMailboxWords.contains(lower)
+      return Self.joinsAlone(lower, host: host, ordinary: ordinary)
     }
     // 11. A second "at" before the name.
-    let ordinary = isOrdinary(lower)
     if previous == "at" && (Self.mailboxWords.contains(lower) || !ordinary) { return true }
     // 12. "hello", unless "say hello".
     if lower == "hello" {
@@ -330,12 +341,21 @@ extension InverseTextNormalizer {
     if SavedEmailAddress.personalMailHosts.contains(host) {
       return
         !(followsDeterminer || Self.notMailboxWords.contains(lower)
-        || Self.mailboxWords.contains(lower))
+        || Self.webVerbs.contains(lower) || Self.mailboxWords.contains(lower))
     }
     // 17. Not an ordinary word. 18. Otherwise it stays as said.
     return !name.contains("-") && !ordinary && !followsDeterminer
       && !Self.webVerbs.contains(previous) && !Self.prepositions.contains(previous)
       && name.unicodeScalars.filter({ ("A"..."Z").contains($0) }).count < 2
+  }
+
+  /// Whether a dictation that is only "name at host" is an address. An ordinary word needs a reason
+  /// to be a mailbox: "Download at northwind.com" is an instruction. Shared with the other languages.
+  static func joinsAlone(_ name: String, host: String, ordinary: Bool) -> Bool {
+    if notMailboxWords.contains(name) || webVerbs.contains(name) { return false }
+    return !ordinary || mailboxWords.contains(name) || systemMailboxWords.contains(name)
+      || departmentWords.contains(name) || firstNames.contains(name)
+      || SavedEmailAddress.personalMailHosts.contains(host)
   }
 
   /// A file or domain name ("report.pdf"), a version or a clock form. `name` is lower-case.

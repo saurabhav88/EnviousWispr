@@ -71,12 +71,12 @@ extension InverseTextNormalizer {
       guard !isHalfNeutralName(m, name: name, german: german),
         !Self.isFileOrVersionName(name)
       else { return nil }
+      let ordinary = words?.contains(name) ?? true
       if german {
         if Self.germanFunctionWords.contains(name) || Self.germanCommandWords.contains(name) {
           return nil
         }
         if Self.germanCueStands(m, before: m.result.range.location) { return address }
-        let ordinary = words?.contains(name) ?? true
         let previous = Self.word(m.ns, endingBefore: m.result.range.location)
           .map { m.ns.substring(with: $0).lowercased() }
         if !ordinary || Self.mailboxWords.contains(name) || Self.systemMailboxWords.contains(name),
@@ -97,7 +97,7 @@ extension InverseTextNormalizer {
         Self.word(m.ns, endingBefore: m.result.range.location) == nil
         && firstMatch(#"[\p{L}\p{N}]"#, rest) == nil
       return alone && !Self.neutralFunctionWords.contains(name)
-        && !Self.notMailboxWords.contains(name) ? address : nil
+        && Self.joinsAlone(name, host: host, ordinary: ordinary) ? address : nil
     }
   }
 

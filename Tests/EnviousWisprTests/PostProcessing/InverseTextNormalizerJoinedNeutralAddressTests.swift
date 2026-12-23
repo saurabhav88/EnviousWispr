@@ -111,6 +111,7 @@ struct InverseTextNormalizerJoinedNeutralAddressTests {
     ("skriv til lapiz_azul at northwind.com", "skriv til lapiz_azul@northwind.com"),
     ("ao at northwind.com", nil),
     ("email at northwind.com", nil),
+    ("Download at northwind.com", nil),
   ]
 
   @Test("the neutral route", arguments: rows)
@@ -140,6 +141,7 @@ struct InverseTextNormalizerJoinedNeutralAddressTests {
     ("Das Team at birkwald.de hilft dir", nil),
     ("Ursula von Weber at birkwald.de", nil),
     ("rose at birkwald.de", "rose@birkwald.de"),
+    ("Download at birkwald.de", nil),
     ("max unterstrich mustermann at birkwald.de", nil),
   ]
 

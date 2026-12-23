@@ -43,6 +43,10 @@ struct InverseTextNormalizerJoinedAddressTests {
       ("priya at mail.northwind.com", nil),
       ("priya at northwind.com", "priya@northwind.com"),
       ("login at northwind.com", nil),
+      ("Download at northwind.com", nil),
+      ("Apply at northwind.com.", nil),
+      ("mark at northwind.com", "mark@northwind.com"),
+      ("privacy at northwind.com", "privacy@northwind.com"),
       // 11 second "at"
       ("we are at priya at northwind.com", "we are at priya@northwind.com"),
       ("we are at walnut at northwind.com", nil),
@@ -60,6 +64,7 @@ struct InverseTextNormalizerJoinedAddressTests {
       // 16 personal mail host
       ("and walnut at gmail.com", "and walnut@gmail.com"),
       ("the walnut at gmail.com", nil),
+      ("you can search at gmail.com", nil),
       ("is there walnut at gmail.com", nil),
       ("want more? walnut at gmail.com", "want more? walnut@gmail.com"),
       // 17 not an ordinary word, 18 otherwise as said
