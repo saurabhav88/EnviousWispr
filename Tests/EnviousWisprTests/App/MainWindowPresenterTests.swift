@@ -121,6 +121,12 @@ struct MainWindowPresenterTests {
     #expect(UserDefaults.standard.string(forKey: key) == window.frameDescriptor)
   }
 
+  private static func textBox(in view: NSView?) -> NSTextField? {
+    guard let view else { return nil }
+    if let field = view as? NSTextField, field.isEditable { return field }
+    return view.subviews.lazy.compactMap { textBox(in: $0) }.first
+  }
+
   @Test("the window opens with the cursor in no text box, the first time and after a close")
   func opensWithNoBoxFocused() throws {
     let sut = MainWindowPresenter()
@@ -131,8 +137,12 @@ struct MainWindowPresenterTests {
       sut.show()
       let window = try #require(sut.window)
       #expect(!(window.firstResponder is NSText))
-      // The box is there and Tab reaches it, so the line above did not pass on an empty window.
-      window.selectNextKeyView(nil)
+      // The window holds a text box that can take the cursor, so the line above did not pass on a
+      // window with no box. Tab is not used here: how many steps it needs from the window depends
+      // on the macOS version and on a running app.
+      window.contentView?.layoutSubtreeIfNeeded()
+      let box = try #require(Self.textBox(in: window.contentView))
+      #expect(window.makeFirstResponder(box))
       #expect(window.firstResponder is NSText)
       close(sut, window)
     }
