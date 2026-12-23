@@ -5,7 +5,7 @@ import SwiftUI
 // Design of 2026-10-03): one card, rows separated by inset hairlines, each row an accent icon
 // column, a title with a line under it and a trailing control. The setup editor
 // (`ProviderSetupSection`) builds every provider's card from these, on both the AI Polish page
-// and the Transcribe a File Polish step, so the two surfaces cannot drift apart.
+// and Transcribe a File's AI polish page, so the two surfaces cannot drift apart.
 
 /// Geometry shared by every row in the card. The indent is where a row's text starts (row
 /// padding + icon column + gap), so a line placed under a row lines up with its title.

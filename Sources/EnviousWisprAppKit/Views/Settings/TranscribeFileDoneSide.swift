@@ -348,7 +348,7 @@ final class TranscribeFileSpeakerNameDraft {
     over name: String, save: @escaping (String) async -> RenameFailure?, cancel: () -> Void
   ) -> Task<Void, Never>? {
     let wanted = typed.trimmingCharacters(in: .whitespacesAndNewlines)
-    guard wanted != name, wanted != sent else {
+    guard wanted != sent ?? name else {
       typed = wanted
       return nil
     }
@@ -361,6 +361,8 @@ final class TranscribeFileSpeakerNameDraft {
     sent = wanted
     return Task {
       let failed = await save(wanted)
+      // A later name is on its way already; its own answer decides.
+      guard sent == wanted else { return }
       sent = nil
       failure = failed
       if let failed { typed = failed.currentName ?? name }

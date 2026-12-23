@@ -340,7 +340,7 @@ extension TranscribeFileView {
 
   private func doneTitle(_ size: TranscribeFilePageSize) -> some View {
     pageTitle(
-      coordinator.state == .stopped
+      coordinator.documentWasStopped
         ? String(
           localized: "Stopped",
           comment: "Transcribe a File, Done step: heading after the user stopped the run.")

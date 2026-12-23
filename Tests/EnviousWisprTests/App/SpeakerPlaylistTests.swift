@@ -97,6 +97,17 @@ struct SpeakerPlaylistTests {
     #expect(draft.typed == "Speaker 1")
     #expect(asked == ["Ada", "Bob", "Bob"])
 
+    // The old name typed back while the new one is still on its way is a change, not a repeat.
+    answer = nil
+    draft.typed = "Cleo"
+    let first = draft.commit(over: "Speaker 1", save: { _ in answer }, cancel: {})
+    draft.typed = "Speaker 1"
+    let second = draft.commit(over: "Speaker 1", save: { _ in answer }, cancel: {})
+    #expect(second != nil)
+    await first?.value
+    await second?.value
+    #expect(draft.typed == "Speaker 1")
+
     draft.typed = String(repeating: "a", count: 61)
     draft.limitLength()
     #expect(draft.typed.count == 60)

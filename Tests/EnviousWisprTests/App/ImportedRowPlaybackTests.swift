@@ -150,7 +150,8 @@ struct ImportedRowPlaybackTests {
 
   @Test("a speaker's button plays only them, a second press pauses, another's button takes over")
   func speakerButton() async throws {
-    let (sound, player) = try await done(savedRow())
+    let row = try await savedRow()
+    let (sound, player) = try await done(row)
     sound.hear("s1", turns: Self.turns)
     #expect(sound.isHearing("s1"))
     #expect(sound.isHearing("s2") == false)
@@ -166,6 +167,13 @@ struct ImportedRowPlaybackTests {
     sound.hear("s2", turns: Self.turns)
     #expect(sound.isHearing("s2"))
     #expect(player.ranges == [2_000..<2_500])
+
+    // Found again at another place mid-play: the new player waits, because it would play on into
+    // the next person.
+    place(row, at: "/tmp/archive/talk.m4a")
+    await refresh(row)
+    let moved = try #require(sound.player)
+    #expect(moved !== player && moved.state == .idle)
   }
 
   @Test("another file, or none, starts silent and unheard", arguments: [true, false])

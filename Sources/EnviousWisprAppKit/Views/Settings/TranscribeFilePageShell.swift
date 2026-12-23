@@ -123,17 +123,22 @@ extension TranscribeFileView {
     }
   }
 
+  func pageColumn(
+    width: CGFloat? = Self.pageColumnWidth, @ViewBuilder content: () -> some View
+  ) -> some View {
+    VStack(alignment: .leading, spacing: SettingsLayout.sectionSpacing) { content() }
+      .frame(maxWidth: width ?? .infinity, alignment: .leading)
+      .padding(.vertical, SettingsLayout.contentTop)
+      .padding(.horizontal, SettingsLayout.contentH)
+  }
+
   /// `centered`: a page shorter than the window sits in the middle of it instead of leaving
   /// the space under itself empty. `columnWidth`: nil uses the whole width.
   func pageScroll(
     centered: Bool = false, columnWidth: CGFloat? = Self.pageColumnWidth,
     @ViewBuilder content: () -> some View
   ) -> some View {
-    let column = VStack(alignment: .leading, spacing: SettingsLayout.sectionSpacing) { content() }
-      .frame(maxWidth: columnWidth ?? .infinity, alignment: .leading)
-      .padding(.top, SettingsLayout.contentTop)
-      .padding(.horizontal, SettingsLayout.contentH)
-      .padding(.bottom, SettingsLayout.contentTop)
+    let column = pageColumn(width: columnWidth, content: content)
     return GeometryReader { area in
       ScrollView {
         column.frame(
@@ -144,14 +149,24 @@ extension TranscribeFileView {
     .sunlitBackground(.page, base: .stPageBg)
   }
 
-  /// `words`: what this page says about the audio in place of the step's own privacy line.
+  /// `words`: what this page says about the audio in place of the step's own privacy line. Where
+  /// a small window or a longer language has no room for both, the words go above the buttons:
+  /// neither can give way, so one line would push the filled button off the page.
   func pageFooter(
     _ size: TranscribeFilePageSize, words: PrivacyWords? = nil,
     @ViewBuilder buttons: () -> some View
   ) -> some View {
-    HStack(spacing: 20) {
-      privacyLine(size, words: words).frame(maxWidth: .infinity, alignment: .leading)
-      HStack(spacing: 10) { buttons() }.fixedSize()
+    let line = privacyLine(size, words: words)
+    let row = HStack(spacing: 10) { buttons() }.fixedSize()
+    return ViewThatFits(in: .horizontal) {
+      HStack(spacing: DesignSpacing.xl) {
+        line.frame(maxWidth: .infinity, alignment: .leading)
+        row
+      }
+      VStack(spacing: DesignSpacing.md) {
+        line.frame(maxWidth: .infinity, alignment: .leading)
+        row.frame(maxWidth: .infinity, alignment: .trailing)
+      }
     }
     .padding(.horizontal, SettingsLayout.contentH)
     .padding(.vertical, size.isShort ? 6 : 10)
@@ -384,7 +399,8 @@ extension TranscribeFileView {
       guard isCloudPolish else {
         return String(
           localized: "We tell you when it is ready.",
-          comment: "Transcribe a File: the footer while the run works, after Safe to leave this page."
+          comment:
+            "Transcribe a File: the footer while the run works, after Safe to leave this page."
         )
       }
       return ownKey

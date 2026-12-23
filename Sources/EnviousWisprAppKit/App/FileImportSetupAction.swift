@@ -18,8 +18,9 @@ enum FileImportSetupAction: Equatable {
     if !hasWords, !speechIsUsable { return .chooseSpeechModel }
     switch polish {
     case .blocked(.checking): return .checkingPolish
-    case .blocked(.needsSetup), .blocked(.couldNotCheckKey), .blocked(.availabilityUnconfirmed),
-      .blocked(.unsavedKey):
+    // A download can take many minutes: the button opens the page that shows it.
+    case .blocked(.needsSetup), .blocked(.downloading), .blocked(.couldNotCheckKey),
+      .blocked(.availabilityUnconfirmed), .blocked(.unsavedKey):
       return .finishPolishSetup
     case .ready: break
     }
@@ -71,7 +72,8 @@ enum FileImportSetupAction: Equatable {
     case .tryAgain:
       String(
         localized: "Try again",
-        comment: "Transcribe a File, Set up: button that starts the same file again after a refusal."
+        comment:
+          "Transcribe a File, Set up: button that starts the same file again after a refusal."
       )
     case .start:
       String(

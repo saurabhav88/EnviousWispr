@@ -4,10 +4,10 @@ import EnviousWisprLocalPolish
 
 // MARK: - May the import proceed with the engine it has chosen? (#2772 chunk 3)
 
-/// #2772 finding 7a: the Polish step let a user press Continue with a cloud engine selected
+/// #2772 finding 7a: the old Polish step let a user press Continue with a cloud engine selected
 /// and no API key at all. The card said "Needs a key" and the wizard moved on, then the
-/// import ran and polish was silently skipped. The approved prototype disables Continue and
-/// says why, which is what this decides.
+/// import ran and polish was silently skipped. This decides whether the engine can be used:
+/// Set up's button and the AI polish page's Use both ask it, and the page says why not (#5613).
 ///
 /// **Why this is not `ProviderStatusMapping`.** That mapping answers "what do I show for
 /// this engine", and its answers are deliberately reassuring where a state is transient —
@@ -51,8 +51,11 @@ enum FileImportPolishReadiness: Equatable {
 enum FileImportPolishBlock: Equatable {
   /// The user must finish setting the chosen engine up, or choose a different one.
   case needsSetup
-  /// We are still asking, and the answer arrives on its own.
+  /// We are still asking, and the answer arrives on its own in a moment.
   case checking
+  /// The engine or its model is downloading. Apart from `checking` because it can take many
+  /// minutes, and the setup page shows how far it is (#5613).
+  case downloading
   /// The saved credential could not be read at all. Distinct from "there is no key",
   /// because telling a user with a working key that they have none is the failure mode
   /// §7 of the plan names.
@@ -76,24 +79,28 @@ enum FileImportPolishBlock: Equatable {
       // Founder copy, from the approved prototype. Do not reword.
       return String(
         localized: "Finish setting this one up, or pick another.",
-        comment: "Transcribe a File, Polish step: the note beside Continue when it is blocked.")
+        comment: "Transcribe a File, AI polish page: why the engine cannot be used yet.")
     case .checking:
       return String(
         localized: "Checking that engine. One moment.",
-        comment: "Transcribe a File, Polish step: the note beside Continue when it is blocked.")
+        comment: "Transcribe a File, AI polish page: why the engine cannot be used yet.")
+    case .downloading:
+      return String(
+        localized: "Still downloading. Wait for it, or pick another.",
+        comment: "Transcribe a File, AI polish page: why the engine cannot be used yet.")
     case .availabilityUnconfirmed:
       return String(
         localized: "That engine is not ready. Check its status below, or pick another.",
-        comment: "Transcribe a File, Polish step: the note beside Continue when it is blocked.")
+        comment: "Transcribe a File, AI polish page: why the engine cannot be used yet.")
     case .couldNotCheckKey:
       return String(
         localized: "We could not check your saved key. Try again, or pick another.",
-        comment: "Transcribe a File, Polish step: the note beside Continue when it is blocked.")
+        comment: "Transcribe a File, AI polish page: why the engine cannot be used yet.")
     case .unsavedKey:
       return String(
         localized: "Press Save to finish, or pick another.",
         comment:
-          "Transcribe a File, Polish step: the note beside Continue when it is blocked. Save is the button beside the API key field."
+          "Transcribe a File, AI polish page: why the engine cannot be used yet. Save is the button beside the API key field."
       )
     }
   }
@@ -235,7 +242,9 @@ enum FileImportPolishGate {
     install: EGOneInstallState, health _: EGOneHealth
   ) -> FileImportPolishReadiness {
     switch install {
-    case .downloading, .verifying:
+    case .downloading:
+      return .blocked(.downloading)
+    case .verifying:
       return .blocked(.checking)
     case .notInstalled, .paused, .updatePaused, .failed:
       return .blocked(.needsSetup)
@@ -315,7 +324,7 @@ enum FileImportPolishGate {
     // A pull in flight is motion, not a missing step, and the model it is fetching is the
     // one about to be armed.
     case .pullingModel:
-      return .blocked(.checking)
+      return .blocked(.downloading)
     case .ready:
       return modelIsArmed ? .ready : .blocked(.needsSetup)
     }
@@ -324,7 +333,7 @@ enum FileImportPolishGate {
 
 // MARK: - The card subtitle, driven by the same decision (#2772 finding 7g)
 
-/// The one line under an engine's name on the Polish step.
+/// The one line under an engine's name on the AI polish page.
 ///
 /// Founder, on the shipped screen showing a fixed word whatever the state: "Card subtitles
 /// are STATE-DRIVEN, and this is the free tell for 7a." So this is computed FROM the gate's
@@ -341,7 +350,7 @@ enum FileImportPolishSubtitle {
       case .egOne, .egM, .s1Mini, .appleIntelligence:
         return String(
           localized: "On device",
-          comment: "Transcribe a File, Polish step: the line under an engine's name.")
+          comment: "Transcribe a File, AI polish page: the line under an engine's name.")
       // NOT "On this Mac". Readiness does not decide LOCATION: the daemon proxies some
       // models to Ollama's own servers, and a card claiming local processing over one of
       // those is a false privacy claim on the screen where the user approves the choice.
@@ -350,15 +359,15 @@ enum FileImportPolishSubtitle {
       case .ollama:
         return String(
           localized: "Ready",
-          comment: "Transcribe a File, Polish step: the line under an engine's name.")
+          comment: "Transcribe a File, AI polish page: the line under an engine's name.")
       case .openAI, .gemini, .claude:
         return String(
           localized: "Cloud based",
-          comment: "Transcribe a File, Polish step: the line under an engine's name.")
+          comment: "Transcribe a File, AI polish page: the line under an engine's name.")
       case .none:
         return String(
           localized: "No cleanup",
-          comment: "Transcribe a File, Polish step: the line under an engine's name.")
+          comment: "Transcribe a File, AI polish page: the line under an engine's name.")
       }
     case .blocked(.needsSetup):
       switch provider {
@@ -368,46 +377,50 @@ enum FileImportPolishSubtitle {
         return String(
           localized: "Needs the app",
           comment:
-            "Transcribe a File, Polish step: the line under an engine's name. The Ollama app must be installed or started."
+            "Transcribe a File, AI polish page: the line under an engine's name. The Ollama app must be installed or started."
         )
       // #5394: a plan needs no key; the card below says which step is open.
       case .openAI where onChatGPTPlan:
         return String(
           localized: "Needs setup",
-          comment: "Transcribe a File, Polish step: the line under an engine's name.")
+          comment: "Transcribe a File, AI polish page: the line under an engine's name.")
       case .openAI, .gemini, .claude:
         return String(
           localized: "Needs a key",
           comment:
-            "Transcribe a File, Polish step: the line under an engine's name. An API key is needed."
+            "Transcribe a File, AI polish page: the line under an engine's name. An API key is needed."
         )
       case .egOne, .egM, .s1Mini:
         return String(
           localized: "Needs setup",
-          comment: "Transcribe a File, Polish step: the line under an engine's name.")
+          comment: "Transcribe a File, AI polish page: the line under an engine's name.")
       // Unreachable: `.appleIntelligence` never blocks with `.needsSetup` and `.none` never
       // blocks at all. Spelled out rather than defaulted so a new state has to be decided.
       case .appleIntelligence, .none:
         return String(
           localized: "Needs setup",
-          comment: "Transcribe a File, Polish step: the line under an engine's name.")
+          comment: "Transcribe a File, AI polish page: the line under an engine's name.")
       }
     case .blocked(.unsavedKey):
       return String(
         localized: "Key not saved",
-        comment: "Transcribe a File, Polish step: the line under an engine's name.")
+        comment: "Transcribe a File, AI polish page: the line under an engine's name.")
     case .blocked(.checking):
       return String(
         localized: "Checking",
-        comment: "Transcribe a File, Polish step: the line under an engine's name.")
+        comment: "Transcribe a File, AI polish page: the line under an engine's name.")
+    case .blocked(.downloading):
+      return String(
+        localized: "Downloading",
+        comment: "Transcribe a File, AI polish page: the line under an engine's name.")
     case .blocked(.availabilityUnconfirmed):
       return String(
         localized: "Not ready",
-        comment: "Transcribe a File, Polish step: the line under an engine's name.")
+        comment: "Transcribe a File, AI polish page: the line under an engine's name.")
     case .blocked(.couldNotCheckKey):
       return String(
         localized: "Key not checked",
-        comment: "Transcribe a File, Polish step: the line under an engine's name.")
+        comment: "Transcribe a File, AI polish page: the line under an engine's name.")
     }
   }
 }

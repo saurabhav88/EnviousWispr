@@ -37,6 +37,7 @@ struct TranscribeFileView: View {
   @Environment(LLMModelDiscoveryCoordinator.self) var llmDiscovery
   @Environment(\.colorScheme) var colorScheme
   @Environment(SavedKeyPresence.self) var savedKeyPresence
+  @Environment(\.keychainManager) var keychainManager
   @Environment(ChatGPTAccountStatus.self) var chatGPTAccount
   @Environment(LocalPolishRuntimeSet.self) var localPolishRuntimes
   /// #5414: the speech model library, for the file's model list (installs, Download & use,

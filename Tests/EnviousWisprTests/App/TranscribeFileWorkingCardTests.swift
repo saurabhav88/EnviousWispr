@@ -346,6 +346,7 @@ struct TranscribeFileWorkingCardTests {
     #expect(
       title.text(totalSeconds: 420, secondsLeft: 200, generation: 1)
         == ImportEstimateWording.leftTitle(seconds: 120))
+    #expect(title.timeLeft(totalSeconds: 420, secondsLeft: 200, generation: 1) == 120)
     #expect(
       title.text(totalSeconds: 420, secondsLeft: 60, generation: 1)
         == ImportEstimateWording.leftTitle(seconds: 60))

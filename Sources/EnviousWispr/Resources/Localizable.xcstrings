@@ -193,7 +193,7 @@
       }
     },
     "Applies to file imports only." : {
-      "comment" : "Transcribe a File, Polish step: the grey line under the \"No AI polish\" choice; it changes file imports only, never dictation.",
+      "comment" : "Transcribe a File, AI polish page: the grey line under the \"No AI polish\" choice; it changes file imports only, never dictation.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -201,16 +201,16 @@
             "value" : "Gilt nur für Dateiimporte."
           }
         },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "S’applique uniquement aux importations de fichiers."
-          }
-        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Solo se aplica a las importaciones de archivos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "S’applique uniquement aux importations de fichiers."
           }
         }
       }
@@ -919,7 +919,7 @@
       }
     },
     "OpenAI's cloud models. Only the text is sent, never the audio." : {
-      "comment" : "Transcribe a File, Polish step: the description of the selected cleanup engine. OpenAI.",
+      "comment" : "Transcribe a File, AI polish page: the description of the selected cleanup engine. OpenAI.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -1079,7 +1079,7 @@
       }
     },
     "Plan limit reached. Files are transcribed without AI polish." : {
-      "comment" : "Transcribe a File, Polish step: the ChatGPT plan has no usage left for now.",
+      "comment" : "Transcribe a File, AI polish page: the ChatGPT plan has no usage left for now.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -1558,6 +1558,29 @@
         }
       }
     },
+    "Subtitles (.srt)" : {
+      "comment" : "Transcribe a File, Done step: saves timed subtitles in SRT format.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Untertitel (.srt)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Subtítulos (.srt)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sous-titres (.srt)"
+          }
+        }
+      }
+    },
     "The destination file changed while subtitles were being prepared, so nothing was saved." : {
       "comment" : "Subtitle export error when an existing file at the destination changed before save.",
       "localizations" : {
@@ -1582,7 +1605,7 @@
       }
     },
     "The file's transcript goes to %@, never the audio. EnviousWispr asks for it not to be stored." : {
-      "comment" : "Transcribe a File, Polish step: what a cloud engine receives. %@ is OpenAI or Google.",
+      "comment" : "Transcribe a File, AI polish page: what a cloud engine receives. %@ is OpenAI or Google.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -1605,7 +1628,7 @@
       }
     },
     "The file's transcript goes to Anthropic, never the audio. Anthropic's own retention policy for your API account governs how long the request is kept." : {
-      "comment" : "Transcribe a File, Polish step: what Claude receives.",
+      "comment" : "Transcribe a File, AI polish page: what Claude receives.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -1669,6 +1692,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No hay texto transcrito para exportar."
+          }
+        }
+      }
+    },
+    "There is nothing to write down. If it is a video, check that it was recorded with sound." : {
+      "comment" : "Transcribe a File, problem pop-up: the file has no audio.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Es gibt nichts zu transkribieren. Wenn es ein Video ist, prüfe, ob es mit Ton aufgenommen wurde."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No hay nada que transcribir. Si es un vídeo, comprueba que se grabó con sonido."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il n’y a rien à transcrire. S’il s’agit d’une vidéo, vérifiez qu’elle a été enregistrée avec le son."
+          }
+        }
+      }
+    },
+    "These are your usual choices. Press Start, or change one first." : {
+      "comment" : "Transcribe a File, Set up: the line under the heading.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das ist deine übliche Auswahl. Starte jetzt oder ändere vorher etwas."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estas son tus opciones habituales. Empieza ahora o cambia algo antes."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voici vos choix habituels. Démarrez maintenant ou modifiez-en un d’abord."
           }
         }
       }
@@ -2849,7 +2918,7 @@
       }
     },
     "%@ does not know %@. Choose another model." : {
-      "comment" : "Transcribe a File, Transcription step: beside Continue. 1: model name, 2: language name.",
+      "comment" : "Transcribe a File, speech model page: above the buttons. 1: model name, 2: language name.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -3369,6 +3438,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No se ha descargado el modelo para %@."
+          }
+        }
+      }
+    },
+    "%@ is not on this Mac" : {
+      "comment" : "Transcribe a File, problem pop-up: title when the speech model is not downloaded. %@ is its name.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ist nicht auf diesem Mac"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ no está en este Mac"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ n’est pas sur ce Mac"
           }
         }
       }
@@ -4851,6 +4943,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ · y más"
+          }
+        }
+      }
+    },
+    "%@ · still selected" : {
+      "comment" : "Transcribe a File, problem pop-up: under the file name. %@ is its length, such as 6 sec.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · noch ausgewählt"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · sigue seleccionado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · toujours sélectionné"
           }
         }
       }
@@ -6826,25 +6941,25 @@
         }
       }
     },
-    "A dictation is running. Try again when it finishes." : {
-      "comment" : "Transcribe a File: why the file was refused.",
+    "A dictation is running" : {
+      "comment" : "Transcribe a File, problem pop-up: title when a dictation is in the way.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ein Diktat läuft gerade. Versuche es erneut, wenn es beendet ist."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Une dictée est en cours. Réessayez lorsqu’elle sera terminée."
+            "value" : "Ein Diktat läuft gerade"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Hay un dictado en curso. Inténtalo de nuevo cuando termine."
+            "value" : "Hay un dictado en curso"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une dictée est en cours"
           }
         }
       }
@@ -6940,25 +7055,25 @@
         }
       }
     },
-    "A meeting is being transcribed. Try again when it finishes." : {
-      "comment" : "Transcribe a File: why the file was refused. A meeting transcript is using the engine.",
+    "A meeting is being transcribed" : {
+      "comment" : "Transcribe a File, problem pop-up: title when a meeting is in the way.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ein Meeting wird gerade transkribiert. Versuche es erneut, wenn es beendet ist."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Une réunion est en cours de transcription. Réessayez lorsqu’elle sera terminée."
+            "value" : "Ein Meeting wird transkribiert"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Se está transcribiendo una reunión. Inténtalo de nuevo cuando termine."
+            "value" : "Se está transcribiendo una reunión"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une réunion est en cours de transcription"
           }
         }
       }
@@ -7456,7 +7571,7 @@
       }
     },
     "AI polish" : {
-      "comment" : "Closing film summary row label.\nSetup Downloads card eyebrow.",
+      "comment" : "Closing film summary row label.\nSetup Downloads card eyebrow.\nTranscribe a File, Set up: name of the choice of AI polish.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -7464,16 +7579,16 @@
             "value" : "KI-Nachbearbeitung"
           }
         },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Retouche IA"
-          }
-        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Pulido con IA"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retouche IA"
           }
         }
       }
@@ -8716,6 +8831,52 @@
         }
       }
     },
+    "AI-Polished Text" : {
+      "comment" : "Transcribe a File, Choose a file step: title of a feature card.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "KI-bearbeiteter Text"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Texto pulido con IA"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Texte retouché par IA"
+          }
+        }
+      }
+    },
+    "AI-Polished Text. Filler words are removed, leaving clean, ready text." : {
+      "comment" : "Transcribe a File: what VoiceOver reads for the AI polish feature card.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "KI-bearbeiteter Text. Füllwörter werden entfernt. Übrig bleibt sauberer, fertiger Text."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Texto pulido con IA. Se eliminan las muletillas y queda un texto limpio y listo para usar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Texte retouché par IA. Les mots de remplissage sont supprimés pour laisser un texte propre, prêt à l’emploi."
+          }
+        }
+      }
+    },
     "ALL LANGUAGES" : {
       "localizations" : {
         "de" : {
@@ -8874,6 +9035,52 @@
         }
       }
     },
+    "About %@ minutes in total" : {
+      "comment" : "Transcribe a File, Working step: heading, how long the whole run takes. %@ is minutes, never 1.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Insgesamt etwa %@ Minuten"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unos %@ minutos en total"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Environ %@ minutes au total"
+          }
+        }
+      }
+    },
+    "About %@ minutes left" : {
+      "comment" : "Transcribe a File, Working step: heading, time left. %@ is minutes, never 1.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noch etwa %@ Minuten"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quedan unos %@ minutos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il reste environ %@ minutes"
+          }
+        }
+      }
+    },
     "About %lld minutes left." : {
       "comment" : "Setup Getting ready: the AI polish download time left. %lld is a whole number of minutes, 2 or more.",
       "localizations" : {
@@ -8962,6 +9169,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Más información sobre Apple Intelligence"
+          }
+        }
+      }
+    },
+    "About a minute in total" : {
+      "comment" : "Transcribe a File, Working step: heading, how long the whole run takes.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Insgesamt etwa eine Minute"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aproximadamente un minuto en total"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Environ une minute au total"
+          }
+        }
+      }
+    },
+    "About a minute left" : {
+      "comment" : "Transcribe a File, Working step: heading, time left.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noch etwa eine Minute"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Queda aproximadamente un minuto"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il reste environ une minute"
           }
         }
       }
@@ -11132,29 +11385,6 @@
         }
       }
     },
-    "Already transcribed. Only the cleanup runs again." : {
-      "comment" : "Transcribe a File, Review step: the note beside Clean it again.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bereits transkribiert. Nur die Nachbearbeitung wird erneut ausgeführt."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Déjà transcrit. Seule la retouche est relancée."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ya está transcrito. Solo se vuelve a ejecutar el pulido."
-          }
-        }
-      }
-    },
     "Already used by Copy last dictation. Choose another." : {
       "comment" : "Keybind field: the keys chosen already belong to another keybind, so they were not saved. Copy last dictation is the name of a keybind.",
       "localizations" : {
@@ -11545,25 +11775,25 @@
         }
       }
     },
-    "Another file is being transcribed right now." : {
-      "comment" : "Transcribe a File: why the file was refused.",
+    "Another file is being transcribed" : {
+      "comment" : "Transcribe a File, problem pop-up: title when another file is running.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Eine andere Datei wird gerade transkribiert."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Un autre fichier est en cours de transcription."
+            "value" : "Eine andere Datei wird transkribiert"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ya se está transcribiendo otro archivo."
+            "value" : "Se está transcribiendo otro archivo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un autre fichier est en cours de transcription"
           }
         }
       }
@@ -11615,7 +11845,7 @@
       }
     },
     "Any model you run in Ollama." : {
-      "comment" : "Transcribe a File, Polish step: the description of the selected cleanup engine. Ollama.",
+      "comment" : "Transcribe a File, AI polish page: the description of the selected cleanup engine. Ollama.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -11623,16 +11853,16 @@
             "value" : "Jedes Modell, das du in Ollama ausführst."
           }
         },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "N’importe quel modèle exécuté dans Ollama."
-          }
-        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cualquier modelo que ejecutes en Ollama."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "N’importe quel modèle exécuté dans Ollama."
           }
         }
       }
@@ -12695,7 +12925,7 @@
       }
     },
     "Apple's on-device model. Needs macOS 26 or later." : {
-      "comment" : "Transcribe a File, Polish step: the description of the selected cleanup engine. Apple Intelligence.",
+      "comment" : "Transcribe a File, AI polish page: the description of the selected cleanup engine. Apple Intelligence.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -12703,16 +12933,16 @@
             "value" : "Apples Modell auf dem Gerät. Erfordert macOS 26 oder neuer."
           }
         },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Modèle local d’Apple. Nécessite macOS 26 ou version ultérieure."
-          }
-        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "El modelo local de Apple. Requiere macOS 26 o una versión posterior."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modèle local d’Apple. Nécessite macOS 26 ou version ultérieure."
           }
         }
       }
@@ -13103,29 +13333,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Error al capturar audio. Inténtalo de nuevo."
-          }
-        }
-      }
-    },
-    "Audio found" : {
-      "comment" : "Transcribe a File: a check under the chosen file.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Audio gefunden"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Audio trouvé"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Audio encontrado"
           }
         }
       }
@@ -13883,6 +14090,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Por ahora, correcciones básicas"
+          }
+        }
+      }
+    },
+    "Basic cleanup only" : {
+      "comment" : "Transcribe a File, AI polish page: the line under No AI polish.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nur einfache Korrekturen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo correcciones básicas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Corrections de base uniquement"
           }
         }
       }
@@ -15237,7 +15467,7 @@
       }
     },
     "Cancel" : {
-      "comment" : "AI Polish: stops waiting for the ChatGPT sign-in.\nApp Settings, Recordings: keeps the current keep period.\nEnviousMeet Live Preview language window: keeps the language instead of removing it.\nEnviousMeet: closes the call-sound explanation without recording.\nEnviousMeet: keeps the meeting as it is.\nHistory meeting: stops writing the new summary.\nHistory selection: keeps the selected items.\nLive Preview settings, Universal engine card: button. It stops the download.\nSettings > AI Polish, local model row: button that stops the download.\nSpeech model list: closes a box without changes.\nYour Words, Learn from: the Reset learning memory confirmation: keeps the memory.\nYour Words, Learn from: the self-learning dictionary row: button that stops the download.",
+      "comment" : "AI Polish: stops waiting for the ChatGPT sign-in.\nApp Settings, Recordings: keeps the current keep period.\nEnviousMeet Live Preview language window: keeps the language instead of removing it.\nEnviousMeet: closes the call-sound explanation without recording.\nEnviousMeet: keeps the meeting as it is.\nHistory meeting: stops writing the new summary.\nHistory selection: keeps the selected items.\nLive Preview settings, Universal engine card: button. It stops the download.\nSettings > AI Polish, local model row: button that stops the download.\nSpeech model list: closes a box without changes.\nTranscribe a File: button that leaves a choice page and keeps the earlier choice.\nYour Words, Learn from: the Reset learning memory confirmation: keeps the memory.\nYour Words, Learn from: the self-learning dictionary row: button that stops the download.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -15245,16 +15475,16 @@
             "value" : "Abbrechen"
           }
         },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Annuler"
-          }
-        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cancelar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Annuler"
           }
         }
       }
@@ -15561,7 +15791,7 @@
       }
     },
     "Change" : {
-      "comment" : "AI Polish: cue on the provider card that opens the provider list.\nDictation Settings, Engine: button on the model card that opens the model list.\nKeybind field: the chip inside the field; clicking the field changes the keys.\nSettings: button that opens the other choices for a setting.",
+      "comment" : "AI Polish: cue on the provider card that opens the provider list.\nDictation Settings, Engine: button on the model card that opens the model list.\nKeybind field: the chip inside the field; clicking the field changes the keys.\nSettings: button that opens the other choices for a setting.\nTranscribe a File, Set up: button beside a choice that opens its page.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -15569,22 +15799,22 @@
             "value" : "Ändern"
           }
         },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Modifier"
-          }
-        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cambiar"
           }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modifier"
+          }
         }
       }
     },
     "Change AI polish" : {
-      "comment" : "Setup Downloads card: back to the polish choice.",
+      "comment" : "Setup Downloads card: back to the polish choice.\nTranscribe a File, Set up: VoiceOver name of the AI polish Change.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -15592,16 +15822,16 @@
             "value" : "KI-Nachbearbeitung ändern"
           }
         },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Modifier la retouche IA"
-          }
-        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cambiar el Pulido con IA"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modifier la retouche IA"
           }
         }
       }
@@ -15702,6 +15932,29 @@
         }
       }
     },
+    "Change file" : {
+      "comment" : "Transcribe a File, Set up: button that chooses a different file.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Datei wechseln"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cambiar de archivo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Changer de fichier"
+          }
+        }
+      }
+    },
     "Change preview engine" : {
       "comment" : "Live Preview settings: VoiceOver name of the Change button for the preview engine.",
       "localizations" : {
@@ -15749,6 +16002,7 @@
       }
     },
     "Change speech model" : {
+      "comment" : "Transcribe a File, Set up: VoiceOver name of the speech model's Change.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -15756,16 +16010,16 @@
             "value" : "Sprachmodell ändern"
           }
         },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Modifier le modèle vocal"
-          }
-        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cambiar el modelo de voz"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modifier le modèle vocal"
           }
         }
       }
@@ -15789,6 +16043,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cambiar el motor de resúmenes"
+          }
+        }
+      }
+    },
+    "Change the polish" : {
+      "comment" : "Transcribe a File, Done step: button that opens the AI polish page to clean this transcript again.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nachbearbeitung ändern"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cambiar el pulido"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modifier la retouche"
           }
         }
       }
@@ -15908,25 +16185,25 @@
         }
       }
     },
-    "Changes made during a cleanup apply to the next file." : {
-      "comment" : "Transcribe a File: notice that a change made during a cleanup takes effect on the next file.",
+    "Changing the EG-1 size also changes dictation." : {
+      "comment" : "Transcribe a File, AI polish page: beside the EG-1 size choices.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Änderungen während der Nachbearbeitung gelten ab der nächsten Datei."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Les modifications effectuées pendant une retouche s’appliquent au fichier suivant."
+            "value" : "Eine andere EG-1-Größe gilt auch für das Diktieren."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Los cambios realizados durante un pulido se aplican al archivo siguiente."
+            "value" : "Si cambias el tamaño de EG-1, el cambio también se aplica al dictado."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le changement de taille d’EG-1 s’applique aussi à la dictée."
           }
         }
       }
@@ -16205,7 +16482,7 @@
       }
     },
     "Checking" : {
-      "comment" : "AI Polish provider status chip.\nEnviousMeet page, Live Preview: while the app reads which languages this Mac has.\nLive Preview settings: status checking label.\nTranscribe a File, Polish step: the line under an engine's name.",
+      "comment" : "AI Polish provider status chip.\nEnviousMeet page, Live Preview: while the app reads which languages this Mac has.\nLive Preview settings: status checking label.\nTranscribe a File, AI polish page: the line under an engine's name.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -16213,16 +16490,39 @@
             "value" : "Wird geprüft"
           }
         },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comprobando"
+          }
+        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Vérification en cours"
           }
+        }
+      }
+    },
+    "Checking AI polish" : {
+      "comment" : "Transcribe a File, Set up: the main button, disabled, during a short check.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "KI-Nachbearbeitung wird geprüft"
+          }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Comprobando"
+            "value" : "Comprobando el pulido con IA"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vérification de la retouche IA"
           }
         }
       }
@@ -16340,7 +16640,7 @@
       }
     },
     "Checking that engine. One moment." : {
-      "comment" : "Transcribe a File, Polish step: the note beside Continue when it is blocked.",
+      "comment" : "Transcribe a File, AI polish page: why the engine cannot be used yet.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -16348,16 +16648,16 @@
             "value" : "Die Engine wird geprüft. Einen Moment."
           }
         },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vérification de ce moteur. Un instant."
-          }
-        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Comprobando ese motor. Espera un momento."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vérification de ce moteur. Un instant."
           }
         }
       }
@@ -16478,7 +16778,7 @@
       }
     },
     "Checking whether that model runs here or on Ollama's servers. Start Ollama to find out." : {
-      "comment" : "Transcribe a File, Polish step: where the chosen Ollama model runs is not known yet.",
+      "comment" : "Transcribe a File, AI polish page: where the chosen Ollama model runs is not known yet.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -16486,16 +16786,16 @@
             "value" : "Es wird geprüft, ob dieses Modell hier oder auf Ollamas Servern läuft. Starte Ollama, um das herauszufinden."
           }
         },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vérification du lieu d’exécution du modèle : sur ce Mac ou sur les serveurs d’Ollama. Démarrez Ollama pour le savoir."
-          }
-        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Comprobando si ese modelo se ejecuta aquí o en los servidores de Ollama. Inicia Ollama para averiguarlo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vérification du lieu d’exécution du modèle : sur ce Mac ou sur les serveurs d’Ollama. Démarrez Ollama pour le savoir."
           }
         }
       }
@@ -16887,7 +17187,7 @@
       }
     },
     "Choose a different file" : {
-      "comment" : "Transcribe a File, Upload step: button beside the chosen file.",
+      "comment" : "Transcribe a File, Choose a file step: button beside the chosen file.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -16895,22 +17195,22 @@
             "value" : "Andere Datei wählen"
           }
         },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Choisir un autre fichier"
-          }
-        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Elegir otro archivo"
           }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisir un autre fichier"
+          }
         }
       }
     },
     "Choose a file" : {
-      "comment" : "Transcribe a File, Upload step: the button drawn inside the drop zone.",
+      "comment" : "Transcribe a File, Choose a file step: the button drawn inside the drop zone.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -16918,16 +17218,16 @@
             "value" : "Datei auswählen"
           }
         },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Choisir un fichier"
-          }
-        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Elegir un archivo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisir un fichier"
           }
         }
       }
@@ -17185,25 +17485,25 @@
         }
       }
     },
-    "Choose a model to continue." : {
-      "comment" : "Transcribe a File, Transcription step: beside Continue when no model is ready.",
+    "Choose a model that is on this Mac, then press Use." : {
+      "comment" : "Transcribe a File, speech model page: above the buttons when the chosen model is not on this Mac. Use is the button.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Wähle ein Modell, um fortzufahren."
+            "value" : "Wähle ein Modell, das auf diesem Mac verfügbar ist, und klicke dann auf „Verwenden“."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Elige un modelo para continuar."
+            "value" : "Elige un modelo que esté en este Mac y pulsa “Usar”."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Choisissez un modèle pour continuer."
+            "value" : "Choisissez un modèle présent sur ce Mac, puis cliquez sur « Utiliser »."
           }
         }
       }
@@ -17232,7 +17532,7 @@
       }
     },
     "Choose a model to turn on AI Polish for files. Files are still transcribed until you do." : {
-      "comment" : "Transcribe a File, Polish step: under the model menu after an API key is saved and no model is chosen. AI Polish names a feature.",
+      "comment" : "Transcribe a File, AI polish page: under the model menu after an API key is saved and no model is chosen. AI Polish names a feature.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -17240,16 +17540,16 @@
             "value" : "Wähle ein Modell, um die KI-Nachbearbeitung für Dateien einzuschalten. Bis dahin werden Dateien weiterhin transkribiert."
           }
         },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Choisissez un modèle pour activer la Retouche IA pour les fichiers. D’ici là, les fichiers sont toujours transcrits."
-          }
-        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Elige un modelo para activar el Pulido con IA para archivos. Hasta entonces, los archivos se seguirán transcribiendo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisissez un modèle pour activer la Retouche IA pour les fichiers. D’ici là, les fichiers sont toujours transcrits."
           }
         }
       }
@@ -17347,7 +17647,7 @@
       }
     },
     "Choose a speech model" : {
-      "comment" : "Transcribe a File, Transcription step: heading.",
+      "comment" : "Transcribe a File, Set up: the main button when the chosen speech model is not on this Mac. Opens the model list.\nTranscribe a File, speech model page: heading.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -17526,6 +17826,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Elegir otro motor"
+          }
+        }
+      }
+    },
+    "Choose another file" : {
+      "comment" : "Transcribe a File, Choose a file step: button under the file being read.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Andere Datei wählen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elegir otro archivo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisir un autre fichier"
           }
         }
       }
@@ -17912,6 +18235,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Elige el archivo %@ que exportaste, un CSV o una lista simple."
+          }
+        }
+      }
+    },
+    "Choose the AI polish" : {
+      "comment" : "Transcribe a File, AI polish page: heading.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "KI-Nachbearbeitung wählen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elige el pulido con IA"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisissez la retouche IA"
           }
         }
       }
@@ -18410,7 +18756,7 @@
       }
     },
     "Clean it again" : {
-      "comment" : "Transcribe a File, Review step: button that runs only the cleanup again.",
+      "comment" : "Transcribe a File, Set up: button that runs only the cleanup again.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -18418,16 +18764,39 @@
             "value" : "Erneut nachbearbeiten"
           }
         },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Volver a pulir"
+          }
+        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nettoyer à nouveau"
           }
+        }
+      }
+    },
+    "Clean," : {
+      "comment" : "Transcribe a File, feature card sample: first line of the sentence after AI polish, which reads 'Clean, ready text.'",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sauberer,"
+          }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Volver a pulir"
+            "value" : "Texto limpio,"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Texte propre,"
           }
         }
       }
@@ -18500,29 +18869,6 @@
         }
       }
     },
-    "Cleaning" : {
-      "comment" : "Transcribe a File, Working step: the cleanup row's name when it is done or not yet reached.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nachbearbeitung"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Retouche"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pulido"
-          }
-        }
-      }
-    },
     "Cleaning section %@ of %@" : {
       "comment" : "Transcribe a File, Working step: cleanup progress. The first %@ is the section being cleaned, the second the number of sections.",
       "localizations" : {
@@ -18552,6 +18898,29 @@
         }
       }
     },
+    "Cleaning up the text" : {
+      "comment" : "Transcribe a File, Working step: the cleanup row's name.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Text wird nachbearbeitet"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Puliendo el texto"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retouche du texte"
+          }
+        }
+      }
+    },
     "Cleaning up your words.\nAlmost there." : {
       "localizations" : {
         "de" : {
@@ -18570,29 +18939,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Puliendo tus palabras.\nYa casi está."
-          }
-        }
-      }
-    },
-    "Cleans it into readable text." : {
-      "comment" : "Transcribe a File, Review step: the cleanup engine's card in the processing path.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Macht daraus einen gut lesbaren Text."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Rend la transcription plus lisible."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Lo convierte en un texto fácil de leer."
           }
         }
       }
@@ -19052,7 +19398,7 @@
       }
     },
     "Close" : {
-      "comment" : "Blocked words window: spoken name of the close button.\nDictation language picker: VoiceOver name of the close button.\nEnviousMeet engine window: VoiceOver name of the close button.\nEnviousMeet: closes the call panel.\nHistory page banner, VoiceOver and tooltip: closes the setup notice about meeting summaries.\nLive Preview settings: catalog close label.\nSpeech model list: closes the open list.\nSpoken punctuation window: spoken name of the close button.",
+      "comment" : "Blocked words window: spoken name of the close button.\nDictation language picker: VoiceOver name of the close button.\nEnviousMeet engine window: VoiceOver name of the close button.\nEnviousMeet: closes the call panel.\nHistory page banner, VoiceOver and tooltip: closes the setup notice about meeting summaries.\nLive Preview settings: catalog close label.\nSpeech model list: closes the open list.\nSpoken punctuation window: spoken name of the close button.\nTranscribe a File: closes the problem pop-up.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -19060,16 +19406,16 @@
             "value" : "Schließen"
           }
         },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Fermer"
-          }
-        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cerrar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fermer"
           }
         }
       }
@@ -19256,7 +19602,7 @@
       }
     },
     "Cloud based" : {
-      "comment" : "Transcribe a File, Polish step: the line under an engine's name.",
+      "comment" : "Transcribe a File, AI polish page: the line under an engine's name.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -19264,16 +19610,16 @@
             "value" : "In der Cloud"
           }
         },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dans le cloud"
-          }
-        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "En la nube"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dans le cloud"
           }
         }
       }
@@ -19365,6 +19711,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Comparar resúmenes"
+          }
+        }
+      }
+    },
+    "Compare the numbers" : {
+      "comment" : "Transcribe a File, EG-1 sizes: opens the scores, speed and memory of each size.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zahlen vergleichen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comparar las cifras"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comparer les chiffres"
           }
         }
       }
@@ -19801,29 +20170,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Continuar para permitir el acceso al micrófono"
-          }
-        }
-      }
-    },
-    "Continue uses %@." : {
-      "comment" : "Transcribe a File, Transcription step: while another model downloads, Continue still uses this one. %@ is a model name; Continue is the button.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "„Fortfahren“ verwendet %@."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "“Continuar” usa %@."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "« Continuer » utilise %@."
           }
         }
       }
@@ -20283,7 +20629,7 @@
       }
     },
     "Copy or save this transcript before starting over." : {
-      "comment" : "Transcribe a File, Done step: nothing was saved to History. Go to Review is a button beside it.",
+      "comment" : "Transcribe a File, Done step: nothing was saved to History.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -20291,16 +20637,16 @@
             "value" : "Kopiere oder speichere dieses Transkript, bevor du neu beginnst."
           }
         },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Copiez ou enregistrez cette transcription avant de recommencer."
-          }
-        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Copia o guarda esta transcripción antes de empezar de nuevo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copiez ou enregistrez cette transcription avant de recommencer."
           }
         }
       }
@@ -23456,6 +23802,51 @@
         }
       }
     },
+    "Dictation is paused" : {
+      "comment" : "Transcribe a File, Working step: the footer in a narrow window.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diktieren ist pausiert"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El dictado está en pausa"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La dictée est en pause"
+          }
+        }
+      }
+    },
+    "Dictation is paused until this is done" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Diktieren pausiert, bis alles fertig ist"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El dictado está en pausa hasta que esto termine"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La dictée est en pause jusqu’à la fin"
+          }
+        }
+      }
+    },
     "Dictation itself works normally. Only the on-screen preview is unavailable." : {
       "comment" : "Live Preview settings: status needs mac os26 detail no alternative.",
       "localizations" : {
@@ -23570,71 +23961,25 @@
         }
       }
     },
-    "Dictation pauses while this runs. Your keybind will not record until the transcript is finished, in about %@ minutes." : {
-      "comment" : "Transcribe a File, Review step: warning before starting. %@ is minutes, never 1.",
+    "Dictation pauses while this runs." : {
+      "comment" : "Transcribe a File, Set up: dictation cannot be used during the run.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Das Diktieren pausiert währenddessen. Mit deinem Tastenkürzel kannst du erst wieder aufnehmen, wenn das Transkript in etwa %@ Minuten fertig ist."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La dictée se met en pause pendant cette opération. Votre raccourci n’enregistrera rien avant la fin de la transcription, dans environ %@ minutes."
+            "value" : "Das Diktieren pausiert währenddessen."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "El dictado se pausa durante el proceso. No podrás grabar con el atajo hasta que termine la transcripción, en unos %@ minutos."
-          }
-        }
-      }
-    },
-    "Dictation pauses while this runs. Your keybind will not record until the transcript is finished, in about a minute." : {
-      "comment" : "Transcribe a File, Review step: warning before starting.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Das Diktieren pausiert währenddessen. Mit deinem Tastenkürzel kannst du erst wieder aufnehmen, wenn das Transkript in etwa einer Minute fertig ist."
+            "value" : "El dictado se pausa durante el proceso."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La dictée se met en pause pendant cette opération. Votre raccourci n’enregistrera rien avant la fin de la transcription, dans environ une minute."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "El dictado se pausa durante el proceso. No podrás grabar con el atajo hasta que termine la transcripción, en aproximadamente un minuto."
-          }
-        }
-      }
-    },
-    "Dictation pauses while this runs. Your keybind will not record until the transcript is finished, in under a minute." : {
-      "comment" : "Transcribe a File, Review step: warning before starting.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Das Diktieren pausiert währenddessen. Mit deinem Tastenkürzel kannst du erst wieder aufnehmen, wenn das Transkript in weniger als einer Minute fertig ist."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La dictée se met en pause pendant cette opération. Votre raccourci n’enregistrera rien avant la fin de la transcription, dans moins d’une minute."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "El dictado se pausa durante el proceso. No podrás grabar con el atajo hasta que termine la transcripción, en menos de un minuto."
+            "value" : "La dictée se met en pause pendant cette opération."
           }
         }
       }
@@ -24532,7 +24877,7 @@
       }
     },
     "Download" : {
-      "comment" : "AI Polish, Ollama model list: button that downloads a model to this Mac.\nAI Polish, local model: starts the model download.\nLive Preview settings, Universal engine card: button. It starts the engine download.\nLive Preview settings: pack install.\nSetup Downloads: the eyebrow above the title.\nYour Words, Learn from: the self-learning dictionary row: button that downloads the correction model.",
+      "comment" : "AI Polish, Ollama model list: button that downloads a model to this Mac.\nAI Polish, local model: starts the model download.\nLive Preview settings, Universal engine card: button. It starts the engine download.\nLive Preview settings: pack install.\nSetup Downloads: the eyebrow above the title.\nTranscribe a File, problem pop-up: button that downloads the speech model.\nYour Words, Learn from: the self-learning dictionary row: button that downloads the correction model.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -24540,16 +24885,16 @@
             "value" : "Laden"
           }
         },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Télécharger"
-          }
-        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Descargar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Télécharger"
           }
         }
       }
@@ -25404,7 +25749,7 @@
       }
     },
     "Downloading" : {
-      "comment" : "AI Polish provider status chip.\nLive Preview settings: pack installing.",
+      "comment" : "AI Polish provider status chip.\nLive Preview settings: pack installing.\nTranscribe a File, AI polish page: the line under an engine's name.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -25412,16 +25757,16 @@
             "value" : "Wird heruntergeladen"
           }
         },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Téléchargement en cours"
-          }
-        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Descargando"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Téléchargement en cours"
           }
         }
       }
@@ -26064,6 +26409,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cambiar en “Grabaciones”"
+          }
+        }
+      }
+    },
+    "Change language" : {
+      "comment" : "Transcribe a File, Set up: VoiceOver name of the language's Change.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sprache ändern"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cambiar el idioma"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modifier la langue"
+          }
+        }
+      }
+    },
+    "Change model" : {
+      "comment" : "Transcribe a File, problem pop-up: button that opens the speech model list.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modell wechseln"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cambiar de modelo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Changer de modèle"
           }
         }
       }
@@ -27732,29 +28123,6 @@
         }
       }
     },
-    "Estimate" : {
-      "comment" : "Transcribe a File, Working page: a row label in the file summary. How long the run should take.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Geschätzte Dauer"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Estimation"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Estimación"
-          }
-        }
-      }
-    },
     "Estonian" : {
       "comment" : "A language name (dictation language picker).",
       "localizations" : {
@@ -27889,6 +28257,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Se elimina el audio de todas las reuniones. Se conservan las reuniones, su texto, las notas y los resúmenes. Las reuniones que se estén grabando o transcribiendo conservan su audio. Esta acción no se puede deshacer."
+          }
+        }
+      }
+    },
+    "Every model runs on this Mac." : {
+      "comment" : "Transcribe a File, speech model page: the footer's lead words.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jedes Modell läuft auf diesem Mac."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todos los modelos funcionan en este Mac."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tous les modèles fonctionnent sur ce Mac."
           }
         }
       }
@@ -28100,6 +28491,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Exportar"
+          }
+        }
+      }
+    },
+    "Export SRT" : {
+      "comment" : "Transcribe a File, Choose a file step: title of a feature card. SRT is a subtitle file type.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SRT exportieren"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exportar SRT"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exporter en SRT"
+          }
+        }
+      }
+    },
+    "Export SRT. Save timed subtitles for your video as an SRT file." : {
+      "comment" : "Transcribe a File: what VoiceOver reads for the subtitle feature card.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SRT exportieren. Sichere synchronisierte Untertitel für dein Video als SRT-Datei."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exportar SRT. Guarda subtítulos sincronizados para tu vídeo en un archivo SRT."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exporter en SRT. Enregistrez des sous-titres synchronisés pour votre vidéo dans un fichier SRT."
           }
         }
       }
@@ -28845,7 +29282,7 @@
       }
     },
     "File" : {
-      "comment" : "Menu bar menu in the closing film's picture of a Mac.\nTranscribe a File, Working page: a row label in the file summary.",
+      "comment" : "Menu bar menu in the closing film's picture of a Mac.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -28853,16 +29290,16 @@
             "value" : "Datei"
           }
         },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Fichier"
-          }
-        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Archivo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fichier"
           }
         }
       }
@@ -29171,7 +29608,7 @@
       }
     },
     "Finish AI polish setup" : {
-      "comment" : "AI Polish, pop-up when leaving the page while the chosen model is not set up.",
+      "comment" : "AI Polish, pop-up when leaving the page while the chosen model is not set up.\nTranscribe a File, Set up: the main button when the chosen AI polish still needs a step. Opens the AI polish page.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -29179,16 +29616,16 @@
             "value" : "KI-Nachbearbeitung fertig einrichten"
           }
         },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Terminer la configuration de la retouche IA"
-          }
-        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Terminar la configuración del Pulido con IA"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Terminer la configuration de la retouche IA"
           }
         }
       }
@@ -29239,7 +29676,7 @@
       }
     },
     "Finish setting this one up, or pick another." : {
-      "comment" : "Transcribe a File, Polish step: the note beside Continue when it is blocked.",
+      "comment" : "Transcribe a File, AI polish page: why the engine cannot be used yet.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -29247,16 +29684,16 @@
             "value" : "Schließe die Einrichtung ab oder wähle eine andere Engine."
           }
         },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Terminez sa configuration ou choisissez-en un autre."
-          }
-        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Termina de configurarlo o elige otro."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Terminez sa configuration ou choisissez-en un autre."
           }
         }
       }
@@ -29512,6 +29949,52 @@
         }
       }
     },
+    "Finish your dictation first. Nothing here is lost." : {
+      "comment" : "Transcribe a File, problem pop-up: a dictation is in the way.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beende zuerst dein Diktat. Hier geht nichts verloren."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Termina primero el dictado. Aquí no se pierde nada."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Terminez d’abord votre dictée. Rien ne sera perdu."
+          }
+        }
+      }
+    },
+    "Finish your dictation first. Your file and your choices stay here." : {
+      "comment" : "Transcribe a File, problem pop-up: a dictation is in the way.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beende zuerst dein Diktat. Deine Datei und deine Auswahl bleiben erhalten."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Termina primero el dictado. Se conservan tu archivo y tus opciones."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Terminez d’abord votre dictée. Votre fichier et vos choix sont conservés."
+          }
+        }
+      }
+    },
     "Finished calls" : {
       "localizations" : {
         "de" : {
@@ -29580,25 +30063,25 @@
         }
       }
     },
-    "Finishing an earlier take. Try again in a moment." : {
-      "comment" : "Transcribe a File: why the file was refused. An interrupted dictation is being recovered.",
+    "Finishing an earlier dictation" : {
+      "comment" : "Transcribe a File, problem pop-up: title while an interrupted dictation is recovered.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Eine frühere Aufnahme wird abgeschlossen. Versuche es gleich erneut."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Finalisation d’une prise précédente. Réessayez dans un instant."
+            "value" : "Ein früheres Diktat wird abgeschlossen"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Se está finalizando una toma anterior. Vuelve a intentarlo en un momento."
+            "value" : "Terminando un dictado anterior"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une dictée précédente se termine"
           }
         }
       }
@@ -30242,6 +30725,29 @@
         }
       }
     },
+    "For notes and documents" : {
+      "comment" : "Transcribe a File, Done step: what a plain text file is for.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Für Notizen und Dokumente"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Para notas y documentos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pour les notes et les documents"
+          }
+        }
+      }
+    },
     "For the smallest download and mostly short English dictation, S1-mini is lighter. For long recordings or code, a cloud model is a step up." : {
       "comment" : "AI Polish, Why use EG-1: when another engine fits better.",
       "localizations" : {
@@ -30261,6 +30767,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Si buscas la descarga más pequeña y sueles hacer dictados cortos en inglés, S1-mini es la opción más ligera. Para grabaciones largas o código, un modelo en la nube ofrece mejores resultados."
+          }
+        }
+      }
+    },
+    "For video editors and YouTube" : {
+      "comment" : "Transcribe a File, Done step: what an SRT subtitle file is for.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Für Videoschnitt und YouTube"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Para edición de vídeo y YouTube"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pour le montage vidéo et YouTube"
+          }
+        }
+      }
+    },
+    "For video on a website" : {
+      "comment" : "Transcribe a File, Done step: what a WebVTT subtitle file is for.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Für Videos auf einer Website"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Para vídeos en un sitio web"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pour une vidéo sur un site web"
           }
         }
       }
@@ -31341,25 +31893,25 @@
         }
       }
     },
-    "Go to Review" : {
-      "comment" : "Transcribe a File, Done step: opens the Review step for an unsaved transcript.",
+    "Good if you are not sure" : {
+      "comment" : "Transcribe a File, Set up: under the language when it is Automatic.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Zu „Überprüfen“"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aller à « Vérifier »"
+            "value" : "Gut, wenn du unsicher bist"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ir a “Revisar”"
+            "value" : "Buena opción si no lo tienes claro"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un bon choix si vous hésitez"
           }
         }
       }
@@ -32119,6 +32671,29 @@
         }
       }
     },
+    "Hide the numbers" : {
+      "comment" : "Transcribe a File, EG-1 sizes: closes the scores, speed and memory of each size.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zahlen ausblenden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ocultar las cifras"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Masquer les chiffres"
+          }
+        }
+      }
+    },
     "High" : {
       "comment" : "Settings slider: label at the high end.",
       "localizations" : {
@@ -32258,6 +32833,7 @@
       }
     },
     "History keeps the transcript. To play the recording there, locate the original." : {
+      "comment" : "Transcribe a File, Set up: under a file that came from the Share menu, whose original the app does not know.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -32265,16 +32841,16 @@
             "value" : "Das Transkript bleibt im Verlauf. Um die Aufnahme dort abzuspielen, klicke auf „Original suchen“."
           }
         },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "L’Historique conserve la transcription. Pour y écouter l’enregistrement, recherchez l’original."
-          }
-        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "El Historial conserva la transcripción. Para reproducir allí la grabación, localiza el original."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’Historique conserve la transcription. Pour y écouter l’enregistrement, recherchez l’original."
           }
         }
       }
@@ -32546,6 +33122,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cómo debe escribirse"
+          }
+        }
+      }
+    },
+    "How it will run" : {
+      "comment" : "Transcribe a File, Set up: heading of the card with the choices for this file.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "So wird transkribiert"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cómo se procesará"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comment se déroulera la transcription"
           }
         }
       }
@@ -33349,6 +33948,29 @@
         }
       }
     },
+    "In the cloud, on your account" : {
+      "comment" : "Transcribe a File, AI polish page: heading over the engines that run online with the person's own account.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In der Cloud, über dein Konto"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En la nube, con tu cuenta"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dans le cloud, avec votre compte"
+          }
+        }
+      }
+    },
     "In use" : {
       "comment" : "AI Polish, EG-1 size card: this size polishes now.\nMicrophone settings: capture is active on the displayed microphone, not merely selected or kept warm.\nSpeech model list: beside the model dictation uses now.",
       "localizations" : {
@@ -34110,6 +34732,29 @@
         }
       }
     },
+    "It is a %@ download. You can also use a model that you already have." : {
+      "comment" : "Transcribe a File, problem pop-up: the speech model is not downloaded. %@ is its download size, such as 1.4 GB.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Download ist %@ groß. Du kannst auch ein Modell verwenden, das du schon hast."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La descarga es de %@. También puedes usar un modelo que ya tengas."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le téléchargement fait %@. Vous pouvez aussi utiliser un modèle que vous avez déjà."
+          }
+        }
+      }
+    },
     "It learns by itself" : {
       "comment" : "Dictionary Help tour: way 1, words EnviousWispr learns from your corrections.",
       "localizations" : {
@@ -34129,6 +34774,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Aprende sola"
+          }
+        }
+      }
+    },
+    "It may be damaged. These types work: %@." : {
+      "comment" : "Transcribe a File, problem pop-up: the file cannot be read. %@ is a list of file types, such as m4a, mp3.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sie ist möglicherweise beschädigt. Unterstützte Formate: %@."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Puede que esté dañado. Formatos compatibles: %@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il est peut-être endommagé. Formats pris en charge : %@."
           }
         }
       }
@@ -35374,7 +36042,7 @@
       }
     },
     "Key not checked" : {
-      "comment" : "Transcribe a File, Polish step: the line under an engine's name.",
+      "comment" : "Transcribe a File, AI polish page: the line under an engine's name.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -35382,22 +36050,22 @@
             "value" : "Schlüssel nicht geprüft"
           }
         },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Clé non vérifiée"
-          }
-        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Clave no comprobada"
           }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clé non vérifiée"
+          }
         }
       }
     },
     "Key not saved" : {
-      "comment" : "Transcribe a File, Polish step: the line under an engine's name.",
+      "comment" : "Transcribe a File, AI polish page: the line under an engine's name.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -35405,16 +36073,16 @@
             "value" : "Schlüssel nicht gespeichert"
           }
         },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Clé non enregistrée"
-          }
-        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Clave no guardada"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clé non enregistrée"
           }
         }
       }
@@ -35876,6 +36544,7 @@
       }
     },
     "Language" : {
+      "comment" : "Transcribe a File, Set up: name of the choice of the file's language.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -35883,16 +36552,16 @@
             "value" : "Sprache"
           }
         },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Langue"
-          }
-        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Idioma"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Langue"
           }
         }
       }
@@ -35921,7 +36590,7 @@
       }
     },
     "Language of this file" : {
-      "comment" : "Transcribe a File, Transcription step: row name; also the language list title.",
+      "comment" : "Transcribe a File, speech model page: row name; also the language list title.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -35939,29 +36608,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Langue de ce fichier"
-          }
-        }
-      }
-    },
-    "Language: %@" : {
-      "comment" : "Transcribe a File, Review step: under the model in the processing path. %@ is a language name or Automatic.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sprache: %@"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Idioma: %@"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Langue : %@"
           }
         }
       }
@@ -36288,7 +36934,7 @@
       }
     },
     "Leave it on Automatic if you do not know. Dictation keeps its own language." : {
-      "comment" : "Transcribe a File, Transcription step: help for Language of this file. Automatic is the in-app label.",
+      "comment" : "Transcribe a File, speech model page: help for Language of this file. Automatic is the in-app label.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -36488,29 +37134,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Legal"
-          }
-        }
-      }
-    },
-    "Length" : {
-      "comment" : "Transcribe a File, Working page: a row label in the file summary.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Länge"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Durée"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Duración"
           }
         }
       }
@@ -38040,7 +38663,7 @@
       }
     },
     "Location not checked" : {
-      "comment" : "Transcribe a File, Review step: where the cleanup runs is not known yet.",
+      "comment" : "Transcribe a File, Set up: where the cleanup runs is not known yet.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -38048,16 +38671,16 @@
             "value" : "Ausführungsort nicht geprüft"
           }
         },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Emplacement non vérifié"
-          }
-        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ubicación no comprobada"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Emplacement non vérifié"
           }
         }
       }
@@ -38478,6 +39101,29 @@
         }
       }
     },
+    "Mail, Messages, AirDrop" : {
+      "comment" : "Transcribe a File, Done step: under Share, where the transcript can go. Apple's own names.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mail, Nachrichten, AirDrop"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mail, Mensajes, AirDrop"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mail, Messages, AirDrop"
+          }
+        }
+      }
+    },
     "Malagasy" : {
       "comment" : "A language name (dictation language picker).",
       "localizations" : {
@@ -38747,6 +39393,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Grado de exigencia"
+          }
+        }
+      }
+    },
+    "Matched" : {
+      "comment" : "Transcribe a File, feature card sample: first part of the video subtitle 'Matched to your video'.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Synchron"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sincronizados"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Calés sur"
           }
         }
       }
@@ -40791,7 +41460,7 @@
       }
     },
     "Needs a key" : {
-      "comment" : "Transcribe a File, Polish step: the line under an engine's name. An API key is needed.",
+      "comment" : "Transcribe a File, AI polish page: the line under an engine's name. An API key is needed.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -40799,16 +41468,16 @@
             "value" : "API-Schlüssel erforderlich"
           }
         },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Clé requise"
-          }
-        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Se necesita una clave"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clé requise"
           }
         }
       }
@@ -40974,7 +41643,7 @@
       }
     },
     "Needs setup" : {
-      "comment" : "Settings sidebar, VoiceOver: AI Polish's chosen model is not set up.\nTranscribe a File, Polish step: the line under an engine's name.",
+      "comment" : "Settings sidebar, VoiceOver: AI Polish's chosen model is not set up.\nTranscribe a File, AI polish page: the line under an engine's name.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -40982,22 +41651,22 @@
             "value" : "Einrichtung erforderlich"
           }
         },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Configuration requise"
-          }
-        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Requiere configuración"
           }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Configuration requise"
+          }
         }
       }
     },
     "Needs the app" : {
-      "comment" : "Transcribe a File, Polish step: the line under an engine's name. The Ollama app must be installed or started.",
+      "comment" : "Transcribe a File, AI polish page: the line under an engine's name. The Ollama app must be installed or started.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -41005,16 +41674,16 @@
             "value" : "App erforderlich"
           }
         },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "App requise"
-          }
-        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Necesita la app"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "App requise"
           }
         }
       }
@@ -41815,7 +42484,7 @@
       }
     },
     "No cleanup" : {
-      "comment" : "Transcribe a File, Polish step: the line under an engine's name.\nTranscribe a File, Review step: no cleanup engine was chosen.",
+      "comment" : "Transcribe a File, AI polish page: the line under an engine's name.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -41823,16 +42492,16 @@
             "value" : "Keine Nachbearbeitung"
           }
         },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aucune retouche"
-          }
-        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sin pulido"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucune retouche"
           }
         }
       }
@@ -42701,6 +43370,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No se ha descargado ningún motor de transcripción. Descarga uno en Ajustes y usa “Volver a transcribir”."
+          }
+        }
+      }
+    },
+    "No speech found" : {
+      "comment" : "Transcribe a File, problem pop-up: title when no words were heard.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine gesprochene Sprache gefunden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha encontrado voz"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucune parole détectée"
           }
         }
       }
@@ -43987,7 +44679,7 @@
       }
     },
     "Not ready" : {
-      "comment" : "Dictionary, Learn from: status word after a switch: it is downloading, loading or needs a retry.\nTranscribe a File, Polish step: the line under an engine's name.",
+      "comment" : "Dictionary, Learn from: status word after a switch: it is downloading, loading or needs a retry.\nTranscribe a File, AI polish page: the line under an engine's name.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -43995,16 +44687,16 @@
             "value" : "Nicht bereit"
           }
         },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pas prêt"
-          }
-        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "No está listo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pas prêt"
           }
         }
       }
@@ -44442,51 +45134,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ya no tienes que esperar."
-          }
-        }
-      }
-    },
-    "Nothing has run yet." : {
-      "comment" : "Transcribe a File, Review step: the note beside Start transcription.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Es wurde noch nichts ausgeführt."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Rien n’a encore été lancé."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "El procesamiento aún no ha empezado."
-          }
-        }
-      }
-    },
-    "Nothing has run yet. You can still change everything." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Es wurde noch nichts ausgeführt. Du kannst noch alles ändern."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Rien n’a encore été lancé. Vous pouvez encore tout modifier."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "El procesamiento aún no ha empezado. Aún puedes cambiarlo todo."
           }
         }
       }
@@ -44998,7 +45645,7 @@
       }
     },
     "Off" : {
-      "comment" : "AI Polish provider status chip: AI Polish is off.\nDictionary, Learn from: status word after a switch: the switch is off.\nEnviousMeet page: When a call starts, do nothing.\nLive Preview settings: status off label.\nMicrophone settings: readiness option; the microphone is released at once.\nSettings: Live Preview is switched off.\nShort disabled-state label shared by AI polish, model unload policy, microphone readiness, Live Preview, and switches.\nVoiceOver: the value of a switch that is off.",
+      "comment" : "AI Polish provider status chip: AI Polish is off.\nDictionary, Learn from: status word after a switch: the switch is off.\nEnviousMeet page: When a call starts, do nothing.\nLive Preview settings: status off label.\nMicrophone settings: readiness option; the microphone is released at once.\nSettings: Live Preview is switched off.\nShort disabled-state label shared by AI polish, model unload policy, microphone readiness, Live Preview, and switches.\nTranscribe a File, AI polish page: heading over the choice of no AI polish.\nVoiceOver: the value of a switch that is off.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -45006,16 +45653,16 @@
             "value" : "Aus"
           }
         },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Désactivé"
-          }
-        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Desactivado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Désactivé"
           }
         }
       }
@@ -45386,29 +46033,6 @@
         }
       }
     },
-    "Ollama's servers" : {
-      "comment" : "Transcribe a File, Review step: where the cleanup runs.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ollamas Server"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Serveurs d’Ollama"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "servidores de Ollama"
-          }
-        }
-      }
-    },
     "On" : {
       "comment" : "VoiceOver: the value of a switch that is on.",
       "localizations" : {
@@ -45456,7 +46080,7 @@
       }
     },
     "On device" : {
-      "comment" : "Transcribe a File, Polish step: the line under an engine's name.",
+      "comment" : "Transcribe a File, AI polish page: the line under an engine's name.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -45464,16 +46088,16 @@
             "value" : "Auf dem Gerät"
           }
         },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sur l’appareil"
-          }
-        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "En el dispositivo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sur l’appareil"
           }
         }
       }
@@ -45864,8 +46488,31 @@
         }
       }
     },
+    "Only for file imports. Dictation keeps its own choice." : {
+      "comment" : "Transcribe a File, AI polish page: the line under the heading.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nur für importierte Dateien. Deine Einstellung für das Diktieren bleibt gleich."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo para archivos importados. El dictado conserva su propio ajuste."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uniquement pour les fichiers importés. La dictée garde son propre réglage."
+          }
+        }
+      }
+    },
     "Only for this file. Dictation keeps %@." : {
-      "comment" : "Transcribe a File, Transcription step: line under the heading. %@ is the dictation model's name.",
+      "comment" : "Transcribe a File, speech model page: line under the heading. %@ is the dictation model's name.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -45929,6 +46576,75 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Solo se graba el audio, nunca la pantalla."
+          }
+        }
+      }
+    },
+    "Only the text goes to %@." : {
+      "comment" : "Transcribe a File: the short privacy line in a narrow window, before the run. %@ is where the text will go, such as OpenAI.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nur der Text wird an %@ gesendet."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo el texto se envía a %@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seul le texte est envoyé à %@."
+          }
+        }
+      }
+    },
+    "Only the text is going to %@." : {
+      "comment" : "Transcribe a File: the short privacy line in a narrow window, while the run works. %@ is where the text goes, such as OpenAI.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nur der Text wird gerade an %@ gesendet."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo el texto se está enviando a %@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seul le texte est en cours d’envoi à %@."
+          }
+        }
+      }
+    },
+    "Only the text went to %@." : {
+      "comment" : "Transcribe a File: the short privacy line in a narrow window, after the run. %@ is where the text went, such as OpenAI.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nur der Text wurde an %@ gesendet."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo el texto se ha enviado a %@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seul le texte a été envoyé à %@."
           }
         }
       }
@@ -47029,7 +47745,7 @@
       }
     },
     "Our best model for cleanup and list-making. On an imported recording it removes about four times more filler than Apple Intelligence." : {
-      "comment" : "Transcribe a File, Polish step: the description of the selected cleanup engine. EG-1.",
+      "comment" : "Transcribe a File, AI polish page: the description of the selected cleanup engine. EG-1.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -47037,16 +47753,16 @@
             "value" : "Unser bestes Modell für Nachbearbeitung und das Erstellen von Listen. Bei importierten Aufnahmen entfernt es etwa viermal so viele Füllwörter wie Apple Intelligence."
           }
         },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Notre meilleur modèle pour retoucher et créer des listes. Sur un enregistrement importé, il supprime environ quatre fois plus de mots de remplissage qu’Apple Intelligence."
-          }
-        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nuestro mejor modelo para pulir texto y crear listas. En una grabación importada, elimina aproximadamente cuatro veces más palabras de relleno que Apple Intelligence."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notre meilleur modèle pour retoucher et créer des listes. Sur un enregistrement importé, il supprime environ quatre fois plus de mots de remplissage qu’Apple Intelligence."
           }
         }
       }
@@ -48512,6 +49228,29 @@
         }
       }
     },
+    "Plain text (.txt)" : {
+      "comment" : "Transcribe a File, Done step: saves the transcript as a plain text file.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reiner Text (.txt)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Texto sin formato (.txt)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Texte brut (.txt)"
+          }
+        }
+      }
+    },
     "Play" : {
       "comment" : "EnviousMeet setup: turns the how-it-works cards' auto-advance back on.\nEnviousMeet: plays the meeting recording.\nHistory transcript dock: plays the original file.",
       "localizations" : {
@@ -48714,6 +49453,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Reproducir desde aquí"
+          }
+        }
+      }
+    },
+    "Play only %@" : {
+      "comment" : "Transcribe a File, Done step: button that plays only what this person says. %@ is their name.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nur %@ abspielen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reproducir solo a %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Écouter seulement %@"
           }
         }
       }
@@ -49405,7 +50167,7 @@
       }
     },
     "Press Save to finish, or pick another." : {
-      "comment" : "Transcribe a File, Polish step: the note beside Continue when it is blocked. Save is the button beside the API key field.",
+      "comment" : "Transcribe a File, AI polish page: why the engine cannot be used yet. Save is the button beside the API key field.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -49413,16 +50175,16 @@
             "value" : "Klicke zum Abschließen auf „Sichern“ oder wähle eine andere Engine."
           }
         },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cliquez sur « Enregistrer » pour terminer ou choisissez-en un autre."
-          }
-        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Pulsa “Guardar” para terminar o elige otra."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cliquez sur « Enregistrer » pour terminer ou choisissez-en un autre."
           }
         }
       }
@@ -49989,6 +50751,52 @@
         }
       }
     },
+    "Processing time" : {
+      "comment" : "Speech model list in Transcribe a File: column heading over the time this file takes to turn into text.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verarbeitungszeit"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tiempo de proceso"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Temps de traitement"
+          }
+        }
+      }
+    },
+    "Processing time is for this %@ file on an M6 Mac, speech to text only." : {
+      "comment" : "Speech model list in Transcribe a File: note under the list. %@ is the file's length, such as 1 hr 3 min. M6 is Apple's chip name.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verarbeitungszeit für diese Datei (%@) auf einem Mac mit M6, nur Transkription."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tiempo de proceso de este archivo (%@) en un Mac con M6, solo la transcripción."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Temps de traitement de ce fichier (%@) sur un Mac M6, transcription seule."
+          }
+        }
+      }
+    },
     "Processing transcription" : {
       "comment" : "VoiceOver announcement from the recording overlay: speech is being turned into text.",
       "localizations" : {
@@ -50263,6 +51071,52 @@
         }
       }
     },
+    "Quit EnviousWispr and open it again. Then choose this file again." : {
+      "comment" : "Transcribe a File, problem pop-up: only restarting the app frees the speech model.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beende EnviousWispr und öffne es wieder. Wähle dann diese Datei noch einmal."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sal de EnviousWispr y ábrelo de nuevo. Después, vuelve a elegir este archivo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quittez EnviousWispr, puis relancez-le. Sélectionnez ensuite à nouveau ce fichier."
+          }
+        }
+      }
+    },
+    "Quit EnviousWispr…" : {
+      "comment" : "Transcribe a File, problem pop-up: button that quits the app.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EnviousWispr beenden …"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Salir de EnviousWispr…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quitter EnviousWispr…"
+          }
+        }
+      }
+    },
     "RECENT" : {
       "localizations" : {
         "de" : {
@@ -50442,6 +51296,29 @@
         }
       }
     },
+    "Read it now" : {
+      "comment" : "Transcribe a File, problem pop-up: button that closes it to show the transcript.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jetzt lesen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leer ahora"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lire maintenant"
+          }
+        }
+      }
+    },
     "Read selections through the clipboard" : {
       "comment" : "Clipboard settings, Quick Add: switch title.",
       "localizations" : {
@@ -50577,28 +51454,6 @@
         }
       }
     },
-    "Reading %@" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ wird gelesen"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Lecture de %@"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Leyendo %@"
-          }
-        }
-      }
-    },
     "Reading Well" : {
       "comment" : "Recording Pill settings: name of the recording pill style that shows your words as you speak.",
       "localizations" : {
@@ -50668,6 +51523,29 @@
         }
       }
     },
+    "Reading your file" : {
+      "comment" : "Transcribe a File, Choose a file step: shown while the chosen file is read.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Datei wird gelesen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leyendo tu archivo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lecture de votre fichier"
+          }
+        }
+      }
+    },
     "Reads hidden selections and restores your clipboard." : {
       "comment" : "Clipboard settings, Quick Add: short line under Read selections through the clipboard.",
       "localizations" : {
@@ -50692,7 +51570,7 @@
       }
     },
     "Ready" : {
-      "comment" : "AI Polish provider status chip.\nDictionary, Learn from: status word after a switch: it works now.\nEnviousMeet list: status of a meeting.\nSettings: the selected preview engine can run for the current language.\nTranscribe a File, Polish step: the line under an engine's name.",
+      "comment" : "AI Polish provider status chip.\nDictionary, Learn from: status word after a switch: it works now.\nEnviousMeet list: status of a meeting.\nSettings: the selected preview engine can run for the current language.\nTranscribe a File, AI polish page: the line under an engine's name.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -50700,16 +51578,16 @@
             "value" : "Bereit"
           }
         },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Prêt"
-          }
-        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Listo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prêt"
           }
         }
       }
@@ -50916,6 +51794,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Listo para mostrar tus palabras mientras hablas."
+          }
+        }
+      }
+    },
+    "Ready when you are" : {
+      "comment" : "Transcribe a File, Set up: heading.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bereit, wenn du es bist"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todo listo cuando quieras"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tout est prêt quand vous voulez"
           }
         }
       }
@@ -52808,7 +53709,7 @@
       }
     },
     "Your regular cleanup settings still apply." : {
-      "comment" : "Transcribe a File: beside Continue on the Polish step and on the Review card when polish is off; the person's own cleanup switches decide what runs.",
+      "comment" : "Transcribe a File: on the AI polish page, and on Set up when polish is off; the person's own cleanup switches decide what runs.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -52816,16 +53717,16 @@
             "value" : "Deine üblichen Bereinigungseinstellungen gelten weiterhin."
           }
         },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vos réglages de nettoyage habituels continuent de s’appliquer."
-          }
-        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tus ajustes de limpieza habituales se siguen aplicando."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vos réglages de nettoyage habituels continuent de s’appliquer."
           }
         }
       }
@@ -53921,7 +54822,7 @@
       }
     },
     "Review" : {
-      "comment" : "Snippets, import snippets: sheet title, reviewing what will be added.\nTranscribe a File: a step name in the step bar.",
+      "comment" : "Snippets, import snippets: sheet title, reviewing what will be added.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -53929,16 +54830,16 @@
             "value" : "Überprüfen"
           }
         },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vérifier"
-          }
-        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Revisar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vérifier"
           }
         }
       }
@@ -53962,29 +54863,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Revisar y combinar"
-          }
-        }
-      }
-    },
-    "Review and start" : {
-      "comment" : "Transcribe a File, Review step: heading.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Überprüfen und starten"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vérifier et commencer"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Revisar y empezar"
           }
         }
       }
@@ -54308,7 +55186,7 @@
       }
     },
     "Runs on" : {
-      "comment" : "Speech engine settings, engine card: a row label in the card's spec table.\nTranscribe a File, Transcription step: a row label in an engine card's spec table.",
+      "comment" : "Speech engine settings, engine card: a row label in the card's spec table.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -54316,16 +55194,16 @@
             "value" : "Läuft auf"
           }
         },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Fonctionne sur"
-          }
-        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Se ejecuta en"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fonctionne sur"
           }
         }
       }
@@ -54397,6 +55275,29 @@
         }
       }
     },
+    "Runs on this Mac" : {
+      "comment" : "Transcribe a File, Set up: under the AI polish engine's name.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Läuft auf diesem Mac"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se ejecuta en este Mac"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fonctionne sur ce Mac"
+          }
+        }
+      }
+    },
     "Runs on this Mac. Nothing you say is sent anywhere." : {
       "comment" : "Live Preview settings: note beside the Live Preview heading. Describes the on-screen preview only, not dictation or AI Polish.",
       "localizations" : {
@@ -54461,28 +55362,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ruso"
-          }
-        }
-      }
-    },
-    "SELECTED FILE" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "AUSGEWÄHLTE DATEI"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "FICHIER SÉLECTIONNÉ"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ARCHIVO SELECCIONADO"
           }
         }
       }
@@ -55756,6 +56635,35 @@
         }
       }
     },
+    "Section %@ of %@" : {
+      "comment" : "Transcribe a File, Working step: the section being cleaned. The first %@ is it, the second the number of sections.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Section %1$@ of %2$@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abschnitt %1$@ von %2$@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sección %1$@ de %2$@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Section %1$@ sur %2$@"
+          }
+        }
+      }
+    },
     "Sections cleaned" : {
       "comment" : "Transcribe a File, Working page: a live count's label.",
       "localizations" : {
@@ -56183,29 +57091,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Seleccionar día"
-          }
-        }
-      }
-    },
-    "Select polishing engine" : {
-      "comment" : "Transcribe a File, Polish step: heading.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Engine für die Nachbearbeitung wählen"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sélectionner le moteur de retouche"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Seleccionar motor de pulido"
           }
         }
       }
@@ -57179,6 +58064,52 @@
         }
       }
     },
+    "Show %lld more" : {
+      "comment" : "Transcribe a File, Done step: shows the speakers not listed yet. %lld is how many, two or more.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld mehr anzeigen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar %lld más"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En afficher %lld de plus"
+          }
+        }
+      }
+    },
+    "Show 1 more" : {
+      "comment" : "Transcribe a File, Done step: shows the one speaker that is not listed yet.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 mehr anzeigen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar 1 más"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En afficher 1 de plus"
+          }
+        }
+      }
+    },
     "Show Bluetooth tips" : {
       "comment" : "Microphone settings: switch that turns the Bluetooth tip card on or off.",
       "localizations" : {
@@ -57333,6 +58264,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mostrar guía"
+          }
+        }
+      }
+    },
+    "Show help" : {
+      "comment" : "Transcribe a File: button that opens the problem pop-up again.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hilfe anzeigen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar ayuda"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afficher l’aide"
           }
         }
       }
@@ -57888,6 +58842,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Quand choisir autre chose"
+          }
+        }
+      }
+    },
+    "When two or more people talk" : {
+      "comment" : "Transcribe a File, Set up: under Speaker labels, when they are added.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wenn zwei oder mehr Personen sprechen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cuando hablan dos o más personas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quand deux personnes ou plus parlent"
           }
         }
       }
@@ -58828,7 +59805,7 @@
       }
     },
     "So far" : {
-      "comment" : "Transcribe a File, Working page: heading of the live counts, shown in capitals.",
+      "comment" : "VoiceOver, Transcribe a File, Working page: the group of live counts.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -58836,16 +59813,16 @@
             "value" : "BISHER"
           }
         },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "JUSQU’À PRÉSENT"
-          }
-        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "HASTA AHORA"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "JUSQU’À PRÉSENT"
           }
         }
       }
@@ -59194,7 +60171,7 @@
       }
     },
     "Speaker %@" : {
-      "comment" : "History, Live Preview of a recording meeting: header of words one separated call voice said, numbered by first appearance, such as Speaker 2.",
+      "comment" : "History, Live Preview of a recording meeting: header of words one separated call voice said, numbered by first appearance, such as Speaker 2.\nTranscribe a File, feature card sample: a speaker's label.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -59202,16 +60179,62 @@
             "value" : "Sprecher %@"
           }
         },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Participante %@"
+          }
+        },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Intervenant %@"
           }
+        }
+      }
+    },
+    "Speaker Labels" : {
+      "comment" : "Transcribe a File, Choose a file step: title of a feature card.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sprecherkennzeichnung"
+          }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Participante %@"
+            "value" : "Etiquetas de participantes"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Libellés des intervenants"
+          }
+        }
+      }
+    },
+    "Speaker Labels. The text shows who is speaking at each moment." : {
+      "comment" : "Transcribe a File: what VoiceOver reads for the speaker labels feature card.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sprecherkennzeichnung. Der Text zeigt, wer gerade spricht."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Etiquetas de participantes. El texto muestra quién habla en cada momento."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Libellés des intervenants. Le texte indique qui parle à chaque instant."
           }
         }
       }
@@ -59239,7 +60262,7 @@
       }
     },
     "Speaker labels" : {
-      "comment" : "EnviousMeet Models page: the name of the live and finished-call speaker labels card.",
+      "comment" : "EnviousMeet Models page: the name of the live and finished-call speaker labels card.\nTranscribe a File, Set up: name of the speaker labels, which are always on.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -59247,16 +60270,16 @@
             "value" : "Sprecherkennzeichnung"
           }
         },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Libellés des intervenants"
-          }
-        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Etiquetas de participantes"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Libellés des intervenants"
           }
         }
       }
@@ -59491,7 +60514,7 @@
       }
     },
     "Speech model" : {
-      "comment" : "Closing film summary row label.\nSetup Downloads card eyebrow.",
+      "comment" : "Closing film summary row label.\nSetup Downloads card eyebrow.\nTranscribe a File, Set up: name of the choice of speech model.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -59499,16 +60522,16 @@
             "value" : "Sprachmodell"
           }
         },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Modèle vocal"
-          }
-        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Modelo de voz"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modèle vocal"
           }
         }
       }
@@ -60063,7 +61086,7 @@
       }
     },
     "Start transcription" : {
-      "comment" : "Transcribe a File, Review step: button that starts the run.",
+      "comment" : "Transcribe a File, Set up: button that starts the run.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -60071,16 +61094,16 @@
             "value" : "Transkription starten"
           }
         },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Démarrer la transcription"
-          }
-        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Iniciar transcripción"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Démarrer la transcription"
           }
         }
       }
@@ -60388,28 +61411,6 @@
         }
       }
     },
-    "Step %lld of 6" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Schritt %lld von 6"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Étape %lld sur 6"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Paso %lld de 6"
-          }
-        }
-      }
-    },
     "Step %lld, %@" : {
       "comment" : "VoiceOver: an Ollama setup step. %lld is its number, %@ its name.",
       "localizations" : {
@@ -60479,6 +61480,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Touches à auto-maintien : un appui démarre et arrête"
+          }
+        }
+      }
+    },
+    "Still downloading. Wait for it, or pick another." : {
+      "comment" : "Transcribe a File, AI polish page: why the engine cannot be used yet.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wird noch heruntergeladen. Warte, bis der Download fertig ist, oder wähle eine andere Engine."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todavía se está descargando. Espera a que termine o elige otro."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Téléchargement encore en cours. Attendez la fin ou choisissez-en un autre."
           }
         }
       }
@@ -61240,28 +62264,6 @@
         }
       }
     },
-    "Supported formats" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Unterstützte Formate"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Formats pris en charge"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Formatos compatibles"
-          }
-        }
-      }
-    },
     "Supports %@ and 98+ more languages." : {
       "comment" : "Setup speech card: Whisper's pitch. %@ is a language name.",
       "localizations" : {
@@ -61487,6 +62489,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tayiko"
+          }
+        }
+      }
+    },
+    "Take it with you" : {
+      "comment" : "Transcribe a File, Done step: heading above Copy, Save and Share. Drawn in capitals.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nimm es mit"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Llévatelo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Emportez-le"
           }
         }
       }
@@ -62391,7 +63416,7 @@
       }
     },
     "That engine is not ready. Check its status below, or pick another." : {
-      "comment" : "Transcribe a File, Polish step: the note beside Continue when it is blocked.",
+      "comment" : "Transcribe a File, AI polish page: why the engine cannot be used yet.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -62399,39 +63424,16 @@
             "value" : "Diese Engine ist nicht bereit. Prüfe unten ihren Status oder wähle eine andere."
           }
         },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ce moteur n’est pas prêt. Vérifiez son état ci-dessous ou choisissez-en un autre."
-          }
-        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ese motor no está listo. Comprueba su estado abajo o elige otro."
           }
-        }
-      }
-    },
-    "That file couldn't be opened. Try a different one." : {
-      "comment" : "Transcribe a File: why the file was refused.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Die Datei konnte nicht geöffnet werden. Versuche es mit einer anderen."
-          }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Impossible d’ouvrir ce fichier. Essayez-en un autre."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No se ha podido abrir ese archivo. Prueba con otro."
+            "value" : "Ce moteur n’est pas prêt. Vérifiez son état ci-dessous ou choisissez-en un autre."
           }
         }
       }
@@ -62826,7 +63828,7 @@
       }
     },
     "That model runs on this Mac, so nothing leaves it." : {
-      "comment" : "Transcribe a File, Polish step: where the chosen Ollama model runs.",
+      "comment" : "Transcribe a File, AI polish page: where the chosen Ollama model runs.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -62834,16 +63836,16 @@
             "value" : "Dieses Modell läuft auf deinem Mac. Dabei verlassen keine Daten deinen Mac."
           }
         },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ce modèle s’exécute sur ce Mac : rien ne le quitte."
-          }
-        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ese modelo se ejecuta en este Mac, así que no sale nada de él."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce modèle s’exécute sur ce Mac : rien ne le quitte."
           }
         }
       }
@@ -62958,29 +63960,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Esa hoja de cálculo tiene dos columnas «%@». Deja solo una y vuelve a intentarlo. No se ha importado nada."
-          }
-        }
-      }
-    },
-    "That transcription engine isn't downloaded yet. Get it under Settings > Dictation Settings > Engine." : {
-      "comment" : "Transcribe a File: why the file was refused.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Diese Transkriptions-Engine wurde noch nicht heruntergeladen. Du findest sie unter Einstellungen > Diktateinstellungen > Engine."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ce moteur de transcription n’a pas encore été téléchargé. Téléchargez-le dans Réglages > Réglages de dictée > Moteur."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ese motor de transcripción aún no se ha descargado. Descárgalo en Ajustes > Ajustes del dictado > Motor."
           }
         }
       }
@@ -63695,29 +64674,6 @@
         }
       }
     },
-    "The cleanup engine didn't start. Your words are here. Clean it again to retry." : {
-      "comment" : "Transcribe a File: why the file was refused. Clean it again is a button.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Die Engine für die Nachbearbeitung konnte nicht gestartet werden. Deine Wörter sind noch hier. Klicke auf „Erneut nachbearbeiten“, um es noch einmal zu versuchen."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Le moteur de retouche n’a pas démarré. Votre texte est toujours là. Retouchez-le à nouveau pour réessayer."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "El motor de pulido no se inició. Tu texto sigue aquí. Pulsa “Volver a pulir” para intentarlo de nuevo."
-          }
-        }
-      }
-    },
     "The connection gets ready after each dictation, while nothing plays." : {
       "comment" : "Current status for an enrolled headset whose Bluetooth connection opens only after a dictation.",
       "localizations" : {
@@ -64362,6 +65318,29 @@
         }
       }
     },
+    "The file did not finish" : {
+      "comment" : "Transcribe a File, problem pop-up: title when the run failed.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Datei wurde nicht fertig verarbeitet"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se terminó de procesar el archivo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le traitement du fichier n’a pas abouti"
+          }
+        }
+      }
+    },
     "The file you chose to replace changed. Save again." : {
       "comment" : "History Save audio alert: the existing file the user chose to replace was changed by something else.",
       "localizations" : {
@@ -64545,25 +65524,25 @@
         }
       }
     },
-    "The last dictation is still transcribing. Restart the app, then try again." : {
-      "comment" : "Transcribe a File: why the file was refused.",
+    "The last dictation is still running" : {
+      "comment" : "Transcribe a File, problem pop-up: title when a dictation never finished transcribing.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Das letzte Diktat wird noch transkribiert. Starte die App neu und versuche es erneut."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La dernière dictée est toujours en cours de transcription. Redémarrez l’app, puis réessayez."
+            "value" : "Das letzte Diktat läuft noch"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "El último dictado todavía se está transcribiendo. Reinicia la app y vuelve a intentarlo."
+            "value" : "El último dictado sigue en curso"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La dernière dictée est toujours en cours"
           }
         }
       }
@@ -64592,7 +65571,7 @@
       }
     },
     "The main language that people speak." : {
-      "comment" : "Transcribe a File, Transcription step: short line under Language of this file.",
+      "comment" : "Transcribe a File, speech model page: short line under Language of this file.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -64798,7 +65777,7 @@
       }
     },
     "The model you picked runs on Ollama's servers, so the text is sent there." : {
-      "comment" : "Transcribe a File, Polish step: where the chosen Ollama model runs.",
+      "comment" : "Transcribe a File, AI polish page: where the chosen Ollama model runs.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -64806,16 +65785,16 @@
             "value" : "Das gewählte Modell läuft auf Ollamas Servern. Der Text wird dorthin gesendet."
           }
         },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Le modèle que vous avez choisi s’exécute sur les serveurs d’Ollama, le texte y est donc envoyé."
-          }
-        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "El modelo que has elegido se ejecuta en los servidores de Ollama, por lo que el texto se envía allí."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le modèle que vous avez choisi s’exécute sur les serveurs d’Ollama, le texte y est donc envoyé."
           }
         }
       }
@@ -65418,6 +66397,29 @@
         }
       }
     },
+    "The speech model did not start" : {
+      "comment" : "Transcribe a File, problem pop-up: title when the speech model did not start.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Sprachmodell ist nicht gestartet"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El modelo de voz no se inició"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le modèle vocal n’a pas démarré"
+          }
+        }
+      }
+    },
     "The spelling \"%@\" may not be added, because %@ already uses it." : {
       "comment" : "Your Words, import review: a row's note. The first %@ is a misheard form, the second the word that has it; use this language's quotation marks.",
       "localizations" : {
@@ -65660,6 +66662,29 @@
         }
       }
     },
+    "The text goes to %@" : {
+      "comment" : "Transcribe a File, Set up: under the AI polish engine's name. %@ is a company, such as OpenAI.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Text wird an %@ gesendet"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El texto se envía a %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le texte est envoyé à %@"
+          }
+        }
+      }
+    },
     "The text stays in History. Only the audio is removed from this Mac." : {
       "comment" : "History selection: what deleting dictation recordings removes.\nHistory: confirmation message before deleting one dictation's audio.",
       "localizations" : {
@@ -65729,25 +66754,25 @@
         }
       }
     },
-    "The transcription engine didn't start. Try again." : {
-      "comment" : "Transcribe a File: why the file was refused.",
+    "The transcript is done, but the cleanup did not start. Read it now, or clean it again." : {
+      "comment" : "Transcribe a File, problem pop-up: only the cleanup did not start.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Die Transkriptions-Engine konnte nicht gestartet werden. Versuche es erneut."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Le moteur de transcription n’a pas démarré. Réessayez."
+            "value" : "Das Transkript ist fertig, aber die Nachbearbeitung ist nicht gestartet. Lies es jetzt oder starte die Nachbearbeitung erneut."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "El motor de transcripción no se ha iniciado. Inténtalo de nuevo."
+            "value" : "La transcripción está lista, pero el pulido no se inició. Léela ahora o vuelve a pulirla."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La transcription est terminée, mais la retouche n’a pas démarré. Lisez-la maintenant ou relancez la retouche."
           }
         }
       }
@@ -65935,29 +66960,6 @@
         }
       }
     },
-    "There's no sound in that file." : {
-      "comment" : "Transcribe a File: why the file was refused.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Diese Datei enthält keinen Ton."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ce fichier ne contient aucun son."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ese archivo no contiene sonido."
-          }
-        }
-      }
-    },
     "These words are only on this screen. Copy or save them before you leave." : {
       "localizations" : {
         "de" : {
@@ -66043,29 +67045,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Avisos de terceros"
-          }
-        }
-      }
-    },
-    "This Mac" : {
-      "comment" : "Transcribe a File, Review step: the cleanup runs on this Mac.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dieser Mac"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ce Mac"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Este Mac"
           }
         }
       }
@@ -66650,25 +67629,25 @@
         }
       }
     },
-    "This file" : {
-      "comment" : "Transcribe a File, Working page: heading of the file summary, shown in capitals.",
+    "This file has no sound" : {
+      "comment" : "Transcribe a File, problem pop-up: title when the file has no audio.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "DIESE DATEI"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "CE FICHIER"
+            "value" : "Diese Datei hat keinen Ton"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ESTE ARCHIVO"
+            "value" : "Este archivo no tiene sonido"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce fichier ne contient pas de son"
           }
         }
       }
@@ -67863,7 +68842,7 @@
       }
     },
     "Time" : {
-      "comment" : "Speech model list in Transcribe a File and EnviousMeet: column heading over the transcription time.",
+      "comment" : "Speech model list in EnviousMeet: column heading over the transcription time.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -67953,25 +68932,25 @@
         }
       }
     },
-    "Time: this file on an M6 Mac, speech to text only." : {
-      "comment" : "Speech model list in Transcribe a File: note under the list. M6 is Apple's chip name.",
+    "Timestamped" : {
+      "comment" : "Transcribe a File, feature card sample: first part of the video subtitle 'Timestamped subtitles'.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dauer: diese Datei auf einem Mac mit M6, nur Spracherkennung."
+            "value" : "Untertitel"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tiempo: este archivo en un Mac con M6, solo la transcripción."
+            "value" : "Subtítulos"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Temps : ce fichier sur un Mac M6, transcription seule."
+            "value" : "Sous-titres"
           }
         }
       }
@@ -68936,7 +69915,7 @@
       }
     },
     "Transcription" : {
-      "comment" : "EnviousMeet settings: tab name for the Live Preview and transcript speech models and their languages (not Summaries, which has its own tab).\nTranscribe a File, Working page: a row label in the file summary. The transcription engine.\nTranscribe a File: a step name in the step bar.",
+      "comment" : "EnviousMeet settings: tab name for the Live Preview and transcript speech models and their languages (not Summaries, which has its own tab).",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -68944,16 +69923,16 @@
             "value" : "Transkription"
           }
         },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Transcription"
-          }
-        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Transcripción"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transcription"
           }
         }
       }
@@ -69118,7 +70097,7 @@
       }
     },
     "Try again" : {
-      "comment" : "AI Polish: starts the ChatGPT sign-in again.\nHistory meeting: runs the failed deletion again.\nHistory meeting: saves the notes again.\nHistory, a meeting: reads the saved notes again.\nHistory, a meeting: saves the notes again.\nHistory, a meeting: saves the summary changes again.\nHistory: reloads History after it could not be read.\nLive Preview settings: pack retry.\nMeetings: saves the meeting's new name again.\nSetup Downloads: retry one card's step.\nTranscribe a File, Done step: button that retries speaker labelling.\nTranscribe a File, Review step: button that retries after a refusal.\nYour Words, Learn from: the self-learning dictionary row: button that retries loading the model.\nYour Words, Learn from: the self-learning dictionary row: retry the word check download.",
+      "comment" : "AI Polish: starts the ChatGPT sign-in again.\nHistory meeting: runs the failed deletion again.\nHistory meeting: saves the notes again.\nHistory, a meeting: reads the saved notes again.\nHistory, a meeting: saves the notes again.\nHistory, a meeting: saves the summary changes again.\nHistory: reloads History after it could not be read.\nLive Preview settings: pack retry.\nMeetings: saves the meeting's new name again.\nSetup Downloads: retry one card's step.\nTranscribe a File, Done step: button that retries speaker labelling.\nTranscribe a File, Set up: button that starts the same file again after a refusal.\nYour Words, Learn from: the self-learning dictionary row: button that retries loading the model.\nYour Words, Learn from: the self-learning dictionary row: retry the word check download.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -69126,16 +70105,16 @@
             "value" : "Erneut versuchen"
           }
         },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Réessayer"
-          }
-        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Intentar de nuevo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Réessayer"
           }
         }
       }
@@ -69164,7 +70143,7 @@
       }
     },
     "Try another model" : {
-      "comment" : "History meeting: after a failed new summary, opens the list of AI models to try again.",
+      "comment" : "History meeting: after a failed new summary, opens the list of AI models to try again.\nTranscribe a File, problem pop-up: button that opens the speech model list.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -69172,16 +70151,16 @@
             "value" : "Anderes Modell versuchen"
           }
         },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Essayer un autre modèle"
-          }
-        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Probar otro modelo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Essayer un autre modèle"
           }
         }
       }
@@ -69881,6 +70860,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Escribe un idioma"
+          }
+        }
+      }
+    },
+    "Type a name" : {
+      "comment" : "Transcribe a File, Done step: beside the list of speakers, whose names can be changed.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Namen eingeben"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escribe un nombre"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saisir un nom"
           }
         }
       }
@@ -70926,29 +71928,6 @@
         }
       }
     },
-    "Upload" : {
-      "comment" : "Transcribe a File: a step name in the step bar.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Hochladen"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Importer"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cargar"
-          }
-        }
-      }
-    },
     "Urdu" : {
       "comment" : "A language name (dictation language picker).",
       "localizations" : {
@@ -70996,7 +71975,7 @@
       }
     },
     "Use %@" : {
-      "comment" : "Speech model list: switches to the named model. %@ is a model name.",
+      "comment" : "Speech model list: switches to the named model. %@ is a model name.\nTranscribe a File: button that takes the choice on the page. %@ is a speech model or an AI polish engine, such as Cohere Large.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -71004,16 +71983,16 @@
             "value" : "%@ verwenden"
           }
         },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Utiliser %@"
-          }
-        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Usar %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Utiliser %@"
           }
         }
       }
@@ -72206,6 +73185,29 @@
         }
       }
     },
+    "Wait a moment. Nothing here is lost." : {
+      "comment" : "Transcribe a File, problem pop-up: an interrupted dictation is being recovered.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Warte einen Moment. Hier geht nichts verloren."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Espera un momento. Aquí no se pierde nada."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Patientez un instant. Rien ne sera perdu."
+          }
+        }
+      }
+    },
     "Wait time" : {
       "comment" : "Speech model list: column heading over the wait after 30 seconds of speech.",
       "localizations" : {
@@ -72248,6 +73250,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tiempo de espera: tras 30 segundos de voz en un Mac con M6."
+          }
+        }
+      }
+    },
+    "Wait until it finishes. Nothing here is lost." : {
+      "comment" : "Transcribe a File, problem pop-up: another file or a meeting is being transcribed.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Warte, bis die Transkription fertig ist. Hier geht nichts verloren."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Espera a que termine. Aquí no se pierde nada."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Attendez la fin de la transcription. Rien ne sera perdu."
           }
         }
       }
@@ -72663,6 +73688,29 @@
         }
       }
     },
+    "We cannot open this file" : {
+      "comment" : "Transcribe a File, problem pop-up: title when the file cannot be read.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Datei lässt sich nicht öffnen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No podemos abrir este archivo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible d’ouvrir ce fichier"
+          }
+        }
+      }
+    },
     "We could not check your saved key on this Mac." : {
       "comment" : "AI Polish: the saved API key could not be read from the Keychain.",
       "localizations" : {
@@ -72687,7 +73735,7 @@
       }
     },
     "We could not check your saved key. Try again, or pick another." : {
-      "comment" : "Transcribe a File, Polish step: the note beside Continue when it is blocked.",
+      "comment" : "Transcribe a File, AI polish page: why the engine cannot be used yet.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -72695,16 +73743,16 @@
             "value" : "Dein gespeicherter Schlüssel konnte nicht geprüft werden. Versuche es erneut oder wähle einen anderen."
           }
         },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Impossible de vérifier votre clé enregistrée. Réessayez ou choisissez-en une autre."
-          }
-        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "No hemos podido comprobar tu clave guardada. Inténtalo de nuevo o elige otra."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de vérifier votre clé enregistrée. Réessayez ou choisissez-en une autre."
           }
         }
       }
@@ -72751,6 +73799,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No hemos podido mover EnviousWispr automáticamente."
+          }
+        }
+      }
+    },
+    "We heard no words in this file. Play the file to check that someone talks in it." : {
+      "comment" : "Transcribe a File, problem pop-up: no words were heard in the file.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In dieser Datei waren keine Wörter zu hören. Spiele die Datei ab und prüfe, ob darin jemand spricht."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No hemos oído palabras en este archivo. Reprodúcelo para comprobar que alguien habla en él."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun mot n’a été détecté dans ce fichier. Écoutez-le pour vérifier que quelqu’un y parle."
           }
         }
       }
@@ -72895,6 +73966,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Añadiremos 1 nombre de tus contactos. Ya hay 1 nombre en tu lista."
+          }
+        }
+      }
+    },
+    "Web subtitles (.vtt)" : {
+      "comment" : "Transcribe a File, Done step: saves timed subtitles in WebVTT format.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Web-Untertitel (.vtt)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Subtítulos web (.vtt)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sous-titres web (.vtt)"
           }
         }
       }
@@ -73147,6 +74241,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Qué recomendamos"
+          }
+        }
+      }
+    },
+    "What you get back" : {
+      "comment" : "Transcribe a File, Choose a file step: heading over three feature cards.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das bekommst du"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lo que obtienes"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce que vous obtenez"
           }
         }
       }
@@ -73591,6 +74708,29 @@
         }
       }
     },
+    "Who is talking" : {
+      "comment" : "Transcribe a File, Done step: heading of the list of speakers. Drawn in capitals.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wer spricht"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quién habla"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Qui parle"
+          }
+        }
+      }
+    },
     "Who said what" : {
       "comment" : "EnviousMeet Transcription tab: heading over Speaker labels.",
       "localizations" : {
@@ -73936,25 +75076,25 @@
         }
       }
     },
-    "Words so far" : {
+    "Words" : {
       "comment" : "Transcribe a File, Working page: a live count's label.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Wörter bisher"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mots transcrits"
+            "value" : "Wörter"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Palabras hasta ahora"
+            "value" : "Palabras"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mots"
           }
         }
       }
@@ -74067,29 +75207,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "En curso"
-          }
-        }
-      }
-    },
-    "Working on your transcript" : {
-      "comment" : "Transcribe a File, Working step: heading.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dein Transkript wird erstellt"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Transcription en cours"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Preparando tu transcripción"
           }
         }
       }
@@ -74439,29 +75556,6 @@
         }
       }
     },
-    "Writes down what was said." : {
-      "comment" : "Transcribe a File, Review step: the transcription engine's card in the processing path.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Schreibt auf, was gesagt wurde."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Transcrit ce qui a été dit."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Transcribe lo que se ha dicho."
-          }
-        }
-      }
-    },
     "Writing a new summary…" : {
       "comment" : "History meeting: a new summary is being written for comparison.",
       "localizations" : {
@@ -74688,28 +75782,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tu atajo de grabación habitual ya no traduce. Para traducir un solo dictado, asigna un atajo a “Grabar y traducir” en Atajos de teclado. Tu idioma, %@, ya está elegido."
-          }
-        }
-      }
-    },
-    "YOUR PROCESSING PATH" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "DEIN VERARBEITUNGSWEG"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "VOTRE PARCOURS DE TRAITEMENT"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "TU FLUJO DE PROCESAMIENTO"
           }
         }
       }
@@ -75238,6 +76310,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Puedes saltar este paso y empezar a dictar ya. El Pulido con IA sigue descargándose mientras EnviousWispr esté abierto y se activará automáticamente cuando termine la descarga."
+          }
+        }
+      }
+    },
+    "You can still press Use %@." : {
+      "comment" : "Transcribe a File, speech model page: while another model downloads, the button still takes this one. %@ is a model name; Use is the button, followed by that name.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du kannst trotzdem auf „%@ verwenden“ klicken."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aun así, puedes pulsar “Usar %@”."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vous pouvez quand même cliquer sur « Utiliser %@ »."
           }
         }
       }
@@ -76051,6 +77146,29 @@
         }
       }
     },
+    "Your audio stays here." : {
+      "comment" : "Transcribe a File, speech model page: the footer, after Every model runs on this Mac.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Audiodaten bleiben hier."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu audio se queda aquí."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vos données audio restent ici."
+          }
+        }
+      }
+    },
     "Your call, your choice." : {
       "comment" : "EnviousMeet setup: consent row title; a play on words (call = phone call and decision).",
       "localizations" : {
@@ -76349,25 +77467,71 @@
         }
       }
     },
-    "Your file is still here. Nothing needs reading again." : {
-      "comment" : "Transcribe a File, Review step: the note beside Try again after a refusal.",
+    "Your file is fine and it is still here. Nothing is lost." : {
+      "comment" : "Transcribe a File, problem pop-up: the speech model did not start.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Deine Datei ist noch hier. Sie muss nicht erneut eingelesen werden."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Votre fichier est toujours là. Il n’est pas nécessaire de le relire."
+            "value" : "Deine Datei ist in Ordnung und noch da. Nichts ist verloren."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "El archivo sigue aquí. No es necesario volver a leerlo."
+            "value" : "Tu archivo está bien y sigue aquí. No se ha perdido nada."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Votre fichier est intact et toujours là. Rien n’est perdu."
+          }
+        }
+      }
+    },
+    "Your file is still here, so you do not need to choose it again." : {
+      "comment" : "Transcribe a File, problem pop-up: the run failed and can start again.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Datei ist noch da. Du musst sie nicht noch einmal wählen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu archivo sigue aquí, así que no tienes que volver a elegirlo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Votre fichier est toujours là. Vous n’avez pas besoin de le choisir à nouveau."
+          }
+        }
+      }
+    },
+    "Your file needs attention" : {
+      "comment" : "Card under the menu bar icon: a file being transcribed stopped on a problem the person has to look at.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Datei braucht Aufmerksamkeit"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu archivo requiere atención"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Votre fichier requiert une action"
           }
         }
       }
@@ -76853,7 +78017,7 @@
       }
     },
     "Your own Anthropic key. Only the text is sent, never the audio." : {
-      "comment" : "Transcribe a File, Polish step: the description of the selected cleanup engine. Anthropic Claude.",
+      "comment" : "Transcribe a File, AI polish page: the description of the selected cleanup engine. Anthropic Claude.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -76861,22 +78025,22 @@
             "value" : "Dein eigener Anthropic-Schlüssel. Nur der Text wird gesendet, niemals das Audio."
           }
         },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Votre propre clé Anthropic. Seul le texte est envoyé, jamais l’audio."
-          }
-        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tu propia clave de Anthropic. Solo se envía el texto, nunca el audio."
           }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Votre propre clé Anthropic. Seul le texte est envoyé, jamais l’audio."
+          }
         }
       }
     },
     "Your own Google key. Only the text is sent, never the audio." : {
-      "comment" : "Transcribe a File, Polish step: the description of the selected cleanup engine. Google Gemini.",
+      "comment" : "Transcribe a File, AI polish page: the description of the selected cleanup engine. Google Gemini.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -76884,16 +78048,16 @@
             "value" : "Dein eigener Google-Schlüssel. Nur der Text wird gesendet, niemals das Audio."
           }
         },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Votre propre clé Google. Seul le texte est envoyé, jamais l’audio."
-          }
-        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tu propia clave de Google. Solo se envía el texto, nunca el audio."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Votre propre clé Google. Seul le texte est envoyé, jamais l’audio."
           }
         }
       }
@@ -77311,7 +78475,7 @@
       }
     },
     "Your transcript is ready" : {
-      "comment" : "Transcribe a File, Done step: heading.",
+      "comment" : "Card under the menu bar icon, and the heading of the last step of Transcribe a File: the file's words are done.\nTranscribe a File, Done step: heading.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -77319,16 +78483,16 @@
             "value" : "Dein Transkript ist fertig"
           }
         },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Votre transcription est prête"
-          }
-        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tu transcripción está lista"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Votre transcription est prête"
           }
         }
       }
@@ -77466,6 +78630,75 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Otra ventana de EnviousWispr está actualizando tu lista de palabras. No se ha cambiado nada. Inténtalo de nuevo."
+          }
+        }
+      }
+    },
+    "Your words are safe" : {
+      "comment" : "Transcribe a File, problem pop-up: title when only the cleanup did not start.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Text ist noch da"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu texto está a salvo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Votre texte est toujours là"
+          }
+        }
+      }
+    },
+    "Your words are still here. Clean it again when you are ready." : {
+      "comment" : "Transcribe a File, problem pop-up: something was refused and there is already a transcript.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Text ist noch da. Starte die Nachbearbeitung erneut, wenn du so weit bist."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu texto sigue aquí. Vuelve a pulirlo cuando quieras."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Votre texte est toujours là. Relancez la retouche quand vous le souhaitez."
+          }
+        }
+      }
+    },
+    "Your words are still here. Wait a moment, then clean it again. If that does not work, save what you need, then quit EnviousWispr and open it again." : {
+      "comment" : "Transcribe a File, problem pop-up: the last dictation never finished, and there is already a transcript.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Text ist noch da. Warte einen Moment und starte dann die Nachbearbeitung erneut. Wenn das nicht hilft, sichere, was du brauchst. Beende dann EnviousWispr und öffne es wieder."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu texto sigue aquí. Espera un momento y vuelve a pulirlo. Si no funciona, guarda lo que necesites, sal de EnviousWispr y ábrelo de nuevo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Votre texte est toujours là. Patientez un instant, puis relancez la retouche. Si cela ne fonctionne pas, enregistrez ce dont vous avez besoin, puis quittez EnviousWispr et ouvrez-le à nouveau."
           }
         }
       }
@@ -81452,24 +82685,25 @@
         }
       }
     },
-    "or drag and drop here" : {
+    "or drop an audio or video file here" : {
+      "comment" : "Transcribe a File, Choose a file step: the line under the Choose a file button.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "oder hierher ziehen"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ou faites glisser ici"
+            "value" : "oder eine Audio- oder Videodatei hierher ziehen"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "o arrastra y suelta aquí"
+            "value" : "o suelta aquí un archivo de audio o vídeo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ou déposez ici un fichier audio ou vidéo"
           }
         }
       }
@@ -81583,6 +82817,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "qwen2.5:3b obtuvo los mejores resultados en nuestras pruebas de pulido, pero puede seguir instrucciones dictadas. %@ La duración del dictado que puede procesar depende del modelo que elijas."
+          }
+        }
+      }
+    },
+    "ready text." : {
+      "comment" : "Transcribe a File, feature card sample: second line of the sentence after AI polish, which reads 'Clean, ready text.'",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "fertiger Text."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "listo para usar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "prêt à l’emploi."
           }
         }
       }
@@ -81776,6 +83033,29 @@
         }
       }
     },
+    "subtitles" : {
+      "comment" : "Transcribe a File, feature card sample: second part of the video subtitle 'Timestamped subtitles'.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "mit Zeitmarken"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "con marcas de tiempo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "horodatés"
+          }
+        }
+      }
+    },
     "the %@ download did not finish" : {
       "comment" : "Short reason, no full stop, starts lower case after a colon. %@ is a model name, such as EG-1 or EG-1 Micro.",
       "localizations" : {
@@ -81937,6 +83217,29 @@
         }
       }
     },
+    "to your video" : {
+      "comment" : "Transcribe a File, feature card sample: second part of the video subtitle 'Matched to your video'.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "zu deinem Video"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "con tu vídeo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "votre vidéo"
+          }
+        }
+      }
+    },
     "transcribeFile.save.defaultName" : {
       "comment" : "Transcribe a File: the suggested file name when saving a transcript of an unnamed recording.",
       "extractionState" : "extracted_with_value",
@@ -81967,62 +83270,85 @@
         }
       }
     },
-    "transcribeFile.step.polish" : {
-      "comment" : "Transcribe a File: a step name in the step bar. Polish means the AI cleanup of the text (to polish it), never the Polish language.",
+    "transcribeFile.step.chooseFile" : {
+      "comment" : "Transcribe a File: a step name in the step bar.",
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Polish"
+            "value" : "Choose a file"
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nachbearbeitung"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Retouche"
+            "value" : "Datei wählen"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pulido"
+            "value" : "Elegir archivo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisir un fichier"
           }
         }
       }
     },
-    "transcribeFile.summary.polish" : {
-      "comment" : "Transcribe a File, Working page: a row label in the file summary: the AI cleanup engine. Polish means cleanup, never the Polish language.",
+    "transcribeFile.step.setUp" : {
+      "comment" : "Transcribe a File: a step name in the step bar. The step where the person checks the choices before the start.",
       "extractionState" : "extracted_with_value",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "Polish"
+            "value" : "Set up"
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nachbearbeitung"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Retouche"
+            "value" : "Einrichten"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pulido"
+            "value" : "Configurar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Configurer"
+          }
+        }
+      }
+    },
+    "um... like," : {
+      "comment" : "Transcribe a File, feature card sample: the first filler words of a sentence that gets crossed out.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ähm... also,"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "eh... o sea,"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "euh... enfin,"
           }
         }
       }
@@ -82148,6 +83474,29 @@
         }
       }
     },
+    "you know..." : {
+      "comment" : "Transcribe a File, feature card sample: more filler words that get crossed out.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "weißt du..."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ya sabes..."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "vous voyez..."
+          }
+        }
+      }
+    },
     "you picked this" : {
       "comment" : "Live Preview settings: language provenance user picked. A caption under the language: where it came from.",
       "localizations" : {
@@ -82190,28 +83539,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "tu propia configuración"
-          }
-        }
-      }
-    },
-    "· %@" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "· %@"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "· %@"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "· %@"
           }
         }
       }
@@ -97906,6 +99233,52 @@
         }
       }
     },
+    "Under a minute in total" : {
+      "comment" : "Transcribe a File, Working step: heading, how long the whole run takes.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Insgesamt weniger als eine Minute"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Menos de un minuto en total"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Moins d’une minute au total"
+          }
+        }
+      }
+    },
+    "Under a minute left" : {
+      "comment" : "Transcribe a File, Working step: heading, time left.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noch weniger als eine Minute"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Queda menos de un minuto"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il reste moins d’une minute"
+          }
+        }
+      }
+    },
     "Unblock %@, fixed as %@" : {
       "comment" : "Blocked words window: spoken name of an Unblock button. First %@ is what was heard, second %@ the fixed word.",
       "localizations" : {
@@ -99540,6 +100913,29 @@
         }
       }
     },
+    "We tell you when it is ready." : {
+      "comment" : "Transcribe a File: the footer while the run works, after Safe to leave this page.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wir sagen dir Bescheid, wenn es fertig ist."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Te avisaremos cuando esté listo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nous vous préviendrons quand ce sera prêt."
+          }
+        }
+      }
+    },
     "We value your privacy. We never collect your audio, dictated or transcribed text, history, snippets, dictionary words, API keys, or any text on your screen. The only words that reach us are what you type into the feedback form, once you click Send, and, while Share usage metrics is on, a Settings search you type that finds nothing or that you leave for the sidebar, after a check on your Mac." : {
       "comment" : "Permissions settings, Privacy: the section's privacy promise, above both switches.",
       "localizations" : {
@@ -99891,7 +101287,7 @@
       }
     },
     "All models run on this Mac." : {
-      "comment" : "Transcribe a File, Transcription step: beside Continue.",
+      "comment" : "Transcribe a File, speech model page: every model runs on this Mac.",
       "localizations" : {
         "de" : {
           "stringUnit" : {

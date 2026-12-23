@@ -224,6 +224,7 @@ extension FileImportPolishReadiness {
     case .ready: nil
     case .blocked(.needsSetup): "needs_setup"
     case .blocked(.checking): "checking"
+    case .blocked(.downloading): "downloading"
     case .blocked(.couldNotCheckKey): "could_not_check_key"
     case .blocked(.availabilityUnconfirmed): "availability_unconfirmed"
     case .blocked(.unsavedKey): "unsaved_key"

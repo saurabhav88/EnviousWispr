@@ -65,6 +65,7 @@ struct TranscribeFileButtonTreatmentTests {
     #expect(TranscribeFileView.startPanel(refused, file: file, canRetry: true) == .chosen(file))
     #expect(TranscribeFileView.startPanel(refused, file: file, canRetry: false) == .drop)
     #expect(TranscribeFileView.startPanel(.finished, file: file, canRetry: false) == .chosen(file))
+    #expect(TranscribeFileView.startPanel(.stopped, file: file, canRetry: false) == .drop)
     #expect(TranscribeFileView.startPanel(.idle, file: nil, canRetry: false) == .drop)
     #expect(
       TranscribeFileView.startPanel(.reading(fileName: "a"), file: nil, canRetry: false)

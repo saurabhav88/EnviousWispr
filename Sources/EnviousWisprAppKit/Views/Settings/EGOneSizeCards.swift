@@ -478,9 +478,14 @@ private struct EGOneSizeCardView: View {
       }
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-    .background(
-      RoundedRectangle(cornerRadius: Self.radius, style: .continuous).fill(Color.stInputBg)
-    )
+    .background {
+      let shape = RoundedRectangle(cornerRadius: Self.radius, style: .continuous)
+      if style == .list && card.isSelected {
+        SunlitSelectedFill(shape: shape, tint: .stAccentLight)
+      } else {
+        shape.fill(Color.stInputBg)
+      }
+    }
     .clipShape(RoundedRectangle(cornerRadius: Self.radius, style: .continuous))
     .overlay(
       RoundedRectangle(cornerRadius: Self.radius, style: .continuous)
@@ -548,6 +553,15 @@ private struct EGOneSizeCardView: View {
         .font(.stHelper)
         .foregroundStyle(Color.stTextSecondary)
         .fixedSize(horizontal: false, vertical: true)
+        // The numbers carry this warning; while they are closed the line does.
+        if !(showsNumbers && card.hasFacts), let memory = card.memory,
+          let note = EGOneSizeCardCopy.memoryNote(memory)
+        {
+          Text(note)
+            .font(.stHelper)
+            .foregroundStyle(Color.stWarning)
+            .fixedSize(horizontal: false, vertical: true)
+        }
       }
       .frame(maxWidth: .infinity, alignment: .leading)
       if buttonsAtTop && hasActionArea {

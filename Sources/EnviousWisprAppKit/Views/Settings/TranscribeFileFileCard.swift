@@ -144,7 +144,7 @@ struct TranscribeFileFileCard<Remove: View>: View {
           .lineLimit(2)
           .truncationMode(.middle)
           .help(Text(verbatim: file.name))
-        Text(verbatim: file.detailLine)
+        Text(verbatim: size.isCompact ? file.shortDetailLine : file.detailLine)
           .font(.stHelper)
           .foregroundStyle(Color.stTextSecondary)
       }

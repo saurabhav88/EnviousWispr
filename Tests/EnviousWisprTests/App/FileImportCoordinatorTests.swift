@@ -404,6 +404,7 @@ struct FileImportCoordinatorTests {
     // through the coordinator's own view of "is there anything to retry with".
     #expect(coordinator.canRetry == false)
     #expect(coordinator.state == .stopped)
+    #expect(!coordinator.canGo(to: .setUp), "Set up would offer a Start that does nothing")
     #expect(
       coordinator.hasDocument == false,
       "the fixture produced a transcript, so this row is not testing the stop path it names")
@@ -528,6 +529,10 @@ struct FileImportCoordinatorTests {
     await settleUntil { !coordinator.rawTranscript.isEmpty }
 
     coordinator.stop()
+    // The stopped run still holds the engine, so Clean it again is refused. The words on Done are
+    // still the stopped ones, and the page must not call them ready.
+    coordinator.rePolish()
+    #expect(coordinator.state != .stopped && coordinator.documentWasStopped)
     await gate.releaseAll()
     await settleUntil { coordinator.isEngineHeld == false }
 
@@ -632,6 +637,22 @@ struct FileImportCoordinatorTests {
     #expect(coordinator.setupPage == .overview, "a choice page opened during a run")
     await gate.releaseAll()
     await settleUntil { coordinator.state == .finished }
+  }
+
+  /// The page stays open while another sidebar page is shown, and the view is made again.
+  @Test("Cancel on AI polish still knows the earlier choice after the page was left")
+  func polishChoiceSurvivesLeaving() async {
+    let coordinator = makeCoordinator(lease: EngineLease())
+    coordinator.choose(url: Self.anyURL)
+    _ = await settleUntil { coordinator.step == .setUp }
+    coordinator.openSetupPage(.polish)
+    coordinator.notePolishChoiceAtOpen(.egOne)
+    coordinator.noteWizardDismissed()
+    coordinator.noteWizardPresented()
+    coordinator.notePolishChoiceAtOpen(.openAI)
+    #expect(coordinator.setupPage == .polish && coordinator.polishRestore?.opened == .egOne)
+    coordinator.cancelSetupPage()
+    #expect(coordinator.polishRestore == nil, "the next opening would restore an old choice")
   }
 
   /// A refusal must not cost the user the document either. Cleaning again while
@@ -1158,6 +1179,11 @@ struct FileImportCoordinatorTests {
     // Set up names the model picked for the second try, not the one that heard nothing.
     coordinator.chooseFileModel(.whisper)
     #expect(coordinator.setupSpeech.model == .whisper)
+    // The second try starts empty, not on the full timeline of the first.
+    #expect(coordinator.transcribingFraction == 1)
+    coordinator.advance()
+    #expect(coordinator.step == .working)
+    #expect(coordinator.transcribingFraction == nil && coordinator.runConfiguration == nil)
   }
 
   /// #5613: whoever tells the person about an end hears each end once, and hears when it is old.

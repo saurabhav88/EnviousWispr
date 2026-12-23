@@ -232,10 +232,17 @@ extension TranscribeFileView {
       fileSeconds: coordinator.file?.seconds ?? 0,
       reportsProgress: pathSpeech.model.reportsTranscriptionProgress)
     return VStack(spacing: 0) {
-      workingHeader(size, model: model)
-      pageScroll {
-        if let model {
-          workingContent(size, model: model)
+      // In the middle of a window with room for all of it. In a smaller one the title and Stop
+      // stay in sight and the rest scrolls under them.
+      ViewThatFits(in: .vertical) {
+        VStack(spacing: 0) {
+          workingHeader(size, model: model)
+          pageColumn { if let model { workingContent(size, model: model) } }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        VStack(spacing: 0) {
+          workingHeader(size, model: model)
+          pageScroll { if let model { workingContent(size, model: model) } }
         }
       }
       pageFooter(size) {
@@ -254,15 +261,33 @@ extension TranscribeFileView {
         .accessibilityElement(children: .combine)
       }
     }
+    // Each step has its own pace (#2918): the transcribing row lands audio seconds, the
+    // cleaning row lands sections. The pace starts over when the active step changes and
+    // when the document does (a re-polish restarts the numbering). Out here, so that a window
+    // changing size does not start it over.
+    .onChange(of: coordinator.generation, initial: true) { _, _ in pace = SectionPace() }
+    .onChange(of: model?.active?.kind, initial: true) { _, kind in
+      pace = SectionPace(minimumLandings: kind == .transcribing ? 3 : 1)
+    }
+    .onChange(of: model.flatMap { paceUnits(for: $0) }, initial: true) { _, units in
+      if let units { pace.observe(sectionsDone: units, at: Date()) }
+    }
+  }
+
+  /// #5414, #2927: the estimate is per engine, for the file's own model (`pathSpeech`).
+  private var workingTotalSeconds: Double {
+    let seconds = coordinator.file?.seconds ?? 0
+    return coordinator.isCleaningAgain
+      ? FileImportCoordinator.cleaningSeconds(audioSeconds: seconds, polishing: estimatePolishes)
+      : FileImportCoordinator.estimateSeconds(
+        audioSeconds: seconds, model: pathSpeech.model, polishing: estimatePolishes)
   }
 
   private func workingHeader(_ size: TranscribeFilePageSize, model: WorkingStepModel?) -> some View
   {
     let seconds = coordinator.file?.seconds ?? 0
-    // #5414, #2927: the estimate is per engine, for the file's own model (`pathSpeech`).
     return TranscribeFileWorkingHeader(
-      totalSeconds: FileImportCoordinator.estimateSeconds(
-        audioSeconds: seconds, model: pathSpeech.model, polishing: estimatePolishes),
+      totalSeconds: workingTotalSeconds,
       secondsLeft: WorkingTitle.secondsLeft(
         active: model?.active?.kind, state: coordinator.state, pace: pace),
       generation: coordinator.generation,
@@ -279,7 +304,8 @@ extension TranscribeFileView {
   }
 
   @ViewBuilder
-  private func workingContent(_ size: TranscribeFilePageSize, model: WorkingStepModel) -> some View {
+  private func workingContent(_ size: TranscribeFilePageSize, model: WorkingStepModel) -> some View
+  {
     let counts = workingPageModel
     let cleaning = sectionCount
     let fileSeconds = coordinator.file?.seconds ?? 0
@@ -301,16 +327,6 @@ extension TranscribeFileView {
       }
       .padding(.horizontal, DesignSpacing.xxl)
       .padding(.vertical, DesignSpacing.xl)
-    }
-    // Each step has its own pace (#2918): the transcribing row lands audio seconds, the
-    // cleaning row lands sections. The pace starts over when the active step changes and
-    // when the document does (a re-polish restarts the numbering).
-    .onChange(of: coordinator.generation, initial: true) { _, _ in pace = SectionPace() }
-    .onChange(of: model.active?.kind, initial: true) { _, kind in
-      pace = SectionPace(minimumLandings: kind == .transcribing ? 3 : 1)
-    }
-    .onChange(of: paceUnits(for: model), initial: true) { _, units in
-      if let units { pace.observe(sectionsDone: units, at: Date()) }
     }
 
     // The column's own width (`pageScroll`): the rows get the wider share beside the numbers.
@@ -371,8 +387,12 @@ extension TranscribeFileView {
     guard let row = model.active, let units = paceUnits(for: model) else { return nil }
     switch row.kind {
     case .cleaning:
-      guard case .polishing(_, let total) = coordinator.state else { return nil }
-      return pace.remainingText(sectionsDone: units, sectionsTotal: total)
+      guard case .polishing(_, let total) = coordinator.state,
+        let left = pace.secondsLeft(sectionsDone: units, sectionsTotal: total)
+      else { return nil }
+      return coordinator.workingTitle.timeLeft(
+        totalSeconds: workingTotalSeconds, secondsLeft: left, generation: coordinator.generation
+      ).map(ImportEstimateWording.left)
     case .transcribing:
       guard let seconds = coordinator.file?.seconds else { return nil }
       return pace.remainingText(sectionsDone: units, sectionsTotal: Int(seconds))

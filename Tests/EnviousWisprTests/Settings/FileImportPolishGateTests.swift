@@ -371,7 +371,7 @@ struct FileImportPolishGateTests {
         provider: provider,
         egOneInstall: .downloading(fractionCompleted: 0.4, upgrade: nil),
         s1MiniInstall: .downloading(fractionCompleted: 0.4, upgrade: nil))
-      #expect(installing == .blocked(.checking), "\(provider) mid-download said \(installing)")
+      #expect(installing == .blocked(.downloading), "\(provider) mid-download said \(installing)")
 
       let missing = Self.readiness(
         provider: provider, egOneInstall: .notInstalled, s1MiniInstall: .notInstalled)
@@ -465,6 +465,7 @@ struct FileImportPolishGateTests {
   func theOllamaSubtitleMakesNoLocalityClaim() {
     for readiness in [
       FileImportPolishReadiness.ready, .blocked(.needsSetup), .blocked(.checking),
+      .blocked(.downloading),
       .blocked(.availabilityUnconfirmed), .blocked(.couldNotCheckKey), .blocked(.unsavedKey),
     ] {
       let subtitle = FileImportPolishSubtitle.text(provider: .ollama, readiness: readiness)
@@ -479,7 +480,7 @@ struct FileImportPolishGateTests {
   func noDashes() {
     var strings: [String] = []
     for block in [
-      FileImportPolishBlock.needsSetup, .checking, .availabilityUnconfirmed,
+      FileImportPolishBlock.needsSetup, .checking, .downloading, .availabilityUnconfirmed,
       .couldNotCheckKey, .unsavedKey,
     ] {
       strings.append(block.footer)

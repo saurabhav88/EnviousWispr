@@ -11,31 +11,21 @@ import Testing
 @Suite("Transcribe a File AI polish list", .tags(.productOutcome))
 struct TranscribeFilePolishListTests {
 
-  @Test("every engine on offer has one row, under the right heading")
+  @Test("every engine on offer has one row, and one that is only in use gets its own")
   func oneRowPerEngine() {
-    #expect(TranscribeFilePolishSection.onThisMac.providers == [.egOne, .appleIntelligence, .ollama])
-    #expect(TranscribeFilePolishSection.cloud.providers == [.openAI, .gemini, .claude])
-    #expect(TranscribeFilePolishSection.off.providers == [.none])
-    let rows = TranscribeFilePolishSection.allCases.flatMap(\.providers)
-    // S1-mini and EG-M have no row of their own; the EG-1 row stands for them.
+    #expect(
+      TranscribeFilePolishSection.onThisMac.providers(inUse: [.egOne])
+        == [.egOne, .appleIntelligence, .ollama])
+    #expect(
+      TranscribeFilePolishSection.cloud.providers(inUse: [.egOne]) == [.openAI, .gemini, .claude])
+    #expect(TranscribeFilePolishSection.off.providers(inUse: [.egOne]) == [.none])
+    // Dictation can be on S1-mini and the import follow it: that row shows, and EG-1 can still
+    // be chosen.
     for provider in LLMProvider.allCases {
-      let standing = TranscribeFilePolishSection.row(for: provider)
-      #expect(rows.filter { $0 == standing }.count == 1, "\(provider)")
+      let rows = TranscribeFilePolishSection.allCases.flatMap { $0.providers(inUse: [provider]) }
+      #expect(rows.filter { $0 == provider }.count == 1, "\(provider)")
+      #expect(rows.filter { $0 == .egOne }.count == 1, "\(provider)")
     }
-    #expect(TranscribeFilePolishSection.row(for: .s1Mini) == .egOne)
-    #expect(TranscribeFilePolishSection.row(for: .egM) == .egOne)
-  }
-
-  @Test("pressing the chosen row keeps its engine", arguments: [LLMProvider.s1Mini, .egM])
-  func chosenRowKeepsItsEngine(dictation: LLMProvider) {
-    let settings = SettingsManager(defaults: TestDefaults.suite("polish-\(UUID())")!)
-    settings.llmProvider = dictation
-    let pressed = TranscribeFilePolishSection.engine(
-      pressing: .egOne, chosen: settings.effectiveFileImportLLMProvider)
-    PolishSettings.setProvider(pressed, on: .fileImport, in: settings)
-    #expect(settings.effectiveFileImportLLMProvider == dictation)
-    // Any other row is a switch to the engine it names.
-    #expect(TranscribeFilePolishSection.engine(pressing: .claude, chosen: dictation) == .claude)
   }
 
   @Test("Cancel puts back the earlier choice", arguments: [nil, LLMProvider.openAI])

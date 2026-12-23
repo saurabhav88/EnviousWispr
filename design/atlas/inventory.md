@@ -215,13 +215,14 @@ Light pictures show Sunlit: a still lavender and peach sunlight picture behind t
 - **Fixture state:** six example snippets.
 
 ## page-transcribeFile
-**Transcribe a File.** Uploads an audio or video file to transcribe and polish it.
-- **Top to bottom:** step bar (1 Upload, 2 Transcription, 3 Polish, 4 Review, 5 Working, 6 Done; Upload selected), dashed drop zone (the only card), footer band "Secure. Private. Local."
-- **Controls:** drop zone with "or drag and drop here" and Supported formats chips: m4a, mp3, wav, aiff, caf, mp4, mov, flac.
-- **Buttons:** Choose a file (filled).
-- **Parts:** BrandedPanel, WrappingHStack.
+**Transcribe a File.** Turns an audio or video file into a cleaned transcript. Four steps: Choose a file, Set up, Working, Done.
+- **Top to bottom:** step bar (1 Choose a file, 2 Set up, 3 Working, 4 Done; the first selected), dashed drop panel with floating paper sheets, privacy band "Secure. Private. Local.", three feature cards (AI polish, speaker labels, SRT subtitles).
+- **Controls:** the whole drop panel is one button and also takes a dropped file. Under its button: "or drop an audio or video file here" and the file types as quiet text (m4a, mp3, wav, aiff, caf, flac, mp4, mov).
+- **Buttons:** Choose a file (filled, `.hero` size, drawn inside the panel).
+- **Parts:** `TranscribeFileStartPanel`, `TranscribeFileFloatingSheets`, `TranscribeFileFeatureCards`, `TranscribeFileFillLayout`.
+- **Motion:** the sheets and the cards move in soft loops. They are still in this picture, under Reduce Motion and while the window cannot be seen.
 - **Fixture state:** empty, no file chosen.
-- **Later steps:** Review and Done are hand photos: `hand-transcribeFile-review`, `hand-transcribeFile-done`.
+- **Later steps:** Set up and Done are hand photos: `hand-transcribeFile-setup`, `hand-transcribeFile-done`.
 
 # Recording pill
 

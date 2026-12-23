@@ -1,7 +1,7 @@
 import EnviousWisprCore
 import Foundation
 
-/// #5414: what the Transcription step of Transcribe a File shows and what each press does, as
+/// #5414: what the speech model page of Transcribe a File shows and what each press does, as
 /// values: the speech model and language for THIS file only, in the shared model table. Approved
 /// screens: `other/final/app.js` (`filePage` step 2, `wantMsg`, the `lk` box).
 ///
@@ -277,7 +277,7 @@ enum TranscribeFileModelStep {
     String(
       localized: "Only for this file. Dictation keeps \(dictation).",
       comment:
-        "Transcribe a File, Transcription step: line under the heading. %@ is the dictation model's name."
+        "Transcribe a File, speech model page: line under the heading. %@ is the dictation model's name."
     )
   }
 
@@ -304,27 +304,27 @@ enum TranscribeFileModelStep {
   static var heading: String {
     String(
       localized: "Choose a speech model",
-      comment: "Transcribe a File, Transcription step: heading.")
+      comment: "Transcribe a File, speech model page: heading.")
   }
 
   static var languageTitle: String {
     String(
       localized: "Language of this file",
       comment:
-        "Transcribe a File, Transcription step: row name; also the language list title.")
+        "Transcribe a File, speech model page: row name; also the language list title.")
   }
 
   static var languageShortLine: String {
     String(
       localized: "The main language that people speak.",
-      comment: "Transcribe a File, Transcription step: short line under Language of this file.")
+      comment: "Transcribe a File, speech model page: short line under Language of this file.")
   }
 
   static var languageHelp: String {
     String(
       localized: "Leave it on Automatic if you do not know. Dictation keeps its own language.",
       comment:
-        "Transcribe a File, Transcription step: help for Language of this file. Automatic is the in-app label."
+        "Transcribe a File, speech model page: help for Language of this file. Automatic is the in-app label."
     )
   }
 

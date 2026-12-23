@@ -71,9 +71,11 @@ extension TranscribeFileView {
   ) -> StartPanel {
     switch state {
     case .reading(let name): .reading(name)
-    case .idle: .drop
+    // A Stop before any words released the audio, so Continue would do nothing. With words the
+    // bar does not come here.
+    case .idle, .stopped: .drop
     case .rejected: canRetry ? file.map(StartPanel.chosen) ?? .drop : .drop
-    case .ready, .finished, .stopped, .transcribing, .polishing:
+    case .ready, .finished, .transcribing, .polishing:
       file.map(StartPanel.chosen) ?? .drop
     }
   }

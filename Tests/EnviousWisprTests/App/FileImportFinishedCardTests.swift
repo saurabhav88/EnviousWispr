@@ -147,28 +147,32 @@ final class ManualCardClock: Clock {
   // settle: the Clock requirement itself; it resumes only on advance(by:), never on wall time
   func sleep(until deadline: Instant, tolerance: Duration?) async throws {
     let id = UUID()
-    try await withTaskCancellationHandler(
-      operation: {
-        try await withCheckedThrowingContinuation { continuation in
-          let watchers = state.withLock { state in
-            state.deadlines.append(deadline.offset)
-            if Task.isCancelled {
-              continuation.resume(throwing: CancellationError())
-            } else if deadline <= state.now {
-              continuation.resume()
-            } else {
-              state.waiting[id] = Waiting(deadline: deadline, continuation: continuation)
-            }
-            defer { state.watchers = [] }
-            return state.watchers
-          }
-          for watcher in watchers { watcher.resume() }
-        }
-      },
-      onCancel: {
-        let cancelled = state.withLock { $0.waiting.removeValue(forKey: id) }
-        cancelled?.continuation.resume(throwing: CancellationError())
-      }, isolation: nil)
+    try await withTaskCancellationHandler {
+      try await withCheckedThrowingContinuation { (sleeper: CheckedContinuation<Void, any Error>) in
+        for watcher in register(id, until: deadline, sleeper) { watcher.resume() }
+      }
+    } onCancel: {
+      let cancelled = state.withLock { $0.waiting.removeValue(forKey: id) }
+      cancelled?.continuation.resume(throwing: CancellationError())
+    }
+  }
+
+  /// Resumes a sleeper that has nothing to wait for, keeps any other, and hands back who watched.
+  private func register(
+    _ id: UUID, until deadline: Instant, _ sleeper: CheckedContinuation<Void, any Error>
+  ) -> [CheckedContinuation<Void, Never>] {
+    state.withLock { state in
+      state.deadlines.append(deadline.offset)
+      if Task.isCancelled {
+        sleeper.resume(throwing: CancellationError())
+      } else if deadline <= state.now {
+        sleeper.resume()
+      } else {
+        state.waiting[id] = Waiting(deadline: deadline, continuation: sleeper)
+      }
+      defer { state.watchers = [] }
+      return state.watchers
+    }
   }
 
   /// Returns once something has asked to wait.

@@ -225,9 +225,6 @@
     "Sources\/EnviousWisprAppKit\/Views\/Settings\/TranscribeFilePageShell.swift" : {
       "fontSize" : 1
     },
-    "Sources\/EnviousWisprAppKit\/Views\/Settings\/TranscribeFilePolishPage.swift" : {
-      "fontSize" : 1
-    },
     "Sources\/EnviousWisprAppKit\/Views\/Settings\/TranscribeFileView.swift" : {
       "fontSize" : 2
     },
@@ -249,7 +246,7 @@
   },
   "total" : {
     "color" : 84,
-    "fontSize" : 187,
+    "fontSize" : 186,
     "radius" : 152
   }
 }

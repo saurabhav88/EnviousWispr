@@ -11,9 +11,12 @@ enum TranscribeFilePolishSection: CaseIterable {
   case cloud
   case off
 
-  var providers: [LLMProvider] {
+  /// The engines under this heading. S1-mini and EG-M are listed only while one is in use:
+  /// dictation can be on one and the import follow it.
+  func providers(inUse: [LLMProvider]) -> [LLMProvider] {
     switch self {
-    case .onThisMac: return [.egOne, .appleIntelligence, .ollama]
+    case .onThisMac:
+      return [.s1Mini, .egM].filter(inUse.contains) + [.egOne, .appleIntelligence, .ollama]
     case .cloud: return [.openAI, .gemini, .claude]
     case .off: return [.none]
     }
@@ -34,21 +37,6 @@ enum TranscribeFilePolishSection: CaseIterable {
         localized: "Off",
         comment: "Transcribe a File, AI polish page: heading over the choice of no AI polish.")
     }
-  }
-
-  /// The row that stands for `provider`. S1-mini and EG-M have none of their own: dictation can
-  /// be on one and the import follow it, and the EG-1 row then names it.
-  static func row(for provider: LLMProvider) -> LLMProvider {
-    switch provider {
-    case .egOne, .egM, .s1Mini: return .egOne
-    case .openAI, .gemini, .claude, .ollama, .appleIntelligence, .none: return provider
-    }
-  }
-
-  /// The engine a row stands for, and writes when pressed: the chosen row keeps the chosen
-  /// engine, so pressing the row that names S1-mini or EG-M does not switch the file to EG-1.
-  static func engine(pressing row: LLMProvider, chosen: LLMProvider) -> LLMProvider {
-    self.row(for: chosen) == row ? chosen : row
   }
 }
 
@@ -76,22 +64,6 @@ struct TranscribeFilePolishRestore: Equatable {
   }
 }
 
-/// Holds what Cancel puts back for as long as the page is open. A redraw keeps the first value,
-/// and the next opening of the page takes a new one.
-struct TranscribeFilePolishCancelScope<Content: View>: View {
-  @State private var restore: TranscribeFilePolishRestore
-  private let content: (TranscribeFilePolishRestore) -> Content
-
-  init(
-    opened: LLMProvider?, @ViewBuilder content: @escaping (TranscribeFilePolishRestore) -> Content
-  ) {
-    _restore = State(initialValue: TranscribeFilePolishRestore(opened: opened))
-    self.content = content
-  }
-
-  var body: some View { content(restore) }
-}
-
 /// What one row of the list says.
 struct TranscribeFilePolishRow {
   enum Tone {
@@ -105,7 +77,7 @@ struct TranscribeFilePolishRow {
       case .blocked(.needsSetup), .blocked(.unsavedKey), .blocked(.availabilityUnconfirmed),
         .blocked(.couldNotCheckKey):
         self = .needsSomething
-      case .blocked(.checking): self = .quiet
+      case .blocked(.checking), .blocked(.downloading): self = .quiet
       }
     }
 
@@ -118,7 +90,6 @@ struct TranscribeFilePolishRow {
     }
   }
 
-  /// The engine named and drawn, which the EG-1 row can borrow from S1-mini or EG-M.
   let engine: LLMProvider
   let name: String
   let status: String
@@ -140,6 +111,7 @@ struct TranscribeFilePolishCard: ViewModifier {
 }
 
 struct TranscribeFilePolishList: View {
+  let inUse: [LLMProvider]
   let row: (LLMProvider) -> TranscribeFilePolishRow
   let pick: (LLMProvider) -> Void
 
@@ -157,7 +129,7 @@ struct TranscribeFilePolishList: View {
           .accessibilityAddTraits(.isHeader)
         // #5439: Off is a real choice of this screen's override, so a blocked or unwanted engine
         // is never the only way forward to a plain transcript.
-        ForEach(section.providers, id: \.self) { provider in
+        ForEach(section.providers(inUse: inUse), id: \.self) { provider in
           button(provider)
         }
       }
@@ -244,6 +216,7 @@ private struct TranscribeFilePolishEngine: View {
 /// place. A pick closes it.
 struct TranscribeFilePolishCompactList: View {
   let chosen: TranscribeFilePolishRow
+  let inUse: [LLMProvider]
   let row: (LLMProvider) -> TranscribeFilePolishRow
   let pick: (LLMProvider) -> Void
   @State private var isOpen = false
@@ -274,7 +247,7 @@ struct TranscribeFilePolishCompactList: View {
       .padding(size.isShort ? DesignSpacing.sm : DesignSpacing.xl)
       .modifier(TranscribeFilePolishCard())
       if isOpen {
-        TranscribeFilePolishList(row: row) { provider in
+        TranscribeFilePolishList(inUse: inUse, row: row) { provider in
           pick(provider)
           isOpen = false
         }

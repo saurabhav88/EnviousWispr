@@ -40,6 +40,12 @@ struct FileImportEstimateTests {
     #expect(text(0) == "under a minute")
   }
 
+  @Test("Clean it again promises the cleanup alone")
+  func cleaningAgain() {
+    #expect(FileImportCoordinator.cleaningSeconds(audioSeconds: 3_600, polishing: true) == 168)
+    #expect(FileImportCoordinator.cleaningSeconds(audioSeconds: 3_600, polishing: false) == 0)
+  }
+
   @Test("one wording for the pre-run line and the live 'left' line")
   func oneWording() {
     #expect(ImportEstimateWording.text(seconds: 29) == "under a minute")

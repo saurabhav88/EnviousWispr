@@ -2147,6 +2147,7 @@ struct FileImportCoordinatorSpeakerTests {
       await settleUntil { c.settlementWaitsForTesting == waitsBefore + 1 },
       "the rename never reached the settlement")
     #expect(store.current(id)?.speakerNames == namesBefore, "the rename wrote before the Stop's")
+    #expect(c.speakerNames["A"] == "Zach", "Copy pressed now would hand over the old name")
     script.releaseHeldWrite()
     let failure = await rename.value
     #expect(failure == nil)

@@ -1894,7 +1894,7 @@ package final class WisprBootstrapper {
     // #1386 PR-2: the one door to whichever engine is active, for the callers
     // that never used the normal dictation doors — crash recovery, Diagnostics,
     // and since #2648 file import, which needs the engine the user picked on the
-    // Transcription step rather than the one the manager happens to own.
+    // speech model page rather than the one the manager happens to own.
     let activeEngine = ActiveEngineOperation.live(
       asrManager: asrManager, parakeetUpgrade: parakeetUpgrade,
       whisperBackend: whisperBackend, cohereBackend: cohereBackend)

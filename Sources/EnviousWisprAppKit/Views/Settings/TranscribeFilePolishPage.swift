@@ -53,14 +53,13 @@ extension TranscribeFileView {
             polishTitleBlock(size, showsFollow: !isStacked)
             if isStacked {
               TranscribeFilePolishCompactList(
-                chosen: polishRow(
-                  TranscribeFilePolishSection.row(for: settings.effectiveFileImportLLMProvider)),
-                row: polishRow, pick: pickPolish)
+                chosen: polishRow(settings.effectiveFileImportLLMProvider),
+                inUse: polishInUse, row: polishRow, pick: pickPolish)
               polishSetup(size, showsHeading: false)
                 .modifier(TranscribeFilePolishCard())
             } else {
               HStack(alignment: .top, spacing: DesignSpacing.xxl) {
-                TranscribeFilePolishList(row: polishRow, pick: pickPolish)
+                TranscribeFilePolishList(inUse: polishInUse, row: polishRow, pick: pickPolish)
                   .modifier(TranscribeFilePolishCard())
                   .frame(width: polishListWidth(size))
                 polishSetup(size, showsHeading: true)
@@ -75,6 +74,7 @@ extension TranscribeFileView {
       polishBlockedLine(size)
       pageFooter(size) { polishButtons }
     }
+    .onAppear { coordinator.notePolishChoiceAtOpen(settings.fileImportLLMProvider) }
     // #5498: what the engine still needs, so leaving the page before it is ready records why.
     .onChange(of: polishReadiness, initial: true) { _, readiness in
       coordinator.notePolishReadiness(readiness)
@@ -99,9 +99,11 @@ extension TranscribeFileView {
     VStack(alignment: .leading, spacing: SettingsLayout.sectionSpacing) {
       polishTitleBlock(size, showsFollow: true)
       HStack(alignment: .top, spacing: DesignSpacing.xxl) {
-        ScrollView { TranscribeFilePolishList(row: polishRow, pick: pickPolish) }
-          .modifier(TranscribeFilePolishCard())
-          .frame(width: polishListWidth(size))
+        ScrollView {
+          TranscribeFilePolishList(inUse: polishInUse, row: polishRow, pick: pickPolish)
+        }
+        .modifier(TranscribeFilePolishCard())
+        .frame(width: polishListWidth(size))
         ScrollView { polishSetup(size, showsHeading: true) }
           .modifier(TranscribeFilePolishCard())
       }
@@ -213,13 +215,15 @@ extension TranscribeFileView {
 
   @ViewBuilder
   private var polishButtons: some View {
-    TranscribeFilePolishCancelScope(opened: settings.fileImportLLMProvider) { earlier in
-      wizardSecondary(Self.cancelTitle) {
-        earlier.cancel(
-          in: settings, readiness: { polishReadiness },
-          report: { coordinator.notePolishReadiness($0) },
-          leave: { coordinator.cancelSetupPage() })
-      }
+    wizardSecondary(Self.cancelTitle) {
+      dropKeyDrafts()
+      let earlier =
+        coordinator.polishRestore
+        ?? TranscribeFilePolishRestore(opened: settings.fileImportLLMProvider)
+      earlier.cancel(
+        in: settings, readiness: { polishReadiness },
+        report: { coordinator.notePolishReadiness($0) },
+        leave: { coordinator.cancelSetupPage() })
     }
     wizardPrimary(
       Self.useTitle(setupPolishTitle), isEnabled: polishReadiness.isReady, showsArrow: false
@@ -227,6 +231,20 @@ extension TranscribeFileView {
       guard polishReadiness.isReady else { return }
       coordinator.openSetupPage(.overview)
     }
+  }
+
+  /// A key typed and not saved goes with Cancel. Left in its field it would keep the engine that
+  /// was put back from running on the key that is saved.
+  private func dropKeyDrafts() {
+    guard let keychainManager,
+      setupModel.openAIKeyEdited || setupModel.geminiKeyEdited || setupModel.claudeKeyEdited
+    else { return }
+    ProviderSetupKeys.load(into: setupModel, using: keychainManager, presence: savedKeyPresence)
+  }
+
+  /// Dictation's engine and the import's, which the list shows even when neither is on offer.
+  private var polishInUse: [LLMProvider] {
+    [settings.llmProvider, settings.effectiveFileImportLLMProvider]
   }
 
   // MARK: - May this import start? (#2772 finding 7a)
@@ -322,14 +340,14 @@ extension TranscribeFileView {
           four times more filler than Apple Intelligence.
           """,
         comment:
-          "Transcribe a File, Polish step: the description of the selected cleanup engine. EG-1."
+          "Transcribe a File, AI polish page: the description of the selected cleanup engine. EG-1."
       )),
     PolishChoice(
       provider: .appleIntelligence,
       detail: String(
         localized: "Apple's on-device model. Needs macOS 26 or later.",
         comment:
-          "Transcribe a File, Polish step: the description of the selected cleanup engine. Apple Intelligence."
+          "Transcribe a File, AI polish page: the description of the selected cleanup engine. Apple Intelligence."
       )),
     PolishChoice(
       provider: .ollama,
@@ -339,28 +357,30 @@ extension TranscribeFileView {
       detail: String(
         localized: "Any model you run in Ollama.",
         comment:
-          "Transcribe a File, Polish step: the description of the selected cleanup engine. Ollama.")
+          "Transcribe a File, AI polish page: the description of the selected cleanup engine. Ollama."
+      )
     ),
     PolishChoice(
       provider: .openAI,
       detail: String(
         localized: "OpenAI's cloud models. Only the text is sent, never the audio.",
         comment:
-          "Transcribe a File, Polish step: the description of the selected cleanup engine. OpenAI.")
+          "Transcribe a File, AI polish page: the description of the selected cleanup engine. OpenAI."
+      )
     ),
     PolishChoice(
       provider: .gemini,
       detail: String(
         localized: "Your own Google key. Only the text is sent, never the audio.",
         comment:
-          "Transcribe a File, Polish step: the description of the selected cleanup engine. Google Gemini."
+          "Transcribe a File, AI polish page: the description of the selected cleanup engine. Google Gemini."
       )),
     PolishChoice(
       provider: .claude,
       detail: String(
         localized: "Your own Anthropic key. Only the text is sent, never the audio.",
         comment:
-          "Transcribe a File, Polish step: the description of the selected cleanup engine. Anthropic Claude."
+          "Transcribe a File, AI polish page: the description of the selected cleanup engine. Anthropic Claude."
       )),
   ]
 
@@ -371,17 +391,17 @@ extension TranscribeFileView {
     case true:
       return String(
         localized: "The model you picked runs on Ollama's servers, so the text is sent there.",
-        comment: "Transcribe a File, Polish step: where the chosen Ollama model runs.")
+        comment: "Transcribe a File, AI polish page: where the chosen Ollama model runs.")
     case false:
       return String(
         localized: "That model runs on this Mac, so nothing leaves it.",
-        comment: "Transcribe a File, Polish step: where the chosen Ollama model runs.")
+        comment: "Transcribe a File, AI polish page: where the chosen Ollama model runs.")
     case nil:
       return String(
         localized:
           "Checking whether that model runs here or on Ollama's servers. Start Ollama to find out.",
         comment:
-          "Transcribe a File, Polish step: where the chosen Ollama model runs is not known yet.")
+          "Transcribe a File, AI polish page: where the chosen Ollama model runs is not known yet.")
     }
   }
 
@@ -402,23 +422,18 @@ extension TranscribeFileView {
     // Reading `effectiveFileImportLLMProvider` rather than the stored override is what
     // makes a user who has never chosen show dictation's engine as selected, which is what
     // their next import will actually use.
-    let effective = settings.effectiveFileImportLLMProvider
-    let selected = TranscribeFilePolishSection.row(for: effective) == provider
-    let engine = TranscribeFilePolishSection.engine(pressing: provider, chosen: effective)
-    return TranscribeFilePolishRow(
-      engine: engine, name: polishName(engine), status: cardSubtitle(for: engine),
-      tone: .init(readiness(for: engine)), isRecommended: engine == recommendedPolishProvider,
-      isSelected: selected)
+    TranscribeFilePolishRow(
+      engine: provider, name: polishName(provider), status: cardSubtitle(for: provider),
+      tone: .init(readiness(for: provider)),
+      isRecommended: provider == recommendedPolishProvider,
+      isSelected: provider == settings.effectiveFileImportLLMProvider)
   }
 
   private func pickPolish(_ provider: LLMProvider) {
     // An explicit pick is an override even when it EQUALS dictation's engine: choosing
     // the same thing on purpose is still choosing, and must not silently resume
     // following dictation on its next change.
-    PolishSettings.setProvider(
-      TranscribeFilePolishSection.engine(
-        pressing: provider, chosen: settings.effectiveFileImportLLMProvider),
-      on: .fileImport, in: settings)
+    PolishSettings.setProvider(provider, on: .fileImport, in: settings)
   }
 
   /// The line under a row's name, for that row's OWN engine. Founder finding 7g.
@@ -446,7 +461,7 @@ extension TranscribeFileView {
         LocalizedStringResource(
           "Applies to file imports only.",
           comment:
-            "Transcribe a File, Polish step: the grey line under the \"No AI polish\" choice; it changes file imports only, never dictation."
+            "Transcribe a File, AI polish page: the grey line under the \"No AI polish\" choice; it changes file imports only, never dictation."
         )
       )
       .foregroundStyle(Color.stTextSecondary)
@@ -487,6 +502,7 @@ extension TranscribeFileView {
     String(
       localized: "Your regular cleanup settings still apply.",
       comment:
-        "Transcribe a File: on the AI polish page, and on Set up when polish is off; the person's own cleanup switches decide what runs.")
+        "Transcribe a File: on the AI polish page, and on Set up when polish is off; the person's own cleanup switches decide what runs."
+    )
   }
 }

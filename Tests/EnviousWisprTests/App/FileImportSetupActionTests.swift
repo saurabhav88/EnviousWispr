@@ -10,7 +10,7 @@ import Testing
 @Suite("Set up's main button", .tags(.productOutcome))
 struct FileImportSetupActionTests {
   private static let blocks: [FileImportPolishBlock] = [
-    .needsSetup, .couldNotCheckKey, .availabilityUnconfirmed, .unsavedKey,
+    .needsSetup, .downloading, .couldNotCheckKey, .availabilityUnconfirmed, .unsavedKey,
   ]
 
   private static func next(

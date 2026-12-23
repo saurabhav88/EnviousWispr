@@ -60,6 +60,19 @@ extension TranscribeFileView {
       ) {
         clearFileButton
       }
+      if file.isSharedMediaCopy && !coordinator.hasDocument {
+        Text(
+          String(
+            localized:
+              "History keeps the transcript. To play the recording there, locate the original.",
+            comment:
+              "Transcribe a File, Set up: under a file that came from the Share menu, whose original the app does not know."
+          )
+        )
+        .font(.stHelper)
+        .foregroundStyle(Color.stTextSecondary)
+        .fixedSize(horizontal: false, vertical: true)
+      }
     }
     presentingFileLanguages(runCard(size))
     setupTiming

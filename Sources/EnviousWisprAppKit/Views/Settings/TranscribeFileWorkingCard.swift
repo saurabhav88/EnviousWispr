@@ -330,11 +330,15 @@ struct WorkingTitle: Equatable {
     self.generation = generation
   }
 
+  /// The time left the page may show, for the title and for the cleaning row under it: two
+  /// numbers for one wait would disagree.
+  func timeLeft(totalSeconds: Double, secondsLeft: Double?, generation: Int) -> Double? {
+    lowest(secondsLeft, generation: generation).map { min($0, totalSeconds) }
+  }
+
   func text(totalSeconds: Double, secondsLeft: Double?, generation: Int) -> String {
-    guard let left = lowest(secondsLeft, generation: generation) else {
-      return ImportEstimateWording.inTotal(seconds: totalSeconds)
-    }
-    return ImportEstimateWording.leftTitle(seconds: min(left, totalSeconds))
+    timeLeft(totalSeconds: totalSeconds, secondsLeft: secondsLeft, generation: generation)
+      .map(ImportEstimateWording.leftTitle) ?? ImportEstimateWording.inTotal(seconds: totalSeconds)
   }
 }
 

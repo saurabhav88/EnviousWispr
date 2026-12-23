@@ -129,7 +129,7 @@ private struct OneLineOrStacked: Layout {
 }
 
 /// #5414: the speech model table every screen that picks a model shows (Dictation Settings and
-/// EnviousMeet's model card, Transcribe a File's Transcription step), in both modes. A column
+/// EnviousMeet's model card, Transcribe a File's speech model page), in both modes. A column
 /// header, then one row per model: radio (or the download mark), icon, name with its strength,
 /// the time, Languages and Size, and at the right a row's one control while it needs one; under
 /// the rows, the line that says what the time is, with the caller's trailing part. A press
