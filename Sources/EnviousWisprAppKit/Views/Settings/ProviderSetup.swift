@@ -3691,14 +3691,13 @@ struct OllamaModelSearchField: View {
         .font(.system(size: 13, weight: .medium))
         .foregroundStyle(Color.stTextSecondary)
         .accessibilityHidden(true)
-      TextField(
-        String(
-          localized: "Search models", comment: "AI Polish, Ollama: the model list's search field."),
-        text: $text
-      )
-      .textFieldStyle(.plain)
-      .font(.stBody)
-      .focused($focused)
+      let searchTitle = String(
+        localized: "Search models", comment: "AI Polish, Ollama: the model list's search field.")
+      TextField(searchTitle, text: $text)
+        .accessibilityLabel(searchTitle)
+        .textFieldStyle(.plain)
+        .font(.stBody)
+        .focused($focused)
     }
     .settingsFieldChrome(focused: $focused)
   }

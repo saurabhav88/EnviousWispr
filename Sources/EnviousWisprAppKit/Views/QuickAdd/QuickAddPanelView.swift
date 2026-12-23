@@ -676,6 +676,7 @@ struct QuickAddPanelView: View {
         // 6.3.3 crashes emitting the reabstraction thunk, with no source diagnostic.
         text: Binding(get: { model.draftCanonical }, set: { model.updateDraft($0) })
       )
+      .accessibilityLabel(Text(QuickAddPanelCopy.composePlaceholder(heard: model.heard)))
       .textFieldStyle(.plain)
       .font(.system(size: 15))
       .foregroundStyle(.stTextPrimary)
@@ -772,6 +773,7 @@ struct QuickAddPanelView: View {
         // only this file. The explicit closure is the same behaviour and compiles. Do not tidy it back.
         text: Binding(get: { model.query }, set: { model.updateQuery($0) })
       )
+      .accessibilityLabel(Text(QuickAddPanelCopy.searchPlaceholder))
       .textFieldStyle(.plain)
       .font(.system(size: 15))
       .foregroundStyle(.stTextPrimary)
