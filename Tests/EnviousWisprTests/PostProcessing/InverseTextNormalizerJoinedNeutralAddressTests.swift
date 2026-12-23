@@ -82,6 +82,24 @@ struct InverseTextNormalizerJoinedNeutralAddressTests {
     ("bindestrich jan88 at northwind.com", nil),
     ("plus jan88 at northwind.com", nil),
     ("42 jan88 at northwind.com", nil),
+    // a spoken underscore in the name, on both shapes and before each kind of at-word
+    ("unterstrich jan88 at northwind.com", nil),
+    ("maria guion bajo lopez arroba verbena.com", nil),
+    ("maria guion bajo lopez arroba verbena punto com", nil),
+    ("marco trattino basso rossi chiocciola verbena.it", nil),
+    // the name was not heard, or the word before the sign only looks like one
+    ("Mon adresse est arobase solaris.fr", nil),
+    ("D'abord arobase solaris.fr", nil),
+    ("à l'adresse d'alice arobase solaris.fr", "à l'adresse d'alice@solaris.fr"),
+    ("La mia email è chiocciola verbena.it", nil),
+    ("nella chiocciolaverbena.it", nil),
+    ("juan 23 arroba verbena.com", nil),
+    ("la palabra arroba verbena.com", nil),
+    ("můj e-mail je zavináč seznam.cz", nil),
+    // "at": a written underscore, and a whole dictation that names no mailbox
+    ("skriv til lapiz_azul at northwind.com", "skriv til lapiz_azul@northwind.com"),
+    ("ao at northwind.com", nil),
+    ("email at northwind.com", nil),
   ]
 
   @Test("the neutral route", arguments: rows)
@@ -106,6 +124,11 @@ struct InverseTextNormalizerJoinedNeutralAddressTests {
     ("schick das an ihn at birkwald.de", nil),
     ("frag noch at birkwald.de", nil),
     ("schreib at birkwald.de", nil),
+    ("alles steht at birkwald.de", nil),
+    ("Ich arbeite at birkwald.de", nil),
+    ("Das Team at birkwald.de hilft dir", nil),
+    ("rose at birkwald.de", "rose@birkwald.de"),
+    ("max unterstrich mustermann at birkwald.de", nil),
   ]
 
   @Test("the German route", arguments: germanRows)
@@ -121,10 +144,15 @@ struct InverseTextNormalizerJoinedNeutralAddressTests {
       (said: "y rose at northwind.com", german: false, joined: "y rose@northwind.com"),
       (said: "more rose ät northwind.com", german: true, joined: "more rose@northwind.com"),
       (said: "Escribe arroba northwind.com", german: false, joined: "Escribe@northwind.com"),
+      // the fully spoken shape and the glued shape
+      (said: "Escribe arroba northwind punto com", german: false, joined: "Escribe@northwind.com"),
+      (said: "Digita chiocciolanorthwind.com", german: false, joined: "Digita@northwind.com"),
     ])
   func saved(row: (said: String, german: Bool, joined: String)) {
     #expect(Self.route(row.said, german: row.german) == row.said)
-    let saved: Set<String> = ["Rose@Northwind.com", "escribe@northwind.com"]
+    let saved: Set<String> = [
+      "Rose@Northwind.com", "escribe@northwind.com", "digita@northwind.com",
+    ]
     #expect(Self.route(row.said, german: row.german, saved: saved) == row.joined)
   }
 }

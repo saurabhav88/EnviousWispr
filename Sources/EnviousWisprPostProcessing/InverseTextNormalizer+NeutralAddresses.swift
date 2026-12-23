@@ -15,8 +15,6 @@ import Foundation
 /// is untouched. A lost word is never inferred: `Localhost 2.3000` stays as written.
 extension InverseTextNormalizer {
 
-  private static func wordSet(_ list: String) -> Set<String> { Set(splitWords(list)) }
-
   // MARK: - Word tables
 
   /// One language's spoken URL syntax. Multi-word phrases match with any whitespace between
@@ -142,6 +140,14 @@ extension InverseTextNormalizer {
     "trait d'union",  // French
     "дефис", "тире",  // Russian (#3233)
   ]
+  /// #5620: the spoken underscore. No route but the English one writes it, so it is read only to
+  /// see that a name began earlier ("max unterstrich mustermann at gmail.com" stays as said).
+  static let neutralUnderscoreWords = [
+    "underscore", "unterstrich", "guion bajo", "guión bajo", "barra baja", "sublinhado",
+    "underline", "trattino basso", "tiret bas", "laag streepje", "подчёркивание", "подчеркивание",
+    "podtržítko", "podčiarkovník", "podkreślnik", "podkreślenie", "understreck", "understreg",
+    "understrek",
+  ]
   static let dutchDashWords: Set<String> = ["streepje", "koppelteken", "koppel teken"]
   static let neutralDashWordAlt =
     phraseAlt(Array(foreignDashWords) + neutralOnlyDashWords + Array(englishDashWords))
@@ -183,7 +189,9 @@ extension InverseTextNormalizer {
   /// apply only when `ponto` marks the address as Portuguese, or when no spoken dot word says which
   /// language it is (#5620), or in the glued Portuguese shape.
   static let russianNameRefusedWords: Set<String> = ["на", "и", "в", "это", "к", "для"]
-  static let portugueseNameRefusedWords: Set<String> = ["ao", "aos", "à", "que", "em", "o", "os", "é"]
+  static let portugueseNameRefusedWords: Set<String> = [
+    "ao", "aos", "à", "que", "em", "o", "os", "é",
+  ]
   static let italianNameRefusedWords: Set<String> = [
     "ai", "alla", "allo", "alle", "il", "lo", "di", "della",
   ]
@@ -196,43 +204,54 @@ extension InverseTextNormalizer {
     "zavináč",
   ]
 
-  /// #5620: words of a command, or of talk about the sign, that stand before an at-word when no
-  /// name was said ("Escribe arroba gmail punto com"). One list per language, like the sets above.
+  /// #5620: words of a command, of talk about the sign, or of the sentence around the address
+  /// ("mon adresse est arobase solaris.fr") that stand before an at-word when no name was said or
+  /// heard. One list per language, like the sets above.
   static let spanishTalkWords = wordSet(
     """
     escribe escribes escribir pon poner falta usa usar añade añadir borra primero luego después
-    símbolo signo tecla lleva tiene sin no
+    símbolo signo tecla lleva tiene sin no mi tu su como sobre desde hasta se está dirección palabra
     """)
   static let portugueseTalkWords = wordSet(
     """
     escreve escreva escrever digite digita coloca coloque falta usa use adicione primeiro depois
-    símbolo sinal tecla sem não
+    símbolo sinal tecla sem não meu minha seu sua no como sobre endereço palavra
     """)
   static let talkWords: [String: Set<String>] = {
     let russian = russianNameRefusedWords.union(
       wordSet(
         """
         напиши введи поставь добавь забыл нет сначала потом символ знак значок без не моя твоя
-        наша ваша эта та
+        наша ваша эта та мой твой наш ваш у от с по как адрес почта почту слово
         """))
-    let dutch = wordSet("schrijf typ type zet gebruik mist eerst dan symbool teken zonder geen")
+    let dutch = wordSet(
+      """
+      schrijf typ type zet gebruik mist eerst dan symbool teken zonder geen mijn je jouw uw dat dit
+      deze als uit over ook adres woord
+      """)
     let polish = wordSet("wpisz napisz dodaj najpierw potem znak symbol")
     return [
       "arobase": wordSet(
         """
         écris écrivez tape tapez tapes mets mettez ajoute ajoutez manque utilise utilisez puis
-        ensuite symbole signe caractère sans pas
+        ensuite symbole signe caractère sans pas est sur dans mon ma mes ton ta tes son sa ses
+        notre votre comme adresse abord hui mot
         """),
       "chiocciola": italianNameRefusedWords.union(
         wordSet(
           """
           scrivi digita metti aggiungi inserisci usa manca prima poi subito simbolo segno senza
-          non mia tua sua nostra vostra questa quella una
+          non mia tua sua nostra vostra questa quella una è nel nella nello sul sulla dal dalla per
+          su come indirizzo parola
           """)),
       "apenstaartje": dutch, "apestaartje": dutch,
       "małpa": polish, "malpa": polish,
       "собака": russian, "собачка": russian, "sobaka": russian,
-      "zavináč": wordSet("napiš napište zadej přidej chybí nejdřív pak symbol znak bez"),
+      "zavináč": wordSet(
+        """
+        napiš napište zadej přidej chybí nejdřív pak symbol znak bez je v ve k ke pro s se přes můj
+        moje adresa slovo
+        """),
     ]
   }()
 
@@ -373,6 +392,12 @@ extension InverseTextNormalizer {
       guard !hasFurtherSpokenLabel(m) else { return nil }
       guard !neutralEmailFollowedBySlash(m) else { return nil }
       let nameLabels = splitOnPattern(m.g("name") ?? "", sep)
+      // One letter or a number alone is the end of a name ("juan 23 arroba gmail.com").
+      if joinsUnlessRefused, nameLabels.count == 1,
+        name.unicodeScalars.count == 1 || Self.isAllDigits(name)
+      {
+        return nil
+      }
       guard !Self.isRefusedNeutralName(nameLabels),
         !Self.isRefusedLanguageName(nameLabels, atWord: atw, dots: dots)
       else { return nil }
@@ -406,13 +431,16 @@ extension InverseTextNormalizer {
     return firstMatch(#"(?:(?:^|\s)(?:"# + addressDotAlt + #")\s+|\.)$"#, before) != nil
   }
 
-  /// True when a dash word stands right before the match (a hyphenated name began earlier).
+  /// True when a dash or underscore word stands right before the match (the name began earlier).
   static func startsAfterSpokenDash(_ m: Match) -> Bool {
     let r = m.result.range
     let lead = min(r.location, 24)
     let before = m.ns.substring(with: NSRange(location: r.location - lead, length: lead))
-    return firstMatch(#"(?:^|\s)(?:"# + neutralDashWordAlt + #")\s+$"#, before) != nil
+    return firstMatch(neutralJoinerBeforeNamePattern, before) != nil
   }
+
+  private static let neutralJoinerBeforeNamePattern =
+    #"(?:^|\s)(?:"# + neutralDashWordAlt + "|" + phraseAlt(neutralUnderscoreWords) + #")\s+$"#
 
   /// An address word shortly before the match, alone or inside a compound ("adres", "privéadres",
   /// "e-mail", "correo", "adresse").

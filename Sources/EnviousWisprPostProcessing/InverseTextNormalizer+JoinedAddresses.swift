@@ -8,7 +8,7 @@ import Foundation
 /// list of checks decides, and the first one that answers wins. The order is part of the behaviour:
 /// moving a check changes what joins.
 extension InverseTextNormalizer {
-  private static func wordSet(_ list: String) -> Set<String> { Set(splitWords(list)) }
+  static func wordSet(_ list: String) -> Set<String> { Set(splitWords(list)) }
 
   // MARK: - Sets another language can reuse
 

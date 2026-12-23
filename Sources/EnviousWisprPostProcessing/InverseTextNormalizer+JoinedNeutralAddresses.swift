@@ -8,8 +8,6 @@ import Foundation
 /// (or "ät") is the sign and joins unless something refuses it. A saved address joins on every
 /// take. The English route has its own rule (`joinedAddresses`).
 extension InverseTextNormalizer {
-  private static func words(_ list: String) -> Set<String> { Set(splitWords(list)) }
-
   /// Function words of the other languages that stand where the name was not heard.
   private static let neutralFunctionWords =
     neutralNameRefusedWords
@@ -18,14 +16,22 @@ extension InverseTextNormalizer {
     .union(italianNameRefusedWords)
 
   private static let germanFunctionWords = neutralNameRefusedWords.union(
-    words(
+    wordSet(
       """
       ist sind war nicht mehr mich dich uns euch mir dir ihn ihm sie er es wir ihr auf unter von
       vom zum zur im am hier da dort dann auch noch nur jetzt heute morgen gibt den dem des einen
-      einem einer kein keine mein meine dein deine sein seine
+      einem einer kein keine mein meine dein deine sein seine bin bist hat habe haben steht stehen
+      läuft laufen liegt finde findest findet arbeite arbeitet arbeiten mal dazu
       """))
 
-  private static let germanCommandWords = words(
+  /// German words that make the next word a thing and not a mailbox ("Das Team at birkwald.de").
+  private static let germanDeterminers = wordSet(
+    """
+    der die das den dem des ein eine einen einem einer kein keine mein meine dein deine sein seine
+    ihr ihre euer eure unser unsere
+    """)
+
+  private static let germanCommandWords = wordSet(
     """
     schreib schreibe schreiben tippe gib setz setze füge nimm nutze benutze lösche erst zuerst
     danach besuche besuch öffne lies schau kauf bestell e-mail email mail adresse website
@@ -33,7 +39,7 @@ extension InverseTextNormalizer {
     """)
 
   /// Nouns that open an address cue, so a capital on them is not half a name.
-  private static let germanCueNouns = words(
+  private static let germanCueNouns = wordSet(
     "e-mail email mail mailadresse emailadresse e-mailadresse mail-adresse e-mail-adresse adresse")
 
   private static let germanCuePattern =
@@ -72,9 +78,15 @@ extension InverseTextNormalizer {
         if Self.germanFunctionWords.contains(name) || Self.germanCommandWords.contains(name) {
           return nil
         }
+        if Self.germanCueStands(m, before: m.result.range.location) { return address }
         let ordinary = words?.contains(name) ?? true
-        return !ordinary || Self.mailboxWords.contains(name) || Self.germanCueStands(m, before: m.result.range.location)
-          ? address : nil
+        let previous = Self.word(m.ns, endingBefore: m.result.range.location)
+          .map { m.ns.substring(with: $0).lowercased() }
+        if !ordinary || Self.mailboxWords.contains(name) || Self.systemMailboxWords.contains(name),
+          !Self.germanDeterminers.contains(previous ?? "")
+        {
+          return address
+        }
       }
       // The name's own shape says mailbox: a dot, an underscore, or letters then digits.
       if name.contains(".") || name.contains("_")
