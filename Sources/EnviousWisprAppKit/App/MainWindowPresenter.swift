@@ -120,6 +120,11 @@ final class MainWindowPresenter: NSObject, NSWindowDelegate {
     // and would override the saved frame. The minimum is set on the window below.
     host.sizingOptions = []
     window.contentViewController = host
+    // #5550: without a named first focus AppKit puts the cursor in the first text box (Search
+    // settings) when the window opens, and a dictation then goes into it. The content view does
+    // not take focus itself, so the window opens with no box selected; Tab still reaches Search
+    // settings.
+    window.initialFirstResponder = host.view
     window.contentMinSize = NSSize(
       width: MainWindowLayout.minimum.width,
       height: MainWindowLayout.minimum.height + titlebar.titlebarHeight)
