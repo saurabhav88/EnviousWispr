@@ -371,6 +371,8 @@ struct SetupPermissionsSources {
   var accessibilityAccess: (@MainActor () -> PermissionsService.AccessibilityAccess?)? = nil
   /// #4923: the limited repair restart was refused (the box adds the quit-and-reopen line).
   var limitedRelaunchRefused: @MainActor () -> Bool = { false }
+  /// #5625: a Choose Apps repair is under way, so the box stays while access reads off.
+  var repairUnderway: @MainActor () -> Bool = { false }
   /// The dictation key's spoken name for the Accessibility card ("Right Option").
   var dictationKey: @MainActor () -> String
   var actions: SetupPermissionsActions
@@ -512,12 +514,13 @@ private struct SetupPermissionsRoute: View {
     let ax = SetupPermissions.accessibilityInputs(
       sources?.accessibilityAccess.map { .classified($0()) }
         ?? .raw(sources?.accessibilityAllowed()))
+    let showsRepair = ax.limited || (sources?.repairUnderway() ?? false)
     SetupPermissionsScreen(
       microphone: .init(micStatus),
       accessibilityAllowed: ax.allowed,
-      accessibilityResolved: ax.resolved,
-      accessibilityLimited: ax.limited,
-      limitedRelaunchRefused: ax.limited && (sources?.limitedRelaunchRefused() ?? false),
+      accessibilityResolved: ax.resolved || showsRepair,
+      accessibilityLimited: showsRepair,
+      limitedRelaunchRefused: showsRepair && (sources?.limitedRelaunchRefused() ?? false),
       dictationKey: sources?.dictationKey() ?? "", accessibilityPanel: model.accessibilityPanel,
       actions: sources?.actions ?? SetupPermissionsActions(microphone: {}, accessibility: { _ in }),
       onContinue: { if model.state.step == .permissions { model.send(.next) } },

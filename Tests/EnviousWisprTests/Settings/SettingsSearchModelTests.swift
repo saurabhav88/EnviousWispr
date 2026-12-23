@@ -171,6 +171,13 @@ struct SettingsSearchModelTests {
     // #4923: Choose Apps shows the repair box; a pending posting answer is Checking, never
     // Allowed; with the posting check off (no classification) the row is as before.
     #expect(Page.accessibility(resolved: true, access: .limited, problem: .limited) == .chooseAppsRepair)
+    // #5625: mid-repair the box stays while access reads off or pending.
+    for access in [PermissionsService.AccessibilityAccess.denied, .pending] {
+      #expect(
+        Page.accessibility(
+          resolved: false, access: access, problem: .notAllowed, repairUnderway: true)
+          == .chooseAppsRepair)
+    }
     #expect(Page.accessibility(resolved: true, access: .pending, problem: nil) == .checking)
     #expect(Page.accessibility(resolved: nil, access: .pending, problem: nil) == .checking)
     #expect(Page.accessibility(resolved: true, access: .pending, problem: .stuckWillRestart) == .checking)

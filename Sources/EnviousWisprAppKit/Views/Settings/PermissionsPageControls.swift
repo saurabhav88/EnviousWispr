@@ -22,12 +22,13 @@ enum PermissionsPageControls {
 
   /// Stuck reads allowed, but the button stays so the repair is reachable (#4532 W1''). `access`
   /// is the committed classification (`resolvedAccessibilityAccess`); with the posting check off
-  /// it never reads pending or limited, so the row behaves as before.
+  /// it never reads pending or limited, so the row behaves as before. #5625: a repair under
+  /// way keeps the box while access reads off or pending.
   static func accessibility(
     resolved: Bool?, access: PermissionsService.AccessibilityAccess?,
-    problem: PermissionsService.AccessibilityWarning?
+    problem: PermissionsService.AccessibilityWarning?, repairUnderway: Bool = false
   ) -> Accessibility {
-    if problem == .limited || access == .limited { return .chooseAppsRepair }
+    if repairUnderway || problem == .limited || access == .limited { return .chooseAppsRepair }
     // Pending wins over stuck: an AX-only re-grant can restore trust while the listener still
     // reads stuck, before this grant's posting answer says whether it is Choose Apps.
     if access == .pending { return .checking }
@@ -115,12 +116,21 @@ enum PermissionsPageControls {
     return hidden
   }
 
+  /// The Accessibility row's control for the live permission state, on every page that draws
+  /// the row.
+  @MainActor
+  static func accessibility(_ permissions: PermissionsService) -> Accessibility {
+    accessibility(
+      resolved: permissions.resolvedAccessibilityGranted,
+      access: permissions.resolvedAccessibilityAccess,
+      problem: permissions.accessibilityProblem,
+      repairUnderway: permissions.accessibilityRepairUnderway)
+  }
+
   @MainActor
   static func hiddenSearchEntries(_ permissions: PermissionsService) -> Set<SettingsMapID> {
     hiddenSearchEntries(
-      accessibility: accessibility(
-        resolved: permissions.resolvedAccessibilityGranted,
-        access: permissions.resolvedAccessibilityAccess, problem: permissions.accessibilityProblem),
+      accessibility: accessibility(permissions),
       microphoneRequestShown: microphoneRequestShown(permissions.resolvedMicrophoneStatus))
   }
 }
