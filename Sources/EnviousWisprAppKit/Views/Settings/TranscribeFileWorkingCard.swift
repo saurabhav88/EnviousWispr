@@ -30,12 +30,13 @@ struct WorkingStepModel: Equatable {
     let title: String
     let state: RowState
     /// 0...1 for the bar. `nil` on an active row means no honest number exists: the track
-    /// carries the indeterminate sweep and the title carries the elapsed seconds (finding 1
-    /// of #2897 was a bar sitting at 0% for thirty seconds; the sweep is motion without a
-    /// false number). A done row is drawn full whatever its fraction.
+    /// carries the indeterminate sweep and the row shows the time passed at its right
+    /// (finding 1 of #2897 was a bar sitting at 0% for thirty seconds; the sweep is motion
+    /// without a false number). A done row is drawn full whatever its fraction.
     let fraction: Double?
-    /// #5414: the transcribing row of a model that reports no progress: the title carries the
-    /// time so far ("Transcribing · 1 min 3 s") and the detail the usual time for the file.
+    /// #5414: the transcribing row of a model that reports no progress: the row shows the time
+    /// so far at its right and the usual time for the file as its detail. VoiceOver reads the
+    /// time so far as one sentence ("Transcribing · 1 min 3 s").
     var countsTime = false
   }
 
@@ -58,7 +59,8 @@ struct WorkingStepModel: Equatable {
   /// are floored so the reached count never reads ahead of the total.
   static func transcribingTitle(fraction: Double?, fileSeconds: Double) -> String {
     guard let fraction, fileSeconds > 0 else { return transcribingWord }
-    // The same whole minutes the summary's Length shows; under a minute there is no count.
+    // Whole minutes truncated, as the file's length is written in the page's header, so the
+    // count never names a minute the length does not; under a minute there is no count.
     let total = FileImportCoordinator.wholeMinutes(fileSeconds)
     guard total > 0 else { return transcribingWord }
     let reached = min(total, Int(fraction * fileSeconds / 60))
@@ -521,8 +523,8 @@ struct TranscribeFileWorkingCard: View {
     }
   }
 
-  /// "Finding who said what · 36 s": the elapsed seconds an active row with no honest
-  /// fraction shows beside its title, so a 36-second wait reads as work, not a hang.
+  /// "36 s": the elapsed seconds an active row with no honest fraction shows at its right,
+  /// so a 36-second wait reads as work, not a hang.
   static func elapsedText(since start: Date, now: Date) -> String {
     let seconds = max(0, Int(now.timeIntervalSince(start)))
     return String(
@@ -537,8 +539,8 @@ struct TranscribeFileWorkingCard: View {
       .formatted(.units(allowed: [.hours, .minutes, .seconds], width: .abbreviated))
   }
 
-  /// #5414: "Transcribing · 1 min 3 s", the transcribing row of a model that reports no
-  /// progress. The time is the system's duration wording, so it reads right in every language.
+  /// #5414: "Transcribing · 1 min 3 s", what VoiceOver reads for the transcribing row of a
+  /// model that reports no progress. The time is the system's duration wording, so it reads right in every language.
   static func transcribingClock(since start: Date, now: Date) -> String {
     let time = durationSoFar(since: start, now: now)
     return String(
@@ -679,7 +681,7 @@ struct TranscribeFileWorkingCard: View {
   /// A row's bar: the fill for a fraction, a full fill for a done row, an empty track for a
   /// pending one, and for an active row with no honest number a sweep, a third of the track
   /// gliding across once every 1.4 s (the pulse mark's own period). Under Reduce Motion the
-  /// track is drawn alone and the elapsed seconds beside the title carry the "still working".
+  /// track is drawn alone and the time passed at the row's right carries the "still working".
   struct StepBar: View {
     let fraction: Double?
     let sweeping: Bool

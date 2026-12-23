@@ -337,17 +337,26 @@ struct TranscribeFileWorkingCardTests {
   func workingTitle() {
     var title = WorkingTitle()
     #expect(
-      title.text(totalSeconds: 420, secondsLeft: nil, generation: 1) == "About 7 minutes in total")
+      title.text(totalSeconds: 420, secondsLeft: nil, generation: 1)
+        == ImportEstimateWording.inTotal(seconds: 420))
     #expect(
-      title.text(totalSeconds: 60, secondsLeft: nil, generation: 1) == "About a minute in total")
+      title.text(totalSeconds: 60, secondsLeft: nil, generation: 1)
+        == ImportEstimateWording.inTotal(seconds: 60))
     title.observe(secondsLeft: 120, generation: 1)
-    #expect(title.text(totalSeconds: 420, secondsLeft: 200, generation: 1) == "About 2 minutes left")
-    #expect(title.text(totalSeconds: 420, secondsLeft: 60, generation: 1) == "About a minute left")
+    #expect(
+      title.text(totalSeconds: 420, secondsLeft: 200, generation: 1)
+        == ImportEstimateWording.leftTitle(seconds: 120))
+    #expect(
+      title.text(totalSeconds: 420, secondsLeft: 60, generation: 1)
+        == ImportEstimateWording.leftTitle(seconds: 60))
     title.observe(secondsLeft: 20, generation: 1)
     title.observe(secondsLeft: 300, generation: 1)
-    #expect(title.text(totalSeconds: 420, secondsLeft: nil, generation: 1) == "Under a minute left")
     #expect(
-      title.text(totalSeconds: 420, secondsLeft: 300, generation: 2) == "About 5 minutes left",
+      title.text(totalSeconds: 420, secondsLeft: nil, generation: 1)
+        == ImportEstimateWording.leftTitle(seconds: 20))
+    #expect(
+      title.text(totalSeconds: 420, secondsLeft: 300, generation: 2)
+        == ImportEstimateWording.leftTitle(seconds: 300),
       "a new run starts over")
   }
 

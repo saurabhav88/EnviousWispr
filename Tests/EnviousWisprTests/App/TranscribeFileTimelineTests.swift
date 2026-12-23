@@ -50,7 +50,7 @@ struct TranscribeFileTimelineTests {
     #expect(model[0] == .speaker(colorIndex: 1, cleaned: true))
     #expect(model[59] == .speaker(colorIndex: 1, cleaned: true))
     #expect(model[60] == .speaker(colorIndex: 0, cleaned: false))
-    #expect(model[100] == .speaker(colorIndex: 0, cleaned: false), "a pause keeps the speaker")
+    #expect(model[100] == .transcribed, "nobody talks here, so no speaker's color")
   }
 
   @Test("no part steps back as a run goes on")
