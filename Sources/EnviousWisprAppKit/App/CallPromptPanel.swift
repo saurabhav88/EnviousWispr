@@ -24,6 +24,10 @@ enum CallPromptContent: Equatable {
   case noTranscriptionEngine
   case firstTip
   case lastTip(appName: String)
+  /// #5613: a file's transcript is finished and saved, and the person is not looking at it.
+  case fileReady(name: String)
+  /// #5613: a file's run ended on something the person has to see.
+  case fileNeedsAttention(name: String)
   /// #4249 silence backstop: no new words for 10 minutes; the recording stops when the seconds
   /// run out unless the user keeps it.
   case stillInMeeting(secondsLeft: Int)
@@ -80,7 +84,7 @@ extension CallPromptActions {
       ("openSettings", .noTranscriptionEngine),
       ("openSettings", .firstTip), ("openSettings", .lastTip):
       openSettings
-    case ("open", .notesReady): open
+    case ("open", .notesReady), ("open", .fileReady), ("open", .fileNeedsAttention): open
     case ("close", let content) where content.closes: dismiss
     default: nil
     }
@@ -97,6 +101,13 @@ protocol CallPromptPresenting: AnyObject {
   func hide()
 }
 
+/// The file card's seat in the panel (#5613). Its card waits while a meeting card is up.
+@MainActor
+protocol FileImportCardSeat: CallPromptPresenting {
+  /// The seat's card is really on screen now: called each time the panel draws it.
+  var onDrawn: (@MainActor () -> Void)? { get set }
+}
+
 @MainActor
 @Observable
 final class CallPromptModel {
@@ -110,6 +121,10 @@ final class CallPromptModel {
 /// does not guarantee that on every version, so nothing promises it is hidden. The window comes
 /// from the same panel factory as the pill (`DesktopOverlayEffects.makePanel`, #2455 C4).
 /// This module owns placement; the native effects tests exercise the real factory.
+///
+/// One panel, two seats (#5613). The panel itself is the meetings seat and `files` is the file
+/// card's. The meetings seat always wins: a file card is drawn only while no meeting card has
+/// content, and comes back when the meeting card hides.
 @MainActor
 final class CallPromptPanel: CallPromptPresenting {
   private let model = CallPromptModel()
@@ -118,6 +133,12 @@ final class CallPromptPanel: CallPromptPresenting {
   private let anchor: @MainActor () -> NSRect?
   private let makePanel: @MainActor () -> any OverlayPanelDriving
   private let capturable: Bool
+  /// What each seat asked for; `model` holds the one that is drawn. Actions outlive a hide.
+  private var meetingsContent: CallPromptContent?
+  private var meetingsActions = CallPromptActions()
+  private var filesContent: CallPromptContent?
+  private var filesActions = CallPromptActions()
+  private var filesOnDrawn: (@MainActor () -> Void)?
 
   /// `anchor` gives the menu bar icon's frame on screen, when there is one. `capturable` is for
   /// the Diagnostics preview only (#4232): it lets screenshots include the card. Real call
@@ -132,13 +153,55 @@ final class CallPromptPanel: CallPromptPresenting {
     self.capturable = capturable
   }
 
-  var isShowing: Bool { panel?.isVisible == true }
+  var isShowing: Bool { meetingsContent != nil && panel?.isVisible == true }
 
-  var content: CallPromptContent? { model.content }
-  var actions: CallPromptActions { model.actions }
+  var content: CallPromptContent? { meetingsContent }
+  var actions: CallPromptActions { meetingsActions }
+
+  var files: any FileImportCardSeat { FilesSeat(panel: self) }
 
   func show(_ content: CallPromptContent, actions: CallPromptActions) {
-    if !isShowing || model.content?.presentationIdentity != content.presentationIdentity {
+    meetingsContent = content
+    meetingsActions = actions
+    draw(content, actions: actions)
+  }
+
+  func hide() {
+    let wasHolding = meetingsContent != nil
+    meetingsContent = nil
+    if filesContent == nil {
+      clear()
+    } else if wasHolding {
+      drawFiles()
+    }
+  }
+
+  private func showFiles(_ content: CallPromptContent, actions: CallPromptActions) {
+    filesContent = content
+    filesActions = actions
+    if meetingsContent == nil { drawFiles() }
+  }
+
+  private func hideFiles() {
+    filesContent = nil
+    if meetingsContent == nil { clear() }
+  }
+
+  private func drawFiles() {
+    guard let filesContent else { return }
+    draw(filesContent, actions: filesActions)
+    filesOnDrawn?()
+  }
+
+  private func clear() {
+    panel?.orderOut()
+    model.content = nil
+  }
+
+  private func draw(_ content: CallPromptContent, actions: CallPromptActions) {
+    if panel?.isVisible != true
+      || model.content?.presentationIdentity != content.presentationIdentity
+    {
       model.presentationID += 1
     }
     model.content = content
@@ -153,11 +216,6 @@ final class CallPromptPanel: CallPromptPresenting {
     panel.setFrame(CGRect(origin: origin(for: size), size: size), display: true)
     hosting?.frame = panel.contentView?.bounds ?? CGRect(origin: .zero, size: size)
     panel.orderFrontRegardless()
-  }
-
-  func hide() {
-    panel?.orderOut()
-    model.content = nil
   }
 
   private func configuredPanel() -> any OverlayPanelDriving {
@@ -180,6 +238,27 @@ final class CallPromptPanel: CallPromptPresenting {
     panel.contentView = container
     hosting = host
     return panel
+  }
+
+  /// Holds no state of its own: the panel keeps what the file card asked for.
+  private final class FilesSeat: FileImportCardSeat {
+    private let panel: CallPromptPanel
+
+    init(panel: CallPromptPanel) { self.panel = panel }
+
+    var isShowing: Bool {
+      panel.filesContent != nil && panel.meetingsContent == nil && panel.panel?.isVisible == true
+    }
+    var content: CallPromptContent? { panel.filesContent }
+    var actions: CallPromptActions { panel.filesActions }
+    var onDrawn: (@MainActor () -> Void)? {
+      get { panel.filesOnDrawn }
+      set { panel.filesOnDrawn = newValue }
+    }
+    func show(_ content: CallPromptContent, actions: CallPromptActions) {
+      panel.showFiles(content, actions: actions)
+    }
+    func hide() { panel.hideFiles() }
   }
 
   private static func usable(_ size: NSSize) -> Bool {

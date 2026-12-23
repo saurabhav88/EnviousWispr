@@ -72,6 +72,8 @@
       case .firstTip: "firstTip"
       case .lastTip: "lastTip"
       case .stillInMeeting: "stillInMeeting"
+      case .fileReady: "fileReady"
+      case .fileNeedsAttention: "fileNeedsAttention"
       }
     }
 
@@ -82,7 +84,8 @@
         Set(names) == [
           "ask", "switchMeeting", "countdown", "endConfirmation", "switchNotConfirmed",
           "notesWriting", "notesReady", "manualStart", "needsAttention", "couldNotStart",
-          "noTranscriptionEngine", "firstTip", "lastTip", "stillInMeeting",
+          "noTranscriptionEngine", "firstTip", "lastTip", "stillInMeeting", "fileReady",
+          "fileNeedsAttention",
         ])
       let ids = CallPopupPreviewCatalog.all.map(\.id)
       #expect(Set(ids).count == ids.count)
@@ -164,6 +167,8 @@
         ("needsAttention", CallDetectionPolicy.noteTimeout),
         ("couldNotStart", CallDetectionPolicy.noteTimeout),
         ("noTranscriptionEngine", CallDetectionPolicy.noteTimeout),
+        ("fileReady", FileImportFinishedCard.lifetimeSeconds),
+        ("fileNeedsAttention", FileImportFinishedCard.lifetimeSeconds),
       ])
     func cardsCloseAfterTheirLifetime(id: String, lifetime: TimeInterval) {
       let rig = Rig()
@@ -212,6 +217,7 @@
         ("stillInMeeting", "keepRecording", "Keep recording"), ("stillInMeeting", "endRecording", "End recording"),
         ("switchNotConfirmed", "startNewRecording", "Start recording"), ("switchNotConfirmed", "no", "Not now"),
         ("notesReady", "open", "Open"), ("needsAttention", "openSettings", "Open settings"),
+        ("fileReady", "open", "Open"), ("fileNeedsAttention", "close", "Close"),
       ])
     func buttonsReportTheirCardLabel(id: String, button: String, label: String) throws {
       let rig = Rig()
