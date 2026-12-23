@@ -33,20 +33,30 @@ struct EGOneSizeActions {
       })
   }
 
+  /// The sizes with an outstanding Remove.
+  var removingSizes: Set<EGOneSize> {
+    Set(EGOneSize.allCases.filter { runtime($0)?.isRemovalOutstanding == true })
+  }
+
   /// Remove the pressed size (plan §3.1.1 S9). The selection moves in THIS turn, before the
   /// runtime's own asynchronous checks read it, so a removal of the size in use is never
   /// refused as "still selected" and no surface is left on a size that is going away. A
   /// recording, import or summary that froze the size keeps it: the runtime defers the
   /// deletion until that work ends.
-  func remove(_ size: EGOneSize, settings: SettingsManager, recommendation: EGOneSize) {
+  /// Returns the removal's task; nil when it deferred or had nothing to remove.
+  @discardableResult
+  func remove(_ size: EGOneSize, settings: SettingsManager, recommendation: EGOneSize)
+    -> Task<Void, Never>?
+  {
     // #4911: a size with an outstanding Remove may still have files but is going away, so the
     // selection never moves onto it.
-    let movable = installedSizes.filter { runtime($0)?.isRemovalOutstanding != true }
+    let movable = installedSizes.subtracting(removingSizes)
     let outcome = EGOneSizeRemoval.outcome(
       removing: size, preference: settings.egOneSize, installed: movable,
       recommendation: recommendation)
-    runtime(size)?.removeModel()
+    let removal = runtime(size)?.removeModel()
     Self.apply(outcome, to: settings)
+    return removal
   }
 
   static func apply(_ outcome: EGOneSizeRemoval.Outcome, to settings: SettingsManager) {
