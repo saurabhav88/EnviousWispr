@@ -14,66 +14,73 @@ extension TranscribeFileView {
   func speechPage(_ size: TranscribeFilePageSize) -> some View {
     let facts = fileModelFacts
     let footer = TranscribeFileModelStep.footer(facts)
-    return pageFrame(size) {
-      speechPageContent(facts)
-      Text(verbatim: footer.text).foregroundStyle(Color.stTextSecondary)
-        .fixedSize(horizontal: false, vertical: true)
-    } buttons: {
-      wizardSecondary(Self.cancelTitle) { coordinator.cancelSetupPage() }
-      wizardPrimary(
-        Self.useTitle(facts.name(facts.choice.model)), isEnabled: facts.canContinue,
-        showsArrow: false
-      ) {
-        guard fileModelFacts.canContinue else { return }
-        coordinator.useSpeechDraft()
+    return VStack(spacing: 0) {
+      pageScroll(columnWidth: nil) { speechPageContent(facts) }
+      // Outside the scroll, so the reason Use is off stays beside it at every window size.
+      if footer.isShown {
+        Text(verbatim: footer.text)
+          .font(.stHelper)
+          .foregroundStyle(footer.isWarning ? Color.stWarning : Color.stTextSecondary)
+          .fixedSize(horizontal: false, vertical: true)
+          .frame(maxWidth: .infinity, alignment: .leading)
+          .padding(.horizontal, SettingsLayout.contentH)
+          .padding(.vertical, DesignSpacing.sm)
+          .sunlitBackground(.page, base: .stPageBg)
+      }
+      pageFooter(size) {
+        wizardSecondary(Self.cancelTitle) { coordinator.cancelSetupPage() }
+        wizardPrimary(
+          Self.useTitle(facts.name(facts.choice.model)), isEnabled: facts.canContinue,
+          showsArrow: false
+        ) {
+          guard fileModelFacts.canContinue else { return }
+          coordinator.useSpeechDraft()
+        }
       }
     }
   }
 
   @ViewBuilder
   private func speechPageContent(_ facts: TranscribeFileModelStep.Facts) -> some View {
-    VStack(alignment: .leading, spacing: 4) {
-      pageTitle(TranscribeFileModelStep.heading)
-      Text(
-        verbatim: TranscribeFileModelStep.onlyThisFile(dictation: facts.name(facts.dictationModel))
-      )
-      .font(.stHelper)
-      .foregroundStyle(Color.stTextSecondary)
-      .fixedSize(horizontal: false, vertical: true)
-    }
-    Group {
-      BrandedSection {
-        // The row's padding comes from `BrandedRow`, as on every Settings card.
-        BrandedRow(showDivider: false) {
-          SettingsRow(
-            notInSettingsMap: .transcribeFileWizard, icon: "globe",
-            resolvedTitle: TranscribeFileModelStep.languageTitle,
-            resolvedShort: TranscribeFileModelStep.languageShortLine,
-            resolvedHelp: TranscribeFileModelStep.languageHelp
-          ) {
-            Button {
-              showFileLanguageSheet = true
-            } label: {
-              EnviousButtonLabel(
-                verbatim: TranscribeFileModelStep.languageButtonText(facts.choice), size: .medium,
-                systemImage: nil, trailingSystemImage: "chevron.up.chevron.down")
+    pageTitle(
+      TranscribeFileModelStep.heading,
+      TranscribeFileModelStep.onlyThisFile(dictation: facts.name(facts.dictationModel)))
+    presentingFileLanguages(
+      Group {
+        BrandedSection {
+          SpeechModelPickTable(
+            items: TranscribeFileModelStep.items(facts), actions: fileModelActions(facts),
+            time: TranscribeFileModelStep.time(facts))
+        }
+        BrandedSection {
+          // The row's padding comes from `BrandedRow`, as on every Settings card.
+          BrandedRow(showDivider: false) {
+            SettingsRow(
+              notInSettingsMap: .transcribeFileWizard, icon: "globe",
+              resolvedTitle: TranscribeFileModelStep.languageTitle,
+              resolvedShort: TranscribeFileModelStep.languageShortLine,
+              resolvedHelp: TranscribeFileModelStep.languageHelp
+            ) {
+              Button {
+                showFileLanguageSheet = true
+              } label: {
+                EnviousButtonLabel(
+                  verbatim: TranscribeFileModelStep.languageButtonText(facts.choice),
+                  size: .medium,
+                  systemImage: nil, trailingSystemImage: "chevron.up.chevron.down")
+              }
+              .settingsButton(
+                .outlined, shape: .roundedRect, size: .medium,
+                isEnabled: coordinator.canChangeFileSpeech
+              )
+              .accessibilityLabel(Text(verbatim: TranscribeFileModelStep.languageTitle))
+              .accessibilityValue(
+                Text(verbatim: TranscribeFileModelStep.languageButtonText(facts.choice)))
             }
-            .settingsButton(
-              .quiet, shape: .roundedRect, size: .medium,
-              isEnabled: coordinator.canChangeFileSpeech
-            )
-            .accessibilityLabel(Text(verbatim: TranscribeFileModelStep.languageTitle))
-            .accessibilityValue(
-              Text(verbatim: TranscribeFileModelStep.languageButtonText(facts.choice)))
           }
         }
       }
-      BrandedSection {
-        SpeechModelPickTable(
-          items: TranscribeFileModelStep.items(facts), actions: fileModelActions(facts),
-          time: TranscribeFileModelStep.time(facts))
-      }
-    }
+    )
     // Only the page and its step bar are Settings search places: the list registers no place
     // (no `mapID`) and the language row is exempt.
     // `initial`: a download may land while another step or page is on screen.
@@ -82,7 +89,6 @@ extension TranscribeFileView {
         coordinator.noteModelInstalled(pick)
       }
     }
-    .sheet(isPresented: $showFileLanguageSheet) { fileLanguageSheet }
     .confirmationDialog(
       Text(verbatim: fileModelDialog?.title ?? ""),
       isPresented: Binding(
@@ -94,6 +100,11 @@ extension TranscribeFileView {
     } message: { dialog in
       Text(verbatim: dialog.message)
     }
+  }
+
+  /// The file's language list over `content`: Set up and the speech model page both open it.
+  func presentingFileLanguages(_ content: some View) -> some View {
+    content.sheet(isPresented: $showFileLanguageSheet) { fileLanguageSheet }
   }
 
   /// What the file's model list knows now: the live installs, the file's choice and dictation's
