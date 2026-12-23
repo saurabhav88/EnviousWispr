@@ -1244,8 +1244,6 @@ final class RecordingSessionKernel {
     // `spawn` queues anything. Waiting for the observer's first lifecycle event
     // would leave a scheduling window in which an early failure ships untagged.
     sessionAcceptedTelemetry(sid.raw.uuidString, currentModelAttribution())
-    // After acceptance, which opens the take's record.
-    if takeLoadsBesideRecording { reloadedTakeTelemetry(sid.raw.uuidString) }
     adapter.onInferenceEntryRecorded = { [weak self] entrySession in
       self?.refreshCheckpointAfterInferenceEntry(entrySession)
     }
@@ -2241,7 +2239,11 @@ final class RecordingSessionKernel {
     guard transition(to: .live) else { return }
     armingPermission = nil
     beginLiveRecording(sid)
-    if takeLoadsBesideRecording { takeModelLoad = loadModelBesideRecording(sid) }
+    if takeLoadsBesideRecording {
+      // Marked here, so a press released before `.live` is not counted as a reload.
+      reloadedTakeTelemetry(sid.raw.uuidString)
+      takeModelLoad = loadModelBesideRecording(sid)
+    }
 
     let exit = await awaitRecordingExit()
     guard isCurrent(sid), recordingOutcome == nil else { return }
@@ -3805,8 +3807,9 @@ final class RecordingSessionKernel {
     }
   }
 
-  /// #5622: wait for the take's load, for at most the limit counted from the stop. A terminal
-  /// (Cancel) cancels the task bag, which wakes the limit sleeper and ends this wait.
+  /// #5622: wait for the take's load, for at most the limit counted from the start of this wait,
+  /// which follows the stop's capture tail. A terminal (Cancel) cancels the task bag, which wakes
+  /// the limit sleeper and ends this wait.
   private func awaitTakeModel(_ sid: SessionID) async -> Bool {
     guard let load = takeModelLoad else { return adapter.readiness == .ready }
     let limit = takeModelWaitLimitTicks
