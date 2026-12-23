@@ -46,9 +46,78 @@ package struct SavedEmailAddress: Sendable, Equatable {
     host = parts[1]
   }
 
+  private init(mailbox: String, host: String) {
+    self.mailbox = mailbox
+    self.host = host
+  }
+
   package var address: String { "\(mailbox)@\(host)" }
 
   package var writtenForms: [String] { Self.separators.map { mailbox + $0 + host } }
+
+  /// This address as an engine writes it when its mailbox is said as a name of one to four words,
+  /// in any language ("John O'Brien at gmail.com", "José Núñez arroba gmail punto com", #5632).
+  package var spacedPattern: String {
+    let word = #"[\p{L}\p{M}\p{N}'’.-]+"#
+    let at = "(?:at(?: the rate(?: of)?)?|" + InverseTextNormalizer.addressAtAlt + ")"
+    let labels = host.split(separator: ".").map {
+      NSRegularExpression.escapedPattern(for: String($0))
+    }
+    return #"(?<![\p{L}\p{N}_.@+'’-])(?="# + word + "(?: " + word + "){0,3} " + at + " )"
+      + Self.accentedPattern(mailbox.filter { $0.isLetter || $0.isNumber }) + " " + at + " "
+      + labels.joined(separator: #"(?:\.| (?:"# + InverseTextNormalizer.addressDotAlt + ") )")
+      + #"(?![\p{L}\p{N}_@-]|\.[\p{L}\p{N}])"#
+  }
+
+  /// `letters` with any accents, and with one space or mark between two letters.
+  private static func accentedPattern(_ letters: String) -> String {
+    let digraphs = ["ae": "[äæ]", "oe": "[öœ]", "ue": "ü", "ss": "ß"]
+    let between = #"[ '’._-]?"#
+    let characters = Array(letters)
+    var pieces: [String] = []
+    var index = 0
+    while index < characters.count {
+      let single = { (letter: Character) in accentedForms[letter] ?? String(letter) }
+      if index + 1 < characters.count,
+        let joined = digraphs[String(characters[index...index + 1])]
+      {
+        pieces.append(
+          "(?:" + single(characters[index]) + between + single(characters[index + 1]) + "|" + joined
+            + ")")
+        index += 2
+      } else {
+        pieces.append(single(characters[index]))
+        index += 1
+      }
+    }
+    return pieces.joined(separator: between)
+  }
+
+  /// Each plain letter with its accented Latin forms, as a character class.
+  private static let accentedForms: [Character: String] = {
+    var forms: [Character: String] = ["o": "ø", "l": "ł"]
+    for value in UInt32(0xDF)...0x17F {
+      guard let scalar = Unicode.Scalar(value) else { continue }
+      let letter = String(scalar)
+      let plain = letter.folding(options: .diacriticInsensitive, locale: nil)
+      if letter == letter.lowercased(), plain != letter, let base = plain.first, base.isASCII {
+        forms[base, default: ""] += letter
+      }
+    }
+    return forms.reduce(into: [:]) { $0[$1.key] = "[" + String($1.key) + $1.value + "]" }
+  }()
+
+  /// This address with only the initial of the first name, for its name as `spacedPattern` found it
+  /// ("Priya Shaw at northwind.com" gives `pshaw@northwind.com`).
+  package func withInitial(asSaid spoken: String) -> SavedEmailAddress? {
+    // The at-word is looked up with its accents ("zavináč").
+    let name = spoken.lowercased().split(separator: " ")
+      .prefix { InverseTextNormalizer.addressWordPairs[String($0)] == nil }
+      .map { $0.folding(options: .diacriticInsensitive, locale: nil) }
+    guard name.count > 1, let initial = name.first?.first else { return nil }
+    let surname = name.dropFirst().joined().filter { $0.isLetter || $0.isNumber }
+    return SavedEmailAddress(mailbox: String(initial) + surname, host: host)
+  }
 
   /// Whether this older address can be a mishearing of `other`, not a different receiver: in
   /// each half that changed, at most half of the letters differ. The host is compared without

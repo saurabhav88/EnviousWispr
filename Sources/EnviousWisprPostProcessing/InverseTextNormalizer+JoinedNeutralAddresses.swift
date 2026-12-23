@@ -152,12 +152,18 @@ extension InverseTextNormalizer {
     guard startsUppercase(token), previous.unicodeScalars.last?.properties.isAlphabetic == true,
       !words.contains(previous), !neutralNameRefusedWords.contains(previous)
     else { return false }
-    return !["mail", "adres", "indiriz", "corre", "conta", "konta", "почт", "пошт"]
-      .contains { previous.contains($0) }
+    return !isAddressWord(previous)
+  }
+
+  /// "Correo", "Mailadresse", "Indirizzo": a word for the address and not a name.
+  static func isAddressWord(_ word: String) -> Bool {
+    let lower = word.lowercased()
+    return ["mail", "adres", "indiriz", "corre", "conta", "konta", "почт", "пошт"]
+      .contains { lower.contains($0) }
   }
 
   /// Whether a German address cue stands right before `end`.
-  private static func germanCueStands(_ m: Match, before end: Int) -> Bool {
+  static func germanCueStands(_ m: Match, before end: Int) -> Bool {
     let lead = min(end, 40)
     let before = m.ns.substring(with: NSRange(location: end - lead, length: lead))
     return firstMatch(germanCuePattern, before) != nil

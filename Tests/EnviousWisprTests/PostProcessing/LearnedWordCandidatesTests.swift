@@ -400,6 +400,103 @@ struct LearnedWordCandidatesTests {
     #expect(LearnedWordCandidates.questions(for: heard, learned: learned).isEmpty)
   }
 
+  @Test(
+    "#5632: a fixed address is also found where its name is written as separate words",
+    arguments: [
+      ("Write to John Smith at gmail.com today", ["John Smith at gmail.com"]),
+      ("my email is john smith at gmail dot com", ["john smith at gmail dot com"]),
+      ("John Smith at the rate gmail.com", ["John Smith at the rate gmail.com"]),
+      // someone else's address, or another host
+      ("Write to Bob John Smith-Lee at gmail.com", []),
+      ("Write to John Smithson at gmail.com", []),
+      ("Write to Lee dot John Smith at gmail.com", []),
+      ("Write to John Smith at gmail.com.br", []),
+      ("Write to John Smith at northwind.com", []),
+      ("Write to Smith at gmail.com", []),
+    ])
+  func fixedFullName(text: String, asked: [String]) {
+    let learned = [
+      LearnedWord(canonical: "jsmith@gmail.com", observedMisspellings: ["johnsmith@gmail.com"])
+    ]
+    let questions = LearnedWordCandidates.questions(for: text, learned: learned)
+    #expect(Self.spots(text, questions) == asked.map { "\($0)->jsmith@gmail.com" })
+  }
+
+  @Test(
+    "#5632: a full name cut to its initial is found, also when the surname was misheard",
+    arguments: [
+      ("Write to Priya Shaw at northwind.com", "priyashaw", "pshah", true),
+      ("Write to Christopher Lee at northwind.com", "christopherlee", "clee", true),
+      ("Write to Christopher Lee at northwind.com", "christopherlee", "c.lee", true),
+      // another person
+      ("Write to Priya Shaw at northwind.com", "priyashaw", "bruno", false),
+      ("Write to Christopher Lee at northwind.com", "christopherlee", "csilva", false),
+    ])
+  func fixedToTheInitial(text: String, old: String, new: String, isAsked: Bool) {
+    let learned = [
+      LearnedWord(
+        canonical: new + "@northwind.com", observedMisspellings: [old + "@northwind.com"])
+    ]
+    let questions = LearnedWordCandidates.questions(for: text, learned: learned)
+    #expect(questions.map(\.word) == (isAsked ? [new + "@northwind.com"] : []))
+  }
+
+  @Test(
+    "#5632: a fixed full name is found as each engine and language writes it",
+    arguments: [
+      ("Write to John O'Brien at gmail.com", "johnobrien", "jobrien"),
+      ("Write to Mary Smith-Jones at gmail.com", "marysmith-jones", "mjones"),
+      ("Escribe a John Smith arroba gmail punto com", "johnsmith", "jsmith"),
+      ("Escribe a José Núñez arroba gmail.com", "josenunez", "jnunez"),
+      ("Schreib an Lena Müller ät gmail.com", "lenamueller", "lmueller"),
+      ("Escribe a ventas arroba gmail punto com", "ventas", "venta"),
+      // the second fix of one address
+      ("Write to John Smith at gmail.com", "john.smith", "jsmith"),
+    ])
+  func fixedNameInEachForm(text: String, old: String, new: String) {
+    let learned = [
+      LearnedWord(canonical: new + "@gmail.com", observedMisspellings: [old + "@gmail.com"])
+    ]
+    let questions = LearnedWordCandidates.questions(for: text, learned: learned)
+    #expect(questions.map(\.word) == [new + "@gmail.com"])
+  }
+
+  @Test(
+    "#5632: a full name fixed to its initial is found after the at-word of every language",
+    arguments: InverseTextNormalizer.addressWordPairs.keys.sorted())
+  func fixedInitialAfterEachAtWord(atWord: String) {
+    let learned = [
+      LearnedWord(
+        canonical: "vnovak@seznam.cz", observedMisspellings: ["vladimirnovak@seznam.cz"])
+    ]
+    let questions = LearnedWordCandidates.questions(
+      for: "Piši Vladimír Novák \(atWord) seznam.cz", learned: learned)
+    #expect(questions.map(\.word) == ["vnovak@seznam.cz"])
+  }
+
+  @Test(
+    "#5632: an old address inside a longer name or a longer website is another address",
+    arguments: [
+      ("Write to Bob John Smith at gmail.com", "johnsmith", false),
+      ("Write to John Q. Smith at gmail.com", "smith", false),
+      ("Write to Bruno van Smith at gmail.com", "smith", false),
+      ("Write to John Smith at gmail dot com dot br", "johnsmith", false),
+      ("Write to johnsmith@gmail.com dot br", "johnsmith", false),
+      ("Write to Bob, John Smith at gmail.com", "johnsmith", true),
+      ("Write to Bob johnsmith@gmail.com", "johnsmith", true),
+      ("Will John Smith at gmail.com reply?", "johnsmith", true),
+      ("Send it to Will John Smith at gmail.com", "johnsmith", false),
+      ("Escribe a juan punto smith arroba gmail.com", "smith", false),
+      ("With John Smith at gmail.com point your cursor there", "johnsmith", true),
+      ("Escreva para John Smith arroba gmail.com ponto de interrogação", "johnsmith", true),
+    ])
+  func oldAddressInsideALongerOne(text: String, old: String, isAsked: Bool) {
+    let fixed = String(old.dropLast(2)) + "yth@gmail.com"
+    let learned = [LearnedWord(canonical: fixed, observedMisspellings: [old + "@gmail.com"])]
+    let questions = LearnedWordCandidates.questions(for: text, learned: learned)
+    #expect(questions.map(\.word) == (isAsked ? [fixed] : []))
+  }
+
   @Test("#5620: an address after the word plus is still asked about")
   func addressAfterPlus() {
     let learned = [
