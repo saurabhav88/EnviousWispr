@@ -1815,8 +1815,6 @@ public final class PermissionsService {
   /// A launch opens no repair from the saved one. It only holds it here until the first
   /// confirmed reading: off opens the repair, limited starts its own, full drops it.
   @ObservationIgnored private var repairCandidate = false
-  /// A confirmed limited reading came after the saved time was last written.
-  @ObservationIgnored private var repairRemovalUnsaved = false
 
   private static func isCurrentSavedRepair(_ raw: Any?, build: String, now: Date) -> Bool {
     guard let saved = raw as? [String: Any], let stamp = saved["t"] as? Double,
@@ -1873,21 +1871,19 @@ public final class PermissionsService {
     guard reading.trusted else {
       // A denial ends any waiting limited restart; the episode waits for the re-add.
       limitedRestartID = nil
-      sawConfirmedOff = true
       if repairCandidate {
         repairCandidate = false
         openLimitedRepair()  // saved by the last run; its saved time stands
-      } else if repairRemovalUnsaved {
-        repairRemovalUnsaved = false
-        saveLimitedRepair()  // the removal: the lifetime starts here
+      } else if limitedRepair != nil && !sawConfirmedOff {
+        saveLimitedRepair()  // the removal after a limited reading: the lifetime starts here
       }
+      sawConfirmedOff = true
       return
     }
     guard let posting = reading.posting else { return }
     repairCandidate = false
     if posting {
       sawConfirmedOff = false
-      repairRemovalUnsaved = false
       flagStore.removeObject(forKey: Self.limitedRepairKey)
       guard limitedRepair != nil else { return }
       // Limited to full, directly or through a re-add: one listener replacement.
@@ -1900,7 +1896,6 @@ public final class PermissionsService {
         openLimitedRepair()  // a new episode
         saveLimitedRepair()
       }
-      repairRemovalUnsaved = true
       // The grant edge (a re-add, or #5279 a first grant), consumed once: still limited, so one
       // restart may read posting afresh. Without the edge (the launch state) nothing restarts.
       guard sawConfirmedOff else { return }
