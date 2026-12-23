@@ -55,10 +55,16 @@ extension InverseTextNormalizer {
     online available free more less most is am are was were be been being do does did have has had
     will would can could may might must shall should not no yes when where while because one two
     three four five six seven eight nine ten back all any some each every both either live again
-    once instead directly
+    once instead directly please too like
     """)
   /// Function words that are also names once an address cue stands before them.
   private static let namesAfterCue = wordSet("will may mark bill april june august")
+  /// Words inside a surname ("Vincent van Gogh"). Shared with the other languages.
+  static let nameParticles = wordSet(
+    """
+    de di da del della dello dei degli du des do dos das van von zu der den dem la las los le el al
+    bin ibn af av
+    """)
   /// Words in the first host label that make the phrase prose.
   private static let proseHostWords =
     englishProseDomainWords
@@ -219,6 +225,8 @@ extension InverseTextNormalizer {
     // "Do you want more? dad77 at gmail.com": a new sentence is not the thing the word counts.
     let followsDeterminer = !broke && Self.determiners.contains(previous)
 
+    let nothingFollows = firstMatch(Self.wordClass, tail) == nil
+
     // Read only by the checks that need it: it is the slow part.
     var knownCue: Bool?
     func hasCue() -> Bool {
@@ -236,27 +244,36 @@ extension InverseTextNormalizer {
       || Self.numberWordsBeforeName.contains(previous)
       || (previousScalarCount == 1 && !["a", "i", "-", "&"].contains(previous) && !hasCue())
       || Self.isAllDigits(previous)
+      || (Self.nameParticles.contains(previous) && !Self.functionWords.contains(previous))
     {
       return false
     }
     func isOrdinary(_ word: String) -> Bool { words?.contains(word) ?? true }
-    // "Will" and "May" are names too ("my email is Will Smith at gmail.com").
-    let previousIsFunctionWord =
-      Self.functionWords.contains(previous)
-      && !(Self.namesAfterCue.contains(previous) && Self.startsUppercase(previousToken)
-        && secondRange != nil && !secondLastEndsSentence)
-    if !previous.isEmpty, !broke, !previousIsFunctionWord, !hasCue() {
+    if !previous.isEmpty, !broke, !hasCue() {
+      // Two capitals in a row are a full name, but not when the first one opens a sentence, unless
+      // the dictation is only that ("Charlie Brown at gmail.com").
+      let capitalMeansName =
+        secondLast.map { $0.last.map { !".!?:;".contains($0) } ?? false } ?? nothingFollows
       let capitalisedPair =
-        Self.startsUppercase(previousToken) && Self.startsUppercase(raw)
-        && secondLast?.unicodeScalars.last.map { !".!?:;".unicodeScalars.contains($0) } ?? false
-      if Self.firstNames.contains(previous) || !isOrdinary(previous) || capitalisedPair {
-        return false
-      }
-      // The cue stands before that extra word ("my email is john smith at").
-      if let previousRange, secondRange != nil,
-        Self.cueStands(ns, before: previousRange.location)
+        capitalMeansName && Self.startsUppercase(previousToken) && Self.startsUppercase(raw)
+      // "Will" and "May" are names too ("ask Will Smith at gmail.com").
+      if !Self.functionWords.contains(previous)
+        || (Self.namesAfterCue.contains(previous) && capitalisedPair)
       {
-        return false
+        if Self.firstNames.contains(previous) || !isOrdinary(previous) || capitalisedPair {
+          return false
+        }
+      }
+      // The cue stands before the rest of the name ("my email is grace hope smith at").
+      var extra = previousRange
+      for _ in 0..<3 {
+        guard let range = extra else { break }
+        let word = ns.substring(with: range).lowercased()
+        guard word.last?.isPunctuation == false,
+          !Self.functionWords.contains(word) || Self.namesAfterCue.contains(word)
+        else { break }
+        if Self.cueStands(ns, before: range.location) { return false }
+        extra = Self.word(ns, endingBefore: range.location)
       }
     }
     // 5. Not a name: a function or number word, a day with no cue, a version, a clock form or a
@@ -281,7 +298,7 @@ extension InverseTextNormalizer {
       labels.suffix(2).joined(separator: "."))
     if labels.count != (isTwoPart ? 3 : 2) { return false }
     // 10. The whole dictation is this phrase.
-    if previousRange == nil && firstMatch(Self.wordClass, tail) == nil {
+    if previousRange == nil && nothingFollows {
       return !Self.notMailboxWords.contains(lower)
     }
     // 11. A second "at" before the name.

@@ -37,6 +37,7 @@ extension InverseTextNormalizer {
     danach besuche besuch öffne lies schau kauf bestell e-mail email mail adresse website
     webseite seite konto zeichen symbol
     """)
+  private static let germanWordsBeforeName = germanCommandWords.union(germanFunctionWords)
 
   private static let germanCuePattern =
     #"(?<![\p{L}\p{N}])(?:an|unter|(?:(?:e-?mail|mail)(?:-?adresse)?|adresse)(?:\s+(?:ist|lautet))?)"#
@@ -123,27 +124,35 @@ extension InverseTextNormalizer {
     if token.unicodeScalars.last.map({ ".!?:;,–—".unicodeScalars.contains($0) }) ?? true {
       return false
     }
-    // German: "E-Mail ist Lena Weber at", or two capitalised words in a row.
-    guard german, !functionWords.contains(previous), previous != "lautet" else { return false }
-    return Self.germanCueStands(m, before: range.location)
-      || Self.endsFullName(m, notAfter: Self.germanCommandWords)
+    // German: "E-Mail ist Lena Weber at", or a full name.
+    guard german else { return false }
+    return Self.endsFullName(m, notAfter: Self.germanWordsBeforeName)
+      || (!functionWords.contains(previous) && previous != "lautet"
+        && Self.germanCueStands(m, before: range.location))
   }
 
-  /// Two capitalised words in a row before an at-word: a full name, of which only the last word
-  /// was matched ("Scrivi a Mario Rossi chiocciola gmail.com"). A name with its dot is whole.
+  /// Two capitalised words before an at-word, in a row or around a surname's particles: a full
+  /// name, of which only the last word was matched ("Scrivi a Mario Rossi chiocciola gmail.com",
+  /// "Mario di Rossi chiocciola gmail.com"). A name with its dot is whole.
   /// `words` are the refused names of the language: one of them, or an address word, is not a
   /// first name ("Escribe Juan arroba").
   static func endsFullName(_ m: Match, notAfter words: Set<String>) -> Bool {
     let name = m.g("name") ?? ""
-    guard startsUppercase(name), !name.contains("."),
-      let range = word(m.ns, endingBefore: m.result.range.location)
-    else { return false }
-    let token = m.ns.substring(with: range)
+    guard startsUppercase(name), !name.contains(".") else { return false }
+    var token = ""
+    var end = m.result.range.location
+    // At most two particles stand in a row ("van der Berg", "de la Cruz").
+    for _ in 0..<3 {
+      guard let range = word(m.ns, endingBefore: end) else { return false }
+      token = m.ns.substring(with: range)
+      end = range.location
+      if !nameParticles.contains(token.lowercased()) { break }
+    }
     let previous = token.lowercased()
     guard startsUppercase(token), previous.unicodeScalars.last?.properties.isAlphabetic == true,
       !words.contains(previous), !neutralNameRefusedWords.contains(previous)
     else { return false }
-    return !["mail", "adres", "corre", "conta", "konta", "почт", "пошт"]
+    return !["mail", "adres", "indiriz", "corre", "conta", "konta", "почт", "пошт"]
       .contains { previous.contains($0) }
   }
 

@@ -20,7 +20,12 @@ struct InverseTextNormalizerJoinedAddressTests {
       ("my email is priya at the.northwind.com", nil),
       // 4 half a name, and "at the rate" without a cue
       ("my email is john smith at northwind.com", nil),
-      ("my email is Will Smith at gmail.com", nil),
+      ("ask Will Smith at gmail.com", nil),
+      ("Charlie Brown at gmail.com", nil),
+      ("my email is will smith at gmail.com", nil),
+      ("my email is grace hope smith at gmail.com", nil),
+      ("my email is Vincent van Walnut at gmail.com", nil),
+      ("my email is now priya at northwind.com", "my email is now priya@northwind.com"),
       ("my email is priya at the rate northwind.com", "my email is priya@northwind.com"),
       ("priya at the rate northwind.com", nil),
       // 5 not a name

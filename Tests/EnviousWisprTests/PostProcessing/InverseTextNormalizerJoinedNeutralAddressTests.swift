@@ -7,7 +7,9 @@ import Testing
 /// **When this fails, a speaker of another language pastes "ventas arroba verbena.com", or an
 /// ordinary sentence about a website or a sign turns into an address.** Product coverage. Names
 /// and hosts are invented.
-@Suite("ITN joins an address with a dotted host on a non-English take (#5620)", .tags(.productOutcome))
+@Suite(
+  "ITN joins an address with a dotted host on a non-English take (#5620)",
+  .tags(.productOutcome))
 struct InverseTextNormalizerJoinedNeutralAddressTests {
 
   private static let itn = InverseTextNormalizer()
@@ -98,6 +100,10 @@ struct InverseTextNormalizerJoinedNeutralAddressTests {
     // a full name, of which only the last word would be written
     ("Scrivi a Mario Rossi chiocciola verbena.it", nil),
     ("Scrivi a Mario Rossichiocciola verbena.it", nil),
+    ("Mario di Rossi chiocciola verbena.it", nil),
+    ("Mario di Rossichiocciola verbena.it", nil),
+    ("Jan van der Berg apenstaartje verbena.nl", nil),
+    ("L'indirizzo di Mario chiocciola verbena.it", "L'indirizzo di Mario@verbena.it"),
     ("Escribe Juan arroba verbena.com", "Escribe Juan@verbena.com"),
     ("Hola Juan.Perez arroba verbena.com", "Hola Juan.Perez@verbena.com"),
     ("můj e-mail je zavináč seznam.cz", nil),
@@ -132,6 +138,7 @@ struct InverseTextNormalizerJoinedNeutralAddressTests {
     ("alles steht at birkwald.de", nil),
     ("Ich arbeite at birkwald.de", nil),
     ("Das Team at birkwald.de hilft dir", nil),
+    ("Ursula von Weber at birkwald.de", nil),
     ("rose at birkwald.de", "rose@birkwald.de"),
     ("max unterstrich mustermann at birkwald.de", nil),
   ]
