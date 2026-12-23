@@ -475,22 +475,27 @@ extension TranscribeFileView {
   /// polisher on the AI polish page left the frozen local configuration on screen
   /// saying the text stays here. Found by Codex.
   ///
-  /// Done says that the text went there only when it did: a Stop during the transcription ends
-  /// the run before anything is sent, and a recording of a few words is never sent.
+  /// Done says that the text went there only when it did: a Stop before the cleanup ends the
+  /// run before anything is sent, and a recording of a few words is never sent. A Stop while the
+  /// engine gets ready leaves Done with no run at all, and the live choice says nothing about it.
   var isCloudPolish: Bool {
-    switch coordinator.step {
-    case .working:
-      if let frozen = coordinator.runConfiguration { return frozen.polishIsCloud }
-    case .done:
-      if let frozen = coordinator.runConfiguration {
-        return frozen.polishIsCloud && coordinator.polisherWasAsked
-      }
-    case .upload, .setUp:
-      break
+    Self.polishLeavesTheMac(
+      step: coordinator.step, run: coordinator.runConfiguration,
+      polisherWasAsked: coordinator.polisherWasAsked,
+      liveChoice: Self.isCloud(
+        settings.effectiveFileImportLLMProvider,
+        ollamaModelIsRemote: coordinator.polishOllamaLocalityNow()))
+  }
+
+  static func polishLeavesTheMac(
+    step: FileImportCoordinator.Step, run: FileImportCoordinator.RunConfiguration?,
+    polisherWasAsked: Bool, liveChoice: Bool
+  ) -> Bool {
+    switch step {
+    case .upload, .setUp: return liveChoice
+    case .working: return run?.polishIsCloud ?? liveChoice
+    case .done: return run?.polishIsCloud == true && polisherWasAsked
     }
-    return Self.isCloud(
-      settings.effectiveFileImportLLMProvider,
-      ollamaModelIsRemote: coordinator.polishOllamaLocalityNow())
   }
 
   /// Enumerated, never `default:`. A new provider must be classified here

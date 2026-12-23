@@ -1304,6 +1304,35 @@ struct FileImportCoordinatorTests {
     #expect(coordinator.polisherWasAsked == asked)
   }
 
+  /// The run freezes its choices only after the engine is ready, so this Stop leaves none.
+  @Test("a Stop while the engine gets ready does not say that the text went to the cloud")
+  func stopBeforeTheRunStarts() async {
+    let gate = PartGate()
+    let coordinator = makeCoordinator(
+      lease: EngineLease(),
+      ensureEngineReady: {
+        await gate.wait()
+        return .ready
+      })
+    coordinator.choose(url: Self.anyURL)
+    _ = await settleUntil {
+      if case .ready = coordinator.state { return true } else { return false }
+    }
+    coordinator.start()
+    await settleUntil { await gate.entered >= 1 }
+    func leavesTheMac() -> Bool {
+      TranscribeFileView.polishLeavesTheMac(
+        step: coordinator.step, run: coordinator.runConfiguration,
+        polisherWasAsked: coordinator.polisherWasAsked, liveChoice: true)
+    }
+    #expect(leavesTheMac(), "Working names the cloud engine that is chosen")
+
+    coordinator.stop()
+    await gate.releaseAll()
+    #expect(coordinator.step == .done)
+    #expect(!leavesTheMac(), "nothing was transcribed, so nothing was sent")
+  }
+
   @Test("stop keeps what already finished")
   func stopKeepsFinishedParts() async {
     let lease = EngineLease()
