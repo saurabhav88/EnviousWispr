@@ -217,11 +217,11 @@ struct ScreenReaderTests {
 
   @Test(
     "The file names come from what the window shows, and a password in it is never asked for",
-    arguments: [("com.microsoft.VSCode", true), ("com.microsoft.Outlook", true), ("com.google.Chrome", false)])
-  func readsTheNamesInTheWindow(app: String, readsMail: Bool) async throws {
+    arguments: ["com.microsoft.VSCode", "com.microsoft.Outlook", "com.google.Chrome"])
+  func readsTheNamesInTheWindow(app: String) async throws {
     let screen = Screen()
     let reader = ScreenReader(system: Self.withWindow(screen))
-    await reader.begin(Self.target(app), enabled: true, readsMail: readsMail, skippedApps: [])?.value
+    await reader.begin(Self.target(app), enabled: true, skippedApps: [])?.value
 
     let names = try #require(reader.fileNames)
     let requests = screen.requests.withLock { $0 }

@@ -122,11 +122,9 @@ package final class ScreenReader {
   /// it is for tests, and nil when nothing was read. Delivery never waits for it.
   ///
   /// The file names in the window come as a second answer, after the text box.
-  ///
-  /// - Parameter readsMail: false when this take cannot be laid out as an email anyway.
   @discardableResult
   package func begin(
-    _ target: Target?, enabled: Bool, readsMail: Bool = true, skippedApps: [String]
+    _ target: Target?, enabled: Bool, skippedApps: [String]
   ) -> Task<Void, Never>? {
     let take = advance()
     self.target = target
@@ -140,7 +138,7 @@ package final class ScreenReader {
     let clock = ContinuousClock()
     let deadline = clock.now + .seconds(Self.deadlineSeconds)
     let read = Read(
-      pid: target.pid, bundleID: bundleID, readsMail: readsMail, system: system,
+      pid: target.pid, bundleID: bundleID, system: system,
       secondsLeft: { [generation] in
         guard generation.withLock({ $0 }) == take else { return 0 }
         return (deadline - clock.now) / .seconds(1)
@@ -252,7 +250,6 @@ package final class ScreenReader {
 
     let pid: pid_t
     let bundleID: String
-    let readsMail: Bool
     let system: System
     /// 0 or less when the time is over or another take began.
     let secondsLeft: @Sendable () -> Double
@@ -278,7 +275,6 @@ package final class ScreenReader {
       guard
         !SelectionReader.isSecureField(SelectionReader.resolveSubrole(error: error, value: value))
       else { return Reading(outcome: .skipped) }
-      guard readsMail else { return Reading(outcome: .ready, box: focused) }
 
       guard let timeout = self.timeout() else { return Reading(outcome: .late) }
       guard let role = string(system.attribute(focused, kAXRoleAttribute, timeout)) else {

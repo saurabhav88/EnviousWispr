@@ -62,7 +62,7 @@ struct ClipboardSettingsCopyTests {
     ),
     "screenAwarenessHelp": (
       Copy.screenAwarenessHelp,
-      "When you start a dictation, EnviousWispr checks the text box you are in and, in a browser, the address of the page. If it is an email, your greeting and sign-off go on their own lines. This needs AI polish to be on and works in English, German, French and Spanish. It also reads the visible text in the window. When you say a file name with its ending in English, such as “settings dot json”, it is spelled the way your screen shows it. What it reads stays on your Mac and is deleted after each dictation. It takes no pictures of your screen."
+      "When you start a dictation, EnviousWispr checks the text box you are in and, in a browser, the address of the page. If it is an email, your greeting and sign-off go on their own lines. This works in English, German, French and Spanish. It also reads the visible text in the window. When you say a file name with its ending in English, such as “settings dot json”, it is spelled the way your screen shows it. Both need AI polish to be on. What it reads stays on your Mac and is deleted after each dictation. It takes no pictures of your screen."
     ),
     "skippedAppsTitle": (Copy.skippedAppsTitle, "Apps to skip"),
     "skippedAppsLine": (

@@ -1975,15 +1975,16 @@ import os
     nonisolated(unsafe) let focused = box
     var system = ScreenReader.System(
       isTrusted: { true }, isSecureInputOn: { false }, focusedElement: { _, _ in focused },
-      attribute: { _, _, _ in (.noValue, nil) }, isSettable: { _, _, _ in true },
-      lineEdges: { _ in nil }, wait: { _ in })
+      attribute: { _, name, _ in
+        name == kAXRoleAttribute ? (.success, kAXTextAreaRole as CFString) : (.noValue, nil)
+      }, isSettable: { _, _, _ in true }, lineEdges: { _ in nil }, wait: { _ in })
     system.values = { _, names, _ in
       names.map { $0 == kAXDescriptionAttribute ? "SessionStore.swift" as CFString : nil }
     }
     let reader = ScreenReader(system: system)
     await reader.begin(
       ScreenReader.Target(pid: 1, bundleID: "com.microsoft.VSCode", isRemoteDesktop: false), enabled: true,
-      readsMail: false, skippedApps: [])?.value
+      skippedApps: [])?.value
     return reader
   }
 

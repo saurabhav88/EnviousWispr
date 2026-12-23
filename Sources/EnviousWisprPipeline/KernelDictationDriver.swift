@@ -1550,9 +1550,8 @@ public final class KernelDictationDriver: HeartPathTelemetryTarget {
               pid: $0.processIdentifier, bundleID: $0.bundleIdentifier,
               isRemoteDesktop: SelectionAcquisition.isKeystrokeForwarding($0.bundleIdentifier))
           },
-          enabled: config.screenAwareness,
-          // The email layout is part of AI polish.
-          readsMail: config.llmProvider != .none,
+          // What it finds is part of AI polish: without it the app does not look at all.
+          enabled: config.screenAwareness && config.llmProvider != .none,
           skippedApps: config.screenAwarenessSkippedApps)
       case .live:
         bindStop(accepted: kernel.requestStop(), stopToken)
