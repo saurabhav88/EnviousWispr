@@ -32,6 +32,10 @@ extension TranscribeFileView {
     }
   }
 
+  private var setupChanges: TranscribeFileModelStep.SetupChanges {
+    .init(hasWords: coordinator.hasDocument)
+  }
+
   private var setupAction: FileImportSetupAction {
     let refused: Bool = if case .rejected = coordinator.state { true } else { false }
     return .next(
@@ -56,7 +60,7 @@ extension TranscribeFileView {
       // With words in hand a new file is refused (New transcription does that), so the X,
       // which asks first, is the one way out.
       TranscribeFileFileCard(
-        size: size, file: file, chooseFile: coordinator.hasDocument ? nil : { chooseFile() }
+        size: size, file: file, chooseFile: setupChanges.file ? { chooseFile() } : nil
       ) {
         clearFileButton
       }
@@ -117,8 +121,7 @@ extension TranscribeFileView {
         comment: "Transcribe a File, Set up: name of the choice of speech model."),
       value: row.name, detail: String(localized: row.strength)
     ) {
-      // Only the cleanup runs again once there are words, so the speech model is not a choice.
-      if !coordinator.hasDocument {
+      if setupChanges.speechModel {
         changeButton(
           spoken: String(
             localized: "Change speech model",
@@ -161,7 +164,7 @@ extension TranscribeFileView {
           comment: "Transcribe a File, Set up: under the language when it is Automatic.")
         : nil
     ) {
-      if !coordinator.hasDocument {
+      if setupChanges.language {
         changeButton(
           spoken: String(
             localized: "Change language",

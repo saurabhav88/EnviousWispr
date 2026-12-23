@@ -3,7 +3,8 @@ import SwiftUI
 // The chosen file on Set up (#5613): its picture, name, sound and a Play button.
 
 /// Plays the chosen file's sound from memory. It holds the only player, and lets it go with the
-/// samples: when the card leaves, when another file is chosen, and when a run starts.
+/// samples: when the card leaves, when another file is chosen, and when a run starts (every run
+/// moves the coordinator's `generation`).
 @MainActor
 @Observable
 final class TranscribeFileCardPlayback {
@@ -46,7 +47,7 @@ final class TranscribeFileCardPlayback {
   /// Lets go of a player that no longer belongs on screen.
   func follow(_ coordinator: FileImportCoordinator) {
     guard player != nil else { return }
-    if generation != coordinator.generation || coordinator.isRunning { release() }
+    if generation != coordinator.generation { release() }
   }
 
   /// Stops the sound and frees the player, so the samples are not held for it.
@@ -63,11 +64,25 @@ struct TranscribeFileFileCard<Remove: View>: View {
   let file: FileImportCoordinator.ChosenFile
   /// Nil where another file may not be chosen.
   let chooseFile: (() -> Void)?
-  @ViewBuilder let remove: Remove
+  let remove: Remove
 
   @Environment(FileImportCoordinator.self) private var coordinator
   @Environment(MeetingCoordinator.self) private var meetings: MeetingCoordinator?
-  @State private var playback = TranscribeFileCardPlayback()
+  @State private var playback: TranscribeFileCardPlayback
+
+  /// `playback`: handed in by a test, to hear what the card does with its player.
+  init(
+    size: TranscribeFilePageSize, file: FileImportCoordinator.ChosenFile,
+    chooseFile: (() -> Void)?,
+    playback: TranscribeFileCardPlayback = TranscribeFileCardPlayback(),
+    @ViewBuilder remove: () -> Remove
+  ) {
+    self.size = size
+    self.file = file
+    self.chooseFile = chooseFile
+    self._playback = State(initialValue: playback)
+    self.remove = remove()
+  }
 
   var body: some View {
     BrandedSection {
@@ -85,7 +100,6 @@ struct TranscribeFileFileCard<Remove: View>: View {
     }
     .onDisappear { playback.release() }
     .onChange(of: coordinator.generation) { playback.follow(coordinator) }
-    .onChange(of: coordinator.isRunning) { playback.follow(coordinator) }
   }
 
   // MARK: - The picture

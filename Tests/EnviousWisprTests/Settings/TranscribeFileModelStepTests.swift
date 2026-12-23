@@ -103,6 +103,14 @@ struct TranscribeFileModelStepTests {
     #expect(Step.press(.removeLeftovers, on: .parakeet, f) == .nothing)
   }
 
+  @Test("once there are words, only AI polish can still be changed on Set up")
+  func setUpChangesOnceThereAreWords() {
+    let before = Step.SetupChanges(hasWords: false)
+    #expect(before.speechModel && before.language && before.file)
+    let after = Step.SetupChanges(hasWords: true)
+    #expect(!after.speechModel && !after.language && !after.file)
+  }
+
   // MARK: - The line above the buttons
 
   @Test("Use is on only for a model on this Mac that knows the file's language")
@@ -212,15 +220,6 @@ struct TranscribeFileModelStepTests {
   }
 
   // MARK: - Words
-
-  @Test("Review names the file's language, or Automatic")
-  func languageLine() {
-    #expect(Step.languageLine(FileSpeechChoice(model: .parakeet)) == "Language: Automatic")
-    let greek = LanguageCatalog.entry(forLockedCode: "el", spelling: .american).nameInSentence
-    #expect(
-      Step.languageLine(FileSpeechChoice(model: .cohereLarge, language: .locked("el")))
-        == "Language: \(greek)")
-  }
 
   @Test("the step's fixed lines read as approved")
   func fixedLines() {

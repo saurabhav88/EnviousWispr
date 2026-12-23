@@ -1,8 +1,10 @@
+import AppKit
 import EnviousWisprASR
 import EnviousWisprCore
 import EnviousWisprPipeline
 import EnviousWisprServices
 import Foundation
+import SwiftUI
 import Testing
 
 @testable import EnviousWisprAppKit
@@ -97,6 +99,47 @@ struct TranscribeFileFileCardTests {
     playback.follow(coordinator)
     #expect(output.stops > 0)
     #expect(playback.player == nil)
+
+    playback.press(coordinator, arbiter: nil)
+    #expect(playback.player == nil, "Play during a run takes no samples")
+  }
+
+  @Test("the card itself stops the sound on another file and when it leaves the page")
+  func theCardStopsAndFrees() async throws {
+    let coordinator = coordinator()
+    defer { coordinator.stop() }
+    try await choose("first.m4a", in: coordinator)
+    var outputs: [MeetingPlaybackControllerTests.FakeOutput] = []
+    let playback = TranscribeFileCardPlayback(makeOutput: {
+      let output = MeetingPlaybackControllerTests.FakeOutput()
+      outputs.append(output)
+      return output
+    })
+    let card = TranscribeFileFileCard(
+      size: TranscribeFilePageSize(width: 1_000, height: 800),
+      file: try #require(coordinator.file), chooseFile: nil, playback: playback
+    ) { EmptyView() }
+    let host = NSHostingView(rootView: AnyView(card.environment(coordinator)))
+    host.frame = CGRect(x: 0, y: 0, width: 1_000, height: 300)
+    let window = NSWindow(
+      contentRect: host.frame, styleMask: [.borderless], backing: .buffered, defer: false)
+    window.contentView = host
+    defer { window.contentView = nil }
+    host.layoutSubtreeIfNeeded()
+
+    playback.press(coordinator, arbiter: nil)
+    try await choose("second.m4a", in: coordinator)
+    let stoppedForTheNewFile = await settleUntilObserved { playback.player == nil }
+    #expect(stoppedForTheNewFile)
+    #expect(outputs.first?.stops ?? 0 > 0)
+
+    playback.press(coordinator, arbiter: nil)
+    try #require(playback.player != nil)
+    host.rootView = AnyView(EmptyView())
+    host.layoutSubtreeIfNeeded()
+    let stoppedOnLeaving = await settleUntilObserved { playback.player == nil }
+    #expect(stoppedOnLeaving)
+    #expect(outputs.last?.stops ?? 0 > 0)
   }
 
   @Test("Play is counted as played audio for that file")

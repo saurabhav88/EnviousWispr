@@ -99,6 +99,22 @@ enum TranscribeFileModelStep {
     .file(audioSeconds: facts.audioSeconds)
   }
 
+  // MARK: - What Set up lets a person change
+
+  /// With words in hand only the cleanup runs again, so the speech model, the language and the
+  /// file are fixed. AI polish stays a choice either way.
+  struct SetupChanges: Equatable {
+    let speechModel: Bool
+    let language: Bool
+    let file: Bool
+
+    init(hasWords: Bool) {
+      speechModel = !hasWords
+      language = !hasWords
+      file = !hasWords
+    }
+  }
+
   // MARK: - The line above the page's buttons
 
   struct Footer: Equatable {
@@ -271,21 +287,6 @@ enum TranscribeFileModelStep {
       localized: "Dictation still uses \(dictation).",
       comment:
         "Transcribe a File, Done step: beside the buttons. %@ is the dictation model's name.")
-  }
-
-  /// "Language: Greek" or "Language: Automatic", under the model on Review.
-  static func languageLine(_ choice: FileSpeechChoice) -> String {
-    let name: String
-    if let code = choice.languageCode {
-      name = LanguageCatalog.entry(forLockedCode: code, spelling: choice.spelling).nameInSentence
-    } else {
-      name = automatic
-    }
-    return String(
-      localized: "Language: \(name)",
-      comment:
-        "Transcribe a File, Review step: under the model in the processing path. %@ is a language name or Automatic."
-    )
   }
 
   /// The language button's text: "Automatic" or the language's name.
