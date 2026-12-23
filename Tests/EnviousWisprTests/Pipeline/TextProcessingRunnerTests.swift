@@ -158,6 +158,23 @@ struct TextProcessingRunnerTests {
     #expect(result.polishError == nil)
   }
 
+  @Test(
+    "#5620: a take carries the user's saved addresses only while the Dictionary is on",
+    .tags(.productOutcome), arguments: [true, false])
+  func savedAddressesFollowTheDictionarySwitch(isOn: Bool) async {
+    let correction = WordCorrectionStep()
+    correction.wordCorrectionEnabled = isOn
+    correction.correctorVocabulary = CorrectorVocabulary(
+      terms: [
+        CustomWord(canonical: "Hello at Northwind.co"),
+        CustomWord(canonical: "Northwind"),
+        CustomWord(canonical: "pack@northwind.co", source: .pack),
+      ], generation: 1)
+    let context = await deterministicRunner().makeContext(
+      rawText: "hello", evidence: .locked("en"), targetAppName: nil, steps: [correction])
+    #expect(context.savedAddresses == (isOn ? ["hello@northwind.co"] : []))
+  }
+
   @Test("skips disabled steps and keeps running enabled ones in order")
   func skipsDisabledSteps() async throws {
     let runner = deterministicRunner()

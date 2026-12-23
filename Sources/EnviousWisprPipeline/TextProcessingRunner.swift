@@ -388,6 +388,12 @@ internal final class TextProcessingRunner {
     context.englishSpelling = evidence.englishSpelling
     if let vocabulary = context.frozenCorrectorVocabulary ?? wordCorrection?.correctorVocabulary {
       context.spellingProtectedWords = BritishSpellingConverter.protectedWords(fromUserWordsIn: vocabulary)
+      // #5620: a saved address is evidence only while the Dictionary is on.
+      if wordCorrection?.wordCorrectionEnabled == true {
+        context.savedAddresses = Set(
+          vocabulary.terms.filter { $0.source == .user }
+            .compactMap { SavedEmailAddress($0.canonical)?.address })
+      }
     }
     // #5537: a live take picks its checker inside the chain, after the model it would ask is
     // loaded (`run(context:)`). Import and recovery pick it once, here.
