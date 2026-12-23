@@ -81,7 +81,7 @@ struct TranscribeFileDoneLayoutTests {
       Self.closingBrace(of: transcript, openingAt: transcript.index(before: scroll.upperBound)))
     let inside = String(transcript[scroll.upperBound..<end])
     #expect(inside.contains("doneDocument(size"), "Done's scroll must hold the document")
-    for pinned in ["donePlayer(", "doneSlimActions(", "doneSide(", "pageFooter("] {
+    for pinned in ["donePlayer(", "doneSlimActions(", "doneSide(", "doneFooter("] {
       #expect(!inside.contains(pinned), "\(pinned) scrolls away with a long document")
     }
     // The header appears twice on purpose: above the scroll when the window is tall, inside it
@@ -95,7 +95,7 @@ struct TranscribeFileDoneLayoutTests {
       "the header must be fixed OR scroll with the document, decided by `doneHeaderIsFixed`")
     // Copy, Save and Share are on screen exactly once: beside the document or pinned under it.
     #expect(
-      layout.contains("if showsSide { doneSide(size, sound) }")
+      layout.contains("if showsSide { doneSide(sound) }")
         && layout.contains("if !showsSide { doneSlimActions(size, sound) }"))
     // Done opens at the top; only the turn being heard moves it.
     #expect(source.components(separatedBy: "scrollTo(").count == 2)
@@ -145,17 +145,44 @@ struct TranscribeFileDoneLayoutTests {
   }
 
   /// The pinned slim row is Copy, Save as and Share; New transcription, which clears the page, is
-  /// in the footer with its words, so it is never one icon among the harmless ones.
-  @Test("New transcription is in the footer with its words; the slim row keeps its icon fallback")
-  func newTranscriptionIsInTheFooter() throws {
-    let page = try Self.member("func donePage(", in: Self.source())
-    #expect(page.contains("pageFooter(size) {") && page.contains("newTranscriptionButton"))
+  /// in the footer with its words, so it is never one icon among the harmless ones. "Change the
+  /// polish" is beside it at every width, as an icon where its words do not fit.
+  @Test("the footer keeps both its buttons at every width; the slim row keeps its icon fallback")
+  func footerButtonsAndIconFallbacks() throws {
+    let source = try Self.source()
+    #expect(try Self.member("func donePage(", in: source).contains("doneFooter(size)"))
+    let footers = try Self.member("func doneFooter(", in: source)
+      .components(separatedBy: "pageFooter(size) {").dropFirst()
+    #expect(footers.count == 4)
+    for footer in footers {
+      #expect(
+        footer.contains("changePolishButton(") || footer.contains("doneIconLabel(\"sparkles\""))
+      #expect(footer.contains("newTranscriptionButton("))
+    }
+    #expect(
+      source.components(separatedBy: "changePolishButton(").count == 5,
+      "\"Change the polish\" is drawn outside the footer")
     let side = try Self.source("TranscribeFileDoneSide.swift")
-    #expect(!side.contains("newTranscriptionButton"))
+    #expect(side.contains("newTranscriptionButton") == false)
+    for file in [source, side].map(Self.squashed) {
+      #expect(
+        !file.contains("doneIconLabel(\"arrow.up\"")
+          && !file.contains("doneIconLabel( \"arrow.up\""),
+        "New transcription is an icon again")
+    }
     let slim = try Self.member("func doneSlimActions(", in: side)
     #expect(
       slim.contains("ViewThatFits(in: .horizontal)") && slim.contains("iconsOnly: false")
         && slim.contains("iconsOnly: true"))
+    let buttons = try Self.member("func doneSlimButtons(", in: side)
+    let save = try Self.member("func saveMenu(", in: side)
+    #expect(
+      buttons.contains("saveMenu(iconOnly: iconsOnly)")
+        && save.contains("if iconOnly { doneIconLabel( \"square.and.arrow.down\""),
+      "Save as keeps the icon fallback")
+    #expect(
+      buttons.contains("if iconsOnly { doneIconLabel( \"square.and.arrow.up\""),
+      "Share keeps the icon fallback")
     let icon = try Self.member("func doneIconLabel(", in: side)
     #expect(
       icon.contains(".accessibilityLabel(title)") && icon.contains(".help(title)"),
@@ -177,14 +204,31 @@ struct TranscribeFileDoneLayoutTests {
         && picker.contains("if !coordinator.parts.isEmpty {")
         && timestamps.contains("if coordinator.turns != nil { Toggle("),
       "the picker and the Timestamps switch must keep their separate gates")
+    // Three layouts: one line, the changes under it, everything stacked. Each holds each control
+    // once, and the stacked one lets the picker give way to the page's width.
     #expect(
       controls.contains("ViewThatFits(in: .horizontal)")
-        && controls.contains("documentViewPicker") && controls.contains("timestampsSwitch"),
-      "the row must choose between one line and a stack")
+        && controls.components(separatedBy: "documentViewPicker").count == 4
+        && controls.components(separatedBy: "timestampsSwitch").count == 4
+        && controls.contains("{ documentViewPicker timestampsSwitch"),
+      "the row must choose between one line and a stack, with one picker and one switch in each")
+    #expect(
+      source.components(separatedBy: "BrandedSegmentedPicker(").count == 2,
+      "expected one segmented picker")
+    #expect(!picker.contains(".fixedSize()"), "the picker cannot give way in the stacked layout")
     #expect(
       timestamps.contains("\"Timestamps\"") && !source.contains("\"Times\""),
       "the switch is named Timestamps, as in History (#5528)")
     let heading = try Self.member("func doneTitle(", in: source)
-    #expect(!heading.contains("Picker") && !heading.contains("timestampsSwitch"))
+    let credits = try Self.member("func doneCredits(", in: source)
+    for chips in [heading, credits] {
+      #expect(!chips.contains("Picker") && !chips.contains("timestampsSwitch"))
+    }
+    // Who made the words, and that dictation did not change (#5414), are read above them.
+    let header = try Self.member("func doneHeader(", in: source)
+    #expect(header.contains("doneCredits(size)"))
+    for fact in ["speechModelChip(", "polishCredit", "documentDate", "doneDictationLine"] {
+      #expect(credits.contains(fact), "\(fact) is not under the heading")
+    }
   }
 }

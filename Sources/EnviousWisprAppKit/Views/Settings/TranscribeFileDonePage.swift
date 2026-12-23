@@ -27,12 +27,7 @@ extension TranscribeFileView {
     ) { sound in
       VStack(spacing: 0) {
         doneLayout(size, sound)
-        pageFooter(size) {
-          // Beside the privacy line there is no room for both on a small page; there this one
-          // follows the document (`doneDocumentTail`).
-          if !size.isCompact { changePolishButton }
-          newTranscriptionButton
-        }
+        doneFooter(size)
       }
     }
     // Copied for two seconds after a press, then the label again (item 8). The revert
@@ -54,7 +49,7 @@ extension TranscribeFileView {
     GeometryReader { proxy in
       let headerFixed = Self.doneHeaderIsFixed(availableHeight: proxy.size.height)
       let showsSide = Self.doneShowsSide(pageWidth: size.width)
-      let gap = size.isShort ? DesignSpacing.md : DesignSpacing.xl
+      let gap = Self.doneGap(size)
       VStack(alignment: .leading, spacing: gap) {
         if headerFixed {
           doneHeader(size).padding(.bottom, SettingsLayout.sectionSpacing - gap)
@@ -64,7 +59,7 @@ extension TranscribeFileView {
             doneTranscript(size, sound, headerFixed: headerFixed)
             if !Self.donePlayerWaits(size) || sound.hasPlayed { donePlayer(sound) }
           }
-          if showsSide { doneSide(size, sound) }
+          if showsSide { doneSide(sound) }
         }
         if !showsSide { doneSlimActions(size, sound) }
       }
@@ -78,8 +73,8 @@ extension TranscribeFileView {
   /// The window height below which Done's header scrolls with the document instead of
   /// staying fixed above it. Sized for the tallest fixed set the step can show without a
   /// notice (about 300 points of chrome) plus room for two notices and a Try again button
-  /// (about 130) plus a readable slice of document (about 170). The player took the room the
-  /// file card had, so the number stands (#5613).
+  /// (about 130) plus a readable slice of document (about 170). The player and the chips took
+  /// the room the file card had, so the number stands (#5613).
   nonisolated static let doneFixedHeaderMinimumHeight: CGFloat = 600
 
   /// Whether the heading, notices and view switch stay fixed above the document
@@ -116,16 +111,14 @@ extension TranscribeFileView {
       VStack(spacing: 0) {
         if headerFixed { documentControls(size, diffs: diffs) }
         ScrollView {
-          VStack(alignment: .leading, spacing: size.isShort ? DesignSpacing.md : DesignSpacing.xl) {
+          VStack(alignment: .leading, spacing: Self.doneGap(size)) {
             if !headerFixed { doneHeader(size) }
             VStack(spacing: 0) {
               if !headerFixed { documentControls(size, diffs: diffs) }
               doneDocument(size, sound, diffs: diffs)
             }
             .modifier(TranscribeFileDoneCard(isDrawn: !headerFixed))
-            doneDocumentTail(size, sound)
-              .padding(.horizontal, headerFixed ? Self.doneTextInset(size) : 0)
-              .padding(.bottom, headerFixed ? DesignSpacing.xxl : 0)
+            if size.isShort { doneDocumentTail(size, sound) }
           }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -157,6 +150,12 @@ extension TranscribeFileView {
 
   private static func doneTextInset(_ size: TranscribeFilePageSize) -> CGFloat {
     size.isCompact ? DesignSpacing.xxl : 22
+  }
+
+  /// Between the parts of the page. On a small page each point is one the words can use: a
+  /// longer language takes two lines for the heading.
+  private static func doneGap(_ size: TranscribeFilePageSize) -> CGFloat {
+    size.isShort ? DesignSpacing.sm : (size.isCompact ? DesignSpacing.md : DesignSpacing.xl)
   }
 
   /// The document on Done (#2817: the transcript appears once, here; Working shows only its
@@ -194,7 +193,9 @@ extension TranscribeFileView {
     .font(.stCardText)
     .frame(maxWidth: .infinity, alignment: .leading)
     .padding(.horizontal, Self.doneTextInset(size))
-    .padding(.vertical, size.isShort ? DesignSpacing.lg : DesignSpacing.xxl)
+    .padding(
+      .vertical,
+      size.isShort ? DesignSpacing.sm : (size.isCompact ? DesignSpacing.lg : DesignSpacing.xxl))
   }
 
   /// `TurnDocumentView`'s `diffLookup` reads whatever `prepareTurnDiffs` has cached so far —
@@ -284,12 +285,36 @@ extension TranscribeFileView {
   }
 
   /// Everything above the document's card on Done: the heading with the facts line and the
-  /// History chip, then the notices. `doneLayout` decides whether it is fixed or scrolls.
+  /// History chip, which engines made the words, then the notices. `doneLayout` decides whether
+  /// it is fixed or scrolls.
   private func doneHeader(_ size: TranscribeFilePageSize) -> some View {
     VStack(alignment: .leading, spacing: size.isShort ? DesignSpacing.md : DesignSpacing.xl) {
-      doneTitle(size)
+      VStack(alignment: .leading, spacing: size.isShort ? DesignSpacing.xxs : DesignSpacing.md) {
+        doneTitle(size)
+        doneCredits(size)
+      }
       doneNotices
     }
+  }
+
+  /// Which engines made the words and when, under the facts line: at the end of a long
+  /// transcript nobody would meet them. Near the smallest window they are one plain line
+  /// instead of chips, so the first lines of the transcript stay in sight below them.
+  private func doneCredits(_ size: TranscribeFilePageSize) -> some View {
+    VStack(alignment: .leading, spacing: size.isShort ? DesignSpacing.xxs : DesignSpacing.sm) {
+      WrappingHStack(spacing: size.isShort ? DesignSpacing.xl : DesignSpacing.md) {
+        speechModelChip(size)
+        doneChip(polishCredit, size)
+        if let documentDate { doneChip(documentDate, size) }
+      }
+      // #5414: after a file ran on a model dictation does not use, say dictation did not
+      // change. Not shown when the file used dictation's own model.
+      if let line = doneDictationLine {
+        Text(verbatim: line).fixedSize(horizontal: false, vertical: true)
+      }
+    }
+    .font(.stHelper)
+    .foregroundStyle(Color.stTextSecondary)
   }
 
   private func doneTitle(_ size: TranscribeFilePageSize) -> some View {
@@ -444,9 +469,9 @@ extension TranscribeFileView {
           timestampsSwitch
         }
         VStack(alignment: .leading, spacing: DesignSpacing.md) {
-          HStack(spacing: DesignSpacing.xl) {
+          HStack(spacing: 0) {
             documentViewPicker.fixedSize()
-            Spacer(minLength: 0)
+            Spacer(minLength: DesignSpacing.md)
             timestampsSwitch
           }
           if let changes { changes }
@@ -536,63 +561,84 @@ extension TranscribeFileView {
     return TranscribeFileModelStep.dictationStillUses(fileModelFacts.name(dictation))
   }
 
-  /// What follows the words: which engines made them and when, and what a small page has no
-  /// other place for. It scrolls with the document, at every size, so the top of the page is
-  /// the words themselves (approved pages, 2026-12-22).
+  /// What follows the words near the smallest window, where nothing above them has room for it.
+  /// It scrolls with the document.
   private func doneDocumentTail(_ size: TranscribeFilePageSize, _ sound: TranscribeFileDoneSound)
     -> some View
   {
     VStack(alignment: .leading, spacing: DesignSpacing.lg) {
-      WrappingHStack(spacing: DesignSpacing.lg) {
-        if size.isShort, coordinator.isSavedToHistory { savedToHistoryChip }
-        speechModelChip
-        chip(polishCredit)
-        if let documentDate { chip(documentDate) }
-      }
-      // #5414: after a file ran on a model dictation does not use, say dictation did not
-      // change. Not shown when the file used dictation's own model.
-      if let line = doneDictationLine {
-        Text(verbatim: line)
-          .font(.stHelper)
-          .foregroundStyle(Color.stTextSecondary)
-          .fixedSize(horizontal: false, vertical: true)
-      }
-      if size.isCompact { changePolishButton }
-      // Why there is no Play button in the slim row, or what Locate original answered.
-      if Self.donePlayerWaits(size), !sound.hasPlayed,
-        sound.player == nil || sound.locateAnswer != nil
-      {
-        donePlayer(sound)
+      if coordinator.isSavedToHistory { savedToHistoryChip }
+      if Self.donePlayerWaits(size), !sound.hasPlayed {
+        if sound.player == nil {
+          // Why there is no Play button in the slim row.
+          donePlayer(sound)
+        } else {
+          // Found again: Play is back in the slim row, and here only the answer is left to say.
+          doneLocateAnswer(sound)
+        }
       }
     }
     .frame(maxWidth: .infinity, alignment: .leading)
+  }
+
+  /// "Change the polish" and "New transcription" stay in sight at every width. Where their words
+  /// do not fit beside the privacy line they first lose their icons; where even that is too wide,
+  /// "Change the polish" keeps its icon, with its words for the pointer and VoiceOver. New
+  /// transcription clears the page, so it always says so in words.
+  @ViewBuilder
+  private func doneFooter(_ size: TranscribeFilePageSize) -> some View {
+    if size.isNarrow {
+      ViewThatFits(in: .horizontal) {
+        pageFooter(size) {
+          changePolishButton()
+          newTranscriptionButton()
+        }
+        pageFooter(size) {
+          changePolishButton(showsIcon: false)
+          newTranscriptionButton(showsIcon: false)
+        }
+        pageFooter(size) {
+          Button(action: coordinator.choosePolisherAgain) {
+            doneIconLabel("sparkles", title: Self.changePolishTitle, enabled: true)
+          }
+          .buttonStyle(.plain)
+          newTranscriptionButton()
+        }
+      }
+    } else {
+      pageFooter(size) {
+        changePolishButton()
+        newTranscriptionButton()
+      }
+    }
+  }
+
+  private static var changePolishTitle: String {
+    String(
+      localized: "Change the polish",
+      comment:
+        "Transcribe a File, Done step: button that opens the AI polish page to clean this transcript again."
+    )
   }
 
   /// Opens the polish page with this document intact.
   ///
   /// Offered in every case: a document that was not polished is exactly the one
   /// a user wants to re-run.
-  private var changePolishButton: some View {
-    wizardSecondary(
-      String(
-        localized: "Change the polish",
-        comment:
-          "Transcribe a File, Done step: button that opens the AI polish page to clean this transcript again."
-      ),
-      systemImage: "sparkles"
-    ) {
+  private func changePolishButton(showsIcon: Bool = true) -> some View {
+    wizardSecondary(Self.changePolishTitle, systemImage: showsIcon ? "sparkles" : nil) {
       coordinator.choosePolisherAgain()
     }
   }
 
   /// New transcription, with its words.
-  private var newTranscriptionButton: some View {
+  private func newTranscriptionButton(showsIcon: Bool = true) -> some View {
     wizardSecondary(
       String(
         localized: "New transcription",
         comment: "Transcribe a File, Done step: button that clears this transcript and starts over."
       ),
-      systemImage: "arrow.up"
+      systemImage: showsIcon ? "arrow.up" : nil
     ) {
       requestStartOver()
     }
@@ -652,17 +698,13 @@ extension TranscribeFileView {
   /// the only model on Done was the "Dictation still uses Cohere Small" line, read as the
   /// file's model (live review, 2026-12-17).
   @ViewBuilder
-  private var speechModelChip: some View {
+  private func speechModelChip(_ size: TranscribeFilePageSize) -> some View {
     if let name = Self.speechModelName(coordinator) {
       HStack(spacing: DesignSpacing.xs) {
         Image(systemName: "waveform").accessibilityHidden(true)
         Text(verbatim: name)
       }
-      .padding(.horizontal, 10)
-      .padding(.vertical, 4)
-      .background(
-        RoundedRectangle(cornerRadius: DesignRadius.md).fill(Color.stDivider.opacity(0.35))
-      )
+      .modifier(TranscribeFileDoneChip(isPlain: size.isShort))
       .accessibilityElement(children: .combine)
       .accessibilityLabel(Self.speechModelSpoken(name))
     }
@@ -773,12 +815,22 @@ extension TranscribeFileView {
         comment: "Transcribe a File, Done step: chip. %@ is the transcript's word count, never 1.")
   }
 
-  private func chip(_ text: String) -> some View {
-    Text(text)
-      .padding(.horizontal, 10)
-      .padding(.vertical, 4)
+  private func doneChip(_ text: String, _ size: TranscribeFilePageSize) -> some View {
+    Text(verbatim: text).modifier(TranscribeFileDoneChip(isPlain: size.isShort))
+  }
+}
+
+/// A fact about the document as a grey chip, or as plain words where a chip's height is too much.
+private struct TranscribeFileDoneChip: ViewModifier {
+  let isPlain: Bool
+
+  func body(content: Content) -> some View {
+    content
+      .padding(.horizontal, isPlain ? 0 : DesignSpacing.lg)
+      .padding(.vertical, isPlain ? 0 : DesignSpacing.xs)
       .background(
-        RoundedRectangle(cornerRadius: DesignRadius.md).fill(Color.stDivider.opacity(0.35)))
+        RoundedRectangle(cornerRadius: DesignRadius.md)
+          .fill(isPlain ? Color.clear : Color.stDivider.opacity(0.35)))
   }
 }
 

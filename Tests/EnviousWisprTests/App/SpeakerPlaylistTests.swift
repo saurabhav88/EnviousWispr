@@ -5,7 +5,8 @@ import Testing
 @testable import EnviousWisprAppKit
 
 /// #5613. When this fails, pressing play beside a name on Done plays somebody else too, plays
-/// that person's words out of order or twice, or guesses at words whose place is not known.
+/// that person's words out of order or twice, or guesses at words whose place is not known; or a
+/// name typed there is lost, sent with stray spaces, or shown as saved when it was not.
 @Suite("One speaker's stretches of a file (#5613)", .tags(.productOutcome))
 struct SpeakerPlaylistTests {
   private static func turn(_ speaker: String, _ start: Int?, _ end: Int?) -> Turn {
@@ -54,6 +55,51 @@ struct SpeakerPlaylistTests {
     }
     #expect(listed.map(\.isTimed) == [true, false])
     #expect(TranscribeFileSpeaker.all(turns: nil, names: [:]).isEmpty)
+  }
+
+  @Test("a typed name is trimmed; a blank one keeps the old; one not saved goes back and says so")
+  @MainActor
+  func typedNames() async {
+    let draft = TranscribeFileSpeakerNameDraft()
+    var asked: [String] = []
+    var cancelled = 0
+    var answer: RenameFailure?
+    func commit(_ typed: String) async {
+      draft.typed = typed
+      let saving = draft.commit(
+        over: "Speaker 1",
+        save: { name in
+          asked.append(name)
+          return answer
+        }, cancel: { cancelled += 1 })
+      // Return, then leaving the field: sent once.
+      draft.commit(over: "Speaker 1", save: { _ in answer }, cancel: { cancelled += 1 })
+      await saving?.value
+    }
+
+    await commit("  Ada ")
+    #expect(asked == ["Ada"])
+    #expect(draft.typed == "Ada")
+    await commit("Speaker 1 ")
+    #expect(asked == ["Ada"], "the same name is not a change")
+    #expect(cancelled == 0)
+    await commit("   ")
+    #expect(draft.typed == "Speaker 1")
+    #expect(asked == ["Ada"])
+    #expect(cancelled == 1)
+
+    answer = RenameFailure(message: "Not saved", currentName: "Grace")
+    await commit("Bob")
+    #expect(draft.typed == "Grace")
+    #expect(draft.failure == answer)
+    answer = RenameFailure(message: "Removed", currentName: nil)
+    await commit("Bob")
+    #expect(draft.typed == "Speaker 1")
+    #expect(asked == ["Ada", "Bob", "Bob"])
+
+    draft.typed = String(repeating: "a", count: 61)
+    draft.limitLength()
+    #expect(draft.typed.count == 60)
   }
 
   @Test("two people talking over each other: the shared part plays once")

@@ -16,7 +16,7 @@ import SwiftUI
 @MainActor
 @Observable
 final class TranscribeFileDoneSound {
-  let playback = ImportedRowPlayback()
+  let playback: ImportedRowPlayback
   private(set) var rowID: UUID?
   var follow: MeetingAfterPresentation.Follow = .following
   var activeTurnID: String?
@@ -26,6 +26,11 @@ final class TranscribeFileDoneSound {
   var locateRequested = false
   /// What Locate original answered, until something plays.
   var locateAnswer: (text: String, isError: Bool)?
+
+  /// `playback` is replaceable so a test never opens a speaker.
+  init(playback: ImportedRowPlayback = ImportedRowPlayback()) {
+    self.playback = playback
+  }
 
   var player: MeetingPlaybackController? { rowID.flatMap { playback.activePlayer(for: $0) } }
 
@@ -58,8 +63,9 @@ final class TranscribeFileDoneSound {
     locateAnswer = nil
   }
 
-  /// Playback started; true the first time for this document.
-  func noteStarted() -> Bool {
+  /// The player moved on; true when this document is heard for the first time.
+  func playerMoved(to state: MeetingPlaybackController.State?) -> Bool {
+    guard state == .playing else { return false }
     locateAnswer = nil
     defer { hasPlayed = true }
     return !hasPlayed
@@ -126,7 +132,7 @@ struct TranscribeFileDoneSoundScope<Content: View>: View {
       .onChange(of: rowID, initial: true) { sound.show(rowID) }
       .task(id: sourceKey) { await openOriginal() }
       .onChange(of: sound.player?.state) { _, state in
-        if state == .playing, sound.noteStarted() { onFirstPlay() }
+        if sound.playerMoved(to: state) { onFirstPlay() }
       }
       .onDisappear { sound.playback.dropPlayer() }
   }
@@ -293,19 +299,60 @@ private struct TranscribeFileSpeakersCard: View {
   }
 }
 
-/// A speaker's name, changed in place under the rules of the document's rename popover: 60
-/// characters, Return or leaving the field saves, Escape or a blank name keeps the old one, and
-/// a name that could not be saved goes back to the saved one and says so.
+/// What is typed into one speaker's name field, under the rules of the document's rename popover:
+/// 60 characters, Return or leaving the field saves, Escape or a blank name keeps the old one,
+/// and a name that could not be saved goes back to the saved one and says so.
+@MainActor
+@Observable
+final class TranscribeFileSpeakerNameDraft {
+  private static let maxLength = 60
+  var typed = ""
+  private(set) var failure: RenameFailure?
+  /// The name on its way to History, so Return and then leaving the field send it once.
+  private var sent: String?
+
+  func show(_ name: String) { typed = name }
+
+  func forgetFailure() { failure = nil }
+
+  func limitLength() {
+    if typed.count > Self.maxLength { typed = String(typed.prefix(Self.maxLength)) }
+  }
+
+  /// Saves what is typed in place of `name`. The task ends with the answer; nil when there is
+  /// nothing to save.
+  @discardableResult
+  func commit(
+    over name: String, save: @escaping (String) async -> RenameFailure?, cancel: () -> Void
+  ) -> Task<Void, Never>? {
+    let wanted = typed.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard wanted != name, wanted != sent else {
+      typed = wanted
+      return nil
+    }
+    guard !wanted.isEmpty else {
+      typed = name
+      cancel()
+      return nil
+    }
+    typed = wanted
+    sent = wanted
+    return Task {
+      let failed = await save(wanted)
+      sent = nil
+      failure = failed
+      if let failed { typed = failed.currentName ?? name }
+    }
+  }
+}
+
+/// A speaker's name, changed in place. `TranscribeFileSpeakerNameDraft` has the rules.
 private struct TranscribeFileSpeakerNameField: View {
   let name: String
   let onCommit: (String) async -> RenameFailure?
   let onCancel: () -> Void
 
-  private static let maxLength = 60
-  @State private var draft = ""
-  @State private var failure: RenameFailure?
-  /// The name on its way to History, so Return and then leaving the field send it once.
-  @State private var sent: String?
+  @State private var draft = TranscribeFileSpeakerNameDraft()
   @FocusState private var focused: Bool
   @State private var field = HistoryMenuAnchorHolder()
   @State private var clicks: Any?
@@ -313,33 +360,31 @@ private struct TranscribeFileSpeakerNameField: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: DesignSpacing.xs) {
-      TextField("Speaker name", text: $draft)
+      TextField("Speaker name", text: $draft.typed)
         .font(.stRowLabel)
         .focused($focused)
         .settingsFieldChrome(focused: $focused)
         .background(HistoryMenuAnchor(holder: field))
         .onSubmit(commit)
         .onExitCommand {
-          draft = name
-          failure = nil
+          draft.show(name)
+          draft.forgetFailure()
           onCancel()
           focused = false
         }
         .accessibilityLabel("Rename speaker")
-      if let failure {
+      if let failure = draft.failure {
         Text(failure.message)
           .font(.stHelper)
           .foregroundStyle(Color.stError)
           .fixedSize(horizontal: false, vertical: true)
       }
     }
-    .onChange(of: name, initial: true) { if !focused { draft = name } }
-    .onChange(of: draft) { _, typed in
-      if typed.count > Self.maxLength { draft = String(typed.prefix(Self.maxLength)) }
-    }
+    .onChange(of: name, initial: true) { if !focused { draft.show(name) } }
+    .onChange(of: draft.typed) { draft.limitLength() }
     .onChange(of: focused) { _, isFocused in
       if isFocused {
-        failure = nil
+        draft.forgetFailure()
         watchClicks()
       } else {
         stopWatchingClicks()
@@ -352,26 +397,7 @@ private struct TranscribeFileSpeakerNameField: View {
     }
   }
 
-  private func commit() {
-    let typed = draft.trimmingCharacters(in: .whitespacesAndNewlines)
-    guard typed != name, typed != sent else {
-      draft = typed
-      return
-    }
-    guard !typed.isEmpty else {
-      draft = name
-      onCancel()
-      return
-    }
-    draft = typed
-    sent = typed
-    Task {
-      let failed = await onCommit(typed)
-      sent = nil
-      failure = failed
-      if let failed { draft = failed.currentName ?? name }
-    }
-  }
+  private func commit() { draft.commit(over: name, save: onCommit, cancel: onCancel) }
 
   /// A press on a button does not take the keyboard from a field, so the name typed just before
   /// Copy everything would be left out of the copy. The press outside ends the editing instead,
@@ -450,11 +476,12 @@ extension TranscribeFileView {
 
   /// "Take it with you" and "Who is talking", 300 points wide. It scrolls by itself, apart from
   /// the document, on a page too low for both cards.
-  func doneSide(_ size: TranscribeFilePageSize, _ sound: TranscribeFileDoneSound) -> some View {
-    let isLow = size.height < 720
+  func doneSide(_ sound: TranscribeFileDoneSound) -> some View {
     let turns = coordinator.turns
     let speakers = TranscribeFileSpeaker.all(turns: turns, names: coordinator.speakerNames)
     return GeometryReader { area in
+      // Its own height, not the page's: a notice or one more line in the header takes from it.
+      let isLow = area.size.height < (speakers.isEmpty ? 310 : 520)
       ScrollView {
         VStack(spacing: isLow ? DesignSpacing.xl : SettingsLayout.sectionSpacing) {
           doneTakeCard(showsLines: !isLow)
@@ -601,6 +628,11 @@ extension TranscribeFileView {
         }
       }
     }
+    doneLocateAnswer(sound)
+  }
+
+  @ViewBuilder
+  func doneLocateAnswer(_ sound: TranscribeFileDoneSound) -> some View {
     if let answer = sound.locateAnswer {
       Text(verbatim: answer.text)
         .font(.stHelper)
@@ -680,9 +712,9 @@ extension TranscribeFileView {
     }
   }
 
-  /// An icon-only button face for the slim row. The words stay the accessibility name and the
-  /// tooltip, so nothing is lost to VoiceOver or the pointer.
-  private func doneIconLabel(_ image: String, title: String, chevron: Bool = false, enabled: Bool)
+  /// An icon-only button face for the slim row and the footer. The words stay the accessibility
+  /// name and the tooltip, so nothing is lost to VoiceOver or the pointer.
+  func doneIconLabel(_ image: String, title: String, chevron: Bool = false, enabled: Bool)
     -> some View
   {
     HStack(spacing: 4) {
