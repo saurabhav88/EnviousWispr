@@ -118,8 +118,12 @@ extension InverseTextNormalizer {
 
       for reading in readings where !(isSurname && reading.isOneWord) {
         let mailbox = Self.plainLetters(reading.name, german: german)
-        let known = [reading.name, mailbox].map { $0 + "@" + reading.host }
-          .first(where: savedAddresses.contains)
+        // The last form is the one a hand fix is learned by (`isWrittenWithoutSign`).
+        let known = [
+          "\(reading.name)@\(reading.host)", "\(mailbox)@\(reading.host)",
+          Self.plainLetters(reading.name, german: false) + "@"
+            + Self.plainLetters(reading.host, german: false),
+        ].first(where: savedAddresses.contains)
         // `support.verbena.com` is a website too.
         let isEverydayWord =
           Self.neutralMailboxWords.contains(reading.name)

@@ -440,15 +440,15 @@ struct LearnedWordCandidatesTests {
   }
 
   /// The clean-up writes that address, after it has checked that the text is not a website. It
-  /// cannot read a plus, so the check keeps that one.
+  /// cannot read a plus, so the check keeps that one, but not inside a web link.
   @Test(
     "#5643: a spelling that lost only its @ is not asked about when the clean-up can write it",
-    arguments: [("support", 0), ("ana+taller", 1)])
-  func lostSignIsNotAsked(mailbox: String, asked: Int) {
+    arguments: [("", "support", 0), ("", "ana+taller", 1), ("https://", "ana+taller", 0)])
+  func lostSignIsNotAsked(before: String, mailbox: String, asked: Int) {
     let (word, spelling) = ("\(mailbox)@verbena.com", "\(mailbox).verbena.com")
     let learned = [LearnedWord(canonical: word, observedMisspellings: [spelling])]
-    let questions = LearnedWordCandidates.questions(for: "Open \(spelling)", learned: learned)
-    #expect(questions.count == asked)
+    let text = "Open \(before)\(spelling)"
+    #expect(LearnedWordCandidates.questions(for: text, learned: learned).count == asked)
     #expect(LearnedWordCandidates.checkerWouldAsk(about: spelling, for: word, in: []))
   }
 

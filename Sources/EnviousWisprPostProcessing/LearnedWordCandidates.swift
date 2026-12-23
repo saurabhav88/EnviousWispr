@@ -72,7 +72,7 @@ public enum LearnedWordCandidates: Sendable {
   ) -> Bool {
     let text = spelling.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !text.isEmpty else { return false }
-    // Not asked, and it works: the clean-up writes the saved address (#5643).
+    // Not asked: the clean-up owns this spelling (#5643).
     if isRepairedLostSign(text, of: SavedEmailAddress(canonical)) { return true }
     let learned =
       learnedWords(from: vocabulary)
@@ -193,7 +193,8 @@ public enum LearnedWordCandidates: Sendable {
         // #5620: an old address is also found in its other written forms ("@", " at "), and
         // is not searched when it reads as a different receiver rather than a mishearing.
         var spellings = [observed]
-        var isOldAddress = false
+        // Also one that lost its sign and that the clean-up cannot read.
+        var isOldAddress = address?.isWrittenWithoutSign(observed) == true
         if let address, let heard = SavedEmailAddress(observed) {
           let isMishearing = heard.looksLikeMishearing(of: address)
           // #5632: the engine writes a full name as separate words, never as the fixed address.

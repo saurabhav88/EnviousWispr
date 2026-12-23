@@ -86,7 +86,9 @@ struct InverseTextNormalizerLostAtSignTests {
 
   @Test("a saved address gets its @ at any host, and a website with its name does not")
   func saved() {
-    let saved: Set<String> = ["Lucia@verbena.com", "support@verbena.com", "perez@gmail.com"]
+    let saved: Set<String> = [
+      "Lucia@verbena.com", "support@verbena.com", "perez@gmail.com", "lucia@pena.com",
+    ]
     for (said, written) in [
       ("Ask lucia.verbena.com", "Ask lucia@verbena.com"),
       ("Ask lucia-verbena.com", "Ask lucia@verbena.com"),
@@ -99,6 +101,7 @@ struct InverseTextNormalizerLostAtSignTests {
     }
     for (said, written) in [
       ("Pregunta a lucía.verbena.com", "Pregunta a lucia@verbena.com"),
+      ("Pregunta a lucía.peña.com", "Pregunta a lucia@pena.com"),
       (
         "Ouvre https deux points barre oblique barre oblique lucia.verbena.com",
         "Ouvre https://lucia.verbena.com"
@@ -110,5 +113,9 @@ struct InverseTextNormalizerLostAtSignTests {
     ] {
       #expect(Self.itn.normalizeLanguageNeutral(said, savedAddresses: saved) == written)
     }
+    // Not `mueller@`: the user fixed it to this one.
+    let german = Self.itn.neutralSubset(
+      "Frag müller.verbena.com", savedAddresses: ["muller@verbena.com"], german: true)
+    #expect(german == "Frag muller@verbena.com")
   }
 }
