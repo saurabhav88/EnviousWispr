@@ -422,6 +422,7 @@ public final class TelemetryService {
           repairRules: m.repairRules,
           screenRead: m.screenRead,
           emailLayoutApplied: m.emailLayoutApplied,
+          screenFileNames: m.screenFileNames,
           payloadKind: m.pastePayloadKind,
           axDeclineReason: m.axDeclineReason,
           axSettability: m.axSettability,
@@ -3761,6 +3762,8 @@ public final class TelemetryService {
     /// #5556: a `ScreenReader.Outcome` name and yes or no. Never an app, a site or a word.
     public let screenRead: String?
     public let emailLayoutApplied: Bool?
+    /// #5556: a count. Never a name, a word or an app.
+    public let screenFileNames: Int?
     public let payloadKind: String?
     /// #1332. Why the Tier 1 route declined, and the settability pair. Both
     /// omit-when-nil, so every prior shape is unchanged.
@@ -3791,6 +3794,7 @@ public final class TelemetryService {
       repairRules: String? = nil,
       screenRead: String? = nil,
       emailLayoutApplied: Bool? = nil,
+      screenFileNames: Int? = nil,
       payloadKind: String? = nil,
       axDeclineReason: String? = nil,
       axSettability: String? = nil,
@@ -3812,6 +3816,7 @@ public final class TelemetryService {
       self.repairRules = repairRules
       self.screenRead = screenRead
       self.emailLayoutApplied = emailLayoutApplied
+      self.screenFileNames = screenFileNames
       self.payloadKind = payloadKind
       self.axDeclineReason = axDeclineReason
       self.axSettability = axSettability
@@ -3839,6 +3844,7 @@ public final class TelemetryService {
       if let repairRules { out["repair_rules"] = repairRules }
       if let screenRead { out["screen_read"] = screenRead }
       if let emailLayoutApplied { out["email_layout_applied"] = emailLayoutApplied }
+      if let screenFileNames { out["screen_file_names_applied"] = screenFileNames }
       if let payloadKind { out["payload_kind"] = payloadKind }
       if let axDeclineReason { out["ax_decline_reason"] = axDeclineReason }
       if let axSettability { out["ax_settability"] = axSettability }
@@ -5895,6 +5901,8 @@ public final class TelemetryService {
     package enum SkipReason: String, Sendable, CaseIterable {
       case toggleOff = "toggle_off"
       case watchActive = "watch_active"
+      /// #5556: a file name in the paste was spelled as the window spells it.
+      case screenSpelling = "screen_spelling"
       case modelUnavailable = "model_unavailable"
       case destinationMismatch = "destination_mismatch"
       case secureField = "secure_field"

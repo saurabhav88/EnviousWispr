@@ -5,7 +5,7 @@
     "vocabularyBlocks" : 9856
   },
   "fingerprints" : {
-    "mapSHA256" : "f03cbbf4b640647f1912ffb7e5bac53fa59bb71e7b0ef1726e5d416833e8d877",
+    "mapSHA256" : "0b51cdbd14a8d02141ee8981135ffcd360f661cf86c7c50369b78c86357add31",
     "vocabularyCanonicalization" : "length-prefixed-v1",
     "vocabularySHA256" : "2d70ab3681c8741f2d72ddddbcb48f7f3faef8616d150c4530c32e06e371754b"
   },
@@ -31724,11 +31724,11 @@
       "declaredIn" : "Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift",
       "description" : {
         "catalog" : "Sources/EnviousWispr/Resources/Localizable.xcstrings",
-        "de" : "Setzt Anrede und Grußformel einer E-Mail jeweils in eine eigene Zeile.",
-        "en" : "Puts an email’s greeting and sign-off on their own lines.",
-        "es" : "Pone el saludo y la despedida de un correo en líneas aparte.",
-        "fr" : "Met la formule d’appel et la formule de politesse d’un e-mail sur deux lignes distinctes.",
-        "key" : "Puts an email’s greeting and sign-off on their own lines.",
+        "de" : "Formatiert E-Mails. Schreibt Dateinamen so, wie sie auf dem Bildschirm stehen.",
+        "en" : "Lays out emails. Spells file names as shown on screen.",
+        "es" : "Da formato a los correos. Escribe los nombres de archivo como aparecen en pantalla.",
+        "fr" : "Met les e-mails en forme. Écrit les noms de fichiers comme ils apparaissent à l’écran.",
+        "key" : "Lays out emails. Spells file names as shown on screen.",
         "source" : "resource",
         "table" : "Localizable"
       },

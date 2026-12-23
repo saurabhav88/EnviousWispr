@@ -201,6 +201,9 @@ final class KernelFinalizationOutcome {
   /// delivered laid out as an email. Nil when the delivery never asked.
   var screenRead: String?
   var emailLayoutApplied: Bool?
+  /// #5556: how many file names were delivered as the window spells them. Nil when the delivery had
+  /// none to look at.
+  var screenFileNames: Int?
   /// #1980. Whether the delivery-time retry (record-start capture came back
   /// nil) was ATTEMPTED, independent of whether it recovered an element —
   /// combine with `caretContextOutcome` to distinguish "retried and still
@@ -273,6 +276,10 @@ final class KernelSessionContext {
   var stopToken: ModifierReleaseGate.StopToken?
   /// #5556: process-lifetime, not per take. It holds one take's evidence and drops it at the end.
   var screenReader: ScreenReader?
+  /// #5556: the words the user added, frozen with the take. A name on screen never replaces one.
+  var savedWords: [String] = []
+  /// The file names on screen may hold the paste this long. A test may set it.
+  var screenNameDeadline: Duration = .milliseconds(800)
   /// #5331: process-lifetime, not per take: the release gate this engine's takes ask.
   var chordModifierClear: ChordModifierClearRelay?
   /// #3438: the AI polish setup this recording started under, frozen beside `config` and
@@ -648,6 +655,8 @@ struct KernelFinalizationWiring {
         .forLearnedFixes(fixLearnedWords)
       context.protectedSpellings = Set(
         frozenCorrectorVocabulary.terms.map(\.canonical))
+      context.savedWords = frozenCorrectorVocabulary.terms.filter { $0.source == .user }
+        .map(\.canonical)
       // #996: this take's languages start unknown. The four fields are
       // stamped only when the chain reaches resolution below; a take that stops
       // earlier (empty output, a thrown limb) must not carry the PREVIOUS take's
@@ -995,6 +1004,9 @@ struct KernelFinalizationWiring {
     // #5556: the full stop Casual mode left off this engine's last delivered dictation.
     var pendingFullStop: PendingFullStop?
     deliver = { text, disposition in
+      // #5556: before the paste is timed and before the cursor is read, as if the polish took longer.
+      let nameEdits = await Self.screenNameEdits(
+        for: text, disposition: disposition, context: context, outcome: outcome)
       let pasteStart = CFAbsoluteTimeGetCurrent()
       let config = context.config
       let copyOnlyByPreference = config?.copyOnlyByPreference == true
@@ -1215,6 +1227,12 @@ struct KernelFinalizationWiring {
         let screenReader = context.screenReader
         outcome.screenRead = screenReader?.outcome.rawValue
         // A box found only now (Chrome was still waking at the start) counts when it is the one read.
+        if let nameEdits, let element = context.targetElement, let screenReader,
+          screenReader.isBox(element)
+        {
+          request.screenVersion = Self.namesVersion(
+            computation: computation, edits: nameEdits, isAllowed: { screenReader.isBox(element) })
+        }
         if let element = context.targetElement,
           !context.snippetExpansionFired, let screenReader, screenReader.isMailBody(element),
           // Without them "Thanks, Elena" could be split in the middle of a sentence.
@@ -1222,20 +1240,23 @@ struct KernelFinalizationWiring {
             ?? screenReader.lineEdges(of: element)
         {
           request.screenVersion = Self.emailVersion(
-            computation: computation, edges: edges,
+            of: request.screenVersion, computation: computation, edges: edges,
             languageCode: outcome.acceptedTranslationTarget?.rawValue
               ?? context.config?.lockedLanguageCode ?? resolution?.language
               // A short email rarely reaches the certainty the casing repair needs. The best guess
               // is enough here: the phrases of that language must still match.
               ?? DictationLanguageResolver.identify(text)?.language,
+            isAllowed: { screenReader.isMailBody(element) },
             // Asked again right before the paste: a click while it waits can move the cursor.
-            isAllowed: {
-              screenReader.isMailBody(element) && screenReader.lineEdges(of: element) == edges
-            })
+            isLayoutAllowed: { screenReader.lineEdges(of: element) == edges })
         }
         let result = await deliverPaste(request)
         pasteResult = result
-        outcome.emailLayoutApplied = result.submittedScreenVersion
+        let submittedNames = result.submittedScreenVersion?.hasNames == true
+        outcome.emailLayoutApplied = result.submittedScreenVersion?.hasLayout == true
+        if let nameEdits {
+          outcome.screenFileNames = submittedNames ? nameEdits.count : 0
+        }
         outcome.chordModifierClear = result.chordModifierClear
         outcome.heldKeyWait = result.heldKeyWait
 
@@ -1286,11 +1307,15 @@ struct KernelFinalizationWiring {
             case .legacy, nil: pasteText
             }
           let submittedLayout =
-            result.submittedScreenVersion
+            result.submittedScreenVersion?.hasLayout == true
             ? result.submittedPayload.flatMap { request.screenVersion?.layouts[$0] } : nil
-          let deliveredText = submittedLayout?.text ?? plainText
+          let namesText =
+            submittedNames
+            ? result.submittedPayload.flatMap { request.screenVersion?.names[$0] } : nil
+          let deliveredText = submittedLayout?.text ?? namesText ?? plainText
           if let mark = context.casualRemovedMark, !context.snippetExpansionFired,
             submittedLayout?.hasSignOff != true,
+            namesText == nil || nameEdits?.changesLastWord != true,
             let element = context.targetElement, let caretContext
           {
             let replaced =
@@ -1313,7 +1338,8 @@ struct KernelFinalizationWiring {
               // gates instead of capturing on its own.
               editCapture: result.arrivalCapture,
               // #3105: the join key from the learn events to this take's rows.
-              takeID: deliveryTakeID))
+              takeID: deliveryTakeID,
+              screenNamesApplied: submittedNames))
           deliveryOutcome = .pasted
         } else if case .notDelivered = result.outcome {
           // #5331 Phase B: wrote nowhere on purpose. No paste tier reaches the metrics (so no
@@ -1589,22 +1615,76 @@ struct KernelFinalizationWiring {
   /// #5556: the computed payloads laid out as an email, or nil when there is nothing to lay out.
   ///
   /// It changes the FINISHED payloads, so the seam rules run once and decide the same either way.
+  ///
+  /// - Parameter names: the same payloads with the names of the window. The layout is made from them.
   static func emailVersion(
-    computation: InsertionComputation, edges: LineEdges, languageCode: String?,
-    isAllowed: @escaping @MainActor () -> Bool
+    of names: PasteDeliveryRequest.ScreenVersion?, computation: InsertionComputation,
+    edges: LineEdges, languageCode: String?, isAllowed: @escaping @MainActor () -> Bool,
+    isLayoutAllowed: @escaping @MainActor () -> Bool
   ) -> PasteDeliveryRequest.ScreenVersion? {
-    guard let language = EmailEnvelope.Language(code: languageCode) else { return nil }
+    guard let language = EmailEnvelope.Language(code: languageCode) else { return names }
     func layout(_ text: String, startsLine: Bool) -> EmailEnvelope.Layout? {
       EmailEnvelope.layout(text, language: language, startsLine: startsLine, endsLine: edges.endsLine)
     }
     let repair = computation.repair
     var layouts: [PasteService.PastePayloadKind: EmailEnvelope.Layout] = [:]
-    layouts[.legacy] = layout(repair.payloads.legacyText, startsLine: edges.startsLine)
-    layouts[.repaired] = repair.payloads.repairedText.flatMap { layout($0, startsLine: edges.startsLine) }
-    // It begins with the last word of the previous dictation, so it never opens the email.
-    layouts[.fullStopJoin] = repair.fullStopJoin.flatMap { layout($0.text, startsLine: false) }
-    guard !layouts.isEmpty else { return nil }
-    return PasteDeliveryRequest.ScreenVersion(layouts: layouts, isAllowed: isAllowed)
+    for (kind, text) in texts(of: repair) {
+      // The join begins with the last word of the previous dictation, so it never opens the email.
+      layouts[kind] = layout(
+        names?.names[kind] ?? text, startsLine: kind != .fullStopJoin && edges.startsLine)
+    }
+    guard !layouts.isEmpty else { return names }
+    return PasteDeliveryRequest.ScreenVersion(
+      names: names?.names ?? [:], layouts: layouts, isAllowed: isAllowed,
+      isLayoutAllowed: isLayoutAllowed)
+  }
+
+  private static func texts(of repair: InsertionRepair) -> [PasteService.PastePayloadKind: String] {
+    var texts: [PasteService.PastePayloadKind: String] = [.legacy: repair.payloads.legacyText]
+    texts[.repaired] = repair.payloads.repairedText
+    texts[.fullStopJoin] = repair.fullStopJoin?.text
+    return texts
+  }
+
+  // MARK: - File names on screen (#5556 part 3)
+
+  /// The computed payloads with the names as the window spells them, or nil when nothing changes.
+  static func namesVersion(
+    computation: InsertionComputation, edits: ScreenNameEdits,
+    isAllowed: @escaping @MainActor () -> Bool
+  ) -> PasteDeliveryRequest.ScreenVersion? {
+    let names = texts(of: computation.repair).compactMapValues { edits.text(in: $0) }
+    return names.isEmpty
+      ? nil : PasteDeliveryRequest.ScreenVersion(names: names, isAllowed: isAllowed)
+  }
+
+  /// What the window changes in this dictation, or nil when it is not asked: no file names were read
+  /// in time, the text goes to the clipboard, a snippet supplied it, or it is not English (the rules
+  /// know how English sounds).
+  private static func screenNameEdits(
+    for text: String, disposition: FinalizationDisposition, context: KernelSessionContext,
+    outcome: KernelFinalizationOutcome
+  ) async -> ScreenNameEdits? {
+    outcome.screenFileNames = nil
+    guard !disposition.isEscapeRecovery, let config = context.config,
+      config.autoPasteToActiveApp, !config.copyOnlyByPreference, !context.snippetExpansionFired,
+      let names = context.screenReader?.fileNames,
+      let language = outcome.acceptedTranslationTarget?.rawValue ?? config.lockedLanguageCode
+        ?? outcome.learnLanguage ?? DictationLanguageResolver.identify(text)?.language,
+      LanguageNormalizer.baseCode(language) == "en"
+    else { return nil }
+    let started = ContinuousClock.now
+    let (before, saved) = (outcome.rawText, context.savedWords)
+    let edits = await ScreenNameEdits.make(for: text, within: context.screenNameDeadline) {
+      names.edits(in: text, before: before, saved: saved)
+    }
+    let ms = Int((ContinuousClock.now - started) / .milliseconds(1))
+    let count = edits.map { String($0.count) } ?? "late"
+    Task {
+      await AppLogger.shared.log(
+        "SCREEN_NAMES files=\(count) ms=\(ms)", level: .info, category: "KernelFinalizationWiring")
+    }
+    return edits
   }
 
   /// The cascade request for one Smart Insertion computation. #3437: shared by the dictation
@@ -2108,6 +2188,7 @@ struct KernelFinalizationWiring {
       repairRules: outcome.repairRules,
       screenRead: outcome.screenRead,
       emailLayoutApplied: outcome.emailLayoutApplied,
+      screenFileNames: outcome.screenFileNames,
       pastePayloadKind: outcome.pasteResult?.submittedPayload?.rawValue,
       axDeclineReason: outcome.pasteResult?.axDeclineReason,
       axSettability: outcome.pasteResult?.axSettability,

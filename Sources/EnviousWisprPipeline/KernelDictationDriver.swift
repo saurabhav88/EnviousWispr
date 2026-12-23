@@ -1496,6 +1496,7 @@ public final class KernelDictationDriver: HeartPathTelemetryTarget {
         outcome.repairRules = nil
         outcome.screenRead = nil
         outcome.emailLayoutApplied = nil
+        outcome.screenFileNames = nil
         outcome.caretCaptureRetried = nil
         outcome.caretCaptureRetryMs = nil
         // #1946: same hazard, eight more fields. These are written ONLY when the
@@ -1555,7 +1556,7 @@ public final class KernelDictationDriver: HeartPathTelemetryTarget {
               pid: $0.processIdentifier, bundleID: $0.bundleIdentifier,
               isRemoteDesktop: SelectionAcquisition.isKeystrokeForwarding($0.bundleIdentifier))
           },
-          // The email layout is part of AI polish: without it the app does not look at all.
+          // What it finds is part of AI polish: without it the app does not look at all.
           enabled: config.screenAwareness && config.llmProvider != .none,
           skippedApps: config.screenAwarenessSkippedApps)
       case .live:

@@ -2085,7 +2085,7 @@
    "seedParent": null,
    "description": {
     "kind": "static",
-    "english": "Puts an email’s greeting and sign-off on their own lines."
+    "english": "Lays out emails. Spells file names as shown on screen."
    }
   },
   {

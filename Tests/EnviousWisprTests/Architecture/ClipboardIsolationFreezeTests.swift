@@ -1069,7 +1069,7 @@ struct ClipboardIsolationFreezeTests {
     #expect(
       visitor.automaticRouteWrites.map(\.kind)
         == [
-          "submittedScreenVersion ? . thisMacOnly : keyClipboard . kind", "keyClipboard . kind",
+          "submittedScreenVersion != nil ? . thisMacOnly : keyClipboard . kind", "keyClipboard . kind",
           "request . pasteWriteKind",
         ],
       "each automatic paste route takes its write kind from the request's policy, which is temporary only when the restore will run and the user asked (#3672, #1070)")
