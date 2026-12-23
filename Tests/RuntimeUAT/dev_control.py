@@ -526,7 +526,7 @@ def build_parser():
     profile.add_argument("--clear", action="store_true")
     perms = onboarding.add_parser("permissions", help="simulate grants: no prompts, no telemetry")
     perms.add_argument("--mic", choices=("granted", "denied", "notDetermined"))
-    perms.add_argument("--ax", choices=("granted", "limited", "denied"))
+    perms.add_argument("--ax", choices=("granted", "limited", "restarting", "denied"))
     perms.add_argument("--clear", action="store_true")
     fault = onboarding.add_parser("fault", help="turn an approved Setup fault on or off")
     fault.add_argument("name", nargs="?", choices=ONBOARDING_FAULTS)

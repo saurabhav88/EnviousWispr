@@ -1762,6 +1762,36 @@ import Testing
       #expect(UUID(uuidString: marker?["id"] as? String ?? "") != nil && marker?["t"] is Double)
     }
 
+    @Test(
+      "restart pending is true only while an admitted limited restart can still run",
+      .bug("https://github.com/saurabhav88/EnviousWispr/issues/5647", "steps shown before restart"))
+    func restartPendingFollowsTheLiveRequest() async {
+      // When this fails, the box shows repair steps before the app restarts itself, or promises a
+      // restart that never comes.
+      let f = Fixture(trusted: true, posting: false)
+      let svc = f.service(seedPosting: false)
+      let relauncher = Relauncher(svc)
+      await svc.refreshAccessibilityStatusAsync()
+      #expect(svc.limitedRestartPending == false)  // limited at launch: no restart
+      await removeAndReAdd(f, svc, posting: false)
+      #expect(svc.limitedRestartPending)
+      relauncher.refusals[0](false)
+      #expect(svc.limitedRestartPending == false)
+      await removeAndReAdd(f, svc, posting: false)
+      #expect(svc.limitedRestartPending && svc.limitedRelaunchRefused)
+      f.ax.set(false)
+      _ = svc.requestAccessibilityAccess()  // a trust-only read sees it off
+      #expect(svc.limitedRestartPending == false)
+      f.ax.set(true)
+      await svc.refreshAccessibilityStatusAsync()
+      #expect(svc.limitedRestartPending == false)  // the dropped restart is never revived
+
+      let unhooked = Fixture(trusted: true, posting: false)
+      let bare = unhooked.service(seedPosting: false)
+      await removeAndReAdd(unhooked, bare, posting: false)
+      #expect(bare.limitedRestartPending == false)  // no restart hook, so none is coming
+    }
+
     @Test("one restart slot: a limited edge waits for a stuck owner, then takes over")
     func oneSlotHandsOverAfterCancellation() async {
       let f = Fixture(trusted: true, posting: true)
@@ -1775,7 +1805,7 @@ import Testing
       #expect(!relauncher.stillWanted[0]())  // stuck is not wanted once limited
       await removeAndReAdd(f, svc, posting: false)
       await removeAndReAdd(f, svc, posting: false)  // a second re-add while cancellation is pending
-      #expect(relauncher.kinds == [.stuck])
+      #expect(relauncher.kinds == [.stuck] && svc.limitedRestartPending)  // waiting counts
       relauncher.refusals[0](true)  // the stuck owner is cancelled
       #expect(relauncher.kinds == [.stuck, .limited] && relauncher.stillWanted[1]())
       svc.simulated = .init(accessibility: true, accessibilityLimited: true)
@@ -1959,6 +1989,9 @@ import Testing
       #expect(svc.accessibilityAccess == .limited && svc.accessibilityWarning == .limited)
       #expect(svc.requestAccessibilityAccess() == false)
       #expect(f.paneOpens == 0 && f.prompts == 0 && f.resets == 0)
+      svc.simulated = .init(
+        accessibility: true, accessibilityLimited: true, accessibilityRestartPending: true)
+      #expect(svc.limitedRestartPending)
       svc.simulated = .init(accessibility: false, accessibilityLimited: true)
       #expect(svc.accessibilityAccess == .denied)  // limited applies only to a simulated grant
       svc.simulated = nil

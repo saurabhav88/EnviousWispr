@@ -11316,6 +11316,29 @@
         }
       }
     },
+    "Almost done" : {
+      "comment" : "Title of the Accessibility permission box while EnviousWispr is about to restart itself.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fast fertig"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Presque terminé"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Casi listo"
+          }
+        }
+      }
+    },
     "Almost ready" : {
       "comment" : "Setup Getting ready title.",
       "localizations" : {
@@ -28029,6 +28052,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "EnviousWispr usa este acceso para tu atajo, el pegado automático y el aprendizaje a partir de tus correcciones. **No recibimos tus dictados.**"
+          }
+        }
+      }
+    },
+    "EnviousWispr will restart by itself to finish." : {
+      "comment" : "Accessibility permission box: the app restarts on its own; the user does nothing.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EnviousWispr startet zum Abschluss von selbst neu."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EnviousWispr va redémarrer tout seul pour terminer."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EnviousWispr se reiniciará solo para terminar."
           }
         }
       }

@@ -327,6 +327,8 @@ struct SetupPermissionsScreenTests {
     /// #4923: allowed with Choose Apps; `refused` adds the manual restart line.
     var limited = false
     var refused = false
+    /// #5647: the app is about to restart itself.
+    var restarting = false
   }
 
   static let shots: [Shot] = [
@@ -346,6 +348,9 @@ struct SetupPermissionsScreenTests {
     Shot(
       name: "accessibility-limited-refused", microphone: .allowed, accessibility: false,
       limited: true, refused: true),
+    Shot(
+      name: "accessibility-restarting", microphone: .allowed, accessibility: false,
+      limited: true, restarting: true),
   ]
 
   @Test("every state renders at rest in light and dark")
@@ -373,7 +378,7 @@ struct SetupPermissionsScreenTests {
     let screen = SetupPermissionsScreen(
       microphone: shot.microphone, accessibilityAllowed: shot.accessibility,
       accessibilityLimited: shot.limited, limitedRelaunchRefused: shot.refused,
-      dictationKey: "Right Option",
+      limitedRestartPending: shot.restarting, dictationKey: "Right Option",
       actions: SetupPermissionsActions(microphone: {}, accessibility: { _ in }),
       onContinue: {}, onBack: {}, waiting: P.Waiting(shot.waiting)
     )
