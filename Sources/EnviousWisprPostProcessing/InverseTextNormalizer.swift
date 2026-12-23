@@ -506,7 +506,7 @@ public struct InverseTextNormalizer: Sendable {
       return "\(comma(x))-\(comma(y))"  // group thousands ("one thousand to two thousand"->1,000-2,000)
     }
     let betweenPat =
-      #"\bbetween\s+(?<a>"# + Self.rangeRun + #")\s+and\s+(?<b>"# + Self.rangeRun
+      #"\b(?<w>between)\s+(?<a>"# + Self.rangeRun + #")\s+and\s+(?<b>"# + Self.rangeRun
       + #")\b(?!:\d)"#
     // 'between A and B' uses no-"and" endpoints (the "and" is the separator). When an endpoint
     // itself contains "and" ("between one hundred and five and one hundred and ten") the split is
@@ -519,7 +519,7 @@ public struct InverseTextNormalizer: Sendable {
       guard let after = Self.tailWindow(m.ns, end) else { return nil }
       if firstMatch(trailAndPat, after) != nil { return nil }
       guard let r = rng(m.g("a") ?? "", m.g("b") ?? "") else { return nil }
-      return " between \(r) "
+      return " \(m.g("w") ?? "between") \(r) "
     }
     // (?<![\d.]) so the endpoint can't begin at the fraction digit of an existing decimal
     // ("version 1.2 to three" must not grab "2 to three").
@@ -570,14 +570,13 @@ public struct InverseTextNormalizer: Sendable {
       var words = Self.splitWords(raw)
       if words.isEmpty || raw.trimmingCharacters(in: .whitespaces) == "and" { return nil }
       // a trailing "and" is a conjunction, not part of the number ("Twenty and change"); strip it
-      // and re-append so it isn't swallowed (wordsToInt ignores "and", which would drop it).
-      var trailAnd = 0
+      // and re-append it as spoken so it isn't swallowed (wordsToInt ignores "and", which would
+      // drop it) and keeps the speaker's capitals (#5617).
+      var tailAnd = ""
       while let last = words.last, last.lowercased() == "and" {
-        words.removeLast()
-        trailAnd += 1
+        tailAnd = " " + words.removeLast() + tailAnd
       }
       if words.isEmpty { return nil }
-      let tailAnd = String(repeating: " and", count: trailAnd)
       let start = m.result.range.location
       let end = start + m.result.range.length
       guard let after = Self.tailWindow(m.ns, end) else { return nil }
@@ -1548,10 +1547,14 @@ public struct InverseTextNormalizer: Sendable {
       #"\s(?<sg>negative\s+|minus\s+)?point\s+(?<d>(?:"# + Self.digitWordAlt
       + #")(?:\s+(?:"# + Self.digitWordAlt + #"))*)"# + endB
     t = reSub(leadPat, t) { m in
-      let sign = (m.g("sg") ?? "").trimmingCharacters(in: .whitespaces).lowercased()
+      let sign = (m.g("sg") ?? "").trimmingCharacters(in: .whitespaces)
       let digs = digsOf(m.g("d") ?? "")
       if sign.isEmpty && digs.count < 3 { return nil }
-      return " \(sign.isEmpty ? "" : "negative ")0.\(digs) "
+      // "negative" is written for "negative" or "minus", with the speaker's capitals (#5617).
+      let word =
+        sign == sign.uppercased()
+        ? "NEGATIVE" : sign.first?.isUppercase == true ? "Negative" : "negative"
+      return " \(sign.isEmpty ? "" : word + " ")0.\(digs) "
     }
     return t
   }

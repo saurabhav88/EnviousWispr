@@ -2,12 +2,12 @@ import Testing
 
 @testable import EnviousWisprPostProcessing
 
-/// Number clean-up keeps the speaker's "and" (#5610).
+/// Number clean-up keeps the speaker's "and" (#5610) and capital letters (#5617).
 ///
 /// **When this fails, a dictated "a card and five dollars" pastes "a card $5", "between nine and
 /// eleven a m" pastes "between 9:11 AM", or "between five and ten dollars" pastes "between five
 /// and $10".** One row per pass that reads a run of numbers, then the rows that must not move.
-@Suite("ITN keeps the speaker's and (#5610)", .tags(.productOutcome))
+@Suite("ITN keeps the speaker's and and capitals (#5610, #5617)", .tags(.productOutcome))
 struct InverseTextNormalizerAndTests {
 
   /// An "and" at either end of a number is the speaker's word.
@@ -57,9 +57,18 @@ struct InverseTextNormalizerAndTests {
     ("we chose June second twenty twenty one of course", "we chose June 2, 2021 of course"),
   ]
 
+  nonisolated static let speakerCase: [(dictated: String, expected: String)] = [
+    ("Between five and ten dollars.", "Between 5-10 dollars."),
+    ("Negative point five five five is the slope.", "Negative 0.555 is the slope."),
+    ("BETWEEN FIVE AND TEN DOLLARS.", "BETWEEN 5-10 DOLLARS."),
+    ("IT WAS MINUS POINT TWO FIVE.", "IT WAS NEGATIVE 0.25."),
+    ("TWENTY AND CHANGE IS FINE.", "20 AND CHANGE IS FINE."),
+    ("it sat minus point two five off", "it sat negative 0.25 off"),
+  ]
+
   @Test(
     "an and before a number stays, and one number stays whole",
-    arguments: kept + joined + twoAmounts)
+    arguments: kept + joined + twoAmounts + speakerCase)
   func rows(row: (dictated: String, expected: String)) {
     let got = InverseTextNormalizer().normalize(row.dictated, spokenPunctuation: true)
     #expect(got == row.expected, "\"\(row.dictated)\" gave \"\(got)\"")
