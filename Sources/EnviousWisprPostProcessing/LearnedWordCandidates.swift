@@ -183,18 +183,22 @@ public enum LearnedWordCandidates: Sendable {
         var spellings = [observed]
         var isOldAddress = false
         if let address, let heard = SavedEmailAddress(observed) {
-          guard heard.looksLikeMishearing(of: address) else { continue }
-          spellings = heard.writtenForms
-          isOldAddress = true
+          let isMishearing = heard.looksLikeMishearing(of: address)
           // #5632: the engine writes a full name as separate words, never as the fixed address.
+          // The fix can also keep only the initial of the first name.
           for match in reMatches(heard.spacedPattern, text).prefix(maxSpots) {
             guard let range = Range(match.result.range, in: text),
-              !continuesMailbox(before: range.lowerBound, in: text)
+              !continuesMailbox(before: range.lowerBound, in: text),
+              isMishearing
+                || heard.withInitial(asSaid: match.whole)?.looksLikeMishearing(of: address) == true
             else { continue }
             _ = add(
               range, word: entry.canonical,
               variant: Variant(text: match.whole, retained: [], composed: false))
           }
+          guard isMishearing else { continue }
+          spellings = heard.writtenForms
+          isOldAddress = true
         }
         for variant in spellings.flatMap({
           variants(of: $0, owner: entry.canonical, misspellings: misspellings)

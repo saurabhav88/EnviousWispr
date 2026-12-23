@@ -22,6 +22,8 @@ extension InverseTextNormalizer {
   private static let unlistedNameRefusedBefore = wordSet("on in into")
   /// First names that open a sentence as a verb ("Mark Priya at northwind.com as done").
   private static let nameVerbs = wordSet("mark bill will may grant chase sue rob skip pat")
+  /// The last word of an address cue after which "will" and "may" are names.
+  private static let cueEnds = wordSet("is to at on")
   /// The first word of a place.
   private static let placeWords = wordSet("san santa saint sao são los las")
 
@@ -95,16 +97,24 @@ extension InverseTextNormalizer {
 
     // Two words that are a first name and a surname.
     let lower = last.lowercased()
+    var start = m.result.range.location
+    var isCued = english && Self.cueStands(ns, before: start)
+    // A name right after an address cue that this pass cannot read ("my email: al taylor at"). The
+    // other passes would write only its surname.
+    let isNameLeftWhole =
+      isCued && !Self.mailboxWords.contains(lower)
+      && (isListed(first) || !isOrdinary(first)
+        || Self.nameParticles.contains(first.lowercased()))
+      // "meine E-Mail ist Sorb at": the first word is the end of the cue.
+      && !Self.cueStands(ns, before: m.result.range(withName: "last").location)
     guard first.count > 1, last.count > 1, !Self.nameParticles.contains(lower),
       !Self.nameParticles.contains(first.lowercased()), !Self.functionWords.contains(lower),
       !Self.notMailboxWords.contains(lower), !Self.mailboxWords.contains(lower),
       !Self.placeWords.contains(first.lowercased()), !first.contains("'"), !first.contains("’"),
       isListed(first) || !Self.isAllCapitals(first)
-    else { return .notAName }
-    var start = m.result.range.location
+    else { return isNameLeftWhole ? .refused : .notAName }
     var names = [first, last]
     var previous = Self.wordBeforeName(ns, start)
-    var isCued = english && Self.cueStands(ns, before: start)
     if Self.startsUppercase(first), Self.startsUppercase(last) {
       // Not on the list. These languages write no noun with a capital, so a capital inside the
       // sentence is a name. German does, so there an address cue must stand before it.
@@ -145,8 +155,12 @@ extension InverseTextNormalizer {
       }
     } else {
       // Small letters say little: only right after an address cue ("my email is john smith at").
-      guard isCued, isListed(first), !Self.functionWords.contains(first.lowercased()) else {
-        return .notAName
+      guard isCued, isListed(first) else { return isNameLeftWhole ? .refused : .notAName }
+      // "my email: will taylor at …", but "my email will stay at …".
+      if Self.functionWords.contains(first.lowercased()), let word = previous,
+        !word.isAfterPunctuation, !Self.cueEnds.contains(word.text.lowercased())
+      {
+        return .refused
       }
     }
 

@@ -46,6 +46,11 @@ package struct SavedEmailAddress: Sendable, Equatable {
     host = parts[1]
   }
 
+  private init(mailbox: String, host: String) {
+    self.mailbox = mailbox
+    self.host = host
+  }
+
   package var address: String { "\(mailbox)@\(host)" }
 
   package var writtenForms: [String] { Self.separators.map { mailbox + $0 + host } }
@@ -60,6 +65,15 @@ package struct SavedEmailAddress: Sendable, Equatable {
     return #"(?<![\p{L}\p{N}_.@+'’-])(?=\p{L}+ (?:\p{L}+ )?at )"# + letters.joined(separator: " ?")
       + #" at (?:the rate (?:of )?)?"# + labels.joined(separator: #"(?:\.| dot )"#)
       + #"(?![\p{L}\p{N}_@-]|\.[\p{L}\p{N}])"#
+  }
+
+  /// This address with only the initial of the first name, for its name as `spacedPattern` found it
+  /// ("Priya Shaw at northwind.com" gives `pshaw@northwind.com`).
+  package func withInitial(asSaid spoken: String) -> SavedEmailAddress? {
+    let name = spoken.lowercased().split(separator: " ").prefix { $0 != "at" }
+    guard name.count > 1, let initial = name.first?.first else { return nil }
+    return SavedEmailAddress(
+      mailbox: String(initial) + name.dropFirst().joined(), host: host)
   }
 
   /// Whether this older address can be a mishearing of `other`, not a different receiver: in

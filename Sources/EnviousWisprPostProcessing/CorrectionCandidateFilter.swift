@@ -135,7 +135,9 @@ package enum CorrectionCandidateFilter {
       return .ineligible(.stopwordPhrase)
     }
     if hasContractionEnding(run.coreReplacement) { return .ineligible(.contractionEnding) }
-    if isDeletionOnly(original: run.coreOriginal, corrected: run.coreReplacement) {
+    if isDeletionOnly(original: run.coreOriginal, corrected: run.coreReplacement),
+      !isInitialAndSurname(original: run.coreOriginal, corrected: run.coreReplacement)
+    {
       return .ineligible(.unfinishedEdit)
     }
     if isNumberFormatting(run) { return .ineligible(.numberFormatting) }
@@ -148,6 +150,17 @@ package enum CorrectionCandidateFilter {
     }
     if let target { return .candidate(.existingWord(target.id)) }
     return .candidate(.newWord)
+  }
+
+  /// A full name in an address cut to its initial ("johnsmith@northwind.com" →
+  /// "jsmith@northwind.com"): a finished address, not an edit abandoned half-way (#5632).
+  private static func isInitialAndSurname(original: String, corrected: String) -> Bool {
+    guard let old = SavedEmailAddress(original), let new = SavedEmailAddress(corrected),
+      old.host == new.host
+    else { return false }
+    let name = old.mailbox.filter(\.isLetter)
+    let short = new.mailbox.filter(\.isLetter)
+    return short.count >= 4 && short.first == name.first && name.hasSuffix(short.dropFirst())
   }
 
   /// #3105: the corrected text is the original with at least two letters

@@ -39,6 +39,17 @@ struct InverseTextNormalizerFullNameAddressTests {
     ("Zorvan Vostrik at northwind.com", "zorvanvostrik@northwind.com"),
     // a verb that is also a first name, after an address cue
     ("My email: Will Taylor at gmail dot com", "My email: willtaylor@gmail.com"),
+    ("My email: will taylor at gmail dot com", "My email: willtaylor@gmail.com"),
+    ("send it to may taylor at gmail.com", "send it to maytaylor@gmail.com"),
+    ("My email will stay at gmail.com", nil),
+    ("My email may change at gmail dot com", "My email may change at gmail.com"),
+    // a name this pass does not read keeps its first word
+    ("My email: Al Taylor at gmail dot com", "My email: Al Taylor at gmail.com"),
+    ("My email: zorvan vostrik at gmail dot com", "My email: zorvan vostrik at gmail.com"),
+    ("My email: Priya May at gmail dot com", "My email: Priya May at gmail.com"),
+    // the word before the mailbox is no name
+    ("My email id priya at gmail dot com", "My email id priya@gmail.com"),
+    ("My email address hello at gmail dot com", "My email address hello@gmail.com"),
     // an ending that a one-word name does not read with a spoken dot
     ("Please email John Smith at northwind dot ai", "Please email johnsmith@northwind.ai"),
     // small letters only right after an address cue
@@ -79,6 +90,17 @@ struct InverseTextNormalizerFullNameAddressTests {
     let output = Self.itn.normalize(row.said)
     #expect(output == row.joined ?? row.said)
     #expect(Self.itn.normalize(output) == output)
+  }
+
+  /// Some first names are also words that other rules hold back. The address must never lose one.
+  @Test("every first name on the list stays with its surname after an address cue")
+  func everyListedName() {
+    let lost = InverseTextNormalizer.firstNames.flatMap { [$0, $0.capitalized] }.filter { first in
+      let last = first == first.lowercased() ? "taylor" : "Taylor"
+      return Self.itn.normalize("My email: \(first) \(last) at gmail dot com")
+        != "My email: \(first.lowercased())taylor@gmail.com"
+    }
+    #expect(lost.isEmpty)
   }
 
   nonisolated static let others: [(said: String, joined: String?)] = [

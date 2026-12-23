@@ -18,12 +18,17 @@ struct EditRunShapeTests {
     // Every script and language (founder 2026-09-30: multilingual).
     ("Karl Heinz", "Karl-Heinz"), ("Санкт Петербург", "Санкт-Петербург"), ("aujourd hui", "aujourd'hui"),
     ("नई दिल्ली", "नई-दिल्ली"), ("« bonjour »", "bonjour"), ("„Hallo“ Welt", "Hallo Welt"),
+    // #5632: the same email address
+    ("johnsmith@gmail.com", "JohnSmith@gmail.com"), ("johnsmith@gmail.com.", "johnsmith@gmail.com"),
   ]
   nonisolated static let kept: [(String, String)] = [
     ("post hog", "PostHog"), ("tail scale", "Tailscale"), ("e mail", "email"), ("git lab", "GitLab"), ("bird", "birds"),
     ("C plus plus", "C++"), ("A T and T", "AT&T"), ("Satz, Bau", "Satzbau"), ("tail scale", "Tailscale,"), ("hi, tail scale", "Hi, Tailscale"),
     ("東京 タワー", "東京タワー"), ("sao paulo", "São Paulo"), ("Hans Peter", "Hanspeter"),
     ("Sarah", "Saira"), ("Mueller", "Müller"), ("pree yanka", "Priyanka"), ("tu", "tú"),
+    // #5632: a dot in the mailbox makes another address
+    ("johnsmith@gmail.com", "john.smith@gmail.com"), ("johnsmith@gmail.com.", "john.smith@gmail.com."),
+    ("john_smith@gmail.com", "johnsmith@gmail.com"),
     ("same", "same"), ("", "x"), ("a b", "a b c"), ("अमित", "अमिता"), ("प्रियांका", "प्रियंका"),
   ]
 

@@ -422,6 +422,25 @@ struct LearnedWordCandidatesTests {
     #expect(Self.spots(text, questions) == asked.map { "\($0)->jsmith@gmail.com" })
   }
 
+  @Test(
+    "#5632: a full name cut to its initial is found, also when the surname was misheard",
+    arguments: [
+      ("Write to Priya Shaw at northwind.com", "priyashaw", "pshah", true),
+      ("Write to Christopher Lee at northwind.com", "christopherlee", "clee", true),
+      ("Write to Christopher Lee at northwind.com", "christopherlee", "c.lee", true),
+      // another person
+      ("Write to Priya Shaw at northwind.com", "priyashaw", "bruno", false),
+      ("Write to Christopher Lee at northwind.com", "christopherlee", "csilva", false),
+    ])
+  func fixedToTheInitial(text: String, old: String, new: String, isAsked: Bool) {
+    let learned = [
+      LearnedWord(
+        canonical: new + "@northwind.com", observedMisspellings: [old + "@northwind.com"])
+    ]
+    let questions = LearnedWordCandidates.questions(for: text, learned: learned)
+    #expect(questions.map(\.word) == (isAsked ? [new + "@northwind.com"] : []))
+  }
+
   @Test("#5620: an address after the word plus is still asked about")
   func addressAfterPlus() {
     let learned = [

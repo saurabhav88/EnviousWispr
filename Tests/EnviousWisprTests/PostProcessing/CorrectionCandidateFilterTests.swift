@@ -422,4 +422,21 @@ import Testing
       disposition(run(overCap, String(overCap.dropFirst().dropLast())), inputs())
         == .ineligible(.unfinishedEdit))
   }
+
+  @Test(
+    "a full name in an address cut to its initial reaches the judge; other cut addresses stay unfinished (#5632)",
+    arguments: [
+      ("johnsmith@northwind.com", "jsmith@northwind.com", true),
+      ("john.smith@northwind.com", "jsmith@northwind.com", true),
+      ("christopherlee@northwind.com", "clee@northwind.com", true),
+      ("johnsmith@northwind.com", "john@northwind.com", false),
+      ("johnsmith@northwind.com", "smith@northwind.com", false),
+      ("johnsmith@northwind.com", "jsmi@northwind.com", false),
+      ("johnsmith", "jsmith", false),
+    ])
+  func addressCutToItsInitial(original: String, corrected: String, isJudged: Bool) {
+    #expect(
+      disposition(run(original, corrected), inputs())
+        == (isJudged ? .candidate(.newWord) : .ineligible(.unfinishedEdit)))
+  }
 }
