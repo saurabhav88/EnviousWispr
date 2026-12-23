@@ -70,7 +70,8 @@ struct FileVideoFollowerTests {
     sound.play()
     for await now in places where now.seconds > 0.6 { break }
     sound.seek(toMs: 0)
-    for await now in places where now.seconds < 0.6 { break }
+    // Silence would put it back there too, but standing still.
+    for await now in places where now.seconds < 0.6 && now.rate == 1 { break }
     follower.drop()
   }
 

@@ -169,7 +169,9 @@ final class FileVideoFollower {
         ms: sound.positionMs, jump: sound.jump, state: sound.state, rate: sound.playbackRate)
     } onChange: { [weak self] in
       // Runs inside the write itself, before the new value can be read: this is the moment. The
-      // values are read on the next turn, when all of them are written.
+      // values are read on the next turn, when all of them are written. After a busy moment that
+      // can be the place of a second window. This moment is not too early for it: its turn was
+      // already waiting, so it had been heard.
       let host = Self.hostTime()
       Task { @MainActor in self?.soundChanged(at: host) }
     }

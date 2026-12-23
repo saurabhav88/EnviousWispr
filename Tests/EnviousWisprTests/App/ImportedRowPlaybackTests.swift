@@ -261,6 +261,26 @@ struct ImportedRowPlaybackTests {
     #expect(video.status == .none && video.picture.currentItem == nil)
   }
 
+  @Test("the picture may run only while the window can be seen and the page has a place for it")
+  func pictureIsSeen() async throws {
+    let row = try await savedRow()
+    let (sound, video, _) = try await doneWithPicture(row)
+    #expect(!video.isOnScreen, "the page has no place for it yet")
+    sound.hasVideoPlace = true
+    #expect(video.isOnScreen)
+    sound.windowIsOnScreen = false
+    #expect(!video.isOnScreen)
+
+    sound.show(nil)
+    sound.show(row.id)
+    await open(row, on: sound, attempt: row.importAttemptID)
+    let next = try #require(sound.video)
+    #expect(!next.isOnScreen, "a new one knows it from the start")
+    sound.windowIsOnScreen = true
+    #expect(next.isOnScreen)
+    sound.close()
+  }
+
   @Test("a file that is found at another place gets a new picture there")
   func movedPicture() async throws {
     let row = try await savedRow()
