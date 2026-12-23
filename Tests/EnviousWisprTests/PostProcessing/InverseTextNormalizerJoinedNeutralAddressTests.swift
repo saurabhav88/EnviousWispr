@@ -98,7 +98,7 @@ struct InverseTextNormalizerJoinedNeutralAddressTests {
     ("juan 23 arroba verbena.com", nil),
     ("la palabra arroba verbena.com", nil),
     // a full name, of which only the last word would be written
-    ("Scrivi a Mario Rossi chiocciola verbena.it", nil),
+    ("Scrivi a Mario Rossi chiocciola verbena.it", "Scrivi a mariorossi@verbena.it"),
     ("Scrivi a Mario Rossichiocciola verbena.it", nil),
     ("Mario di Rossi chiocciola verbena.it", nil),
     ("Mario di Rossichiocciola verbena.it", nil),
@@ -128,8 +128,8 @@ struct InverseTextNormalizerJoinedNeutralAddressTests {
     ("Lena at Gmail.com", "lena@gmail.com"),
     ("schick das an priya ät birkwald.de", "schick das an priya@birkwald.de"),
     ("E-Mail: rose at birkwald.de", "E-Mail: rose@birkwald.de"),
-    ("E-Mail ist Lena Weber at birkwald.de", nil),
-    ("Frag Lena Weber at birkwald.de", nil),
+    ("E-Mail ist Lena Weber at birkwald.de", "E-Mail ist lenaweber@birkwald.de"),
+    ("Frag Lena Weber at birkwald.de", "Frag lenaweber@birkwald.de"),
     ("per E-Mail ( info at birkwald.de", "per E-Mail ( info@birkwald.de"),
     ("du erreichst mich unter rose at birkwald.de", "du erreichst mich unter rose@birkwald.de"),
     // refused as a function word, and as a command word

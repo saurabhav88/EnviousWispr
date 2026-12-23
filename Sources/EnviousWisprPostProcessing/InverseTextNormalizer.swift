@@ -364,7 +364,10 @@ public struct InverseTextNormalizer: Sendable {
       t = reSub(hyphenJoinPat, t, caseInsensitive: false) { m in (m.g(1) ?? "") + " " }
     }
 
-    t = emails(t)
+    // First, or `emails` writes only the last word of a full name (#5632).
+    let fullNames = fullNameAddresses(
+      t, english: true, savedAddresses: Set(savedAddresses.map { $0.lowercased() }))
+    t = emails(fullNames.text, refused: fullNames.refused)
     t = joinedAddresses(t, savedAddresses: savedAddresses)
     t = urls(t)
     // Again: the link pass writes the dot of a host said as words ("priya at mail dot northwind
@@ -1044,7 +1047,10 @@ public struct InverseTextNormalizer: Sendable {
   ///   There the English pair "at … dot" after a one-word name is refused: it is how an English
   ///   phrase inside the take reads ("Ich arbeite at example dot com"), and a speaker of that
   ///   language says their own dot-word (local Codex r1).
-  func emails(_ t: String, neutral: Bool = false, savedAddresses: Set<String> = []) -> String {
+  ///   - refused: phrases `fullNameAddresses` left as said, in lower case (#5632).
+  func emails(
+    _ t: String, neutral: Bool = false, savedAddresses: Set<String> = [], refused: Set<String> = []
+  ) -> String {
     // Fully spoken: "name <at-word> domain <dot-word> tld", where the at-word and the dot-word
     // must belong to ONE language. The pair is checked in the closure rather than by running a
     // frame per language, so this stays a single pass — `emails` runs on every dictation and the
@@ -1077,6 +1083,8 @@ public struct InverseTextNormalizer: Sendable {
       // Chains are bounded (six labels a side) so a long run of dot-words stays linear; a name
       // that began before the bound, right after a dot-word, is refused whole.
       guard !Self.startsAfterSpokenDot(m) else { return nil }
+      let phrase = m.whole.lowercased()
+      guard !refused.contains(where: { $0.hasSuffix(phrase) }) else { return nil }
       let atw = (m.g("atw") ?? "").lowercased()
       let spokenName = m.g("name") ?? ""
       let name = neutral ? spokenName : reSub(underscore, spokenName) { _ in "_" }

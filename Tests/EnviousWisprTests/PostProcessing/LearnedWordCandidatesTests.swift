@@ -400,6 +400,28 @@ struct LearnedWordCandidatesTests {
     #expect(LearnedWordCandidates.questions(for: heard, learned: learned).isEmpty)
   }
 
+  @Test(
+    "#5632: a fixed address is also found where its name is written as separate words",
+    arguments: [
+      ("Write to John Smith at gmail.com today", ["John Smith at gmail.com"]),
+      ("my email is john smith at gmail dot com", ["john smith at gmail dot com"]),
+      ("John Smith at the rate gmail.com", ["John Smith at the rate gmail.com"]),
+      // someone else's address, or another host
+      ("Write to Bob John Smith-Lee at gmail.com", []),
+      ("Write to John Smithson at gmail.com", []),
+      ("Write to Lee dot John Smith at gmail.com", []),
+      ("Write to John Smith at gmail.com.br", []),
+      ("Write to John Smith at northwind.com", []),
+      ("Write to Smith at gmail.com", []),
+    ])
+  func fixedFullName(text: String, asked: [String]) {
+    let learned = [
+      LearnedWord(canonical: "jsmith@gmail.com", observedMisspellings: ["johnsmith@gmail.com"])
+    ]
+    let questions = LearnedWordCandidates.questions(for: text, learned: learned)
+    #expect(Self.spots(text, questions) == asked.map { "\($0)->jsmith@gmail.com" })
+  }
+
   @Test("#5620: an address after the word plus is still asked about")
   func addressAfterPlus() {
     let learned = [

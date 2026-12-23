@@ -54,7 +54,7 @@ extension InverseTextNormalizer {
 
   // MARK: - English sets
 
-  private static let functionWords = wordSet(
+  static let functionWords = wordSet(
     """
     a an the this that these those i me you he him she her it we us they them my your his its our
     their mine yours ours who which what whom whose and or but nor so if as than then there here in
@@ -65,7 +65,7 @@ extension InverseTextNormalizer {
     once instead directly please too like
     """)
   /// Function words that are also names once an address cue stands before them.
-  private static let namesAfterCue = wordSet("will may mark bill april june august")
+  static let namesAfterCue = wordSet("will may mark bill april june august")
   /// Words inside a surname ("Vincent van Gogh"). Shared with the other languages.
   static let nameParticles = wordSet(
     """
@@ -73,7 +73,7 @@ extension InverseTextNormalizer {
     bin ibn af av
     """)
   /// Words in the first host label that make the phrase prose.
-  private static let proseHostWords =
+  static let proseHostWords =
     englishProseDomainWords
     .subtracting(wordSet("three four five six seven eight nine ten"))
     .union(wordSet("any every each some no another"))
@@ -85,7 +85,7 @@ extension InverseTextNormalizer {
     met meet meeting saw see seeing with from know knows knew interviewed hired ask asked tell told
     give gave remind pay paid call called visit visited join joined joining by work worked
     """)
-  private static let webVerbs = wordSet(
+  static let webVerbs = wordSet(
     """
     watch download buy get order shop stream find read play book browse check see try search view
     install purchase sell grab rent hear follow explore discover use learn configure deploy run
@@ -111,19 +111,6 @@ extension InverseTextNormalizer {
     hosted posted located published register look looking check webmail login signup password
     settings messages calendar drive chat sold visit shop details tickets order orders sign log
     signed logged checkout launch scale cost work home school lunch dinner
-    """)
-  private static let firstNames = wordSet(
-    """
-    john mark bill will sue tom sam mike jack rose grace may april june frank rob pat jerry ruth
-    jimmy bob nick drew grant dean chase hope faith joy dawn eve iris ivy lily daisy violet heather
-    holly penny ginger pearl ruby amber jade crystal victor max rich art gene ray jay guy lance
-    miles wade glen dale brad chip clay cliff colt dick don ernest harry jean josh ken lee louis
-    martin mason parker peter porter robin rusty sandy scott skip smith stew stu terry tony wally
-    warren woody amir anna ariel barney ben benjamin beth billy bobby bonnie brandy brent carl carol
-    carter charlie christian christie chuck clarence cole curt deb donna earl eddy fletcher franklin
-    fritz ginny graham hank hazel hector henry herb hunter jane jess jill johnny kelly kelvin kent
-    kitty kris kyle laurel marc marcel maria matt mick mickey milo molly morris nancy patty perry
-    randy rick rod roger roman sally sheila sonny spencer tammy ted timothy victoria willie
     """)
   private static let sayWords = wordSet("say says said saying")
   private static let prepositions = wordSet(
@@ -371,7 +358,7 @@ extension InverseTextNormalizer {
 
   /// Whether an address cue stands right before `end`: a cue phrase, "cc" opening a sentence, or
   /// the address just joined, which passes its cue along a list.
-  private static func cueStands(
+  static func cueStands(
     _ ns: NSString, before end: Int, previousJoinEnd: Int? = nil
   ) -> Bool {
     var start = end

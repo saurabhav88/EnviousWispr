@@ -50,6 +50,18 @@ package struct SavedEmailAddress: Sendable, Equatable {
 
   package var writtenForms: [String] { Self.separators.map { mailbox + $0 + host } }
 
+  /// This address where its mailbox is said as two or three words, as an engine writes a full name
+  /// ("John Smith at gmail.com" for `johnsmith@gmail.com`, #5632).
+  package var spacedPattern: String {
+    let letters = mailbox.map { NSRegularExpression.escapedPattern(for: String($0)) }
+    let labels = host.split(separator: ".").map {
+      NSRegularExpression.escapedPattern(for: String($0))
+    }
+    return #"(?<![\p{L}\p{N}_.@+'’-])(?=\p{L}+ (?:\p{L}+ )?at )"# + letters.joined(separator: " ?")
+      + #" at (?:the rate (?:of )?)?"# + labels.joined(separator: #"(?:\.| dot )"#)
+      + #"(?![\p{L}\p{N}_@-]|\.[\p{L}\p{N}])"#
+  }
+
   /// Whether this older address can be a mishearing of `other`, not a different receiver: in
   /// each half that changed, at most half of the letters differ. The host is compared without
   /// its ending, and a changed host is never a mishearing of a personal mail service.
