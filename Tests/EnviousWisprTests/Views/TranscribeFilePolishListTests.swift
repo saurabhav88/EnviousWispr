@@ -26,6 +26,18 @@ struct TranscribeFilePolishListTests {
     #expect(TranscribeFilePolishSection.row(for: .egM) == .egOne)
   }
 
+  @Test("pressing the chosen row keeps its engine", arguments: [LLMProvider.s1Mini, .egM])
+  func chosenRowKeepsItsEngine(dictation: LLMProvider) {
+    let settings = SettingsManager(defaults: TestDefaults.suite("polish-\(UUID())")!)
+    settings.llmProvider = dictation
+    let pressed = TranscribeFilePolishSection.engine(
+      pressing: .egOne, chosen: settings.effectiveFileImportLLMProvider)
+    PolishSettings.setProvider(pressed, on: .fileImport, in: settings)
+    #expect(settings.effectiveFileImportLLMProvider == dictation)
+    // Any other row is a switch to the engine it names.
+    #expect(TranscribeFilePolishSection.engine(pressing: .claude, chosen: dictation) == .claude)
+  }
+
   @Test("Cancel puts back the earlier choice", arguments: [nil, LLMProvider.openAI])
   func cancelRestores(earlier: LLMProvider?) {
     let settings = SettingsManager(defaults: TestDefaults.suite("polish-\(UUID())")!)

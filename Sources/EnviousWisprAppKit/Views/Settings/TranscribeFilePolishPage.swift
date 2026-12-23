@@ -45,28 +45,31 @@ extension TranscribeFileView {
     return VStack(spacing: 0) {
       if isStacked || size.isShort {
         pageScroll(columnWidth: Self.polishColumnWidth) {
-          polishTitleBlock(size)
-          if isStacked {
-            TranscribeFilePolishCompactList(
-              chosen: polishRow(
-                TranscribeFilePolishSection.row(for: settings.effectiveFileImportLLMProvider)),
-              row: polishRow, pick: pickPolish)
-            polishSetup(showsHeading: false)
-              .modifier(TranscribeFilePolishCard())
-          } else {
-            HStack(alignment: .top, spacing: DesignSpacing.xxl) {
-              TranscribeFilePolishList(row: polishRow, pick: pickPolish)
+          // Tighter near the smallest window, so the setup starts above the footer.
+          VStack(
+            alignment: .leading,
+            spacing: size.isShort ? DesignSpacing.md : SettingsLayout.sectionSpacing
+          ) {
+            polishTitleBlock(size)
+            if isStacked {
+              TranscribeFilePolishCompactList(
+                chosen: compactPolishRow, row: polishRow, pick: pickPolish)
+              polishSetup(size, showsHeading: false)
                 .modifier(TranscribeFilePolishCard())
-                .frame(width: polishListWidth(size))
-              polishSetup(showsHeading: true)
-                .modifier(TranscribeFilePolishCard())
+            } else {
+              HStack(alignment: .top, spacing: DesignSpacing.xxl) {
+                TranscribeFilePolishList(row: polishRow, pick: pickPolish)
+                  .modifier(TranscribeFilePolishCard())
+                  .frame(width: polishListWidth(size))
+                polishSetup(size, showsHeading: true)
+                  .modifier(TranscribeFilePolishCard())
+              }
             }
           }
         }
       } else {
         polishColumnsPage(size)
       }
-      polishBlockedNote
       pageFooter(size) { polishButtons }
     }
     // #5498: what the engine still needs, so leaving the page before it is ready records why.
@@ -75,8 +78,9 @@ extension TranscribeFileView {
     }
     // #5498: the import's engine choice moved while this step is on screen. Every writer of
     // it here is a user action on this step (an engine row, a model pick that starts an
-    // override, Use dictation's polish settings, removing a bundled engine, Cancel), and
-    // dictation's own engine changes never write it, so one observer covers them all.
+    // override, Use dictation's polish settings, removing a bundled engine), and dictation's
+    // own engine changes never write it, so one observer covers them all. Cancel writes it
+    // too, but takes the page away with it, so it reports the put-back engine itself.
     .onChange(of: settings.fileImportLLMProvider) { _, _ in
       coordinator.notePolishChoiceChanged()
     }
@@ -95,7 +99,7 @@ extension TranscribeFileView {
         ScrollView { TranscribeFilePolishList(row: polishRow, pick: pickPolish) }
           .modifier(TranscribeFilePolishCard())
           .frame(width: polishListWidth(size))
-        ScrollView { polishSetup(showsHeading: true) }
+        ScrollView { polishSetup(size, showsHeading: true) }
           .modifier(TranscribeFilePolishCard())
       }
     }
@@ -119,28 +123,30 @@ extension TranscribeFileView {
   }
 
   /// The chosen engine and everything needed to set it up. `showsHeading` is false on a narrow
-  /// page, whose one row above already names the engine.
-  private func polishSetup(showsHeading: Bool) -> some View {
+  /// page, whose one row above already names the engine and says what it is missing.
+  private func polishSetup(_ size: TranscribeFilePageSize, showsHeading: Bool) -> some View {
     let provider = settings.effectiveFileImportLLMProvider
-    return VStack(alignment: .leading, spacing: DesignSpacing.xl) {
+    return VStack(alignment: .leading, spacing: size.isShort ? DesignSpacing.md : DesignSpacing.xl)
+    {
       if showsHeading {
         Text(verbatim: polishName(provider))
           .font(.stCardTitle)
           .foregroundStyle(Color.stTextPrimary)
           .accessibilityAddTraits(.isHeader)
       }
-      polishLeadIn(showsDetail: showsHeading)
-      // The size is one choice for the whole app, so picking it here reaches dictation.
-      if provider == .egOne {
-        Text(
-          String(
-            localized: "Changing the EG-1 size also changes dictation.",
-            comment: "Transcribe a File, AI polish page: above the EG-1 size choices.")
-        )
+      // Above the setup, whose own status is what the sentence points down to.
+      if showsHeading, let missing = polishReadiness.footer {
+        HStack(alignment: .firstTextBaseline, spacing: DesignSpacing.sm) {
+          Image(systemName: "exclamationmark.triangle").accessibilityHidden(true)
+          Text(verbatim: missing).fixedSize(horizontal: false, vertical: true)
+        }
         .font(.stHelper)
-        .foregroundStyle(Color.stTextSecondary)
-        .fixedSize(horizontal: false, vertical: true)
+        .foregroundStyle(Color.stWarning)
+        .accessibilityElement(children: .combine)
       }
+      polishLeadIn(showsDetail: showsHeading)
+      // A short page puts this under the sizes, so the first one shows without scrolling.
+      if provider == .egOne && !size.isShort { polishSizeNote }
       // #2772 chunk 3, findings 7b / 7c / 7f / 7h: the SAME setup editor the AI Polish page
       // renders, keyed to the import's choice. A key typed here is saved to the one Keychain
       // entry both screens read, and the model list is the one catalog both screens use;
@@ -150,6 +156,7 @@ extension TranscribeFileView {
       // #3385: the same card as the AI Polish page, so Ollama's model list opens from its
       // Download more models card here too.
       ProviderSetupSection(model: setupModel, surface: .fileImport)
+      if provider == .egOne && size.isShort { polishSizeNote }
       // #2772: the ONLY way out of an override. Without it, one curious tap on a second
       // engine is permanent, and a user who wants their imports to simply track their
       // dictation engine again has nothing to press. Shown only when there is something to
@@ -166,24 +173,19 @@ extension TranscribeFileView {
         .foregroundStyle(Color.stTextSecondary)
         .fixedSize(horizontal: false, vertical: true)
     }
-    .padding(DesignSpacing.xxl)
+    .padding(size.isShort ? DesignSpacing.md : DesignSpacing.xxl)
   }
 
-  /// What is missing while Use is off, pinned above the footer so no scroll can hide it.
-  @ViewBuilder
-  private var polishBlockedNote: some View {
-    if let missing = polishReadiness.footer {
-      HStack(alignment: .firstTextBaseline, spacing: DesignSpacing.sm) {
-        Image(systemName: "exclamationmark.triangle").accessibilityHidden(true)
-        Text(verbatim: missing).fixedSize(horizontal: false, vertical: true)
-      }
-      .font(.stHelper)
-      .foregroundStyle(Color.stWarning)
-      .frame(maxWidth: .infinity, alignment: .trailing)
-      .padding(.horizontal, SettingsLayout.contentH)
-      .padding(.vertical, DesignSpacing.sm)
-      .accessibilityElement(children: .combine)
-    }
+  /// The size is one choice for the whole app, so picking it here reaches dictation.
+  private var polishSizeNote: some View {
+    Text(
+      String(
+        localized: "Changing the EG-1 size also changes dictation.",
+        comment: "Transcribe a File, AI polish page: beside the EG-1 size choices.")
+    )
+    .font(.stHelper)
+    .foregroundStyle(Color.stTextSecondary)
+    .fixedSize(horizontal: false, vertical: true)
   }
 
   @ViewBuilder
@@ -191,6 +193,9 @@ extension TranscribeFileView {
     TranscribeFilePolishCancelScope(opened: settings.fileImportLLMProvider) { earlier in
       wizardSecondary(Self.cancelTitle) {
         earlier.restore(in: settings)
+        // #5498: the page's observers leave with it, so what the put-back engine still needs
+        // is reported here, not what the engine only looked at needed.
+        coordinator.notePolishReadiness(polishReadiness)
         coordinator.cancelSetupPage()
       }
     }
@@ -377,18 +382,29 @@ extension TranscribeFileView {
     // their next import will actually use.
     let effective = settings.effectiveFileImportLLMProvider
     let selected = TranscribeFilePolishSection.row(for: effective) == provider
-    let engine = selected ? effective : provider
+    let engine = TranscribeFilePolishSection.engine(pressing: provider, chosen: effective)
     return TranscribeFilePolishRow(
       engine: engine, name: polishName(engine), status: cardSubtitle(for: engine),
       tone: .init(readiness(for: engine)), isRecommended: engine == recommendedPolishProvider,
       isSelected: selected)
   }
 
+  /// The narrow page's one row: while Use is off, its second line says what is missing.
+  private var compactPolishRow: TranscribeFilePolishRow {
+    var row = polishRow(
+      TranscribeFilePolishSection.row(for: settings.effectiveFileImportLLMProvider))
+    if let missing = polishReadiness.footer { row.status = missing }
+    return row
+  }
+
   private func pickPolish(_ provider: LLMProvider) {
     // An explicit pick is an override even when it EQUALS dictation's engine: choosing
     // the same thing on purpose is still choosing, and must not silently resume
     // following dictation on its next change.
-    PolishSettings.setProvider(provider, on: .fileImport, in: settings)
+    PolishSettings.setProvider(
+      TranscribeFilePolishSection.engine(
+        pressing: provider, chosen: settings.effectiveFileImportLLMProvider),
+      on: .fileImport, in: settings)
   }
 
   /// The line under a row's name, for that row's OWN engine. Founder finding 7g.

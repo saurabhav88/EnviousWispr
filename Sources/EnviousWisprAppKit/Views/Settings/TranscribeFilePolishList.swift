@@ -44,6 +44,12 @@ enum TranscribeFilePolishSection: CaseIterable {
     case .openAI, .gemini, .claude, .ollama, .appleIntelligence, .none: return provider
     }
   }
+
+  /// The engine a row stands for, and writes when pressed: the chosen row keeps the chosen
+  /// engine, so pressing the row that names S1-mini or EG-M does not switch the file to EG-1.
+  static func engine(pressing row: LLMProvider, chosen: LLMProvider) -> LLMProvider {
+    self.row(for: chosen) == row ? chosen : row
+  }
 }
 
 /// The import's choice when the page opened, which Cancel puts back. Nil is a choice too: the
@@ -103,7 +109,7 @@ struct TranscribeFilePolishRow {
   /// The engine named and drawn, which the EG-1 row can borrow from S1-mini or EG-M.
   let engine: LLMProvider
   let name: String
-  let status: String
+  var status: String
   let tone: Tone
   let isRecommended: Bool
   let isSelected: Bool
@@ -229,6 +235,7 @@ struct TranscribeFilePolishCompactList: View {
   let row: (LLMProvider) -> TranscribeFilePolishRow
   let pick: (LLMProvider) -> Void
   @State private var isOpen = false
+  @Environment(\.transcribeFilePageSize) private var size
 
   var body: some View {
     VStack(spacing: DesignSpacing.md) {
@@ -252,7 +259,7 @@ struct TranscribeFilePolishCompactList: View {
               localized: "Change AI polish",
               comment: "Transcribe a File, Set up: VoiceOver name of the AI polish Change.")))
       }
-      .padding(DesignSpacing.xl)
+      .padding(size.isShort ? DesignSpacing.sm : DesignSpacing.xl)
       .modifier(TranscribeFilePolishCard())
       if isOpen {
         TranscribeFilePolishList(row: row) { provider in
