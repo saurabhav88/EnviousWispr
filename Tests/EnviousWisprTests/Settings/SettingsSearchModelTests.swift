@@ -178,6 +178,11 @@ struct SettingsSearchModelTests {
           resolved: false, access: access, problem: .notAllowed, repairUnderway: true)
           == .chooseAppsRepair)
     }
+    // #5647: a restart on its way shows the box with no button, so search hides the entry.
+    #expect(
+      Page.accessibility(
+        resolved: true, access: .limited, problem: .limited, repairUnderway: true,
+        restartPending: true) == .restartPending)
     #expect(Page.accessibility(resolved: true, access: .pending, problem: nil) == .checking)
     #expect(Page.accessibility(resolved: nil, access: .pending, problem: nil) == .checking)
     #expect(Page.accessibility(resolved: true, access: .pending, problem: .stuckWillRestart) == .checking)
@@ -201,6 +206,9 @@ struct SettingsSearchModelTests {
     // The repair box's "Open Settings" opens the same pane, so search keeps the entry; Checking
     // draws no button.
     #expect(Page.hiddenSearchEntries(accessibility: .chooseAppsRepair, microphoneRequestShown: true).isEmpty)
+    #expect(
+      Page.hiddenSearchEntries(accessibility: .restartPending, microphoneRequestShown: true)
+        == [.permissionAccessibilityOpenSettings])
     #expect(
       Page.hiddenSearchEntries(accessibility: .checking, microphoneRequestShown: true)
         == [.permissionAccessibilityOpenSettings])

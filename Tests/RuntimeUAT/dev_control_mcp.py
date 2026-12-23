@@ -544,7 +544,7 @@ def build_server():
     @server.tool()
     def ew_onboarding_permissions(
         mic: Literal["granted", "denied", "notDetermined"] | None = None,
-        ax: Literal["granted", "limited", "denied"] | None = None, clear: bool = False) -> CallToolResult:
+        ax: Literal["granted", "limited", "restarting", "denied"] | None = None, clear: bool = False) -> CallToolResult:
         """Simulate Setup's permission grants (no macOS prompt); clear returns to the real ones."""
         args = option("--mic", mic) + option("--ax", ax) + (["--clear"] if clear else [])
         return call("onboarding", "permissions", *args, mutation=True)

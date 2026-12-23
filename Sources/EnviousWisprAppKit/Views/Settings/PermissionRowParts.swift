@@ -97,7 +97,8 @@ struct MicrophoneRowStatus: View {
 }
 
 /// The right side of an Accessibility row: the badge, "Checking permissions…", or the one button.
-/// The Choose Apps repair box draws nothing here; `AccessibilityRowStatus` holds it.
+/// The Choose Apps repair box, pending restart included, draws nothing here;
+/// `AccessibilityRowStatus` holds it.
 struct AccessibilityRowControl: View {
   let control: PermissionsPageControls.Accessibility
   let host: PermissionRowHost
@@ -111,7 +112,7 @@ struct AccessibilityRowControl: View {
     case .checking:
       // #4923: the posting answer has not arrived; never the Allowed badge.
       Text("Checking permissions…").settingsHelperCopy()
-    case .chooseAppsRepair:
+    case .chooseAppsRepair, .restartPending:
       EmptyView()
     case .openSystemSettings, .fixNow:
       AccessibilityRowButton(control: control, host: host)
@@ -128,10 +129,13 @@ struct AccessibilityRowStatus: View {
   @Environment(SettingsManager.self) private var settings
 
   var body: some View {
-    if control == .chooseAppsRepair {
+    if control == .chooseAppsRepair || control == .restartPending {
       // #4923: the shared box without Setup's footer. Its one button opens the same pane as
-      // "Open System Settings" and carries that search arrival.
-      ChooseAppsRepairBox(host: .settings, restartRefused: permissions.limitedRelaunchRefused) {
+      // "Open System Settings" and carries that search arrival. #5647: no button while pending.
+      ChooseAppsRepairBox(
+        host: .settings, restartRefused: permissions.limitedRelaunchRefused,
+        restartPending: control == .restartPending
+      ) {
         AccessibilityRowButton(control: .chooseAppsRepair, host: host)
       }
     } else if control == .fixNow, let problem = permissions.accessibilityProblem {
