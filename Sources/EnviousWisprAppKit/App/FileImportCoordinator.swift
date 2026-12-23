@@ -89,6 +89,7 @@ final class FileImportCoordinator {
       if setupPage != oldValue {
         speechDraft = setupPage == .speechModel ? fileSpeech : nil
         forgetDownloadPick()
+        if setupPage == .polish { journey?.notePolishPageOpened() }
       }
       notePolishPageVisibility()
     }
@@ -105,6 +106,7 @@ final class FileImportCoordinator {
 
   /// Cancel on a choice page: back to the place that opened it.
   func cancelSetupPage() {
+    if setupPage == .polish { journey?.notePolishCancelled() }
     if polishOpenedFromDone, canGo(to: .done) {
       jump(to: .done)
     } else {
@@ -920,6 +922,9 @@ final class FileImportCoordinator {
   func useSpeechDraft() {
     guard let speechDraft, canChangeFileSpeech else { return }
     fileSpeech = speechDraft
+    // The person answered the refusal, which may have named a model they just left: the file is
+    // ready again and the page stops saying what went wrong.
+    if canRetry, let file { state = .ready(fileName: file.name, seconds: file.seconds) }
     openSetupPage(.overview)
   }
 
@@ -1602,6 +1607,7 @@ final class FileImportCoordinator {
   private func showRejection(_ reason: FileImportRejection, settlesHistoryFirst: Bool = false) {
     journey?.noteRefusal(reason.telemetryCategory)
     state = .rejected(reason)
+    problemIsOpen = true
     phase = ""
     // **Placed by what the person would lose.** With a document, Done: refusing "Clean it
     // again" because a dictation is running once sent them to a screen from which the finished
@@ -1611,6 +1617,13 @@ final class FileImportCoordinator {
     step = hasDocument ? .done : canRetry ? .setUp : .upload
     if !settlesHistoryFirst { announceRunEnd(.needsAttention) }
   }
+
+  /// #5613: the pop-up about a refusal is open, or opens when the page is next on screen.
+  /// Closing it leaves a line on the page, and that line opens it again.
+  private(set) var problemIsOpen = false
+
+  func showProblem() { problemIsOpen = true }
+  func closeProblem() { problemIsOpen = false }
 
   /// Moves forward. Refused once a run is in flight: the choices are frozen for the run, so a
   /// step that could still change them would be lying about what is about to happen.

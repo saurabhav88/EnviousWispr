@@ -243,18 +243,8 @@ private struct CallPromptCard: View {
         "Still in a meeting?",
         comment:
           "EnviousMeet: no words were heard for 10 minutes; the recording stops soon unless the user keeps it.")
-    case .fileReady:
-      LocalizedStringResource(
-        "Your transcript is ready",
-        comment:
-          "Card under the menu bar icon, and the heading of the last step of Transcribe a File: the file's words are done."
-      )
-    case .fileNeedsAttention:
-      LocalizedStringResource(
-        "Your file needs attention",
-        comment:
-          "Card under the menu bar icon: a file being transcribed stopped on a problem the person has to look at."
-      )
+    case .fileReady: FileImportFinishedCard.title(.ready)
+    case .fileNeedsAttention: FileImportFinishedCard.title(.needsAttention)
     }
   }
 

@@ -48,12 +48,7 @@ extension TranscribeFileView {
 
   @ViewBuilder
   private func startPageContent(_ size: TranscribeFilePageSize) -> some View {
-    if let reason = visibleRejection {
-      InsetNotice(
-        verbatim: Self.sentence(for: reason), systemImage: "exclamationmark.triangle",
-        tint: .stWarning
-      )
-    }
+    problemLine
     switch Self.startPanel(
       coordinator.state, file: coordinator.file, canRetry: coordinator.canRetry)
     {

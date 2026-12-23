@@ -37,6 +37,8 @@ struct FileImportJourney: Sendable {
   private var polishBlockNow: String?
   private(set) var polishBlocked: String?
   private(set) var polishChangedInWizard = false
+  /// Its value when the AI polish page opened, which Cancel puts back with the choice.
+  private var polishChangedOnOpening = false
   private(set) var startRequests = 0
   private(set) var starts = 0
   private(set) var repolishes = 0
@@ -88,7 +90,11 @@ struct FileImportJourney: Sendable {
 
   mutating func notePolishBlock(_ category: String?) { polishBlockNow = category }
 
+  mutating func notePolishPageOpened() { polishChangedOnOpening = polishChangedInWizard }
+
   mutating func notePolishChoiceChanged() { polishChangedInWizard = true }
+
+  mutating func notePolishCancelled() { polishChangedInWizard = polishChangedOnOpening }
 
   /// A backward move the user asked for (Back, the step bar, Change on Done).
   mutating func noteBackMove() { backMoves += 1 }

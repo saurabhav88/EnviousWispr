@@ -70,7 +70,12 @@ struct FileImportFinishedCardTests {
     rig.end()
     switch how {
     case .closeButton: rig.panel.files.actions.dismiss()
-    case .reachedThePage: rig.card.pageReached()
+    case .reachedThePage:
+      // The page can come up while the person is in another app; that is not seeing it.
+      rig.card.pageReached()
+      #expect(rig.driver.isVisible)
+      rig.looking = true
+      rig.card.pageReached()
     case .newRun: rig.card.handle(.superseded)
     }
     #expect(rig.card.notice == nil)

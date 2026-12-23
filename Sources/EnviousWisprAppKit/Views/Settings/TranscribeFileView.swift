@@ -42,6 +42,10 @@ struct TranscribeFileView: View {
   /// #5414: the speech model library, for the file's model list (installs, Download & use,
   /// Pause). Never used to change dictation's model.
   @Environment(SpeechModelLibrary.self) var library: SpeechModelLibrary?
+  @Environment(MeetingCoordinator.self) var meetings: MeetingCoordinator?
+  /// #5613: the card that says a file ended; it goes when the person reaches this page.
+  @Environment(FileImportFinishedCard.self) private var finishedCard: FileImportFinishedCard?
+  @Environment(MainWindowOnScreen.self) private var mainWindow: MainWindowOnScreen?
 
   /// #5414: the file's language window (it holds the needs-another-model box too), and the
   /// does-not-know box before using a model.
@@ -77,22 +81,24 @@ struct TranscribeFileView: View {
   /// transcript that History does not hold.
   @State var confirmingDiscard = false
   @State var cachedSubtitleCaps: SubtitleCapCache?
-  /// The polish grid's measured width. Zero before the first layout, which `polishColumns` reads
-  /// as the design width so the first frame is six across rather than a flash of two.
-  @State var polishGridWidth: CGFloat = 0
   @State var activePickerTask: Task<Void, Never>?
+  /// The button pressed in the problem pop-up, done when the pop-up is gone.
+  @State private var problemAction: FileProblem.Action?
+  @State private var problemPlayer = TranscribeFileCardPlayback()
 
   var body: some View {
     // #3482 §3.4: the step bar is a fixed search target; the window's page owner arrives there.
-    GeometryReader { proxy in
-      let size = TranscribeFilePageSize(width: proxy.size.width, height: proxy.size.height)
-      VStack(spacing: 0) {
-        stepBar
-        page(size)
+    presentingProblem(
+      GeometryReader { proxy in
+        let size = TranscribeFilePageSize(width: proxy.size.width, height: proxy.size.height)
+        VStack(spacing: 0) {
+          stepBar
+          page(size)
+        }
+        .environment(\.transcribeFilePageSize, size)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
       }
-      .environment(\.transcribeFilePageSize, size)
-      .frame(maxWidth: .infinity, maxHeight: .infinity)
-    }
+    )
     .sunlitBackground(.page, base: .stPageBg)
     .tint(.stAccent)
     .confirmationDialog(
@@ -130,7 +136,14 @@ struct TranscribeFileView: View {
     // editor's state must survive going back to Set up and opening it again.
     .modifier(ProviderSetupLifecycle(model: setupModel, surface: .fileImport))
     // #5498: counts the screen for the attempt summary; observation only.
-    .onAppear { coordinator.noteWizardPresented() }
+    .onAppear {
+      coordinator.noteWizardPresented()
+      finishedCard?.pageReached()
+    }
+    .onChange(of: mainWindow?.isOnScreen) { finishedCard?.pageReached() }
+    .onReceive(
+      NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)
+    ) { _ in finishedCard?.pageReached() }
     .onDisappear {
       activePickerTask?.cancel()
       activePickerTask = nil
@@ -265,67 +278,87 @@ struct TranscribeFileView: View {
     return reason
   }
 
-  /// One honest sentence per refusal. No mechanism, no error codes.
-  static func sentence(for reason: FileImportCoordinator.FileImportRejection) -> String {
-    switch reason {
-    case .cannotRead:
-      return String(
-        localized: "That file couldn't be opened. Try a different one.",
-        comment: "Transcribe a File: why the file was refused.")
-    case .noAudio:
-      return String(
-        localized: "There's no sound in that file.",
-        comment: "Transcribe a File: why the file was refused.")
-    case .noSpeechFound:
-      return String(
-        localized: "No speech was found in that file.",
-        comment: "Transcribe a File: why the file was refused.")
-    case .engineBusy(.dictation):
-      return String(
-        localized: "A dictation is running. Try again when it finishes.",
-        comment: "Transcribe a File: why the file was refused.")
-    case .engineBusy(.crashRecovery):
-      return String(
-        localized: "Finishing an earlier take. Try again in a moment.",
-        comment:
-          "Transcribe a File: why the file was refused. An interrupted dictation is being recovered."
-      )
-    case .engineNotInstalled:
-      return String(
-        localized:
-          "That transcription engine isn't downloaded yet. Get it under Settings > Dictation Settings > Engine.",
-        comment: "Transcribe a File: why the file was refused.")
-    case .engineNotReady:
-      return String(
-        localized: "The transcription engine didn't start. Try again.",
-        comment: "Transcribe a File: why the file was refused.")
-    case .engineRequiresExplicitRetry:
-      return DictationNarrator.copy(
-        for: .modelRequiresExplicitRetry(engineLabel: ASRBackendType.parakeet.displayName))
-    case .polisherNotReady:
-      return String(
-        localized: "The cleanup engine didn't start. Your words are here. Clean it again to retry.",
-        comment: "Transcribe a File: why the file was refused. Clean it again is a button.")
-    case .engineBusy(.fileImport):
-      return String(
-        localized: "Another file is being transcribed right now.",
-        comment: "Transcribe a File: why the file was refused.")
-    // #2787: a dictation ended but its transcription never returned; the engine
-    // is not free until the app restarts.
-    case .engineBusy(.abandonedDecode):
-      return String(
-        localized: "The last dictation is still transcribing. Restart the app, then try again.",
-        comment: "Transcribe a File: why the file was refused.")
-    // #4052: EnviousMeet's transcript is using dictation's engine.
-    case .engineBusy(.meeting):
-      return String(
-        localized: "A meeting is being transcribed. Try again when it finishes.",
-        comment:
-          "Transcribe a File: why the file was refused. A meeting transcript is using the engine.")
-    case .failed:
-      return String(
-        localized: "The import didn't finish. Select the file again to retry.",
-        comment: "Transcribe a File: why the file was refused.")
+  /// The refusal as the pop-up and the line on the page say it.
+  private var problem: FileProblem? {
+    guard let rejection = visibleRejection else { return nil }
+    let model = coordinator.fileSpeech.model
+    return FileProblem(
+      rejection: rejection, hasAudio: coordinator.canRetry, hasWords: coordinator.hasDocument,
+      modelName: fileModelFacts.name(model),
+      downloadSize: SpeechModelTable.sizeText(bytes: SpeechModelTable.row(for: model).downloadBytes),
+      fileName: coordinator.file?.name ?? coordinator.pickedName,
+      fileLength: coordinator.file.map { FileImportCoordinator.durationText($0.seconds) })
+  }
+
+  /// What a closed pop-up leaves on the page.
+  @ViewBuilder
+  var problemLine: some View {
+    if let problem {
+      TranscribeFileProblemLine(problem: problem) { coordinator.showProblem() }
+    }
+  }
+
+  /// The pop-up over the page. A refusal that arrives under another question waits for it.
+  private func presentingProblem(_ content: some View) -> some View {
+    let isFree = !confirmingDiscard && !showFileLanguageSheet && fileModelDialog == nil
+    return content.sheet(
+      isPresented: Binding(
+        get: { coordinator.problemIsOpen && isFree && problem != nil },
+        set: { if !$0 { coordinator.closeProblem() } }),
+      onDismiss: finishProblem
+    ) {
+      if let problem {
+        TranscribeFileProblemSheet(
+          problem: problem, playback: problemPlayback,
+          onAction: { action in
+            problemAction = action
+            coordinator.closeProblem()
+          },
+          onClose: { coordinator.closeProblem() })
+      }
+    }
+  }
+
+  private var problemPlayback: TranscribeFileProblemSheet.Playback? {
+    guard coordinator.audioInHand != nil else { return nil }
+    return .init(
+      action: HistoryTranscriptPresentation.playAction(for: problemPlayer.player?.state ?? .idle)
+    ) { problemPlayer.press(coordinator, arbiter: meetings?.playbackArbiter) }
+  }
+
+  /// Does what the pop-up's button said, once the pop-up is gone: a file chooser or another
+  /// page cannot open under it.
+  private func finishProblem() {
+    problemPlayer.release()
+    guard let action = problemAction else { return }
+    problemAction = nil
+    switch action {
+    case .tryAgain, .tryAnotherModel, .changeModel, .downloadModel:
+      // Back can leave a refused file on the first page; these all go on from Set up.
+      if coordinator.step == .upload { coordinator.advance() }
+    case .chooseAnotherFile, .cleanAgain, .readNow, .quitApp: break
+    }
+    switch action {
+    case .chooseAnotherFile: chooseFile()
+    case .tryAgain:
+      // Parakeet stopped loading by itself. The press is the person's yes to another round.
+      if visibleRejection == .engineRequiresExplicitRetry {
+        SpeechModelPage.retryLoad(.parakeet, delivery: modelDelivery)
+      }
+      coordinator.perform(setupAction)
+    case .tryAnotherModel, .changeModel: coordinator.openSetupPage(.speechModel)
+    case .downloadModel:
+      coordinator.openSetupPage(.speechModel)
+      runFileModelStep(
+        TranscribeFileModelStep.press(.download, on: coordinator.fileSpeech.model, fileModelFacts))
+    case .cleanAgain:
+      if polishReadiness.isReady {
+        coordinator.rePolish()
+      } else {
+        coordinator.choosePolisherAgain()
+      }
+    case .readNow: break
+    case .quitApp: NSApp.terminate(nil)
     }
   }
 

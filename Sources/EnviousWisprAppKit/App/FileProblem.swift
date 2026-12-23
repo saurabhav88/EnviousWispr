@@ -173,7 +173,9 @@ struct FileProblem: Equatable, Sendable {
             localized:
               "We heard no words in this file. Play the file to check that someone talks in it.",
             comment: "Transcribe a File, problem pop-up: no words were heard in the file.")
-          : TranscribeFileView.sentence(for: rejection),
+          : String(
+            localized: "No speech was found in that file.",
+            comment: "Transcribe a File: why the file was refused."),
         primary: .chooseAnotherFile, secondary: hasAudio ? .tryAnotherModel : nil,
         symbol: "exclamationmark.triangle")
     case .engineBusy(.dictation):
@@ -249,7 +251,7 @@ struct FileProblem: Equatable, Sendable {
         ),
         primary: .downloadModel, secondary: .changeModel, symbol: "square.and.arrow.down",
         tone: .accent)
-    case .engineNotReady:
+    case .engineNotReady, .engineRequiresExplicitRetry:
       return Base(
         title: notStartedTitle,
         sentence: hasAudio
@@ -257,12 +259,6 @@ struct FileProblem: Equatable, Sendable {
             localized: "Your file is fine and it is still here. Nothing is lost.",
             comment: "Transcribe a File, problem pop-up: the speech model did not start.")
           : chooseAgainSentence,
-        primary: again, secondary: .changeModel, symbol: "arrow.clockwise")
-    case .engineRequiresExplicitRetry:
-      // Today's sentence: it says where the Try Again that allows another load is.
-      return Base(
-        title: notStartedTitle,
-        sentence: TranscribeFileView.sentence(for: rejection),
         primary: again, secondary: .changeModel, symbol: "arrow.clockwise")
     case .polisherNotReady, .failed:
       // The cleanup refusal is only met with words, which the caller words itself; without

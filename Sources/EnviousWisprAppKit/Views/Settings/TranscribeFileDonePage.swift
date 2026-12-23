@@ -363,12 +363,7 @@ extension TranscribeFileView {
     // A refusal raised while a document exists lands HERE rather than on Choose a file,
     // because that page's only offer is another file, which clears it. The
     // sentence sits above the words it did not touch.
-    if let reason = visibleRejection {
-      InsetNotice(
-        verbatim: Self.sentence(for: reason), systemImage: "exclamationmark.triangle",
-        tint: .stWarning
-      )
-    }
+    problemLine
     // #2772 finding 11, the failure half. The approved plan's table says a failed History
     // write must STOP before polish and show the raw words with Copy and Retry, and must
     // never claim "Saved to History". The words are on screen and only on screen, so this

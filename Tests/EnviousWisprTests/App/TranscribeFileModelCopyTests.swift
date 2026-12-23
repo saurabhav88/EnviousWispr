@@ -378,6 +378,30 @@ struct TranscribeFileModelCopyTests {
     #expect(world.coordinator.setupPage == .overview)
   }
 
+  @Test("a refusal opens the pop-up, and choosing another model answers the refusal")
+  func modelChoiceAnswersTheRefusal() async throws {
+    let world = makeWorld(settings: try Self.settings(), admits: { $0 != .cohereLarge })
+    await chooseFile(world)
+    world.coordinator.openSetupPage(.speechModel)
+    world.coordinator.chooseFileModel(.cohereLarge)
+    world.coordinator.useSpeechDraft()
+    #expect(world.coordinator.problemIsOpen == false)
+    world.coordinator.start()
+    #expect(await settle { world.coordinator.state == .rejected(.engineNotInstalled) })
+    #expect(world.coordinator.problemIsOpen)
+    world.coordinator.closeProblem()
+
+    world.coordinator.openSetupPage(.speechModel)
+    world.coordinator.cancelSetupPage()
+    #expect(
+      world.coordinator.state == .rejected(.engineNotInstalled), "Cancel keeps the refusal")
+    world.coordinator.openSetupPage(.speechModel)
+    world.coordinator.chooseFileModel(.whisper)
+    world.coordinator.useSpeechDraft()
+    let name = try #require(world.coordinator.file?.name)
+    #expect(world.coordinator.state == .ready(fileName: name, seconds: 1))
+  }
+
   @Test("Stop during a copy decode leaves dictation as it was and unloads before the claim goes")
   func stopDuringCopyDecode() async throws {
     let settings = try Self.settings()

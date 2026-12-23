@@ -15,6 +15,24 @@ final class FileImportFinishedCard {
     let end: FileImportCoordinator.RunEnd
   }
 
+  /// What the card and the menu bar menu say.
+  nonisolated static func title(_ end: FileImportCoordinator.RunEnd) -> LocalizedStringResource {
+    switch end {
+    case .ready:
+      LocalizedStringResource(
+        "Your transcript is ready",
+        comment:
+          "Card under the menu bar icon, and the heading of the last step of Transcribe a File: the file's words are done."
+      )
+    case .needsAttention:
+      LocalizedStringResource(
+        "Your file needs attention",
+        comment:
+          "Card under the menu bar icon: a file being transcribed stopped on a problem the person has to look at."
+      )
+    }
+  }
+
   /// The end the person has not answered yet, drawn or still waiting. The menu bar menu offers
   /// the same Open while this is set.
   private(set) var notice: Notice?
@@ -64,9 +82,10 @@ final class FileImportFinishedCard {
     }
   }
 
-  /// The person is on the page now, so there is nothing left to tell them.
+  /// The page, its window or the app came forward. Once the person is looking at the page there
+  /// is nothing left to tell them.
   func pageReached() {
-    dismiss()
+    if isLookingAtPage() { dismiss() }
   }
 
   /// Open, from the card or from the menu bar menu.

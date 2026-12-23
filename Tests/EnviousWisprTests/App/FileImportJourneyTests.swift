@@ -107,7 +107,9 @@ struct FileImportJourneyTests {
     coordinator.openSetupPage(.polish)  // at 1010
     coordinator.notePolishReadiness(.blocked(.needsSetup))
     box.advance(5)
+    coordinator.notePolishChoiceChanged()
     coordinator.cancelSetupPage()  // at 1015: 5 s on AI polish, left while blocked
+    #expect(coordinator.journey?.polishChangedInWizard == false, "Cancel put the engine back")
     box.advance(5)
     coordinator.openSetupPage(.polish)  // again at 1020
     coordinator.notePolishChoiceChanged()

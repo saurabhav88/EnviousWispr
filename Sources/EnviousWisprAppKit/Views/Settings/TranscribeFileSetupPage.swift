@@ -36,7 +36,7 @@ extension TranscribeFileView {
     .init(hasWords: coordinator.hasDocument)
   }
 
-  private var setupAction: FileImportSetupAction {
+  var setupAction: FileImportSetupAction {
     let refused: Bool = if case .rejected = coordinator.state { true } else { false }
     return .next(
       hasWords: coordinator.hasDocument, speechIsUsable: fileModelFacts.canContinue,
@@ -51,12 +51,7 @@ extension TranscribeFileView {
         ? String(
           localized: "These are your usual choices. Press Start, or change one first.",
           comment: "Transcribe a File, Set up: the line under the heading.") : nil)
-    if let reason = visibleRejection {
-      InsetNotice(
-        verbatim: Self.sentence(for: reason), systemImage: "exclamationmark.triangle",
-        tint: .stWarning
-      )
-    }
+    problemLine
     if let file = coordinator.file {
       // With words in hand a new file is refused (New transcription does that), so the X,
       // which asks first, is the one way out.

@@ -529,6 +529,19 @@ final class MenuBarController: NSObject {
     transcribeFileItem.identifier = MenuBarItemID.transcribeFile
     menu.addItem(transcribeFileItem)
 
+    // #5613: the card under the icon cannot be reached from the keyboard, so its Open is here too.
+    if let notice = actions.fileNotice() {
+      let noticeItem = NSMenuItem(
+        title: String(localized: FileImportFinishedCard.title(notice.end)),
+        action: #selector(openFileNoticeAction), keyEquivalent: "")
+      noticeItem.image = NSImage(
+        systemSymbolName: notice.end == .ready ? "checkmark.circle" : "exclamationmark.triangle",
+        accessibilityDescription: nil)
+      noticeItem.target = self
+      noticeItem.identifier = MenuBarItemID.fileNotice
+      menu.addItem(noticeItem)
+    }
+
     // #3972 R34: the meeting block, after Transcribe a File: Start or Stop, then what the
     // recording is doing and the after-recording pass. Start/Stop reads the phase again when
     // clicked (`meetingAction`), so a menu left open never acts on a stale title.
@@ -967,6 +980,10 @@ final class MenuBarController: NSObject {
     actions.openTranscribeFile()
   }
 
+  @objc private func openFileNoticeAction() {
+    actions.openFileNotice()
+  }
+
   /// #3972: Start (through the shared Start flow) or Stop, decided by the phase NOW.
   @objc private func meetingAction() {
     guard let phase = actions.meetingPhase() else { return }
@@ -1395,6 +1412,9 @@ struct MenuBarActions: Sendable {
   var overlayCard: @MainActor () -> OverlayCardMenu? = { nil }
   /// #5047: answer that card with one of its choices (the director re-checks both).
   var performOverlayCardAction: @MainActor (PresentationID, PillAction) -> Void = { _, _ in }
+  /// #5613: the finished-file card that is up now, or nil; and its Open.
+  var fileNotice: @MainActor () -> FileImportFinishedCard.Notice? = { nil }
+  var openFileNotice: @MainActor () -> Void = {}
   /// #5005: whether the Record and translate key is live now, so a greyed key never hides a hint.
   var recordTranslatedEligible: @MainActor () -> Bool = { false }
 }
