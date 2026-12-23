@@ -421,6 +421,75 @@ private struct TranscribeFileSpeakerNameField: View {
   }
 }
 
+// MARK: - The small player
+
+/// The player near the smallest window: where it is, the line to move along and the speed, one
+/// line tall. Its Play button is in the slim row under it. It drives the same player as
+/// `MeetingAfterPlayerBar`, and like it reads the position here, so a playback tick redraws this
+/// line only.
+private struct TranscribeFilePlayLine: View {
+  let player: MeetingPlaybackController
+  /// The place while the person drags; nil follows the player.
+  @State private var scrubMs: Double?
+
+  var body: some View {
+    let shown = scrubMs ?? Double(player.positionMs)
+    let speed = HistoryTranscriptPresentation.rateLabel(player.playbackRate)
+    HStack(spacing: DesignSpacing.md) {
+      clock(Int(shown))
+        .foregroundStyle(player.state == .playing ? Color.stAccent : Color.stTextSecondary)
+      Slider(
+        value: Binding(get: { shown }, set: { scrubMs = $0 }),
+        in: 0...Double(max(1, player.durationMs)),
+        onEditingChanged: { editing in
+          guard !editing, let target = scrubMs else { return }
+          player.seek(toMs: Int(target))
+          scrubMs = nil
+        }
+      )
+      .controlSize(.small)
+      .tint(.stAccent)
+      .accessibilityLabel(
+        Text("Position", comment: "History transcript dock: the playback scrubber.")
+      )
+      .accessibilityValue(Text(verbatim: MeetingsPresentation.clock(ms: Int(shown))))
+      clock(player.durationMs)
+      Menu {
+        ForEach(MeetingPlaybackController.playbackRates, id: \.self) { rate in
+          Toggle(
+            isOn: Binding(
+              get: { player.playbackRate == rate }, set: { if $0 { player.setPlaybackRate(rate) } })
+          ) {
+            Text(verbatim: HistoryTranscriptPresentation.rateLabel(rate))
+          }
+        }
+      } label: {
+        Text(verbatim: speed).fontWeight(.semibold).foregroundStyle(Color.stTextPrimary)
+          .contentShape(Rectangle())
+      }
+      .menuStyle(.button)
+      .menuIndicator(.hidden)
+      .buttonStyle(.plain)
+      .fixedSize()
+      .help(
+        Text(
+          "Playback speed \(speed)",
+          comment: "History transcript dock: the speed menu. %@ is a speed like 1.25×.")
+      )
+      .accessibilityLabel(
+        Text(
+          "Playback speed \(speed)",
+          comment: "History transcript dock: the speed menu. %@ is a speed like 1.25×."))
+    }
+    .font(.stHelper.monospacedDigit())
+    .foregroundStyle(Color.stTextSecondary)
+  }
+
+  private func clock(_ ms: Int) -> some View {
+    Text(verbatim: MeetingsPresentation.clock(ms: ms)).fixedSize().accessibilityHidden(true)
+  }
+}
+
 // MARK: - Shared parts
 
 private struct TranscribeFileDoneHeading: View {
@@ -605,34 +674,41 @@ extension TranscribeFileView {
   // MARK: - The player
 
   /// History's player for the same row, or its words when the original cannot be played, with
-  /// Locate original beside them. Nothing while the file is still being looked up.
+  /// Locate original beside them. Nothing while the file is still being looked up. The small
+  /// player has its Play and Locate original in the slim row (`doneSoundButton`).
   @ViewBuilder
-  func donePlayer(_ sound: TranscribeFileDoneSound) -> some View {
+  func donePlayer(_ size: TranscribeFilePageSize, _ sound: TranscribeFileDoneSound) -> some View {
+    let isSmall = Self.donePlayerIsSmall(size)
     if let player = sound.player {
-      MeetingAfterPlayerBar(content: .player(player)).id(ObjectIdentifier(player))
-    } else if case .unavailable(let reason) = sound.sourceLine {
-      let bar = MeetingAfterPlayerBar(
-        content: .audioUnavailable(reason: HistoryTranscriptPresentation.unavailableLine(reason)))
-      let locate = wizardSecondary(HistoryTranscriptView.locateLabel) {
-        sound.locateAnswer = nil
-        sound.locateRequested = true
+      if isSmall {
+        TranscribeFilePlayLine(player: player).id(ObjectIdentifier(player))
+      } else {
+        MeetingAfterPlayerBar(content: .player(player)).id(ObjectIdentifier(player))
       }
-      ViewThatFits(in: .horizontal) {
-        HStack(spacing: DesignSpacing.xl) {
-          bar
-          locate.fixedSize()
+    } else if case .unavailable(let reason) = sound.sourceLine {
+      let words = HistoryTranscriptPresentation.unavailableLine(reason)
+      if isSmall {
+        HStack(alignment: .firstTextBaseline, spacing: DesignSpacing.sm) {
+          Image(systemName: "waveform.slash").accessibilityHidden(true)
+          Text(Self.audioUnavailable(words)).fixedSize(horizontal: false, vertical: true)
         }
-        VStack(alignment: .leading, spacing: DesignSpacing.md) {
-          bar
-          locate
+        .font(.stHelper)
+        .foregroundStyle(Color.stTextSecondary)
+        .accessibilityElement(children: .combine)
+      } else {
+        let bar = MeetingAfterPlayerBar(content: .audioUnavailable(reason: words))
+        ViewThatFits(in: .horizontal) {
+          HStack(spacing: DesignSpacing.xl) {
+            bar
+            doneLocateButton(sound).fixedSize()
+          }
+          VStack(alignment: .leading, spacing: DesignSpacing.md) {
+            bar
+            doneLocateButton(sound)
+          }
         }
       }
     }
-    doneLocateAnswer(sound)
-  }
-
-  @ViewBuilder
-  func doneLocateAnswer(_ sound: TranscribeFileDoneSound) -> some View {
     if let answer = sound.locateAnswer {
       Text(verbatim: answer.text)
         .font(.stHelper)
@@ -641,10 +717,57 @@ extension TranscribeFileView {
     }
   }
 
+  /// "Audio unavailable" and why, in one run of words that wraps as one.
+  private static func audioUnavailable(_ reason: String) -> AttributedString {
+    var words = AttributedString(
+      String(localized: HistoryTranscriptPresentation.unplayableLabel))
+    words.inlinePresentationIntent = .stronglyEmphasized
+    words.foregroundColor = .stTextPrimary
+    return words + AttributedString("  \(reason)")
+  }
+
+  private func doneLocateButton(_ sound: TranscribeFileDoneSound) -> some View {
+    wizardSecondary(HistoryTranscriptView.locateLabel) { locateOriginal(sound) }
+  }
+
+  private func locateOriginal(_ sound: TranscribeFileDoneSound) {
+    sound.locateAnswer = nil
+    sound.locateRequested = true
+  }
+
+  /// The small player's one button, first in the slim row: Play and Pause, or Locate original
+  /// when the original cannot be played. Its words give way last, to a longer Copy in Marked up:
+  /// the line above still says what is missing.
+  @ViewBuilder
+  private func doneSoundButton(_ sound: TranscribeFileDoneSound, iconOnly: Bool) -> some View {
+    if let player = sound.player {
+      let action = HistoryTranscriptPresentation.playAction(for: player.state)
+      Button {
+        if action == .pause { player.pause() } else { player.play() }
+      } label: {
+        doneIconLabel(
+          HistoryTranscriptPresentation.playSymbol(action),
+          title: HistoryTranscriptPresentation.playLabel(action), enabled: true)
+      }
+      .buttonStyle(.plain)
+    } else if case .unavailable = sound.sourceLine {
+      if iconOnly {
+        Button(action: { locateOriginal(sound) }) {
+          doneIconLabel(
+            "magnifyingglass", title: HistoryTranscriptView.locateLabel, enabled: true)
+        }
+        .buttonStyle(.plain)
+      } else {
+        doneLocateButton(sound)
+      }
+    }
+  }
+
   // MARK: - The slim row
 
   /// A narrow page's pinned row: Copy everything, Save as and Share, with their words, or with
-  /// icons for the last two when the words do not fit one row (a longer language).
+  /// icons for the last two when the words do not fit one row (a longer language, or Locate
+  /// original in front of them).
   /// New transcription is in the footer, with its words.
   func doneSlimActions(_ size: TranscribeFilePageSize, _ sound: TranscribeFileDoneSound)
     -> some View
@@ -655,6 +778,9 @@ extension TranscribeFileView {
       ViewThatFits(in: .horizontal) {
         HStack(spacing: DesignSpacing.lg) { doneSlimButtons(size, sound, iconsOnly: false) }
         HStack(spacing: DesignSpacing.lg) { doneSlimButtons(size, sound, iconsOnly: true) }
+        HStack(spacing: DesignSpacing.lg) {
+          doneSlimButtons(size, sound, iconsOnly: true, locateIconOnly: true)
+        }
       }
     }
   }
@@ -678,15 +804,10 @@ extension TranscribeFileView {
   /// The card beside a wide page's document keeps the same rules.
   @ViewBuilder
   private func doneSlimButtons(
-    _ size: TranscribeFilePageSize, _ sound: TranscribeFileDoneSound, iconsOnly: Bool
+    _ size: TranscribeFilePageSize, _ sound: TranscribeFileDoneSound, iconsOnly: Bool,
+    locateIconOnly: Bool = false
   ) -> some View {
-    if Self.donePlayerWaits(size), !sound.hasPlayed, let player = sound.player {
-      Button(action: player.play) {
-        doneIconLabel(
-          "play.fill", title: HistoryTranscriptPresentation.playLabel(.play), enabled: true)
-      }
-      .buttonStyle(.plain)
-    }
+    if Self.donePlayerIsSmall(size) { doneSoundButton(sound, iconOnly: locateIconOnly) }
     let labels = coordinator.exportButtonLabels
     let copy = copyPresentation
     wizardPrimary(

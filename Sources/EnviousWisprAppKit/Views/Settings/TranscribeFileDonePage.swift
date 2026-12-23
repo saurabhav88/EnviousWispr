@@ -57,13 +57,13 @@ extension TranscribeFileView {
         HStack(alignment: .top, spacing: SettingsLayout.sectionSpacing) {
           VStack(alignment: .leading, spacing: gap) {
             doneTranscript(size, sound, headerFixed: headerFixed)
-            if !Self.donePlayerWaits(size) || sound.hasPlayed { donePlayer(sound) }
+            donePlayer(size, sound)
           }
           if showsSide { doneSide(sound) }
         }
         if !showsSide { doneSlimActions(size, sound) }
       }
-      .padding(.vertical, size.isShort ? DesignSpacing.md : SettingsLayout.contentTop)
+      .padding(.vertical, Self.doneEdge(size))
       .padding(.horizontal, SettingsLayout.contentH)
       .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
@@ -93,8 +93,9 @@ extension TranscribeFileView {
   }
 
   /// Near the smallest window the whole player (two rows there) would leave no line of the
-  /// transcript in sight, so until something plays a Play button in the slim row stands for it.
-  nonisolated static func donePlayerWaits(_ size: TranscribeFilePageSize) -> Bool {
+  /// transcript in sight, so it is one thin line with its button in the slim row under it. Both
+  /// are pinned, as the whole player is.
+  nonisolated static func donePlayerIsSmall(_ size: TranscribeFilePageSize) -> Bool {
     size.isShort && !doneShowsSide(pageWidth: size.width)
   }
 
@@ -118,7 +119,8 @@ extension TranscribeFileView {
               doneDocument(size, sound, diffs: diffs)
             }
             .modifier(TranscribeFileDoneCard(isDrawn: !headerFixed))
-            if size.isShort { doneDocumentTail(size, sound) }
+            // Near the smallest window nothing above the words has room for it.
+            if size.isShort, coordinator.isSavedToHistory { savedToHistoryChip }
           }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -155,7 +157,19 @@ extension TranscribeFileView {
   /// Between the parts of the page. On a small page each point is one the words can use: a
   /// longer language takes two lines for the heading.
   private static func doneGap(_ size: TranscribeFilePageSize) -> CGFloat {
-    size.isShort ? DesignSpacing.sm : (size.isCompact ? DesignSpacing.md : DesignSpacing.xl)
+    if donePlayerIsSmall(size) { return DesignSpacing.xs }
+    return size.isShort ? DesignSpacing.sm : (size.isCompact ? DesignSpacing.md : DesignSpacing.xl)
+  }
+
+  /// Above and below the parts of the page.
+  private static func doneEdge(_ size: TranscribeFilePageSize) -> CGFloat {
+    if donePlayerIsSmall(size) { return DesignSpacing.xs }
+    return size.isShort ? DesignSpacing.md : SettingsLayout.contentTop
+  }
+
+  /// Above and below the view switch, and above the first words, on a low page.
+  private static func doneShortInset(_ size: TranscribeFilePageSize) -> CGFloat {
+    donePlayerIsSmall(size) ? DesignSpacing.xs : DesignSpacing.sm
   }
 
   /// The document on Done (#2817: the transcript appears once, here; Working shows only its
@@ -195,7 +209,8 @@ extension TranscribeFileView {
     .padding(.horizontal, Self.doneTextInset(size))
     .padding(
       .vertical,
-      size.isShort ? DesignSpacing.sm : (size.isCompact ? DesignSpacing.lg : DesignSpacing.xxl))
+      size.isShort
+        ? Self.doneShortInset(size) : (size.isCompact ? DesignSpacing.lg : DesignSpacing.xxl))
   }
 
   /// `TurnDocumentView`'s `diffLookup` reads whatever `prepareTurnDiffs` has cached so far —
@@ -468,7 +483,10 @@ extension TranscribeFileView {
           Spacer(minLength: 0)
           timestampsSwitch
         }
-        VStack(alignment: .leading, spacing: DesignSpacing.md) {
+        VStack(
+          alignment: .leading,
+          spacing: Self.donePlayerIsSmall(size) ? DesignSpacing.xxs : DesignSpacing.md
+        ) {
           HStack(spacing: 0) {
             documentViewPicker.fixedSize()
             Spacer(minLength: DesignSpacing.md)
@@ -483,7 +501,7 @@ extension TranscribeFileView {
         }
       }
       .padding(.horizontal, size.isCompact ? DesignSpacing.xl : DesignSpacing.xxl)
-      .padding(.vertical, size.isShort ? DesignSpacing.sm : DesignSpacing.xl)
+      .padding(.vertical, size.isShort ? Self.doneShortInset(size) : DesignSpacing.xl)
       .frame(maxWidth: .infinity, alignment: .leading)
       Divider()
     }
@@ -532,11 +550,22 @@ extension TranscribeFileView {
     let made =
       coordinator.turns == nil
       ? [coordinator.markedUp].compactMap { $0 } : Array((diffs ?? [:]).values)
+    return Self.changesTotal(made, markedUp: coordinator.documentView == .markedUp)
+      .map { DoneChangesLabel(legend: $0.legend) }
+  }
+
+  /// The counts of every comparison made, or nil when there is nothing to say. No changes at all
+  /// is said only while Marked up shows: there it is the answer, the words carry no marks.
+  nonisolated static func changesTotal(_ made: [WordDiff.Result], markedUp: Bool)
+    -> WordDiff.Result?
+  {
     let total = WordDiff.Result(
       segments: [], removedWords: made.reduce(0) { $0 + $1.removedWords },
       changedWords: made.reduce(0) { $0 + $1.changedWords })
-    guard total.removedWords + total.changedWords > 0 else { return nil }
-    return DoneChangesLabel(legend: total.legend)
+    guard !made.isEmpty, markedUp || total.removedWords + total.changedWords > 0 else {
+      return nil
+    }
+    return total
   }
 
   private struct DoneChangesLabel: View {
@@ -559,26 +588,6 @@ extension TranscribeFileView {
     let dictation = coordinator.dictationModelNow
     guard run.model != dictation else { return nil }
     return TranscribeFileModelStep.dictationStillUses(fileModelFacts.name(dictation))
-  }
-
-  /// What follows the words near the smallest window, where nothing above them has room for it.
-  /// It scrolls with the document.
-  private func doneDocumentTail(_ size: TranscribeFilePageSize, _ sound: TranscribeFileDoneSound)
-    -> some View
-  {
-    VStack(alignment: .leading, spacing: DesignSpacing.lg) {
-      if coordinator.isSavedToHistory { savedToHistoryChip }
-      if Self.donePlayerWaits(size), !sound.hasPlayed {
-        if sound.player == nil {
-          // Why there is no Play button in the slim row.
-          donePlayer(sound)
-        } else {
-          // Found again: Play is back in the slim row, and here only the answer is left to say.
-          doneLocateAnswer(sound)
-        }
-      }
-    }
-    .frame(maxWidth: .infinity, alignment: .leading)
   }
 
   /// "Change the polish" and "New transcription" stay in sight at every width. Where their words

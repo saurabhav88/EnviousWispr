@@ -97,8 +97,12 @@ struct TranscribeFileDoneLayoutTests {
     #expect(
       layout.contains("if showsSide { doneSide(sound) }")
         && layout.contains("if !showsSide { doneSlimActions(size, sound) }"))
+    // The player is on screen at every size, before and after anything plays; only its form
+    // depends on the page.
+    #expect(layout.contains("headerFixed: headerFixed) donePlayer(size, sound) }"))
     // Done opens at the top; only the turn being heard moves it.
     #expect(source.components(separatedBy: "scrollTo(").count == 2)
+    #expect(!source.contains("scrollPosition"))
     #expect(transcript.contains("MeetingFollowDriver("))
   }
 
@@ -136,12 +140,19 @@ struct TranscribeFileDoneLayoutTests {
   }
 
   /// Near the smallest window the player's two rows would leave no line of the transcript in
-  /// sight, so a Play button in the slim row stands for it until something plays.
-  @Test("only a page both low and narrow keeps the player back until something plays")
-  func playerWaitsOnlyNearTheSmallestWindow() {
-    #expect(TranscribeFileView.donePlayerWaits(TranscribeFilePageSize(width: 508, height: 333)))
-    #expect(!TranscribeFileView.donePlayerWaits(TranscribeFilePageSize(width: 578, height: 553)))
-    #expect(!TranscribeFileView.donePlayerWaits(TranscribeFilePageSize(width: 1_198, height: 400)))
+  /// sight, so it is one line, with Play, or Locate original for a missing file, in the slim row.
+  @Test("only a page both low and narrow gets the small player, with its button in the slim row")
+  func smallPlayerOnlyNearTheSmallestWindow() throws {
+    #expect(TranscribeFileView.donePlayerIsSmall(TranscribeFilePageSize(width: 508, height: 333)))
+    #expect(!TranscribeFileView.donePlayerIsSmall(TranscribeFilePageSize(width: 578, height: 553)))
+    #expect(
+      !TranscribeFileView.donePlayerIsSmall(TranscribeFilePageSize(width: 1_198, height: 400)))
+    let side = try Self.source("TranscribeFileDoneSide.swift")
+    #expect(
+      try Self.member("func doneSlimButtons(", in: side)
+        .hasPrefix("{ if Self.donePlayerIsSmall(size) { doneSoundButton(sound,"))
+    let button = try Self.member("func doneSoundButton(", in: side)
+    #expect(button.contains("player.play()") && button.contains("doneLocateButton(sound)"))
   }
 
   /// The pinned slim row is Copy, Save as and Share; New transcription, which clears the page, is

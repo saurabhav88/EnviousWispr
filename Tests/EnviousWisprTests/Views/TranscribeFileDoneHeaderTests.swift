@@ -69,6 +69,18 @@ struct TranscribeFileDoneHeaderTests {
     }
   }
 
+  /// The cleanup counts beside the view switch. In Marked up "0 words removed" says why the words
+  /// carry no marks; anywhere else, and before the comparison ran, there is nothing to say.
+  @Test("no changes at all is said in Marked up only")
+  func noChangesIsSaidInMarkedUp() {
+    let none = WordDiff.Result(segments: [], removedWords: 0, changedWords: 0)
+    let some = WordDiff.Result(segments: [], removedWords: 2, changedWords: 1)
+    #expect(TranscribeFileView.changesTotal([none, none], markedUp: true) == none)
+    #expect(TranscribeFileView.changesTotal([none], markedUp: false) == nil)
+    #expect(TranscribeFileView.changesTotal([some, none, some], markedUp: false)?.removedWords == 4)
+    #expect(TranscribeFileView.changesTotal([], markedUp: true) == nil)
+  }
+
   /// The marks themselves (#2773): a removed word is struck through, which reads without
   /// colour; an altered or added word carries a background AND weight. A version that used
   /// colour alone would pass a "looks different" check and fail a colour-blind reader.
