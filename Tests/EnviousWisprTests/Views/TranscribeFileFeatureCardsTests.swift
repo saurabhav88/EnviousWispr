@@ -29,6 +29,10 @@ struct TranscribeFileFeatureCardsTests {
     #expect(!first.isEmpty)
     #expect(first.keys.sorted() == last.keys.sorted())
     for (name, value) in first {
+      // The progress line returns to its start while it is faded out, where no one sees it.
+      if name == ".played", first[".playedOpacity"] == 0, (last[".playedOpacity"] ?? 1) < 0.05 {
+        continue
+      }
       #expect(abs(value - (last[name] ?? .infinity)) < 0.05, "\(Moment.self) \(name) jumps")
     }
   }

@@ -143,8 +143,9 @@ extension TranscribeFileView {
     ViewThatFits(in: .horizontal) {
       formatRow(Self.supportedFormats[...])
       VStack(spacing: DesignSpacing.xs) {
-        formatRow(Self.supportedFormats.prefix(Self.supportedFormats.count / 2))
-        formatRow(Self.supportedFormats.suffix(Self.supportedFormats.count / 2))
+        let halves = Self.formatHalves(Self.supportedFormats)
+        formatRow(halves.first)
+        formatRow(halves.second)
       }
     }
     .font(.stHelper)
@@ -155,6 +156,14 @@ extension TranscribeFileView {
     HStack(spacing: SettingsLayout.sectionSpacing) {
       ForEach(Array(formats), id: \.self) { Text(verbatim: $0).fixedSize() }
     }
+  }
+
+  /// The two lines of the narrow layout. Together they are the whole list, odd count or even.
+  static func formatHalves(_ formats: [String]) -> (
+    first: ArraySlice<String>, second: ArraySlice<String>
+  ) {
+    let half = formats.count / 2
+    return (formats.prefix(half), formats.dropFirst(half))
   }
 
   /// The boundary lights for a pointer or a drag over it. Pure so a test pins the mapping.

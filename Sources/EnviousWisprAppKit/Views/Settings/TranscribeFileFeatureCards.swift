@@ -182,8 +182,9 @@ struct TranscribeFileSubtitleMoment {
     func at(_ stops: [TranscribeFileKeyframes.Stop]) -> Double {
       TranscribeFileKeyframes.value(p, stops)
     }
-    // An even speed, like a real progress line.
-    played = p <= 96 ? p / 96 : 1 - (p - 96) / 4
+    // An even speed, like a real progress line. It stays full while it fades, and is back at
+    // the start only once it cannot be seen.
+    played = min(p / 96, 1)
     playedOpacity = at([(0, 0), (1, 1), (96, 1), (100, 0)])
     for (index, start) in [3.0, 52.0].enumerated() {
       let out = start + 37
@@ -199,6 +200,14 @@ struct TranscribeFileSubtitleMoment {
     arrowLift = at([(43, 0), (47, -3.5), (53, 0), (92, 0), (96, -3.5), (100, 0)])
     glow = at([(43, 0.6), (49, 1), (60, 0.6), (92, 0.6), (97, 1), (100, 0.6)])
   }
+}
+
+// MARK: - Inks
+
+/// What is drawn on top of a purple or blue fill: white in light (the card color), the near
+/// white of text in dark.
+private enum TranscribeFileCardInk {
+  static func onFill(dark: Bool) -> Color { dark ? .stTextPrimary : .stSectionBg }
 }
 
 // MARK: - The cards
@@ -407,11 +416,13 @@ private struct TranscribeFilePolishPicture: View {
 private struct TranscribeFileWand: View {
   let moment: TranscribeFilePolishMoment
   let time: TimeInterval?
+  @Environment(\.colorScheme) private var colorScheme
 
   private static let drawing = CGRect(x: 135, y: 36, width: 78, height: 84)
 
   var body: some View {
-    Canvas { context, size in
+    let ink = TranscribeFileCardInk.onFill(dark: colorScheme == .dark)
+    return Canvas { context, size in
       let scale = min(size.width / Self.drawing.width, size.height / Self.drawing.height)
       context.translateBy(
         x: (size.width - Self.drawing.width * scale) / 2,
@@ -489,7 +500,7 @@ private struct TranscribeFileWand: View {
           arc.trimmedPath(
             from: max(0, moment.lightPosition * 1.16 - 0.16),
             to: min(1, moment.lightPosition * 1.16)),
-          with: .color(.white), style: round)
+          with: .color(ink), style: round)
       }
     }
   }
@@ -506,7 +517,8 @@ private struct TranscribeFileSpeakersPicture: View {
       ForEach(0..<2, id: \.self) { speaker in
         HStack(spacing: DesignSpacing.md) {
           TranscribeFileSpeakerName(
-            number: speaker + 1, color: Self.color(speaker), lit: moment.names[speaker]
+            number: speaker + 1, color: Self.color(speaker), fill: Self.fill(speaker),
+            lit: moment.names[speaker]
           )
           .frame(minWidth: 82)
           .fixedSize()
@@ -515,20 +527,33 @@ private struct TranscribeFileSpeakersPicture: View {
             .frame(height: 40)
         }
       }
-      HStack(spacing: DesignSpacing.sm) {
-        ForEach(0..<TranscribeFileSpeakersMoment.turns.count, id: \.self) { index in
-          let speaker = TranscribeFileSpeakersMoment.turns[index].speaker
-          TranscribeFileSpeakerTurn(
-            number: speaker + 1, color: Self.color(speaker), lit: moment.turnLabels[index])
-        }
+      // Side by side while every label fits on one line, else one under the other: a narrow
+      // card must not break a longer language's word for "Speaker" in the middle.
+      ViewThatFits(in: .horizontal) {
+        HStack(spacing: DesignSpacing.sm) { turnLabels(moment) }
+        VStack(spacing: DesignSpacing.xs) { turnLabels(moment) }
       }
       .padding(.top, DesignSpacing.md)
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity)
   }
 
+  private func turnLabels(_ moment: TranscribeFileSpeakersMoment) -> some View {
+    ForEach(0..<TranscribeFileSpeakersMoment.turns.count, id: \.self) { index in
+      let speaker = TranscribeFileSpeakersMoment.turns[index].speaker
+      TranscribeFileSpeakerTurn(
+        number: speaker + 1, color: Self.color(speaker), fill: Self.fill(speaker),
+        lit: moment.turnLabels[index])
+    }
+  }
+
   private static func color(_ speaker: Int) -> Color {
     speaker == 0 ? .stAccent : .stSpeaker1
+  }
+
+  /// A filled label carries white text, so the first speaker takes the solid purple.
+  private static func fill(_ speaker: Int) -> Color {
+    speaker == 0 ? .stAccentSolid : .stSpeaker1
   }
 
   private func wave(_ speaker: Int, _ moment: TranscribeFileSpeakersMoment) -> some View {
@@ -572,6 +597,7 @@ private struct TranscribeFileSpeakersPicture: View {
 private struct TranscribeFileSpeakerName: View {
   let number: Int
   let color: Color
+  let fill: Color
   let lit: Double
   @Environment(\.colorScheme) private var colorScheme
 
@@ -579,14 +605,14 @@ private struct TranscribeFileSpeakerName: View {
     let dark = colorScheme == .dark
     Text(verbatim: TranscribeFileSpeakerTurn.name(number))
       .font(.stRowLabel)
-      .foregroundStyle(dark ? Color.stTextPrimary : Color.white)
+      .foregroundStyle(TranscribeFileCardInk.onFill(dark: dark))
       .padding(.horizontal, DesignSpacing.md)
       .padding(.vertical, DesignSpacing.xs)
       .frame(maxWidth: .infinity)
       .background {
         ZStack {
-          Capsule().fill(color.opacity(dark ? 0.28 : 0.86))
-          Capsule().fill(color.opacity((dark ? 0.55 : 1) * lit))
+          Capsule().fill(fill.opacity(dark ? 0.28 : 0.86))
+          Capsule().fill(fill.opacity((dark ? 0.55 : 1) * lit))
         }
       }
       .overlay(Capsule().strokeBorder(color, lineWidth: 1.2))
@@ -597,12 +623,14 @@ private struct TranscribeFileSpeakerName: View {
 private struct TranscribeFileSpeakerTurn: View {
   let number: Int
   let color: Color
+  let fill: Color
   let lit: Double
   @Environment(\.colorScheme) private var colorScheme
 
   static func name(_ number: Int) -> String {
+    // The number goes in as text, so this is the same catalog entry History uses for a voice.
     String(
-      localized: "Speaker \(number)",
+      localized: "Speaker \(String(number))",
       comment: "Transcribe a File, feature card sample: a speaker's label.")
   }
 
@@ -613,8 +641,8 @@ private struct TranscribeFileSpeakerTurn: View {
       words(.stTextSecondary)
         .background(shape.fill(color.opacity(0.1)))
         .overlay(shape.strokeBorder(color.opacity(0.5)))
-      words(dark ? .stTextPrimary : .white)
-        .background(shape.fill(color.opacity(dark ? 0.4 : 1)))
+      words(TranscribeFileCardInk.onFill(dark: dark))
+        .background(shape.fill(fill.opacity(dark ? 0.4 : 1)))
         .overlay(shape.strokeBorder(color))
         .opacity(lit)
     }
@@ -624,7 +652,7 @@ private struct TranscribeFileSpeakerTurn: View {
     Text(verbatim: Self.name(number))
       .font(.stHelper)
       .foregroundStyle(ink)
-      .multilineTextAlignment(.center)
+      .fixedSize()
       .padding(.horizontal, DesignSpacing.xxs)
       .padding(.vertical, DesignSpacing.xs)
       .frame(maxWidth: .infinity)
@@ -695,7 +723,7 @@ private struct TranscribeFileSubtitlePicture: View {
         startPoint: .center, endPoint: .bottom)
     }
     .frame(width: width, height: height)
-    .clipShape(shape)
+    // The progress line, before the clip so that it follows the video's rounded corners.
     .overlay(alignment: .bottomLeading) {
       Rectangle().fill(Color.stTextPrimary.opacity(0.22)).frame(height: 2.5)
     }
@@ -704,6 +732,7 @@ private struct TranscribeFileSubtitlePicture: View {
         .frame(width: width * moment.played, height: 2.5)
         .opacity(moment.playedOpacity)
     }
+    .clipShape(shape)
     .overlay(alignment: .bottomLeading) {
       captions(moment)
         .frame(maxWidth: width * 0.8, alignment: .leading)

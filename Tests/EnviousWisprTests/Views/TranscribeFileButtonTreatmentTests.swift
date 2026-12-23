@@ -53,6 +53,15 @@ struct TranscribeFileButtonTreatmentTests {
     #expect(TranscribeFileView.dropAreaIsLit(hovered: true, dragTargeted: true))
   }
 
+  /// Controls 15: in a narrow window the types take two lines, and none may drop out.
+  @Test("the two lines of file types together hold every type once")
+  func formatLinesHoldEveryType() {
+    for formats in [TranscribeFileView.supportedFormats, ["m4a", "mp3", "wav"]] {
+      let halves = TranscribeFileView.formatHalves(formats)
+      #expect(Array(halves.first) + Array(halves.second) == formats)
+    }
+  }
+
   /// Controls 15: drag entry is tracked through `onDrop`'s `isTargeted`, the formats are one
   /// quiet run of text (no chip outlines), and the area stays ONE button with one label.
   @Test("the drop area tracks drag entry, shows formats as quiet text, and stays one button")
