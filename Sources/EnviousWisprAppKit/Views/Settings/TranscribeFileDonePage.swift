@@ -115,16 +115,23 @@ extension TranscribeFileView {
   ) -> some View {
     // Read once for the whole page: see `renderedTurns`.
     let diffs = coordinator.turnDiffs
+    // A picture over the words needs the room of the line that says what the cleanup changed, so
+    // that line scrolls with them. Fixed above them, it took the picture away with the first look
+    // at Marked up.
+    let changesScroll =
+      headerFixed && !Self.doneShowsSide(pageWidth: size.width) && sound.video?.status == .showing
     @Bindable var settings = settings
     return ScrollViewReader { proxy in
       VStack(spacing: 0) {
-        if headerFixed { documentControls(size, diffs: diffs) }
+        if headerFixed {
+          documentControls(size, diffs: diffs, showsChanges: !changesScroll)
+        }
         ScrollView {
           VStack(alignment: .leading, spacing: Self.doneGap(size)) {
             if !headerFixed { doneHeader(size) }
             VStack(spacing: 0) {
               if !headerFixed { documentControls(size, diffs: diffs) }
-              doneDocument(size, sound, diffs: diffs)
+              doneDocument(size, sound, diffs: diffs, showsChanges: changesScroll)
             }
             .modifier(TranscribeFileDoneCard(isDrawn: !headerFixed))
             // Near the smallest window nothing above the words has room for it.
@@ -190,9 +197,10 @@ extension TranscribeFileView {
   /// rendering below — "a solo memo looks exactly like today" (plan §2.1).
   private func doneDocument(
     _ size: TranscribeFilePageSize, _ sound: TranscribeFileDoneSound,
-    diffs: [String: WordDiff.Result]?
+    diffs: [String: WordDiff.Result]?, showsChanges: Bool
   ) -> some View {
     VStack(alignment: .leading, spacing: 14) {
+      if showsChanges { doneChanges(diffs) }
       TurnDocumentView(
         turns: renderedTurns(diffs),
         onRename: { id, name in await coordinator.renameSpeaker(id: id, name: name) },
@@ -475,13 +483,14 @@ extension TranscribeFileView {
   /// `HistoryDocumentHeader` makes for its view row.
   @ViewBuilder
   private func documentControls(
-    _ size: TranscribeFilePageSize, diffs: [String: WordDiff.Result]?
+    _ size: TranscribeFilePageSize, diffs: [String: WordDiff.Result]?, showsChanges: Bool = true
   ) -> some View {
     if !coordinator.parts.isEmpty || coordinator.turns != nil {
       // Near the smallest window that line would take one of the few lines of words in sight, so
       // it stands there only while the changes themselves are shown.
       let changes =
-        size.isShort && coordinator.documentView != .markedUp ? nil : doneChanges(diffs)
+        !showsChanges || (size.isShort && coordinator.documentView != .markedUp)
+        ? nil : doneChanges(diffs)
       ViewThatFits(in: .horizontal) {
         HStack(spacing: DesignSpacing.xxl) {
           documentViewPicker.fixedSize()

@@ -610,8 +610,8 @@ private enum TranscribeFileTakeForm {
 
 /// What stands beside the document: the picture of a video that has one, "Take it with you" and
 /// "Who is talking". The picture and the card under it stay in place, and only the speakers scroll
-/// in the room that is left. When that is too little to use, on a low page or with a long message
-/// in the card, the card scrolls with them. With no picture both cards scroll as one.
+/// in the room that is left. Where that is less than one of them needs, the card scrolls with them
+/// (`TranscribeFileVideoPlace.pinsTake`). With no picture both cards scroll as one.
 private struct TranscribeFileDoneColumn<Take: View, Speakers: View>: View {
   let video: FileVideoFollower?
   let hasSpeakers: Bool
@@ -620,8 +620,6 @@ private struct TranscribeFileDoneColumn<Take: View, Speakers: View>: View {
 
   /// The short card's own height. The same width in both of its places, so the same height.
   @State private var takeHeight: CGFloat = 0
-  /// The name of the speakers' card and its first row.
-  private static var minimumSpeakersHeight: CGFloat { 92 }
 
   var body: some View {
     TranscribeFileVideoRoom(isColumn: true) { height, place in
@@ -629,8 +627,10 @@ private struct TranscribeFileDoneColumn<Take: View, Speakers: View>: View {
       // Its own height, not the page's: a notice or one more line in the header takes from it.
       let isLow = showsVideo || height < (hasSpeakers ? 520 : 310)
       let gap = isLow ? DesignSpacing.xl : SettingsLayout.sectionSpacing
-      let left = height - TranscribeFileVideoPlace.columnPictureHeight - gap - takeHeight
-      let pinsTake = showsVideo && left >= (hasSpeakers ? gap + Self.minimumSpeakersHeight : 0)
+      let pinsTake =
+        showsVideo
+        && TranscribeFileVideoPlace.pinsTake(
+          ofHeight: takeHeight, inColumn: height, gap: gap, hasSpeakers: hasSpeakers)
       VStack(spacing: 0) {
         if place == .beside, let video, video.status != .none {
           TranscribeFileVideoBox(video: video)
@@ -673,8 +673,6 @@ private enum TranscribeFileButtonWidth {
   case words
   /// Half of a shared row, or more where the words need it.
   case half
-  /// A row of their own, where the longest words take two lines.
-  case row
 }
 
 extension View {
@@ -717,19 +715,26 @@ extension TranscribeFileView {
   }
 
   /// Under a picture the file kinds go into the slim row's Save as menu, so that the picture,
-  /// this card and the speakers all have room. The two buttons share one row, and stand one above
-  /// the other where their words are too long for it.
+  /// this card and the speakers all have room. The two buttons share one row in every language:
+  /// where their words are too long for it, Share is an icon, then Save as too, as in the slim row.
   private var doneShortTakeCard: some View {
-    VStack(alignment: .leading, spacing: DesignSpacing.xl) {
+    let shareIcon = doneIconLabel(
+      "square.and.arrow.up", title: coordinator.exportButtonLabels.share,
+      enabled: coordinator.hasDocument)
+    return VStack(alignment: .leading, spacing: DesignSpacing.xl) {
       doneTakeHead
       ViewThatFits(in: .horizontal) {
         HStack(spacing: DesignSpacing.md) {
           saveMenu(iconOnly: false, width: .half)
           shareLink { doneShareLabel(width: .half) }
         }
-        VStack(spacing: DesignSpacing.md) {
-          saveMenu(iconOnly: false, width: .row)
-          shareLink { doneShareLabel(width: .row) }
+        HStack(spacing: DesignSpacing.md) {
+          saveMenu(iconOnly: false, width: .half)
+          shareLink { shareIcon }
+        }
+        HStack(spacing: DesignSpacing.md) {
+          saveMenu(iconOnly: true)
+          shareLink { shareIcon }
         }
       }
       if subtitleOffer.showsOriginalHint { doneSubtitleHint }

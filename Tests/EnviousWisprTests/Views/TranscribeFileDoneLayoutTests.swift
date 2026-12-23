@@ -1,7 +1,14 @@
-import Foundation
+import AVFoundation
+import AppKit
+import EnviousWisprASR
+import EnviousWisprCore
+import EnviousWisprPipeline
+import EnviousWisprServices
+import SwiftUI
 import Testing
 
 @testable import EnviousWisprAppKit
+@testable import EnviousWisprStorage
 
 /// #2817 items 6 and 7: on Done the document owns the scroll, and the view switch sits on
 /// its own row above it at the regular control size.
@@ -20,9 +27,9 @@ import Testing
 /// picture (`TranscribeFilePageRender`) and the Live UAT row. What they DO catch is the cheap
 /// regression: someone wraps the whole Done step in the page scroll again, or moves the player
 /// into the scroll, and every behavioural test still passes because every control still works.
+/// Only `controlsStayOnThePage` (#5634) lays the real page out and reads where its controls are.
 ///
-/// The same source-scan shape as `TranscribeFileButtonTreatmentTests`, for the same reason
-/// that file gives: the suite has no layout instrument for placement.
+/// The same source-scan shape as `TranscribeFileButtonTreatmentTests`.
 @Suite("Transcribe a File Done layout (#2817 items 6 and 7)", .tags(.driftGuard))
 struct TranscribeFileDoneLayoutTests {
   /// Derived from this file rather than the working directory: a relative path would scan
@@ -90,7 +97,9 @@ struct TranscribeFileDoneLayoutTests {
     #expect(
       layout.contains("if headerFixed { doneHeader(size)")
         && inside.contains("if !headerFixed { doneHeader(size) }")
-        && transcript.contains("if headerFixed { documentControls(size, diffs: diffs) } ScrollView")
+        && transcript.contains(
+          "if headerFixed { documentControls(size, diffs: diffs, showsChanges: !changesScroll) } ScrollView"
+        )
         && inside.contains("if !headerFixed { documentControls(size, diffs: diffs) } doneDocument("),
       "the header must be fixed OR scroll with the document, decided by `doneHeaderIsFixed`")
     // Copy, Save and Share are on screen exactly once: beside the document or pinned under it.
@@ -100,6 +109,10 @@ struct TranscribeFileDoneLayoutTests {
     // The player is on screen at every size, before and after anything plays; only its form
     // depends on the page.
     #expect(layout.contains("headerFixed: headerFixed) donePlayer(size, sound) }"))
+    // The picture runs only while the page says that it has a place (#5634).
+    #expect(
+      layout.contains(
+        ".onPreferenceChange(TranscribeFileVideoPlaceKey.self) { sound.hasVideoPlace = $0 }"))
     // Done opens at the top; only the turn being heard moves it.
     #expect(source.components(separatedBy: "scrollTo(").count == 2)
     #expect(!source.contains("scrollPosition"))
@@ -197,6 +210,68 @@ struct TranscribeFileDoneLayoutTests {
     #expect(place(wide, 400, headerIsFixed: false) == .beside)
   }
 
+  /// Under the 169 of the picture: a gap of 12, the card, and for the speakers another gap and 44.
+  @Test(
+    "the card under the video stays in place while a speaker can still be used below it",
+    arguments: [
+      (column: 393, take: 156, hasSpeakers: true, isPinned: true),
+      (column: 392.5, take: 156, hasSpeakers: true, isPinned: false),
+      // The message about a saved file makes the card higher.
+      (column: 393, take: 185, hasSpeakers: true, isPinned: false),
+      (column: 337, take: 156, hasSpeakers: false, isPinned: true),
+      (column: 336.5, take: 156, hasSpeakers: false, isPinned: false),
+    ] as [(column: CGFloat, take: CGFloat, hasSpeakers: Bool, isPinned: Bool)])
+  func takeIsPinned(_ row: (column: CGFloat, take: CGFloat, hasSpeakers: Bool, isPinned: Bool)) {
+    #expect(
+      TranscribeFileVideoPlace.pinsTake(
+        ofHeight: row.take, inColumn: row.column, gap: 12, hasSpeakers: row.hasSpeakers)
+        == row.isPinned)
+  }
+
+  /// The pages of 1440x840, 1100x760 and 756x850 windows. A look at Marked up must not take the
+  /// video away; over the words only a notice may, which needs its room.
+  /// Up to three seconds: a real video file, a finished run and the whole page, because no smaller
+  /// part can show that all of them fit together.
+  @MainActor
+  @Test(
+    "Copy, Save as, Share and the player stay whole on the page, with a video and with a notice",
+    arguments: [false, true])
+  func controlsStayOnThePage(hasNotice: Bool) async throws {
+    let page = try await DonePage(hasNotice: hasNotice)
+    defer { page.close() }
+    func check(_ state: String, expecting count: Int, video: Bool) async throws {
+      let isSettled = await settleUntilObserved {
+        page.problems(expecting: count).isEmpty && page.showsVideo == video
+      }
+      try #require(
+        isSettled, "\(state): video \(page.showsVideo), \(page.problems(expecting: count))")
+    }
+    for (width, height) in [(1198.0, 773.0), (858, 693), (514, 783)] {
+      page.window.setContentSize(CGSize(width: width, height: height))
+      let isNarrow = width < 840
+      for view in [FileImportCoordinator.DocumentView.cleaned, .markedUp, .cleaned] {
+        page.coordinator.documentView = view
+        if view == .markedUp {
+          let isCompared = await settleUntilObserved { page.hasComparedWords }
+          try #require(isCompared, "Marked up has nothing to count")
+        }
+        // The player's five, Copy, Save as, Share and the footer's two; who is talking stands
+        // with them only on a narrow page.
+        try await check(
+          "\(width) \(view)", expecting: isNarrow && !hasNotice ? 11 : 10,
+          video: !(isNarrow && hasNotice))
+      }
+    }
+    let lostItsPlace = page.toldPlaces.drop { !$0 }.contains(false)
+    #expect(lostItsPlace == hasNotice, "from one place to the other the answer stays yes")
+    for isWanted in hasNotice ? [] : [false, true] {
+      page.settings.transcribeFileShowsVideo = isWanted
+      try await check("wanted \(isWanted)", expecting: 11, video: isWanted)
+      #expect(page.toldPlaces.last == isWanted)
+    }
+    #expect(page.videos.count == 1, "one picture through every size")
+  }
+
   /// The pinned slim row is Copy, Save as and Share; New transcription, which clears the page, is
   /// in the footer with its words, so it is never one icon among the harmless ones. "Change the
   /// polish" is beside it at every width, as an icon where its words do not fit.
@@ -283,5 +358,144 @@ struct TranscribeFileDoneLayoutTests {
     for fact in ["speechModelChip(", "polishCredit", "documentDate", "doneDictationLine"] {
       #expect(credits.contains(fact), "\(fact) is not under the heading")
     }
+  }
+}
+
+/// Done for a video that has just been transcribed, laid out in a window that is never shown.
+@MainActor
+private final class DonePage {
+  let coordinator: FileImportCoordinator
+  let settings: SettingsManager
+  /// What the page said about a place for its picture, each time that changed.
+  private(set) var toldPlaces: [Bool] = []
+  private(set) var videos: Set<ObjectIdentifier> = []
+  private let host = NSHostingView(rootView: AnyView(EmptyView()))
+  let window: NSWindow
+
+  /// `hasNotice`: the speakers were not found, which the page says above the words.
+  init(hasNotice: Bool) async throws {
+    let file = try await FileVideoFixture.write("call.mp4")
+    let history = TranscriptCoordinator(
+      store: TranscriptStore(directory: file.deletingLastPathComponent().appending(path: "history"))
+    )
+    let words = "Good evening, um, everyone. Thank you, um, all."
+    var timings: [ASRWordTiming] = []
+    for word in words.split(separator: " ") {
+      let start = word.startIndex.utf16Offset(in: words)
+      let ms = timings.count * 400
+      timings.append(
+        ASRWordTiming(
+          word: String(word), range: start..<start + word.utf16.count, startMs: ms,
+          endMs: ms + 350))
+    }
+    let speakers = [("1", 0), ("2", 1_600)].map {
+      SpeakerSegment(speakerId: $0.0, startMs: $0.1, endMs: $0.1 + 1_600, quality: 1)
+    }
+    coordinator = FileImportCoordinator(
+      decode: { _ in
+        AudioFileDecoder.Decoded(
+          samples: Array(repeating: 0.1, count: 51_200), seconds: 3.2, byteCount: 1_000,
+          codec: "AAC", sampleRate: 44_100, channelCount: 1)
+      },
+      transcribe: { [timings] _, _, _, _ in
+        ASRResult(
+          text: words, language: "en", duration: 3.2, processingTime: 1, backendType: .parakeet,
+          wordTimings: timings,
+          wordTimingCoverage: .init(timed: timings.count, total: timings.count))
+      },
+      speakerLabeler: { _, _ in
+        hasNotice ? .failed(.modelsUnavailable) : .labeled(count: 2, segments: speakers)
+      },
+      engineAdmission: .live(lease: EngineLease(), as: .fileImport),
+      beginRun: { _ in
+        .init(
+          polishIsCloud: false, localPolishModel: nil, polishProvider: .egOne, ollamaModel: nil,
+          polishModel: "eg-1", backendType: .parakeet)
+      },
+      saveToHistory: { try await history.saveAndShow($0) },
+      updateHistoryRow: { try await history.updateExistingRow($0) },
+      mergeSpeakerFields: { id, _, analysis, turns in
+        try await history.mergeSpeakerFields(id: id, analysis: analysis, turns: turns)
+      },
+      currentHistoryRow: { history.currentRow(id: $0) },
+      historyRowExists: { history.hasRow(id: $0) },
+      processParts: { pieces, _, emit in
+        for (index, piece) in pieces.enumerated() {
+          let clean = piece.replacingOccurrences(of: "um, ", with: "")
+          guard emit(index, .init(text: piece, polishedText: clean)) else { return }
+        }
+      })
+    let (home, _, meetings) = try SettingsMapRenderingTests.meetingsEnvironment()
+    settings = home.settings
+    window = NSWindow(
+      contentRect: .zero, styleMask: [.borderless], backing: .buffered, defer: false)
+    window.isReleasedWhenClosed = false
+    window.contentView = host
+    host.rootView = meetings(
+      AnyView(
+        TranscribeFileView()
+          .onPreferenceChange(TranscribeFileVideoPlaceKey.self) { [weak self] value in
+            MainActor.assumeIsolated { self?.toldPlaces.append(value) }
+          }
+          .environment(coordinator).environment(history)
+          .environment(ImportedSources(coordinator: history, arbiter: PlaybackArbiter()))
+          .transaction { $0.disablesAnimations = true }))
+
+    let run = coordinator
+    run.choose(url: file)
+    let isChosen = await settleUntilObserved { run.step == .setUp }
+    try #require(isChosen, "the file is not ready to start")
+    run.start()
+    let isDone = await settleUntilObserved {
+      run.step == .done && run.isSavedToHistory
+        && (hasNotice ? run.speakerNoticeReason == .failed : run.turns?.isEmpty == false)
+    }
+    try #require(isDone, "the file is not done")
+  }
+
+  func close() {
+    window.close()
+    coordinator.stop()
+  }
+
+  var hasComparedWords: Bool {
+    coordinator.turns == nil
+      ? coordinator.markedUp != nil : coordinator.turnDiffs?.isEmpty == false
+  }
+
+  var showsVideo: Bool {
+    let layers = views(TranscribeFileVideoLayerView.self).filter { $0.frame.height > 0 }
+      .flatMap { $0.layer?.sublayers ?? [] }
+    videos.formUnion(layers.map { ObjectIdentifier($0) })
+    return !layers.isEmpty
+  }
+
+  /// What is wrong with the controls that stay in place below the top of the words. SwiftUI gives
+  /// each control a view for its focus ring, so that is where they are read. A control inside a
+  /// scroll view is not counted: it can be scrolled away.
+  func problems(expecting count: Int) -> [String] {
+    host.layoutSubtreeIfNeeded()
+    let scrolls = views(NSScrollView.self)
+    guard let words = scrolls.map(place).min(by: { $0.minX < $1.minX }) else { return ["no words"] }
+    let controls = views(NSView.self)
+      .filter { ring in
+        "\(type(of: ring))".contains("FocusRingView")
+          && !scrolls.contains { ring.isDescendant(of: $0) }
+      }
+      .map(place).filter { $0.minY >= words.minY }
+    var problems = controls.filter { !host.bounds.contains($0) }.map { "off the page: \($0)" }
+    for (index, control) in controls.enumerated() {
+      problems += controls.dropFirst(index + 1).filter(control.intersects)
+        .map { "\(control) covers \($0)" }
+    }
+    if controls.count != count { problems.append("\(controls.count) controls, not \(count)") }
+    return problems
+  }
+
+  private func place(_ view: NSView) -> CGRect { view.convert(view.bounds, to: host) }
+
+  private func views<V: NSView>(_ type: V.Type) -> [V] {
+    func all(_ view: NSView) -> [NSView] { [view] + view.subviews.flatMap(all) }
+    return all(host).compactMap { $0 as? V }
   }
 }

@@ -22,6 +22,8 @@ enum TranscribeFileVideoPlace: Equatable {
   static let columnPictureHeight: CGFloat = 169
   static let heightAboveWords: CGFloat = 166
   static let minimumWordsHeight: CGFloat = 150
+  /// One row of the speakers' card, 32 points, with a little of what is above or under it.
+  static let minimumSpeakersHeight: CGFloat = 44
 
   /// `room`: the height of the column beside the words, or of the words where there is none.
   /// `isWanted`: the person's own choice, which only the place over the words has.
@@ -38,6 +40,16 @@ enum TranscribeFileVideoPlace: Equatable {
       room >= heightAboveWords + minimumWordsHeight
     else { return .none }
     return isWanted ? .above : .hidden
+  }
+
+  /// Whether the short "Take it with you" stays in place under the picture, so that only the
+  /// speakers scroll. It scrolls with them where it would leave no room to use one of them, and
+  /// where it does not fit itself: its last lines are the message about a saved file.
+  static func pinsTake(
+    ofHeight take: CGFloat, inColumn column: CGFloat, gap: CGFloat, hasSpeakers: Bool
+  ) -> Bool {
+    let left = column - columnPictureHeight - gap - take
+    return left >= (hasSpeakers ? gap + minimumSpeakersHeight : 0)
   }
 }
 

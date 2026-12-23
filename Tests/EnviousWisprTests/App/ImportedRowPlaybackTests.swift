@@ -1,6 +1,7 @@
+import AVFoundation
 import EnviousWisprAppKitTestSupport
 import EnviousWisprCore
-import Foundation
+import SwiftUI
 import Testing
 
 @testable import EnviousWisprAppKit
@@ -281,23 +282,68 @@ struct ImportedRowPlaybackTests {
     sound.close()
   }
 
-  @Test("resized to the page's other place, the picture is there again without a new check")
+  /// The page's two places for the picture, telling the sound about them as the page does.
+  private struct Places: View {
+    let sound: TranscribeFileDoneSound
+    let page: TranscribeFilePageSize
+    let isWanted: Bool
+    let onTold: () -> Void
+
+    var body: some View {
+      HStack(spacing: 0) {
+        Color.clear.modifier(
+          TranscribeFileVideoAboveWords(
+            video: sound.video, headerIsFixed: true, isWanted: .constant(isWanted)))
+        if TranscribeFileView.doneShowsSide(pageWidth: page.width) {
+          TranscribeFileVideoRoom(isColumn: true) { _, place in
+            if place == .beside, let video = sound.video { TranscribeFileVideoBox(video: video) }
+          }
+        }
+      }
+      .environment(\.transcribeFilePageSize, page)
+      .onPreferenceChange(TranscribeFileVideoPlaceKey.self) {
+        sound.hasVideoPlace = $0
+        onTold()
+      }
+    }
+  }
+
+  @Test("one picture moves between the page's places, and rests while it is hidden or has no room")
   func pictureMovesOnThePage() async throws {
     let (sound, video, _) = try await doneWithPicture(savedRow())
-    let beside = TranscribeFileVideoLayerView(video.layer)
-    beside.setFrameSize(CGSize(width: 300, height: 169))
-    beside.layoutSubtreeIfNeeded()
-    #expect(video.layer.frame == beside.bounds)
-
-    let above = TranscribeFileVideoLayerView(video.layer)
-    above.setFrameSize(CGSize(width: 466, height: 166))
-    above.layoutSubtreeIfNeeded()
-    beside.needsLayout = true
-    beside.layoutSubtreeIfNeeded()
-    #expect(video.layer.superlayer === above.layer)
-    #expect(video.layer.frame == above.bounds, "the place that was left does not size it")
-    #expect(video.status == .showing)
+    let wide = TranscribeFilePageSize(width: 1_198, height: 773)
+    let half = TranscribeFilePageSize(width: 514, height: 783)
+    let small = TranscribeFilePageSize(width: 508, height: 333)
+    var told = 0
+    let host = NSHostingView(
+      rootView: Places(sound: sound, page: wide, isWanted: true) { told += 1 })
+    for (page, isWanted, hasPlace, timesTold) in [
+      (wide, true, true, 1), (half, true, true, 1), (wide, true, true, 1),
+      (half, false, false, 2), (half, true, true, 3), (small, true, false, 4),
+    ] {
+      host.rootView = Places(sound: sound, page: page, isWanted: isWanted) { told += 1 }
+      host.setFrameSize(CGSize(width: page.width, height: page.height))
+      host.layoutSubtreeIfNeeded()
+      #expect(sound.hasVideoPlace == hasPlace && video.isOnScreen == hasPlace, "\(page)")
+      #expect(told == timesTold, "\(page): from one place to the other the answer stays yes")
+      if hasPlace {
+        #expect(video.layer.frame.height == (page == half ? 166 : 169), "\(page)")
+      }
+      #expect(sound.video === video && video.status == .showing, "never a second one")
+    }
     sound.close()
+  }
+
+  @Test("the place that the picture has left does not size it")
+  func leftPlace() {
+    let layer = AVPlayerLayer()
+    let left = TranscribeFileVideoLayerView(layer)
+    let taken = TranscribeFileVideoLayerView(layer)
+    for view in [taken, left] {
+      view.setFrameSize(CGSize(width: view === left ? 300 : 466, height: 166))
+      view.layoutSubtreeIfNeeded()
+    }
+    #expect(layer.superlayer === taken.layer && layer.frame == taken.bounds)
   }
 
   @Test("a file that is found at another place gets a new picture there")
