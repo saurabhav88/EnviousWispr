@@ -764,6 +764,43 @@ public final class SettingsManager {
     fileImportLLMProvider = nil
   }
 
+  /// #5613: what Cancel puts back on the AI polish page of Transcribe a File: the engine, its two
+  /// model fields, the models remembered for the other cloud engines, and which OpenAI account
+  /// pays. The last is shared with dictation, but the page does not say so. It does say so for the
+  /// EG-1 size and the S1-mini styles, which apply at once and are not in it.
+  public struct FileImportPolishChoice: Equatable, Sendable {
+    public let provider: LLMProvider?
+    let cloudModel: String
+    let ollamaModel: String
+    let remembered: CloudModelMemory
+    let openAIAuth: OpenAIAuthMode
+  }
+
+  public var fileImportPolishChoice: FileImportPolishChoice {
+    FileImportPolishChoice(
+      provider: fileImportLLMProvider, cloudModel: fileImportLLMModel,
+      ollamaModel: fileImportOllamaModel, remembered: fileImportCloudModelMemory,
+      openAIAuth: openAIAuthMode)
+  }
+
+  /// Cancel on that page. Writes only what differs, so an unchanged field notifies nobody.
+  public func restoreFileImportPolish(_ choice: FileImportPolishChoice) {
+    // Before the engine, whose `didSet` fills the model from it.
+    if fileImportCloudModelMemory != choice.remembered {
+      fileImportCloudModelMemory = choice.remembered
+    }
+    if fileImportLLMProvider != choice.provider { fileImportLLMProvider = choice.provider }
+    if fileImportLLMModel != choice.cloudModel { fileImportLLMModel = choice.cloudModel }
+    // After the cloud field, which the settings sync copies into this one for Ollama.
+    if fileImportOllamaModel != choice.ollamaModel { fileImportOllamaModel = choice.ollamaModel }
+    // Again, because the engine's `didSet` can record a default model.
+    if fileImportCloudModelMemory != choice.remembered {
+      fileImportCloudModelMemory = choice.remembered
+    }
+    // Last: going back to the ChatGPT plan fills any model that is still empty.
+    if openAIAuthMode != choice.openAIAuth { openAIAuthMode = choice.openAIAuth }
+  }
+
   /// The polisher an import will actually use. Following takes dictation's provider AND
   /// model TOGETHER — never dictation's provider beside a stale import model.
   public var effectiveFileImportLLMProvider: LLMProvider {

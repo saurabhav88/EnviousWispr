@@ -35,22 +35,103 @@ struct TranscribeFilePolishListTests {
     let settings = SettingsManager(defaults: TestDefaults.suite("polish-\(UUID())")!)
     settings.llmProvider = .egOne
     settings.fileImportLLMProvider = earlier
-    let opened = TranscribeFilePolishRestore(opened: settings.fileImportLLMProvider)
+    let opened = settings.fileImportPolishChoice
     PolishSettings.setProvider(.claude, on: .fileImport, in: settings)
 
     // Use writes nothing more, so the new pick is what stays.
     #expect(settings.fileImportLLMProvider == .claude)
 
-    opened.restore(in: settings)
+    settings.restoreFileImportPolish(opened)
     #expect(settings.fileImportLLMProvider == earlier)
     #expect(settings.effectiveFileImportLLMProvider == earlier ?? .egOne)
     #expect(settings.llmProvider == .egOne)
   }
 
+  /// The model is a choice of its own: with the engine unchanged, only the model can be wrong.
+  @Test("Cancel puts back the cloud model, with and without another engine in between")
+  func cancelRestoresTheCloudModel() {
+    for visitsAnotherEngine in [false, true] {
+      let settings = SettingsManager(defaults: TestDefaults.suite("polish-\(UUID())")!)
+      PolishSettings.setProvider(.openAI, on: .fileImport, in: settings)
+      PolishSettings.setCloudModel("gpt-earlier", on: .fileImport, in: settings)
+      let opened = settings.fileImportPolishChoice
+
+      PolishSettings.setCloudModel("gpt-cancelled", on: .fileImport, in: settings)
+      if visitsAnotherEngine {
+        PolishSettings.setProvider(.claude, on: .fileImport, in: settings)
+        PolishSettings.setCloudModel("claude-cancelled", on: .fileImport, in: settings)
+      }
+      #expect(settings.effectiveFileImportLLMModel != "gpt-earlier")
+
+      settings.restoreFileImportPolish(opened)
+      #expect(settings.effectiveFileImportLLMProvider == .openAI)
+      #expect(settings.effectiveFileImportLLMModel == "gpt-earlier")
+      // A cancelled model does not come back with its engine later.
+      PolishSettings.setProvider(.claude, on: .fileImport, in: settings)
+      #expect(settings.effectiveFileImportLLMModel != "claude-cancelled")
+      PolishSettings.setProvider(.openAI, on: .fileImport, in: settings)
+      #expect(settings.effectiveFileImportLLMModel == "gpt-earlier")
+    }
+  }
+
+  /// The settings sync copies the model field into Ollama's own, so the order of the writes counts.
+  @Test("Cancel puts back the Ollama model", arguments: ["model-earlier", "", "model-stale"])
+  func cancelRestoresTheOllamaModel(modelField: String) {
+    let settings = SettingsManager(defaults: TestDefaults.suite("polish-\(UUID())")!)
+    PolishSettings.setProvider(.ollama, on: .fileImport, in: settings)
+    settings.fileImportLLMModel = modelField
+    settings.fileImportOllamaModel = "model-earlier"
+    settings.onChange = { [weak settings] key in
+      guard let settings, key == .fileImportLLMModel,
+        PipelineSettingsSync.shouldMirrorLLMModelToOllama(
+          provider: settings.effectiveFileImportLLMProvider, llmModel: settings.fileImportLLMModel)
+      else { return }
+      settings.fileImportOllamaModel = settings.fileImportLLMModel
+    }
+    let opened = settings.fileImportPolishChoice
+
+    PolishSettings.setCloudModel("model-cancelled", on: .fileImport, in: settings)
+    #expect(settings.effectiveFileImportLLMModel == "model-cancelled")
+
+    settings.restoreFileImportPolish(opened)
+    #expect(settings.effectiveFileImportLLMModel == "model-earlier")
+    #expect(settings.fileImportPolishChoice == opened)
+  }
+
+  /// It decides who pays for the next file.
+  @Test("Cancel puts back the OpenAI account choice", arguments: OpenAIAuthMode.allCases)
+  func cancelRestoresTheOpenAIAccount(earlier: OpenAIAuthMode) {
+    let settings = SettingsManager(defaults: TestDefaults.suite("polish-\(UUID())")!)
+    PolishSettings.setProvider(.openAI, on: .fileImport, in: settings)
+    settings.openAIAuthMode = earlier
+    let opened = settings.fileImportPolishChoice
+
+    settings.openAIAuthMode = earlier == .apiKey ? .chatGPTPlan : .apiKey
+    settings.restoreFileImportPolish(opened)
+    #expect(settings.openAIAuthMode == earlier)
+  }
+
+  @Test("Cancel after a model change makes the import follow dictation again")
+  func cancelRestoresFollowingAfterAModelChange() {
+    let settings = SettingsManager(defaults: TestDefaults.suite("polish-\(UUID())")!)
+    settings.llmProvider = .openAI
+    settings.llmModel = "gpt-dictation"
+    let opened = settings.fileImportPolishChoice
+    PolishSettings.setCloudModel("gpt-cancelled", on: .fileImport, in: settings)
+
+    settings.restoreFileImportPolish(opened)
+    #expect(settings.fileImportLLMProvider == nil)
+    #expect(settings.effectiveFileImportLLMModel == "gpt-dictation")
+    #expect(settings.llmModel == "gpt-dictation")
+    PolishSettings.setProvider(.openAI, on: .fileImport, in: settings)
+    #expect(settings.effectiveFileImportLLMModel == "gpt-dictation")
+  }
+
   @Test("Cancel reports what the put-back engine needs, then leaves")
   func cancelReportsThePutBackEngine() {
     let settings = SettingsManager(defaults: TestDefaults.suite("polish-\(UUID())")!)
-    let opened = TranscribeFilePolishRestore(opened: .appleIntelligence)
+    settings.fileImportLLMProvider = .appleIntelligence
+    let opened = TranscribeFilePolishRestore(opened: settings.fileImportPolishChoice)
     PolishSettings.setProvider(.claude, on: .fileImport, in: settings)
     var steps: [String] = []
     opened.cancel(

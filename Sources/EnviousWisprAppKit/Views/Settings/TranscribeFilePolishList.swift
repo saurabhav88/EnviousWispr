@@ -43,16 +43,10 @@ enum TranscribeFilePolishSection: CaseIterable {
   }
 }
 
-/// The import's choice when the page opened, which Cancel puts back. Nil is a choice too: the
-/// import was following dictation.
+/// The choice when the page opened, engine and models, which Cancel puts back. No engine is a
+/// choice too: the import was following dictation.
 struct TranscribeFilePolishRestore: Equatable {
-  let opened: LLMProvider?
-
-  @MainActor
-  func restore(in settings: SettingsManager) {
-    guard settings.fileImportLLMProvider != opened else { return }
-    settings.fileImportLLMProvider = opened
-  }
+  let opened: SettingsManager.FileImportPolishChoice
 
   /// Cancel. #5498: the page's observers leave with it, so what the put-back engine still needs
   /// is reported here, read after the put-back: not what the engine only looked at needed.
@@ -61,7 +55,7 @@ struct TranscribeFilePolishRestore: Equatable {
     in settings: SettingsManager, readiness: () -> FileImportPolishReadiness,
     report: (FileImportPolishReadiness) -> Void, leave: () -> Void
   ) {
-    restore(in: settings)
+    settings.restoreFileImportPolish(opened)
     report(readiness())
     leave()
   }

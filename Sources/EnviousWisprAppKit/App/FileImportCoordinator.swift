@@ -107,7 +107,7 @@ final class FileImportCoordinator {
 
   /// Only the first call after the page opens counts; the view made again on the way back would
   /// otherwise take the engine the person was only looking at for the earlier choice.
-  func notePolishChoiceAtOpen(_ choice: LLMProvider?) {
+  func notePolishChoiceAtOpen(_ choice: SettingsManager.FileImportPolishChoice) {
     guard setupPage == .polish, polishRestore == nil else { return }
     polishRestore = TranscribeFilePolishRestore(opened: choice)
   }

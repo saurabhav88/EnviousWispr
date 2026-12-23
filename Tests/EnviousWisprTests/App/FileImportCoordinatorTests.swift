@@ -7,6 +7,7 @@ import Testing
 
 @testable import EnviousWisprAppKit
 @testable import EnviousWisprPipeline
+import EnviousWisprServices
 
 /// Test-only migration of existing per-piece stubs to the required producer contract.
 /// Production forwards directly to FileImportRunner's multipart API.
@@ -647,11 +648,15 @@ struct FileImportCoordinatorTests {
     coordinator.choose(url: Self.anyURL)
     _ = await settleUntil { coordinator.step == .setUp }
     coordinator.openSetupPage(.polish)
-    coordinator.notePolishChoiceAtOpen(.egOne)
+    let settings = SettingsManager(defaults: TestDefaults.suite("polish-\(UUID())")!)
+    settings.fileImportLLMProvider = .egOne
+    coordinator.notePolishChoiceAtOpen(settings.fileImportPolishChoice)
     coordinator.noteWizardDismissed()
     coordinator.noteWizardPresented()
-    coordinator.notePolishChoiceAtOpen(.openAI)
-    #expect(coordinator.setupPage == .polish && coordinator.polishRestore?.opened == .egOne)
+    settings.fileImportLLMProvider = .openAI
+    coordinator.notePolishChoiceAtOpen(settings.fileImportPolishChoice)
+    #expect(coordinator.setupPage == .polish)
+    #expect(coordinator.polishRestore?.opened.provider == .egOne)
     coordinator.cancelSetupPage()
     #expect(coordinator.polishRestore == nil, "the next opening would restore an old choice")
   }

@@ -74,7 +74,7 @@ extension TranscribeFileView {
       polishBlockedLine(size)
       pageFooter(size) { polishButtons }
     }
-    .onAppear { coordinator.notePolishChoiceAtOpen(settings.fileImportLLMProvider) }
+    .onAppear { coordinator.notePolishChoiceAtOpen(settings.fileImportPolishChoice) }
     // #5498: what the engine still needs, so leaving the page before it is ready records why.
     .onChange(of: polishReadiness, initial: true) { _, readiness in
       coordinator.notePolishReadiness(readiness)
@@ -217,7 +217,7 @@ extension TranscribeFileView {
       dropKeyDrafts()
       let earlier =
         coordinator.polishRestore
-        ?? TranscribeFilePolishRestore(opened: settings.fileImportLLMProvider)
+        ?? TranscribeFilePolishRestore(opened: settings.fileImportPolishChoice)
       earlier.cancel(
         in: settings, readiness: { polishReadiness },
         report: { coordinator.notePolishReadiness($0) },
