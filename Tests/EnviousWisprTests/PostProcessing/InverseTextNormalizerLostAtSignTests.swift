@@ -53,6 +53,7 @@ struct InverseTextNormalizerLostAtSignTests {
     // the name began earlier, or the sign was heard
     ("Escribe a Juan Pérez.gmail.com", nil),
     ("Napisz do marekmałpa.gmail.com", nil),
+    ("Manda la fattura a paolo-chiocciolalibero.it", nil),
     // the engine dropped the mail service or its start: whose address is this?
     ("Escríbeme a maria.lopez.com", nil),
     ("Envoie la facture à camille.mail.com", nil),
@@ -101,6 +102,10 @@ struct InverseTextNormalizerLostAtSignTests {
       (
         "Ouvre https deux points barre oblique barre oblique lucia.verbena.com",
         "Ouvre https://lucia.verbena.com"
+      ),
+      (
+        "Ouvre https deux points barre oblique barre oblique lucia.verbena.com deux points 8443",
+        "Ouvre https deux points barre oblique barre oblique lucia.verbena.com deux points 8443"
       ),
     ] {
       #expect(Self.itn.normalizeLanguageNeutral(said, savedAddresses: saved) == written)

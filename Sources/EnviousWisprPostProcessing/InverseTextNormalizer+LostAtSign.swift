@@ -72,7 +72,8 @@ extension InverseTextNormalizer {
   /// In bytes (RFC 5321). It also bounds the work: a token has one reading per dot and hyphen.
   private static let longestAddress = 254
 
-  /// At-words long enough to be seen inside another word ("marekmałpa").
+  /// At-words long enough to be seen inside another word ("marekmałpa", and in a host
+  /// "paolo-chiocciolalibero.it").
   private static let longAtWords = addressWordPairs.keys.filter { $0.count > 2 }
 
   // MARK: - Pass
@@ -105,11 +106,11 @@ extension InverseTextNormalizer {
         LostAtReading(
           name: String(token[..<$0]), host: String(token[token.index(after: $0)...]),
           isDot: token[$0] == ".")
-      }.filter { reading in
-        reading.host.contains(".") && !Self.longAtWords.contains { reading.name.contains($0) }
-      }
+      }.filter { $0.host.contains(".") }
       guard !readings.isEmpty, !refusesNeutralJoinedHost(token, m),
-        !Self.startsAfterSpokenDot(m), !Self.startsAfterSpokenDash(m), !Self.followsLongAtWord(m)
+        !Self.startsAfterSpokenDot(m), !Self.startsAfterSpokenDash(m),
+        !Self.startsInsideSpokenLink(m), !Self.followsLongAtWord(m),
+        !Self.longAtWords.contains(where: { token.contains($0) })
       else { return nil }
       let isSurname = Self.followsFirstName(m)
       let isCued =
@@ -223,6 +224,19 @@ extension InverseTextNormalizer {
     guard let range = word(m.ns, endingBefore: m.result.range.location) else { return false }
     return longAtWords.contains(m.ns.substring(with: range).lowercased())
   }
+
+  /// The host of a link that the link passes left as said ("https deux points barre oblique barre
+  /// oblique lucia.verbena.com deux points 8443").
+  private static func startsInsideSpokenLink(_ m: Match) -> Bool {
+    let start = m.result.range.location
+    let lead = min(start, 24)
+    let before = m.ns.substring(with: NSRange(location: start - lead, length: lead))
+    return firstMatch(spokenLinkBeforePattern, before) != nil
+  }
+
+  private static let spokenLinkBeforePattern =
+    #"(?<![\p{L}\p{N}])(?:https?|"# + phraseAlt(["slash"] + spokenURLWords.flatMap(\.slash))
+    + #"),?\s+\z"#
 
   private static func emailCueStands(_ m: Match) -> Bool {
     let start = m.result.range.location
