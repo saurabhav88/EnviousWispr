@@ -65,6 +65,20 @@ struct FileVideoSyncTests {
     #expect(sound.turns(.playing, at: 2_000) == run(5_250, at: 2_080))
   }
 
+  @Test("a start is expected after the middle one of the last five delays")
+  func learnedDelay() {
+    var sound = Sound()
+    // How late each start is heard, one of them far out, and what the starts before it taught.
+    let starts = [(60, 50), (300, 60), (40, 60), (100, 60), (110, 60), (90, 100), (80, 100)]
+    for (index, (delay, learned)) in starts.enumerated() {
+      let place = index * 250
+      let host = 1_000 + index * 1_000
+      #expect(sound.turns(.playing, at: host) == run(place, at: host + learned), "start \(index)")
+      _ = sound.hears(place + 250, at: host + delay + 250)
+      _ = sound.turns(.paused, at: host + 900)
+    }
+  }
+
   @Test("steady ticks change nothing; more than 40 ms off is corrected")
   func steady() {
     var sound = playing()
@@ -83,6 +97,15 @@ struct FileVideoSyncTests {
     var sound = playing()
     #expect(sound.hears(500, at: 1_750) == .none)
     #expect(sound.pictureIs(at: 700, 1_750) == .none)
+  }
+
+  @Test("after eight ticks that all come later, the clock follows them")
+  func oldTick() {
+    var sound = playing()
+    for tick in 2...8 { _ = sound.hears(tick * 250, at: 1_080 + tick * 250) }
+    #expect(sound.sync.wanted(at: Self.host(3_100)) == run(2_050, at: 3_100), "seven are too few")
+    _ = sound.hears(2_250, at: 3_330)
+    #expect(sound.sync.wanted(at: Self.host(3_350)) == run(2_270, at: 3_350))
   }
 
   @Test("a jump is a jump however small; the last of two wins")

@@ -43,6 +43,38 @@ struct FileVideoFollowerTests {
     #expect(follower.status == .none)
   }
 
+  @Test("a jump takes the picture along, while the sound is paused and while it plays")
+  func jumps() async throws {
+    let sound = player()
+    let follower = await showing(try await FileVideoFixture.write("call.mp4"), sound)
+    let (places, place) = AsyncStream<Double>.makeStream(bufferingPolicy: .bufferingNewest(64))
+    // The video tells its place as it runs, and also whenever that jumps while it stands.
+    let observer = follower.picture.addPeriodicTimeObserver(
+      forInterval: CMTime(value: 1, timescale: 10), queue: .main
+    ) { place.yield($0.seconds) }
+    defer { follower.picture.removeTimeObserver(observer) }
+
+    sound.seek(toMs: 600)
+    for await now in places where now == 0.6 { break }
+    #expect(follower.picture.currentTime().seconds == 0.6)
+
+    sound.play()
+    for await now in places where now > 0.6 { break }
+    sound.seek(toMs: 0)
+    for await now in places where now < 0.6 { break }
+    follower.drop()
+  }
+
+  @Test("a file with sound alone is never opened as a video")
+  func soundAlone() async throws {
+    let url = try await FileVideoFixture.write("memo.m4a", .m4a, frames: 0)
+    let follower = FileVideoFollower(sound: player(), url: url)
+    await follower.check?.value
+    #expect(follower.status == .none)
+    #expect(follower.picture.currentItem == nil)
+    #expect(follower.layer.player == nil)
+  }
+
   @Test("it runs only while the sound plays and the window can be seen")
   func runsWithTheSound() async throws {
     let sound = player()

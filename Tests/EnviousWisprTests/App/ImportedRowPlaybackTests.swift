@@ -209,6 +209,7 @@ struct ImportedRowPlaybackTests {
   @Test("a transcript that another run has rewritten in History loses its player on Done")
   func rewrittenRow() async throws {
     let row = try await savedRow()
+    place(row, at: try await FileVideoFixture.write("call.mp4").path)
     let sound = TranscribeFileDoneSound(playback: playback)
     sound.show(row.id)
     func open(_ attempt: UUID?) async {
@@ -222,11 +223,13 @@ struct ImportedRowPlaybackTests {
     #expect(video.sound === player)
     await open(row.importAttemptID)
     #expect(sound.video === video, "one picture for each player")
+    await MeetingCoordinatorTests.eventually("the first frame") { video.status == .showing }
 
     await open(UUID())
     #expect(player.state == .idle, "sound for other words stops")
     #expect(sound.player == nil)
-    #expect(sound.video == nil && video.status == .none, "its picture goes with it")
+    #expect(sound.video == nil)
+    #expect(video.status == .none && video.picture.currentItem == nil, "its picture goes with it")
     #expect(sound.sourceLine == .removed, "nothing says that the file itself is broken")
   }
 
