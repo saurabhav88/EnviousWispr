@@ -161,8 +161,11 @@ struct EGOneAdapterLifecycleTests {
         [.posixPermissions: 0o755], ofItemAtPath: binary.path)
     }
 
+    /// The default readiness budget is the product's own 60 s and here only stops a hung run.
+    /// The helper is a real Python process: if it starts later than the budget, the test sees a
+    /// failed start it never asked for (#5615). A test of expiry itself passes its own small value.
     func configuration(
-      provider: LLMProvider = .egOne, adapterURL: URL? = nil, readinessBudgetSeconds: Int = 4
+      provider: LLMProvider = .egOne, adapterURL: URL? = nil, readinessBudgetSeconds: Int = 60
     ) -> LocalPolishProcessManager.Configuration {
       LocalPolishProcessManager.Configuration(
         spec: .fixture(
@@ -477,7 +480,10 @@ struct EGOneAdapterLifecycleTests {
     let adapted = LocalPolishTarget(
       configuration: fixture.configuration(adapterURL: fixture.adapter))
     await coordinator.transition(to: .run(adapted), intent: coordinator.claimIntent())
-    #expect(await coordinator.endpoint(for: .egOne)?.hasLearnedWordAdapter == false)
+    let firstState = await coordinator.lifecycle(for: .egOne).state
+    #expect(
+      await coordinator.endpoint(for: .egOne)?.hasLearnedWordAdapter == false,
+      "after the first start: \(firstState)")
     #expect(try fixture.launches().count == 2)
 
     // A restatement (launch, switch, settings open) leaves the fallback alone.
