@@ -156,6 +156,18 @@ import Testing
     #expect(unloadCount == 1)
   }
 
+  @Test("#5622: the unload timer lets the next press record while loading; Remove does not")
+  func onlyAnAppUnloadAllowsRecordingWhileReloading() async throws {
+    let adapter = WhisperEngineAdapter(
+      backend: StubWhisperBackend(), engineMutationScope: .alwaysAllowedForTesting)
+    try await adapter.warmUp(modelReceipt: nil)
+    adapter.applyUnloadPolicy(.immediately)
+    await adapter.modelUnloadTaskForUnitTests?.value
+    #expect(adapter.canRecordWhileReloading)
+    await adapter.unloadModel()
+    #expect(adapter.canRecordWhileReloading == false)
+  }
+
   @Test(
     "applyUnloadPolicy(.immediately): a cancellation landing exactly during the mutation-claim hop must NOT let the unload proceed (GitHub cloud review, PR #1732 round 10)"
   )

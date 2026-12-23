@@ -963,6 +963,10 @@ public final class KernelDictationDriver: HeartPathTelemetryTarget {
   /// in-process backend, so the shared ASR manager's flag does not reflect it.
   public var engineReadiness: ASREngineReadiness { adapter.readiness }
 
+  /// #5622: a press on a model the app freed records at once and the model loads beside the take,
+  /// so the press gates let it through although the engine is not ready.
+  public var canRecordWhileReloading: Bool { adapter.canRecordWhileReloading }
+
   /// The active engine's user-facing display name (e.g. "Parakeet" /
   /// "Whisper"). Exposed read-only so the App layer can label the cold-boot
   /// warm-up pill (#879) without reaching into the package-scoped `adapter`.
@@ -1365,6 +1369,11 @@ public final class KernelDictationDriver: HeartPathTelemetryTarget {
       case .completed, .cancelled, .discarded, .noSpeech, .asrEmptyDespiteAudio:
         return .hidden
       case .failed(let reason):
+        // #5622: this take recorded while its model loaded, so the audio was fine and the pill
+        // names transcription (#1558). Telemetry and `state` keep `model_load_failed`.
+        if reason == .modelLoadFailed, kernel.takeLoadsBesideRecording {
+          return .error(reason: .asrFailed)
+        }
         // #1558: emit the TYPED reason; the raw detail stays owned by the
         // producer's Sentry site and never reaches the pill.
         return .error(reason: Self.terminalNoticeReason(for: reason))
@@ -1385,8 +1394,9 @@ public final class KernelDictationDriver: HeartPathTelemetryTarget {
     case .arming:
       // Immediate acknowledgement (#1548 D2): the moment the press is accepted,
       // show the recording pill when the model is already warm. A cold model
-      // load (`adapter.readiness != .ready`) surfaces the honest caching pill.
-      return adapter.readiness == .ready
+      // load (`adapter.readiness != .ready`) surfaces the honest caching pill, except when the
+      // take records while the model loads beside it (#5622).
+      return adapter.readiness == .ready || kernel.takeLoadsBesideRecording
         ? .recording(audioLevel: 0)
         : .cachingModel(engineLabel: adapter.engineIdentity.displayName)
     case .live:

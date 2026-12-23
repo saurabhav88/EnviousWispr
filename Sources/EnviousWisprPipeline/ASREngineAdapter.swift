@@ -310,6 +310,14 @@ package protocol ASREngineAdapter: AnyObject, Sendable {
   /// Current warm-up / load readiness.
   var readiness: ASREngineReadiness { get }
 
+  /// #5622: true only when the app itself freed a loaded model (a macOS memory event, or the
+  /// "Unload model after" timer). A press then records and the model loads beside the take.
+  var canRecordWhileReloading: Bool { get }
+
+  /// #5622: true when a load error needs the person (a missing or bad model file), so the same
+  /// take does not try the load again.
+  func loadFailureNeedsUserAction(_ error: any Error) -> Bool
+
   // MARK: Model attribution (#3546 plan §3.7 T1)
   //
   // Observation only: nothing branches on these. No protocol defaults on
@@ -596,4 +604,6 @@ extension ASREngineAdapter {
   /// (Whisper) and in-process managers stay uncovered.
   public var warmupStallGuardEligible: Bool { false }
   public var shouldForceUnloadAfterFailure: Bool { false }
+  public var canRecordWhileReloading: Bool { false }
+  public func loadFailureNeedsUserAction(_ error: any Error) -> Bool { false }
 }

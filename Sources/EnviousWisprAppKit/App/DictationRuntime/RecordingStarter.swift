@@ -841,7 +841,8 @@ final class RecordingStarter {
     // re-presses after "Ready" and that re-press runs the full warm path below.
     // Placed after the polish-error reset (cleared on every entry), before the
     // AX-refresh / overlay / prewarm block.
-    if currentReadiness != .ready {
+    // #5622: a model the app freed loads beside the take, so this press records.
+    if currentReadiness != .ready, !active.canRecordWhileReloading {
       ColdPressGuard.handle(
         overlay: recordingOverlay, active: active,
         backendTag: backend.rawValue, readiness: currentReadiness,
@@ -1280,8 +1281,8 @@ final class RecordingStarter {
       budget.excludePreflight(
         monotonicNow() - installationBudgetStarted,
         isAbandoned: audioCapture.isStartAbandoned(startDeadline: budget.originDeadline))
-      if active.engineReadiness != .ready {
-        // #879 — same cold-boot press safety as the PTT path.
+      // #879 — same cold-boot press safety as the PTT path. #5622: same exception too.
+      if active.engineReadiness != .ready, !active.canRecordWhileReloading {
         ColdPressGuard.handle(
           overlay: recordingOverlay, active: active,
           backendTag: backend.rawValue, readiness: active.engineReadiness,

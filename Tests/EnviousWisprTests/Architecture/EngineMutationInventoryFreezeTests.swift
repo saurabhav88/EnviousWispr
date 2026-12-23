@@ -1184,6 +1184,17 @@ import Testing
       file: "Sources/EnviousWisprPipeline/RecordingSessionKernel.swift", matcher: "warmUp",
       text: "let warmResult = await warmUp(sid, modelReceipt: modelReceipt)",
       classification: .transitivelyCoveredByCaller),
+    // #5622: the load beside a live take calls the same private method, twice at most. Each
+    // call starts while the session is current. A load still running after Cancel only joins
+    // the backend's single-flight `prepare()`.
+    CallSite(
+      file: "Sources/EnviousWisprPipeline/RecordingSessionKernel.swift", matcher: "warmUp",
+      text: "var result = await self.warmUp(sid, modelReceipt: receipt)",
+      classification: .transitivelyCoveredByCaller),
+    CallSite(
+      file: "Sources/EnviousWisprPipeline/RecordingSessionKernel.swift", matcher: "warmUp",
+      text: "result = await self.warmUp(sid, modelReceipt: receipt)",
+      classification: .transitivelyCoveredByCaller),
     CallSite(
       file: "Sources/EnviousWisprPipeline/RecordingSessionKernel.swift",
       matcher: "recoverFromWedge",

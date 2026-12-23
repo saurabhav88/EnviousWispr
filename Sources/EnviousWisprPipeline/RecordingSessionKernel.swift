@@ -480,6 +480,8 @@ final class RecordingSessionKernel {
   /// #5606: where and how long a take's final run of exact zeros was, for its usage row.
   private let finalSilenceTelemetry:
     @MainActor (_ takeID: String, _ startMs: Int, _ lengthMs: Int) -> Void
+  /// #5622: marks a take that records while its freed model loads, for its usage row.
+  private let reloadedTakeTelemetry: @MainActor (_ takeID: String) -> Void
 
   /// #1846: called SYNCHRONOUSLY the moment a session is accepted, before any
   /// work is spawned. The lifecycle sink also refreshes the take tag on every
@@ -958,6 +960,14 @@ final class RecordingSessionKernel {
   /// Cancel requested before `recording` (during `preparing` / `warmingUp`).
   private var cancelRequested = false
 
+  /// #5622: this take records while the model the app freed loads beside it. Frozen at
+  /// acceptance; the driver reads it for the arming pill and the failed-load words.
+  private(set) var takeLoadsBesideRecording = false
+  /// #5622: the take's load, started at `.live`; `true` when the model serves.
+  private var takeModelLoad: Task<Bool, Never>?
+  /// #5622: how long the stop waits for that load. 600 ticks = 60 s.
+  private let takeModelWaitLimitTicks: Int
+
   /// The recording-phase exit channel. The forward path parks on
   /// `awaitRecordingExit()`; one of stop / VAD / interruption resumes it once.
   private var recordingExitContinuation: CheckedContinuation<RecordingExit, Never>?
@@ -1023,6 +1033,7 @@ final class RecordingSessionKernel {
     case audioInterruption
     case asrInterruption
     case cancel
+    case modelLoadFailed
   }
 
   // MARK: Init
@@ -1066,6 +1077,7 @@ final class RecordingSessionKernel {
     // real store. Observation only — it never gates the heart path.
     transcriptionCheckpoint: @escaping @MainActor (TranscriptionCheckpointEvent) -> Void = { _ in },
     wedgeStallTicks: Int = 2,
+    takeModelWaitLimitTicks: Int = 600,
     minimumRecordingTicks: Int = 5,
     deadAirAdvisoryMinimumTicks: Int = KernelFinalizationWiring.deadAirAdvisoryMinimumTicks,
     zombieZeroPeakTelemetry: @escaping @MainActor (ZeroPeakContext) -> Void = { _ in },
@@ -1087,6 +1099,7 @@ final class RecordingSessionKernel {
       @escaping @MainActor (
         _ takeID: String, _ startMs: Int, _ lengthMs: Int
       ) -> Void = { _, _, _ in },
+    reloadedTakeTelemetry: @escaping @MainActor (_ takeID: String) -> Void = { _ in },
     sessionAcceptedTelemetry:
       @escaping @MainActor (
         _ takeID: String, _ model: ASRModelAttribution?
@@ -1135,6 +1148,7 @@ final class RecordingSessionKernel {
     self.engineMutationScope = engineMutationScope
     self.transcriptionCheckpoint = transcriptionCheckpoint
     self.wedgeStallTicks = wedgeStallTicks
+    self.takeModelWaitLimitTicks = takeModelWaitLimitTicks
     self.minimumRecordingTicks = minimumRecordingTicks
     self.deadAirAdvisoryMinimumTicks = deadAirAdvisoryMinimumTicks
     self.zombieZeroPeakTelemetry = zombieZeroPeakTelemetry
@@ -1160,6 +1174,7 @@ final class RecordingSessionKernel {
     self.zeroSignalRefusalSink = zeroSignalRefusalSink
     self.recordingStoppedTelemetry = recordingStoppedTelemetry
     self.finalSilenceTelemetry = finalSilenceTelemetry
+    self.reloadedTakeTelemetry = reloadedTakeTelemetry
     self.sessionAcceptedTelemetry = sessionAcceptedTelemetry
     self.sessionTerminalTelemetry = sessionTerminalTelemetry
     self.markPipelineTimingStart = markPipelineTimingStart
@@ -1209,6 +1224,7 @@ final class RecordingSessionKernel {
     // #3195: an Apple session prepared for an earlier take never reaches this one.
     clearAFMSession(nil)
     sessionConfig = config
+    takeLoadsBesideRecording = adapter.readiness != .ready && adapter.canRecordWhileReloading
     // #3147: frozen at acceptance; a later settings change applies to the next take only.
     takeRecordingsOn = recordingPreference()
     // #1846: project the session id just minted above. No second identity is
@@ -1228,6 +1244,8 @@ final class RecordingSessionKernel {
     // `spawn` queues anything. Waiting for the observer's first lifecycle event
     // would leave a scheduling window in which an early failure ships untagged.
     sessionAcceptedTelemetry(sid.raw.uuidString, currentModelAttribution())
+    // After acceptance, which opens the take's record.
+    if takeLoadsBesideRecording { reloadedTakeTelemetry(sid.raw.uuidString) }
     adapter.onInferenceEntryRecorded = { [weak self] entrySession in
       self?.refreshCheckpointAfterInferenceEntry(entrySession)
     }
@@ -1687,6 +1705,8 @@ final class RecordingSessionKernel {
     // this task now holds structurally: the claim check no longer depends on
     // the kernel surviving at all.
     spawn(sid) { [adapter, engineMutationScope, weak self] in
+      // #5622: a model the app freed loads beside the take instead, so capture opens first.
+      guard !adapter.canRecordWhileReloading else { return }
       _ = await engineMutationScope.withClaim(site: "preWarm") {
         do {
           try await adapter.warmUp(modelReceipt: nil)
@@ -1812,7 +1832,7 @@ final class RecordingSessionKernel {
 
     // Warm-up (skipped if the adapter is already ready — the warm path).
     var coldWarmUpElapsed: Duration?
-    if adapter.readiness != .ready {
+    if adapter.readiness != .ready, !takeLoadsBesideRecording {
       // Stamp the model-load flag — the observer fires `.modelLoading` on this
       // flip while Arming (#1548 D1: warmingUp folded into arming, no state
       // transition here), and the overlay reads it for the cold-boot pill.
@@ -2111,7 +2131,9 @@ final class RecordingSessionKernel {
     // user's `useStreamingASR` setting ANDed with the adapter's static
     // streaming capability (PR-4 plan §3.4). A non-streaming engine (PR-5
     // Whisper) is never asked to stream.
-    let shouldStream = config.useStreamingASR && adapter.capabilities.supportsStreaming
+    // #5622: a take whose model is still loading cannot open a stream.
+    let shouldStream =
+      config.useStreamingASR && adapter.capabilities.supportsStreaming && !takeLoadsBesideRecording
     // Stamp BEFORE beginSession so the lifecycle observer reads the correct
     // streaming flag at the `.recording` transition (Codex review #11 r2).
     isStreamingSession = shouldStream
@@ -2219,6 +2241,7 @@ final class RecordingSessionKernel {
     guard transition(to: .live) else { return }
     armingPermission = nil
     beginLiveRecording(sid)
+    if takeLoadsBesideRecording { takeModelLoad = loadModelBesideRecording(sid) }
 
     let exit = await awaitRecordingExit()
     guard isCurrent(sid), recordingOutcome == nil else { return }
@@ -2304,6 +2327,11 @@ final class RecordingSessionKernel {
       break
     case .captureStall:
       finishTerminal(.failed(.captureStalled), sid: sid)
+      return
+    case .modelLoadFailed:
+      // #5622: no stop tail, because no model can decode this take.
+      freezeRecordingSnapshot()
+      finishTerminal(.failed(.modelLoadFailed), sid: sid)
       return
     case .userStop, .vadAutoStop, .maxDuration:
       break
@@ -2979,6 +3007,16 @@ final class RecordingSessionKernel {
         + "recoveredTailMs=\(recoveredTailMs.map(String.init) ?? "n/a") "
         + "voicedFraction=\(tailVoicedFractionForTelemetry.map { String(format: "%.2f", $0) } ?? "n/a") "
         + "refusedReason=\(tailRefusedReason ?? "n/a")")
+
+    // #5622: the model may still be loading. The wait is in `.stopping`, so Cancel ends it.
+    if takeLoadsBesideRecording {
+      let serving = await awaitTakeModel(sid)
+      guard isCurrent(sid), recordingOutcome == nil else { return }
+      guard serving else {
+        finishTerminal(.failed(.modelLoadFailed), sid: sid)
+        return
+      }
+    }
 
     // Transcribing — enter `.delivering` with the `.transcribing` sub-phase
     // (cancel + ASR-interrupt still accepted; the safe point is not yet in force).
@@ -3668,15 +3706,19 @@ final class RecordingSessionKernel {
 
   // MARK: Warm-up + wedge detection
 
-  private enum WarmUpResult { case ready, wedged, loadFailed, cancelled, stopped }
+  private enum WarmUpResult {
+    case ready, wedged, cancelled, stopped
+    case loadFailed(needsPerson: Bool)
+  }
 
   /// #1707 Phase 3 (§3.2, row 22 — confirmed already safe, no code change):
-  /// no `EngineRecoveryGate` mutation claim here. This warm-up runs ONLY from
-  /// within an active recording session (the kernel reaches `.arming` — and
-  /// therefore this call — before any spawn, and a live session already
-  /// structurally precludes a recovery claim from existing, since recovery's
-  /// atomic handshake requires `!isDictationActive()`). Documented, not
-  /// gated (RULE: close-the-window-never-handle-it).
+  /// no `EngineRecoveryGate` mutation claim here. This warm-up starts ONLY from
+  /// within an active recording session (in `.arming`, or in `.live` for the
+  /// load beside a take, #5622), and a live session already structurally
+  /// precludes a recovery claim from existing, since recovery's atomic
+  /// handshake requires `!isDictationActive()`. Documented, not gated (RULE:
+  /// close-the-window-never-handle-it). A load beside a take that is still
+  /// running after Cancel only joins the backend's single-flight `prepare()`.
   private func warmUp(_ sid: SessionID, modelReceipt: WarmUpModelReceipt) async -> WarmUpResult {
     loadWedgeDetected = false
     loadTickCount = 0
@@ -3738,7 +3780,49 @@ final class RecordingSessionKernel {
       telemetryState.modelLoadError =
         SentryCaptureBoundaryError.normalizingModelLoadFailure(thrownError)
     }
-    return .loadFailed
+    return .loadFailed(
+      needsPerson: thrownError.map { adapter.loadFailureNeedsUserAction($0) } ?? false)
+  }
+
+  /// #5622: load the freed model beside the live take. A failure that does not need the person
+  /// gets one more attempt at once (the take's one rescue, #1755). A load that fails for good
+  /// while the take is `.live` ends the take, so the person does not keep talking to a lost take.
+  private func loadModelBesideRecording(_ sid: SessionID) -> Task<Bool, Never> {
+    Task { @MainActor [weak self] in
+      guard let self else { return false }
+      let receipt = WarmUpModelReceipt()
+      var result = await self.warmUp(sid, modelReceipt: receipt)
+      if case .loadFailed(needsPerson: false) = result, self.isCurrent(sid),
+        self.recordingOutcome == nil
+      {
+        result = await self.warmUp(sid, modelReceipt: receipt)
+      }
+      guard self.isCurrent(sid), self.recordingOutcome == nil else { return false }
+      self.noteTakeModelAfterWarmUp(receipt)
+      if case .ready = result { return true }
+      self.deliverRecordingExitIfCurrent(.modelLoadFailed, sid: sid)
+      return false
+    }
+  }
+
+  /// #5622: wait for the take's load, for at most the limit counted from the stop. A terminal
+  /// (Cancel) cancels the task bag, which wakes the limit sleeper and ends this wait.
+  private func awaitTakeModel(_ sid: SessionID) async -> Bool {
+    guard let load = takeModelLoad else { return adapter.readiness == .ready }
+    let limit = takeModelWaitLimitTicks
+    return await withCheckedContinuation { continuation in
+      var waiting = true
+      let settle: @MainActor (Bool) -> Void = { serving in
+        guard waiting else { return }
+        waiting = false
+        continuation.resume(returning: serving)
+      }
+      spawn(sid) { settle(await load.value) }
+      spawn(sid) { [sleepTicks] in
+        await sleepTicks(limit)
+        settle(false)
+      }
+    }
   }
 
   /// Armed by the first load tick. Each cycle sleeps a `wedgeStallTicks`
@@ -4176,6 +4260,7 @@ final class RecordingSessionKernel {
     case .audioInterruption: lastStopReason = "audio_interruption"
     case .asrInterruption: lastStopReason = "asr_interruption"
     case .cancel: lastStopReason = "cancel"
+    case .modelLoadFailed: lastStopReason = "model_load_failed"
     }
     bump()
     if let continuation = recordingExitContinuation {
@@ -4851,6 +4936,8 @@ final class RecordingSessionKernel {
   private func resetSessionState() {
     stopLatched = false
     cancelRequested = false
+    takeLoadsBesideRecording = false
+    takeModelLoad = nil
     // #2087: a stale origin must not leak into the next take, and the latch
     // must clear with it — otherwise the first session's provenance would win
     // forever and every later take would read as that one's cancel.
