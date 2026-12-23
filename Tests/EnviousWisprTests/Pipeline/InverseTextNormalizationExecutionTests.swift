@@ -93,10 +93,30 @@ struct InverseTextNormalizationExecutionTests {
     let fr = LanguageRuleSet(language: "fr")!
     for rules in [nil, fr] as [LanguageRuleSet?] {
       let out = Gate.execute(
-        german, route: .language("de"), rules: rules, normalizer: engine, spokenPunctuation: InverseTextNormalizer.bareEnglishSettings(enabled: false))
+        german, route: .language("de"), rules: rules, normalizer: engine, spokenPunctuation: InverseTextNormalizer.bareEnglishSettings(enabled: false), savedAddresses: [])
       #expect(out == neutralExpected)
     }
     #expect(viaFacade.contains("7:00 AM") == false, "the English time rule must never run")
+  }
+
+  @Test("the German sign and the saved addresses reach every non-English route (#5620)")
+  func joinedAddressInputsReachTheRoutes() throws {
+    let german = try #require(LanguageRuleRegistry.production.ruleSet(forLanguage: "de"))
+    let punctuation = InverseTextNormalizer.bareEnglishSettings(enabled: false)
+    func run(_ text: String, _ route: Gate.Route, _ rules: LanguageRuleSet?) -> String {
+      Gate.execute(
+        text, route: route, rules: rules, normalizer: InverseTextNormalizer(),
+        spokenPunctuation: punctuation, savedAddresses: ["rose@northwind.com"])
+    }
+    #expect(
+      run("schick das an info at birkwald.de", .language("de"), german)
+        == "schick das an info@birkwald.de")
+    // The neutral route, the German route and the fail-closed branch.
+    for (route, rules) in [
+      (Gate.Route.neutral("non_english"), nil), (.language("de"), german), (.language("fr"), nil),
+    ] as [(Gate.Route, LanguageRuleSet?)] {
+      #expect(run("y rose at northwind.com", route, rules) == "y rose@northwind.com")
+    }
   }
 
   // MARK: Ordering, snapshot and outcome through process
@@ -116,7 +136,7 @@ struct InverseTextNormalizationExecutionTests {
         let engine = InverseTextNormalizer()
         return { text, spoken in
           let neutral = Gate.execute(
-            text, route: route, rules: rules, normalizer: engine, spokenPunctuation: InverseTextNormalizer.bareEnglishSettings(enabled: spoken))
+            text, route: route, rules: rules, normalizer: engine, spokenPunctuation: InverseTextNormalizer.bareEnglishSettings(enabled: spoken), savedAddresses: [])
           seen.withLock { $0.append(neutral) }
           return neutral + Self.marker
         }
@@ -145,7 +165,7 @@ struct InverseTextNormalizationExecutionTests {
           let engine = InverseTextNormalizer()
           return { text, spoken in
             Gate.execute(
-              text, route: route, rules: rules, normalizer: engine, spokenPunctuation: InverseTextNormalizer.bareEnglishSettings(enabled: spoken))
+              text, route: route, rules: rules, normalizer: engine, spokenPunctuation: InverseTextNormalizer.bareEnglishSettings(enabled: spoken), savedAddresses: [])
           }
         }, deadlines: .unbounded)
       step.backendSupportsLID = true
@@ -171,7 +191,7 @@ struct InverseTextNormalizationExecutionTests {
         return { text, spoken in
           // Neutral work completes (and would visibly change the text) BEFORE the stall.
           let partial = Gate.execute(
-            text, route: route, rules: rules, normalizer: engine, spokenPunctuation: InverseTextNormalizer.bareEnglishSettings(enabled: spoken))
+            text, route: route, rules: rules, normalizer: engine, spokenPunctuation: InverseTextNormalizer.bareEnglishSettings(enabled: spoken), savedAddresses: [])
           partialOutputs.withLock { $0.append(partial) }
           _ = await Self.slowWork(partial, spoken)
           return partial + Self.marker
@@ -264,7 +284,7 @@ struct InverseTextNormalizationExecutionTests {
           for await _ in release { break }
           return Gate.execute(
             text, route: route, rules: rules, normalizer: engine,
-            spokenPunctuation: InverseTextNormalizer.bareEnglishSettings(enabled: spoken))
+            spokenPunctuation: InverseTextNormalizer.bareEnglishSettings(enabled: spoken), savedAddresses: [])
         }
       },
       onTimeoutForTesting: { timeouts.append($0) }, deadlines: .unbounded)

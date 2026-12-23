@@ -158,13 +158,14 @@ struct InverseTextNormalizerSpokenCodesTests {
     // an address that goes on past an ending this file reads stays whole
     ("mail john dot smith at gmail dot com dot xyz", "mail john dot smith at gmail dot com dot xyz"),
     ("see docs dot example dot com dot xyz", "see docs dot example dot com dot xyz"),
-    // a domain the recogniser already joined stays as spoken, the class #2770 closed
-    // (`InverseTextNormalizerDottedEmailTests`): no spoken dot-word, no address
+    // prose about a website stays as spoken, the class #2770 closed
+    // (`InverseTextNormalizerDottedEmailTests`); #5620 joins a joined domain only on evidence
     ("she works at example.com", "she works at example.com"),
     // a one-word name before a multi-label domain after "at" is a website in prose
     ("Read the docs at docs dot example dot com", "Read the docs at docs.example.com"),
-    ("Email john at mail.example.com", "Email john at mail.example.com"),
-    ("and my email is Sarah.chen at gmail.com.", "and my email is Sarah.chen at gmail.com."),
+    // #5620: the English route joins these after an address cue
+    ("Email john at mail.example.com", "Email john@mail.example.com"),
+    ("and my email is Sarah.chen at gmail.com.", "and my email is sarah.chen@gmail.com."),
     // a dotted name that is a file keeps its "at", even with a spoken dot in the domain
     ("download report.pdf at example dot com", "download report.pdf at example.com"),
     // an impossible date or port is left alone
@@ -213,6 +214,8 @@ struct InverseTextNormalizerSpokenCodesTests {
     ("Das Datum ist 2026-9-26.", "Das Datum ist 2026-09-26."),
     // #3226: a domain the recogniser already joined converts after a NON-English at-word
     ("Escribe a juan.perez arroba gmail.com", "Escribe a juan.perez@gmail.com"),
+    // #5620: a dotted name before "at" and a joined domain converts
+    ("Schreib an max.mustermann at gmail.com", "Schreib an max.mustermann@gmail.com"),
   ]
 
   @Test("non-English identifiers convert", arguments: neutralRows)
@@ -229,7 +232,6 @@ struct InverseTextNormalizerSpokenCodesTests {
     "ten dom jest duży",
     "Version zwei Punkt fünf Punkt null.",
     "S dash one.",
-    "Schreib an max.mustermann at gmail.com",
     "version 1 2 Punkt 3 Punkt 4",
     "Ich arbeite at example dot com",
     "Ich wohne in der Straße 12, zweiter Stock.",

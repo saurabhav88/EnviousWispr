@@ -37,6 +37,8 @@ struct ITNWorkRequest: Sendable {
   let startWord: String?
   /// The exact opaque tokens a fired snippet left in the text, from `protectedExpansions`.
   let protectedSentinels: [String]
+  /// #5620: the addresses the user saved, from the take's own context.
+  let savedAddresses: Set<String>
   /// #3624: the wait this run was given, in seconds: the length-scaled budget minus what the routing
   /// probe already spent. Zero means the probe used the whole budget and the run is skipped.
   let deadlineSeconds: Double
@@ -453,7 +455,8 @@ final class InverseTextNormalizationStep: TextProcessingStep {
     let request = ITNWorkRequest(
       input: input, spokenPunctuation: normalizerSettings,
       punctuationLanguage: plan?.attemptLanguage, startWord: plan?.startWord,
-      protectedSentinels: protectedSentinels, deadlineSeconds: normalizationDeadline)
+      protectedSentinels: protectedSentinels, savedAddresses: context.savedAddresses,
+      deadlineSeconds: normalizationDeadline)
     let work: @Sendable (ITNWorkRequest) async -> ITNWorkResult
     if let requestWorkOverride {
       work = requestWorkOverride
@@ -476,7 +479,7 @@ final class InverseTextNormalizationStep: TextProcessingStep {
         // The text work for every route is the gate's single implementation (#1677).
         let normalized = InverseTextNormalizationGate.executeReportingFinalFullStop(
           request.input, route: route, rules: rules, normalizer: normalizer,
-          spokenPunctuation: request.spokenPunctuation)
+          spokenPunctuation: request.spokenPunctuation, savedAddresses: request.savedAddresses)
         let text = normalized.text
         // #2450: when this take has a plan (neutral or language route, or English with a start word), the
         // start-word pass runs INSIDE the same closure, so one deadline covers both and a timeout
@@ -800,11 +803,11 @@ public enum InverseTextNormalizationGate {
   /// through to the English lexicon.
   package static func execute(
     _ text: String, route: Route, rules: LanguageRuleSet?, normalizer: InverseTextNormalizer,
-    spokenPunctuation: SpokenPunctuationSettings
+    spokenPunctuation: SpokenPunctuationSettings, savedAddresses: Set<String>
   ) -> String {
     executeReportingFinalFullStop(
       text, route: route, rules: rules, normalizer: normalizer,
-      spokenPunctuation: spokenPunctuation
+      spokenPunctuation: spokenPunctuation, savedAddresses: savedAddresses
     ).text
   }
 
@@ -813,18 +816,19 @@ public enum InverseTextNormalizationGate {
   /// start-word pass, which reports its own.
   package static func executeReportingFinalFullStop(
     _ text: String, route: Route, rules: LanguageRuleSet?, normalizer: InverseTextNormalizer,
-    spokenPunctuation: SpokenPunctuationSettings
+    spokenPunctuation: SpokenPunctuationSettings, savedAddresses: Set<String>
   ) -> (text: String, spokenFinalFullStop: Bool) {
     switch route {
     case .english:
-      return normalizer.normalizeReportingFinalFullStop(text, spokenPunctuation: spokenPunctuation)
+      return normalizer.normalizeReportingFinalFullStop(
+        text, spokenPunctuation: spokenPunctuation, savedAddresses: savedAddresses)
     case .neutral:
-      return (normalizer.normalizeLanguageNeutral(text), false)
+      return (normalizer.normalizeLanguageNeutral(text, savedAddresses: savedAddresses), false)
     case .language(let code):
       guard let rules, rules.baseCode == code else {
-        return (normalizer.normalizeLanguageNeutral(text), false)
+        return (normalizer.normalizeLanguageNeutral(text, savedAddresses: savedAddresses), false)
       }
-      return (normalizer.normalize(text, language: rules), false)
+      return (normalizer.normalize(text, language: rules, savedAddresses: savedAddresses), false)
     }
   }
 
@@ -848,6 +852,7 @@ public enum InverseTextNormalizationGate {
     }
     return execute(
       text, route: route, rules: rules, normalizer: normalizer,
-      spokenPunctuation: InverseTextNormalizer.bareEnglishSettings(enabled: spokenPunctuation))
+      spokenPunctuation: InverseTextNormalizer.bareEnglishSettings(enabled: spokenPunctuation),
+      savedAddresses: [])
   }
 }

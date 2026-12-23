@@ -130,6 +130,11 @@ struct InverseTextNormalizerNeutralAddressesTests {
     // a scheme the recogniser wrote before a spoken host; a Dutch segment that is a word (r12)
     ("https://ejemplo punto es barra ayuda", "https://ejemplo.es/ayuda"),
     ("voorbeeld.nl schuine streep streepje", "voorbeeld.nl/streepje"),
+    // a bare one-word name before a joined domain (diff review r8 declined it for "Escribe arroba
+    // gmail.com"; #5620 refuses that by the word instead)
+    ("recepción arroba empresa.es", "recepción@empresa.es"),
+    // a dotted name before "at" and a joined domain (#5620)
+    ("john punkt smith at example.com", "john.smith@example.com"),
     // German borrowed "at"; a Unicode name
     ("schreib an müller at beispiel punkt de bitte", "schreib an müller@beispiel.de bitte"),
     // recogniser output, verbatim
@@ -237,8 +242,6 @@ struct InverseTextNormalizerNeutralAddressesTests {
     "envía a arroba gmail.com",
     "stuur een bericht naar apenstaartje gmail punt com",
     "écris à arobase gmail point com",
-    // German `at` beside a joined domain stays closed even with `punkt` in the name
-    "john punkt smith at example.com",
     // an address with a path, or a host with a port, is left whole rather than half-converted
     "jan arroba ejemplo punto es barra ayuda",
     "escribe a maría arroba gmail punto com /ayuda",
@@ -252,12 +255,9 @@ struct InverseTextNormalizerNeutralAddressesTests {
     // a glued Dutch address whose name began with a spoken dot or dash stays whole
     "mail naar jan punt jansenapenstaartjebedrijf.nl",
     "mail naar jan streepje jansenapenstaartjebedrijf.nl",
-    // a joined domain needs a real mailbox before it (diff review r6)
+    // a joined domain needs a real mailbox before it (diff review r6; #5620 refuses by the word)
     "El símbolo arroba gmail.com",
     "Escribe arroba gmail.com",
-    // a bare one-word name before a joined domain reads exactly like the line above, so it stays
-    // too (diff review r8, declined: converting it would reopen "Escribe arroba gmail.com")
-    "recepción arroba empresa.es",
     // a written ending the link pass does not read leaves the link whole (diff review r6)
     "https dos puntos barra barra ejemplo punto es.foo barra ayuda",
     "https dos puntos barra barra ejemplo punto es:8080",

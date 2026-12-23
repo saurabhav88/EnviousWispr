@@ -20,9 +20,11 @@ extension InverseTextNormalizer {
   /// telephone number is grouped and nothing else.
   package func normalize(
     _ text: String, language ruleSet: LanguageRuleSet,
-    homeRegion: String? = Locale.current.region?.identifier
+    homeRegion: String? = Locale.current.region?.identifier,
+    savedAddresses: Set<String> = []
   ) -> String {
-    var output = normalizeLanguageNeutral(text)
+    var output = neutralSubset(
+      text, savedAddresses: savedAddresses, german: ruleSet.baseCode == "de")
     guard let passes = LanguagePassCatalog.passes(for: ruleSet.baseCode) else { return output }
     if let style = passes.numberStyle {
       let snapshot = LanguageTextSnapshot(output)
