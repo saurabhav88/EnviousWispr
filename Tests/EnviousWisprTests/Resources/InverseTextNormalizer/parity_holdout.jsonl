@@ -1339,7 +1339,7 @@
 {"input": "is nine hundred seventy five dollars per", "expected": "is $975 per", "category": "currency", "slice": "gtn"}
 {"input": "for one million two hundred ninety nine thousand six hundred thirty dollars of", "expected": "for $1,299,630 of", "category": "currency", "slice": "gtn"}
 {"input": "to sixty two thousand five hundred dollars per", "expected": "to $62,500 per", "category": "currency", "slice": "gtn"}
-{"input": "and seven thousand dollars per", "expected": "$7,000 per", "category": "currency", "slice": "gtn"}
+{"input": "and seven thousand dollars per", "expected": "and $7,000 per", "category": "currency", "slice": "gtn"}
 {"input": "a four point six million dollars construction", "expected": "a $4.6 million construction", "category": "currency", "slice": "gtn"}
 {"input": "to six hundred seventy three million dollars", "expected": "to $673 million", "category": "currency", "slice": "gtn"}
 {"input": "about seven hundred thousand dollars", "expected": "about $700,000", "category": "currency", "slice": "gtn"}
@@ -1351,7 +1351,7 @@
 {"input": "estimated one hundred thousand dollars worth", "expected": "estimated $100,000 worth", "category": "currency", "slice": "gtn"}
 {"input": "announced one hundred fifty million dollars for", "expected": "announced $150 million for", "category": "currency", "slice": "gtn"}
 {"input": "to two hundred million dollars", "expected": "to $200 million", "category": "currency", "slice": "gtn"}
-{"input": "and two million dollars to", "expected": "$2 million to", "category": "currency", "slice": "gtn"}
+{"input": "and two million dollars to", "expected": "and $2 million to", "category": "currency", "slice": "gtn"}
 {"input": "estimated ten billion dollars impact", "expected": "estimated $10 billion impact", "category": "currency", "slice": "gtn"}
 {"input": "estimated three hundred billion dollars impact", "expected": "estimated $300 billion impact", "category": "currency", "slice": "gtn"}
 {"input": "thirty five dollars and", "expected": "$35 and", "category": "currency", "slice": "gtn"}
@@ -1371,7 +1371,7 @@
 {"input": "just forty pounds", "expected": "just 40 pounds", "category": "currency", "slice": "gtn"}
 {"input": "griffith twenty five thousand dollars for", "expected": "griffith $25,000 for", "category": "currency", "slice": "gtn"}
 {"input": "additional nine hundred sixteen thousand dollars in", "expected": "additional $916,000 in", "category": "currency", "slice": "gtn"}
-{"input": "and fifty thousand dollars", "expected": "$50,000", "category": "currency", "slice": "gtn"}
+{"input": "and fifty thousand dollars", "expected": "and $50,000", "category": "currency", "slice": "gtn"}
 {"input": "with two million dollars left", "expected": "with $2 million left", "category": "currency", "slice": "gtn"}
 {"input": "a three billion dollars lawsuit", "expected": "a $3 billion lawsuit", "category": "currency", "slice": "gtn"}
 {"input": "to five million dollars fund", "expected": "to $5 million fund", "category": "currency", "slice": "gtn"}
@@ -1532,7 +1532,7 @@
 {"input": "cost thirty five thousand pounds with", "expected": "cost 35,000 pounds with", "category": "currency", "slice": "gtn"}
 {"input": "costing ten thousand pounds", "expected": "costing 10,000 pounds", "category": "currency", "slice": "gtn"}
 {"input": "of one million dollars", "expected": "of $1 million", "category": "currency", "slice": "gtn"}
-{"input": "to ten million million dollars on", "expected": "to $11 million on", "category": "currency", "slice": "gtn"}
+{"input": "to ten million million dollars on", "expected": "to ten million million dollars on", "category": "currency", "slice": "gtn"}
 {"input": "was twenty five thousand seven hundred eleven dollars", "expected": "was $25,711", "category": "currency", "slice": "gtn"}
 {"input": "donates one million dollars to", "expected": "donates $1 million to", "category": "currency", "slice": "gtn"}
 {"input": "approached thirty billion dollars", "expected": "approached $30 billion", "category": "currency", "slice": "gtn"}

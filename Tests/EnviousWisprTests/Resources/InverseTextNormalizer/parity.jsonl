@@ -1696,7 +1696,7 @@
 {"input": "eight point four four percent", "expected": "8.44%", "category": "numeric", "slice": "public"}
 {"input": "two dollars", "expected": "$2", "category": "currency", "slice": "public"}
 {"input": "one cent", "expected": "$0.01", "category": "currency", "slice": "public"}
-{"input": "four united states dollars and sixty nine cents", "expected": "four united states dollars $0.69", "category": "currency", "slice": "public"}
+{"input": "four united states dollars and sixty nine cents", "expected": "four united states dollars and $0.69", "category": "currency", "slice": "public"}
 {"input": "seventy five dollars sixty three", "expected": "$75 63", "category": "currency", "slice": "public"}
 {"input": "twenty nine dollars fifty cents", "expected": "$29 $0.50", "category": "currency", "slice": "public"}
 {"input": "eleven dollars and fifty one cents", "expected": "$11.51", "category": "currency", "slice": "public"}
