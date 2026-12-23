@@ -26,6 +26,11 @@ final class TranscribeFileDoneSound {
   var locateRequested = false
   /// What Locate original answered, until something plays.
   var locateAnswer: (text: String, isError: Bool)?
+  /// The silent picture that follows `player` (#5634); nil without a player.
+  private(set) var video: FileVideoFollower?
+  /// The picture runs only while both hold: the window can be seen, and the page has its place.
+  @ObservationIgnored var windowIsOnScreen = true { didSet { tellVideoWhetherSeen() } }
+  @ObservationIgnored var hasVideoPlace = false { didSet { tellVideoWhetherSeen() } }
 
   /// `playback` is replaceable so a test never opens a speaker.
   init(playback: ImportedRowPlayback = ImportedRowPlayback()) {
@@ -51,11 +56,31 @@ final class TranscribeFileDoneSound {
     if follow == .following, player?.state == .playing { follow = .suspended }
   }
 
+  /// One follower for each player: a new player, or none, lets go of the last one and its file.
+  func matchVideo() {
+    let player = player
+    guard video?.sound !== player else { return }
+    video?.drop()
+    video = nil
+    guard let player, let rowID, let source = playback.playableSource(for: rowID) else { return }
+    video = FileVideoFollower(
+      sound: player, url: source.url, isOnScreen: windowIsOnScreen && hasVideoPlace)
+  }
+
+  private func tellVideoWhetherSeen() { video?.isOnScreen = windowIsOnScreen && hasVideoPlace }
+
+  /// The page left: the player and its picture go.
+  func close() {
+    playback.dropPlayer()
+    matchVideo()
+  }
+
   /// Another History row (another file), or none: nothing of the last one stays.
   func show(_ rowID: UUID?) {
     guard rowID != self.rowID else { return }
     self.rowID = rowID
     if let rowID { playback.discardPlaybackForAnotherRow(rowID) } else { playback.dropPlayer() }
+    matchVideo()
     follow = .following
     activeTurnID = nil
     hasPlayed = false
@@ -70,6 +95,7 @@ final class TranscribeFileDoneSound {
     arbiter: PlaybackArbiter?
   ) async {
     guard let rowID else { return }
+    defer { matchVideo() }
     guard let row = transcripts.currentRow(id: rowID) else {
       playback.dropPlayerForMissingRow(rowID, transcripts: transcripts)
       return
@@ -123,6 +149,7 @@ struct TranscribeFileDoneSoundScope<Content: View>: View {
   @Environment(TranscriptCoordinator.self) private var transcripts: TranscriptCoordinator?
   @Environment(MeetingCoordinator.self) private var meetings: MeetingCoordinator?
   @Environment(ImportedSources.self) private var sources: ImportedSources?
+  @Environment(MainWindowOnScreen.self) private var window: MainWindowOnScreen?
 
   private struct SourceKey: Equatable {
     let rowID: UUID?
@@ -164,7 +191,12 @@ struct TranscribeFileDoneSoundScope<Content: View>: View {
       .onChange(of: sound.player?.state) { _, state in
         if sound.playerMoved(to: state) { onFirstPlay() }
       }
-      .onDisappear { sound.playback.dropPlayer() }
+      // A player can also end by itself, when its file is deleted or can no longer be read.
+      .onChange(of: sound.player.map { ObjectIdentifier($0) }) { sound.matchVideo() }
+      .onChange(of: window?.isOnScreen ?? true, initial: true) { _, isOnScreen in
+        sound.windowIsOnScreen = isOnScreen
+      }
+      .onDisappear { sound.close() }
   }
 }
 
@@ -572,11 +604,14 @@ extension TranscribeFileView {
   func doneSide(_ sound: TranscribeFileDoneSound) -> some View {
     let turns = coordinator.turns
     let speakers = TranscribeFileSpeaker.all(turns: turns, names: coordinator.speakerNames)
+    let video = sound.video
+    let videoHeight = video?.status == .showing ? TranscribeFileVideoBox.size.height : 0
     return GeometryReader { area in
       // Its own height, not the page's: a notice or one more line in the header takes from it.
-      let isLow = area.size.height < (speakers.isEmpty ? 310 : 520)
+      let isLow = area.size.height - videoHeight < (speakers.isEmpty ? 310 : 520)
+      let gap = isLow ? DesignSpacing.xl : SettingsLayout.sectionSpacing
       ScrollView {
-        VStack(spacing: isLow ? DesignSpacing.xl : SettingsLayout.sectionSpacing) {
+        VStack(spacing: gap) {
           doneTakeCard(showsLines: !isLow)
           if !speakers.isEmpty {
             TranscribeFileSpeakersCard(
@@ -587,12 +622,21 @@ extension TranscribeFileView {
               onRenameCancelled: { coordinator.noteRenameCancelled() })
           }
         }
+        // Over the cards and not in their stack: until the picture shows, it takes no room.
+        .padding(.top, videoHeight == 0 ? 0 : videoHeight + gap)
+        .overlay(alignment: .top) {
+          if let video, video.status != .none {
+            TranscribeFileVideoBox(video: video).id(ObjectIdentifier(video))
+          }
+        }
         .frame(minHeight: area.size.height, alignment: .top)
       }
       .scrollIndicators(isLow ? .automatic : .hidden)
       .scrollBounceBehavior(.basedOnSize)
     }
     .frame(width: 300)
+    .onAppear { sound.hasVideoPlace = true }
+    .onDisappear { sound.hasVideoPlace = false }
   }
 
   /// Every way to hand the words over, with the rules the slim row has. While Marked up shows,

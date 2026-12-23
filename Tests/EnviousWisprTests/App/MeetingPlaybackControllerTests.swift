@@ -872,11 +872,13 @@ struct MeetingPlaybackControllerTests {
     // The last stretch is cut at the end of the recording.
     #expect(player.ranges == [100..<500, 900..<1_000, 2_900..<3_000])
     #expect(player.positionMs == 100)
-    // At the end of a stretch the position is already the next one's start.
-    for (index, position) in [350, 900, 2_900, 3_000].enumerated() {
+    #expect(player.jump == .init(count: 1, refilled: true))
+    // At the end of a stretch the position is already the next one's start, which is a jump.
+    for (index, (position, jumps)) in [(350, 1), (900, 2), (2_900, 3), (3_000, 3)].enumerated() {
       await eventually("window \(index)") { output.windows.count == min(index + 2, 4) }
       output.playNext()
       #expect(player.positionMs == position)
+      #expect(player.jump == .init(count: jumps, refilled: jumps == 1))
     }
     #expect(log.windows.withLock { $0 } == expected)
     #expect(player.state == .finished)
@@ -888,6 +890,33 @@ struct MeetingPlaybackControllerTests {
     #expect(player.positionMs == 0)
     await eventually("the whole recording") { output.windows.count == 6 }
     #expect(log.windows.withLock { Array($0.suffix(2)) } == [0..<250, 250..<500])
+    player.stop()
+  }
+
+  /// #5634: when this fails, a video's picture takes a jump for hearing, or hearing for a jump,
+  /// and shows another moment than the one that is heard.
+  @Test("a seek is a jump, playing or not; a window that was heard is not")
+  func jumpsAreCounted() async {
+    let output = FakeOutput()
+    let player = MeetingPlaybackController(
+      media: .transcript(WindowLog()), durationMs: 3_000, output: output, windowMs: 250)
+    player.play()
+    await eventually("playing") { output.windows.count == 2 }
+    output.playNext()
+    #expect(player.positionMs == 250)
+    #expect(player.jump == .init(count: 0, refilled: false))
+    player.seek(toMs: 350)
+    #expect(player.jump == .init(count: 1, refilled: true))
+    player.pause()
+    player.seek(toMs: 350)
+    #expect(player.jump == .init(count: 2, refilled: true))
+
+    // The second stretch starts where the first one ends, so nothing is skipped.
+    player.play(only: [1_000..<1_100, 1_100..<1_200])
+    await eventually("both stretches") { output.windows.count == 4 }
+    output.playNext()
+    #expect(player.positionMs == 1_100)
+    #expect(player.jump == .init(count: 3, refilled: true))
     player.stop()
   }
 

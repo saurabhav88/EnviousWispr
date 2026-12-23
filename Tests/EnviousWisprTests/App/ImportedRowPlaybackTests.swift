@@ -87,6 +87,7 @@ struct ImportedRowPlaybackTests {
     player.play()
 
     #expect(playback.activePlayer(for: second.id) == nil)
+    #expect(playback.playableSource(for: second.id) == nil)
     playback.discardPlaybackForAnotherRow(second.id)
     #expect(player.state == .idle, "the first recording stops")
     await refresh(second)
@@ -110,12 +111,14 @@ struct ImportedRowPlaybackTests {
     let row = try await savedRow()
     await refresh(row)
     let before = try #require(playback.activePlayer(for: row.id))
+    #expect(playback.playableSource(for: row.id)?.url.path == "/tmp/talk.m4a")
     before.seek(toMs: 11_500)
     before.setPlaybackRate(1.5)
 
     originals.states[row.id] = .missing
     await refresh(row)
     #expect(playback.activePlayer(for: row.id) == nil)
+    #expect(playback.playableSource(for: row.id) == nil)
     #expect(playback.sourceState == .missing)
 
     place(row, at: "/tmp/archive/talk.m4a")
@@ -124,6 +127,9 @@ struct ImportedRowPlaybackTests {
     #expect(moved.positionMs == 11_500)
     #expect(moved.playbackRate == 1.5)
     #expect(moved.state == .idle, "a gap never starts playing by itself")
+    #expect(playback.playableSource(for: row.id)?.url.path == "/tmp/archive/talk.m4a")
+    moved.stopForDeletion()
+    #expect(playback.playableSource(for: row.id) == nil, "a player that ended has no picture")
 
     playback.dropPlayer()
     await refresh(row)
@@ -212,10 +218,15 @@ struct ImportedRowPlaybackTests {
     await open(row.importAttemptID)
     let player = try #require(sound.player)
     player.play()
+    let video = try #require(sound.video)
+    #expect(video.sound === player)
+    await open(row.importAttemptID)
+    #expect(sound.video === video, "one picture for each player")
 
     await open(UUID())
     #expect(player.state == .idle, "sound for other words stops")
     #expect(sound.player == nil)
+    #expect(sound.video == nil && video.status == .none, "its picture goes with it")
     #expect(sound.sourceLine == .removed, "nothing says that the file itself is broken")
   }
 

@@ -87,6 +87,17 @@ final class MeetingPlaybackController {
   private(set) var state: State = .idle
   /// Where playback is on the meeting timeline: the end of the last window that has played.
   private(set) var positionMs = 0
+  /// A move of `positionMs` that was not hearing.
+  struct Jump: Equatable {
+    /// Only grows.
+    var count: Int
+    /// True for a seek: the queued sound was dropped and is read again from the new place.
+    /// False when the next stretch in `ranges` follows: its sound was queued already, no gap.
+    var refilled: Bool
+  }
+  /// Tells a jump from a window that was heard, which can move the position just as far
+  /// (#5634). Set in the same turn as `positionMs`; for a reader outside, never read here.
+  private(set) var jump = Jump(count: 0, refilled: false)
   /// Whether `positionMs` is a place the user chose: true once the recording has played or been
   /// moved. A player never played or moved has no real position (a note typed then gets no time).
   private(set) var hasPosition = false
@@ -300,6 +311,7 @@ final class MeetingPlaybackController {
     ranges = wanted
     rangeIndex = 0
     positionMs = min(max(0, ms), durationMs)
+    jump = Jump(count: jump.count + 1, refilled: true)
     hasPosition = true
     guard positionMs < durationMs else {
       park(at: .finished)
@@ -474,16 +486,17 @@ final class MeetingPlaybackController {
       }
       queued += 1
       output.enqueue(samples) { [weak self, endMs] in
-        self?.played(generation: generation, endMs: endMs)
+        self?.played(generation: generation, endMs: endMs, heardMs: startMs + count)
       }
       fill()
     }
   }
 
-  private func played(generation: Int, endMs: Int) {
+  private func played(generation: Int, endMs: Int, heardMs: Int) {
     guard generation == self.generation, state == .playing else { return }
     queued -= 1
     positionMs = endMs
+    if endMs != heardMs { jump = Jump(count: jump.count + 1, refilled: false) }
     if queued == 0, nextReadMs >= durationMs {
       park(at: .finished)
       return
