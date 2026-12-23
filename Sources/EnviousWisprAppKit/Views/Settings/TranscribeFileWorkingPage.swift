@@ -5,28 +5,14 @@ import Foundation
 import SwiftUI
 
 // #2918 (founder, 2026-09-13 23:16): "We have so much dead space now once the actual file
-// processing starts. Let's use all that dead space." The Working step is a full page: the step
-// list with its bars at the top, a summary of the file under it, then the live counts as the
-// run learns them. No transcript words while it runs (#2817's "hide the work" stands): the
-// page shows what the run knows about itself.
+// processing starts. Let's use all that dead space." The Working step is a full page: a moving
+// scene and the file's timeline, then the step rows beside the live counts. No transcript words
+// while it runs (#2817's "hide the work" stands): the page shows what the run knows about itself.
 
-/// Everything on the Working page below the step list, as a pure value: the file summary
-/// (fixed for the run) and the live counts (each one a value the coordinator already
-/// holds, or the progress plumbing adds). Every number is either known or absent, never
-/// invented: a count the run has not reached yet is `nil` and the row shows a dash.
+/// The live counts on the Working page, as a pure value: each one a value the coordinator already
+/// holds, or the progress plumbing adds. Every number is either known or absent, never
+/// invented: a count the run has not reached yet is `nil` and its cell shows a dash.
 struct WorkingPageModel: Equatable {
-  struct Summary: Equatable {
-    let fileName: String
-    /// "48 min" / "1 hr 12 min", the coordinator's own duration text.
-    let length: String
-    /// #5414: the speech model's name, as the file's model list shows it ("Cohere Large").
-    let engine: String
-    /// The polisher's display name, or "None".
-    let polisher: String
-    /// The pre-run line, "about 3 minutes".
-    let estimate: String
-  }
-
   struct Count: Equatable, Identifiable {
     enum Kind: Equatable { case transcribed, speakers, sections, words }
     let kind: Kind
@@ -36,10 +22,12 @@ struct WorkingPageModel: Equatable {
     var id: Kind { kind }
   }
 
-  let summary: Summary
   let counts: [Count]
+  /// The minutes reached on their own, "12 min", for the large number; the transcribed count's
+  /// value says them over the total, for the transcribing row.
+  let minutesReached: String?
 
-  /// The counts, top to bottom, in the order the run produces them.
+  /// The counts, in the order the page's grid reads them.
   ///
   /// - `transcribedSeconds` / `fileSeconds`: minutes reached over the file's length, from the
   ///   transcribing fraction while the engine runs; the whole length once the transcript is in.
@@ -47,25 +35,27 @@ struct WorkingPageModel: Equatable {
   ///   labeled gives the count, a single voice is 1, a failed or downgraded step is unknown).
   /// - `sectionsDone` / `sectionsTotal`: the cleaning counter.
   /// - `words`: the raw transcript's word count once it is in hand.
-  /// - `polisherEGOneSize`: the EG-1 size the run froze, nil for every other provider and for a frozen
-  ///   size this build did not know (#5442; the Polish row then reads plain "EG-1").
   static func make(
-    fileName: String, fileSeconds: Double, model: SpeechModelID, polisher: LLMProvider,
-    polisherEGOneSize: EGOneSize?, estimate: String, transcribingFraction: Double?, transcriptLanded: Bool,
+    fileSeconds: Double, transcribingFraction: Double?, transcriptLanded: Bool,
     speakersFound: Int?, sectionsDone: Int?, sectionsTotal: Int?, words: Int?
   ) -> WorkingPageModel {
-    // The same whole minutes the Length row shows (`durationText`), so "1 of 1 min" sits
+    // The same whole minutes the file's length shows (`durationText`), so "1 of 1 min" sits
     // under "1 min" for a 90-second file. Under a minute the count is the length itself
     // once the transcript is in, and nothing before.
     let totalMinutes = FileImportCoordinator.wholeMinutes(fileSeconds)
     let transcribed: String?
+    var minutesReached: String?
     if transcriptLanded {
+      minutesReached =
+        totalMinutes > 0
+        ? minutesAlone(totalMinutes) : FileImportCoordinator.durationText(fileSeconds)
       transcribed =
         totalMinutes > 0
         ? minutesOf(totalMinutes, totalMinutes) : FileImportCoordinator.durationText(fileSeconds)
     } else if let fraction = transcribingFraction, totalMinutes > 0 {
       let reached = min(totalMinutes, Int(min(max(fraction, 0), 1) * fileSeconds / 60))
       transcribed = minutesOf(reached, totalMinutes)
+      minutesReached = minutesAlone(reached)
     } else {
       transcribed = nil
     }
@@ -83,17 +73,17 @@ struct WorkingPageModel: Equatable {
     }
     let wordsValue = words.map { $0.formatted(.number.grouping(.automatic)) }
     return WorkingPageModel(
-      summary: Summary(
-        fileName: fileName, length: FileImportCoordinator.durationText(fileSeconds),
-        engine: SpeechModelTable.row(for: model).name,
-        polisher: PolishSetupSurfaceCopy.engineName(polisher, egOneSize: polisherEGOneSize),
-        estimate: estimate),
       counts: [
         Count(
           kind: .transcribed,
           label: String(
             localized: "Transcribed",
             comment: "Transcribe a File, Working page: a live count's label."), value: transcribed),
+        Count(
+          kind: .words,
+          label: String(
+            localized: "Words",
+            comment: "Transcribe a File, Working page: a live count's label."), value: wordsValue),
         Count(
           kind: .speakers,
           label: String(
@@ -104,12 +94,16 @@ struct WorkingPageModel: Equatable {
           label: String(
             localized: "Sections cleaned",
             comment: "Transcribe a File, Working page: a live count's label."), value: sections),
-        Count(
-          kind: .words,
-          label: String(
-            localized: "Words so far",
-            comment: "Transcribe a File, Working page: a live count's label."), value: wordsValue),
-      ])
+      ],
+      minutesReached: minutesReached)
+  }
+
+  /// "63 min": the large number stays in minutes past an hour, as the row beside it counts.
+  private static func minutesAlone(_ minutes: Int) -> String {
+    String(
+      localized: "\(minutes) min",
+      comment:
+        "Transcribe a File: a length under an hour. %lld is minutes; min abbreviates minutes.")
   }
 
   /// "12 of 100 min": minutes transcribed over the file's whole minutes.
@@ -122,194 +116,232 @@ struct WorkingPageModel: Equatable {
   }
 }
 
-/// The page body under the step card: the file summary and the live counts, two quiet
-/// sections in the wizard's own `BrandedSection` treatment. Nothing here animates; the
-/// numbers change when the run learns them.
-struct TranscribeFileWorkingPage: View {
-  let model: WorkingPageModel
+/// The page's pinned header: the run's title, the file, and Stop, which no window size hides.
+struct TranscribeFileWorkingHeader: View {
+  let totalSeconds: Double
+  /// The cleanup's time left, when it has a pace.
+  let secondsLeft: Double?
+  let generation: Int
+  let subtitle: String
+  let onStop: () -> Void
+
+  /// The lowest time left shown on this run.
+  @State private var title = WorkingTitle()
 
   var body: some View {
-    VStack(alignment: .leading, spacing: SettingsLayout.sectionSpacing) {
-      BrandedSection {
-        VStack(alignment: .leading, spacing: 8) {
-          sectionTitle(
-            String(
-              localized: "This file",
-              comment:
-                "Transcribe a File, Working page: heading of the file summary, shown in capitals."))
-          row(
-            String(
-              localized: "File",
-              comment: "Transcribe a File, Working page: a row label in the file summary."),
-            model.summary.fileName)
-          row(
-            String(
-              localized: "Length",
-              comment: "Transcribe a File, Working page: a row label in the file summary."),
-            model.summary.length)
-          row(
-            String(
-              localized: "Transcription",
-              comment:
-                "Transcribe a File, Working page: a row label in the file summary. The transcription engine."
-            ), model.summary.engine)
-          row(
-            String(
-              localized: "transcribeFile.summary.polish", defaultValue: "Polish",
-              comment:
-                "Transcribe a File, Working page: a row label in the file summary: the AI cleanup engine. Polish means cleanup, never the Polish language."
-            ), model.summary.polisher)
-          row(
-            String(
-              localized: "Estimate",
-              comment:
-                "Transcribe a File, Working page: a row label in the file summary. How long the run should take."
-            ), model.summary.estimate)
-        }
-        .padding(.horizontal, SettingsLayout.rowPaddingH)
-        .padding(.vertical, SettingsLayout.rowPaddingV)
+    HStack(spacing: DesignSpacing.xxl) {
+      VStack(alignment: .leading, spacing: DesignSpacing.xs) {
+        TranscribeFilePageTitle(
+          title: title.text(
+            totalSeconds: totalSeconds, secondsLeft: secondsLeft, generation: generation),
+          subtitle: nil, trailing: EmptyView())
+        Text(verbatim: subtitle)
+          .font(.stPageSubtitle)
+          .foregroundStyle(Color.stTextSecondary)
+          .lineLimit(1)
+          .truncationMode(.middle)
       }
-      BrandedSection {
-        VStack(alignment: .leading, spacing: 8) {
-          sectionTitle(
-            String(
-              localized: "So far",
-              comment:
-                "Transcribe a File, Working page: heading of the live counts, shown in capitals."))
-          ForEach(model.counts) { count in
-            row(count.label, count.value ?? "–")
-              .accessibilityElement(children: .ignore)
-              .accessibilityLabel(
-                count.value.map {
-                  String(
-                    localized: "\(count.label), \($0)",
-                    comment:
-                      "VoiceOver, Transcribe a File: a live count. The first %@ is its label, the second its value."
-                  )
-                }
-                  ?? String(
-                    localized: "\(count.label), not yet known",
-                    comment:
-                      "VoiceOver, Transcribe a File: a live count with no value yet. %@ is its label."
-                  ))
-          }
-        }
-        .padding(.horizontal, SettingsLayout.rowPaddingH)
-        .padding(.vertical, SettingsLayout.rowPaddingV)
+      Button(action: onStop) {
+        EnviousButtonLabel("Stop", size: .large, systemImage: "stop")
       }
+      .settingsButton(.outlined, shape: .roundedRect, size: .large, isEnabled: true)
+      .fixedSize()
+    }
+    .onChange(of: secondsLeft, initial: true) { _, left in
+      title.observe(secondsLeft: left, generation: generation)
     }
   }
+}
 
-  private func sectionTitle(_ text: String) -> some View {
-    Text(text.uppercased())
-      .font(.system(size: 11, weight: .semibold))
-      .foregroundStyle(Color.stTextSecondary)
-      .tracking(0.6)
+/// The live counts, two by two. A count the run does not know yet is a dash, never zero.
+struct TranscribeFileWorkingNumbers: View {
+  let model: WorkingPageModel
+
+  @Environment(\.transcribeFilePageSize) private var size
+
+  var body: some View {
+    BrandedSection {
+      VStack(spacing: 0) {
+        pair(model.counts.prefix(2))
+        Divider()
+        pair(model.counts.dropFirst(2))
+      }
+      .frame(maxHeight: .infinity)
+    }
+    .accessibilityElement(children: .contain)
+    .accessibilityLabel(
+      String(
+        localized: "So far",
+        comment: "VoiceOver, Transcribe a File, Working page: the group of live counts."))
   }
 
-  private func row(_ label: String, _ value: String) -> some View {
-    HStack(alignment: .firstTextBaseline) {
-      Text(label)
-        .font(.system(size: 13))
+  private func pair(_ counts: ArraySlice<WorkingPageModel.Count>) -> some View {
+    HStack(spacing: 0) {
+      ForEach(counts) { count in
+        if count.kind != counts.first?.kind { Divider() }
+        cell(count)
+      }
+    }
+    .frame(maxHeight: .infinity)
+  }
+
+  private func cell(_ count: WorkingPageModel.Count) -> some View {
+    let shown = count.kind == .transcribed ? model.minutesReached : count.value
+    return VStack(alignment: .leading, spacing: DesignSpacing.xs) {
+      Text(verbatim: shown ?? "–")
+        .font(size.isShort ? .stPageTitleShort : .stPageTitle)
+        .monospacedDigit()
+        .foregroundStyle(shown == nil ? Color.stTextTertiary : Color.stTextPrimary)
+      Text(verbatim: count.label)
+        .font(.stHelper)
         .foregroundStyle(Color.stTextSecondary)
-        .frame(width: 130, alignment: .leading)
-      Text(value)
-        .font(.system(size: 13, weight: .medium))
-        .foregroundStyle(Color.stTextBody)
-        .lineLimit(1)
-        .truncationMode(.middle)
-      Spacer(minLength: 0)
     }
+    .fixedSize(horizontal: false, vertical: true)
+    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+    .padding(.horizontal, DesignSpacing.xxl)
+    .padding(.vertical, DesignSpacing.lg)
+    .accessibilityElement(children: .ignore)
+    .accessibilityLabel(
+      count.value.map {
+        String(
+          localized: "\(count.label), \($0)",
+          comment:
+            "VoiceOver, Transcribe a File: a live count. The first %@ is its label, the second its value."
+        )
+      }
+        ?? String(
+          localized: "\(count.label), not yet known",
+          comment:
+            "VoiceOver, Transcribe a File: a live count with no value yet. %@ is its label."
+        ))
   }
 }
 
 extension TranscribeFileView {
   func workingPage(_ size: TranscribeFilePageSize) -> some View {
-    pageFrame(size) {
-      workingPageContent
-    } buttons: {
-      Text("Dictation is paused until this is done")
-        .foregroundStyle(Color.stTextSecondary)
-    }
-  }
-
-  @ViewBuilder
-  private var workingPageContent: some View {
-    pageTitle(
-      String(
-        localized: "Working on your transcript",
-        comment: "Transcribe a File, Working step: heading."))
-    // #2817: ONE card and nothing else (founder, 2026-09-13: hide the work). The finished
-    // parts, the raw queue and the live document that used to grow under this card are gone:
+    // #2817: no transcript words here (founder, 2026-09-13: hide the work). The finished
+    // parts, the raw queue and the live document that used to grow under the step card are gone:
     // on a two-hour file the page grew by 500 words each time a part landed and the user read
-    // their meeting twice. The transcript appears once, at Done. The step name, the bar and
-    // the time left are the only things that change; the lips move so the page is visibly
-    // alive between sections (finding 3). No separate speaker line either (founder,
+    // their meeting twice. The transcript appears once, at Done. The lips move so the page is
+    // visibly alive between sections (finding 3). No separate speaker line either (founder,
     // 2026-09-13: the bar plus a "Finding speakers" spinner read as two jobs): the speaker
     // step is one of the card's own steps, and Stop cancels it with the rest.
-    if let model = WorkingStepModel.make(
+    let model = WorkingStepModel.make(
       state: coordinator.state, phase: coordinator.phase,
       speakerStepState: coordinator.speakerStepState,
       transcribingFraction: coordinator.transcribingFraction,
       fileSeconds: coordinator.file?.seconds ?? 0,
       reportsProgress: pathSpeech.model.reportsTranscriptionProgress)
-    {
-      BrandedSection {
-        TranscribeFileWorkingCard(
-          model: model,
-          remainingText: remainingText(for: model),
-          stepStartedAt: coordinator.stepStartedAt,
-          onStop: { coordinator.stop() }
-        )
-        .padding(.horizontal, SettingsLayout.rowPaddingH)
-        .padding(.vertical, SettingsLayout.rowPaddingV)
+    return VStack(spacing: 0) {
+      workingHeader(size, model: model)
+      pageScroll {
+        if let model {
+          workingContent(size, model: model)
+        }
       }
-      // Each step has its own pace (#2918): the transcribing row lands audio seconds, the
-      // cleaning row lands sections. The pace starts over when the active step changes and
-      // when the document does (a re-polish restarts the numbering).
-      .onChange(of: coordinator.generation, initial: true) { _, _ in pace = SectionPace() }
-      .onChange(of: model.active?.kind, initial: true) { _, kind in
-        pace = SectionPace(minimumLandings: kind == .transcribing ? 3 : 1)
+      pageFooter(size) {
+        HStack(spacing: DesignSpacing.md) {
+          Image(systemName: "mic.slash").accessibilityHidden(true)
+          if size.isNarrow {
+            Text(
+              "Dictation is paused",
+              comment: "Transcribe a File, Working step: the footer in a narrow window.")
+          } else {
+            Text("Dictation is paused until this is done")
+          }
+        }
+        .font(.stBody)
+        .foregroundStyle(Color.stWarning)
+        .accessibilityElement(children: .combine)
       }
-      .onChange(of: paceUnits(for: model), initial: true) { _, units in
-        if let units { pace.observe(sectionsDone: units, at: Date()) }
-      }
-      // #2918 (founder, 23:16): the rest of the page is the run's own numbers, never its
-      // words: the file summary, then the live counts as the run learns them.
-      TranscribeFileWorkingPage(model: workingPageModel)
     }
   }
 
-  /// #5442: the EG-1 size the Working page names: the run's FROZEN size once a run exists (nil when
-  /// it froze none, which reads as plain "EG-1", never the live preference), the live one before.
-  private var workingEGOneSize: EGOneSize? {
-    if let frozen = coordinator.runConfiguration { return frozen.localPolishModel?.size }
-    return settings.polishModelID(for: settings.effectiveFileImportLLMProvider).size
+  private func workingHeader(_ size: TranscribeFilePageSize, model: WorkingStepModel?) -> some View
+  {
+    let seconds = coordinator.file?.seconds ?? 0
+    // #5414, #2927: the estimate is per engine, for the file's own model (`pathSpeech`).
+    return TranscribeFileWorkingHeader(
+      totalSeconds: FileImportCoordinator.estimateSeconds(
+        audioSeconds: seconds, model: pathSpeech.model, polishing: estimatePolishes),
+      secondsLeft: WorkingTitle.secondsLeft(
+        active: model?.active?.kind, state: coordinator.state, pace: pace),
+      generation: coordinator.generation,
+      subtitle:
+        "\(coordinator.file?.name ?? "") · \(FileImportCoordinator.durationText(seconds))",
+      onStop: { coordinator.stop() }
+    )
+    .frame(maxWidth: Self.pageColumnWidth)
+    .padding(.horizontal, SettingsLayout.contentH)
+    .padding(.top, size.isShort ? DesignSpacing.md : DesignSpacing.xxxl)
+    .frame(maxWidth: .infinity)
   }
 
-  /// The page below the step card, from values the coordinator already holds.
+  @ViewBuilder
+  private func workingContent(_ size: TranscribeFilePageSize, model: WorkingStepModel) -> some View {
+    let counts = workingPageModel
+    let cleaning = sectionCount
+    let fileSeconds = coordinator.file?.seconds ?? 0
+    let timeline = TranscribeFileTimelineModel.make(
+      transcribingFraction: coordinator.transcribingFraction,
+      transcriptLanded: coordinator.hasDocument, spans: coordinator.speakerSpansForDisplay,
+      cleaningFraction: cleaning.map { Double($0.done) / Double($0.total) },
+      fileSeconds: fileSeconds, reportsProgress: pathSpeech.model.reportsTranscriptionProgress)
+    let rows = TranscribeFileWorkingCard(
+      model: model, remainingText: remainingText(for: model),
+      stepStartedAt: coordinator.stepStartedAt,
+      transcribed: counts.counts.first { $0.kind == .transcribed }?.value,
+      speakersFound: coordinator.speakersFoundForDisplay, sections: cleaning)
+
+    BrandedSection {
+      VStack(spacing: DesignSpacing.xl) {
+        TranscribeFileWorkingScene(parts: timeline.parts, isCleaning: cleaning != nil)
+        TranscribeFileTimeline(model: timeline, fileSeconds: fileSeconds)
+      }
+      .padding(.horizontal, DesignSpacing.xxl)
+      .padding(.vertical, DesignSpacing.xl)
+    }
+    // Each step has its own pace (#2918): the transcribing row lands audio seconds, the
+    // cleaning row lands sections. The pace starts over when the active step changes and
+    // when the document does (a re-polish restarts the numbering).
+    .onChange(of: coordinator.generation, initial: true) { _, _ in pace = SectionPace() }
+    .onChange(of: model.active?.kind, initial: true) { _, kind in
+      pace = SectionPace(minimumLandings: kind == .transcribing ? 3 : 1)
+    }
+    .onChange(of: paceUnits(for: model), initial: true) { _, units in
+      if let units { pace.observe(sectionsDone: units, at: Date()) }
+    }
+
+    // The column's own width (`pageScroll`): the rows get the wider share beside the numbers.
+    let column = min(Self.pageColumnWidth, size.width - 2 * SettingsLayout.contentH)
+    if column >= 720 {
+      HStack(alignment: .top, spacing: DesignSpacing.xxl) {
+        rows
+        TranscribeFileWorkingNumbers(model: counts)
+          .frame(width: (column - DesignSpacing.xxl) / 2.45)
+      }
+      .fixedSize(horizontal: false, vertical: true)
+    } else {
+      rows
+      TranscribeFileWorkingNumbers(model: counts)
+    }
+  }
+
+  /// The cleanup's counter, only while it has one.
+  private var sectionCount: (done: Int, total: Int)? {
+    guard case .polishing(let done, let total) = coordinator.state, total > 0 else { return nil }
+    return (done, total)
+  }
+
+  /// The live counts, from values the coordinator already holds.
   private var workingPageModel: WorkingPageModel {
-    var sectionsDone: Int?
-    var sectionsTotal: Int?
-    if case .polishing(let done, let total) = coordinator.state, total > 0 {
-      sectionsDone = done
-      sectionsTotal = total
-    }
-    // #5414: the file's own model: the run's once it froze, else the one Set up showed.
-    let model = pathSpeech.model
+    let sections = sectionCount
     return WorkingPageModel.make(
-      fileName: coordinator.file?.name ?? "",
       fileSeconds: coordinator.file?.seconds ?? 0,
-      model: model,
-      polisher: coordinator.runConfiguration?.polishProvider
-        ?? settings.effectiveFileImportLLMProvider,
-      polisherEGOneSize: workingEGOneSize,
-      // The estimate is per engine since #2927; the Working page's is for the engine it names.
-      estimate: coordinator.estimateText(model: model, polishing: estimatePolishes),
       transcribingFraction: coordinator.transcribingFraction,
       transcriptLanded: coordinator.hasDocument,
       speakersFound: coordinator.speakersFoundForDisplay,
-      sectionsDone: sectionsDone, sectionsTotal: sectionsTotal,
+      sectionsDone: sections?.done, sectionsTotal: sections?.total,
       words: coordinator.hasDocument ? coordinator.wordCount : nil)
   }
 
