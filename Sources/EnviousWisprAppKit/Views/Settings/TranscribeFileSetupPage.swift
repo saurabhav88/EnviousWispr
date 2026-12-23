@@ -177,8 +177,7 @@ extension TranscribeFileView {
         changeButton(
           spoken: String(
             localized: "Change language",
-            comment: "Transcribe a File, Set up: VoiceOver name of the language's Change."),
-          opensList: true
+            comment: "Transcribe a File, Set up: VoiceOver name of the language's Change.")
         ) { showFileLanguageSheet = true }
       }
     }
@@ -199,15 +198,13 @@ extension TranscribeFileView {
     }
   }
 
-  private func changeButton(spoken: String, opensList: Bool = false, action: @escaping () -> Void)
-    -> some View
-  {
+  private func changeButton(spoken: String, action: @escaping () -> Void) -> some View {
     Button(action: action) {
       EnviousButtonLabel(
         verbatim: String(
           localized: "Change",
           comment: "Transcribe a File, Set up: button beside a choice that opens its page."),
-        size: .medium, trailingSystemImage: opensList ? "chevron.up.chevron.down" : nil)
+        size: .medium)
     }
     .settingsButton(.outlined, shape: .roundedRect, size: .medium, isEnabled: true)
     .accessibilityLabel(Text(verbatim: spoken))
