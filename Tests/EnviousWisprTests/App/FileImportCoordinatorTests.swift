@@ -1204,8 +1204,10 @@ struct FileImportCoordinatorTests {
     coordinator.choose(url: URL(fileURLWithPath: "/tmp/talk.mov"))
     await settleUntil { coordinator.preview != nil }
     #expect(coordinator.step == .setUp && coordinator.preview?.still == nil)
+    // A quick Start does not lose the picture: Working draws it too.
+    coordinator.start()
     await gate.releaseAll()
-    await settleUntil { coordinator.preview?.still != nil }
+    await settleUntil { coordinator.preview?.still != nil && coordinator.state == .finished }
     #expect(coordinator.preview?.still === picture)
 
     coordinator.choose(url: URL(fileURLWithPath: "/tmp/second.mov"))

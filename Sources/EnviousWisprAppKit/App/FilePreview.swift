@@ -28,27 +28,38 @@ struct FilePreview: @unchecked Sendable {
   }
 
   /// One picture from early in a video. Nil for a sound file, an unreadable video, or a read
-  /// that takes longer than `stillTimeLimit`: a picture is never worth a wait.
+  /// that takes longer than `stillTimeLimit` in all: a picture is never worth a wait.
   @concurrent
   nonisolated static func still(of url: URL) async -> CGImage? {
-    let asset = AVURLAsset(url: url)
-    guard let tracks = try? await asset.loadTracks(withMediaType: .video), !tracks.isEmpty,
-      let length = try? await asset.load(.duration), length.isNumeric
-    else { return nil }
-    // Shared with the time limit and with cancellation, which only ever call its cancel, a call
-    // that may come from any thread while a picture is being made.
-    nonisolated(unsafe) let generator = AVAssetImageGenerator(asset: asset)
-    generator.appliesPreferredTrackTransform = true
-    generator.maximumSize = CGSize(width: 640, height: 360)
-    let moment = CMTime(seconds: min(30, length.seconds / 10), preferredTimescale: 600)
+    let lookup = Task { await readStill(of: url) }
     let limit = Task {
       try? await Task.sleep(for: stillTimeLimit)
-      if !Task.isCancelled { generator.cancelAllCGImageGeneration() }
+      if !Task.isCancelled { lookup.cancel() }
     }
     defer { limit.cancel() }
     return await withTaskCancellationHandler {
-      try? await generator.image(at: moment).image
+      await lookup.value
     } onCancel: {
+      lookup.cancel()
+    }
+  }
+
+  @concurrent
+  nonisolated private static func readStill(of url: URL) async -> CGImage? {
+    let asset = AVURLAsset(url: url)
+    // Shared with cancellation, which only ever calls its cancel, a call that may come from any
+    // thread while a picture is being made.
+    nonisolated(unsafe) let generator = AVAssetImageGenerator(asset: asset)
+    generator.appliesPreferredTrackTransform = true
+    generator.maximumSize = CGSize(width: 640, height: 360)
+    return await withTaskCancellationHandler {
+      guard let tracks = try? await asset.loadTracks(withMediaType: .video), !tracks.isEmpty,
+        let length = try? await asset.load(.duration), length.isNumeric, !Task.isCancelled
+      else { return nil }
+      let moment = CMTime(seconds: min(30, length.seconds / 10), preferredTimescale: 600)
+      return try? await generator.image(at: moment).image
+    } onCancel: {
+      asset.cancelLoading()
       generator.cancelAllCGImageGeneration()
     }
   }

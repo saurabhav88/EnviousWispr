@@ -360,6 +360,14 @@ struct TranscribeFileModelCopyTests {
     #expect(world.coordinator.fileSpeech == kept)
     #expect(world.coordinator.editedSpeech == kept)
 
+    // Going to another page of the app is a Cancel too.
+    world.coordinator.openSetupPage(.speechModel)
+    world.coordinator.chooseFileModel(.whisper)
+    world.coordinator.holdFileModelUntilDownloaded(.cohereLarge)
+    world.coordinator.noteWizardDismissed()
+    world.coordinator.noteModelInstalled(.cohereLarge)
+    #expect(world.coordinator.fileSpeech == kept && world.coordinator.setupPage == .overview)
+
     world.coordinator.openSetupPage(.speechModel)
     world.coordinator.chooseFileLanguage(code: "el")
     world.coordinator.chooseFileModel(.cohereSmall)

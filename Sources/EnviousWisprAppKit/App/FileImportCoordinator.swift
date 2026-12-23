@@ -204,8 +204,10 @@ final class FileImportCoordinator {
   private(set) var pickedName: String?
 
   /// The file's small picture and its sound bars (#5613). In memory only, nil until they are
-  /// made, and always about the current `generation`.
+  /// made, and always about the file in hand.
   private(set) var preview: FilePreview?
+  /// Moves only with the file, so a preview that lands after Start is still this file's.
+  @ObservationIgnored private var previewSelection = 0
 
   struct ChosenFile: Equatable, Sendable {
     let name: String
@@ -1455,6 +1457,8 @@ final class FileImportCoordinator {
     let name = sharedMedia?.displayName ?? url.lastPathComponent
     pickedName = name
     preview = nil
+    previewSelection += 1
+    let selection = previewSelection
     // Bumped HERE too, not only when a run starts. Picking a second file while
     // the first is still decoding is an ordinary thing to do, and without this
     // both decodes carry the same generation, so whichever finishes last wins —
@@ -1528,9 +1532,9 @@ final class FileImportCoordinator {
         // #5613: a file that reads well needs no second press to go on.
         step = .setUp
         let levels = await FilePreview.levels(of: decoded.samples)
-        guard generationAtStart == generation else { return }
+        guard selection == previewSelection else { return }
         preview = FilePreview(levels: levels, still: nil)
-        guard let picture = await still, generationAtStart == generation else { return }
+        guard let picture = await still, selection == previewSelection else { return }
         preview = FilePreview(levels: levels, still: picture)
       } catch is CancellationError {
         // Superseded by another file. The newer decode owns the screen.
@@ -1819,6 +1823,8 @@ final class FileImportCoordinator {
 
   func noteWizardDismissed() {
     isWizardPresented = false
+    // Leaving the screen is a Cancel for the model being picked (#5613). A download goes on.
+    if setupPage == .speechModel { setupPage = .overview }
     notePolishPageVisibility()
     wizardPresentationGeneration &+= 1
   }
@@ -2097,6 +2103,7 @@ final class FileImportCoordinator {
     file = nil
     pickedName = nil
     preview = nil
+    previewSelection += 1
     parts = []
     retainedCleanup = nil
     unsavedRestoredTurns = nil
