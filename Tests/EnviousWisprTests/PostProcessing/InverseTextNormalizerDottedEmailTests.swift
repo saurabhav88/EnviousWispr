@@ -3,20 +3,17 @@ import Testing
 
 @testable import EnviousWisprPostProcessing
 
-/// What each language's own words for `@` and `.` do, and what the ALREADY-DOTTED shape
-/// deliberately does not do.
+/// What each language's own words for `@` and `.` do, and what the ALREADY-DOTTED shape does.
 ///
 /// Measured on the founder's own dictation, 2026-09-10. Parakeet emitted
 /// `anna.schmidt at gmail.com` and `Sorb at Gmail.de`: it had already turned the spoken "punkt"
-/// into a dot and left "at" as a word, so no spoken "dot" was left to match. A pass for that
-/// shape was built three times and falsified three times, and the refusals below are what
-/// falsified it. `emails(_:)` carries the full record and the reason the class is closed.
+/// into a dot and left "at" as a word. A pass for that shape was built three times and falsified
+/// three times (#2770). Since #5620 `joinedAddresses` reads it on the English route, behind
+/// ordered refusals; its own suite covers them.
 ///
-/// **These refusals pass trivially today, and that is their job.** Nothing converts the
-/// already-dotted shape, so every row is green by construction. They exist as the falsification
-/// condition for the next person who adds such a pass: 24 ordinary sentences that a licence wide
-/// enough to catch a real address also catches. Every one was MEASURED converting under a real
-/// implementation, not imagined.
+/// **The website sentences below are the falsification condition**: ordinary sentences that a
+/// licence wide enough to catch a real address also catches. Every one was MEASURED converting
+/// under a real implementation, not imagined.
 @Suite("Spoken email addresses and the already-dotted shape (#2770)", .tags(.productOutcome))
 struct InverseTextNormalizerDottedEmailTests {
 
@@ -25,23 +22,22 @@ struct InverseTextNormalizerDottedEmailTests {
     itn.normalize(s, spokenPunctuation: false)
   }
 
-  /// Real addresses, left as spoken. This is the cost of having no already-dotted pass, recorded
-  /// rather than hidden: a user who dictates an address without saying "punkt" or "dot" keeps
-  /// readable text instead of an address. Saying the dot works in every language, and AI polish
-  /// still sees the sentence.
+  /// Real addresses in the already-dotted shape. A nil row stays as said: the word before the
+  /// name is not an ordinary English word and nothing else says address.
   @Test(
-    "a real address in the already-dotted shape is left as spoken",
+    "a real address in the already-dotted shape is joined or left as spoken",
     arguments: [
-      "schreib mir an anna.schmidt at gmail.com",
-      "du erreichst mich unter thomas.mueller at beispiel.de",
-      "stuur het naar jan_jansen at voorbeeld.nl",
-      "escribeme a maria.lopez at ejemplo.es",
-      "meine E-Mail ist sorb at gmail.de",
-      "my email is tom at example.com",
-      "send it to bob at example.com",
-    ])
-  func alreadyDottedShapeIsLeftAlone(input: String) {
-    #expect(!Self.run(input).contains("@"))
+      ("schreib mir an anna.schmidt at gmail.com", "anna.schmidt@gmail.com"),
+      ("du erreichst mich unter thomas.mueller at beispiel.de", nil),
+      ("stuur het naar jan_jansen at voorbeeld.nl", nil),
+      ("escribeme a maria.lopez at ejemplo.es", "maria.lopez@ejemplo.es"),
+      ("meine E-Mail ist sorb at gmail.de", "sorb@gmail.de"),
+      ("my email is tom at example.com", "tom@example.com"),
+      ("send it to bob at example.com", "bob@example.com"),
+    ] as [(String, String?)])
+  func alreadyDottedShape(input: String, address: String?) {
+    let out = Self.run(input)
+    #expect(address.map(out.contains) ?? (out == input), "\(out)")
   }
 
   /// Website prose carrying an email cue or punctuation. Each one converted under licence 1 —
@@ -146,7 +142,9 @@ struct InverseTextNormalizerDottedEmailTests {
   func englishFunctionWordInDomainSlotIsProse(input: String) {
     let out = Self.run(input)
     #expect(!out.contains("@"), "\(out)")
-    #expect(!out.contains(".me") && !out.contains(".net") && !out.contains(".co") && !out.contains(".dev"), "\(out)")
+    #expect(
+      !out.contains(".me") && !out.contains(".net") && !out.contains(".co")
+        && !out.contains(".dev"), "\(out)")
   }
 
   /// The URL twin: once `emails` stops consuming "one dot me", `urls`' spoken pass would take it
@@ -236,7 +234,8 @@ struct InverseTextNormalizerDottedEmailTests {
           pattern: #"\b[a-z][a-z0-9_]*\s+at\s+"# + NSRegularExpression.escapedPattern(for: dom)
             + #"\s+dot\s+"# + NSRegularExpression.escapedPattern(for: tld) + #"\b"#,
           options: [.caseInsensitive])
-        guard frame.firstMatch(in: row.input, range: NSRange(location: 0, length: input.length)) != nil
+        guard
+          frame.firstMatch(in: row.input, range: NSRange(location: 0, length: input.length)) != nil
         else { continue }
         if InverseTextNormalizer.englishProseDomainWords.contains(dom) {
           offenders.append(row.expected)
@@ -260,25 +259,25 @@ struct InverseTextNormalizerDottedEmailTests {
 
   /// The three raw-ASR strings the founder's own dictation actually produced, 2026-09-10, pinned
   /// verbatim. They are the only cases in this file not constructed by me, and all three are
-  /// recorded MISSES.
+  /// in the already-dotted shape.
   ///
-  /// Takes 1 and 3 are the already-dotted shape, and the suite doc says why nothing converts it.
-  /// Take 2 misses for a second, independent reason: Parakeet heard "thomas punkt müller" as the
+  /// Take 1 joins since #5620 (an address cue). Take 3 stays as said: the word before the name is
+  /// not an ordinary English word. Take 2 misses for a second, independent reason: Parakeet heard "thomas punkt müller" as the
   /// single token `punktmüller`, and the local-part pattern is ASCII, so the umlaut stops the
   /// match. Converting it would produce `punktmüller@gmail.com`, which is not the speaker's
   /// address either — the name was already lost in the recognizer. Widening to Unicode letters
   /// would buy a wrong address, not a right one.
   ///
-  /// All three convert today if the speaker says "punkt", which `spokenFormUnaffected` covers.
+  /// All three convert if the speaker says "punkt", which `spokenFormUnaffected` covers.
   @Test("the founder's real dictation, verbatim")
   func realDictationStrings() {
-    // Take 3 — already-dotted shape, no spoken dot to match.
+    // Take 3 — already-dotted shape, no cue.
     #expect(
       !Self.run(
         "Du kannst mich unter anna ad web.de oder unter anna.schmidt at gmail.com erreichen."
       ).contains("@"))
-    // Take 1 — already-dotted shape.
-    #expect(!Self.run("Meine E-Mail ist Sorb at Gmail.de.").contains("@"))
+    // Take 1 — already-dotted shape behind an address cue.
+    #expect(Self.run("Meine E-Mail ist Sorb at Gmail.de.") == "Meine E-Mail ist sorb@gmail.de.")
     // Take 2 — already-dotted shape AND an umlaut in the local part.
     #expect(!Self.run("Schreib mir an Thomas punktmüller at gmail.com.").contains("@"))
   }
