@@ -70,6 +70,11 @@ struct TranscribeFileWorkingScene: View {
   ) {
     let end = canvas.width / 2 - canvas.height * 0.5
     let pitch = Self.barPitch
+    // One lookup for each voice: an app color costs more to look up than a bar to draw.
+    let plain = context.resolve(.color(.stAccent))
+    let inks = Set(speakers.compactMap { $0 }).reduce(into: [Int: GraphicsContext.Shading]()) {
+      $0[$1] = context.resolve(.color(.speakerColor(forIndex: $1)))
+    }
     var x = -pitch + Self.wrap(flow, pitch)
     while x < end {
       let bar = Int(((x - flow) / pitch).rounded())
@@ -80,13 +85,14 @@ struct TranscribeFileWorkingScene: View {
         let level = Self.wave[Self.wrap(bar, Self.wave.count)]
         let tall = max(4, level * canvas.height * 0.74 * (1 - 0.62 * shrink * shrink))
         let speaker = speakers.isEmpty ? nil : speakers[Self.wrap(bar, speakers.count)]
-        let color = speaker.map { Color.speakerColor(forIndex: $0) } ?? .stAccent
-        context.fill(
+        var bars = context
+        bars.opacity = alpha
+        bars.fill(
           Path(
             roundedRect: CGRect(
               x: x, y: (canvas.height - tall) / 2, width: Self.barWidth, height: tall),
             cornerRadius: Self.barWidth / 2),
-          with: .color(color.opacity(alpha)))
+          with: speaker.flatMap { inks[$0] } ?? plain)
       }
       x += pitch
     }

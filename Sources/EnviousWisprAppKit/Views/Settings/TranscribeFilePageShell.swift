@@ -62,22 +62,27 @@ struct TranscribeFilePageTitle<Trailing: View>: View {
 /// The clock of a drawing that moves on this screen (#5613). It stops while the window cannot
 /// be seen, and gives nil under Reduce Motion, which asks for the finished still picture.
 struct TranscribeFileMotion<Content: View>: View {
-  var framesPerSecond: Double = 30
+  /// For a page that only waits: its pictures rest while another app is in front.
+  var restsInBackground = false
   /// Seconds on a clock that only goes forward, or nil for the still picture.
   @ViewBuilder let content: (TimeInterval?) -> Content
 
   @Environment(MainWindowOnScreen.self) private var window: MainWindowOnScreen?
+  @Environment(\.controlActiveState) private var activeState
   @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
   @Environment(\.overlayReduceMotionOverride) private var reduceMotionOverride
+
+  private var isPaused: Bool {
+    !(window?.isOnScreen ?? true) || (restsInBackground && activeState == .inactive)
+  }
 
   var body: some View {
     if reduceMotionOverride ?? systemReduceMotion {
       content(nil)
     } else {
-      TimelineView(
-        .animation(
-          minimumInterval: 1 / framesPerSecond, paused: !(window?.isOnScreen ?? true))
-      ) { content($0.date.timeIntervalSinceReferenceDate) }
+      TimelineView(.animation(minimumInterval: 1 / 30, paused: isPaused)) {
+        content($0.date.timeIntervalSinceReferenceDate)
+      }
     }
   }
 }

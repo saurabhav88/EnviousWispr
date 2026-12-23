@@ -284,9 +284,7 @@ struct TranscribeFileFeatureCards: View {
         spoken: String(
           localized: "AI-Polished Text. Filler words are removed, leaving clean, ready text.",
           comment: "Transcribe a File: what VoiceOver reads for the AI polish feature card.")
-      ) {
-        TranscribeFileMotion { TranscribeFilePolishPicture(time: $0) }
-      }
+      ) { TranscribeFilePolishPicture(time: $0) }
     case .speakers:
       TranscribeFileFeatureCard(
         title: String(
@@ -295,9 +293,7 @@ struct TranscribeFileFeatureCards: View {
         spoken: String(
           localized: "Speaker Labels. The text shows who is speaking at each moment.",
           comment: "Transcribe a File: what VoiceOver reads for the speaker labels feature card.")
-      ) {
-        TranscribeFileMotion { TranscribeFileSpeakersPicture(time: $0) }
-      }
+      ) { TranscribeFileSpeakersPicture(time: $0) }
     case .subtitles:
       TranscribeFileFeatureCard(
         title: String(
@@ -308,9 +304,7 @@ struct TranscribeFileFeatureCards: View {
         spoken: String(
           localized: "Export SRT. Save timed subtitles for your video as an SRT file.",
           comment: "Transcribe a File: what VoiceOver reads for the subtitle feature card.")
-      ) {
-        TranscribeFileMotion { TranscribeFileSubtitlePicture(time: $0) }
-      }
+      ) { TranscribeFileSubtitlePicture(time: $0) }
     }
   }
 }
@@ -319,11 +313,16 @@ struct TranscribeFileFeatureCards: View {
 private struct TranscribeFileFeatureCard<Picture: View>: View {
   let title: String
   let spoken: String
-  @ViewBuilder let picture: Picture
+  /// The picture at a time, nil for the still one.
+  @ViewBuilder let picture: (TimeInterval?) -> Picture
 
   var body: some View {
     VStack(alignment: .leading, spacing: 0) {
-      picture
+      // The still picture gives the card its size and the moving one lies over it. Moving in the
+      // layout itself, every frame measured the whole page again: one core of an M1, all the time.
+      picture(nil)
+        .hidden()
+        .overlay { TranscribeFileMotion(restsInBackground: true) { picture($0) } }
         .padding(DesignSpacing.xl)
         .frame(maxWidth: .infinity, minHeight: 184, maxHeight: .infinity)
         .clipped()
@@ -602,7 +601,10 @@ private struct TranscribeFileSpeakersPicture: View {
 
   private func wave(_ speaker: Int, _ moment: TranscribeFileSpeakersMoment) -> some View {
     Canvas { context, size in
-      let color = Self.color(speaker)
+      // One lookup for the whole wave: an app color costs more to look up than a bar to draw.
+      let ink = context.resolve(.color(Self.color(speaker)))
+      var dots = context
+      dots.opacity = 0.55
       let inset: CGFloat = 2
       let span = size.width - 2 * inset
       let middle = size.height / 2
@@ -617,9 +619,9 @@ private struct TranscribeFileSpeakersPicture: View {
         guard let turn = TranscribeFileSpeakersMoment.turn(at: place), turn.speaker == speaker,
           let bar = moment.bars[place]
         else {
-          context.fill(
+          dots.fill(
             Path(ellipseIn: CGRect(x: x - 1.1, y: middle - 1.1, width: 2.2, height: 2.2)),
-            with: .color(color.opacity(0.55)))
+            with: ink)
           continue
         }
         let part = (u - turn.start) / (turn.end - turn.start)
@@ -627,11 +629,13 @@ private struct TranscribeFileSpeakersPicture: View {
         let full =
           3 + 33 * swell * (0.3 + 0.7 * abs(sin(Double(place) * 2.1 + Double(speaker) * 1.9 + 0.4)))
         let height = full * bar.scale
-        context.fill(
+        var lit = context
+        lit.opacity = bar.opacity
+        lit.fill(
           Path(
             roundedRect: CGRect(x: x - 1.15, y: middle - height / 2, width: 2.3, height: height),
             cornerSize: CGSize(width: 1.15, height: 1.15)),
-          with: .color(color.opacity(bar.opacity)))
+          with: ink)
       }
     }
   }
@@ -924,7 +928,7 @@ struct TranscribeFileFloatingSheets: View {
 
   var body: some View {
     if !size.isShort {
-      TranscribeFileMotion { TranscribeFileSheetsPicture(time: $0) }
+      TranscribeFileMotion(restsInBackground: true) { TranscribeFileSheetsPicture(time: $0) }
         .frame(width: 196, height: 92)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
