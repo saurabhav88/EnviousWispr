@@ -106,7 +106,7 @@ extension InverseTextNormalizer {
     // "John Q. Smith at", "Vincent van Gogh at": not read, and never the surname alone.
     if Self.isInsideName(first), Self.startsUppercase(last),
       let given = Self.givenName(ns, before: m.result.range.location),
-      isListed(given) || (english && !isOrdinary(given))
+      isListed(given.text) || (english && !isOrdinary(given.text))
     {
       return .refused
     }
@@ -219,14 +219,14 @@ extension InverseTextNormalizer {
   }
 
   /// The capitalised word that starts a name whose next words are initials or words such as "van".
-  static func givenName(_ ns: NSString, before start: Int) -> String? {
+  static func givenName(_ ns: NSString, before start: Int) -> WordBeforeName? {
     var word = wordBeforeName(ns, start)
     for _ in 0..<2 {
       guard let inside = word, isInsideName(inside.text) else { break }
       word = wordBeforeName(ns, inside.location)
     }
     guard let word, !word.isAfterPunctuation, startsUppercase(word.text) else { return nil }
-    return word.text
+    return word
   }
 
   /// Without accents: a mailbox almost never has one ("josenunez@gmail.com"). Text that is not in
@@ -243,7 +243,7 @@ extension InverseTextNormalizer {
     return text.utf8.allSatisfy { $0 < 128 } ? text : mailbox
   }
 
-  private struct WordBeforeName {
+  struct WordBeforeName {
     let text: String
     let location: Int
     let opensSentence: Bool

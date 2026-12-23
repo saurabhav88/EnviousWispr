@@ -485,7 +485,10 @@ struct LearnedWordCandidatesTests {
       ("Write to Bob, John Smith at gmail.com", "johnsmith", true),
       ("Write to Bob johnsmith@gmail.com", "johnsmith", true),
       ("Will John Smith at gmail.com reply?", "johnsmith", true),
-      ("Contact John Smith at gmail dot com", "johnsmith", true),
+      ("Send it to Will John Smith at gmail.com", "johnsmith", false),
+      ("Escribe a juan punto smith arroba gmail.com", "smith", false),
+      ("With John Smith at gmail.com point your cursor there", "johnsmith", true),
+      ("Escreva para John Smith arroba gmail.com ponto de interrogação", "johnsmith", true),
     ])
   func oldAddressInsideALongerOne(text: String, old: String, isAsked: Bool) {
     let fixed = String(old.dropLast(2)) + "yth@gmail.com"

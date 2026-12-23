@@ -409,32 +409,45 @@ public enum LearnedWordCandidates: Sendable {
   /// name began earlier ("Bob John Smith at gmail.com") or its website goes on ("gmail dot com dot
   /// br") (#5632).
   private static func continuesAddress(around range: Range<String.Index>, in text: String) -> Bool {
-    if continuesMailbox(before: range.lowerBound, in: text) { return true }
-    // Where the engine wrote the "@" itself, the mailbox is whole.
+    let atWord = text[range].lowercased().split(separator: " ").first {
+      InverseTextNormalizer.addressWordPairs[String($0)] != nil
+    }
+    if continuesMailbox(before: range.lowerBound, atWord: String(atWord ?? "at"), in: text) {
+      return true
+    }
+    // Where the engine wrote the "@" itself, the mailbox is whole. "Will John Smith at gmail.com
+    // reply?" opens with a verb.
     let start = NSRange(range, in: text).location
     if !text[range].contains("@"),
-      let given = InverseTextNormalizer.givenName(text as NSString, before: start)?.lowercased(),
-      InverseTextNormalizer.firstNames.contains(given),
-      !InverseTextNormalizer.nameVerbs.contains(given)
+      let given = InverseTextNormalizer.givenName(text as NSString, before: start),
+      InverseTextNormalizer.firstNames.contains(given.text.lowercased()),
+      !(given.opensSentence && InverseTextNormalizer.nameVerbs.contains(given.text.lowercased()))
     {
       return true
     }
+    // A website ending, not any word: "at gmail.com point your cursor there".
     return firstMatch(
-      #"^\s+(?:"# + InverseTextNormalizer.addressDotAlt + #")\s+[\p{L}\p{N}]"#,
+      #"^\s+"# + InverseTextNormalizer.neutralAddressDotAlt + #"\s+(?:"#
+        + InverseTextNormalizer.neutralDottedTLDAlt + #")(?![\p{L}\p{M}\p{N}])"#,
       String(text[range.upperBound...].prefix(48))) != nil
   }
 
   /// #5620: whether an address found at `index` is only the end of a longer mailbox, so
   /// someone else's: "john_hello@…", "john+hello@…", or the separator said as a word
-  /// ("john dot hello at …").
-  private static func continuesMailbox(before index: String.Index, in text: String) -> Bool {
+  /// ("john dot hello at …"), in the language of `atWord`.
+  private static func continuesMailbox(
+    before index: String.Index, atWord: String, in text: String
+  ) -> Bool {
     let head = text[..<index]
     guard let last = head.last else { return false }
     if last == "_" || last == "+" { return true }
     guard last.isWhitespace else { return false }
-    let word = head.reversed().drop(while: \.isWhitespace).prefix { !$0.isWhitespace }
+    let word = String(
+      head.reversed().drop(while: \.isWhitespace).prefix { !$0.isWhitespace }.reversed()
+    ).lowercased()
     // Not "plus": said aloud it is as often "and also" ("send it to Lena plus hello at …").
-    return ["dot", "underscore", "hyphen", "dash"].contains(String(word.reversed()).lowercased())
+    return ["dot", "underscore", "hyphen", "dash"].contains(word)
+      || InverseTextNormalizer.isPairedAddressWording(atWord, word)
   }
 
   /// Whole word in `text`: nothing word-like right before or after, or a sentence-ending
