@@ -249,15 +249,11 @@ struct CheckerSelectionPathTests {
   func loadThatUsesTheWholeBudgetIsATimeout() async throws {
     let spy = LoadSpy()
     var skips: [String] = []
-    var loads = 0
     let runner = TextProcessingRunner(
       telemetry: .init(
         captureError: { _, _, _, _, _, _ in }, recordPolishFailed: { _, _, _, _, _, _, _ in },
         recordPolishSkipped: { _, reason, _, _ in skips.append(reason) }),
-      loadExecutor: { _, _ in
-        loads += 1
-        return nil
-      }, timeoutExecutor: FakeTimeoutExecutor(throwBelowSeconds: 0).run)
+      loadExecutor: { _, _ in nil }, timeoutExecutor: FakeTimeoutExecutor(throwBelowSeconds: 0).run)
     let result = try await runner.run(
       rawText: spoken, evidence: .locked("en"), targetAppName: nil, steps: egOneSteps(spy),
       takeID: "take-gave-up")
@@ -266,13 +262,34 @@ struct CheckerSelectionPathTests {
     #expect(result.polishError == nil)
     #expect(result.context.polishedText == nil)
     #expect(result.context.text == spoken)
-    // A word check can start the load on a take too short to polish: it stays a short skip.
+  }
+
+  @Test("a take that gets no polish waits only the word-check limit, then asks nothing")
+  func noPolishTakeWaitsOnlyTheWordCheckLimit() async throws {
+    let spy = LoadSpy()
+    var asked: [Double] = []
+    var skips: [String] = []
+    let runner = TextProcessingRunner(
+      telemetry: .init(
+        captureError: { _, _, _, _, _, _ in }, recordPolishFailed: { _, _, _, _, _, _, _ in },
+        recordPolishSkipped: { _, reason, _, _ in skips.append(reason) }),
+      loadExecutor: { seconds, _ in
+        asked.append(seconds)
+        return nil
+      }, timeoutExecutor: FakeTimeoutExecutor(throwBelowSeconds: 0).run)
     let short = try await runner.run(
       rawText: "Run toast.", evidence: .locked("en"), targetAppName: nil, steps: egOneSteps(spy),
-      takeID: "take-short-gave-up")
-    #expect(loads == 2)
+      takeID: "take-short-word")
+    #expect(asked == [4])
+    #expect(spy.events == [])
     #expect(short.context.polishShortBypassed)
-    #expect(skips == ["local_polish_timeout"])
+    // Too long for the window: the same short limit, and no timeout is reported for it.
+    spy.endpoint = LocalPolishEndpoint(socketPath: "/t/1.sock", authToken: "t", contextTokens: 1_600)
+    _ = try await runner.run(
+      rawText: spoken, evidence: .locked("en"), targetAppName: nil, steps: egOneSteps(spy),
+      takeID: "take-long-word")
+    #expect(asked == [4, 4])
+    #expect(skips.contains("local_polish_timeout") == false)
   }
 
   // MARK: - #3289: an import stops holding the word check when its job ends

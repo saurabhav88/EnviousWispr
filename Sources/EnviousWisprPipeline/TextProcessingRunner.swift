@@ -194,9 +194,15 @@ internal final class TextProcessingRunner {
   /// What the live take's bundled model load did (#5537).
   private enum TakeModelLoad: Equatable {
     case finished(Duration)
-    /// The load did not finish inside the polish step's budget.
-    case gaveUp
+    /// The load did not finish inside its limit. `polishWaiting`: the take was to be polished.
+    case gaveUp(polishWaiting: Bool)
   }
+
+  /// #5537: the longest a take that gets no polish (too short, or too long for the window)
+  /// waits for the model, only for its word check (itself capped at 1.2 s). Every wake
+  /// measured on a free Mac was under it: 2.3 to 3.5 s (#3853), 2.8 to 2.9 s on the 16 GB
+  /// test Mac (#5537). A load past it is left to finish and the check is skipped.
+  private static let wordCheckOnlyLoadLimit: Double = 4
 
   private let logger: any PipelineLogging
   private let loadExecutor: LoadExecutor
@@ -264,6 +270,18 @@ internal final class TextProcessingRunner {
     return LearnedWordCheckerSelection(absence: .engineHasNoChecker)
   }
 
+  /// #5537: whether this take's polish will ask the model. A stopped engine has no endpoint to
+  /// tell its window, so its text counts as fitting.
+  private static func polishWillAsk(
+    _ polishStep: LLMPolishStep, _ runtime: any EGOneLeaseProviding,
+    _ context: TextProcessingContext
+  ) async -> Bool {
+    guard polishStep.shortnessSkipMessage(context) == nil else { return false }
+    // A text too long for the window is skipped whole.
+    guard let endpoint = await runtime.activeEndpoint() else { return true }
+    return !LLMPolishStep.exceedsLocalWindow(context.text, contextTokens: endpoint.contextTokens)
+  }
+
   /// #5537: the take's bundled engine when `step` is about to ask it, else nil: the polish that
   /// will run, or a learned-word check with questions (EG-1 and S1-mini check with their own model).
   private static func runtimeToLoad(
@@ -273,31 +291,29 @@ internal final class TextProcessingRunner {
     if let learnedStep = step as? LearnedWordCheckStep {
       return learnedStep.hasQuestions(context) ? runtime : nil
     }
-    guard step is LLMPolishStep, polishStep.shortnessSkipMessage(context) == nil else { return nil }
-    // A text too long for the window is skipped whole, so it needs no load. A stopped engine has
-    // no endpoint to ask; the load restarts it.
-    if let endpoint = await runtime.activeEndpoint(),
-      LLMPolishStep.exceedsLocalWindow(context.text, contextTokens: endpoint.contextTokens)
-    {
+    guard step is LLMPolishStep, await polishWillAsk(polishStep, runtime, context) else {
       return nil
     }
     return runtime
   }
 
-  /// #5537: loads the take's bundled model inside the polish step's own budget. The app is told
-  /// first that the take is polishing, so the pill and Escape behave as they do during polish.
+  /// #5537: loads the take's bundled model inside the polish step's own budget, or inside
+  /// `wordCheckOnlyLoadLimit` when the take gets no polish. The app is told first that the take
+  /// is polishing, so the pill and Escape behave as they do during polish.
   private func loadTakeModel(
     _ runtime: any EGOneLeaseProviding, for polishStep: LLMPolishStep,
     _ context: TextProcessingContext
   ) async -> TakeModelLoad {
     polishStep.onWillProcess?()
+    let polishWaiting = await Self.polishWillAsk(polishStep, runtime, context)
     let budget = Self.seconds(polishStep.maxDuration(for: context))
-    let spent = await loadExecutor(budget, runtime)
+    let limit = polishWaiting ? budget : min(budget, Self.wordCheckOnlyLoadLimit)
+    let spent = await loadExecutor(limit, runtime)
     let logger = self.logger
     let line =
-      "TakeModelLoad: ms=\(String(format: "%.0f", spent.map { Self.seconds($0) * 1000 } ?? budget * 1000)) gave_up=\(spent == nil)"
+      "TakeModelLoad: ms=\(String(format: "%.0f", spent.map { Self.seconds($0) * 1000 } ?? limit * 1000)) gave_up=\(spent == nil) polish=\(polishWaiting)"
     Task { await logger.log(line, level: .info, category: "PipelineTiming") }
-    return spent.map { .finished($0) } ?? .gaveUp
+    return spent.map { .finished($0) } ?? .gaveUp(polishWaiting: polishWaiting)
   }
 
   func run(
@@ -460,10 +476,14 @@ internal final class TextProcessingRunner {
         if let learnedStep = step as? LearnedWordCheckStep,
           context.frozenLearnedWordChecker == nil
         {
-          context.frozenLearnedWordChecker =
-            takeLoad == .gaveUp
-            ? LearnedWordCheckerSelection(absence: .serverUnavailable)
-            : await Self.learnedChecker(learnedStep, steps: steps, language: context.language)
+          // No check request after a load gave up: it would start another load.
+          if case .gaveUp? = takeLoad {
+            context.frozenLearnedWordChecker = LearnedWordCheckerSelection(
+              absence: .serverUnavailable)
+          } else {
+            context.frozenLearnedWordChecker = await Self.learnedChecker(
+              learnedStep, steps: steps, language: context.language)
+          }
         }
       }
       let input = context
@@ -480,7 +500,7 @@ internal final class TextProcessingRunner {
       if step is LLMPolishStep, case .finished(let spent)? = takeLoad {
         budgetSeconds = max(0, budgetSeconds - Self.seconds(spent))
       }
-      let loadGaveUp = takeLoad == .gaveUp
+      let loadGaveUp = takeLoad == .gaveUp(polishWaiting: true)
       // #1055: snapshot the polish provider BEFORE the await, so failure
       // attribution in the catch block below reads a value fixed at dispatch
       // rather than mutable post-await state. Mirrors the step's own entry
@@ -513,8 +533,8 @@ internal final class TextProcessingRunner {
       do {
         context = try await timeoutExecutor(budgetSeconds) {
           // #5537: a load that used the whole budget is a polish that did not answer in time,
-          // with the same reason and fallback text as an EG-1 timeout. A take too short to
-          // polish keeps its ordinary skip (a word check can have started the load).
+          // with the same reason and fallback text as an EG-1 timeout. A take the word check
+          // made too short to polish keeps its ordinary skip.
           if let polish = step as? LLMPolishStep, loadGaveUp,
             polish.shortnessSkipMessage(input) == nil
           {
