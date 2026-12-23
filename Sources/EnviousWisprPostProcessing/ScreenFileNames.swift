@@ -93,7 +93,6 @@ package struct ScreenFileNames: Sendable {
   private struct Match {
     let file: File
     let range: Range<String.Index>
-    let first: Int
     /// The first word after it.
     let next: Int
     let isExact: Bool
@@ -136,9 +135,10 @@ package struct ScreenFileNames: Sendable {
     var second: Match?
     for file in files {
       guard let (reading, fit) = fits[file.ending] else { continue }
-      // "The budget PDF" is common speech, and needs no visible file.
-      if !ending.isMarked, file.stem.count < 2,
-        !ScreenFileEndings.saidWithoutDot.contains(file.ending)
+      if !ending.isMarked,
+        !(file.stem.count < 2
+          ? ScreenFileEndings.saidWithoutDot : ScreenFileEndings.longSaidWithoutDot)
+          .contains(file.ending)
       {
         continue
       }
@@ -147,13 +147,13 @@ package struct ScreenFileNames: Sendable {
           texts, file, begins: begins, exactly: !ending.isMarked)
       else { continue }
       let first = said[said.count - count].word
-      // "The package Jason sent" is about a person.
-      if !ending.isMarked, reading.said == "jason", first > 0, words[first - 1].isDeterminer {
+      if !ending.isMarked, reading.said == "jason", !Self.isSettingsFile(file, at: first, in: words)
+      {
         continue
       }
       let match = Match(
         file: file, range: words[first].core.lowerBound..<words[reading.last].core.upperBound,
-        first: first, next: reading.last + 1, isExact: likeness == 1, score: likeness * fit)
+        next: reading.last + 1, isExact: likeness == 1, score: likeness * fit)
       if match.rank > top?.rank ?? (0, 0) {
         (top, second) = (match, top)
       } else if match.rank > second?.rank ?? (0, 0) {
@@ -162,6 +162,17 @@ package struct ScreenFileNames: Sendable {
     }
     guard let top, let second, second.rank.0 == top.rank.0 else { return top }
     return top.score - second.score >= 0.05 ? top : nil
+  }
+
+  /// Whether "package Jason" is a file and not a person: "contact Jason" and "the package Jason sent" are
+  /// about somebody.
+  private static func isSettingsFile(_ file: File, at first: Int, in words: [Word]) -> Bool {
+    guard ScreenFileEndings.saidAsJason.contains(file.key) else { return false }
+    for before in words[max(0, first - 2)..<first].reversed() {
+      if before.endsPhrase { break }
+      if before.isDeterminer { return false }
+    }
+    return true
   }
 
   /// What the AI polish left of a name that was said: "drop flags.SQL" of `0042_drop_flags.sql`.
@@ -179,7 +190,7 @@ package struct ScreenFileNames: Sendable {
       guard let first = said.last?.word, score > top?.score ?? 0.4, score < 1 else { continue }
       top = Match(
         file: file, range: words[first].core.lowerBound..<words[reading.last].core.upperBound,
-        first: first, next: reading.last + 1, isExact: false, score: score)
+        next: reading.last + 1, isExact: false, score: score)
     }
     return top
   }

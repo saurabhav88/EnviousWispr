@@ -46,9 +46,21 @@ enum ScreenFileEndings {
     "rb": ["ruby"], "sql": ["sequel"],
   ]
 
-  /// Short names with these endings are also said without the "dot": "package json".
+  /// These endings are also said without the "dot": "package json". They mean nothing but a kind of file:
+  /// "the front door lock" is no `front_door.lock`.
   static let saidWithoutDot: Set<String> = [
     "json", "md", "yaml", "yml", "toml", "py", "ts", "tsx", "js", "jsx",
+  ]
+  /// The same for names of two words and more. "The budget PDF" is common speech.
+  static let longSaidWithoutDot = saidWithoutDot.union([
+    "pdf", "doc", "docx", "xls", "xlsx", "csv", "tsv", "ppt", "pptx", "txt", "rtf", "png", "jpg",
+    "jpeg", "gif", "svg", "heic", "webp", "mp3", "mp4", "m4a", "wav", "mov", "html", "htm", "css",
+    "scss", "sql", "xml", "jsonl", "ipynb",
+  ])
+
+  /// Files whose name nobody puts in front of a person called Jason.
+  static let saidAsJason: Set<String> = [
+    "package", "packagelock", "tsconfig", "jsconfig", "composer", "manifest", "config", "settings",
   ]
 
   /// Products that are named like a file.

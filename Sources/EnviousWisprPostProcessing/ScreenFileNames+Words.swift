@@ -15,7 +15,12 @@ extension ScreenFileNames {
 
   static func words(_ text: String) -> [Word] {
     var words: [Word] = []
+    var end = text.startIndex
     for piece in text.split(whereSeparator: \.isWhitespace) {
+      if !words.isEmpty, text[end..<piece.startIndex].contains(where: \.isNewline) {
+        words[words.count - 1].endsPhrase = true
+      }
+      end = piece.endIndex
       guard var start = piece.firstIndex(where: isWordCharacter),
         let last = piece.lastIndex(where: isWordCharacter)
       else {
@@ -26,10 +31,11 @@ extension ScreenFileNames {
       if start > piece.startIndex, piece[piece.index(before: start)] == "." {
         start = piece.index(before: start)
       }
-      let end = piece.index(after: last)
-      let word = String(piece[start..<end])
+      let core = start..<piece.index(after: last)
+      let word = String(piece[core])
       words.append(
-        Word(text: word, core: start..<end, parts: parts(word), endsPhrase: end < piece.endIndex))
+        Word(
+          text: word, core: core, parts: parts(word), endsPhrase: core.upperBound < piece.endIndex))
     }
     return words
   }
@@ -109,7 +115,7 @@ extension ScreenFileNames {
       var said = parts(begin)
       var out = begin.isEmpty ? [] : [Ending.Reading(said: joined(said), last: i - 1)]
       for next in i..<max(i, min(words.count, i + most)) {
-        if next > i || !begin.isEmpty, words[next - 1].endsPhrase { break }
+        if words[next - 1].endsPhrase { break }
         said += words[next].parts
         out.append(Ending.Reading(said: joined(said), last: next))
       }
@@ -138,7 +144,7 @@ extension ScreenFileNames {
 
   fileprivate static let determiners: Set<String> = [
     "a", "an", "the", "this", "that", "my", "your", "our", "his", "her", "their", "every", "each",
-    "any", "some",
+    "any", "some", "which", "what", "whose", "no", "all", "both",
   ]
 
   // MARK: - Parts of a name

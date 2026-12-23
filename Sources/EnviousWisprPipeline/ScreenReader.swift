@@ -130,9 +130,7 @@ package final class ScreenReader {
   ) -> Task<Void, Never>? {
     let take = advance()
     self.target = target
-    if let refusal = refusal(
-      target, enabled: enabled, readsMail: readsMail, skippedApps: skippedApps)
-    {
+    if let refusal = refusal(target, enabled: enabled, skippedApps: skippedApps) {
       reading = Reading(outcome: refusal)
       return nil
     }
@@ -224,7 +222,7 @@ package final class ScreenReader {
   // MARK: - Before any request
 
   private func refusal(
-    _ target: Target?, enabled: Bool, readsMail: Bool, skippedApps: [String]
+    _ target: Target?, enabled: Bool, skippedApps: [String]
   ) -> Outcome? {
     guard enabled else { return .off }
     guard system.isTrusted() else { return .noAccess }

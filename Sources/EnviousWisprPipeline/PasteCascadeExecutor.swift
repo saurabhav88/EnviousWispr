@@ -128,6 +128,10 @@ internal struct PasteDeliveryRequest {
     let isAllowed: @MainActor () -> Bool
     /// Whether the cursor is still where the layout expects it. Asked at every write too.
     var isLayoutAllowed: @MainActor () -> Bool = { false }
+
+    @MainActor fileprivate var layoutsNow: [PasteService.PastePayloadKind: EmailEnvelope.Layout] {
+      !layouts.isEmpty && isLayoutAllowed() ? layouts : [:]
+    }
   }
 
   /// What a submitted text took from the screen.
@@ -139,16 +143,15 @@ internal struct PasteDeliveryRequest {
   }
 
   @MainActor var allowedLayouts: [PasteService.PastePayloadKind: EmailEnvelope.Layout]? {
-    guard let screenVersion, !screenVersion.layouts.isEmpty, screenVersion.isAllowed(),
-      screenVersion.isLayoutAllowed()
-    else { return nil }
-    return screenVersion.layouts
+    guard let screenVersion, screenVersion.isAllowed() else { return nil }
+    let layouts = screenVersion.layoutsNow
+    return layouts.isEmpty ? nil : layouts
   }
 
   /// The best text for each payload kind that may be written now: the layout, else the names.
   @MainActor var allowedScreenTexts: [PasteService.PastePayloadKind: String] {
     guard let screenVersion, screenVersion.isAllowed() else { return [:] }
-    return screenVersion.names.merging((allowedLayouts ?? [:]).mapValues(\.text)) { $1 }
+    return screenVersion.names.merging(screenVersion.layoutsNow.mapValues(\.text)) { $1 }
   }
 
   func screenVariant(

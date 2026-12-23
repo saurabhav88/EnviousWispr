@@ -92,6 +92,22 @@ struct ScreenFileNamesTests {
     }
   }
 
+  @Test(
+    "Plain words that sound like a visible file name stay",
+    arguments: [
+      ("contact.json", "Please contact Jason about it."),
+      ("settings.json", "Which settings Jason likes is a mystery."),
+      ("package.json", "I got a new package Jason sent."),
+      ("front_door.lock", "The front door lock is broken."),
+      ("api_client.go", "Let the API client go first."),
+      ("release_notes.pages", "The release notes pages are too long."),
+      ("a.pdf", "Add a dot. PDF exports take longer."),
+      ("release_notes.pdf", "Please send the release notes\nPDF exports take longer."),
+    ])
+  func leavesPlainWordsAlone(file: String, said: String) {
+    #expect(ScreenFileNames(texts: [file]).edits(in: said).isEmpty)
+  }
+
   @Test("Two names that sound the same change nothing")
   func leavesATieAlone() {
     let names = ScreenFileNames(texts: ["session-store.ts", "SessionStore.ts"])

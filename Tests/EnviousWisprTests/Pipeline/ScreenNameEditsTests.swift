@@ -45,6 +45,10 @@ struct ScreenNameEditsTests {
     #expect(
       Self.edits("The Brian plan.", ["Brian": "Bryan"]).text(in: "brian plan") == "Bryan plan")
     #expect(Self.edits("Ask Brian.", [:]).text(in: "Ask Brian.") == nil)
+    // The AI polish put the last name between code marks.
+    #expect(
+      Self.edits("Compare it with `package.JSON`.", ["`package.JSON`": "package.json"])
+        .text(in: "compare it with `package.JSON`. ") == "compare it with package.json. ")
   }
 
   @Test("Rules that are not done in time never hold the paste")

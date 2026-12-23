@@ -39,14 +39,14 @@ struct ScreenWindow {
       add(label)
     }
     read(box)
-    var inner = box
-    while mayGoOn {
-      let about = values(inner, [kAXRoleAttribute, kAXParentAttribute])
-      guard let outer = element(about[1]), about[0] as? String != kAXWindowRole,
-        visited.insert(outer).inserted
-      else { break }
+    var about = values(box, [kAXRoleAttribute, kAXParentAttribute])
+    while mayGoOn, about[0] as? String != kAXWindowRole, let outer = element(about[1]),
+      visited.insert(outer).inserted
+    {
+      about = values(outer, [kAXRoleAttribute, kAXParentAttribute])
+      // The other windows of the app were not in front of the user.
+      if about[0] as? String == kAXApplicationRole { break }
       for child in children(of: outer, role: nil) { read(child) }
-      inner = outer
     }
     return found
   }
