@@ -6,11 +6,11 @@ import Foundation
 /// blocks of prose side by side cannot say; this marks the ORIGINAL words with what the
 /// cleanup did to them and counts it: words removed, words changed.
 ///
-/// **Two treatments, founder-specified.** A word the cleanup removed is struck through. A
-/// word it altered is highlighted. A word it ADDED has no original to mark, so it is shown
-/// highlighted in place: from the reader's side it is a change. Removed and altered are
-/// observable in the diff; no category ("filler", "grammar") is inferred, because the
-/// polisher never says why it changed anything.
+/// **Two treatments, founder-specified.** A word that is gone is struck through; a word that is
+/// new is highlighted. A REPLACEMENT is both, the old words and then the new ones (#5613): the
+/// old word alone, highlighted, never said what it had become. Removed and added are observable
+/// in the diff; no category ("filler", "grammar") is inferred, because the polisher never says
+/// why it changed anything.
 ///
 /// **Tokens, and what counts as the same one.** Counts are over whitespace-separated tokens.
 /// Two tokens compare equal after lowercasing and stripping LEADING and TRAILING punctuation
@@ -18,8 +18,9 @@ import Foundation
 /// comma or a capital is not the cleanup the count is about, and counting it would make every
 /// sentence look rewritten. Internal punctuation stays significant ("don't" and "dont"
 /// differ). A token that is only punctuation or only an emoji stays a token and can count.
-/// A replacement hunk counts its ORIGINAL tokens once; an insert-only hunk counts what it
-/// inserted. The original's exact spelling and spacing are what get rendered.
+/// A replacement hunk counts its ORIGINAL tokens once, never the new ones shown beside them; an
+/// insert-only hunk counts what it inserted. A kept word renders in the original's exact
+/// spelling and spacing.
 ///
 /// **Myers' algorithm in linear space** (the middle-snake refinement). The quadratic-memory
 /// form would need half a gigabyte at a three-hour transcript. Time is linear in the edit
@@ -32,16 +33,15 @@ public enum WordDiff {
   public enum Kind: Equatable, Sendable {
     /// The cleanup kept this word.
     case same
-    /// The cleanup dropped this word and put nothing in its place.
+    /// An original word the cleanup dropped or replaced.
     case removed
-    /// The cleanup replaced this word with something else.
-    case changed
-    /// The cleanup added this word; it has no original.
+    /// A word the cleanup put in, on its own or in place of the removed words right before it.
     case added
   }
 
   /// One token of the marked-up text, in reading order, with the whitespace that followed
-  /// it in the original so the original's layout survives.
+  /// it in the original so the original's layout survives. Leaving out the added words reads
+  /// back the original's words; leaving out the removed ones reads back the cleaned text's.
   public struct Segment: Equatable, Sendable {
     public let kind: Kind
     public let text: String
@@ -58,7 +58,8 @@ public enum WordDiff {
     public let segments: [Segment]
     /// Original words dropped with nothing in their place.
     public let removedWords: Int
-    /// Original words replaced, plus words added with no original: what the highlight marks.
+    /// Original words replaced, plus words added with no original. Not the number of highlighted
+    /// words: one word replaced by three is one change.
     public let changedWords: Int
 
     public init(segments: [Segment], removedWords: Int, changedWords: Int) {
@@ -284,9 +285,8 @@ public enum WordDiff {
         }
         break
       }
-      let kind: Kind = inserts.isEmpty ? .removed : .changed
       for ai in deletes {
-        segments.append(Segment(kind: kind, text: a[ai].text, trailing: a[ai].trailing))
+        segments.append(Segment(kind: .removed, text: a[ai].text, trailing: a[ai].trailing))
       }
       if deletes.isEmpty {
         for bi in inserts {
@@ -302,6 +302,15 @@ public enum WordDiff {
       } else if inserts.isEmpty {
         removed += deletes.count
       } else {
+        // A replacement: one space between the old words and the new, and what followed the old
+        // words in the original (a space, a line break) follows the new ones instead.
+        let old = segments.removeLast()
+        segments.append(Segment(kind: old.kind, text: old.text, trailing: " "))
+        for bi in inserts.dropLast() {
+          segments.append(Segment(kind: .added, text: b[bi].text, trailing: b[bi].trailing))
+        }
+        segments.append(
+          Segment(kind: .added, text: b[inserts[inserts.count - 1]].text, trailing: old.trailing))
         changed += deletes.count
       }
     }

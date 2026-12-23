@@ -394,14 +394,12 @@ struct TranscribeFileWorkingCardTests {
 
   // MARK: - The mark-up colours, one table for both renderers
 
-  @Test(
-    "removed is red and struck; changed and added carry the green tint and weight; same is plain")
+  @Test("removed is red and struck; new is green, on a green ground, and bold; same is plain")
   func markedUpTextUsesThePalette() {
     let segments: [WordDiff.Segment] = [
       .init(kind: .same, text: "keep", trailing: " "),
       .init(kind: .removed, text: "um", trailing: " "),
-      .init(kind: .changed, text: "better", trailing: " "),
-      .init(kind: .added, text: "new", trailing: ""),
+      .init(kind: .added, text: "better", trailing: ""),
     ]
     let text = TranscribeFileExport.markedUpText(segments)
     struct Marks {
@@ -430,18 +428,84 @@ struct TranscribeFileWorkingCardTests {
     #expect(marks(.removed)?.fg != Color.stTextSecondary, "the old grey")
     #expect(marks(.removed)?.struck == true)
     #expect(marks(.removed)?.bg == nil)
-    for kind in [WordDiff.Kind.changed, .added] {
-      #expect(marks(kind)?.bg == MarkUpPalette.changedBackground, "\(kind)")
-      #expect(marks(kind)?.fg == MarkUpPalette.changedText, "\(kind)")
-      #expect(marks(kind)?.struck == false, "\(kind)")
-      #expect(marks(kind)?.bold == true, "\(kind)")
-    }
+    #expect(marks(.added)?.fg == Color.stSuccess, "the text is green, not only its ground")
+    #expect(marks(.added)?.bg == MarkUpPalette.addedBackground)
+    #expect(marks(.added)?.struck == false)
+    #expect(marks(.added)?.bold == true)
     // No run carries its own font: a run-level `Font` replaced the container's size, so the
     // edited words alone rendered at 13 pt inside 14 pt text (cloud review, PR #2897).
-    for kind in [WordDiff.Kind.same, .removed, .changed, .added] {
+    for kind in [WordDiff.Kind.same, .removed, .added] {
       #expect(marks(kind)?.ownFont == false, "\(kind)")
     }
     #expect(marks(.same)?.bg == nil)
     #expect(marks(.same)?.struck == false)
+  }
+
+  /// The light grounds are the frosted transcript card and the same card under the turn being
+  /// played; "View source" in a meeting tints one turn stronger, where not even plain green text
+  /// has room for a ground, and is not measured here.
+  @Test("both marks read at 4.5:1 on the transcript card, in light and in dark")
+  func marksAreReadable() throws {
+    typealias Sunlit = SunlitContrastTests
+    func color(_ color: Color, dark: Bool) throws -> [Double] {
+      try DesignTokensSyncTests.resolved(color, dark: dark)
+    }
+    let playing = Color.stAccent.opacity(0.08)
+    var cards: [(name: String, dark: Bool, ground: [Double])] = [
+      ("dark card", true, try color(.stSectionBg, dark: true)),
+      ("light solid card", false, try color(.stSectionBg, dark: false)),
+    ]
+    for (name, page) in [("shade", Color.stSunlitPageShade), ("sunlight", .stSunlitPageSun)] {
+      cards.append((
+        "light card on \(name)", false,
+        Sunlit.over(try color(.stFrostedCardBg, dark: false), try color(page, dark: false))
+      ))
+    }
+    cards += try cards.map {
+      ("\($0.name), playing", $0.dark, Sunlit.over(try color(playing, dark: $0.dark), $0.ground))
+    }
+    #expect(cards.count == 8)
+    for card in cards {
+      let ground = Sunlit.over(
+        try color(MarkUpPalette.addedBackground, dark: card.dark), card.ground)
+      let added = Sunlit.contrast(try color(MarkUpPalette.addedText, dark: card.dark), ground)
+      let removed = Sunlit.contrast(try color(MarkUpPalette.removed, dark: card.dark), card.ground)
+      #expect(added >= Sunlit.floor, "a new word is \(added):1 on the \(card.name)")
+      #expect(removed >= Sunlit.floor, "a removed word is \(removed):1 on the \(card.name)")
+    }
+  }
+
+  @Test("neighbours with one mark are one run on a line; a line break ends the highlight")
+  func neighboursShareARun() {
+    let text = TranscribeFileExport.markedUpText([
+      .init(kind: .same, text: "we", trailing: " "),
+      .init(kind: .same, text: "are", trailing: " "),
+      .init(kind: .removed, text: "you", trailing: " "),
+      .init(kind: .removed, text: "know", trailing: " "),
+      .init(kind: .added, text: "really", trailing: " "),
+      .init(kind: .added, text: "done.", trailing: "\n"),
+      .init(kind: .added, text: "Next", trailing: ""),
+    ])
+    #expect(String(text.characters) == "we are you know really done.\nNext")
+    #expect(
+      text.runs.map { String(text[$0.range].characters) }
+        == ["we are", " ", "you know", " ", "really done.", "\n", "Next"])
+  }
+
+  /// A search hit underlines the word and keeps its mark: on a new word, which stands in the text
+  /// since #5613, and on a removed one.
+  @Test("a search hit in Marked up is underlined on both marks and keeps them", arguments: ["EG-1", "EG1"])
+  func searchHitKeepsTheMark(query: String) throws {
+    let segments = WordDiff.compare(original: "I trained EG1. now", cleaned: "I trained EG-1. now")
+      .segments
+    let styled = TranscribeFileExport.markedUpText(segments)
+    let text = HistoryParagraphText.highlighting(
+      styled, in: String(styled.characters), query: query, markedUp: true)
+    let hits = text.runs.filter { $0.underlineStyle != nil }
+    #expect(hits.map { String(text[$0.range].characters) } == [query])
+    let hit = try #require(hits.first)
+    #expect(hit.foregroundColor == (query == "EG1" ? MarkUpPalette.removed : MarkUpPalette.addedText))
+    #expect((hit.backgroundColor != nil) == (query == "EG-1"))
+    #expect((hit.strikethroughStyle != nil) == (query == "EG1"))
   }
 }

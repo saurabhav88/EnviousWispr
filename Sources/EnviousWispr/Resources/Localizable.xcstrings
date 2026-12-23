@@ -16139,29 +16139,6 @@
         }
       }
     },
-    "Changed: %@." : {
-      "comment" : "VoiceOver, marked-up transcript: a word the cleanup changed. %@ is the word.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Geändert: %@."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Modifié : %@."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cambiado: %@."
-          }
-        }
-      }
-    },
     "Changes apply to new meetings" : {
       "comment" : "EnviousMeet page, Transcription, After the call: note beside the heading.",
       "localizations" : {

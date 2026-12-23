@@ -95,17 +95,18 @@ struct TranscribeFileCopyTests {
     #expect(WorkingPageModel.minutesOf(1_234, 2_468) == "1234 of 2468 min")
   }
 
-  @Test("the marked-up text reads aloud as before")
+  @Test("the marked-up text reads the old word and the new one aloud")
   func markedUpAccessibility() {
     let segments: [WordDiff.Segment] = [
       .init(kind: .same, text: "we", trailing: " "),
       .init(kind: .removed, text: "um", trailing: " "),
-      .init(kind: .changed, text: "shipped", trailing: " "),
-      .init(kind: .added, text: "today", trailing: ""),
+      .init(kind: .same, text: "trained", trailing: " "),
+      .init(kind: .removed, text: "EG1", trailing: " "),
+      .init(kind: .added, text: "EG-1", trailing: ""),
     ]
     #expect(
       TranscribeFileExport.markedUpAccessibilityText(segments)
-        == "we Removed: um. Changed: shipped. Added: today. ")
+        == "we Removed: um. trained Removed: EG1. Added: EG-1. ")
   }
 
   @Test("the sections count prints large numbers without a separator")

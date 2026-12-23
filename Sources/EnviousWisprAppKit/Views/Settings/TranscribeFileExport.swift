@@ -58,15 +58,28 @@ enum TranscribeFileExport {
     return formatter
   }()
 
-  /// The founder's two treatments, and a third for what the cleanup added (#2773). A removed
-  /// word is struck through, which reads without colour; an altered or added word is
-  /// highlighted AND heavier, so colour is never the only carrier. Both tints are the
-  /// existing semantic tokens, so light and dark are handled by what handles every other
-  /// surface. Static so `TranscribeFileMarkedUpTests` can read the attributes it sets.
+  /// The founder's two treatments (#2773). A removed word is struck through, which reads
+  /// without colour; a new word is highlighted AND heavier, so colour is never the only
+  /// carrier. A replaced word is one of each, side by side (#5613). The colours are existing
+  /// tokens, so light and dark are handled by what handles every other surface. Static so
+  /// `TranscribeFileDoneHeaderTests` can read the attributes it sets.
+  ///
+  /// Neighbours of one kind on one line are one run, spaces included: "are going to" is one
+  /// highlight and "you know" one strike, as History's dictation cards draw them, and a long
+  /// passage is a few runs instead of one for each word.
   static func markedUpText(_ segments: [WordDiff.Segment]) -> AttributedString {
     var out = AttributedString()
-    for segment in segments {
-      var run = AttributedString(segment.text)
+    var text = ""
+    for (index, segment) in segments.enumerated() {
+      text += segment.text
+      if index + 1 < segments.count, segments[index + 1].kind == segment.kind,
+        !segment.trailing.contains(where: \.isNewline)
+      {
+        text += segment.trailing
+        continue
+      }
+      var run = AttributedString(text)
+      text = ""
       // Colours from `MarkUpPalette`, shared with the per-turn renderer in `TurnDocumentView`
       // (#2817 finding 5: the old secondary-grey strike and faint accent wash vanished on the
       // dark section background).
@@ -76,14 +89,13 @@ enum TranscribeFileExport {
       case .removed:
         run.foregroundColor = MarkUpPalette.removed
         run.strikethroughStyle = .single
-      case .changed, .added:
-        run.foregroundColor = MarkUpPalette.changedText
-        run.backgroundColor = MarkUpPalette.changedBackground
-        run.inlinePresentationIntent = MarkUpPalette.changedIntent
+      case .added:
+        run.foregroundColor = MarkUpPalette.addedText
+        run.backgroundColor = MarkUpPalette.addedBackground
+        run.inlinePresentationIntent = MarkUpPalette.addedIntent
       }
       out.append(run)
-      // The original's own whitespace, never an invented one: `WordDiff` already put a
-      // separator before an addition that needs it.
+      // Never an invented space: `WordDiff` already put one before an addition that needs it.
       out.append(AttributedString(segment.trailing))
     }
     return out
@@ -98,11 +110,6 @@ enum TranscribeFileExport {
         return String(
           localized: "Removed: \(segment.text).",
           comment: "VoiceOver, marked-up transcript: a word the cleanup removed. %@ is the word.")
-          + " "
-      case .changed:
-        return String(
-          localized: "Changed: \(segment.text).",
-          comment: "VoiceOver, marked-up transcript: a word the cleanup changed. %@ is the word.")
           + " "
       case .added:
         return String(
