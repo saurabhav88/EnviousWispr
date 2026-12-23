@@ -11,6 +11,7 @@ struct SetupPermissionsScreen: View {
   let accessibilityAllowed: Bool
   let accessibilityResolved: Bool
   /// #4923: allowed with Choose Apps; the row shows the repair box instead of a request control.
+  /// #5625: also true while that repair is under way and access reads off or pending.
   let accessibilityLimited: Bool
   /// #4923: the limited repair restart was refused; the box adds the quit-and-reopen line.
   let limitedRelaunchRefused: Bool

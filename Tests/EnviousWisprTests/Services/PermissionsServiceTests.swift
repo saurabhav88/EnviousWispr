@@ -1307,6 +1307,9 @@ import Testing
       var events: [String] = []
       var outcomes: [(status: String, id: String, resolved: Bool)] = []
       let flags = TestDefaults.permissionFlags()
+      /// #5625: the app's clock and build, for the saved repair.
+      var clock: Date?
+      var build = "1"
       /// When set, each posting read waits here (off main) until the test releases it.
       var postingGate: PostingGate?
 
@@ -1359,7 +1362,9 @@ import Testing
           initialSnapshot: snapshot,
           selfHeal: selfHeal,
           onboardingEverCompleted: { onboarded },
-          flagStore: flags)
+          flagStore: flags,
+          now: { [weak self] in self?.clock ?? Date() },
+          appBuild: build)
       }
     }
 
@@ -1477,6 +1482,102 @@ import Testing
       f.ax.set(false)  // removed mid-switch; only the click-time read sees it
       _ = svc.requestAccessibilityAccess()
       #expect(f.paneOpens == 2 && f.prompts == 0 && f.resets == 0)  // no Smart Grant reset
+    }
+
+    @Test("after the Choose Apps entry is removed, a press opens the pane only: no reset (#5625)")
+    func removalDuringRepairDoesNotReset() async {
+      // When this fails, Setup's next button press resets the entry the user is about to re-add.
+      let f = Fixture(trusted: true, posting: false)
+      let svc = f.service(seedPosting: false)
+      await svc.refreshAccessibilityStatusAsync()  // confirmed limited: the repair is open
+      f.ax.set(false)  // step 2: removed with the minus button
+      await svc.refreshAccessibilityStatusAsync()
+      #expect(svc.requestAccessibilityAccess() == false)
+      // Smart Grant resets first and opens the pane later; the repair opens it at once.
+      #expect(f.paneOpens == 1 && f.prompts == 0, "the press left the repair for Smart Grant")
+    }
+
+    @Test("the repair stays while the re-add is unread, and ends only at a full reading (#5625)")
+    func repairLastsUntilFull() async {
+      // When this fails, the box flickers away on the re-add, or stays after it worked.
+      let f = Fixture(trusted: true, posting: false)
+      let svc = f.service(seedPosting: false)
+      await svc.refreshAccessibilityStatusAsync()
+      f.ax.set(false)
+      await svc.refreshAccessibilityStatusAsync()
+      #expect(svc.accessibilityRepairUnderway && svc.accessibilityAccess == .denied)
+      f.ax.set(true)  // re-added; only the click has read it, so no posting answer yet
+      #expect(svc.requestAccessibilityAccess() == false)
+      #expect(svc.accessibilityAccess == .pending && svc.accessibilityRepairUnderway)
+      #expect(f.paneOpens == 1 && f.prompts == 0 && f.resets == 0)
+      f.posting.set(true)
+      await svc.refreshAccessibilityStatusAsync()
+      #expect(!svc.accessibilityRepairUnderway)
+      #expect(f.flags.object(forKey: PermissionsService.limitedRepairKey) == nil)
+    }
+
+    @Test("a quit mid-repair keeps it for 30 minutes on the same build (#5625)")
+    func savedRepairSurvivesQuit() async {
+      // When this fails, reopening the app mid-repair resets the entry, or a real stale entry
+      // never gets its reset.
+      let f = Fixture(trusted: true, posting: false)
+      let start = Date(timeIntervalSince1970: 2_000_000_000)
+      f.clock = start
+      let first = f.service(seedPosting: false)
+      await first.refreshAccessibilityStatusAsync()
+      f.clock = start + 20 * 60
+      f.ax.set(false)  // removed: the 30 minutes start here
+      await first.refreshAccessibilityStatusAsync()
+      f.clock = start + 25 * 60
+      await first.refreshAccessibilityStatusAsync()  // a later poll renews nothing
+
+      f.clock = start + 40 * 60
+      let reopened = f.service()
+      #expect(!reopened.accessibilityRepairUnderway, "a launch must not open it unread")
+      #expect(reopened.requestAccessibilityAccess() == false)  // before any confirmed read
+      #expect(f.paneOpens == 1 && f.prompts == 0 && f.resets == 0)
+      await reopened.refreshAccessibilityStatusAsync()
+      #expect(reopened.accessibilityRepairUnderway)
+
+      f.clock = start + 51 * 60
+      let expired = f.service()
+      await expired.refreshAccessibilityStatusAsync()
+      #expect(!expired.accessibilityRepairUnderway)
+      var panes = f.paneOpens
+      _ = expired.requestAccessibilityAccess()  // the reset path opens the pane later
+      #expect(f.paneOpens == panes, "an old repair still blocked the stale-entry reset")
+
+      f.clock = start + 26 * 60
+      f.build = "2"  // updated: a stale entry after an update must get its reset (#4532)
+      let updated = f.service()
+      await updated.refreshAccessibilityStatusAsync()
+      #expect(!updated.accessibilityRepairUnderway)
+      panes = f.paneOpens
+      _ = updated.requestAccessibilityAccess()
+      #expect(f.paneOpens == panes)
+    }
+
+    @Test("a launch that reads full after Override opens no repair and grants as usual (#5625)")
+    func savedRepairIsDroppedByAFullLaunch() async {
+      // When this fails, a user who did everything right sees the repair box after the restart,
+      // or their dictation key comes up through a different path.
+      let f = Fixture(trusted: true, posting: false)
+      let first = f.service(seedPosting: false)
+      await first.refreshAccessibilityStatusAsync()  // Override picked, read limited: saved
+      #expect(f.flags.object(forKey: PermissionsService.limitedRepairKey) != nil)
+      f.posting.set(true)  // the fresh process reads it right
+      let relaunched = f.service(seedTrusted: false)
+      var grants = 0
+      var cleared = 0
+      relaunched.onAccessibilityGranted = { grants += 1 }
+      relaunched.onAccessibilityLimitCleared = { cleared += 1 }
+      _ = relaunched.requestAccessibilityAccess()  // trusted, posting not read yet
+      #expect(relaunched.accessibilityAccess == .pending)
+      #expect(!relaunched.accessibilityRepairUnderway && grants == 1)
+      await relaunched.refreshAccessibilityStatusAsync()
+      #expect(relaunched.accessibilityAccess == .full && !relaunched.accessibilityRepairUnderway)
+      #expect(f.flags.object(forKey: PermissionsService.limitedRepairKey) == nil)
+      #expect(grants == 1 && cleared == 0)
     }
 
     @Test("a new grant is pending until its paired read and never borrows an earlier answer")

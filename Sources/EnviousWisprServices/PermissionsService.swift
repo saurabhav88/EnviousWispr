@@ -565,6 +565,8 @@ public final class PermissionsService {
   private let selfHeal: AccessibilitySelfHeal?
   private let onboardingEverCompleted: @MainActor () -> Bool
   private let flagStore: UserDefaults
+  /// #5625: this app build. A saved repair from another build is ignored.
+  private let appBuild: String
   private let now: () -> Date
   static let accessibilityEverGrantedKey = "ew.accessibility.everGranted"
   /// One reset at a time; a press while one runs takes today's prompt path.
@@ -878,7 +880,9 @@ public final class PermissionsService {
     selfHeal: AccessibilitySelfHeal? = .live,
     onboardingEverCompleted: @escaping @MainActor () -> Bool = { false },
     flagStore: UserDefaults = .standard,
-    now: @escaping () -> Date = Date.init
+    now: @escaping () -> Date = Date.init,
+    appBuild: String = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String
+      ?? ""
   ) {
     self.accessibilityReader = accessibilityReader
     self.eventPostingCheckEnabled = eventPostingReader != nil
@@ -894,7 +898,12 @@ public final class PermissionsService {
     self.onboardingEverCompleted = onboardingEverCompleted
     self.flagStore = flagStore
     self.now = now
+    self.appBuild = appBuild
     accessibilityEverGranted = flagStore.bool(forKey: Self.accessibilityEverGrantedKey)
+    repairCandidate =
+      eventPostingReader != nil
+      && Self.isCurrentSavedRepair(
+        flagStore.object(forKey: Self.limitedRepairKey), build: appBuild, now: now())
 
     if let initialSnapshot {
       self.realMicrophoneStatus = initialSnapshot.microphoneStatus
@@ -995,9 +1004,19 @@ public final class PermissionsService {
       }
     }
 
+    /// #5625: pretend permissions never touch the saved repair; they keep their own
+    /// "mid-repair" bit so the screens can be pictured. Limited sets it, full clears it,
+    /// off keeps it.
+    private var simulatedRepair = false
+
     public var simulated: SimulatedPermissions? {
       didSet {
         simulationGeneration &+= 1
+        if let simAX = simulated?.accessibility {
+          if simAX { simulatedRepair = simulated?.accessibilityLimited == true }
+        } else {
+          simulatedRepair = false
+        }
         microphoneStatus = simulated?.microphone ?? realMicrophoneStatus
         suppressGrantEdge = true
         publishAccessibility()
@@ -1610,7 +1629,11 @@ public final class PermissionsService {
     invalidateAccessibilityReads()
     // #4923: Choose Apps. A prompt, a reset or a repair restart cannot fix it: open the pane,
     // where the user switches to Override, and read again. No prompt and no telemetry here.
-    if enteredLimited || accessibilityProblem == .limited {
+    // #5625: the same while that repair is open (removed, not yet re-added), and when a repair
+    // saved by the last run is not yet checked and this click reads Accessibility off.
+    if enteredLimited || accessibilityProblem == .limited || accessibilityRepairUnderway
+      || (repairCandidate && !accessibilityGranted)
+    {
       openAccessibilitySettings()
       accessibilityLane.trigger()
       return false
@@ -1772,6 +1795,50 @@ public final class PermissionsService {
   /// sample.
   private struct LimitedRepair {}
   private var limitedRepair: LimitedRepair?
+
+  /// #5625: the repair is open and Accessibility does not read full: the user is between
+  /// removing EnviousWispr from the list and re-adding it. The screens keep the repair box
+  /// and a press opens the pane only. The real state (`accessibilityAccess`, telemetry,
+  /// paste, recording) does not change.
+  public var accessibilityRepairUnderway: Bool {
+    #if DEBUG
+      if simulated?.accessibility != nil { return simulatedRepair }
+    #endif
+    return limitedRepair != nil && resolvedAccessibilityAccess != .full
+  }
+  /// #5625: the open repair, saved so that quitting mid-repair does not offer a reset at the
+  /// next launch. Written when a repair starts, written again when the removal is confirmed
+  /// after a limited reading, deleted at a full reading.
+  public static let limitedRepairKey = "ew.accessibility.limitedRepair"
+  /// A saved repair older than this is ignored.
+  static let limitedRepairLifetime: TimeInterval = 30 * 60
+  /// A launch opens no repair from the saved one. It only holds it here until the first
+  /// confirmed reading: off opens the repair, limited starts its own, full drops it.
+  @ObservationIgnored private var repairCandidate = false
+  /// A confirmed limited reading came after the saved time was last written.
+  @ObservationIgnored private var repairRemovalUnsaved = false
+
+  private static func isCurrentSavedRepair(_ raw: Any?, build: String, now: Date) -> Bool {
+    guard let saved = raw as? [String: Any], let stamp = saved["t"] as? Double,
+      saved["build"] as? String == build
+    else { return false }
+    let age = now.timeIntervalSince1970 - stamp
+    return age >= 0 && age <= limitedRepairLifetime
+  }
+
+  private func saveLimitedRepair() {
+    flagStore.set(
+      ["t": now().timeIntervalSince1970, "build": appBuild], forKey: Self.limitedRepairKey)
+  }
+
+  private func openLimitedRepair() {
+    limitedRepair = LimitedRepair()
+    limitedRelaunchRefused = false
+    // A monitor asleep at the normal cadence would miss a quick change: replace it, so the
+    // `restartMonitoringIfNeeded` at the end of this commit starts one at the repair cadence.
+    accessibilityMonitorTask?.cancel()
+    accessibilityMonitorTask = nil
+  }
   /// #4923 / #5279: a confirmed denial followed by a confirmed trusted result with posting false
   /// permits one limited restart: a re-add inside a limited episode, or a first grant made while
   /// the app runs. The readings cannot identify who changed the grant or tell stale posting from
@@ -1807,11 +1874,21 @@ public final class PermissionsService {
       // A denial ends any waiting limited restart; the episode waits for the re-add.
       limitedRestartID = nil
       sawConfirmedOff = true
+      if repairCandidate {
+        repairCandidate = false
+        openLimitedRepair()  // saved by the last run; its saved time stands
+      } else if repairRemovalUnsaved {
+        repairRemovalUnsaved = false
+        saveLimitedRepair()  // the removal: the lifetime starts here
+      }
       return
     }
     guard let posting = reading.posting else { return }
+    repairCandidate = false
     if posting {
       sawConfirmedOff = false
+      repairRemovalUnsaved = false
+      flagStore.removeObject(forKey: Self.limitedRepairKey)
       guard limitedRepair != nil else { return }
       // Limited to full, directly or through a re-add: one listener replacement.
       limitedRepair = nil
@@ -1820,13 +1897,10 @@ public final class PermissionsService {
       onAccessibilityLimitCleared?()
     } else {
       if limitedRepair == nil {
-        limitedRepair = LimitedRepair()  // a new episode
-        limitedRelaunchRefused = false
-        // A monitor asleep at the normal cadence would miss a quick removal: replace it, so the
-        // `restartMonitoringIfNeeded` at the end of this commit starts one at the repair cadence.
-        accessibilityMonitorTask?.cancel()
-        accessibilityMonitorTask = nil
+        openLimitedRepair()  // a new episode
+        saveLimitedRepair()
       }
+      repairRemovalUnsaved = true
       // The grant edge (a re-add, or #5279 a first grant), consumed once: still limited, so one
       // restart may read posting afresh. Without the edge (the launch state) nothing restarts.
       guard sawConfirmedOff else { return }

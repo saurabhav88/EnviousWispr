@@ -7,10 +7,7 @@ struct PermissionsSettingsView: View {
   @Environment(PermissionsService.self) private var permissions
 
   var body: some View {
-    let accessibilityControl = PermissionsPageControls.accessibility(
-      resolved: permissions.resolvedAccessibilityGranted,
-      access: permissions.resolvedAccessibilityAccess,
-      problem: permissions.accessibilityProblem)
+    let accessibilityControl = PermissionsPageControls.accessibility(permissions)
 
     SettingsContentView {
       VStack(alignment: .leading, spacing: 10) {
