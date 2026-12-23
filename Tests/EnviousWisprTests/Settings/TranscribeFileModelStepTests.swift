@@ -7,7 +7,7 @@ import Testing
 /// #5414: the Transcription step of Transcribe a File, as values.
 ///
 /// **When this fails, a person choosing a model for one file sees the wrong time for their
-/// file, a Continue that runs a model that cannot write the file's language, a box whose
+/// file, a Use that takes a model that cannot write the file's language, a box whose
 /// buttons do something else than they say, or a line that says dictation changed.**
 @Suite(.tags(.productOutcome))
 struct TranscribeFileModelStepTests {
@@ -103,17 +103,19 @@ struct TranscribeFileModelStepTests {
     #expect(Step.press(.removeLeftovers, on: .parakeet, f) == .nothing)
   }
 
-  // MARK: - The line beside Continue
+  // MARK: - The line above the buttons
 
-  @Test("Continue is on only for a model on this Mac that knows the file's language")
+  @Test("Use is on only for a model on this Mac that knows the file's language")
   func continueGate() {
     #expect(facts().canContinue)
     #expect(Step.footer(facts()).text == "All models run on this Mac.")
+    #expect(!Step.footer(facts()).isShown, "nothing to say when Use simply works")
 
     let missing = facts(model: .cohereSmall)
     #expect(!missing.canContinue)
     #expect(
-      Step.footer(missing) == Step.Footer(text: "Choose a model to continue.", isWarning: true))
+      Step.footer(missing) == Step.Footer(
+        text: "Choose a model that is on this Mac, then press Use.", isWarning: true))
 
     let mismatch = facts(language: .locked("ja"))
     #expect(!mismatch.canContinue)
@@ -125,19 +127,20 @@ struct TranscribeFileModelStepTests {
           isWarning: true))
   }
 
-  @Test("while another model downloads, Continue still uses the file's model")
+  @Test("while another model downloads, Use still takes the file's model")
   func downloadingLine() {
     var installs = facts().installs
     installs[.cohereSmall] = .downloading(percent: 40)
     let downloading = facts(installs: installs, downloadPick: .cohereSmall)
     #expect(downloading.canContinue)
+    #expect(Step.footer(downloading).isShown)
     #expect(
       Step.footer(downloading).text
-        == "Cohere Small is downloading, 40%. Continue uses \(Self.parakeetName).")
+        == "Cohere Small is downloading, 40%. You can still press Use \(Self.parakeetName).")
     installs[.cohereSmall] = .paused(percent: 40)
     #expect(
       Step.footer(facts(installs: installs, downloadPick: .cohereSmall)).text
-        == "Cohere Small is paused at 40%. Continue uses \(Self.parakeetName).")
+        == "Cohere Small is paused at 40%. You can still press Use \(Self.parakeetName).")
   }
 
   // MARK: - Presses

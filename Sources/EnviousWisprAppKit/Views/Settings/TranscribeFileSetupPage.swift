@@ -13,7 +13,7 @@ extension TranscribeFileView {
   func setupPage(_ size: TranscribeFilePageSize) -> some View {
     let action = setupAction
     return pageFrame(size, centered: true) {
-      setupPageContent
+      setupPageContent(size)
     } buttons: {
       if coordinator.canGoBack {
         wizardSecondary(
@@ -40,7 +40,7 @@ extension TranscribeFileView {
   }
 
   @ViewBuilder
-  private var setupPageContent: some View {
+  private func setupPageContent(_ size: TranscribeFilePageSize) -> some View {
     pageTitle(
       String(localized: "Ready when you are", comment: "Transcribe a File, Set up: heading."),
       String(
@@ -48,69 +48,194 @@ extension TranscribeFileView {
         comment: "Transcribe a File, Set up: the line under the heading."))
     if let reason = visibleRejection {
       InsetNotice(
-        verbatim: Self.sentence(for: reason), systemImage: "exclamationmark.triangle", tint: .orange
+        verbatim: Self.sentence(for: reason), systemImage: "exclamationmark.triangle",
+        tint: .stWarning
       )
     }
     if let file = coordinator.file {
-      BrandedSection {
-        HStack(spacing: 14) {
-          SettingsRowIcon(systemName: "waveform")
-          VStack(alignment: .leading, spacing: 4) {
-            Text(file.name).font(.stRowTitle).lineLimit(1).truncationMode(.middle)
-            Text(file.detailLine).foregroundStyle(Color.stTextSecondary)
-          }
-          Spacer(minLength: 12)
-          clearFileButton
-        }
-        .padding(.horizontal, SettingsLayout.rowPaddingH)
-        .padding(.vertical, SettingsLayout.rowPaddingV)
+      // With words in hand a new file is refused (New transcription does that), so the X,
+      // which asks first, is the one way out.
+      TranscribeFileFileCard(
+        size: size, file: file, chooseFile: coordinator.hasDocument ? nil : { chooseFile() }
+      ) {
+        clearFileButton
       }
     }
-    BrandedSection {
-      VStack(alignment: .leading, spacing: 0) {
-        setupRow(fileModelFacts.name(pathSpeech.model)) { coordinator.openSetupPage(.speechModel) }
-        Divider()
-        setupRow(
-          setupPolishTitle,
-          detail: polishReadiness.footer
-            ?? Self.polisherLocation(
-              settings.effectiveFileImportLLMProvider,
-              ollamaModelIsRemote: coordinator.polishOllamaLocalityNow())
-        ) { coordinator.openSetupPage(.polish) }
-        Divider()
-        setupRow(TranscribeFileModelStep.languageLine(pathSpeech)) { showFileLanguageSheet = true }
-      }
-    }
-    .sheet(isPresented: $showFileLanguageSheet) { fileLanguageSheet }
-    check(
-      coordinator.readyInText(model: coordinator.fileSpeech.model, polishing: estimatePolishes))
-    // Said before the person commits, not discovered when their shortcut stops working.
-    InsetNotice(
-      verbatim: coordinator.dictationPauseText(
-        model: coordinator.fileSpeech.model, polishing: estimatePolishes),
-      systemImage: "mic.slash", tint: .orange)
+    presentingFileLanguages(runCard(size))
+    setupTiming
   }
 
-  private func setupRow(_ value: String, detail: String? = nil, change: @escaping () -> Void)
+  /// "How it will run": four choices in cells divided by hairlines, two by two, or one column
+  /// in a narrow page.
+  private func runCard(_ size: TranscribeFilePageSize) -> some View {
+    BrandedSection {
+      Text(
+        verbatim: String(
+          localized: "How it will run",
+          comment: "Transcribe a File, Set up: heading of the card with the choices for this file."
+        ).localizedUppercase
+      )
+      .font(.stSectionHeader)
+      .tracking(0.6)
+      .foregroundStyle(Color.stAccent)
+      .padding(.horizontal, DesignSpacing.xxl)
+      .padding(.vertical, DesignSpacing.xl)
+      .accessibilityAddTraits(.isHeader)
+      Divider()
+      if size.isCompact {
+        speechCell(size)
+        Divider()
+        polishCell(size)
+        Divider()
+        languageCell(size)
+        Divider()
+        speakerCell(size)
+      } else {
+        HStack(spacing: 0) {
+          speechCell(size)
+          Divider()
+          polishCell(size)
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        Divider()
+        HStack(spacing: 0) {
+          languageCell(size)
+          Divider()
+          speakerCell(size)
+        }
+        .fixedSize(horizontal: false, vertical: true)
+      }
+    }
+  }
+
+  private func speechCell(_ size: TranscribeFilePageSize) -> some View {
+    let row = fileModelFacts.row(pathSpeech.model)
+    return TranscribeFileRunCell(
+      size: size, icon: row.icon,
+      label: String(
+        localized: "Speech model",
+        comment: "Transcribe a File, Set up: name of the choice of speech model."),
+      value: row.name, detail: String(localized: row.strength)
+    ) {
+      // Only the cleanup runs again once there are words, so the speech model is not a choice.
+      if !coordinator.hasDocument {
+        changeButton(
+          spoken: String(
+            localized: "Change speech model",
+            comment: "Transcribe a File, Set up: VoiceOver name of the speech model's Change.")
+        ) { coordinator.openSetupPage(.speechModel) }
+      }
+    }
+  }
+
+  private func polishCell(_ size: TranscribeFilePageSize) -> some View {
+    TranscribeFileRunCell(
+      size: size, icon: "sparkles",
+      label: String(
+        localized: "AI polish",
+        comment: "Transcribe a File, Set up: name of the choice of AI polish."),
+      value: setupPolishTitle,
+      detail: polishReadiness.footer
+        ?? Self.polisherLocation(
+          settings.effectiveFileImportLLMProvider,
+          ollamaModelIsRemote: coordinator.polishOllamaLocalityNow())
+    ) {
+      changeButton(
+        spoken: String(
+          localized: "Change AI polish",
+          comment: "Transcribe a File, Set up: VoiceOver name of the AI polish Change.")
+      ) { coordinator.openSetupPage(.polish) }
+    }
+  }
+
+  private func languageCell(_ size: TranscribeFilePageSize) -> some View {
+    TranscribeFileRunCell(
+      size: size, icon: "globe",
+      label: String(
+        localized: "Language",
+        comment: "Transcribe a File, Set up: name of the choice of the file's language."),
+      value: TranscribeFileModelStep.languageButtonText(pathSpeech),
+      detail: pathSpeech.languageCode == nil
+        ? String(
+          localized: "Good if you are not sure",
+          comment: "Transcribe a File, Set up: under the language when it is Automatic.")
+        : nil
+    ) {
+      if !coordinator.hasDocument {
+        changeButton(
+          spoken: String(
+            localized: "Change language",
+            comment: "Transcribe a File, Set up: VoiceOver name of the language's Change."),
+          opensList: true
+        ) { showFileLanguageSheet = true }
+      }
+    }
+  }
+
+  private func speakerCell(_ size: TranscribeFilePageSize) -> some View {
+    TranscribeFileRunCell(
+      size: size, icon: "person.2",
+      label: String(
+        localized: "Speaker labels",
+        comment: "Transcribe a File, Set up: name of the speaker labels, which are always on."),
+      value: TranscribeFileModelStep.automatic,
+      detail: String(
+        localized: "When two or more people talk",
+        comment: "Transcribe a File, Set up: under Speaker labels, when they are added.")
+    ) {
+      EmptyView()
+    }
+  }
+
+  private func changeButton(spoken: String, opensList: Bool = false, action: @escaping () -> Void)
     -> some View
   {
-    HStack(spacing: 12) {
-      VStack(alignment: .leading, spacing: 2) {
-        Text(verbatim: value).font(.stRowLabel)
-        if let detail {
-          Text(verbatim: detail).foregroundStyle(Color.stTextSecondary)
-            .fixedSize(horizontal: false, vertical: true)
-        }
-      }
-      Spacer(minLength: 12)
-      wizardSecondary(
-        String(
+    Button(action: action) {
+      EnviousButtonLabel(
+        verbatim: String(
           localized: "Change",
           comment: "Transcribe a File, Set up: button beside a choice that opens its page."),
-        action: change)
+        size: .medium, trailingSystemImage: opensList ? "chevron.up.chevron.down" : nil)
     }
-    .padding(.horizontal, SettingsLayout.rowPaddingH)
-    .padding(.vertical, SettingsLayout.rowPaddingV)
+    .settingsButton(.outlined, shape: .roundedRect, size: .medium, isEnabled: true)
+    .accessibilityLabel(Text(verbatim: spoken))
+  }
+
+  /// How long it takes, and what it costs meanwhile: said before the person commits, not
+  /// discovered when their shortcut stops working.
+  private var setupTiming: some View {
+    let ready = HStack(spacing: DesignSpacing.lg) {
+      Image(systemName: "clock").foregroundStyle(Color.stSuccess).accessibilityHidden(true)
+      Text(
+        verbatim: coordinator.readyInText(
+          model: coordinator.fileSpeech.model, polishing: estimatePolishes)
+      )
+      .font(.stCardTitle)
+      .foregroundStyle(Color.stTextPrimary)
+    }
+    let pause = HStack(spacing: DesignSpacing.md) {
+      Image(systemName: "mic.slash").foregroundStyle(Color.stWarning).accessibilityHidden(true)
+      Text(
+        String(
+          localized: "Dictation pauses while this runs.",
+          comment: "Transcribe a File, Set up: dictation cannot be used during the run.")
+      )
+      .font(.stHelper)
+      .foregroundStyle(Color.stTextSecondary)
+    }
+    return ViewThatFits(in: .horizontal) {
+      HStack(spacing: DesignSpacing.xxl) {
+        ready.fixedSize()
+        Spacer(minLength: 0)
+        pause.fixedSize()
+      }
+      VStack(alignment: .leading, spacing: DesignSpacing.md) {
+        ready.fixedSize(horizontal: false, vertical: true)
+        pause.fixedSize(horizontal: false, vertical: true)
+      }
+      .frame(maxWidth: .infinity, alignment: .leading)
+    }
+    .padding(.horizontal, DesignSpacing.xs)
   }
 
   /// The model this file runs on (or ran on), and its language.
@@ -166,5 +291,50 @@ extension TranscribeFileView {
       }
     case .none: return cleanupSettingsNote
     }
+  }
+}
+
+/// One choice in "How it will run": its icon, its name, what is chosen, one line about it, and
+/// its button when it can be changed. The button drops under the words when they need the room.
+private struct TranscribeFileRunCell<Control: View>: View {
+  let size: TranscribeFilePageSize
+  let icon: String
+  let label: String
+  let value: String
+  let detail: String?
+  @ViewBuilder let control: Control
+
+  var body: some View {
+    HStack(spacing: DesignSpacing.xl) {
+      SettingsRowIcon(systemName: icon)
+      ViewThatFits(in: .horizontal) {
+        HStack(spacing: DesignSpacing.xl) {
+          words.fixedSize()
+          Spacer(minLength: 0)
+          control.fixedSize()
+        }
+        VStack(alignment: .leading, spacing: DesignSpacing.md) {
+          words
+          control
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+      }
+    }
+    .padding(.horizontal, DesignSpacing.xxl)
+    .padding(.vertical, size.isShort || size.isCompact ? DesignSpacing.md : DesignSpacing.lg)
+    .frame(maxWidth: .infinity, minHeight: size.isShort || size.isCompact ? 72 : 86)
+    .frame(maxHeight: .infinity)
+  }
+
+  private var words: some View {
+    VStack(alignment: .leading, spacing: DesignSpacing.xxs) {
+      Text(verbatim: label).font(.stHelper).foregroundStyle(Color.stTextSecondary)
+      Text(verbatim: value).font(.stRowTitle).foregroundStyle(Color.stTextPrimary)
+      if let detail {
+        Text(verbatim: detail).font(.stHelper).foregroundStyle(Color.stTextSecondary)
+      }
+    }
+    .fixedSize(horizontal: false, vertical: true)
+    .accessibilityElement(children: .combine)
   }
 }
