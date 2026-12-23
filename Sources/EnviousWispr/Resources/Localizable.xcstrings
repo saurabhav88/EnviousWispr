@@ -666,6 +666,29 @@
         }
       }
     },
+    "Filler words are removed, leaving clean, ready text." : {
+      "comment" : "Transcribe a File, Choose a file step: what the AI polish feature card does.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Füllwörter werden entfernt. Übrig bleibt sauberer, fertiger Text."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se eliminan las muletillas y queda un texto limpio y listo para usar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les mots de remplissage sont supprimés pour laisser un texte propre, prêt à l’emploi."
+          }
+        }
+      }
+    },
     "If your microphone sends only silence while you dictate, the pill shows a notice after a few seconds, and a stronger one after 15 seconds. Dictation keeps recording either way; to stop recording when you pause, use Stop recording on silence." : {
       "comment" : "Microphone settings: explains the silent-microphone notice. Names the separate auto-stop setting by its English title; translate that title exactly as the app's own label for it.",
       "localizations" : {
@@ -1329,6 +1352,29 @@
         }
       }
     },
+    "Save timed subtitles for your video as an SRT file." : {
+      "comment" : "Transcribe a File, Choose a file step: what the subtitle feature card does. SRT is a subtitle file type.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sichere synchronisierte Untertitel für dein Video als SRT-Datei."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guarda subtítulos sincronizados para tu vídeo en un archivo SRT."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enregistrez des sous-titres synchronisés pour votre vidéo dans un fichier SRT."
+          }
+        }
+      }
+    },
     "Show Faster Transcription" : {
       "comment" : "Live Preview settings: button beside the Paused status that opens the Engine tab, where the Faster Transcription switch is. Faster Transcription is a setting name.",
       "localizations" : {
@@ -1646,6 +1692,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "La transcription du fichier est envoyée à Anthropic, jamais l’audio. La durée de conservation de la requête est régie par la politique de conservation d’Anthropic pour votre compte API."
+          }
+        }
+      }
+    },
+    "The text shows who is speaking at each moment." : {
+      "comment" : "Transcribe a File, Choose a file step: what the speaker labels feature card does.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Text zeigt, wer gerade spricht."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El texto muestra quién habla en cada momento."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le texte indique qui parle à chaque instant."
           }
         }
       }
@@ -8850,29 +8919,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Texte retouché par IA"
-          }
-        }
-      }
-    },
-    "AI-Polished Text. Filler words are removed, leaving clean, ready text." : {
-      "comment" : "Transcribe a File: what VoiceOver reads for the AI polish feature card.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "KI-bearbeiteter Text. Füllwörter werden entfernt. Übrig bleibt sauberer, fertiger Text."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Texto pulido con IA. Se eliminan las muletillas y queda un texto limpio y listo para usar."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Texte retouché par IA. Les mots de remplissage sont supprimés pour laisser un texte propre, prêt à l’emploi."
           }
         }
       }
@@ -28514,29 +28560,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Exporter en SRT"
-          }
-        }
-      }
-    },
-    "Export SRT. Save timed subtitles for your video as an SRT file." : {
-      "comment" : "Transcribe a File: what VoiceOver reads for the subtitle feature card.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "SRT exportieren. Sichere synchronisierte Untertitel für dein Video als SRT-Datei."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Exportar SRT. Guarda subtítulos sincronizados para tu vídeo en un archivo SRT."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Exporter en SRT. Enregistrez des sous-titres synchronisés pour votre vidéo dans un fichier SRT."
           }
         }
       }
@@ -60166,29 +60189,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Libellés des intervenants"
-          }
-        }
-      }
-    },
-    "Speaker Labels. The text shows who is speaking at each moment." : {
-      "comment" : "Transcribe a File: what VoiceOver reads for the speaker labels feature card.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sprecherkennzeichnung. Der Text zeigt, wer gerade spricht."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Etiquetas de participantes. El texto muestra quién habla en cada momento."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Libellés des intervenants. Le texte indique qui parle à chaque instant."
           }
         }
       }

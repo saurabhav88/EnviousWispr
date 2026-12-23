@@ -35,10 +35,10 @@ struct TranscribeFilePageRender {
   }
 
   /// The page area of a 1440x840 window, of the window as it first opens (1100x760), of an
-  /// 820x620 one and of the smallest (750x400).
+  /// 820x620 one, of a half screen one (756x850) and of the smallest (750x400).
   static let sizes: [(name: String, size: CGSize)] = [
     ("wide", CGSize(width: 1198, height: 773)), ("open", CGSize(width: 858, height: 693)),
-    ("default", CGSize(width: 578, height: 553)),
+    ("default", CGSize(width: 578, height: 553)), ("half", CGSize(width: 514, height: 783)),
     ("small", CGSize(width: 508, height: 333)),
   ]
 

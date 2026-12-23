@@ -15,16 +15,22 @@ extension TranscribeFileView {
   /// height; in a small one the panel comes first and the page scrolls.
   func startPage(_ size: TranscribeFilePageSize) -> some View {
     GeometryReader { area in
+      let cardsWidth = area.size.width - 2 * SettingsLayout.contentH
+      let showsBigCards = TranscribeFileFeatureCards.showsBigCards(width: cardsWidth)
+      // Slim rows need the parts a little closer for all three to be seen at 820x620.
+      let hasSlimRows =
+        !showsBigCards && area.size.height < TranscribeFileSmallCards.tallPageHeight
       pageScroll(columnWidth: nil) {
         TranscribeFileFillLayout(
           minHeight: area.size.height - 2 * SettingsLayout.contentTop,
-          spacing: startPageGap(size),
-          // The approved page gives the cards twice the panel's part of a tall window.
-          shares: [1, 0, 2]
+          spacing: hasSlimRows ? DesignSpacing.xl : startPageGap(size),
+          // The approved page gives the big cards twice the panel's part of a tall window.
+          // Small cards set their own height, and the panel takes the rest.
+          shares: showsBigCards ? [1, 0, 2] : [1, 0, 0]
         ) {
           VStack(alignment: .leading, spacing: startPageGap(size)) { startPageContent(size) }
           privacyStrip(size)
-          TranscribeFileFeatureCards(width: area.size.width - 2 * SettingsLayout.contentH)
+          TranscribeFileFeatureCards(width: cardsWidth, pageHeight: area.size.height)
         }
       }
     }
