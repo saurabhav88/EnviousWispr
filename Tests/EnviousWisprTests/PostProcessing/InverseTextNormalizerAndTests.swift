@@ -33,11 +33,10 @@ struct InverseTextNormalizerAndTests {
     ("two thousand and twenty percent", "2020%"),
     ("five dollars and fifty cents", "$5.50"),
     ("it cost 100 and 5 dollars", "it cost $105"),
-    ("June second two thousand and twenty one", "June 2, 2021"),
   ]
 
   /// Two amounts are never added, a range with a unit after it stays a range, and a year does not
-  /// take the first word of the next clause.
+  /// take the next clause's first word.
   nonisolated static let twoAmounts: [(dictated: String, expected: String)] = [
     ("between five and ten dollars", "between 5-10 dollars"),
     ("between five and ten percent", "between 5-10 percent"),
@@ -55,6 +54,7 @@ struct InverseTextNormalizerAndTests {
       "on June second two thousand and twenty nine hundred people came",
       "on June 2, 2020 900 people came"
     ),
+    ("we chose June second twenty twenty one of course", "we chose June 2, 2021 of course"),
   ]
 
   @Test(

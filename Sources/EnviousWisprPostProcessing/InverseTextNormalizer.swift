@@ -429,14 +429,10 @@ public struct InverseTextNormalizer: Sendable {
     // year must be year-SHAPED (>=2 number words: "twenty twelve", "two thousand nine"); a single
     // word ("On June second, five people signed up") is a count, not a year -> no false date match.
     let datePat =
-      #"\s(?<mon>"# + Self.monthsAlt + #")\s+(?<day>"# + ordAlt + #"|\d{1,2}),?\s+(?<yr>(?:"#
-      + Self.numwordNoAndAlt + #")(?:(?:(?<=hundred|thousand)\s+and)?\s+(?:"#
-      + Self.numwordNoAndAlt + #")){1,3})"#
-      // The year gives a word back when that word starts the next clause: "twenty one of our
-      // volunteers", "twenty nine hundred people" (#5610).
-      + #"(?!\s+(?:hundred|thousand|million|billion)\b)"#
-      + #"(?!(?<=\b(?:one|two|three|four|five|six|seven|eight|nine))\s+of\b)"#
-      + #"(?=[\s.,;:!?)\]”"']|$)"#
+      #"\s(?<mon>"# + Self.monthsAlt + #")\s+(?<day>"# + ordAlt + #"|\d{1,2}),?\s+(?<yr>(?!and\b)(?:"#
+      + Self.numwordAlt + #")(?:\s+(?:"# + Self.numwordAlt
+      // The year never starts or ends with "and": that word is the speaker's (#5610).
+      + #")){1,3}(?<!\band))(?=[\s.,;:!?)\]”"']|$)"#
     t = reSub(datePat, t) { m in
       guard let mon = Self.months[(m.g("mon") ?? "").lowercased()] else { return nil }
       let dayraw = (m.g("day") ?? "").trimmingCharacters(in: .whitespaces)
