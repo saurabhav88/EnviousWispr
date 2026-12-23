@@ -1,6 +1,7 @@
 import EnviousWisprASR
 import EnviousWisprCore
 @testable import EnviousWisprLLM
+import CoreGraphics
 import Foundation
 import Testing
 
@@ -126,10 +127,12 @@ struct FileImportCoordinatorTests {
     },
     onEngineReleased: @escaping @MainActor () -> Void = {},
     processPartsOverride: FileImportCoordinator.ProcessParts? = nil,
-    onHistoryUpdate: @escaping @MainActor () -> Void = {}
+    onHistoryUpdate: @escaping @MainActor () -> Void = {},
+    readStill: @escaping @Sendable (URL) async -> CGImage? = { _ in nil }
   ) -> FileImportCoordinator {
     FileImportCoordinator(
       decode: decode,
+      readStill: readStill,
       // The rows above pass a plain text closure; the language rides alongside
       // it so a row that does not care about language never mentions one.
       transcribe: { samples, _, onProgress, _ in
@@ -249,7 +252,7 @@ struct FileImportCoordinatorTests {
 
   // MARK: - The engine the user picked has to be the engine that runs
 
-  /// **The Review step promises an engine by name.** Choosing All Languages
+  /// **Set up promises an engine by name.** Choosing All Languages
   /// without its model downloaded leaves the app's active engine unchanged, so
   /// the import ran the fast English engine while the screen said otherwise —
   /// silently, with a plausible transcript. Nothing about the output says which
@@ -285,11 +288,11 @@ struct FileImportCoordinatorTests {
 
     #expect(coordinator.state == .rejected(expected))
     #expect(transcribed == false, "the import transcribed on an engine it was told was not ready")
-    // **Stays on Review, because nothing about the FILE needs redoing.** The
-    // audio is decoded and in memory; sending the user to Upload made the only
+    // **Stays on Set up, because nothing about the FILE needs redoing.** The
+    // audio is decoded and in memory; sending the user to Choose a file made the only
     // recovery choosing the file again and paying the read a second time, which
     // on a long recording is the slowest part of the whole job.
-    #expect(coordinator.step == .review, "an engine refusal sent the user back to the file picker")
+    #expect(coordinator.step == .setUp, "an engine refusal sent the user back to the file picker")
     #expect(coordinator.canRetry, "the message says try again and nothing offers it")
   }
 
@@ -469,9 +472,6 @@ struct FileImportCoordinatorTests {
       return
     }
     coordinator.advance()
-    coordinator.advance()
-    coordinator.advance()
-    coordinator.advance()
     await settleUntil { coordinator.state == .rejected(.engineBusy(.dictation)) }
     #expect(coordinator.canRetry)
 
@@ -559,8 +559,8 @@ struct FileImportCoordinatorTests {
   /// **Every mover reads ONE function**, so a step cannot look clickable and
   /// refuse, and no route can strand the document. Three rounds each found a
   /// different mover with its own rule: the BAR offered Working after a run,
-  /// BACK walked from Polish to Upload where Continue is refused because the
-  /// state is finished, and a REFUSAL sent the user to Upload, whose only offer
+  /// BACK walked to Choose a file where Continue is refused because the
+  /// state is finished, and a REFUSAL sent the user there too, whose only offer
   /// is choosing another file — which clears the words they were trying to keep.
   ///
   /// **The property, stated once: from anywhere the user can reach, the finished
@@ -577,37 +577,61 @@ struct FileImportCoordinatorTests {
     #expect(coordinator.canGo(to: .working) == false)
     #expect(
       coordinator.canGo(to: .upload) == false,
-      "Upload with a document offers only the thing that destroys it")
+      "Choose a file with a document offers only the thing that destroys it")
 
-    // Walk every step the bar DOES offer, and from each one walk back.
-    for target in [FileImportCoordinator.Step.transcription, .polish, .review] {
-      #expect(coordinator.canGo(to: target), "\(target.title) is unreachable after a run")
-      coordinator.jump(to: target)
-      #expect(coordinator.step == target)
-      #expect(
-        coordinator.canGo(to: .done),
-        "from \(target.title) there is no way back to the document")
+    // Walk to the one step the bar DOES offer, open each of its pages, and walk back.
+    for page in FileImportCoordinator.SetupPage.allCases {
+      #expect(coordinator.canGo(to: .setUp), "Set up is unreachable after a run")
+      coordinator.jump(to: .setUp)
+      coordinator.openSetupPage(page)
+      #expect(coordinator.step == .setUp && coordinator.setupPage == page)
+      #expect(coordinator.canGo(to: .done), "from \(page) there is no way back to the document")
       coordinator.jump(to: .done)
       #expect(coordinator.step == .done)
       #expect(coordinator.documentText == document, "the walk changed the document")
     }
   }
 
-  /// The walk Codex found: Change, then Back, then Back again.
-  @Test("walking Back from Change never leaves the document behind")
+  /// The walk Codex found, on today's pages: Change, then away again by either button.
+  @Test("leaving Change never leaves the document behind")
   func backFromChangeStaysReachable() async {
     let coordinator = await finishedCoordinator(lease: EngineLease())
     coordinator.choosePolisherAgain()
-    #expect(coordinator.step == .polish)
+    #expect(coordinator.step == .setUp && coordinator.setupPage == .polish)
+    coordinator.cancelSetupPage()
+    #expect(coordinator.step == .done, "Cancel did not go back to the words it came from")
 
+    // Taking a choice goes to Set up, where Back returns to the words and never to
+    // Choose a file, where Continue is refused.
+    coordinator.choosePolisherAgain()
+    coordinator.openSetupPage(.overview)
+    #expect(coordinator.step == .setUp && coordinator.setupPage == .overview)
     coordinator.goBack()
-    #expect(coordinator.step == .transcription)
-    coordinator.goBack()
-    #expect(
-      coordinator.step == .transcription,
-      "Back walked onto Upload, where Continue is refused and the document is gone")
-    #expect(coordinator.canGoBack == false, "Back is offered with nowhere to go")
-    #expect(coordinator.canGo(to: .done))
+    #expect(coordinator.step == .done)
+  }
+
+  /// A choice page opened from Set up goes back to Set up, and none opens during a run.
+  @Test("a choice page returns to where it was opened, and stays shut during a run")
+  func setupPagesReturnToTheirOpener() async {
+    let gate = PartGate()
+    let coordinator = makeCoordinator(
+      lease: EngineLease(), transcribe: { _ in await gate.wait(); return "One." })
+    coordinator.openSetupPage(.polish)
+    #expect(coordinator.setupPage == .overview, "a choice page opened with no file")
+    coordinator.choose(url: Self.anyURL)
+    _ = await settleUntil { coordinator.step == .setUp }
+
+    coordinator.openSetupPage(.speechModel)
+    coordinator.cancelSetupPage()
+    #expect(coordinator.step == .setUp && coordinator.setupPage == .overview)
+
+    coordinator.openSetupPage(.polish)
+    coordinator.advance()
+    #expect(coordinator.setupPage == .overview, "the run left a choice page open behind it")
+    coordinator.openSetupPage(.speechModel)
+    #expect(coordinator.setupPage == .overview, "a choice page opened during a run")
+    await gate.releaseAll()
+    await settleUntil { coordinator.state == .finished }
   }
 
   /// A refusal must not cost the user the document either. Cleaning again while
@@ -635,7 +659,7 @@ struct FileImportCoordinatorTests {
 
   /// **Every finding in rounds 2, 3 and 5 was ONE cell of this matrix**, found
   /// by a reviewer imagining a path: Working while rejected rendered no message,
-  /// Done with no parts exported nothing, Upload while finished refused
+  /// Done with no parts exported nothing, Choose a file while finished refused
   /// Continue, Done after an early Stop offered Copy over an empty clipboard.
   /// Four cells, three rounds, and each fix left the next cell invisible.
   ///
@@ -673,18 +697,14 @@ struct FileImportCoordinatorTests {
           "\(coordinator.step)/\(Self.label(for: coordinator.state)) strands the document")
       }
       // **"Somewhere to move" was too weak, and round 9 proved it.** From a
-      // refused Review, going BACKWARDS was allowed, so the check passed — and
-      // the user who went back to change the engine could not come forward
+      // refusal, going BACKWARDS was allowed, so the check passed — and
+      // the user who went back could not come forward
       // again, because Continue asked for a state a refusal had already left.
       // The property is not "can move" but "can still get FORWARD", which is
       // what reaches Start.
-      //
-      // Asserted one step at a time, deliberately: the wizard is a sequence, so
-      // "Review is reachable" IS "each next step is reachable", and demanding
-      // Review in one hop would fail Upload, which is correct behaviour.
       if coordinator.isReadyToRun, !coordinator.isRunning,
         let next = FileImportCoordinator.Step(rawValue: coordinator.step.rawValue + 1),
-        coordinator.step.rawValue < FileImportCoordinator.Step.review.rawValue
+        coordinator.step.rawValue < FileImportCoordinator.Step.setUp.rawValue
       {
         #expect(
           coordinator.canGo(to: next, advancing: true),
@@ -702,9 +722,7 @@ struct FileImportCoordinatorTests {
     record(a)
     _ = await settleUntil { if case .ready = a.state { return true } else { return false } }
     record(a)
-    a.advance()
-    record(a)
-    a.advance()
+    a.goBack()
     record(a)
     a.advance()
     record(a)
@@ -712,11 +730,9 @@ struct FileImportCoordinatorTests {
     await settleUntil { a.state == .finished }
     await settleUntil { a.isEngineHeld == false }
     record(a)
-    // Back through the choice steps with a document in hand.
-    for target in [FileImportCoordinator.Step.review, .polish, .transcription] {
-      a.jump(to: target)
-      record(a)
-    }
+    // Back to the choices with a document in hand.
+    a.jump(to: .setUp)
+    record(a)
     a.jump(to: .done)
     record(a)
     a.startOver()
@@ -729,14 +745,11 @@ struct FileImportCoordinatorTests {
     await settleUntil { b.state == .rejected(.noAudio) }
     record(b)
 
-    // Path C: the engine the user picked is not there. Lands on Review with the
-    // audio still in hand, which is the `review/rejected` cell.
+    // Path C: the engine the user picked is not there. Lands on Set up with the
+    // audio still in hand, which is the `setUp/rejected` cell.
     let c = makeCoordinator(lease: EngineLease(), ensureEngineReady: { .notInstalled })
     c.choose(url: Self.anyURL)
     _ = await settleUntil { if case .ready = c.state { return true } else { return false } }
-    c.advance()
-    c.advance()
-    c.advance()
     c.advance()
     await settleUntil { c.state == .rejected(.engineNotInstalled) }
     record(c)
@@ -778,25 +791,18 @@ struct FileImportCoordinatorTests {
       record(d)
     }
 
-    // Path D2: refused for a busy engine, then Back to change the engine and
-    // forward again — the walk round 9 found, which no earlier path took.
+    // Path D2: refused, then Back to the file and forward again: the walk round 9
+    // found, which no earlier path took.
     let d2 = makeCoordinator(lease: EngineLease(), ensureEngineReady: { .notInstalled })
     d2.choose(url: Self.anyURL)
     _ = await settleUntil { if case .ready = d2.state { return true } else { return false } }
-    d2.advance()
-    d2.advance()
-    d2.advance()
     d2.advance()
     await settleUntil { d2.state == .rejected(.engineNotInstalled) }
     record(d2)
     d2.goBack()
     record(d2)
-    d2.goBack()
-    record(d2)
     d2.advance()
-    record(d2)
-    d2.advance()
-    #expect(d2.step == .review, "the user could not get back to Start after changing the engine")
+    #expect(d2.step == .setUp, "the user could not get back to Start")
     record(d2)
 
     // Path E: a refusal WITH a document in hand.
@@ -816,12 +822,8 @@ struct FileImportCoordinatorTests {
       "upload/reading",
       "upload/ready",
       "upload/rejected",
-      "transcription/ready",
-      "transcription/finished",
-      "polish/ready",
-      "polish/finished",
-      "review/ready",
-      "review/finished",
+      "setUp/ready",
+      "setUp/finished",
       "working/transcribing",
       "working/polishing",
       "done/finished",
@@ -829,10 +831,8 @@ struct FileImportCoordinatorTests {
       "done/rejected",
       // An ENGINE refusal with the audio still in memory. The user stays where
       // Try again is rather than being sent back to the file picker, and can go
-      // back to change the engine and come forward again.
-      "review/rejected",
-      "transcription/rejected",
-      "polish/rejected",
+      // back to the file and come forward again.
+      "setUp/rejected",
     ]
     #expect(
       seen == expected,
@@ -864,9 +864,9 @@ struct FileImportCoordinatorTests {
   /// single — and every behavioural row still passed, because they exercised the
   /// two writers that did ask. So this row reads the FILE.
   ///
-  /// The seven permitted direct writers are the two resets and the five
-  /// run transitions, each named at `jump(to:advancing:)`. A new one fails here
-  /// until somebody says which it is.
+  /// The eight permitted direct writers are the two resets, the file that was read
+  /// (#5613: it opens Set up by itself) and the five run transitions, each named at
+  /// `jump(to:advancing:)`. A new one fails here until somebody says which it is.
   ///
   /// **RE-FROZEN from eight to seven by #2772 chunk 5, deliberately and downward.**
   /// `polishAll` wrote the run's terminal in TWO places and chunk 5 needed a third, for a
@@ -944,10 +944,10 @@ struct FileImportCoordinatorTests {
     // `step = target` is the authority's own write and is not counted.
     let direct = writers.filter { $0 != "step = target" }
     #expect(
-      direct.count == 7,
+      direct.count == 8,
       """
-      \(direct.count) direct writes to `step`, expected 7 \
-      (choose, startOver, showRejection, start, stop, rePolish, finishRun). \
+      \(direct.count) direct writes to `step`, expected 8 \
+      (choose, choose when the file is read, startOver, showRejection, start, stop, rePolish, finishRun). \
       A new one is either a navigation — which must call `jump(to:advancing:)` \
       — or an exception that needs naming at `jump`. Found: \(direct)
       """)
@@ -957,24 +957,23 @@ struct FileImportCoordinatorTests {
   }
 
   /// The other direction, so a rule that refused everything would fail too.
-  @Test("before any run the bar goes back to Upload and no further forward")
+  @Test("before any run the bar goes back to Choose a file and no further forward")
   func freshRunNavigatesBackwardsOnly() async {
     let coordinator = makeCoordinator(lease: EngineLease())
     coordinator.choose(url: Self.anyURL)
     _ = await settleUntil {
       if case .ready = coordinator.state { return true } else { return false }
     }
-    coordinator.advance()
-    coordinator.advance()
-    #expect(coordinator.step == .polish)
+    #expect(coordinator.step == .setUp, "a file that reads well opens Set up by itself")
 
     #expect(coordinator.canGo(to: .upload))
-    #expect(coordinator.canGo(to: .transcription))
-    #expect(coordinator.canGo(to: .review) == false, "the bar skipped a step forward")
     #expect(coordinator.canGo(to: .done) == false, "Done was offered with no document")
 
     // Continue is the one mover that goes forward, one step, and only then.
-    #expect(coordinator.canGo(to: .review, advancing: true))
+    coordinator.goBack()
+    #expect(coordinator.step == .upload)
+    #expect(coordinator.canGo(to: .setUp) == false, "the bar skipped a step forward")
+    #expect(coordinator.canGo(to: .setUp, advancing: true))
     #expect(
       coordinator.canGo(to: .done, advancing: true) == false,
       "Continue could skip the whole wizard")
@@ -983,7 +982,7 @@ struct FileImportCoordinatorTests {
   /// **Continue must not work before a file has been read.** `advance()` used to
   /// carry that check itself, which is exactly why it could not call the
   /// authority; folding it in is what let every writer share one rule.
-  @Test("Continue does nothing on an empty Upload step")
+  @Test("Continue does nothing with no file chosen")
   func continueNeedsAFile() {
     let coordinator = makeCoordinator(lease: EngineLease())
     #expect(coordinator.step == .upload)
@@ -1018,7 +1017,7 @@ struct FileImportCoordinatorTests {
 
   /// Change hands the user the choice instead of re-running what they already
   /// have. The document survives the move, which is the point of keeping it.
-  @Test("Change returns to the Polish step with the document intact")
+  @Test("Change opens the AI polish page with the document intact")
   func changeOffersAChoiceAndKeepsTheDocument() async {
     let coordinator = await finishedCoordinator(lease: EngineLease())
     let before = coordinator.documentText
@@ -1026,7 +1025,7 @@ struct FileImportCoordinatorTests {
 
     coordinator.choosePolisherAgain()
 
-    #expect(coordinator.step == .polish)
+    #expect(coordinator.step == .setUp && coordinator.setupPage == .polish)
     #expect(coordinator.documentText == before, "Change threw the document away")
     #expect(!coordinator.rawTranscript.isEmpty, "Change lost the words a re-run needs")
   }
@@ -1151,6 +1150,72 @@ struct FileImportCoordinatorTests {
 
     #expect(coordinator.state == .rejected(.noSpeechFound))
     #expect(lease.isBusy == false)
+    // #5613: another speech model is often the answer, so the audio stays for a second try and
+    // the person lands where a model is chosen. A new Share is still let in.
+    #expect(coordinator.step == .setUp && coordinator.canRetry)
+    #expect(coordinator.audioInHand?.durationMs == 1_000)
+    #expect(coordinator.externalImportBlock == nil)
+  }
+
+  /// #5613: whoever tells the person about an end hears each end once, and hears when it is old.
+  @Test("a run's end is told once; Stop and a new file only withdraw it")
+  func runNotices() async {
+    var notices: [FileImportCoordinator.RunNotice] = []
+    let gate = PartGate()
+    var holds = false
+    let coordinator = makeCoordinator(
+      lease: EngineLease(), transcribe: { _ in if holds { await gate.wait() }; return "One." })
+    coordinator.onRunNotice = { notices.append($0) }
+    coordinator.choose(url: Self.anyURL)
+    await settleUntil { coordinator.isReadyToRun }
+    coordinator.start()
+    await settleUntil { coordinator.state == .finished && !coordinator.isEngineHeld }
+    #expect(notices == [.superseded, .superseded, .ended(.ready, fileName: "recording.m4a")])
+
+    notices = []
+    holds = true
+    coordinator.choose(url: Self.anyURL)
+    await settleUntil { coordinator.isReadyToRun }
+    coordinator.start()
+    await settleUntil { await gate.entered == 1 }
+    coordinator.stop()
+    await gate.releaseAll()
+    await settleUntil { !coordinator.isEngineHeld }
+    #expect(notices == [.superseded, .superseded, .superseded], "Stop was announced as an end")
+  }
+
+  /// #5613: Set up shows the file's sound and, for a video, its picture. A slow picture never
+  /// holds the page back, and one that arrives late never lands on another file.
+  @Test("the preview shows sound first, then the picture, and only for its own file")
+  func previewFollowsItsFile() async throws {
+    let gate = PartGate()
+    let picture = try #require(
+      CGContext(
+        data: nil, width: 2, height: 2, bitsPerComponent: 8, bytesPerRow: 0,
+        space: CGColorSpaceCreateDeviceRGB(),
+        bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)?.makeImage())
+    let coordinator = makeCoordinator(
+      lease: EngineLease(),
+      readStill: { url in
+        guard url.pathExtension == "mov" else { return nil }
+        await gate.wait()
+        return picture
+      })
+    coordinator.choose(url: URL(fileURLWithPath: "/tmp/talk.mov"))
+    await settleUntil { coordinator.preview != nil }
+    #expect(coordinator.step == .setUp && coordinator.preview?.still == nil)
+    await gate.releaseAll()
+    await settleUntil { coordinator.preview?.still != nil }
+    #expect(coordinator.preview?.still === picture)
+
+    coordinator.choose(url: URL(fileURLWithPath: "/tmp/second.mov"))
+    #expect(coordinator.preview == nil, "the old file's picture stayed under a new name")
+    await settleUntil { await gate.entered == 2 }
+    coordinator.choose(url: Self.anyURL)
+    await settleUntil { coordinator.preview != nil }
+    await gate.releaseAll()
+    for _ in 0..<50 { await Task.yield() }
+    #expect(coordinator.preview?.still == nil, "a late picture landed on another file")
   }
 
   // MARK: - Stopping — the property the whole design is built around

@@ -96,7 +96,7 @@ struct SettingsAdvisoryRenderHarness {
     try await awaitState(coordinator, .ready(fileName: "Meeting.m4a", seconds: 60))
     coordinator.start()
     try await awaitState(coordinator, .rejected(.engineNotInstalled))
-    try #require(coordinator.step == .review, "render the actual refusal destination")
+    try #require(coordinator.step == .setUp, "render the actual refusal destination")
     return coordinator
   }
 

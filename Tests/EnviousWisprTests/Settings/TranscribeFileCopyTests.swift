@@ -80,13 +80,13 @@ struct TranscribeFileCopyTests {
             step: .working, isCloudPolish: isCloud, provider: provider)
             == (isCloud
               ? "Your audio never leaves this Mac. The text is going to \(name)\(underOwnKey)."
-              : "Your audio and text both stay on this Mac."))
+              : "We tell you when it is ready."))
         #expect(
           TranscribeFileView.footerDetail(step: .done, isCloudPolish: isCloud, provider: provider)
             == (isCloud
               ? "Your audio stayed on this Mac. Only the text went to \(name)\(underOwnKey)."
               : "Your untouched words are kept beside this one."))
-        for step in [FileImportCoordinator.Step.upload, .transcription, .polish, .review] {
+        for step in [FileImportCoordinator.Step.upload, .setUp] {
           #expect(
             TranscribeFileView.footerDetail(step: step, isCloudPolish: isCloud, provider: provider)
               == (isCloud
@@ -156,35 +156,13 @@ struct TranscribeFileCopyTests {
     #expect(TranscribeFileExport.defaultName == "Transcript")
   }
 
-  /// #5439: polish off reads "No AI polish" with the shared cleanup note and no location row;
-  /// an engine keeps its own name, blurb and location row.
-  @Test("the Review card names polish off and drops the engine's location row")
+  /// #5439, #5442: polish off is named, and an EG-1 file is titled by the size the next run uses.
+  @Test("Set up names polish off, and EG-1 by its size")
   @MainActor
-  func reviewPolishCopyForOff() {
-    let off = TranscribeFileView.reviewPolishCopy(.none, egOneSize: nil)
-    #expect(off.title == "No AI polish")
-    #expect(off.blurb == "Your regular cleanup settings still apply.")
-    #expect(!off.showsLocation)
-    let engine = TranscribeFileView.reviewPolishCopy(.egOne, egOneSize: .full)
-    #expect(engine.blurb == "Cleans it into readable text.")
-    #expect(engine.showsLocation)
-  }
-
-  /// #5442: the Review card is titled by the size the next run uses, and wears "Recommended" only
-  /// when that size is the advised one.
-  @Test("the Review card names the EG-1 size and recommends only the advised size")
-  @MainActor
-  func reviewNamesTheSize() {
-    #expect(TranscribeFileView.reviewPolishCopy(.egOne, egOneSize: .mini).title == "EG-1 Mini")
-    #expect(TranscribeFileView.reviewPolishCopy(.egOne, egOneSize: .full).title == "EG-1")
-    #expect(TranscribeFileView.reviewPolishCopy(.claude, egOneSize: nil).title == "Claude")
-    func badge(_ provider: LLMProvider, _ size: EGOneSize?) -> Bool {
-      TranscribeFileView.reviewShowsRecommended(
-        provider: provider, recommendedProvider: .egOne, egOneSize: size,
-        recommendedEGOneSize: .mini)
-    }
-    #expect(badge(.egOne, .mini))
-    #expect(!badge(.egOne, .micro))
-    #expect(!badge(.claude, nil))
+  func polishTitleOnSetUp() {
+    #expect(TranscribeFileView.polishTitle(.none, egOneSize: nil) == "No AI polish")
+    #expect(TranscribeFileView.polishTitle(.egOne, egOneSize: .mini) == "EG-1 Mini")
+    #expect(TranscribeFileView.polishTitle(.egOne, egOneSize: .full) == "EG-1")
+    #expect(TranscribeFileView.polishTitle(.claude, egOneSize: nil) == "Claude")
   }
 }

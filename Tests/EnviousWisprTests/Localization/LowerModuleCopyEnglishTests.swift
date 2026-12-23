@@ -90,11 +90,6 @@ struct LowerModuleCopyEnglishTests {
     #expect(LLMProvider.none.displayName == "None")
   }
 
-  @Test("the Polish step, now its own key, still reads Polish in English")
-  func polishStep() {
-    #expect(FileImportCoordinator.Step.polish.title == "Polish")
-  }
-
   /// #3142 chunk 8b: the Settings key check, the Diagnostics speed test and its engine error.
   @Test("key check, speed test and engine-not-ready copy keep their English")
   @MainActor

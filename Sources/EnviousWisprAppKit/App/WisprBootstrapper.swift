@@ -2925,6 +2925,7 @@ package final class WisprBootstrapper {
 
     let fileImportCoordinator = FileImportCoordinator(
       decode: { url in try await AudioFileDecoder.decode(url: url) },
+      readStill: { url in await FilePreview.still(of: url) },
       // **The user's locked language reaches ASR, not just the cleanup.** Cloud
       // review found `.default` here: Whisper uses `options.language` to turn
       // auto-detection OFF and Parakeet uses it for its language/script filter,

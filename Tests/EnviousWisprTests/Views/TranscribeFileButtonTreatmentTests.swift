@@ -18,13 +18,13 @@ import Testing
 struct TranscribeFileButtonTreatmentTests {
   /// Derived from this file rather than the working directory: a relative path would scan
   /// whichever checkout happens to be current, and this repo routinely has four open.
-  static var viewSource: String? {
+  static func source(_ file: String) -> String? {
     let url = URL(fileURLWithPath: #filePath)
       .deletingLastPathComponent()  // Views
       .deletingLastPathComponent()  // EnviousWisprTests
       .deletingLastPathComponent()  // Tests
       .deletingLastPathComponent()  // repo root
-      .appendingPathComponent("Sources/EnviousWisprAppKit/Views/Settings/TranscribeFileView.swift")
+      .appendingPathComponent("Sources/EnviousWisprAppKit/Views/Settings/\(file)")
     return try? String(contentsOf: url, encoding: .utf8)
   }
 
@@ -33,8 +33,8 @@ struct TranscribeFileButtonTreatmentTests {
   @Test("the wizard's secondary is the quiet treatment, never the purple pill")
   func theSecondaryIsQuiet() throws {
     let source = try #require(
-      Self.viewSource, "TranscribeFileView.swift is unreadable, so this check would prove nothing")
-    guard let helper = source.range(of: "private func wizardSecondary") else {
+      Self.source("TranscribeFilePageShell.swift"), "unreadable, so this check would prove nothing")
+    guard let helper = source.range(of: "func wizardSecondary") else {
       Issue.record("wizardSecondary is gone")
       return
     }
@@ -67,7 +67,7 @@ struct TranscribeFileButtonTreatmentTests {
   /// quiet text run (no chip outlines), and the area stays ONE button with one label.
   @Test("the drop area tracks drag entry, shows formats as quiet text, and stays one button")
   func dropAreaShape() throws {
-    let source = try #require(Self.viewSource)
+    let source = try #require(Self.source("TranscribeFileStartPage.swift"))
     let start = try #require(source.range(of: "private var dropZone: some View"))
     let end = try #require(source.range(of: "static let supportedFormats"))
     let body = String(source[start.lowerBound..<end.lowerBound])

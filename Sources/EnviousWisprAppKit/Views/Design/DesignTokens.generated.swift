@@ -347,6 +347,14 @@ extension Font {
   static let stCardText = Font.system(size: 16, weight: .regular)
   /// A settings row's short grey line under its name (#3385). Held at the 14pt floor by founder decision (2026-10-02) rather than the mockup's 13px; kept as its own token so the row line has one owner.
   static let stRowHelper = Font.system(size: 14)
+  /// The heading of a Transcribe a File page ("Ready when you are") and the big numbers on its Working page (founder 2026-12-22, #5613).
+  static let stPageTitle = Font.system(size: 26, weight: .bold)
+  /// The same heading near the smallest window, and the title of an engine or a problem inside a card or sheet (#5613).
+  static let stPageTitleShort = Font.system(size: 20, weight: .bold)
+  /// The one line under a Transcribe a File page heading (#5613).
+  static let stPageSubtitle = Font.system(size: 15, weight: .regular)
+  /// The name of a large card on a Transcribe a File page: a feature card, the chosen file, the time a run needs (#5613).
+  static let stCardTitle = Font.system(size: 17, weight: .semibold)
   /// The big word count on the star card (approved mock-up 2026-12-21, #5582). One number, never a sentence.
   static let stCelebrationNumber = Font.system(size: 44, weight: .heavy)
   /// The line under the star card's big number (#5582).

@@ -349,6 +349,22 @@ Edit values only here, then run `python3 scripts/design/generate-tokens.py`. Col
       "size": 14,
       "usage": "A settings row's short grey line under its name (#3385). Held at the 14pt floor by founder decision (2026-10-02) rather than the mockup's 13px; kept as its own token so the row line has one owner."
     },
+    "Font.stPageTitle": {
+      "size": 26, "weight": "bold",
+      "usage": "The heading of a Transcribe a File page (\"Ready when you are\") and the big numbers on its Working page (founder 2026-12-22, #5613)."
+    },
+    "Font.stPageTitleShort": {
+      "size": 20, "weight": "bold",
+      "usage": "The same heading near the smallest window, and the title of an engine or a problem inside a card or sheet (#5613)."
+    },
+    "Font.stPageSubtitle": {
+      "size": 15, "weight": "regular",
+      "usage": "The one line under a Transcribe a File page heading (#5613)."
+    },
+    "Font.stCardTitle": {
+      "size": 17, "weight": "semibold",
+      "usage": "The name of a large card on a Transcribe a File page: a feature card, the chosen file, the time a run needs (#5613)."
+    },
     "Font.stCelebrationNumber": {
       "size": 44, "weight": "heavy",
       "usage": "The big word count on the star card (approved mock-up 2026-12-21, #5582). One number, never a sentence."

@@ -242,7 +242,7 @@
  "SpokenPunctuationConfigureSheet.swift | SettingsRow | exempt .sheetOrPopoverContent",
  "SpokenPunctuationStartWordRow.swift | SettingsRow | exempt .sheetOrPopoverContent",
  "SwitchingFromAnotherAppCard.swift | settingsMapRegistration | .exempt(.switchingHandoffCard)",
- "TranscribeFileView.swift | SettingsRow | exempt .transcribeFileWizard",
+ "TranscribeFileSpeechPage.swift | SettingsRow | exempt .transcribeFileWizard",
  "TranscribeFileView.swift | settingsMapRegistration | .transcribeFileSteps",
  "YourWordsTab.swift | settingsMapRegistration | .yourWordsAdd",
  "YourWordsTab.swift | settingsMapRegistration | .yourWordsExport",

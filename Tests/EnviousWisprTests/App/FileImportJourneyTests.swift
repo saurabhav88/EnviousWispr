@@ -101,23 +101,28 @@ struct FileImportJourneyTests {
     coordinator.noteWizardPresented()
     await chooseAndRead(coordinator)  // file ready at t=1000
 
-    coordinator.advance()  // Transcription
+    coordinator.goBack()  // to the file
+    coordinator.advance()  // Set up again
     box.advance(10)
-    coordinator.advance()  // Polish at 1010
+    coordinator.openSetupPage(.polish)  // at 1010
     coordinator.notePolishReadiness(.blocked(.needsSetup))
     box.advance(5)
-    coordinator.goBack()  // Transcription at 1015: 5 s on Polish, left while blocked
+    coordinator.cancelSetupPage()  // at 1015: 5 s on AI polish, left while blocked
     box.advance(5)
-    coordinator.advance()  // Polish again at 1020
+    coordinator.openSetupPage(.polish)  // again at 1020
     coordinator.notePolishChoiceChanged()
     coordinator.notePolishReadiness(.ready)
     box.advance(2)
-    coordinator.advance()  // Review at 1022: 7 s on Polish in all
+    coordinator.openSetupPage(.overview)  // at 1022: 7 s on AI polish in all
     box.followsDictation = false
     box.advance(8)
     coordinator.advance()  // Start pressed at 1030
     _ = await settleUntilObserved { coordinator.state == .finished }
 
+    coordinator.noteFinishedCard(.shown)
+    coordinator.noteFinishedCard(.opened)
+    coordinator.noteFinishedCard(.shown)
+    coordinator.notePlayedAudio()
     coordinator.noteCopyPressed()
     coordinator.noteSaveSucceeded(fileName: "Zebra-Secret-Interview.srt")
     coordinator.noteSaveSucceeded(fileName: "Zebra-Secret-Interview.txt")
@@ -143,20 +148,21 @@ struct FileImportJourneyTests {
     #expect(row.resultAvailable)
     #expect(row.copyPresses == 1)
     #expect(row.savesSrt == 1 && row.savesTxt == 1 && row.savesVtt == 0)
+    #expect(row.finishedCard == "opened", "a card shown later hid that one was opened")
+    #expect(row.playedAudio)
     expectNoName(row)
 
     coordinator.flushJourney()
     #expect(box.summaries.count == 1, "New transcription opens no attempt until a pick or visit")
   }
 
-  @Test("Polish time pauses while the screen is closed")
+  @Test("AI polish time pauses while the screen is closed")
   func polishPausesOffScreen() async throws {
     let box = Box()
     let coordinator = makeCoordinator(box)
     coordinator.noteWizardPresented()
     await chooseAndRead(coordinator)
-    coordinator.advance()
-    coordinator.advance()  // Polish at 1000
+    coordinator.openSetupPage(.polish)  // at 1000
     box.advance(4)
     coordinator.noteWizardDismissed()  // 4 s counted
     box.advance(100)  // Settings closed: not counted
@@ -166,7 +172,8 @@ struct FileImportJourneyTests {
     let row = try #require(box.summaries.first)
     #expect(row.polishSeconds == 7)
     #expect(row.screenOpens == 2)
-    #expect(row.furthestStep == "polish")
+    #expect(row.furthestStep == "setup")
+    #expect(row.finishedCard == "none" && row.playedAudio == false)
     #expect(row.started == false)
   }
 

@@ -226,15 +226,15 @@
       #expect(coordinator.state == .idle, "no refusal may have reached choose(url:)")
     }
 
-    @Test("a chosen file stays on Upload for the caller to drive, and starts nothing (#5414)")
-    func chooseLeavesTheFileOnUpload() async {
+    @Test("a chosen file stays on Set up for the caller to drive, and starts nothing (#5414)")
+    func chooseLeavesTheFileOnSetUp() async {
       let sink = ReplySink()
       let coordinator = makeCoordinator()
       let door = makeDoor(coordinator, sink: sink)
       door.handle(transcribeRequest(door, extra: ["kind": "choose"]))
       let reply = await sink.reply(withStatus: "chosen")
       #expect(reply["history"] == nil)
-      #expect(coordinator.step == .upload && coordinator.isReadyToRun)
+      #expect(coordinator.step == .setUp && coordinator.isReadyToRun)
       #expect(door.acceptance() != nil, "the file in hand keeps the next request out")
     }
 
@@ -310,7 +310,7 @@
         if case .ready = screen.state { return true } else { return false }
       }
       #expect(screenReady)
-      for _ in 0..<4 { screen.advance() }
+      screen.advance()
       let screenRunning = await settleUntilObserved { screen.isRunning }
       #expect(screenRunning)
       screenDoor.handle(transcribeRequest(screenDoor))
@@ -365,7 +365,7 @@
       #expect(superseded["saved"] == nil)
       // The user's import is untouched by the door standing down.
       #expect(coordinator.file?.name == "users-own.m4a")
-      #expect(coordinator.step == .upload, "the door advanced or started the user's file")
+      #expect(coordinator.step == .setUp, "the door started the user's file")
       // And the door is free again.
       let before = sink.replies.count
       door.handle(["kind": "discover", "pid": String(Self.pid), "request": "r2"])
@@ -391,7 +391,7 @@
       held.choose(url: URL(fileURLWithPath: "/tmp/users-own.m4a"))
       let ready = await settleUntilObserved { held.isReadyToRun }
       try #require(ready)
-      for _ in 0..<4 { held.advance() }
+      held.advance()
       try #require(held.canRetry)
       let generation = held.generation
       door.handle(transcribeRequest(door))
@@ -441,7 +441,7 @@
         if case .ready = refusing.state { return true } else { return false }
       }
       try #require(earlierReady)
-      for _ in 0..<4 { refusing.advance() }
+      refusing.advance()
       let earlierDone = await settleUntilObserved { refusing.state == .finished }
       try #require(earlierDone)
       try #require(refusing.runConfiguration?.polishModel == "eg-1")
@@ -673,7 +673,7 @@
       #expect(superseded["status"] == "superseded", "\(superseded)")
       #expect(superseded["history"] == nil)
       #expect(coordinator.file?.name == "users-own.m4a", "the door released the user's file")
-      #expect(coordinator.step == .upload, "the door advanced or started the user's file")
+      #expect(coordinator.step == .setUp, "the door started the user's file")
       #expect(!sink.statuses().contains("finished"))
       await gate.open()
     }
@@ -785,7 +785,7 @@
       #expect(superseded["status"] == "superseded", "\(superseded)")
       #expect(superseded["history"] == nil)
       #expect(c2.file?.name == "users-own.m4a")
-      #expect(c2.step == .upload, "never started")
+      #expect(c2.step == .setUp, "never started")
 
       // C. Uninstall while the initial probe is open: no reply, no file chosen.
       let box3 = ReadinessBox()

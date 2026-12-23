@@ -13,9 +13,8 @@ import Testing
 /// put the action row pages away.
 ///
 /// **What these checks are, and what they are NOT.** They scan the SOURCE of
-/// `TranscribeFileView.swift` for the shape the layout depends on: two `ScrollView`
-/// constructions, one for the five page steps and one holding `doneDocument` inside
-/// `doneLayout`, and the segmented picker living in `documentControls` rather than among the
+/// `TranscribeFileDonePage.swift` for the shape the layout depends on: one `ScrollView`,
+/// holding `doneDocument` inside `doneLayout`, and the segmented picker living in `documentControls` rather than among the
 /// header chips. They render nothing, so they cannot see whether the action row is on screen
 /// at 750 px; that is the Live UAT row (scroll the 48-minute document to its end and confirm
 /// the four buttons never moved). What they DO catch is the cheap regression: someone wraps
@@ -34,7 +33,7 @@ struct TranscribeFileDoneLayoutTests {
       .deletingLastPathComponent()  // EnviousWisprTests
       .deletingLastPathComponent()  // Tests
       .deletingLastPathComponent()  // repo root
-      .appendingPathComponent("Sources/EnviousWisprAppKit/Views/Settings/TranscribeFileView.swift")
+      .appendingPathComponent("Sources/EnviousWisprAppKit/Views/Settings/TranscribeFileDonePage.swift")
     return try? String(contentsOf: url, encoding: .utf8)
   }
 
@@ -78,26 +77,22 @@ struct TranscribeFileDoneLayoutTests {
   @Test("the scanner can see its subject")
   func theScannerCanSeeItsSubject() {
     let source = Self.viewSource
-    #expect(source != nil, "TranscribeFileView.swift is unreadable, so the rows below are vacuous")
+    #expect(source != nil, "TranscribeFileDonePage.swift is unreadable, so the rows below are vacuous")
     #expect(
       source.flatMap { Self.member("doneLayout", in: $0) } != nil,
       "`doneLayout` is gone, so the checks below no longer mean anything")
   }
 
-  /// One page scroll for the five steps.
-  @Test("the page scroll is for the five steps, and Done's scroll holds the document")
+  @Test("Done has one scroll, and it holds the document")
   func pageScrollAndDoneScroll() {
     guard let source = Self.viewSource else { return }
     let constructions = source.components(separatedBy: "ScrollView {").count - 1
-    #expect(constructions == 2, "expected 2 `ScrollView {` constructions, found \(constructions)")
+    #expect(constructions == 1, "expected 1 `ScrollView {` construction, found \(constructions)")
 
-    guard let stepPage = Self.member("stepPage", in: source),
-      let doneLayout = Self.member("doneLayout", in: source)
-    else {
-      Issue.record("`stepPage` or `doneLayout` is gone")
+    guard let doneLayout = Self.member("doneLayout", in: source) else {
+      Issue.record("`doneLayout` is gone")
       return
     }
-    #expect(stepPage.contains("ScrollView {"), "the five page steps lost their scroll")
     guard let scroll = doneLayout.range(of: "ScrollView {"),
       let actions = doneLayout.range(of: "doneActions("),
       let blockEnd = Self.closingBrace(
@@ -199,21 +194,6 @@ struct TranscribeFileDoneLayoutTests {
         && actions.contains("doneButtons(style: .slimIcons) }"))
   }
 
-  /// `body` routes Done to its own layout; the page scroll never draws it.
-  @Test("body sends Done to doneLayout and every other step to the page scroll")
-  func bodyRoutesDoneToItsOwnLayout() {
-    guard let source = Self.viewSource else { return }
-    #expect(
-      source.contains(
-        "if coordinator.step == .done {\n        doneLayout\n      } else {\n        stepPage\n      }"
-      ),
-      "the step routing in `body` changed shape")
-    guard let stepPage = Self.member("stepPage", in: source) else { return }
-    #expect(
-      stepPage.contains("case .done: EmptyView()"),
-      "the page scroll must not draw Done; it belongs to `doneLayout`")
-  }
-
   /// The segmented control and the Timestamps switch are in `documentControls`, regular size,
   /// and not among the chips. The row is one line while both fit and stacks (#5528).
   @Test("the view switch is on its own row at regular size, not in the chip run")
@@ -259,26 +239,5 @@ struct TranscribeFileDoneLayoutTests {
     #expect(
       top.hasSuffix("documentControls\n  }\n") || top.contains("documentControls\n  }"),
       "`documentControls` must be the last thing above the document")
-  }
-
-  /// #3399: the note and both buttons share a line only while they fit at their own sizes. A
-  /// source scan, like its siblings: it cannot see the 578 pt page, so the Live UAT row is the
-  /// refusal screen at the 820 pt window. It does catch the cheap regression of the note, Back
-  /// and Try again going back into one plain `HStack` that squeezes the buttons.
-  @Test("the action row stacks the note above the buttons when they do not fit (#3399)")
-  func actionRowAdaptsToNarrowWidths() {
-    guard let source = Self.viewSource else { return }
-    guard let start = source.range(of: "private func actionRow(") else {
-      Issue.record("`actionRow` is gone")
-      return
-    }
-    let rest = source[start.upperBound...]
-    let end = rest.range(of: "\n  // MARK: ")?.lowerBound ?? rest.endIndex
-    let row = String(rest[..<end])
-    #expect(row.contains("ViewThatFits(in: .horizontal)"), "the row no longer adapts to its width")
-    #expect(row.contains(".fixedSize()"), "the buttons can be squeezed below their own size again")
-    #expect(
-      row.contains("VStack(alignment: .leading, spacing: 10)"),
-      "the narrow layout lost its note-above-buttons stack")
   }
 }
