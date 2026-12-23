@@ -304,7 +304,8 @@ extension TranscribeFileView {
 }
 
 /// One choice in "How it will run": its icon, its name, what is chosen, one line about it, and
-/// its button when it can be changed. The button drops under the words when they need the room.
+/// its button when it can be changed. Long words wrap first, so the buttons stay in one column.
+/// The button drops under the words only when less than 180 points are left for them.
 private struct TranscribeFileRunCell<Control: View>: View {
   let size: TranscribeFilePageSize
   let icon: String
@@ -320,6 +321,10 @@ private struct TranscribeFileRunCell<Control: View>: View {
         HStack(spacing: DesignSpacing.xl) {
           words.fixedSize()
           Spacer(minLength: 0)
+          control.fixedSize()
+        }
+        HStack(spacing: DesignSpacing.xl) {
+          words.frame(minWidth: 180, idealWidth: 180, maxWidth: .infinity, alignment: .leading)
           control.fixedSize()
         }
         VStack(alignment: .leading, spacing: DesignSpacing.md) {
