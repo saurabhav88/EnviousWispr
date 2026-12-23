@@ -285,7 +285,14 @@ enum PolishSetupSurfaceCopy {
         comment:
           "Short reason, no full stop: the chosen cloud AI model stopped working. %@ is a model name, such as GPT-4o mini; keep it as is."
       )
-    case .localEngineStoppedOutside(let provider, _):
+    case .localEngineStoppedOutside(let provider, let stop):
+      if stop.cause == .pausedForMemory {
+        return String(
+          localized: "AI polish paused because your Mac was low on memory",
+          comment:
+            "Short reason, no full stop: the app paused the local AI model because the Mac was low on memory. Shown when a dictation was only copied to the clipboard."
+        )
+      }
       // Never shown by the setup surfaces (#3988 keeps this problem off them); here so the
       // switch stays exhaustive and any defensive reader gets true words.
       return String(
@@ -441,17 +448,18 @@ enum PolishSetupSurfaceCopy {
     )
   }
 
-  /// The one owner of the stopped-from-outside notice body. The memory sentence appears only
-  /// when the app saw warning or critical memory pressure as it handled the stop: context,
-  /// never a claimed cause, and never shown when the level is normal or unknown.
+  /// The one owner of the stopped-from-outside notice body. The memory sentence and the advice
+  /// appear only when the app saw warning or critical memory pressure as it handled the stop
+  /// (#5646: or paused the model for it): context, never a claimed cause, and never shown when
+  /// the level is normal or unknown.
   static func outsideStopNotice(_ stop: OutsideStopContext) -> String {
     switch stop.memoryPressure {
     case .warning?, .critical?:
       return String(
         localized:
-          "This dictation was pasted without AI polish. Your Mac was low on memory at the time. We'll try again automatically.",
+          "This dictation was pasted without AI polish. Your Mac was low on memory at the time. Closing some apps or choosing a lighter polish engine can help. We'll try again automatically.",
         comment:
-          "Notice after a dictation: the local AI model was stopped outside the app while memory was low, so this dictation was not polished. The app restarts the model by itself."
+          "Notice after a dictation: the local AI model stopped or was paused while memory was low, so this dictation was not polished. It suggests what helps. The app restarts the model by itself."
       )
     case .normal?, nil:
       return String(

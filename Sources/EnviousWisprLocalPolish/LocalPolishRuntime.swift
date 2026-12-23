@@ -27,6 +27,9 @@ public protocol EGOneLeaseProviding: EGOneEndpointProviding {
   /// default would drop the evidence silently for a conformer that forgot it.
   /// `takeID` is the live take, nil for imports and replays.
   func beginPolishAttempt(takeID: String?) async -> LocalPolishAttempt
+  /// #5646: the app's own critical-memory pause that left no endpoint, asked after a request
+  /// that was sent failed. A requirement, not an extension default, for the same reason.
+  func memoryPauseMiss() async -> OutsideStopContext?
 }
 
 /// What a polish attempt met on a bundled engine (#3988). Content-free.
@@ -34,7 +37,8 @@ public struct LocalPolishAttempt: Sendable {
   public let admission: LocalPolishLeaseAdmission
   public let endpoint: LocalPolishEndpoint?
   /// Set only when there is no endpoint BECAUSE something outside the app
-  /// stopped the server: the take's miss evidence.
+  /// stopped the server or the app paused it for critical memory (#5646,
+  /// `cause`): the take's miss evidence.
   public let missedOutsideStop: OutsideStopContext?
   /// The stop whose recovery take this is, missed or recovered from.
   public let recoveryOutsideStop: OutsideStopContext?
@@ -1614,8 +1618,22 @@ public final class LocalPolishRuntime: EGOneLeaseProviding {
     let (admission, availability) = await server.admitPolish(for: modelID, takeID: takeID)
     return LocalPolishAttempt(
       admission: admission, endpoint: availability.endpoint,
-      missedOutsideStop: availability.outstandingOutsideStop.map(outsideStopContext(generation:)),
+      missedOutsideStop: availability.outstandingOutsideStop.map(outsideStopContext(generation:))
+        ?? availability.outstandingMemoryPause.map(memoryPauseContext(generation:)),
       recoveryOutsideStop: availability.recoveryOutsideStop.map(outsideStopContext(generation:)))
+  }
+
+  public func memoryPauseMiss() async -> OutsideStopContext? {
+    let attempt = await beginPolishAttempt(takeID: nil)
+    if case .granted(let lease) = attempt.admission { await releaseLocalServerLease(lease) }
+    return attempt.missedOutsideStop?.cause == .pausedForMemory ? attempt.missedOutsideStop : nil
+  }
+
+  /// #5646: only a critical event pauses the server, so the level needs no sample.
+  private func memoryPauseContext(generation: Int) -> OutsideStopContext {
+    OutsideStopContext(
+      provider: provider, generation: generation, memoryPressure: .critical,
+      cause: .pausedForMemory)
   }
 
   /// The stop's context with the pressure sampled when the main actor accepted

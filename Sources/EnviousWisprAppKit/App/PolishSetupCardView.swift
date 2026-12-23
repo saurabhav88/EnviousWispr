@@ -92,14 +92,17 @@ struct PolishSetupCardModel: Hashable, Sendable {
   }
 
   /// #3988: the notice after a take missed polish because something outside the app stopped
-  /// the engine, in words from the stop the take froze. The first is OK only; the repeat within
-  /// a day adds Choose engine.
+  /// the engine, or the app paused it for critical memory (#5646), in words from the stop the
+  /// take froze. The first is OK only, plus Choose engine when memory was low; the repeat
+  /// within a day always offers Choose engine.
   init(outsideStop stop: OutsideStopContext, variant: NoticeVariant) {
     switch variant {
     case .first:
+      let lowMemory = stop.memoryPressure == .warning || stop.memoryPressure == .critical
       self.init(
         title: PolishSetupSurfaceCopy.outsideStopTitle,
-        line: PolishSetupSurfaceCopy.outsideStopNotice(stop), primaryLabel: nil,
+        line: PolishSetupSurfaceCopy.outsideStopNotice(stop),
+        primaryLabel: lowMemory ? PolishSetupSurfaceCopy.chooseEngine : nil,
         dismissLabel: PolishSetupLeaveDialogContent.Copy.ok, variant: .first)
     case .escalated:
       self.init(

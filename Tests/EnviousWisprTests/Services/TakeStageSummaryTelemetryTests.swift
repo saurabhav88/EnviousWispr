@@ -197,12 +197,15 @@ import Testing
           takeID: Self.takeB, backend: "parakeet", model: nil)
         TelemetryService.shared.recordPolishLanguageHint(takeID: Self.takeA, hint: "named")
         TelemetryService.shared.recordPolishLanguageHint(takeID: Self.takeB, hint: "conflict")
+        TelemetryService.shared.recordTakeMemoryPressure(takeID: Self.takeA, level: "warning")
         TelemetryService.shared.dictationTerminal(
           takeID: Self.takeB, backend: "parakeet", result: "completed", reason: nil, model: nil)
         TelemetryService.shared.dictationTerminal(
           takeID: Self.takeA, backend: "parakeet", result: "completed", reason: nil, model: nil)
       }
       #expect(try terminal(events, take: Self.takeA).stringProps["polish_language_hint"] == "named")
+      #expect(try terminal(events, take: Self.takeA).stringProps["memory_pressure"] == "warning")
+      #expect(try terminal(events, take: Self.takeB).stringProps["memory_pressure"] == nil)
       #expect(
         try terminal(events, take: Self.takeB).stringProps["polish_language_hint"] == "conflict")
       #expect(events.filter { $0.name == "dictation.terminal" }.count == 2, "no extra rows")

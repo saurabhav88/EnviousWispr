@@ -107,6 +107,14 @@ import Testing
       #expect(box.events[1].stringProps["action"] == "choose_engine")
       #expect(box.events[1].stringProps["variant"] == "escalated")
       #expect(box.events[2].stringProps["variant"] == nil)
+      let pause = OutsideStopContext(
+        provider: .s1Mini, generation: 3, memoryPressure: .critical, cause: .pausedForMemory)
+      PolishSetupPromptEvent(
+        surface: .card, action: .shown,
+        subject: .init(problem: .localEngineStoppedOutside(.s1Mini, pause), provider: .s1Mini),
+        takeID: take, variant: .first
+      ).send()
+      #expect(box.events.last?.stringProps["problem"] == "local_paused_for_memory")
     }
 
     @Test("the vocabularies are the approved ones")

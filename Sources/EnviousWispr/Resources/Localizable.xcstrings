@@ -8487,6 +8487,29 @@
         }
       }
     },
+    "AI polish paused because your Mac was low on memory" : {
+      "comment" : "Short reason, no full stop: the app paused the local AI model because the Mac was low on memory. Shown when a dictation was only copied to the clipboard.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "KI-Nachbearbeitung pausiert, weil auf deinem Mac wenig Arbeitsspeicher frei war"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pulido con IA en pausa porque tu Mac tenía poca memoria disponible"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retouche IA en pause, car la mémoire de votre Mac était presque saturée"
+          }
+        }
+      }
+    },
     "AI polish skipped" : {
       "comment" : "Notice after a dictation, title: the local AI model was stopped outside the app, so this dictation was pasted without AI polish.",
       "localizations" : {
@@ -67491,25 +67514,25 @@
         }
       }
     },
-    "This dictation was pasted without AI polish. Your Mac was low on memory at the time. We'll try again automatically." : {
-      "comment" : "Notice after a dictation: the local AI model was stopped outside the app while memory was low, so this dictation was not polished. The app restarts the model by itself.",
+    "This dictation was pasted without AI polish. Your Mac was low on memory at the time. Closing some apps or choosing a lighter polish engine can help. We'll try again automatically." : {
+      "comment" : "Notice after a dictation: the local AI model stopped or was paused while memory was low, so this dictation was not polished. It suggests what helps. The app restarts the model by itself.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dieses Diktat wurde ohne KI-Nachbearbeitung eingefügt. Auf deinem Mac war zu diesem Zeitpunkt nur wenig Arbeitsspeicher frei. Wir versuchen es automatisch erneut."
+            "value" : "Dieses Diktat wurde ohne KI-Nachbearbeitung eingefügt. Auf deinem Mac war zu diesem Zeitpunkt nur wenig Arbeitsspeicher frei. Es kann helfen, einige Apps zu schließen oder eine leichtere Engine für die KI-Nachbearbeitung zu wählen. Wir versuchen es automatisch erneut."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cette dictée a été collée sans Retouche IA. La mémoire disponible sur votre Mac était insuffisante à ce moment-là. Nous réessaierons automatiquement."
+            "value" : "Cette dictée a été collée sans Retouche IA. La mémoire disponible sur votre Mac était insuffisante à ce moment-là. Fermer quelques apps ou choisir un moteur de retouche plus léger peut aider. Nous réessaierons automatiquement."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Este dictado se ha pegado sin Pulido con IA. En ese momento, tu Mac tenía poca memoria disponible. Lo intentaremos de nuevo automáticamente."
+            "value" : "Este dictado se ha pegado sin Pulido con IA. En ese momento, tu Mac tenía poca memoria disponible. Cerrar algunas apps o elegir un motor de Pulido más ligero puede ayudar. Lo intentaremos de nuevo automáticamente."
           }
         }
       }

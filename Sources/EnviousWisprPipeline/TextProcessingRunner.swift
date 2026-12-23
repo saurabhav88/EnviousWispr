@@ -206,6 +206,8 @@ internal final class TextProcessingRunner {
 
   private let logger: any PipelineLogging
   private let loadExecutor: LoadExecutor
+  /// #5646: samples memory pressure once for a live take that reaches bundled polish work.
+  private let recordTakeMemory: @MainActor (_ takeID: String) -> Void
   private let timeoutExecutor: TimeoutExecutor
   /// #2614 language-recogniser seam, mirroring `DictationLanguageResolver.resolve`'s
   /// own `identify` parameter. Production is the real recogniser; a test injects a
@@ -229,6 +231,10 @@ internal final class TextProcessingRunner {
       else { return nil }
       return ContinuousClock.now - start
     },
+    recordTakeMemory: @escaping @MainActor (_ takeID: String) -> Void = { takeID in
+      guard let level = SystemMemoryPressure.current() else { return }
+      TelemetryService.shared.recordTakeMemoryPressure(takeID: takeID, level: level.rawValue)
+    },
     timeoutExecutor: @escaping TimeoutExecutor = { seconds, op in
       // nonisolated(unsafe) bridges @MainActor `op` to withThrowingTimeout's
       // @Sendable contract. Safety: op is @MainActor and its return value
@@ -250,6 +256,7 @@ internal final class TextProcessingRunner {
     self.recordPolishSkipped = telemetry.recordPolishSkipped
     self.languageIdentifier = languageIdentifier
     self.loadExecutor = loadExecutor
+    self.recordTakeMemory = recordTakeMemory
     self.timeoutExecutor = timeoutExecutor
   }
 
@@ -304,6 +311,8 @@ internal final class TextProcessingRunner {
     _ runtime: any EGOneLeaseProviding, for polishStep: LLMPolishStep,
     _ context: TextProcessingContext
   ) async -> TakeModelLoad {
+    // Before the load, so the level is what the take met, not what the model made of it.
+    if let takeID = context.takeID { recordTakeMemory(takeID) }
     polishStep.onWillProcess?()
     let polishWaiting = await Self.polishWillAsk(polishStep, runtime, context)
     let budget = Self.seconds(polishStep.maxDuration(for: context))

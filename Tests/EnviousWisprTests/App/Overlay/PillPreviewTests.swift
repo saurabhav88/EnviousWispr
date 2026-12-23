@@ -177,7 +177,9 @@
           #expect(sample.model.primaryLabel == primary, "\(sample.id)")
           #expect(sample.model.dismissLabel == "Not now", "\(sample.id)")
         case .first?:
-          #expect(sample.model.primaryLabel == nil, "\(sample.id)")
+          #expect(
+            sample.model.primaryLabel
+              == (sample.id.hasSuffix(".lowMemory") ? "Choose engine" : nil), "\(sample.id)")
           #expect(sample.model.dismissLabel == "OK", "\(sample.id)")
         case .escalated?:
           #expect(sample.model.primaryLabel == "Choose engine", "\(sample.id)")

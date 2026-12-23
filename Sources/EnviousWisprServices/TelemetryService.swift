@@ -2195,7 +2195,8 @@ public final class TelemetryService {
         "vad_stage_reached", "vad_backend", "vad_input_route", "polish_language_hint",
         "polish_setup_problem", "asr_model", "asr_model_revision", "asr_model_variant",
         "outside_stop_engine", "outside_stop_memory_pressure", "outside_stop_polish_result",
-        "silent_mic_notice", "polish_intent", "fast_bluetooth_support", "fast_bluetooth_start",
+        "silent_mic_notice", "polish_intent", "memory_pressure", "fast_bluetooth_support",
+        "fast_bluetooth_start",
         "fast_bluetooth_return", "fast_bluetooth_kind", "fast_bluetooth_model",
       ] {
         if let value = props[key] as? String { stringProps[key] = value }
@@ -6208,6 +6209,15 @@ public final class TelemetryService {
   /// when the take has no open entry, so the caller keeps its counts for the next take.
   public func recordFastBluetooth(takeID: String, facts: FastBluetoothTerminalFacts) -> Bool {
     takeStages.update(takeID: takeID) { $0.fastBluetooth = facts }
+  }
+
+  // MARK: - Memory level (#5646)
+
+  /// Folds the memory level onto that take's `dictation.terminal` row (`memory_pressure`). Zero
+  /// new rows. A take with no open entry records nothing. Reader: #5646, whether a warning-level
+  /// message is worth it (share of warning takes, and their polish timeout rate).
+  package func recordTakeMemoryPressure(takeID: String, level: String) {
+    takeStages.update(takeID: takeID) { $0.memoryPressure = level }
   }
 
   // MARK: - EG-1 language naming (#3111)

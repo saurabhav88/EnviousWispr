@@ -157,7 +157,9 @@ extension PolishSetupProblem {
     case .appleUnavailable(let reason):
       return reason == .appleIntelligenceDisabled ? "apple_turned_off" : "apple_unavailable"
     case .appleModelNotReady: return "apple_not_ready"
-    case .localEngineStoppedOutside: return PolishSetupProblemTag.localStoppedOutside.rawValue
+    case .localEngineStoppedOutside(_, let stop):
+      return stop.cause == .pausedForMemory
+        ? "local_paused_for_memory" : PolishSetupProblemTag.localStoppedOutside.rawValue
     case .cloudNoModel: return PolishSetupProblemTag.cloudNoModel.rawValue
     case .cloudModelUnavailable: return PolishSetupProblemTag.cloudModelUnavailable.rawValue
     }
