@@ -5096,12 +5096,13 @@ public final class TelemetryService {
     public var screenOpens: Int
     public var fileReady: Bool
     public var uploadRefusal: String?
-    /// `upload` / `transcription` / `polish` / `review` / `working` / `done`.
+    /// `upload` / `setup` / `working` / `done`. Rows before #5613 also have `transcription`,
+    /// `polish` and `review`, which are now pages of `setup`.
     public var furthestStep: String
     public var backMoves: Int
-    /// Seconds the Polish step was on screen (paused while the screen is closed).
+    /// Seconds the AI polish page was on screen (paused while the screen is closed).
     public var polishSeconds: Double
-    /// The Continue blocker showing when the user last left a blocked Polish step.
+    /// What the chosen engine still needed when the user last left the AI polish page.
     public var polishBlocked: String?
     /// The user changed the import's AI Polish choice (engine or follow dictation) here.
     public var polishChangedInWizard: Bool
@@ -5124,6 +5125,10 @@ public final class TelemetryService {
     public var savesTxt: Int
     public var savesSrt: Int
     public var savesVtt: Int
+    /// `none` / `shown` / `opened`: the card that says the file is ready (#5613).
+    public var finishedCard: String
+    /// The recording was played on Set up or on Done (#5613).
+    public var playedAudio: Bool
 
     public init(
       end: End, source: String?, screenOpens: Int, fileReady: Bool, uploadRefusal: String?,
@@ -5131,7 +5136,7 @@ public final class TelemetryService {
       polishChangedInWizard: Bool, startRequests: Int, starts: Int, startSeconds: Double?,
       polishFollowsDictation: Bool?, repolishes: Int, lastStartRefusal: String?,
       stopped: Bool, resultAvailable: Bool, copyPresses: Int, savesTxt: Int, savesSrt: Int,
-      savesVtt: Int
+      savesVtt: Int, finishedCard: String, playedAudio: Bool
     ) {
       self.end = end
       self.source = source
@@ -5155,6 +5160,8 @@ public final class TelemetryService {
       self.savesTxt = savesTxt
       self.savesSrt = savesSrt
       self.savesVtt = savesVtt
+      self.finishedCard = finishedCard
+      self.playedAudio = playedAudio
     }
 
     /// The row as PostHog receives it. Optional keys are omitted when nil, never defaulted.
@@ -5178,6 +5185,8 @@ public final class TelemetryService {
         "saves_txt": savesTxt,
         "saves_srt": savesSrt,
         "saves_vtt": savesVtt,
+        "finished_card": finishedCard,
+        "played_audio": playedAudio,
       ]
       if let source { props["source"] = source }
       if let uploadRefusal { props["upload_refusal"] = uploadRefusal }

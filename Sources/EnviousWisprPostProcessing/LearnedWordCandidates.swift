@@ -183,7 +183,20 @@ public enum LearnedWordCandidates: Sendable {
         var spellings = [observed]
         var isOldAddress = false
         if let address, let heard = SavedEmailAddress(observed) {
-          guard heard.looksLikeMishearing(of: address) else { continue }
+          let isMishearing = heard.looksLikeMishearing(of: address)
+          // #5632: the engine writes a full name as separate words, never as the fixed address.
+          // The fix can also keep only the initial of the first name.
+          for match in reMatches(heard.spacedPattern, text).prefix(maxSpots) {
+            guard let range = Range(match.result.range, in: text),
+              !continuesAddress(around: range, in: text),
+              isMishearing
+                || heard.withInitial(asSaid: match.whole)?.looksLikeMishearing(of: address) == true
+            else { continue }
+            _ = add(
+              range, word: entry.canonical,
+              variant: Variant(text: match.whole, retained: [], composed: false))
+          }
+          guard isMishearing else { continue }
           spellings = heard.writtenForms
           isOldAddress = true
         }
@@ -201,7 +214,7 @@ public enum LearnedWordCandidates: Sendable {
               variant.text.lowercased().unicodeScalars)
             if sameLettersIgnoringCase
               && isWholeWord(range, in: text, allowPossessive: possessiveAllowed),
-              !(isOldAddress && continuesMailbox(before: range.lowerBound, in: text)),
+              !(isOldAddress && continuesAddress(around: range, in: text)),
               add(range, word: entry.canonical, variant: variant)
             {
               added += 1
@@ -392,17 +405,49 @@ public enum LearnedWordCandidates: Sendable {
     }
   }
 
+  /// Whether an address found at `range` is only a part of a longer one, so someone else's: its
+  /// name began earlier ("Bob John Smith at gmail.com") or its website goes on ("gmail dot com dot
+  /// br") (#5632).
+  private static func continuesAddress(around range: Range<String.Index>, in text: String) -> Bool {
+    let atWord = text[range].lowercased().split(separator: " ").first {
+      InverseTextNormalizer.addressWordPairs[String($0)] != nil
+    }
+    if continuesMailbox(before: range.lowerBound, atWord: String(atWord ?? "at"), in: text) {
+      return true
+    }
+    // Where the engine wrote the "@" itself, the mailbox is whole. "Will John Smith at gmail.com
+    // reply?" opens with a verb.
+    let start = NSRange(range, in: text).location
+    if !text[range].contains("@"),
+      let given = InverseTextNormalizer.givenName(text as NSString, before: start),
+      InverseTextNormalizer.firstNames.contains(given.text.lowercased()),
+      !(given.opensSentence && InverseTextNormalizer.nameVerbs.contains(given.text.lowercased()))
+    {
+      return true
+    }
+    // A website ending, not any word: "at gmail.com point your cursor there".
+    return firstMatch(
+      #"^\s+"# + InverseTextNormalizer.neutralAddressDotAlt + #"\s+(?:"#
+        + InverseTextNormalizer.neutralDottedTLDAlt + #")(?![\p{L}\p{M}\p{N}])"#,
+      String(text[range.upperBound...].prefix(48))) != nil
+  }
+
   /// #5620: whether an address found at `index` is only the end of a longer mailbox, so
   /// someone else's: "john_hello@…", "john+hello@…", or the separator said as a word
-  /// ("john dot hello at …").
-  private static func continuesMailbox(before index: String.Index, in text: String) -> Bool {
+  /// ("john dot hello at …"), in the language of `atWord`.
+  private static func continuesMailbox(
+    before index: String.Index, atWord: String, in text: String
+  ) -> Bool {
     let head = text[..<index]
     guard let last = head.last else { return false }
     if last == "_" || last == "+" { return true }
     guard last.isWhitespace else { return false }
-    let word = head.reversed().drop(while: \.isWhitespace).prefix { !$0.isWhitespace }
+    let word = String(
+      head.reversed().drop(while: \.isWhitespace).prefix { !$0.isWhitespace }.reversed()
+    ).lowercased()
     // Not "plus": said aloud it is as often "and also" ("send it to Lena plus hello at …").
-    return ["dot", "underscore", "hyphen", "dash"].contains(String(word.reversed()).lowercased())
+    return ["dot", "underscore", "hyphen", "dash"].contains(word)
+      || InverseTextNormalizer.isPairedAddressWording(atWord, word)
   }
 
   /// Whole word in `text`: nothing word-like right before or after, or a sentence-ending

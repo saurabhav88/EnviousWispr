@@ -535,7 +535,19 @@
       "reason": "userContent"
     },
     {
+      "id": "transcribeFile.cancelChoice",
+      "reason": "transcribeFileWizard"
+    },
+    {
+      "id": "transcribeFile.changePolish",
+      "reason": "transcribeFileWizard"
+    },
+    {
       "id": "transcribeFile.changePolisher",
+      "reason": "transcribeFileWizard"
+    },
+    {
+      "id": "transcribeFile.changeSpeechModel",
       "reason": "transcribeFileWizard"
     },
     {
@@ -544,10 +556,6 @@
     },
     {
       "id": "transcribeFile.chooseFile",
-      "reason": "transcribeFileWizard"
-    },
-    {
-      "id": "transcribeFile.continue",
       "reason": "transcribeFileWizard"
     },
     {
@@ -567,23 +575,31 @@
       "reason": "transcribeFileWizard"
     },
     {
-      "id": "transcribeFile.feature.engines",
-      "reason": "transcribeFileWizard"
-    },
-    {
-      "id": "transcribeFile.feature.original",
-      "reason": "transcribeFileWizard"
-    },
-    {
       "id": "transcribeFile.feature.polish",
       "reason": "transcribeFileWizard"
     },
     {
-      "id": "transcribeFile.feature.privacy",
+      "id": "transcribeFile.feature.speakerLabels",
+      "reason": "transcribeFileWizard"
+    },
+    {
+      "id": "transcribeFile.feature.srt",
+      "reason": "transcribeFileWizard"
+    },
+    {
+      "id": "transcribeFile.nameSpeaker",
       "reason": "transcribeFileWizard"
     },
     {
       "id": "transcribeFile.newTranscription",
+      "reason": "transcribeFileWizard"
+    },
+    {
+      "id": "transcribeFile.play",
+      "reason": "transcribeFileWizard"
+    },
+    {
+      "id": "transcribeFile.playSpeaker",
       "reason": "transcribeFileWizard"
     },
     {
@@ -639,11 +655,19 @@
       "reason": "transcribeFileWizard"
     },
     {
+      "id": "transcribeFile.stop",
+      "reason": "transcribeFileWizard"
+    },
+    {
       "id": "transcribeFile.stopSpeakers",
       "reason": "transcribeFileWizard"
     },
     {
       "id": "transcribeFile.times",
+      "reason": "transcribeFileWizard"
+    },
+    {
+      "id": "transcribeFile.useChoice",
       "reason": "transcribeFileWizard"
     },
     {

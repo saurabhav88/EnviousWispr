@@ -31,12 +31,14 @@ struct FileImportJourney: Sendable {
   private(set) var furthestStep: FileImportCoordinator.Step = .upload
   private(set) var backMoves = 0
   private(set) var polishSeconds: Double = 0
-  /// When the current on-screen Polish visit began; nil while Polish is not visible.
+  /// When the current on-screen visit to the AI polish page began; nil while it is not visible.
   private var polishVisibleSince: Date?
-  /// The Continue blocker the Polish step shows right now, from the view.
+  /// What the chosen polish engine still needs right now, from the view.
   private var polishBlockNow: String?
   private(set) var polishBlocked: String?
   private(set) var polishChangedInWizard = false
+  /// Its value when the AI polish page opened, which Cancel puts back with the choice.
+  private var polishChangedOnOpening = false
   private(set) var startRequests = 0
   private(set) var starts = 0
   private(set) var repolishes = 0
@@ -51,6 +53,10 @@ struct FileImportJourney: Sendable {
   private(set) var savesTxt = 0
   private(set) var savesSrt = 0
   private(set) var savesVtt = 0
+  /// #5613: whether the "your file is ready" card was shown for this attempt, and opened.
+  enum FinishedCard: String, Sendable { case none, shown, opened }
+  private(set) var finishedCard: FinishedCard = .none
+  private(set) var playedAudio = false
 
   /// Nothing happened worth a row: the screen never appeared and no file was picked.
   var isEmpty: Bool { screenOpens == 0 && source == nil }
@@ -64,24 +70,31 @@ struct FileImportJourney: Sendable {
 
   mutating func noteFileReady(at now: Date) { fileReadyAt = now }
 
-  /// `step` moved from `old` to `new`. `visible` is whether the screen is showing.
-  mutating func noteStep(
-    from old: FileImportCoordinator.Step, to new: FileImportCoordinator.Step, visible: Bool,
-    at now: Date
-  ) {
+  /// `step` moved from `old` to `new`.
+  mutating func noteStep(from old: FileImportCoordinator.Step, to new: FileImportCoordinator.Step) {
     guard old != new else { return }
     if new.rawValue > furthestStep.rawValue { furthestStep = new }
-    updatePolishClock(onVisiblePolish: visible && new == .polish, at: now)
   }
 
-  /// The screen appeared or disappeared while on `step`.
-  mutating func noteVisibility(_ visible: Bool, step: FileImportCoordinator.Step, at now: Date) {
-    updatePolishClock(onVisiblePolish: visible && step == .polish, at: now)
+  /// The AI polish page came on screen or left it (another page, another step, or the window).
+  mutating func notePolishPage(onScreen: Bool, at now: Date) {
+    updatePolishClock(onVisiblePolish: onScreen, at: now)
   }
+
+  /// An opened card stays opened, whatever hides it later.
+  mutating func noteFinishedCard(_ event: FinishedCard) {
+    if finishedCard != .opened { finishedCard = event }
+  }
+
+  mutating func notePlayedAudio() { playedAudio = true }
 
   mutating func notePolishBlock(_ category: String?) { polishBlockNow = category }
 
+  mutating func notePolishPageOpened() { polishChangedOnOpening = polishChangedInWizard }
+
   mutating func notePolishChoiceChanged() { polishChangedInWizard = true }
+
+  mutating func notePolishCancelled() { polishChangedInWizard = polishChangedOnOpening }
 
   /// A backward move the user asked for (Back, the step bar, Change on Done).
   mutating func noteBackMove() { backMoves += 1 }
@@ -158,11 +171,12 @@ struct FileImportJourney: Sendable {
       polishFollowsDictation: closed.polishFollowsDictation, repolishes: closed.repolishes,
       lastStartRefusal: closed.lastStartRefusal, stopped: closed.stopped,
       resultAvailable: closed.resultAvailable, copyPresses: closed.copyPresses,
-      savesTxt: closed.savesTxt, savesSrt: closed.savesSrt, savesVtt: closed.savesVtt)
+      savesTxt: closed.savesTxt, savesSrt: closed.savesSrt, savesVtt: closed.savesVtt,
+      finishedCard: closed.finishedCard.rawValue, playedAudio: closed.playedAudio)
   }
 
-  /// Runs the Polish clock only while Polish is the step AND the screen is showing. A visit
-  /// that ends while Continue is blocked records the blocker.
+  /// Runs the polish clock only while the AI polish page is really on screen. A visit that
+  /// ends while the engine still needs something records what.
   private mutating func updatePolishClock(onVisiblePolish: Bool, at now: Date) {
     if let since = polishVisibleSince, !onVisiblePolish {
       polishSeconds += max(0, now.timeIntervalSince(since))
@@ -179,9 +193,7 @@ extension FileImportCoordinator.Step {
   var telemetryName: String {
     switch self {
     case .upload: "upload"
-    case .transcription: "transcription"
-    case .polish: "polish"
-    case .review: "review"
+    case .setUp: "setup"
     case .working: "working"
     case .done: "done"
     }
@@ -206,12 +218,13 @@ extension FileImportCoordinator.FileImportRejection {
 }
 
 extension FileImportPolishReadiness {
-  /// The Continue blocker's category in `file_import_journey.polish_blocked`, nil when ready.
+  /// The polish blocker's category in `file_import_journey.polish_blocked`, nil when ready.
   var telemetryCategory: String? {
     switch self {
     case .ready: nil
     case .blocked(.needsSetup): "needs_setup"
     case .blocked(.checking): "checking"
+    case .blocked(.downloading): "downloading"
     case .blocked(.couldNotCheckKey): "could_not_check_key"
     case .blocked(.availabilityUnconfirmed): "availability_unconfirmed"
     case .blocked(.unsavedKey): "unsaved_key"

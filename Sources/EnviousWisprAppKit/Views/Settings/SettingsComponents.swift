@@ -1705,13 +1705,6 @@ enum SettingsCopy {
     localized: "Changes apply to the next recording",
     comment:
       "AI Polish: the note beside the Model heading. A change made while recording takes effect next time.")
-  /// The same rule on the Transcribe a File page, where the run that freezes settings is a
-  /// cleanup, not a recording (#2772). Found by the cloud review of PR #2786.
-  static let frozenPerImport = String(
-    localized: "Changes made during a cleanup apply to the next file.",
-    comment:
-      "Transcribe a File: notice that a change made during a cleanup takes effect on the next file."
-  )
 }
 
 // MARK: - Branded Row

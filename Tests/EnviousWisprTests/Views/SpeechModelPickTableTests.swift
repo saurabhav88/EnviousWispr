@@ -177,7 +177,7 @@ struct SpeechModelPickTableTests {
     #expect(
       Choice.accessibilityValue(
         for: fileItems[3], mode: .choose, time: TranscribeFileModelStep.time(file))
-        == "Most languages, Time, 12 s, Languages, 99+, Size, 886 MB, Selected")
+        == "Most languages, Processing time, 12 s, Languages, 99+, Download size, 886 MB, Selected")
 
     var meeting = dictation
     meeting.place = .meetings
@@ -260,6 +260,40 @@ struct SpeechModelPickTableTests {
     }
   }
 
+  /// Transcribe a File's bars take only the room the numbers do not need, so the row still fits
+  /// exactly; a narrow list has none and keeps the plain columns.
+  @Test("time bars show only where they fit, and compare the models by their real times")
+  func timeBarsByRoom() throws {
+    for width in stride(from: Self.narrowest, through: 2_000, by: 10) {
+      for needsRight in [false, true] {
+        let plain = Layout.columns(forListWidth: width, needsRight: needsRight)
+        let c = Layout.columns(forListWidth: width, needsRight: needsRight, timeBars: true)
+        guard c.timeBar > 0 else {
+          #expect(c == plain, "\(width)")
+          continue
+        }
+        #expect(c.timeBar >= Layout.minimumTimeBar && c.value >= Layout.minimumValue)
+        #expect(3 * c.value + c.timeBar == 3 * plain.value, "\(width) \(needsRight)")
+      }
+    }
+    #expect(
+      Layout.columns(forListWidth: Self.narrowest, needsRight: false, timeBars: true).timeBar == 0)
+    #expect(Layout.columns(forListWidth: 1_140, needsRight: true, timeBars: true).timeBar > 0)
+
+    let time = SpeechModelTable.TimeColumn.file(audioSeconds: 3_600)
+    let rows = SpeechModelTable.rows()
+    let known: Set<SpeechModelID> = [.parakeet, .cohereLarge, .whisper]
+    let cells = SpeechModelTable.cells(rows, time: time, timed: known)
+    let shares = Layout.barShares(
+      rows.map { Choice.Item(row: $0, install: .ready, cells: cells[$0.model] ?? [:]) }, time: time)
+    // A model that does not know the language has no time, so no bar.
+    #expect(Set(shares.keys) == known)
+    let fast = try #require(shares[.parakeet])
+    let slow = try #require(shares[.whisper])
+    #expect(slow < 1 && fast > 0)
+    #expect(abs(slow / fast - 404 / 48.5) < 0.001, "the bars must compare as the times do")
+  }
+
   /// The icon and the button under the row are decided apart: a window about two thirds of the
   /// screen wide (about 1,000 points, a 710 point card) keeps both icon and button beside the
   /// values; the button goes under the row first, the icon only when it cannot fit at all.
@@ -297,13 +331,23 @@ struct SpeechModelPickTableTests {
     let value = NSFont.systemFont(ofSize: 14, weight: .semibold)
     let label = NSFont.systemFont(ofSize: 14, weight: .semibold)
     let languages = ["en", "de", "es", "fr"]
-    for key in ["Model", "Wait time", "Time", "Languages", "Size"] {
+    #expect(c.timeBar == 0, "the narrowest window has no bars, so it shows the narrow headings")
+    // What each screen really shows there. A heading with its own key has its English in the
+    // catalog too.
+    let headings = [
+      SpeechModelTable.TimeColumn.wait(languageSet: false), .file(audioSeconds: 60), .meeting,
+    ].flatMap { time in
+      SpeechModelTable.Column.allCases.map {
+        SpeechModelTable.heading($0, time: time, narrow: true).key
+      }
+    }
+    for key in Set(headings).union(["Model"]) {
       for language in languages {
-        let text = translated(key, language)
+        let text = catalog[key]?[language] ?? translated(key, language)
         #expect(!text.hasPrefix("MISSING"), "\(language) \(key)")
-        for word in text.split(separator: " ") {
+        for word in Self.unbreakable(text, language) {
           let room = key == "Model" ? c.name : c.value
-          #expect(width(String(word), helper) <= room, "\(language) \(key): \(word)")
+          #expect(width(word, helper) <= room, "\(language) \(key): \(word)")
         }
       }
     }
@@ -540,6 +584,22 @@ struct SpeechModelPickTableTests {
     // A press's action may run on the next main-queue turn; drain it before counting.
     await SettingsArrivalFocusTests.afterQueuedMainWork()
     await SettingsArrivalFocusTests.afterQueuedMainWork()
+  }
+
+  /// What stays on one line. Spanish and French text keeps a short word ("de", "la") with the
+  /// word after it, so "Tiempo de proceso" needs the room of "de proceso".
+  static func unbreakable(_ text: String, _ language: String) -> [String] {
+    var parts: [String] = []
+    var held = ""
+    for word in text.split(separator: " ").map(String.init) {
+      if ["es", "fr"].contains(language), word.count <= 2 {
+        held += word + " "
+      } else {
+        parts.append(held + word)
+        held = ""
+      }
+    }
+    return held.isEmpty ? parts : parts + [held]
   }
 
   /// The source catalog's translations, key to language to value.

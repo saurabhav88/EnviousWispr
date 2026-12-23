@@ -364,7 +364,7 @@ enum PolishSetupSurfaceCopy {
       return String(
         localized: "Choose a model to turn on AI Polish for files. Files are still transcribed until you do.",
         comment:
-          "Transcribe a File, Polish step: under the model menu after an API key is saved and no model is chosen. AI Polish names a feature."
+          "Transcribe a File, AI polish page: under the model menu after an API key is saved and no model is chosen. AI Polish names a feature."
       )
     case .meetingSummary:
       return String(

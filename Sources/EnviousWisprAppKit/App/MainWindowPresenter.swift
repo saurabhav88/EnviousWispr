@@ -164,6 +164,8 @@ final class MainWindowPresenter: NSObject, NSWindowDelegate {
   func windowWillClose(_ notification: Notification) {
     guard let closing = notification.object as? NSWindow, closing === window else { return }
     window = nil
+    // A closed window can no longer report that it left the screen (#5613).
+    onScreen.isOnScreen = false
     sunlitTitlebar = nil
     closingWindow = closing
     onMainWindowClosed?(closing)

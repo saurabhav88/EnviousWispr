@@ -500,10 +500,15 @@
         })
 
       // Notices.
-      for phase in ProcessingPhase.allCases {
+      let phases: [(name: String, phase: ProcessingPhase)] = [
+        ("transcribing", .transcribing), ("polishing", .polishing),
+        ("transcribingMaxDurationReached", .transcribingMaxDurationReached),
+        ("loadingModel", .loadingModel(engineLabel: "Parakeet")),
+      ]
+      for (name, phase) in phases {
         rows.append(
           row(
-            "processing.\(phase)", .processing, "Notices", "Processing: \(phase)"
+            "processing.\(name)", .processing, "Notices", "Processing: \(name)"
           ) { _ in .processing(phase: phase) })
       }
       rows.append(

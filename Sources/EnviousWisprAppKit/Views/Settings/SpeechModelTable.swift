@@ -176,7 +176,19 @@ enum SpeechModelTable {
     var heading: LocalizedStringResource {
       switch self {
       case .wait: SpeechModelTable.waitHeading
-      case .file, .meeting: SpeechModelTable.timeHeading
+      // Transcribe a File says what its time is in full; the other lists keep their short
+      // titles (#5613).
+      case .file: SpeechModelTable.processingTimeHeading
+      case .meeting: SpeechModelTable.timeHeading
+      }
+    }
+
+    /// Whether the list also draws each time as a bar (#5613): Transcribe a File, whose models
+    /// differ by minutes on a long file.
+    var showsBars: Bool {
+      switch self {
+      case .file: true
+      case .wait, .meeting: false
       }
     }
 
@@ -184,7 +196,7 @@ enum SpeechModelTable {
     var note: LocalizedStringResource {
       switch self {
       case .wait: SpeechModelTable.waitNote
-      case .file: SpeechModelTable.fileTimeNote
+      case .file(let audioSeconds): SpeechModelTable.fileTimeNote(audioSeconds: audioSeconds)
       case .meeting: SpeechModelTable.meetingTimeNote
       }
     }
@@ -255,12 +267,32 @@ enum SpeechModelTable {
     return result
   }
 
-  /// A column's heading.
-  static func heading(_ column: Column, time: TimeColumn) -> LocalizedStringResource {
+  /// A column's heading. `narrow` is the grid without time bars, where a value column holds one
+  /// English word per line: Transcribe a File's two longer headings have their own texts there,
+  /// because their German, Spanish and French words are wider than the column.
+  static func heading(_ column: Column, time: TimeColumn, narrow: Bool = false)
+    -> LocalizedStringResource
+  {
+    if narrow, case .file = time {
+      switch column {
+      case .time: return narrowProcessingTimeHeading
+      case .languages: break
+      case .size: return narrowDownloadSizeHeading
+      }
+    }
+    return fullHeading(column, time: time)
+  }
+
+  private static func fullHeading(_ column: Column, time: TimeColumn) -> LocalizedStringResource {
     switch column {
     case .time: time.heading
     case .languages: languagesHeading
-    case .size: sizeHeading
+    case .size:
+      // Transcribe a File also says whose size it is, in the engine cards' words (#5613).
+      switch time {
+      case .file: EngineChoicePresentation.downloadSizeLabel
+      case .wait, .meeting: sizeHeading
+      }
     }
   }
 
@@ -315,16 +347,36 @@ enum SpeechModelTable {
     "Wait time",
     comment:
       "Speech model list: column heading over the wait after 30 seconds of speech.")
-  /// #5414: Transcribe a File's and EnviousMeet's column over the speech-to-text time.
+  /// #5414: EnviousMeet's column over the speech-to-text time.
   static let timeHeading = LocalizedStringResource(
     "Time",
     comment:
-      "Speech model list in Transcribe a File and EnviousMeet: column heading over the transcription time."
+      "Speech model list in EnviousMeet: column heading over the transcription time."
   )
-  static let fileTimeNote = LocalizedStringResource(
-    "Time: this file on an M6 Mac, speech to text only.",
+  /// #5613: the title Transcribe a File's list shows over that column.
+  static let processingTimeHeading = LocalizedStringResource(
+    "Processing time",
     comment:
-      "Speech model list in Transcribe a File: note under the list. M6 is Apple's chip name.")
+      "Speech model list in Transcribe a File: column heading over the time this file takes to turn into text."
+  )
+  private static let narrowProcessingTimeHeading = LocalizedStringResource(
+    "speechModelTable.narrow.processingTime", defaultValue: "Processing time",
+    comment:
+      "Speech model list in Transcribe a File, small window: column heading over the time this file takes to turn into text. No word may be wider than 'Processing'; use one short word."
+  )
+  private static let narrowDownloadSizeHeading = LocalizedStringResource(
+    "speechModelTable.narrow.downloadSize", defaultValue: "Download size",
+    comment:
+      "Speech model list in Transcribe a File, small window: column heading over each model's download size. No word may be wider than 'Processing'; use one short word."
+  )
+  static func fileTimeNote(audioSeconds: Double) -> LocalizedStringResource {
+    let length = FileImportCoordinator.durationText(audioSeconds)
+    return LocalizedStringResource(
+      "Processing time is for this \(length) file on an M6 Mac, speech to text only.",
+      comment:
+        "Speech model list in Transcribe a File: note under the list. %@ is the file's length, such as 1 hr 3 min. M6 is Apple's chip name."
+    )
+  }
   static let meetingTimeNote = LocalizedStringResource(
     "Time: a 1-hour meeting on an M6 Mac, speech to text only.",
     comment:

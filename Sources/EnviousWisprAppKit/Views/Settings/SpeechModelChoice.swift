@@ -432,6 +432,7 @@ enum SpeechModelChoice {
     static let languageListWidth: CGFloat = 276
     static let languageListHeight: CGFloat = 280
     static let barHeight: CGFloat = 4
+    static let timeBarHeight: CGFloat = 8
     /// The room under a row whose control goes below it: a medium button, or the progress text and bar.
     static let belowHeight: CGFloat = 34
     /// Remove a model: a row with nothing to remove is dimmed.
@@ -442,27 +443,60 @@ enum SpeechModelChoice {
       /// The radio's left edge to the name's left edge.
       var lead: CGFloat
       var name: CGFloat
-      /// Each of the three value columns.
+      /// Each value column; the time column too, unless `timeBar` widens it.
       var value: CGFloat
       /// The right-hand column beside the values; 0 when no row needs it, or when it goes under
       /// the row.
       var right: CGFloat
       /// The right-hand control sits under the row's columns.
       var rightBelow: Bool
+      /// The bar beside the time; 0 where the list shows none. The time column is this much
+      /// wider than `value`.
+      var timeBar: CGFloat = 0
+
+      func width(of column: SpeechModelTable.Column) -> CGFloat {
+        switch column {
+        case .time: value + timeBar
+        case .languages, .size: value
+        }
+      }
     }
+
+    /// #5613: Transcribe a File compares its times with bars, where the values keep this much
+    /// each and a bar is at least this long. A narrower list shows the numbers alone.
+    static let valueBesideBar: CGFloat = 112
+    static let minimumTimeBar: CGFloat = 90
 
     /// The icon and the right-hand column are decided apart, each by the room it leaves: the
     /// icon first (the control can go under the row, the icon cannot), then the control
     /// beside the values when it still leaves the columns their minimums. Remove a model keeps
     /// the same grid, so names and sizes stay where they were.
-    static func columns(forListWidth listWidth: CGFloat, needsRight: Bool) -> Columns {
+    static func columns(forListWidth listWidth: CGFloat, needsRight: Bool, timeBars: Bool = false)
+      -> Columns
+    {
       let width = listWidth > 0 ? listWidth : unmeasuredWidth
       let showsIcon = split(width, icon: true, right: false).fits
       let rightBeside = needsRight && split(width, icon: showsIcon, right: true).fits
       let parts = split(width, icon: showsIcon, right: rightBeside)
+      let count = CGFloat(SpeechModelTable.Column.allCases.count)
+      let bar = timeBars ? (parts.value - valueBesideBar) * count : 0
+      let showsBar = bar >= minimumTimeBar
       return Columns(
-        showsIcon: showsIcon, lead: parts.lead, name: parts.name, value: parts.value,
-        right: rightBeside ? rightWidth : 0, rightBelow: needsRight && !rightBeside)
+        showsIcon: showsIcon, lead: parts.lead, name: parts.name,
+        value: showsBar ? valueBesideBar : parts.value,
+        right: rightBeside ? rightWidth : 0, rightBelow: needsRight && !rightBeside,
+        timeBar: showsBar ? bar : 0)
+    }
+
+    /// How much of its track each timed row's bar fills. The slowest stops short of the end,
+    /// so that no bar reads as a finished one.
+    static func barShares(_ items: [Item], time: SpeechModelTable.TimeColumn)
+      -> [SpeechModelID: Double]
+    {
+      let seconds = items.filter { $0.cells[.time] != nil }
+        .map { ($0.row.model, time.seconds($0.row)) }
+      guard let slowest = seconds.map(\.1).max(), slowest > 0 else { return [:] }
+      return Dictionary(uniqueKeysWithValues: seconds.map { ($0.0, $0.1 / slowest * 0.88) })
     }
 
     private static func split(_ width: CGFloat, icon: Bool, right: Bool)

@@ -8,7 +8,7 @@ extension EnvironmentValues {
 /// A dictation card's text as blocks (#3147 §3.4). Each block is one line of the shown text.
 ///
 /// Marked up blocks draw each change's removed words struck through (red) and its polished
-/// words highlighted (green tint, bold), from `MarkUpPalette`, the table the other Marked up
+/// words highlighted (green on green, bold), from `MarkUpPalette`, the table the other Marked up
 /// views read. Either half of a change is a link that opens the change inspector.
 struct HistoryParagraphText: View {
   enum Content: Equatable {
@@ -123,9 +123,9 @@ struct HistoryParagraphText: View {
         piece.foregroundColor = MarkUpPalette.removed
         piece.strikethroughStyle = .single
       case .added:
-        piece.foregroundColor = MarkUpPalette.changedText
-        piece.backgroundColor = MarkUpPalette.changedBackground
-        piece.inlinePresentationIntent = MarkUpPalette.changedIntent
+        piece.foregroundColor = MarkUpPalette.addedText
+        piece.backgroundColor = MarkUpPalette.addedBackground
+        piece.inlinePresentationIntent = MarkUpPalette.addedIntent
       }
       if linksChanges, let change = run.change, let url = changeURL(change) {
         piece.link = url

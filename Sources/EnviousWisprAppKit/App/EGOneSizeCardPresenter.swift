@@ -13,6 +13,8 @@ struct EGOneSizeCard: Equatable, Identifiable, Sendable {
     case updatePaused(resumable: Bool)
     case failed(EGOneDownloadFailure)
     case installed
+    /// A Remove is outstanding: waiting for work that holds the size, or deleting its files.
+    case removing
   }
 
   enum Action: Equatable, Sendable {
@@ -106,11 +108,11 @@ struct EGOneSizeCard: Equatable, Identifiable, Sendable {
   /// "Best for this Mac". Advice only: every card stays usable on every Mac.
   let isRecommended: Bool
   /// The size the app uses for new work (the preference): the highlighted card.
-  let isSelected: Bool
-  let state: State
+  var isSelected: Bool
+  var state: State
   /// Selected, installed, and EG-1 is this surface's polish engine.
-  let isInUse: Bool
-  let actions: [Action]
+  var isInUse: Bool
+  var actions: [Action]
   /// "1.3"; nil renders no version.
   let displayVersion: String?
   /// The download's size; nil when the build has no manifest for the size.
@@ -185,6 +187,23 @@ enum EGOneSizeCardPresenter {
     }
   }
 
+  /// The cards with each size in `removing` shown as being removed, whatever its install
+  /// state still says: the files stay on disk until the removal ends. Such a card offers
+  /// nothing and is neither selected nor in use.
+  static func showingRemovals(_ cards: [EGOneSizeCard], of removing: Set<EGOneSize>)
+    -> [EGOneSizeCard]
+  {
+    cards.map { card in
+      guard removing.contains(card.size) else { return card }
+      var card = card
+      card.state = .removing
+      card.isSelected = false
+      card.isInUse = false
+      card.actions = []
+      return card
+    }
+  }
+
   static func state(_ install: EGOneInstallState) -> EGOneSizeCard.State {
     switch install {
     case .notInstalled: .notDownloaded
@@ -205,7 +224,7 @@ enum EGOneSizeCardPresenter {
     switch state {
     case .notDownloaded: [.download]
     case .downloading: [.cancel]
-    case .verifying: []
+    case .verifying, .removing: []
     case .paused: [.resume]
     case .updatePaused(let resumable): [resumable ? .resumeUpgrade : .finishUpgrade]
     case .failed: [.tryAgain]

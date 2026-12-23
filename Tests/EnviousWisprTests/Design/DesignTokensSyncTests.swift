@@ -332,6 +332,8 @@ struct DesignTokensSyncTests {
     "Font.firstRunLabel": .firstRunLabel, "Font.firstRunCaption": .firstRunCaption,
     "Font.firstRunEyebrow": .firstRunEyebrow,
     "Font.pillNotice": .pillNotice,
+    "Font.stPageTitle": .stPageTitle, "Font.stPageTitleShort": .stPageTitleShort,
+    "Font.stPageSubtitle": .stPageSubtitle, "Font.stCardTitle": .stCardTitle,
   ]
 
   static let compiledLayout: [String: CGFloat] = [

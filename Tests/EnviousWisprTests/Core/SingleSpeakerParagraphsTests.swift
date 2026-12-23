@@ -59,7 +59,7 @@ struct SingleSpeakerParagraphsTests {
   func noBreakMidSentenceOrTooShort() throws {
     let (text, words) = build([
       (sentence(30, end: ""), 3_000), (sentence(30), 300),
-      (sentence(5), 3_000), (sentence(5), 0),
+      (sentence(5), 3_000), (sentence(45), 0),
     ])
     let turns = try #require(SingleSpeakerParagraphs.paragraphs(words: words, rawText: text))
     // The first long pause follows no sentence end, so it does not break. The second follows
@@ -75,15 +75,84 @@ struct SingleSpeakerParagraphsTests {
     #expect(turns.count == 1)
   }
 
-  @Test("a stretch with no long pause breaks at the first sentence end after two minutes")
-  func forcedBreakAfterTwoMinutes() throws {
-    // 50 sentences of 10 words at 300 ms a word: 150 s, short pauses only.
-    let (text, words) = build(Array(repeating: (sentence(10), 300), count: 50))
+  /// A 5 minute video with no pause over a second used to show three walls of text (#5613).
+  @Test("fluent speech with short pauses gets readable paragraphs that start at its longer pauses")
+  func fluentSpeechGetsParagraphs() throws {
+    // Nine thoughts of 7 sentences, 105 words each, 5 minutes in all. Sentences end with a pause
+    // of 200 to 440 ms, and a thought with one of 620 to 820 ms.
+    let lengths = [8, 22, 15, 11, 19, 12, 18]
+    let sentences = (0..<63).map { n in
+      (
+        text: sentence(lengths[n % 7]),
+        pauseAfterMs: n % 7 == 6 ? 620 + (n * 37) % 200 : 200 + (n * 53) % 240
+      )
+    }
+    let (text, words) = build(sentences)
     let turns = try #require(SingleSpeakerParagraphs.paragraphs(words: words, rawText: text))
-    #expect(turns.count == 2)
-    let firstEnd = try #require(turns[0].endMs)
-    #expect(firstEnd >= SingleSpeakerParagraphs.forcedBreakMs)
-    #expect(firstEnd < SingleSpeakerParagraphs.forcedBreakMs + 4_000)
+    #expect(turns.map(\.startMs) == (0..<9).map { words[$0 * 105].startMs })
+    let rebuilt = turns.map { slice($0.originalTextRange, of: text) }.joined(separator: " ")
+    #expect(rebuilt == text)
+  }
+
+  @Test("the longest pause wins over the first sentence end that is far enough")
+  func longestPauseWins() throws {
+    var sentences = Array(repeating: (text: sentence(10), pauseAfterMs: 300), count: 20)
+    sentences[11].pauseAfterMs = 700
+    let (text, words) = build(sentences)
+    let turns = try #require(SingleSpeakerParagraphs.paragraphs(words: words, rawText: text))
+    #expect(turns.map(\.startMs) == [0, words[120].startMs])
+  }
+
+  @Test("speech with no difference between its pauses still breaks before 75 seconds")
+  func evenPausesBreakByLength() throws {
+    // 100 words a minute, so the time is what limits a paragraph.
+    let (text, words) = build(Array(repeating: (sentence(10), 300), count: 50), msPerWord: 600)
+    let turns = try #require(SingleSpeakerParagraphs.paragraphs(words: words, rawText: text))
+    #expect(turns.count >= 5)
+    for turn in turns {
+      #expect(try #require(turn.endMs) - (try #require(turn.startMs)) <= 75_000)
+      #expect(slice(turn.originalTextRange, of: text).hasSuffix("."))
+    }
+  }
+
+  @Test("a few last words after a long pause join the paragraph before; a short file stays whole")
+  func noTinyRest() throws {
+    let (text, words) = build([(sentence(45), 3_000), (sentence(45), 3_000), (sentence(5), 0)])
+    let turns = try #require(SingleSpeakerParagraphs.paragraphs(words: words, rawText: text))
+    #expect(turns.map(\.startMs) == [0, words[45].startMs])
+
+    let short = build([(sentence(45), 3_000), (sentence(30), 0)])
+    #expect(SingleSpeakerParagraphs.paragraphs(words: short.words, rawText: short.text)?.count == 1)
+  }
+
+  @Test("segment times with no pauses, and a script without spaces, still get paragraphs")
+  func segmentTimesWithoutSpaces() throws {
+    // Five minutes of 6 s segments, end to end, one Japanese sentence each.
+    let piece = "これはとても長い話の中の一つの文です。"
+    let size = piece.utf16.count
+    let segments = (0..<50).map {
+      ASRSegmentTiming(
+        range: ($0 * size)..<(($0 + 1) * size), startMs: $0 * 6_000, endMs: ($0 + 1) * 6_000)
+    }
+    let text = String(repeating: piece, count: 50)
+    let turns = try #require(SingleSpeakerParagraphs.paragraphs(segments: segments, rawText: text))
+    #expect((4...8).contains(turns.count))
+    #expect(turns.allSatisfy { $0.originalTextRange.count % size == 0 })
+    #expect(turns.map { slice($0.originalTextRange, of: text) }.joined() == text)
+  }
+
+  @Test("no break beside words that no segment covers")
+  func noBreakBesideUncoveredText() throws {
+    let first = sentence(60)
+    let text = first + " Not timed. " + sentence(60)
+    let size = first.utf16.count
+    let segments = [
+      ASRSegmentTiming(range: 0..<size, startMs: 0, endMs: 18_000),
+      ASRSegmentTiming(
+        range: (size + 12)..<text.utf16.count, startMs: 22_000, endMs: 40_000),
+    ]
+    let turns = try #require(SingleSpeakerParagraphs.paragraphs(segments: segments, rawText: text))
+    #expect(turns.map(\.originalTextRange) == [0..<text.utf16.count])
   }
 
   @Test("the paragraphs hold every word of the text, in order")

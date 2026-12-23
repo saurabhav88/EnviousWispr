@@ -364,12 +364,16 @@ public struct InverseTextNormalizer: Sendable {
       t = reSub(hyphenJoinPat, t, caseInsensitive: false) { m in (m.g(1) ?? "") + " " }
     }
 
+    // First, or `emails` writes only the last word of a full name (#5632).
+    t = fullNameAddresses(
+      t, english: true, savedAddresses: Set(savedAddresses.map { $0.lowercased() }))
     t = emails(t)
     t = joinedAddresses(t, savedAddresses: savedAddresses)
     t = urls(t)
     // Again: the link pass writes the dot of a host said as words ("priya at mail dot northwind
     // dot com").
     t = joinedAddresses(t, savedAddresses: savedAddresses)
+    t = Self.withoutKeptNameMarks(t)
     // #3210: dotted numbers of three or more parts (versions, IP addresses) convert whole,
     // BEFORE the decimal pass can read the first pair as a decimal and strand the rest.
     // #3210 cloud review: "at one point" followed by another "<number> point" is the idiom, not

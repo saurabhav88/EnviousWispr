@@ -20,7 +20,7 @@ import Foundation
 ///
 /// No raw value: E2 adds no telemetry consumer for the phase, so a `String`
 /// raw would be speculative public API.
-public enum ProcessingPhase: Equatable, Sendable, CaseIterable {
+public enum ProcessingPhase: Equatable, Sendable {
   /// Turning captured speech into text.
   case transcribing
   /// The AI cleanup pass over the transcribed text.
@@ -29,4 +29,7 @@ public enum ProcessingPhase: Equatable, Sendable, CaseIterable {
   /// prefixes the cap notice. Only the pill channel (the driver) can emit this;
   /// the window/badge/sidebar never do.
   case transcribingMaxDurationReached
+  /// #5636: the recording is finished and waits for the speech model the app had freed, which
+  /// still loads. The pill names the engine. Only the pill channel (the driver) can emit this.
+  case loadingModel(engineLabel: String)
 }

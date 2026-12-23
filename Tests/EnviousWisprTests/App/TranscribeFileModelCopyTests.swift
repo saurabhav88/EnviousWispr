@@ -252,16 +252,19 @@ struct TranscribeFileModelCopyTests {
     let before = DictationState(settings)
     let world = makeWorld(settings: settings)
     await chooseFile(world)
+    world.coordinator.openSetupPage(.speechModel)
     world.coordinator.chooseFileLanguage(code: "el")
     world.coordinator.useFileModelAnyway(.parakeet)
-    #expect(world.coordinator.fileSpeech == FileSpeechChoice(model: .parakeet, language: .auto))
+    #expect(world.coordinator.editedSpeech == FileSpeechChoice(model: .parakeet, language: .auto))
 
     world.coordinator.holdFileModelUntilDownloaded(.cohereLarge)
-    #expect(world.coordinator.fileSpeech.model == .parakeet, "the file keeps its model meanwhile")
+    #expect(world.coordinator.editedSpeech.model == .parakeet, "the file keeps its model meanwhile")
     world.coordinator.noteModelInstalled(.cohereSmall)
     #expect(
-      world.coordinator.fileSpeech.model == .parakeet, "another model's download is not a pick")
+      world.coordinator.editedSpeech.model == .parakeet, "another model's download is not a pick")
     world.coordinator.noteModelInstalled(.cohereLarge)
+    #expect(world.coordinator.editedSpeech.model == .cohereLarge)
+    world.coordinator.useSpeechDraft()
     #expect(world.coordinator.fileSpeech.model == .cohereLarge)
     #expect(DictationState(settings) == before)
   }
@@ -270,16 +273,17 @@ struct TranscribeFileModelCopyTests {
   func pauseDropsFilePick() async throws {
     let world = makeWorld(settings: try Self.settings())
     await chooseFile(world)
+    world.coordinator.openSetupPage(.speechModel)
     world.coordinator.chooseFileModel(.parakeet)
     world.coordinator.holdFileModelUntilDownloaded(.whisper)
     world.coordinator.personPausedDownload(.whisper)
     #expect(world.coordinator.downloadPick == .whisper, "the paused line stays")
     world.coordinator.noteModelInstalled(.whisper)
-    #expect(world.coordinator.fileSpeech.model == .parakeet, "finished elsewhere: not switched")
+    #expect(world.coordinator.editedSpeech.model == .parakeet, "finished elsewhere: not switched")
 
     world.coordinator.holdFileModelUntilDownloaded(.whisper)
     world.coordinator.noteModelInstalled(.whisper)
-    #expect(world.coordinator.fileSpeech.model == .whisper)
+    #expect(world.coordinator.editedSpeech.model == .whisper)
   }
 
   @Test("Download & use anyway sets the file's language to Automatic only when the model lands")
@@ -288,13 +292,14 @@ struct TranscribeFileModelCopyTests {
     let before = DictationState(settings)
     let world = makeWorld(settings: settings)
     await chooseFile(world)
+    world.coordinator.openSetupPage(.speechModel)
     world.coordinator.chooseFileLanguage(code: "ja")
     world.coordinator.chooseFileModel(.whisper)
     world.coordinator.holdFileModelUntilDownloaded(.parakeet, anyway: "ja")
     #expect(
-      world.coordinator.fileSpeech == FileSpeechChoice(model: .whisper, language: .locked("ja")))
+      world.coordinator.editedSpeech == FileSpeechChoice(model: .whisper, language: .locked("ja")))
     world.coordinator.noteModelInstalled(.parakeet)
-    #expect(world.coordinator.fileSpeech == FileSpeechChoice(model: .parakeet, language: .auto))
+    #expect(world.coordinator.editedSpeech == FileSpeechChoice(model: .parakeet, language: .auto))
     #expect(DictationState(settings) == before)
   }
 
@@ -302,20 +307,21 @@ struct TranscribeFileModelCopyTests {
   func languageChangedDuringDownload() async throws {
     let world = makeWorld(settings: try Self.settings())
     await chooseFile(world)
+    world.coordinator.openSetupPage(.speechModel)
     world.coordinator.chooseFileModel(.whisper)
     world.coordinator.chooseFileLanguage(code: "ja")
     world.coordinator.holdFileModelUntilDownloaded(.parakeet, anyway: "ja")
     world.coordinator.chooseFileLanguage(code: "hi")
     world.coordinator.noteModelInstalled(.parakeet)
     #expect(
-      world.coordinator.fileSpeech == FileSpeechChoice(model: .whisper, language: .locked("hi")))
+      world.coordinator.editedSpeech == FileSpeechChoice(model: .whisper, language: .locked("hi")))
     #expect(world.coordinator.downloadPick == nil)
 
     world.coordinator.holdFileModelUntilDownloaded(.cohereLarge)
     world.coordinator.chooseFileLanguage(code: "el")
     world.coordinator.noteModelInstalled(.cohereLarge)
     #expect(
-      world.coordinator.fileSpeech
+      world.coordinator.editedSpeech
         == FileSpeechChoice(model: .cohereLarge, language: .locked("el")))
   }
 
@@ -324,17 +330,76 @@ struct TranscribeFileModelCopyTests {
     let settings = try Self.settings()
     let world = makeWorld(settings: settings)
     await chooseFile(world)
+    world.coordinator.openSetupPage(.speechModel)
     world.coordinator.holdFileModelUntilDownloaded(.cohereLarge)
     world.coordinator.chooseFileModel(.whisper)
     world.coordinator.noteModelInstalled(.cohereLarge)
-    #expect(world.coordinator.fileSpeech.model == .whisper, "a later pick wins")
+    #expect(world.coordinator.editedSpeech.model == .whisper, "a later pick wins")
 
     world.coordinator.holdFileModelUntilDownloaded(.cohereLarge)
     await chooseFile(world)
+    world.coordinator.openSetupPage(.speechModel)
     world.coordinator.noteModelInstalled(.cohereLarge)
     #expect(
-      world.coordinator.fileSpeech == FileSpeechChoice(model: .parakeet),
+      world.coordinator.editedSpeech == FileSpeechChoice(model: .parakeet),
       "another file starts on dictation's model, on Automatic, and ignores the old download")
+  }
+
+  @Test("Cancel on the speech model page keeps the file's choice, a later download included")
+  func cancelDropsTheDraft() async throws {
+    let world = makeWorld(settings: try Self.settings())
+    await chooseFile(world)
+    let kept = world.coordinator.fileSpeech
+    world.coordinator.openSetupPage(.speechModel)
+    world.coordinator.chooseFileModel(.whisper)
+    world.coordinator.chooseFileLanguage(code: "el")
+    #expect(world.coordinator.fileSpeech == kept, "nothing is written before Use")
+    world.coordinator.holdFileModelUntilDownloaded(.cohereLarge)
+    world.coordinator.cancelSetupPage()
+    world.coordinator.noteModelInstalled(.cohereLarge)
+    #expect(world.coordinator.fileSpeech == kept)
+    #expect(world.coordinator.editedSpeech == kept)
+
+    // Going to another page of the app is a Cancel too.
+    world.coordinator.openSetupPage(.speechModel)
+    world.coordinator.chooseFileModel(.whisper)
+    world.coordinator.holdFileModelUntilDownloaded(.cohereLarge)
+    world.coordinator.noteWizardDismissed()
+    world.coordinator.noteModelInstalled(.cohereLarge)
+    #expect(world.coordinator.fileSpeech == kept && world.coordinator.setupPage == .overview)
+
+    world.coordinator.openSetupPage(.speechModel)
+    world.coordinator.chooseFileLanguage(code: "el")
+    world.coordinator.chooseFileModel(.cohereSmall)
+    world.coordinator.useSpeechDraft()
+    #expect(
+      world.coordinator.fileSpeech
+        == FileSpeechChoice(model: .cohereSmall, language: .locked("el")))
+    #expect(world.coordinator.setupPage == .overview)
+  }
+
+  @Test("a refusal opens the pop-up, and choosing another model answers the refusal")
+  func modelChoiceAnswersTheRefusal() async throws {
+    let world = makeWorld(settings: try Self.settings(), admits: { $0 != .cohereLarge })
+    await chooseFile(world)
+    world.coordinator.openSetupPage(.speechModel)
+    world.coordinator.chooseFileModel(.cohereLarge)
+    world.coordinator.useSpeechDraft()
+    #expect(world.coordinator.problemIsOpen == false)
+    world.coordinator.start()
+    #expect(await settle { world.coordinator.state == .rejected(.engineNotInstalled) })
+    #expect(world.coordinator.problemIsOpen)
+    world.coordinator.closeProblem()
+
+    world.coordinator.openSetupPage(.speechModel)
+    world.coordinator.cancelSetupPage()
+    #expect(
+      world.coordinator.state == .rejected(.engineNotInstalled), "Cancel keeps the refusal")
+    world.coordinator.openSetupPage(.speechModel)
+    world.coordinator.chooseFileModel(.whisper)
+    world.coordinator.useSpeechDraft()
+    let name = try #require(world.coordinator.file?.name)
+    #expect(world.coordinator.state == .ready(fileName: name, seconds: 1))
   }
 
   @Test("Stop during a copy decode leaves dictation as it was and unloads before the claim goes")

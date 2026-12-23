@@ -102,7 +102,7 @@ enum ChatGPTSignInCopy {
     case .fileImport:
       LocalizedStringResource(
         "Plan limit reached. Files are transcribed without AI polish.",
-        comment: "Transcribe a File, Polish step: the ChatGPT plan has no usage left for now.")
+        comment: "Transcribe a File, AI polish page: the ChatGPT plan has no usage left for now.")
     case .meetingSummary:
       LocalizedStringResource(
         "Plan limit reached. Summaries are not written.",

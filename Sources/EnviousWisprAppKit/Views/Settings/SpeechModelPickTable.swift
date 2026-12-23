@@ -129,7 +129,7 @@ private struct OneLineOrStacked: Layout {
 }
 
 /// #5414: the speech model table every screen that picks a model shows (Dictation Settings and
-/// EnviousMeet's model card, Transcribe a File's Transcription step), in both modes. A column
+/// EnviousMeet's model card, Transcribe a File's speech model page), in both modes. A column
 /// header, then one row per model: radio (or the download mark), icon, name with its strength,
 /// the time, Languages and Size, and at the right a row's one control while it needs one; under
 /// the rows, the line that says what the time is, with the caller's trailing part. A press
@@ -157,7 +157,8 @@ struct SpeechModelPickTable<Footer: View>: View {
 
   private var columns: Columns {
     SpeechModelChoice.Layout.columns(
-      forListWidth: width, needsRight: SpeechModelChoice.needsRight(items, mode: mode))
+      forListWidth: width, needsRight: SpeechModelChoice.needsRight(items, mode: mode),
+      timeBars: mode == .choose && time.showsBars)
   }
 
   var body: some View {
@@ -201,7 +202,7 @@ struct SpeechModelPickTable<Footer: View>: View {
       ForEach(Column.allCases, id: \.self) { column in
         Group {
           if shown.contains(column) {
-            Text(SpeechModelTable.heading(column, time: time))
+            Text(SpeechModelTable.heading(column, time: time, narrow: columns.timeBar == 0))
               .multilineTextAlignment(.center)
               .lineLimit(2)
               .fixedSize(horizontal: false, vertical: true)
@@ -209,7 +210,10 @@ struct SpeechModelPickTable<Footer: View>: View {
             Color.clear.frame(height: 0)
           }
         }
-        .frame(width: columns.value)
+        // Over a bar the heading starts where the bar starts.
+        .frame(
+          width: columns.width(of: column),
+          alignment: column == .time && columns.timeBar > 0 ? .leading : .center)
       }
       if columns.right > 0 {
         Color.clear.frame(width: columns.right + SpeechModelChoice.Layout.gap, height: 0)
@@ -327,6 +331,13 @@ struct SpeechModelPickTable<Footer: View>: View {
             // sibling of the row's button, so pressing them never runs the row's step.
             Color.clear.frame(width: columns.value, height: SettingsLayout.minimumHitTarget)
               .anchorPreference(key: PickLanguageTargetKey.self, value: .bounds) { $0 }
+          } else if column == .time && columns.timeBar > 0 {
+            HStack(spacing: DesignSpacing.xxl) {
+              timeBar(barShares[item.row.model], best: cell?.isBest == true)
+                .frame(width: columns.timeBar)
+              valueText(cell?.text, best: cell?.isBest == true)
+            }
+            .frame(width: columns.width(of: column), alignment: .leading)
           } else {
             valueCell(cell?.text, best: mode == .choose && cell?.isBest == true, columns)
           }
@@ -438,13 +449,40 @@ struct SpeechModelPickTable<Footer: View>: View {
   /// colour), never the 16 pt row title, so the numbers sit level with the model names. The
   /// column's best is the one exception: `stRowLabel` (14 semibold) in green.
   private func valueCell(_ text: String?, best: Bool, _ columns: Columns) -> some View {
+    valueText(text, best: best).frame(width: columns.value)
+  }
+
+  private func valueText(_ text: String?, best: Bool) -> some View {
     Text(verbatim: text ?? "")
       .font(best ? .stRowLabel : .stBody)
       .monospacedDigit()
       .foregroundStyle(best ? Color.stSuccess : Color.stTextPrimary)
       .lineLimit(1)
       .minimumScaleFactor(0.8)
-      .frame(width: columns.value)
+  }
+
+  private var barShares: [SpeechModelID: Double] {
+    SpeechModelChoice.Layout.barShares(items, time: time)
+  }
+
+  /// The row's time as a length, to compare the models at a glance. The number beside it says
+  /// the same, so VoiceOver skips the bar (the row speaks its own value). A row with no time
+  /// has no bar.
+  @ViewBuilder
+  private func timeBar(_ share: Double?, best: Bool) -> some View {
+    if let share {
+      GeometryReader { proxy in
+        ZStack(alignment: .leading) {
+          Capsule().fill(Color.stDivider)
+          Capsule().fill(best ? Color.stSuccess : Color.stAccentSolid)
+            .frame(width: max(proxy.size.height, proxy.size.width * share))
+        }
+      }
+      .frame(height: SpeechModelChoice.Layout.timeBarHeight)
+      .accessibilityHidden(true)
+    } else {
+      Color.clear.frame(height: 0)
+    }
   }
 
   // MARK: - The right-hand control

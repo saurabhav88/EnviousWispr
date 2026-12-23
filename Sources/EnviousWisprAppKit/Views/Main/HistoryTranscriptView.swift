@@ -34,10 +34,8 @@ enum TranscriptViewContext {
 /// - Delete goes through `deleteHistoryItem`, which stops this file's players first and never
 ///   touches the original file.
 ///
-/// **The original file**: looked up off the body when the view appears and whenever the source
-/// owner bumps the row's revision. A lookup that a deletion overtook is dropped (the arbiter's
-/// deletion count and transcript epoch), so no player is built for a removed row. One player per
-/// opened original, known to the shared now-playing owner; stopped when the view goes.
+/// **The original file**: looked up and played through `ImportedRowPlayback`, which this view owns
+/// and refreshes when it appears and whenever the source owner bumps the row's revision.
 struct HistoryTranscriptView: View {
   let rowID: UUID
   let context: TranscriptViewContext
@@ -100,19 +98,8 @@ struct HistoryTranscriptView: View {
   @State private var subtitlePresentation = HistoryDelivery.SubtitlePresentationScope()
 
   // Original file
-  @State private var sourceState: ImportedSourceState?
-  @State private var player: MeetingPlaybackController?
-  @State private var playerSource: ResolvedImportedSource?
-  /// The speed the user chose, kept while no player exists (the original went away and came
-  /// back, or was located again).
-  @State private var retainedRate: Float = 1
-  /// #4808: the place reached in this row's original, kept while no player exists (the same
-  /// original went missing and may come back, or is being reopened), so the next player for that
-  /// same file starts there. #4831: also kept while the row reads as missing during its own
-  /// relink (a confirmed removal releases the player but may leave the place until close or
-  /// another row; only the same row and verified file can take it). Forgotten on another row, a
-  /// new player or close.
-  @State private var retainedPlace: P.PlaybackPlace?
+  /// The player of this row's original, shared with Transcribe a File's Done step (#5613).
+  @State private var playback = ImportedRowPlayback()
 
   // Actions
   @State private var saveError: String?
@@ -188,7 +175,9 @@ struct HistoryTranscriptView: View {
               rowID: rowID, revision: sources.revision(for: rowID),
               reference: ImportedSourceReference(row), attempt: row.importAttemptID)
           ) {
-            await refreshSource()
+            await playback.refreshSource(
+              rowID: rowID, sources: sources, transcripts: transcripts,
+              arbiter: meetings.playbackArbiter)
           }
           .task(
             id: SubtitleCapabilitiesKey(
@@ -199,7 +188,7 @@ struct HistoryTranscriptView: View {
           }
       } else if finishedReadID == rowID {
         removedPlaceholder
-          .onAppear { dropPlayerForMissingRow() }
+          .onAppear { playback.dropPlayerForMissingRow(rowID, transcripts: transcripts) }
       } else {
         Color.clear
       }
@@ -212,7 +201,7 @@ struct HistoryTranscriptView: View {
     }
     .task(id: rowID) { await transcripts.holdCatalogDetail(rowID) }
     .onChange(of: rowID) {
-      discardPlaybackForAnotherRow()
+      playback.discardPlaybackForAnotherRow(rowID)
       documentView = .cleaned
       timesOn = true
       follow = .following
@@ -222,7 +211,7 @@ struct HistoryTranscriptView: View {
     }
     .onDisappear {
       polishPreview.cancel()
-      dropPlayer()
+      playback.dropPlayer()
       subtitlePresentation = subtitlePresentation.invalidateAndReset()
     }
   }
@@ -943,137 +932,15 @@ struct HistoryTranscriptView: View {
   }
 
   private var sourceLine: P.SourceLine {
-    P.sourceLine(state: sourceState, playable: activePlayer != nil)
+    P.sourceLine(state: playback.sourceState, playable: activePlayer != nil)
   }
 
-  /// The player this row can actually use: built for this row's original and still able to
-  /// play. A player whose read failed, or one left from another row, offers no controls.
-  private var activePlayer: MeetingPlaybackController? {
-    guard let player, playerSource?.rowID == rowID, player.state != .unavailable else {
-      return nil
-    }
-    return player
-  }
+  private var activePlayer: MeetingPlaybackController? { playback.activePlayer(for: rowID) }
 
   private var offersLocate: Bool { P.offersLocate(sourceLine) }
 
   /// Transcribe again with needs the original file.
   private var canRetranscribe: Bool { sourceLine == .plays }
-
-  // MARK: - Original file lifecycle
-
-  /// Reads the original's state, then opens it for playback. Both answers are dropped when a
-  /// deletion or Delete All overtook them, so a removed row never gets a player.
-  private func refreshSource() async {
-    // An already-cancelled task for an earlier row must not clear this row's place (#4808).
-    guard !Task.isCancelled else { return }
-    // Another row's player or place never serves this one, even while the new lookup runs.
-    discardPlaybackForAnotherRow()
-    let arbiter = meetings.playbackArbiter
-    let id = PlaybackSourceID.transcript(rowID)
-    let fence = { (arbiter?.deletionCount(for: id), arbiter?.transcriptEpoch) }
-    let before = fence()
-    let state = await sources.state(for: rowID)
-    guard !Task.isCancelled, before == fence() else { return }
-    // #4831: `.removed` is applied by `dropPlayerForMissingRow()` once the row is
-    // confirmed missing.
-    if state != .removed { sourceState = state }
-    switch state {
-    case .available, .unverifiable:
-      break
-    case .missing, .changed, .unreadable:
-      // #4808: the same original may come back (moved and located again; `.changed` means
-      // another file sits at the old path, and Locate accepts only the original), so the place
-      // is kept for the row's stored fingerprint.
-      dropPlayer(retainingPlaceFor: transcripts.currentRow(id: rowID)?.sourceFingerprint)
-      return
-    case .unsupportedIdentity:
-      dropPlayer()
-      return
-    case .removed:
-      dropPlayerForMissingRow()
-      return
-    }
-    let opened: ImportedPlaybackSource?
-    do {
-      opened = try await sources.playbackSource(for: rowID)
-    } catch {
-      opened = nil
-    }
-    guard !Task.isCancelled, before == fence(), let row = transcripts.currentRow(id: rowID)
-    else { return }
-    guard let opened else {
-      dropPlayer(retainingPlaceFor: row.sourceFingerprint)
-      return
-    }
-    guard
-      P.needsNewPlayer(current: player, currentSource: playerSource, resolved: opened.source)
-    else { return }
-    // #4808: the reader is tied to the file's old path, so a moved original needs a new player;
-    // it starts where the person was, and plays on only if the replaced player was playing.
-    let carry = P.carryOver(
-      live: P.place(of: player, source: playerSource),
-      retained: player == nil ? retainedPlace : nil, to: opened.source)
-    let rate = player?.playbackRate ?? retainedRate
-    dropPlayer()  // forgets the retained place: the new player holds it from here
-    let next = MeetingPlaybackController(
-      media: .transcript(opened.audio), durationMs: opened.durationMs,
-      output: MeetingPlaybackEngineOutput(), sourceID: id, arbiter: arbiter)
-    next.setPlaybackRate(rate)
-    P.apply(carry, to: next)
-    player = next
-    playerSource = opened.source
-  }
-
-  /// Drops another row's player, or forgets another row's retained place (#4808).
-  private func discardPlaybackForAnotherRow() {
-    if let source = playerSource, source.rowID != rowID {
-      dropPlayer()
-      sourceState = nil
-    } else if let place = retainedPlace, place.rowID != rowID {
-      retainedPlace = nil
-      sourceState = nil
-    }
-  }
-
-  /// The current player's place (also a player stopped for the row's relink, which keeps its
-  /// position), or the retained place when there is no player.
-  private var heldPlace: P.PlaybackPlace? {
-    player == nil ? retainedPlace : P.place(of: player, source: playerSource)
-  }
-
-  /// #4831: while the row's own relink is saved, the row can read as missing for a moment and
-  /// come back within the same refresh (its players are stopped, their places kept). Keep this
-  /// view's place for the same verified original, only while the row is still missing and the
-  /// playback is this row's. A kept place is taken only by a new player for the same row and the
-  /// same verified file; closing the view or another row forgets it.
-  private func dropPlayerForMissingRow() {
-    guard transcripts.currentRow(id: rowID) == nil else { return }
-    let playbackRowID = playerSource?.rowID ?? retainedPlace?.rowID
-    guard playbackRowID == nil || playbackRowID == rowID else { return }
-    sourceState = .removed
-    dropPlayer(retainingPlaceFor: heldPlace?.identity.fingerprint)
-  }
-
-  /// Releases the player. A matching fingerprint keeps this row's place for a later verified
-  /// player (a gap, #4808, or a row that reads as missing during its own relink, #4831); with
-  /// none (view closed, another row, another file, a new player) the place is forgotten.
-  private func dropPlayer(retainingPlaceFor fingerprint: String? = nil) {
-    if let fingerprint,
-      let place = heldPlace,
-      place.rowID == rowID, place.identity.fingerprint == fingerprint
-    {
-      retainedPlace = P.PlaybackPlace(
-        rowID: place.rowID, identity: place.identity, positionMs: place.positionMs,
-        playing: false)
-    } else {
-      retainedPlace = nil
-    }
-    if let player { retainedRate = player.playbackRate }
-    player?.stop()
-    player = nil
-    playerSource = nil
-  }
 
   // MARK: - Delivery
 

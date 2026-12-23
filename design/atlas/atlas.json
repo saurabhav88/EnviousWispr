@@ -731,18 +731,18 @@
       ]
     },
     {
-      "id": "hand-transcribeFile-review",
+      "id": "hand-transcribeFile-setup",
       "kind": "hand",
       "group": "Hand photos",
-      "title": "Transcribe a File: Review step (sample file)",
-      "captured": "2026-12-21"
+      "title": "Transcribe a File: Set up step (sample file)",
+      "captured": "2026-12-23"
     },
     {
       "id": "hand-transcribeFile-done",
       "kind": "hand",
       "group": "Hand photos",
       "title": "Transcribe a File: Done step (sample file)",
-      "captured": "2026-12-21"
+      "captured": "2026-12-23"
     },
     {
       "id": "hand-setup-welcome",

@@ -2810,24 +2810,6 @@
    "reason": "transcribeFileWizard"
   },
   {
-   "id": "transcribeFile.feature.privacy",
-   "kind": "feature",
-   "destination": {
-    "page": "transcribeFile"
-   },
-   "disposition": "exempt",
-   "reason": "transcribeFileWizard"
-  },
-  {
-   "id": "transcribeFile.feature.engines",
-   "kind": "feature",
-   "destination": {
-    "page": "transcribeFile"
-   },
-   "disposition": "exempt",
-   "reason": "transcribeFileWizard"
-  },
-  {
    "id": "transcribeFile.feature.polish",
    "kind": "feature",
    "destination": {
@@ -2837,7 +2819,16 @@
    "reason": "transcribeFileWizard"
   },
   {
-   "id": "transcribeFile.feature.original",
+   "id": "transcribeFile.feature.speakerLabels",
+   "kind": "feature",
+   "destination": {
+    "page": "transcribeFile"
+   },
+   "disposition": "exempt",
+   "reason": "transcribeFileWizard"
+  },
+  {
+   "id": "transcribeFile.feature.srt",
    "kind": "feature",
    "destination": {
     "page": "transcribeFile"
@@ -2864,7 +2855,43 @@
    "reason": "transcribeFileWizard"
   },
   {
-   "id": "transcribeFile.continue",
+   "id": "transcribeFile.play",
+   "kind": "action",
+   "destination": {
+    "page": "transcribeFile"
+   },
+   "disposition": "exempt",
+   "reason": "transcribeFileWizard"
+  },
+  {
+   "id": "transcribeFile.changeSpeechModel",
+   "kind": "action",
+   "destination": {
+    "page": "transcribeFile"
+   },
+   "disposition": "exempt",
+   "reason": "transcribeFileWizard"
+  },
+  {
+   "id": "transcribeFile.changePolish",
+   "kind": "action",
+   "destination": {
+    "page": "transcribeFile"
+   },
+   "disposition": "exempt",
+   "reason": "transcribeFileWizard"
+  },
+  {
+   "id": "transcribeFile.useChoice",
+   "kind": "action",
+   "destination": {
+    "page": "transcribeFile"
+   },
+   "disposition": "exempt",
+   "reason": "transcribeFileWizard"
+  },
+  {
+   "id": "transcribeFile.cancelChoice",
    "kind": "action",
    "destination": {
     "page": "transcribeFile"
@@ -2990,6 +3017,15 @@
    "reason": "transcribeFileWizard"
   },
   {
+   "id": "transcribeFile.stop",
+   "kind": "action",
+   "destination": {
+    "page": "transcribeFile"
+   },
+   "disposition": "exempt",
+   "reason": "transcribeFileWizard"
+  },
+  {
    "id": "transcribeFile.view",
    "kind": "setting",
    "destination": {
@@ -3027,6 +3063,24 @@
   },
   {
    "id": "transcribeFile.times",
+   "kind": "setting",
+   "destination": {
+    "page": "transcribeFile"
+   },
+   "disposition": "exempt",
+   "reason": "transcribeFileWizard"
+  },
+  {
+   "id": "transcribeFile.playSpeaker",
+   "kind": "action",
+   "destination": {
+    "page": "transcribeFile"
+   },
+   "disposition": "exempt",
+   "reason": "transcribeFileWizard"
+  },
+  {
+   "id": "transcribeFile.nameSpeaker",
    "kind": "setting",
    "destination": {
     "page": "transcribeFile"

@@ -249,6 +249,14 @@ enum PillCatalog {
     case .hidden:
       return nil
 
+    case .processing(phase: .loadingModel(let engineLabel)):
+      // #5636: the `.cachingModel` look, but it stays until the load ends.
+      return notice(
+        id: id, kind: .warmingUp,
+        text: DictationNarrator.copy(for: .loadingModel(engineLabel: engineLabel)),
+        secondary: DictationNarrator.coldStartSubtitle(engineLabel: engineLabel),
+        width: .fixed(messageWidth))
+
     case .processing(let phase):
       // `PolishingOverlayView` pins no width and that site passes `fitToContent: true`,
       // so the `230` at that call site is DISCARDED and the real width is the

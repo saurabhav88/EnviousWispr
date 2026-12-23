@@ -1516,7 +1516,7 @@ SCAN = [
         ("segments", ("Recording mode", ("Push to Talk", "Toggle")), None),
         ("toggle", "Escape Recovery", None),
     ] + [("keybind", label, None) for label in KEYBINDS]),
-    ("Transcribe a File", None, [("button", "Upload", None)]),
+    ("Transcribe a File", None, [("button", "Choose a file", None)]),
     ("AI Polish", None, [
         ("toggle^", "Enable AI Polish", None),
         ("polish_picker", "Model", "model_picker_shown"),

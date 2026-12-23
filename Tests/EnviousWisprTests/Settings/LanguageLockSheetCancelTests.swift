@@ -40,7 +40,7 @@ struct LanguageLockSheetCancelTests {
 
   @Test("Transcribe a File uses the same window, with no sheet of its own for the box")
   func fileListUsesTheSameBox() throws {
-    let file = try #require(Self.source("TranscribeFileView.swift"))
+    let file = try #require(Self.source("TranscribeFileSpeechPage.swift"))
     #expect(!file.contains("fileLanguagePrompt"), "a second sheet for the box reopens the list at the top")
     #expect(file.contains("askAnotherModel: ask)"))
   }

@@ -360,7 +360,9 @@ struct DesignRenderHarness {
   }
 
   /// Render one manifest entry to `<name>.png`, after layout has converged, at backing scale 2.
-  static func capture(_ entry: Entry, into directory: URL) throws -> Capture {
+  static func capture(
+    _ entry: Entry, filePage: AnyView? = nil, into directory: URL
+  ) throws -> Capture {
     let width = CGFloat(entry.pageWidth)
     let dark = entry.appearance == "dark"
     var suite: String?
@@ -400,7 +402,8 @@ struct DesignRenderHarness {
       view = try DesignPageCaptures.logo(String(entry.fixture.dropFirst("logo-".count)))
     } else if entry.fixture.hasPrefix("parts-") {
       let sheet = try #require(
-        DesignPartsSheets.sheet(String(entry.fixture.dropFirst("parts-".count))),
+        DesignPartsSheets.sheet(
+          String(entry.fixture.dropFirst("parts-".count)), filePage: filePage),
         "\(entry.name): unknown parts sheet \(entry.fixture)")
       view = AnyView(sheet.frame(width: width))
     } else {
@@ -610,7 +613,9 @@ struct DesignRenderHarness {
         made += captures
         continue
       }
-      let capture = try Self.capture(entry, into: directory)
+      let filePage =
+        entry.fixture == "parts-filePages" ? try await TranscribeFilePageRender.setUpPage() : nil
+      let capture = try Self.capture(entry, filePage: filePage, into: directory)
       print("RENDERED \(entry.name): png \(capture.pixelsWide)x\(capture.pixelsHigh)")
       made.append(capture)
     }

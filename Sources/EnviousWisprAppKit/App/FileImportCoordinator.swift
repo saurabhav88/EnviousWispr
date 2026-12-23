@@ -1,3 +1,4 @@
+import CoreGraphics
 import CryptoKit
 import EnviousWisprASR
 import EnviousWisprAudio
@@ -27,19 +28,15 @@ final class FileImportCoordinator {
 
   // MARK: - Where the user is in the flow
 
-  /// The six steps of the approved design, in order.
+  /// The four steps, in order (#5613; six until v2.6.4).
   ///
-  /// **A wizard rather than one card**, because the user chooses BOTH engines
-  /// before anything runs, and the design gives each choice its own screen with
-  /// the specs needed to make it. The step bar is always visible and a completed
-  /// step can be gone back to while nothing has run. The choices are the app's
-  /// own settings, written through the same doors the Speech Engine and AI
-  /// Polish pages use — see the note below `estimateText`.
+  /// The speech model and the cleanup are still chosen before anything runs. Both now sit on
+  /// Set up, on their own inner pages (`SetupPage`), so a person who changes nothing presses
+  /// one button. The step bar is always visible, and a completed step can be gone back to
+  /// while nothing has run.
   enum Step: Int, CaseIterable, Equatable {
     case upload = 1
-    case transcription
-    case polish
-    case review
+    case setUp
     case working
     case done
 
@@ -47,19 +44,14 @@ final class FileImportCoordinator {
       switch self {
       case .upload:
         return LocalizedStringResource(
-          "Upload", comment: "Transcribe a File: a step name in the step bar.")
-      case .transcription:
+          "transcribeFile.step.chooseFile", defaultValue: "Choose a file",
+          comment: "Transcribe a File: a step name in the step bar.")
+      case .setUp:
         return LocalizedStringResource(
-          "Transcription", comment: "Transcribe a File: a step name in the step bar.")
-      case .polish:
-        return LocalizedStringResource(
-          "transcribeFile.step.polish", defaultValue: "Polish",
+          "transcribeFile.step.setUp", defaultValue: "Set up",
           comment:
-            "Transcribe a File: a step name in the step bar. Polish means the AI cleanup of the text (to polish it), never the Polish language."
+            "Transcribe a File: a step name in the step bar. The step where the person checks the choices before the start."
         )
-      case .review:
-        return LocalizedStringResource(
-          "Review", comment: "Transcribe a File: a step name in the step bar.")
       case .working:
         return LocalizedStringResource(
           "Working", comment: "Transcribe a File: a step name in the step bar.")
@@ -76,8 +68,63 @@ final class FileImportCoordinator {
     // #5498: observation only. Every writer moves `step` through here, so the attempt
     // summary sees each step without a second state copy.
     didSet {
-      journey?.noteStep(from: oldValue, to: step, visible: isWizardPresented, at: journeyClock())
+      journey?.noteStep(from: oldValue, to: step)
       if step == .done, hasDocument { journey?.noteResultAvailable() }
+      // A step always opens on its first page, whoever moved it.
+      if step != oldValue { setupPage = .overview }
+    }
+  }
+
+  /// The pages inside Set up (#5613). Held here and not in the view because Done opens the
+  /// polish page and the attempt summary times it.
+  enum SetupPage: CaseIterable, Equatable, Sendable {
+    case overview
+    case speechModel
+    case polish
+  }
+
+  private(set) var setupPage: SetupPage = .overview {
+    didSet {
+      if setupPage != .polish {
+        polishOpenedFromDone = false
+        polishRestore = nil
+      }
+      if setupPage != oldValue {
+        speechDraft = setupPage == .speechModel ? fileSpeech : nil
+        forgetDownloadPick()
+        if setupPage == .polish { journey?.notePolishPageOpened() }
+      }
+      notePolishPageVisibility()
+    }
+  }
+
+  /// Change the polish was pressed on Done, so Cancel goes back to the words.
+  @ObservationIgnored private var polishOpenedFromDone = false
+
+  /// What Cancel on the AI polish page puts back: the import's choice when the page opened. Held
+  /// here because the page stays open while another sidebar page replaces the view.
+  @ObservationIgnored private(set) var polishRestore: TranscribeFilePolishRestore?
+
+  /// Only the first call after the page opens counts; the view made again on the way back would
+  /// otherwise take the engine the person was only looking at for the earlier choice.
+  func notePolishChoiceAtOpen(_ choice: SettingsManager.FileImportPolishChoice) {
+    guard setupPage == .polish, polishRestore == nil else { return }
+    polishRestore = TranscribeFilePolishRestore(opened: choice)
+  }
+
+  /// Opens one of Set up's pages. Refused anywhere else, and while a run is in flight.
+  func openSetupPage(_ page: SetupPage) {
+    guard step == .setUp, !isRunning else { return }
+    setupPage = page
+  }
+
+  /// Cancel on a choice page: back to the place that opened it.
+  func cancelSetupPage() {
+    if setupPage == .polish { journey?.notePolishCancelled() }
+    if polishOpenedFromDone, canGo(to: .done) {
+      jump(to: .done)
+    } else {
+      openSetupPage(.overview)
     }
   }
 
@@ -87,7 +134,7 @@ final class FileImportCoordinator {
   /// screen opens or a file is chosen. Never read by the wizard itself.
   @ObservationIgnored private(set) var journey: FileImportJourney?
   /// Whether Transcribe a File is on screen, from the view's appear and disappear.
-  @ObservationIgnored private var isWizardPresented = false
+  @ObservationIgnored private(set) var isWizardPresented = false
 
   /// Sends the open attempt (unless nothing happened in it) and forgets it.
   private func closeJourney(_ end: TelemetryService.FileImportJourneySummary.End) {
@@ -106,7 +153,13 @@ final class FileImportCoordinator {
     isWizardPresented = true
     openJourneyIfNeeded()
     journey?.noteScreenOpened()
-    journey?.noteVisibility(true, step: step, at: journeyClock())
+    notePolishPageVisibility()
+  }
+
+  /// The attempt summary's polish clock runs while the polish page is really on screen.
+  private func notePolishPageVisibility() {
+    journey?.notePolishPage(
+      onScreen: isWizardPresented && step == .setUp && setupPage == .polish, at: journeyClock())
   }
 
   private func openJourneyIfNeeded() {
@@ -124,11 +177,17 @@ final class FileImportCoordinator {
   /// The user pressed the enabled Copy button on Done.
   func noteCopyPressed() { journey?.noteCopyPressed() }
 
+  /// #5613: the finished card appeared, or its Open was pressed.
+  func noteFinishedCard(_ event: FileImportJourney.FinishedCard) { journey?.noteFinishedCard(event) }
+
+  /// #5613: the person played the recording on Set up or on Done.
+  func notePlayedAudio() { journey?.notePlayedAudio() }
+
   /// The user changed the import's AI Polish choice on this screen (engine, or back to
   /// following dictation). Called only when the choice really changed.
   func notePolishChoiceChanged() { journey?.notePolishChoiceChanged() }
 
-  /// What blocks Continue on the Polish step right now (nil when nothing does).
+  /// What the chosen polish engine still needs, from the polish page (nil when nothing does).
   func notePolishReadiness(_ readiness: FileImportPolishReadiness) {
     journey?.notePolishBlock(readiness.telemetryCategory)
   }
@@ -141,7 +200,7 @@ final class FileImportCoordinator {
     return configuration
   }
 
-  // The POLISHER this import uses is not held here: the Polish step reads and writes
+  // The POLISHER this import uses is not held here: the polish page reads and writes
   // `SettingsManager` directly, as the AI Polish page does, because `PipelineSettingsSync`
   // starts and stops the polish runtimes and `SettingsManager` canonicalizes `llmModel` when
   // the provider changes. A per-import polisher copy once sent the previous provider's model id
@@ -152,9 +211,19 @@ final class FileImportCoordinator {
   // runs on a separate copy that this coordinator loads and unloads itself (`runOnCopy`), so
   // no switch through `EngineCoordinator` is needed.
 
-  /// The file the user picked, described. Everything the Upload and Review steps
-  /// show about it comes from here rather than from a second read.
+  /// The file the user picked, described. Everything the first two steps show about it
+  /// comes from here rather than from a second read.
   private(set) var file: ChosenFile?
+
+  /// The picked file's name, known before the read ends and kept when it fails, so a refusal
+  /// can name the file (#5613). Nil when no file was picked.
+  private(set) var pickedName: String?
+
+  /// The file's small picture and its sound bars (#5613). In memory only, nil until they are
+  /// made, and always about the file in hand.
+  private(set) var preview: FilePreview?
+  /// Moves only with the file, so a preview that lands after Start is still this file's.
+  @ObservationIgnored private var previewSelection = 0
 
   struct ChosenFile: Equatable, Sendable {
     let name: String
@@ -172,12 +241,16 @@ final class FileImportCoordinator {
     /// "1 hr 12 min · 68.4 MB · AAC · 44.1 kHz · mono"
     var detailLine: String {
       [
-        FileImportCoordinator.durationText(seconds),
-        ByteCountFormatter.string(fromByteCount: byteCount, countStyle: .file),
-        codec,
+        shortDetailLine, codec,
         String(format: "%.1f kHz", locale: .current, sampleRate / 1000),
         FileImportCoordinator.channelsText(channelCount),
       ].joined(separator: " · ")
+    }
+
+    /// The length and the size alone, for a narrow page.
+    var shortDetailLine: String {
+      let size = ByteCountFormatter.string(fromByteCount: byteCount, countStyle: .file)
+      return "\(FileImportCoordinator.durationText(seconds)) · \(size)"
     }
   }
 
@@ -199,11 +272,14 @@ final class FileImportCoordinator {
 
   /// "1 hr 12 min", "3 min", "48 sec".
   ///
+  /// Seconds are cut, not rounded, as the player bar beside this text does: 5.7 seconds is
+  /// "5 sec" next to "0:05". From 59.5 seconds on, `wholeMinutes` owns the number.
+  ///
   /// `nonisolated` because `ChosenFile.detailLine` is a plain value computation
   /// that has no business hopping to the main actor to format a number.
   nonisolated static func durationText(_ seconds: Double) -> String {
-    let total = Int(seconds.rounded())
-    if total < 60 {
+    if seconds.rounded() < 60 {
+      let total = max(1, Int(seconds))
       return String(
         localized: "\(total) sec",
         comment:
@@ -301,18 +377,19 @@ final class FileImportCoordinator {
     audioSeconds / 60.0 * secondsPerAudioMinute(for: model, polishing: polishing)
   }
 
-  /// "Ready in about 3 minutes" for the chosen file, or "" before one is chosen.
+  /// The estimate for Clean it again, which transcribes nothing.
+  nonisolated static func cleaningSeconds(audioSeconds: Double, polishing: Bool) -> Double {
+    polishing ? audioSeconds / 60.0 * polishAllowance : 0
+  }
+
+  /// "Ready in about 3 minutes" for the chosen file, or "" before one is chosen. With words in
+  /// hand only the cleanup runs again.
   func readyInText(model: SpeechModelID, polishing: Bool) -> String {
     guard let file else { return "" }
     return ImportEstimateWording.readyIn(
-      seconds: Self.estimateSeconds(audioSeconds: file.seconds, model: model, polishing: polishing))
-  }
-
-  /// The Review step's "Dictation pauses…" sentence for the chosen file, or "" before one.
-  func dictationPauseText(model: SpeechModelID, polishing: Bool) -> String {
-    guard let file else { return "" }
-    return ImportEstimateWording.dictationPauses(
-      seconds: Self.estimateSeconds(audioSeconds: file.seconds, model: model, polishing: polishing))
+      seconds: hasDocument
+        ? Self.cleaningSeconds(audioSeconds: file.seconds, polishing: polishing)
+        : Self.estimateSeconds(audioSeconds: file.seconds, model: model, polishing: polishing))
   }
 
   /// #5414: "Usually about 3 minutes for this file", under Transcribing for a model that reports
@@ -369,7 +446,7 @@ final class FileImportCoordinator {
     case noAudio
     case noSpeechFound
     case engineBusy(SharedEngineHolder)
-    /// The engine chosen on the Transcription step is not downloaded.
+    /// The engine chosen on the speech model page is not downloaded.
     case engineNotInstalled
     /// It is installed but did not come up. The next Start retries.
     case engineNotReady
@@ -499,6 +576,17 @@ final class FileImportCoordinator {
 
   private func markStepStart() { stepStartedAt = Date() }
 
+  /// The Working page's title, with the lowest time left this run has shown. Kept here and not
+  /// in the page, so that leaving the page and coming back cannot raise it (#5613).
+  var workingTitle = WorkingTitle()
+
+  /// This run is Clean it again: the words were there when it started.
+  private(set) var isCleaningAgain = false
+
+  /// The document on screen is what a Stop left. Not `state == .stopped`: a refused Clean it again
+  /// moves the state on, and the document is still the stopped one.
+  private(set) var documentWasStopped = false
+
   /// A tick from the engine for the run `generationAtStart` belongs to. Late ticks from a
   /// stopped run are dropped by the same generation guard every other late arrival takes;
   /// a tick below the current value is dropped (the fraction never decreases); one log line
@@ -526,6 +614,14 @@ final class FileImportCoordinator {
   /// Empty until the split happens, and cleared by `startOver`/`choose` with everything else
   /// belonging to a document.
   private(set) var pendingPieces: [String] = []
+
+  /// Whether a polisher was asked about any of this document's text. False when the run ended
+  /// before its cleanup, and when every piece was passed over (three words or fewer, no model
+  /// chosen). A piece without an answer counts as asked: a Stop while it is out must not read
+  /// as "nothing was sent".
+  var polisherWasAsked: Bool {
+    parts.count < pendingPieces.count || parts.contains(where: \.polishWasAttempted)
+  }
 
   /// How many words the transcript holds, shown on Done.
   var wordCount: Int { TranscriptSplitter.wordCount(in: rawTranscript) }
@@ -615,6 +711,8 @@ final class FileImportCoordinator {
   // MARK: - Collaborators
 
   private let decode: @Sendable (URL) async throws -> AudioFileDecoder.Decoded
+  /// One picture from a video, or nil (#5613). It never delays or fails the read.
+  private let readStill: @Sendable (URL) async -> CGImage?
   /// Returns the words AND the language the engine reported, because the
   /// cleanup chain's language ladder prefers the engine's own answer over
   /// identifying one from the text. Reducing this to a bare `String` discarded
@@ -703,7 +801,7 @@ final class FileImportCoordinator {
   /// **A run must not begin until this says ready.** Choosing All Languages
   /// while its model is not downloaded leaves the coordinator's active engine
   /// unchanged, so the import happily transcribed with the fast English engine
-  /// while Review promised the other one. A switch still in flight produced the
+  /// while Set up promised the other one. A switch still in flight produced the
   /// same mismatch. Found by Codex.
   ///
   /// Runs BEFORE the claim, deliberately: gate 6b defers an engine switch while
@@ -745,7 +843,7 @@ final class FileImportCoordinator {
   let polishOllamaLocalityNow: @MainActor () -> Bool?
 
   /// Asks the daemon, so the answer above stops being `nil`. Called when the
-  /// Polish step appears rather than at launch: it is one local request, and
+  /// AI polish page appears rather than at launch: it is one local request, and
   /// only this screen needs it.
   let refreshOllamaFacts: @MainActor () async -> Void
 
@@ -812,10 +910,21 @@ final class FileImportCoordinator {
   /// for every file, and is never written to settings.
   private(set) var fileSpeech: FileSpeechChoice
 
+  /// #5613: the choice being made on the speech model page, nil on every other page. Cancel, a
+  /// step and another file all leave that page and so drop it; only `useSpeechDraft` keeps it.
+  private var speechDraft: FileSpeechChoice?
+
+  /// What the speech model page and the language list show and change: the draft while that
+  /// page is open, the file's own choice everywhere else.
+  private(set) var editedSpeech: FileSpeechChoice {
+    get { speechDraft ?? fileSpeech }
+    set { if speechDraft == nil { fileSpeech = newValue } else { speechDraft = newValue } }
+  }
+
   /// #5414: a model the person pressed Download & use on in this file's list, waiting for its
-  /// download. It becomes the file's model when it is installed, but only for the same file
-  /// (`generation` is unchanged: no other file, no Start over, no run started) and only while
-  /// no other model was picked since. Never `EngineCoordinator.useAfterDownload`: dictation's
+  /// download. It becomes the page's choice when it is installed, but only while the speech
+  /// model page stays open (#5613: Cancel after the press must not change the file later), for
+  /// the same file (`generation` is unchanged), and only while no other model was picked since. Never `EngineCoordinator.useAfterDownload`: dictation's
   /// pick is not touched.
   private(set) var downloadPick: SpeechModelID?
   /// "Download & use anyway" was pressed while the file was set to this language: the model may
@@ -833,19 +942,34 @@ final class FileImportCoordinator {
   /// #5414: the model and language the current document was (or is being) transcribed with.
   var runSpeech: FileSpeechChoice? { runPlan?.choice }
 
+  /// What Set up shows: the choice behind the words in hand, which cleaning them again keeps, or
+  /// the one Start will use. A refused run leaves its plan behind, and the person may have picked
+  /// another model since (#5613).
+  var setupSpeech: FileSpeechChoice {
+    hasDocument || isRunning ? runSpeech ?? fileSpeech : fileSpeech
+  }
+
   /// Whether the file's model may change now: never while a run is in flight.
   var canChangeFileSpeech: Bool { !isRunning }
 
-  /// The model dictation uses now, for the Transcription step's "Dictation keeps {model}".
+  /// The model dictation uses now, for the speech model page's "Dictation keeps {model}".
   var dictationModelNow: SpeechModelID { dictationModel() }
 
   /// #5414: the file's model, picked from the file's own list. Changes only this file.
   func chooseFileModel(_ model: SpeechModelID) {
     guard canChangeFileSpeech else { return }
-    fileSpeech.model = model
-    downloadPick = nil
-    downloadPickAnyway = nil
-    downloadPickGeneration = nil
+    editedSpeech.model = model
+    forgetDownloadPick()
+  }
+
+  /// Use on the speech model page: its model and its language become the file's together.
+  func useSpeechDraft() {
+    guard let speechDraft, canChangeFileSpeech else { return }
+    fileSpeech = speechDraft
+    // The person answered the refusal, which may have named a model they just left: the file is
+    // ready again and the page stops saying what went wrong.
+    if canRetry, let file { state = .ready(fileName: file.name, seconds: file.seconds) }
+    openSetupPage(.overview)
   }
 
   /// #5414: the file's language ("Language of this file"). `nil` is Automatic. English (UK) is
@@ -853,11 +977,11 @@ final class FileImportCoordinator {
   func chooseFileLanguage(code: String?, spelling: EnglishSpelling = .american) {
     guard canChangeFileSpeech else { return }
     if let code {
-      fileSpeech.language = .locked(code)
-      fileSpeech.spelling = spelling
+      editedSpeech.language = .locked(code)
+      editedSpeech.spelling = spelling
     } else {
-      fileSpeech.language = .auto
-      fileSpeech.spelling = .american
+      editedSpeech.language = .auto
+      editedSpeech.spelling = .american
     }
   }
 
@@ -873,7 +997,7 @@ final class FileImportCoordinator {
   /// current model until `noteModelInstalled` sees this one land. `anyway` is "Download & use
   /// anyway": the file's language then changes to Automatic when the model becomes the file's.
   func holdFileModelUntilDownloaded(_ model: SpeechModelID, anyway: String? = nil) {
-    guard canChangeFileSpeech else { return }
+    guard canChangeFileSpeech, speechDraft != nil else { return }
     downloadPick = model
     downloadPickAnyway = anyway
     downloadPickGeneration = generation
@@ -892,14 +1016,15 @@ final class FileImportCoordinator {
     guard downloadPick == model, downloadPickGeneration == generation, canChangeFileSpeech,
       file != nil
     else { return }
-    switch SpeechLanguageQuestion.answer(model: model, language: fileSpeech.language, ready: []) {
+    switch SpeechLanguageQuestion.answer(model: model, language: editedSpeech.language, ready: [])
+    {
     case .run:
       chooseFileModel(model)
     default:
-      if let anyway = downloadPickAnyway, anyway == fileSpeech.languageCode {
+      if let anyway = downloadPickAnyway, anyway == editedSpeech.languageCode {
         useFileModelAnyway(model)
       } else {
-        chooseFileModel(fileSpeech.model)
+        forgetDownloadPick()
       }
     }
   }
@@ -907,6 +1032,10 @@ final class FileImportCoordinator {
   /// Back to dictation's model on Automatic, for a new file or Start over.
   private func resetFileSpeech() {
     fileSpeech = FileSpeechChoice(model: dictationModel())
+    forgetDownloadPick()
+  }
+
+  private func forgetDownloadPick() {
     downloadPick = nil
     downloadPickAnyway = nil
     downloadPickGeneration = nil
@@ -1143,10 +1272,34 @@ final class FileImportCoordinator {
   /// started, Start over, Stop, and Clean it again.
   private func advanceGeneration() {
     generation += 1
+    onRunNotice(.superseded)
+  }
+
+  /// How a run ended, for whoever tells the person when they are somewhere else (#5613).
+  enum RunEnd: Equatable, Sendable {
+    /// The words are final and in History.
+    case ready
+    /// A refusal, or words that History could not take.
+    case needsAttention
+  }
+
+  enum RunNotice: Equatable, Sendable {
+    case ended(RunEnd, fileName: String)
+    /// Another file, another run, Start over or Stop: an earlier end is old news.
+    case superseded
+  }
+
+  /// Hears `ended` once per end, after the run's own History writes settled, so nothing says
+  /// "ready" about words that are not saved yet. Stop sends no `ended`: its press is on the page.
+  @ObservationIgnored var onRunNotice: @MainActor (RunNotice) -> Void = { _ in }
+
+  private func announceRunEnd(_ end: RunEnd) {
+    onRunNotice(.ended(end, fileName: file?.name ?? pickedName ?? ""))
   }
 
   init(
     decode: @escaping @Sendable (URL) async throws -> AudioFileDecoder.Decoded,
+    readStill: @escaping @Sendable (URL) async -> CGImage? = { _ in nil },
     transcribe:
       @escaping @MainActor (
         [Float], String?, @escaping @MainActor @Sendable (Double) -> Void,
@@ -1235,6 +1388,7 @@ final class FileImportCoordinator {
     self.rearmEngineTimers = rearmEngineTimers
     self.onEngineReleased = onEngineReleased
     self.decode = decode
+    self.readStill = readStill
     self.transcribe = transcribe
     self.speakerLabeler = speakerLabeler
     self.emitSpeakerTelemetry = emitSpeakerTelemetry
@@ -1277,9 +1431,16 @@ final class FileImportCoordinator {
     if isEngineHeld || isSettlingTurns || hasPendingSettlement || isSettlingRunPersistence
       || restorationPending
     { return .settling }
-    if isReadyToRun { return .fileInHand }
+    if isReadyToRun, !fileHadItsRun { return .fileInHand }
     if case .reading = state { return .fileInHand }
     return hasUnsavedDocument ? .unsavedDocument : nil
+  }
+
+  /// The file's run ended with no words. Its audio is kept for another try (#5613), and it
+  /// still does not stand in the way of a new Share.
+  private var fileHadItsRun: Bool {
+    guard case .rejected(let reason) = state else { return false }
+    return !FileImportDocumentMath.isAboutTheEngine(reason)
   }
 
   /// True when some version of this document (raw words, or a cleanup in memory) is not in
@@ -1293,7 +1454,7 @@ final class FileImportCoordinator {
     else { return true }
     // A stopped labeled import intentionally shows its saved raw turns, even
     // when its earlier cleanup parts are still in memory.
-    if state == .stopped, row.turns != nil, !showsRestoredCleanup { return false }
+    if documentWasStopped, row.turns != nil, !showsRestoredCleanup { return false }
     // Use the cleanup writer's save check for every finished or materialized
     // version. Equal words alone cannot prove that History saved its credit.
     guard state == .finished || showsRestoredCleanup || !parts.isEmpty else { return false }
@@ -1347,6 +1508,10 @@ final class FileImportCoordinator {
     runTask?.cancel()
     resetSpeakerResult()
     let name = sharedMedia?.displayName ?? url.lastPathComponent
+    pickedName = name
+    preview = nil
+    previewSelection += 1
+    let selection = previewSelection
     // Bumped HERE too, not only when a run starts. Picking a second file while
     // the first is still decoding is an ordinary thing to do, and without this
     // both decodes carry the same generation, so whichever finishes last wins —
@@ -1360,10 +1525,11 @@ final class FileImportCoordinator {
     originalHistoryRow = nil
     // And a different run: the previous document's frozen polisher must not be read
     // against this file before its own `beginRun()`. `startOver()` already clears it;
-    // the Review step's `frozen` reads fall back to live Settings on nil (#2885).
+    // Set up's reads fall back to live Settings on nil (#2885).
     runConfiguration = nil
     runPlan = nil
     runIncomplete = nil
+    documentWasStopped = false
     // #5414: every file starts on dictation's model, on Automatic.
     resetFileSpeech()
     documentView = .cleaned
@@ -1393,6 +1559,9 @@ final class FileImportCoordinator {
       defer { withExtendedLifetime(sharedMedia) {} }
       guard let self else { return }
       let keepBookmark = sharedMedia == nil
+      // Beside the decode, and outside its `do`: leaving a scope waits for the scope's own
+      // child, and a refusal must not wait for a picture (#5613).
+      async let still = readStill(url)
       do {
         // #3147 PR3 (Codex r2): the file is identified before AND after the decode; a link is
         // kept only when both agree, so a file replaced mid-decode never gets a trusted link
@@ -1414,6 +1583,13 @@ final class FileImportCoordinator {
         state = .ready(fileName: name, seconds: decoded.seconds)
         decodedSamples = decoded.samples
         journey?.noteFileReady(at: journeyClock())
+        // #5613: a file that reads well needs no second press to go on.
+        step = .setUp
+        let levels = await FilePreview.levels(of: decoded.samples)
+        guard selection == previewSelection else { return }
+        preview = FilePreview(levels: levels, still: nil)
+        guard let picture = await still, selection == previewSelection else { return }
+        preview = FilePreview(levels: levels, still: picture)
       } catch is CancellationError {
         // Superseded by another file. The newer decode owns the screen.
       } catch {
@@ -1439,79 +1615,78 @@ final class FileImportCoordinator {
     return (bookmark, identity.fingerprint)
   }
 
-  /// Where a refusal is READ, which is not always where it was produced.
-  ///
-  /// A rejection raised during a run leaves the user on Working, where nothing
-  /// renders it: a progress bar that will never move again, beside a Stop button
-  /// that does nothing because `isRunning` is already false. A rejection raised
-  /// at Start leaves them on Review with an inert button. Both go back to Upload,
-  /// which is the one step that renders a refusal AND offers the way out of it —
-  /// choosing another file. Found by Codex.
-  /// Whether there is audio in hand to run, however the screen got here: a file
-  /// that decoded cleanly, or one whose run was refused for a reason about the
-  /// ENGINE rather than the file.
+  /// Whether there is audio in hand to run, however the screen got here: a file that decoded
+  /// cleanly, or one whose run was refused and whose audio is still here.
   var isReadyToRun: Bool {
     if case .ready = state { return true }
     return canRetry
   }
 
-  /// Whether Try again is offered: an engine refusal, with the audio still here.
+  /// Whether Start can run again without reading the file: any refusal, with the audio still
+  /// here. Reading a long recording again is the slowest part, and "no speech found" is often
+  /// answered by another speech model, so the audio stays for that too (#5613).
   var canRetry: Bool {
-    guard case .rejected(let reason) = state else { return false }
-    return FileImportDocumentMath.isAboutTheEngine(reason) && !decodedSamples.isEmpty && file != nil
+    guard case .rejected = state else { return false }
+    return !decodedSamples.isEmpty && file != nil
+  }
+
+  /// The audio in hand, for Play on Set up (#5613); nil once it is released.
+  var audioInHand: DecodedSamplesPlaybackAudio? {
+    decodedSamples.isEmpty ? nil : DecodedSamplesPlaybackAudio(samples: decodedSamples)
   }
 
   /// Puts the already-decoded file back in hand and starts it again.
   func retry() {
     guard canRetry, let file else { return }
-    // Back to the state `start()` requires. The user is already standing on
-    // Review, where the refusal placed them and where Try again is.
+    // Back to the state `start()` requires.
     state = .ready(fileName: file.name, seconds: file.seconds)
     start()
   }
 
-  private func showRejection(_ reason: FileImportRejection) {
+  /// Shows a refusal where it can be READ, which is not always where it was produced: one
+  /// raised during a run would leave the person on Working, beside a Stop button that does
+  /// nothing because `isRunning` is already false. Found by Codex.
+  ///
+  /// `settlesHistoryFirst` is for the one refusal whose History writes are still to come: that
+  /// caller announces the end itself, after them.
+  private func showRejection(_ reason: FileImportRejection, settlesHistoryFirst: Bool = false) {
     journey?.noteRefusal(reason.telemetryCategory)
     state = .rejected(reason)
+    problemIsOpen = true
     phase = ""
-    // **Where a refusal is READ, and it depends on what the user would lose.**
-    // With no document, Upload is the step that renders a refusal AND offers the
-    // way out of it: another file. With one, Upload offers only the thing that
-    // DESTROYS it — refusing "Clean it again" because a dictation is running
-    // sent the user to a screen from which their finished transcript could not
-    // be copied, saved or retried. Done renders the same refusal beside the
-    // words. Found by Codex.
-    //
-    // An ENGINE refusal with the audio still in hand stays on Review, where Try
-    // again is, because nothing about the file needs redoing.
-    step =
-      if hasDocument {
-        // Done renders the refusal above the words it did not touch. Upload
-        // would offer only the thing that destroys them.
-        .done
-      } else if canRetry {
-        // Already read, nothing to redo: stay where Try again is.
-        .review
-      } else {
-        // The one step that renders a refusal AND offers the way out: a
-        // different file.
-        .upload
-      }
+    // **Placed by what the person would lose.** With a document, Done: refusing "Clean it
+    // again" because a dictation is running once sent them to a screen from which the finished
+    // transcript could not be copied, saved or retried (found by Codex). With the audio still
+    // in hand, Set up: nothing about the file needs redoing. With neither, the step that
+    // takes another file.
+    step = hasDocument ? .done : canRetry ? .setUp : .upload
+    if !settlesHistoryFirst { announceRunEnd(.needsAttention) }
   }
 
-  /// Moves forward through the wizard. Refused once a run is in flight: the
-  /// choices are frozen for the run, so a step that could still change them
-  /// would be lying about what is about to happen.
+  /// #5613: the pop-up about a refusal is open, or opens when the page is next on screen.
+  /// Closing it leaves a line on the page, and that line opens it again.
+  private(set) var problemIsOpen = false
+
+  func showProblem() { problemIsOpen = true }
+  func closeProblem() { problemIsOpen = false }
+
+  /// Moves forward. Refused once a run is in flight: the choices are frozen for the run, so a
+  /// step that could still change them would be lying about what is about to happen.
   func advance() {
     guard !isRunning else { return }
     switch step {
-    case .upload: jump(to: .transcription, advancing: true)
-    case .transcription: jump(to: .polish, advancing: true)
-    case .polish: jump(to: .review, advancing: true)
+    case .upload: jump(to: .setUp, advancing: true)
     // With a transcript already in hand, Start means POLISH AGAIN: the audio
     // has been read and transcribed, and re-doing either would be slower and
     // would produce the same words.
-    case .review: rawTranscript.isEmpty ? start() : rePolish()
+    case .setUp:
+      if hasDocument {
+        rePolish()
+      } else if canRetry {
+        retry()
+      } else {
+        start()
+      }
     case .working, .done: break
     }
   }
@@ -1658,6 +1833,17 @@ final class FileImportCoordinator {
   /// held rather than what was shown.
   var screenShowsRawWords: Bool { documentView == .original || parts.isEmpty }
 
+  /// Whether there is a cleaned version to show beside the original words.
+  ///
+  /// A labeled document shows and hands over its TURNS, so for it the answer is theirs: after a
+  /// Stop during a first cleanup the finished parts are still in memory while every turn on
+  /// screen is raw. Read by the version switch, the credit and the sentence that says the
+  /// untouched words are kept (#5613).
+  var hasCleanedVersion: Bool {
+    guard let turns, !turns.isEmpty else { return !parts.isEmpty }
+    return turns.contains { $0.processedText != nil }
+  }
+
   /// What Copy and Save hand over, which is always what the screen is showing.
   ///
   /// Turn-labeled documents route through the presenter FIRST (#2811, phase 4 of #2807) —
@@ -1710,7 +1896,9 @@ final class FileImportCoordinator {
 
   func noteWizardDismissed() {
     isWizardPresented = false
-    journey?.noteVisibility(false, step: step, at: journeyClock())
+    // Leaving the screen is a Cancel for the model being picked (#5613). A download goes on.
+    if setupPage == .speechModel { setupPage = .overview }
+    notePolishPageVisibility()
     wizardPresentationGeneration &+= 1
   }
 
@@ -1724,11 +1912,9 @@ final class FileImportCoordinator {
   private func wizardVerifiedTurnsAndNames() -> (turns: [Turn]?, speakerNames: [String: String]) {
     _ = speakerFieldsRevision
     let verifiedRow = historyID.flatMap { verifiedHistoryRow(for: $0) }
-    if let restored = unsavedRestoredTurns {
-      return (restored, verifiedRow?.speakerNames ?? [:])
-    }
-    guard let verifiedRow else { return (nil, [:]) }
-    return (verifiedRow.turns, verifiedRow.speakerNames ?? [:])
+    // The names the page shows, one still on its way to History included: a snapshot with the
+    // old name would be refused as an edited document when the new one lands (#5613).
+    return (unsavedRestoredTurns ?? verifiedRow?.turns, speakerNames)
   }
 
   private func wizardSubtitleSelection(turns: [Turn]?) -> (
@@ -1879,20 +2065,25 @@ final class FileImportCoordinator {
     return cleaned + untouched
   }
 
+  /// Where Back goes: the step before, or the words when there are any (Set up is then a visit
+  /// from Done).
+  private var backTarget: Step? {
+    switch step {
+    case .setUp: hasDocument ? .done : .upload
+    case .upload, .working, .done: nil
+    }
+  }
+
   /// Whether Back is offered right now, so the button is absent rather than
   /// present and inert.
-  var canGoBack: Bool {
-    guard let previous = Step(rawValue: step.rawValue - 1) else { return false }
-    return canGo(to: previous)
-  }
+  var canGoBack: Bool { backTarget.map { canGo(to: $0) } ?? false }
 
-  /// Goes back one step, if that step is one the user may be on.
   func goBack() {
-    guard let previous = Step(rawValue: step.rawValue - 1) else { return }
-    jump(to: previous)
+    guard let backTarget else { return }
+    jump(to: backTarget)
   }
 
-  /// Takes the user back to the Polish step with the finished document intact.
+  /// Opens the polish page with the finished document intact.
   ///
   /// **Change is a request to choose, not a request to re-run.** It used to
   /// clear every finished passage and immediately re-run the SAME polisher,
@@ -1900,8 +2091,11 @@ final class FileImportCoordinator {
   /// so picking a different polisher and pressing Start again costs no re-read
   /// and no second transcription. Found by Codex.
   func choosePolisherAgain() {
-    guard hasDocument else { return }
-    jump(to: .polish)
+    guard hasDocument, !isRunning else { return }
+    let fromDone = step == .done
+    jump(to: .setUp)
+    openSetupPage(.polish)
+    polishOpenedFromDone = fromDone && setupPage == .polish
   }
 
   /// **The ONE answer to "may the user be on this step right now".**
@@ -1909,10 +2103,10 @@ final class FileImportCoordinator {
   /// Read by the step bar's `disabled`, by `jump(to:)`, by `goBack()` and by
   /// where a refusal lands. Three separate movers each had their own rule and
   /// each let the user reach a screen the finished document could not be
-  /// reached from: the bar offered Working after a run, Back walked from Polish
-  /// to Upload where Continue is refused because the state is finished, and a
-  /// refusal sent the user to Upload whose only offer is choosing another file,
-  /// which clears the document. Three findings, three rounds, one cause — so
+  /// reached from: the bar offered Working after a run, Back walked to the file
+  /// step where Continue is refused because the state is finished, and a
+  /// refusal sent the user to the file step, whose only offer is choosing another
+  /// file, which clears the document. Three findings, three rounds, one cause — so
   /// this is the rule, and nothing moves `step` without asking it.
   ///
   /// **The test that decides every case: can the user get back to their words?**
@@ -1931,15 +2125,15 @@ final class FileImportCoordinator {
     // **The way back to the document, and the reason the others can be strict.**
     case .done: return hasDocument
     // Choosing another file is `startOver()`'s job, because it also has to clear
-    // the document. Offering Upload with a document present is what stranded it.
+    // the document. Offering the file step with a document present is what stranded it.
     case .upload: return !hasDocument
-    // With a document the choice steps go both ways: picking a different
-    // polisher and returning to the words is a supported thing to do. Without
-    // one, the bar only goes back and Continue is the only way forward — one
-    // step at a time, and only once a file has actually been read.
-    case .transcription, .polish, .review:
+    // With a document Set up goes both ways: picking a different polisher and
+    // returning to the words is a supported thing to do. Without one, the bar only
+    // goes back and Continue is the only way forward, once a file has been read.
+    case .setUp:
       guard file != nil else { return false }
-      if hasDocument || target.rawValue < step.rawValue { return true }
+      // A Stop before any words released the audio, so there is nothing Start could run.
+      if hasDocument || (isReadyToRun && target.rawValue < step.rawValue) { return true }
       // **A retryable file goes forward exactly like a ready one.** Refused for
       // a busy engine, the user goes Back to pick a different one — and could
       // not come forward again, because this asked for `.ready` and a refusal
@@ -1954,14 +2148,15 @@ final class FileImportCoordinator {
   /// navigation writer.** Three writers remain outside it and are exceptions by
   /// construction, not by oversight:
   ///
-  /// - `choose(url:)` and `startOver()` RESET to Upload while clearing what made
-  ///   Upload unreachable, so asking a predicate about the state they are in the
-  ///   middle of replacing would answer about the old one.
+  /// - `choose(url:)` and `startOver()` RESET to the file step while clearing what
+  ///   made it unreachable, so asking a predicate about the state they are in the
+  ///   middle of replacing would answer about the old one. `choose(url:)` also opens
+  ///   Set up when the read ends well.
   /// - `start()`, `stop()`, `rePolish()` and `polishAll` move the user because
   ///   the WORK moved. They are not navigation and must not be refusable.
   /// - `showRejection(_:)` PLACES the user where a refusal can be read and acted
   ///   on. That destination is chosen by what they would LOSE, not by where they
-  ///   asked to go, and on a refusal raised from Review it is Review itself —
+  ///   asked to go, and on a refusal raised from Set up it is Set up itself —
   ///   which `canGo` refuses by construction, since it never returns true for
   ///   the step you are already on.
   func jump(to target: Step, advancing: Bool = false) {
@@ -1970,7 +2165,7 @@ final class FileImportCoordinator {
     step = target
   }
 
-  /// Clears everything and returns to an empty Upload step.
+  /// Clears everything and returns to an empty first step.
   func startOver() {
     guard !isRunning else { return }
     closeJourney(.startOver)
@@ -1978,6 +2173,9 @@ final class FileImportCoordinator {
     decodeTask = nil
     advanceGeneration()
     file = nil
+    pickedName = nil
+    preview = nil
+    previewSelection += 1
     parts = []
     retainedCleanup = nil
     unsavedRestoredTurns = nil
@@ -1988,6 +2186,7 @@ final class FileImportCoordinator {
     runConfiguration = nil
     runPlan = nil
     runIncomplete = nil
+    documentWasStopped = false
     resetFileSpeech()
     // A different file is a different speaker analysis — the prior file's outcome must
     // not survive to be read against this one (found by second-pass review).
@@ -2080,7 +2279,33 @@ final class FileImportCoordinator {
   /// The speaker step's result for the document being cleaned, awaited by `run` before the
   /// sections are cut. Reset wherever the document is replaced.
   @ObservationIgnored private var pendingSpeakerResult: SpeakerStepResult? {
-    didSet { speakersFoundForDisplay = Self.speakersFound(in: pendingSpeakerResult?.analysis) }
+    didSet {
+      speakersFoundForDisplay = Self.speakersFound(in: pendingSpeakerResult?.analysis)
+      speakerSpansForDisplay = SpeakerSpan.spans(of: pendingSpeakerResult?.turns)
+    }
+  }
+
+  /// When each speaker talks, for the Working page's bars (#5613): times and a color index, no
+  /// words. Nil until the step has landed labels, and for one voice; cleared with the result.
+  private(set) var speakerSpansForDisplay: [SpeakerSpan]?
+
+  struct SpeakerSpan: Equatable, Sendable {
+    let startMs: Int
+    let endMs: Int
+    /// The same index the transcript colors this speaker with.
+    let colorIndex: Int
+
+    @MainActor static func spans(of turns: [Turn]?) -> [SpeakerSpan]? {
+      guard let turns else { return nil }
+      let indices = MeetingAfterPresentation.speakerColorIndices(turns: turns)
+      let spans = turns.compactMap { turn -> SpeakerSpan? in
+        guard let start = turn.startMs, let end = turn.endMs, end > start,
+          let index = indices[turn.speakerId]
+        else { return nil }
+        return SpeakerSpan(startMs: start, endMs: end, colorIndex: index)
+      }
+      return spans.isEmpty ? nil : spans
+    }
   }
 
   /// The speaker count the Working page shows (#2918): from the POST-ASSEMBLY result, never
@@ -2374,7 +2599,7 @@ final class FileImportCoordinator {
   /// so an open wizard exports subtitles even after raw History save failure and persists
   /// them on Clean it again retry (#5044).
   private(set) var retainedTimingSidecar: TranscriptTimingSidecar?
-  private var currentImportAttemptID: UUID?
+  private(set) var currentImportAttemptID: UUID?
 
   /// Test-facing: whether a "Try again" still has audio to run against.
   var retainsRetryInputs: Bool { !retainedAnalysisSamples.isEmpty }
@@ -2484,12 +2709,25 @@ final class FileImportCoordinator {
     return unsavedRestoredTurns ?? verifiedHistoryRow(for: historyID)?.turns
   }
 
-  /// `speakerId -> display name` for the current document, read fresh alongside `turns`.
+  /// `speakerId -> display name` for the current document, read fresh alongside `turns`, with the
+  /// names still on their way to History: Copy and Share pressed right after typing a name must
+  /// hand over that name.
   var speakerNames: [String: String] {
     _ = speakerFieldsRevision
-    guard let historyID else { return [:] }
-    return verifiedHistoryRow(for: historyID)?.speakerNames ?? [:]
+    guard let historyID, let row = verifiedHistoryRow(for: historyID) else { return [:] }
+    var names = row.speakerNames ?? [:]
+    for (id, sent) in namesOnTheWay where sent.historyID == historyID { names[id] = sent.name }
+    return names
   }
+
+  private struct NameOnTheWay {
+    let request = UUID()
+    let name: String
+    let historyID: UUID?
+  }
+
+  /// By speaker id. The write's answer takes a name away again, whether it landed or failed.
+  private var namesOnTheWay: [String: NameOnTheWay] = [:]
 
   /// One turn's original/cleaned pair, computed once per `turnDiffInput` build. Wrapped in a
   /// struct rather than a tuple because a tuple array is neither `Equatable` nor usable as an
@@ -2624,6 +2862,13 @@ final class FileImportCoordinator {
     advanceGeneration()
     let generationAtStart = generation
     beginRawPrerequisite(generationAtStart: generationAtStart)
+    // A refused run left these, and this try can have another model and another polish. Working
+    // shows live choices until admission freezes this run's own.
+    transcribingFraction = nil
+    runPlan = nil
+    runConfiguration = nil
+    isCleaningAgain = false
+    documentWasStopped = false
     step = .working
     // The engine may need switching or warming, which takes long enough to be
     // worth naming rather than showing a bar at 0% with no explanation.
@@ -2823,6 +3068,7 @@ final class FileImportCoordinator {
     journey?.noteStopped()
     advanceGeneration()
     state = .stopped
+    documentWasStopped = true
     // **The step moves with the state.** Stopping is an ENDING, so the user
     // lands on Done holding whatever finished, with Copy, Save and New
     // transcription in reach. Leaving `step` on `.working` stranded them on a
@@ -2841,8 +3087,8 @@ final class FileImportCoordinator {
     // moved the guard in front of the release.
     //
     // Safe because Stop is terminal for this audio: `start()` requires `.ready`
-    // and Stop leaves `.stopped`, `canRetry` requires a rejection about the
-    // ENGINE, and a re-polish reads `rawTranscript`. Nothing left can want it.
+    // and Stop leaves `.stopped`, `canRetry` requires a rejection, and a re-polish
+    // reads `rawTranscript`. Nothing left can want it.
     releaseDecodedAudio()
     // `runTask` and `speakerStepTask` are both already cancelled unconditionally above,
     // before this guard.
@@ -2921,6 +3167,8 @@ final class FileImportCoordinator {
     advanceGeneration()
     let generationAtStart = generation
     beginRawPrerequisite(generationAtStart: generationAtStart)
+    isCleaningAgain = true
+    documentWasStopped = false
     parts = []
     unsavedRestoredTurns = nil
     showsRestoredCleanup = false
@@ -2951,7 +3199,7 @@ final class FileImportCoordinator {
       guard generationAtStart == generation, Task.isCancelled == false else { return }
       // #2772: wait for THIS run's polisher before asking it to polish anything. The screen
       // is already on Working, so the wait is behind a progress bar rather than in front of
-      // a page that still says Review.
+      // a page that still says Set up.
       localPolisherIsReady = await prepareLocalPolish(configuration)
       guard generationAtStart == generation else { return }
       // #2851 follow-up: the SAME sections as the first cleanup, from the turns this
@@ -3050,7 +3298,7 @@ final class FileImportCoordinator {
       // Codex.
       // The language the person set for this file, when the engine names none (Parakeet).
       engineReportedLanguage = result.language ?? language
-      releaseDecodedAudio()
+      // No words: the audio stays for another try, maybe with another model (#5613).
       guard !result.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
         // #5414: a model that stopped early with no text did not hear silence: the ordinary
         // failure, never "no speech found".
@@ -3063,6 +3311,7 @@ final class FileImportCoordinator {
         showRejection(.noSpeechFound)
         return
       }
+      releaseDecodedAudio()
       // #5414: an incomplete transcription keeps its words, with no mark on screen; the flag
       // goes to the History row.
       runIncomplete = result.incomplete
@@ -3145,7 +3394,7 @@ final class FileImportCoordinator {
       // Stop already set the visible state; there is nothing to say.
     } catch {
       guard generationAtStart == generation else { return }
-      releaseDecodedAudio()
+      // The audio stays: Try again must not read the file a second time (#5613).
       // #5414: the copy's model was removed or replaced since Start: today's "not installed".
       if error is ImportedModelUnavailable {
         showRejection(.engineNotInstalled)
@@ -3469,6 +3718,13 @@ final class FileImportCoordinator {
   /// Design correction 2). Callable from either screen; both are ordinary, symmetric callers
   /// of the same underlying write.
   func renameSpeaker(id: String, name: String) async -> RenameFailure? {
+    let sent = NameOnTheWay(name: name, historyID: historyID)
+    namesOnTheWay[id] = sent
+    defer { if namesOnTheWay[id]?.request == sent.request { namesOnTheWay[id] = nil } }
+    return await writeSpeakerName(id: id, name: name)
+  }
+
+  private func writeSpeakerName(id: String, name: String) async -> RenameFailure? {
     // #4075 S1: the rename belongs to the row it was pressed on, captured before any wait. A
     // Stop's writes for that row land first, so the rename reads what they left; if another
     // file replaced it meanwhile, or the caller was cancelled, nothing is sent.
@@ -3630,7 +3886,8 @@ final class FileImportCoordinator {
   /// needs only `rawTranscript`, so holding it for the life of the app would cost
   /// the user hundreds of megabytes for a document they have already read. Found
   /// by cloud review. Only ever called after the generation guard, so it can
-  /// never drop audio belonging to a NEWER selection.
+  /// never drop audio belonging to a NEWER selection. A run that ends with no words keeps
+  /// it (#5613); choosing another file or Start over then drops it.
   private func releaseDecodedAudio() { decodedSamples = [] }
 
   /// Runs every part, one at a time, publishing each as it lands.
@@ -3673,26 +3930,9 @@ final class FileImportCoordinator {
     // cleanup is refused, so the refusal costs the cleanup and nothing else.
     guard localPolisherIsReady else {
       reportRunTelemetry(outcome: .success, asrOutcome: asrOutcome, polishOutcome: .notReady)
-      showRejection(.polisherNotReady)
-      // #4075 S1: the refusal shows at once; its History writes still owe this run a result.
-      persistenceSettlingGeneration = generationAtStart
-      defer {
-        if persistenceSettlingGeneration == generationAtStart {
-          persistenceSettlingGeneration = nil
-        }
-      }
-      // #3903: a Clean it again refused here keeps the completed cleanup it would have
-      // replaced, on screen and in History.
-      if restoreRetainedCleanup() {
-        await awaitSettlement()
-        await AppLogger.shared.log(
-          "[TurnStorage] outcome=polisher_not_ready kept=previous_cleanup",
-          level: .info, category: "FileImportCoordinator")
-        return
-      }
-      // The turns' terminal outcome for a labeled import whose cleanup never starts (cloud
-      // review of PR #2871, round 2): written now, raw, with the refusal as the outcome.
-      await writeSpeakerFields(cleanupOutcome: .polisherNotReady)
+      showRejection(.polisherNotReady, settlesHistoryFirst: true)
+      await settleRefusedCleanup(generationAtStart: generationAtStart)
+      if generationAtStart == generation { announceRunEnd(.needsAttention) }
       return
     }
     guard Task.isCancelled == false, generationAtStart == generation else { return }
@@ -3751,6 +3991,38 @@ final class FileImportCoordinator {
     await finishRun(savingDocument: true, asrOutcome: asrOutcome)
   }
 
+  /// The History writes a cleanup refused before it started still owes.
+  private func settleRefusedCleanup(generationAtStart: Int) async {
+    // #4075 S1: the refusal shows at once; its History writes still owe this run a result.
+    persistenceSettlingGeneration = generationAtStart
+    defer {
+      if persistenceSettlingGeneration == generationAtStart {
+        persistenceSettlingGeneration = nil
+      }
+    }
+    // #3903: a Clean it again refused here keeps the completed cleanup it would have
+    // replaced, on screen and in History.
+    if restoreRetainedCleanup() {
+      await awaitSettlement()
+      await AppLogger.shared.log(
+        "[TurnStorage] outcome=polisher_not_ready kept=previous_cleanup",
+        level: .info, category: "FileImportCoordinator")
+      return
+    }
+    // The turns' terminal outcome for a labeled import whose cleanup never starts (cloud
+    // review of PR #2871, round 2): written now, raw, with the refusal as the outcome.
+    await writeSpeakerFields(cleanupOutcome: .polisherNotReady)
+  }
+
+  /// Ends a run and, once its writes have settled, says so (#5613).
+  private func finishRun(
+    savingDocument: Bool, asrOutcome: TelemetryService.FileImportASROutcome?
+  ) async {
+    if let end = await settleRun(savingDocument: savingDocument, asrOutcome: asrOutcome) {
+      announceRunEnd(end)
+    }
+  }
+
   /// **The ONE place a run ends.** Three paths reached the terminal before #2772 — an empty
   /// split, the end of the loop, and now a refused History write — and each wrote `phase`,
   /// `state` and `step` itself. Three copies of a terminal is three chances for the next one
@@ -3759,12 +4031,10 @@ final class FileImportCoordinator {
   /// `savingDocument` is false on exactly one path: the raw write was REFUSED, so there is no
   /// row to update and retrying here would repeat the write the run just stopped on.
   ///
-  /// This REDUCES the direct writers to `step` from eight to seven, so
-  /// `FileImportCoordinatorTests.navigationHasOneWriter` is re-frozen deliberately rather
-  /// than bumped, per the plan's requirement that the freeze change only on purpose.
-  private func finishRun(
+  /// Returns nil when the run was stopped or replaced while it saved.
+  private func settleRun(
     savingDocument: Bool, asrOutcome: TelemetryService.FileImportASROutcome?
-  ) async {
+  ) async -> RunEnd? {
     let generationAtFinish = generation
     var polishedSaveFailed = false
     // #4075 S1: the screen moves to Done only after these writes; until then this run's
@@ -3789,9 +4059,9 @@ final class FileImportCoordinator {
           configuration: runConfiguration)
       }
       await writeSpeakerFields(cleanupOutcome: .stored)
-      guard generationAtFinish == generation, Task.isCancelled == false else { return }
+      guard generationAtFinish == generation, Task.isCancelled == false else { return nil }
       await savePolishedToHistory()
-      guard generationAtFinish == generation, Task.isCancelled == false else { return }
+      guard generationAtFinish == generation, Task.isCancelled == false else { return nil }
       // #3069 (cloud review): `savePolishedToHistory` is best-effort and does not throw — it
       // records the failure in `historySaveFailure` and lets the raw transcript stand, which
       // is correct for the USER (nothing was lost). But that means `savingDocument == true`
@@ -3809,6 +4079,7 @@ final class FileImportCoordinator {
     phase = ""
     state = .finished
     step = .done
+    return savingDocument && !polishedSaveFailed ? .ready : .needsAttention
   }
 
   // MARK: - History (#2772 finding 11)
@@ -3986,7 +4257,7 @@ final class FileImportCoordinator {
     // follow-up), so the question is then whether the raw words are saved. Until that write
     // lands, or if it failed, the screen still shows the partial cleaned document, and the
     // comparison below says truthfully that it is not saved (cloud review of PR #2898).
-    if state == .stopped, row.turns != nil {
+    if documentWasStopped, row.turns != nil {
       return row.text == rawTranscript
     }
     return row.displayText == documentText
@@ -4021,11 +4292,11 @@ final class FileImportCoordinator {
     return String(
       localized: "Copy or save this transcript before starting over.",
       comment:
-        "Transcribe a File, Done step: nothing was saved to History. Go to Review is a button beside it.")
+        "Transcribe a File, Done step: nothing was saved to History.")
   }
 
   /// True when NOTHING from this document reached History: the words exist only on this
-  /// screen. Done says so in its heading and offers Go to Review (design review 2026-12-18).
+  /// screen. Done says so in its heading (design review 2026-12-18).
   /// False for a row the user deleted (their choice) and for an original that is saved while
   /// only the cleanup is not, since those words are safe.
   var nothingSavedToHistory: Bool {

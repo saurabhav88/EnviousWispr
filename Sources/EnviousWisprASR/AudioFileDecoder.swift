@@ -28,7 +28,7 @@ import Foundation
 /// length" is published.
 public enum AudioFileDecoder {
 
-  /// A decoded file, plus the facts the Upload step shows about it.
+  /// A decoded file, plus the facts Transcribe a File shows about it.
   ///
   /// The metadata is read from the SAME asset the samples came from, in the same
   /// pass, so the line under the file name cannot describe a different file from
@@ -230,7 +230,7 @@ public enum AudioFileDecoder {
   /// The source codec's four-character type, rendered the way a person names it.
   ///
   /// A short table rather than a general decoder: these are the formats the
-  /// Upload step advertises, and an unknown one falls back to a word that is
+  /// first page advertises, and an unknown one falls back to a word that is
   /// true of every file that reaches here rather than to a code nobody reads.
   private static func codecName(for description: CMAudioFormatDescription) -> String {
     switch CMFormatDescriptionGetMediaSubType(description) {

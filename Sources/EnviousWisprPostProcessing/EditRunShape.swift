@@ -13,7 +13,15 @@ package enum EditRunShape {
   /// "hello!", and a join or split made with punctuation ("e mail" → "e-mail",
   /// "node js" → "node.js"). A join or split made only with spaces ("post
   /// hog" → "PostHog") is NOT shape-dropped: the judge decides those.
+  ///
+  /// Not for two different email addresses: a dot in the mailbox is what the user fixed
+  /// ("johnsmith@gmail.com" → "john.smith@gmail.com", #5632).
   package static func isCasingOrPunctuationOnly(original: String, replacement: String) -> Bool {
+    if let old = SavedEmailAddress(WordCorrector.stripPunctuationStatic(original)),
+      let new = SavedEmailAddress(WordCorrector.stripPunctuationStatic(replacement)), old != new
+    {
+      return false
+    }
     if isPunctuatedJoinOrSplit(original: original, replacement: replacement) { return true }
     let o = words(original)
     let r = words(replacement)

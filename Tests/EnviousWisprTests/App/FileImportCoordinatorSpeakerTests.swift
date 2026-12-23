@@ -1141,6 +1141,7 @@ struct FileImportCoordinatorSpeakerTests {
     #expect(finished)
     let first = Self.swappedTurnTexts(WordSwappingCleaner.first)
     #expect(turnTexts(store.current(historyID)) == [first.a, first.b], "Done must follow the one write")
+    #expect(coordinator.hasCleanedVersion)
     #expect(telemetry.stored.count == 1, "exactly one stored event: \(telemetry.events)")
     #expect(telemetry.stored.first?.turnCount == 2)
     #expect(telemetry.stored.first?.fallback == 0)
@@ -1703,6 +1704,7 @@ struct FileImportCoordinatorSpeakerTests {
     #expect(telemetry.events.map(\.outcome) == [.stopped], "\(telemetry.events)")
     #expect(store.current(historyID)?.polishedText == nil, "no polished document on a Stop")
     #expect(coordinator.isSavedToHistory, "the raw labeled document on screen is the saved one")
+    #expect(!coordinator.hasCleanedVersion, "every word on screen and in Copy is the original")
     await secondPartGate.open()
     for _ in 0..<20 { await Task.yield() }
     #expect(coordinator.state == .stopped, "a late part cannot finish a stopped run")
@@ -2147,6 +2149,7 @@ struct FileImportCoordinatorSpeakerTests {
       await settleUntil { c.settlementWaitsForTesting == waitsBefore + 1 },
       "the rename never reached the settlement")
     #expect(store.current(id)?.speakerNames == namesBefore, "the rename wrote before the Stop's")
+    #expect(c.speakerNames["A"] == "Zach", "Copy pressed now would hand over the old name")
     script.releaseHeldWrite()
     let failure = await rename.value
     #expect(failure == nil)
@@ -3268,6 +3271,7 @@ struct FileImportCoordinatorSpeakerTests {
       }
       try #require(await settleUntil { store.isHoldingRename }, "the rename never arrived")
       #expect(returned == false, "the rename answered before its write settled")
+      let subtitles = try #require(coordinator.makeSubtitleExportSnapshot())
       switch ending {
       case "deleted":
         store.delete(historyID)
@@ -3290,6 +3294,10 @@ struct FileImportCoordinatorSpeakerTests {
       case "saved":
         #expect(failure == nil)
         #expect(store.current(historyID)?.speakerNames?["A"] == "Zach")
+        #expect(subtitles.speakerNames["A"] == "Zach")
+        #expect(
+          coordinator.subtitleSnapshotPublishState(subtitles) == .current,
+          "subtitles saved while the name was on its way were refused")
         #expect(outcomes == [.saved])
         #expect(coordinator.speakerFieldsRevision == revisionBefore + 1)
       case "deleted":

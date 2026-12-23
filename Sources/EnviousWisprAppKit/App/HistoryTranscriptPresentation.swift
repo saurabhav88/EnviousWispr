@@ -438,14 +438,15 @@ enum HistoryTranscriptPresentation {
   }
 
   /// The place of a player that has one (playback was requested or a place was set); nil for no
-  /// player, or one never played or moved.
+  /// player, or one never played or moved. A player that was playing one speaker counts as not
+  /// playing: a new player knows no stretches, so it would play on into the next person.
   @MainActor static func place(
     of player: MeetingPlaybackController?, source: ResolvedImportedSource?
   ) -> PlaybackPlace? {
     guard let player, let source, player.hasPosition else { return nil }
     return PlaybackPlace(
       rowID: source.rowID, identity: source.identity, positionMs: player.positionMs,
-      playing: player.state == .playing)
+      playing: player.state == .playing && player.ranges == nil)
   }
 
   /// #4808: the same verified original (same row, same fingerprint) keeps its place wherever it

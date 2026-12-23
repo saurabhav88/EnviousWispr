@@ -673,6 +673,26 @@
       "state": "rest; engine card selected and not selected"
     },
     {
+      "name": "parts-filePages-light",
+      "producer": "DesignRenderHarness",
+      "fixture": "parts-filePages",
+      "window": 820,
+      "pageWidth": 578,
+      "appearance": "light",
+      "locale": "en_US",
+      "state": "rest; Set up with a chosen video; feature cards still; problem line and pop-up; EG-1 sizes chosen, loading and not downloaded"
+    },
+    {
+      "name": "parts-filePages-dark",
+      "producer": "DesignRenderHarness",
+      "fixture": "parts-filePages",
+      "window": 820,
+      "pageWidth": 578,
+      "appearance": "dark",
+      "locale": "en_US",
+      "state": "rest; Set up with a chosen video; feature cards still; problem line and pop-up; EG-1 sizes chosen, loading and not downloaded"
+    },
+    {
       "name": "page-dictation-engine-750-light-s0",
       "producer": "DesignRenderHarness",
       "fixture": "page:dictation.engine",
@@ -2245,18 +2265,6 @@
       "state": "scroll position 1 of 2"
     },
     {
-      "name": "page-transcribeFile-750-light-s1",
-      "producer": "DesignRenderHarness",
-      "fixture": "page:transcribeFile",
-      "window": 750,
-      "pageWidth": 508,
-      "viewport": 560,
-      "scroll": 1,
-      "appearance": "light",
-      "locale": "en_US",
-      "state": "scroll position 2 of 2"
-    },
-    {
       "name": "page-transcribeFile-750-dark-s0",
       "producer": "DesignRenderHarness",
       "fixture": "page:transcribeFile",
@@ -2269,18 +2277,6 @@
       "state": "scroll position 1 of 2"
     },
     {
-      "name": "page-transcribeFile-750-dark-s1",
-      "producer": "DesignRenderHarness",
-      "fixture": "page:transcribeFile",
-      "window": 750,
-      "pageWidth": 508,
-      "viewport": 560,
-      "scroll": 1,
-      "appearance": "dark",
-      "locale": "en_US",
-      "state": "scroll position 2 of 2"
-    },
-    {
       "name": "page-transcribeFile-820-light-s0",
       "producer": "DesignRenderHarness",
       "fixture": "page:transcribeFile",
@@ -2290,7 +2286,7 @@
       "scroll": 0,
       "appearance": "light",
       "locale": "en_US",
-      "state": "scroll position 1 of 1"
+      "state": "scroll position 1 of 2"
     },
     {
       "name": "page-transcribeFile-820-dark-s0",
@@ -2302,7 +2298,7 @@
       "scroll": 0,
       "appearance": "dark",
       "locale": "en_US",
-      "state": "scroll position 1 of 1"
+      "state": "scroll position 1 of 2"
     },
     {
       "name": "page-meetings-general-750-light-s0",

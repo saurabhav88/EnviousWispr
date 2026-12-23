@@ -34,7 +34,6 @@ final class CallDetectionCoordinator {
     var showMeetingPage: @MainActor () -> Void
     /// #4578: EnviousMeet > Models, where a speech engine is downloaded.
     var showMeetingModels: @MainActor () -> Void
-    var anchor: @MainActor () -> NSRect?
     var emit: @MainActor (MeetingCallPromptTelemetry) -> Void
     /// The evidence for one holder, read off the main actor with its own bound.
     var snapshot: @Sendable (CallAppCatalog.Rule, Int32, CallEvidenceReader.RetainedTarget?) async
@@ -47,7 +46,7 @@ final class CallDetectionCoordinator {
       Date(timeIntervalSinceReferenceDate: ProcessInfo.processInfo.systemUptime)
     }
     /// The panel under the menu bar (`CallPromptPanel` in the app); tests hand in a stand-in.
-    var makePresenter: @MainActor (@escaping @MainActor () -> NSRect?) -> any CallPromptPresenting
+    var makePresenter: @MainActor () -> any CallPromptPresenting
     /// Tests can supply microphone frames without starting real hardware.
     var pollMicrophone: (@MainActor () -> Void)? = nil
     /// #4232: the attempt a recording will transcribe (`MeetingCoordinator.pendingAttemptID`),
@@ -94,7 +93,7 @@ final class CallDetectionCoordinator {
   #endif
   /// Shared with speaker capture, including recordings made with prompts Off.
   let discovery: CallSourceDiscovery
-  private lazy var panel: any CallPromptPresenting = deps.makePresenter(deps.anchor)
+  private lazy var panel: any CallPromptPresenting = deps.makePresenter()
   /// Whether the real call pop-up is on screen; the Diagnostics preview steps aside for it.
   var isPromptShowing: Bool { panel.isShowing }
   private var timer: Timer?

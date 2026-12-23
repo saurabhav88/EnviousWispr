@@ -36,7 +36,7 @@ struct HistoryDictationCardTests {
     #expect(HistoryParagraphText.changeURL(7).flatMap(HistoryParagraphText.changeIndex) == 7)
   }
 
-  @Test("removed words are struck in the removal colour; added words are tinted and bold")
+  @Test("removed words are struck in the removal colour; added words are green and bold")
   func markStyles() {
     let prepared = P.prepare(Self.texts("so um yes", "so yes indeed"))
     let text = HistoryParagraphText.attributed(prepared.markedUp)
@@ -50,8 +50,9 @@ struct HistoryDictationCardTests {
       }
       if run.backgroundColor != nil {
         added += words
-        #expect(run.backgroundColor == MarkUpPalette.changedBackground)
-        #expect(run.inlinePresentationIntent == MarkUpPalette.changedIntent)
+        #expect(run.foregroundColor == MarkUpPalette.addedText)
+        #expect(run.backgroundColor == MarkUpPalette.addedBackground)
+        #expect(run.inlinePresentationIntent == MarkUpPalette.addedIntent)
         // Weight by intent, never a font that would resize the run.
         #expect(run.font == nil)
       }

@@ -1,14 +1,16 @@
 import Foundation
 
-/// Paragraph turns for an imported transcript with one voice (#4611 T4, founder 2026-11-16):
-/// a one-speaker transcript keeps a start time per natural paragraph, never one per sentence,
-/// so its page can play from a paragraph the way a meeting plays from a turn.
+/// Paragraph turns for an imported transcript with one voice (#4611 T4, founder 2026-11-16;
+/// rule replaced in #5613): a one-speaker transcript keeps a start time per natural paragraph,
+/// never one per sentence, so its page can play from a paragraph the way a meeting plays from a
+/// turn.
 ///
-/// A paragraph ends only where the speaker pauses for at least `breakPauseMs` at the end of a
-/// sentence, and only once it holds at least `minimumWords` words. A stretch with no such pause
-/// ends at the first sentence end after `forcedBreakMs`; a paragraph never breaks mid-sentence
-/// or beside text the timings do not place. The values are the founder-approved starting point
-/// (#4611 transcript T1-T9 review) and are expected to be tuned on real recordings.
+/// A paragraph ends only at the end of a sentence, never mid-sentence or beside text the timings
+/// do not place. Which sentence ends is decided for the whole recording at once: a break is worth
+/// how far its pause stands out from this speaker's usual pause between sentences, and a
+/// paragraph costs how far it is from `usualLength`. So a fluent speaker, who never pauses for a
+/// second, still gets paragraphs at the longer pauses, and timings that hold no pauses give
+/// paragraphs of an even length. A silence of `breakPauseMs` outweighs both. No model is asked.
 ///
 /// Every paragraph is one `Turn` with `speakerID`, so storage, cleanup, Marked up and export
 /// treat it like any speaker turn. Returns nil when the timings cannot place the text (mostly
@@ -19,9 +21,21 @@ public enum SingleSpeakerParagraphs {
   /// speakers leave it unnamed.
   public static let speakerID = "single"
 
+  /// A silence this long at a sentence end ends the paragraph, unless that would leave one under
+  /// the minimum length.
   public static let breakPauseMs = 2_500
-  public static let minimumWords = 40
-  public static let forcedBreakMs = 120_000
+  /// Lengths are in words, or in seconds when that is more: a script without spaces has no words
+  /// to count. A recording under two minimum lengths stays one paragraph.
+  private static let minimumLength = 40.0
+  private static let usualLength = 120.0
+  /// The last paragraph may be this short after a silence of `breakPauseMs`; anything less joins
+  /// the one before it.
+  private static let minimumLastLength = 20.0
+  /// A paragraph passes these only when no sentence ends in time.
+  private static let maximumWords = 150.0
+  private static let maximumMs = 75_000.0
+  /// Pauses that differ by less than one step of Parakeet's clock are the same pause.
+  private static let clockStepMs = 80.0
   /// How long the word before a pause takes, roughly. Parakeet's word times run each word up
   /// to the next one, so a silence shows only as a late next start (measured 2026-11-17 on two
   /// 3.2 s pauses: the longest end-to-start gap was 160 ms, and start-to-next-start less 600 ms
@@ -76,48 +90,7 @@ public enum SingleSpeakerParagraphs {
       cursor = unit.range.upperBound
     }
 
-    // Indices of the units that start a paragraph. A break needs both neighbours timed and
-    // nothing but whitespace between them, so it never lands inside text the timings do not
-    // place (an untimed word, or text no segment covered).
-    var starts = [0]
-    var words = wordCount(text, units[0].range)
-    var paragraphStartMs = units[0].startMs
-    // The pause is measured from the end of the last unit with speech in it: Parakeet times a
-    // sentence's closing punctuation as its own token, which can stretch over the silence.
-    var lastSpeechEndMs = hasSpeech(text, units[0].range) ? units[0].endMs : nil
-    var lastSpeechStartMs = hasSpeech(text, units[0].range) ? units[0].startMs : nil
-    for index in 1..<units.count {
-      let previous = units[index - 1]
-      let unit = units[index]
-      if paragraphStartMs == nil { paragraphStartMs = previous.startMs }
-      if let previousEnd = previous.endMs, let start = unit.startMs,
-        onlyWhitespace(text, previous.range.upperBound, unit.range.lowerBound),
-        endsSentence(text, previous.range),
-        // With the last spoken word untimed, the silence before this unit is unknown.
-        granularity == .segment || lastSpeechEndMs != nil
-      {
-        var pause = start - (lastSpeechEndMs ?? previousEnd)
-        if granularity == .word, let spokenStart = lastSpeechStartMs {
-          pause = max(pause, start - spokenStart - spokenWordMs)
-        }
-        let elapsed = previousEnd - (paragraphStartMs ?? previousEnd)
-        let natural = pause >= breakPauseMs && words >= minimumWords
-        // A stretch with no long pause ends at the first sentence end after two minutes.
-        let forced = elapsed >= forcedBreakMs
-        if natural || forced {
-          starts.append(index)
-          words = 0
-          paragraphStartMs = start
-        }
-      }
-      words += wordCount(text, unit.range)
-      if hasSpeech(text, unit.range) {
-        // Untimed speech leaves no known silence after the last timed word: forget it, so no
-        // pause is inferred across words whose times are unknown.
-        lastSpeechEndMs = unit.endMs
-        lastSpeechStartMs = unit.startMs
-      }
-    }
+    let starts = [0] + breaks(at: sentenceEnds(units: units, text: text, granularity: granularity))
 
     // Paragraph ranges partition the text so no words are dropped; each is then trimmed.
     var turns: [Turn] = []
@@ -134,6 +107,108 @@ public enum SingleSpeakerParagraphs {
           originalTextRange: range, granularity: granularity))
     }
     return turns.isEmpty ? nil : turns
+  }
+
+  /// A place a paragraph may end, or the edge of the recording (`pauseMs` nil).
+  private struct Edge {
+    /// The unit the next paragraph would start with.
+    let unit: Int
+    let pauseMs: Int?
+    /// Words from the start of the text up to here.
+    let words: Int
+    let endMs: Int
+    let nextStartMs: Int
+  }
+
+  /// The recording's start, every sentence end a paragraph may break at, and its end. A break
+  /// needs both neighbours timed and nothing but whitespace between them, so it never lands
+  /// inside text the timings do not place (an untimed word, or text no segment covered).
+  private static func sentenceEnds(units: [Unit], text: [UInt16], granularity: TurnGranularity)
+    -> [Edge]
+  {
+    let startMs = units.lazy.compactMap(\.startMs).first ?? 0
+    var edges = [Edge(unit: 0, pauseMs: nil, words: 0, endMs: startMs, nextStartMs: startMs)]
+    var words = 0
+    // The pause is measured from the end of the last unit with speech in it: Parakeet times a
+    // sentence's closing punctuation as its own token, which can stretch over the silence.
+    var lastSpeechEndMs: Int?
+    var lastSpeechStartMs: Int?
+    for index in units.indices {
+      let unit = units[index]
+      if index > 0, let previousEnd = units[index - 1].endMs, let start = unit.startMs,
+        onlyWhitespace(text, units[index - 1].range.upperBound, unit.range.lowerBound),
+        endsSentence(text, units[index - 1].range),
+        // With the last spoken word untimed, the silence before this unit is unknown.
+        granularity == .segment || lastSpeechEndMs != nil
+      {
+        var pause = start - (lastSpeechEndMs ?? previousEnd)
+        if granularity == .word, let spokenStart = lastSpeechStartMs {
+          pause = max(pause, start - spokenStart - spokenWordMs)
+        }
+        edges.append(
+          Edge(unit: index, pauseMs: pause, words: words, endMs: previousEnd, nextStartMs: start))
+      }
+      words += wordCount(text, unit.range)
+      if hasSpeech(text, unit.range) {
+        // Untimed speech leaves no known silence after the last timed word: forget it, so no
+        // pause is inferred across words whose times are unknown.
+        lastSpeechEndMs = unit.endMs
+        lastSpeechStartMs = unit.startMs
+      }
+    }
+    let endMs = units.lazy.reversed().compactMap(\.endMs).first ?? startMs
+    edges.append(
+      Edge(unit: units.count, pauseMs: nil, words: words, endMs: endMs, nextStartMs: endMs))
+    return edges
+  }
+
+  /// The units that start a new paragraph: the cheapest way from the first edge to the last, the
+  /// way a typesetter breaks lines. Each edge looks back one paragraph length, so the time grows
+  /// with the recording and no faster.
+  private static func breaks(at edges: [Edge]) -> [Int] {
+    let last = edges.count - 1
+    let pauses = edges.compactMap(\.pauseMs).sorted()
+    guard !pauses.isEmpty, length(edges[0], edges[last]) >= 2 * minimumLength else { return [] }
+    let usual = Double(pauses[pauses.count / 2])
+    let standsOutBy = max(Double(pauses[pauses.count * 9 / 10]) - usual, clockStepMs)
+
+    var cost = [Double](repeating: .infinity, count: edges.count)
+    var from = [Int](repeating: 0, count: edges.count)
+    cost[0] = 0
+    for end in 1...last {
+      for start in stride(from: end - 1, through: 0, by: -1) where cost[start] < .infinity {
+        let size = length(edges[start], edges[end])
+        let afterSilence = (edges[start].pauseMs ?? 0) >= breakPauseMs
+        let least = end == last && afterSilence ? minimumLastLength : minimumLength
+        guard size >= least || (start == 0 && end == last) else { continue }
+        let overLimit = max(
+          Double(edges[end].words - edges[start].words) / maximumWords,
+          Double(edges[end].endMs - edges[start].nextStartMs) / maximumMs)
+        let off = (size - usualLength) / usualLength
+        var total = cost[start] + 3 * off * off
+        if overLimit > 1 { total += 10 * overLimit }
+        if let pause = edges[end].pauseMs {
+          total -= pause >= breakPauseMs ? 100 : min(3, (Double(pause) - usual) / standsOutBy)
+        }
+        if total < cost[end] {
+          cost[end] = total
+          from[end] = start
+        }
+        // Any earlier start only makes this paragraph longer.
+        if overLimit > 1 { break }
+      }
+    }
+    var starts: [Int] = []
+    var edge = from[last]
+    while edge > 0 {
+      starts.append(edges[edge].unit)
+      edge = from[edge]
+    }
+    return starts.reversed()
+  }
+
+  private static func length(_ start: Edge, _ end: Edge) -> Double {
+    max(Double(end.words - start.words), Double(end.endMs - start.nextStartMs) / 1_000)
   }
 
   /// Numbers only, for the local log: the five longest pauses between timed units (measured as

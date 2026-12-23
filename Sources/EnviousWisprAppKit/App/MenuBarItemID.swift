@@ -9,6 +9,8 @@ enum MenuBarItemID {
   static let quickAdd = NSUserInterfaceItemIdentifier("menu.quickAdd")
   static let pasteLast = NSUserInterfaceItemIdentifier("menu.pasteLast")
   static let transcribeFile = NSUserInterfaceItemIdentifier("menu.transcribeFile")
+  /// #5613: the finished card's Open, while that card is up.
+  static let fileNotice = NSUserInterfaceItemIdentifier("menu.fileNotice")
   /// #3972: Start or Stop Meeting Recording.
   static let meeting = NSUserInterfaceItemIdentifier("menu.meeting")
   /// #3972 R34: the meeting block's lines and its ways into History.

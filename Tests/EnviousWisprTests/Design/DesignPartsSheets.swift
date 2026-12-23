@@ -7,7 +7,7 @@ import SwiftUI
 
 /// The approved-parts sheets for `DesignRenderHarness` (#4506): every part DESIGN.md lists under
 /// "Approved parts", built from the real production component with fixed test data and actions
-/// that do nothing. Three sheets keep each one readable: structure, controls and cards.
+/// that do nothing. Four sheets keep each one readable: structure, controls, cards and filePages.
 ///
 /// States, per the component's own contract (a state is shown only where the part has it):
 /// - at rest: every part;
@@ -29,7 +29,8 @@ import SwiftUI
 /// sheets render on both sides of the before/after comparison. Later additions name their own
 /// issue: `DictionaryHelpTour` and `HelpQuestionRow` (#5268), `OpenAIAuthModeRow` and
 /// `PolishWhyBlock` (#5394), `LibraryToolbar` and `LibraryToolbarButton` (#5472),
-/// `MoreActionsButton` (EG-1 size cards follow-up to #5482), `.floatingCardSurface()` (#5582).
+/// `MoreActionsButton` (EG-1 size cards follow-up to #5482), `.floatingCardSurface()` (#5582),
+/// the whole `filePages` sheet (#5613).
 enum DesignPartsSheets {
   /// DESIGN.md "Approved parts" names, mapped to where each appears in the sheets below.
   /// `DesignRenderHarness.partsSheetsCoverTheBook` compares this list with DESIGN.md.
@@ -77,13 +78,25 @@ enum DesignPartsSheets {
     ".sunlitCard(_:)": "cards",
     "SunlitCardStyle": "cards",
     ".floatingCardSurface()": "cards",
+    "pageFrame": "filePages",
+    "pageFooter": "filePages",
+    "pageTitle": "filePages",
+    "TranscribeFileProblemSheet": "filePages",
+    "TranscribeFileProblemLine": "filePages",
+    "TranscribeFileFeatureCards": "filePages",
+    "EGOneSizeCards": "filePages",
+    "style: .list": "filePages",
   ]
 
-  static func sheet(_ name: String) -> AnyView? {
+  /// `filePage`: the real Set up page of Transcribe a File, which only the `filePages` sheet
+  /// shows. Its file is read asynchronously, so the run makes it before it draws the sheet.
+  @MainActor
+  static func sheet(_ name: String, filePage: AnyView? = nil) -> AnyView? {
     switch name {
     case "structure": AnyView(StructureSheet())
     case "controls": AnyView(ControlsSheet())
     case "cards": AnyView(CardsSheet())
+    case "filePages": AnyView(FilePagesSheet(page: filePage ?? AnyView(EmptyView())))
     default: nil
     }
   }
@@ -387,6 +400,74 @@ enum DesignPartsSheets {
         SunlitPartsSample()
         FloatingCardSurfaceSample()
       }
+    }
+  }
+
+  /// The parts of Transcribe a File (#5613). The page brings its own frame, title and footer; the
+  /// feature cards stand still, as under Reduce Motion.
+  struct FilePagesSheet: View {
+    let page: AnyView
+
+    private static let pageSize = CGSize(width: 578, height: 553)
+    private let problem = FileProblem(
+      rejection: .noSpeechFound, hasAudio: true, hasWords: false, modelName: "Cohere Large",
+      downloadSize: "2.1 GB", fileName: "City council meeting.mp4", fileLength: "1 hr 3 min")
+
+    private static func size(
+      _ size: EGOneSize, bytes: Int64, state: EGOneSizeCard.State, isSelected: Bool = false,
+      actions: [EGOneSizeCard.Action]
+    ) -> EGOneSizeCard {
+      EGOneSizeCard(
+        size: size, isRecommended: isSelected, isSelected: isSelected, state: state,
+        isInUse: false, actions: actions, displayVersion: "1.3", downloadBytes: bytes,
+        englishPercent: 92, internationalPercent: 88, polishMilliseconds: 400, memory: nil)
+    }
+
+    var body: some View {
+      VStack(alignment: .leading, spacing: 16) {
+        DesignPartsSheets.label("pageFrame, pageTitle, pageFooter on the Set up page")
+          .padding(.horizontal, 16)
+        page.frame(width: Self.pageSize.width, height: Self.pageSize.height)
+        VStack(alignment: .leading, spacing: 16) {
+          DesignPartsSheets.label("TranscribeFileFeatureCards, narrow")
+          TranscribeFileFeatureCards(
+            width: Self.pageSize.width - 32, pageHeight: Self.pageSize.height)
+          DesignPartsSheets.label("TranscribeFileProblemLine")
+          BrandedSection {
+            BrandedRow(showDivider: false) {
+              TranscribeFileProblemLine(problem: problem, onShowHelp: {})
+            }
+          }
+          DesignPartsSheets.label("TranscribeFileProblemSheet")
+          TranscribeFileProblemSheet(
+            problem: problem, playback: .init(action: .play, toggle: {}), onAction: { _ in },
+            onClose: {}
+          )
+          .sunlitSurfaceRoot()
+          .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+          DesignPartsSheets.label("EGOneSizeCards, style: .list")
+          EGOneSizeCards(
+            cards: [
+              Self.size(
+                .full, bytes: 4_700_000_000, state: .installed, isSelected: true,
+                actions: [.testLive, .remove]),
+              Self.size(
+                .mini, bytes: 2_100_000_000, state: .downloading(fraction: 0.4),
+                actions: [.cancel]),
+              Self.size(.micro, bytes: 805_000_000, state: .notDownloaded, actions: [.download]),
+            ],
+            measuredOn: "", style: .list, perform: { _, _ in })
+        }
+        .padding(.horizontal, 16)
+      }
+      .padding(.vertical, 16)
+      .environment(
+        \.transcribeFilePageSize,
+        TranscribeFilePageSize(width: Self.pageSize.width, height: Self.pageSize.height)
+      )
+      .environment(\.overlayReduceMotionOverride, true)
+      .sunlitBackground(.page, base: .stPageBg)
+      .sunlitSurfaceRoot()
     }
   }
 

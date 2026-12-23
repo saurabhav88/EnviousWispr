@@ -170,13 +170,20 @@ enum DictationNarrator {
       return String(
         localized: "60-minute limit reached. Transcribing...",
         comment: "Pill when a recording hit the 60-minute cap and is now being transcribed.")
+    case .loadingModel:
+      // #5636 (founder 2026-12-23): not `coldStartTitle`, which means "that press did not record".
+      return String(
+        localized: "Transcribing in a moment…",
+        comment:
+          "Pill title after the user stopped talking, while the speech engine is still loading. The recording is finished and will be transcribed next."
+      )
     }
   }
 
   /// Toolbar status-badge form: one Unicode ellipsis (preserves today's bytes).
   static func statusBadgeCopy(for phase: ProcessingPhase) -> String {
     switch phase {
-    case .transcribing, .transcribingMaxDurationReached:
+    case .transcribing, .transcribingMaxDurationReached, .loadingModel:
       return String(
         localized: "Transcribing\u{2026}",
         comment: "Toolbar status badge while speech is turned into text. One ellipsis character.")
@@ -191,7 +198,7 @@ enum DictationNarrator {
   /// plain word — Channel B never emits the max-duration case anyway).
   static func shortCopy(for phase: ProcessingPhase) -> String {
     switch phase {
-    case .transcribing, .transcribingMaxDurationReached:
+    case .transcribing, .transcribingMaxDurationReached, .loadingModel:
       return String(
         localized: "Transcribing",
         comment:
@@ -432,6 +439,12 @@ enum DictationNarrator {
       return String(
         localized: "Recording started",
         comment: "VoiceOver announcement from the recording overlay: recording began.")
+    case .processing(phase: .loadingModel(let engineLabel)):
+      return String(
+        localized: "Transcribing in a moment. \(engineLabel) is warming up.",
+        comment:
+          "VoiceOver announcement from the recording overlay: recording ended and the speech engine is still loading. %@ is the engine's name."
+      )
     case .processing(phase: _):
       return String(
         localized: "Processing transcription",
