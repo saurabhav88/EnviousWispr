@@ -35,12 +35,8 @@ struct WorkingPageModel: Equatable {
   ///   labeled gives the count, a single voice is 1, a failed or downgraded step is unknown).
   /// - `sectionsDone` / `sectionsTotal`: the cleaning counter.
   /// - `words`: the raw transcript's word count once it is in hand.
-  /// - The unused `fileName`, `model`, `polisher`, `polisherEGOneSize` and `estimate` belonged to
-  ///   the file summary #5613 removed.
   static func make(
-    fileName: String = "", fileSeconds: Double, model: SpeechModelID? = nil,
-    polisher: LLMProvider? = nil, polisherEGOneSize: EGOneSize? = nil, estimate: String = "",
-    transcribingFraction: Double?, transcriptLanded: Bool,
+    fileSeconds: Double, transcribingFraction: Double?, transcriptLanded: Bool,
     speakersFound: Int?, sectionsDone: Int?, sectionsTotal: Int?, words: Int?
   ) -> WorkingPageModel {
     // The same whole minutes the file's length shows (`durationText`), so "1 of 1 min" sits
@@ -151,7 +147,7 @@ struct TranscribeFileWorkingHeader: View {
       .settingsButton(.outlined, shape: .roundedRect, size: .large, isEnabled: true)
       .fixedSize()
     }
-    .onChange(of: secondsLeft) { _, left in
+    .onChange(of: secondsLeft, initial: true) { _, left in
       title.observe(secondsLeft: left, generation: generation)
     }
   }
@@ -264,6 +260,7 @@ extension TranscribeFileView {
   private func workingHeader(_ size: TranscribeFilePageSize, model: WorkingStepModel?) -> some View
   {
     let seconds = coordinator.file?.seconds ?? 0
+    // #5414, #2927: the estimate is per engine, for the file's own model (`pathSpeech`).
     return TranscribeFileWorkingHeader(
       totalSeconds: FileImportCoordinator.estimateSeconds(
         audioSeconds: seconds, model: pathSpeech.model, polishing: estimatePolishes),

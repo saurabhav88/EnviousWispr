@@ -30,7 +30,7 @@ struct TranscribeFileTimelineModel: Equatable {
     let fraction = transcriptLanded ? 1 : (reportsProgress ? transcribingFraction ?? 0 : 0)
     let reached = wholeParts(fraction)
     let cleaned = wholeParts(cleaningFraction ?? 0)
-    let speakers = loudest(spans ?? [], fileSeconds: fileSeconds)
+    let speakers = held(loudest(spans ?? [], fileSeconds: fileSeconds))
     return TranscribeFileTimelineModel(
       parts: (0..<partCount).map { index in
         if let speaker = speakers[index] {
@@ -38,6 +38,16 @@ struct TranscribeFileTimelineModel: Equatable {
         }
         return index < reached ? .transcribed : .quiet
       })
+  }
+
+  /// A pause belongs to the turn before it, and a silent start to the first speaker, so a
+  /// part with no talk does not show as a stripe between two parts of one turn.
+  private static func held(_ speakers: [Int?]) -> [Int?] {
+    var last = speakers.compactMap { $0 }.first
+    return speakers.map { speaker in
+      last = speaker ?? last
+      return last
+    }
   }
 
   /// The parts that lie wholly inside `fraction` of the file.

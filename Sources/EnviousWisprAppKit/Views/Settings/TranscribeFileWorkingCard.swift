@@ -208,7 +208,7 @@ enum ImportEstimateWording {
     }
   }
 
-  /// The phrase on its own, as the Working page's Estimate row shows it.
+  /// The phrase on its own, as the coordinator's estimate lines use it.
   static func text(seconds: Double) -> String {
     switch estimate(seconds: seconds) {
     case .underAMinute:

@@ -144,8 +144,7 @@ struct TranscribeFileCopyTests {
   @Test("the sections count prints large numbers without a separator")
   func sectionsCount() {
     let model = WorkingPageModel.make(
-      fileName: "a.m4a", fileSeconds: 60, model: .parakeet, polisher: .none, polisherEGOneSize: nil, estimate: "",
-      transcribingFraction: nil, transcriptLanded: false, speakersFound: nil,
+      fileSeconds: 60, transcribingFraction: nil, transcriptLanded: false, speakersFound: nil,
       sectionsDone: 1_200, sectionsTotal: 1_500, words: nil)
     #expect(model.counts.first { $0.kind == .sections }?.value == "1200 of 1500")
   }
