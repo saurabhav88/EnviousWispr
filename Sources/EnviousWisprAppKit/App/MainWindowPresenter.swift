@@ -114,20 +114,23 @@ final class MainWindowPresenter: NSObject, NSWindowDelegate {
     let titlebar = SunlitTitlebar(window: window)
     sunlitTitlebar = titlebar
     let host = NSHostingController(
-      rootView: AnyView((makeContent?() ?? AnyView(EmptyView())).environment(onScreen)))
+      rootView: AnyView(
+        (makeContent?() ?? AnyView(EmptyView()))
+          .environment(onScreen)
+          .frame(
+            minWidth: MainWindowLayout.minimum.width, minHeight: MainWindowLayout.minimum.height)))
     // The window's size is the user's (and the saved frame's), not the content's: by default the
     // host resizes its window to the SwiftUI content's ideal size, which shrank it on first show
-    // and would override the saved frame. The minimum is set on the window below.
-    host.sizingOptions = []
+    // and would override the saved frame. The minimum alone comes from the content (the frame
+    // above): the host writes the window's `contentMinSize` itself, and with `[]` it writes zero
+    // over any value set here, so the window could be dragged down to nothing.
+    host.sizingOptions = [.minSize]
     window.contentViewController = host
     // #5550: without a named first focus AppKit puts the cursor in the first text box (Search
     // settings) when the window opens, and a dictation then goes into it. The content view does
     // not take focus itself, so the window opens with no box selected; Tab still reaches Search
     // settings.
     window.initialFirstResponder = host.view
-    window.contentMinSize = NSSize(
-      width: MainWindowLayout.minimum.width,
-      height: MainWindowLayout.minimum.height + titlebar.titlebarHeight)
     // Assigning the hosting controller shrinks the window to the not-yet-laid-out content size, and
     // `center()` reads the frame as it is (SetupWindowPresenter hit this). Size first, then center,
     // then let a saved frame from an earlier launch win.

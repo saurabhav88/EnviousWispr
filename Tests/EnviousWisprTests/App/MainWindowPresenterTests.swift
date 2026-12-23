@@ -49,15 +49,6 @@ struct MainWindowPresenterTests {
     #expect(window.frameAutosaveName.isEmpty)
     #expect(MainWindowLayout.frameName == "main")
     #expect(window.styleMask.contains([.titled, .closable, .miniaturizable, .resizable]))
-    // #5452: the content runs up under the titlebar (Sunlit), so the minimum is checked as the
-    // whole window: the same frame AppKit gives a plain titled window with a 750 by 400 content
-    // area, the minimum before Sunlit.
-    let minimumFrame = window.frameRect(
-      forContentRect: NSRect(origin: .zero, size: window.contentMinSize)).size
-    let plainMinimumFrame = NSWindow.frameRect(
-      forContentRect: NSRect(x: 0, y: 0, width: 750, height: 400),
-      styleMask: [.titled, .closable, .miniaturizable, .resizable]).size
-    #expect(minimumFrame == plainMinimumFrame)
     #expect(window.contentLayoutRect.size == NSSize(width: 1100, height: 760))
     // After the SwiftUI host lays out, the window keeps its size: the host must not resize its
     // window to the content's ideal size (it shrank it to this tiny Text's size before).
@@ -68,6 +59,26 @@ struct MainWindowPresenterTests {
     #expect(window.isExcludedFromWindowsMenu)
     #expect(window.toolbarStyle == .unifiedCompact)
     #expect(builds.value == 1)
+  }
+
+  @Test("the window stops at its minimum size, and a smaller saved window opens at it")
+  func minimumSizeHolds() throws {
+    let sut = MainWindowPresenter()
+    // A toolbar, as in the real window: SwiftUI rewrites the window's size limits with it.
+    sut.makeContent = { AnyView(NavigationStack { Text("main").toolbar { Text("bar") } }) }
+    sut.restoreSavedFrame = { window, _ in
+      window.setFrame(NSRect(x: 100, y: 100, width: 220, height: 200), display: false)
+      return true
+    }
+    sut.frameName = Self.throwawayFrameName()
+    sut.show()
+    let window = try #require(sut.window)
+    defer { close(sut, window) }
+    window.contentView?.layoutSubtreeIfNeeded()
+    // #5452: the content runs up under the titlebar (Sunlit), so the 400 is the area below it.
+    let titlebar = window.frame.height - window.contentLayoutRect.height
+    #expect(window.contentMinSize == NSSize(width: 750, height: 400 + titlebar))
+    #expect(window.contentLayoutRect.size == NSSize(width: 750, height: 400))
   }
 
   @Test("with no saved frame the first open is centered on the screen")
