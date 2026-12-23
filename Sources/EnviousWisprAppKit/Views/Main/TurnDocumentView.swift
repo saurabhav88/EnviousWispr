@@ -447,7 +447,10 @@ private struct RenamePopoverView: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 4) {
       if !suggestions.isEmpty { suggestionList }
-      TextField("Speaker name", text: $name)
+      // The field shows only a placeholder, so it needs its own accessible name (#4545).
+      let speakerName: LocalizedStringKey = "Speaker name"
+      TextField(speakerName, text: $name)
+        .accessibilityLabel(Text(speakerName))
         .focused($fieldFocused)
         .settingsFieldChrome(focused: $fieldFocused)
         .frame(width: 200)
