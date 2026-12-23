@@ -22,11 +22,12 @@ struct WordDiffTests {
     #expect(r.segments[0].text == "so")
   }
 
-  @Test("a replaced word is highlighted and counted as changed")
+  @Test("a replaced word is struck, its new words are highlighted, and it counts as changed")
   func aReplacedWordIsChanged() {
     let r = WordDiff.compare(original: "we gonna ship it", cleaned: "We are going to ship it.")
     #expect(r.segments.first?.kind == .same)
-    #expect(r.segments.filter { $0.kind == .changed }.map(\.text) == ["gonna"])
+    #expect(r.segments.filter { $0.kind == .removed }.map(\.text) == ["gonna"])
+    #expect(r.segments.filter { $0.kind == .added }.map(\.text) == ["are", "going", "to"])
     #expect(r.removedWords == 0)
     #expect(r.changedWords >= 1)
     #expect(r.segments.filter { $0.kind == .same }.map(\.text) == ["we", "ship", "it"])
@@ -40,6 +41,102 @@ struct WordDiffTests {
     #expect(r.segments.last?.text == "morning.")
     #expect(r.removedWords == 0)
     #expect(r.changedWords == 1)
+  }
+
+  // MARK: - A replaced word shows both sides (#5613)
+
+  private static func strings(_ segment: WordDiff.Segment) -> String {
+    switch segment.kind {
+    case .same: segment.text
+    case .added: "+\(segment.text)"
+    case .removed: "-\(segment.text)"
+    }
+  }
+
+  private static func written(_ r: WordDiff.Result) -> String {
+    r.segments.map { $0.text + $0.trailing }.joined()
+  }
+
+  /// "EG1." alone, marked, told nobody what it became. Expected texts are written out by hand.
+  @Test(
+    "a replaced word is the old word, then the new one, with one space between them",
+    arguments: [
+      // At the start, in the middle and at the end.
+      ("EG1 is ready", "EG-1 is ready", ["-EG1", "+EG-1", "is", "ready"], "EG1 EG-1 is ready"),
+      (
+        "how I trained EG1. Think of it", "how I trained EG-1. Think of it",
+        ["how", "I", "trained", "-EG1.", "+EG-1.", "Think", "of", "it"],
+        "how I trained EG1. EG-1. Think of it"
+      ),
+      ("we use ten", "we use 10", ["we", "use", "-ten", "+10"], "we use ten 10"),
+      // Several words: every old one, then every new one.
+      (
+        "it has twenty five apps now", "it has 25 good new apps now",
+        ["it", "has", "-twenty", "-five", "+25", "+good", "+new", "apps", "now"],
+        "it has twenty five 25 good new apps now"
+      ),
+      ("we gonna ship", "we are going to ship", ["we", "-gonna", "+are", "+going", "+to", "ship"],
+        "we gonna are going to ship"),
+      // The original's line break comes after the pair, not between the two words.
+      ("model is EG1.\n\nMany apps", "model is EG-1. Many apps",
+        ["model", "is", "-EG1.", "+EG-1.", "Many", "apps"], "model is EG1. EG-1.\n\nMany apps"),
+      ("  EG1\n", "EG-1", ["  ", "-EG1", "+EG-1"], "  EG1 EG-1\n"),
+    ])
+  func aReplacementShowsBothSides(
+    original: String, cleaned: String, words: [String], text: String
+  ) {
+    let r = WordDiff.compare(original: original, cleaned: cleaned)
+    #expect(r.segments.map(Self.strings) == words)
+    #expect(Self.written(r) == text)
+  }
+
+  /// Showing the new words must not move the numbers above the text: a replacement counts its
+  /// original words once, however many words took their place.
+  @Test(
+    "the counts do not count the new words of a replacement",
+    arguments: [
+      ("we gonna ship it", "We are going to ship it.", 0, 1),
+      ("so um the numbers are up", "So the numbers are up.", 1, 0),
+      ("it has twenty five apps now", "it has 25 good new apps now", 0, 2),
+      ("um EG1 uses ten uh models", "EG-1 uses 10 models", 0, 4),
+      ("um yes EG1 uh works", "yes EG-1 works today", 1, 3),
+      ("one two three", "four", 0, 3),
+      ("x", "a b c", 0, 1),
+    ])
+  func theCountsStay(original: String, cleaned: String, removed: Int, changed: Int) {
+    let r = WordDiff.compare(original: original, cleaned: cleaned)
+    #expect(r.removedWords == removed)
+    #expect(r.changedWords == changed)
+  }
+
+  /// No word is lost on either side. The vocabulary has no two spellings that compare equal, so
+  /// a kept word reads the same in both texts.
+  @Test("without the added words it is the original, without the removed ones the cleaned text")
+  func bothTextsCanBeReadBack() {
+    var rng = SeededGenerator(seed: 5613)
+    let vocabulary = ["the", "cat", "sat", "um", "on", "EG1", "EG-1", "ten", "10", "mat"]
+    var replacements = 0
+    for _ in 0..<300 {
+      let a = (0..<Int.random(in: 0...12, using: &rng)).map { _ in
+        vocabulary.randomElement(using: &rng)!
+      }
+      let b = (0..<Int.random(in: 0...12, using: &rng)).map { _ in
+        vocabulary.randomElement(using: &rng)!
+      }
+      let r = WordDiff.compare(
+        original: a.joined(separator: " "), cleaned: b.joined(separator: " "))
+      #expect(r.segments.filter { $0.kind != .added }.map(\.text) == a, "a=\(a) b=\(b)")
+      #expect(
+        r.segments.filter { $0.kind == .same || $0.kind == .added }.map(\.text) == b,
+        "a=\(a) b=\(b)")
+      // Read as one text, no two words run together.
+      #expect(
+        Self.written(r).split(separator: " ").map(String.init) == r.segments.map(\.text),
+        "a=\(a) b=\(b)")
+      for (x, y) in zip(r.segments, r.segments.dropFirst())
+      where x.kind == .removed && y.kind == .added { replacements += 1 }
+    }
+    #expect(replacements > 100, "the random cases must hold replacements: \(replacements)")
   }
 
   // MARK: - What is NOT a change
@@ -73,7 +170,7 @@ struct WordDiffTests {
     // A diacritic is a different word, and a cleanup that adds one changed the word.
     for (a, b) in [("si", "sí"), ("ou", "où"), ("cafe", "café")] {
       let r = WordDiff.compare(original: a, cleaned: b)
-      #expect(r.segments.map(\.kind) == [.changed], "\(a) → \(b): \(r.segments)")
+      #expect(r.segments.map(\.kind) == [.removed, .added], "\(a) → \(b): \(r.segments)")
       #expect(r.changedWords == 1)
     }
   }
@@ -119,7 +216,7 @@ struct WordDiffTests {
     #expect(WordDiff.compare(original: "wait ...", cleaned: "wait !").changedWords == 1)
     let hunk = WordDiff.compare(original: "x", cleaned: "a b c")
     #expect(hunk.changedWords == 1, "a replacement hunk counts its original tokens, not its inserts")
-    #expect(hunk.segments.filter { $0.kind == .added }.isEmpty)
+    #expect(hunk.segments.filter { $0.kind == .added }.map(\.text) == ["a", "b", "c"])
   }
 
   @Test("the legend reads like the founder's example, in the reader's number format")

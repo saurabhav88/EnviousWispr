@@ -451,6 +451,7 @@ Edit values only here, then run `python3 scripts/design/generate-tokens.py`. Col
 - **Two accent tokens (founder, 2026-07-03).** `stAccent` (lavender in dark) is for text and outlines only. A filled selected surface that carries white text uses `stAccentSolid`; a filled button under the pointer uses the darker `stAccentSolidHover`, never the lavender `stAccent` (#4906).
 - **Speaker colors tell speakers apart.** A transcript or meeting turn shows a thin bar in `stSpeaker1`...`stSpeaker6` beside the words (`speakerColor(forIndex:)`); dark mode also draws the speaker's name in that color, while light draws the name in `stTextPrimary`, because no light speaker color reads at 4.5:1 on Sunlit cards (#5452). They mean "who", never "how it went".
 - **Status colors are semantic.** Use `stSuccess`, `stWarning`, `stError`, never raw `.red`, `.green` or `.orange`.
+- **Marked up shows the old word, then the new one.** A removed or replaced word is `stError`, struck through; the word in its place is `stSuccess`, bold, on `obSuccess` at 22%. The ground is the brighter green because `stSuccess` over itself falls under 4.5:1 in light. `MarkUpPalette` owns it for Transcribe a File and all of History (#5613).
 - **One control fill.** Every field, picker box and segmented track uses `stInputBg` with the `stInputBorder` hairline, so a typable field never looks like a label.
 - **No default blue.** macOS settings use the brand accent purple, never the system blue.
 - Onboarding uses the `ob*` family, which mirrors the Settings values.

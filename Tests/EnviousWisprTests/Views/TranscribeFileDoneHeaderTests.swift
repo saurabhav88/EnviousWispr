@@ -82,14 +82,14 @@ struct TranscribeFileDoneHeaderTests {
   }
 
   /// The marks themselves (#2773): a removed word is struck through, which reads without
-  /// colour; an altered or added word carries a background AND weight. A version that used
+  /// colour; a new word carries a background AND weight. A version that used
   /// colour alone would pass a "looks different" check and fail a colour-blind reader.
-  @Test("removed words are struck through; altered and added words are highlighted and heavier")
+  @Test("removed words are struck through; new words are highlighted and heavier")
   func markedUpTreatments() {
     let text = TranscribeFileExport.markedUpText([
       .init(kind: .same, text: "the", trailing: " "),
       .init(kind: .removed, text: "um", trailing: " "),
-      .init(kind: .changed, text: "gonna", trailing: " "),
+      .init(kind: .same, text: "early", trailing: " "),
       .init(kind: .added, text: "morning.", trailing: ""),
     ])
     var runs: [(String, Bool, Bool)] = []
@@ -98,9 +98,9 @@ struct TranscribeFileDoneHeaderTests {
       guard !word.trimmingCharacters(in: .whitespaces).isEmpty else { continue }
       runs.append((word, run.strikethroughStyle != nil, run.backgroundColor != nil))
     }
-    #expect(runs.map(\.0) == ["the", "um", "gonna", "morning."])
+    #expect(runs.map(\.0) == ["the", "um", "early", "morning."])
     #expect(runs.map(\.1) == [false, true, false, false], "strikethrough marks exactly the removed word")
-    #expect(runs.map(\.2) == [false, false, true, true], "the highlight marks exactly the altered and added words")
+    #expect(runs.map(\.2) == [false, false, false, true], "the highlight marks exactly the new word")
     // And the weight, which is what makes the highlight readable without its colour. Bold by
     // INTENT, never by a run-level font: a `Font` on the run replaced the page's size (#2817,
     // PR #2897 cloud review), so no run may carry one.
@@ -108,7 +108,7 @@ struct TranscribeFileDoneHeaderTests {
       .filter { !String(text[$0.range].characters).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
     #expect(
       marked.map { $0.inlinePresentationIntent == .stronglyEmphasized }
-        == [false, false, true, true])
+        == [false, false, false, true])
     #expect(marked.allSatisfy { $0.font == nil }, "no run carries its own font")
     // What a screen reader gets, since the marks say nothing aloud.
     #expect(
