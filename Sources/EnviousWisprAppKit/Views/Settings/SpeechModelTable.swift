@@ -266,7 +266,12 @@ enum SpeechModelTable {
       case .wait, .meeting: time.heading
       }
     case .languages: languagesHeading
-    case .size: sizeHeading
+    case .size:
+      // Transcribe a File also says whose size it is, in the engine cards' words (#5613).
+      switch time {
+      case .file: EngineChoicePresentation.downloadSizeLabel
+      case .wait, .meeting: sizeHeading
+      }
     }
   }
 

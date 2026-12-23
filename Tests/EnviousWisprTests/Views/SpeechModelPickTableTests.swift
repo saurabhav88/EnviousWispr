@@ -177,7 +177,7 @@ struct SpeechModelPickTableTests {
     #expect(
       Choice.accessibilityValue(
         for: fileItems[3], mode: .choose, time: TranscribeFileModelStep.time(file))
-        == "Most languages, Processing time, 12 s, Languages, 99+, Size, 886 MB, Selected")
+        == "Most languages, Processing time, 12 s, Languages, 99+, Download size, 886 MB, Selected")
 
     var meeting = dictation
     meeting.place = .meetings

@@ -1,6 +1,7 @@
 import EnviousWisprASR
 import EnviousWisprCore
 import EnviousWisprPipeline
+import EnviousWisprServices
 import Foundation
 import Testing
 
@@ -17,7 +18,10 @@ struct TranscribeFileFileCardTests {
     [Float](repeating: level, count: 16_000)
   }
 
-  private func coordinator() -> FileImportCoordinator {
+  private func coordinator(
+    transcribing: AsyncStream<Void>? = nil,
+    journey: @escaping @MainActor (TelemetryService.FileImportJourneySummary) -> Void = { _ in }
+  ) -> FileImportCoordinator {
     FileImportCoordinator(
       decode: { url in
         AudioFileDecoder.Decoded(
@@ -26,10 +30,13 @@ struct TranscribeFileFileCardTests {
       },
       readStill: { _ in nil },
       transcribe: { _, _, _, _ in
-        ASRResult(
+        // Held open until the run is stopped, where a test needs a run that is still going.
+        if let transcribing { for await _ in transcribing {} }
+        return ASRResult(
           text: "One.", language: "en", duration: 1, processingTime: 1, backendType: .parakeet)
       },
       speakerLabeler: { _, _ in .labeled(count: 1, segments: []) },
+      emitJourneyTelemetry: journey,
       engineAdmission: .live(lease: EngineLease(), as: .fileImport),
       beginRun: { _ in
         .init(
@@ -69,6 +76,44 @@ struct TranscribeFileFileCardTests {
     playback.press(coordinator, arbiter: nil)
     #expect(playback.player?.state == .paused)
     playback.release()
+  }
+
+  @Test("starting the run stops the sound and frees the player")
+  func startingTheRunStopsAndFrees() async throws {
+    let (held, release) = AsyncStream<Void>.makeStream()
+    let coordinator = coordinator(transcribing: held)
+    defer {
+      release.finish()
+      coordinator.stop()
+    }
+    try await choose("first.m4a", in: coordinator)
+    let output = MeetingPlaybackControllerTests.FakeOutput()
+    let playback = TranscribeFileCardPlayback(makeOutput: { output })
+    playback.press(coordinator, arbiter: nil)
+
+    coordinator.start()
+    let running = await settleUntilObserved { coordinator.isRunning }
+    try #require(running)
+    playback.follow(coordinator)
+    #expect(output.stops > 0)
+    #expect(playback.player == nil)
+  }
+
+  @Test("Play is counted as played audio for that file")
+  func playIsCounted() async throws {
+    var summaries: [TelemetryService.FileImportJourneySummary] = []
+    let coordinator = coordinator(journey: { summaries.append($0) })
+    defer { coordinator.stop() }
+    try await choose("first.m4a", in: coordinator)
+    let playback = TranscribeFileCardPlayback(makeOutput: {
+      MeetingPlaybackControllerTests.FakeOutput()
+    })
+    playback.press(coordinator, arbiter: nil)
+    playback.release()
+
+    // Choosing another file sends what happened with the first one.
+    try await choose("second.m4a", in: coordinator)
+    #expect(summaries.map(\.playedAudio) == [true])
   }
 
   @Test("another file or leaving the page stops the sound and frees the player")
