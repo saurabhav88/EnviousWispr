@@ -41,15 +41,17 @@ struct FileProblem: Equatable, Sendable {
   ///   - hasAudio: the decoded audio is still in hand, so the file can run again as it is.
   ///   - hasWords: there is a transcript, so only the cleanup can run again.
   ///   - modelName: the speech model chosen for this file.
+  ///   - downloadSize: that model's download size as the speech model list writes it.
   ///   - fileLength: the file's length as the page writes it; nil when it was never read.
   ///
   /// Main actor only for the list of file types, which the first page owns.
   @MainActor
   init(
     rejection: FileImportCoordinator.FileImportRejection, hasAudio: Bool, hasWords: Bool,
-    modelName: String, fileName: String?, fileLength: String?
+    modelName: String, downloadSize: String, fileName: String?, fileLength: String?
   ) {
-    let base = Self.base(for: rejection, hasAudio: hasAudio, modelName: modelName)
+    let base = Self.base(
+      for: rejection, hasAudio: hasAudio, modelName: modelName, downloadSize: downloadSize)
     var title = base.title
     var sentence = base.sentence
     var primary = base.primary
@@ -134,7 +136,8 @@ struct FileProblem: Equatable, Sendable {
   /// way on is to choose a file.
   @MainActor
   private static func base(
-    for rejection: FileImportCoordinator.FileImportRejection, hasAudio: Bool, modelName: String
+    for rejection: FileImportCoordinator.FileImportRejection, hasAudio: Bool, modelName: String,
+    downloadSize: String
   ) -> Base {
     let again: Action = hasAudio ? .tryAgain : .chooseAnotherFile
     switch rejection {
@@ -239,8 +242,11 @@ struct FileProblem: Equatable, Sendable {
             "Transcribe a File, problem pop-up: title when the speech model is not downloaded. %@ is its name."
         ),
         sentence: String(
-          localized: "Download it, or use a model that you already have.",
-          comment: "Transcribe a File, problem pop-up: the speech model is not downloaded."),
+          localized:
+            "It is a \(downloadSize) download. You can also use a model that you already have.",
+          comment:
+            "Transcribe a File, problem pop-up: the speech model is not downloaded. %@ is its download size, such as 1.4 GB."
+        ),
         primary: .downloadModel, secondary: .changeModel, symbol: "square.and.arrow.down",
         tone: .accent)
     case .engineNotReady:

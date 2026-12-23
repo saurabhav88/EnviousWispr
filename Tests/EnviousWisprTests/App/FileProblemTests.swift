@@ -34,7 +34,7 @@ struct FileProblemTests {
   private func problem(_ refusal: Refusal, audio: Bool, words: Bool) -> FileProblem {
     FileProblem(
       rejection: refusal, hasAudio: audio, hasWords: words, modelName: "Model-X",
-      fileName: "a.m4a", fileLength: "length-x")
+      downloadSize: "size-x", fileName: "a.m4a", fileLength: "length-x")
   }
 
   @Test("every refusal offers only ways on that the app can carry out")
@@ -93,8 +93,10 @@ struct FileProblemTests {
     #expect(made.fileDetail?.contains("length-x") == true)
   }
 
-  @Test("a missing model is named")
+  @Test("a missing model is named, with the size of its download")
   func missingModel() {
-    #expect(problem(.engineNotInstalled, audio: true, words: false).title.contains("Model-X"))
+    let made = problem(.engineNotInstalled, audio: true, words: false)
+    #expect(made.title.contains("Model-X"))
+    #expect(made.sentence.contains("size-x"))
   }
 }
