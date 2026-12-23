@@ -116,13 +116,15 @@ struct TranscribeFileDoneLayoutTests {
   @Test(
     "the header is fixed only when the layout has room for it",
     arguments: [
-      (CGFloat(300), false),  // the 400-point window floor, less the step bar and footer
-      (CGFloat(599), false),
-      (CGFloat(600), true),
-      (CGFloat(650), true),  // a 750-point window, the size the evidence screenshots use
+      (CGFloat(300), false, false),  // the 400-point window floor, less the step bar and footer
+      (CGFloat(599), false, false),
+      (CGFloat(600), false, true),
+      (CGFloat(549), true, false),
+      (CGFloat(595), true, true),  // the window as it first opens, with no slim row to fit
     ])
-  func headerIsFixedOnlyWithRoom(height: CGFloat, fixed: Bool) {
-    #expect(TranscribeFileView.doneHeaderIsFixed(availableHeight: height) == fixed)
+  func headerIsFixedOnlyWithRoom(height: CGFloat, showsSide: Bool, fixed: Bool) {
+    #expect(
+      TranscribeFileView.doneHeaderIsFixed(availableHeight: height, showsSide: showsSide) == fixed)
     #expect(TranscribeFileView.doneFixedHeaderMinimumHeight == 600)
   }
 
@@ -131,8 +133,8 @@ struct TranscribeFileDoneLayoutTests {
     "the cards stand beside the document only on a wide page",
     arguments: [
       (CGFloat(508), false),  // the smallest window
-      (CGFloat(899), false),
-      (CGFloat(900), true),
+      (CGFloat(839), false),
+      (CGFloat(858), true),  // the window as it first opens
       (CGFloat(1_198), true),  // a 1440-point window
     ])
   func sideOnlyOnAWidePage(width: CGFloat, side: Bool) {

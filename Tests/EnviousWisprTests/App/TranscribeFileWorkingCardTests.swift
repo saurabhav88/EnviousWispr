@@ -358,6 +358,10 @@ struct TranscribeFileWorkingCardTests {
       title.text(totalSeconds: 420, secondsLeft: 300, generation: 2)
         == ImportEstimateWording.leftTitle(seconds: 300),
       "a new run starts over")
+    #expect(
+      title.text(totalSeconds: 120, secondsLeft: 300, generation: 3)
+        == ImportEstimateWording.leftTitle(seconds: 120),
+      "more time left than the whole run was said to take")
   }
 
   /// No AI polish never reaches a cleaning row, and Cohere has no row pace before one, so both

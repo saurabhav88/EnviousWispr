@@ -305,7 +305,8 @@ enum ImportEstimateWording {
 
 /// The Working page's title (#5613): the whole run's estimate until the cleanup has a pace, then
 /// the time left. Cleaning is the last and longest step, so its time left is the run's. The time
-/// left shown goes down or stays, never up, within one run (#2918).
+/// left shown goes down or stays, never up, within one run (#2918), and the whole run's estimate
+/// is the first number shown, so the time left never starts above it.
 struct WorkingTitle: Equatable {
   private var generation: Int?
   private var lowestSecondsLeft: Double?
@@ -333,7 +334,7 @@ struct WorkingTitle: Equatable {
     guard let left = lowest(secondsLeft, generation: generation) else {
       return ImportEstimateWording.inTotal(seconds: totalSeconds)
     }
-    return ImportEstimateWording.leftTitle(seconds: left)
+    return ImportEstimateWording.leftTitle(seconds: min(left, totalSeconds))
   }
 }
 

@@ -1155,6 +1155,9 @@ struct FileImportCoordinatorTests {
     #expect(coordinator.step == .setUp && coordinator.canRetry)
     #expect(coordinator.audioInHand?.durationMs == 1_000)
     #expect(coordinator.externalImportBlock == nil)
+    // Set up names the model picked for the second try, not the one that heard nothing.
+    coordinator.chooseFileModel(.whisper)
+    #expect(coordinator.setupSpeech.model == .whisper)
   }
 
   /// #5613: whoever tells the person about an end hears each end once, and hears when it is old.

@@ -48,8 +48,9 @@ extension TranscribeFileView {
     -> some View
   {
     GeometryReader { proxy in
-      let headerFixed = Self.doneHeaderIsFixed(availableHeight: proxy.size.height)
       let showsSide = Self.doneShowsSide(pageWidth: size.width)
+      let headerFixed = Self.doneHeaderIsFixed(
+        availableHeight: proxy.size.height, showsSide: showsSide)
       let gap = Self.doneGap(size)
       VStack(alignment: .leading, spacing: gap) {
         if headerFixed {
@@ -77,20 +78,24 @@ extension TranscribeFileView {
   /// (about 130) plus a readable slice of document (about 170). The player and the chips took
   /// the room the file card had, so the number stands (#5613).
   nonisolated static let doneFixedHeaderMinimumHeight: CGFloat = 600
+  /// The slim row and the gap above it, which a page with the cards beside the document does not
+  /// have. The window as it first opens has 595 points here.
+  nonisolated static let doneSlimRowHeight: CGFloat = 50
 
   /// Whether the heading, notices and view switch stay fixed above the document
   /// at `availableHeight` (the height handed to `doneLayout`, below the step bar and above
   /// the pinned footer). Pure, so `TranscribeFileDoneLayoutTests` can pin the threshold.
-  nonisolated static func doneHeaderIsFixed(availableHeight: CGFloat) -> Bool {
-    availableHeight >= doneFixedHeaderMinimumHeight
+  nonisolated static func doneHeaderIsFixed(availableHeight: CGFloat, showsSide: Bool) -> Bool {
+    availableHeight >= doneFixedHeaderMinimumHeight - (showsSide ? doneSlimRowHeight : 0)
   }
 
   /// Whether "Take it with you" and "Who is talking" stand beside the document. A narrower page
-  /// has no room for them: it pins one slim row (Copy everything, Save as and Share) instead, and
-  /// the names are changed in the document. Exactly one of the two is on screen, so handing the
-  /// words over is always one press away.
+  /// has no room for them: it pins one slim row (Copy everything, Save as, Share and who is
+  /// talking) instead, and the names are changed in the document. Exactly one of the two is on
+  /// screen, so handing the words over is always one press away. The window first opens with a
+  /// page 858 points wide, which has them.
   nonisolated static func doneShowsSide(pageWidth: CGFloat) -> Bool {
-    !TranscribeFilePageSize(width: pageWidth, height: 0).isNarrow
+    pageWidth >= 840
   }
 
   /// Near the smallest window the whole player (two rows there) would leave no line of the

@@ -114,7 +114,7 @@ extension TranscribeFileView {
   }
 
   private func speechCell(_ size: TranscribeFilePageSize) -> some View {
-    let row = fileModelFacts.row(pathSpeech.model)
+    let row = fileModelFacts.row(coordinator.setupSpeech.model)
     return TranscribeFileRunCell(
       size: size, icon: row.icon,
       label: String(
@@ -158,8 +158,8 @@ extension TranscribeFileView {
       label: String(
         localized: "Language",
         comment: "Transcribe a File, Set up: name of the choice of the file's language."),
-      value: TranscribeFileModelStep.languageButtonText(pathSpeech),
-      detail: pathSpeech.languageCode == nil
+      value: TranscribeFileModelStep.languageButtonText(coordinator.setupSpeech),
+      detail: coordinator.setupSpeech.languageCode == nil
         ? String(
           localized: "Good if you are not sure",
           comment: "Transcribe a File, Set up: under the language when it is Automatic.")

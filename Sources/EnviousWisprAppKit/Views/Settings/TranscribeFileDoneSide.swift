@@ -254,13 +254,23 @@ private struct TranscribeFileSpeakersCard: View {
     .modifier(TranscribeFileDoneCard())
   }
 
-  private var heading: some View {
-    TranscribeFileDoneHeading(
-      title: String(
-        localized: "Who is talking",
-        comment: "Transcribe a File, Done step: heading of the list of speakers. Drawn in capitals."
-      ))
+  static var title: String {
+    String(
+      localized: "Who is talking",
+      comment: "Transcribe a File, Done step: heading of the list of speakers. Drawn in capitals.")
   }
+
+  static func hearLabel(_ speaker: TranscribeFileSpeaker, _ isHearing: Bool) -> String {
+    isHearing
+      ? HistoryTranscriptPresentation.playLabel(.pause)
+      : String(
+        localized: "Play only \(speaker.name)",
+        comment:
+          "Transcribe a File, Done step: button that plays only what this person says. %@ is their name."
+      )
+  }
+
+  private var heading: some View { TranscribeFileDoneHeading(title: Self.title) }
 
   private var note: some View {
     Text(
@@ -273,14 +283,7 @@ private struct TranscribeFileSpeakersCard: View {
   }
 
   private func hearButton(_ speaker: TranscribeFileSpeaker, isHearing: Bool) -> some View {
-    let label =
-      isHearing
-      ? HistoryTranscriptPresentation.playLabel(.pause)
-      : String(
-        localized: "Play only \(speaker.name)",
-        comment:
-          "Transcribe a File, Done step: button that plays only what this person says. %@ is their name."
-      )
+    let label = Self.hearLabel(speaker, isHearing)
     return Button {
       onHear(speaker.id)
     } label: {
@@ -827,6 +830,7 @@ extension TranscribeFileView {
     locateIconOnly: Bool = false
   ) -> some View {
     if Self.donePlayerIsSmall(size) { doneSoundButton(sound, iconOnly: locateIconOnly) }
+    doneSpeakerMenu(sound)
     let labels = coordinator.exportButtonLabels
     let copy = copyPresentation
     wizardPrimary(
@@ -849,6 +853,32 @@ extension TranscribeFileView {
             emphasis: .quiet, shape: .roundedRect, size: .medium,
             paintsEnabled: coordinator.hasDocument))
       }
+    }
+  }
+
+  /// Play one speaker on a page with no room for "Who is talking". Absent, never dead, while
+  /// nothing can be played or only one person can.
+  @ViewBuilder
+  private func doneSpeakerMenu(_ sound: TranscribeFileDoneSound) -> some View {
+    let turns = coordinator.turns ?? []
+    let speakers = TranscribeFileSpeaker.all(turns: turns, names: coordinator.speakerNames)
+      .filter(\.isTimed)
+    if sound.player != nil, speakers.count > 1 {
+      Menu {
+        ForEach(speakers) { speaker in
+          Button(TranscribeFileSpeakersCard.hearLabel(speaker, sound.isHearing(speaker.id))) {
+            sound.hear(speaker.id, turns: turns)
+          }
+        }
+      } label: {
+        doneIconLabel(
+          "person.2", title: TranscribeFileSpeakersCard.title, chevron: true, enabled: true)
+      }
+      .menuStyle(.button)
+      .menuIndicator(.hidden)
+      .buttonStyle(.plain)
+      .fixedSize()
+      .accessibilityLabel(TranscribeFileSpeakersCard.title)
     }
   }
 

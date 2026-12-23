@@ -896,6 +896,13 @@ final class FileImportCoordinator {
   /// #5414: the model and language the current document was (or is being) transcribed with.
   var runSpeech: FileSpeechChoice? { runPlan?.choice }
 
+  /// What Set up shows: the choice behind the words in hand, which cleaning them again keeps, or
+  /// the one Start will use. A refused run leaves its plan behind, and the person may have picked
+  /// another model since (#5613).
+  var setupSpeech: FileSpeechChoice {
+    hasDocument || isRunning ? runSpeech ?? fileSpeech : fileSpeech
+  }
+
   /// Whether the file's model may change now: never while a run is in flight.
   var canChangeFileSpeech: Bool { !isRunning }
 
