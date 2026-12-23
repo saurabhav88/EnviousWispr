@@ -2206,6 +2206,7 @@ public final class TelemetryService {
         "vad_raw_sample_count", "vad_filtered_sample_count", "learned_check_flagged",
         "learned_check_approved", "learned_check_applied", "learned_check_contested",
         "learned_check_latency_ms", "outside_stop_generation", "fast_bluetooth_switches",
+        "silent_mic_start_ms", "silent_mic_length_ms",
       ] {
         if let value = props[key] as? Int { intProps[key] = value }
       }
@@ -6177,6 +6178,14 @@ public final class TelemetryService {
   /// Records that a displayed silent-mic notice on `takeID` was cleared because sound returned.
   public func recordSilentMicCleared(takeID: String) {
     takeStages.update(takeID: takeID) { $0.silentMicCleared = true }
+  }
+
+  /// #5606: records that `takeID` ended in exact zeros: when they started, from the start of the
+  /// recording, and how long they lasted until stop. Zero new rows, as above.
+  public func recordFinalSilence(takeID: String, startMs: Int, lengthMs: Int) {
+    takeStages.update(takeID: takeID) {
+      $0.finalSilence = FinalSilenceTerminalFacts(startMs: startMs, lengthMs: lengthMs)
+    }
   }
 
   // MARK: - Fast Bluetooth Mode (#5416)

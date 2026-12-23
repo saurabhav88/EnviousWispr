@@ -464,8 +464,9 @@ public final class AudioCaptureManager: AudioCaptureInterface, BluetoothPressCap
       drainedPreRollSampleCount: drainedPreRollSampleCount)
   }
 
-  /// Pure so the pre-roll boundary cases unit-test without opening hardware.
-  nonisolated static func exactZeroRun(
+  /// Pure so the pre-roll boundary cases unit-test without opening hardware. `package`:
+  /// the kernel applies the same pre-roll rule to the complete recording at stop (#5606).
+  nonisolated package static func exactZeroRun(
     totalSampleCount: Int, consecutiveExactZeroSuffix: Int, drainedPreRollSampleCount: Int
   ) -> ExactZeroRun {
     let liveCount = max(0, totalSampleCount - max(0, drainedPreRollSampleCount))

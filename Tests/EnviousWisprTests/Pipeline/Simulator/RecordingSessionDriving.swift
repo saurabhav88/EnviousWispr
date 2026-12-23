@@ -309,6 +309,8 @@ final class KernelRecordingSession: RecordingSessionDriving {
     onTerminalSnapshot: @escaping @MainActor (KernelTerminalTelemetrySnapshot) -> Void = { _ in },
     /// #3546 §3.7 T1: the kernel's acceptance call (take id and the model known then).
     onSessionAccepted: @escaping @MainActor (String, ASRModelAttribution?) -> Void = { _, _ in },
+    /// #5606: the take id, start and length of the final run of exact zeros.
+    onFinalSilence: @escaping @MainActor (String, Int, Int) -> Void = { _, _, _ in },
     /// #2549 / #4973: defaults to `{ _ in .value(false) }` (permission granted), matching the
     /// kernel's own production default, so every existing scenario in the
     /// 37-scenario inventory is unchanged. A scenario that wants to exercise
@@ -413,6 +415,7 @@ final class KernelRecordingSession: RecordingSessionDriving {
       },
       zeroSignalDecisionSnapshot: zeroSignalDecisionSnapshot,
       zeroSignalRefusalSink: zeroSignalRefusalSink,
+      finalSilenceTelemetry: onFinalSilence,
       sessionAcceptedTelemetry: onSessionAccepted,
       sessionTerminalTelemetry: onTerminalSnapshot,
       markASRTimingEnd: { [asrTimingLog] in asrTimingLog.count += 1 },
