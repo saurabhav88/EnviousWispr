@@ -61,6 +61,9 @@ struct TakeStageSummary: Equatable {
   var fastBluetooth: FastBluetoothTerminalFacts?
   /// #5622: true when the take recorded while the model the app had freed loaded beside it.
   var reloadedDuringCapture: Bool?
+  /// #5646: `normal`, `warning` or `critical`, sampled once as a live take entered the bundled
+  /// polish work. Absent when that stage was not reached or the level was unreadable.
+  var memoryPressure: String?
 
   /// The terminal-row projection. Keys are prefixed `vad_` beside the #2184 conditioning
   /// fields that already live on the same row; `vad_stage_reached` is always present when
@@ -83,6 +86,7 @@ struct TakeStageSummary: Equatable {
     }
     if let fastBluetooth { out.merge(fastBluetooth.terminalProperties) { current, _ in current } }
     if reloadedDuringCapture == true { out["reloaded_during_capture"] = true }
+    if let memoryPressure { out["memory_pressure"] = memoryPressure }
     // #4841: present whenever a summary exists, so `none` reads as "the take ran and
     // no notice showed", distinct from a take with no summary at all.
     out["silent_mic_notice"] = silentMicNotice ?? "none"

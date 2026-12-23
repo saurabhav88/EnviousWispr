@@ -825,7 +825,7 @@ struct PolishSetupCardPresenterTests {
     PolishSetupPromptSubject(problem: .localEngineStoppedOutside(.egOne, stop), provider: .egOne)
   }
 
-  @Test("a take that missed polish shows the first notice once: its own title and words, OK only")
+  @Test("a take that missed polish shows the first notice once: low memory says what helps")
   func firstNoticeShowsOnce() throws {
     let fx = Self.stoppedFixture()
     defer { fx.monitor.stop() }
@@ -835,9 +835,9 @@ struct PolishSetupCardPresenterTests {
     #expect(model.title == "AI polish skipped")
     #expect(
       model.line
-        == "This dictation was pasted without AI polish. Your Mac was low on memory at the time. We'll try again automatically."
+        == "This dictation was pasted without AI polish. Your Mac was low on memory at the time. Closing some apps or choosing a lighter polish engine can help. We'll try again automatically."
     )
-    #expect(model.primaryLabel == nil, "no button that would open Settings")
+    #expect(model.primaryLabel == "Choose engine")
     #expect(model.dismissLabel == "OK")
     #expect(model.variant == .first)
     #expect(model.announcement == "\(model.title). \(model.line)")
@@ -860,14 +860,17 @@ struct PolishSetupCardPresenterTests {
       #expect(
         PolishSetupCardModel(outsideStop: Self.stop(1, pressure), variant: .first).line
           == "This dictation was pasted without AI polish. We'll try again automatically.")
+      #expect(
+        PolishSetupCardModel(outsideStop: Self.stop(1, pressure), variant: .first).primaryLabel
+          == nil, "no button that would open Settings")
     }
   }
 
   @Test("OK closes the notice once, reports ok, and never opens Settings")
   func okAnswer() throws {
-    let fx = Self.stoppedFixture()
+    let fx = Self.stoppedFixture(Self.stop(1, .normal))
     defer { fx.monitor.stop() }
-    let take = Self.concludeMiss(fx, stop: Self.stop(1))
+    let take = Self.concludeMiss(fx, stop: Self.stop(1, .normal))
     // The setup action has no button here; a stray one does nothing.
     fx.overlay.pressFinish()
     #expect(fx.overlay.cardIsShowing)
@@ -879,8 +882,34 @@ struct PolishSetupCardPresenterTests {
       fx.log.rows.map(\.action) == [.shown, .ok]
         && fx.log.rows.last
           == PolishSetupPromptEvent(
-            surface: .card, action: .ok, subject: Self.subject(Self.stop(1)), takeID: take,
+            surface: .card, action: .ok, subject: Self.subject(Self.stop(1, .normal)), takeID: take,
             variant: .first))
+  }
+
+  @Test("#5646: the app's own pause raises the card; Choose engine opens AI Polish once")
+  func pauseCardOffersChooseEngine() throws {
+    let stop = OutsideStopContext(
+      provider: .egOne, generation: 1, memoryPressure: .critical, cause: .pausedForMemory)
+    let fx = Self.stoppedFixture()
+    defer { fx.monitor.stop() }
+    fx.world.egOneStop = nil  // A pause is not an outstanding outside stop.
+    fx.world.egOneHealth = .yellow(reason: "paused_for_memory")
+    let take = Self.concludeMiss(fx, stop: stop)
+    #expect(fx.overlay.shownModels.last?.primaryLabel == "Choose engine")
+    fx.overlay.pressFinish()
+    #expect(fx.log.opened == 1 && fx.log.openedModelMenu == [false])
+    #expect(
+      fx.log.rows.last
+        == PolishSetupPromptEvent(
+          surface: .card, action: .chooseEngine, subject: Self.subject(stop), takeID: take,
+          variant: .first))
+    let outcome = PolishTakeOutcome(
+      takeID: take.uuidString, context: fx.monitor.freezeTakeContext(),
+      result: .skippedSilently, evidence: .localEngineNotReady, setupProblem: nil,
+      observedAt: .now, outsideStopMiss: stop, outsideStopMissedAt: Date())
+    #expect(
+      PolishSetupSurfaceCopy.shortReason(for: outcome)
+        == "AI polish paused because your Mac was low on memory")
   }
 
   @Test("the engine coming back before the first render or while shown keeps the notice")

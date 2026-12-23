@@ -35,7 +35,7 @@ final class PolishSetupCardPresenter {
     case notNow
     /// #3988: closes an outside-stop notice.
     case ok
-    /// #3988: the repeat notice's button: opens AI Polish to pick another engine.
+    /// #3988: a notice's button: opens AI Polish to pick another engine.
     case chooseEngine
     /// #1454: the Apple Intelligence card's primary on macOS 26: opens System Settings.
     case openSystemSettings
@@ -228,14 +228,14 @@ final class PolishSetupCardPresenter {
     // Bound to the card that drew the button, still on screen, and acted on at most once.
     reconcile()
     guard let shown = current, shown.attempt == attempt else { return }
-    // Each card answers only with its own buttons: a notice has no setup action, and only the
-    // repeat notice has Choose engine.
+    // Each card answers only with its own buttons: a notice has no setup action, and only a
+    // notice that drew a button has Choose engine.
     let reported: PolishSetupPromptEvent.Action
     switch (answer, shown.card.ticket) {
     case (.finishSetup, .setup): reported = .finishSetup
     case (.notNow, .setup): reported = .notNow
     case (.ok, .outsideStop): reported = .ok
-    case (.chooseEngine, .outsideStop(let notice)) where notice.variant == .escalated:
+    case (.chooseEngine, .outsideStop) where shown.card.model.primaryLabel != nil:
       reported = .chooseEngine
     case (.chooseEngine, .setup) where shown.card.subject.problem.appleCardTag != nil:
       reported = .chooseEngine
