@@ -73,3 +73,8 @@
 /meet/call-mute-rules.json
   Cache-Control: public, max-age=3600
   X-Robots-Tag: noindex
+
+# #5572: the whole site is also served at enviouswispr.pages.dev. Keep search engines off that
+# copy. Name that one host only, never a wider pattern: this same file serves enviouswispr.com.
+https://enviouswispr.pages.dev/*
+  X-Robots-Tag: noindex
