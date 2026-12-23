@@ -130,13 +130,11 @@ extension TranscribeFileView {
     }
   }
 
-  /// #2772: the ONLY way out of an override. Without it, one curious tap on a second
-  /// engine is permanent, and a user who wants their imports to simply track their
-  /// dictation engine again has nothing to press. Shown only when there is something to
-  /// undo, so a follower never sees a control that would do nothing.
+  /// #2772: the only way back to following dictation. #5613: shown only while pressing it
+  /// would change the engine or the model the next file uses.
   @ViewBuilder
   private var followDictationButton: some View {
-    if settings.fileImportLLMProvider != nil {
+    if settings.fileImportPolishDiffersFromDictation {
       wizardSecondary(String(localized: "Use dictation's polish settings")) {
         settings.followDictationForFileImportPolish()
       }

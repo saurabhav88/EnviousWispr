@@ -789,6 +789,22 @@ public final class SettingsManager {
       ollamaModel: fileImportOllamaModel)
   }
 
+  /// #5613: whether "Use dictation's polish settings" would change what the next file uses:
+  /// another engine, or the same engine with another model. A file choice that equals
+  /// dictation's stays stored; it only has nothing to undo until dictation changes.
+  public var fileImportPolishDiffersFromDictation: Bool {
+    guard let chosen = fileImportLLMProvider else { return false }
+    if chosen != llmProvider { return true }
+    // Only these engines have a model of their own for files. A name left in a field that
+    // the others never read is not a difference.
+    switch chosen {
+    case .openAI, .gemini, .claude, .ollama:
+      return effectiveFileImportLLMModel != effectiveLLMModel
+    case .appleIntelligence, .egOne, .egM, .s1Mini, .none:
+      return false
+    }
+  }
+
   // MARK: - Meeting summary engine (#4287)
 
   /// #4287: transient identity of the summary provider selection, like the two counters
