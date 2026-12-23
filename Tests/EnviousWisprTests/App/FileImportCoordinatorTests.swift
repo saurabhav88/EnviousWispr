@@ -405,6 +405,7 @@ struct FileImportCoordinatorTests {
     #expect(coordinator.canRetry == false)
     #expect(coordinator.state == .stopped)
     #expect(!coordinator.canGo(to: .setUp), "Set up would offer a Start that does nothing")
+    #expect(!coordinator.cleanupWasReached, "Done would say that the text went to the engine")
     #expect(
       coordinator.hasDocument == false,
       "the fixture produced a transcript, so this row is not testing the stop path it names")
@@ -1315,6 +1316,7 @@ struct FileImportCoordinatorTests {
     #expect(coordinator.parts.count == 1, "part 1 must be recorded before part 2 blocks")
 
     coordinator.stop()
+    #expect(coordinator.cleanupWasReached)
     await gate.releaseAll()
     // #2779: a condition, not a yield count. `50` was a parameter tuned to one machine —
     // enough on a fast runner, and nothing about the system. The run is over when the

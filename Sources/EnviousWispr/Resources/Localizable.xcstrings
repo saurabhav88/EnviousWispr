@@ -46581,7 +46581,7 @@
       }
     },
     "Only the text goes to %@." : {
-      "comment" : "Transcribe a File: the short privacy line in a narrow window, before the run. %@ is where the text will go, such as OpenAI.",
+      "comment" : "Transcribe a File: the short privacy line in a narrow window, until the run ends. %@ is where the text goes, such as OpenAI.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -46599,29 +46599,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Seul le texte est envoyé à %@."
-          }
-        }
-      }
-    },
-    "Only the text is going to %@." : {
-      "comment" : "Transcribe a File: the short privacy line in a narrow window, while the run works. %@ is where the text goes, such as OpenAI.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nur der Text wird gerade an %@ gesendet."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Solo el texto se está enviando a %@."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Seul le texte est en cours d’envoi à %@."
           }
         }
       }
@@ -76986,7 +76963,7 @@
       }
     },
     "Your audio never leaves this Mac. Only the text goes to %@, under your own key." : {
-      "comment" : "Transcribe a File: the footer's privacy sentence, before the run. %@ is the cloud provider, used with the user's own API key.",
+      "comment" : "Transcribe a File: the footer's privacy sentence, until the run ends. %@ is the cloud provider, used with the user's own API key.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -76994,22 +76971,22 @@
             "value" : "Deine Aufnahme verlässt diesen Mac nie. Nur der Text wird mit deinem eigenen API-Schlüssel an %@ gesendet."
           }
         },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Votre audio ne quitte jamais ce Mac. Seul le texte est envoyé à %@, avec votre propre clé."
-          }
-        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "El audio nunca sale de este Mac. Solo el texto se envía a %@ con tu propia clave."
           }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Votre audio ne quitte jamais ce Mac. Seul le texte est envoyé à %@, avec votre propre clé."
+          }
         }
       }
     },
     "Your audio never leaves this Mac. Only the text goes to %@." : {
-      "comment" : "Transcribe a File: the footer's privacy sentence, before the run. %@ is where the text will go, such as Ollama.",
+      "comment" : "Transcribe a File: the footer's privacy sentence, until the run ends. %@ is where the text goes, such as Ollama.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -77017,62 +76994,16 @@
             "value" : "Deine Aufnahme verlässt diesen Mac nie. Nur der Text wird an %@ gesendet."
           }
         },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Votre audio ne quitte jamais ce Mac. Seul le texte est envoyé à %@."
-          }
-        },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "El audio nunca sale de este Mac. Solo el texto se envía a %@."
           }
-        }
-      }
-    },
-    "Your audio never leaves this Mac. The text is going to %@, under your own key." : {
-      "comment" : "Transcribe a File: the footer's privacy sentence, while the run works. %@ is the cloud provider, used with the user's own API key.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Deine Aufnahme verlässt diesen Mac nie. Der Text wird mit deinem eigenen API-Schlüssel an %@ gesendet."
-          }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Votre audio ne quitte jamais ce Mac. Le texte est envoyé à %@, avec votre propre clé."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "El audio nunca sale de este Mac. El texto se está enviando a %@ con tu propia clave."
-          }
-        }
-      }
-    },
-    "Your audio never leaves this Mac. The text is going to %@." : {
-      "comment" : "Transcribe a File: the footer's privacy sentence, while the run works. %@ is where the text goes, such as Ollama.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Deine Aufnahme verlässt diesen Mac nie. Der Text wird an %@ gesendet."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Votre audio ne quitte jamais ce Mac. Le texte est envoyé à %@."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "El audio nunca sale de este Mac. El texto se está enviando a %@."
+            "value" : "Votre audio ne quitte jamais ce Mac. Seul le texte est envoyé à %@."
           }
         }
       }

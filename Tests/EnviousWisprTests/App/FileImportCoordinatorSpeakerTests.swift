@@ -3269,6 +3269,7 @@ struct FileImportCoordinatorSpeakerTests {
       }
       try #require(await settleUntil { store.isHoldingRename }, "the rename never arrived")
       #expect(returned == false, "the rename answered before its write settled")
+      let subtitles = try #require(coordinator.makeSubtitleExportSnapshot())
       switch ending {
       case "deleted":
         store.delete(historyID)
@@ -3291,6 +3292,10 @@ struct FileImportCoordinatorSpeakerTests {
       case "saved":
         #expect(failure == nil)
         #expect(store.current(historyID)?.speakerNames?["A"] == "Zach")
+        #expect(subtitles.speakerNames["A"] == "Zach")
+        #expect(
+          coordinator.subtitleSnapshotPublishState(subtitles) == .current,
+          "subtitles saved while the name was on its way were refused")
         #expect(outcomes == [.saved])
         #expect(coordinator.speakerFieldsRevision == revisionBefore + 1)
       case "deleted":

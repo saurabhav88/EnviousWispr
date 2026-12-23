@@ -325,22 +325,13 @@ extension TranscribeFileView {
     guard isCloudPolish else { return (footerLead(step: step), nil) }
     let name = provider.displayName
     switch step {
-    case .upload, .setUp:
+    case .upload, .setUp, .working:
       return (
         nil,
         String(
           localized: "Only the text goes to \(name).",
           comment:
-            "Transcribe a File: the short privacy line in a narrow window, before the run. %@ is where the text will go, such as OpenAI."
-        )
-      )
-    case .working:
-      return (
-        nil,
-        String(
-          localized: "Only the text is going to \(name).",
-          comment:
-            "Transcribe a File: the short privacy line in a narrow window, while the run works. %@ is where the text goes, such as OpenAI."
+            "Transcribe a File: the short privacy line in a narrow window, until the run ends. %@ is where the text goes, such as OpenAI."
         )
       )
     case .done:
@@ -392,29 +383,12 @@ extension TranscribeFileView {
       localized: "Your audio and text both stay on this Mac.",
       comment: "Transcribe a File: the footer's privacy sentence: nothing leaves the Mac.")
     switch step {
-    case .working:
-      // The cloud branch belongs HERE most of all: this is the step during
-      // which the text is actually being sent. A line claiming both stay on the
-      // Mac would be false at the exact moment it is on screen.
-      guard isCloudPolish else {
-        return String(
-          localized: "We tell you when it is ready.",
-          comment:
-            "Transcribe a File: the footer while the run works, after Safe to leave this page."
-        )
-      }
-      return ownKey
-        ? String(
-          localized:
-            "Your audio never leaves this Mac. The text is going to \(providerName), under your own key.",
-          comment:
-            "Transcribe a File: the footer's privacy sentence, while the run works. %@ is the cloud provider, used with the user's own API key."
-        )
-        : String(
-          localized: "Your audio never leaves this Mac. The text is going to \(providerName).",
-          comment:
-            "Transcribe a File: the footer's privacy sentence, while the run works. %@ is where the text goes, such as Ollama."
-        )
+    case .working where !isCloudPolish:
+      return String(
+        localized: "We tell you when it is ready.",
+        comment:
+          "Transcribe a File: the footer while the run works, after Safe to leave this page."
+      )
     case .done:
       guard isCloudPolish else {
         return String(
@@ -435,19 +409,21 @@ extension TranscribeFileView {
           comment:
             "Transcribe a File: the footer's privacy sentence, after the run. %@ is where the text went, such as Ollama."
         )
-    case .upload, .setUp:
+    case .upload, .setUp, .working:
+      // The cloud sentence belongs on Working most of all: the text is sent during that step. It
+      // says where the text goes, not that it is on its way: the transcription comes first.
       guard isCloudPolish else { return bothStay }
       return ownKey
         ? String(
           localized:
             "Your audio never leaves this Mac. Only the text goes to \(providerName), under your own key.",
           comment:
-            "Transcribe a File: the footer's privacy sentence, before the run. %@ is the cloud provider, used with the user's own API key."
+            "Transcribe a File: the footer's privacy sentence, until the run ends. %@ is the cloud provider, used with the user's own API key."
         )
         : String(
           localized: "Your audio never leaves this Mac. Only the text goes to \(providerName).",
           comment:
-            "Transcribe a File: the footer's privacy sentence, before the run. %@ is where the text will go, such as Ollama."
+            "Transcribe a File: the footer's privacy sentence, until the run ends. %@ is where the text goes, such as Ollama."
         )
     }
   }
@@ -490,10 +466,17 @@ extension TranscribeFileView {
   /// happen, so it must read live settings: after a local run, picking a cloud
   /// polisher on the AI polish page left the frozen local configuration on screen
   /// saying the text stays here. Found by Codex.
+  ///
+  /// Done says that the text went there only when it did: a Stop during the transcription ends
+  /// the run before anything is sent.
   var isCloudPolish: Bool {
     switch coordinator.step {
-    case .working, .done:
+    case .working:
       if let frozen = coordinator.runConfiguration { return frozen.polishIsCloud }
+    case .done:
+      if let frozen = coordinator.runConfiguration {
+        return frozen.polishIsCloud && coordinator.cleanupWasReached
+      }
     case .upload, .setUp:
       break
     }

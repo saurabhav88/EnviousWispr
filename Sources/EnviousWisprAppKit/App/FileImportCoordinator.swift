@@ -612,6 +612,11 @@ final class FileImportCoordinator {
   /// belonging to a document.
   private(set) var pendingPieces: [String] = []
 
+  /// Whether this document's run got as far as its cleanup, so its text may have been sent.
+  /// True from the moment the pieces are cut, a little before the first one is sent: a Stop
+  /// during that first piece must not read as "nothing was sent".
+  var cleanupWasReached: Bool { !pendingPieces.isEmpty }
+
   /// How many words the transcript holds, shown on Done.
   var wordCount: Int { TranscriptSplitter.wordCount(in: rawTranscript) }
 
@@ -1890,11 +1895,9 @@ final class FileImportCoordinator {
   private func wizardVerifiedTurnsAndNames() -> (turns: [Turn]?, speakerNames: [String: String]) {
     _ = speakerFieldsRevision
     let verifiedRow = historyID.flatMap { verifiedHistoryRow(for: $0) }
-    if let restored = unsavedRestoredTurns {
-      return (restored, verifiedRow?.speakerNames ?? [:])
-    }
-    guard let verifiedRow else { return (nil, [:]) }
-    return (verifiedRow.turns, verifiedRow.speakerNames ?? [:])
+    // The names the page shows, one still on its way to History included: a snapshot with the
+    // old name would be refused as an edited document when the new one lands (#5613).
+    return (unsavedRestoredTurns ?? verifiedRow?.turns, speakerNames)
   }
 
   private func wizardSubtitleSelection(turns: [Turn]?) -> (
@@ -2694,8 +2697,8 @@ final class FileImportCoordinator {
   /// hand over that name.
   var speakerNames: [String: String] {
     _ = speakerFieldsRevision
-    guard let historyID else { return [:] }
-    var names = verifiedHistoryRow(for: historyID)?.speakerNames ?? [:]
+    guard let historyID, let row = verifiedHistoryRow(for: historyID) else { return [:] }
+    var names = row.speakerNames ?? [:]
     for (id, sent) in namesOnTheWay where sent.historyID == historyID { names[id] = sent.name }
     return names
   }

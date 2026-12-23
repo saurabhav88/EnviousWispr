@@ -15,7 +15,9 @@ struct TranscribeFilePolishListTests {
   func oneRowPerEngine() {
     #expect(
       TranscribeFilePolishSection.onThisMac.providers(inUse: [.egOne])
-        == [.egOne, .appleIntelligence, .ollama])
+        == [.egOne, .appleIntelligence])
+    // Its models can run on Ollama's servers, so it is never under "On this Mac".
+    #expect(TranscribeFilePolishSection.yourOwnSetup.providers(inUse: [.egOne]) == [.ollama])
     #expect(
       TranscribeFilePolishSection.cloud.providers(inUse: [.egOne]) == [.openAI, .gemini, .claude])
     #expect(TranscribeFilePolishSection.off.providers(inUse: [.egOne]) == [.none])

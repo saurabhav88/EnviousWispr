@@ -45,7 +45,7 @@ struct TranscribeFileCopyTests {
           TranscribeFileView.footerDetail(
             step: .working, isCloudPolish: isCloud, provider: provider)
             == (isCloud
-              ? "Your audio never leaves this Mac. The text is going to \(name)\(underOwnKey)."
+              ? "Your audio never leaves this Mac. Only the text goes to \(name)\(underOwnKey)."
               : "We tell you when it is ready."))
         #expect(
           TranscribeFileView.footerDetail(step: .done, isCloudPolish: isCloud, provider: provider)

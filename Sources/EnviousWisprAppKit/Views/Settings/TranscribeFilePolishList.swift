@@ -5,9 +5,11 @@ import SwiftUI
 // Set up, Change on the AI polish row: the list of engines, the one row that stands for it on a
 // narrow page, and what Cancel puts back.
 
-/// The three headings of the engine list, and the rows under each.
+/// The headings of the engine list, and the rows under each. Ollama has its own, as on the AI
+/// Polish page: its models run on this Mac or on Ollama's servers.
 enum TranscribeFilePolishSection: CaseIterable {
   case onThisMac
+  case yourOwnSetup
   case cloud
   case off
 
@@ -16,7 +18,8 @@ enum TranscribeFilePolishSection: CaseIterable {
   func providers(inUse: [LLMProvider]) -> [LLMProvider] {
     switch self {
     case .onThisMac:
-      return [.s1Mini, .egM].filter(inUse.contains) + [.egOne, .appleIntelligence, .ollama]
+      return [.s1Mini, .egM].filter(inUse.contains) + [.egOne, .appleIntelligence]
+    case .yourOwnSetup: return [.ollama]
     case .cloud: return [.openAI, .gemini, .claude]
     case .off: return [.none]
     }
@@ -24,8 +27,8 @@ enum TranscribeFilePolishSection: CaseIterable {
 
   var heading: String {
     switch self {
-    case .onThisMac:
-      return String(localized: "On this Mac", comment: "AI Polish provider list: group heading.")
+    case .onThisMac: return PolishRailGroup.onThisMac.heading
+    case .yourOwnSetup: return PolishRailGroup.yourOwnSetup.heading
     case .cloud:
       return String(
         localized: "In the cloud, on your account",
