@@ -1,0 +1,53 @@
+import Foundation
+import Testing
+
+@testable import EnviousWisprAppKit
+
+/// #5613: when this fails, a person sees a feature card on Choose a file that is unfinished
+/// with motion turned off, or that jumps each time its loop starts over.
+@Suite("Transcribe a File feature cards (#5613)", .tags(.productOutcome))
+struct TranscribeFileFeatureCardsTests {
+  @Test("the still picture shows the clean text, all three speaker labels and a subtitle")
+  func stillPictureIsFinished() {
+    let polish = TranscribeFilePolishMoment(time: nil)
+    #expect(polish.cleanOpacity == 1)
+    #expect(polish.cleanBlur == 0)
+    #expect(TranscribeFileSpeakersMoment(time: nil).turnLabels == [1, 1, 1])
+    #expect(TranscribeFileSubtitleMoment(time: nil).captions.contains(1))
+  }
+
+  @Test("no picture jumps when its loop starts over")
+  func loopsAreSeamless() {
+    expectSeamless(TranscribeFilePolishMoment.period) { TranscribeFilePolishMoment(time: $0) }
+    expectSeamless(TranscribeFileSpeakersMoment.period) { TranscribeFileSpeakersMoment(time: $0) }
+    expectSeamless(TranscribeFileSubtitleMoment.period) { TranscribeFileSubtitleMoment(time: $0) }
+  }
+
+  private func expectSeamless<Moment>(_ period: Double, _ moment: (TimeInterval) -> Moment) {
+    let first = numbers(moment(0))
+    let last = numbers(moment(period - 0.0001))
+    #expect(!first.isEmpty)
+    #expect(first.keys.sorted() == last.keys.sorted())
+    for (name, value) in first {
+      #expect(abs(value - (last[name] ?? .infinity)) < 0.05, "\(Moment.self) \(name) jumps")
+    }
+  }
+
+  /// Every number a moment holds, by where it sits, so a new one is checked without an edit here.
+  private func numbers(_ value: Any, _ path: String = "") -> [String: Double] {
+    if let number = value as? Double { return [path: number] }
+    var found: [String: Double] = [:]
+    let mirror = Mirror(reflecting: value)
+    for (index, child) in mirror.children.enumerated() {
+      // A dictionary has no fixed order, so its entries are named by their key.
+      if mirror.displayStyle == .dictionary,
+        let entry = child.value as? (key: Int, value: TranscribeFileSpeakersMoment.Bar)
+      {
+        found.merge(numbers(entry.value, "\(path).\(entry.key)")) { $1 }
+      } else {
+        found.merge(numbers(child.value, "\(path).\(child.label ?? String(index))")) { $1 }
+      }
+    }
+    return found
+  }
+}

@@ -53,18 +53,8 @@ struct TranscribeFileButtonTreatmentTests {
     #expect(TranscribeFileView.dropAreaIsLit(hovered: true, dragTargeted: true))
   }
 
-  /// Controls 15: the formats are two fixed rows of four, so a narrow width cannot orphan one.
-  @Test("supported formats are two balanced rows holding every format once")
-  func formatRowsBalanced() {
-    let rows = TranscribeFileView.supportedFormatRows
-    #expect(rows.count == 2)
-    let split = rows.map { $0.split(separator: " ").map(String.init) }
-    #expect(split.map(\.count) == [4, 4])
-    #expect(split.flatMap { $0 } == TranscribeFileView.supportedFormats)
-  }
-
   /// Controls 15: drag entry is tracked through `onDrop`'s `isTargeted`, the formats are one
-  /// quiet text run (no chip outlines), and the area stays ONE button with one label.
+  /// quiet run of text (no chip outlines), and the area stays ONE button with one label.
   @Test("the drop area tracks drag entry, shows formats as quiet text, and stays one button")
   func dropAreaShape() throws {
     let source = try #require(Self.source("TranscribeFileStartPage.swift"))
@@ -81,7 +71,7 @@ struct TranscribeFileButtonTreatmentTests {
         ".strokeBorder(Self.dropAreaIsLit(hovered:dropAreaHovered,dragTargeted:dropAreaTargeted)"),
       "the border is not driven by dropAreaIsLit")
     #expect(flat.contains(".onHover{dropAreaHovered=$0}"), "hover does not set the state")
-    #expect(body.contains("ForEach(Self.supportedFormatRows"), "formats are not the fixed rows")
+    #expect(body.contains("formatRow(Self.supportedFormats"), "the file types are not listed")
     #expect(body.components(separatedBy: "Button(action:").count - 1 == 1, "one Button")
     #expect(body.components(separatedBy: ".accessibilityLabel(\"Choose a file\")").count - 1 == 1)
   }

@@ -1,0 +1,939 @@
+import AppKit
+import SwiftUI
+
+// "What you get back" on Transcribe a File: three cards whose pictures move (#5613), and the
+// floating file sheets of the drop panel. Every picture is drawn from a pure function of time;
+// nil is the finished still picture, which Reduce Motion shows.
+
+// MARK: - Timing
+
+/// The approved page's keyframes: stops in percent of a loop, eased from one to the next.
+enum TranscribeFileKeyframes {
+  typealias Stop = (at: Double, value: Double)
+
+  /// Where `time` falls in a loop of `period` seconds, in percent.
+  static func percent(_ time: TimeInterval, period: Double) -> Double {
+    time.truncatingRemainder(dividingBy: period) / period * 100
+  }
+
+  static func value(_ percent: Double, _ stops: [Stop]) -> Double {
+    guard let first = stops.first, let last = stops.last else { return 0 }
+    if percent <= first.at { return first.value }
+    for (from, to) in zip(stops, stops.dropFirst()) where percent <= to.at {
+      guard to.at > from.at else { return to.value }
+      return from.value + (to.value - from.value) * ease((percent - from.at) / (to.at - from.at))
+    }
+    return last.value
+  }
+
+  /// There and back again, for a drift with no visible loop: 0...1, `half` seconds each way.
+  static func swing(_ time: TimeInterval, half: Double) -> Double {
+    (1 - cos(time / half * .pi)) / 2
+  }
+
+  private static func ease(_ fraction: Double) -> Double {
+    fraction * fraction * (3 - 2 * fraction)
+  }
+}
+
+/// Card 1 at one moment: the filler words are crossed out, the wand tips, light runs along the
+/// arrow and the clean words appear.
+struct TranscribeFilePolishMoment {
+  static let period = 8.0
+
+  var fillerOpacity = 0.46
+  var fillerDrop = 0.0
+  var firstStrike = 1.0
+  var secondStrike = 1.0
+  var wandDegrees = 0.0
+  var arrow = 1.0
+  var arrowOpacity = 1.0
+  var arrowHead = 1.0
+  var lightPosition = 0.0
+  var lightOpacity = 0.0
+  var cleanOpacity = 1.0
+  var cleanBlur = 0.0
+  var glow = 1.0
+  var halo = 0.45
+
+  init(time: TimeInterval?) {
+    guard let time else { return }
+    let p = TranscribeFileKeyframes.percent(time, period: Self.period)
+    func at(_ stops: [TranscribeFileKeyframes.Stop]) -> Double {
+      TranscribeFileKeyframes.value(p, stops)
+    }
+    fillerOpacity = at([(0, 0), (7, 0.95), (20, 0.95), (36, 0.46), (92, 0.46), (100, 0)])
+    fillerDrop = at([(0, 4), (7, 0), (92, 0), (100, 4)])
+    firstStrike = at([(16, 0), (27, 1), (99, 1), (100, 0)])
+    secondStrike = at([(22, 0), (34, 1), (99, 1), (100, 0)])
+    wandDegrees = at([(22, 0), (31, -13), (42, 9), (54, 0)])
+    arrow = at([(30, 0), (47, 1), (99, 1), (100, 0)])
+    arrowOpacity = at([(0, 0), (30, 1), (92, 1), (99, 0)])
+    arrowHead = at([(42, 0), (50, 1), (92, 1), (99, 0)])
+    lightPosition = at([(38, 0), (60, 1), (100, 0)])
+    lightOpacity = at([(38, 0), (41, 0.9), (56, 0.9), (60, 0)])
+    cleanOpacity = at([(46, 0.1), (61, 1), (92, 1), (100, 0.1)])
+    cleanBlur = at([(46, 5), (61, 0), (92, 0), (100, 5)])
+    glow = at([(46, 0.15), (66, 1), (84, 0.6), (100, 0.15)])
+    halo = at([(22, 0.45), (38, 1), (60, 0.45)])
+  }
+}
+
+/// Card 2 at one moment: the recording plays left to right, the sound of whoever speaks lights
+/// up, then that person's label.
+struct TranscribeFileSpeakersMoment {
+  static let period = 9.0
+  /// Who speaks, as parts of the recording: start, end and speaker (0 or 1).
+  static let turns: [(start: Double, end: Double, speaker: Int)] = [
+    (0, 0.345, 0), (0.355, 0.655, 1), (0.665, 1, 0),
+  ]
+  static let barsPerWave = 39
+  /// The recording plays between these percents of the loop.
+  private static let playStart = 4.0
+  private static let playEnd = 90.0
+
+  struct Bar {
+    var opacity = 1.0
+    var scale = 1.0
+  }
+
+  /// One per place on a wave that somebody speaks at, by place.
+  var bars: [Int: Bar] = [:]
+  /// How lit each speaker's name beside their wave is.
+  var names = [0.0, 0.0]
+  /// How lit each of the three turn labels is.
+  var turnLabels = [1.0, 1.0, 1.0]
+  var playhead = 0.0
+  var playheadOpacity = 0.0
+
+  static func turn(at place: Int) -> (start: Double, end: Double, speaker: Int)? {
+    let u = Double(place) / Double(barsPerWave - 1)
+    return turns.first { $0.start <= u && u <= $0.end }
+  }
+
+  private static func playPercent(_ u: Double) -> Double {
+    playStart + (playEnd - playStart) * u
+  }
+
+  init(time: TimeInterval?) {
+    for place in 0..<Self.barsPerWave where Self.turn(at: place) != nil {
+      bars[place] = Bar()
+    }
+    guard let time else { return }
+    let p = TranscribeFileKeyframes.percent(time, period: Self.period)
+    func at(_ stops: [TranscribeFileKeyframes.Stop]) -> Double {
+      TranscribeFileKeyframes.value(p, stops)
+    }
+    for place in bars.keys {
+      let start = Self.playPercent(Double(place) / Double(Self.barsPerWave - 1)) - 1.5
+      let settled = min(start + 10, 99)
+      let hold = max(94, settled)
+      bars[place] = Bar(
+        opacity: at([(max(start, 0), 0.42), (start + 2.5, 1), (hold, 1), (100, 0.42)]),
+        scale: at([
+          (max(start, 0), 0.6), (start + 2.5, 1.14), (start + 6, 0.88), (settled, 1), (hold, 1),
+          (100, 0.6),
+        ]))
+    }
+    let marks = Self.turns.map { (Self.playPercent($0.start), Self.playPercent($0.end)) }
+    let (a0, b0) = marks[0]
+    let (a1, b1) = marks[1]
+    let (a2, b2) = marks[2]
+    names = [
+      at([
+        (0, 0), (a0 + 3, 1), (b0, 1), (b0 + 5, 0), (a2 - 1, 0), (a2 + 4, 1), (b2, 1), (b2 + 6, 0),
+      ]),
+      at([(a1 - 1, 0), (a1 + 4, 1), (b1, 1), (b1 + 5, 0)]),
+    ]
+    turnLabels = marks.map { at([($0.0 + 2, 0), ($0.0 + 11, 1), (94, 1), (100, 0)]) }
+    // The head moves at an even speed, unlike the eased stops.
+    let played = (p - Self.playStart) / (Self.playEnd - Self.playStart)
+    playhead = played >= 0 && played <= 1 ? played : 0
+    playheadOpacity = at([
+      (Self.playStart, 0), (Self.playStart + 4, 1), (Self.playEnd - 4, 1), (Self.playEnd, 0),
+    ])
+  }
+}
+
+/// Card 3 at one moment: subtitles come on in time, and each one goes into the file.
+struct TranscribeFileSubtitleMoment {
+  static let period = 10.0
+
+  /// A subtitle leaving the video for the file.
+  struct Flight {
+    var opacity = 0.0
+    var x = 0.0
+    var y = 0.0
+    var scaleX = 1.0
+    var scaleY = 1.0
+  }
+
+  var played = 0.4
+  var playedOpacity = 1.0
+  var captions = [1.0, 0.0]
+  var flights = [Flight(), Flight()]
+  var fileFlash = 0.0
+  var arrowLift = 0.0
+  var glow = 0.6
+
+  init(time: TimeInterval?) {
+    guard let time else { return }
+    let p = TranscribeFileKeyframes.percent(time, period: Self.period)
+    func at(_ stops: [TranscribeFileKeyframes.Stop]) -> Double {
+      TranscribeFileKeyframes.value(p, stops)
+    }
+    // An even speed, like a real progress line.
+    played = p <= 96 ? p / 96 : 1 - (p - 96) / 4
+    playedOpacity = at([(0, 0), (1, 1), (96, 1), (100, 0)])
+    for (index, start) in [3.0, 52.0].enumerated() {
+      let out = start + 37
+      captions[index] = at([(start, 0), (start + 1, 1), (out, 1), (out + 4, 0)])
+      flights[index] = Flight(
+        opacity: at([(out - 6, 0), (out - 1, 0.34), (out + 6, 0.42), (out + 9, 0)]),
+        x: at([(out - 1, 0), (out + 6, 70), (out + 9, 105), (100, 0)]),
+        y: at([(out - 1, 0), (out + 6, -12), (out + 9, -10), (100, 0)]),
+        scaleX: at([(out - 1, 1), (out + 6, 0.55), (out + 9, 0.3), (100, 1)]),
+        scaleY: at([(out - 1, 1), (out + 6, 0.62), (out + 9, 0.4), (100, 1)]))
+    }
+    fileFlash = at([(43, 0), (48, 0.34), (58, 0), (92, 0), (97, 0.34), (100, 0)])
+    arrowLift = at([(43, 0), (47, -3.5), (53, 0), (92, 0), (96, -3.5), (100, 0)])
+    glow = at([(43, 0.6), (49, 1), (60, 0.6), (92, 0.6), (97, 1), (100, 0.6)])
+  }
+}
+
+// MARK: - The cards
+
+/// The heading and the three cards, in as many columns as the width holds.
+struct TranscribeFileFeatureCards: View {
+  /// The room across the page, which decides the columns.
+  let width: CGFloat
+
+  private static let minimumCardWidth: CGFloat = 240
+
+  private enum Feature: CaseIterable {
+    case polish, speakers, subtitles
+  }
+
+  private var rows: [[Feature]] {
+    let columns = max(
+      1,
+      min(
+        Feature.allCases.count,
+        Int((width + DesignSpacing.xxl) / (Self.minimumCardWidth + DesignSpacing.xxl))))
+    let all = Feature.allCases
+    return stride(from: 0, to: all.count, by: columns).map {
+      Array(all[$0..<min($0 + columns, all.count)])
+    }
+  }
+
+  var body: some View {
+    let rows = rows
+    VStack(alignment: .leading, spacing: DesignSpacing.xl) {
+      Text(
+        String(
+          localized: "What you get back",
+          comment: "Transcribe a File, Choose a file step: heading over three feature cards.")
+      )
+      .font(.stCardTitle)
+      .foregroundStyle(Color.stTextSecondary)
+      .accessibilityAddTraits(.isHeader)
+      VStack(spacing: DesignSpacing.xxl) {
+        ForEach(rows.indices, id: \.self) { index in
+          HStack(spacing: DesignSpacing.xxl) {
+            ForEach(rows[index], id: \.self) { card($0) }
+            // Keeps a short last row's cards the same width as the ones above.
+            ForEach(0..<(rows[0].count - rows[index].count), id: \.self) { _ in
+              Color.clear.frame(maxWidth: .infinity, maxHeight: 0)
+            }
+          }
+        }
+      }
+    }
+    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+  }
+
+  @ViewBuilder
+  private func card(_ feature: Feature) -> some View {
+    switch feature {
+    case .polish:
+      TranscribeFileFeatureCard(
+        title: String(
+          localized: "AI-Polished Text",
+          comment: "Transcribe a File, Choose a file step: title of a feature card."),
+        spoken: String(
+          localized: "AI-Polished Text. Filler words are removed, leaving clean, ready text.",
+          comment: "Transcribe a File: what VoiceOver reads for the AI polish feature card.")
+      ) {
+        TranscribeFileMotion { TranscribeFilePolishPicture(time: $0) }
+      }
+    case .speakers:
+      TranscribeFileFeatureCard(
+        title: String(
+          localized: "Speaker Labels",
+          comment: "Transcribe a File, Choose a file step: title of a feature card."),
+        spoken: String(
+          localized: "Speaker Labels. The text shows who is speaking at each moment.",
+          comment: "Transcribe a File: what VoiceOver reads for the speaker labels feature card.")
+      ) {
+        TranscribeFileMotion { TranscribeFileSpeakersPicture(time: $0) }
+      }
+    case .subtitles:
+      TranscribeFileFeatureCard(
+        title: String(
+          localized: "Export SRT",
+          comment:
+            "Transcribe a File, Choose a file step: title of a feature card. SRT is a subtitle file type."
+        ),
+        spoken: String(
+          localized: "Export SRT. Save timed subtitles for your video as an SRT file.",
+          comment: "Transcribe a File: what VoiceOver reads for the subtitle feature card.")
+      ) {
+        TranscribeFileMotion { TranscribeFileSubtitlePicture(time: $0) }
+      }
+    }
+  }
+}
+
+/// A picture, a divider and a title; one VoiceOver element.
+private struct TranscribeFileFeatureCard<Picture: View>: View {
+  let title: String
+  let spoken: String
+  @ViewBuilder let picture: Picture
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 0) {
+      picture
+        .padding(DesignSpacing.xl)
+        .frame(maxWidth: .infinity, minHeight: 184, maxHeight: .infinity)
+        .clipped()
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+      Divider()
+      Text(verbatim: title)
+        .font(.stCardTitle)
+        .foregroundStyle(Color.stTextPrimary)
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(.horizontal, DesignSpacing.xxl)
+        .padding(.vertical, SettingsLayout.rowPaddingV)
+    }
+    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    .background(.sunlitCard(.stSectionBg))
+    .clipShape(RoundedRectangle(cornerRadius: SettingsLayout.sectionRadius))
+    .overlay(
+      RoundedRectangle(cornerRadius: SettingsLayout.sectionRadius).strokeBorder(Color.stDivider)
+    )
+    .accessibilityElement(children: .ignore)
+    .accessibilityLabel(Text(verbatim: spoken))
+  }
+}
+
+/// The soft purple light behind a picture: a gradient that fades to nothing at its edge.
+private struct TranscribeFileGlow: View {
+  let strength: Double
+
+  var body: some View {
+    EllipticalGradient(
+      colors: [
+        Color.stAccent.opacity(strength), Color.stAccent.opacity(strength * 0.35),
+        Color.stAccent.opacity(0),
+      ])
+  }
+}
+
+// MARK: - Card 1, the polished words
+
+private struct TranscribeFilePolishPicture: View {
+  let time: TimeInterval?
+
+  var body: some View {
+    let moment = TranscribeFilePolishMoment(time: time)
+    GeometryReader { area in
+      let roomy = area.size.width >= 300
+      HStack(spacing: DesignSpacing.xs) {
+        VStack(spacing: DesignSpacing.md) {
+          struck(
+            String(
+              localized: "um... like,",
+              comment:
+                "Transcribe a File, feature card sample: the first filler words of a sentence that gets crossed out."
+            ), moment.firstStrike)
+          struck(
+            String(
+              localized: "you know...",
+              comment:
+                "Transcribe a File, feature card sample: more filler words that get crossed out."),
+            moment.secondStrike)
+        }
+        .font(roomy ? .stPageTitleShort : .stRowTitle)
+        .fontWeight(.regular)
+        .foregroundStyle(Color.stTextPrimary)
+        .opacity(moment.fillerOpacity)
+        .offset(y: moment.fillerDrop)
+        .frame(maxWidth: .infinity)
+        TranscribeFileWand(moment: moment, time: time)
+          .frame(width: roomy ? 82 : 60, height: roomy ? 92 : 68)
+        Text(
+          String(
+            localized: "Clean, ready text.",
+            comment: "Transcribe a File, feature card sample: the sentence after AI polish.")
+        )
+        .font(roomy ? .stPageTitleShort : .stRowTitle)
+        .foregroundStyle(Color.stTextPrimary)
+        .multilineTextAlignment(.center)
+        .fixedSize(horizontal: false, vertical: true)
+        .opacity(moment.cleanOpacity)
+        .blur(radius: moment.cleanBlur)
+        .frame(maxWidth: .infinity)
+        .background(TranscribeFileGlow(strength: 0.24 * moment.glow).padding(-DesignSpacing.xl))
+      }
+      .frame(width: area.size.width, height: area.size.height)
+    }
+  }
+
+  private func struck(_ words: String, _ drawn: Double) -> some View {
+    Text(verbatim: words)
+      .multilineTextAlignment(.center)
+      .overlay(alignment: .leading) {
+        GeometryReader { text in
+          Rectangle()
+            .frame(width: text.size.width * drawn, height: 1.5)
+            .frame(maxHeight: .infinity, alignment: .center)
+        }
+      }
+  }
+}
+
+/// The wand, its stars and the arrow, drawn on the approved picture's own coordinates.
+private struct TranscribeFileWand: View {
+  let moment: TranscribeFilePolishMoment
+  let time: TimeInterval?
+
+  private static let drawing = CGRect(x: 135, y: 36, width: 78, height: 84)
+
+  var body: some View {
+    Canvas { context, size in
+      let scale = min(size.width / Self.drawing.width, size.height / Self.drawing.height)
+      context.translateBy(
+        x: (size.width - Self.drawing.width * scale) / 2,
+        y: (size.height - Self.drawing.height * scale) / 2)
+      context.scaleBy(x: scale, y: scale)
+      context.translateBy(x: -Self.drawing.minX, y: -Self.drawing.minY)
+      let accent = GraphicsContext.Shading.color(.stAccent)
+
+      context.fill(
+        Path(ellipseIn: CGRect(x: 144, y: 44, width: 60, height: 60)),
+        with: .radialGradient(
+          Gradient(colors: [Color.stAccent.opacity(0.36 * moment.halo), Color.stAccent.opacity(0)]),
+          center: CGPoint(x: 174, y: 74), startRadius: 0, endRadius: 30))
+
+      var wand = context
+      // It tips about its lower end, where a hand would hold it.
+      wand.translateBy(x: 164, y: 79)
+      wand.rotate(by: .degrees(moment.wandDegrees))
+      wand.translateBy(x: 11, y: -11)
+      wand.rotate(by: .degrees(45))
+      let rod = Path(
+        roundedRect: CGRect(x: -3.4, y: -16, width: 6.8, height: 32),
+        cornerSize: CGSize(width: 2.2, height: 2.2))
+      wand.fill(rod, with: .color(.stSectionBg))
+      wand.stroke(rod, with: accent, lineWidth: 1.9)
+      wand.stroke(
+        Path {
+          $0.move(to: CGPoint(x: -3.4, y: -8.5))
+          $0.addLine(to: CGPoint(x: 3.4, y: -8.5))
+        },
+        with: accent, lineWidth: 1.9)
+
+      for (x, y, reach, delay) in [
+        (159.0, 58.0, 5.0, 0.0), (169, 49.5, 3.6, 1.3), (191, 79, 5.6, 2.6),
+      ] {
+        let pulse = time.map { TranscribeFileKeyframes.swing($0 + delay, half: 1.95) } ?? 0.5
+        let s = reach * (0.72 + 0.36 * pulse)
+        let inner = s * 0.16
+        var star = Path()
+        star.move(to: CGPoint(x: x, y: y - s))
+        star.addQuadCurve(to: CGPoint(x: x + s, y: y), control: CGPoint(x: x + inner, y: y - inner))
+        star.addQuadCurve(to: CGPoint(x: x, y: y + s), control: CGPoint(x: x + inner, y: y + inner))
+        star.addQuadCurve(to: CGPoint(x: x - s, y: y), control: CGPoint(x: x - inner, y: y + inner))
+        star.addQuadCurve(to: CGPoint(x: x, y: y - s), control: CGPoint(x: x - inner, y: y - inner))
+        context.fill(star, with: .color(.stAccent.opacity(0.55 + 0.45 * pulse)))
+      }
+
+      let arc = Path {
+        $0.move(to: CGPoint(x: 143, y: 111))
+        $0.addCurve(
+          to: CGPoint(x: 204, y: 107), control1: CGPoint(x: 157, y: 95),
+          control2: CGPoint(x: 183, y: 93))
+      }
+      let round = StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round)
+      var line = context
+      line.opacity = moment.arrowOpacity
+      line.stroke(
+        arc.trimmedPath(from: 0, to: moment.arrow),
+        with: .linearGradient(
+          Gradient(colors: [Color.stAccent.opacity(0), Color.stAccent]),
+          startPoint: CGPoint(x: 141, y: 0), endPoint: CGPoint(x: 195, y: 0)),
+        style: round)
+      var head = context
+      head.opacity = moment.arrowHead
+      head.stroke(
+        Path {
+          $0.move(to: CGPoint(x: 196.5, y: 94.5))
+          $0.addLine(to: CGPoint(x: 205.5, y: 108))
+          $0.addLine(to: CGPoint(x: 189.5, y: 111.5))
+        }, with: accent, style: round)
+      if moment.lightOpacity > 0 {
+        var light = context
+        light.opacity = moment.lightOpacity
+        light.stroke(
+          arc.trimmedPath(
+            from: max(0, moment.lightPosition * 1.16 - 0.16),
+            to: min(1, moment.lightPosition * 1.16)),
+          with: .color(.white), style: round)
+      }
+    }
+  }
+}
+
+// MARK: - Card 2, who speaks
+
+private struct TranscribeFileSpeakersPicture: View {
+  let time: TimeInterval?
+
+  var body: some View {
+    let moment = TranscribeFileSpeakersMoment(time: time)
+    VStack(spacing: DesignSpacing.xl) {
+      ForEach(0..<2, id: \.self) { speaker in
+        HStack(spacing: DesignSpacing.md) {
+          TranscribeFileSpeakerName(
+            number: speaker + 1, color: Self.color(speaker), lit: moment.names[speaker]
+          )
+          .frame(minWidth: 82)
+          .fixedSize()
+          wave(speaker, moment)
+            .frame(maxWidth: .infinity)
+            .frame(height: 40)
+        }
+      }
+      HStack(spacing: DesignSpacing.sm) {
+        ForEach(0..<TranscribeFileSpeakersMoment.turns.count, id: \.self) { index in
+          let speaker = TranscribeFileSpeakersMoment.turns[index].speaker
+          TranscribeFileSpeakerTurn(
+            number: speaker + 1, color: Self.color(speaker), lit: moment.turnLabels[index])
+        }
+      }
+      .padding(.top, DesignSpacing.md)
+    }
+    .frame(maxWidth: .infinity, maxHeight: .infinity)
+  }
+
+  private static func color(_ speaker: Int) -> Color {
+    speaker == 0 ? .stAccent : .stSpeaker1
+  }
+
+  private func wave(_ speaker: Int, _ moment: TranscribeFileSpeakersMoment) -> some View {
+    Canvas { context, size in
+      let color = Self.color(speaker)
+      let inset: CGFloat = 2
+      let span = size.width - 2 * inset
+      let middle = size.height / 2
+      var head = context
+      head.opacity = moment.playheadOpacity
+      head.fill(
+        Path(CGRect(x: inset + span * moment.playhead, y: 0, width: 1.5, height: size.height)),
+        with: .color(.stTextSecondary.opacity(0.35)))
+      for place in 0..<TranscribeFileSpeakersMoment.barsPerWave {
+        let u = Double(place) / Double(TranscribeFileSpeakersMoment.barsPerWave - 1)
+        let x = inset + span * u
+        guard let turn = TranscribeFileSpeakersMoment.turn(at: place), turn.speaker == speaker,
+          let bar = moment.bars[place]
+        else {
+          context.fill(
+            Path(ellipseIn: CGRect(x: x - 1.1, y: middle - 1.1, width: 2.2, height: 2.2)),
+            with: .color(color.opacity(0.55)))
+          continue
+        }
+        let part = (u - turn.start) / (turn.end - turn.start)
+        let swell = pow(max(0, sin(.pi * part)), 1.05)
+        let full =
+          3 + 33 * swell * (0.3 + 0.7 * abs(sin(Double(place) * 2.1 + Double(speaker) * 1.9 + 0.4)))
+        let height = full * bar.scale
+        context.fill(
+          Path(
+            roundedRect: CGRect(x: x - 1.15, y: middle - height / 2, width: 2.3, height: height),
+            cornerSize: CGSize(width: 1.15, height: 1.15)),
+          with: .color(color.opacity(bar.opacity)))
+      }
+    }
+  }
+}
+
+/// A speaker's name beside their wave: filled in their color, fuller while they speak.
+private struct TranscribeFileSpeakerName: View {
+  let number: Int
+  let color: Color
+  let lit: Double
+  @Environment(\.colorScheme) private var colorScheme
+
+  var body: some View {
+    let dark = colorScheme == .dark
+    Text(verbatim: TranscribeFileSpeakerTurn.name(number))
+      .font(.stRowLabel)
+      .foregroundStyle(dark ? Color.stTextPrimary : Color.white)
+      .padding(.horizontal, DesignSpacing.md)
+      .padding(.vertical, DesignSpacing.xs)
+      .frame(maxWidth: .infinity)
+      .background {
+        ZStack {
+          Capsule().fill(color.opacity(dark ? 0.28 : 0.86))
+          Capsule().fill(color.opacity((dark ? 0.55 : 1) * lit))
+        }
+      }
+      .overlay(Capsule().strokeBorder(color, lineWidth: 1.2))
+  }
+}
+
+/// One turn's label under the waves: faint until the recording reaches it.
+private struct TranscribeFileSpeakerTurn: View {
+  let number: Int
+  let color: Color
+  let lit: Double
+  @Environment(\.colorScheme) private var colorScheme
+
+  static func name(_ number: Int) -> String {
+    String(
+      localized: "Speaker \(number)",
+      comment: "Transcribe a File, feature card sample: a speaker's label.")
+  }
+
+  var body: some View {
+    let dark = colorScheme == .dark
+    let shape = RoundedRectangle(cornerRadius: DesignRadius.xs)
+    ZStack {
+      words(.stTextSecondary)
+        .background(shape.fill(color.opacity(0.1)))
+        .overlay(shape.strokeBorder(color.opacity(0.5)))
+      words(dark ? .stTextPrimary : .white)
+        .background(shape.fill(color.opacity(dark ? 0.4 : 1)))
+        .overlay(shape.strokeBorder(color))
+        .opacity(lit)
+    }
+  }
+
+  private func words(_ ink: Color) -> some View {
+    Text(verbatim: Self.name(number))
+      .font(.stHelper)
+      .foregroundStyle(ink)
+      .multilineTextAlignment(.center)
+      .padding(.horizontal, DesignSpacing.xxs)
+      .padding(.vertical, DesignSpacing.xs)
+      .frame(maxWidth: .infinity)
+  }
+}
+
+// MARK: - Card 3, the subtitle file
+
+/// The two pictures of card 3, made for this app with an image tool: the person is not real.
+@MainActor
+private enum TranscribeFileCardArt {
+  static let person = load("transcribe-card-person")
+  static let room = load("transcribe-card-room")
+
+  private static func load(_ name: String) -> NSImage? {
+    Bundle.module.url(forResource: name, withExtension: "webp").flatMap { NSImage(contentsOf: $0) }
+  }
+}
+
+private struct TranscribeFileSubtitlePicture: View {
+  let time: TimeInterval?
+
+  /// The part of the approved drawing this picture shows, and the video inside it.
+  private static let drawing = CGRect(x: 45, y: 22, width: 255, height: 150)
+  private static let video = CGRect(x: 54, y: 31, width: 192, height: 120)
+
+  var body: some View {
+    let moment = TranscribeFileSubtitleMoment(time: time)
+    GeometryReader { area in
+      let scale = min(
+        area.size.width / Self.drawing.width, area.size.height / Self.drawing.height)
+      ZStack(alignment: .topLeading) {
+        TranscribeFileGlow(strength: 0.45 * moment.glow)
+          .frame(width: 144 * scale, height: 116 * scale)
+          .offset(x: 139 * scale, y: 52 * scale)
+        videoFrame(moment, scale)
+          .offset(
+            x: (Self.video.minX - Self.drawing.minX) * scale,
+            y: (Self.video.minY - Self.drawing.minY) * scale)
+        fileAndFlights(moment, scale)
+      }
+      .frame(
+        width: Self.drawing.width * scale, height: Self.drawing.height * scale,
+        alignment: .topLeading
+      )
+      .frame(width: area.size.width, height: area.size.height)
+    }
+    // A video is dark in either appearance, so its words and the file on it keep dark colors.
+    .environment(\.colorScheme, .dark)
+  }
+
+  private func videoFrame(_ moment: TranscribeFileSubtitleMoment, _ scale: CGFloat) -> some View {
+    let width = Self.video.width * scale
+    let height = Self.video.height * scale
+    let drift = time.map { TranscribeFileKeyframes.swing($0, half: 12) } ?? 0.5
+    let shape = RoundedRectangle(cornerRadius: DesignRadius.md)
+    return ZStack {
+      Color.stWindowBg
+      picture(TranscribeFileCardArt.room, scale)
+        .scaleEffect(1.03 + 0.04 * drift)
+        .offset(x: (-2 + 4.5 * drift) * scale)
+      // The person sits left of center, clear of the file.
+      picture(TranscribeFileCardArt.person, scale)
+        .scaleEffect(1.02 + 0.025 * drift, anchor: .bottomTrailing)
+        .offset(x: (-13 + 2.5 - 5.5 * drift) * scale)
+      LinearGradient(
+        colors: [Color.stWindowBg.opacity(0), Color.stWindowBg.opacity(0.6)],
+        startPoint: .center, endPoint: .bottom)
+    }
+    .frame(width: width, height: height)
+    .clipShape(shape)
+    .overlay(alignment: .bottomLeading) {
+      Rectangle().fill(Color.stTextPrimary.opacity(0.22)).frame(height: 2.5)
+    }
+    .overlay(alignment: .bottomLeading) {
+      Rectangle().fill(Color.stAccent)
+        .frame(width: width * moment.played, height: 2.5)
+        .opacity(moment.playedOpacity)
+    }
+    .overlay(alignment: .bottomLeading) {
+      captions(moment)
+        .frame(maxWidth: width * 0.8, alignment: .leading)
+        .padding(.leading, 6 * scale)
+        .padding(.bottom, 8 * scale)
+    }
+    .overlay(shape.strokeBorder(Color.stTextPrimary.opacity(0.2)))
+  }
+
+  @ViewBuilder
+  private func picture(_ image: NSImage?, _ scale: CGFloat) -> some View {
+    if let image {
+      Image(nsImage: image).resizable().interpolation(.high)
+        .aspectRatio(contentMode: .fill)
+        .frame(width: 204 * scale, height: 136 * scale)
+    }
+  }
+
+  private func captions(_ moment: TranscribeFileSubtitleMoment) -> some View {
+    HStack(alignment: .firstTextBaseline, spacing: DesignSpacing.xs) {
+      Text(verbatim: "[CC]").foregroundStyle(Color.stAccent).fixedSize()
+      ZStack(alignment: .leading) {
+        Text(
+          String(
+            localized: "Timestamped subtitles",
+            comment: "Transcribe a File, feature card sample: the first subtitle on a video.")
+        )
+        .opacity(moment.captions[0])
+        Text(
+          String(
+            localized: "Matched to your video",
+            comment: "Transcribe a File, feature card sample: the second subtitle on a video.")
+        )
+        .opacity(moment.captions[1])
+      }
+      .foregroundStyle(Color.stTextPrimary)
+      .fixedSize(horizontal: false, vertical: true)
+    }
+    .font(.stHelper)
+    .padding(.horizontal, DesignSpacing.sm)
+    .padding(.vertical, DesignSpacing.xxs)
+    .background(Color.stWindowBg.opacity(0.74), in: RoundedRectangle(cornerRadius: DesignRadius.xs))
+  }
+
+  private func fileAndFlights(_ moment: TranscribeFileSubtitleMoment, _ scale: CGFloat)
+    -> some View
+  {
+    let bob = time.map { -1.8 + 3.8 * TranscribeFileKeyframes.swing($0, half: 3.4) } ?? 0
+    return Canvas { context, _ in
+      context.scaleBy(x: scale, y: scale)
+      context.translateBy(x: -Self.drawing.minX, y: -Self.drawing.minY)
+      for flight in moment.flights where flight.opacity > 0 {
+        let rect = CGRect(
+          x: 146 + flight.x - 58 * flight.scaleX, y: 133 + flight.y - 8 * flight.scaleY,
+          width: 116 * flight.scaleX, height: 16 * flight.scaleY)
+        context.fill(
+          Path(roundedRect: rect, cornerSize: CGSize(width: 5, height: 5)),
+          with: .color(.stAccent.opacity(flight.opacity)))
+      }
+
+      context.translateBy(x: 0, y: bob)
+      let page = Path {
+        $0.move(to: CGPoint(x: 228, y: 72.5))
+        $0.addLine(to: CGPoint(x: 265, y: 72.5))
+        $0.addLine(to: CGPoint(x: 290.5, y: 98))
+        $0.addLine(to: CGPoint(x: 290.5, y: 156.5))
+        $0.addQuadCurve(to: CGPoint(x: 282.5, y: 164.5), control: CGPoint(x: 290.5, y: 164.5))
+        $0.addLine(to: CGPoint(x: 228.5, y: 164.5))
+        $0.addQuadCurve(to: CGPoint(x: 220.5, y: 156.5), control: CGPoint(x: 220.5, y: 164.5))
+        $0.addLine(to: CGPoint(x: 220.5, y: 80))
+        $0.addQuadCurve(to: CGPoint(x: 228, y: 72.5), control: CGPoint(x: 220.5, y: 72.5))
+        $0.closeSubpath()
+      }
+      context.fill(
+        page,
+        with: .linearGradient(
+          Gradient(colors: [.stAccentSolid, .stAccentSolidHover]),
+          startPoint: CGPoint(x: 255, y: 72), endPoint: CGPoint(x: 255, y: 164)))
+      context.stroke(page, with: .color(.stAccent), lineWidth: 2)
+      context.fill(page, with: .color(.stTextPrimary.opacity(moment.fileFlash)))
+      let fold = Path {
+        $0.move(to: CGPoint(x: 265, y: 72.5))
+        $0.addLine(to: CGPoint(x: 265, y: 91))
+        $0.addQuadCurve(to: CGPoint(x: 272, y: 98), control: CGPoint(x: 265, y: 98))
+        $0.addLine(to: CGPoint(x: 290.5, y: 98))
+        $0.closeSubpath()
+      }
+      context.fill(fold, with: .color(.stAccentSolidHover))
+      context.stroke(
+        fold, with: .color(.stAccent), style: StrokeStyle(lineWidth: 1.6, lineJoin: .round))
+
+      var name = context.resolve(Text(verbatim: ".SRT").font(.stCardTitle))
+      name.shading = .color(.stTextPrimary)
+      context.draw(name, at: CGPoint(x: 255.5, y: 117))
+
+      let line = StrokeStyle(lineWidth: 1.9, lineCap: .round, lineJoin: .round)
+      context.stroke(
+        Path {
+          $0.move(to: CGPoint(x: 246.5, y: 146))
+          $0.addLine(to: CGPoint(x: 246.5, y: 152.5))
+          $0.addLine(to: CGPoint(x: 264.5, y: 152.5))
+          $0.addLine(to: CGPoint(x: 264.5, y: 146))
+        }, with: .color(.stTextPrimary), style: line)
+      context.translateBy(x: 0, y: moment.arrowLift)
+      context.stroke(
+        Path {
+          $0.move(to: CGPoint(x: 255.5, y: 133))
+          $0.addLine(to: CGPoint(x: 255.5, y: 146.5))
+          $0.move(to: CGPoint(x: 250.5, y: 141.8))
+          $0.addLine(to: CGPoint(x: 255.5, y: 146.8))
+          $0.addLine(to: CGPoint(x: 260.5, y: 141.8))
+        }, with: .color(.stTextPrimary), style: line)
+    }
+  }
+}
+
+// MARK: - The floating sheets of the drop panel
+
+/// Three file sheets (a voice, sound, film) that drift a few points up and down. Decoration,
+/// left out near the smallest window.
+struct TranscribeFileFloatingSheets: View {
+  @Environment(\.transcribeFilePageSize) private var size
+
+  var body: some View {
+    if !size.isShort {
+      TranscribeFileMotion { TranscribeFileSheetsPicture(time: $0) }
+        .frame(width: 196, height: 92)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+  }
+}
+
+private struct TranscribeFileSheetsPicture: View {
+  let time: TimeInterval?
+  @Environment(\.colorScheme) private var colorScheme
+
+  var body: some View {
+    let dark = colorScheme == .dark
+    Canvas { context, _ in
+      let back = time.map { TranscribeFileKeyframes.swing($0, half: 2.6) }
+      let lift = back.map { 2 - 5 * $0 } ?? 0
+      let tip = back.map { -1 + 2 * $0 } ?? 0
+      let front = time.map { -2 + 4.5 * TranscribeFileKeyframes.swing($0, half: 3.05) } ?? 0
+
+      var voice = sheet(
+        &context, at: CGPoint(x: 48, y: 50), turned: -13, lift: lift, tip: tip,
+        size: CGSize(width: 50, height: 62), front: false, dark: dark)
+      let ink = GraphicsContext.Shading.color(.stAccent)
+      let pen = StrokeStyle(lineWidth: 2, lineCap: .round)
+      voice.stroke(
+        Path(
+          roundedRect: CGRect(x: -4.5, y: -9, width: 9, height: 15),
+          cornerSize: CGSize(width: 4.5, height: 4.5)), with: ink, style: pen)
+      voice.stroke(
+        Path {
+          $0.addArc(
+            center: CGPoint(x: 0, y: 2), radius: 9, startAngle: .degrees(0),
+            endAngle: .degrees(180), clockwise: false)
+          $0.move(to: CGPoint(x: 0, y: 11))
+          $0.addLine(to: CGPoint(x: 0, y: 16))
+        }, with: ink, style: pen)
+
+      var film = sheet(
+        &context, at: CGPoint(x: 148, y: 50), turned: 13, lift: lift, tip: tip,
+        size: CGSize(width: 50, height: 62), front: false, dark: dark)
+      film.stroke(
+        Path(
+          roundedRect: CGRect(x: -14, y: -6, width: 28, height: 20),
+          cornerSize: CGSize(width: 4, height: 4)), with: ink, style: pen)
+      film.fill(
+        Path {
+          $0.move(to: CGPoint(x: -3.5, y: -0.5))
+          $0.addLine(to: CGPoint(x: -3.5, y: 8.5))
+          $0.addLine(to: CGPoint(x: 4.5, y: 4))
+          $0.closeSubpath()
+        }, with: ink)
+
+      var sound = sheet(
+        &context, at: CGPoint(x: 98, y: 46), turned: 0, lift: front, tip: 0,
+        size: CGSize(width: 62, height: 78), front: true, dark: dark)
+      for (index, full) in [10.0, 22, 30, 18, 26, 12].enumerated() {
+        let beat = time.map {
+          0.62 + 0.38 * TranscribeFileKeyframes.swing($0 + Double(index) * 0.27, half: 0.95)
+        }
+        let height = full * (beat ?? 1)
+        sound.fill(
+          Path(
+            roundedRect: CGRect(
+              x: -17 + Double(index) * 6.4, y: 4 - height / 2, width: 3.6, height: height),
+            cornerSize: CGSize(width: 1.8, height: 1.8)),
+          with: .color(dark ? .stTextPrimary : .stAccent))
+      }
+    }
+  }
+
+  /// Draws one sheet with a folded corner and returns the context its symbol is drawn in.
+  private func sheet(
+    _ context: inout GraphicsContext, at center: CGPoint, turned: Double, lift: Double,
+    tip: Double, size: CGSize, front: Bool, dark: Bool
+  ) -> GraphicsContext {
+    var local = context
+    local.translateBy(x: center.x, y: center.y)
+    local.rotate(by: .degrees(turned))
+    local.translateBy(x: 0, y: lift)
+    local.rotate(by: .degrees(tip))
+    let w = size.width / 2
+    let h = size.height / 2
+    let outline = Path {
+      $0.move(to: CGPoint(x: -w, y: -h + 8))
+      $0.addQuadCurve(to: CGPoint(x: -w + 8, y: -h), control: CGPoint(x: -w, y: -h))
+      $0.addLine(to: CGPoint(x: w - 15, y: -h))
+      $0.addLine(to: CGPoint(x: w, y: -h + 15))
+      $0.addLine(to: CGPoint(x: w, y: h - 8))
+      $0.addQuadCurve(to: CGPoint(x: w - 8, y: h), control: CGPoint(x: w, y: h))
+      $0.addLine(to: CGPoint(x: -w + 8, y: h))
+      $0.addQuadCurve(to: CGPoint(x: -w, y: h - 8), control: CGPoint(x: -w, y: h))
+      $0.closeSubpath()
+    }
+    let edge = GraphicsContext.Shading.color(.stAccent.opacity(front ? 0.9 : 0.45))
+    local.fill(outline, with: .color(front && dark ? .stInputBg : .stSectionBg))
+    if !front || dark { local.fill(outline, with: .color(.stAccentLight)) }
+    local.stroke(outline, with: edge, lineWidth: 1.5)
+    local.stroke(
+      Path {
+        $0.move(to: CGPoint(x: w - 15, y: -h))
+        $0.addLine(to: CGPoint(x: w - 15, y: -h + 11))
+        $0.addQuadCurve(to: CGPoint(x: w - 11, y: -h + 15), control: CGPoint(x: w - 15, y: -h + 15))
+        $0.addLine(to: CGPoint(x: w, y: -h + 15))
+      }, with: edge, lineWidth: 1.5)
+    return local
+  }
+}
