@@ -250,6 +250,13 @@ public final class LLMPolishStep: TextProcessingStep, PolishVocabularyConsumer {
     max(0, (contextTokens - localPromptOverheadBytes) / 2)
   }
 
+  /// True when `text` cannot fit a local engine's window, so its cleanup is skipped whole. The
+  /// chain also asks it before loading a model the take would not use (#5537).
+  nonisolated static func exceedsLocalWindow(_ text: String, contextTokens: Int) -> Bool {
+    text.utf8.count + max(text.count, LLMConstants.ollamaMaxTokens) + localPromptOverheadBytes
+      > contextTokens
+  }
+
   /// #4473: the bundled-server runtime handles, by exact model. A model with no handle here is
   /// not served: its take is skipped as "not ready", never answered by another model's handle.
   public var localRuntimes: [LocalPolishModelID: any EGOneEndpointProviding] = [:]
@@ -395,6 +402,19 @@ public final class LLMPolishStep: TextProcessingStep, PolishVocabularyConsumer {
 
   public var isEnabled: Bool {
     llmProvider != .none
+  }
+
+  /// The bundled engine a take is about to ask, which the chain brings up before asking
+  /// (#5537). Nil for every other provider, for a model no runtime serves, and while an
+  /// EnviousMeet summary holds the engine: that take is skipped with a notice and no request.
+  var takeModelRuntime: (any EGOneLeaseProviding)? {
+    guard llmProvider == .egOne || llmProvider == .s1Mini,
+      SummaryEngineClash.busyEngine(
+        dictation: llmProvider, dictationOllamaRemote: nil,
+        runningLocalSummary: runningLocalSummary()) == nil,
+      let model = polishModelID
+    else { return nil }
+    return localRuntimes[model] as? any EGOneLeaseProviding
   }
 
   /// Provider-aware timeout budget for providers whose cost does not scale here.
@@ -928,41 +948,31 @@ public final class LLMPolishStep: TextProcessingStep, PolishVocabularyConsumer {
     // (history badge, Enhance visibility), so the bypass must leave it nil
     // (#1022). Fields cleared explicitly so the contract holds even for a
     // caller entering with stale AI fields set.
-    let lang = languageDetection?.lang ?? context.language
-    let useCharCount = lang.map(LanguageTypes.isUnsegmentedScript) ?? false
-    if useCharCount {
-      let charCount = context.text.unicodeScalars.filter { !$0.properties.isWhitespace }.count
-      if charCount < Self.minCharsForCJKPolish {
-        Task {
-          await AppLogger.shared.log(
-            "LLM polish skipped: transcript too short (\(charCount) chars, minimum \(Self.minCharsForCJKPolish), lang=\(lang ?? "?"))",
-            level: .info, category: "LLM"
-          )
-        }
-        let skipReason = PolishSkipReason.tooShort(provider)
-        telemetry.recordPolishSkipped(
-          skipReason.provider.rawValue, skipReason.telemetryTag, context.takeID,
-          provider == .egOne ? polishModelID?.size?.rawValue : nil)
-        return Self.shortBypassedContext(context)
-      }
-    } else {
-      let wordCount = context.text.split(whereSeparator: \.isWhitespace).count
-      if wordCount <= Self.minWordsForPolish {
-        Task {
-          await AppLogger.shared.log(
-            "LLM polish skipped: transcript too short (\(wordCount) words, minimum \(Self.minWordsForPolish + 1))",
-            level: .info, category: "LLM"
-          )
-        }
-        let skipReason = PolishSkipReason.tooShort(provider)
-        telemetry.recordPolishSkipped(
-          skipReason.provider.rawValue, skipReason.telemetryTag, context.takeID,
-          provider == .egOne ? polishModelID?.size?.rawValue : nil)
-        return Self.shortBypassedContext(context)
-      }
+    guard let shortness = shortnessSkipMessage(context) else { return nil }
+    Task {
+      await AppLogger.shared.log(shortness, level: .info, category: "LLM")
     }
+    let skipReason = PolishSkipReason.tooShort(provider)
+    telemetry.recordPolishSkipped(
+      skipReason.provider.rawValue, skipReason.telemetryTag, context.takeID,
+      provider == .egOne ? polishModelID?.size?.rawValue : nil)
+    return Self.shortBypassedContext(context)
+  }
 
-    return nil
+  /// Why `context` is too short to ask any model, or nil when it is not. Records nothing: the
+  /// chain also asks it before loading a model it would not use (#5537).
+  func shortnessSkipMessage(_ context: TextProcessingContext) -> String? {
+    let lang = languageDetection?.lang ?? context.language
+    if lang.map(LanguageTypes.isUnsegmentedScript) ?? false {
+      let charCount = context.text.unicodeScalars.filter { !$0.properties.isWhitespace }.count
+      guard charCount < Self.minCharsForCJKPolish else { return nil }
+      return
+        "LLM polish skipped: transcript too short (\(charCount) chars, minimum \(Self.minCharsForCJKPolish), lang=\(lang ?? "?"))"
+    }
+    let wordCount = context.text.split(whereSeparator: \.isWhitespace).count
+    guard wordCount <= Self.minWordsForPolish else { return nil }
+    return
+      "LLM polish skipped: transcript too short (\(wordCount) words, minimum \(Self.minWordsForPolish + 1))"
   }
 
   /// #3438: WHEN this step observed what the setup warnings care about, stamped where it was
@@ -984,6 +994,11 @@ public final class LLMPolishStep: TextProcessingStep, PolishVocabularyConsumer {
     var outsideStopRecovery: OutsideStopContext?
   }
   private(set) var setupObservation = SetupObservation()
+  /// A take whose model load used the whole budget never reaches `process`, so the chain
+  /// clears the previous take's observation before it reads this one's (#5537).
+  func beginUnaskedTake() {
+    setupObservation = SetupObservation()
+  }
   /// #3988: the wall clock an outside-stop miss is stamped with. A seam for tests.
   var wallNow: @MainActor () -> Date = { Date() }
 
@@ -1231,9 +1246,7 @@ public final class LLMPolishStep: TextProcessingStep, PolishVocabularyConsumer {
       // too small for the engine that shipped with it and was only survivable
       // because that engine launches with a 16,384-token window. S1-mini's is
       // 230 bytes and its window is 8,192, where the slack does not exist.
-      let inputUpperBound = context.text.utf8.count
-      let outputBudget = max(context.text.count, LLMConstants.ollamaMaxTokens)
-      if inputUpperBound + outputBudget + Self.localPromptOverheadBytes > endpoint.contextTokens {
+      if Self.exceedsLocalWindow(context.text, contextTokens: endpoint.contextTokens) {
         throw LLMError.localEngineSkipped(.inputTooLong, provider)
       }
       polisher = handles.make(endpoint)

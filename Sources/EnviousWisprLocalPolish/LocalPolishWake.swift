@@ -1,14 +1,15 @@
 import Foundation
 
 /// #3853: asks a sleeping bundled EG-1 helper to load its model, so the polish request that
-/// follows finds it ready. Sent once when a recording starts; it is a courtesy, never a
+/// follows finds it ready. Sent once per take, after transcription and never at the key press
+/// (#5537: a load beside the capture lost words on a full Mac); it is a courtesy, never a
 /// requirement: the polish request wakes the helper by itself, only later.
 ///
-/// Fire and forget by design. The recording never waits for it, and every failure is silent: a
+/// The take waits for it only inside its own cleanup budget, and every failure is silent: a
 /// helper that is not listening, an older helper without the endpoint, a timeout and a
 /// cancelled caller all leave dictation exactly as it was. An awake helper answers at once; the call
-/// counts as use (a recording just started, so use is expected), once per recording, so it
-/// cannot keep a helper awake by itself beyond one idle time.
+/// counts as use (cleanup is about to run), once per take, so it cannot keep a helper awake by
+/// itself beyond one idle time.
 public enum LocalPolishWake {
   /// The helper's route for it (`HelperService.wakePath`).
   static let path = "/wake"

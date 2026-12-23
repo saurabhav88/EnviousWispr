@@ -204,6 +204,15 @@ struct EGOneAdapterLifecycleTests {
       ((try? FileManager.default.contentsOfDirectory(atPath: launchParent)) ?? []).sorted()
     }
 
+    /// The paths of the requests the helper was sent, in order.
+    func postedPaths() throws -> [String] {
+      struct Post: Decodable { let path: String }
+      let posts = root.appendingPathComponent("posts.jsonl")
+      guard FileManager.default.fileExists(atPath: posts.path) else { return [] }
+      return try String(contentsOf: posts, encoding: .utf8).split(separator: "\n")
+        .map { try JSONDecoder().decode(Post.self, from: Data($0.utf8)).path }
+    }
+
     func launches() throws -> [[String]] {
       guard FileManager.default.fileExists(atPath: log.path) else { return [] }
       return try String(contentsOf: log, encoding: .utf8)
@@ -551,6 +560,7 @@ struct EGOneAdapterLifecycleTests {
   private final class CoordinatorServer: EGOneLeaseProviding {
     let coordinator: LocalPolishServerCoordinator
     init(_ coordinator: LocalPolishServerCoordinator) { self.coordinator = coordinator }
+    func loadForTake() async {}
     func activeEndpoint() async -> LocalPolishEndpoint? { await coordinator.endpoint(for: .egOne) }
     func acquireLocalServerLease() async -> LocalPolishLeaseAdmission {
       await coordinator.acquireLease(for: .egOne, purpose: .inference)
@@ -1129,14 +1139,14 @@ struct EGOneRecordingRecoveryTests {
     return await rig.recorder.first(from: mark) { $0.state == .stoppedOutside }
   }
 
-  @Test("a recording restarts only an engine stopped from outside, and the take's own engine only")
+  @Test("a take restarts only an engine stopped from outside, and the take's own engine only")
   func recoversOnlyOutsideStop() async throws {
     let rig = try await makeRig()
     defer { rig.cleanup() }
     var pressure: OutsideStopContext.MemoryPressure? = .warning
     rig.runtime.memoryPressureLevel = { pressure }
     try await bringUp(rig)
-    await rig.runtime.recordingStarted()?.value
+    await rig.runtime.loadForTake()
     #expect(try rig.fixture.launches().count == 1, "a ready engine needs no recovery")
     #expect(rig.runtime.health == .yellow(reason: "ready_unchecked"))
 
@@ -1146,17 +1156,18 @@ struct EGOneRecordingRecoveryTests {
         == OutsideStopContext(provider: .egOne, generation: 1, memoryPressure: .warning))
     #expect(rig.runtime.health == .yellow(reason: "stopped_outside"))
 
-    // Neither selected nor pinned by the take: a recording does not bring it back.
+    // Neither selected nor pinned by the take: its cleanup does not bring it back.
     rig.runtime.isActiveProvider = { false }
-    #expect(rig.runtime.recordingStarted() == nil)
+    await rig.runtime.loadForTake()
+    #expect(try rig.fixture.launches().count == 1)
     // The user switched engines mid-take, but this take pinned this engine.
     rig.runtime.isPinnedInFlight = { true }
 
-    // Park the restart: the recording hook must return before it finishes.
+    // Park the restart so the starting state can be read.
     try Data().write(to: rig.fixture.root.appendingPathComponent("hold_ready"))
     pressure = .critical
     let mark = rig.recorder.applied.count
-    let recovery = try #require(rig.runtime.recordingStarted())
+    let recovery = Task { await rig.runtime.loadForTake() }
     let starting = await rig.recorder.first(from: mark) { $0.state == .starting }
     #expect(starting?.outsideStopGeneration == 1)
     #expect(
@@ -1178,7 +1189,7 @@ struct EGOneRecordingRecoveryTests {
       coordinator: rig.coordinator,
       modelID: .s1Mini)
     s1Mini.isActiveProvider = { true }
-    await s1Mini.recordingStarted()?.value
+    await s1Mini.loadForTake()
     #expect(try rig.fixture.launches().count == 2)
     #expect(await rig.coordinator.residentModelForTesting == .egOne)
     await rig.coordinator.transition(to: .idle(.egOne), intent: rig.coordinator.claimIntent())
@@ -1192,10 +1203,10 @@ struct EGOneRecordingRecoveryTests {
     let readyEndpoint = try #require(await rig.runtime.activeEndpoint())
     #expect(try await stopFromOutside(rig) != nil)
     // Stage the window where the manager has stopped but the runtime's copy
-    // still says ready: the recording must still recover.
+    // still says ready: the take must still recover.
     rig.runtime.applyServerStateForTesting(.ready(readyEndpoint))
     let mark = rig.recorder.applied.count
-    await rig.runtime.recordingStarted()?.value
+    await rig.runtime.loadForTake()
     _ = await rig.recorder.first(from: mark, where: Self.isReady)
     #expect(try rig.fixture.launches().count == 2)
     await rig.coordinator.transition(to: .idle(.egOne), intent: rig.coordinator.claimIntent())
@@ -1207,7 +1218,20 @@ struct EGOneRecordingRecoveryTests {
     defer { rig.cleanup() }
     try await bringUp(rig)
     #expect(try await stopFromOutside(rig) != nil)
-    let recovery = try #require(rig.runtime.recordingStarted())
+    let (entered, signal) = AsyncStream<Void>.makeStream()
+    rig.runtime.isActiveProvider = {
+      signal.yield()
+      return true
+    }
+    let recovery = Task { await rig.runtime.loadForTake() }
+    Task {
+      // deadline-fallback: a load that never reaches its guard must fail, not hang
+      try? await Task.sleep(for: .seconds(10))
+      signal.finish()
+    }
+    // Resumes once the load is suspended on its lifecycle read; then the user switches away.
+    var reached = entered.makeAsyncIterator()
+    #expect(await reached.next() != nil)
     rig.runtime.deactivate()
     await recovery.value
     #expect(try rig.fixture.launches().count == 1)
@@ -1357,6 +1381,7 @@ struct EGOneRecordingRecoveryTests {
     private(set) var releases = 0
     private var waiter: CheckedContinuation<Void, Never>?
     init(_ runtime: LocalPolishRuntime) { self.runtime = runtime }
+    func loadForTake() async { await runtime.loadForTake() }
     func activeEndpoint() async -> LocalPolishEndpoint? { await runtime.activeEndpoint() }
     func acquireLocalServerLease() async -> LocalPolishLeaseAdmission {
       await runtime.acquireLocalServerLease()
@@ -1398,9 +1423,11 @@ struct EGOneRecordingRecoveryTests {
   }
 
   /// One live take through the real runner. `between` runs after the step
-  /// returns or throws and before the runner settles the take's outcome.
+  /// returns or throws and before the runner settles the take's outcome. `loads` lets the
+  /// take bring the engine up as a live one does; the tests of what a miss records leave it
+  /// off, so the engine stays as they set it.
   private func take(
-    _ step: LLMPolishStep, id takeID: String,
+    _ step: LLMPolishStep, id takeID: String, loads: Bool = false,
     between: (@MainActor () async -> Void)? = nil
   ) async throws -> TextProcessingRunResult {
     let probe = PolishSetupTakeProbe(
@@ -1413,6 +1440,10 @@ struct EGOneRecordingRecoveryTests {
       telemetry: .init(
         captureError: { _, _, _, _, _, _ in }, recordPolishFailed: { _, _, _, _, _, _, _ in },
         recordPolishSkipped: { _, _, _, _ in }),
+      loadExecutor: { _, runtime in
+        if loads { await runtime.loadForTake() }
+        return .zero
+      },
       timeoutExecutor: { _, operation in
         do {
           let result = try await operation()
@@ -1487,12 +1518,13 @@ struct EGOneRecordingRecoveryTests {
     rig.runtime.memoryPressureLevel = { .critical }
     try await bringUp(rig)
     #expect(try await stopFromOutside(rig) != nil)
-    let mark = rig.recorder.applied.count
-    await rig.runtime.activateAndProbe()?.value
-    _ = await rig.recorder.first(from: mark, where: Self.isReady)
 
+    // #5537: no load at the key press; the take brings the engine back itself, after its
+    // words exist, and asks it to load.
     let result = try await take(
-      step(rig.runtime, polisher: CannedPolisher(output: "So I was thinking we could maybe ship the new thing sometime next week or so.")), id: "take-r")
+      step(rig.runtime, polisher: CannedPolisher(output: "So I was thinking we could maybe ship the new thing sometime next week or so.")), id: "take-r",
+      loads: true)
+    #expect(try rig.fixture.postedPaths().contains("/wake"))
     let outcome = try #require(result.polishTakeOutcome)
     #expect(outcome.result == .polished)
     #expect(outcome.outsideStopMiss == nil)
@@ -1514,9 +1546,11 @@ struct EGOneRecordingRecoveryTests {
     try await bringUp(rig)
     #expect(try await stopFromOutside(rig) != nil)
 
-    // The recording's recovery is parked before ready, so the take misses.
+    // A restart parked before ready, so the take misses.
     try Data().write(to: rig.fixture.root.appendingPathComponent("hold_ready"))
-    let recovery = try #require(rig.runtime.recordingStarted())
+    let parked = rig.recorder.applied.count
+    let recovery = Task { await rig.runtime.loadForTake() }
+    _ = await rig.recorder.first(from: parked) { $0.state == .starting }
     let result = try await take(step(rig.runtime), id: "take-m") {
       // Between the miss and settlement: the engine comes back and pressure rises.
       let mark = rig.recorder.applied.count

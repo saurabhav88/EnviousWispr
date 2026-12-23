@@ -594,6 +594,7 @@ struct LocalPolishSummaryReservationTests {
   final class Server: EGOneLeaseProviding, Sendable {
     let coordinator: LocalPolishServerCoordinator
     init(_ coordinator: LocalPolishServerCoordinator) { self.coordinator = coordinator }
+    func loadForTake() async {}
     func activeEndpoint() async -> LocalPolishEndpoint? { await coordinator.endpoint(for: .egOne) }
     func acquireLocalServerLease() async -> LocalPolishLeaseAdmission {
       await coordinator.acquireLease(for: .egOne, purpose: .inference)
