@@ -65,8 +65,8 @@ public actor LocalPolishProcessManager {
     case stopped
     case starting
     case ready(LocalPolishEndpoint)
-    /// Terminated by the memory-pressure source; reactivation is a user
-    /// action (settings) or next launch.
+    /// Terminated by the memory-pressure source. A later take starts it again when memory
+    /// reads normal (`LocalPolishRuntime.loadForTake`, #5537); so do settings and launch.
     case pausedForMemoryPressure
     /// Spawn or crash-restart failed twice this session.
     case failed(reason: String)
@@ -916,8 +916,8 @@ public actor LocalPolishProcessManager {
   }
 
   /// The limb may never starve the heart: on CRITICAL memory pressure the
-  /// server is terminated and the provider silently skips until the user
-  /// reactivates (or next launch).
+  /// server is terminated and the provider skips until a later take finds
+  /// memory normal, the user acts in settings, or the next launch (#5537).
   private func installMemoryPressureSource() {
     memoryPressureSource?.cancel()
     let source = DispatchSource.makeMemoryPressureSource(eventMask: .critical)

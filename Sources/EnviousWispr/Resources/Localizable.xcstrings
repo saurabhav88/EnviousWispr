@@ -48008,29 +48008,6 @@
         }
       }
     },
-    "Paused to free memory for other apps. Use the refresh button to restart it." : {
-      "comment" : "AI Polish, local model card: the reason under the health status.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pausiert, um Arbeitsspeicher für andere Apps freizugeben. Klicke zum Neustarten auf das Symbol ↻."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mis en pause pour libérer de la mémoire pour les autres apps. Utilisez le bouton d’actualisation pour le redémarrer."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "En pausa para dejar más memoria disponible para otras apps. Usa el botón de actualización para reiniciar el modelo."
-          }
-        }
-      }
-    },
     "Paused while Faster Transcription works during recording" : {
       "comment" : "Live Preview settings: paused for faster transcription.",
       "localizations" : {
@@ -60708,6 +60685,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Detenido. Se iniciará de nuevo con tu próximo dictado."
+          }
+        }
+      }
+    },
+    "Stopped because your Mac was low on memory. It starts again on a later dictation, when your Mac has enough memory." : {
+      "comment" : "AI Polish settings, EG-1 and S1-mini: why the on-Mac polish model is stopped after the Mac ran low on memory.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gestoppt, weil auf deinem Mac wenig Arbeitsspeicher frei war. Startet bei einem späteren Diktat wieder, sobald genug Arbeitsspeicher frei ist."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Detenido porque tu Mac tenía poca memoria disponible. Se iniciará de nuevo en un dictado posterior, cuando tu Mac tenga suficiente memoria."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arrêté, car la mémoire de votre Mac était presque saturée. Il redémarrera lors d’une prochaine dictée, dès que votre Mac aura assez de mémoire."
           }
         }
       }

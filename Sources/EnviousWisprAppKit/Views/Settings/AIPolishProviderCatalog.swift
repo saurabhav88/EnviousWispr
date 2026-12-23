@@ -112,8 +112,8 @@ enum ProviderStatusMapping {
       guard healthApplies else { return installed }
       switch health {
       case .green: return installed
-      // #3988: two yellow states that are not a start in progress get their own word.
-      case .yellow(reason: "stopped_outside"):
+      // #3988, #5537: yellow states that are not a start in progress get their own word.
+      case .yellow(reason: "stopped_outside"), .yellow(reason: "paused_for_memory"):
         return ProviderStatus(
           label: String(localized: "Stopped", comment: "AI Polish provider status chip."),
           tone: .needsSetup)

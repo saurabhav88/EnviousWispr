@@ -291,10 +291,21 @@ public final class LocalPolishRuntime: EGOneLeaseProviding {
   /// said at either end. See `EngineLease.admissionEpoch`.
   public var sharedEngineAdmissionEpoch: (@MainActor () -> Int)?
 
-  /// Memory pressure as the app sees it now, or nil when unknown (#3988). Set
-  /// by the composition root. Sampled once per outside stop, when the main
-  /// actor accepts that stop, and never read as a cause.
-  public var memoryPressureLevel: (@MainActor () -> OutsideStopContext.MemoryPressure?)?
+  /// Memory pressure at the moment of the call, or nil when unreadable (#3988). Sampled once
+  /// per outside stop, when the main actor accepts that stop, and read again before a take
+  /// starts a memory-paused server (#5537). Never read as a cause.
+  public var memoryPressureLevel: (@MainActor () -> OutsideStopContext.MemoryPressure?)? = {
+    SystemMemoryPressure.current()
+  }
+
+  /// The clock behind the comeback spacing (#5537); tests inject their own.
+  var currentInstant: @MainActor () -> ContinuousClock.Instant = { ContinuousClock.now }
+  /// When a take last started this engine again after a memory pause (#5537).
+  private var lastMemoryComebackStartedAt: ContinuousClock.Instant?
+  /// At most one comeback load in this long, so a Mac too small for the model does not load it
+  /// and lose it at every dictation. Counted from the load's start: a pause during the load
+  /// means the server never became ready.
+  private static let memoryComebackSpacing: Duration = .seconds(600)
 
   /// The outside stop this engine has not yet recovered from (#3988), a
   /// projection of the coordinator's lifecycle, never a second authority. Kept
@@ -799,6 +810,7 @@ public final class LocalPolishRuntime: EGOneLeaseProviding {
     }
     removalPending = false
     activationGeneration += 1
+    lastMemoryComebackStartedAt = nil
     clearDownloadNotice()
     // Keep the user's Remove in the same intent order as provider switches.
     let intent = server.claimIntent()
@@ -1346,8 +1358,9 @@ public final class LocalPolishRuntime: EGOneLeaseProviding {
   /// for 9 to 19 s and lost the first words (#5537). The caller bounds the wait.
   ///
   /// #3988: if something outside the app stopped this engine's server, start it
-  /// again, so the dictation is polished. Every other state is left alone: a crash
-  /// give-up, a memory pause and a deliberate stop keep their own owners.
+  /// again, so the dictation is polished. #5537: the same for a server a critical
+  /// memory event stopped, under the rules of `comeBackFromMemoryPause`. A crash
+  /// give-up and a deliberate stop keep their own owners.
   ///
   /// #3853: then ask a sleeping EG-1 helper to load its model, so the take's polish
   /// and learned-word check find it ready. A helper that is not running or already
@@ -1361,16 +1374,63 @@ public final class LocalPolishRuntime: EGOneLeaseProviding {
   public func loadForTake() async {
     guard isActiveProvider?() == true || isPinnedInFlight?() == true else { return }
     let generation = activationGeneration
-    if case .stoppedOutside = await server.lifecycle(for: modelID).state {
+    switch await server.lifecycle(for: modelID).state {
+    case .stoppedOutside:
       // A switch away while the lifecycle was read cancels the recovery.
       guard generation == activationGeneration else { return }
       await activateAndProbe()?.value
+    case .pausedForMemoryPressure:
+      await comeBackFromMemoryPause(generation: generation)
+    case .stopped, .starting, .ready, .failed:
+      break
     }
     // A caller that stopped waiting asks for no load.
     guard !Task.isCancelled, provider == .egOne, let endpoint = await activeEndpoint() else {
       return
     }
     await LocalPolishWake.send(to: endpoint)
+  }
+
+  /// #5537: starts a memory-paused server for a take when memory reads normal now, nothing
+  /// holds the engine, and no comeback load started in the last 10 minutes. A held engine is
+  /// skipped, not queued: a queued start would run later, maybe during a recording. Each
+  /// skip writes one log line with its reason.
+  private func comeBackFromMemoryPause(generation: Int) async {
+    let held = await server.wouldQueueStart
+    // A switch away while the coordinator was asked cancels the comeback.
+    guard generation == activationGeneration else { return }
+    let level = memoryPressureLevel?()
+    let now = currentInstant()
+    let skip: String? =
+      if level != .normal {
+        "memory level \(level?.rawValue ?? "unreadable")"
+      } else if held {
+        "the engine is held or changing"
+      } else if let last = lastMemoryComebackStartedAt,
+        last.duration(to: now) < Self.memoryComebackSpacing
+      {
+        "a comeback started less than 10 minutes ago"
+      } else {
+        nil
+      }
+    if let skip {
+      logMemoryComeback("skipped: \(skip)")
+      return
+    }
+    // Nil is a refusal before anything started, so it must not use up the 10 minutes.
+    guard let activation = activateAndProbe() else {
+      logMemoryComeback("skipped: the start was refused")
+      return
+    }
+    lastMemoryComebackStartedAt = now
+    logMemoryComeback("starting, memory level normal")
+    await activation.value
+  }
+
+  /// Not awaited: nothing may suspend between the decision above and the start.
+  private func logMemoryComeback(_ outcome: String) {
+    let line = "\(provider.displayName) comeback after a memory pause \(outcome)"
+    Task { await AppLogger.shared.log(line, level: .info, category: "LLM") }
   }
 
   /// Launch-time entry: called by the composition root when the persisted
@@ -1414,6 +1474,8 @@ public final class LocalPolishRuntime: EGOneLeaseProviding {
   /// Provider switched away: free the RAM (isolate-limbs).
   public func deactivate() {
     activationGeneration += 1
+    // #5537: the user changed the choice, so the next pause starts fresh.
+    lastMemoryComebackStartedAt = nil
     // #4845: "on for your next dictation" is no longer true once the user switched away.
     clearDownloadNotice()
     // The switch-away and the matching switch-to are separate tasks, and Swift

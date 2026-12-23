@@ -3,6 +3,13 @@ import Foundation
 /// #3853: the words of the "Unload polish model after" row on the AI Polish page. One owner, so
 /// the row, its Settings Map entry and Settings search read the same.
 enum LocalPolishUnloadCopy {
+  /// #5537: why the model is stopped after a memory pause. The EG-1 note and the S1-mini card
+  /// read the same words.
+  static let memoryPaused = LocalizedStringResource(
+    "Stopped because your Mac was low on memory. It starts again on a later dictation, when your Mac has enough memory.",
+    comment:
+      "AI Polish settings, EG-1 and S1-mini: why the on-Mac polish model is stopped after the Mac ran low on memory.")
+
   static let title = LocalizedStringResource(
     "Unload polish model after",
     comment:
