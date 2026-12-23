@@ -147,7 +147,7 @@ struct EGOneSizeRemovalTests {
   }
 
   private func rig() async throws -> Rig {
-    let root = FileManager.default.temporaryDirectory
+    let root = TestTemporaryDirectory.url
       .appendingPathComponent("eg1-removing-\(UUID().uuidString)", isDirectory: true)
     let install = root.appendingPathComponent("install", isDirectory: true)
     let metadata = root.appendingPathComponent("metadata", isDirectory: true)

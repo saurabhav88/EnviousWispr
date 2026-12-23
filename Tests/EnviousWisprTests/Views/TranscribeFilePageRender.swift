@@ -179,12 +179,25 @@ struct TranscribeFilePageRender {
     }
   }
 
+  /// The Set up page with a chosen video, for the approved-parts sheet (`DesignPartsSheets`).
+  static func setUpPage() async throws -> AnyView {
+    let (home, _, meetings) = try SettingsMapRenderingTests.meetingsEnvironment()
+    home.settings.llmProvider = .egOne
+    let history = TranscriptCoordinator(
+      store: TranscriptStore(directory: home.directory.appendingPathComponent("file-history")),
+      emitRenameTelemetry: { _ in }, emitTurnsDisplayedTelemetry: {})
+    return meetings(
+      AnyView(
+        TranscribeFileView().environment(try await coordinator(in: .setup))
+          .environment(ImportedSources(coordinator: history, arbiter: PlaybackArbiter()))))
+  }
+
   /// Mini installed with a Remove that waits for a run, so the page shows "Removing…". The
   /// pin means the delivery is never asked to delete anything.
   private static func removingMiniRuntimes() throws -> LocalPolishRuntimeSet {
     let suite = "file-pages-removing-\(UUID().uuidString)"
     let defaults = try #require(TestDefaults.suite(suite))
-    let folder = FileManager.default.temporaryDirectory
+    let folder = TestTemporaryDirectory.url
       .appendingPathComponent("file-pages-removing-\(UUID().uuidString)", isDirectory: true)
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
     let delivery = EGOneDeliveryAdapter(
