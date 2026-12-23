@@ -1,6 +1,6 @@
 import Foundation
 
-/// A string that is exactly ONE email address, written with `@` or with one spoken " at " (#5620).
+/// A string that is exactly ONE email address, written with `@` or with a spoken "at" (#5620).
 package struct SavedEmailAddress: Sendable, Equatable {
   /// Lower-case.
   package let mailbox: String
@@ -24,12 +24,16 @@ package struct SavedEmailAddress: Sendable, Equatable {
       + "interia.pl mail.ru yandex.ru qq.com 163.com naver.com rediffmail.com")
       .split(separator: " ").map(String.init))
 
+  /// What stands between the mailbox and the host. A longer form comes before the one inside it;
+  /// "at the rate" is how the sign is said in Indian English.
+  private static let separators = ["@", " at the rate of ", " at the rate ", " at "]
+
   package init?(_ text: String) {
     // ASCII first: lowercasing turns some other letters (the Kelvin sign) into ASCII ones.
     guard text.utf8.allSatisfy({ $0 < 128 }) else { return nil }
     let lowered = text.lowercased()
-    var parts = lowered.components(separatedBy: "@")
-    if parts.count == 1 { parts = lowered.components(separatedBy: " at ") }
+    guard let separator = Self.separators.first(where: { lowered.contains($0) }) else { return nil }
+    let parts = lowered.components(separatedBy: separator)
     guard parts.count == 2 else { return nil }
     let labels = parts[1].split(separator: ".", omittingEmptySubsequences: false)
     func isMade(of extra: String, _ part: some StringProtocol) -> Bool {
@@ -44,7 +48,7 @@ package struct SavedEmailAddress: Sendable, Equatable {
 
   package var address: String { "\(mailbox)@\(host)" }
 
-  package var writtenForms: [String] { [address, "\(mailbox) at \(host)"] }
+  package var writtenForms: [String] { Self.separators.map { mailbox + $0 + host } }
 
   /// Whether this older address can be a mishearing of `other`, not a different receiver: in
   /// each half that changed, at most half of the letters differ. The host is compared without

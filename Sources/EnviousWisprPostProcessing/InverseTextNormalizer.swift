@@ -1100,10 +1100,7 @@ public struct InverseTextNormalizer: Sendable {
       let domLabels = splitOnPattern(domChain, sep)
       let writtenDomain = (domLabels + [neutral ? Self.writtenTLD(tld) : tld]).joined(separator: ".")
       let writtenName = nameLabels.joined(separator: ".")
-      // #5620: a saved address is evidence for the at-sign before every check but the host ones.
-      if neutral, Self.isSavedAddress(writtenName, host: writtenDomain, savedAddresses),
-        !refusesNeutralJoinedHost(writtenDomain, m)
-      {
+      if neutral, joinsSavedAddress(writtenName, host: writtenDomain, savedAddresses, m) {
         return writtenName + "@" + writtenDomain
       }
       // #3226: on a non-English take a function word before the at-word is where the NAME was

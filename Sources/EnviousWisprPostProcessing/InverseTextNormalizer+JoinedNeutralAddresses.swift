@@ -38,10 +38,6 @@ extension InverseTextNormalizer {
     webseite seite konto zeichen symbol
     """)
 
-  /// Nouns that open an address cue, so a capital on them is not half a name.
-  private static let germanCueNouns = wordSet(
-    "e-mail email mail mailadresse emailadresse e-mailadresse mail-adresse e-mail-adresse adresse")
-
   private static let germanCuePattern =
     #"(?<![\p{L}\p{N}])(?:an|unter|(?:(?:e-?mail|mail)(?:-?adresse)?|adresse)(?:\s+(?:ist|lautet))?)"#
     + #"\s*:?\s*\z"#
@@ -70,7 +66,7 @@ extension InverseTextNormalizer {
       let name = reSub(#"\s+"# + Self.neutralAddressDotAlt + #"\s+"#, spoken) { _ in "." }
         .lowercased()
       let address = name + "@" + host
-      if Self.isSavedAddress(name, host: host, savedAddresses) { return address }
+      if joinsSavedAddress(name, host: host, savedAddresses, m) { return address }
       guard !isHalfNeutralName(m, name: name, german: german),
         !Self.isFileOrVersionName(name)
       else { return nil }
@@ -129,9 +125,26 @@ extension InverseTextNormalizer {
     }
     // German: "E-Mail ist Lena Weber at", or two capitalised words in a row.
     guard german, !functionWords.contains(previous), previous != "lautet" else { return false }
-    if Self.germanCueStands(m, before: range.location) { return true }
-    return !Self.germanCueNouns.contains(previous) && Self.startsUppercase(token)
-      && Self.startsUppercase(m.g("name") ?? "")
+    return Self.germanCueStands(m, before: range.location)
+      || Self.endsFullName(m, notAfter: Self.germanCommandWords)
+  }
+
+  /// Two capitalised words in a row before an at-word: a full name, of which only the last word
+  /// was matched ("Scrivi a Mario Rossi chiocciola gmail.com"). A name with its dot is whole.
+  /// `words` are the refused names of the language: one of them, or an address word, is not a
+  /// first name ("Escribe Juan arroba").
+  static func endsFullName(_ m: Match, notAfter words: Set<String>) -> Bool {
+    let name = m.g("name") ?? ""
+    guard startsUppercase(name), !name.contains("."),
+      let range = word(m.ns, endingBefore: m.result.range.location)
+    else { return false }
+    let token = m.ns.substring(with: range)
+    let previous = token.lowercased()
+    guard startsUppercase(token), previous.unicodeScalars.last?.properties.isAlphabetic == true,
+      !words.contains(previous), !neutralNameRefusedWords.contains(previous)
+    else { return false }
+    return !["mail", "adres", "corre", "conta", "konta", "почт", "пошт"]
+      .contains { previous.contains($0) }
   }
 
   /// Whether a German address cue stands right before `end`.
@@ -139,15 +152,5 @@ extension InverseTextNormalizer {
     let lead = min(end, 40)
     let before = m.ns.substring(with: NSRange(location: end - lead, length: lead))
     return firstMatch(germanCuePattern, before) != nil
-  }
-
-  /// A file name, a version or a clock form, refused as in the English rule.
-  private static func isFileOrVersionName(_ name: String) -> Bool {
-    let parts = name.split(separator: ".", omittingEmptySubsequences: false)
-    if parts.count > 1, let last = parts.last, nameRefusedSuffixes.contains(String(last)) {
-      return true
-    }
-    return name.contains(where: { $0.isNumber || $0 == "." })
-      && firstMatch(#"\A(?:v?\d+(?:\.\d+)*|(?:[a-z]\.)+[a-z])\z"#, name) != nil
   }
 }

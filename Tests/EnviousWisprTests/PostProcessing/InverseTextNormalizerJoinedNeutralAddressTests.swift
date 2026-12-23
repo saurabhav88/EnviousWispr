@@ -95,6 +95,11 @@ struct InverseTextNormalizerJoinedNeutralAddressTests {
     ("nella chiocciolaverbena.it", nil),
     ("juan 23 arroba verbena.com", nil),
     ("la palabra arroba verbena.com", nil),
+    // a full name, of which only the last word would be written
+    ("Scrivi a Mario Rossi chiocciola verbena.it", nil),
+    ("Scrivi a Mario Rossichiocciola verbena.it", nil),
+    ("Escribe Juan arroba verbena.com", "Escribe Juan@verbena.com"),
+    ("Hola Juan.Perez arroba verbena.com", "Hola Juan.Perez@verbena.com"),
     ("můj e-mail je zavináč seznam.cz", nil),
     // "at": a written underscore, and a whole dictation that names no mailbox
     ("skriv til lapiz_azul at northwind.com", "skriv til lapiz_azul@northwind.com"),
@@ -154,5 +159,12 @@ struct InverseTextNormalizerJoinedNeutralAddressTests {
       "Rose@Northwind.com", "escribe@northwind.com", "digita@northwind.com",
     ]
     #expect(Self.route(row.said, german: row.german, saved: saved) == row.joined)
+  }
+
+  @Test("a saved address that is the end of a longer mailbox stays as said")
+  func savedTail() {
+    for said in ["john dash rose at northwind.com", "juan guion bajo rose arroba northwind.com"] {
+      #expect(Self.route(said, german: false, saved: ["rose@northwind.com"]) == said)
+    }
   }
 }

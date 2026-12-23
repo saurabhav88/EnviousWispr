@@ -361,7 +361,7 @@ struct LearnedWordCandidatesTests {
   }
 
   @Test(
-    "#5620: a misheard saved address is asked in both written forms, another receiver never",
+    "#5620: a misheard saved address is asked in every written form, another receiver never",
     arguments: [
       ("hello@nbslabs.co", "hello@enviouslabs.co", true),
       ("cameal@northwind.com", "kamil@northwind.com", true),
@@ -372,10 +372,10 @@ struct LearnedWordCandidatesTests {
       ("priya@hotmail.com", "priya@gmail.com", false),
     ])
   func savedAddress(old: String, new: String, asked: Bool) {
-    let spoken = old.replacingOccurrences(of: "@", with: " at ")
-    for saved in [old, spoken] {
+    let forms = ["@", " at ", " at the rate "].map { old.replacingOccurrences(of: "@", with: $0) }
+    for saved in forms {
       let learned = [LearnedWord(canonical: new, observedMisspellings: [saved])]
-      for heard in [old, spoken] {
+      for heard in forms {
         for text in [heard, "Write to \(heard).", "Write to \(heard), today"] {
           let questions = LearnedWordCandidates.questions(for: text, learned: learned)
           #expect(Self.spots(text, questions) == (asked ? ["\(heard)->\(new)"] : []))

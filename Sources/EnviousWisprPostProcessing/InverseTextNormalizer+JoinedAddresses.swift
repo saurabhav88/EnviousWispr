@@ -64,7 +64,9 @@ extension InverseTextNormalizer {
     englishProseDomainWords
     .subtracting(wordSet("three four five six seven eight nine ten"))
     .union(wordSet("any every each some no another"))
+  /// Words after which the next word is a thing, not a mailbox ("is there storage at gmail.com").
   private static let determiners = proseHostWords.subtracting(["one", "two"])
+    .union(wordSet("there more less most free enough extra"))
   private static let personWords = wordSet(
     """
     met meet meeting saw see seeing with from know knows knew interviewed hired ask asked tell told
@@ -112,10 +114,8 @@ extension InverseTextNormalizer {
     about across against among around before behind between by for in into inside near of on onto
     over than through to toward towards under versus vs within
     """)
-  static let nameRefusedSuffixes =
-    dottedNameRefusedSuffixes
-    .subtracting(["rs", "css"])
-    .union(wordSet("ppt pptx jpeg gif mp3 mp4 mov dmg htm log exe pkg env local"))
+  private static let nameRefusedSuffixes = dottedNameRefusedSuffixes.union(
+    wordSet("ppt pptx jpeg gif mp3 mp4 mov dmg htm log exe pkg env local"))
 
   // MARK: - Patterns
 
@@ -200,21 +200,24 @@ extension InverseTextNormalizer {
     }
     let name = Self.writtenName(raw)
     let lower = name.lowercased()
-    // 2. A saved address.
-    if saved.contains(lower + "@" + host) { return true }
-    // 3. A comma after the name, or a function word where the host should be.
-    if m.g("comma")?.isEmpty == false || Self.proseHostWords.contains(firstLabel) { return false }
-
     // The word before the name, and the one before that.
     let previousRange = Self.word(ns, endingBefore: start)
     let secondRange = previousRange.flatMap { Self.word(ns, endingBefore: $0.location) }
     let previousToken = previousRange.map { ns.substring(with: $0) } ?? ""
     let previous = previousToken.lowercased().trimmingCharacters(in: Self.previousWordTrim)
+    // 2. A saved address, unless it is the end of a longer one ("john dash rose at").
+    if saved.contains(lower + "@" + host) { return !Self.symbolWords.contains(previous) }
+    // 3. A comma after the name, or a function word where the host should be.
+    if m.g("comma")?.isEmpty == false || Self.proseHostWords.contains(firstLabel) { return false }
+
     let secondLast = secondRange.map { ns.substring(with: $0) }
     let secondLastEndsSentence =
       secondLast?.unicodeScalars.last.map { ".!?".unicodeScalars.contains($0) } ?? false
     let broke =
       previousToken.unicodeScalars.last.map { ".!?:;,–—-".unicodeScalars.contains($0) } ?? true
+
+    // "Do you want more? dad77 at gmail.com": a new sentence is not the thing the word counts.
+    let followsDeterminer = !broke && Self.determiners.contains(previous)
 
     // Read only by the checks that need it: it is the slow part.
     var knownCue: Bool?
@@ -237,7 +240,12 @@ extension InverseTextNormalizer {
       return false
     }
     func isOrdinary(_ word: String) -> Bool { words?.contains(word) ?? true }
-    if !previous.isEmpty, !broke, !Self.functionWords.contains(previous), !hasCue() {
+    // "Will" and "May" are names too ("my email is Will Smith at gmail.com").
+    let previousIsFunctionWord =
+      Self.functionWords.contains(previous)
+      && !(Self.namesAfterCue.contains(previous) && Self.startsUppercase(previousToken)
+        && secondRange != nil && !secondLastEndsSentence)
+    if !previous.isEmpty, !broke, !previousIsFunctionWord, !hasCue() {
       let capitalisedPair =
         Self.startsUppercase(previousToken) && Self.startsUppercase(raw)
         && secondLast?.unicodeScalars.last.map { !".!?:;".unicodeScalars.contains($0) } ?? false
@@ -255,15 +263,7 @@ extension InverseTextNormalizer {
     // file or domain ending.
     if (Self.functionWords.contains(lower) && !(Self.namesAfterCue.contains(lower) && hasCue()))
       || Self.numberWordsBeforeName.contains(lower) || (Self.dayWords.contains(lower) && !hasCue())
-    {
-      return false
-    }
-    let nameParts = lower.split(separator: ".", omittingEmptySubsequences: false)
-    if (nameParts.count > 1
-      && nameParts.last.map { Self.nameRefusedSuffixes.contains(String($0)) } == true)
-      || (lower.contains(where: { $0.isNumber || $0 == "." })
-        && firstMatch(
-          #"\A(?:v?\d+(?:\.\d+)*|(?:[a-z]\.)+[a-z])\z"#, lower, caseInsensitive: false) != nil)
+      || Self.isFileOrVersionName(lower)
     {
       return false
     }
@@ -295,13 +295,13 @@ extension InverseTextNormalizer {
     }
     // 13. Letters then digits.
     if firstMatch(#"\A[a-z]{2,}[a-z_]*\d{1,4}\z"#, lower, caseInsensitive: false) != nil,
-      !Self.determiners.contains(previous),
+      !followsDeterminer,
       firstMatch("[A-Z]{2}", name, caseInsensitive: false) == nil
     {
       return true
     }
     // 14. A system mailbox.
-    if Self.systemMailboxWords.contains(lower) { return !Self.determiners.contains(previous) }
+    if Self.systemMailboxWords.contains(lower) { return !followsDeterminer }
     // 15. Person guard.
     if Self.personWords.contains(previous)
       || (["is", "was", "are", "were"].contains(previous)
@@ -312,13 +312,24 @@ extension InverseTextNormalizer {
     // 16. Personal mail host.
     if SavedEmailAddress.personalMailHosts.contains(host) {
       return
-        !(Self.determiners.contains(previous) || Self.notMailboxWords.contains(lower)
+        !(followsDeterminer || Self.notMailboxWords.contains(lower)
         || Self.mailboxWords.contains(lower))
     }
     // 17. Not an ordinary word. 18. Otherwise it stays as said.
-    return !name.contains("-") && !ordinary && !Self.determiners.contains(previous)
+    return !name.contains("-") && !ordinary && !followsDeterminer
       && !Self.webVerbs.contains(previous) && !Self.prepositions.contains(previous)
       && name.unicodeScalars.filter({ ("A"..."Z").contains($0) }).count < 2
+  }
+
+  /// A file or domain name ("report.pdf"), a version or a clock form. `name` is lower-case.
+  static func isFileOrVersionName(_ name: String) -> Bool {
+    let parts = name.split(separator: ".", omittingEmptySubsequences: false)
+    if parts.count > 1, let last = parts.last, nameRefusedSuffixes.contains(String(last)) {
+      return true
+    }
+    return name.contains(where: { $0.isNumber || $0 == "." })
+      && firstMatch(
+        #"\A(?:v?\d+(?:\.\d+)*|(?:[a-z]\.)+[a-z])\z"#, name, caseInsensitive: false) != nil
   }
 
   /// Whether an address cue stands right before `end`: a cue phrase, "cc" opening a sentence, or

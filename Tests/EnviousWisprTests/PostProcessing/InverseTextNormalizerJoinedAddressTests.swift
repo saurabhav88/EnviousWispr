@@ -20,11 +20,13 @@ struct InverseTextNormalizerJoinedAddressTests {
       ("my email is priya at the.northwind.com", nil),
       // 4 half a name, and "at the rate" without a cue
       ("my email is john smith at northwind.com", nil),
+      ("my email is Will Smith at gmail.com", nil),
       ("my email is priya at the rate northwind.com", "my email is priya@northwind.com"),
       ("priya at the rate northwind.com", nil),
       // 5 not a name
       ("my email is will at northwind.com", "my email is will@northwind.com"),
       ("my email is this at northwind.com", nil),
+      ("download the style.css at northwind.com", nil),
       // 6 the site's own name
       ("verbena at verbena.com", nil),
       // 7 written shape
@@ -53,6 +55,8 @@ struct InverseTextNormalizerJoinedAddressTests {
       // 16 personal mail host
       ("and walnut at gmail.com", "and walnut@gmail.com"),
       ("the walnut at gmail.com", nil),
+      ("is there walnut at gmail.com", nil),
+      ("want more? walnut at gmail.com", "want more? walnut@gmail.com"),
       // 17 not an ordinary word, 18 otherwise as said
       ("and priya at northwind.com", "and priya@northwind.com"),
       ("more about nestor at northwind.com", nil),
@@ -75,6 +79,9 @@ struct InverseTextNormalizerJoinedAddressTests {
     #expect(
       Self.itn.normalize(said, savedAddresses: ["Walnut@Northwind.com"])
         == "and walnut@northwind.com")
+    // the end of a longer mailbox
+    let longer = "john dash walnut at northwind.com"
+    #expect(Self.itn.joinedAddresses(longer, savedAddresses: ["walnut@northwind.com"]) == longer)
   }
 
   @Test("without the word list only a cue or a shape joins")

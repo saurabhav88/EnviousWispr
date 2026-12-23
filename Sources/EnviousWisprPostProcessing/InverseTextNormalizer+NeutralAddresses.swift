@@ -255,6 +255,13 @@ extension InverseTextNormalizer {
     ]
   }()
 
+  /// Every refused name of the at-word's language or languages.
+  static func refusedNames(atWord: String) -> Set<String> {
+    atWord == "arroba"
+      ? spanishTalkWords.union(portugueseTalkWords).union(portugueseNameRefusedWords)
+      : talkWords[atWord] ?? []
+  }
+
   /// `dots` are the spoken dot-words of the address, lower-cased.
   static func isRefusedLanguageName(_ labels: [String], atWord: String, dots: [String]) -> Bool {
     guard labels.count == 1 else { return false }
@@ -270,9 +277,13 @@ extension InverseTextNormalizer {
     return portugueseTalkWords.contains(name) || portugueseNameRefusedWords.contains(name)
   }
 
-  /// #5620: whether the user saved exactly this mailbox. `saved` is lower-cased.
-  static func isSavedAddress(_ name: String, host: String, _ saved: Set<String>) -> Bool {
+  /// #5620: whether the user saved exactly this mailbox, which is evidence for the at-sign before
+  /// every check but two: the host refusals, and the end of a longer mailbox ("john dash rose at").
+  /// `saved` is lower-cased.
+  func joinsSavedAddress(_ name: String, host: String, _ saved: Set<String>, _ m: Match) -> Bool {
     !saved.isEmpty && saved.contains((name + "@" + host).lowercased())
+      && !refusesNeutralJoinedHost(host, m) && !Self.startsAfterSpokenDot(m)
+      && !Self.startsAfterSpokenDash(m)
   }
 
   /// The host refusals of an address on this route: the English ones, and a slash or a further
@@ -322,10 +333,7 @@ extension InverseTextNormalizer {
       let tld = m.g("tld") ?? ""
       let name = written(m.g("name") ?? "")
       let host = written(m.g("dom") ?? "") + "." + Self.writtenTLD(tld)
-      // #5620: a saved address is evidence for the at-sign before every check but the host ones.
-      if Self.isSavedAddress(name, host: host, savedAddresses), !refusesNeutralJoinedHost(host, m) {
-        return name + "@" + host
-      }
+      if joinsSavedAddress(name, host: host, savedAddresses, m) { return name + "@" + host }
       // A name longer than the bounded chain began earlier, after a spoken dot or hyphen.
       guard !Self.startsAfterSpokenDot(m), !Self.startsAfterSpokenDash(m) else { return nil }
       let atw = (m.g("atw") ?? "").lowercased()
@@ -393,10 +401,12 @@ extension InverseTextNormalizer {
       guard !neutralEmailFollowedBySlash(m) else { return nil }
       let nameLabels = splitOnPattern(m.g("name") ?? "", sep)
       // One letter or a number alone is the end of a name ("juan 23 arroba gmail.com").
-      if joinsUnlessRefused, nameLabels.count == 1,
-        name.unicodeScalars.count == 1 || Self.isAllDigits(name)
-      {
-        return nil
+      if joinsUnlessRefused {
+        let isTail =
+          nameLabels.count == 1 && (name.unicodeScalars.count == 1 || Self.isAllDigits(name))
+        guard !isTail, !Self.endsFullName(m, notAfter: Self.refusedNames(atWord: atw)) else {
+          return nil
+        }
       }
       guard !Self.isRefusedNeutralName(nameLabels),
         !Self.isRefusedLanguageName(nameLabels, atWord: atw, dots: dots)
@@ -571,9 +581,7 @@ extension InverseTextNormalizer {
       let dom = m.g("dom") ?? ""
       let tld = m.g("tld") ?? ""
       let host = dom + "." + Self.writtenTLD(tld)
-      if Self.isSavedAddress(name, host: host, savedAddresses), !refusesNeutralJoinedHost(host, m) {
-        return name + "@" + host
-      }
+      if joinsSavedAddress(name, host: host, savedAddresses, m) { return name + "@" + host }
       // `before` and `after` are captured for `chiocciola` only: one of them empty, not both.
       let oneSideGlued =
         m.g("before").flatMap { before in m.g("after").map { before.isEmpty != $0.isEmpty } }
@@ -598,7 +606,9 @@ extension InverseTextNormalizer {
         else { return nil }
       }
       guard !name.isEmpty, !name.hasSuffix("."), !name.hasSuffix("-"),
-        !Self.isRefusedNeutralName([name])
+        !Self.isRefusedNeutralName([name]),
+        !Self.endsFullName(
+          m, notAfter: Self.refusedNames(atWord: (m.g("atw") ?? m.g("atw2") ?? "").lowercased()))
       else { return nil }
       // `refused` belongs to one language; with `cue`, only when that language's cue precedes.
       if refused.contains(name.lowercased()), cue.map({ hasCue($0, m) }) ?? true { return nil }

@@ -178,7 +178,7 @@ public enum LearnedWordCandidates: Sendable {
       let possessiveAllowed = EditAlignment.possessiveStem(entry.canonical) == nil
       let address = SavedEmailAddress(entry.canonical)
       for observed in entry.observedMisspellings where observed.isEmpty == false {
-        // #5620: an old address is also found in its other written form ("@" or " at "), and
+        // #5620: an old address is also found in its other written forms ("@", " at "), and
         // is not searched when it reads as a different receiver rather than a mishearing.
         var spellings = [observed]
         var isOldAddress = false
