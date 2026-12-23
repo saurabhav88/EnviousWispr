@@ -40,6 +40,7 @@ struct InverseTextNormalizerLostAtSignTests {
     ("L'e-mail du bureau est sophie-verbena.com.", "L'e-mail du bureau est sophie@verbena.com."),
     ("El correo de Eva es eva.sol.verbena.com.mx", "El correo de Eva es eva.sol@verbena.com.mx"),
     ("Napisz na adres kontakt.verbena.pl", "Napisz na adres kontakt@verbena.pl"),
+    ("Escribe a info-verbena-sol.es", "Escribe a info@verbena-sol.es"),
     // websites
     ("Abre la página mail.google.com", nil),
     ("Czytaj wiadomosci.wp.pl i sport.interia.pl", nil),
@@ -95,8 +96,14 @@ struct InverseTextNormalizerLostAtSignTests {
     ] {
       #expect(Self.itn.normalize(said, savedAddresses: saved) == written)
     }
-    #expect(
-      Self.itn.normalizeLanguageNeutral("Pregunta a lucia.verbena.com", savedAddresses: saved)
-        == "Pregunta a lucia@verbena.com")
+    for (said, written) in [
+      ("Pregunta a lucía.verbena.com", "Pregunta a lucia@verbena.com"),
+      (
+        "Ouvre https deux points barre oblique barre oblique lucia.verbena.com",
+        "Ouvre https://lucia.verbena.com"
+      ),
+    ] {
+      #expect(Self.itn.normalizeLanguageNeutral(said, savedAddresses: saved) == written)
+    }
   }
 }

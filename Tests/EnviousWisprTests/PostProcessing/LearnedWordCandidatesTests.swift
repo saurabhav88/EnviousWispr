@@ -429,6 +429,7 @@ struct LearnedWordCandidatesTests {
       ("Scrivi a juanperes-gmail.com", "juanperes", ["juanperes-gmail.com"]),
       ("Escribe a eva.juanperes.gmail.com", "juanperes", []),
       ("Open support.gmail.com", "support", []),
+      ("Abre https://juanperes.gmail.com", "juanperes", []),
     ])
   func fixedAddressWithoutItsSign(text: String, old: String, asked: [String]) {
     let learned = [

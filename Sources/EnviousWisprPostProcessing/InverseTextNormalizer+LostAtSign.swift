@@ -105,10 +105,11 @@ extension InverseTextNormalizer {
         LostAtReading(
           name: String(token[..<$0]), host: String(token[token.index(after: $0)...]),
           isDot: token[$0] == ".")
-      }.filter { $0.host.contains(".") }
+      }.filter { reading in
+        reading.host.contains(".") && !Self.longAtWords.contains { reading.name.contains($0) }
+      }
       guard !readings.isEmpty, !refusesNeutralJoinedHost(token, m),
-        !Self.startsAfterSpokenDot(m), !Self.startsAfterSpokenDash(m),
-        !Self.longAtWords.contains(where: { token.contains($0) }), !Self.followsLongAtWord(m)
+        !Self.startsAfterSpokenDot(m), !Self.startsAfterSpokenDash(m), !Self.followsLongAtWord(m)
       else { return nil }
       let isSurname = Self.followsFirstName(m)
       let isCued =
@@ -182,17 +183,16 @@ extension InverseTextNormalizer {
   /// An everyday mailbox (`info.verbena.es`), a name of two words (`eva.sol.verbena.es`), or a
   /// first name with a hyphen (`laura-verbena.com`), before the shortest host.
   private static func companyReading(_ readings: [LostAtReading]) -> LostAtReading? {
-    let shortest = readings.last { reading in
+    let shortest = readings.filter { reading in
       let labels = reading.host.split(separator: ".")
       let isLong = SavedEmailAddress.twoLabelEndings.contains(
         labels.suffix(2).joined(separator: "."))
       return labels.count == (isLong ? 3 : 2)
     }
     // A dot before the host wins over a hyphen inside it (`info.verbena-sol.com`).
-    guard let last = shortest else { return nil }
-    let reading =
-      last.isDot ? last : readings.last { $0.isDot && $0.host.hasSuffix(last.host) } ?? last
-    guard reading.host != "mail.com" else { return nil }
+    guard let reading = shortest.first(where: \.isDot) ?? shortest.first,
+      reading.host != "mail.com"
+    else { return nil }
     if neutralMailboxWords.contains(reading.name) { return reading }
     let words = reading.name.split(separator: ".").map(String.init)
     guard startsWithFirstName(reading.name), !words.contains(where: serviceHostWords.contains)

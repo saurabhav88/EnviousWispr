@@ -21,7 +21,7 @@ package enum EditRunShape {
     if let new = SavedEmailAddress(WordCorrector.stripPunctuationStatic(replacement)) {
       let written = WordCorrector.stripPunctuationStatic(original)
       if let old = SavedEmailAddress(written), old != new { return false }
-      if new.formsWithoutSign.contains(written.lowercased()) { return false }
+      if new.isWrittenWithoutSign(written) { return false }
     }
     if isPunctuatedJoinOrSplit(original: original, replacement: replacement) { return true }
     let o = words(original)
