@@ -53,8 +53,27 @@ struct TranscribeFileButtonTreatmentTests {
     #expect(TranscribeFileView.dropAreaIsLit(hovered: true, dragTargeted: true))
   }
 
+  /// #5613: Back from Set up after a refusal once showed the empty box, and the only way on was
+  /// to read the same file again.
+  @Test("a refused file that can run again keeps its card; one that cannot gives the empty box")
+  @MainActor
+  func refusedFilePanel() {
+    let file = FileImportCoordinator.ChosenFile(
+      name: "talk.m4a", seconds: 60, byteCount: 1, codec: "AAC", sampleRate: 44_100, channelCount: 1
+    )
+    let refused = FileImportCoordinator.State.rejected(.noSpeechFound)
+    #expect(TranscribeFileView.startPanel(refused, file: file, canRetry: true) == .chosen(file))
+    #expect(TranscribeFileView.startPanel(refused, file: file, canRetry: false) == .drop)
+    #expect(TranscribeFileView.startPanel(.finished, file: file, canRetry: false) == .chosen(file))
+    #expect(TranscribeFileView.startPanel(.idle, file: nil, canRetry: false) == .drop)
+    #expect(
+      TranscribeFileView.startPanel(.reading(fileName: "a"), file: nil, canRetry: false)
+        == .reading("a"))
+  }
+
   /// Controls 15: in a narrow window the types take two lines, and none may drop out.
   @Test("the two lines of file types are balanced and together hold every type once")
+  @MainActor
   func formatLinesHoldEveryType() {
     for formats in [TranscribeFileView.supportedFormats, ["m4a", "mp3", "wav"]] {
       let halves = TranscribeFileView.formatHalves(formats)

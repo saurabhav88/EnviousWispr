@@ -48,25 +48,38 @@ extension TranscribeFileView {
 
   @ViewBuilder
   private func startPageContent(_ size: TranscribeFilePageSize) -> some View {
-    switch coordinator.state {
+    if let reason = visibleRejection {
+      InsetNotice(
+        verbatim: Self.sentence(for: reason), systemImage: "exclamationmark.triangle",
+        tint: .stWarning
+      )
+    }
+    switch Self.startPanel(
+      coordinator.state, file: coordinator.file, canRetry: coordinator.canRetry)
+    {
+    case .drop: dropZone
+    case .reading(let name): readingPanel(name, size)
+    case .chosen(let file): chosenFilePanel(file, size)
+    }
+  }
+
+  enum StartPanel: Equatable {
+    case drop
+    case reading(String)
+    case chosen(FileImportCoordinator.ChosenFile)
+  }
+
+  /// What the big box holds. A refused file whose audio is still in hand keeps its card and its
+  /// Continue: a person who pressed Back from Set up can still run it (#5613).
+  static func startPanel(
+    _ state: FileImportCoordinator.State, file: FileImportCoordinator.ChosenFile?, canRetry: Bool
+  ) -> StartPanel {
+    switch state {
+    case .reading(let name): .reading(name)
+    case .idle: .drop
+    case .rejected: canRetry ? file.map(StartPanel.chosen) ?? .drop : .drop
     case .ready, .finished, .stopped, .transcribing, .polishing:
-      if let file = coordinator.file {
-        chosenFilePanel(file, size)
-      } else {
-        dropZone
-      }
-    case .reading(let name):
-      readingPanel(name, size)
-    case .rejected:
-      if let reason = visibleRejection {
-        InsetNotice(
-          verbatim: Self.sentence(for: reason), systemImage: "exclamationmark.triangle",
-          tint: .stWarning
-        )
-      }
-      dropZone
-    case .idle:
-      dropZone
+      file.map(StartPanel.chosen) ?? .drop
     }
   }
 

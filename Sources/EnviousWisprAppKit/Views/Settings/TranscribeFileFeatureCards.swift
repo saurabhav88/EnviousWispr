@@ -198,8 +198,8 @@ struct TranscribeFileSubtitleMoment {
       let out = start + 37
       captions[index] = at([(start, 0), (start + 1, 1), (out, 1), (out + 4, 0)])
       // They empty again only once the subtitle cannot be seen.
-      words[index] = [start, start + 7].map { from in
-        at([(from, 0), (from + 6, 1), (out + 4, 1), (out + 5, 0)])
+      words[index] = [(start, start + 6), (start + 7, start + 14)].map { from, full in
+        at([(from, 0), (full, 1), (out + 4, 1), (out + 5, 0)])
       }
       flights[index] = Flight(
         opacity: at([(out - 6, 0), (out - 1, 0.34), (out + 6, 0.42), (out + 9, 0)]),
@@ -944,7 +944,7 @@ private struct TranscribeFileSheetsPicture: View {
       let filmDrift = time.map { TranscribeFileKeyframes.swing($0 + 2.6, half: 2.6) }
       let front = time.map { -2 + 4.5 * TranscribeFileKeyframes.swing($0, half: 3.05) } ?? 0
 
-      var voice = sheet(
+      let voice = sheet(
         &context, at: CGPoint(x: 48, y: 50), turned: -13, lift: Self.lift(voiceDrift),
         tip: Self.tip(voiceDrift),
         size: CGSize(width: 50, height: 62), front: false, dark: dark)
@@ -963,7 +963,7 @@ private struct TranscribeFileSheetsPicture: View {
           $0.addLine(to: CGPoint(x: 0, y: 16))
         }, with: ink, style: pen)
 
-      var film = sheet(
+      let film = sheet(
         &context, at: CGPoint(x: 148, y: 50), turned: 13, lift: Self.lift(filmDrift),
         tip: Self.tip(filmDrift),
         size: CGSize(width: 50, height: 62), front: false, dark: dark)
@@ -979,7 +979,7 @@ private struct TranscribeFileSheetsPicture: View {
           $0.closeSubpath()
         }, with: ink)
 
-      var sound = sheet(
+      let sound = sheet(
         &context, at: CGPoint(x: 98, y: 46), turned: 0, lift: front, tip: 0,
         size: CGSize(width: 62, height: 78), front: true, dark: dark)
       for (index, full) in [10.0, 22, 30, 18, 26, 12].enumerated() {

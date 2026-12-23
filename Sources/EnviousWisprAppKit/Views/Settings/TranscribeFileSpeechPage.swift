@@ -27,7 +27,7 @@ extension TranscribeFileView {
           .padding(.vertical, DesignSpacing.sm)
           .sunlitBackground(.page, base: .stPageBg)
       }
-      pageFooter(size) {
+      pageFooter(size, words: Self.speechPageWords(narrow: size.isNarrow)) {
         wizardSecondary(Self.cancelTitle) { coordinator.cancelSetupPage() }
         wizardPrimary(
           Self.useTitle(facts.name(facts.choice.model)), isEnabled: facts.canContinue,

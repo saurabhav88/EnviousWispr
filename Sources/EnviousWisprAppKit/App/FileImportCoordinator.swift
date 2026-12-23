@@ -361,13 +361,6 @@ final class FileImportCoordinator {
       seconds: Self.estimateSeconds(audioSeconds: file.seconds, model: model, polishing: polishing))
   }
 
-  /// The "Dictation pauses…" sentence for the chosen file, or "" before one.
-  func dictationPauseText(model: SpeechModelID, polishing: Bool) -> String {
-    guard let file else { return "" }
-    return ImportEstimateWording.dictationPauses(
-      seconds: Self.estimateSeconds(audioSeconds: file.seconds, model: model, polishing: polishing))
-  }
-
   /// #5414: "Usually about 3 minutes for this file", under Transcribing for a model that reports
   /// no progress; "" before a file is chosen.
   func usualTranscriptionText(model: SpeechModelID) -> String {
@@ -551,6 +544,10 @@ final class FileImportCoordinator {
   private(set) var stepStartedAt = Date()
 
   private func markStepStart() { stepStartedAt = Date() }
+
+  /// The Working page's title, with the lowest time left this run has shown. Kept here and not
+  /// in the page, so that leaving the page and coming back cannot raise it (#5613).
+  var workingTitle = WorkingTitle()
 
   /// A tick from the engine for the run `generationAtStart` belongs to. Late ticks from a
   /// stopped run are dropped by the same generation guard every other late arrival takes;
@@ -2526,7 +2523,7 @@ final class FileImportCoordinator {
   /// so an open wizard exports subtitles even after raw History save failure and persists
   /// them on Clean it again retry (#5044).
   private(set) var retainedTimingSidecar: TranscriptTimingSidecar?
-  private var currentImportAttemptID: UUID?
+  private(set) var currentImportAttemptID: UUID?
 
   /// Test-facing: whether a "Try again" still has audio to run against.
   var retainsRetryInputs: Bool { !retainedAnalysisSamples.isEmpty }

@@ -50,6 +50,8 @@ struct TranscribeFilePageRender {
       defer { coordinator.stop() }
       for (name, size) in Self.sizes {
         for dark in [false, true] {
+          // Closing the page behind the last picture was a Cancel.
+          if scene == .speech { coordinator.openSetupPage(.speechModel) }
           try await Self.photograph(
             coordinator, size: size, dark: dark,
             name: "\(scene.rawValue)-\(name)-\(dark ? "dark" : "light")", into: folder)

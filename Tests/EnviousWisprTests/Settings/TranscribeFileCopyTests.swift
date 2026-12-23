@@ -59,10 +59,6 @@ struct TranscribeFileCopyTests {
       #expect(ImportEstimateWording.text(seconds: seconds) == phrase)
       #expect(ImportEstimateWording.readyIn(seconds: seconds) == "Ready in \(phrase)")
       #expect(ImportEstimateWording.left(seconds: seconds) == "\(phrase) left")
-      #expect(
-        ImportEstimateWording.dictationPauses(seconds: seconds)
-          == "Dictation pauses while this runs. Your keybind will not record until the transcript is finished, in \(phrase)."
-      )
     }
   }
 

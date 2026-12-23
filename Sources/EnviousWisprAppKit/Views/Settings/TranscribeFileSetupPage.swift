@@ -47,9 +47,10 @@ extension TranscribeFileView {
   private func setupPageContent(_ size: TranscribeFilePageSize) -> some View {
     pageTitle(
       String(localized: "Ready when you are", comment: "Transcribe a File, Set up: heading."),
-      String(
-        localized: "These are your usual choices. Press Start, or change one first.",
-        comment: "Transcribe a File, Set up: the line under the heading."))
+      setupAction == .start
+        ? String(
+          localized: "These are your usual choices. Press Start, or change one first.",
+          comment: "Transcribe a File, Set up: the line under the heading.") : nil)
     if let reason = visibleRejection {
       InsetNotice(
         verbatim: Self.sentence(for: reason), systemImage: "exclamationmark.triangle",

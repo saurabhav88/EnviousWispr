@@ -146,6 +146,12 @@ final class ImportedRowPlayback {
     dropPlayer(rowID: rowID, retainingPlaceFor: heldPlace?.identity.fingerprint)
   }
 
+  /// The row now holds another run's words, so it is not this page's document any more (#5613).
+  func dropPlayerForRewrittenRow() {
+    dropPlayer()
+    sourceState = .removed
+  }
+
   /// The page closed: the player and its place are forgotten.
   func dropPlayer() { dropPlayer(rowID: nil, retainingPlaceFor: nil) }
 

@@ -109,7 +109,8 @@ struct SpeechModelTableTests {
       ])
     #expect(
       words(.file(audioSeconds: 60)) == [
-        "Time", "Time: this file on an M6 Mac, speech to text only.", "Selected",
+        "Processing time",
+        "Processing time is for this 1 min file on an M6 Mac, speech to text only.", "Selected",
       ])
     #expect(
       words(.meeting) == [

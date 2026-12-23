@@ -63,6 +63,25 @@ final class TranscribeFileDoneSound {
     locateAnswer = nil
   }
 
+  /// Opens the original of the row on show the way History does. `attempt`: the run that wrote
+  /// this document; a row that another run has written since is another document.
+  func openOriginal(
+    attempt: UUID?, sources: any ImportedSourceAccessing, transcripts: TranscriptCoordinator,
+    arbiter: PlaybackArbiter?
+  ) async {
+    guard let rowID else { return }
+    guard let row = transcripts.currentRow(id: rowID) else {
+      playback.dropPlayerForMissingRow(rowID, transcripts: transcripts)
+      return
+    }
+    guard row.importAttemptID == attempt else {
+      playback.dropPlayerForRewrittenRow()
+      return
+    }
+    await playback.refreshSource(
+      rowID: rowID, sources: sources, transcripts: transcripts, arbiter: arbiter)
+  }
+
   /// The player moved on; true when this document is heard for the first time.
   func playerMoved(to state: MeetingPlaybackController.State?) -> Bool {
     guard state == .playing else { return false }
@@ -95,6 +114,8 @@ final class TranscribeFileDoneSound {
 struct TranscribeFileDoneSoundScope<Content: View>: View {
   /// This run's History row; nil when the words are only on this screen, which have no player.
   let rowID: UUID?
+  /// The run that wrote the row. A row another run has written since is not this document.
+  let attempt: UUID?
   let onFirstPlay: () -> Void
   @ViewBuilder let content: (TranscribeFileDoneSound) -> Content
 
@@ -107,6 +128,7 @@ struct TranscribeFileDoneSoundScope<Content: View>: View {
     let rowID: UUID?
     let revision: Int?
     let reference: ImportedSourceReference?
+    let rowAttempt: UUID?
     let attempt: UUID?
   }
 
@@ -114,7 +136,8 @@ struct TranscribeFileDoneSoundScope<Content: View>: View {
     let row = rowID.flatMap { transcripts?.currentRow(id: $0) }
     return SourceKey(
       rowID: rowID, revision: rowID.flatMap { sources?.revision(for: $0) },
-      reference: row.flatMap { ImportedSourceReference($0) }, attempt: row?.importAttemptID)
+      reference: row.flatMap { ImportedSourceReference($0) }, rowAttempt: row?.importAttemptID,
+      attempt: attempt)
   }
 
   var body: some View {
@@ -130,22 +153,18 @@ struct TranscribeFileDoneSoundScope<Content: View>: View {
         }
       }
       .onChange(of: rowID, initial: true) { sound.show(rowID) }
-      .task(id: sourceKey) { await openOriginal() }
+      .task(id: sourceKey) {
+        guard let sources, let transcripts else { return }
+        await sound.openOriginal(
+          attempt: attempt, sources: sources, transcripts: transcripts,
+          arbiter: meetings?.playbackArbiter)
+      }
+      // As in History: browsing other rows never unloads the row this page shows.
+      .task(id: rowID) { if let rowID { await transcripts?.holdCatalogDetail(rowID) } }
       .onChange(of: sound.player?.state) { _, state in
         if sound.playerMoved(to: state) { onFirstPlay() }
       }
       .onDisappear { sound.playback.dropPlayer() }
-  }
-
-  private func openOriginal() async {
-    guard let rowID, let sources, let transcripts else { return }
-    guard transcripts.currentRow(id: rowID) != nil else {
-      sound.playback.dropPlayerForMissingRow(rowID, transcripts: transcripts)
-      return
-    }
-    await sound.playback.refreshSource(
-      rowID: rowID, sources: sources, transcripts: transcripts,
-      arbiter: meetings?.playbackArbiter)
   }
 }
 
@@ -565,7 +584,7 @@ extension TranscribeFileView {
         }
         .frame(minHeight: area.size.height, alignment: .top)
       }
-      .scrollIndicators(.hidden)
+      .scrollIndicators(isLow ? .automatic : .hidden)
       .scrollBounceBehavior(.basedOnSize)
     }
     .frame(width: 300)

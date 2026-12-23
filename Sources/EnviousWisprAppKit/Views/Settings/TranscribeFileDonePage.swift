@@ -23,7 +23,8 @@ extension TranscribeFileView {
   /// test can pin it; the rendered result at 400 and 750 points is the Live UAT row.
   func donePage(_ size: TranscribeFilePageSize) -> some View {
     TranscribeFileDoneSoundScope(
-      rowID: coordinator.historyID, onFirstPlay: { coordinator.notePlayedAudio() }
+      rowID: coordinator.historyID, attempt: coordinator.currentImportAttemptID,
+      onFirstPlay: { coordinator.notePlayedAudio() }
     ) { sound in
       VStack(spacing: 0) {
         doneLayout(size, sound)

@@ -144,11 +144,13 @@ extension TranscribeFileView {
     .sunlitBackground(.page, base: .stPageBg)
   }
 
-  func pageFooter(_ size: TranscribeFilePageSize, @ViewBuilder buttons: () -> some View)
-    -> some View
-  {
+  /// `words`: what this page says about the audio in place of the step's own privacy line.
+  func pageFooter(
+    _ size: TranscribeFilePageSize, words: PrivacyWords? = nil,
+    @ViewBuilder buttons: () -> some View
+  ) -> some View {
     HStack(spacing: 20) {
-      privacyLine(size).frame(maxWidth: .infinity, alignment: .leading)
+      privacyLine(size, words: words).frame(maxWidth: .infinity, alignment: .leading)
       HStack(spacing: 10) { buttons() }.fixedSize()
     }
     .padding(.horizontal, SettingsLayout.contentH)
@@ -185,13 +187,6 @@ extension TranscribeFileView {
     .disabled(coordinator.isRunning)
     .help("Remove this file")
     .accessibilityLabel("Remove this file")
-  }
-
-  func check(_ text: String) -> some View {
-    HStack(spacing: 8) {
-      Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.stSuccess)
-      Text(text)
-    }
   }
 
   /// The prototype's `.tile`: a 36pt rounded square in accent-light with an
@@ -260,12 +255,31 @@ extension TranscribeFileView {
 
   private var footerGreen: Color { colorScheme == .dark ? .green : .stSuccess }
 
+  typealias PrivacyWords = (lead: String?, detail: String?)
+
+  /// The speech model page's line: it is about the models, and every one of them is local.
+  static func speechPageWords(narrow: Bool) -> PrivacyWords {
+    (
+      String(
+        localized: "Every model runs on this Mac.",
+        comment: "Transcribe a File, speech model page: the footer's lead words."),
+      narrow
+        ? nil
+        : String(
+          localized: "Your audio stays here.",
+          comment:
+            "Transcribe a File, speech model page: the footer, after Every model runs on this Mac.")
+    )
+  }
+
   /// Where the words go, in one line: the whole sentence on a wide page, the short form on a
   /// narrow one.
-  func privacyLine(_ size: TranscribeFilePageSize) -> some View {
-    let line = Self.privacyWords(
-      step: coordinator.step, isCloudPolish: isCloudPolish, provider: footerProvider,
-      narrow: size.isNarrow)
+  func privacyLine(_ size: TranscribeFilePageSize, words: PrivacyWords? = nil) -> some View {
+    let line =
+      words
+      ?? Self.privacyWords(
+        step: coordinator.step, isCloudPolish: isCloudPolish, provider: footerProvider,
+        narrow: size.isNarrow)
     return HStack(spacing: 8) {
       // Light uses the Sunlit-tested green; dark keeps the system green it had before (#5452).
       Image(systemName: "shield").foregroundStyle(footerGreen)
@@ -286,7 +300,7 @@ extension TranscribeFileView {
   /// engine, so there only the sentence that names it stays.
   static func privacyWords(
     step: FileImportCoordinator.Step, isCloudPolish: Bool, provider: LLMProvider, narrow: Bool
-  ) -> (lead: String?, detail: String?) {
+  ) -> PrivacyWords {
     guard narrow else {
       return (
         footerLead(step: step),

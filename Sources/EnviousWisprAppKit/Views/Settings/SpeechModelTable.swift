@@ -176,7 +176,19 @@ enum SpeechModelTable {
     var heading: LocalizedStringResource {
       switch self {
       case .wait: SpeechModelTable.waitHeading
-      case .file, .meeting: SpeechModelTable.timeHeading
+      // Transcribe a File says what its time is in full; the other lists keep their short
+      // titles (#5613).
+      case .file: SpeechModelTable.processingTimeHeading
+      case .meeting: SpeechModelTable.timeHeading
+      }
+    }
+
+    /// Whether the list also draws each time as a bar (#5613): Transcribe a File, whose models
+    /// differ by minutes on a long file.
+    var showsBars: Bool {
+      switch self {
+      case .file: true
+      case .wait, .meeting: false
       }
     }
 
@@ -184,7 +196,7 @@ enum SpeechModelTable {
     var note: LocalizedStringResource {
       switch self {
       case .wait: SpeechModelTable.waitNote
-      case .file: SpeechModelTable.fileTimeNote
+      case .file(let audioSeconds): SpeechModelTable.fileTimeNote(audioSeconds: audioSeconds)
       case .meeting: SpeechModelTable.meetingTimeNote
       }
     }
@@ -258,13 +270,7 @@ enum SpeechModelTable {
   /// A column's heading.
   static func heading(_ column: Column, time: TimeColumn) -> LocalizedStringResource {
     switch column {
-    case .time:
-      // Transcribe a File says what its time is in full; the other lists keep their short
-      // titles (#5613).
-      switch time {
-      case .file: processingTimeHeading
-      case .wait, .meeting: time.heading
-      }
+    case .time: time.heading
     case .languages: languagesHeading
     case .size:
       // Transcribe a File also says whose size it is, in the engine cards' words (#5613).
@@ -326,11 +332,11 @@ enum SpeechModelTable {
     "Wait time",
     comment:
       "Speech model list: column heading over the wait after 30 seconds of speech.")
-  /// #5414: Transcribe a File's and EnviousMeet's column over the speech-to-text time.
+  /// #5414: EnviousMeet's column over the speech-to-text time.
   static let timeHeading = LocalizedStringResource(
     "Time",
     comment:
-      "Speech model list in Transcribe a File and EnviousMeet: column heading over the transcription time."
+      "Speech model list in EnviousMeet: column heading over the transcription time."
   )
   /// #5613: the title Transcribe a File's list shows over that column.
   static let processingTimeHeading = LocalizedStringResource(
@@ -338,10 +344,14 @@ enum SpeechModelTable {
     comment:
       "Speech model list in Transcribe a File: column heading over the time this file takes to turn into text."
   )
-  static let fileTimeNote = LocalizedStringResource(
-    "Time: this file on an M6 Mac, speech to text only.",
-    comment:
-      "Speech model list in Transcribe a File: note under the list. M6 is Apple's chip name.")
+  static func fileTimeNote(audioSeconds: Double) -> LocalizedStringResource {
+    let length = FileImportCoordinator.durationText(audioSeconds)
+    return LocalizedStringResource(
+      "Processing time is for this \(length) file on an M6 Mac, speech to text only.",
+      comment:
+        "Speech model list in Transcribe a File: note under the list. %@ is the file's length, such as 1 hr 3 min. M6 is Apple's chip name."
+    )
+  }
   static let meetingTimeNote = LocalizedStringResource(
     "Time: a 1-hour meeting on an M6 Mac, speech to text only.",
     comment:

@@ -260,6 +260,40 @@ struct SpeechModelPickTableTests {
     }
   }
 
+  /// Transcribe a File's bars take only the room the numbers do not need, so the row still fits
+  /// exactly; a narrow list has none and keeps the plain columns.
+  @Test("time bars show only where they fit, and compare the models by their real times")
+  func timeBarsByRoom() throws {
+    for width in stride(from: Self.narrowest, through: 2_000, by: 10) {
+      for needsRight in [false, true] {
+        let plain = Layout.columns(forListWidth: width, needsRight: needsRight)
+        let c = Layout.columns(forListWidth: width, needsRight: needsRight, timeBars: true)
+        guard c.timeBar > 0 else {
+          #expect(c == plain, "\(width)")
+          continue
+        }
+        #expect(c.timeBar >= Layout.minimumTimeBar && c.value >= Layout.minimumValue)
+        #expect(3 * c.value + c.timeBar == 3 * plain.value, "\(width) \(needsRight)")
+      }
+    }
+    #expect(
+      Layout.columns(forListWidth: Self.narrowest, needsRight: false, timeBars: true).timeBar == 0)
+    #expect(Layout.columns(forListWidth: 1_140, needsRight: true, timeBars: true).timeBar > 0)
+
+    let time = SpeechModelTable.TimeColumn.file(audioSeconds: 3_600)
+    let rows = SpeechModelTable.rows()
+    let known: Set<SpeechModelID> = [.parakeet, .cohereLarge, .whisper]
+    let cells = SpeechModelTable.cells(rows, time: time, timed: known)
+    let shares = Layout.barShares(
+      rows.map { Choice.Item(row: $0, install: .ready, cells: cells[$0.model] ?? [:]) }, time: time)
+    // A model that does not know the language has no time, so no bar.
+    #expect(Set(shares.keys) == known)
+    let fast = try #require(shares[.parakeet])
+    let slow = try #require(shares[.whisper])
+    #expect(slow < 1 && fast > 0)
+    #expect(abs(slow / fast - 404 / 48.5) < 0.001, "the bars must compare as the times do")
+  }
+
   /// The icon and the button under the row are decided apart: a window about two thirds of the
   /// screen wide (about 1,000 points, a 710 point card) keeps both icon and button beside the
   /// values; the button goes under the row first, the icon only when it cannot fit at all.

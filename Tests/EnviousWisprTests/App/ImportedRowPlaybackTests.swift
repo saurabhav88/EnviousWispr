@@ -192,6 +192,25 @@ struct ImportedRowPlaybackTests {
     #expect(sound.locateAnswer == nil)
   }
 
+  @Test("a transcript that another run has rewritten in History loses its player on Done")
+  func rewrittenRow() async throws {
+    let row = try await savedRow()
+    let sound = TranscribeFileDoneSound(playback: playback)
+    sound.show(row.id)
+    func open(_ attempt: UUID?) async {
+      await sound.openOriginal(
+        attempt: attempt, sources: originals, transcripts: transcripts, arbiter: arbiter)
+    }
+    await open(row.importAttemptID)
+    let player = try #require(sound.player)
+    player.play()
+
+    await open(UUID())
+    #expect(player.state == .idle, "sound for other words stops")
+    #expect(sound.player == nil)
+    #expect(sound.sourceLine == .removed, "nothing says that the file itself is broken")
+  }
+
   @Test("a document counts as heard once, when it first plays")
   func heardOnce() async throws {
     let (sound, _) = try await done(savedRow())

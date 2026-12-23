@@ -301,28 +301,6 @@ enum ImportEstimateWording {
         comment: "Transcribe a File, Working step: heading, time left. %@ is minutes, never 1.")
     }
   }
-
-  /// The Review step's warning that dictation stops for the length of the run.
-  static func dictationPauses(seconds: Double) -> String {
-    switch estimate(seconds: seconds) {
-    case .underAMinute:
-      return String(
-        localized:
-          "Dictation pauses while this runs. Your keybind will not record until the transcript is finished, in under a minute.",
-        comment: "Transcribe a File, Review step: warning before starting.")
-    case .aboutAMinute:
-      return String(
-        localized:
-          "Dictation pauses while this runs. Your keybind will not record until the transcript is finished, in about a minute.",
-        comment: "Transcribe a File, Review step: warning before starting.")
-    case .aboutMinutes(let minutes):
-      return String(
-        localized:
-          "Dictation pauses while this runs. Your keybind will not record until the transcript is finished, in about \(String(minutes)) minutes.",
-        comment:
-          "Transcribe a File, Review step: warning before starting. %@ is minutes, never 1.")
-    }
-  }
 }
 
 /// The Working page's title (#5613): the whole run's estimate until the cleanup has a pace, then

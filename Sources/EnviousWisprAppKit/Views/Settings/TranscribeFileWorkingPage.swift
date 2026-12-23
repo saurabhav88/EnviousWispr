@@ -123,10 +123,9 @@ struct TranscribeFileWorkingHeader: View {
   let secondsLeft: Double?
   let generation: Int
   let subtitle: String
+  /// The run's title, which remembers the lowest time left it has shown.
+  @Binding var title: WorkingTitle
   let onStop: () -> Void
-
-  /// The lowest time left shown on this run.
-  @State private var title = WorkingTitle()
 
   var body: some View {
     HStack(spacing: DesignSpacing.xxl) {
@@ -269,6 +268,8 @@ extension TranscribeFileView {
       generation: coordinator.generation,
       subtitle:
         "\(coordinator.file?.name ?? "") · \(FileImportCoordinator.durationText(seconds))",
+      title: Binding(
+        get: { coordinator.workingTitle }, set: { coordinator.workingTitle = $0 }),
       onStop: { coordinator.stop() }
     )
     .frame(maxWidth: Self.pageColumnWidth)
