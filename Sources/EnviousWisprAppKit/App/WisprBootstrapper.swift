@@ -3438,20 +3438,6 @@ package final class WisprBootstrapper {
     // #3972 C4a: EnviousMeet, bootstrapped here so it lives independently of any view.
     engineCoordinator.onMintingEnded = { [meetingWakes] in meetingWakes.poke() }
     let meetingMemoryPressure = MeetingMemoryPressure()
-    // #3988: the pressure a local polish engine records when something outside
-    // the app stops it. Context for the notice, never a cause.
-    for runtime in localPolishRuntimes.all {
-      runtime.memoryPressureLevel = { [weak meetingMemoryPressure] in
-        meetingMemoryPressure.map { pressure in
-          // Exhaustive, so a new level must be mapped here, never defaulted.
-          switch pressure.level {
-          case .normal: OutsideStopContext.MemoryPressure.normal
-          case .warning: .warning
-          case .critical: .critical
-          }
-        }
-      }
-    }
     // #3973, #4105: EnviousMeet's live words run on the engine and language the user chose
     // (Apple's meeting module or the Universal engine), frozen at each Start, never a download
     // and never Apple's dictation module; each Universal decode waits while a dictation runs on a

@@ -415,9 +415,7 @@ enum LocalEngineHealthCopy {
           localized: "The model is starting up. This takes a few seconds.",
           comment: "AI Polish, local model card: the reason under the health status.")
       case "paused_for_memory":
-        return String(
-          localized: "Paused to free memory for other apps. Use the refresh button to restart it.",
-          comment: "AI Polish, local model card: the reason under the health status.")
+        return String(localized: LocalPolishUnloadCopy.memoryPaused)
       case "probe_slow":
         return String(
           localized: "Working, but responding slowly right now.",

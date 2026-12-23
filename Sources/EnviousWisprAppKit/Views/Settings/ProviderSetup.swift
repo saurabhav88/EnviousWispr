@@ -1049,6 +1049,20 @@ struct ProviderSetupSection: View {
     }
   }
 
+  /// #5537: EG-1's size cards carry no status text, so a memory pause says why here.
+  @ViewBuilder
+  private var egOneMemoryPausedNote: some View {
+    if surface == .dictation,
+      case .yellow(reason: "paused_for_memory") = statusFacts.egOneHealth
+    {
+      // The cards' own padding, so the note lines up with them.
+      InsetNotice(text: LocalPolishUnloadCopy.memoryPaused, systemImage: "memorychip")
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, PolishSectionLayout.rowPaddingH)
+        .padding(.top, PolishSectionLayout.rowPaddingV)
+    }
+  }
+
   /// The setup facts for this surface (#3438: shared with the import gate and the setup
   /// warnings). The validation verdict counts only when it is about THIS surface's provider
   /// (`stateIsAboutThisSurface`).
@@ -1145,6 +1159,8 @@ struct ProviderSetupSection: View {
     case .egOne:
       // #4473: EG-1 is three sizes, each a card (founder's design, 2026-11). S1-mini keeps the
       // single card below.
+      // #5537: above the cards, which fill the whole window.
+      egOneMemoryPausedNote
       egOneSizeCards
       localPolishUnloadRow
     case .egM:

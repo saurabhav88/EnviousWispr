@@ -187,7 +187,7 @@ struct AIPolishCopyTests {
       ("starting", "The model is starting up. This takes a few seconds."),
       (
         "paused_for_memory",
-        "Paused to free memory for other apps. Use the refresh button to restart it."
+        "Stopped because your Mac was low on memory. It starts again on a later dictation, when your Mac has enough memory."
       ),
       ("probe_slow", "Working, but responding slowly right now."),
       (
@@ -226,7 +226,7 @@ struct AIPolishCopyTests {
       "a failure keeps its own words, whatever stop context remains")
     #expect(
       LocalEngineHealthCopy.detail(for: .yellow(reason: "paused_for_memory"), outsideStop: lowMemory)
-        == "Paused to free memory for other apps. Use the refresh button to restart it.")
+        == "Stopped because your Mac was low on memory. It starts again on a later dictation, when your Mac has enough memory.")
     let red: [(String, String)] = [
       ("download_required", "Download the model to get started."),
       ("update_required", "This model needs a newer version of EnviousWispr."),
