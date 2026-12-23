@@ -93,6 +93,10 @@ final class MeetingPlaybackController {
   /// Window reads that came back after a seek, pause or stop and were dropped unplayed.
   private(set) var staleReadsDropped = 0
   let durationMs: Int
+  /// The only stretches being played, in order (#5613: one speaker of an imported file). Nil,
+  /// which is all EnviousMeet and History ever have, plays everything. Any pause, seek or skip
+  /// ends it, and so does the end of the last stretch.
+  private(set) var ranges: [Range<Int>]?
 
   /// #3147 PR4B: each track's files as a reader opens them (a compacted file with the
   /// recorder's frame count).
@@ -109,6 +113,8 @@ final class MeetingPlaybackController {
   @ObservationIgnored private var audio: (any PlaybackWindowAudio)?
   @ObservationIgnored private var generation = 0
   @ObservationIgnored private var nextReadMs = 0
+  /// The stretch in `ranges` the next read belongs to.
+  @ObservationIgnored private var rangeIndex = 0
   @ObservationIgnored private var queued = 0
   @ObservationIgnored private var reading = false
   @ObservationIgnored private var waitingForFlush = false
@@ -242,6 +248,19 @@ final class MeetingPlaybackController {
     }
   }
 
+  /// Plays only `wanted` (stretches of the recording's timeline, in order), from the first one,
+  /// then ends as the end of the recording does. The stretches are followed by the reads
+  /// themselves: two windows are always queued ahead, so a page watching the position would hear
+  /// about a boundary too late and let the next person be heard.
+  func play(only wanted: [Range<Int>]) {
+    let kept = wanted.map { $0.clamped(to: 0..<durationMs) }.filter { !$0.isEmpty }
+    guard let first = kept.first else { return }
+    move(toMs: first.lowerBound, ranges: kept)
+    play()
+    // Refused (its file is being deleted, or the output cannot start): a later Play is ordinary.
+    if state != .starting, state != .playing { ranges = nil }
+  }
+
   func pause() {
     guard state == .playing || state == .starting else { return }
     park(at: .paused)
@@ -251,6 +270,7 @@ final class MeetingPlaybackController {
   /// engine running across Pause and EOF (flushing queued buffers) so Replay never has to wait
   /// behind a cancelled route open.
   private func park(at destination: State) {
+    ranges = nil
     if ownsPreparedOutput {
       arbiter?.withdraw(self)
       generation += 1
@@ -271,8 +291,14 @@ final class MeetingPlaybackController {
 
   /// Moves to `ms` (clamped to the meeting); playing goes on from there, paused stays paused.
   /// The end of the meeting is `.finished` in every state, so the next Play starts over.
-  func seek(toMs ms: Int) {
+  func seek(toMs ms: Int) { move(toMs: ms, ranges: nil) }
+
+  /// `ranges` is set before the flush answers, so the first read after it already ends where
+  /// the first stretch does.
+  private func move(toMs ms: Int, ranges wanted: [Range<Int>]?) {
     guard state != .unavailable else { return }
+    ranges = wanted
+    rangeIndex = 0
     positionMs = min(max(0, ms), durationMs)
     hasPosition = true
     guard positionMs < durationMs else {
@@ -385,6 +411,7 @@ final class MeetingPlaybackController {
   /// next read starts from wherever playback is now, however many seeks came in between.
   private func halt() {
     generation += 1
+    ranges = nil
     waitingForFlush = false
     ownsPreparedOutput = false
     let receipt = activeReceipt
@@ -402,7 +429,7 @@ final class MeetingPlaybackController {
     reading = true
     let generation = generation
     let startMs = nextReadMs
-    let count = min(windowMs, durationMs - startMs)
+    let count = min(windowMs, (ranges?[rangeIndex].upperBound ?? durationMs) - startMs)
     let media = media
     let loaded = audio
     let read = read
@@ -432,10 +459,21 @@ final class MeetingPlaybackController {
       becomeUnavailable()
     case .success(let (audio, samples)):
       self.audio = audio
-      let endMs = startMs + count
+      // Where playback stands once this window has played: its end, or, at the end of a stretch,
+      // the start of the next one, so the page never shows the person in between as playing.
+      var endMs = startMs + count
       nextReadMs = endMs
+      if let ranges, endMs >= ranges[rangeIndex].upperBound {
+        if rangeIndex + 1 < ranges.count {
+          rangeIndex += 1
+          endMs = ranges[rangeIndex].lowerBound
+          nextReadMs = endMs
+        } else {
+          nextReadMs = durationMs  // Nothing is left to read, as at the end of the recording.
+        }
+      }
       queued += 1
-      output.enqueue(samples) { [weak self] in
+      output.enqueue(samples) { [weak self, endMs] in
         self?.played(generation: generation, endMs: endMs)
       }
       fill()

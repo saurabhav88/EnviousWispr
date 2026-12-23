@@ -848,6 +848,96 @@ struct MeetingPlaybackControllerTests {
     goodReplacement.stop()
   }
 
+  /// The windows the player asks its audio for, in milliseconds of the recording.
+  private final class WindowLog: PlaybackWindowAudio, Sendable {
+    let windows = OSAllocatedUnfairLock(initialState: [Range<Int>]())
+
+    func window(startMs: Int, count: Int) throws -> [Float] {
+      windows.withLock { $0.append(startMs..<startMs + count) }
+      return [Float](repeating: 0, count: count * 16)
+    }
+  }
+
+  /// #5613: when this fails, "play only this person" on Transcribe a File lets the next person
+  /// be heard, skips words, or never ends.
+  @Test("only the wanted stretches are read, each to its exact end, then it ends as a file does")
+  func playsOnlyTheWantedStretches() async {
+    let log = WindowLog()
+    let output = FakeOutput()
+    let player = MeetingPlaybackController(
+      media: .transcript(log), durationMs: 3_000, output: output, windowMs: 250)
+    player.setPlaybackRate(1.5)
+    player.play(only: [100..<500, 900..<1_000, 2_900..<3_500])
+    let expected = [100..<350, 350..<500, 900..<1_000, 2_900..<3_000]
+    // The last stretch is cut at the end of the recording.
+    #expect(player.ranges == [100..<500, 900..<1_000, 2_900..<3_000])
+    #expect(player.positionMs == 100)
+    // At the end of a stretch the position is already the next one's start.
+    for (index, position) in [350, 900, 2_900, 3_000].enumerated() {
+      await eventually("window \(index)") { output.windows.count == min(index + 2, 4) }
+      output.playNext()
+      #expect(player.positionMs == position)
+    }
+    #expect(log.windows.withLock { $0 } == expected)
+    #expect(player.state == .finished)
+    #expect(player.ranges == nil)
+    #expect(player.playbackRate == 1.5)
+
+    // The next Play is the whole recording again.
+    player.play()
+    #expect(player.positionMs == 0)
+    await eventually("the whole recording") { output.windows.count == 6 }
+    #expect(log.windows.withLock { Array($0.suffix(2)) } == [0..<250, 250..<500])
+    player.stop()
+  }
+
+  @Test("stretches that end before the recording does still finish; the wait is not read")
+  func lastStretchEndsPlayback() async {
+    let log = WindowLog()
+    let output = FakeOutput()
+    let player = MeetingPlaybackController(
+      media: .transcript(log), durationMs: 60_000, output: output, windowMs: 250)
+    player.play(only: [1_000..<1_100])
+    await eventually("the only window") { output.windows.count == 1 }
+    output.playNext()
+    #expect(player.state == .finished)
+    #expect(log.windows.withLock { $0 } == [1_000..<1_100])
+    // Nothing to play is nothing done.
+    player.play(only: [])
+    player.play(only: [70_000..<80_000])
+    #expect(player.state == .finished)
+  }
+
+  @Test("a seek or a pause by the person ends the stretches", arguments: [true, false])
+  func aSeekOrPauseEndsTheStretches(seeks: Bool) async {
+    let log = WindowLog()
+    let output = FakeOutput()
+    let player = MeetingPlaybackController(
+      media: .transcript(log), durationMs: 3_000, output: output, windowMs: 250)
+    // Started while everything plays: the stretches take over at once.
+    player.play()
+    await eventually("playing") { output.windows.count == 2 }
+    player.play(only: [1_000..<1_100, 2_000..<2_100])
+    await eventually("both stretches") { output.windows.count == 4 }
+    #expect(
+      log.windows.withLock { Array($0.suffix(2)) } == [1_000..<1_100, 2_000..<2_100])
+    if seeks {
+      player.seek(toMs: 1_050)
+    } else {
+      player.pause()
+      #expect(player.ranges == nil)
+      player.seek(toMs: 1_050)
+      player.play()
+    }
+    #expect(player.ranges == nil)
+    await eventually("reading on past the stretch") { output.windows.count == 6 }
+    #expect(
+      log.windows.withLock { Array($0.suffix(2)) } == [1_050..<1_300, 1_300..<1_550])
+    output.playStale()
+    #expect(player.positionMs == 1_050)
+    player.stop()
+  }
+
   @Test("device caps concurrent sessions and releases failed opens immediately (#4891)")
   func deviceCapsSessionsAndReleasesFailedOpensImmediately() async throws {
     struct OpenError: Error {}

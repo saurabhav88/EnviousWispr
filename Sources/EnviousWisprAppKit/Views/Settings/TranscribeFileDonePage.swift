@@ -9,54 +9,67 @@ import SwiftUI
 // Step 4 of Transcribe a File: the transcript, and everything to do with it.
 
 extension TranscribeFileView {
-  /// Done (#2817 item 7): the document is the one scrolling child. The action row and the
-  /// pinned footer never leave the screen, whatever the document's length. The heading, the
-  /// notices, the header card and the view switch stay fixed above the document too when the
-  /// window is tall enough for them, which is what the prototype does (`.doc{flex:1;
-  /// overflow-y:auto}` between two fixed cards).
+  /// Done (#2817 item 7, #5613): the document is the one scrolling child. The player, the
+  /// buttons that hand the words over and the pinned footer never leave the screen, whatever the
+  /// document's length. The heading, the notices and the view switch stay fixed above the
+  /// document too when the window is tall enough for them.
   ///
   /// **Below `doneFixedHeaderMinimumHeight` the header scrolls with the document.** The
   /// window's floor is 400 points (`WisprBootstrapper`), and the fixed chrome alone (heading,
-  /// header card, switch row, action row, footer, paddings) is near 300 before a single
+  /// view switch, player, action row, footer, paddings) is near 300 before a single
   /// notice; nothing outside the one `ScrollView` can be reached by scrolling, so at a short
   /// window a fixed header would push the action row off the bottom, which is the exact
   /// defect this layout exists to remove. Found by Codex. The threshold is a pure rule so a
   /// test can pin it; the rendered result at 400 and 750 points is the Live UAT row.
   func donePage(_ size: TranscribeFilePageSize) -> some View {
-    VStack(spacing: 0) {
-      doneLayout
-      pageFooter(size) {}
+    TranscribeFileDoneSoundScope(
+      rowID: coordinator.historyID, onFirstPlay: { coordinator.notePlayedAudio() }
+    ) { sound in
+      VStack(spacing: 0) {
+        doneLayout(size, sound)
+        pageFooter(size) {
+          // Beside the privacy line there is no room for both on a small page; there this one
+          // follows the document (`doneDocumentTail`).
+          if !size.isCompact { changePolishButton }
+          newTranscriptionButton
+        }
+      }
     }
+    // Copied for two seconds after a press, then the label again (item 8). The revert
+    // is a task keyed on the press time, so a second press restarts the clock and
+    // leaving the step cancels it; New transcription clears it with the generation.
+    .task(id: copiedAt) {
+      guard copiedAt != nil else { return }
+      try? await Task.sleep(for: .seconds(TranscribeFileExport.copiedHoldSeconds))
+      guard !Task.isCancelled else { return }
+      copiedAt = nil
+    }
+    .onChange(of: coordinator.generation) { _, _ in copiedAt = nil }
+    .task(id: coordinator.subtitleCapabilitiesCacheKey) { await refreshSubtitleCapabilities() }
   }
 
-  private var doneLayout: some View {
+  private func doneLayout(_ size: TranscribeFilePageSize, _ sound: TranscribeFileDoneSound)
+    -> some View
+  {
     GeometryReader { proxy in
       let headerFixed = Self.doneHeaderIsFixed(availableHeight: proxy.size.height)
-      let slim = Self.doneUsesSlimActions(availableHeight: proxy.size.height)
-      VStack(alignment: .leading, spacing: SettingsLayout.sectionSpacing) {
+      let showsSide = Self.doneShowsSide(pageWidth: size.width)
+      let gap = size.isShort ? DesignSpacing.md : DesignSpacing.xl
+      VStack(alignment: .leading, spacing: gap) {
         if headerFixed {
-          doneFixedTop
+          doneHeader(size).padding(.bottom, SettingsLayout.sectionSpacing - gap)
         }
-        ScrollView {
-          VStack(alignment: .leading, spacing: SettingsLayout.sectionSpacing) {
-            if !headerFixed {
-              doneFixedTop
-            }
-            doneDocument
-            // Short window: New transcription and the "Dictation still uses" line (#5414)
-            // scroll after the document. The main actions stay pinned below, slim, so a long transcript
-            // never hides them. The scroll opens at the top, so every notice is seen.
-            if slim {
-              doneDictationTail
-            }
+        HStack(alignment: .top, spacing: SettingsLayout.sectionSpacing) {
+          VStack(alignment: .leading, spacing: gap) {
+            doneTranscript(size, sound, headerFixed: headerFixed)
+            if !Self.donePlayerWaits(size) || sound.hasPlayed { donePlayer(sound) }
           }
+          if showsSide { doneSide(size, sound) }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        doneActions(slim: slim)
+        if !showsSide { doneSlimActions(size, sound) }
       }
-      .padding(.top, SettingsLayout.contentTop)
+      .padding(.vertical, size.isShort ? DesignSpacing.md : SettingsLayout.contentTop)
       .padding(.horizontal, SettingsLayout.contentH)
-      .padding(.bottom, SettingsLayout.contentBottom)
       .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
     .sunlitBackground(.page, base: .stPageBg)
@@ -65,36 +78,108 @@ extension TranscribeFileView {
   /// The window height below which Done's header scrolls with the document instead of
   /// staying fixed above it. Sized for the tallest fixed set the step can show without a
   /// notice (about 300 points of chrome) plus room for two notices and a Try again button
-  /// (about 130) plus a readable slice of document (about 170).
+  /// (about 130) plus a readable slice of document (about 170). The player took the room the
+  /// file card had, so the number stands (#5613).
   nonisolated static let doneFixedHeaderMinimumHeight: CGFloat = 600
 
-  /// Whether the heading, notices, header card and view switch stay fixed above the document
+  /// Whether the heading, notices and view switch stay fixed above the document
   /// at `availableHeight` (the height handed to `doneLayout`, below the step bar and above
   /// the pinned footer). Pure, so `TranscribeFileDoneLayoutTests` can pin the threshold.
   nonisolated static func doneHeaderIsFixed(availableHeight: CGFloat) -> Bool {
     availableHeight >= doneFixedHeaderMinimumHeight
   }
 
-  /// Whether Done pins a slim action row (Copy everything, Save as and Share) at
-  /// `availableHeight`, with the "Dictation still uses" line and New transcription after the
-  /// document, instead of the full action box: exactly when the header scrolls too. Pure, so
-  /// `TranscribeFileDoneLayoutTests` can pin it.
-  nonisolated static func doneUsesSlimActions(availableHeight: CGFloat) -> Bool {
-    !doneHeaderIsFixed(availableHeight: availableHeight)
+  /// Whether "Take it with you" and "Who is talking" stand beside the document. A narrower page
+  /// has no room for them: it pins one slim row (Copy everything, Save as and Share) instead, and
+  /// the names are changed in the document. Exactly one of the two is on screen, so handing the
+  /// words over is always one press away.
+  nonisolated static func doneShowsSide(pageWidth: CGFloat) -> Bool {
+    !TranscribeFilePageSize(width: pageWidth, height: 0).isNarrow
   }
 
+  /// Near the smallest window the whole player (two rows there) would leave no line of the
+  /// transcript in sight, so until something plays a Play button in the slim row stands for it.
+  nonisolated static func donePlayerWaits(_ size: TranscribeFilePageSize) -> Bool {
+    size.isShort && !doneShowsSide(pageWidth: size.width)
+  }
+
+  /// The view switch and the words, in one card, around the page's one `ScrollView`. When the
+  /// header scrolls too it goes inside, above the card. The scroll opens at the top, so every
+  /// notice is seen; after that only playback moves it, to the turn being heard, until the
+  /// reader scrolls.
+  private func doneTranscript(
+    _ size: TranscribeFilePageSize, _ sound: TranscribeFileDoneSound, headerFixed: Bool
+  ) -> some View {
+    // Read once for the whole page: see `renderedTurns`.
+    let diffs = coordinator.turnDiffs
+    return ScrollViewReader { proxy in
+      VStack(spacing: 0) {
+        if headerFixed { documentControls(size, diffs: diffs) }
+        ScrollView {
+          VStack(alignment: .leading, spacing: size.isShort ? DesignSpacing.md : DesignSpacing.xl) {
+            if !headerFixed { doneHeader(size) }
+            VStack(spacing: 0) {
+              if !headerFixed { documentControls(size, diffs: diffs) }
+              doneDocument(size, sound, diffs: diffs)
+            }
+            .modifier(TranscribeFileDoneCard(isDrawn: !headerFixed))
+            doneDocumentTail(size, sound)
+              .padding(.horizontal, headerFixed ? Self.doneTextInset(size) : 0)
+              .padding(.bottom, headerFixed ? DesignSpacing.xxl : 0)
+          }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .meetingUserScroll { sound.readerScrolled() }
+      }
+      .modifier(TranscribeFileDoneCard(isDrawn: headerFixed))
+      .overlay(alignment: .bottom) {
+        if sound.offersReturnToPlayback {
+          HistoryReturnToPlaybackButton { sound.follow = .following }
+            .padding(.bottom, DesignSpacing.xl)
+        }
+      }
+      .background {
+        if let player = sound.player, let turns = coordinator.turns, !turns.isEmpty {
+          MeetingFollowDriver(
+            player: player, turns: turns,
+            activeTurnID: Binding(get: { sound.activeTurnID }, set: { sound.activeTurnID = $0 }),
+            following: sound.follow == .following,
+            scroll: { id in
+              proxy.scrollTo(TurnRowKey(turnID: id, occurrence: 0), anchor: .center)
+            },
+            scrollsWhenPlaybackStarts: true
+          )
+          .id(ObjectIdentifier(player))
+        }
+      }
+    }
+  }
+
+  private static func doneTextInset(_ size: TranscribeFilePageSize) -> CGFloat {
+    size.isCompact ? DesignSpacing.xxl : 22
+  }
 
   /// The document on Done (#2817: the transcript appears once, here; Working shows only its
   /// card). When there are real turns to show (#2811, phase 4 of #2807) `TurnDocumentView`
   /// draws them; for any document with nothing turn-shaped it falls back to the wizard's own
   /// rendering below — "a solo memo looks exactly like today" (plan §2.1).
-  private var doneDocument: some View {
+  private func doneDocument(
+    _ size: TranscribeFilePageSize, _ sound: TranscribeFileDoneSound,
+    diffs: [String: WordDiff.Result]?
+  ) -> some View {
     VStack(alignment: .leading, spacing: 14) {
       TurnDocumentView(
-        turns: renderedTurns,
+        turns: renderedTurns(diffs),
         onRename: { id, name in await coordinator.renameSpeaker(id: id, name: name) },
         onRenameCancelled: { coordinator.noteRenameCancelled() },
         onTurnsDisplayed: { coordinator.noteTurnsDisplayed() },
+        onPlayFrom: sound.player.map { player in
+          { ms in
+            player.seek(toMs: ms)
+            player.play()
+          }
+        },
+        activeTurnID: sound.shownTurnID,
         fallback: { legacyTranscriptContent }
       )
       .task(
@@ -105,23 +190,24 @@ extension TranscribeFileView {
         await coordinator.prepareTurnDiffs()
       }
     }
+    // The reading size of History's transcript page (#4611).
+    .font(.stCardText)
     .frame(maxWidth: .infinity, alignment: .leading)
-    .padding(.horizontal, 16)
-    .padding(.vertical, 14)
-    .background(
-      RoundedRectangle(cornerRadius: SettingsLayout.sectionRadius).fill(.sunlitCard(.stSectionBg)))
+    .padding(.horizontal, Self.doneTextInset(size))
+    .padding(.vertical, size.isShort ? DesignSpacing.lg : DesignSpacing.xxl)
   }
 
   /// `TurnDocumentView`'s `diffLookup` reads whatever `prepareTurnDiffs` has cached so far —
   /// `nil` for a turn not yet diffed falls back to that turn's cleaned text (chunk-1's own
-  /// contract), never blocking. `coordinator.turnDiffs` is read exactly ONCE here, outside
-  /// the closure `render` calls once per turn (found by chunk review): that getter validates
-  /// its cache against a freshly-rebuilt `turnDiffInput`, which itself re-slices every turn's
-  /// text — calling it per-turn made the whole render pass quadratic in turn count despite the
-  /// diffs themselves being cached.
-  private var renderedTurns: [TranscriptDocumentPresenter.RenderedTurn]? {
-    let diffs = coordinator.turnDiffs
-    return TranscriptDocumentPresenter.render(
+  /// contract), never blocking. `coordinator.turnDiffs` is read exactly ONCE per page, by
+  /// `doneTranscript`, never inside the closure `render` calls once per turn (found by chunk
+  /// review): that getter validates its cache against a freshly-rebuilt `turnDiffInput`, which
+  /// itself re-slices every turn's text — calling it per-turn made the whole render pass
+  /// quadratic in turn count despite the diffs themselves being cached.
+  private func renderedTurns(_ diffs: [String: WordDiff.Result]?)
+    -> [TranscriptDocumentPresenter.RenderedTurn]?
+  {
+    TranscriptDocumentPresenter.render(
       turns: coordinator.turns, rawText: coordinator.rawTranscript,
       speakerNames: coordinator.speakerNames, mode: coordinator.documentView,
       timesOn: coordinator.timesOn,
@@ -160,16 +246,12 @@ extension TranscribeFileView {
     // like the Cleaned view's and only the visible ones are laid out. Measured on the
     // 8,352-word solo memo (PR #2817 items 4+5): main-thread time during a 5 s scroll did
     // not change against the one-text version; the two-hour case was not reproducible.
-    // The legend reads the fold; the passages come from the same worker, so the two
-    // cannot disagree.
+    // The counts stand beside the view switch (`doneChanges`); they and the passages come
+    // from the same worker, so the two cannot disagree.
     if coordinator.documentView == .markedUp, !coordinator.parts.isEmpty {
       Group {
-        if let markedUp = coordinator.markedUp, let passages = coordinator.markedUpPassages {
+        if let passages = coordinator.markedUpPassages {
           LazyVStack(alignment: .leading, spacing: 12) {
-            Text(markedUp.legend)
-              .font(.stHelper)
-              .foregroundStyle(Color.stTextSecondary)
-              .accessibilityLabel("Cleanup summary: \(markedUp.legend)")
             ForEach(Array(passages.enumerated()), id: \.offset) { _, passage in
               MarkedUpPassageText(segments: passage.segments)
                 .lineSpacing(6)
@@ -201,10 +283,16 @@ extension TranscribeFileView {
     }
   }
 
-  /// Everything above the document on Done: heading, notices, the header card and the view
-  /// switch. Fixed on screen; `doneLayout` puts the document's own `ScrollView` under it.
-  @ViewBuilder
-  private var doneFixedTop: some View {
+  /// Everything above the document's card on Done: the heading with the facts line and the
+  /// History chip, then the notices. `doneLayout` decides whether it is fixed or scrolls.
+  private func doneHeader(_ size: TranscribeFilePageSize) -> some View {
+    VStack(alignment: .leading, spacing: size.isShort ? DesignSpacing.md : DesignSpacing.xl) {
+      doneTitle(size)
+      doneNotices
+    }
+  }
+
+  private func doneTitle(_ size: TranscribeFilePageSize) -> some View {
     pageTitle(
       coordinator.state == .stopped
         ? String(
@@ -215,13 +303,24 @@ extension TranscribeFileView {
             localized: "Transcript not saved to History",
             comment: "Transcribe a File, Done step: heading when the History save failed.")
           : String(
-            localized: "Your transcript is ready", comment: "Transcribe a File, Done step: heading.")))
+            localized: "Your transcript is ready", comment: "Transcribe a File, Done step: heading."
+          )),
+      doneFacts
+    ) {
+      // Near the smallest window the good news waits after the document; bad news never does.
+      if !size.isShort || !coordinator.isSavedToHistory { savedToHistoryChip }
+    }
+  }
+
+  @ViewBuilder
+  private var doneNotices: some View {
     // A refusal raised while a document exists lands HERE rather than on Choose a file,
     // because that page's only offer is another file, which clears it. The
     // sentence sits above the words it did not touch.
     if let reason = visibleRejection {
       InsetNotice(
-        verbatim: Self.sentence(for: reason), systemImage: "exclamationmark.triangle", tint: .orange
+        verbatim: Self.sentence(for: reason), systemImage: "exclamationmark.triangle",
+        tint: .stWarning
       )
     }
     // #2772 finding 11, the failure half. The approved plan's table says a failed History
@@ -232,7 +331,7 @@ extension TranscribeFileView {
     // original words are safe or whether nothing was saved at all. A single sentence for both
     // would alarm the first user and under-warn the second. Found by Codex.
     if let notice = coordinator.historySaveNotice {
-      InsetNotice(verbatim: notice, systemImage: "exclamationmark.triangle", tint: .orange)
+      InsetNotice(verbatim: notice, systemImage: "exclamationmark.triangle", tint: .stWarning)
     }
     // #4353 D9: one notice for the whole document when its cloud polish had no model, or the
     // chosen model no longer works. It sits above both presentations (speaker turns and plain
@@ -242,7 +341,7 @@ extension TranscribeFileView {
       HStack(alignment: .firstTextBaseline, spacing: 10) {
         InsetNotice(
           verbatim: Self.cloudSetupSentence(setup), systemImage: "exclamationmark.triangle",
-          tint: .orange)
+          tint: .stWarning)
         Button(PolishSetupSurfaceCopy.selectNewCloudModel) {
           navigation?.requestModelMenu(on: .fileImport)
           coordinator.choosePolisherAgain()
@@ -285,7 +384,7 @@ extension TranscribeFileView {
       // by second-pass review). This is true for every stored failure reason.
       InsetNotice(
         text: "Couldn't add speaker labels to this recording.",
-        systemImage: "person.crop.circle.badge.questionmark", tint: .orange)
+        systemImage: "person.crop.circle.badge.questionmark", tint: .stWarning)
       // Absent, not inert, when a retry could only reach the same failure (no usable word
       // timings): offering it would promise what the retry cannot deliver (§3e).
       if coordinator.canRetrySpeakerAnalysis {
@@ -300,7 +399,7 @@ extension TranscribeFileView {
     case .unresolved:
       InsetNotice(
         text: "Speaker detection didn't finish for this recording.",
-        systemImage: "person.crop.circle.badge.questionmark", tint: .orange)
+        systemImage: "person.crop.circle.badge.questionmark", tint: .stWarning)
       if coordinator.canRetrySpeakerAnalysis {
         wizardSecondary(
           String(
@@ -311,38 +410,13 @@ extension TranscribeFileView {
         }
       }
     }
-    // ONE row, which is finding 12. Founder, on the shipped two-row version: "You see how
-    // cleaned up by EG-1 is on the wrong line and looks unpolished?" The prototype puts the
-    // title on the left and a right-aligned run of chips after it, the polisher among them.
-    //
-    // **`ViewThatFits`, not a `Spacer` inside `WrappingHStack`.** That layout measures each
-    // child against the full width and places them in sequence; it never distributes leftover
-    // space, so a `Spacer` there does not right-align anything and can take a whole line to
-    // itself. A real `HStack` when the row fits, a stacked layout when it does not. Found by
-    // Codex.
-    BrandedSection {
-      ViewThatFits(in: .horizontal) {
-        HStack(alignment: .top, spacing: 12) {
-          doneTitle.fixedSize(horizontal: true, vertical: false)
-          Spacer(minLength: 12)
-          doneMetadata.fixedSize(horizontal: true, vertical: false)
-        }
-        VStack(alignment: .leading, spacing: 10) {
-          doneTitle
-          doneMetadata.frame(maxWidth: .infinity, alignment: .trailing)
-        }
-      }
-      .padding(.horizontal, SettingsLayout.rowPaddingH)
-      .padding(.vertical, SettingsLayout.rowPaddingV)
-    }
-    documentControls
   }
 
-  /// The view switch on its own row directly above the document, at the regular control
+  /// The view switch at the top of the document's card, at the regular control
   /// size (#2817 item 6). It was a small control among the header chips, where a caption-size
   /// segmented control read as one more chip rather than as the control that changes what the
   /// whole document shows. The Timestamps switch rides with it because it is the other control
-  /// that changes the document; the chips stay chips.
+  /// that changes the document; between them stands what the cleanup changed.
   ///
   /// Each control keeps the gate it had in the chip run: the picker needs parts (it chooses
   /// between cleaned and original words), the switch needs turns (it shows their times). A
@@ -354,19 +428,39 @@ extension TranscribeFileView {
   /// they do not (German and Spanish at the 750 point minimum, #5528), the same choice
   /// `HistoryDocumentHeader` makes for its view row.
   @ViewBuilder
-  private var documentControls: some View {
+  private func documentControls(
+    _ size: TranscribeFilePageSize, diffs: [String: WordDiff.Result]?
+  ) -> some View {
     if !coordinator.parts.isEmpty || coordinator.turns != nil {
+      // Near the smallest window that line would take one of the few lines of words in sight, so
+      // it stands there only while the changes themselves are shown.
+      let changes =
+        size.isShort && coordinator.documentView != .markedUp ? nil : doneChanges(diffs)
       ViewThatFits(in: .horizontal) {
-        HStack(spacing: 12) {
-          documentViewPicker
-          Spacer(minLength: 12)
+        HStack(spacing: DesignSpacing.xxl) {
+          documentViewPicker.fixedSize()
+          if let changes { changes.fixedSize() }
+          Spacer(minLength: 0)
           timestampsSwitch
         }
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: DesignSpacing.md) {
+          HStack(spacing: DesignSpacing.xl) {
+            documentViewPicker.fixedSize()
+            Spacer(minLength: 0)
+            timestampsSwitch
+          }
+          if let changes { changes }
+        }
+        VStack(alignment: .leading, spacing: DesignSpacing.md) {
           documentViewPicker
           timestampsSwitch
+          if let changes { changes }
         }
       }
+      .padding(.horizontal, size.isCompact ? DesignSpacing.xl : DesignSpacing.xxl)
+      .padding(.vertical, size.isShort ? DesignSpacing.sm : DesignSpacing.xl)
+      .frame(maxWidth: .infinity, alignment: .leading)
+      Divider()
     }
   }
 
@@ -376,18 +470,13 @@ extension TranscribeFileView {
   @ViewBuilder
   private var documentViewPicker: some View {
     if !coordinator.parts.isEmpty {
-      Picker(
-        "View",
+      let modes: [FileImportCoordinator.DocumentView] = [.cleaned, .markedUp, .original]
+      BrandedSegmentedPicker(
+        options: modes.map { (HistoryTranscriptView.modeLabel($0, polished: false), nil, $0) },
         selection: Binding(
           get: { coordinator.documentView }, set: { coordinator.documentView = $0 })
-      ) {
-        Text("Cleaned").tag(FileImportCoordinator.DocumentView.cleaned)
-        Text("Marked up").tag(FileImportCoordinator.DocumentView.markedUp)
-        Text("Original").tag(FileImportCoordinator.DocumentView.original)
-      }
-      .pickerStyle(.segmented)
-      .labelsHidden()
-      .controlSize(.regular)
+      )
+      .accessibilityElement(children: .contain)
       .accessibilityLabel("Which words to show")
     }
   }
@@ -402,11 +491,40 @@ extension TranscribeFileView {
       ) {
         Text(
           "Timestamps",
-          comment: "History transcript and meeting pages: shows or hides each turn's start time.")
+          comment: "History transcript and meeting pages: shows or hides each turn's start time."
+        )
+        .foregroundStyle(Color.stTextPrimary)
       }
-      .controlSize(.regular)
-      .toggleStyle(.switch)
+      .toggleStyle(BrandedToggleStyle())
       .fixedSize()
+    }
+  }
+
+  /// "1,204 words removed · 318 changed", once a comparison made for Marked up is there to
+  /// read. Counting is that view's work, never started for this line, so before Marked up was
+  /// opened nothing stands here.
+  private func doneChanges(_ diffs: [String: WordDiff.Result]?) -> DoneChangesLabel? {
+    let made =
+      coordinator.turns == nil
+      ? [coordinator.markedUp].compactMap { $0 } : Array((diffs ?? [:]).values)
+    let total = WordDiff.Result(
+      segments: [], removedWords: made.reduce(0) { $0 + $1.removedWords },
+      changedWords: made.reduce(0) { $0 + $1.changedWords })
+    guard total.removedWords + total.changedWords > 0 else { return nil }
+    return DoneChangesLabel(legend: total.legend)
+  }
+
+  private struct DoneChangesLabel: View {
+    let legend: String
+    var body: some View {
+      HStack(spacing: DesignSpacing.md) {
+        Image(systemName: "sparkles").accessibilityHidden(true)
+        Text(verbatim: legend).fixedSize(horizontal: false, vertical: true)
+      }
+      .font(.stRowLabel)
+      .foregroundStyle(Color.stSuccess)
+      .accessibilityElement(children: .combine)
+      .accessibilityLabel("Cleanup summary: \(legend)")
     }
   }
 
@@ -418,164 +536,52 @@ extension TranscribeFileView {
     return TranscribeFileModelStep.dictationStillUses(fileModelFacts.name(dictation))
   }
 
-  /// How the Done buttons are drawn. `spread` and `wrapped` are the full action box (the last
-  /// button at the far edge, or wrapping). `slim` is the short window's pinned row: Copy,
-  /// Save as and Share with their words (New transcription scrolls after the transcript).
-  /// `slimIcons` is the same row when the words do not fit one row (a longer language): only
-  /// Copy keeps its words.
-  enum DoneButtonStyle { case spread, wrapped, slim, slimIcons }
-
-  /// An icon-only button face for Save as and Share in the slim row's fallback. The words stay the accessibility name and the
-  /// tooltip, so nothing is lost to VoiceOver or the pointer.
-  private func doneIconLabel(_ image: String, title: String, chevron: Bool = false, enabled: Bool)
+  /// What follows the words: which engines made them and when, and what a small page has no
+  /// other place for. It scrolls with the document, at every size, so the top of the page is
+  /// the words themselves (approved pages, 2026-12-22).
+  private func doneDocumentTail(_ size: TranscribeFilePageSize, _ sound: TranscribeFileDoneSound)
     -> some View
   {
-    HStack(spacing: 4) {
-      Image(systemName: image)
-      if chevron { Image(systemName: "chevron.down") }
+    VStack(alignment: .leading, spacing: DesignSpacing.lg) {
+      WrappingHStack(spacing: DesignSpacing.lg) {
+        if size.isShort, coordinator.isSavedToHistory { savedToHistoryChip }
+        speechModelChip
+        chip(polishCredit)
+        if let documentDate { chip(documentDate) }
+      }
+      // #5414: after a file ran on a model dictation does not use, say dictation did not
+      // change. Not shown when the file used dictation's own model.
+      if let line = doneDictationLine {
+        Text(verbatim: line)
+          .font(.stHelper)
+          .foregroundStyle(Color.stTextSecondary)
+          .fixedSize(horizontal: false, vertical: true)
+      }
+      if size.isCompact { changePolishButton }
+      // Why there is no Play button in the slim row, or what Locate original answered.
+      if Self.donePlayerWaits(size), !sound.hasPlayed,
+        sound.player == nil || sound.locateAnswer != nil
+      {
+        donePlayer(sound)
+      }
     }
-    .fontWeight(.semibold)
-    .modifier(
-      EnviousButtonFace(
-        emphasis: .quiet, shape: .roundedRect, size: .medium, paintsEnabled: enabled)
-    )
-    .accessibilityLabel(title)
-    .help(title)
+    .frame(maxWidth: .infinity, alignment: .leading)
   }
 
-  /// Copy, Save as and Share, plus New transcription in the full action box, in the given style.
-  @ViewBuilder
-  private func doneButtons(style: DoneButtonStyle) -> some View {
-    // **Offered only when there is something to hand over.** Stopping before
-    // the first words arrive lands on this step with an empty document, and
-    // Copy would then CLEAR the user's clipboard while Save wrote an empty
-    // file — both of which destroy something the user had, to give them
-    // nothing. Found enumerating (step, state) rather than by review.
-    // No trailing arrow on any of these: the arrow means "this moves you forward a
-    // step", and copying, saving and starting over do not. Titles relabel while Marked
-    // up is showing, disclosing that Copy/Save/Share hand over the CLEANED text instead
-    // (#2811 §2.1, generalized from the founder's existing export-substitution rule).
-    // Copied for two seconds after a press, then the label again (item 8). The revert
-    // is a task keyed on the press time, so a second press restarts the clock and
-    // leaving the step cancels it; New transcription clears it with the generation.
-    let copy = TranscribeFileExport.copyButtonPresentation(
-      label: coordinator.exportButtonLabels.copy, copiedAt: copiedAt, now: Date())
-    wizardPrimary(
-      copy.title, isEnabled: coordinator.hasDocument,
-      systemImage: copy.systemImage, showsArrow: false,
-      action: {
-        TranscribeFileExport.copy(coordinator.exportText)
-        coordinator.noteCopyPressed()
-        copiedAt = Date()
-      }
-    )
-    .task(id: copiedAt) {
-      guard copiedAt != nil else { return }
-      try? await Task.sleep(for: .seconds(TranscribeFileExport.copiedHoldSeconds))
-      guard !Task.isCancelled else { return }
-      copiedAt = nil
-    }
-    .onChange(of: coordinator.generation) { _, _ in copiedAt = nil }
-    let savePlainText = {
-      guard activePickerTask == nil else { return }
-      let originatingGeneration = coordinator.generation
-      let originatingPresentation = coordinator.wizardPresentationGeneration
-      activePickerTask = Task { @MainActor in
-        defer { activePickerTask = nil }
-        let outcome = await TranscribeFileExport.save(
-          suggestedName: coordinator.file?.name,
-          isEligible: {
-            coordinator.generation == originatingGeneration
-              && coordinator.wizardPresentationGeneration == originatingPresentation
-          },
-          text: { coordinator.exportText }
-        )
-        guard !Task.isCancelled,
-          coordinator.generation == originatingGeneration,
-          coordinator.wizardPresentationGeneration == originatingPresentation
-        else { return }
-        switch outcome {
-        case .saved(let fileName): coordinator.noteSaveSucceeded(fileName: fileName)
-        case .failed(let error): coordinator.noteSaveFailed(error)
-        case nil: break
-        }
-      }
-    }
-    let subtitleCapKey = coordinator.subtitleCapabilitiesCacheKey
-    let subtitleCaps =
-      cachedSubtitleCaps?.key == subtitleCapKey
-      ? cachedSubtitleCaps!.capabilities : .unavailable
-    let showOriginalSubtitleHint =
-      cachedSubtitleCaps?.key == subtitleCapKey
-      && (cachedSubtitleCaps?.originalFallbackAvailable ?? false)
-    Menu {
-      Button(
-        String(
-          localized: "Plain text (.txt)…",
-          comment: "Transcribe a File, Save menu: saves the transcript as a plain text file."
-        ),
-        action: savePlainText)
-      Divider()
-      Button(
-        String(
-          localized: "SRT (.srt)…",
-          comment: "Transcribe a File, Save menu: exports timed subtitles in SRT format."
-        )
-      ) {
-        TranscribeFileExport.saveSubtitles(
-          coordinator: coordinator, format: .srt, capabilities: subtitleCaps)
-      }
-      .disabled(!subtitleCaps.canExport)
-      Button(
-        String(
-          localized: "WebVTT (.vtt)…",
-          comment: "Transcribe a File, Save menu: exports timed subtitles in WebVTT format."
-        )
-      ) {
-        TranscribeFileExport.saveSubtitles(
-          coordinator: coordinator, format: .vtt, capabilities: subtitleCaps)
-      }
-      .disabled(!subtitleCaps.canExport)
-      if showOriginalSubtitleHint {
-        Divider()
-        Button(SubtitleUnavailableReason.cleanedTimingUnavailable.userFacingMessage) {}
-          .disabled(true)
-      }
-    } label: {
-      if style == .slimIcons {
-        doneIconLabel(
-          "square.and.arrow.down", title: coordinator.exportButtonLabels.save, chevron: true,
-          enabled: coordinator.hasDocument)
-      } else {
-        EnviousButtonLabel(
-          verbatim: coordinator.exportButtonLabels.save,
-          size: .medium,
-          systemImage: "square.and.arrow.down",
-          trailingSystemImage: "chevron.down"
-        )
-        .modifier(
-          EnviousButtonFace(
-            emphasis: .quiet, shape: .roundedRect, size: .medium,
-            paintsEnabled: coordinator.hasDocument)
-        )
-      }
-    }
-    .menuStyle(.button)
-    .menuIndicator(.hidden)
-    .buttonStyle(.plain)
-    .fixedSize()
-    .disabled(!coordinator.hasDocument)
-    // The icon-only row has no visible words, so the control itself carries its name.
-    .accessibilityLabel(coordinator.exportButtonLabels.save)
-    // #2772 finding 10a: the prototype has FOUR buttons and this one was missing
-    // entirely. Anchored to its own frame so the macOS picker points at the button the
-    // user pressed rather than at the window corner.
-    shareButton(iconOnly: style == .slimIcons)
-    // The short window's pinned row ends at Share; New transcription scrolls after the
-    // transcript (`doneDictationTail`).
-    if style == .spread || style == .wrapped {
-      if style == .spread { Spacer(minLength: 12) }
-      newTranscriptionButton
+  /// Opens the polish page with this document intact.
+  ///
+  /// Offered in every case: a document that was not polished is exactly the one
+  /// a user wants to re-run.
+  private var changePolishButton: some View {
+    wizardSecondary(
+      String(
+        localized: "Change the polish",
+        comment:
+          "Transcribe a File, Done step: button that opens the AI polish page to clean this transcript again."
+      ),
+      systemImage: "sparkles"
+    ) {
+      coordinator.choosePolisherAgain()
     }
   }
 
@@ -601,94 +607,6 @@ extension TranscribeFileView {
     }
   }
 
-  /// What a short window shows after the document: the "Dictation still uses" line when there
-  /// is one, then New transcription with its words.
-  private var doneDictationTail: some View {
-    VStack(alignment: .leading, spacing: 8) {
-      if let line = doneDictationLine {
-        Text(verbatim: line)
-          .font(.stHelper)
-          .foregroundStyle(Color.stTextSecondary)
-          .fixedSize(horizontal: false, vertical: true)
-      }
-      newTranscriptionButton
-    }
-    .padding(.horizontal, SettingsLayout.rowPaddingH)
-  }
-
-  /// The action row and the save message: fixed under the document's scroll on Done. `slim` is
-  /// the short window's version: the save message above one row of buttons, with the
-  /// "Dictation still uses" line moved after the document (`doneDictationTail`).
-  @ViewBuilder
-  private func doneActions(slim: Bool) -> some View {
-    BrandedSection {
-      VStack(alignment: .leading, spacing: 8) {
-        if slim {
-          // Seen where the press happened: a message after a long transcript would be missed.
-          if let message = coordinator.saveMessage {
-            Text(message)
-              .font(.stHelper)
-              .foregroundStyle(Color.stTextSecondary)
-              .fixedSize(horizontal: false, vertical: true)
-          }
-          ViewThatFits(in: .horizontal) {
-            HStack(spacing: 10) { doneButtons(style: .slim) }
-            HStack(spacing: 10) { doneButtons(style: .slimIcons) }
-          }
-        } else {
-          // #5414: after a file ran on a model dictation does not use, say dictation did not
-          // change. Not shown when the file used dictation's own model.
-          if let line = doneDictationLine {
-            Text(verbatim: line)
-              .font(.stHelper)
-              .foregroundStyle(Color.stTextSecondary)
-              .fixedSize(horizontal: false, vertical: true)
-          }
-          // One row where it fits, else the buttons wrap: squeezed, their titles broke mid-word.
-          ViewThatFits(in: .horizontal) {
-            HStack(spacing: 10) { doneButtons(style: .spread) }
-            WrappingHStack(spacing: 10) { doneButtons(style: .wrapped) }
-          }
-        }
-      }
-      .padding(.horizontal, SettingsLayout.rowPaddingH)
-      .padding(.vertical, SettingsLayout.rowPaddingV)
-      .task(id: coordinator.subtitleCapabilitiesCacheKey) {
-        let key = coordinator.subtitleCapabilitiesCacheKey
-        guard cachedSubtitleCaps?.key != key else { return }
-        guard let inputs = coordinator.makeSubtitleCapabilityInputs() else {
-          cachedSubtitleCaps = SubtitleCapCache(
-            key: key, capabilities: .unavailable, originalFallbackAvailable: false)
-          return
-        }
-        let result = await HistoryDelivery.computeOffMain { () -> (SubtitleCapabilities, Bool) in
-          guard !Task.isCancelled else { return (.unavailable, false) }
-          let caps = SubtitleExporter.documentCapabilities(
-            rawText: inputs.rawText, cleanedText: inputs.cleanedText, turns: inputs.turns,
-            speakerNames: inputs.speakerNames, language: inputs.language, sidecar: inputs.sidecar,
-            mode: inputs.mode)
-          guard !Task.isCancelled else { return (.unavailable, false) }
-          let originalFallback =
-            !caps.canExport && inputs.mode == .cleaned
-            && SubtitleExporter.documentCapabilities(
-              rawText: inputs.rawText, cleanedText: nil, turns: inputs.turns,
-              speakerNames: inputs.speakerNames, language: inputs.language,
-              sidecar: inputs.sidecar, mode: .original
-            ).canExport
-          return (caps, originalFallback)
-        }
-        guard !Task.isCancelled else { return }
-        cachedSubtitleCaps = SubtitleCapCache(
-          key: key, capabilities: result.0, originalFallbackAvailable: result.1)
-      }
-    }
-    // Sits directly under the buttons that produce it, and stays there, because
-    // New transcription is one click away and it clears the document.
-    if !slim, let message = coordinator.saveMessage {
-      Text(message).foregroundStyle(Color.stTextSecondary)
-    }
-  }
-
   /// #2772 finding 11: the badge the approved plan named, and it says only what happened.
   ///
   /// **Three states, not two.** Saved is a green outline. NOT saved says so, in the warning
@@ -699,51 +617,33 @@ extension TranscribeFileView {
   private var savedToHistoryChip: some View {
     if coordinator.hasDocument {
       if coordinator.isSavedToHistory {
-        HStack(spacing: 4) {
-          Image(systemName: "checkmark.circle")
+        HStack(spacing: DesignSpacing.md) {
+          Image(systemName: "checkmark")
           Text("Saved to History")
         }
-        .font(.stHelper)
-        .padding(.horizontal, 10)
-        .padding(.vertical, 4)
-        .foregroundStyle(Color.stSuccess)
-        .overlay(Capsule().strokeBorder(Color.stSuccess.opacity(0.5)))
+        .modifier(TranscribeFileDonePill(tint: .stSuccess))
       } else {
-        HStack(spacing: 4) {
+        HStack(spacing: DesignSpacing.md) {
           Image(systemName: "exclamationmark.triangle")
           Text("This version is not saved")
         }
-        .font(.stHelper)
-        .padding(.horizontal, 10)
-        .padding(.vertical, 4)
-        .foregroundStyle(Color.stWarning)
-        .overlay(Capsule().strokeBorder(Color.stWarning.opacity(0.5)))
+        .modifier(TranscribeFileDonePill(tint: .stWarning))
         .help("These words are only on this screen. Copy or save them before you leave.")
       }
     }
   }
 
-  private var doneTitle: some View {
-    VStack(alignment: .leading, spacing: 1) {
-      Text(documentTitle).font(.stRowTitle)
-        .lineLimit(1).truncationMode(.middle)
-      if let subtitle = documentSubtitle {
-        Text(subtitle).font(.stHelper).foregroundStyle(Color.stTextTertiary)
-      }
-    }
-  }
-
-  /// The chips, which wrap among themselves when the row is narrow.
-  private var doneMetadata: some View {
-    WrappingHStack(spacing: 10) {
-      chip(Self.wordCountChip(coordinator.wordCount))
-      if let file = coordinator.file {
-        chip(FileImportCoordinator.durationText(file.seconds))
-      }
-      savedToHistoryChip
-      speechModelChip
-      polishedByChip
-    }
+  /// "NASA MAVEN news conference · 1 hr 3 min · 10,197 words · 11 speakers", under the heading.
+  /// The speaker count is what the listener found, or the speakers with turns when it gave none.
+  private var doneFacts: String {
+    let named = MeetingAfterPresentation.speakerColorIndices(turns: coordinator.turns ?? []).count
+    let speakers = coordinator.speakersFoundForDisplay ?? (named > 0 ? named : nil)
+    return [
+      documentTitle,
+      coordinator.file.map { FileImportCoordinator.durationText($0.seconds) },
+      coordinator.hasDocument ? Self.wordCountChip(coordinator.wordCount, grouped: true) : nil,
+      speakers.flatMap { MeetingsPresentation.speakers(.labeled(count: $0)) },
+    ].compactMap { $0 }.joined(separator: " · ")
   }
 
   /// #5414: the speech model that wrote THIS document, beside the polisher, so the two engines
@@ -786,29 +686,6 @@ extension TranscribeFileView {
         "History page header, VoiceOver: the speech engine that wrote the words. %@ is its name.")
   }
 
-  /// The polisher, as a CHIP in the same right-hand run rather than on a second line.
-  ///
-  /// **The provider this document was RUN with**, from the frozen configuration, and named by
-  /// `LLMProvider.displayName` so the six names have one owner. Reading the live selection
-  /// credited whatever was picked after the run: pick Claude on Change, return to Done, and
-  /// unchanged EG-1 output was labelled Claude's. Found by Codex.
-  ///
-  /// **"Polished by", not "Cleanup engine".** The old wording was chosen so it could not
-  /// overrule a passage whose polish failed; that passage carries its own note directly
-  /// beneath it, which is closer to the words and says the specific thing. The founder asked
-  /// for the prototype's phrasing.
-  private var polishedByChip: some View {
-    HStack(spacing: 6) {
-      Text(polishCredit)
-      Button("Change") { coordinator.choosePolisherAgain() }
-        .buttonStyle(.plain)
-        .foregroundStyle(Color.stAccent)
-    }
-    .padding(.horizontal, 10)
-    .padding(.vertical, 4)
-    .background(RoundedRectangle(cornerRadius: DesignRadius.md).fill(Color.stDivider.opacity(0.35)))
-  }
-
   /// What the chip SAYS, which is what happened rather than what was configured.
   ///
   /// **"Polished by EG-1" is a claim about completed work.** The configured provider is not
@@ -817,8 +694,15 @@ extension TranscribeFileView {
   /// an engine. None of those carry a passage-level failure note to qualify the claim,
   /// because no passage failed — none ran. Found by Codex.
   ///
-  /// Change stays offered in every case: a document that was not polished is exactly the one
-  /// a user wants to re-run.
+  /// **The provider this document was RUN with**, from the frozen configuration, and named by
+  /// `LLMProvider.displayName` so the six names have one owner. Reading the live selection
+  /// credited whatever was picked after the run: pick Claude, return to Done, and
+  /// unchanged EG-1 output was labelled Claude's. Found by Codex.
+  ///
+  /// **"Polished by", not "Cleanup engine".** The old wording was chosen so it could not
+  /// overrule a passage whose polish failed; that passage carries its own note directly
+  /// beneath it, which is closer to the words and says the specific thing. The founder asked
+  /// for the prototype's phrasing.
   private var polishCredit: String {
     Self.polishCredit(
       provider: coordinator.runConfiguration?.polishProvider,
@@ -852,7 +736,7 @@ extension TranscribeFileView {
       comment: "Transcribe a File, Done step: chip. %@ is the cleanup engine's name.")
   }
 
-  /// A readable name for the finished document, and the date under it.
+  /// A readable name for the finished document.
   ///
   /// #2772 finding 12: the founder asked for "Marketing sync . 4 September 2026" rather than
   /// "import-demo.m4a". A file name is what the FILESYSTEM calls the recording; this screen
@@ -869,14 +753,15 @@ extension TranscribeFileView {
 
   /// The date this DOCUMENT was made, taken from the History row the run created. `Date()`
   /// described today, so a transcript left open overnight relabelled itself. Found by Codex.
-  private var documentSubtitle: String? {
+  private var documentDate: String? {
     guard let date = coordinator.documentCreatedAt else { return nil }
     return TranscribeFileExport.documentDateFormatter.string(from: date)
   }
 
   /// The Done step's word count chip. The English has always said "1 words" for one word;
   /// that exact text is kept as its own entry, so other languages can say it naturally.
-  static func wordCountChip(_ count: Int) -> String {
+  /// `grouped` writes the number the way the reader's language does ("10,197").
+  static func wordCountChip(_ count: Int, grouped: Bool = false) -> String {
     count == 1
       ? String(
         localized: "1 words",
@@ -884,7 +769,7 @@ extension TranscribeFileView {
           "Transcribe a File, Done step: chip for a one-word transcript. Translate naturally for one word."
       )
       : String(
-        localized: "\(String(count)) words",
+        localized: "\(grouped ? count.formatted() : String(count)) words",
         comment: "Transcribe a File, Done step: chip. %@ is the transcript's word count, never 1.")
   }
 
@@ -892,50 +777,42 @@ extension TranscribeFileView {
     Text(text)
       .padding(.horizontal, 10)
       .padding(.vertical, 4)
-      .background(RoundedRectangle(cornerRadius: DesignRadius.md).fill(Color.stDivider.opacity(0.35)))
+      .background(
+        RoundedRectangle(cornerRadius: DesignRadius.md).fill(Color.stDivider.opacity(0.35)))
   }
+}
 
-  /// Hands the document to whatever the user has: Messages, Mail, AirDrop, Notes.
-  ///
-  /// **`ShareLink` with a custom label**, which is the platform control and takes this row's
-  /// own button as its label. I first wrapped `NSSharingServicePicker` in a 1x1 anchor view
-  /// on the stated reason that `ShareLink` renders its own treatment and could not match the
-  /// other three buttons. That was false: Apple provides a label initialiser, and chunk 4
-  /// already made `SettingsActionButton` usable without an action (since #4506: a label with
-  /// `EnviousButtonFace` and no `Button`). Found by Codex; the anchor
-  /// machinery is deleted rather than kept beside a correction.
-  ///
-  /// Shares the TEXT, and the text it shares is whatever is on screen: with "Show original
-  /// words" on, the original travels, which is the rule Copy and Save follow. Sharing the
-  /// FILE would hand over the recording rather than the transcript, and the recording is the
-  /// thing this feature exists to keep on the Mac.
-  @ViewBuilder
-  private func shareButton(iconOnly: Bool = false) -> some View {
-    ShareLink(item: coordinator.exportText) {
-      if iconOnly {
-        doneIconLabel(
-          "square.and.arrow.up", title: coordinator.exportButtonLabels.share,
-          enabled: coordinator.hasDocument
-        )
-        .disabled(!coordinator.hasDocument)
-      } else {
-        EnviousButtonLabel(
-          verbatim: coordinator.exportButtonLabels.share,
-          size: .medium,
-          systemImage: "square.and.arrow.up"
-        )
-        .modifier(
-          EnviousButtonFace(
-            emphasis: .quiet, shape: .roundedRect, size: .medium,
-            paintsEnabled: coordinator.hasDocument)
-        )
-        .disabled(!coordinator.hasDocument)
-      }
-    }
-    .buttonStyle(.plain)
-    // Same rule as Copy and Save: nothing to hand over means no offer, rather than a sheet
-    // that shares an empty string.
-    .disabled(!coordinator.hasDocument || coordinator.exportText.isEmpty)
-    .accessibilityLabel(coordinator.exportButtonLabels.share)
+/// The outlined pill beside the heading that says whether History has these words.
+private struct TranscribeFileDonePill: ViewModifier {
+  let tint: Color
+
+  func body(content: Content) -> some View {
+    content
+      .font(.stRowLabel)
+      .foregroundStyle(tint)
+      .padding(.horizontal, SettingsLayout.rowPaddingH)
+      .padding(.vertical, DesignSpacing.md)
+      .overlay(
+        Capsule(style: .circular).strokeBorder(tint, lineWidth: 1).allowsHitTesting(false))
+  }
+}
+
+/// The card around the words, drawn around the whole pane or, when the header scrolls, around
+/// the document inside it. One modifier with a switch, so a window dragged past the threshold
+/// keeps the same scroll and the reader's place in it.
+struct TranscribeFileDoneCard: ViewModifier {
+  var isDrawn = true
+
+  func body(content: Content) -> some View {
+    let shape = RoundedRectangle(cornerRadius: isDrawn ? SettingsLayout.sectionRadius : 0)
+    content
+      .background(
+        isDrawn ? AnyShapeStyle(.sunlitCard(.stSectionBg)) : AnyShapeStyle(.clear), in: shape
+      )
+      .clipShape(shape)
+      .overlay(
+        shape.strokeBorder(isDrawn ? Color.stDivider : Color.clear, lineWidth: 1)
+          .allowsHitTesting(false)
+      )
   }
 }
