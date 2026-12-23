@@ -62,6 +62,18 @@ struct TranscribeFilePolishRestore: Equatable {
     guard settings.fileImportLLMProvider != opened else { return }
     settings.fileImportLLMProvider = opened
   }
+
+  /// Cancel. #5498: the page's observers leave with it, so what the put-back engine still needs
+  /// is reported here, read after the put-back: not what the engine only looked at needed.
+  @MainActor
+  func cancel(
+    in settings: SettingsManager, readiness: () -> FileImportPolishReadiness,
+    report: (FileImportPolishReadiness) -> Void, leave: () -> Void
+  ) {
+    restore(in: settings)
+    report(readiness())
+    leave()
+  }
 }
 
 /// Holds what Cancel puts back for as long as the page is open. A redraw keeps the first value,
@@ -109,7 +121,7 @@ struct TranscribeFilePolishRow {
   /// The engine named and drawn, which the EG-1 row can borrow from S1-mini or EG-M.
   let engine: LLMProvider
   let name: String
-  var status: String
+  let status: String
   let tone: Tone
   let isRecommended: Bool
   let isSelected: Bool

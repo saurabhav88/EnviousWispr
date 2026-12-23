@@ -53,7 +53,9 @@ extension TranscribeFileView {
             polishTitleBlock(size)
             if isStacked {
               TranscribeFilePolishCompactList(
-                chosen: compactPolishRow, row: polishRow, pick: pickPolish)
+                chosen: polishRow(
+                  TranscribeFilePolishSection.row(for: settings.effectiveFileImportLLMProvider)),
+                row: polishRow, pick: pickPolish)
               polishSetup(size, showsHeading: false)
                 .modifier(TranscribeFilePolishCard())
             } else {
@@ -70,6 +72,7 @@ extension TranscribeFileView {
       } else {
         polishColumnsPage(size)
       }
+      polishBlockedLine(size)
       pageFooter(size) { polishButtons }
     }
     // #5498: what the engine still needs, so leaving the page before it is ready records why.
@@ -122,10 +125,32 @@ extension TranscribeFileView {
           comment: "Transcribe a File, AI polish page: the line under the heading."))
   }
 
+  /// Why Use is off, kept above the footer so that no scroll can hide it.
+  @ViewBuilder
+  private func polishBlockedLine(_ size: TranscribeFilePageSize) -> some View {
+    if let missing = polishReadiness.footer {
+      HStack(alignment: .firstTextBaseline, spacing: DesignSpacing.sm) {
+        Image(systemName: "exclamationmark.triangle").accessibilityHidden(true)
+        Text(verbatim: missing).fixedSize(horizontal: false, vertical: true)
+      }
+      .font(.stHelper)
+      .foregroundStyle(Color.stWarning)
+      .accessibilityElement(children: .combine)
+      .frame(maxWidth: Self.polishColumnWidth, alignment: .leading)
+      .padding(.horizontal, SettingsLayout.contentH)
+      .padding(.vertical, size.isShort ? DesignSpacing.xs : DesignSpacing.md)
+      .frame(maxWidth: .infinity)
+      .sunlitBackground(.page, base: .stPageBg)
+    }
+  }
+
   /// The chosen engine and everything needed to set it up. `showsHeading` is false on a narrow
-  /// page, whose one row above already names the engine and says what it is missing.
+  /// page, whose one row above already names the engine.
   private func polishSetup(_ size: TranscribeFilePageSize, showsHeading: Bool) -> some View {
     let provider = settings.effectiveFileImportLLMProvider
+    // A short narrow page puts the engine's description under its setup, so the setup starts
+    // higher. The Ollama privacy sentence stays above.
+    let detailBelow = !showsHeading && size.isShort
     return VStack(alignment: .leading, spacing: size.isShort ? DesignSpacing.md : DesignSpacing.xl)
     {
       if showsHeading {
@@ -134,17 +159,7 @@ extension TranscribeFileView {
           .foregroundStyle(Color.stTextPrimary)
           .accessibilityAddTraits(.isHeader)
       }
-      // Above the setup, whose own status is what the sentence points down to.
-      if showsHeading, let missing = polishReadiness.footer {
-        HStack(alignment: .firstTextBaseline, spacing: DesignSpacing.sm) {
-          Image(systemName: "exclamationmark.triangle").accessibilityHidden(true)
-          Text(verbatim: missing).fixedSize(horizontal: false, vertical: true)
-        }
-        .font(.stHelper)
-        .foregroundStyle(Color.stWarning)
-        .accessibilityElement(children: .combine)
-      }
-      polishLeadIn(showsDetail: showsHeading)
+      polishLeadIn(showsDetail: !detailBelow)
       // A short page puts this under the sizes, so the first one shows without scrolling.
       if provider == .egOne && !size.isShort { polishSizeNote }
       // #2772 chunk 3, findings 7b / 7c / 7f / 7h: the SAME setup editor the AI Polish page
@@ -157,6 +172,7 @@ extension TranscribeFileView {
       // Download more models card here too.
       ProviderSetupSection(model: setupModel, surface: .fileImport)
       if provider == .egOne && size.isShort { polishSizeNote }
+      if detailBelow { polishDetail }
       // #2772: the ONLY way out of an override. Without it, one curious tap on a second
       // engine is permanent, and a user who wants their imports to simply track their
       // dictation engine again has nothing to press. Shown only when there is something to
@@ -192,11 +208,10 @@ extension TranscribeFileView {
   private var polishButtons: some View {
     TranscribeFilePolishCancelScope(opened: settings.fileImportLLMProvider) { earlier in
       wizardSecondary(Self.cancelTitle) {
-        earlier.restore(in: settings)
-        // #5498: the page's observers leave with it, so what the put-back engine still needs
-        // is reported here, not what the engine only looked at needed.
-        coordinator.notePolishReadiness(polishReadiness)
-        coordinator.cancelSetupPage()
+        earlier.cancel(
+          in: settings, readiness: { polishReadiness },
+          report: { coordinator.notePolishReadiness($0) },
+          leave: { coordinator.cancelSetupPage() })
       }
     }
     wizardPrimary(
@@ -284,7 +299,7 @@ extension TranscribeFileView {
     var title: String { provider.displayName }
   }
 
-  /// The six, in the order the design shows them.
+  /// The words for each engine's lead-in. The list's order is `TranscribeFilePolishSection`'s.
   ///
   /// **No `icon` and no `availability` any more (#2772 chunk 3).** The mark now comes from
   /// `ProviderLogoTile`, the one place all six brand mocks are drawn, and the line under
@@ -389,14 +404,6 @@ extension TranscribeFileView {
       isSelected: selected)
   }
 
-  /// The narrow page's one row: while Use is off, its second line says what is missing.
-  private var compactPolishRow: TranscribeFilePolishRow {
-    var row = polishRow(
-      TranscribeFilePolishSection.row(for: settings.effectiveFileImportLLMProvider))
-    if let missing = polishReadiness.footer { row.status = missing }
-    return row
-  }
-
   private func pickPolish(_ provider: LLMProvider) {
     // An explicit pick is an override even when it EQUALS dictation's engine: choosing
     // the same thing on purpose is still choosing, and must not silently resume
@@ -424,12 +431,10 @@ extension TranscribeFileView {
     Self.polishChoices.first { $0.provider == settings.effectiveFileImportLLMProvider }
   }
 
-  /// The short description of the selected engine, plus the one sentence about where an
-  /// Ollama model actually runs, above the shared setup editor. A narrow page keeps only the
-  /// second.
+  /// What the selected engine is, or for No AI polish that it is for file imports only.
   @ViewBuilder
-  private func polishLeadIn(showsDetail: Bool) -> some View {
-    if showsDetail && settings.effectiveFileImportLLMProvider == .none {
+  private var polishDetail: some View {
+    if settings.effectiveFileImportLLMProvider == .none {
       Text(
         LocalizedStringResource(
           "Applies to file imports only.",
@@ -440,13 +445,21 @@ extension TranscribeFileView {
       .foregroundStyle(Color.stTextSecondary)
       .fixedSize(horizontal: false, vertical: true)
     }
-    if let choice = selectedPolish, showsDetail || choice.provider == .ollama {
+    if let choice = selectedPolish {
+      Text(choice.detail)
+        .foregroundStyle(Color.stTextSecondary)
+        .fixedSize(horizontal: false, vertical: true)
+    }
+  }
+
+  /// The short description of the selected engine, plus the one sentence about where an
+  /// Ollama model actually runs, above the shared setup editor.
+  @ViewBuilder
+  private func polishLeadIn(showsDetail: Bool) -> some View {
+    let isOllama = settings.effectiveFileImportLLMProvider == .ollama
+    if showsDetail || isOllama {
       VStack(alignment: .leading, spacing: 4) {
-        if showsDetail {
-          Text(choice.detail)
-            .foregroundStyle(Color.stTextSecondary)
-            .fixedSize(horizontal: false, vertical: true)
-        }
+        if showsDetail { polishDetail }
         // **The sentence sits where the user approves the choice**, not only
         // in the footer. This card promised "Nothing leaves this Mac" for
         // every Ollama model, immediately above the button that sends the
@@ -454,7 +467,7 @@ extension TranscribeFileView {
         // Codex. Chunk 3 moved it out of the old detail card, which the shared
         // setup editor replaced; the editor's own Ollama explainer describes local and
         // hosted models in general and cannot name the one that is selected.
-        if choice.provider == .ollama {
+        if isOllama {
           Text(ollamaPrivacyLine)
             .foregroundStyle(Color.stTextSecondary)
             .fixedSize(horizontal: false, vertical: true)

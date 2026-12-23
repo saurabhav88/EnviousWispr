@@ -54,4 +54,20 @@ struct TranscribeFilePolishListTests {
     #expect(settings.effectiveFileImportLLMProvider == earlier ?? .egOne)
     #expect(settings.llmProvider == .egOne)
   }
+
+  @Test("Cancel reports what the put-back engine needs, then leaves")
+  func cancelReportsThePutBackEngine() {
+    let settings = SettingsManager(defaults: TestDefaults.suite("polish-\(UUID())")!)
+    let opened = TranscribeFilePolishRestore(opened: .appleIntelligence)
+    PolishSettings.setProvider(.claude, on: .fileImport, in: settings)
+    var steps: [String] = []
+    opened.cancel(
+      in: settings,
+      readiness: {
+        settings.effectiveFileImportLLMProvider == .claude ? .blocked(.needsSetup) : .ready
+      },
+      report: { steps.append($0 == .ready ? "ready" : "blocked") },
+      leave: { steps.append("leave") })
+    #expect(steps == ["ready", "leave"])
+  }
 }
