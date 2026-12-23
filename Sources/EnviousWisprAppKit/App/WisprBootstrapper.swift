@@ -3020,8 +3020,16 @@ package final class WisprBootstrapper {
         settings.effectiveFileImportLLMProvider == .ollama
           ? ollamaRemoteness(settings.effectiveFileImportLLMModel) : false
       },
-      refreshOllamaFacts: { [ollamaSetup = setup.ollamaSetup] in
-        await ollamaSetup.refreshDownloadedModels()
+      refreshOllamaFacts: { [settings, ollamaSetup = setup.ollamaSetup] in
+        // #5613: the AI polish page shows Ollama's row whatever is chosen, and only a detect
+        // ends its launch `.detecting` ("Checking"). With Ollama chosen, the page's own
+        // arming detects, and a second detect here would supersede it.
+        if ollamaSetup.setupState == .detecting, settings.effectiveFileImportLLMProvider != .ollama
+        {
+          await ollamaSetup.detectState(trigger: "file_import")
+        } else {
+          await ollamaSetup.refreshDownloadedModels()
+        }
       },
       // Shared with EnviousMeet's final pass (#4052); reasons at their definitions above.
       disarmEngineTimers: disarmEngineTimers,

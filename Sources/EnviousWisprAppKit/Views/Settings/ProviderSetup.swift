@@ -3457,6 +3457,20 @@ struct ProviderSetupSection: View {
             .controlSize(.small)
             .buttonStyle(.borderless)
           }
+        } else if setup.ollamaSetup.removingModelNames.contains(entry.name) {
+          HStack(spacing: 8) {
+            // Hidden from VoiceOver: the words beside it say it.
+            ProgressView()
+              .controlSize(.small)
+              .accessibilityHidden(true)
+            Text(
+              String(
+                localized: "Removing…",
+                comment: "AI Polish, EG-1 size card: status line while the size is being deleted.")
+            )
+            .font(.stHelper)
+            .foregroundStyle(Color.stTextSecondary)
+          }
         } else if entry.isDownloaded, OllamaCatalogPresentation.showsDeleteAction(entry) {
           ProviderStatusChip(
             status: ProviderStatus(
@@ -3550,6 +3564,17 @@ struct ProviderSetupSection: View {
 
       // #3836: why this model's download failed, under its own row and inside the sheet. The page
       // shows its error too, but the open sheet covers it.
+      if entry.isDownloaded, setup.ollamaSetup.failedRemovalModelNames.contains(entry.name) {
+        Text(
+          String(
+            localized: "Couldn’t remove. Try again.",
+            comment: "Blocked words window: Remove could not save.")
+        )
+        .font(.stHelper)
+        .foregroundStyle(Color.stWarning)
+        .fixedSize(horizontal: false, vertical: true)
+      }
+
       if let failure = localPullFailure(for: entry) {
         Text(failure)
           .font(.stHelper)

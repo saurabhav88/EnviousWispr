@@ -60,4 +60,37 @@ struct OllamaSetupServiceDeleteTests {
 
     #expect(service.setupState == .detecting)
   }
+
+  @Test("a model reads as being removed until Ollama answers, and then does not (#5613)")
+  func removingUntilTheAnswer() async {
+    let service = OllamaSetupService()
+
+    await service.deleteModel(
+      name: "llama3.2",
+      transport: { request in
+        let during = await MainActor.run { service.removingModelNames }
+        #expect(during == ["llama3.2"])
+        return (
+          Data(),
+          HTTPURLResponse(
+            url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!
+        )
+      })
+
+    #expect(service.removingModelNames.isEmpty)
+    #expect(service.failedRemovalModelNames.isEmpty)
+  }
+
+  @Test("a removal Ollama does not do is named, and a new press clears it (#5613)")
+  func aFailedRemovalIsNamed() async {
+    let service = OllamaSetupService()
+
+    await service.deleteModel(
+      name: "llama3.2", transport: { _ in throw URLError(.cannotConnectToHost) })
+    #expect(service.removingModelNames.isEmpty)
+    #expect(service.failedRemovalModelNames == ["llama3.2"])
+
+    await service.deleteModel(name: "llama3.2", transport: okTransport())
+    #expect(service.failedRemovalModelNames.isEmpty)
+  }
 }
