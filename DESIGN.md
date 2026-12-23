@@ -498,7 +498,7 @@ For any other surface use the `DesignRadius` scale (4, 6, 8, 10, 12, 16) in the 
 
 ## Gradients and the rainbow
 
-- The rainbow spectrum (red, orange, gold, lime, spring, cyan, blue, royal, violet) is the brand signature. In the app it is reserved for the logo mark and the recording pill and HUD, never for reading surfaces.
+- The rainbow spectrum (red, orange, gold, lime, spring, cyan, blue, royal, violet) is the brand signature. In the app it is reserved for the logo mark, the recording pill and HUD, and the sound bars that flow into the logo on the Working page of Transcribe a File when one person talks (founder 2026-12-23, #5613), never for reading surfaces.
 - **Never put a rainbow or warm-to-cool gradient on text** (founder, 2026-06-18: "rainbow font just never looks good"). For emphasis use solid accent or weight.
 - `Color.obRainbow` in `OnboardingDesignTokens.swift` is the app's rainbow gradient.
 

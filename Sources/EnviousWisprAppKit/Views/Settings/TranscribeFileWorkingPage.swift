@@ -322,7 +322,11 @@ extension TranscribeFileView {
 
     BrandedSection {
       VStack(spacing: DesignSpacing.xl) {
-        TranscribeFileWorkingScene(parts: timeline.parts, isCleaning: cleaning != nil)
+        TranscribeFileWorkingScene(
+          parts: timeline.parts, isCleaning: cleaning != nil,
+          hasOneVoice: TranscribeFileWorkingScene.hasOneVoice(
+            step: coordinator.speakerStepState,
+            speakersFound: coordinator.speakersFoundForDisplay))
         TranscribeFileTimeline(model: timeline, fileSeconds: fileSeconds)
       }
       .padding(.horizontal, DesignSpacing.xxl)
