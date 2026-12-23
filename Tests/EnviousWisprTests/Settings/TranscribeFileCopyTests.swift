@@ -75,6 +75,9 @@ struct TranscribeFileCopyTests {
   @Test("durations and channel counts read as before")
   func fileDetails() {
     #expect(FileImportCoordinator.durationText(48) == "48 sec")
+    #expect(FileImportCoordinator.durationText(5.7) == "5 sec")
+    #expect(FileImportCoordinator.durationText(0.6) == "1 sec")
+    #expect(FileImportCoordinator.durationText(59.7) == "1 min")
     #expect(FileImportCoordinator.durationText(3 * 60) == "3 min")
     #expect(FileImportCoordinator.durationText(72 * 60) == "1 hr 12 min")
     #expect(FileImportCoordinator.channelsText(1) == "mono")

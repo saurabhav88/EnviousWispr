@@ -272,11 +272,14 @@ final class FileImportCoordinator {
 
   /// "1 hr 12 min", "3 min", "48 sec".
   ///
+  /// Seconds are cut, not rounded, as the player bar beside this text does: 5.7 seconds is
+  /// "5 sec" next to "0:05". From 59.5 seconds on, `wholeMinutes` owns the number.
+  ///
   /// `nonisolated` because `ChosenFile.detailLine` is a plain value computation
   /// that has no business hopping to the main actor to format a number.
   nonisolated static func durationText(_ seconds: Double) -> String {
-    let total = Int(seconds.rounded())
-    if total < 60 {
+    if seconds.rounded() < 60 {
+      let total = max(1, Int(seconds))
       return String(
         localized: "\(total) sec",
         comment:
