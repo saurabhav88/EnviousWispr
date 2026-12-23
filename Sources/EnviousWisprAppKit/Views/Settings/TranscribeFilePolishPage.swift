@@ -50,7 +50,7 @@ extension TranscribeFileView {
             alignment: .leading,
             spacing: size.isShort ? DesignSpacing.md : SettingsLayout.sectionSpacing
           ) {
-            polishTitleBlock(size)
+            polishTitleBlock(size, showsFollow: !isStacked)
             if isStacked {
               TranscribeFilePolishCompactList(
                 chosen: polishRow(
@@ -97,7 +97,7 @@ extension TranscribeFileView {
   /// Room for both columns: each scrolls by itself and the heading stays put.
   private func polishColumnsPage(_ size: TranscribeFilePageSize) -> some View {
     VStack(alignment: .leading, spacing: SettingsLayout.sectionSpacing) {
-      polishTitleBlock(size)
+      polishTitleBlock(size, showsFollow: true)
       HStack(alignment: .top, spacing: DesignSpacing.xxl) {
         ScrollView { TranscribeFilePolishList(row: polishRow, pick: pickPolish) }
           .modifier(TranscribeFilePolishCard())
@@ -113,7 +113,7 @@ extension TranscribeFileView {
     .sunlitBackground(.page, base: .stPageBg)
   }
 
-  private func polishTitleBlock(_ size: TranscribeFilePageSize) -> some View {
+  private func polishTitleBlock(_ size: TranscribeFilePageSize, showsFollow: Bool) -> some View {
     pageTitle(
       String(
         localized: "Choose the AI polish",
@@ -122,7 +122,23 @@ extension TranscribeFileView {
         ? nil
         : String(
           localized: "Only for file imports. Dictation keeps its own choice.",
-          comment: "Transcribe a File, AI polish page: the line under the heading."))
+          comment: "Transcribe a File, AI polish page: the line under the heading.")
+    ) {
+      if showsFollow { followDictationButton }
+    }
+  }
+
+  /// #2772: the ONLY way out of an override. Without it, one curious tap on a second
+  /// engine is permanent, and a user who wants their imports to simply track their
+  /// dictation engine again has nothing to press. Shown only when there is something to
+  /// undo, so a follower never sees a control that would do nothing.
+  @ViewBuilder
+  private var followDictationButton: some View {
+    if settings.fileImportLLMProvider != nil {
+      wizardSecondary(String(localized: "Use dictation's polish settings")) {
+        settings.followDictationForFileImportPolish()
+      }
+    }
   }
 
   /// Why Use is off, kept above the footer so that no scroll can hide it.
@@ -173,17 +189,8 @@ extension TranscribeFileView {
       ProviderSetupSection(model: setupModel, surface: .fileImport)
       if provider == .egOne && size.isShort { polishSizeNote }
       if detailBelow { polishDetail }
-      // #2772: the ONLY way out of an override. Without it, one curious tap on a second
-      // engine is permanent, and a user who wants their imports to simply track their
-      // dictation engine again has nothing to press. Shown only when there is something to
-      // undo, so a follower never sees a control that would do nothing.
-      if settings.fileImportLLMProvider != nil {
-        Button("Use dictation's polish settings") {
-          settings.followDictationForFileImportPolish()
-        }
-        .buttonStyle(.link)
-        .font(.stHelper)
-      }
+      // A narrow page has no room for it beside the heading.
+      if !showsHeading { followDictationButton }
       Text(verbatim: Self.cleanupSettingsNote)
         .font(.stHelper)
         .foregroundStyle(Color.stTextSecondary)

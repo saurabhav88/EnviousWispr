@@ -790,6 +790,7 @@ struct ProviderSetupSection: View {
   @Environment(LocalPolishRuntimeSet.self) private var localPolishRuntimes
   @Environment(ModelDeliveryHome.self) private var modelDelivery: ModelDeliveryHome?
   @Environment(\.egOneSizeCatalog) private var egOneSizeCatalog
+  @Environment(\.transcribeFilePageSize) private var filePageSize
   @Environment(\.keychainManager) private var keychainManagerEnv
   /// #4353 D4: carries "open this screen's model menu" from the card's button. Optional: the
   /// Transcribe a File wizard and previews may render this card without one.
@@ -888,7 +889,11 @@ struct ProviderSetupSection: View {
       VStack(alignment: .leading, spacing: SettingsPR1Layout.headingGap) {
         // #4473: above EG-1's size cards the heading reads "Choose an EG-1 model" and names
         // this Mac's memory, which the "Best for this Mac" pill is based on.
-        if provider == .egOne {
+        if surface == .fileImport && filePageSize.isShort {
+          // #5613: near the smallest window the heading's height belongs to the setup, and the
+          // page already names the engine above it.
+          EmptyView()
+        } else if provider == .egOne {
           PolishSectionHeading(
             provider: provider, title: EGOneSizeCardCopy.chooseAModel,
             trailing: EGOneSizeCardCopy.thisMac(
@@ -896,12 +901,6 @@ struct ProviderSetupSection: View {
               usedBytes: memorySampler?.usedBytes))
         } else {
           PolishSectionHeading(provider: provider)
-        }
-        if surface == .fileImport {
-          Text(SettingsCopy.frozenPerImport)
-            .font(.stHelper)
-            .foregroundStyle(Color.stTextSecondary)
-            .padding(.leading, 4)
         }
         if splitsConnectionFromModel {
           // Connection (how it is signed in) and model (which one) are two decisions, so they
@@ -1016,7 +1015,8 @@ struct ProviderSetupSection: View {
           systemUsedBytes: memorySampler?.usedBytes,
           modelFootprint: memorySampler?.modelFootprint,
           activity: memorySampler?.activity ?? [:])),
-      measuredOn: egOneSizeCatalog.facts.measuredOn
+      measuredOn: egOneSizeCatalog.facts.measuredOn,
+      style: surface == .fileImport ? .list : .cards
     ) { action, size in
       switch action {
       case .download, .resume, .resumeUpgrade, .finishUpgrade, .tryAgain: actions.download(size)

@@ -143,7 +143,7 @@ extension TranscribeFileView {
 
   /// Acts on one press in the file's list. Downloads and pauses are the same library calls as
   /// Settings; the model becomes the FILE's, never dictation's (no `useAfterDownload`).
-  private func runFileModelStep(_ step: TranscribeFileModelStep.Step) {
+  func runFileModelStep(_ step: TranscribeFileModelStep.Step) {
     switch step {
     case .ask(let dialog):
       fileModelDialog = dialog

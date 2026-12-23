@@ -63,11 +63,88 @@ struct TranscribeFilePageRender {
     print("FILE PAGES -> \(folder.path)")
   }
 
+  /// The pop-ups and the cards under the menu bar icon, at their own size.
+  @Test("photograph the pop-ups and cards", .enabled(if: enabled))
+  func photographPopups() throws {
+    let folder = RepoRoot.url.appending(
+      path: "build/file-pages/popups-\(Int(Date().timeIntervalSince1970))")
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    func problem(
+      _ rejection: FileImportCoordinator.FileImportRejection, words: Bool = false
+    ) -> FileProblem {
+      FileProblem(
+        rejection: rejection, hasAudio: rejection != .cannotRead && !words, hasWords: words,
+        modelName: "Cohere Large", downloadSize: "2.1 GB",
+        fileName: "City council meeting.mp4", fileLength: "1 hr 3 min")
+    }
+    let problems: [(String, FileProblem)] = [
+      ("noSpeech", problem(.noSpeechFound)), ("cannotRead", problem(.cannotRead)),
+      ("notInstalled", problem(.engineNotInstalled)),
+      ("notReady", problem(.engineNotReady)), ("dictation", problem(.engineBusy(.dictation))),
+      ("stillRunning", problem(.engineBusy(.abandonedDecode), words: true)),
+      ("wordsSafe", problem(.polisherNotReady, words: true)),
+    ]
+    let cards: [(String, CallPromptContent)] = [
+      ("ready", .fileReady(name: "City council meeting.mp4")),
+      ("attention", .fileNeedsAttention(name: String(repeating: "A long file name ", count: 6))),
+    ]
+    for dark in [false, true] {
+      let suffix = dark ? "dark" : "light"
+      for (name, problem) in problems {
+        try Self.photograph(
+          TranscribeFileProblemSheet(
+            problem: problem, playback: .init(action: .play, toggle: {}), onAction: { _ in },
+            onClose: {}
+          ).sunlitSurfaceRoot(), dark: dark, name: "problem-\(name)-\(suffix)", into: folder)
+      }
+      for (name, content) in cards {
+        let model = CallPromptModel()
+        model.content = content
+        try Self.photograph(
+          CallPromptView(model: model, reduceMotionOverride: true), dark: dark,
+          name: "card-\(name)-\(suffix)", into: folder)
+      }
+    }
+    print("FILE POPUPS -> \(folder.path)")
+  }
+
+  private static func photograph(
+    _ view: some View, dark: Bool, name: String, into folder: URL
+  ) throws {
+    let host = NSHostingView(
+      rootView: AnyView(
+        view.environment(\.locale, Locale(identifier: "en_US"))
+          .environment(\.colorScheme, dark ? .dark : .light)
+          .environment(\.enviousButtonShape, .roundedRect)))
+    let window = NSWindow(
+      contentRect: CGRect(x: 0, y: 0, width: 480, height: 640), styleMask: [.borderless],
+      backing: .buffered, defer: false)
+    window.isReleasedWhenClosed = false
+    window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
+    window.contentView = host
+    defer { window.close() }
+    host.layoutSubtreeIfNeeded()
+    let size = CGSize(
+      width: host.fittingSize.width.rounded(.up), height: host.fittingSize.height.rounded(.up))
+    window.setContentSize(size)
+    DesignPageCaptures.settle(host, window)
+    _ = try DesignRenderHarness.writePNG(of: host, size: size, name: name, into: folder)
+  }
+
   private static func photograph(
     _ coordinator: FileImportCoordinator, size: CGSize, dark: Bool, name: String, into folder: URL
   ) async throws {
     let (home, _, meetings) = try SettingsMapRenderingTests.meetingsEnvironment()
     home.settings.llmProvider = .egOne
+    // An engine of the file's own, so the page shows the way back to dictation's.
+    if name.hasPrefix(Scene.polish.rawValue) { home.settings.fileImportLLMProvider = .egOne }
+    let sizes = EGOneSizeCatalog(
+      facts: try JSONDecoder().decode(
+        EGOneSizeFacts.self,
+        from: Data(
+          contentsOf: RepoRoot.url.appending(
+            path: "Sources/EnviousWispr/Resources/eg1-size-facts.json"))),
+      downloadBytes: [.full: 4_700_000_000, .mini: 2_100_000_000, .micro: 805_000_000])
     let history = TranscriptCoordinator(
       store: TranscriptStore(directory: home.directory.appendingPathComponent("file-history")),
       emitRenameTelemetry: { _ in }, emitTurnsDisplayedTelemetry: {})
@@ -87,6 +164,7 @@ struct TranscribeFilePageRender {
     let page = meetings(
       AnyView(
         TranscribeFileView().environment(coordinator)
+          .environment(\.egOneSizeCatalog, sizes)
           .environment(ImportedSources(coordinator: history, arbiter: PlaybackArbiter()))))
     _ = try await SettingsMapRenderingTests.$captureHook.withValue(hook) {
       try await SettingsMapRenderingTests.registrations(page)

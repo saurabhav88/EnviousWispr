@@ -574,8 +574,6 @@ struct FileImportPolishGateTests {
   /// reach the next file. Found by the cloud review of PR #2786.
   @Test("frozen-setting copy names the file on the import page and the recording on dictation")
   func frozenCopyNamesTheHostsRun() {
-    #expect(SettingsCopy.frozenPerImport.contains("next file"))
-    #expect(!SettingsCopy.frozenPerImport.contains("recording"))
     #expect(SettingsCopy.frozenPerRecording.contains("next recording"))
     #expect(S1ControlCopy.fileImportIntro.contains("next file"))
     #expect(S1ControlCopy.fileImportIntro.contains("shared with dictation"))
