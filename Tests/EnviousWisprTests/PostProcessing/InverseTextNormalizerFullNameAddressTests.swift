@@ -37,6 +37,10 @@ struct InverseTextNormalizerFullNameAddressTests {
     ("Email Customer Care at northwind dot com", "Email customercare@northwind.com"),
     // a misheard name, and one that is on no list
     ("Zorvan Vostrik at northwind.com", "zorvanvostrik@northwind.com"),
+    // a verb that is also a first name, after an address cue
+    ("My email: Will Taylor at gmail dot com", "My email: willtaylor@gmail.com"),
+    // an ending that a one-word name does not read with a spoken dot
+    ("Please email John Smith at northwind dot ai", "Please email johnsmith@northwind.ai"),
     // small letters only right after an address cue
     ("my email is john smith at gmail.com", "my email is johnsmith@gmail.com"),
     ("the shop has john deere at northwind.com", nil),
@@ -44,6 +48,11 @@ struct InverseTextNormalizerFullNameAddressTests {
     ("Watch Harry Potter at northwind.com", nil),
     // the surname alone is not the mailbox
     ("Watch Harry Potter at northwind dot com", "Watch Harry Potter at northwind.com"),
+    // a refusal is for that one place, not for the surname everywhere
+    (
+      "Read Jane Austen at northwind dot de. Email: Austen at northwind dot de.",
+      "Read Jane Austen at northwind dot de. Email: Austen@northwind.de."
+    ),
     ("Will John Smith at gmail.com reply?", "Will johnsmith@gmail.com reply?"),
     ("a book by Clara Penwick at northwind.com", nil),
     ("Red Cross at northwind.com", nil),
@@ -92,6 +101,8 @@ struct InverseTextNormalizerFullNameAddressTests {
     ("Escribe Juan arroba gmail.com", "Escribe Juan@gmail.com"),
     // a German noun is not a first name
     ("Das Team Berlin at birkwald.de", nil),
+    // not a whole address, and no half of it
+    ("L’adresse est Jean Dupré arobase www.solaris.fr", nil),
     // a name with its particle is not read
     ("Mario di Rossi chiocciola verbena.it", nil),
   ]

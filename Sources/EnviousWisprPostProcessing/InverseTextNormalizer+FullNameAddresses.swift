@@ -37,33 +37,41 @@ extension InverseTextNormalizer {
   ///     be a name too. On the others a name must be on the list, because German writes every noun
   ///     with a capital.
   ///   - savedAddresses: whole addresses the user saved, lower case.
-  /// - Returns: the text, and the phrases this pass read as a full name and left as said, from the
-  ///   surname on and in lower case. `emails` must not write those: it would give the address to
-  ///   the surname alone ("Watch Harry Potter@netflix.com").
+  /// - Returns: the text. A full name left as said carries `keptNameMark` after its surname, so no
+  ///   later address pass gives the address to the surname alone ("Watch Harry
+  ///   Potter@netflix.com"). The caller removes the marks after its last address pass.
   func fullNameAddresses(
     _ t: String, english: Bool, savedAddresses: Set<String>,
     words: OrdinaryEnglishWords? = .shared
-  ) -> (text: String, refused: Set<String>) {
+  ) -> String {
     let matches = reMatches(Self.fullNamePattern, t)
-    guard let ns = matches.first?.ns else { return (t, []) }
+    guard let ns = matches.first?.ns else { return t }
     var out = ""
     var copied = 0
-    var refused: Set<String> = []
     for m in matches {
       switch readFullName(m, english: english, saved: savedAddresses, words: words) {
       case .notAName: continue
       case .refused:
-        let surname = m.result.range(withName: "last").location
-        let end = m.result.range.location + m.result.range.length
-        refused.insert(
-          ns.substring(with: NSRange(location: surname, length: end - surname)).lowercased())
+        let surname = m.result.range(withName: "last")
+        let end = surname.location + surname.length
+        out +=
+          ns.substring(with: NSRange(location: copied, length: end - copied)) + Self.keptNameMark
+        copied = end
       case .address(let address, let start):
         guard start >= copied else { continue }
         out += ns.substring(with: NSRange(location: copied, length: start - copied)) + address
         copied = m.result.range.location + m.result.range.length
       }
     }
-    return (out + ns.substring(from: copied), refused)
+    return out + ns.substring(from: copied)
+  }
+
+  /// A control character, so no dictation holds it. Every address pattern needs white space
+  /// between the name and the at-word, so none matches across it.
+  private static let keptNameMark = "\u{1}"
+
+  static func withoutKeptNameMarks(_ t: String) -> String {
+    t.contains(keptNameMark) ? t.replacingOccurrences(of: keptNameMark, with: "") : t
   }
 
   private enum FullNameReading {
@@ -110,7 +118,7 @@ extension InverseTextNormalizer {
       guard isListed(first) || isNameByCapital || (english && (isCued || !isOrdinary(first)))
       else { return .notAName }
       // "Mark Priya at northwind.com as done": the first word is a verb here.
-      if previous?.isAfterPunctuation ?? true, isListed(last), lower != "smith",
+      if english, !isCued, previous?.isAfterPunctuation ?? true, isListed(last), lower != "smith",
         Self.nameVerbs.contains(first.lowercased()),
         previous != nil || !nothingFollows(m)
       {
@@ -142,7 +150,7 @@ extension InverseTextNormalizer {
       }
     }
 
-    guard let host = fullNameHost(m, atWord: atWord, english: english) else { return .refused }
+    guard let host = fullNameHost(m, atWord: atWord) else { return .refused }
     let mailbox = names.joined().lowercased().filter { $0 != "'" && $0 != "’" }
     if let known = Self.savedSpelling(of: mailbox, host: host, saved) {
       return .address(known, start: start)
@@ -188,17 +196,12 @@ extension InverseTextNormalizer {
   }
 
   /// The host as written, or nil when this is not a whole address of one language.
-  private func fullNameHost(_ m: Match, atWord: String, english: Bool) -> String? {
+  private func fullNameHost(_ m: Match, atWord: String) -> String? {
     let spoken = m.g("host") ?? ""
     let tld = (m.g("tld") ?? "").lowercased()
     let sign = atWord.hasPrefix("at ") ? "at" : atWord
     let dots = allMatches(#"\s("# + Self.addressDotAlt + #")(?=\s)"#, spoken)
     guard dots.allSatisfy({ Self.isPairedAddressWording(sign, $0) }) else { return nil }
-    // The wider endings are read only where the engine wrote the dot itself.
-    if !dots.isEmpty {
-      let endings = english ? Self.emailTLDAlt : Self.neutralEmailTLDAlt
-      guard firstMatch(#"\A(?:"# + endings + #")\z"#, tld) != nil else { return nil }
-    }
     let host =
       reSub(#"\s+(?:"# + Self.addressDotAlt + #")\s+"#, String(spoken.dropLast(tld.count))) { _ in
         "."
