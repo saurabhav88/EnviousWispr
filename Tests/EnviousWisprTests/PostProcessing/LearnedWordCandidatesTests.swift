@@ -423,6 +423,32 @@ struct LearnedWordCandidatesTests {
   }
 
   @Test(
+    "#5643: a fixed address is found where the engine lost its @, unless it can be a website",
+    arguments: [
+      ("Escribe a juanperes.gmail.com mañana", "juanperes", ["juanperes.gmail.com"]),
+      ("Scrivi a juanperes-gmail.com", "juanperes", ["juanperes-gmail.com"]),
+      ("Escribe a eva.juanperes.gmail.com", "juanperes", []),
+      ("Open support.gmail.com", "support", []),
+    ])
+  func fixedAddressWithoutItsSign(text: String, old: String, asked: [String]) {
+    let learned = [
+      LearnedWord(canonical: "\(old)x@gmail.com", observedMisspellings: ["\(old)@gmail.com"])
+    ]
+    let questions = LearnedWordCandidates.questions(for: text, learned: learned)
+    #expect(Self.spots(text, questions) == asked.map { "\($0)->\(old)x@gmail.com" })
+  }
+
+  /// The clean-up writes that address, after it has checked that the text is not a website.
+  @Test("#5643: a spelling that lost only its @ is not asked about, and counts as one that works")
+  func lostSignIsNotAsked() {
+    let word = "support@verbena.com"
+    let learned = [LearnedWord(canonical: word, observedMisspellings: ["support.verbena.com"])]
+    let questions = LearnedWordCandidates.questions(for: "Open support.verbena.com", learned: learned)
+    #expect(questions.isEmpty)
+    #expect(LearnedWordCandidates.checkerWouldAsk(about: "support.verbena.com", for: word, in: []))
+  }
+
+  @Test(
     "#5632: a full name cut to its initial is found, also when the surname was misheard",
     arguments: [
       ("Write to Priya Shaw at northwind.com", "priyashaw", "pshah", true),

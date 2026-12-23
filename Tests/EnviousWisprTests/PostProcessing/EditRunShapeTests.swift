@@ -29,6 +29,8 @@ struct EditRunShapeTests {
     // #5632: a dot in the mailbox makes another address
     ("johnsmith@gmail.com", "john.smith@gmail.com"), ("johnsmith@gmail.com.", "john.smith@gmail.com."),
     ("john_smith@gmail.com", "johnsmith@gmail.com"),
+    // #5643: the engine wrote the sign as a dot or a hyphen
+    ("lucia.verbena.com.", "lucia@verbena.com."), ("Laura-verbena.com", "laura@verbena.com"),
     ("same", "same"), ("", "x"), ("a b", "a b c"), ("अमित", "अमिता"), ("प्रियांका", "प्रियंका"),
   ]
 

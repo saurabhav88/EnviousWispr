@@ -415,6 +415,7 @@ extension InverseTextNormalizer {
     t = neutralGluedAtWordEmails(t, savedAddresses: saved)
     t = joinedNeutralAddresses(t, german: german, savedAddresses: saved)
     t = Self.withoutKeptNameMarks(t)
+    t = lostAtSignAddresses(t, english: false, german: german, savedAddresses: saved)
     t = neutralURLSchemes(t)
     t = neutralURLPaths(t)
     t = neutralWWWHosts(t)

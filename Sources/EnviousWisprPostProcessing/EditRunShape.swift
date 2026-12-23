@@ -15,12 +15,13 @@ package enum EditRunShape {
   /// hog" → "PostHog") is NOT shape-dropped: the judge decides those.
   ///
   /// Not for two different email addresses: a dot in the mailbox is what the user fixed
-  /// ("johnsmith@gmail.com" → "john.smith@gmail.com", #5632).
+  /// ("johnsmith@gmail.com" → "john.smith@gmail.com", #5632). Nor for an address whose sign the
+  /// engine wrote as a dot or a hyphen ("lucia.verbena.com" → "lucia@verbena.com", #5643).
   package static func isCasingOrPunctuationOnly(original: String, replacement: String) -> Bool {
-    if let old = SavedEmailAddress(WordCorrector.stripPunctuationStatic(original)),
-      let new = SavedEmailAddress(WordCorrector.stripPunctuationStatic(replacement)), old != new
-    {
-      return false
+    if let new = SavedEmailAddress(WordCorrector.stripPunctuationStatic(replacement)) {
+      let written = WordCorrector.stripPunctuationStatic(original)
+      if let old = SavedEmailAddress(written), old != new { return false }
+      if new.formsWithoutSign.contains(written.lowercased()) { return false }
     }
     if isPunctuatedJoinOrSplit(original: original, replacement: replacement) { return true }
     let o = words(original)
