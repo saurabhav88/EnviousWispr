@@ -315,6 +315,9 @@ public actor LocalPolishServerCoordinator {
 
   private var transitionInFlight: TransitionInFlight? { didSet { mirrorAdmission() } }
   private var changing: Bool { transitionInFlight != nil }
+  /// #5537: whether a start asked for now would wait behind a change or a hold instead of
+  /// running. `run` defers on these same facts.
+  var wouldQueueStart: Bool { changing || !leases.isEmpty || summaryReservation != nil }
 
   private func isChangingModel(_ model: LocalPolishModelID) -> Bool {
     switch transitionInFlight {
@@ -1421,6 +1424,9 @@ public actor LocalPolishServerCoordinator {
   /// Test seam. Reading the resident identity is how a test proves the SWAP
   /// happened rather than proving the coordinator merely returned.
   var residentModelForTesting: LocalPolishModelID? { resident }
+
+  /// Test seam (#5537): what the critical memory-pressure source calls.
+  func pauseForMemoryPressureForTesting() async { await manager.pauseForMemoryPressure() }
 }
 
 /// The set of local polish engines the app constructed, so a view can reach the

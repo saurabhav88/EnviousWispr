@@ -71,6 +71,8 @@ struct ProviderStatusMappingTests {
       }
       #expect(chip(.yellow(reason: "stopped_outside"))?.label == "Stopped")
       #expect(chip(.yellow(reason: "stopped_outside"))?.tone == .needsSetup)
+      // #5537: a memory pause is stopped too, not starting.
+      #expect(chip(.yellow(reason: "paused_for_memory"))?.label == "Stopped")
       #expect(chip(.yellow(reason: "ready_unchecked"))?.label == "Ready")
       #expect(chip(.yellow(reason: "ready_unchecked"))?.tone == .needsSetup)
       #expect(chip(.yellow(reason: "starting"))?.label == "Starting")
