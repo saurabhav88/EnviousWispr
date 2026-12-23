@@ -1,0 +1,223 @@
+import EnviousWisprAppKitTestSupport
+import EnviousWisprCore
+import Foundation
+import Testing
+
+@testable import EnviousWisprAppKit
+@testable import EnviousWisprStorage
+
+/// The one player owner behind History's transcript page and Transcribe a File's Done step.
+///
+/// When these fail, a person hears another recording under the transcript they opened, hears
+/// audio of an entry they just deleted, or loses their place when the file moved. On Done, a
+/// speaker's button does not stop them, or the page moves away from what is being read.
+@MainActor
+@Suite("Imported row playback (#5613)", .tags(.productOutcome), .timeLimit(.minutes(1)))
+struct ImportedRowPlaybackTests {
+  /// Answers for each row's original, and can hold an open until the test lets it go.
+  @MainActor @Observable
+  final class Originals: ImportedSourceAccessing {
+    var states: [UUID: ImportedSourceState] = [:]
+    @ObservationIgnored var holdsOpen = false
+    private(set) var held = false
+    @ObservationIgnored private var waiter: CheckedContinuation<Void, Never>?
+
+    func release() {
+      waiter?.resume()
+      waiter = nil
+    }
+
+    func revision(for rowID: UUID) -> Int { 0 }
+    func state(for rowID: UUID) async -> ImportedSourceState { states[rowID] ?? .missing }
+    func freshState(for rowID: UUID) async -> ImportedSourceState { await state(for: rowID) }
+    func playbackSource(for rowID: UUID) async throws -> ImportedPlaybackSource? {
+      guard case .available(let source) = states[rowID] else { return nil }
+      if holdsOpen {
+        held = true
+        await withCheckedContinuation { waiter = $0 }
+      }
+      return ImportedPlaybackSource(
+        source: source, durationMs: 60_000, audio: TranscriptPlaybackContractTests.Tone())
+    }
+    func relocate(rowID: UUID, to url: URL, userConfirmed: Bool) async throws
+      -> ImportedRelocationOutcome
+    { .stale }
+  }
+
+  private let transcripts = TranscriptCoordinator(
+    store: TranscriptStore(
+      directory: TestTemporaryDirectory.url
+        .appendingPathComponent("ew-5613-row-playback-\(UUID().uuidString)", isDirectory: true)))
+  private let originals = Originals()
+  private let arbiter = PlaybackArbiter()
+  private let playback = ImportedRowPlayback(makeOutput: {
+    MeetingPlaybackControllerTests.FakeOutput()
+  })
+
+  private static let identity = ImportedSourceIdentity(
+    byteCount: 10, durationMs: 60_000, digest: "aa")
+
+  private func savedRow() async throws -> Transcript {
+    let row = Transcript(
+      text: "words", importedFileName: "talk.m4a", sourceBookmark: Data([1]),
+      sourceFingerprint: Self.identity.fingerprint, importAttemptID: UUID())
+    try await transcripts.saveAndShow(row)
+    place(row, at: "/tmp/talk.m4a")
+    return row
+  }
+
+  private func place(_ row: Transcript, at path: String) {
+    originals.states[row.id] = .available(
+      ResolvedImportedSource(
+        rowID: row.id, reference: ImportedSourceReference(row), url: URL(fileURLWithPath: path),
+        identity: Self.identity))
+  }
+
+  private func refresh(_ row: Transcript) async {
+    await playback.refreshSource(
+      rowID: row.id, sources: originals, transcripts: transcripts, arbiter: arbiter)
+  }
+
+  @Test("another row never gets this row's player, even before its own file is found")
+  func anotherRow() async throws {
+    let first = try await savedRow()
+    let second = try await savedRow()
+    await refresh(first)
+    let player = try #require(playback.activePlayer(for: first.id))
+    player.play()
+
+    #expect(playback.activePlayer(for: second.id) == nil)
+    playback.discardPlaybackForAnotherRow(second.id)
+    #expect(player.state == .idle, "the first recording stops")
+    await refresh(second)
+    #expect(try #require(playback.activePlayer(for: second.id)).positionMs == 0)
+  }
+
+  @Test("a transcript deleted while its file opens never gets a player")
+  func deletedWhileOpening() async throws {
+    let row = try await savedRow()
+    originals.holdsOpen = true
+    let refreshing = Task { await refresh(row) }
+    await MeetingCoordinatorTests.eventually("the open is held") { originals.held }
+    arbiter.stopForDeletion(.transcript(row.id))
+    originals.release()
+    await refreshing.value
+    #expect(playback.player == nil)
+  }
+
+  @Test("a moved original keeps its place and speed; a closed page forgets the place")
+  func movedThenClosed() async throws {
+    let row = try await savedRow()
+    await refresh(row)
+    let before = try #require(playback.activePlayer(for: row.id))
+    before.seek(toMs: 11_500)
+    before.setPlaybackRate(1.5)
+
+    originals.states[row.id] = .missing
+    await refresh(row)
+    #expect(playback.activePlayer(for: row.id) == nil)
+    #expect(playback.sourceState == .missing)
+
+    place(row, at: "/tmp/archive/talk.m4a")
+    await refresh(row)
+    let moved = try #require(playback.activePlayer(for: row.id))
+    #expect(moved.positionMs == 11_500)
+    #expect(moved.playbackRate == 1.5)
+    #expect(moved.state == .idle, "a gap never starts playing by itself")
+
+    playback.dropPlayer()
+    await refresh(row)
+    #expect(try #require(playback.activePlayer(for: row.id)).positionMs == 0)
+  }
+
+  // MARK: - Done's sound
+
+  private static let turns = [("s1", 1_000), ("s2", 2_000), ("s1", 3_000)].map { speaker, start in
+    Turn(
+      id: "\(start)", speakerId: speaker, startMs: start, endMs: start + 500,
+      originalTextRange: 0..<1)
+  }
+
+  /// Done showing `row`, its original found.
+  private func done(_ row: Transcript) async throws -> (
+    sound: TranscribeFileDoneSound, player: MeetingPlaybackController
+  ) {
+    let sound = TranscribeFileDoneSound(playback: playback)
+    sound.show(row.id)
+    await refresh(row)
+    return (sound, try #require(sound.player))
+  }
+
+  @Test("a speaker's button plays only them, a second press pauses, another's button takes over")
+  func speakerButton() async throws {
+    let (sound, player) = try await done(savedRow())
+    sound.hear("s1", turns: Self.turns)
+    #expect(sound.isHearing("s1"))
+    #expect(sound.isHearing("s2") == false)
+    #expect(player.ranges == [1_000..<1_500, 3_000..<3_500])
+
+    sound.hear("s1", turns: Self.turns)
+    #expect(player.state == .paused)
+    #expect(sound.isHearing("s1") == false)
+    // The player's own Play is the whole recording, so no name shows as playing.
+    player.play()
+    #expect(sound.isHearing("s1") == false)
+
+    sound.hear("s2", turns: Self.turns)
+    #expect(sound.isHearing("s2"))
+    #expect(player.ranges == [2_000..<2_500])
+  }
+
+  @Test("another file, or none, starts silent and unheard", arguments: [true, false])
+  func anotherDocument(isFile: Bool) async throws {
+    let (sound, player) = try await done(savedRow())
+    let next = isFile ? try await savedRow().id : nil
+    sound.hear("s1", turns: Self.turns)
+    _ = sound.playerMoved(to: player.state)
+    sound.readerScrolled()
+    sound.activeTurnID = "1000"
+    sound.locateAnswer = ("Found", false)
+
+    sound.show(sound.rowID)
+    #expect(sound.player === player, "the same document keeps playing")
+    #expect(sound.hasPlayed)
+
+    sound.show(next)
+    #expect(player.state == .idle, "the last recording stops")
+    #expect(sound.player == nil)
+    #expect(sound.hasPlayed == false)
+    #expect(sound.isHearing("s1") == false)
+    #expect(sound.follow == .following)
+    #expect(sound.activeTurnID == nil)
+    #expect(sound.locateAnswer == nil)
+  }
+
+  @Test("a document counts as heard once, when it first plays")
+  func heardOnce() async throws {
+    let (sound, _) = try await done(savedRow())
+    #expect(sound.playerMoved(to: .starting) == false)
+    #expect(sound.playerMoved(to: .playing))
+    #expect(sound.playerMoved(to: .paused) == false)
+    #expect(sound.playerMoved(to: .playing) == false)
+    sound.show(UUID())
+    #expect(sound.playerMoved(to: .playing), "the next document is counted for itself")
+  }
+
+  @Test("only a scroll while playing stops following the words")
+  func following() async throws {
+    let (sound, player) = try await done(savedRow())
+    sound.readerScrolled()
+    #expect(sound.follow == .following)
+    player.play()
+    player.pause()
+    sound.readerScrolled()
+    #expect(sound.follow == .following)
+
+    player.play()
+    sound.readerScrolled()
+    #expect(sound.follow == .suspended)
+    #expect(sound.offersReturnToPlayback)
+    sound.hear("s2", turns: Self.turns)
+    #expect(sound.follow == .following, "a speaker's button goes to their words")
+  }
+}

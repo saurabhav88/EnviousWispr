@@ -13,13 +13,13 @@ import Testing
 /// put the action row pages away.
 ///
 /// **What these checks are, and what they are NOT.** They scan the SOURCE of
-/// `TranscribeFileDonePage.swift` for the shape the layout depends on: one `ScrollView`,
-/// holding `doneDocument` inside `doneLayout`, and the segmented picker living in `documentControls` rather than among the
-/// header chips. They render nothing, so they cannot see whether the action row is on screen
-/// at 750 px; that is the Live UAT row (scroll the 48-minute document to its end and confirm
-/// the four buttons never moved). What they DO catch is the cheap regression: someone wraps
-/// the whole Done step in the page scroll again, or drops the picker back into the chip run,
-/// and every behavioural test still passes because every control still works.
+/// `TranscribeFileDonePage.swift` and `TranscribeFileDoneSide.swift` for the shape the layout
+/// depends on: one `ScrollView` around the document, with the player, the buttons and the footer
+/// outside it, and the view switch in `documentControls` rather than in the heading. They render
+/// nothing, so they cannot see whether the action row is on screen at 750 px; that is the page
+/// picture (`TranscribeFilePageRender`) and the Live UAT row. What they DO catch is the cheap
+/// regression: someone wraps the whole Done step in the page scroll again, or moves the player
+/// into the scroll, and every behavioural test still passes because every control still works.
 ///
 /// The same source-scan shape as `TranscribeFileButtonTreatmentTests`, for the same reason
 /// that file gives: the suite has no layout instrument for placement.
@@ -27,32 +27,27 @@ import Testing
 struct TranscribeFileDoneLayoutTests {
   /// Derived from this file rather than the working directory: a relative path would scan
   /// whichever checkout happens to be current, and this repo routinely has four open.
-  static var viewSource: String? {
+  static func source(_ file: String = "TranscribeFileDonePage.swift") throws -> String {
     let url = URL(fileURLWithPath: #filePath)
       .deletingLastPathComponent()  // Views
       .deletingLastPathComponent()  // EnviousWisprTests
       .deletingLastPathComponent()  // Tests
       .deletingLastPathComponent()  // repo root
-      .appendingPathComponent("Sources/EnviousWisprAppKit/Views/Settings/TranscribeFileDonePage.swift")
-    return try? String(contentsOf: url, encoding: .utf8)
+      .appendingPathComponent("Sources/EnviousWisprAppKit/Views/Settings/\(file)")
+    return try String(contentsOf: url, encoding: .utf8)
   }
 
-  /// The text of one `private var <name>: some View {` body, from its declaration to the
-  /// next member declaration at the same indentation. `nil` when the member is gone, which
-  /// each row reports as a failure rather than a vacuous pass.
-  static func member(_ name: String, in source: String) -> String? {
-    guard let start = source.range(of: "private var \(name): some View {") else { return nil }
-    let rest = source[start.upperBound...]
-    // The next declaration at two-space indentation ends the member. Doc comments and
-    // attributes on the following member begin with the same indent, so any of these closes it.
-    let terminators = [
-      "\n  private var ", "\n  private func ", "\n  @ViewBuilder\n", "\n  /// ", "\n  // MARK: ",
-    ]
-    let end =
-      terminators
-      .compactMap { rest.range(of: $0)?.lowerBound }
-      .min() ?? rest.endIndex
-    return String(rest[..<end])
+  /// The body of one member, found by its braces, with whitespace collapsed so a check does not
+  /// depend on indentation. Throws when the member is gone, never a vacuous pass.
+  static func member(_ declaration: String, in source: String) throws -> String {
+    let start = try #require(source.range(of: declaration), "`\(declaration)` is gone")
+    let opening = try #require(
+      source.range(
+        of: "some View\\s*\\{\\n", options: .regularExpression,
+        range: start.upperBound..<source.endIndex))
+    let body = source.index(opening.upperBound, offsetBy: -2)
+    let end = try #require(closingBrace(of: source, openingAt: body))
+    return squashed(String(source[body...end]))
   }
 
   /// The index of the `}` that closes the `{` at `open`, or `nil` when the braces do not
@@ -74,53 +69,41 @@ struct TranscribeFileDoneLayoutTests {
     return nil
   }
 
-  @Test("the scanner can see its subject")
-  func theScannerCanSeeItsSubject() {
-    let source = Self.viewSource
-    #expect(source != nil, "TranscribeFileDonePage.swift is unreadable, so the rows below are vacuous")
-    #expect(
-      source.flatMap { Self.member("doneLayout", in: $0) } != nil,
-      "`doneLayout` is gone, so the checks below no longer mean anything")
-  }
-
-  @Test("Done has one scroll, and it holds the document")
-  func pageScrollAndDoneScroll() {
-    guard let source = Self.viewSource else { return }
+  @Test("Done has one scroll of the document; the player, the buttons and the footer never move")
+  func pageScrollAndDoneScroll() throws {
+    let source = try Self.source()
     let constructions = source.components(separatedBy: "ScrollView {").count - 1
     #expect(constructions == 1, "expected 1 `ScrollView {` construction, found \(constructions)")
 
-    guard let doneLayout = Self.member("doneLayout", in: source) else {
-      Issue.record("`doneLayout` is gone")
-      return
+    let transcript = try Self.member("func doneTranscript(", in: source)
+    let scroll = try #require(transcript.range(of: "ScrollView {"), "the document's scroll is gone")
+    let end = try #require(
+      Self.closingBrace(of: transcript, openingAt: transcript.index(before: scroll.upperBound)))
+    let inside = String(transcript[scroll.upperBound..<end])
+    #expect(inside.contains("doneDocument(size"), "Done's scroll must hold the document")
+    for pinned in ["donePlayer(", "doneSlimActions(", "doneSide(", "doneFooter("] {
+      #expect(!inside.contains(pinned), "\(pinned) scrolls away with a long document")
     }
-    guard let scroll = doneLayout.range(of: "ScrollView {"),
-      let actions = doneLayout.range(of: "doneActions("),
-      let blockEnd = Self.closingBrace(
-        of: doneLayout, openingAt: doneLayout.index(before: scroll.upperBound))
-    else {
-      Issue.record("Done's ScrollView, its closing brace, or its action row is gone")
-      return
-    }
-    // The ScrollView's BODY is the text up to its matching brace (found by brace matching,
-    // never by slicing to the first `doneActions`: that slice could never contain the word it
-    // was asserting the absence of; found by the #2906 night battery).
-    let inside = Self.squashed(String(doneLayout[scroll.upperBound..<blockEnd]))
-    let flat = Self.squashed(doneLayout)
-    #expect(inside.contains("doneDocument"), "Done's scroll must hold the document")
-    // The action row is drawn once, after the scroll as a sibling, pinned; a short window gets
-    // the slim one.
-    #expect(
-      actions.lowerBound > blockEnd && !inside.contains("doneActions")
-        && flat.components(separatedBy: "doneActions(").count == 2
-        && flat.contains("doneActions(slim: slim)"),
-      "the action row must be drawn exactly once, pinned, after the scroll, never inside it")
     // The header appears twice on purpose: above the scroll when the window is tall, inside it
-    // when short; both are decided by `doneHeaderIsFixed`. The scroll never moves by itself.
+    // when short; both are decided by `doneHeaderIsFixed`.
+    let layout = try Self.member("func doneLayout(", in: source)
     #expect(
-      flat.contains("if headerFixed { doneFixedTop }")
-        && inside.contains("if !headerFixed { doneFixedTop }"),
+      layout.contains("if headerFixed { doneHeader(size)")
+        && inside.contains("if !headerFixed { doneHeader(size) }")
+        && transcript.contains("if headerFixed { documentControls(size, diffs: diffs) } ScrollView")
+        && inside.contains("if !headerFixed { documentControls(size, diffs: diffs) } doneDocument("),
       "the header must be fixed OR scroll with the document, decided by `doneHeaderIsFixed`")
-    #expect(!flat.contains("scrollTo") && !flat.contains("scrollPosition"), "Done opens at the top")
+    // Copy, Save and Share are on screen exactly once: beside the document or pinned under it.
+    #expect(
+      layout.contains("if showsSide { doneSide(sound) }")
+        && layout.contains("if !showsSide { doneSlimActions(size, sound) }"))
+    // The player is on screen at every size, before and after anything plays; only its form
+    // depends on the page.
+    #expect(layout.contains("headerFixed: headerFixed) donePlayer(size, sound) }"))
+    // Done opens at the top; only the turn being heard moves it.
+    #expect(source.components(separatedBy: "scrollTo(").count == 2)
+    #expect(!source.contains("scrollPosition"))
+    #expect(transcript.contains("MeetingFollowDriver("))
   }
 
   /// Whitespace runs collapsed to one space, so a check does not depend on indentation.
@@ -143,101 +126,120 @@ struct TranscribeFileDoneLayoutTests {
     #expect(TranscribeFileView.doneFixedHeaderMinimumHeight == 600)
   }
 
-  /// Same threshold as the header: a short window pins the slim action row.
+  /// The cards beside the document need a wide page (#5613); a narrower one pins the slim row.
   @Test(
-    "the slim action row is used only in a short window",
+    "the cards stand beside the document only on a wide page",
     arguments: [
-      (CGFloat(300), true),  // 750x440, the smallest window
-      (CGFloat(599), true),
-      (CGFloat(600), false),
-      (CGFloat(650), false),  // 1100x760
+      (CGFloat(508), false),  // the smallest window
+      (CGFloat(899), false),
+      (CGFloat(900), true),
+      (CGFloat(1_198), true),  // a 1440-point window
     ])
-  func slimOnlyInAShortWindow(height: CGFloat, slim: Bool) {
-    #expect(TranscribeFileView.doneUsesSlimActions(availableHeight: height) == slim)
+  func sideOnlyOnAWidePage(width: CGFloat, side: Bool) {
+    #expect(TranscribeFileView.doneShowsSide(pageWidth: width) == side)
   }
 
-  /// A short window pins only Copy, Save as and Share with their words; New transcription,
-  /// with its words, scrolls after the transcript, with or without the dictation line.
-  @Test("the slim row holds no New transcription; it scrolls after the transcript")
-  func newTranscriptionScrollsInAShortWindow() {
-    guard let source = Self.viewSource,
-      let buttons = source.range(of: "private func doneButtons(style: DoneButtonStyle)"),
-      let tail = Self.member("doneDictationTail", in: source),
-      let layout = Self.member("doneLayout", in: source)
-    else {
-      Issue.record("`doneButtons`, `doneDictationTail` or `doneLayout` is gone")
-      return
-    }
-    let rest = source[buttons.upperBound...]
-    let end = rest.range(of: "\n  /// The \"Dictation still uses\"")?.lowerBound ?? rest.endIndex
-    let body = Self.squashed(String(rest[..<end]))
+  /// Near the smallest window the player's two rows would leave no line of the transcript in
+  /// sight, so it is one line, with Play, or Locate original for a missing file, in the slim row.
+  @Test("only a page both low and narrow gets the small player, with its button in the slim row")
+  func smallPlayerOnlyNearTheSmallestWindow() throws {
+    #expect(TranscribeFileView.donePlayerIsSmall(TranscribeFilePageSize(width: 508, height: 333)))
+    #expect(!TranscribeFileView.donePlayerIsSmall(TranscribeFilePageSize(width: 578, height: 553)))
     #expect(
-      body.contains("if style == .spread || style == .wrapped {")
-        && body.contains("newTranscriptionButton"),
-      "New transcription must be drawn only in the full action box styles")
-    #expect(!body.contains("doneIconLabel(\"arrow.up\""), "New transcription is an icon again")
+      !TranscribeFileView.donePlayerIsSmall(TranscribeFilePageSize(width: 1_198, height: 400)))
+    let side = try Self.source("TranscribeFileDoneSide.swift")
     #expect(
-      body.contains("doneIconLabel( \"square.and.arrow.down\"")
-        && body.contains("shareButton(iconOnly: style == .slimIcons)"),
-      "Save as and Share keep the icon fallback")
-    #expect(body.contains(".accessibilityLabel("), "icon-only buttons lost their VoiceOver names")
-    #expect(Self.squashed(layout).contains("if slim { doneDictationTail }"))
-    // Outside the `if let`, so it shows with no dictation line too.
-    #expect(Self.squashed(tail).contains("} newTranscriptionButton }"))
-    // Every slim style is without New transcription: the pinned row is Copy, Save as, Share.
-    let actions = Self.squashed(
-      source[
-        (source.range(of: "private func doneActions(slim:")?.lowerBound ?? source.startIndex)...
-      ].prefix(1800).description)
-    #expect(
-      actions.contains("doneButtons(style: .slim) }")
-        && actions.contains("doneButtons(style: .slimIcons) }"))
+      try Self.member("func doneSlimButtons(", in: side)
+        .hasPrefix("{ if Self.donePlayerIsSmall(size) { doneSoundButton(sound,"))
+    let button = try Self.member("func doneSoundButton(", in: side)
+    #expect(button.contains("player.play()") && button.contains("doneLocateButton(sound)"))
   }
 
-  /// The segmented control and the Timestamps switch are in `documentControls`, regular size,
-  /// and not among the chips. The row is one line while both fit and stacks (#5528).
-  @Test("the view switch is on its own row at regular size, not in the chip run")
-  func viewSwitchIsOnItsOwnRow() {
-    guard let source = Self.viewSource else { return }
-    let pickers = source.components(separatedBy: ".pickerStyle(.segmented)").count - 1
-    #expect(pickers == 1, "expected one segmented picker, found \(pickers)")
-
-    guard let controls = Self.member("documentControls", in: source),
-      let picker = Self.member("documentViewPicker", in: source),
-      let timestamps = Self.member("timestampsSwitch", in: source),
-      let metadata = Self.member("doneMetadata", in: source)
-    else {
-      Issue.record("`documentControls`, its picker or switch, or `doneMetadata` is gone")
-      return
+  /// The pinned slim row is Copy, Save as and Share; New transcription, which clears the page, is
+  /// in the footer with its words, so it is never one icon among the harmless ones. "Change the
+  /// polish" is beside it at every width, as an icon where its words do not fit.
+  @Test("the footer keeps both its buttons at every width; the slim row keeps its icon fallback")
+  func footerButtonsAndIconFallbacks() throws {
+    let source = try Self.source()
+    #expect(try Self.member("func donePage(", in: source).contains("doneFooter(size)"))
+    let footers = try Self.member("func doneFooter(", in: source)
+      .components(separatedBy: "pageFooter(size) {").dropFirst()
+    #expect(footers.count == 4)
+    for footer in footers {
+      #expect(
+        footer.contains("changePolishButton(") || footer.contains("doneIconLabel(\"sparkles\""))
+      #expect(footer.contains("newTranscriptionButton("))
     }
-    #expect(picker.contains("Picker(\n        \"View\""), "the picker left `documentViewPicker`")
+    #expect(
+      source.components(separatedBy: "changePolishButton(").count == 5,
+      "\"Change the polish\" is drawn outside the footer")
+    let side = try Self.source("TranscribeFileDoneSide.swift")
+    #expect(side.contains("newTranscriptionButton") == false)
+    for file in [source, side].map(Self.squashed) {
+      #expect(
+        !file.contains("doneIconLabel(\"arrow.up\"")
+          && !file.contains("doneIconLabel( \"arrow.up\""),
+        "New transcription is an icon again")
+    }
+    let slim = try Self.member("func doneSlimActions(", in: side)
+    #expect(
+      slim.contains("ViewThatFits(in: .horizontal)") && slim.contains("iconsOnly: false")
+        && slim.contains("iconsOnly: true"))
+    let buttons = try Self.member("func doneSlimButtons(", in: side)
+    let save = try Self.member("func saveMenu(", in: side)
+    #expect(
+      buttons.contains("saveMenu(iconOnly: iconsOnly)")
+        && save.contains("if iconOnly { doneIconLabel( \"square.and.arrow.down\""),
+      "Save as keeps the icon fallback")
+    #expect(
+      buttons.contains("if iconsOnly { doneIconLabel( \"square.and.arrow.up\""),
+      "Share keeps the icon fallback")
+    let icon = try Self.member("func doneIconLabel(", in: side)
+    #expect(
+      icon.contains(".accessibilityLabel(title)") && icon.contains(".help(title)"),
+      "icon-only buttons lost their names")
+  }
+
+  /// The view switch and the Timestamps switch are in `documentControls`, not in the heading. The
+  /// row is one line while both fit and stacks when they do not (#5528).
+  @Test("the view switch is at the top of the document's card, not in the heading")
+  func viewSwitchIsOnItsOwnRow() throws {
+    let source = try Self.source()
+    let controls = try Self.member("func documentControls(", in: source)
+    let picker = try Self.member("var documentViewPicker:", in: source)
+    let timestamps = try Self.member("var timestampsSwitch:", in: source)
     // Each control keeps its own gate (cloud review of PR #2908): the row shows for turns OR
     // parts, the picker needs parts, the switch needs turns.
     #expect(
       controls.contains("if !coordinator.parts.isEmpty || coordinator.turns != nil {")
         && picker.contains("if !coordinator.parts.isEmpty {")
-        && timestamps.contains("if coordinator.turns != nil {\n      Toggle("),
+        && timestamps.contains("if coordinator.turns != nil { Toggle("),
       "the picker and the Timestamps switch must keep their separate gates")
-    // One row when both fit, the switch under the picker when they do not; each control is
-    // built once and used by both layouts.
+    // Three layouts: one line, the changes under it, everything stacked. Each holds each control
+    // once, and the stacked one lets the picker give way to the page's width.
     #expect(
       controls.contains("ViewThatFits(in: .horizontal)")
-        && controls.components(separatedBy: "documentViewPicker").count == 3
-        && controls.components(separatedBy: "timestampsSwitch").count == 3,
-      "the row must choose between one line and a stack, using one picker and one switch")
+        && controls.components(separatedBy: "documentViewPicker").count == 4
+        && controls.components(separatedBy: "timestampsSwitch").count == 4
+        && controls.contains("{ documentViewPicker timestampsSwitch"),
+      "the row must choose between one line and a stack, with one picker and one switch in each")
     #expect(
-      picker.contains(".controlSize(.regular)") && timestamps.contains(".controlSize(.regular)"),
-      "a control left the regular size")
-    #expect(!picker.contains(".fixedSize()"), "the picker takes its natural width")
+      source.components(separatedBy: "BrandedSegmentedPicker(").count == 2,
+      "expected one segmented picker")
+    #expect(!picker.contains(".fixedSize()"), "the picker cannot give way in the stacked layout")
     #expect(
       timestamps.contains("\"Timestamps\"") && !source.contains("\"Times\""),
       "the switch is named Timestamps, as in History (#5528)")
-    #expect(!metadata.contains("Picker("), "the picker is back among the header chips")
-    #expect(!metadata.contains("Toggle("), "the Timestamps switch is back among the header chips")
-
-    guard let top = Self.member("doneFixedTop", in: source) else { return }
-    #expect(
-      top.hasSuffix("documentControls\n  }\n") || top.contains("documentControls\n  }"),
-      "`documentControls` must be the last thing above the document")
+    let heading = try Self.member("func doneTitle(", in: source)
+    let credits = try Self.member("func doneCredits(", in: source)
+    for chips in [heading, credits] {
+      #expect(!chips.contains("Picker") && !chips.contains("timestampsSwitch"))
+    }
+    // Who made the words, and that dictation did not change (#5414), are read above them.
+    let header = try Self.member("func doneHeader(", in: source)
+    #expect(header.contains("doneCredits(size)"))
+    for fact in ["speechModelChip(", "polishCredit", "documentDate", "doneDictationLine"] {
+      #expect(credits.contains(fact), "\(fact) is not under the heading")
+    }
   }
 }
