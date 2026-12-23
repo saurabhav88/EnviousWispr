@@ -140,7 +140,7 @@ struct KernelLoadBesideRecordingTests {
   }
 
   @Test(
-    "the stop's wait ends at Cancel or at the 60 s limit; a stuck load is dropped before the end",
+    "the stop's wait ends at Cancel or at the 5 minute limit; a stuck load is dropped before the end",
     arguments: [(cancelWait: true, cancelDrop: false), (false, false), (false, true)])
   func theWaitCanEnd(_ row: (cancelWait: Bool, cancelDrop: Bool)) async {
     let rig = makeRig(quietLoad: true)  // load ticks, then silence: a stuck Parakeet reload
@@ -154,7 +154,7 @@ struct KernelLoadBesideRecordingTests {
     if row.cancelWait {
       await rig.session.apply(.cancel)
     } else {
-      rig.clock.advance(by: 599)
+      rig.clock.advance(by: 2_999)
       await rig.session.drainReadyWork()
       #expect(rig.kernel.recordingOutcome == nil, "a slow load is not cut before the limit")
       rig.clock.advance(by: 1)
