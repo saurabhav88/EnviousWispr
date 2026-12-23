@@ -37,6 +37,7 @@ struct ScreenFileNamesTests {
       ("Use photo dot jpeg.", "Use photo.jpg."),
       // What the three speech engines made of a file name, from real recordings.
       ("I think package Jason still pins it.", "I think package.json still pins it."),
+      ("Check the version in package Jason.", "Check the version in package.json."),
       ("Update the README MD with it.", "Update the README.md with it."),
       (
         "Attached is invoice March PDF, payable now.", "Attached is invoice_march.pdf, payable now."
@@ -98,6 +99,7 @@ struct ScreenFileNamesTests {
       ("contact.json", "Please contact Jason about it."),
       ("settings.json", "Which settings Jason likes is a mystery."),
       ("package.json", "I got a new package Jason sent."),
+      ("package.json", "The large brown package Jason sent arrived yesterday."),
       ("front_door.lock", "The front door lock is broken."),
       ("api_client.go", "Let the API client go first."),
       ("release_notes.pages", "The release notes pages are too long."),

@@ -168,11 +168,9 @@ package struct ScreenFileNames: Sendable {
   /// about somebody.
   private static func isSettingsFile(_ file: File, at first: Int, in words: [Word]) -> Bool {
     guard ScreenFileEndings.saidAsJason.contains(file.key) else { return false }
-    for before in words[max(0, first - 2)..<first].reversed() {
-      if before.endsPhrase { break }
-      if before.isDeterminer { return false }
-    }
-    return true
+    // "The large brown package Jason sent", but "check the version in package Jason".
+    let start = words[..<first].last { $0.endsPhrase || $0.isDeterminer || $0.startsPlace }
+    return start.map { $0.endsPhrase || !$0.isDeterminer } ?? true
   }
 
   /// What the AI polish left of a name that was said: "drop flags.SQL" of `0042_drop_flags.sql`.

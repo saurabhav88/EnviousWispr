@@ -11,6 +11,8 @@ extension ScreenFileNames {
     var endsPhrase = false
 
     var isDeterminer: Bool { ScreenFileNames.determiners.contains(text.lowercased()) }
+    /// "In", "because": what the words before it describe is over.
+    var startsPlace: Bool { ScreenFileNames.connectors.contains(text.lowercased()) }
   }
 
   static func words(_ text: String) -> [Word] {
@@ -145,6 +147,10 @@ extension ScreenFileNames {
   fileprivate static let determiners: Set<String> = [
     "a", "an", "the", "this", "that", "my", "your", "our", "his", "her", "their", "every", "each",
     "any", "some", "which", "what", "whose", "no", "all", "both",
+  ]
+  fileprivate static let connectors: Set<String> = [
+    "in", "into", "inside", "on", "to", "from", "of", "for", "with", "without", "at", "by", "via",
+    "about", "like", "than", "then", "because", "if", "when", "while", "where", "is", "are", "not",
   ]
 
   // MARK: - Parts of a name
