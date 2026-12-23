@@ -1,0 +1,104 @@
+import Testing
+
+@testable import EnviousWisprPostProcessing
+
+/// An address whose host already has its dot is joined on a take that is not English (#5620).
+///
+/// **When this fails, a speaker of another language pastes "ventas arroba verbena.com", or an
+/// ordinary sentence about a website or a sign turns into an address.** Product coverage. Names
+/// and hosts are invented.
+@Suite("ITN joins an address with a dotted host on a non-English take (#5620)", .tags(.productOutcome))
+struct InverseTextNormalizerJoinedNeutralAddressTests {
+
+  private static let itn = InverseTextNormalizer()
+
+  private static func route(_ text: String, german: Bool, saved: Set<String> = []) -> String {
+    itn.neutralSubset(text, savedAddresses: saved, german: german)
+  }
+
+  /// `nil` means the text stays as said.
+  nonisolated static let rows: [(said: String, joined: String?)] = [
+    // an at-word that names no website joins unless the word before it is refused
+    ("ventas arroba verbena.com", "ventas@verbena.com"),
+    ("Escribe arroba verbena.com", nil),
+    ("Escribe arroba gmail punto com", nil),
+    ("digite arroba verbena.com", nil),
+    ("claire arobase solaris.fr", "claire@solaris.fr"),
+    ("Tape arobase solaris.fr", nil),
+    ("Tape arobase solaris point fr", nil),
+    ("marco chiocciola verbena.it", "marco@verbena.it"),
+    ("Digita chiocciola verbena.it", nil),
+    ("Digita chiocciola verbena punto it", nil),
+    ("info apenstaartje tulpen.nl", "info@tulpen.nl"),
+    ("typ apestaartje tulpen.nl", nil),
+    ("typ apenstaartje tulpen punt nl", nil),
+    ("иван собака solaris.ru", "иван@solaris.ru"),
+    ("напиши собака solaris.ru", nil),
+    ("иван собачка solaris.ru", "иван@solaris.ru"),
+    ("info apestaartje tulpen.nl", "info@tulpen.nl"),
+    ("typ apenstaartje tulpen.nl", nil),
+    ("напиши собачка solaris.ru", nil),
+    ("напиши собачка solaris точка ru", nil),
+    ("Jan zavináč seznam.cz", "Jan@seznam.cz"),
+    ("napiš zavináč seznam.cz", nil),
+    ("napiš zavináč seznam tečka cz", nil),
+    ("jan zavináč seznam tečka cz", "jan@seznam.cz"),
+    // zavináč glued on one side or both
+    ("janzavináčseznam.cz", "jan@seznam.cz"),
+    ("Jan zavináčseznam.cz", "Jan@seznam.cz"),
+    ("janzavináč seznam.cz", "jan@seznam.cz"),
+    // the wider endings, on the ready-dotted shape only
+    ("ventas arroba verbena.tech", "ventas@verbena.tech"),
+    ("ventas arroba verbena punto tech", nil),
+    ("ventas arroba www.verbena.com", nil),
+    // "at": the name's shape, or the whole dictation
+    ("john punkt smith at example.com", "john.smith@example.com"),
+    ("skriv til jan88 at northwind.dk", "skriv til jan88@northwind.dk"),
+    ("Priya at Northwind.com", "priya@northwind.com"),
+    ("jeg tror at northwind.com er nede", nil),
+    ("b jan88 at northwind.com", nil),
+    ("j maria.lopez at northwind.com", nil),
+    ("raport.pdf at northwind.com", nil),
+    ("jan88 at northwind.com/help", nil),
+    ("jan88 ät northwind.com", nil),
+  ]
+
+  @Test("the neutral route", arguments: rows)
+  func neutral(row: (said: String, joined: String?)) {
+    let output = Self.route(row.said, german: false)
+    #expect(output == row.joined ?? row.said)
+    #expect(Self.route(output, german: false) == output)
+  }
+
+  nonisolated static let germanRows: [(said: String, joined: String?)] = [
+    ("learn more at birkwald.de", nil),
+    ("schick das an info at birkwald.de", "schick das an info@birkwald.de"),
+    ("Schreib mir an lena.weber at birkwald.de", "Schreib mir an lena.weber@birkwald.de"),
+    ("Lena at Gmail.com", "lena@gmail.com"),
+    ("schick das an priya ät birkwald.de", "schick das an priya@birkwald.de"),
+    ("E-Mail: rose at birkwald.de", "E-Mail: rose@birkwald.de"),
+    ("E-Mail ist Lena Weber at birkwald.de", nil),
+    ("Frag Lena Weber at birkwald.de", nil),
+    ("per E-Mail ( info at birkwald.de", "per E-Mail ( info@birkwald.de"),
+  ]
+
+  @Test("the German route", arguments: germanRows)
+  func german(row: (said: String, joined: String?)) {
+    let output = Self.route(row.said, german: true)
+    #expect(output == row.joined ?? row.said)
+    #expect(Self.route(output, german: true) == output)
+  }
+
+  @Test(
+    "a saved address joins; the same words unsaved do not",
+    arguments: [
+      (said: "y rose at northwind.com", german: false),
+      (said: "more rose ät northwind.com", german: true),
+      (said: "Escribe arroba northwind.com", german: false),
+    ])
+  func saved(row: (said: String, german: Bool)) {
+    #expect(Self.route(row.said, german: row.german) == row.said)
+    let saved: Set<String> = ["Rose@Northwind.com", "escribe@northwind.com"]
+    #expect(Self.route(row.said, german: row.german, saved: saved).contains("@"))
+  }
+}

@@ -175,6 +175,22 @@ struct TextProcessingRunnerTests {
     #expect(context.savedAddresses == (isOn ? ["hello@northwind.co"] : []))
   }
 
+  @Test(
+    "#5620: a saved address joins through the real clean-up step only with the Dictionary on",
+    .tags(.productOutcome), arguments: [true, false])
+  func savedAddressReachesTheCleanUp(isOn: Bool) async throws {
+    let correction = WordCorrectionStep()
+    correction.wordCorrectionEnabled = isOn
+    correction.correctorVocabulary = CorrectorVocabulary(
+      terms: [CustomWord(canonical: "rose@northwind.com")], generation: 1)
+    let result = try await deterministicRunner().run(
+      rawText: "use rose at northwind.com please", evidence: .locked("en"), targetAppName: nil,
+      steps: [correction, InverseTextNormalizationStep(deadlines: .unbounded)])
+    #expect(
+      result.context.text
+        == (isOn ? "use rose@northwind.com please" : "use rose at northwind.com please"))
+  }
+
   @Test("skips disabled steps and keeps running enabled ones in order")
   func skipsDisabledSteps() async throws {
     let runner = deterministicRunner()

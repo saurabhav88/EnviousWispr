@@ -15,6 +15,8 @@ import Foundation
 /// is untouched. A lost word is never inferred: `Localhost 2.3000` stays as written.
 extension InverseTextNormalizer {
 
+  private static func wordSet(_ list: String) -> Set<String> { Set(splitWords(list)) }
+
   // MARK: - Word tables
 
   /// One language's spoken URL syntax. Multi-word phrases match with any whitespace between
@@ -102,10 +104,13 @@ extension InverseTextNormalizer {
   /// A country ending said as a word: Russian `точка ру` is `.ru` (Gramota). Read only after
   /// `точка` (`neutralTLDSeparatorAllowed`) and written as the ASCII ending.
   static let spokenTLDWords: [String: String] = ["ру": "ru"]
-  /// The email ending alternation on the neutral route: the shared one plus the two above.
-  static let neutralEmailTLDAlt = alt(
+  /// The email endings of the neutral route: the shared ones plus the two above.
+  static let neutralEmailTLDs = Set(
     ["com", "org", "io", "co", "dev", "me", "net", "edu", "gov"] + countryCodeTLDs
       + neutralExtraTLDs + Array(spokenTLDWords.keys))
+  static let neutralEmailTLDAlt = alt(neutralEmailTLDs)
+  /// Also the wider list of a host that already has its dot (#5620).
+  static let neutralDottedTLDAlt = alt(neutralEmailTLDs.union(joinedAddressEndings))
 
   /// May this ending follow this separator? `before` is the text up to the ending. `it` never after
   /// the English `dot`; a spoken ending word only after its own language's dot word.
@@ -182,30 +187,96 @@ extension InverseTextNormalizer {
     "ai", "alla", "allo", "alle", "il", "lo", "di", "della",
   ]
 
+  /// #5620: at-words that speakers do not use to name a website, so a one-word name before a host
+  /// that already has its dot is a mailbox unless it is refused. `małpa` (monkey) and the others
+  /// still need an address word there.
+  static let atWordsNeverNamingAWebsite: Set<String> = [
+    "arroba", "arobase", "chiocciola", "apenstaartje", "apestaartje", "собака", "собачка",
+    "zavináč",
+  ]
+
+  /// #5620: words of a command, or of talk about the sign, that stand before an at-word when no
+  /// name was said ("Escribe arroba gmail punto com"). One list per language, like the sets above.
+  static let spanishTalkWords = wordSet(
+    """
+    escribe escribes escribir pon poner falta usa usar añade añadir borra primero luego después
+    símbolo signo tecla lleva tiene sin no
+    """)
+  static let portugueseTalkWords = wordSet(
+    """
+    escreve escreva escrever digite digita coloca coloque falta usa use adicione primeiro depois
+    símbolo sinal tecla sem não
+    """)
+  static let talkWords: [String: Set<String>] = {
+    let russian = russianNameRefusedWords.union(
+      wordSet(
+        """
+        напиши введи поставь добавь забыл нет сначала потом символ знак значок без не моя твоя
+        наша ваша эта та
+        """))
+    let dutch = wordSet("schrijf typ type zet gebruik mist eerst dan symbool teken zonder geen")
+    let polish = wordSet("wpisz napisz dodaj najpierw potem znak symbol")
+    return [
+      "arobase": wordSet(
+        """
+        écris écrivez tape tapez tapes mets mettez ajoute ajoutez manque utilise utilisez puis
+        ensuite symbole signe caractère sans pas
+        """),
+      "chiocciola": italianNameRefusedWords.union(
+        wordSet(
+          """
+          scrivi digita metti aggiungi inserisci usa manca prima poi subito simbolo segno senza
+          non mia tua sua nostra vostra questa quella una
+          """)),
+      "apenstaartje": dutch, "apestaartje": dutch,
+      "małpa": polish, "malpa": polish,
+      "собака": russian, "собачка": russian, "sobaka": russian,
+      "zavináč": wordSet("napiš napište zadej přidej chybí nejdřív pak symbol znak bez"),
+    ]
+  }()
+
   /// `dots` are the spoken dot-words of the address, lower-cased.
   static func isRefusedLanguageName(_ labels: [String], atWord: String, dots: [String]) -> Bool {
     guard labels.count == 1 else { return false }
     let name = labels[0].lowercased()
-    switch atWord.lowercased() {
-    case "собака", "sobaka": return russianNameRefusedWords.contains(name)
-    case "chiocciola": return italianNameRefusedWords.contains(name)
-    case "arroba": return dots.contains("ponto") && portugueseNameRefusedWords.contains(name)
-    default: return false
+    let atWord = atWord.lowercased()
+    // `arroba` is Spanish and Portuguese: both lists, unless a dot word says which.
+    guard atWord == "arroba" else { return talkWords[atWord]?.contains(name) == true }
+    if dots.contains("ponto") {
+      return portugueseNameRefusedWords.contains(name) || portugueseTalkWords.contains(name)
     }
+    if spanishTalkWords.contains(name) { return true }
+    return !dots.contains("punto") && portugueseTalkWords.contains(name)
+  }
+
+  /// #5620: whether the user saved exactly this mailbox. `saved` is lower-cased.
+  static func isSavedAddress(_ name: String, host: String, _ saved: Set<String>) -> Bool {
+    !saved.isEmpty && saved.contains((name + "@" + host).lowercased())
+  }
+
+  /// The host refusals of an address on this route: the English ones, and a slash or a further
+  /// dot-word of any language after it.
+  func refusesNeutralJoinedHost(_ host: String, _ m: Match) -> Bool {
+    let end = m.result.range.location + m.result.range.length
+    let rest = m.ns.substring(with: NSRange(location: end, length: min(60, m.ns.length - end)))
+    let tail = String(String.UnicodeScalarView(rest.unicodeScalars.prefix(30)))
+    return Self.refusesJoinedHost(host, tail: tail) || neutralEmailFollowedBySlash(m)
+      || hasFurtherSpokenLabel(m)
   }
 
   /// `maría punto lópez arroba gmail punto com` → `maría.lópez@gmail.com`,
-  /// `un correo a recepción arroba empresa.es` → `un correo a recepción@empresa.es` (a joined
-  /// domain needs a dotted name or an address word before it; a bare `recepción arroba empresa.es`
-  /// reads exactly like `Escribe arroba gmail.com` and stays as said),
+  /// `recepción arroba empresa.es` → `recepción@empresa.es` (#5620: `atWordsNeverNamingAWebsite`
+  /// join unless the name is refused, so `Escribe arroba gmail.com` stays; the other at-words need
+  /// a dotted name or an address word before a joined domain),
   /// `łukasz małpa przykład kropka pl` → `łukasz@przykład.pl`.
   ///
   /// The ASCII frame in `emails` stays the English route's; this one reads Unicode labels and a
   /// domain the recogniser already joined. Every spoken dot-word must belong to the at-word's
   /// language (`addressWordPairs`). The English at-word is not read here, except German `at`
-  /// paired with `punkt` (German borrowed "at"). A joined domain needs a non-English at-word:
-  /// the already-dotted shape stays closed for `at` (#2770).
-  func neutralUnicodeEmails(_ t: String) -> String {
+  /// paired with `punkt` (German borrowed "at"). A joined domain needs a non-English at-word
+  /// here; `at` before a joined domain is `joinedNeutralAddresses`' (#2770, #5620).
+  /// `savedAddresses` are lower-cased.
+  func neutralUnicodeEmails(_ t: String, savedAddresses: Set<String> = []) -> String {
     let dot = #"\s+"# + Self.neutralAddressDotAlt + #"\s+"#
     // A spoken hyphen joins labels too ("jean trait d'union dupont", "juan guion pérez";
     // local Codex class enumeration), written `-`.
@@ -215,9 +286,25 @@ extension InverseTextNormalizer {
     let pat =
       #"(?<![\p{L}\p{M}\p{N}_.@-])(?<name>"# + label + #"(?:"# + sep + label + #"){0,5})\s+(?<atw>"#
       + Self.addressAtAlt + #")(?<comma>,)?\s+(?<dom>"# + label + #"(?:"# + sep + label
-      + #"){0,5})"# + sep + #"(?<tld>"# + Self.neutralEmailTLDAlt
+      + #"){0,5})"# + sep + #"(?<tld>"# + Self.neutralDottedTLDAlt
       + #")(?![\p{L}\p{M}\p{N}_-]|\.[\p{L}\p{N}])"#
     return reSub(pat, t) { m in
+      let written: (String) -> String = { raw in
+        // A separator said as a word has whitespace around it.
+        guard raw.contains(where: \.isWhitespace) else { return raw }
+        var out = raw.replacingOccurrences(
+          of: dash, with: "-", options: [.regularExpression, .caseInsensitive])
+        out = out.replacingOccurrences(
+          of: dot, with: ".", options: [.regularExpression, .caseInsensitive])
+        return out
+      }
+      let tld = m.g("tld") ?? ""
+      let name = written(m.g("name") ?? "")
+      let host = written(m.g("dom") ?? "") + "." + Self.writtenTLD(tld)
+      // #5620: a saved address is evidence for the at-sign before every check but the host ones.
+      if Self.isSavedAddress(name, host: host, savedAddresses), !refusesNeutralJoinedHost(host, m) {
+        return name + "@" + host
+      }
       // A name longer than the bounded chain began earlier, after a spoken dot or hyphen.
       guard !Self.startsAfterSpokenDot(m), !Self.startsAfterSpokenDash(m) else { return nil }
       let atw = (m.g("atw") ?? "").lowercased()
@@ -230,7 +317,7 @@ extension InverseTextNormalizer {
       let spokenDomainDot =
         firstMatch(dot, " " + (m.g("dom") ?? "") + " ") != nil
         || firstMatch(
-          #"(?:"# + Self.addressDotAlt + #")\s+(?:"# + Self.neutralEmailTLDAlt + #")$"#,
+          #"(?:"# + Self.addressDotAlt + #")\s+(?:"# + Self.neutralDottedTLDAlt + #")$"#,
           m.whole) != nil
       if atw == "at" {
         // German only: `at` with `punkt`, spoken IN THE DOMAIN, so the already-dotted shape
@@ -243,7 +330,6 @@ extension InverseTextNormalizer {
       // here needs a Unicode letter or a joined domain to be new (otherwise `emails` refused it
       // for a reason this frame must not override).
       // A spoken ending word (`ру`) counts as its ASCII ending here: `emails` read that address.
-      let tld = m.g("tld") ?? ""
       let ascii = (m.whole.dropLast(tld.count) + Self.writtenTLD(tld)).unicodeScalars.allSatisfy {
         $0.isASCII
       }
@@ -251,10 +337,22 @@ extension InverseTextNormalizer {
       if ascii, spokenDomainDot, !spokenDash { return nil }
       // A domain the recogniser already joined says little on its own: the word before the
       // at-word may be any word ("El símbolo arroba gmail.com", "Escribe arroba gmail.com";
-      // local Codex diff review r6). It converts only when the name is itself a dotted or
-      // hyphenated mailbox ("maria.lopez") or an address word precedes it ("un correo a
-      // recepción arroba empresa.es"). This also keeps Polish `małpa`, "monkey", as prose.
-      if !spokenDomainDot {
+      // local Codex diff review r6). #5620: an at-word that never names a website converts, and
+      // the refused names below keep those sentences. Any other converts only when the name is
+      // itself a dotted or hyphenated mailbox ("maria.lopez") or an address word precedes it.
+      // This also keeps Polish `małpa`, "monkey", as prose.
+      let beforeTLD = m.ns.substring(
+        with: NSRange(
+          location: m.result.range.location,
+          length: m.result.range(withName: "tld").location - m.result.range.location))
+      let joinsUnlessRefused =
+        !spokenDomainDot && beforeTLD.hasSuffix(".")
+        && Self.atWordsNeverNamingAWebsite.contains(atw) && !refusesNeutralJoinedHost(host, m)
+      // The wider endings are read only on that shape.
+      guard joinsUnlessRefused || Self.neutralEmailTLDs.contains(tld.lowercased()) else {
+        return nil
+      }
+      if !spokenDomainDot, !joinsUnlessRefused {
         // A written hyphen counts too ("juan-perez arroba gmail.com"; local Codex r11).
         let nameIsCompound = splitOnPattern(m.g("name") ?? "", sep + "|-").count > 1
         // #3233: the Italian, Portuguese and Russian address words license only their own
@@ -283,10 +381,6 @@ extension InverseTextNormalizer {
       {
         return nil
       }
-      let tldRange = m.result.range(withName: "tld")
-      let beforeTLD = m.ns.substring(
-        with: NSRange(
-          location: m.result.range.location, length: tldRange.location - m.result.range.location))
       guard Self.neutralTLDSeparatorAllowed(tld, before: beforeTLD),
         !Self.hasInnerSpokenTLDWord(splitOnPattern(m.g("dom") ?? "", sep))
       else { return nil }
@@ -295,15 +389,7 @@ extension InverseTextNormalizer {
       {
         return nil
       }
-      let written: (String) -> String = { raw in
-        var out = raw.replacingOccurrences(
-          of: dash, with: "-", options: [.regularExpression, .caseInsensitive])
-        out = out.replacingOccurrences(
-          of: dot, with: ".", options: [.regularExpression, .caseInsensitive])
-        return out
-      }
-      return written(m.g("name") ?? "") + "@" + written(m.g("dom") ?? "") + "."
-        + Self.writtenTLD(tld)
+      return name + "@" + host
     }
   }
 
@@ -378,7 +464,7 @@ extension InverseTextNormalizer {
   /// `info.собака.yandex.ru` → `info@yandex.ru`. Polish `małpa` and Latin `sobaka` are split out of
   /// a token only after a DOTTED name (`jan.kowalski23małpa.wp.pl`, `иван.петров23sobaka.mail.ru`,
   /// #1677 measured engine shapes), never out of a single word (`małpami`).
-  func neutralGluedAtWordEmails(_ t: String) -> String {
+  func neutralGluedAtWordEmails(_ t: String, savedAddresses: Set<String> = []) -> String {
     let label = Self.uLabel
     let end =
       #"\.(?<tld>"# + Self.neutralEmailTLDAlt + #")(?![\p{L}\p{M}\p{N}_-]|\.[\p{L}\p{N}])"#
@@ -397,7 +483,17 @@ extension InverseTextNormalizer {
       // chiocciolalibero.it`).
       start + #"(?<name>[\p{L}\p{N}][\p{L}\p{M}\p{N}_.-]{0,63}?)(?<![cC])[ \t]?(?<atw>chiocciola)\s?"#
         + dom + end,
-      refused: Self.italianNameRefusedWords)
+      refused: Self.talkWords["chiocciola"] ?? [], savedAddresses: savedAddresses)
+    // #5620: Czech `zavináč`, glued on one side or both ("janzavináčseznam.cz",
+    // "Jan zavináčseznam.cz"); the separate form is `neutralUnicodeEmails`'. The word names no
+    // website, so no address word is needed.
+    out = gluedAtWord(
+      out,
+      start + #"(?<name>[\p{L}\p{N}][\p{L}\p{M}\p{N}_.-]{1,63}?)(?:(?<atw>zavináč)[ \t]?|"#
+        + #"[ \t](?<atw2>zavináč))"# + dom + #"\.(?<tld>"# + Self.neutralDottedTLDAlt
+        + #")(?![\p{L}\p{M}\p{N}_-]|\.[\p{L}\p{N}])"#,
+      refused: Self.talkWords["zavináč"] ?? [], needsCue: false,
+      savedAddresses: savedAddresses)
     // Portuguese (and Spanish): a separate name, `arroba` glued to the host. `arrobas` (the old
     // weight unit, plural) is prose.
     out = gluedAtWord(
@@ -405,11 +501,11 @@ extension InverseTextNormalizer {
       refused: Self.portugueseNameRefusedWords, pluralS: true,
       // `arroba` is Spanish too: the Portuguese words refuse only a Portuguese address
       // (local Codex r4).
-      refusedOnlyAfter: Self.portugueseAddressCue)
+      refusedOnlyAfter: Self.portugueseAddressCue, savedAddresses: savedAddresses)
     // Russian: `собака` as a dotted label between the name and the host.
     out = gluedAtWord(
       out, start + #"(?<name>"# + dotted + #")\.(?<atw>собака)\."# + dom + end,
-      refused: Self.russianNameRefusedWords)
+      refused: Self.russianNameRefusedWords, savedAddresses: savedAddresses)
     // #1677: Polish `małpa` and Latin-spelled Russian `sobaka` glued to the end of a dotted name,
     // then a dot or a space before the host (the engines' shapes).
     for row in Self.additionalGluedEmailWords {
@@ -417,7 +513,7 @@ extension InverseTextNormalizer {
         out,
         start + #"(?<name>[\p{L}\p{N}][\p{L}\p{M}\p{N}_.-]{0,63}?)(?<atw>"#
           + Self.phraseAlt(row.words) + #")(?:\.|[ \t]+)"# + dom + end,
-        refused: row.refused, requireCompoundName: true)
+        refused: row.refused, requireCompoundName: true, savedAddresses: savedAddresses)
     }
     return out
   }
@@ -432,12 +528,27 @@ extension InverseTextNormalizer {
   /// One glued at-word shape; converts the whole address or nothing.
   private func gluedAtWord(
     _ t: String, _ pat: String, refused: Set<String>, pluralS: Bool = false,
-    refusedOnlyAfter cue: String? = nil, requireCompoundName: Bool = false
+    refusedOnlyAfter cue: String? = nil, requireCompoundName: Bool = false, needsCue: Bool = true,
+    savedAddresses: Set<String>
   ) -> String {
     reSub(pat, t) { m in
       let name = m.g("name") ?? ""
       let dom = m.g("dom") ?? ""
       let tld = m.g("tld") ?? ""
+      let host = dom + "." + Self.writtenTLD(tld)
+      if Self.isSavedAddress(name, host: host, savedAddresses), !refusesNeutralJoinedHost(host, m) {
+        return name + "@" + host
+      }
+      // With no cue to license it, the host and the name get the checks of a dotted shape.
+      if !needsCue {
+        guard !refusesNeutralJoinedHost(host, m) else { return nil }
+        let labels = name.components(separatedBy: ".")
+        if labels.count > 1, let last = labels.last?.lowercased(),
+          Self.dottedNameRefusedSuffixes.contains(last)
+        {
+          return nil
+        }
+      }
       if requireCompoundName {
         // A dotted name (`jan.kowalski23`), never one word, and not a file name (`raport.pdf`).
         let compound = #"^"# + Self.uLabel + #"(?:\."# + Self.uLabel + #"){1,5}$"#
@@ -456,10 +567,10 @@ extension InverseTextNormalizer {
       guard Self.neutralTLDSeparatorAllowed(tld, before: "."),
         !Self.hasInnerSpokenTLDWord(dom.components(separatedBy: "."))
       else { return nil }
-      guard hasAddressCue(m) || hasGluedAtWordCue(m), !neutralEmailFollowedBySlash(m),
+      guard !needsCue || hasAddressCue(m) || hasGluedAtWordCue(m), !neutralEmailFollowedBySlash(m),
         !Self.startsAfterSpokenDot(m), !Self.startsAfterSpokenDash(m), !hasFurtherSpokenLabel(m)
       else { return nil }
-      return name + "@" + dom + "." + Self.writtenTLD(tld)
+      return name + "@" + host
     }
   }
 
@@ -642,14 +753,17 @@ extension InverseTextNormalizer {
       || firstMatch(#"^[\p{L}\p{M}\p{N}_@-]"#, rest) != nil
   }
 
+  /// Built once: it is asked about every address candidate.
+  private static let spokenSlashAfterAddressPattern =
+    #"^\s+(?:"# + phraseAlt(spokenURLWords.flatMap { $0.slash }) + #")\s*[\p{L}\p{N}]"#
+
   /// A converted email followed by a slash phrase and a segment: an address with a path is not
   /// a mailbox, and converting the email alone would half-convert what was said.
   func neutralEmailFollowedBySlash(_ m: Match) -> Bool {
     let end = m.result.range.location + m.result.range.length
     let rest = m.ns.substring(
       with: NSRange(location: end, length: min(m.ns.length - end, 40)))
-    let slash = Self.phraseAlt(Self.spokenURLWords.flatMap { $0.slash })
-    return firstMatch(#"^\s+(?:"# + slash + #")\s*[\p{L}\p{N}]"#, rest) != nil
+    return firstMatch(Self.spokenSlashAfterAddressPattern, rest) != nil
       || firstMatch(#"^\s*/\s*[\p{L}\p{N}]"#, rest) != nil
   }
 

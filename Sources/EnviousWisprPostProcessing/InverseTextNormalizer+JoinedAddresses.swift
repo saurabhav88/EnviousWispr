@@ -76,7 +76,7 @@ extension InverseTextNormalizer {
     install purchase sell grab rent hear follow explore discover use learn configure deploy run
     build host open visit print scan
     """)
-  private static let symbolWords = wordSet(
+  static let symbolWords = wordSet(
     "dot dash hyphen underscore plus minus point period slash dat punkt punto ponto punt kropka")
   private static let numberWordsBeforeName = wordSet(
     """
@@ -89,7 +89,7 @@ extension InverseTextNormalizer {
     august september october november december tonight tomorrow yesterday midnight noon
     """)
   /// Words that are not a mailbox even after an address cue.
-  private static let notMailboxWords = wordSet(
+  static let notMailboxWords = wordSet(
     """
     people everyone anyone someone customers users folks addresses address account accounts
     everybody inbox mail email emails website site page listed registered available shown found
@@ -112,7 +112,7 @@ extension InverseTextNormalizer {
     about across against among around before behind between by for in into inside near of on onto
     over than through to toward towards under versus vs within
     """)
-  private static let nameRefusedSuffixes =
+  static let nameRefusedSuffixes =
     dottedNameRefusedSuffixes
     .subtracting(["rs", "css"])
     .union(wordSet("ppt pptx jpeg gif mp3 mp4 mov dmg htm log exe pkg env local"))
@@ -145,7 +145,7 @@ extension InverseTextNormalizer {
   /// How far back a cue is read. The longest spans eight words, so this never cuts one, and it
   /// keeps a long dictation linear.
   private static let cueWindowWords = 12
-  private static let previousWordTrim = CharacterSet(charactersIn: ".,;:!?\"()“”")
+  static let previousWordTrim = CharacterSet(charactersIn: ".,;:!?\"()“”")
 
   // MARK: - Pass
 
@@ -350,7 +350,7 @@ extension InverseTextNormalizer {
   }
 
   /// The run of non-whitespace that ends at or before `end`, or nil when only whitespace is left.
-  private static func word(_ ns: NSString, endingBefore end: Int) -> NSRange? {
+  static func word(_ ns: NSString, endingBefore end: Int) -> NSRange? {
     func isSpace(_ index: Int) -> Bool {
       Unicode.Scalar(ns.character(at: index))?.properties.isWhitespace ?? false
     }
@@ -361,14 +361,14 @@ extension InverseTextNormalizer {
     return upper > lower ? NSRange(location: lower, length: upper - lower) : nil
   }
 
-  private static func isAllDigits(_ s: String) -> Bool {
+  static func isAllDigits(_ s: String) -> Bool {
     !s.isEmpty
       && s.unicodeScalars.allSatisfy {
         $0.properties.numericType == .decimal || $0.properties.numericType == .digit
       }
   }
 
-  private static func startsUppercase(_ s: String) -> Bool {
+  static func startsUppercase(_ s: String) -> Bool {
     s.unicodeScalars.first?.properties.isUppercase ?? false
   }
 }
