@@ -468,14 +468,14 @@ extension TranscribeFileView {
   /// saying the text stays here. Found by Codex.
   ///
   /// Done says that the text went there only when it did: a Stop during the transcription ends
-  /// the run before anything is sent.
+  /// the run before anything is sent, and a recording of a few words is never sent.
   var isCloudPolish: Bool {
     switch coordinator.step {
     case .working:
       if let frozen = coordinator.runConfiguration { return frozen.polishIsCloud }
     case .done:
       if let frozen = coordinator.runConfiguration {
-        return frozen.polishIsCloud && coordinator.cleanupWasReached
+        return frozen.polishIsCloud && coordinator.polisherWasAsked
       }
     case .upload, .setUp:
       break

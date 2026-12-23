@@ -612,10 +612,13 @@ final class FileImportCoordinator {
   /// belonging to a document.
   private(set) var pendingPieces: [String] = []
 
-  /// Whether this document's run got as far as its cleanup, so its text may have been sent.
-  /// True from the moment the pieces are cut, a little before the first one is sent: a Stop
-  /// during that first piece must not read as "nothing was sent".
-  var cleanupWasReached: Bool { !pendingPieces.isEmpty }
+  /// Whether a polisher was asked about any of this document's text. False when the run ended
+  /// before its cleanup, and when every piece was passed over (three words or fewer, no model
+  /// chosen). A piece without an answer counts as asked: a Stop while it is out must not read
+  /// as "nothing was sent".
+  var polisherWasAsked: Bool {
+    parts.count < pendingPieces.count || parts.contains(where: \.polishWasAttempted)
+  }
 
   /// How many words the transcript holds, shown on Done.
   var wordCount: Int { TranscriptSplitter.wordCount(in: rawTranscript) }

@@ -405,7 +405,7 @@ struct FileImportCoordinatorTests {
     #expect(coordinator.canRetry == false)
     #expect(coordinator.state == .stopped)
     #expect(!coordinator.canGo(to: .setUp), "Set up would offer a Start that does nothing")
-    #expect(!coordinator.cleanupWasReached, "Done would say that the text went to the engine")
+    #expect(!coordinator.polisherWasAsked, "Done would say that the text went to the engine")
     #expect(
       coordinator.hasDocument == false,
       "the fixture produced a transcript, so this row is not testing the stop path it names")
@@ -1289,6 +1289,21 @@ struct FileImportCoordinatorTests {
     #expect(lease.isBusy == false, "the claim never came back after the work exited")
   }
 
+  @Test("Done names the polisher only for text it was asked about", arguments: [true, false])
+  func polisherWasAsked(asked: Bool) async {
+    let coordinator = makeCoordinator(
+      lease: EngineLease(), transcribe: { _ in "See you tomorrow" },
+      processPart: { .init(text: $0, polishedText: nil, polishAttempted: asked) })
+    coordinator.choose(url: Self.anyURL)
+    _ = await settleUntil {
+      if case .ready = coordinator.state { return true } else { return false }
+    }
+    coordinator.start()
+    await settleUntil { coordinator.state == .finished }
+    #expect(coordinator.parts.count == 1)
+    #expect(coordinator.polisherWasAsked == asked)
+  }
+
   @Test("stop keeps what already finished")
   func stopKeepsFinishedParts() async {
     let lease = EngineLease()
@@ -1316,7 +1331,7 @@ struct FileImportCoordinatorTests {
     #expect(coordinator.parts.count == 1, "part 1 must be recorded before part 2 blocks")
 
     coordinator.stop()
-    #expect(coordinator.cleanupWasReached)
+    #expect(coordinator.polisherWasAsked, "part 2 was out when the run stopped")
     await gate.releaseAll()
     // #2779: a condition, not a yield count. `50` was a parameter tuned to one machine —
     // enough on a fast runner, and nothing about the system. The run is over when the
