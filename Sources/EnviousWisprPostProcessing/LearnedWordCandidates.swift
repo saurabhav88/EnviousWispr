@@ -175,8 +175,18 @@ public enum LearnedWordCandidates: Sendable {
       // on the name, so the ending is kept. Not for a word whose own spelling ends in 's
       // ("Nando's" taught for "Nano"): that would write "Nando's's".
       let possessiveAllowed = EditAlignment.possessiveStem(entry.canonical) == nil
+      let address = SavedEmailAddress(entry.canonical)
       for observed in entry.observedMisspellings where observed.isEmpty == false {
-        for variant in variants(of: observed, owner: entry.canonical, misspellings: misspellings) {
+        // #5620: an old address is also found in its other written form ("@" or " at "), and
+        // is not searched when it reads as a different receiver rather than a mishearing.
+        var spellings = [observed]
+        if let address, let heard = SavedEmailAddress(observed) {
+          guard heard.looksLikeMishearing(of: address) else { continue }
+          spellings = heard.writtenForms
+        }
+        for variant in spellings.flatMap({
+          variants(of: $0, owner: entry.canonical, misspellings: misspellings)
+        }) {
           var searchStart = text.startIndex
           var added = 0
           while added < maxSpots, searchStart < text.endIndex,

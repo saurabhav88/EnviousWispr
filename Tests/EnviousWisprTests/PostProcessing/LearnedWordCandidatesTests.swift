@@ -360,6 +360,40 @@ struct LearnedWordCandidatesTests {
     #expect(LearnedWordCandidates.questions(for: text, learned: learned).count == 16)
   }
 
+  @Test(
+    "#5620: a misheard saved address is asked in both written forms, another receiver never",
+    arguments: [
+      ("hello@nbslabs.co", "hello@enviouslabs.co", true),
+      ("cameal@northwind.com", "kamil@northwind.com", true),
+      ("hello@acme.co", "hello@acme.com", true),
+      ("john@acme.com", "jane@acme.com", false),
+      ("sales@acme.com", "support@acme.com", false),
+      ("hello@acme.co", "hello@zenith.co", false),
+      ("priya@hotmail.com", "priya@gmail.com", false),
+    ])
+  func savedAddress(old: String, new: String, asked: Bool) {
+    let spoken = old.replacingOccurrences(of: "@", with: " at ")
+    for saved in [old, spoken] {
+      let learned = [LearnedWord(canonical: new, observedMisspellings: [saved])]
+      for heard in [old, spoken] {
+        for text in [heard, "Write to \(heard).", "Write to \(heard), today"] {
+          let questions = LearnedWordCandidates.questions(for: text, learned: learned)
+          #expect(Self.spots(text, questions) == (asked ? ["\(heard)->\(new)"] : []))
+        }
+      }
+      #expect(
+        LearnedWordCandidates.checkerWouldAsk(about: saved, for: new, in: []) == asked)
+    }
+  }
+
+  @Test("#5620: a saved fix to an ordinary word is searched only as it was taught")
+  func addressAliasOfAnOrdinaryWord() {
+    let learned = [LearnedWord(canonical: "Northwind", observedMisspellings: ["north@wind.co"])]
+    let text = "north at wind.co or north@wind.co"
+    let questions = LearnedWordCandidates.questions(for: text, learned: learned)
+    #expect(Self.spots(text, questions) == ["north@wind.co->Northwind"])
+  }
+
   // MARK: - #3518: a learned phrase that contains another learned word
 
   /// The founder's dictionary on 2026-10-07: `Saurabh` learned from several misspellings, then
