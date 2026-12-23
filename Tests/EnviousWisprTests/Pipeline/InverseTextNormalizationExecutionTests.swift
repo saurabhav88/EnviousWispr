@@ -99,6 +99,26 @@ struct InverseTextNormalizationExecutionTests {
     #expect(viaFacade.contains("7:00 AM") == false, "the English time rule must never run")
   }
 
+  @Test("the German sign and the saved addresses reach every non-English route (#5620)")
+  func joinedAddressInputsReachTheRoutes() throws {
+    let german = try #require(LanguageRuleRegistry.production.ruleSet(forLanguage: "de"))
+    let punctuation = InverseTextNormalizer.bareEnglishSettings(enabled: false)
+    func run(_ text: String, _ route: Gate.Route, _ rules: LanguageRuleSet?) -> String {
+      Gate.execute(
+        text, route: route, rules: rules, normalizer: InverseTextNormalizer(),
+        spokenPunctuation: punctuation, savedAddresses: ["rose@northwind.com"])
+    }
+    #expect(
+      run("schick das an info at birkwald.de", .language("de"), german)
+        == "schick das an info@birkwald.de")
+    // The neutral route, the German route and the fail-closed branch.
+    for (route, rules) in [
+      (Gate.Route.neutral("non_english"), nil), (.language("de"), german), (.language("fr"), nil),
+    ] as [(Gate.Route, LanguageRuleSet?)] {
+      #expect(run("y rose at northwind.com", route, rules) == "y rose@northwind.com")
+    }
+  }
+
   // MARK: Ordering, snapshot and outcome through process
 
   @Test(

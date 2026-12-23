@@ -101,10 +101,6 @@ extension InverseTextNormalizer {
     }
     guard let range = Self.word(m.ns, endingBefore: m.result.range.location) else { return false }
     let token = m.ns.substring(with: range)
-    // Punctuation ends what was before the name.
-    if token.unicodeScalars.last.map({ ".!?:;,–—".unicodeScalars.contains($0) }) ?? true {
-      return false
-    }
     let previous = token.lowercased().trimmingCharacters(in: Self.previousWordTrim)
     let functionWords = german ? Self.germanFunctionWords : Self.neutralFunctionWords
     // A dash or bracket standing alone is not a word of the name.
@@ -113,6 +109,11 @@ extension InverseTextNormalizer {
       || (previous.count == 1 && !functionWords.contains(previous))
     {
       return true
+    }
+    // Punctuation ends what was before the name. Only for the check below: an initial written
+    // with its period ("J. maria.lopez at") is still part of the name.
+    if token.unicodeScalars.last.map({ ".!?:;,–—".unicodeScalars.contains($0) }) ?? true {
+      return false
     }
     // German: "E-Mail ist Lena Weber at", or two capitalised words in a row.
     guard german, !functionWords.contains(previous), previous != "lautet" else { return false }

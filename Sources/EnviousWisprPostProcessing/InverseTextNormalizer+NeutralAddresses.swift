@@ -320,8 +320,9 @@ extension InverseTextNormalizer {
           #"(?:"# + Self.addressDotAlt + #")\s+(?:"# + Self.neutralDottedTLDAlt + #")$"#,
           m.whole) != nil
       if atw == "at" {
-        // German only: `at` with `punkt`, spoken IN THE DOMAIN, so the already-dotted shape
-        // stays closed for `at` ("john punkt smith at example.com" stays; local Codex diff review).
+        // German only: `at` with `punkt`, spoken IN THE DOMAIN. This pass does not read `at`
+        // before an already-dotted domain ("john punkt smith at example.com"; local Codex diff
+        // review): `joinedNeutralAddresses` does (#5620).
         guard !dots.isEmpty, dots.allSatisfy({ $0 == "punkt" }), spokenDomainDot else {
           return nil
         }

@@ -158,8 +158,8 @@ struct InverseTextNormalizerSpokenCodesTests {
     // an address that goes on past an ending this file reads stays whole
     ("mail john dot smith at gmail dot com dot xyz", "mail john dot smith at gmail dot com dot xyz"),
     ("see docs dot example dot com dot xyz", "see docs dot example dot com dot xyz"),
-    // a domain the recogniser already joined stays as spoken, the class #2770 closed
-    // (`InverseTextNormalizerDottedEmailTests`): no spoken dot-word, no address
+    // prose about a website stays as spoken, the class #2770 closed
+    // (`InverseTextNormalizerDottedEmailTests`); #5620 joins a joined domain only on evidence
     ("she works at example.com", "she works at example.com"),
     // a one-word name before a multi-label domain after "at" is a website in prose
     ("Read the docs at docs dot example dot com", "Read the docs at docs.example.com"),

@@ -39,6 +39,8 @@ struct InverseTextNormalizerJoinedNeutralAddressTests {
     ("typ apenstaartje tulpen.nl", nil),
     ("напиши собачка solaris.ru", nil),
     ("напиши собачка solaris точка ru", nil),
+    ("напиши собака solaris точка ru", nil),
+    ("digite arroba verbena ponto com", nil),
     ("Jan zavináč seznam.cz", "Jan@seznam.cz"),
     ("napiš zavináč seznam.cz", nil),
     ("napiš zavináč seznam tečka cz", nil),
@@ -47,6 +49,8 @@ struct InverseTextNormalizerJoinedNeutralAddressTests {
     ("janzavináčseznam.cz", "jan@seznam.cz"),
     ("Jan zavináčseznam.cz", "Jan@seznam.cz"),
     ("janzavináč seznam.cz", "jan@seznam.cz"),
+    ("napiš zavináčseznam.cz", nil),
+    ("jzavináčseznam.cz", nil),
     // the wider endings, on the ready-dotted shape only
     ("ventas arroba verbena.tech", "ventas@verbena.tech"),
     ("ventas arroba verbena punto tech", nil),
@@ -58,6 +62,7 @@ struct InverseTextNormalizerJoinedNeutralAddressTests {
     ("jeg tror at northwind.com er nede", nil),
     ("b jan88 at northwind.com", nil),
     ("j maria.lopez at northwind.com", nil),
+    ("J. maria.lopez at northwind.com", nil),
     ("raport.pdf at northwind.com", nil),
     ("jan88 at northwind.com/help", nil),
     ("jan88 ät northwind.com", nil),
@@ -92,13 +97,13 @@ struct InverseTextNormalizerJoinedNeutralAddressTests {
   @Test(
     "a saved address joins; the same words unsaved do not",
     arguments: [
-      (said: "y rose at northwind.com", german: false),
-      (said: "more rose ät northwind.com", german: true),
-      (said: "Escribe arroba northwind.com", german: false),
+      (said: "y rose at northwind.com", german: false, joined: "y rose@northwind.com"),
+      (said: "more rose ät northwind.com", german: true, joined: "more rose@northwind.com"),
+      (said: "Escribe arroba northwind.com", german: false, joined: "Escribe@northwind.com"),
     ])
-  func saved(row: (said: String, german: Bool)) {
+  func saved(row: (said: String, german: Bool, joined: String)) {
     #expect(Self.route(row.said, german: row.german) == row.said)
     let saved: Set<String> = ["Rose@Northwind.com", "escribe@northwind.com"]
-    #expect(Self.route(row.said, german: row.german, saved: saved).contains("@"))
+    #expect(Self.route(row.said, german: row.german, saved: saved) == row.joined)
   }
 }
