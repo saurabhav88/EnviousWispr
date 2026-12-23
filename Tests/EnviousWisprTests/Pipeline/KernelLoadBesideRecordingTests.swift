@@ -156,7 +156,7 @@ struct KernelLoadBesideRecordingTests {
     } else {
       rig.clock.advance(by: 2_999)
       await rig.session.drainReadyWork()
-      #expect(rig.kernel.recordingOutcome == nil, "a slow load is not cut before the limit")
+      #expect(rig.engine.abandonCount == 0, "a slow load is not cut before the limit")
       rig.clock.advance(by: 1)
       await rig.session.drainUntil({ rig.engine.abandonCount == 1 }, what: "the load is dropped")
       #expect(rig.kernel.recordingOutcome == nil, "a new press cannot meet the old load")
