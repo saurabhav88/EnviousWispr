@@ -6,37 +6,62 @@ import EnviousWisprPostProcessing
 import EnviousWisprServices
 import SwiftUI
 
-// Step 1 of Transcribe a File: the drop area, or the file already chosen.
+// Step 1 of Transcribe a File: the drop panel (or the file being read, or already chosen), the
+// privacy line, and what comes back.
 
 extension TranscribeFileView {
-  /// Choose a file: the one page without a pinned footer. Its button is in the drop area and
-  /// the privacy line sits under it.
+  /// Choose a file: the one page without a pinned footer. Its button is in the drop panel and
+  /// the privacy line sits under it. In a tall window the panel and the cards share the free
+  /// height; in a small one the panel comes first and the page scrolls.
   func startPage(_ size: TranscribeFilePageSize) -> some View {
-    pageScroll {
-      startPageContent
-      privacyLine(size)
+    GeometryReader { area in
+      pageScroll(columnWidth: nil) {
+        TranscribeFileFillLayout(
+          minHeight: area.size.height - 2 * SettingsLayout.contentTop,
+          spacing: startPageGap(size),
+          // The approved page gives the cards twice the panel's part of a tall window.
+          shares: [1, 0, 2]
+        ) {
+          VStack(alignment: .leading, spacing: startPageGap(size)) { startPageContent(size) }
+          privacyStrip(size)
+          TranscribeFileFeatureCards(width: area.size.width - 2 * SettingsLayout.contentH)
+        }
+      }
     }
   }
 
+  private func startPageGap(_ size: TranscribeFilePageSize) -> CGFloat {
+    size.isShort ? DesignSpacing.xl : SettingsLayout.sectionSpacing
+  }
+
+  /// The privacy line as a full-width band between the drop panel and the cards.
+  private func privacyStrip(_ size: TranscribeFilePageSize) -> some View {
+    privacyLine(size)
+      .frame(maxWidth: .infinity, alignment: .leading)
+      .padding(.horizontal, SettingsLayout.contentH)
+      .padding(.vertical, DesignSpacing.xl)
+      .background(.sunlitCard(.stSidebarBg))
+      .overlay(alignment: .top) { Divider() }
+      .overlay(alignment: .bottom) { Divider() }
+      .padding(.horizontal, -SettingsLayout.contentH)
+  }
+
   @ViewBuilder
-  private var startPageContent: some View {
+  private func startPageContent(_ size: TranscribeFilePageSize) -> some View {
     switch coordinator.state {
     case .ready, .finished, .stopped, .transcribing, .polishing:
-      chosenFileCard
-    case .reading(let name):
-      BrandedSection {
-        HStack(spacing: 10) {
-          ProgressView().controlSize(.small)
-          Text("Reading \(name)")
-        }
-        .padding(.horizontal, SettingsLayout.rowPaddingH)
-        .padding(.vertical, SettingsLayout.rowPaddingV)
+      if let file = coordinator.file {
+        chosenFilePanel(file, size)
+      } else {
+        dropZone
       }
+    case .reading(let name):
+      readingPanel(name, size)
     case .rejected:
       if let reason = visibleRejection {
         InsetNotice(
           verbatim: Self.sentence(for: reason), systemImage: "exclamationmark.triangle",
-          tint: .orange
+          tint: .stWarning
         )
       }
       dropZone
@@ -74,9 +99,9 @@ extension TranscribeFileView {
   }
 
   private var dropZoneContent: some View {
-    VStack(spacing: 7) {
-      iconTile("arrow.up", size: 50, radius: 13)
-      // `.large` is the prototype's `.btn.big`. Founder finding 2: the shipped one was
+    TranscribeFileStartPanel {
+      TranscribeFileFloatingSheets()
+      // `.hero` is the approved page's large button. Founder finding 2: an earlier one was
       // "noticeably" smaller than the mock's.
       //
       // NO ACTION, deliberately. This draws the button; the box around it IS the button.
@@ -87,41 +112,61 @@ extension TranscribeFileView {
         String(
           localized: "Choose a file",
           comment: "Transcribe a File, Choose a file step: the button drawn inside the drop zone."),
-        size: .large,
+        size: .hero,
         showsArrow: false
       )
       .allowsHitTesting(false)
       .accessibilityHidden(true)
-      Text("or drag and drop here").foregroundStyle(Color.stTextSecondary)
-      // One quiet group, not eight chips that read as buttons. Two fixed rows of four never
-      // wrap, so no width leaves a lone format on its own line.
-      VStack(spacing: 2) {
-        Text("Supported formats").foregroundStyle(Color.stTextTertiary)
-        ForEach(Self.supportedFormatRows, id: \.self) { row in
-          Text(verbatim: row)
-            .font(.system(size: 13, design: .monospaced))
-            .foregroundStyle(Color.stTextSecondary)
-            .lineLimit(1)
-            .fixedSize()
-        }
-      }
+      Text(
+        String(
+          localized: "or drop an audio or video file here",
+          comment: "Transcribe a File, Choose a file step: the line under the Choose a file button."
+        )
+      )
+      .font(.stRowTitle).fontWeight(.medium)
+      .foregroundStyle(Color.stTextPrimary)
+      .multilineTextAlignment(.center)
+      formatList
     }
-    .frame(maxWidth: .infinity)
-    .padding(.vertical, 30)
-    .padding(.horizontal, 20)
-    .background(
-      RoundedRectangle(cornerRadius: SettingsLayout.sectionRadius).fill(.sunlitCard(.stSectionBg))
-    )
     .overlay(
       RoundedRectangle(cornerRadius: SettingsLayout.sectionRadius)
         .strokeBorder(
           Self.dropAreaIsLit(hovered: dropAreaHovered, dragTargeted: dropAreaTargeted)
-            ? Color.stAccent : Color.stDivider,
-          style: StrokeStyle(lineWidth: 1.5, dash: [7, 5]))
+            ? Color.stAccent : Color.stAccent.opacity(0.42),
+          style: StrokeStyle(lineWidth: 2, dash: [7, 5]))
     )
     // Without this the click-through region is only the drawn glyphs and text, so the gaps
     // between them would still swallow a press on a box that now claims to be a button.
     .contentShape(RoundedRectangle(cornerRadius: SettingsLayout.sectionRadius))
+  }
+
+  /// The file types as quiet text, not chips that read as buttons. One line when it fits,
+  /// two balanced lines when it does not.
+  private var formatList: some View {
+    ViewThatFits(in: .horizontal) {
+      formatRow(Self.supportedFormats[...])
+      VStack(spacing: DesignSpacing.xs) {
+        let halves = Self.formatHalves(Self.supportedFormats)
+        formatRow(halves.first)
+        formatRow(halves.second)
+      }
+    }
+    .font(.stHelper)
+    .foregroundStyle(Color.stTextSecondary)
+  }
+
+  private func formatRow(_ formats: ArraySlice<String>) -> some View {
+    HStack(spacing: SettingsLayout.sectionSpacing) {
+      ForEach(Array(formats), id: \.self) { Text(verbatim: $0).fixedSize() }
+    }
+  }
+
+  /// The two lines of the narrow layout. Together they are the whole list, odd count or even.
+  static func formatHalves(_ formats: [String]) -> (
+    first: ArraySlice<String>, second: ArraySlice<String>
+  ) {
+    let half = formats.count / 2
+    return (formats.prefix(half), formats.dropFirst(half))
   }
 
   /// The boundary lights for a pointer or a drag over it. Pure so a test pins the mapping.
@@ -129,101 +174,140 @@ extension TranscribeFileView {
     hovered || dragTargeted
   }
 
-  static let supportedFormats = ["m4a", "mp3", "wav", "aiff", "caf", "mp4", "mov", "flac"]
+  static let supportedFormats = ["m4a", "mp3", "wav", "aiff", "caf", "flac", "mp4", "mov"]
 
-  /// The formats as two balanced rows of four, each one unbreakable line.
-  static let supportedFormatRows: [String] = {
-    let half = supportedFormats.count / 2
-    return [supportedFormats[..<half], supportedFormats[half...]].map {
-      $0.joined(separator: "   ")
-    }
-  }()
-
-  /// The chosen file: ONE card, THREE rows, a full-width hairline between each pair.
-  ///
-  /// **This is the headline visual defect the founder named**, in his words: "you see how
-  /// there are lines dividing everything vs you just smushed it all into 1 box". The shipped
-  /// version smushed the file row and the checks together with no divider, and then exiled
-  /// the action row into a SECOND detached card floating below. The prototype's `.selected`
-  /// card is `.selhead` / `.selchecks` / `.selact`, each separated by a 1pt divider, all
-  /// inside one border (#2772 findings 5, 5a, 5b).
-  @ViewBuilder
-  private var chosenFileCard: some View {
-    if let file = coordinator.file {
-      BrandedSection {
-        VStack(alignment: .leading, spacing: 0) {
-          fileHeadRow(file)
-          Divider()
-          fileChecksRow
-          Divider()
-          fileActionRow
-        }
+  /// A file being read: its name where the button was, and a way to pick another.
+  private func readingPanel(_ name: String, _ size: TranscribeFilePageSize) -> some View {
+    TranscribeFileStartPanel {
+      TranscribeFileFloatingSheets()
+      Text(verbatim: name).font(.stRowTitle)
+        .lineLimit(1).truncationMode(.middle)
+      HStack(spacing: DesignSpacing.md) {
+        ProgressView().controlSize(.small)
+        Text(
+          String(
+            localized: "Reading your file",
+            comment: "Transcribe a File, Choose a file step: shown while the chosen file is read.")
+        )
+        .foregroundStyle(Color.stTextSecondary)
       }
-    }
-  }
-
-  private func fileHeadRow(_ file: FileImportCoordinator.ChosenFile) -> some View {
-    HStack(spacing: 12) {
-      // The prototype's `.artwork`: a tinted rounded tile, not a bare glyph. The same tile
-      // the hero card and the drop zone already draw, so there is one of them.
-      iconTile("waveform", size: 40, radius: 10)
-      VStack(alignment: .leading, spacing: 1) {
-        Text(file.name).font(.stRowTitle)
-          .lineLimit(1).truncationMode(.middle)
-        Text(file.detailLine).foregroundStyle(Color.stTextTertiary)
-      }
-      Spacer(minLength: 12)
       wizardSecondary(
         String(
-          localized: "Choose a different file",
-          comment: "Transcribe a File, Choose a file step: button beside the chosen file."),
-        isEnabled: !coordinator.isRunning
+          localized: "Choose another file",
+          comment: "Transcribe a File, Choose a file step: button under the file being read.")
       ) {
         chooseFile()
       }
-      // #2772 finding 4: the prototype's `.ellip`, a bordered square to the RIGHT of
-      // "Choose a different file". The shipped card had no way to put the page back to an
-      // empty drop zone at all — the only exit was choosing a different file, which is a
-      // different intention.
-      clearFileButton
     }
-    .padding(.horizontal, 14)
-    .padding(.vertical, 12)
+    .overlay(
+      RoundedRectangle(cornerRadius: SettingsLayout.sectionRadius).strokeBorder(Color.stDivider))
   }
 
-  /// The two checks, SPREAD across the row rather than crammed together on the left, which
-  /// is the prototype's `.selchecks` grid (#2772 finding 5). Equal-width columns, so the
-  /// second one starts at the halfway mark whatever the first one says.
-  private var fileChecksRow: some View {
-    HStack(spacing: 20) {
-      check(
-        String(
-          localized: "Audio found", comment: "Transcribe a File: a check under the chosen file.")
-      )
-      .frame(maxWidth: .infinity, alignment: .leading)
-      check(
-        coordinator.readyInText(
-          model: coordinator.fileSpeech.model, polishing: estimatePolishes)
-      )
-      .frame(maxWidth: .infinity, alignment: .leading)
-    }
-    .padding(.horizontal, 14)
-    .padding(.vertical, 10)
-  }
-
-  private var fileActionRow: some View {
-    HStack(spacing: 10) {
-      Text("Nothing has run yet. You can still change everything.")
-        .foregroundStyle(Color.stTextTertiary)
-      Spacer(minLength: 12)
-      wizardPrimary(
-        String(
-          localized: "Continue", comment: "Transcribe a File: button that goes to the next step.")
-      ) {
-        coordinator.advance()
+  /// The file already chosen, when the person pressed Back: the way on, a different file, or
+  /// no file at all.
+  private func chosenFilePanel(
+    _ file: FileImportCoordinator.ChosenFile, _ size: TranscribeFilePageSize
+  ) -> some View {
+    TranscribeFileStartPanel {
+      // The prototype's `.artwork`: a tinted rounded tile, not a bare glyph.
+      iconTile("waveform", size: 50, radius: DesignRadius.xl)
+      VStack(spacing: DesignSpacing.xxs) {
+        Text(file.name).font(.stRowTitle)
+          .lineLimit(1).truncationMode(.middle)
+        Text(file.detailLine).foregroundStyle(Color.stTextTertiary)
+          .multilineTextAlignment(.center)
+          .fixedSize(horizontal: false, vertical: true)
+      }
+      ViewThatFits(in: .horizontal) {
+        HStack(spacing: DesignSpacing.lg) { chosenFileButtons }
+        VStack(spacing: DesignSpacing.lg) { chosenFileButtons }
       }
     }
-    .padding(.horizontal, 14)
-    .padding(.vertical, 10)
+    .overlay(
+      RoundedRectangle(cornerRadius: SettingsLayout.sectionRadius).strokeBorder(Color.stDivider))
+  }
+
+  @ViewBuilder
+  private var chosenFileButtons: some View {
+    wizardPrimary(
+      String(
+        localized: "Continue", comment: "Transcribe a File: button that goes to the next step.")
+    ) {
+      coordinator.advance()
+    }
+    wizardSecondary(
+      String(
+        localized: "Choose a different file",
+        comment: "Transcribe a File, Choose a file step: button beside the chosen file."),
+      isEnabled: !coordinator.isRunning
+    ) {
+      chooseFile()
+    }
+    // #2772 finding 4: the prototype's `.ellip`, a bordered square to the RIGHT of
+    // "Choose a different file". The shipped card had no way to put the page back to an
+    // empty drop zone at all — the only exit was choosing a different file, which is a
+    // different intention.
+    clearFileButton
+  }
+}
+
+/// The big box at the top of Choose a file: the same ground and padding in every state, its
+/// content centered in whatever height the page gives it.
+private struct TranscribeFileStartPanel<Content: View>: View {
+  @ViewBuilder let content: Content
+  @Environment(\.transcribeFilePageSize) private var size
+
+  var body: some View {
+    VStack(spacing: size.isShort ? DesignSpacing.lg : DesignSpacing.xl) {
+      content
+    }
+    .padding(.horizontal, SettingsLayout.contentH)
+    .padding(.vertical, size.isShort ? DesignSpacing.xl : SettingsLayout.sectionSpacing)
+    .frame(maxWidth: .infinity, maxHeight: .infinity)
+    .background(
+      RoundedRectangle(cornerRadius: SettingsLayout.sectionRadius).fill(.sunlitCard(.stSectionBg))
+    )
+  }
+}
+
+/// Stacks its parts at least `minHeight` tall, handing the window's free height to them by
+/// their shares, and lets them be taller than that, so a small window scrolls instead of
+/// squeezing.
+private struct TranscribeFileFillLayout: Layout {
+  let minHeight: CGFloat
+  let spacing: CGFloat
+  /// One per part: its part of the free height, 0 for a part that keeps its own.
+  let shares: [CGFloat]
+
+  func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout Void) -> CGSize {
+    let widest = subviews.map { $0.sizeThatFits(.unspecified).width }.max() ?? 0
+    return CGSize(
+      width: proposal.width ?? widest,
+      height: max(minHeight, total(idealHeights(subviews, width: proposal.width))))
+  }
+
+  func placeSubviews(
+    in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout Void
+  ) {
+    let heights = idealHeights(subviews, width: bounds.width)
+    let free = max(0, bounds.height - total(heights))
+    let whole = max(1, shares.reduce(0, +))
+    var y = bounds.minY
+    for (index, part) in subviews.enumerated() {
+      let share = index < shares.count ? shares[index] : 0
+      let height = heights[index] + free * share / whole
+      part.place(
+        at: CGPoint(x: bounds.minX, y: y),
+        proposal: ProposedViewSize(width: bounds.width, height: height))
+      y += height + spacing
+    }
+  }
+
+  private func idealHeights(_ subviews: Subviews, width: CGFloat?) -> [CGFloat] {
+    subviews.map { $0.sizeThatFits(ProposedViewSize(width: width, height: nil)).height }
+  }
+
+  private func total(_ heights: [CGFloat]) -> CGFloat {
+    heights.reduce(0, +) + spacing * CGFloat(max(0, heights.count - 1))
   }
 }
