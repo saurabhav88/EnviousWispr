@@ -948,9 +948,9 @@ final class ParakeetEngineAdapter: ASREngineAdapter, @unchecked Sendable {
   /// running in the background.
   func cancelSessionlessWarmup() async {
     await parakeetUpgrade.cancelActiveFetch()
-    await cancel()
-    // #5626: `cancel()` keeps a reload running; this Cancel means the load itself.
-    if isLoadInFlight, asrManager.modelFreedByIdleUnload {
+    await discardSession()
+    // #5626: unlike a take's `cancel()`, this Cancel means the load itself, freed or not.
+    if isLoadInFlight {
       asrManager.cancelInFlightLoad()
     }
   }

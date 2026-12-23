@@ -970,9 +970,7 @@ final class RecordingSessionKernel {
   /// #5626: a meeting, file import or recovery holds the speech engine now. The app sets it; the
   /// unload after a reload take with no text stands down then.
   package var isEngineHeldByOtherWorkload: @MainActor () -> Bool = { false }
-  /// #5626: the last accepted take (`reset()` also changes `currentSessionID`), and whether an
-  /// unload was armed after one that had no text. The next take disarms it.
-  private var lastAcceptedSessionID: SessionID?
+  /// #5626: an unload was armed after a take that had no text. The next take disarms it.
   private var unusedReloadUnloadArmed = false
   /// #5626: the last deferred unload, so a test waits for the subject itself.
   private(set) var unusedReloadUnload: Task<Void, Never>?
@@ -1229,7 +1227,6 @@ final class RecordingSessionKernel {
     }
     let sid = SessionID()
     currentSessionID = sid
-    lastAcceptedSessionID = sid
     // #5626: before readiness is read below, so an unload still queued cannot take the model.
     if unusedReloadUnloadArmed {
       unusedReloadUnloadArmed = false
@@ -3865,7 +3862,8 @@ final class RecordingSessionKernel {
     unusedReloadUnload = Task { @MainActor [weak self] in
       await discard?.value
       _ = await load.value
-      guard let self, self.lastAcceptedSessionID == sid, !self.isEngineHeldByOtherWorkload(),
+      // A newer take clears `lastTakeID` at its start and stamps its own at its end.
+      guard let self, self.lastTakeID == sid.raw.uuidString, !self.isEngineHeldByOtherWorkload(),
         self.adapter.readiness == .ready
       else { return }
       self.unusedReloadUnloadArmed = true
