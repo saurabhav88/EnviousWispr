@@ -53,7 +53,24 @@ package struct SavedEmailAddress: Sendable, Equatable {
 
   package var address: String { "\(mailbox)@\(host)" }
 
-  package var writtenForms: [String] { Self.separators.map { mailbox + $0 + host } }
+  package var writtenForms: [String] {
+    let forms = Self.separators.map { mailbox + $0 + host }
+    // At any other host this can be a website (`support.verbena.com`).
+    let isMailbox =
+      Self.personalMailHosts.contains(host) && !InverseTextNormalizer.mailboxWords.contains(mailbox)
+    return isMailbox ? forms + formsWithoutSign : forms
+  }
+
+  /// This address as an engine writes it when it loses the at-word (#5643).
+  private var formsWithoutSign: [String] { [".", "-"].map { mailbox + $0 + host } }
+
+  /// Whether `text` is this address without its sign, also with an accent the engine wrote
+  /// (`lucía.verbena.com`).
+  package func isWrittenWithoutSign(_ text: String) -> Bool {
+    let lower = text.lowercased()
+    return [lower, InverseTextNormalizer.plainLetters(lower, german: false)]
+      .contains(where: formsWithoutSign.contains)
+  }
 
   /// This address as an engine writes it when its mailbox is said as a name of one to four words,
   /// in any language ("John O'Brien at gmail.com", "José Núñez arroba gmail punto com", #5632).

@@ -365,8 +365,8 @@ public struct InverseTextNormalizer: Sendable {
     }
 
     // First, or `emails` writes only the last word of a full name (#5632).
-    t = fullNameAddresses(
-      t, english: true, savedAddresses: Set(savedAddresses.map { $0.lowercased() }))
+    let saved = Set(savedAddresses.map { $0.lowercased() })
+    t = fullNameAddresses(t, english: true, savedAddresses: saved)
     t = emails(t)
     t = joinedAddresses(t, savedAddresses: savedAddresses)
     t = urls(t)
@@ -374,6 +374,7 @@ public struct InverseTextNormalizer: Sendable {
     // dot com").
     t = joinedAddresses(t, savedAddresses: savedAddresses)
     t = Self.withoutKeptNameMarks(t)
+    t = lostAtSignAddresses(t, english: true, savedAddresses: saved)
     // #3210: dotted numbers of three or more parts (versions, IP addresses) convert whole,
     // BEFORE the decimal pass can read the first pair as a decimal and strand the rest.
     // #3210 cloud review: "at one point" followed by another "<number> point" is the idiom, not
