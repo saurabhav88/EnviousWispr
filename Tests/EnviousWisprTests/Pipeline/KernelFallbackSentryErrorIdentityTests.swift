@@ -13,7 +13,7 @@ import Testing
 /// `AudioError` (`AudioBufferProcessor.swift`) have PINNED Sentry identities,
 /// mirroring `HeartPathError`'s shipped pattern (#1524).
 ///
-/// `KernelFallbackSentryError`'s 7 descriptors are not re-derived: they were
+/// `KernelFallbackSentryError`'s 7 original descriptors (#5350 later added `-17`) are not re-derived: they were
 /// MEASURED against the shipping literals (`EnviousWispr#-3/-10/-11/-13/-14/-15/-16`)
 /// and cross-checked against live Sentry — `-3` has TWO live issues (ENVIOUSWISPR-3G
 /// development, ENVIOUSWISPR-29 production, split by the fingerprint's environment
@@ -42,6 +42,7 @@ struct KernelFallbackSentryErrorIdentityTests {
       (.transcriptionFailed, "EnviousWispr#-13", .asrFailed),
       (.permissionDenied, "EnviousWispr#-14", .audioCaptureFailed),
       (.prepareFailed, "EnviousWispr#-15", .audioCaptureFailed),
+      (.microphoneStartLimitReached, "EnviousWispr#-17", .audioCaptureFailed),
     ]
     for (error, descriptor, category) in cases {
       #expect(SentryBreadcrumb.structuredDescriptor(error) == descriptor)
@@ -62,11 +63,12 @@ struct KernelFallbackSentryErrorIdentityTests {
     #expect(parakeet.errorDescription == "ASR XPC service crashed (Parakeet)")
   }
 
-  @Test("all 7 declared KernelFallbackSentryError identities are unique")
+  @Test("all 8 declared KernelFallbackSentryError identities are unique")
   func kernelFallbackIdentitiesAreUnique() {
     let cases: [KernelFallbackSentryError] = [
       .xpcServiceError(backendLabel: "Whisper"), .modelLoadFailed, .captureStartFailed,
       .noMicrophoneFound, .transcriptionFailed, .permissionDenied, .prepareFailed,
+      .microphoneStartLimitReached,
     ]
     #expect(Set(cases.map(\.sentryFingerprintDescriptor)).count == cases.count)
     #expect(Set(cases.map(\.sentrySemanticID)).count == cases.count)

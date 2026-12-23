@@ -60,14 +60,39 @@ struct MicrophonePermissionPreflightTests {
     #expect(capture.releaseUnstartedCaptureCallCount == 0, "a captured take releases by stopping")
   }
 
-  @Test("unavailable mic check at preflight fails as .micNotResponding without starting engine")
-  func unavailableMicAtPreflightFailsMicNotResponding() async {
-    let (wrapper, capture) = makeSession(checkMicrophonePermissionDenied: { _ in .unavailable })
+  /// #5350: when this fails, a press that ran out of time before the open is reported to Sentry as
+  /// a failed microphone open, and gets diagnosed as the wrong fault.
+  @Test(
+    "an unanswered mic check skips that open and reports the start limit, not a failed open",
+    arguments: [false, true])
+  func unavailableMicCheckReportsStartLimit(atRebuild: Bool) async {
+    let capture = FakeAudioCapture()
+    capture.stabilizationResults = [false]
+    var checks = 0
+    let (wrapper, _) = makeSession(
+      capture: capture,
+      checkMicrophonePermissionDenied: { _ in
+        checks += 1
+        return atRebuild && checks == 1 ? .value(false) : .unavailable
+      })
     await wrapper.apply(.start)
     await wrapper.drainUntilConcluded()
 
     #expect(wrapper.testKernel.recordingOutcome == .failed(.micNotResponding))
-    #expect(capture.startEnginePhaseCallCount == 0)
+    #expect(capture.startEnginePhaseCallCount == (atRebuild ? 1 : 0))
+    #expect(capture.rebuildEngineCallCount == (atRebuild ? 1 : 0))
+
+    // The real sink, reading the state the kernel left behind.
+    var reported: [String?] = []
+    let sink = KernelLifecycleTelemetrySink(
+      backend: .parakeet, audioCapture: capture, context: KernelSessionContext(),
+      captureTelemetry: wrapper.captureTelemetry, telemetryState: wrapper.telemetryState,
+      updateRecordingState: { _, _, _ in }, updateTakeID: { _ in },
+      captureError: { error, _, _, extra in
+        reported += [error.sentrySemanticID, extra?["capture.failure_mode"] as? String]
+      })
+    sink.emit(.failed(.micNotResponding))
+    #expect(reported == ["kernel.microphone_start_limit_reached", "start_limit_reached"])
   }
 
   @MainActor

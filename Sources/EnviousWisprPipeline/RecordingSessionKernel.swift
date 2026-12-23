@@ -1883,6 +1883,8 @@ final class RecordingSessionKernel {
       finishTerminal(.cancelled, sid: sid)
       return
     case .unavailable:
+      // #5350: no open was attempted, so name that instead of the generic start failure.
+      telemetryState.captureFailureError = KernelFallbackSentryError.microphoneStartLimitReached
       finishTerminal(.failed(.micNotResponding), sid: sid)
       return
     case .value(true):
@@ -2012,6 +2014,8 @@ final class RecordingSessionKernel {
         finishTerminal(.cancelled, sid: sid)
         return
       case .unavailable:
+        // #5350: no open was attempted, so name that instead of the generic start failure.
+        telemetryState.captureFailureError = KernelFallbackSentryError.microphoneStartLimitReached
         finishTerminal(.failed(.micNotResponding), sid: sid)
         return
       case .value(true):
