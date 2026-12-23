@@ -180,9 +180,10 @@ extension InverseTextNormalizer {
   /// #3233: the same missing-name refusal for Russian, Portuguese and Italian, applied ONLY to that
   /// language's address (Codex plan r3): kept out of the shared set above so a one-word mailbox in
   /// another language is never refused. Portuguese `arroba` is also Spanish, so the Portuguese words
-  /// apply only when `ponto` marks the address as Portuguese, or in the glued Portuguese shape.
+  /// apply only when `ponto` marks the address as Portuguese, or when no spoken dot word says which
+  /// language it is (#5620), or in the glued Portuguese shape.
   static let russianNameRefusedWords: Set<String> = ["на", "и", "в", "это", "к", "для"]
-  static let portugueseNameRefusedWords: Set<String> = ["ao", "aos", "à", "que", "em", "o", "os"]
+  static let portugueseNameRefusedWords: Set<String> = ["ao", "aos", "à", "que", "em", "o", "os", "é"]
   static let italianNameRefusedWords: Set<String> = [
     "ai", "alla", "allo", "alle", "il", "lo", "di", "della",
   ]
@@ -240,13 +241,14 @@ extension InverseTextNormalizer {
     guard labels.count == 1 else { return false }
     let name = labels[0].lowercased()
     let atWord = atWord.lowercased()
-    // `arroba` is Spanish and Portuguese: both lists, unless a dot word says which.
+    // `arroba` is Spanish and Portuguese: the words of both, unless a dot word says which.
     guard atWord == "arroba" else { return talkWords[atWord]?.contains(name) == true }
     if dots.contains("ponto") {
       return portugueseNameRefusedWords.contains(name) || portugueseTalkWords.contains(name)
     }
     if spanishTalkWords.contains(name) { return true }
-    return !dots.contains("punto") && portugueseTalkWords.contains(name)
+    guard !dots.contains("punto") else { return false }
+    return portugueseTalkWords.contains(name) || portugueseNameRefusedWords.contains(name)
   }
 
   /// #5620: whether the user saved exactly this mailbox. `saved` is lower-cased.
@@ -464,7 +466,9 @@ extension InverseTextNormalizer {
   /// `marco.rossi@gmail.com`, `contato arrobaempresa.com.br` → `contato@empresa.com.br`,
   /// `info.собака.yandex.ru` → `info@yandex.ru`. Polish `małpa` and Latin `sobaka` are split out of
   /// a token only after a DOTTED name (`jan.kowalski23małpa.wp.pl`, `иван.петров23sobaka.mail.ru`,
-  /// #1677 measured engine shapes), never out of a single word (`małpami`).
+  /// #1677 measured engine shapes), never out of a single word (`małpami`). #5620: `chiocciola`
+  /// glued on ONE side ("info chiocciolaverbena.it", "marcochiocciola gmail.com") needs no address
+  /// word; glued on both sides it still does.
   func neutralGluedAtWordEmails(_ t: String, savedAddresses: Set<String> = []) -> String {
     let label = Self.uLabel
     let end =
@@ -482,8 +486,10 @@ extension InverseTextNormalizer {
       out,
       // #1677: Parakeet may also leave a space before the glued word (`marco.rossi23
       // chiocciolalibero.it`).
-      start + #"(?<name>[\p{L}\p{N}][\p{L}\p{M}\p{N}_.-]{0,63}?)(?<![cC])[ \t]?(?<atw>chiocciola)\s?"#
-        + dom + end,
+      // #5620: the word names no website, so with ONE side glued no address word is needed;
+      // the refused names keep "Digita chiocciolaverbena.it". The `c` rule is for a glued name.
+      start + #"(?<name>[\p{L}\p{N}][\p{L}\p{M}\p{N}_.-]{0,63}?)(?<before>[ \t]|(?<![cC]))"#
+        + #"(?<atw>chiocciola)(?<after>\s?)"# + dom + end,
       refused: Self.talkWords["chiocciola"] ?? [], savedAddresses: savedAddresses)
     // #5620: Czech `zavináč`, glued on one side or both ("janzavináčseznam.cz",
     // "Jan zavináčseznam.cz"); the separate form is `neutralUnicodeEmails`'. The word names no
@@ -540,6 +546,11 @@ extension InverseTextNormalizer {
       if Self.isSavedAddress(name, host: host, savedAddresses), !refusesNeutralJoinedHost(host, m) {
         return name + "@" + host
       }
+      // `before` and `after` are captured for `chiocciola` only: one of them empty, not both.
+      let oneSideGlued =
+        m.g("before").flatMap { before in m.g("after").map { before.isEmpty != $0.isEmpty } }
+        ?? false
+      let needsCue = needsCue && !oneSideGlued
       // With no cue to license it, the host and the name get the checks of a dotted shape.
       if !needsCue {
         guard !refusesNeutralJoinedHost(host, m) else { return nil }

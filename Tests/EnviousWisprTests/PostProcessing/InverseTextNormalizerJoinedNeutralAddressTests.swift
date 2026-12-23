@@ -29,6 +29,17 @@ struct InverseTextNormalizerJoinedNeutralAddressTests {
     ("marco chiocciola verbena.it", "marco@verbena.it"),
     ("Digita chiocciola verbena.it", nil),
     ("Digita chiocciola verbena punto it", nil),
+    // chiocciola glued on one side needs no address word; glued on both it does
+    ("info chiocciolaverbena.it", "info@verbena.it"),
+    ("marcochiocciola verbena.it", "marco@verbena.it"),
+    ("Digita chiocciolaverbena.it", nil),
+    ("marcochiocciolaverbena.it", nil),
+    // Portuguese function words, with no spoken dot word to name the language
+    ("envie ao arroba verbena.com", nil),
+    ("escreva para nós em arroba verbena.com", nil),
+    ("mande que arroba verbena.com", nil),
+    ("envie em arroba verbena.tech", nil),
+    ("o meu email é arroba verbena.com", nil),
     ("info apenstaartje tulpen.nl", "info@tulpen.nl"),
     ("typ apestaartje tulpen.nl", nil),
     ("typ apenstaartje tulpen punt nl", nil),
@@ -66,6 +77,11 @@ struct InverseTextNormalizerJoinedNeutralAddressTests {
     ("raport.pdf at northwind.com", nil),
     ("jan88 at northwind.com/help", nil),
     ("jan88 ät northwind.com", nil),
+    // half a name: a dot, dash or symbol word, or digits, right before it
+    ("punkt jan88 at northwind.com", nil),
+    ("bindestrich jan88 at northwind.com", nil),
+    ("plus jan88 at northwind.com", nil),
+    ("42 jan88 at northwind.com", nil),
   ]
 
   @Test("the neutral route", arguments: rows)
@@ -85,6 +101,11 @@ struct InverseTextNormalizerJoinedNeutralAddressTests {
     ("E-Mail ist Lena Weber at birkwald.de", nil),
     ("Frag Lena Weber at birkwald.de", nil),
     ("per E-Mail ( info at birkwald.de", "per E-Mail ( info@birkwald.de"),
+    ("du erreichst mich unter rose at birkwald.de", "du erreichst mich unter rose@birkwald.de"),
+    // refused as a function word, and as a command word
+    ("schick das an ihn at birkwald.de", nil),
+    ("frag noch at birkwald.de", nil),
+    ("schreib at birkwald.de", nil),
   ]
 
   @Test("the German route", arguments: germanRows)
