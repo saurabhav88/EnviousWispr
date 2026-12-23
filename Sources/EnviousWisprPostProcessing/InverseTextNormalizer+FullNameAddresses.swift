@@ -21,7 +21,7 @@ extension InverseTextNormalizer {
   /// The same, where the first name is on no list ("free returns on Nike Jordans at …").
   private static let unlistedNameRefusedBefore = wordSet("on in into")
   /// First names that open a sentence as a verb ("Mark Priya at northwind.com as done").
-  private static let nameVerbs = wordSet("mark bill will may grant chase sue rob skip pat")
+  static let nameVerbs = wordSet("mark bill will may grant chase sue rob skip pat")
   /// The last word of an address cue after which "will" and "may" are names.
   private static let cueEnds = wordSet("is to at on")
   /// Function words that are surnames when written with a capital ("David He", "Priya May").
@@ -219,7 +219,7 @@ extension InverseTextNormalizer {
   }
 
   /// The capitalised word that starts a name whose next words are initials or words such as "van".
-  private static func givenName(_ ns: NSString, before start: Int) -> String? {
+  static func givenName(_ ns: NSString, before start: Int) -> String? {
     var word = wordBeforeName(ns, start)
     for _ in 0..<2 {
       guard let inside = word, isInsideName(inside.text) else { break }

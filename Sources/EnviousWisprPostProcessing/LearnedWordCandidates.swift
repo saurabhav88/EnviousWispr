@@ -188,7 +188,7 @@ public enum LearnedWordCandidates: Sendable {
           // The fix can also keep only the initial of the first name.
           for match in reMatches(heard.spacedPattern, text).prefix(maxSpots) {
             guard let range = Range(match.result.range, in: text),
-              !continuesMailbox(before: range.lowerBound, in: text),
+              !continuesAddress(around: range, in: text),
               isMishearing
                 || heard.withInitial(asSaid: match.whole)?.looksLikeMishearing(of: address) == true
             else { continue }
@@ -214,7 +214,7 @@ public enum LearnedWordCandidates: Sendable {
               variant.text.lowercased().unicodeScalars)
             if sameLettersIgnoringCase
               && isWholeWord(range, in: text, allowPossessive: possessiveAllowed),
-              !(isOldAddress && continuesMailbox(before: range.lowerBound, in: text)),
+              !(isOldAddress && continuesAddress(around: range, in: text)),
               add(range, word: entry.canonical, variant: variant)
             {
               added += 1
@@ -403,6 +403,25 @@ public enum LearnedWordCandidates: Sendable {
       scalars.index(range.lowerBound, offsetBy: $0.lowerBound)
         ..< scalars.index(range.lowerBound, offsetBy: $0.upperBound)
     }
+  }
+
+  /// Whether an address found at `range` is only a part of a longer one, so someone else's: its
+  /// name began earlier ("Bob John Smith at gmail.com") or its website goes on ("gmail dot com dot
+  /// br") (#5632).
+  private static func continuesAddress(around range: Range<String.Index>, in text: String) -> Bool {
+    if continuesMailbox(before: range.lowerBound, in: text) { return true }
+    // Where the engine wrote the "@" itself, the mailbox is whole.
+    let start = NSRange(range, in: text).location
+    if !text[range].contains("@"),
+      let given = InverseTextNormalizer.givenName(text as NSString, before: start)?.lowercased(),
+      InverseTextNormalizer.firstNames.contains(given),
+      !InverseTextNormalizer.nameVerbs.contains(given)
+    {
+      return true
+    }
+    return firstMatch(
+      #"^\s+(?:"# + InverseTextNormalizer.addressDotAlt + #")\s+[\p{L}\p{N}]"#,
+      String(text[range.upperBound...].prefix(48))) != nil
   }
 
   /// #5620: whether an address found at `index` is only the end of a longer mailbox, so

@@ -474,6 +474,26 @@ struct LearnedWordCandidatesTests {
     #expect(questions.map(\.word) == ["vnovak@seznam.cz"])
   }
 
+  @Test(
+    "#5632: an old address inside a longer name or a longer website is another address",
+    arguments: [
+      ("Write to Bob John Smith at gmail.com", "johnsmith", false),
+      ("Write to John Q. Smith at gmail.com", "smith", false),
+      ("Write to Bruno van Smith at gmail.com", "smith", false),
+      ("Write to John Smith at gmail dot com dot br", "johnsmith", false),
+      ("Write to johnsmith@gmail.com dot br", "johnsmith", false),
+      ("Write to Bob, John Smith at gmail.com", "johnsmith", true),
+      ("Write to Bob johnsmith@gmail.com", "johnsmith", true),
+      ("Will John Smith at gmail.com reply?", "johnsmith", true),
+      ("Contact John Smith at gmail dot com", "johnsmith", true),
+    ])
+  func oldAddressInsideALongerOne(text: String, old: String, isAsked: Bool) {
+    let fixed = String(old.dropLast(2)) + "yth@gmail.com"
+    let learned = [LearnedWord(canonical: fixed, observedMisspellings: [old + "@gmail.com"])]
+    let questions = LearnedWordCandidates.questions(for: text, learned: learned)
+    #expect(questions.map(\.word) == (isAsked ? [fixed] : []))
+  }
+
   @Test("#5620: an address after the word plus is still asked about")
   func addressAfterPlus() {
     let learned = [
