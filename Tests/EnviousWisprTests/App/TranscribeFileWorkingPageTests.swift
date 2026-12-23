@@ -24,6 +24,25 @@ struct TranscribeFileWorkingPageTests {
     model.counts.first { $0.kind == kind }?.value
   }
 
+  @MainActor
+  @Test(
+    "the sound bars wear the logo's colors only once the speaker step is over with under two voices",
+    arguments: [
+      (FileImportCoordinator.SpeakerStepState.notStarted, Int?.none, false),
+      (.inProgress, nil, false),
+      (.inProgress, 1, false),
+      (.finished, nil, true),
+      (.finished, 0, true),
+      (.finished, 1, true),
+      (.finished, 2, false),
+    ])
+  func logoColorsForOneVoice(
+    step: FileImportCoordinator.SpeakerStepState, speakers: Int?, expected: Bool
+  ) {
+    #expect(
+      TranscribeFileWorkingScene.hasOneVoice(step: step, speakersFound: speakers) == expected)
+  }
+
   @Test("every count is absent until the run knows it, in the order the grid reads")
   func countsStartUnknown() {
     let model = make()

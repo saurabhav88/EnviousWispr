@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 // #5613: the Working page's picture. The sound of the file goes into the lips, and short cards of
@@ -8,6 +9,8 @@ struct TranscribeFileWorkingScene: View {
   let parts: [TranscribeFileTimelineModel.Part]
   /// The cards' lines brighten once the text is being cleaned.
   let isCleaning: Bool
+  /// The bars wear the logo's colors: see `hasOneVoice`.
+  let hasOneVoice: Bool
 
   @Environment(\.transcribeFilePageSize) private var size
 
@@ -26,6 +29,29 @@ struct TranscribeFileWorkingScene: View {
     0.68, 0.69, 0.71, 0.94, 0.47, 0.78, 0.72, 0.32, 0.74, 0.31, 0.51, 0.3, 0.72, 0.7, 0.66, 0.8,
     0.82, 0.67, 0.69, 0.67, 0.81, 0.75, 0.67, 0.82, 0.6, 0.94, 0.62, 0.91, 0.71, 0.64, 0.55,
   ]
+
+  /// The logo's colors in the upper lip's order, with soft steps between neighbors and from the
+  /// last back to the first, so the sound reads as one flowing rainbow.
+  private static let rainbow: [Color] = {
+    let logo = RainbowLipsGeometry.upper.map { NSColor($0.color) }
+    let steps = 3
+    return logo.indices.flatMap { index in
+      let from = logo[index]
+      let next = logo[(index + 1) % logo.count]
+      return (0..<steps).map { step in
+        let part = CGFloat(step) / CGFloat(steps)
+        return Color(nsColor: from.blended(withFraction: part, of: next) ?? from)
+      }
+    }
+  }()
+
+  /// The speaker step is over and heard one voice, or could not tell any. Until it is over the
+  /// bars stay plain; with two or more voices they take the speakers' colors.
+  static func hasOneVoice(
+    step: FileImportCoordinator.SpeakerStepState, speakersFound: Int?
+  ) -> Bool {
+    step == .finished && (speakersFound ?? 0) < 2
+  }
 
   var body: some View {
     let speakers = parts.map(\.colorIndex)
@@ -70,11 +96,12 @@ struct TranscribeFileWorkingScene: View {
   ) {
     let end = canvas.width / 2 - canvas.height * 0.5
     let pitch = Self.barPitch
-    // One lookup for each voice: an app color costs more to look up than a bar to draw.
+    // One lookup for each color: an app color costs more to look up than a bar to draw.
     let plain = context.resolve(.color(.stAccent))
     let inks = Set(speakers.compactMap { $0 }).reduce(into: [Int: GraphicsContext.Shading]()) {
       $0[$1] = context.resolve(.color(.speakerColor(forIndex: $1)))
     }
+    let logo = hasOneVoice ? Self.rainbow.map { context.resolve(.color($0)) } : []
     var x = -pitch + Self.wrap(flow, pitch)
     while x < end {
       let bar = Int(((x - flow) / pitch).rounded())
@@ -92,7 +119,8 @@ struct TranscribeFileWorkingScene: View {
             roundedRect: CGRect(
               x: x, y: (canvas.height - tall) / 2, width: Self.barWidth, height: tall),
             cornerRadius: Self.barWidth / 2),
-          with: speaker.flatMap { inks[$0] } ?? plain)
+          with: logo.isEmpty
+            ? speaker.flatMap { inks[$0] } ?? plain : logo[Self.wrap(bar, logo.count)])
       }
       x += pitch
     }
