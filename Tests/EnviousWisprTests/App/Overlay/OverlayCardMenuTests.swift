@@ -91,7 +91,7 @@ struct OverlayCardMenuTests {
 
   @Test("a card with no primary button offers only its dismiss choice")
   func cardWithoutPrimary() throws {
-    let stop = OutsideStopContext(provider: .egOne, generation: 1, memoryPressure: .warning)
+    let stop = OutsideStopContext(provider: .egOne, generation: 1, memoryPressure: .normal)
     let model = PolishSetupCardModel(outsideStop: stop, variant: .first)
     #expect(model.primaryLabel == nil)
     let menu = try #require(OverlayCardMenu.make(from: Self.definition(.polishSetupCard(model))))
