@@ -121,6 +121,23 @@ struct MainWindowPresenterTests {
     #expect(UserDefaults.standard.string(forKey: key) == window.frameDescriptor)
   }
 
+  @Test("the window opens with the cursor in no text box, the first time and after a close")
+  func opensWithNoBoxFocused() throws {
+    let sut = MainWindowPresenter()
+    sut.makeContent = { AnyView(TextField("Search", text: .constant(""))) }
+    sut.restoreSavedFrame = { _, _ in false }
+    sut.frameName = Self.throwawayFrameName()
+    for _ in 0..<2 {
+      sut.show()
+      let window = try #require(sut.window)
+      #expect(!(window.firstResponder is NSText))
+      // The box is there and Tab reaches it, so the line above did not pass on an empty window.
+      window.selectNextKeyView(nil)
+      #expect(window.firstResponder is NSText)
+      close(sut, window)
+    }
+  }
+
   @Test("a second show brings back the same window without rebuilding it")
   func secondShowRefocuses() throws {
     let builds = Counter()

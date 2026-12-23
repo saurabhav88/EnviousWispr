@@ -309,8 +309,8 @@ private final class HistoryNeighborKeys {
   }
 
   /// A text field with words in it keeps its cursor keys (rename, notes). An empty one does
-  /// not: the sidebar's Search settings box often holds the keyboard when the page opens, and
-  /// the list's search box can keep it after the list is gone (founder, #4611: the first
+  /// not: the sidebar's Search settings box can still hold the keyboard when the page opens,
+  /// and the list's search box can keep it after the list is gone (founder, #4611: the first
   /// presses did nothing).
   /// A focused control that moves with the arrows keeps them too: the playback slider, a
   /// stepper, a segmented control, a list (Codex review, #4611).
