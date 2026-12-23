@@ -2221,7 +2221,7 @@ public final class TelemetryService {
       for key in [
         "vad_ready", "vad_model_reused", "vad_first_chunk_should_stop", "asr_model_loaded",
         "asr_model_inference_reached", "silent_mic_cleared", "fast_bluetooth_on",
-        "fast_bluetooth_ready",
+        "fast_bluetooth_ready", "reloaded_during_capture",
       ] {
         if let value = props[key] as? Bool { boolProps[key] = value }
       }
@@ -6186,6 +6186,11 @@ public final class TelemetryService {
     takeStages.update(takeID: takeID) {
       $0.finalSilence = FinalSilenceTerminalFacts(startMs: startMs, lengthMs: lengthMs)
     }
+  }
+
+  /// #5622: marks `takeID` as a take that recorded while its freed model loaded. Zero new rows.
+  public func recordReloadedDuringCapture(takeID: String) {
+    takeStages.update(takeID: takeID) { $0.reloadedDuringCapture = true }
   }
 
   // MARK: - Fast Bluetooth Mode (#5416)

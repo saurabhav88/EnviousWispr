@@ -142,6 +142,32 @@ enum RouterTestError: Error { case unexpected }
 
 @MainActor
 enum DictationRuntimeFixtures {
+  /// A driver over a `FakeEngine` and its kernel, for a model the app freed (#5622).
+  static func makeFakeEngineDriver(
+    _ engine: FakeEngine, kernel: RecordingSessionKernel
+  ) -> KernelDictationDriver {
+    let steps = LimbSteps(
+      snippetExpansion: SnippetExpansionStep(), wordCorrection: WordCorrectionStep(),
+      learnedWordCheck: LearnedWordCheckStep(), fillerRemoval: FillerRemovalStep(),
+      emojiFormatter: EmojiFormatterStep(),
+      inverseTextNormalization: InverseTextNormalizationStep(),
+      englishSpelling: EnglishSpellingStep(target: .text),
+      llmPolish: LLMPolishStep(keychainManager: KeychainManager(), localPolishers: .llamaForTests),
+      englishSpellingAfterPolish: EnglishSpellingStep(target: .polishedText),
+      emojiRestore: EmojiRestoreStep(), casualEnding: CasualEndingStep())
+    let observer = KernelHeartPathTelemetryObserver(
+      kernel: kernel, audioCapture: FakeAudioCapture(),
+      emitter: HeartPathTelemetryEmitter(
+        backend: .parakeet, captureTelemetry: CaptureTelemetryState()),
+      emitLifecycleEvent: { _ in })
+    let driver = KernelDictationDriver(
+      kernel: kernel, observer: observer, outcome: KernelFinalizationOutcome(),
+      context: KernelSessionContext(), steps: steps, adapter: engine,
+      engineMutationScope: .alwaysAllowedForTesting)
+    driver.start()
+    return driver
+  }
+
   /// #4930: a History commit that writes straight into `store` (no coordinator).
   @MainActor
   static func historyCommit(writingTo store: TranscriptStore) -> HistoryCommit {

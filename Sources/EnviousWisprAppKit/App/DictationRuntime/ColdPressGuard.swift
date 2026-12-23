@@ -17,6 +17,9 @@ import Foundation
 /// single-flighted warm-up, and announce "Ready" when the warm-up finishes so
 /// the user knows to press again. Recording never auto-starts at T+warmup
 /// (privacy: never begin listening on the user's behalf).
+///
+/// A model the app itself freed (memory event or idle timer) does not come here:
+/// that press records and the model loads beside the take (#5622).
 @MainActor
 enum ColdPressGuard {
   /// #1171 — start-of-recording engine reconciliation. The user pressed while the

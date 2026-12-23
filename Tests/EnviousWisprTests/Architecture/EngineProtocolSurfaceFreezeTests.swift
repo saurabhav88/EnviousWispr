@@ -608,6 +608,11 @@ import Testing
         MemberSignature(
           condition: nil, signature: "var capabilities: ASREngineCapabilities { get }"),
         MemberSignature(condition: nil, signature: "var readiness: ASREngineReadiness { get }"),
+        // #5622: read-only; neither mutates the engine.
+        MemberSignature(condition: nil, signature: "var canRecordWhileReloading: Bool { get }"),
+        MemberSignature(
+          condition: nil,
+          signature: "func loadFailureNeedsUserAction(_ error: any Error) -> Bool"),
         // #3546 §3.7 T1: read-only model attribution queries; not engine-mutating.
         MemberSignature(
           condition: nil, signature: "var servingModelIdentity: ASRModelIdentity? { get }"),
@@ -682,6 +687,11 @@ import Testing
           condition: nil, signature: "public var warmupStallGuardEligible: Bool { false }"),
         MemberSignature(
           condition: nil, signature: "public var shouldForceUnloadAfterFailure: Bool { false }"),
+        MemberSignature(
+          condition: nil, signature: "public var canRecordWhileReloading: Bool { false }"),
+        MemberSignature(
+          condition: nil,
+          signature: "public func loadFailureNeedsUserAction(_ error: any Error) -> Bool"),
       ]),
     "ASREngineLanguageIdentifying": Surface(
       name: "ASREngineLanguageIdentifying",

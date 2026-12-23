@@ -1067,6 +1067,9 @@ public enum KernelDictationDriverFactory {
         TelemetryService.shared.recordFinalSilence(
           takeID: takeID, startMs: startMs, lengthMs: lengthMs)
       },
+      reloadedTakeTelemetry: { takeID in
+        TelemetryService.shared.recordReloadedDuringCapture(takeID: takeID)
+      },
       // #1846 cloud review: routed through the relay for the same reason as the
       // line above — the kernel is constructed BEFORE the lifecycle sink.
       sessionAcceptedTelemetry: { takeID, model in
