@@ -1,5 +1,6 @@
 import EnviousWisprCore
 import EnviousWisprLLM
+import EnviousWisprLocalPolish
 import EnviousWisprPostProcessing
 import EnviousWisprServices
 import Foundation
@@ -186,7 +187,19 @@ internal final class TextProcessingRunner {
       recordPolishSkipped: { _, _, _, _ in })
   }
 
+  /// #5537 seam: bring the take's bundled model up within `seconds` and report how long it
+  /// took, or nil when the budget ran out first. Tests inject both answers without waiting.
+  typealias LoadExecutor = @MainActor (Double, any EGOneLeaseProviding) async -> Duration?
+
+  /// What the live take's bundled model load did (#5537).
+  private enum TakeModelLoad: Equatable {
+    case finished(Duration)
+    /// The load did not finish inside the polish step's budget.
+    case gaveUp
+  }
+
   private let logger: any PipelineLogging
+  private let loadExecutor: LoadExecutor
   private let timeoutExecutor: TimeoutExecutor
   /// #2614 language-recogniser seam, mirroring `DictationLanguageResolver.resolve`'s
   /// own `identify` parameter. Production is the real recogniser; a test injects a
@@ -202,6 +215,14 @@ internal final class TextProcessingRunner {
     telemetry: TelemetrySeams = .live,
     languageIdentifier: @escaping (String) -> (language: String, confidence: Double)? =
       DictationLanguageResolver.identify,
+    loadExecutor: @escaping LoadExecutor = { seconds, runtime in
+      let start = ContinuousClock.now
+      let load: @MainActor @Sendable () async -> Void = { await runtime.loadForTake() }
+      // `withDeadline` returns at the budget without waiting for a late restart or load.
+      guard await withDeadline(seconds: seconds, operation: { await load() }) != nil
+      else { return nil }
+      return ContinuousClock.now - start
+    },
     timeoutExecutor: @escaping TimeoutExecutor = { seconds, op in
       // nonisolated(unsafe) bridges @MainActor `op` to withThrowingTimeout's
       // @Sendable contract. Safety: op is @MainActor and its return value
@@ -222,7 +243,51 @@ internal final class TextProcessingRunner {
     self.recordPolishFailed = telemetry.recordPolishFailed
     self.recordPolishSkipped = telemetry.recordPolishSkipped
     self.languageIdentifier = languageIdentifier
+    self.loadExecutor = loadExecutor
     self.timeoutExecutor = timeoutExecutor
+  }
+
+  private static func seconds(_ duration: Duration) -> Double {
+    Double(duration.components.seconds) + Double(duration.components.attoseconds) / 1e18
+  }
+
+  /// #4473: the polish step's frozen model picks the learned-word checker. No polish step is
+  /// "no polish"; a step that names no runnable model (an EG-1 size this build does not know)
+  /// gets no checker. Bounded: this runs outside the timed step, so its cap cannot cover it.
+  private static func learnedChecker(
+    _ learnedStep: LearnedWordCheckStep, steps: [any TextProcessingStep], language: String?
+  ) async -> LearnedWordCheckerSelection? {
+    let polishStep = steps.first { $0 is LLMPolishStep } as? LLMPolishStep
+    if let selectedModel = polishStep.map(\.polishModelID) ?? .singleModel(for: .none) {
+      return await learnedStep.boundedSelection(for: selectedModel, language: language)
+    }
+    return LearnedWordCheckerSelection(absence: .engineHasNoChecker)
+  }
+
+  /// #5537: whether `step` is about to ask the take's bundled model: the polish that will run,
+  /// or a learned-word check with questions (EG-1 and S1-mini check with their own model).
+  private static func asksTakeModel(
+    _ step: any TextProcessingStep, _ context: TextProcessingContext, _ polishStep: LLMPolishStep
+  ) -> Bool {
+    guard polishStep.takeModelRuntime != nil else { return false }
+    if let learnedStep = step as? LearnedWordCheckStep { return learnedStep.hasQuestions(context) }
+    return step is LLMPolishStep && polishStep.shortnessSkipMessage(context) == nil
+  }
+
+  /// #5537: loads the take's bundled model inside the polish step's own budget. The app is told
+  /// first that the take is polishing, so the pill and Escape behave as they do during polish.
+  private func loadTakeModel(
+    for polishStep: LLMPolishStep, _ context: TextProcessingContext
+  ) async -> TakeModelLoad {
+    guard let runtime = polishStep.takeModelRuntime else { return .finished(.zero) }
+    polishStep.onWillProcess?()
+    let budget = Self.seconds(polishStep.maxDuration(for: context))
+    let spent = await loadExecutor(budget, runtime)
+    let logger = self.logger
+    let line =
+      "TakeModelLoad: ms=\(String(format: "%.0f", spent.map { Self.seconds($0) * 1000 } ?? budget * 1000)) gave_up=\(spent == nil)"
+    Task { await logger.log(line, level: .info, category: "PipelineTiming") }
+    return spent.map { .finished($0) } ?? .gaveUp
   }
 
   func run(
@@ -298,20 +363,15 @@ internal final class TextProcessingRunner {
     if let vocabulary = context.frozenCorrectorVocabulary ?? wordCorrection?.correctorVocabulary {
       context.spellingProtectedWords = BritishSpellingConverter.protectedWords(fromUserWordsIn: vocabulary)
     }
-    if let learnedStep = steps.first(where: { $0 is LearnedWordCheckStep }) as? LearnedWordCheckStep,
+    // #5537: a live take picks its checker inside the chain, after the model it would ask is
+    // loaded (`run(context:)`). Import and recovery pick it once, here.
+    if takeID == nil,
+      let learnedStep = steps.first(where: { $0 is LearnedWordCheckStep })
+        as? LearnedWordCheckStep,
       learnedStep.isEnabled(for: context)
     {
-      // #4473: the polish step's frozen model. No polish step is "no polish"; a step that
-      // names no runnable model (an EG-1 size this build does not know) gets no checker.
-      let polishStep = steps.first { $0 is LLMPolishStep } as? LLMPolishStep
-      if let selectedModel = polishStep.map(\.polishModelID) ?? .singleModel(for: .none) {
-        // Bounded: this runs before the timed loop, so the step's own cap cannot cover it.
-        context.frozenLearnedWordChecker = await learnedStep.boundedSelection(
-          for: selectedModel, language: resolution.language)
-      } else {
-        context.frozenLearnedWordChecker = LearnedWordCheckerSelection(
-          absence: .engineHasNoChecker)
-      }
+      context.frozenLearnedWordChecker = await Self.learnedChecker(
+        learnedStep, steps: steps, language: resolution.language)
     }
     let logger = self.logger
     Task {
@@ -361,6 +421,11 @@ internal final class TextProcessingRunner {
     }
 
     let logger = self.logger
+    // #5537: a live take loads its bundled model here, once, after its words exist and only
+    // before a step that will ask it. Nothing loads it at the key press, where the load ran
+    // beside the capture and lost words on a full Mac.
+    var takeLoad: TakeModelLoad?
+    let takePolishStep = steps.lazy.compactMap { $0 as? LLMPolishStep }.first
 
     for step in steps {
       let stepName = step.name
@@ -375,6 +440,22 @@ internal final class TextProcessingRunner {
         }
         continue
       }
+      if context.takeID != nil {
+        if takeLoad == nil, let takePolishStep,
+          Self.asksTakeModel(step, context, takePolishStep)
+        {
+          takeLoad = await loadTakeModel(for: takePolishStep, context)
+        }
+        // Picked after the load: a stopped engine has no endpoint to pick (#5537).
+        if let learnedStep = step as? LearnedWordCheckStep,
+          context.frozenLearnedWordChecker == nil
+        {
+          context.frozenLearnedWordChecker =
+            takeLoad == .gaveUp
+            ? LearnedWordCheckerSelection(absence: .serverUnavailable)
+            : await Self.learnedChecker(learnedStep, steps: steps, language: context.language)
+        }
+      }
       let input = context
       let stepStart = CFAbsoluteTimeGetCurrent()
       // #1770: the context-aware form. Five steps inherit the default, which
@@ -383,9 +464,13 @@ internal final class TextProcessingRunner {
       // exact context that will be handed to `process(_:)` below, so the
       // budget and the work can never disagree about what is being measured.
       let stepBudget = step.maxDuration(for: input)
-      let budgetSeconds =
-        Double(stepBudget.components.seconds)
-        + Double(stepBudget.components.attoseconds) / 1e18
+      var budgetSeconds = Self.seconds(stepBudget)
+      // #5537: the polish budget covers the load the take waited for, so a take waits no
+      // longer for cleanup than before.
+      if step is LLMPolishStep, case .finished(let spent)? = takeLoad {
+        budgetSeconds = max(0, budgetSeconds - Self.seconds(spent))
+      }
+      let loadGaveUp = takeLoad == .gaveUp
       // #1055: snapshot the polish provider BEFORE the await, so failure
       // attribution in the catch block below reads a value fixed at dispatch
       // rather than mutable post-await state. Mirrors the step's own entry
@@ -417,6 +502,15 @@ internal final class TextProcessingRunner {
       let ollamaAdmission = TranslationAdmissionSlot()
       do {
         context = try await timeoutExecutor(budgetSeconds) {
+          // #5537: a load that used the whole budget is a polish that did not answer in time,
+          // with the same reason and fallback text as an EG-1 timeout. A take too short to
+          // polish keeps its ordinary skip (a word check can have started the load).
+          if let polish = step as? LLMPolishStep, loadGaveUp,
+            polish.shortnessSkipMessage(input) == nil
+          {
+            polish.beginUnaskedTake()
+            throw TimeoutError(seconds: budgetSeconds)
+          }
           if let polish = step as? LLMPolishStep, polishProviderAtStart == .ollama {
             return try await polish.process(
               input, reportTranslationAdmission: { ollamaAdmission.target = $0 })

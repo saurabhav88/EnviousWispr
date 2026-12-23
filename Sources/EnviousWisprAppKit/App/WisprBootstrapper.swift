@@ -2723,13 +2723,11 @@ package final class WisprBootstrapper {
       audioUnitStall: debugAudioUnitStall(lane: .shared),
       // #996: each real transition into `.recording` cancels a live edit watch.
       // #3242: and pre-loads the word check so the take's check finds it ready.
-      // #3988: and restarts the take's local polish engine if something outside
-      // the app stopped it, so the next dictation is polished again.
+      // #5537: no polish model loads here: a load beside the capture froze a full Mac and
+      // lost the first words. The chain brings the take's engine up after transcription
+      // (`TextProcessingRunner`, `LocalPolishRuntime.loadForTake`).
       onRecordingStarted: {
-        [
-          weak learnFromEdits, weak checkerEligibility, weak drivers,
-          localPolishRuntimes, localPolishSleepIdle
-        ] in
+        [weak learnFromEdits, weak checkerEligibility, weak drivers] in
         learnFromEdits?.recordingStarted()
         // The take's frozen provider (set at arming), never the mutable setting: the first
         // driver, in roster order, with a take in flight.
@@ -2739,22 +2737,6 @@ package final class WisprBootstrapper {
         checkerEligibility?.wordCheck?.recordingStarted(
           needsWordCheckForRecording: config.fixLearnedWords && settings.wordCorrectionEnabled
             && !LearnedWordCheckerEngine.hasOwnChecker(config.llmProvider))
-        // #4473: the take's exact model. A size no runtime serves gets none, never another's.
-        let runtime = localPolishRuntimes.runtime(for: config.polishModelID)
-        runtime?.recordingStarted()
-        // #3853: EG-1 with an unload time chosen: ask a sleeping helper to load its model now, so
-        // the take's polish and learned-word check find it ready. Fire and forget: the recording
-        // never waits, a helper that is not running or already awake costs one quick answer, and
-        // every failure is silent (the polish request wakes the helper by itself, only later).
-        if config.polishModelID.provider == .egOne, localPolishSleepIdle.seconds != nil,
-          let runtime
-        {
-          Task {
-            if let endpoint = await runtime.activeEndpoint() {
-              await LocalPolishWake.send(to: endpoint)
-            }
-          }
-        }
       }
     )
 

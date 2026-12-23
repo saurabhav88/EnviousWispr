@@ -219,6 +219,7 @@ struct PolishTakeOutcomeCarryTests {
       self.missed = missed
       self.recovery = recovery
     }
+    func loadForTake() async {}
     func activeEndpoint() async -> LocalPolishEndpoint? { nil }
     func acquireLocalServerLease() async -> LocalPolishLeaseAdmission { .changing }
     func releaseLocalServerLease(_ lease: LocalPolishServerLease) async {}

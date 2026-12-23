@@ -266,8 +266,9 @@ actor HelperService {
   }
 
   /// `POST /wake`: loads the models when the helper sleeps and answers when they are ready;
-  /// does nothing when they are loaded. It never generates. The app sends it when a recording
-  /// starts, so the first take after a sleep finds the models loaded (#3853).
+  /// does nothing when they are loaded. It never generates. The app sends it once per take, after
+  /// transcription and never at the key press (#5537), so the first take after a sleep finds the
+  /// models loaded before its cleanup (#3853).
   private static let wakePath = "/wake"
   private static let paths = ["/health", "/v1/chat/completions", HelperWordCheck.path, wakePath]
 
@@ -277,8 +278,8 @@ actor HelperService {
     do {
       _ = try await awake()
       try Task.checkCancellation()
-      // A wake means a recording just started, so use is expected: it counts as use, once per
-      // recording. It cannot keep the helper awake on its own beyond one idle time.
+      // A wake means a take's cleanup is about to run, so it counts as use, once per take. It
+      // cannot keep the helper awake on its own beyond one idle time.
       idle.noteUse(at: Self.nowNanoseconds())
       helperLog("request \(number) POST \(Self.wakePath) status=200 ms=\(milliseconds())")
       return HelperResponse(status: 200, body: Data(#"{"status":"awake"}"#.utf8))

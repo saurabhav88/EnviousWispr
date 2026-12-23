@@ -16,6 +16,10 @@ public protocol EGOneEndpointProviding: AnyObject {
 /// still exercise routing without pretending to own the bundled server.
 @MainActor
 public protocol EGOneLeaseProviding: EGOneEndpointProviding {
+  /// #5537: bring the engine up for a take's cleanup (restart one that something
+  /// outside stopped, wake a sleeping EG-1). A requirement, not an extension
+  /// default: a default would leave a conformer's engine asleep silently.
+  func loadForTake() async
   func acquireLocalServerLease() async -> LocalPolishLeaseAdmission
   func releaseLocalServerLease(_ lease: LocalPolishServerLease) async
   /// #3988: admission, the endpoint and the outside-stop evidence behind a
@@ -1337,29 +1341,36 @@ public final class LocalPolishRuntime: EGOneLeaseProviding {
     health = result
   }
 
-  /// A recording started with this engine as the take's frozen provider
-  /// (#3988). If something outside the app stopped this engine's server, start
-  /// it again now, so the next dictation is polished. Fire and forget: the
-  /// recording never waits, and this take's own polish uses whatever is ready
-  /// when it gets there. Every other state is left alone: a crash give-up, a
-  /// memory pause and a deliberate stop keep their own owners.
+  /// Brings this engine up for a take's cleanup. The chain calls it once the words
+  /// exist, never at the key press: a model load beside the capture froze a full Mac
+  /// for 9 to 19 s and lost the first words (#5537). The caller bounds the wait.
+  ///
+  /// #3988: if something outside the app stopped this engine's server, start it
+  /// again, so the dictation is polished. Every other state is left alone: a crash
+  /// give-up, a memory pause and a deliberate stop keep their own owners.
+  ///
+  /// #3853: then ask a sleeping EG-1 helper to load its model, so the take's polish
+  /// and learned-word check find it ready. A helper that is not running or already
+  /// awake costs one quick answer, and every failure is silent (the polish request
+  /// wakes the helper by itself, only later).
   ///
   /// The take's engine may no longer be the selected one, so a take that
   /// pinned it still counts (same rule as `adapterAvailabilityDidChange`). The
   /// decision reads the coordinator's lifecycle, not this runtime's display
   /// copy, which can still say ready when the stop has not reached it yet.
-  @discardableResult
-  public func recordingStarted() -> Task<Void, Never>? {
-    guard isActiveProvider?() == true || isPinnedInFlight?() == true else { return nil }
+  public func loadForTake() async {
+    guard isActiveProvider?() == true || isPinnedInFlight?() == true else { return }
     let generation = activationGeneration
-    return Task {
-      guard case .stoppedOutside = await self.server.lifecycle(for: self.modelID).state else {
-        return
-      }
+    if case .stoppedOutside = await server.lifecycle(for: modelID).state {
       // A switch away while the lifecycle was read cancels the recovery.
-      guard generation == self.activationGeneration else { return }
-      await self.activateAndProbe()?.value
+      guard generation == activationGeneration else { return }
+      await activateAndProbe()?.value
     }
+    // A caller that stopped waiting asks for no load.
+    guard !Task.isCancelled, provider == .egOne, let endpoint = await activeEndpoint() else {
+      return
+    }
+    await LocalPolishWake.send(to: endpoint)
   }
 
   /// Launch-time entry: called by the composition root when the persisted
