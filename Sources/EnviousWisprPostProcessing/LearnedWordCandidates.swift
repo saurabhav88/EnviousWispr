@@ -401,8 +401,8 @@ public enum LearnedWordCandidates: Sendable {
     if last == "_" || last == "+" { return true }
     guard last.isWhitespace else { return false }
     let word = head.reversed().drop(while: \.isWhitespace).prefix { !$0.isWhitespace }
-    return ["dot", "underscore", "hyphen", "dash", "plus"]
-      .contains(String(word.reversed()).lowercased())
+    // Not "plus": said aloud it is as often "and also" ("send it to Lena plus hello at …").
+    return ["dot", "underscore", "hyphen", "dash"].contains(String(word.reversed()).lowercased())
   }
 
   /// Whole word in `text`: nothing word-like right before or after, or a sentence-ending

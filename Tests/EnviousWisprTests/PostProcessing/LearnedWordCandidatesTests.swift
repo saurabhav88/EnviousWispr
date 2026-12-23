@@ -391,12 +391,23 @@ struct LearnedWordCandidatesTests {
     arguments: [
       "john_hello@nbslabs.co", "john+hello@nbslabs.co", "john_hello at nbslabs.co",
       "john dot hello at nbslabs.co", "john Underscore hello at nbslabs.co",
+      "john hyphen hello at nbslabs.co", "john dash hello at nbslabs.co",
     ])
   func longerMailbox(heard: String) {
     let learned = [
       LearnedWord(canonical: "hello@enviouslabs.co", observedMisspellings: ["hello@nbslabs.co"])
     ]
     #expect(LearnedWordCandidates.questions(for: heard, learned: learned).isEmpty)
+  }
+
+  @Test("#5620: an address after the word plus is still asked about")
+  func addressAfterPlus() {
+    let learned = [
+      LearnedWord(canonical: "hello@enviouslabs.co", observedMisspellings: ["hello@nbslabs.co"])
+    ]
+    let text = "send it to John plus hello at nbslabs.co"
+    let questions = LearnedWordCandidates.questions(for: text, learned: learned)
+    #expect(Self.spots(text, questions) == ["hello at nbslabs.co->hello@enviouslabs.co"])
   }
 
   @Test("#5620: a misspelling of an address that is not itself an address is still searched")
