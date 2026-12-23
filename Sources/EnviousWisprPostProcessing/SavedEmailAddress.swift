@@ -110,9 +110,10 @@ package struct SavedEmailAddress: Sendable, Equatable {
   /// This address with only the initial of the first name, for its name as `spacedPattern` found it
   /// ("Priya Shaw at northwind.com" gives `pshaw@northwind.com`).
   package func withInitial(asSaid spoken: String) -> SavedEmailAddress? {
-    let name = spoken.lowercased().folding(options: .diacriticInsensitive, locale: nil)
-      .split(separator: " ")
+    // The at-word is looked up with its accents ("zavináč").
+    let name = spoken.lowercased().split(separator: " ")
       .prefix { InverseTextNormalizer.addressWordPairs[String($0)] == nil }
+      .map { $0.folding(options: .diacriticInsensitive, locale: nil) }
     guard name.count > 1, let initial = name.first?.first else { return nil }
     let surname = name.dropFirst().joined().filter { $0.isLetter || $0.isNumber }
     return SavedEmailAddress(mailbox: String(initial) + surname, host: host)

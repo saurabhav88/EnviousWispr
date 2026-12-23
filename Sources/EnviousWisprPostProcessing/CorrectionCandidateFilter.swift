@@ -160,7 +160,7 @@ package enum CorrectionCandidateFilter {
     else { return false }
     let name = old.mailbox.filter(\.isLetter)
     let short = new.mailbox.filter(\.isLetter)
-    return short.count >= 4 && short.first == name.first && name.hasSuffix(short.dropFirst())
+    return short.count >= 3 && short.first == name.first && name.hasSuffix(short.dropFirst())
   }
 
   /// #3105: the corrected text is the original with at least two letters

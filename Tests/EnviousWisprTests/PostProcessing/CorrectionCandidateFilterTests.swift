@@ -429,6 +429,7 @@ import Testing
       ("johnsmith@northwind.com", "jsmith@northwind.com", true),
       ("john.smith@northwind.com", "jsmith@northwind.com", true),
       ("christopherlee@northwind.com", "clee@northwind.com", true),
+      ("johnli@northwind.com", "jli@northwind.com", true),
       ("johnsmith@northwind.com", "john@northwind.com", false),
       ("johnsmith@northwind.com", "smith@northwind.com", false),
       ("johnsmith@northwind.com", "jsmi@northwind.com", false),

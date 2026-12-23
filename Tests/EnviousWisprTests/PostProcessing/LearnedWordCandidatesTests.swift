@@ -461,6 +461,19 @@ struct LearnedWordCandidatesTests {
     #expect(questions.map(\.word) == [new + "@gmail.com"])
   }
 
+  @Test(
+    "#5632: a full name fixed to its initial is found after the at-word of every language",
+    arguments: InverseTextNormalizer.addressWordPairs.keys.sorted())
+  func fixedInitialAfterEachAtWord(atWord: String) {
+    let learned = [
+      LearnedWord(
+        canonical: "vnovak@seznam.cz", observedMisspellings: ["vladimirnovak@seznam.cz"])
+    ]
+    let questions = LearnedWordCandidates.questions(
+      for: "Piši Vladimír Novák \(atWord) seznam.cz", learned: learned)
+    #expect(questions.map(\.word) == ["vnovak@seznam.cz"])
+  }
+
   @Test("#5620: an address after the word plus is still asked about")
   func addressAfterPlus() {
     let learned = [
