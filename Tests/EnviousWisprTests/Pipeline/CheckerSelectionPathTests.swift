@@ -1,5 +1,6 @@
 import EnviousWisprCore
 import EnviousWisprLLM
+import EnviousWisprLocalPolish
 import Foundation
 import Testing
 
@@ -152,6 +153,143 @@ struct CheckerSelectionPathTests {
         #expect(calls == 1)
       }
     }
+  }
+
+  // MARK: - #5537: the take's model loads after its words, inside the cleanup budget
+
+  /// A bundled engine that records what it is asked, in order. It grants no polish.
+  private final class LoadSpy: EGOneLeaseProviding {
+    var events: [String] = []
+    var endpoint: LocalPolishEndpoint?
+    func loadForTake() async { events.append("load") }
+    func activeEndpoint() async -> LocalPolishEndpoint? { endpoint }
+    func acquireLocalServerLease() async -> LocalPolishLeaseAdmission { .changing }
+    func releaseLocalServerLease(_ lease: LocalPolishServerLease) async {}
+    func beginPolishAttempt(takeID: String?) async -> LocalPolishAttempt {
+      events.append("ask")
+      return LocalPolishAttempt(
+        admission: .changing, endpoint: nil, missedOutsideStop: nil, recoveryOutsideStop: nil)
+    }
+  }
+
+  private func egOneSteps(_ spy: LoadSpy) -> [any TextProcessingStep] {
+    let learned = LearnedWordCheckStep()
+    learned.wordCorrectionEnabled = true
+    learned.correctorVocabulary = vocabulary
+    learned.selectionProvider = { _, _ in
+      spy.events.append("select")
+      return .init(absence: .serverUnavailable)
+    }
+    let polish = LLMPolishStep(
+      keychainManager: KeychainManager(), localPolishers: .llamaForTests, telemetry: .silent())
+    polish.setPolish(provider: .egOne)
+    polish.llmModel = LLMProvider.egOneModelName
+    polish.egOneRuntime = spy
+    return [learned, polish]
+  }
+
+  @Test("a live take loads once after its words, then picks the checker once; a short or too long one does not load")
+  func liveTakeLoadsThenSelectsOnce() async throws {
+    let spy = LoadSpy()
+    let runner = TextProcessingRunner(telemetry: .silent)
+    _ = try await runner.run(
+      rawText: spoken, evidence: .locked("en"), targetAppName: nil, steps: egOneSteps(spy),
+      takeID: "take-load")
+    #expect(spy.events == ["load", "select", "ask"])
+    spy.events = []
+    _ = try await runner.run(
+      rawText: "Yes.", evidence: .locked("en"), targetAppName: nil, steps: egOneSteps(spy),
+      takeID: "take-short")
+    #expect(spy.events == ["select"])
+    // A text too long for the window is skipped whole, so the sleeping engine is not loaded.
+    spy.events = []
+    spy.endpoint = LocalPolishEndpoint(socketPath: "/t/1.sock", authToken: "t", contextTokens: 1_600)
+    _ = try await runner.run(
+      rawText: spoken, evidence: .locked("en"), targetAppName: nil,
+      steps: Array(egOneSteps(spy).suffix(1)), takeID: "take-long")
+    #expect(spy.events == ["ask"])
+  }
+
+  @Test("file import and recovery never ask the engine to load")
+  func importAndRecoveryNeverLoad() async throws {
+    let spy = LoadSpy()
+    let processor = RecoveryTextProcessor(
+      keychainManager: KeychainManager(), localPolishers: .llamaForTests, cloudModelList: nil,
+      egOneRuntime: spy)
+    processor.applySettings(snapshot())
+    _ = await processor.process(rawText: spoken)
+    #expect(spy.events == ["ask"])
+    spy.events = []
+    let importer = FileImportRunner(
+      keychainManager: KeychainManager(), localPolishers: .llamaForTests, egOneRuntime: spy)
+    importer.freeze(settings: snapshot(), vocabulary: vocabulary, cloudModelList: nil)
+    _ = try await importer.process(part: spoken)
+    #expect(spy.events == ["ask"])
+  }
+
+  @Test("the load's time comes out of the polish budget")
+  func loadTimeComesOutOfThePolishBudget() async throws {
+    let spy = LoadSpy()
+    let executor = FakeTimeoutExecutor(throwBelowSeconds: 0)
+    var asked: [Double] = []
+    let runner = TextProcessingRunner(
+      telemetry: .silent,
+      loadExecutor: { seconds, _ in
+        asked.append(seconds)
+        return .seconds(10)
+      }, timeoutExecutor: executor.run)
+    _ = try await runner.run(
+      rawText: spoken, evidence: .locked("en"), targetAppName: nil,
+      steps: Array(egOneSteps(spy).suffix(1)), takeID: "take-budget")
+    #expect(asked == [15])
+    #expect(executor.capturedBudgets == [5])
+  }
+
+  @Test("a load that uses the whole budget is an EG-1 timeout: basic text, polish and check not asked")
+  func loadThatUsesTheWholeBudgetIsATimeout() async throws {
+    let spy = LoadSpy()
+    var skips: [String] = []
+    let runner = TextProcessingRunner(
+      telemetry: .init(
+        captureError: { _, _, _, _, _, _ in }, recordPolishFailed: { _, _, _, _, _, _, _ in },
+        recordPolishSkipped: { _, reason, _, _ in skips.append(reason) }),
+      loadExecutor: { _, _ in nil }, timeoutExecutor: FakeTimeoutExecutor(throwBelowSeconds: 0).run)
+    let result = try await runner.run(
+      rawText: spoken, evidence: .locked("en"), targetAppName: nil, steps: egOneSteps(spy),
+      takeID: "take-gave-up")
+    #expect(spy.events == [])
+    #expect(skips == ["local_polish_timeout"])
+    #expect(result.polishError == nil)
+    #expect(result.context.polishedText == nil)
+    #expect(result.context.text == spoken)
+  }
+
+  @Test("a take that gets no polish waits only the word-check limit, then asks nothing")
+  func noPolishTakeWaitsOnlyTheWordCheckLimit() async throws {
+    let spy = LoadSpy()
+    var asked: [Double] = []
+    var skips: [String] = []
+    let runner = TextProcessingRunner(
+      telemetry: .init(
+        captureError: { _, _, _, _, _, _ in }, recordPolishFailed: { _, _, _, _, _, _, _ in },
+        recordPolishSkipped: { _, reason, _, _ in skips.append(reason) }),
+      loadExecutor: { seconds, _ in
+        asked.append(seconds)
+        return nil
+      }, timeoutExecutor: FakeTimeoutExecutor(throwBelowSeconds: 0).run)
+    let short = try await runner.run(
+      rawText: "Run toast.", evidence: .locked("en"), targetAppName: nil, steps: egOneSteps(spy),
+      takeID: "take-short-word")
+    #expect(asked == [4])
+    #expect(spy.events == [])
+    #expect(short.context.polishShortBypassed)
+    // Too long for the window: the same short limit, and no timeout is reported for it.
+    spy.endpoint = LocalPolishEndpoint(socketPath: "/t/1.sock", authToken: "t", contextTokens: 1_600)
+    _ = try await runner.run(
+      rawText: spoken, evidence: .locked("en"), targetAppName: nil, steps: egOneSteps(spy),
+      takeID: "take-long-word")
+    #expect(asked == [4, 4])
+    #expect(skips.contains("local_polish_timeout") == false)
   }
 
   // MARK: - #3289: an import stops holding the word check when its job ends

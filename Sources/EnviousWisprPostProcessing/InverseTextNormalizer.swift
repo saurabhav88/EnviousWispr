@@ -138,6 +138,15 @@ public struct InverseTextNormalizer: Sendable {
   // The digit half, shared with the localhost port pass so a comma after a port stays (#4635).
   static let digitNumtok = #"\d{1,3}(?:,\d{3})+|\d+"#
   static let numtok = alt(numword) + "|" + digitNumtok
+  static let numtokNoAnd = numwordNoAndAlt + "|" + digitNumtok
+  /// What may sit between two numbers of one run: spaces, and the speaker's "and".
+  static let numberGap = #"(?:\s+and)*\s+"#
+  /// A spoken number run: it starts and ends with a number, and "and" may sit between two of
+  /// them. An "and" at either end is the speaker's word and stays in the text (#5610).
+  /// `token` must not match "and".
+  static func numberRun(_ token: String) -> String {
+    #"(?:"# + token + #")(?:"# + numberGap + #"(?:"# + token + #"))*"#
+  }
   static let tensAlt = alt(Array(tens.keys))
   static let unit19Alt = alt(units.filter { (1...9).contains($0.value) }.map(\.key))
   static let teenAlt = alt(units.filter { (10...19).contains($0.value) }.map(\.key))
@@ -150,14 +159,13 @@ public struct InverseTextNormalizer: Sendable {
   static let numwordNoAndAlt = alt(numwordNoAnd)
   // range/slash/by token: a number-word (no "and") OR an already-digit token.
   static let rangeTok = alt(numwordNoAnd) + #"|\d[\d,]*"#
-  static let rangeTokFull = alt(numword) + #"|\d[\d,]*"#  // later tokens may be "and"
   static let rangeRun = #"(?:"# + rangeTok + #")(?:\s+(?:"# + rangeTok + #"))*"#  // no "and" (between)
   // to/through/slash/by endpoints allow an internal "and" so spoken hundreds parse whole
   // ("one hundred and five to one hundred and ten" -> "105-110", not "100 5-100 and 10").
-  static let rangeRunAnd = #"(?:"# + rangeTok + #")(?:\s+(?:"# + rangeTokFull + #"))*"#
+  static let rangeRunAnd = numberRun(rangeTok)
   static let ordTailAlt = alt(Array(ordTail.keys))
   static let ordScaleAlt = alt(Array(ordScale.keys))
-  static let cardRun = #"(?:"# + numwordAlt + #")(?:\s+(?:"# + numwordAlt + #"))*"#
+  static let cardRun = numberRun(numwordNoAndAlt)
   /// Horizontal-only bare number-word run (no "and"), for the #2496 list-marker passes ONLY. A marker
   /// is one spoken phrase, so a number ending one line must never glue to a capital starting
   /// the next: with `\s+`, "There are twenty\nA dog ran home" became "There are 20A dog ran
@@ -391,8 +399,8 @@ public struct InverseTextNormalizer: Sendable {
     // time: H [M] a m/p m ; H o'clock ; preserve quarter to/past
     if firstMatch(#"\bquarter (to|past)\b|\bhalf past\b"#, t) == nil {
       let timePat =
-        #"\s(?<h>"# + Self.unitsTensAlt + #"|\d{1,2})(?:\s+(?<m>(?:"# + Self.numtok
-        + #")(?:\s+(?:"# + Self.numtok + #"))*))?\s+(?<ap>[ap]\s*m)\b"#
+        #"\s(?<h>"# + Self.unitsTensAlt + #"|\d{1,2})(?:\s+(?<m>"#
+        + Self.numberRun(Self.numtokNoAnd) + #"))?\s+(?<ap>[ap]\s*m)\b"#
       t = reSub(timePat, t) { m in
         guard let h = Self.wordsToInt(Self.splitWords(m.g("h") ?? "")) else { return nil }
         var mins = 0
@@ -421,8 +429,10 @@ public struct InverseTextNormalizer: Sendable {
     // year must be year-SHAPED (>=2 number words: "twenty twelve", "two thousand nine"); a single
     // word ("On June second, five people signed up") is a count, not a year -> no false date match.
     let datePat =
-      #"\s(?<mon>"# + Self.monthsAlt + #")\s+(?<day>"# + ordAlt + #"|\d{1,2}),?\s+(?<yr>(?:"#
-      + Self.numwordAlt + #")(?:\s+(?:"# + Self.numwordAlt + #")){1,3})(?=[\s.,;:!?)\]”"']|$)"#
+      #"\s(?<mon>"# + Self.monthsAlt + #")\s+(?<day>"# + ordAlt + #"|\d{1,2}),?\s+(?<yr>(?!and\b)(?:"#
+      + Self.numwordAlt + #")(?:\s+(?:"# + Self.numwordAlt
+      // The year never starts or ends with "and": that word is the speaker's (#5610).
+      + #")){1,3}(?<!\band))(?=[\s.,;:!?)\]”"']|$)"#
     t = reSub(datePat, t) { m in
       guard let mon = Self.months[(m.g("mon") ?? "").lowercased()] else { return nil }
       let dayraw = (m.g("day") ?? "").trimmingCharacters(in: .whitespaces)
@@ -474,7 +484,8 @@ public struct InverseTextNormalizer: Sendable {
 
     // mixed-state: 'digit + scale' like '15 hundred'->1,500. hundred|thousand only (idempotence).
     let digitScalePat =
-      #"\b(\d[\d,]*\s+(?:hundred|thousand)(?:\s+(?:"# + Self.numwordAlt + #"))*)\b"#
+      #"\b(\d[\d,]*\s+(?:hundred|thousand)(?:"# + Self.numberGap + #"(?:"#
+      + Self.numwordNoAndAlt + #"))*)\b"#
     t = reSub(digitScalePat, t) { m in
       guard let n = Self.wordsToInt(Self.splitWords(m.g(1) ?? "")) else { return nil }
       return " \(comma(n)) "
@@ -495,7 +506,8 @@ public struct InverseTextNormalizer: Sendable {
       return "\(comma(x))-\(comma(y))"  // group thousands ("one thousand to two thousand"->1,000-2,000)
     }
     let betweenPat =
-      #"\bbetween\s+(?<a>"# + Self.rangeRun + #")\s+and\s+(?<b>"# + Self.rangeRun + #")\b"#
+      #"\b(?<w>between)\s+(?<a>"# + Self.rangeRun + #")\s+and\s+(?<b>"# + Self.rangeRun
+      + #")\b(?!:\d)"#
     // 'between A and B' uses no-"and" endpoints (the "and" is the separator). When an endpoint
     // itself contains "and" ("between one hundred and five and one hundred and ten") the split is
     // ambiguous, so DECLINE rather than corrupt: a trailing "and <number>" means the endpoint was
@@ -507,7 +519,7 @@ public struct InverseTextNormalizer: Sendable {
       guard let after = Self.tailWindow(m.ns, end) else { return nil }
       if firstMatch(trailAndPat, after) != nil { return nil }
       guard let r = rng(m.g("a") ?? "", m.g("b") ?? "") else { return nil }
-      return " between \(r) "
+      return " \(m.g("w") ?? "between") \(r) "
     }
     // (?<![\d.]) so the endpoint can't begin at the fraction digit of an existing decimal
     // ("version 1.2 to three" must not grab "2 to three").
@@ -558,14 +570,13 @@ public struct InverseTextNormalizer: Sendable {
       var words = Self.splitWords(raw)
       if words.isEmpty || raw.trimmingCharacters(in: .whitespaces) == "and" { return nil }
       // a trailing "and" is a conjunction, not part of the number ("Twenty and change"); strip it
-      // and re-append so it isn't swallowed (wordsToInt ignores "and", which would drop it).
-      var trailAnd = 0
+      // and re-append it as spoken so it isn't swallowed (wordsToInt ignores "and", which would
+      // drop it) and keeps the speaker's capitals (#5617).
+      var tailAnd = ""
       while let last = words.last, last.lowercased() == "and" {
-        words.removeLast()
-        trailAnd += 1
+        tailAnd = " " + words.removeLast() + tailAnd
       }
       if words.isEmpty { return nil }
-      let tailAnd = String(repeating: " and", count: trailAnd)
       let start = m.result.range.location
       let end = start + m.result.range.length
       guard let after = Self.tailWindow(m.ns, end) else { return nil }
@@ -764,6 +775,7 @@ public struct InverseTextNormalizer: Sendable {
     var last: String? = nil
     var seen = false
     var afterAnd = false
+    var lastScale = Int.max
     for w in words {
       if w == "and" {
         afterAnd = true
@@ -822,6 +834,10 @@ public struct InverseTextNormalizer: Sendable {
         seen = true
       } else if let sv = scales[w] {
         if current == 0 && total == 0 && last == nil { return nil }  // lone leading scale (idempotence)
+        // A thousand, million or billion that repeats or grows starts another amount: "one
+        // thousand and two thousand" is not 3,000 (#5610).
+        if sv >= lastScale { return nil }
+        lastScale = sv
         total += (current == 0 ? 1 : current) * sv
         current = 0
         last = "scale"
@@ -1489,7 +1505,7 @@ public struct InverseTextNormalizer: Sendable {
       Self.splitWords(s.lowercased()).compactMap { Self.units[$0].map { String($0) } }.joined()
     }
     let pat =
-      #"\s(?<w>(?:"# + Self.numtok + #")(?:\s+(?:"# + Self.numtok + #"))*)\s+"# + sep + #"\s+"#
+      #"\s(?<w>"# + Self.numberRun(Self.numtokNoAnd) + #")\s+"# + sep + #"\s+"#
       + #"(?<d>(?:"# + Self.digitWordAlt + #")(?:\s+(?:"# + Self.digitWordAlt + #"))*)"#
       + #"(?:\s+(?<scale>million|billion|thousand))?"# + endB
     t = reSub(pat, t) { m in
@@ -1531,10 +1547,14 @@ public struct InverseTextNormalizer: Sendable {
       #"\s(?<sg>negative\s+|minus\s+)?point\s+(?<d>(?:"# + Self.digitWordAlt
       + #")(?:\s+(?:"# + Self.digitWordAlt + #"))*)"# + endB
     t = reSub(leadPat, t) { m in
-      let sign = (m.g("sg") ?? "").trimmingCharacters(in: .whitespaces).lowercased()
+      let sign = (m.g("sg") ?? "").trimmingCharacters(in: .whitespaces)
       let digs = digsOf(m.g("d") ?? "")
       if sign.isEmpty && digs.count < 3 { return nil }
-      return " \(sign.isEmpty ? "" : "negative ")0.\(digs) "
+      // "negative" is written for "negative" or "minus", with the speaker's capitals (#5617).
+      let word =
+        sign == sign.uppercased()
+        ? "NEGATIVE" : sign.first?.isUppercase == true ? "Negative" : "negative"
+      return " \(sign.isEmpty ? "" : word + " ")0.\(digs) "
     }
     return t
   }
@@ -1548,7 +1568,7 @@ public struct InverseTextNormalizer: Sendable {
     // (two words) is accepted alongside "percent".
     let endB = #"(?=[\s.,;:!?)\]”"']|$)"#
     let curPat =
-      #"\s((?<d>(?:"# + Self.numtok + #")(?:\s+(?:"# + Self.numtok + #"))*)\s+dollars?"#
+      #"\s((?<d>"# + Self.numberRun(Self.numtokNoAnd) + #")\s+dollars?"#
       + #"(?:\s+and\s+(?<c>(?:"# + Self.numtok + #")(?:\s+(?:"# + Self.numtok
       + #"))*)\s+cents?)?)"# + endB
     // 'dollars'/'cents'/'percent' anchor numeric intent, so lowercasing the captured amount is
@@ -1564,7 +1584,7 @@ public struct InverseTextNormalizer: Sendable {
       return " $\(comma(d)) "
     }
     let centsPat =
-      #"\s((?<c>(?:"# + Self.numtok + #")(?:\s+(?:"# + Self.numtok + #"))*)\s+cents?)"# + endB
+      #"\s((?<c>"# + Self.numberRun(Self.numtokNoAnd) + #")\s+cents?)"# + endB
     t = reSub(centsPat, t) { m in
       guard let c = Self.wordsToInt(Self.splitWords((m.g("c") ?? "").lowercased())) else {
         return nil
@@ -1572,8 +1592,7 @@ public struct InverseTextNormalizer: Sendable {
       return " $\(String(format: "%.2f", Double(c) / 100.0)) "
     }
     let pctPat =
-      #"\s((?:"# + Self.numtok + #")(?:\s+(?:"# + Self.numtok + #"))*)\s+(?:percent|per\s+cent)"#
-      + endB
+      #"\s("# + Self.numberRun(Self.numtokNoAnd) + #")\s+(?:percent|per\s+cent)"# + endB
     t = reSub(pctPat, t) { m in
       guard let n = Self.wordsToInt(Self.splitWords((m.g(1) ?? "").lowercased())) else {
         return nil
@@ -2305,7 +2324,8 @@ public struct InverseTextNormalizer: Sendable {
     // additive compound with a SCALE lead: 'one hundred (and) tenth'->110th, 'hundred and first'
     // ->101st. Lead must end in a scale word so this never touches 'twenty third' (comp owns that).
     let leadScale =
-      #"(?:(?:"# + Self.numwordAlt + #")\s+)*(?:hundred|thousand|million|billion)(?:\s+and)?"#
+      #"(?:(?:"# + Self.numwordNoAndAlt + #")"# + Self.numberGap
+      + #")*(?:hundred|thousand|million|billion)(?:\s+and)?"#
     let addPat =
       #"\b(?<lead>"# + leadScale + #")\s+(?<o>"# + Self.ordTailAlt + #")\b(?:\s+(?<nxt>[a-z]+))?"#
     t = reSub(addPat, t) { m in

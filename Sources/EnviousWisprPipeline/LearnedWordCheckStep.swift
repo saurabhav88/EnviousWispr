@@ -168,6 +168,21 @@ public final class LearnedWordCheckStep: TextProcessingStep, CorrectorVocabulary
     ).isEmpty
   }
 
+  /// True when this take's text has a spot the checker would be asked about. The chain loads a
+  /// sleeping checker model before the check only then (#5537).
+  func hasQuestions(_ context: TextProcessingContext) -> Bool {
+    !candidates(for: context).questions.isEmpty
+  }
+
+  private func candidates(for context: TextProcessingContext) -> LearnedWordCandidates.Search {
+    let vocabulary = context.frozenCorrectorVocabulary ?? correctorVocabulary
+    return LearnedWordCandidates.search(
+      for: context.text,
+      learned: LearnedWordCandidates.learnedWords(from: vocabulary.terms),
+      knownSpellings: vocabulary.terms.filter { $0.source != .pack }.map(\.canonical),
+      hardSwapRanges: context.hardSwapRanges)
+  }
+
   /// Runner cap. A checker answer that arrives later is discarded by the
   /// runner and the text continues unchanged. To be set from the measured
   /// per-question latency on the support floor before a checker is installed
@@ -283,13 +298,8 @@ public final class LearnedWordCheckStep: TextProcessingStep, CorrectorVocabulary
         arm: "none", fallbackReason: .noChecker)
       return context
     }
-    let vocabulary = context.frozenCorrectorVocabulary ?? correctorVocabulary
-    let learned = LearnedWordCandidates.learnedWords(from: vocabulary.terms)
     let searchStart = ContinuousClock.now
-    let search = LearnedWordCandidates.search(
-      for: context.text, learned: learned,
-      knownSpellings: vocabulary.terms.filter { $0.source != .pack }.map(\.canonical),
-      hardSwapRanges: context.hardSwapRanges)
+    let search = candidates(for: context)
     let searchElapsed = ContinuousClock.now - searchStart
     let questions = search.questions
     let start = ContinuousClock.now
