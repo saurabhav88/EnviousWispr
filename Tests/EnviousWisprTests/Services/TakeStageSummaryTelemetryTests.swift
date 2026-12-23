@@ -319,7 +319,8 @@ import Testing
       #expect(events.filter { $0.name == "dictation.terminal" }.count == 3, "no extra rows")
     }
 
-    @Test("#5416 Fast Bluetooth facts land on their own take, and a take without them carries none")
+    @Test(
+      "#5416 #5606 headset facts and the final silence share their own take's row, no other row")
     func fastBluetoothFoldsOntoItsTake() throws {
       let facts = FastBluetoothTerminalFacts(
         support: "ready", on: true, ready: false, switches: 2, start: "low_rate",
@@ -330,6 +331,8 @@ import Testing
           TelemetryService.shared.dictationStarted(takeID: take, backend: "parakeet", model: nil)
         }
         accepted.append(TelemetryService.shared.recordFastBluetooth(takeID: Self.takeA, facts: facts))
+        TelemetryService.shared.recordFinalSilence(
+          takeID: Self.takeA, startMs: 3000, lengthMs: 7000)
         for take in [Self.takeA, Self.takeB] {
           TelemetryService.shared.dictationTerminal(
             takeID: take, backend: "parakeet", result: "completed", reason: nil, model: nil)
@@ -346,9 +349,12 @@ import Testing
       #expect(a.boolProps["fast_bluetooth_on"] == true)
       #expect(a.boolProps["fast_bluetooth_ready"] == false)
       #expect(a.intProps["fast_bluetooth_switches"] == 2)
+      #expect(a.intProps["silent_mic_start_ms"] == 3000)
+      #expect(a.intProps["silent_mic_length_ms"] == 7000)
       let b = try terminal(events, take: Self.takeB)
       let names = [b.stringProps.keys.map { $0 }, b.boolProps.keys.map { $0 }, b.intProps.keys.map { $0 }]
       #expect(names.joined().allSatisfy { !$0.hasPrefix("fast_bluetooth") })
+      #expect(b.intProps.keys.allSatisfy { !$0.hasPrefix("silent_mic") })
     }
 
     @Test(

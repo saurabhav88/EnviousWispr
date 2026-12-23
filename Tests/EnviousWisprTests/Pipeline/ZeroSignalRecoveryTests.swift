@@ -40,7 +40,8 @@ struct ZeroSignalRecoveryTests {
       @escaping @MainActor (_ deadline: ContinuousClock.Instant) async -> PermissionQueryOutcome<
         Bool
       > = { _ in .value(false) },
-    engineBehavior: FakeEngineBehavior = .batchSuccess(text: "hello")
+    engineBehavior: FakeEngineBehavior = .batchSuccess(text: "hello"),
+    onFinalSilence: @escaping @MainActor (String, Int, Int) -> Void = { _, _, _ in }
   ) -> Context {
     let clock = FakeClock()
     let engine = FakeEngine(behavior: engineBehavior, clock: clock)
@@ -52,6 +53,7 @@ struct ZeroSignalRecoveryTests {
       minimumRecordingTicks: minimumRecordingTicks,
       zeroSignalDecisionSnapshot: zeroSignalDecisionSnapshot,
       zeroSignalRefusalSink: zeroSignalRefusalSink,
+      onFinalSilence: onFinalSilence,
       checkMicrophonePermissionDenied: checkMicrophonePermissionDenied)
     return Context(wrapper: wrapper, engine: engine, capture: capture, vad: vad)
   }
@@ -582,6 +584,44 @@ struct ZeroSignalRecoveryTests {
     beforeStop()
     await ctx.wrapper.apply(.stop)
     await ctx.wrapper.drainUntilConcluded()
+  }
+
+  /// When this fails, the usage data misses a headset that went silent, or counts a normal
+  /// dictation as one. The user sees nothing.
+  @Test(
+    "#5606 the final exact zeros report start and length in ms, from 1 s, before the trim",
+    arguments: [
+      ("break over 5 s", [(16_000, 0.2), (96_000, 0)], [[1000, 6000]]),
+      ("break of 2 s", [(8_000, 0.2), (32_000, 0)], [[500, 2000]]),
+      ("break before the person speaks", [(16_000, 0.0001), (32_000, 0)], [[1000, 2000]]),
+      ("silent from the start", [(96_000, 0)], [[0, 6000]]),
+      ("sound returns before stop", [(16_000, 0.2), (96_000, 0), (8_000, 0.2)], []),
+      ("one sample under 1 s", [(16_000, 0.2), (15_999, 0)], []),
+      ("normal recording", [(48_000, 0.2)], []),
+    ] as [(String, [(Int, Float)], [[Int]])]
+  )
+  func finalSilenceNumbers(_ name: String, buffers: [(Int, Float)], expected: [[Int]]) async throws
+  {
+    var reported: [[Int]] = []
+    var takes: [String] = []
+    let ctx = makeContext(onFinalSilence: { take, start, length in
+      takes.append(take)
+      reported.append([start, length])
+    })
+    ctx.vad.evidence = .voiced
+    try await runTake(ctx, route: Self.route("bluetooth"), buffers: buffers)
+    #expect(reported == expected)
+    #expect(takes.allSatisfy { $0 == ctx.wrapper.telemetryState.takeID })
+  }
+
+  @Test("#5606 sound from before the press is in neither number")
+  func finalSilenceExcludesPreRoll() throws {
+    let samples =
+      [Float](repeating: 0.2, count: 8_000 + 16_000) + [Float](repeating: 0, count: 32_000)
+    let silence = try #require(
+      RecordingSessionKernel.finalSilence(samples, drainedPreRollSampleCount: 8_000))
+    #expect(silence.startMs == 1000)
+    #expect(silence.lengthMs == 2000)
   }
 
   /// When this fails, a user who stops talking a second before releasing the key

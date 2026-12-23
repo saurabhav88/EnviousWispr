@@ -477,6 +477,9 @@ final class RecordingSessionKernel {
   /// exactly one emitted event.
   private let zeroSignalRefusalSink: @MainActor ([ZeroSignalRefusalContext]) -> Void
   private let recordingStoppedTelemetry: @MainActor (_ sampleCount: Int) -> Void
+  /// #5606: where and how long a take's final run of exact zeros was, for its usage row.
+  private let finalSilenceTelemetry:
+    @MainActor (_ takeID: String, _ startMs: Int, _ lengthMs: Int) -> Void
 
   /// #1846: called SYNCHRONOUSLY the moment a session is accepted, before any
   /// work is spawned. The lifecycle sink also refreshes the take tag on every
@@ -1080,6 +1083,10 @@ final class RecordingSessionKernel {
     zeroSignalDecisionSnapshot: (@MainActor () -> ZeroSignalDecisionSnapshot)? = nil,
     zeroSignalRefusalSink: @escaping @MainActor ([ZeroSignalRefusalContext]) -> Void = { _ in },
     recordingStoppedTelemetry: @escaping @MainActor (_ sampleCount: Int) -> Void = { _ in },
+    finalSilenceTelemetry:
+      @escaping @MainActor (
+        _ takeID: String, _ startMs: Int, _ lengthMs: Int
+      ) -> Void = { _, _, _ in },
     sessionAcceptedTelemetry:
       @escaping @MainActor (
         _ takeID: String, _ model: ASRModelAttribution?
@@ -1152,6 +1159,7 @@ final class RecordingSessionKernel {
       }
     self.zeroSignalRefusalSink = zeroSignalRefusalSink
     self.recordingStoppedTelemetry = recordingStoppedTelemetry
+    self.finalSilenceTelemetry = finalSilenceTelemetry
     self.sessionAcceptedTelemetry = sessionAcceptedTelemetry
     self.sessionTerminalTelemetry = sessionTerminalTelemetry
     self.markPipelineTimingStart = markPipelineTimingStart
@@ -2457,6 +2465,15 @@ final class RecordingSessionKernel {
     let sampleZeroShape = Self.classifyZeroSignalAtStop(
       captureResult.samples,
       drainedPreRollSampleCount: audioCapture.drainedPreRollSampleCount)
+    // #5606: measured here because the trim below removes these samples. Observation only:
+    // it does not depend on the shape above, so a microphone that went silent before the
+    // person spoke is reported too.
+    if let silence = Self.finalSilence(
+      captureResult.samples,
+      drainedPreRollSampleCount: audioCapture.drainedPreRollSampleCount)
+    {
+      finalSilenceTelemetry(sid.raw.uuidString, silence.startMs, silence.lengthMs)
+    }
     // #4841 (widening #4154 to every route): a trailing zero run after speech is
     // not a failure on any microphone. The shape above stays a pure sample fact
     // (it still qualifies the trim below); only its INTERPRETATION changes, so a
@@ -5123,6 +5140,25 @@ final class RecordingSessionKernel {
       if s == 0 { count += 1 } else { break }
     }
     return count
+  }
+
+  /// #5606: the final run of exact zeros in a complete recording, when it is at least 1 s (the
+  /// same bar as `classifyZeroSignalAtStop`). `startMs` counts from the first live sample, so
+  /// drained pre-roll is in neither number and a take with no live sound at all starts at 0.
+  nonisolated static func finalSilence(
+    _ samples: [Float], drainedPreRollSampleCount: Int
+  ) -> (startMs: Int, lengthMs: Int)? {
+    let run = AudioCaptureManager.exactZeroRun(
+      totalSampleCount: samples.count,
+      consecutiveExactZeroSuffix: trailingZeroSuffixCount(samples),
+      drainedPreRollSampleCount: drainedPreRollSampleCount
+    ).sampleCount
+    guard run >= AudioConstants.minimumTranscriptionSamples else { return nil }
+    func milliseconds(_ sampleCount: Int) -> Int {
+      Int(Double(sampleCount) * 1000 / AudioConstants.sampleRate)
+    }
+    let start = samples.count - max(0, drainedPreRollSampleCount) - run
+    return (milliseconds(start), milliseconds(run))
   }
 
   /// #1317 fast-follow (Grounded Review r1): clamps every segment's

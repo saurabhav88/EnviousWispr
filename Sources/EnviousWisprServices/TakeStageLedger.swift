@@ -55,6 +55,8 @@ struct TakeStageSummary: Equatable {
   /// #4841: true once a displayed silent-mic notice was cleared because sound
   /// returned. Never set by a stop, cancel, competing notice or stale clear.
   var silentMicCleared: Bool?
+  /// #5606: the exact zeros this take ended in, or nil when it did not end in 1 s of them.
+  var finalSilence: FinalSilenceTerminalFacts?
   /// #5416: Fast Bluetooth Mode, or nil while no capable headset is connected.
   var fastBluetooth: FastBluetoothTerminalFacts?
 
@@ -82,8 +84,19 @@ struct TakeStageSummary: Equatable {
     // no notice showed", distinct from a take with no summary at all.
     out["silent_mic_notice"] = silentMicNotice ?? "none"
     out["silent_mic_cleared"] = silentMicCleared ?? false
+    if let finalSilence {
+      out["silent_mic_start_ms"] = finalSilence.startMs
+      out["silent_mic_length_ms"] = finalSilence.lengthMs
+    }
     return out
   }
+}
+
+/// #5606. The final run of exact zeros in one recording. One value, so a row never carries one
+/// number without the other. `startMs` 0 means that the take had no live sound at all.
+struct FinalSilenceTerminalFacts: Equatable {
+  var startMs: Int
+  var lengthMs: Int
 }
 
 /// #3988. The local polish engine's outside stop that this take was the FIRST live take to
