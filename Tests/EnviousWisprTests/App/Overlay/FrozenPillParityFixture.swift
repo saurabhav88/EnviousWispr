@@ -153,6 +153,16 @@ enum FrozenPillParity {
       width: .measured, fixedHeight: nil, expiry: .untilReplaced,
       announcement: FrozenAnnouncement(text: "Processing transcription", isHighPriority: false)),
 
+    // #5636: new pill, no shipped original. It must stay until the next pill replaces it.
+    FrozenRow(
+      label: "processing.loadingModel", hasDefinition: true, contentTag: "notice",
+      notice: FrozenNotice(
+        kind: "warmingUp", text: "Transcribing in a moment…", secondary: "Whisper is warming up",
+        severity: "neutral", isMultiline: false, actionLabel: nil, actionCase: nil),
+      width: .fixed(320), fixedHeight: nil, expiry: .untilReplaced,
+      announcement: FrozenAnnouncement(
+        text: "Transcribing in a moment. Whisper is warming up.", isHighPriority: false)),
+
     FrozenRow(
       label: "clipboardFallback", hasDefinition: true, contentTag: "notice",
       notice: FrozenNotice(

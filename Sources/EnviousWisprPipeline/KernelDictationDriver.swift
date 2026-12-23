@@ -1410,6 +1410,12 @@ public final class KernelDictationDriver: HeartPathTelemetryTarget {
       // pipeline returns 0 here, exactly as the old Parakeet pipeline did.
       return .recording(audioLevel: 0)
     case .stopping:
+      // #5636: the stop waits here for a model that loads beside the take. Say so: a long
+      // "Transcribing..." reads as a stuck app.
+      if kernel.takeLoadsBesideRecording, !kernel.takeReloadSucceeded {
+        return .processing(
+          phase: .loadingModel(engineLabel: adapter.engineIdentity.displayName))
+      }
       return .processing(phase: transcribingProcessingPhase)
     case .delivering:
       // The transcribing/polishing phase comes from the delivering sub-phase
@@ -1992,9 +1998,12 @@ public final class KernelDictationDriver: HeartPathTelemetryTarget {
   ///   until Live or failure (Codex code-diff r3 P2). The kernel stamps the flag
   ///   BEFORE `warmUp` while `adapter.readiness != .ready` (`:970-974`), so
   ///   `overlayIntent` reads the cold pill at this fire.
+  /// - `takeReloadSucceeded` flip while `.stopping` (#5636): the model that loaded beside the take
+  ///   is ready, so the loading words change to "Transcribing...". `.stopping` and
+  ///   `.delivering(.transcribing)` share one `PipelineState`, so `onStateChange` does not fire.
   ///
   /// Two deliberate shapes:
-  /// 1. Re-arm UNCONDITIONALLY via `defer`, BEFORE the state guard. Both tracked
+  /// 1. Re-arm UNCONDITIONALLY via `defer`, BEFORE the state guard. The tracked
   ///    fields reset during `resetSessionState()` at the START of the next
   ///    session, while the kernel is NOT in the pushing state; if the re-arm sat
   ///    behind the guard the observation would silently die after one session.
@@ -2008,14 +2017,15 @@ public final class KernelDictationDriver: HeartPathTelemetryTarget {
     withObservationTracking {
       _ = kernel.deliveringPhase
       _ = kernel.didLoadModelThisSession
+      _ = kernel.takeReloadSucceeded
     } onChange: { [weak self] in
       Task { @MainActor [weak self] in
         guard let self else { return }
         defer { self.observeDisplayOnlyOverlay() }
         switch self.kernel.state {
-        case .delivering, .arming:
+        case .delivering, .arming, .stopping:
           self.onOverlayIntentChange?(self.overlayIntent)
-        case .idle, .live, .stopping:
+        case .idle, .live:
           break
         }
       }

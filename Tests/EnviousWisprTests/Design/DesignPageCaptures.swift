@@ -349,6 +349,7 @@ enum DesignPageCaptures {
       // The 60-minute case draws the same look with longer words.
       case .transcribing, .transcribingMaxDurationReached: "processing-transcribing"
       case .polishing: "processing-polishing"
+      case .loadingModel: "caching-model"  // the same look with other words, and it stays
       }
     case .clipboardFallback, .remoteClipboardFallback: "clipboard-fallback"
     // #1070: uses the shared multiline advisory NotificationOverlayView chrome; Live UAT captures Screen Sharing copy.

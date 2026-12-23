@@ -68728,6 +68728,52 @@
         }
       }
     },
+    "Transcribing in a moment. %@ is warming up." : {
+      "comment" : "VoiceOver announcement from the recording overlay: recording ended and the speech engine is still loading. %@ is the engine's name.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Transkription beginnt gleich. %@ wird vorbereitet."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La transcription commence dans un instant. %@ se prépare."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La transcripción empezará en un momento. %@ se está preparando."
+          }
+        }
+      }
+    },
+    "Transcribing in a moment…" : {
+      "comment" : "Pill title after the user stopped talking, while the speech engine is still loading. The recording is finished and will be transcribed next.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transkription beginnt gleich…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transcription dans un instant…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se transcribirá en un momento…"
+          }
+        }
+      }
+    },
     "Transcribing · %@" : {
       "comment" : "Transcribe a File, Working step: progress when the model reports no percentage. %@ is the time so far, such as 1 min 3 s (use Duration formatting).",
       "localizations" : {

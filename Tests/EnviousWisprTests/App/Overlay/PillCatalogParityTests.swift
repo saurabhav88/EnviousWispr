@@ -170,6 +170,7 @@ struct PillCatalogParityTests {
   private static let cases: [(label: String, request: PillCatalogRequest)] = [
     ("hidden", .hidden),
     ("processing.transcribing", .processing(phase: .transcribing)),
+    ("processing.loadingModel", .processing(phase: .loadingModel(engineLabel: "Whisper"))),
     ("clipboardFallback", .clipboardFallback),
     ("accessibilityToast", .accessibilityToast),
     ("warning.polishFailed", .warning(reason: .polishFailed)),

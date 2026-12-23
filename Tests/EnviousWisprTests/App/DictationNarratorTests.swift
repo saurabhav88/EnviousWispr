@@ -107,7 +107,10 @@ import Testing
     #expect(DictationNarrator.shortCopy(for: .transcribing) == "Transcribing")
     #expect(DictationNarrator.shortCopy(for: .polishing) == "Polishing")
     #expect(DictationNarrator.shortCopy(for: .transcribingMaxDurationReached) == "Transcribing")
-    for phase in ProcessingPhase.allCases {
+    for phase in [
+      ProcessingPhase.transcribing, .polishing, .transcribingMaxDurationReached,
+      .loadingModel(engineLabel: "Whisper"),
+    ] {
       let short = DictationNarrator.shortCopy(for: phase)
       #expect(
         !short.contains("...") && !short.contains("\u{2026}"), "\(phase) short copy has an ellipsis"
@@ -271,6 +274,10 @@ import Testing
       (.hidden, "Recording complete"),
       (.recording(audioLevel: 0.5), "Recording started"),
       (.processing(phase: .transcribing), "Processing transcription"),
+      (
+        .processing(phase: .loadingModel(engineLabel: "Whisper")),
+        "Transcribing in a moment. Whisper is warming up."
+      ),
       (.clipboardFallback, "Text copied to clipboard"),
       (.accessibilityToast, "Accessibility permission needed for auto-paste"),
       (.warning(reason: .polishFailed), "Warning: Pasted without AI polish."),
