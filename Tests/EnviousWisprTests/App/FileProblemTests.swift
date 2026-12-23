@@ -34,7 +34,7 @@ struct FileProblemTests {
   private func problem(_ refusal: Refusal, audio: Bool, words: Bool) -> FileProblem {
     FileProblem(
       rejection: refusal, hasAudio: audio, hasWords: words, modelName: "Model-X",
-      fileName: "a.m4a")
+      fileName: "a.m4a", fileLength: "length-x")
   }
 
   @Test("every refusal offers only ways on that the app can carry out")
@@ -47,6 +47,7 @@ struct FileProblemTests {
           let label: Comment = "\(refusal) audio=\(audio) words=\(words): \(actions)"
           #expect(made.title.isEmpty == false && made.sentence.isEmpty == false, label)
           #expect(made.primary != made.secondary, label)
+          #expect(made.offersPlay == (refusal == .noSpeechFound && audio && !words), label)
           if !audio {
             #expect(!actions.contains(.tryAgain) && !actions.contains(.tryAnotherModel), label)
           }
@@ -77,16 +78,19 @@ struct FileProblemTests {
     }
   }
 
-  @Test("with words in hand the cleanup runs again, except when only quitting helps")
+  @Test("with words in hand the cleanup runs again")
   func buttonsWithWords() {
     for refusal in Self.refusals {
       let made = problem(refusal, audio: false, words: true)
-      let expected: FileProblem.Action =
-        refusal == .engineBusy(.abandonedDecode) ? .quitApp : .cleanAgain
-      #expect(made.primary == expected, "\(refusal)")
+      let second: FileProblem.Action? = refusal == .polisherNotReady ? .readNow : nil
+      #expect(made.primary == .cleanAgain && made.secondary == second, "\(refusal)")
     }
-    #expect(problem(.polisherNotReady, audio: false, words: true).secondary == .readNow)
-    #expect(problem(.engineBusy(.abandonedDecode), audio: false, words: true).secondary == .readNow)
+  }
+
+  @Test("no speech in a file still in hand shows its length")
+  func noSpeechShowsLength() {
+    let made = problem(.noSpeechFound, audio: true, words: false)
+    #expect(made.fileDetail?.contains("length-x") == true)
   }
 
   @Test("a missing model is named")

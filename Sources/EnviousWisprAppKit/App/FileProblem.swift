@@ -32,17 +32,22 @@ struct FileProblem: Equatable, Sendable {
   let tone: Tone
   /// Nil when there is no file to name.
   let fileName: String?
+  /// The line under the file's name: how long it is and that it is still chosen.
+  let fileDetail: String?
+  /// The sentence asks the person to play the file, so the pop-up needs its Play button.
+  let offersPlay: Bool
 
   /// - Parameters:
   ///   - hasAudio: the decoded audio is still in hand, so the file can run again as it is.
   ///   - hasWords: there is a transcript, so only the cleanup can run again.
   ///   - modelName: the speech model chosen for this file.
+  ///   - fileLength: the file's length as the page writes it; nil when it was never read.
   ///
   /// Main actor only for the list of file types, which the first page owns.
   @MainActor
   init(
     rejection: FileImportCoordinator.FileImportRejection, hasAudio: Bool, hasWords: Bool,
-    modelName: String, fileName: String?
+    modelName: String, fileName: String?, fileLength: String?
   ) {
     let base = Self.base(for: rejection, hasAudio: hasAudio, modelName: modelName)
     var title = base.title
@@ -56,14 +61,16 @@ struct FileProblem: Equatable, Sendable {
     if hasWords {
       switch rejection {
       case .engineBusy(.abandonedDecode):
-        // Only quitting frees the engine, so the words come first.
+        // The engine is freed if the old transcription returns; if it never does, only
+        // quitting frees it, so the sentence gives both.
         sentence = String(
           localized:
-            "Your words are still here. Copy or save what you need, then quit EnviousWispr and open it again.",
+            "Your words are still here. Wait a moment, then clean it again. If that does not work, save what you need, then quit EnviousWispr and open it again.",
           comment:
             "Transcribe a File, problem pop-up: the last dictation never finished, and there is already a transcript."
         )
-        secondary = .readNow
+        primary = .cleanAgain
+        secondary = nil
       case .engineBusy(.dictation), .engineBusy(.crashRecovery), .engineBusy(.fileImport),
         .engineBusy(.meeting):
         primary = .cleanAgain
@@ -100,6 +107,18 @@ struct FileProblem: Equatable, Sendable {
     self.symbol = symbol
     self.tone = tone
     self.fileName = fileName
+    // Only here is the sound in hand and the question whether anyone talks in it.
+    let asksToPlay = rejection == .noSpeechFound && hasAudio && !hasWords
+    self.offersPlay = asksToPlay
+    self.fileDetail =
+      asksToPlay
+      ? fileLength.map { length in
+        String(
+          localized: "\(length) · still selected",
+          comment:
+            "Transcribe a File, problem pop-up: under the file name. %@ is its length, such as 6 sec."
+        )
+      } : nil
   }
 
   private struct Base {
@@ -149,7 +168,7 @@ struct FileProblem: Equatable, Sendable {
         sentence: hasAudio
           ? String(
             localized:
-              "We heard no words in this file. Check that someone talks in it, or try another speech model.",
+              "We heard no words in this file. Play the file to check that someone talks in it.",
             comment: "Transcribe a File, problem pop-up: no words were heard in the file.")
           : TranscribeFileView.sentence(for: rejection),
         primary: .chooseAnotherFile, secondary: hasAudio ? .tryAnotherModel : nil,
@@ -159,9 +178,13 @@ struct FileProblem: Equatable, Sendable {
         title: String(
           localized: "A dictation is running",
           comment: "Transcribe a File, problem pop-up: title when a dictation is in the way."),
-        sentence: String(
-          localized: "Finish your dictation first. Nothing here is lost.",
-          comment: "Transcribe a File, problem pop-up: a dictation is in the way."),
+        sentence: hasAudio
+          ? String(
+            localized: "Finish your dictation first. Your file and your choices stay here.",
+            comment: "Transcribe a File, problem pop-up: a dictation is in the way.")
+          : String(
+            localized: "Finish your dictation first. Nothing here is lost.",
+            comment: "Transcribe a File, problem pop-up: a dictation is in the way."),
         primary: again, symbol: "mic")
     case .engineBusy(.crashRecovery):
       return Base(

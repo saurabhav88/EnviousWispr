@@ -5,7 +5,15 @@ import SwiftUI
 /// The pop-up. It reports the pressed button and the close; the page does the work and takes
 /// the pop-up away.
 struct TranscribeFileProblemSheet: View {
+  /// The page's player for the chosen file, as far as the pop-up's one button needs it.
+  struct Playback {
+    let action: HistoryTranscriptPresentation.PlayAction
+    let toggle: () -> Void
+  }
+
   let problem: FileProblem
+  /// Nil when there is no sound to play.
+  let playback: Playback?
   let onAction: (FileProblem.Action) -> Void
   let onClose: () -> Void
 
@@ -61,13 +69,24 @@ struct TranscribeFileProblemSheet: View {
       Image(systemName: "waveform")
         .foregroundStyle(Color.stAccent)
         .accessibilityHidden(true)
-      Text(verbatim: name)
-        .font(.stRowLabel)
-        .foregroundStyle(Color.stTextPrimary)
-        .lineLimit(1)
-        .truncationMode(.middle)
-        .help(name)
+      VStack(alignment: .leading, spacing: DesignSpacing.xs) {
+        Text(verbatim: name)
+          .font(.stRowLabel)
+          .foregroundStyle(Color.stTextPrimary)
+          .lineLimit(1)
+          .truncationMode(.middle)
+          .help(name)
+        if let detail = problem.fileDetail {
+          Text(verbatim: detail)
+            .font(.stHelper)
+            .foregroundStyle(Color.stTextSecondary)
+            .fixedSize(horizontal: false, vertical: true)
+        }
+      }
       Spacer(minLength: 0)
+      if problem.offersPlay, let playback {
+        playButton(playback)
+      }
     }
     .padding(.horizontal, SettingsLayout.rowPaddingH)
     .padding(.vertical, SettingsLayout.rowPaddingV)
@@ -80,6 +99,16 @@ struct TranscribeFileProblemSheet: View {
         .strokeBorder(Color.stDivider)
         .allowsHitTesting(false)
     )
+  }
+
+  private func playButton(_ playback: Playback) -> some View {
+    Button(action: playback.toggle) {
+      EnviousButtonLabel(
+        verbatim: HistoryTranscriptPresentation.playLabel(playback.action),
+        systemImage: HistoryTranscriptPresentation.playSymbol(playback.action))
+    }
+    .settingsButton(.outlined, shape: .roundedRect, isEnabled: true)
+    .fixedSize()
   }
 
   @ViewBuilder
