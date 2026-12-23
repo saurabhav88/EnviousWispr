@@ -3562,8 +3562,7 @@ struct ProviderSetupSection: View {
           .fixedSize(horizontal: false, vertical: true)
       }
 
-      // #3836: why this model's download failed, under its own row and inside the sheet. The page
-      // shows its error too, but the open sheet covers it.
+      // #5613: Ollama did not remove this model.
       if entry.isDownloaded, setup.ollamaSetup.failedRemovalModelNames.contains(entry.name) {
         Text(
           String(
@@ -3575,6 +3574,8 @@ struct ProviderSetupSection: View {
         .fixedSize(horizontal: false, vertical: true)
       }
 
+      // #3836: why this model's download failed, under its own row and inside the sheet. The page
+      // shows its error too, but the open sheet covers it.
       if let failure = localPullFailure(for: entry) {
         Text(failure)
           .font(.stHelper)
