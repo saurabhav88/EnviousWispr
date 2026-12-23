@@ -54,11 +54,12 @@ struct TranscribeFileButtonTreatmentTests {
   }
 
   /// Controls 15: in a narrow window the types take two lines, and none may drop out.
-  @Test("the two lines of file types together hold every type once")
+  @Test("the two lines of file types are balanced and together hold every type once")
   func formatLinesHoldEveryType() {
     for formats in [TranscribeFileView.supportedFormats, ["m4a", "mp3", "wav"]] {
       let halves = TranscribeFileView.formatHalves(formats)
       #expect(Array(halves.first) + Array(halves.second) == formats)
+      #expect(abs(halves.first.count - halves.second.count) <= 1, "one line is much longer")
     }
   }
 

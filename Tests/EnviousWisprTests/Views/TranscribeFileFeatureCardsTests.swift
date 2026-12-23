@@ -10,10 +10,12 @@ struct TranscribeFileFeatureCardsTests {
   @Test("the still picture shows the clean text, all three speaker labels and a subtitle")
   func stillPictureIsFinished() {
     let polish = TranscribeFilePolishMoment(time: nil)
-    #expect(polish.cleanOpacity == 1)
-    #expect(polish.cleanBlur == 0)
+    #expect(polish.cleanOpacity == [1, 1])
+    #expect(polish.cleanBlur == [0, 0])
     #expect(TranscribeFileSpeakersMoment(time: nil).turnLabels == [1, 1, 1])
-    #expect(TranscribeFileSubtitleMoment(time: nil).captions.contains(1))
+    let subtitles = TranscribeFileSubtitleMoment(time: nil)
+    #expect(subtitles.captions.contains(1))
+    #expect(subtitles.words.allSatisfy { $0 == [1, 1] })
   }
 
   @Test("no picture jumps when its loop starts over")

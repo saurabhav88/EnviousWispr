@@ -49,10 +49,13 @@ struct TranscribeFilePolishMoment {
   var arrow = 1.0
   var arrowOpacity = 1.0
   var arrowHead = 1.0
+  /// How far the arrowhead still is from its place: it slides in as it appears.
+  var arrowHeadShift = 0.0
   var lightPosition = 0.0
   var lightOpacity = 0.0
-  var cleanOpacity = 1.0
-  var cleanBlur = 0.0
+  /// The two lines of the clean sentence, which appear one after the other.
+  var cleanOpacity = [1.0, 1.0]
+  var cleanBlur = [0.0, 0.0]
   var glow = 1.0
   var halo = 0.45
 
@@ -70,10 +73,13 @@ struct TranscribeFilePolishMoment {
     arrow = at([(30, 0), (47, 1), (99, 1), (100, 0)])
     arrowOpacity = at([(0, 0), (30, 1), (92, 1), (99, 0)])
     arrowHead = at([(42, 0), (50, 1), (92, 1), (99, 0)])
+    // Back to its start only once the head cannot be seen.
+    arrowHeadShift = at([(42, 1), (50, 0), (99, 0), (100, 1)])
     lightPosition = at([(38, 0), (60, 1), (100, 0)])
     lightOpacity = at([(38, 0), (41, 0.9), (56, 0.9), (60, 0)])
-    cleanOpacity = at([(46, 0.1), (61, 1), (92, 1), (100, 0.1)])
-    cleanBlur = at([(46, 5), (61, 0), (92, 0), (100, 5)])
+    let starts = [46.0, 53.0]
+    cleanOpacity = starts.map { at([($0, 0.1), ($0 + 15, 1), (92, 1), (100, 0.1)]) }
+    cleanBlur = starts.map { at([($0, 5), ($0 + 15, 0), (92, 0), (100, 5)]) }
     glow = at([(46, 0.15), (66, 1), (84, 0.6), (100, 0.15)])
     halo = at([(22, 0.45), (38, 1), (60, 0.45)])
   }
@@ -171,6 +177,8 @@ struct TranscribeFileSubtitleMoment {
   var played = 0.4
   var playedOpacity = 1.0
   var captions = [1.0, 0.0]
+  /// Each subtitle builds in two groups of words.
+  var words = [[1.0, 1.0], [1.0, 1.0]]
   var flights = [Flight(), Flight()]
   var fileFlash = 0.0
   var arrowLift = 0.0
@@ -189,6 +197,10 @@ struct TranscribeFileSubtitleMoment {
     for (index, start) in [3.0, 52.0].enumerated() {
       let out = start + 37
       captions[index] = at([(start, 0), (start + 1, 1), (out, 1), (out + 4, 0)])
+      // They empty again only once the subtitle cannot be seen.
+      words[index] = [start, start + 7].map { from in
+        at([(from, 0), (from + 6, 1), (out + 4, 1), (out + 5, 0)])
+      }
       flights[index] = Flight(
         opacity: at([(out - 6, 0), (out - 1, 0.34), (out + 6, 0.42), (out + 9, 0)]),
         x: at([(out - 1, 0), (out + 6, 70), (out + 9, 105), (100, 0)]),
@@ -356,52 +368,74 @@ private struct TranscribeFilePolishPicture: View {
 
   var body: some View {
     let moment = TranscribeFilePolishMoment(time: time)
-    GeometryReader { area in
-      let roomy = area.size.width >= 300
-      HStack(spacing: DesignSpacing.xs) {
-        VStack(spacing: DesignSpacing.md) {
-          struck(
-            String(
-              localized: "um... like,",
-              comment:
-                "Transcribe a File, feature card sample: the first filler words of a sentence that gets crossed out."
-            ), moment.firstStrike)
-          struck(
-            String(
-              localized: "you know...",
-              comment:
-                "Transcribe a File, feature card sample: more filler words that get crossed out."),
-            moment.secondStrike)
-        }
-        .font(roomy ? .stPageTitleShort : .stRowTitle)
-        .fontWeight(.regular)
-        .foregroundStyle(Color.stTextPrimary)
-        .opacity(moment.fillerOpacity)
-        .offset(y: moment.fillerDrop)
-        .frame(maxWidth: .infinity)
-        TranscribeFileWand(moment: moment, time: time)
-          .frame(width: roomy ? 82 : 60, height: roomy ? 92 : 68)
-        Text(
-          String(
-            localized: "Clean, ready text.",
-            comment: "Transcribe a File, feature card sample: the sentence after AI polish.")
-        )
-        .font(roomy ? .stPageTitleShort : .stRowTitle)
-        .foregroundStyle(Color.stTextPrimary)
-        .multilineTextAlignment(.center)
-        .fixedSize(horizontal: false, vertical: true)
-        .opacity(moment.cleanOpacity)
-        .blur(radius: moment.cleanBlur)
-        .frame(maxWidth: .infinity)
-        .background(TranscribeFileGlow(strength: 0.24 * moment.glow).padding(-DesignSpacing.xl))
+    // No sample line ever wraps, so each strike stays through its own words. A narrow card or
+    // a longer language takes a smaller row, and then one part under the other.
+    ViewThatFits(in: .horizontal) {
+      row(moment, .stPageTitleShort, wand: CGSize(width: 82, height: 92))
+      row(moment, .stRowTitle, wand: CGSize(width: 60, height: 68))
+      row(moment, .stHelper, wand: CGSize(width: 44, height: 50))
+      VStack(spacing: DesignSpacing.xs) {
+        parts(moment, .stRowTitle, wand: CGSize(width: 44, height: 50))
       }
-      .frame(width: area.size.width, height: area.size.height)
     }
+    .frame(maxWidth: .infinity, maxHeight: .infinity)
+  }
+
+  private func row(_ moment: TranscribeFilePolishMoment, _ font: Font, wand: CGSize) -> some View {
+    HStack(spacing: DesignSpacing.xs) { parts(moment, font, wand: wand) }
+  }
+
+  /// The filler words, the wand and the clean words.
+  @ViewBuilder
+  private func parts(_ moment: TranscribeFilePolishMoment, _ font: Font, wand: CGSize)
+    -> some View
+  {
+    VStack(spacing: DesignSpacing.xs) {
+      struck(
+        String(
+          localized: "um... like,",
+          comment:
+            "Transcribe a File, feature card sample: the first filler words of a sentence that gets crossed out."
+        ), moment.firstStrike)
+      struck(
+        String(
+          localized: "you know...",
+          comment:
+            "Transcribe a File, feature card sample: more filler words that get crossed out."),
+        moment.secondStrike)
+    }
+    .font(font)
+    .fontWeight(.regular)
+    .foregroundStyle(Color.stTextPrimary)
+    .opacity(moment.fillerOpacity)
+    .offset(y: moment.fillerDrop)
+    .frame(maxWidth: .infinity)
+    TranscribeFileWand(moment: moment, time: time)
+      .frame(width: wand.width, height: wand.height)
+    VStack(spacing: DesignSpacing.xs) {
+      clean(
+        String(
+          localized: "Clean,",
+          comment:
+            "Transcribe a File, feature card sample: first line of the sentence after AI polish, which reads 'Clean, ready text.'"
+        ), moment, line: 0)
+      clean(
+        String(
+          localized: "ready text.",
+          comment:
+            "Transcribe a File, feature card sample: second line of the sentence after AI polish, which reads 'Clean, ready text.'"
+        ), moment, line: 1)
+    }
+    .font(font)
+    .fontWeight(.semibold)
+    .foregroundStyle(Color.stTextPrimary)
+    .frame(maxWidth: .infinity)
+    .background(TranscribeFileGlow(strength: 0.24 * moment.glow).padding(-DesignSpacing.xl))
   }
 
   private func struck(_ words: String, _ drawn: Double) -> some View {
     Text(verbatim: words)
-      .multilineTextAlignment(.center)
+      .fixedSize()
       .overlay(alignment: .leading) {
         GeometryReader { text in
           Rectangle()
@@ -409,6 +443,15 @@ private struct TranscribeFilePolishPicture: View {
             .frame(maxHeight: .infinity, alignment: .center)
         }
       }
+  }
+
+  private func clean(_ words: String, _ moment: TranscribeFilePolishMoment, line: Int)
+    -> some View
+  {
+    Text(verbatim: words)
+      .fixedSize()
+      .opacity(moment.cleanOpacity[line])
+      .blur(radius: moment.cleanBlur[line])
   }
 }
 
@@ -487,6 +530,7 @@ private struct TranscribeFileWand: View {
         style: round)
       var head = context
       head.opacity = moment.arrowHead
+      head.translateBy(x: -4 * moment.arrowHeadShift, y: -2 * moment.arrowHeadShift)
       head.stroke(
         Path {
           $0.move(to: CGPoint(x: 196.5, y: 94.5))
@@ -611,11 +655,12 @@ private struct TranscribeFileSpeakerName: View {
       .frame(maxWidth: .infinity)
       .background {
         ZStack {
-          Capsule().fill(fill.opacity(dark ? 0.28 : 0.86))
-          Capsule().fill(fill.opacity((dark ? 0.55 : 1) * lit))
+          Capsule(style: .circular).fill(fill.opacity(dark ? 0.28 : 0.86))
+          Capsule(style: .circular).fill(fill.opacity((dark ? 0.55 : 1) * lit))
         }
       }
-      .overlay(Capsule().strokeBorder(color, lineWidth: 1.2))
+      // Circular: the continuous curve's border leaves a small tick at each end.
+      .overlay(Capsule(style: .circular).strokeBorder(color, lineWidth: 1.2))
   }
 }
 
@@ -752,29 +797,50 @@ private struct TranscribeFileSubtitlePicture: View {
   }
 
   private func captions(_ moment: TranscribeFileSubtitleMoment) -> some View {
-    HStack(alignment: .firstTextBaseline, spacing: DesignSpacing.xs) {
-      Text(verbatim: "[CC]").foregroundStyle(Color.stAccent).fixedSize()
-      ZStack(alignment: .leading) {
-        Text(
-          String(
-            localized: "Timestamped subtitles",
-            comment: "Transcribe a File, feature card sample: the first subtitle on a video.")
-        )
-        .opacity(moment.captions[0])
-        Text(
-          String(
-            localized: "Matched to your video",
-            comment: "Transcribe a File, feature card sample: the second subtitle on a video.")
-        )
-        .opacity(moment.captions[1])
-      }
-      .foregroundStyle(Color.stTextPrimary)
-      .fixedSize(horizontal: false, vertical: true)
+    // Both subtitles sit in one place and take turns. The first one's "[CC]" stays for both.
+    ZStack(alignment: .topLeading) {
+      subtitle(
+        String(
+          localized: "Timestamped",
+          comment:
+            "Transcribe a File, feature card sample: first part of the video subtitle 'Timestamped subtitles'."
+        ),
+        String(
+          localized: "subtitles",
+          comment:
+            "Transcribe a File, feature card sample: second part of the video subtitle 'Timestamped subtitles'."
+        ), moment.words[0], shown: moment.captions[0], mark: .stAccent)
+      subtitle(
+        String(
+          localized: "Matched",
+          comment:
+            "Transcribe a File, feature card sample: first part of the video subtitle 'Matched to your video'."
+        ),
+        String(
+          localized: "to your video",
+          comment:
+            "Transcribe a File, feature card sample: second part of the video subtitle 'Matched to your video'."
+        ), moment.words[1], shown: moment.captions[1], mark: .clear)
     }
+    .fixedSize(horizontal: false, vertical: true)
     .font(.stHelper)
     .padding(.horizontal, DesignSpacing.sm)
     .padding(.vertical, DesignSpacing.xxs)
     .background(Color.stWindowBg.opacity(0.74), in: RoundedRectangle(cornerRadius: DesignRadius.xs))
+  }
+
+  /// One subtitle after "[CC]", wrapping as one sentence while each group of words comes on by
+  /// itself. "[CC]" is part of the text so a narrow video does not break a long word.
+  private func subtitle(
+    _ first: String, _ second: String, _ words: [Double], shown: Double, mark: Color
+  ) -> Text {
+    var badge = AttributedString("[CC] ")
+    badge.foregroundColor = mark
+    var start = AttributedString(first)
+    start.foregroundColor = Color.stTextPrimary.opacity(shown * words[0])
+    var rest = AttributedString(" " + second)
+    rest.foregroundColor = Color.stTextPrimary.opacity(shown * words[1])
+    return Text(badge + start + rest)
   }
 
   private func fileAndFlights(_ moment: TranscribeFileSubtitleMoment, _ scale: CGFloat)
@@ -873,13 +939,14 @@ private struct TranscribeFileSheetsPicture: View {
   var body: some View {
     let dark = colorScheme == .dark
     Canvas { context, _ in
-      let back = time.map { TranscribeFileKeyframes.swing($0, half: 2.6) }
-      let lift = back.map { 2 - 5 * $0 } ?? 0
-      let tip = back.map { -1 + 2 * $0 } ?? 0
+      // The two back sheets drift half a loop apart.
+      let voiceDrift = time.map { TranscribeFileKeyframes.swing($0, half: 2.6) }
+      let filmDrift = time.map { TranscribeFileKeyframes.swing($0 + 2.6, half: 2.6) }
       let front = time.map { -2 + 4.5 * TranscribeFileKeyframes.swing($0, half: 3.05) } ?? 0
 
       var voice = sheet(
-        &context, at: CGPoint(x: 48, y: 50), turned: -13, lift: lift, tip: tip,
+        &context, at: CGPoint(x: 48, y: 50), turned: -13, lift: Self.lift(voiceDrift),
+        tip: Self.tip(voiceDrift),
         size: CGSize(width: 50, height: 62), front: false, dark: dark)
       let ink = GraphicsContext.Shading.color(.stAccent)
       let pen = StrokeStyle(lineWidth: 2, lineCap: .round)
@@ -897,7 +964,8 @@ private struct TranscribeFileSheetsPicture: View {
         }, with: ink, style: pen)
 
       var film = sheet(
-        &context, at: CGPoint(x: 148, y: 50), turned: 13, lift: lift, tip: tip,
+        &context, at: CGPoint(x: 148, y: 50), turned: 13, lift: Self.lift(filmDrift),
+        tip: Self.tip(filmDrift),
         size: CGSize(width: 50, height: 62), front: false, dark: dark)
       film.stroke(
         Path(
@@ -928,6 +996,10 @@ private struct TranscribeFileSheetsPicture: View {
       }
     }
   }
+
+  private static func lift(_ drift: Double?) -> Double { drift.map { 2 - 5 * $0 } ?? 0 }
+
+  private static func tip(_ drift: Double?) -> Double { drift.map { -1 + 2 * $0 } ?? 0 }
 
   /// Draws one sheet with a folded corner and returns the context its symbol is drawn in.
   private func sheet(

@@ -16,12 +16,15 @@ extension TranscribeFileView {
   func startPage(_ size: TranscribeFilePageSize) -> some View {
     GeometryReader { area in
       pageScroll(columnWidth: nil) {
-        TranscribeFileFillLayout(minHeight: area.size.height - 2 * SettingsLayout.contentTop) {
-          VStack(alignment: .leading, spacing: startPageGap(size)) {
-            startPageContent(size)
-            privacyStrip(size)
-            TranscribeFileFeatureCards(width: area.size.width - 2 * SettingsLayout.contentH)
-          }
+        TranscribeFileFillLayout(
+          minHeight: area.size.height - 2 * SettingsLayout.contentTop,
+          spacing: startPageGap(size),
+          // The approved page gives the cards twice the panel's part of a tall window.
+          shares: [1, 0, 2]
+        ) {
+          VStack(alignment: .leading, spacing: startPageGap(size)) { startPageContent(size) }
+          privacyStrip(size)
+          TranscribeFileFeatureCards(width: area.size.width - 2 * SettingsLayout.contentH)
         }
       }
     }
@@ -267,21 +270,44 @@ private struct TranscribeFileStartPanel<Content: View>: View {
   }
 }
 
-/// Gives its one child at least `minHeight`, so flexible parts share the window's free height,
-/// and lets it be taller than that, so a small window scrolls instead of squeezing.
+/// Stacks its parts at least `minHeight` tall, handing the window's free height to them by
+/// their shares, and lets them be taller than that, so a small window scrolls instead of
+/// squeezing.
 private struct TranscribeFileFillLayout: Layout {
   let minHeight: CGFloat
+  let spacing: CGFloat
+  /// One per part: its part of the free height, 0 for a part that keeps its own.
+  let shares: [CGFloat]
 
   func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout Void) -> CGSize {
-    guard let child = subviews.first else { return .zero }
-    let ideal = child.sizeThatFits(ProposedViewSize(width: proposal.width, height: nil))
-    return CGSize(width: proposal.width ?? ideal.width, height: max(minHeight, ideal.height))
+    let widest = subviews.map { $0.sizeThatFits(.unspecified).width }.max() ?? 0
+    return CGSize(
+      width: proposal.width ?? widest,
+      height: max(minHeight, total(idealHeights(subviews, width: proposal.width))))
   }
 
   func placeSubviews(
     in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout Void
   ) {
-    subviews.first?.place(
-      at: bounds.origin, proposal: ProposedViewSize(width: bounds.width, height: bounds.height))
+    let heights = idealHeights(subviews, width: bounds.width)
+    let free = max(0, bounds.height - total(heights))
+    let whole = max(1, shares.reduce(0, +))
+    var y = bounds.minY
+    for (index, part) in subviews.enumerated() {
+      let share = index < shares.count ? shares[index] : 0
+      let height = heights[index] + free * share / whole
+      part.place(
+        at: CGPoint(x: bounds.minX, y: y),
+        proposal: ProposedViewSize(width: bounds.width, height: height))
+      y += height + spacing
+    }
+  }
+
+  private func idealHeights(_ subviews: Subviews, width: CGFloat?) -> [CGFloat] {
+    subviews.map { $0.sizeThatFits(ProposedViewSize(width: width, height: nil)).height }
+  }
+
+  private func total(_ heights: [CGFloat]) -> CGFloat {
+    heights.reduce(0, +) + spacing * CGFloat(max(0, heights.count - 1))
   }
 }
