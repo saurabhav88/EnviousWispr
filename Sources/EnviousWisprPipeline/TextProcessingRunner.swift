@@ -264,22 +264,32 @@ internal final class TextProcessingRunner {
     return LearnedWordCheckerSelection(absence: .engineHasNoChecker)
   }
 
-  /// #5537: whether `step` is about to ask the take's bundled model: the polish that will run,
-  /// or a learned-word check with questions (EG-1 and S1-mini check with their own model).
-  private static func asksTakeModel(
-    _ step: any TextProcessingStep, _ context: TextProcessingContext, _ polishStep: LLMPolishStep
-  ) -> Bool {
-    guard polishStep.takeModelRuntime != nil else { return false }
-    if let learnedStep = step as? LearnedWordCheckStep { return learnedStep.hasQuestions(context) }
-    return step is LLMPolishStep && polishStep.shortnessSkipMessage(context) == nil
+  /// #5537: the take's bundled engine when `step` is about to ask it, else nil: the polish that
+  /// will run, or a learned-word check with questions (EG-1 and S1-mini check with their own model).
+  private static func runtimeToLoad(
+    for step: any TextProcessingStep, _ context: TextProcessingContext, _ polishStep: LLMPolishStep
+  ) async -> (any EGOneLeaseProviding)? {
+    guard let runtime = polishStep.takeModelRuntime else { return nil }
+    if let learnedStep = step as? LearnedWordCheckStep {
+      return learnedStep.hasQuestions(context) ? runtime : nil
+    }
+    guard step is LLMPolishStep, polishStep.shortnessSkipMessage(context) == nil else { return nil }
+    // A text too long for the window is skipped whole, so it needs no load. A stopped engine has
+    // no endpoint to ask; the load restarts it.
+    if let endpoint = await runtime.activeEndpoint(),
+      LLMPolishStep.exceedsLocalWindow(context.text, contextTokens: endpoint.contextTokens)
+    {
+      return nil
+    }
+    return runtime
   }
 
   /// #5537: loads the take's bundled model inside the polish step's own budget. The app is told
   /// first that the take is polishing, so the pill and Escape behave as they do during polish.
   private func loadTakeModel(
-    for polishStep: LLMPolishStep, _ context: TextProcessingContext
+    _ runtime: any EGOneLeaseProviding, for polishStep: LLMPolishStep,
+    _ context: TextProcessingContext
   ) async -> TakeModelLoad {
-    guard let runtime = polishStep.takeModelRuntime else { return .finished(.zero) }
     polishStep.onWillProcess?()
     let budget = Self.seconds(polishStep.maxDuration(for: context))
     let spent = await loadExecutor(budget, runtime)
@@ -442,9 +452,9 @@ internal final class TextProcessingRunner {
       }
       if context.takeID != nil {
         if takeLoad == nil, let takePolishStep,
-          Self.asksTakeModel(step, context, takePolishStep)
+          let runtime = await Self.runtimeToLoad(for: step, context, takePolishStep)
         {
-          takeLoad = await loadTakeModel(for: takePolishStep, context)
+          takeLoad = await loadTakeModel(runtime, for: takePolishStep, context)
         }
         // Picked after the load: a stopped engine has no endpoint to pick (#5537).
         if let learnedStep = step as? LearnedWordCheckStep,

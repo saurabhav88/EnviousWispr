@@ -160,8 +160,9 @@ struct CheckerSelectionPathTests {
   /// A bundled engine that records what it is asked, in order. It grants no polish.
   private final class LoadSpy: EGOneLeaseProviding {
     var events: [String] = []
+    var endpoint: LocalPolishEndpoint?
     func loadForTake() async { events.append("load") }
-    func activeEndpoint() async -> LocalPolishEndpoint? { nil }
+    func activeEndpoint() async -> LocalPolishEndpoint? { endpoint }
     func acquireLocalServerLease() async -> LocalPolishLeaseAdmission { .changing }
     func releaseLocalServerLease(_ lease: LocalPolishServerLease) async {}
     func beginPolishAttempt(takeID: String?) async -> LocalPolishAttempt {
@@ -187,7 +188,7 @@ struct CheckerSelectionPathTests {
     return [learned, polish]
   }
 
-  @Test("a live take loads once after its words, then picks the checker once; a short one does not load")
+  @Test("a live take loads once after its words, then picks the checker once; a short or too long one does not load")
   func liveTakeLoadsThenSelectsOnce() async throws {
     let spy = LoadSpy()
     let runner = TextProcessingRunner(telemetry: .silent)
@@ -200,6 +201,13 @@ struct CheckerSelectionPathTests {
       rawText: "Yes.", evidence: .locked("en"), targetAppName: nil, steps: egOneSteps(spy),
       takeID: "take-short")
     #expect(spy.events == ["select"])
+    // A text too long for the window is skipped whole, so the sleeping engine is not loaded.
+    spy.events = []
+    spy.endpoint = LocalPolishEndpoint(socketPath: "/t/1.sock", authToken: "t", contextTokens: 1_600)
+    _ = try await runner.run(
+      rawText: spoken, evidence: .locked("en"), targetAppName: nil,
+      steps: Array(egOneSteps(spy).suffix(1)), takeID: "take-long")
+    #expect(spy.events == ["ask"])
   }
 
   @Test("file import and recovery never ask the engine to load")

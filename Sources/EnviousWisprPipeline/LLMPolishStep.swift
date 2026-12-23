@@ -250,6 +250,13 @@ public final class LLMPolishStep: TextProcessingStep, PolishVocabularyConsumer {
     max(0, (contextTokens - localPromptOverheadBytes) / 2)
   }
 
+  /// True when `text` cannot fit a local engine's window, so its cleanup is skipped whole. The
+  /// chain also asks it before loading a model the take would not use (#5537).
+  nonisolated static func exceedsLocalWindow(_ text: String, contextTokens: Int) -> Bool {
+    text.utf8.count + max(text.count, LLMConstants.ollamaMaxTokens) + localPromptOverheadBytes
+      > contextTokens
+  }
+
   /// #4473: the bundled-server runtime handles, by exact model. A model with no handle here is
   /// not served: its take is skipped as "not ready", never answered by another model's handle.
   public var localRuntimes: [LocalPolishModelID: any EGOneEndpointProviding] = [:]
@@ -1239,9 +1246,7 @@ public final class LLMPolishStep: TextProcessingStep, PolishVocabularyConsumer {
       // too small for the engine that shipped with it and was only survivable
       // because that engine launches with a 16,384-token window. S1-mini's is
       // 230 bytes and its window is 8,192, where the slack does not exist.
-      let inputUpperBound = context.text.utf8.count
-      let outputBudget = max(context.text.count, LLMConstants.ollamaMaxTokens)
-      if inputUpperBound + outputBudget + Self.localPromptOverheadBytes > endpoint.contextTokens {
+      if Self.exceedsLocalWindow(context.text, contextTokens: endpoint.contextTokens) {
         throw LLMError.localEngineSkipped(.inputTooLong, provider)
       }
       polisher = handles.make(endpoint)
