@@ -1,11 +1,11 @@
 import Foundation
 import SwiftUI
 
-// #2817 — the Working step is ONE card and nothing else (founder, 2026-09-13: hide the work).
-// While a file runs the user sees which step is happening, a bar where there is an honest
-// number, a rough time left once a few sections have landed, the brand lips moving, and Stop.
-// No live document, no queue, no text that changes on screen. The transcript appears once, at
-// Done.
+// #2817 (founder, 2026-09-13: hide the work): while a file runs the user sees which step is
+// happening, a bar where there is an honest number and a rough time left once a few sections have
+// landed. No live document, no queue, no transcript words; the transcript appears once, at Done.
+// #5613: the three rows are one card among the Working page's scene, timeline and numbers, and
+// Stop sits in the page's pinned header.
 
 /// What the card says, derived from the coordinator's state on every render: three rows, one per
 /// step the founder named (#2918, 2026-09-13: "each step should have its own progress bar"),
@@ -177,9 +177,8 @@ struct WorkingStepModel: Equatable {
     case .findingSpeakers: return displayPhase(speakerPhase)
     case .cleaning:
       return String(
-        localized: "Cleaning",
-        comment:
-          "Transcribe a File, Working step: the cleanup row's name when it is done or not yet reached."
+        localized: "Cleaning up the text",
+        comment: "Transcribe a File, Working step: the cleanup row's name."
       )
     }
   }
@@ -263,6 +262,44 @@ enum ImportEstimateWording {
     }
   }
 
+  /// "About 7 minutes in total", the Working page's title until the cleanup has a pace (#5613).
+  static func inTotal(seconds: Double) -> String {
+    switch estimate(seconds: seconds) {
+    case .underAMinute:
+      return String(
+        localized: "Under a minute in total",
+        comment: "Transcribe a File, Working step: heading, how long the whole run takes.")
+    case .aboutAMinute:
+      return String(
+        localized: "About a minute in total",
+        comment: "Transcribe a File, Working step: heading, how long the whole run takes.")
+    case .aboutMinutes(let minutes):
+      return String(
+        localized: "About \(String(minutes)) minutes in total",
+        comment:
+          "Transcribe a File, Working step: heading, how long the whole run takes. %@ is minutes, never 1."
+      )
+    }
+  }
+
+  /// "About 2 minutes left", the Working page's title once the cleanup has a pace (#5613).
+  static func leftTitle(seconds: Double) -> String {
+    switch estimate(seconds: seconds) {
+    case .underAMinute:
+      return String(
+        localized: "Under a minute left",
+        comment: "Transcribe a File, Working step: heading, time left.")
+    case .aboutAMinute:
+      return String(
+        localized: "About a minute left",
+        comment: "Transcribe a File, Working step: heading, time left.")
+    case .aboutMinutes(let minutes):
+      return String(
+        localized: "About \(String(minutes)) minutes left",
+        comment: "Transcribe a File, Working step: heading, time left. %@ is minutes, never 1.")
+    }
+  }
+
   /// The Review step's warning that dictation stops for the length of the run.
   static func dictationPauses(seconds: Double) -> String {
     switch estimate(seconds: seconds) {
@@ -283,6 +320,40 @@ enum ImportEstimateWording {
         comment:
           "Transcribe a File, Review step: warning before starting. %@ is minutes, never 1.")
     }
+  }
+}
+
+/// The Working page's title (#5613): the whole run's estimate until the cleanup has a pace, then
+/// the time left. Cleaning is the last and longest step, so its time left is the run's. The time
+/// left shown goes down or stays, never up, within one run (#2918).
+struct WorkingTitle: Equatable {
+  private var generation: Int?
+  private var lowestSecondsLeft: Double?
+
+  /// The run's time left, only from the cleaning row's pace. The transcribing row's time left
+  /// covers that step alone and stays on its row.
+  static func secondsLeft(
+    active: WorkingStepModel.Kind?, state: FileImportCoordinator.State, pace: SectionPace
+  ) -> Double? {
+    guard active == .cleaning, case .polishing(let done, let total) = state else { return nil }
+    return pace.secondsLeft(sectionsDone: done, sectionsTotal: total)
+  }
+
+  private func lowest(_ secondsLeft: Double?, generation: Int) -> Double? {
+    let kept = self.generation == generation ? lowestSecondsLeft : nil
+    return [kept, secondsLeft].compactMap { $0 }.min()
+  }
+
+  mutating func observe(secondsLeft: Double?, generation: Int) {
+    lowestSecondsLeft = lowest(secondsLeft, generation: generation)
+    self.generation = generation
+  }
+
+  func text(totalSeconds: Double, secondsLeft: Double?, generation: Int) -> String {
+    guard let left = lowest(secondsLeft, generation: generation) else {
+      return ImportEstimateWording.inTotal(seconds: totalSeconds)
+    }
+    return ImportEstimateWording.leftTitle(seconds: left)
   }
 }
 
@@ -342,11 +413,16 @@ struct SectionPace: Equatable {
     return seconds / Double(last.count - first.count)
   }
 
+  /// The seconds the sections still to do will take, or `nil`.
+  func secondsLeft(sectionsDone: Int, sectionsTotal: Int) -> Double? {
+    guard let perSection = secondsPerSection(), sectionsTotal > sectionsDone else { return nil }
+    return Double(sectionsTotal - sectionsDone) * perSection
+  }
+
   /// "about 3 minutes left" / "about a minute left" / "under a minute left", or `nil`.
   func remainingText(sectionsDone: Int, sectionsTotal: Int) -> String? {
-    guard let perSection = secondsPerSection(), sectionsTotal > sectionsDone else { return nil }
-    let seconds = Double(sectionsTotal - sectionsDone) * perSection
-    return ImportEstimateWording.left(seconds: seconds)
+    secondsLeft(sectionsDone: sectionsDone, sectionsTotal: sectionsTotal)
+      .map { ImportEstimateWording.left(seconds: $0) }
   }
 
   static func == (lhs: SectionPace, rhs: SectionPace) -> Bool {
@@ -386,11 +462,8 @@ struct WorkingPulseMark: View {
   }
 }
 
-/// The card itself: mark · three step rows (title, detail, bar) · Stop.
-///
-/// The Stop button is the wizard's own quiet button (`.settingsButton(.quiet, shape:
-/// .roundedRect, ...)`), the same treatment every other button on these six steps carries, and it
-/// stays a real button for VoiceOver; each row is read as one element.
+/// The three step rows: state circle, title with its number at the right, bar. Each row is read
+/// as one element.
 struct TranscribeFileWorkingCard: View {
   let model: WorkingStepModel
   /// "about 3 minutes left" for the active row when a pace exists, else nil.
@@ -398,29 +471,53 @@ struct TranscribeFileWorkingCard: View {
   /// When the active step started (the coordinator's `stepStartedAt`); the elapsed seconds
   /// shown on an active row that has no fraction ("Finding who said what · 36 s").
   let stepStartedAt: Date
-  let onStop: () -> Void
+  /// "12 of 63 min" once minutes can be counted.
+  let transcribed: String?
+  let speakersFound: Int?
+  /// The cleanup counter, while cleaning.
+  let sections: (done: Int, total: Int)?
 
   @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
   @Environment(\.overlayReduceMotionOverride) private var reduceMotionOverride
   private var reduceMotion: Bool { reduceMotionOverride ?? systemReduceMotion }
 
   var body: some View {
-    HStack(alignment: .top, spacing: 14) {
-      WorkingPulseMark(size: 28)
-        .padding(.top, 2)
-      VStack(alignment: .leading, spacing: 10) {
+    BrandedSection {
+      VStack(spacing: 0) {
         ForEach(model.rows, id: \.kind) { row in
+          if row.kind != model.rows.first?.kind { Divider() }
           StepRow(
             row: row,
             detail: row.state == .active ? remainingText : nil,
             stepStartedAt: stepStartedAt,
-            showsSweep: WorkingPulseMark.showsPulse(reduceMotion: reduceMotion))
+            showsSweep: WorkingPulseMark.showsPulse(reduceMotion: reduceMotion),
+            value: value(for: row)
+          )
+          .frame(maxHeight: .infinity)
         }
       }
-      Button(action: onStop) {
-        EnviousButtonLabel("Stop", size: .medium, systemImage: nil)
-      }
-      .settingsButton(.quiet, shape: .roundedRect, size: .medium, isEnabled: true)
+      .padding(.vertical, DesignSpacing.sm)
+      .frame(maxHeight: .infinity)
+    }
+  }
+
+  /// The number a row has landed; nil leaves the row with its time passed, or with nothing.
+  private func value(for row: WorkingStepModel.Row) -> String? {
+    guard row.state != .pending else { return nil }
+    switch row.kind {
+    case .transcribing:
+      return transcribed
+    case .findingSpeakers:
+      guard row.state == .done, let speakersFound else { return nil }
+      return MeetingsPresentation.speakers(.labeled(count: speakersFound))
+    case .cleaning:
+      guard let sections, sections.total > 0 else { return nil }
+      return String(
+        localized:
+          "Section \(String(min(max(sections.done, 0) + 1, sections.total))) of \(String(sections.total))",
+        comment:
+          "Transcribe a File, Working step: the section being cleaned. The first %@ is it, the second the number of sections."
+      )
     }
   }
 
@@ -433,12 +530,17 @@ struct TranscribeFileWorkingCard: View {
       comment: "Transcribe a File, Working step: seconds spent on a step. s abbreviates seconds.")
   }
 
+  /// "1 min 3 s", in the system's duration wording.
+  static func durationSoFar(since start: Date, now: Date) -> String {
+    let seconds = max(0, Int(now.timeIntervalSince(start)))
+    return Duration.seconds(seconds)
+      .formatted(.units(allowed: [.hours, .minutes, .seconds], width: .abbreviated))
+  }
+
   /// #5414: "Transcribing · 1 min 3 s", the transcribing row of a model that reports no
   /// progress. The time is the system's duration wording, so it reads right in every language.
   static func transcribingClock(since start: Date, now: Date) -> String {
-    let seconds = max(0, Int(now.timeIntervalSince(start)))
-    let time = Duration.seconds(seconds)
-      .formatted(.units(allowed: [.hours, .minutes, .seconds], width: .abbreviated))
+    let time = durationSoFar(since: start, now: now)
     return String(
       localized: "Transcribing · \(time)",
       comment:
@@ -446,55 +548,92 @@ struct TranscribeFileWorkingCard: View {
     )
   }
 
-  /// One row: title (plus elapsed seconds while indeterminate), the time left, the bar.
+  /// One row: state circle, title and number (or time passed), bar, the time left.
   struct StepRow: View {
     let row: WorkingStepModel.Row
     let detail: String?
     let stepStartedAt: Date
     let showsSweep: Bool
+    var value: String? = nil
 
     private var indeterminate: Bool { row.state == .active && row.fraction == nil }
-    /// #5414: the title itself carries the time so far.
+    /// #5414: a model with no progress is shown by the time so far.
     private var clocked: Bool { indeterminate && row.countsTime }
+    /// A counting row keeps its resting name, the number sits beside it; a row with no number
+    /// says which set-up or pass it is in.
+    private var name: String {
+      clocked || !indeterminate ? WorkingStepModel.doneTitle(row.kind) : row.title
+    }
 
     var body: some View {
       TimelineView(.periodic(from: stepStartedAt, by: 1)) { timeline in
-        HStack(spacing: 12) {
-          VStack(alignment: .leading, spacing: 2) {
-            HStack(spacing: 6) {
-              Text(
-                verbatim: clocked
-                  ? TranscribeFileWorkingCard.transcribingClock(
-                    since: stepStartedAt, now: timeline.date)
-                  : row.title
-              )
-                .font(.system(size: 14, weight: row.state == .active ? .semibold : .regular))
-                .foregroundStyle(row.state == .pending ? Color.stTextSecondary : Color.stTextBody)
-              if indeterminate, !clocked {
-                Text("· \(TranscribeFileWorkingCard.elapsedText(since: stepStartedAt, now: timeline.date))")
-                  .font(.stHelper)
-                  .foregroundStyle(Color.stTextSecondary)
+        HStack(spacing: DesignSpacing.xl) {
+          stateMark
+          VStack(alignment: .leading, spacing: DesignSpacing.md) {
+            ViewThatFits(in: .horizontal) {
+              HStack(alignment: .firstTextBaseline, spacing: DesignSpacing.xl) {
+                nameText.fixedSize()
+                Spacer(minLength: 0)
+                numberText(now: timeline.date).fixedSize()
               }
-              if row.state == .done {
-                Image(systemName: "checkmark.circle.fill")
-                  .font(.system(size: 12))
-                  .foregroundStyle(Color.stSuccess)
+              VStack(alignment: .leading, spacing: DesignSpacing.xxs) {
+                nameText
+                numberText(now: timeline.date)
               }
+              .frame(maxWidth: .infinity, alignment: .leading)
             }
+            StepBar(
+              fraction: row.state == .done ? 1 : row.fraction,
+              sweeping: indeterminate && showsSweep)
             if let detail {
               Text(detail)
                 .font(.stHelper)
                 .foregroundStyle(Color.stTextSecondary)
+                .fixedSize(horizontal: false, vertical: true)
             }
           }
-          .fixedSize(horizontal: true, vertical: false)
-          Spacer(minLength: 12)
-          StepBar(fraction: row.state == .done ? 1 : row.fraction, sweeping: indeterminate && showsSweep)
-            .frame(maxWidth: 220)
         }
+        .padding(.horizontal, DesignSpacing.xxl)
+        .padding(.vertical, DesignSpacing.xl)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibilityText(now: timeline.date))
       }
+    }
+
+    private var nameText: some View {
+      Text(verbatim: name)
+        .font(.stRowTitle)
+        .foregroundStyle(row.state == .pending ? Color.stTextSecondary : Color.stTextPrimary)
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func numberText(now: Date) -> some View {
+      let text: String? =
+        clocked
+        ? TranscribeFileWorkingCard.durationSoFar(since: stepStartedAt, now: now)
+        : indeterminate
+          ? TranscribeFileWorkingCard.elapsedText(since: stepStartedAt, now: now) : value
+      return Text(verbatim: text ?? "")
+        .font(.stHelper)
+        .monospacedDigit()
+        .foregroundStyle(Color.stTextSecondary)
+    }
+
+    private var stateMark: some View {
+      Group {
+        switch row.state {
+        case .done:
+          Image(systemName: "checkmark.circle.fill")
+            .resizable()
+            .foregroundStyle(Color.stSuccess)
+        case .active:
+          Circle().strokeBorder(Color.stAccent, lineWidth: 2)
+            .overlay(Circle().fill(Color.stAccent).padding(DesignSpacing.md))
+        case .pending:
+          Circle().strokeBorder(Color.stTextTertiary, lineWidth: 2)
+        }
+      }
+      .frame(width: 26, height: 26)
     }
 
     func accessibilityText(now: Date) -> String {
@@ -564,24 +703,28 @@ struct TranscribeFileWorkingCard: View {
               )
               .frame(width: max(6, geo.size.width * min(max(fraction, 0), 1)))
           } else if sweeping {
-            TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { timeline in
-              let width = geo.size.width / 3
-              let travel = geo.size.width + width
-              let x = Self.sweepOffset(at: timeline.date.timeIntervalSinceReferenceDate) * travel - width
-              Capsule()
-                .fill(
-                  LinearGradient(
-                    colors: [Color.stAccent.opacity(0), Color.stAccent, Color.stAccent.opacity(0)],
-                    startPoint: .leading, endPoint: .trailing)
-                )
-                .frame(width: width)
-                .offset(x: x)
+            TranscribeFileMotion { time in
+              if let time {
+                let width = geo.size.width / 3
+                let travel = geo.size.width + width
+                let x = Self.sweepOffset(at: time) * travel - width
+                Capsule()
+                  .fill(
+                    LinearGradient(
+                      colors: [
+                        Color.stAccent.opacity(0), Color.stAccent, Color.stAccent.opacity(0),
+                      ],
+                      startPoint: .leading, endPoint: .trailing)
+                  )
+                  .frame(width: width)
+                  .offset(x: x)
+              }
             }
             .clipShape(Capsule())
           }
         }
       }
-      .frame(height: 9)
+      .frame(height: 6)
     }
   }
 }

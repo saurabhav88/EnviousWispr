@@ -5,7 +5,7 @@ import Testing
 
 @testable import EnviousWisprAppKit
 
-/// #2817 — the Working step's one card, and the Marked up colours both renderers share.
+/// #2817 — the Working step's rows and title, and the Marked up colours both renderers share.
 ///
 /// **When this fails, the user sees the wrong step name while their file runs (a bar "stuck"
 /// on Preparing through the whole cleanup), a time-left figure invented from a count the
@@ -329,6 +329,40 @@ struct TranscribeFileWorkingCardTests {
           fresh.observe(sectionsDone: 0, at: Date(timeIntervalSinceReferenceDate: 2_000))
           return fresh
         }())
+  }
+
+  // MARK: - The title (#5613)
+
+  @Test("the title says the whole run until cleaning has a pace, then the time left, never more")
+  func workingTitle() {
+    var title = WorkingTitle()
+    #expect(
+      title.text(totalSeconds: 420, secondsLeft: nil, generation: 1) == "About 7 minutes in total")
+    #expect(
+      title.text(totalSeconds: 60, secondsLeft: nil, generation: 1) == "About a minute in total")
+    title.observe(secondsLeft: 120, generation: 1)
+    #expect(title.text(totalSeconds: 420, secondsLeft: 200, generation: 1) == "About 2 minutes left")
+    #expect(title.text(totalSeconds: 420, secondsLeft: 60, generation: 1) == "About a minute left")
+    title.observe(secondsLeft: 20, generation: 1)
+    title.observe(secondsLeft: 300, generation: 1)
+    #expect(title.text(totalSeconds: 420, secondsLeft: nil, generation: 1) == "Under a minute left")
+    #expect(
+      title.text(totalSeconds: 420, secondsLeft: 300, generation: 2) == "About 5 minutes left",
+      "a new run starts over")
+  }
+
+  /// No AI polish never reaches a cleaning row, and Cohere has no row pace before one, so both
+  /// keep the whole-run title.
+  @Test("only the cleaning row's pace is the run's time left")
+  func timeLeftComesFromCleaning() {
+    let paced = pace([(0, 0), (1, 12), (2, 24), (3, 36), (4, 48)])
+    let cleaning = FileImportCoordinator.State.polishing(done: 4, total: 14)
+    #expect(WorkingTitle.secondsLeft(active: .cleaning, state: cleaning, pace: paced) == 120)
+    #expect(
+      WorkingTitle.secondsLeft(
+        active: .transcribing, state: .transcribing(fileName: "a"), pace: paced) == nil)
+    #expect(
+      WorkingTitle.secondsLeft(active: .cleaning, state: cleaning, pace: SectionPace()) == nil)
   }
 
   // MARK: - The pulse
