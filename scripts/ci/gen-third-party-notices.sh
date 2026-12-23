@@ -138,6 +138,10 @@ COMPONENTS=(
   # committed data asset; VarCon's copyright and permission notices are vendored verbatim
   # beside the table.
   "VarCon (American/British spelling data, bundled as british-spelling.json)|2020.12.07|Permissive (Atkinson and Titze permission notices; Ispell BSD-style licence)|repo:Sources/EnviousWisprPostProcessing/Resources/varcon-LICENSE.txt|http://wordlist.aspell.net/|"
+  # #5620: the ordinary English word list the spoken email rule reads (ordinary-words.txt) is
+  # generated from SCOWL by scripts/generate-ordinary-words.py. Same project and same shape as
+  # the VarCon entry above; SCOWL's copyright and permission notices are vendored verbatim.
+  "SCOWL (ordinary English word list, bundled as ordinary-words.txt)|2020.12.07|Permissive (Atkinson permission notice and the notices of its sources)|repo:Sources/EnviousWisprPostProcessing/Resources/scowl-LICENSE.txt|http://wordlist.aspell.net/|"
   # #1677: the German number data in Sources/EnviousWisprPostProcessing/Generated/GermanNumberData.swift
   # is generated offline by scripts/itn/generate.py from these two pinned upstream data sets. Not
   # SwiftPM deps, committed data (no code from either is included); each upstream licence is kept

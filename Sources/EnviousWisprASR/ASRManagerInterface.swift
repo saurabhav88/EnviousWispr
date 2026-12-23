@@ -200,6 +200,10 @@ public protocol ASRManagerInterface: AnyObject {
   // Pipeline lifecycle hooks
   func noteTranscriptionComplete(policy: ModelUnloadPolicy)
   func cancelIdleTimer()
+  /// #5626: nothing is loaded because the person's "Unload model after" setting freed it.
+  var modelFreedByIdleUnload: Bool { get }
+  /// #5626: a real load failure clears that; a cancelled or superseded load does not.
+  func forgetIdleUnload(after error: any Error)
 
   /// Issue #445: cancel a wedged in-flight model load and trigger service-level
   /// reset. Called by pipeline watchdog when `loadModel()` exceeds the recovery
@@ -282,6 +286,9 @@ extension ASRManagerInterface {
   /// `ASRManager` overrides it with its published request.
   public var publishedModelIdentity: ASRModelIdentity? { nil }
 
+  /// #5626 safe default for test doubles: never freed by the app.
+  public var modelFreedByIdleUnload: Bool { false }
+  public func forgetIdleUnload(after error: any Error) {}
 
   /// #1339 safe default: managers do NOT feed the shared progress file unless
   /// they explicitly opt in (`ASRManagerProxy` does).

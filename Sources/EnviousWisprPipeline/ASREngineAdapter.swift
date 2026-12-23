@@ -310,6 +310,14 @@ package protocol ASREngineAdapter: AnyObject, Sendable {
   /// Current warm-up / load readiness.
   var readiness: ASREngineReadiness { get }
 
+  /// #5622: true only when the app itself freed a loaded model (a macOS memory event, or the
+  /// "Unload model after" timer). A press then records and the model loads beside the take.
+  var canRecordWhileReloading: Bool { get }
+
+  /// #5622: true when a load error needs the person (a missing or bad model file), so the same
+  /// take does not try the load again.
+  func loadFailureNeedsUserAction(_ error: any Error) -> Bool
+
   // MARK: Model attribution (#3546 plan §3.7 T1)
   //
   // Observation only: nothing branches on these. No protocol defaults on
@@ -487,6 +495,11 @@ package protocol ASREngineAdapter: AnyObject, Sendable {
   /// `.notReady` and the next press warms the engine.
   func recoverFromWedge() async
 
+  /// #5626: a reload beside the take was still running at the take's limit. Drop it, so the
+  /// next press loads afresh instead of joining it. Default: nothing (Cohere and Whisper
+  /// cannot start a load until the old one ends).
+  func abandonStuckLoad() async
+
   // MARK: Engine interruption
 
   /// Fires when the engine's own backend dies mid-recording — distinct from a
@@ -596,4 +609,7 @@ extension ASREngineAdapter {
   /// (Whisper) and in-process managers stay uncovered.
   public var warmupStallGuardEligible: Bool { false }
   public var shouldForceUnloadAfterFailure: Bool { false }
+  public var canRecordWhileReloading: Bool { false }
+  public func loadFailureNeedsUserAction(_ error: any Error) -> Bool { false }
+  public func abandonStuckLoad() async {}
 }

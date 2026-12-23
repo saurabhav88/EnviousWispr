@@ -142,6 +142,21 @@ final class FakeEngine: ASREngineAdapter, @unchecked Sendable {
 
   private(set) var readiness: ASREngineReadiness = .notReady
 
+  /// #5622: the app freed this model, so a press records while it loads.
+  var canRecordWhileReloading = false
+  /// #5622: `.slowLoad` loads that fail before one succeeds, and whether that needs the person.
+  var failingLoads = 0
+  var loadFailureNeedsPerson = false
+  func loadFailureNeedsUserAction(_ error: any Error) -> Bool { loadFailureNeedsPerson }
+  private(set) var abandonCount = 0
+  var holdAbandon = false
+  private var heldAbandon: CheckedContinuation<Void, Never>?
+  func abandonStuckLoad() async {
+    abandonCount += 1
+    if holdAbandon { await withCheckedContinuation { heldAbandon = $0 } }
+  }
+  func releaseAbandon() { heldAbandon?.resume() }
+
   // MARK: #3546 §3.7 T1 — scriptable model attribution
 
   /// The identity this fake reports as loaded; nil (the default) means none, so
@@ -433,6 +448,11 @@ final class FakeEngine: ASREngineAdapter, @unchecked Sendable {
     switch behavior {
     case .slowLoad(let ticksToReady):
       await clock.sleep(ticks: ticksToReady)
+      if failingLoads > 0 {
+        failingLoads -= 1
+        readiness = .notReady
+        throw FakeEngineCacheError.simulated
+      }
       readiness = .ready
     case .wedgeOnLoad:
       // The load emits a few progress ticks (arming the kernel's wedge

@@ -497,6 +497,13 @@ import Testing
       members: [
         MemberSignature(condition: nil, signature: "var activeBackendType: ASRBackendType { get }"),
         MemberSignature(condition: nil, signature: "var isModelLoaded: Bool { get }"),
+        // #5626: a read and its reset; neither mutates the engine.
+        MemberSignature(condition: nil, signature: "var modelFreedByIdleUnload: Bool { get }"),
+        MemberSignature(
+          condition: nil, signature: "public var modelFreedByIdleUnload: Bool { false }"),
+        MemberSignature(condition: nil, signature: "func forgetIdleUnload(after error: any Error)"),
+        MemberSignature(
+          condition: nil, signature: "public func forgetIdleUnload(after error: any Error)"),
         // #3546 §3.7 T1: read-only telemetry query; not engine-mutating.
         MemberSignature(
           condition: nil, signature: "var publishedModelIdentity: ASRModelIdentity? { get }"),
@@ -608,6 +615,14 @@ import Testing
         MemberSignature(
           condition: nil, signature: "var capabilities: ASREngineCapabilities { get }"),
         MemberSignature(condition: nil, signature: "var readiness: ASREngineReadiness { get }"),
+        // #5626: engine-mutating; in the inventory's vocabulary.
+        MemberSignature(condition: nil, signature: "func abandonStuckLoad() async"),
+        MemberSignature(condition: nil, signature: "public func abandonStuckLoad() async"),
+        // #5622: read-only; neither mutates the engine.
+        MemberSignature(condition: nil, signature: "var canRecordWhileReloading: Bool { get }"),
+        MemberSignature(
+          condition: nil,
+          signature: "func loadFailureNeedsUserAction(_ error: any Error) -> Bool"),
         // #3546 §3.7 T1: read-only model attribution queries; not engine-mutating.
         MemberSignature(
           condition: nil, signature: "var servingModelIdentity: ASRModelIdentity? { get }"),
@@ -682,6 +697,11 @@ import Testing
           condition: nil, signature: "public var warmupStallGuardEligible: Bool { false }"),
         MemberSignature(
           condition: nil, signature: "public var shouldForceUnloadAfterFailure: Bool { false }"),
+        MemberSignature(
+          condition: nil, signature: "public var canRecordWhileReloading: Bool { false }"),
+        MemberSignature(
+          condition: nil,
+          signature: "public func loadFailureNeedsUserAction(_ error: any Error) -> Bool"),
       ]),
     "ASREngineLanguageIdentifying": Surface(
       name: "ASREngineLanguageIdentifying",

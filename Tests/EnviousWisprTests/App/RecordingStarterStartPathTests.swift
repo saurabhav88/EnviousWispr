@@ -2135,6 +2135,23 @@ import os
     #expect(fx2.kernelDriver.state.isActive, "fresh Parakeet driver and live readiness must record")
   }
 
+  @Test("#5622: a press on a model the app freed records instead of showing a warm-up")
+  func pressOnFreedModelRecords() async {
+    let clock = FakeClock()
+    let engine = FakeEngine(behavior: .slowLoad(ticksToReady: 10_000), clock: clock)
+    engine.canRecordWhileReloading = true
+    let session = KernelRecordingSession(
+      engine: engine, capture: FakeAudioCapture(), vad: FakeVADSignalSource(), clock: clock,
+      paste: FakePasteTarget())
+    let fx = Self.makeFixture(
+      driverOverride: DictationRuntimeFixtures.makeFakeEngineDriver(
+        engine, kernel: session.testKernel))
+    #expect(await fx.starter.start() != .noRecording)
+    await session.drainUntil({ session.testKernel.state == .live }, what: "live")
+    await session.apply(.cancel)
+    clock.drainPending()
+  }
+
   @Test("PR 2A: stopped prewarm failure does not overwrite driver terminal reason after blocked micPermissionDenied")
   func prewarmFailureDoesNotPublishAfterStopDuringMicDeniedWait() async {
     let firstSem = DispatchSemaphore(value: 0)

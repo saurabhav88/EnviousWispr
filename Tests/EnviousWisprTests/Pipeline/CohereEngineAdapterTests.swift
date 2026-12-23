@@ -332,6 +332,21 @@ import Testing
     #expect(adapter.requestedModelIdentity() == Self.smallIdentity)
   }
 
+  @Test("a press records while loading only after the app itself freed the model")
+  func onlyAnAppUnloadAllowsRecordingWhileReloading() async throws {
+    let adapter = makeAdapter(FakeCohereBackend())
+    #expect(adapter.canRecordWhileReloading == false, "not loaded yet in this launch")
+    try await adapter.warmUp(modelReceipt: nil)
+    _ = await adapter.memoryPressureAuthorizer()({ true })
+    #expect(adapter.canRecordWhileReloading)
+    await adapter.unloadModel()
+    #expect(adapter.canRecordWhileReloading == false, "the person removed the model")
+    let badFile = TranscribeCppCohereError.loadFailed(status: 3)
+    let otherFailure = TranscribeCppCohereError.loadFailed(status: 1)
+    #expect(adapter.loadFailureNeedsUserAction(badFile))
+    #expect(adapter.loadFailureNeedsUserAction(otherFailure) == false)
+  }
+
   // MARK: Construction
 
   @Test("the factory builds a Cohere adapter and starts its memory-pressure binding")
@@ -497,9 +512,15 @@ actor FakeCohereBackend: CohereBackendDriving {
     selectedModel = model
   }
 
+  private var holdPrepare = false
+  private var heldPrepares: [CheckedContinuation<Void, Never>] = []
+  func setHoldPrepare() { holdPrepare = true }
+  func releasePrepare() { if !heldPrepares.isEmpty { heldPrepares.removeFirst().resume() } }
+
   func prepare() async throws {
     prepareCount += 1
     if parked { throw ASRError.notReady }
+    if holdPrepare { await withCheckedContinuation { heldPrepares.append($0) } }
     isReady = true
   }
 

@@ -195,10 +195,7 @@ extension MeetingsView {
   /// permission paste already uses. #5470: the same states and button as App Settings. A status
   /// line.
   fileprivate var accessibilityPermissionRow: some View {
-    let control = PermissionsPageControls.accessibility(
-      resolved: permissions.resolvedAccessibilityGranted,
-      access: permissions.resolvedAccessibilityAccess,
-      problem: permissions.accessibilityProblem)
+    let control = PermissionsPageControls.accessibility(permissions)
     return SettingsRow(
       notInSettingsMap: .statusLine, icon: "hand.raised",
       title: LocalizedStringResource(

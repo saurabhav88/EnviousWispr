@@ -11,6 +11,7 @@ struct SetupPermissionsScreen: View {
   let accessibilityAllowed: Bool
   let accessibilityResolved: Bool
   /// #4923: allowed with Choose Apps; the row shows the repair box instead of a request control.
+  /// #5625: also true while that repair is under way and access reads off or pending.
   let accessibilityLimited: Bool
   /// #4923: the limited repair restart was refused; the box adds the quit-and-reopen line.
   let limitedRelaunchRefused: Bool
@@ -65,13 +66,16 @@ struct SetupPermissionsScreen: View {
     Group {
       if let accessibilityPanel, accessibilityPanel.inline {
         SetupAccessibilityGuide(
-          dictationKey: dictationKey, hide: accessibilityPanel.dismiss, step: accessibilityPanel.selection)
-          .onExitCommand(perform: accessibilityPanel.dismiss)
+          dictationKey: dictationKey, hide: accessibilityPanel.dismiss,
+          step: accessibilityPanel.selection
+        )
+        .onExitCommand(perform: accessibilityPanel.dismiss)
       } else {
         permissionCards
       }
     }
-    .onChange(of: accessibilityAllowed || accessibilityLimited || microphone != .allowed) { _, end in
+    .onChange(of: accessibilityAllowed || accessibilityLimited || microphone != .allowed) {
+      _, end in
       if end { accessibilityPanel?.dismiss() }
     }
     .onChange(of: microphone) { old, new in
@@ -82,31 +86,45 @@ struct SetupPermissionsScreen: View {
     }
   }
 
+  /// #5625: the repair box can make this page taller than Setup's window (German), which cut Back
+  /// and the step strip. The first layout that fits wins: the whole page, then the page without
+  /// the decorative logo, and a scroll only when neither fits.
   private var permissionCards: some View {
+    ViewThatFits(in: .vertical) {
+      permissionPage(showsLogo: true)
+      permissionPage(showsLogo: false)
+      ScrollView { permissionPage(showsLogo: false) }
+        .scrollBounceBehavior(.basedOnSize)
+    }
+  }
+
+  private func permissionPage(showsLogo: Bool) -> some View {
     VStack(spacing: 0) {
-      SetupLipsView(state: .calm)
-        .padding(.bottom, DesignSpacing.lg)
+      if showsLogo {
+        SetupLipsView(state: .calm)
+          .padding(.bottom, DesignSpacing.lg)
+      }
       Text(
         SetupPermissions.title(
           microphone, accessibilityAllowed: accessibilityAllowed,
           accessibilityResolved: accessibilityResolved)
       )
-        .font(.firstRunDisplay)
-        .fixedSize(horizontal: false, vertical: true)  // a long German title wraps, never truncates
-        .multilineTextAlignment(.center)
-        .foregroundStyle(Color.obTextPrimary)
-        .accessibilityAddTraits(.isHeader)
+      .font(.firstRunDisplay)
+      .fixedSize(horizontal: false, vertical: true)  // a long German title wraps, never truncates
+      .multilineTextAlignment(.center)
+      .foregroundStyle(Color.obTextPrimary)
+      .accessibilityAddTraits(.isHeader)
       Text(
         SetupPermissions.subtitle(
           microphone, accessibilityAllowed: accessibilityAllowed,
           accessibilityResolved: accessibilityResolved)
       )
-        .font(.firstRunBody)
-        .fixedSize(horizontal: false, vertical: true)
-        .multilineTextAlignment(.center)
-        .foregroundStyle(Color.obTextSecondary)
-        .padding(.top, DesignSpacing.md)
-        .padding(.bottom, DesignSpacing.xxxl - DesignSpacing.xs)
+      .font(.firstRunBody)
+      .fixedSize(horizontal: false, vertical: true)
+      .multilineTextAlignment(.center)
+      .foregroundStyle(Color.obTextSecondary)
+      .padding(.top, DesignSpacing.md)
+      .padding(.bottom, DesignSpacing.xxxl - DesignSpacing.xs)
       VStack(spacing: DesignSpacing.md) {
         microphoneRow
         accessibilityRow
@@ -146,7 +164,8 @@ struct SetupPermissionsScreen: View {
       .padding(.vertical, DesignSpacing.xl)
       .padding(.horizontal, DesignSpacing.xxl)
       .background(
-        RoundedRectangle(cornerRadius: DesignRadius.xl, style: .continuous).fill(.sunlitCard(.obSurface))
+        RoundedRectangle(cornerRadius: DesignRadius.xl, style: .continuous).fill(
+          .sunlitCard(.obSurface))
       )
       .accessibilityElement(children: .combine)
     case .allowed:
@@ -206,7 +225,8 @@ struct SetupPermissionsScreen: View {
         .padding(.vertical, DesignSpacing.xl)
         .padding(.horizontal, DesignSpacing.xxl)
         .background(
-          RoundedRectangle(cornerRadius: DesignRadius.xl, style: .continuous).fill(.sunlitCard(.obSurface))
+          RoundedRectangle(cornerRadius: DesignRadius.xl, style: .continuous).fill(
+            .sunlitCard(.obSurface))
         )
         .accessibilityElement(children: .combine)
         ChooseAppsRepairBox(host: .setup, restartRefused: limitedRelaunchRefused) {
@@ -234,7 +254,8 @@ struct SetupPermissionsScreen: View {
       .padding(.vertical, DesignSpacing.xl)
       .padding(.horizontal, DesignSpacing.xxl)
       .background(
-        RoundedRectangle(cornerRadius: DesignRadius.xl, style: .continuous).fill(.sunlitCard(.obSurface))
+        RoundedRectangle(cornerRadius: DesignRadius.xl, style: .continuous).fill(
+          .sunlitCard(.obSurface))
       )
       .accessibilityElement(children: .combine)
     case .ask:
@@ -396,7 +417,8 @@ private struct SetupPermissionAllowedRow: View {
     .padding(.vertical, DesignSpacing.xl)
     .padding(.horizontal, DesignSpacing.xxl)
     .background(
-      RoundedRectangle(cornerRadius: DesignRadius.xl, style: .continuous).fill(.sunlitCard(.obSurface))
+      RoundedRectangle(cornerRadius: DesignRadius.xl, style: .continuous).fill(
+        .sunlitCard(.obSurface))
     )
     .accessibilityElement(children: .combine)
     .onAppear {
@@ -441,7 +463,8 @@ private struct SetupPermissionButton: View {
     .fixedSize()
     .onHover { hovering = $0 }
     .animation(
-      (reduceMotionOverride ?? systemReduceMotion) ? nil : SettingsHover.animation, value: hovering)
+      (reduceMotionOverride ?? systemReduceMotion) ? nil : SettingsHover.animation, value: hovering
+    )
     .accessibilityLabel(Text(accessibilityName))
   }
 }
@@ -479,7 +502,8 @@ struct SetupSettingsPreview: View {
     .padding(.horizontal, DesignSpacing.xl)
     .frame(maxWidth: .infinity, alignment: .leading)
     .background(
-      RoundedRectangle(cornerRadius: DesignRadius.xl, style: .continuous).fill(.sunlitCard(.obCardBg))
+      RoundedRectangle(cornerRadius: DesignRadius.xl, style: .continuous).fill(
+        .sunlitCard(.obCardBg))
     )
     .overlay(
       RoundedRectangle(cornerRadius: DesignRadius.xl, style: .continuous)
@@ -527,11 +551,13 @@ private struct SetupDemoSwitch: View {
         .offset(x: on * DesignSpacing.xxl)
     }
     .frame(
-      width: DesignSpacing.xxl * 2 + DesignSpacing.xs, height: DesignSpacing.xxl + DesignSpacing.xs)
+      width: DesignSpacing.xxl * 2 + DesignSpacing.xs, height: DesignSpacing.xxl + DesignSpacing.xs
+    )
     .overlay(
       Capsule()
         .stroke(
-          Color(nsColor: .keyboardFocusIndicatorColor).opacity(0.35 * ring), lineWidth: 4 * ring)
+          Color(nsColor: .keyboardFocusIndicatorColor).opacity(0.35 * ring), lineWidth: 4 * ring
+        )
         .padding(-2 * ring)
     )
   }

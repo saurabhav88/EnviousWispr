@@ -150,6 +150,9 @@ final class WhisperEngineAdapter: ASREngineAdapter, @unchecked Sendable {
   private var pendingBackendFailureUnload = false
   private var pendingForcedUnloadTask: Task<Void, Never>?
   private var warmUpCancelEpoch = 0
+  /// #5622: this app freed a loaded model. Cleared by any load result, the forced unload after a
+  /// backend failure, Remove, park and wedge.
+  private var freedByApp = false
 
   // MARK: Audio + speech segments
 
@@ -355,6 +358,14 @@ final class WhisperEngineAdapter: ASREngineAdapter, @unchecked Sendable {
   }
 
   var readiness: ASREngineReadiness { cachedReadiness }
+
+  var canRecordWhileReloading: Bool { freedByApp }
+
+  /// Native load status 3 to 6: file not found, bad file, unsupported architecture or variant.
+  func loadFailureNeedsUserAction(_ error: any Error) -> Bool {
+    guard case TranscribeCppWhisperError.loadFailed(let status) = error else { return false }
+    return (3...6).contains(status)
+  }
   var shouldForceUnloadAfterFailure: Bool { pendingBackendFailureUnload }
 
   // MARK: ASREngineAdapter — model attribution (#3546 §3.7 T1)
@@ -415,6 +426,7 @@ final class WhisperEngineAdapter: ASREngineAdapter, @unchecked Sendable {
     await checkModelIdentity()
     if await backend.isReady {
       cachedReadiness = .ready
+      freedByApp = false
       cachedWarmupInferenceMs = await backend.lastWarmupInferenceMs
       modelReceipt?.attribution = warmUpAttribution(loaded: true)
       return
@@ -436,9 +448,11 @@ final class WhisperEngineAdapter: ASREngineAdapter, @unchecked Sendable {
       cachedWarmupInferenceMs = ready ? await captured.lastWarmupInferenceMs : nil
       modelReceipt?.attribution = warmUpAttribution(loaded: ready)
       guard ready else { throw ASRLoadSupersededError() }
+      freedByApp = false
     } catch {
       prepareTask = nil
       cachedReadiness = .notReady
+      if !(error is CancellationError) { freedByApp = false }
       modelReceipt?.attribution = warmUpAttribution(loaded: false)
       throw error
     }
@@ -1127,6 +1141,7 @@ final class WhisperEngineAdapter: ASREngineAdapter, @unchecked Sendable {
       await captured.unload()
     }
     cachedReadiness = .notReady
+    freedByApp = false
   }
 
   /// #1386 PR-2c. The EXPLICIT user-Remove unload: cancels session/load work
@@ -1150,6 +1165,7 @@ final class WhisperEngineAdapter: ASREngineAdapter, @unchecked Sendable {
     await backend.unload()
     pendingBackendFailureUnload = false
     cachedReadiness = .notReady
+    freedByApp = false
   }
 
   /// #3849: the engine switch away from Whisper. The same cleanup as `unloadModel()`, then
@@ -1161,6 +1177,7 @@ final class WhisperEngineAdapter: ASREngineAdapter, @unchecked Sendable {
     let receipt = await backend.park()
     pendingBackendFailureUnload = false
     cachedReadiness = .notReady
+    freedByApp = false
     return receipt
   }
 
@@ -1193,6 +1210,7 @@ final class WhisperEngineAdapter: ASREngineAdapter, @unchecked Sendable {
     let wasForced = policy == .immediately && pendingBackendFailureUnload
     if wasForced {
       cachedReadiness = .notReady
+      freedByApp = false
       guard pendingForcedUnloadTask == nil else { return }
     } else if pendingBackendFailureUnload || pendingForcedUnloadTask != nil {
       return
@@ -1243,6 +1261,7 @@ final class WhisperEngineAdapter: ASREngineAdapter, @unchecked Sendable {
           if wasForced { self?.pendingBackendFailureUnload = false }
           guard !Task.isCancelled else { return }
           self?.cachedReadiness = .notReady
+          if !wasForced { self?.freedByApp = true }
         }
       }
       if wasForced {
@@ -1275,6 +1294,7 @@ final class WhisperEngineAdapter: ASREngineAdapter, @unchecked Sendable {
           await backend.unload()
           guard !Task.isCancelled else { return }
           self?.cachedReadiness = .notReady
+          self?.freedByApp = true
         }
       }
     }
@@ -1837,7 +1857,10 @@ extension WhisperEngineAdapter {
         [weak self] () async -> Bool in
         guard let self, self.sessionID == nil || self.isTerminal else { return false }
         let unloaded = await teardown()
-        if unloaded { self.cachedReadiness = .notReady }
+        if unloaded {
+          self.cachedReadiness = .notReady
+          self.freedByApp = true
+        }
         return true
       }
       guard case .completed(let ran) = outcome else { return false }

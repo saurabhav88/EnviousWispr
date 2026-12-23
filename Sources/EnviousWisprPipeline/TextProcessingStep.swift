@@ -195,6 +195,10 @@ public struct TextProcessingContext: Sendable {
   /// a pass that times out cannot take the set with it.
   public var spellingProtectedWords: Set<String> = []
 
+  /// #5620: the email addresses among the user's own Custom Words, as lowercased `mailbox@host`.
+  /// Seeded ONCE by `TextProcessingRunner`, and left empty while the Dictionary is off.
+  public var savedAddresses: Set<String> = []
+
   /// #3124: swaps made by the spelling passes the runner ACCEPTED, summed. `nil` means no pass ran
   /// on this take (not British, not English, table missing, or timed out); `0` means a pass ran
   /// and found nothing to change. Carried in the context so a discarded pass takes its count with

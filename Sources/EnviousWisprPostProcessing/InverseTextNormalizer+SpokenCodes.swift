@@ -394,14 +394,24 @@ extension InverseTextNormalizer {
   /// (`ten` is a Polish demonstrative, German `am` is not the meridiem; #2763). These passes
   /// read no English number words: digits joined by a spoken dot or dash word, the
   /// recogniser's unpadded dates, and addresses whose at-word and dot-word belong to one
-  /// language (`addressWordPairs`).
-  public func normalizeLanguageNeutral(_ text: String) -> String {
+  /// language (`addressWordPairs`), or whose "at" stands before a host with its dot (#5620).
+  ///
+  /// - Parameter savedAddresses: whole addresses the user saved; that exact mailbox is joined.
+  public func normalizeLanguageNeutral(_ text: String, savedAddresses: Set<String> = []) -> String {
+    neutralSubset(text, savedAddresses: savedAddresses, german: false)
+  }
+
+  /// `german`: the take is on the German language route, which reads "at" and "ät" its own way.
+  /// The plain neutral route does not guess a language.
+  func neutralSubset(_ text: String, savedAddresses: Set<String>, german: Bool) -> String {
+    let saved = Set(savedAddresses.map { $0.lowercased() })
     // No padding and no whitespace cleanup: none of these passes emits padding, so a take with
     // nothing to convert comes back byte-identical.
     // Order (Codex plan r3 P2): addresses first, each refusing text an earlier pass wrote.
-    var t = emails(text, neutral: true)
-    t = neutralUnicodeEmails(t)
-    t = neutralGluedAtWordEmails(t)
+    var t = emails(text, neutral: true, savedAddresses: saved)
+    t = neutralUnicodeEmails(t, savedAddresses: saved)
+    t = neutralGluedAtWordEmails(t, savedAddresses: saved)
+    t = joinedNeutralAddresses(t, german: german, savedAddresses: saved)
     t = neutralURLSchemes(t)
     t = neutralURLPaths(t)
     t = neutralWWWHosts(t)

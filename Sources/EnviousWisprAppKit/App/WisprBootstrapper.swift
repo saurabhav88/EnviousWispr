@@ -2872,6 +2872,13 @@ package final class WisprBootstrapper {
     }
     // #3973 C1: a press handed the engine by a meeting, then given back unused, re-arms them.
     dictationRuntime.onTurnGivenBackUnused(rearmEngineTimers)
+    // #5626: the unload after a reload take with no text stands down while another workload has
+    // the engine; a meeting or an import re-arms the timers when it releases it.
+    for driver in drivers.all {
+      driver.isEngineHeldByOtherWorkload = { [engineLease] in
+        engineLease.currentHolder.map { $0 != .dictation } ?? false
+      }
+    }
 
     // #5414: the models a file can run on, and the one set of engine copies Transcribe a File and
     // Transcribe again share (the `.fileImport` claim keeps the two from overlapping).
@@ -5250,12 +5257,6 @@ private struct MainWindowRoot: View {
 
   var body: some View {
     UnifiedWindowView()
-      // 750 = two-card frame chrome (outer inset 28 + sidebar 200 + spacing 14 =
-      // 242) + the History split floors inside the detail card (230+8+260=498),
-      // so the window can never crush the History split (#1024; #1296 frame).
-      .frame(
-        minWidth: MainWindowLayout.minimum.width, minHeight: MainWindowLayout.minimum.height
-      )
       .appHomes(b)
   }
 }

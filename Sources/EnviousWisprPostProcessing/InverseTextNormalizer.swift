@@ -267,9 +267,12 @@ public struct InverseTextNormalizer: Sendable {
   ///   forgets it gets the shipped behaviour.
   ///   `true` means the bare English commands with "period" still a command (#4216); a caller that
   ///   needs the period switch passes `SpokenPunctuationSettings` to `normalizeReportingFinalFullStop`.
-  public func normalize(_ text: String, spokenPunctuation: Bool = false) -> String {
+  public func normalize(
+    _ text: String, spokenPunctuation: Bool = false, savedAddresses: Set<String> = []
+  ) -> String {
     normalizeReportingFinalFullStop(
-      text, spokenPunctuation: Self.bareEnglishSettings(enabled: spokenPunctuation)
+      text, spokenPunctuation: Self.bareEnglishSettings(enabled: spokenPunctuation),
+      savedAddresses: savedAddresses
     ).text
   }
 
@@ -286,7 +289,8 @@ public struct InverseTextNormalizer: Sendable {
   /// mark after the command makes it false, so an untouched input dot is never attributed to a
   /// command. Always false while `spokenPunctuation` is off.
   package func normalizeReportingFinalFullStop(
-    _ text: String, spokenPunctuation settings: SpokenPunctuationSettings
+    _ text: String, spokenPunctuation settings: SpokenPunctuationSettings,
+    savedAddresses: Set<String> = []
   ) -> (text: String, spokenFinalFullStop: Bool) {
     // Only the switch and the English period word matter here; start words are the caller's route.
     let spokenPunctuation = settings.enabled
@@ -361,7 +365,11 @@ public struct InverseTextNormalizer: Sendable {
     }
 
     t = emails(t)
+    t = joinedAddresses(t, savedAddresses: savedAddresses)
     t = urls(t)
+    // Again: the link pass writes the dot of a host said as words ("priya at mail dot northwind
+    // dot com").
+    t = joinedAddresses(t, savedAddresses: savedAddresses)
     // #3210: dotted numbers of three or more parts (versions, IP addresses) convert whole,
     // BEFORE the decimal pass can read the first pair as a decimal and strand the rest.
     // #3210 cloud review: "at one point" followed by another "<number> point" is the idiom, not
@@ -871,44 +879,39 @@ public struct InverseTextNormalizer: Sendable {
 
   // MARK: - Lexical passes (email / url / decimals)
 
-  /// NO already-dotted pass exists, and that is a measured conclusion rather than a gap (#2770).
+  /// The shape a recogniser leaves when it writes the dot itself (`anna.schmidt at gmail.com`) is
+  /// joined by `joinedAddresses` on the English route, and by `joinedNeutralAddresses` and
+  /// `neutralUnicodeEmails` on the others (#5620). `emails(_:)` below still needs a SPOKEN
+  /// dot-word in the host.
   ///
-  /// Parakeet often emits `anna.schmidt at gmail.com` — it converts the spoken dots itself and
-  /// leaves "at" as a word — so a pass matching `<name> at <host>.<tld>` would catch the shape
-  /// that actually arrives. Three licences for such a pass were built and each was falsified by
-  /// running ordinary sentences through `normalize`, 2026-09-10:
+  /// Three licences for that shape failed on ordinary sentences in #2770, each falsified by
+  /// running them through `normalize`, 2026-09-10:
   ///
-  /// 1. A property of the CANDIDATE (punctuation in the local part, or a context word within four
-  ///    tokens) converted `download report.pdf at example.com` and `read the email online at
-  ///    example.com`. `report.pdf` and `anna.schmidt` are the same shape, so no property of the
-  ///    token can separate them.
-  /// 2. A property of the SENTENCE (an English introducer or noun-plus-copula immediately before)
-  ///    converted seven more, including `You need to register at example.com`, `Contact us at
-  ///    example.com for details` and `my email address is listed at example.com`.
-  /// 3. A NON-ENGLISH cue within two tokens, with or without a punctuated local part, converted
-  ///    `Read about Mir online at wikipedia.org`, `Check the IST check-in at example.com`,
-  ///    `Open dir user-guide.pdf at example.com` and `Send the Mich. tax-free at example.com` —
-  ///    English proper nouns and abbreviations lowercase onto German cues.
+  /// 1. A property of the CANDIDATE (punctuation in the name, or a context word within four tokens)
+  ///    converted `download report.pdf at example.com` and `read the email online at
+  ///    example.com`. `report.pdf` and `anna.schmidt` are the same shape.
+  /// 2. A property of the SENTENCE (an English introducer or noun-plus-copula right before)
+  ///    converted `You need to register at example.com`, `Contact us at example.com for details`
+  ///    and `my email address is listed at example.com`, among others.
+  /// 3. A NON-ENGLISH cue within two tokens converted `Read about Mir online at wikipedia.org` and
+  ///    `Send the Mich. tax-free at example.com`: English names and abbreviations lowercase onto
+  ///    German cues.
   ///
-  /// The root is a property of the language, not of any word list: English spells a website
-  /// `<verb> at <host>` and an address `<name> at <host>`, so the marker is the same word in both
-  /// and no amount of surrounding context decides it. The set of English words that may precede a
-  /// website is not bounded by anything, and neither is the set of proper nouns.
+  /// The root was that English spells a website `<word> at <host>` and an address `<name> at
+  /// <host>`, and no amount of surrounding context decides it. The clue none of the three asked
+  /// about is whether the word before `at` is an ordinary English word, a question a bundled word
+  /// list answers; ordered refusals go in front of it. Measured with the frozen reference script on
+  /// 1,030 real addresses and 685 website phrases from public pages: 81% written exactly, 0 written
+  /// as another mailbox, 10 website phrases joined.
   ///
-  /// The language would decide it, and is not available here: `InverseTextNormalizationStep`
-  /// skips the full engine for an explicitly non-English take, so a German dictation reaches the
-  /// English path only when the language is unknown — exactly the case a language gate cannot
-  /// serve. Since #3210 a non-English take reaches `emails(_:neutral:)` through
-  /// `normalizeLanguageNeutral`, with the same spoken-dot requirement, so this shape stays closed
-  /// there too.
+  /// Reopen it if users report website phrases written as addresses, or an address written as a
+  /// different mailbox. The answer is a narrower check or no join, not a longer list of cues.
   ///
-  /// What ships instead is the pass below, which is self-limiting because the speaker must SAY
-  /// the dot. Reopening this needs an admission condition that is unambiguous, not a longer list.
-
   /// What speakers actually say for `@` and for `.`, in the languages we cover.
   ///
   /// German has no localised at-word here and that is the measured point, not an omission: German
-  /// borrowed the English word and says "at". `klammeraffe` and `affenschwanz` appear only
+  /// borrowed the English word and says "at" (before a host that already has its dot it is read by
+  /// `joinedNeutralAddresses`, #5620). `klammeraffe` and `affenschwanz` appear only
   /// because Apple's German voice renders a written `@` as those words, so they turn up in
   /// synthesised audio even though speakers do not use them.
   ///
@@ -930,7 +933,7 @@ public struct InverseTextNormalizer: Sendable {
   /// existing `piste`, Norwegian `krøllalfa`, and `punktum` for Norwegian and Danish, which had
   /// `snabel-a` and no dot-word at all.
   ///
-  /// NOT COVERED, recorded rather than implied: Czech (`zavináč`/`tečka`), Estonian, Bulgarian,
+  /// NOT COVERED, recorded rather than implied: Estonian, Bulgarian,
   /// Macedonian, Catalan and Afrikaans. `prikk` is kept for Norwegian but its use for reciting an
   /// address is NOT VERIFIED — Norway's language council uses `punktum`, which is why that was
   /// added rather than substituted. `.no` and `.by` stay excluded from `countryCodeTLDs` under the
@@ -979,7 +982,9 @@ public struct InverseTextNormalizer: Sendable {
     "malpa": ["kropka"], "małpa": ["kropka"],  // Polish
     "sobaka": ["точка"], "собака": ["точка"],  // Russian
     "сабака": ["кропка"], "малпа": ["кропка"],  // Belarusian
-    "собачка": ["крапка"], "равлик": ["крапка"],  // Ukrainian
+    // Ukrainian; `точка` beside `собачка` is Russian (#5620).
+    "собачка": ["крапка", "точка"], "равлик": ["крапка"],
+    "zavináč": ["tečka", "bodka"],  // Czech, Slovak
     "snabel-a": ["punkt", "punktum"], "snabela": ["punkt", "punktum"],  // Swedish, Danish
     "krøllalfa": ["punktum", "prikk"],  // Norwegian
     "kukac": ["pont"],  // Hungarian
@@ -1034,11 +1039,12 @@ public struct InverseTextNormalizer: Sendable {
     return firstMatch(#"^\s+(?:"# + Self.addressDotAlt + #")\s+[\p{L}\p{N}]"#, tail) != nil
   }
 
+  /// - Parameter savedAddresses: lower-cased; read on the neutral route only.
   /// - Parameter neutral: true on a take resolved as another language (`normalizeLanguageNeutral`).
   ///   There the English pair "at … dot" after a one-word name is refused: it is how an English
   ///   phrase inside the take reads ("Ich arbeite at example dot com"), and a speaker of that
   ///   language says their own dot-word (local Codex r1).
-  func emails(_ t: String, neutral: Bool = false) -> String {
+  func emails(_ t: String, neutral: Bool = false, savedAddresses: Set<String> = []) -> String {
     // Fully spoken: "name <at-word> domain <dot-word> tld", where the at-word and the dot-word
     // must belong to ONE language. The pair is checked in the closure rather than by running a
     // frame per language, so this stays a single pass — `emails` runs on every dictation and the
@@ -1048,9 +1054,10 @@ public struct InverseTextNormalizer: Sendable {
     // "." the recogniser already wrote ("john dot smith at gmail dot com", "john.smith at gmail
     // dot com", "john at mail dot example dot com"). The single-label form converted only its
     // tail ("john dot smith@gmail.com"). The DOMAIN must still carry at least one SPOKEN dot-word:
-    // a domain the recogniser already joined is the already-dotted shape the doc comment above
-    // closes, and this frame never reopens it. On a non-English take only, after a NON-English
-    // at-word, `neutralUnicodeEmails` reads that shape (#3226); `at` stays closed there too.
+    // a domain the recogniser already joined is the already-dotted shape, which this frame never
+    // reads. `joinedAddresses` owns it on the English route. On a non-English take,
+    // `neutralUnicodeEmails` reads it after a NON-English at-word (#3226) and
+    // `joinedNeutralAddresses` after "at" or German "ät" (#5620).
     // #3233: on the neutral route a dot word never reads the first word of a spoken question mark
     // (`ponto de interrogação`; cloud review, PR #3235). The English separator is unchanged.
     let dotAlt = neutral ? Self.neutralAddressDotAlt : #"(?:"# + Self.addressDotAlt + #")"#
@@ -1058,8 +1065,12 @@ public struct InverseTextNormalizer: Sendable {
     // #3233: the neutral route also reads `br`, `it` and the spoken `ру` (guarded below); the
     // English route's ending list is unchanged.
     let tldAlt = neutral ? Self.neutralEmailTLDAlt : Self.emailTLDAlt
+    // #5620: the English route also reads a spoken "underscore" between name labels, alone or
+    // glued to the next label ("underscoresmith"); two letters at least, so "underscores" stays.
+    let underscore = #"\s+underscore(?:\s+|(?=[a-z0-9]{2}))"#
+    let nameSep = neutral ? sep : #"(?:"# + sep + "|" + underscore + ")"
     let pat =
-      #"(?<![\w.@])(?<name>[a-z][a-z0-9_]*(?:"# + sep + #"[a-z0-9_]+){0,5})\s+(?<atw>"#
+      #"(?<![\w.@])(?<name>[a-z][a-z0-9_]*(?:"# + nameSep + #"[a-z0-9_]+){0,5})\s+(?<atw>"#
       + Self.addressAtAlt + #")\s+(?<dom>[a-z][a-z0-9-]*(?:"# + sep + #"[a-z0-9][a-z0-9-]*){0,5})"#
       + sep + #"(?<tld>"# + tldAlt + #")\b(?!\.[a-z0-9])"#
     return reSub(pat, t) { m in
@@ -1067,7 +1078,8 @@ public struct InverseTextNormalizer: Sendable {
       // that began before the bound, right after a dot-word, is refused whole.
       guard !Self.startsAfterSpokenDot(m) else { return nil }
       let atw = (m.g("atw") ?? "").lowercased()
-      let name = m.g("name") ?? ""
+      let spokenName = m.g("name") ?? ""
+      let name = neutral ? spokenName : reSub(underscore, spokenName) { _ in "_" }
       let domChain = m.g("dom") ?? ""
       let tld = m.g("tld") ?? ""
       // The spoken dot-words of the domain half (between the at-word and the TLD).
@@ -1086,6 +1098,11 @@ public struct InverseTextNormalizer: Sendable {
       guard allDots.allSatisfy({ Self.isPairedAddressWording(atw, $0) }) else { return nil }
       let nameLabels = splitOnPattern(name, sep)
       let domLabels = splitOnPattern(domChain, sep)
+      let writtenDomain = (domLabels + [neutral ? Self.writtenTLD(tld) : tld]).joined(separator: ".")
+      let writtenName = nameLabels.joined(separator: ".")
+      if neutral, joinsSavedAddress(writtenName, host: writtenDomain, savedAddresses, m) {
+        return writtenName + "@" + writtenDomain
+      }
       // #3226: on a non-English take a function word before the at-word is where the NAME was
       // not heard ("envía a arroba gmail punto com"); converting it invents an address.
       if neutral, Self.isRefusedNeutralName(nameLabels) { return nil }
@@ -1112,7 +1129,9 @@ public struct InverseTextNormalizer: Sendable {
       let beforeName = m.ns.substring(
         with: NSRange(location: m.result.range.location - lead, length: lead))
       let emailCue = firstMatch(#"\be-?mail(?:\s+me)?(?:\s+at)?\s+$"#, beforeName) != nil
-      if atw == "at", nameLabels.count == 1, domLabels.count > 1, !emailCue { return nil }
+      if atw == "at", nameLabels.count == 1, name == spokenName, domLabels.count > 1, !emailCue {
+        return nil
+      }
       if neutral, atw == "at", nameLabels.count == 1,
         allDots.contains(where: { $0.lowercased() == "dot" })
       {
@@ -1137,8 +1156,7 @@ public struct InverseTextNormalizer: Sendable {
       {
         return nil
       }
-      return nameLabels.joined(separator: ".") + "@"
-        + (domLabels + [neutral ? Self.writtenTLD(tld) : tld]).joined(separator: ".")
+      return writtenName + "@" + writtenDomain
     }
   }
 

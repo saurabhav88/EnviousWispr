@@ -345,6 +345,8 @@ import Testing
     // collapse. Its sole production call site is
     // `ParakeetEngineAdapter.recoverFromWedge()`.
     "attemptWedgeRecoveryUnload",
+    // #5626: abandons a stuck load and unloads (Parakeet).
+    "abandonStuckLoad",
     // #3849: the engine switch's Whisper park and unpark at every layer (bootstrapper,
     // driver, adapter, backend), and the driver's renamed unload.
     "park", "unpark", "parkEngine", "unparkEngine", "unloadEngine",
@@ -1133,6 +1135,20 @@ import Testing
       file: "Sources/EnviousWisprPipeline/ParakeetEngineAdapter.swift",
       matcher: "cancelInFlightLoad", text: "asrManager.cancelInFlightLoad()",
       classification: .structurallySafe),
+    // #5626: `cancelSessionlessWarmup()`'s own release, for a load the app had freed.
+    CallSite(
+      file: "Sources/EnviousWisprPipeline/ParakeetEngineAdapter.swift",
+      matcher: "cancelInFlightLoad", text: "asrManager.cancelInFlightLoad()",
+      classification: .structurallySafe),
+    // #5626: `abandonStuckLoad()`, called only by a take's own load limit.
+    CallSite(
+      file: "Sources/EnviousWisprPipeline/ParakeetEngineAdapter.swift",
+      matcher: "recoverFromWedge", text: "await recoverFromWedge()",
+      classification: .transitivelyCoveredByCaller),
+    CallSite(
+      file: "Sources/EnviousWisprPipeline/RecordingSessionKernel.swift",
+      matcher: "abandonStuckLoad", text: "await adapter.abandonStuckLoad()",
+      classification: .structurallySafe),
     // `recoverFromWedge()`'s release — called only by the kernel's
     // SESSION-scoped load-wedge detector.
     CallSite(
@@ -1183,6 +1199,17 @@ import Testing
     CallSite(
       file: "Sources/EnviousWisprPipeline/RecordingSessionKernel.swift", matcher: "warmUp",
       text: "let warmResult = await warmUp(sid, modelReceipt: modelReceipt)",
+      classification: .transitivelyCoveredByCaller),
+    // #5622: the load beside a live take calls the same private method, twice at most. Each
+    // call starts while the session is current. A load still running after Cancel only joins
+    // the backend's single-flight `prepare()`.
+    CallSite(
+      file: "Sources/EnviousWisprPipeline/RecordingSessionKernel.swift", matcher: "warmUp",
+      text: "var result = await self.warmUp(sid, modelReceipt: receipt)",
+      classification: .transitivelyCoveredByCaller),
+    CallSite(
+      file: "Sources/EnviousWisprPipeline/RecordingSessionKernel.swift", matcher: "warmUp",
+      text: "result = await self.warmUp(sid, modelReceipt: receipt)",
       classification: .transitivelyCoveredByCaller),
     CallSite(
       file: "Sources/EnviousWisprPipeline/RecordingSessionKernel.swift",

@@ -69,6 +69,8 @@ final class CohereEngineAdapter: ASREngineAdapter {
   private var prepareTask: Task<Void, Error>?
   private var modelUnloadTask: Task<Void, Never>?
   private var warmUpCancelEpoch = 0
+  /// #5622: this app freed a loaded model. Cleared by any load result, Remove, park and wedge.
+  private var freedByApp = false
 
   // MARK: Last-result + telemetry
 
@@ -108,6 +110,14 @@ final class CohereEngineAdapter: ASREngineAdapter {
   }
 
   var readiness: ASREngineReadiness { cachedReadiness }
+
+  var canRecordWhileReloading: Bool { freedByApp }
+
+  /// Native load status 3 to 6: file not found, bad file, unsupported architecture or variant.
+  func loadFailureNeedsUserAction(_ error: any Error) -> Bool {
+    guard case TranscribeCppCohereError.loadFailed(let status) = error else { return false }
+    return (3...6).contains(status)
+  }
 
   /// Whisper's formula (#1707 Phase 2). Not measured for Cohere.
   func retryDecodeTimeoutSeconds(forSampleCount sampleCount: Int) -> Double {
@@ -158,6 +168,7 @@ final class CohereEngineAdapter: ASREngineAdapter {
     guard cancelEpoch == warmUpCancelEpoch else { throw CancellationError() }
     if await backend.isReady {
       cachedReadiness = .ready
+      freedByApp = false
       cachedWarmupInferenceMs = await backend.lastWarmupInferenceMs
       modelReceipt?.attribution = warmUpAttribution(loaded: true)
       return
@@ -166,6 +177,7 @@ final class CohereEngineAdapter: ASREngineAdapter {
     #if DEBUG
       if batchDecodeFaultController?.cohereFaults.consumeLoadFailure() == true {
         cachedReadiness = .notReady
+        freedByApp = false
         modelReceipt?.attribution = warmUpAttribution(loaded: false)
         throw ASREngineError.loadFailed
       }
@@ -182,9 +194,11 @@ final class CohereEngineAdapter: ASREngineAdapter {
       cachedWarmupInferenceMs = ready ? await captured.lastWarmupInferenceMs : nil
       modelReceipt?.attribution = warmUpAttribution(loaded: ready)
       guard ready else { throw ASRLoadSupersededError() }
+      freedByApp = false
     } catch {
       prepareTask = nil
       cachedReadiness = .notReady
+      if !(error is CancellationError) { freedByApp = false }
       modelReceipt?.attribution = warmUpAttribution(loaded: false)
       throw error
     }
@@ -312,6 +326,7 @@ final class CohereEngineAdapter: ASREngineAdapter {
       await captured.unload()
     }
     cachedReadiness = .notReady
+    freedByApp = false
   }
 
   /// Cohere has no out-of-process connection to lose; confirm readiness from the backend.
@@ -329,6 +344,7 @@ final class CohereEngineAdapter: ASREngineAdapter {
     cancelPendingUnload()
     await backend.unload()
     cachedReadiness = .notReady
+    freedByApp = false
   }
 
   /// The engine switch away from Cohere (or a size change): the backend refuses loads until
@@ -338,6 +354,7 @@ final class CohereEngineAdapter: ASREngineAdapter {
     cancelPendingUnload()
     let receipt = await backend.park()
     cachedReadiness = .notReady
+    freedByApp = false
     return receipt
   }
 
@@ -377,6 +394,7 @@ final class CohereEngineAdapter: ASREngineAdapter {
         await backend.unload()
         guard !Task.isCancelled else { return }
         self?.cachedReadiness = .notReady
+        self?.freedByApp = true
       }
     }
   }
@@ -557,7 +575,10 @@ extension CohereEngineAdapter {
         [weak self] () async -> Bool in
         guard let self, self.sessionID == nil || self.isTerminal else { return false }
         let unloaded = await teardown()
-        if unloaded { self.cachedReadiness = .notReady }
+        if unloaded {
+          self.cachedReadiness = .notReady
+          self.freedByApp = true
+        }
         return true
       }
       guard case .completed(let ran) = outcome else { return false }

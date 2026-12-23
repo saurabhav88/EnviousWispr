@@ -1063,8 +1063,8 @@ package actor TranscribeCppWhisperBackend<Driver: WhisperExecutorDriving>: ASRBa
     if let handle = currentHandle() { await driver.waitForDrain(handle) }
     await unload()
     pressurePending = false
-    // The next press then warms the model through the cold-press path; without this line
-    // that press reads as an unexplained "engine not ready" in app.log.
+    // The next press records and reloads the model beside the take (#5622); this line says why
+    // that take had a load.
     await AppLogger.shared.log(
       "Whisper model unloaded for memory pressure (idle)", level: .info,
       category: "TranscribeCppWhisper")
