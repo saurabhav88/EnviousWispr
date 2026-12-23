@@ -28,18 +28,45 @@ final class TranscribeFileCardPlayback {
     if let player, player.state != .unavailable {
       switch HistoryTranscriptPresentation.playAction(for: player.state) {
       case .pause: player.pause()
-      case .play, .replay: player.play()
+      case .play, .replay: play(player, coordinator)
       }
       return
     }
+    guard let player = makePlayer(coordinator, arbiter: arbiter) else { return }
+    play(player, coordinator)
+  }
+
+  /// A click or drag on the sound bars: moves to `ms`. A playing file goes on from there and a
+  /// paused one stays paused. One never played or finished plays from there, except at the very
+  /// end, where nothing is left to hear and playing would start the file over.
+  func move(toMs ms: Int, _ coordinator: FileImportCoordinator, arbiter: PlaybackArbiter?) {
+    follow(coordinator)
+    let usable = player?.state == .unavailable ? nil : player
+    guard let player = usable ?? makePlayer(coordinator, arbiter: arbiter) else { return }
+    let before = player.state
+    player.seek(toMs: ms)
+    guard before == .idle || before == .finished, player.positionMs < player.durationMs else {
+      return
+    }
+    play(player, coordinator)
+  }
+
+  /// A new player for the samples in hand, in place of any earlier one; nil when there are none.
+  private func makePlayer(
+    _ coordinator: FileImportCoordinator, arbiter: PlaybackArbiter?
+  ) -> MeetingPlaybackController? {
     release()
-    guard !coordinator.isRunning, let audio = coordinator.audioInHand else { return }
+    guard !coordinator.isRunning, let audio = coordinator.audioInHand else { return nil }
     // No source ID: the file has no History row, so Delete All in History cannot retire it.
     let player = MeetingPlaybackController(
       media: .transcript(audio), durationMs: audio.durationMs, output: makeOutput(),
       sourceID: nil, arbiter: arbiter)
     self.player = player
     generation = coordinator.generation
+    return player
+  }
+
+  private func play(_ player: MeetingPlaybackController, _ coordinator: FileImportCoordinator) {
     coordinator.notePlayedAudio()
     player.play()
   }
@@ -57,8 +84,20 @@ final class TranscribeFileCardPlayback {
   }
 }
 
+/// The sizes of the card's sound line.
+private enum TranscribeFileSoundLine {
+  static let barHeight: CGFloat = 34
+  /// The Play button's diameter, and so the line's height and the bars' click area.
+  static let buttonSize: CGFloat = 40
+  /// A small card still waiting for the samples has no Play button: bars no taller than the
+  /// times beside them, so the card does not grow.
+  static let waitingBarHeight: CGFloat = 16
+  /// Narrower than this the bars are left out.
+  static let minBarsWidth: CGFloat = 80
+}
+
 /// The file card: picture, name and length, Change file and Remove, then Play with the sound
-/// drawn as bars.
+/// drawn as bars, which are also the way to move in it.
 struct TranscribeFileFileCard<Remove: View>: View {
   let size: TranscribeFilePageSize
   let file: FileImportCoordinator.ChosenFile
@@ -69,6 +108,8 @@ struct TranscribeFileFileCard<Remove: View>: View {
   @Environment(FileImportCoordinator.self) private var coordinator
   @Environment(MeetingCoordinator.self) private var meetings: MeetingCoordinator?
   @State private var playback: TranscribeFileCardPlayback
+  /// Where the pointer is while the bars are dragged; the sound moves when it is let go.
+  @State private var scrubMs: Int?
 
   /// `playback`: handed in by a test, to hear what the card does with its player.
   init(
@@ -99,7 +140,10 @@ struct TranscribeFileFileCard<Remove: View>: View {
       .padding(DesignSpacing.xxl)
     }
     .onDisappear { playback.release() }
-    .onChange(of: coordinator.generation) { playback.follow(coordinator) }
+    .onChange(of: coordinator.generation) {
+      scrubMs = nil
+      playback.follow(coordinator)
+    }
   }
 
   // MARK: - The picture
@@ -168,20 +212,28 @@ struct TranscribeFileFileCard<Remove: View>: View {
   // MARK: - The sound
 
   private var soundRow: some View {
+    ViewThatFits(in: .horizontal) {
+      soundLine(withBars: true)
+      soundLine(withBars: false)
+    }
+  }
+
+  private func soundLine(withBars: Bool) -> some View {
     let player = playback.player
-    let durationMs = Int((file.seconds * 1_000).rounded())
-    let positionMs = player?.positionMs ?? 0
-    let canPlay = coordinator.audioInHand != nil
+    let audio = coordinator.audioInHand
+    let durationMs = audio?.durationMs ?? Int((file.seconds * 1_000).rounded())
+    let shownMs = scrubMs ?? player?.positionMs ?? 0
+    let canPlay = audio != nil
     return HStack(spacing: DesignSpacing.xl) {
       if canPlay {
         playButton(HistoryTranscriptPresentation.playAction(for: player?.state ?? .idle))
-        time(positionMs)
+        time(shownMs)
       }
-      if !size.isCompact && !size.isShort {
-        bars(positionMs: positionMs, durationMs: durationMs)
+      if withBars {
+        scrubber(shownMs: shownMs, durationMs: durationMs, canPlay: canPlay)
       }
       time(durationMs)
-      if size.isCompact || size.isShort { Spacer(minLength: 0) }
+      if !withBars { Spacer(minLength: 0) }
     }
   }
 
@@ -193,14 +245,67 @@ struct TranscribeFileFileCard<Remove: View>: View {
       .fixedSize()
   }
 
-  private func bars(positionMs: Int, durationMs: Int) -> some View {
+  /// The bars are the scrubber, as in History (#4611): click or drag to move, the played part
+  /// is darker and a thin line marks the place. VoiceOver reads and moves it as a slider.
+  private func scrubber(shownMs: Int, durationMs: Int, canPlay: Bool) -> some View {
     let levels = coordinator.preview?.levels ?? []
-    let played = durationMs > 0 ? levels.count * positionMs / durationMs : 0
-    return TranscribeFileBars(levels: levels) { index in
-      index < played ? Color.stAccent : Color.stAccent.opacity(0.45)
+    let played = durationMs > 0 ? levels.count * shownMs / durationMs : 0
+    let isSmall = size.isCompact || size.isShort
+    let barHeight =
+      canPlay || !isSmall
+      ? TranscribeFileSoundLine.barHeight : TranscribeFileSoundLine.waitingBarHeight
+    let showsLine = playback.player != nil || scrubMs != nil
+    return GeometryReader { geometry in
+      let width = max(1, geometry.size.width)
+      let target = { (x: CGFloat) in
+        Int(Double(durationMs) * Double(max(0, min(1, x / width))))
+      }
+      if !levels.isEmpty {
+        ZStack(alignment: .leading) {
+          TranscribeFileBars(levels: levels) { index in
+            index < played ? Color.stAccent : Color.stAccent.opacity(0.45)
+          }
+          if showsLine && durationMs > 0 {
+            let x = CGFloat(shownMs) / CGFloat(durationMs) * width
+            Rectangle()
+              .fill(Color.stAccent)
+              .frame(width: 2)
+              .offset(x: max(0, min(width - 2, x - 1)))
+          }
+        }
+        .frame(height: barHeight)
+        .frame(maxHeight: .infinity)
+        .contentShape(Rectangle())
+        .gesture(
+          DragGesture(minimumDistance: 0)
+            .onChanged { drag in
+              if canPlay { scrubMs = target(drag.location.x) }
+            }
+            .onEnded { drag in
+              scrubMs = nil
+              if canPlay { move(toMs: target(drag.location.x)) }
+            }
+        )
+        .accessibilityRepresentation {
+          Slider(
+            value: Binding(get: { Double(shownMs) }, set: { move(toMs: Int($0)) }),
+            in: 0...Double(max(1, durationMs))
+          )
+          .disabled(!canPlay)
+          .accessibilityLabel(Text("Position", comment: "EnviousMeet: the playback scrubber."))
+          .accessibilityValue(Text(verbatim: MeetingsPresentation.clock(ms: shownMs)))
+        }
+      }
     }
-    .frame(maxWidth: .infinity)
-    .frame(height: 34)
+    .frame(
+      minWidth: TranscribeFileSoundLine.minBarsWidth,
+      idealWidth: TranscribeFileSoundLine.minBarsWidth, maxWidth: .infinity
+    )
+    .frame(height: canPlay ? TranscribeFileSoundLine.buttonSize : barHeight)
+  }
+
+  private func move(toMs ms: Int) {
+    playback.move(toMs: ms, coordinator, arbiter: meetings?.playbackArbiter)
   }
 
   private func playButton(_ action: HistoryTranscriptPresentation.PlayAction) -> some View {
@@ -210,7 +315,9 @@ struct TranscribeFileFileCard<Remove: View>: View {
       Image(systemName: HistoryTranscriptPresentation.playSymbol(action))
         .font(.stRowTitle)
         .foregroundStyle(Color.stAccent)
-        .frame(width: 40, height: 40)
+        .frame(
+          width: TranscribeFileSoundLine.buttonSize, height: TranscribeFileSoundLine.buttonSize
+        )
         .background(Color.stAccentLight, in: Circle())
         .overlay(Circle().strokeBorder(Color.stAccent))
         .contentShape(Circle())

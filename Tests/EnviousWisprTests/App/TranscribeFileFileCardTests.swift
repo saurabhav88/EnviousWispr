@@ -80,6 +80,149 @@ struct TranscribeFileFileCardTests {
     playback.release()
   }
 
+  /// A player on a fake output that keeps every output it made.
+  private func playbackWithOutputs() -> (
+    TranscribeFileCardPlayback, () -> [MeetingPlaybackControllerTests.FakeOutput]
+  ) {
+    var outputs: [MeetingPlaybackControllerTests.FakeOutput] = []
+    let playback = TranscribeFileCardPlayback(makeOutput: {
+      let output = MeetingPlaybackControllerTests.FakeOutput()
+      outputs.append(output)
+      return output
+    })
+    return (playback, { outputs })
+  }
+
+  /// Waits for a window of `count` samples to be the newest one queued.
+  private func queued(
+    _ count: Int, in output: MeetingPlaybackControllerTests.FakeOutput
+  ) async -> Bool {
+    await settleUntilObserved { output.windows.last?.count == count }
+  }
+
+  @Test("moving on the bars while playing goes on from the new place")
+  func moveWhilePlaying() async throws {
+    let coordinator = coordinator()
+    defer { coordinator.stop() }
+    try await choose("first.m4a", in: coordinator)
+    let (playback, outputs) = playbackWithOutputs()
+    defer { playback.release() }
+    playback.press(coordinator, arbiter: nil)
+    let started = await settleUntilObserved { outputs().first?.windows.count == 2 }
+    try #require(started)
+
+    playback.move(toMs: 900, coordinator, arbiter: nil)
+    #expect(playback.player?.state == .playing)
+    #expect(playback.player?.positionMs == 900)
+    // Only the last 100 ms are left to hear.
+    let resumed = await queued(1_600, in: outputs()[0])
+    #expect(resumed)
+    #expect(outputs().count == 1, "the same player goes on")
+  }
+
+  @Test("moving on the bars while paused stays paused there")
+  func moveWhilePaused() async throws {
+    let coordinator = coordinator()
+    defer { coordinator.stop() }
+    try await choose("first.m4a", in: coordinator)
+    let (playback, outputs) = playbackWithOutputs()
+    defer { playback.release() }
+    playback.press(coordinator, arbiter: nil)
+    let started = await settleUntilObserved { outputs().first?.windows.count == 2 }
+    try #require(started)
+    playback.press(coordinator, arbiter: nil)
+
+    playback.move(toMs: 900, coordinator, arbiter: nil)
+    #expect(playback.player?.state == .paused)
+    #expect(playback.player?.positionMs == 900)
+
+    playback.press(coordinator, arbiter: nil)
+    let resumed = await queued(1_600, in: outputs()[0])
+    #expect(resumed, "Play goes on from the place chosen while paused")
+  }
+
+  @Test("a first click on the bars plays from that place and counts as played audio")
+  func firstClickPlays() async throws {
+    var summaries: [TelemetryService.FileImportJourneySummary] = []
+    let coordinator = coordinator(journey: { summaries.append($0) })
+    defer { coordinator.stop() }
+    try await choose("first.m4a", in: coordinator)
+    let (playback, outputs) = playbackWithOutputs()
+    defer { playback.release() }
+
+    playback.move(toMs: 900, coordinator, arbiter: nil)
+    #expect(playback.player?.state == .playing)
+    #expect(playback.player?.positionMs == 900)
+    try #require(outputs().count == 1)
+    let heard = await queued(1_600, in: outputs()[0])
+    #expect(heard)
+    #expect(outputs()[0].windows.count == 1, "nothing from before the place is heard")
+
+    try await choose("second.m4a", in: coordinator)
+    #expect(summaries.map(\.playedAudio) == [true])
+  }
+
+  @Test("after the file finished, a click in the middle plays from there")
+  func clickAfterTheEndPlays() async throws {
+    let coordinator = coordinator()
+    defer { coordinator.stop() }
+    try await choose("first.m4a", in: coordinator)
+    let (playback, outputs) = playbackWithOutputs()
+    defer { playback.release() }
+    playback.move(toMs: 900, coordinator, arbiter: nil)
+    let heard = await queued(1_600, in: outputs()[0])
+    try #require(heard)
+    outputs()[0].playNext()
+    try #require(playback.player?.state == .finished)
+
+    playback.move(toMs: 800, coordinator, arbiter: nil)
+    #expect(playback.player?.state == .playing)
+    #expect(playback.player?.positionMs == 800)
+    let again = await queued(3_200, in: outputs()[0])
+    #expect(again)
+  }
+
+  @Test("a click at the very end plays nothing, and does not start over")
+  func clickAtTheEnd() async throws {
+    var summaries: [TelemetryService.FileImportJourneySummary] = []
+    let coordinator = coordinator(journey: { summaries.append($0) })
+    defer { coordinator.stop() }
+    try await choose("first.m4a", in: coordinator)
+    let (playback, outputs) = playbackWithOutputs()
+    defer { playback.release() }
+
+    playback.move(toMs: 1_000, coordinator, arbiter: nil)
+    playback.move(toMs: 1_000, coordinator, arbiter: nil)
+    #expect(playback.player?.state == .finished)
+    #expect(playback.player?.positionMs == 1_000)
+    #expect(outputs().first?.starts == 0)
+
+    // Play afterwards is heard from the start, and is counted then.
+    playback.press(coordinator, arbiter: nil)
+    #expect(playback.player?.state == .playing)
+    #expect(playback.player?.positionMs == 0)
+    try await choose("second.m4a", in: coordinator)
+    #expect(summaries.map(\.playedAudio) == [true])
+  }
+
+  @Test("a click after another file was chosen plays the new file")
+  func clickPlaysTheNewFile() async throws {
+    let coordinator = coordinator()
+    defer { coordinator.stop() }
+    try await choose("first.m4a", in: coordinator)
+    let (playback, outputs) = playbackWithOutputs()
+    defer { playback.release() }
+    playback.press(coordinator, arbiter: nil)
+    try await choose("second.m4a", in: coordinator)
+
+    playback.move(toMs: 500, coordinator, arbiter: nil)
+    try #require(outputs().count == 2)
+    let heard = await settleUntilObserved { !outputs()[1].windows.isEmpty }
+    try #require(heard)
+    #expect(outputs()[1].windows.first?.first == 0.5)
+    #expect(outputs()[0].stops > 0, "the first file is silent")
+  }
+
   @Test("starting the run stops the sound and frees the player")
   func startingTheRunStopsAndFrees() async throws {
     let (held, release) = AsyncStream<Void>.makeStream()
