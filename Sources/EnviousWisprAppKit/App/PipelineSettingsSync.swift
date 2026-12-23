@@ -463,6 +463,8 @@ final class PipelineSettingsSync {
     case .switchingCardHiddenOnYourWords, .switchingCardHiddenOnSnippets:
       // #5268: whether a Settings page shows its switching card; the pipeline never reads it.
       break
+    case .transcribeFileShowsVideo:
+      break  // #5634: read by Transcribe a File's Done page alone.
     case .meetingTurnsOffDictation:
       break  // #4069: read by `RecordingStarter` at each dictation start press; nothing to push.
     case .meetingFollowsCallMute:

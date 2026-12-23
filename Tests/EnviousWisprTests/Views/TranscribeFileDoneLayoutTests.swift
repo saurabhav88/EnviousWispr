@@ -157,6 +157,46 @@ struct TranscribeFileDoneLayoutTests {
     #expect(button.contains("player.play()") && button.contains("doneLocateButton(sound)"))
   }
 
+  /// `room`: the height of the column, or of the words where the page has no column.
+  @Test(
+    "the video stands beside the words, over them, or nowhere, and only over them can it be hidden",
+    arguments: [
+      // The page of a 1440x840 window and of the window as it first opens, 1100x760.
+      (width: 1198, height: 773, room: 600, wanted: .beside, unwanted: .beside),
+      (width: 858, height: 693, room: 340, wanted: .beside, unwanted: .beside),
+      (width: 858, height: 693, room: 339.5, wanted: .none, unwanted: .none),
+      // 756x850: 150 points of words have to stay under the 166 of the picture.
+      (width: 514, height: 783, room: 316, wanted: .above, unwanted: .hidden),
+      (width: 514, height: 783, room: 315.5, wanted: .none, unwanted: .none),
+      // 750x400, with the small player.
+      (width: 508, height: 333, room: 900, wanted: .none, unwanted: .none),
+    ] as [Page])
+  func videoPlace(_ page: Page) {
+    let size = TranscribeFilePageSize(width: page.width, height: page.height)
+    #expect(place(size, page.room) == page.wanted)
+    #expect(place(size, page.room, isWanted: false) == page.unwanted)
+  }
+
+  typealias Page = (
+    width: CGFloat, height: CGFloat, room: CGFloat, wanted: TranscribeFileVideoPlace,
+    unwanted: TranscribeFileVideoPlace
+  )
+
+  private func place(
+    _ size: TranscribeFilePageSize, _ room: CGFloat, headerIsFixed: Bool = true,
+    isWanted: Bool = true
+  ) -> TranscribeFileVideoPlace {
+    .on(size, headerIsFixed: headerIsFixed, room: room, isWanted: isWanted)
+  }
+
+  @Test("while the heading scrolls with the words, no video stands over them; the column keeps it")
+  func videoPlaceUnderAScrollingHeading() {
+    let half = TranscribeFilePageSize(width: 514, height: 640)
+    #expect(place(half, 500, headerIsFixed: false) == .none)
+    let wide = TranscribeFilePageSize(width: 858, height: 560)
+    #expect(place(wide, 400, headerIsFixed: false) == .beside)
+  }
+
   /// The pinned slim row is Copy, Save as and Share; New transcription, which clears the page, is
   /// in the footer with its words, so it is never one icon among the harmless ones. "Change the
   /// polish" is beside it at every width, as an icon where its words do not fit.

@@ -281,6 +281,25 @@ struct ImportedRowPlaybackTests {
     sound.close()
   }
 
+  @Test("resized to the page's other place, the picture is there again without a new check")
+  func pictureMovesOnThePage() async throws {
+    let (sound, video, _) = try await doneWithPicture(savedRow())
+    let beside = TranscribeFileVideoLayerView(video.layer)
+    beside.setFrameSize(CGSize(width: 300, height: 169))
+    beside.layoutSubtreeIfNeeded()
+    #expect(video.layer.frame == beside.bounds)
+
+    let above = TranscribeFileVideoLayerView(video.layer)
+    above.setFrameSize(CGSize(width: 466, height: 166))
+    above.layoutSubtreeIfNeeded()
+    beside.needsLayout = true
+    beside.layoutSubtreeIfNeeded()
+    #expect(video.layer.superlayer === above.layer)
+    #expect(video.layer.frame == above.bounds, "the place that was left does not size it")
+    #expect(video.status == .showing)
+    sound.close()
+  }
+
   @Test("a file that is found at another place gets a new picture there")
   func movedPicture() async throws {
     let row = try await savedRow()

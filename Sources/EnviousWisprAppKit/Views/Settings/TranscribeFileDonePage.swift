@@ -69,6 +69,7 @@ extension TranscribeFileView {
       .padding(.horizontal, SettingsLayout.contentH)
       .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
+    .onPreferenceChange(TranscribeFileVideoPlaceKey.self) { sound.hasVideoPlace = $0 }
     .sunlitBackground(.page, base: .stPageBg)
   }
 
@@ -114,6 +115,7 @@ extension TranscribeFileView {
   ) -> some View {
     // Read once for the whole page: see `renderedTurns`.
     let diffs = coordinator.turnDiffs
+    @Bindable var settings = settings
     return ScrollViewReader { proxy in
       VStack(spacing: 0) {
         if headerFixed { documentControls(size, diffs: diffs) }
@@ -131,6 +133,10 @@ extension TranscribeFileView {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .meetingUserScroll { sound.readerScrolled() }
+        .modifier(
+          TranscribeFileVideoAboveWords(
+            video: sound.video, headerIsFixed: headerFixed,
+            isWanted: $settings.transcribeFileShowsVideo))
       }
       .modifier(TranscribeFileDoneCard(isDrawn: headerFixed))
       .overlay(alignment: .bottom) {
