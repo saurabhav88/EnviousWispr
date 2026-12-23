@@ -251,9 +251,7 @@ final class FileVideoFollower {
   }
 
   /// Apple's promise: the picture's time "will be (or was)" this place when the host clock is (or
-  /// was) at this time, so a time that has passed is right too. No seek is needed for that. A
-  /// picture that runs keeps running through a small correction; one that has to decode much
-  /// again (4K with few key frames) can stand for a moment.
+  /// was) at this time, so a time that has passed is right too. No seek is needed for that.
   private func run(_ ms: Int, at host: UInt64, rate: Float) {
     placeMs = nil
     picture.setRate(

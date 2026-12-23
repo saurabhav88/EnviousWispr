@@ -24,6 +24,19 @@ struct FileVideoFollowerTests {
     return follower
   }
 
+  /// Where the picture is and how fast it runs: told as it runs, when it starts or stops, and
+  /// whenever its place jumps. The observer has to be removed before the picture goes.
+  private func places(of picture: AVPlayer) -> (
+    AsyncStream<(seconds: Double, rate: Float)>, observer: Any
+  ) {
+    let (places, place) = AsyncStream<(seconds: Double, rate: Float)>.makeStream(
+      bufferingPolicy: .bufferingNewest(64))
+    let observer = picture.addPeriodicTimeObserver(
+      forInterval: CMTime(value: 1, timescale: 10), queue: .main
+    ) { [weak picture] in place.yield(($0.seconds, picture?.rate ?? 0)) }
+    return (places, observer)
+  }
+
   @Test("it has no sound, opens at the kept place the right way up, and lets go of the file")
   func opensAndDrops() async throws {
     let sound = player()
@@ -47,21 +60,54 @@ struct FileVideoFollowerTests {
   func jumps() async throws {
     let sound = player()
     let follower = await showing(try await FileVideoFixture.write("call.mp4"), sound)
-    let (places, place) = AsyncStream<Double>.makeStream(bufferingPolicy: .bufferingNewest(64))
-    // The video tells its place as it runs, and also whenever that jumps while it stands.
-    let observer = follower.picture.addPeriodicTimeObserver(
-      forInterval: CMTime(value: 1, timescale: 10), queue: .main
-    ) { place.yield($0.seconds) }
+    let (places, observer) = places(of: follower.picture)
     defer { follower.picture.removeTimeObserver(observer) }
 
     sound.seek(toMs: 600)
-    for await now in places where now == 0.6 { break }
+    for await now in places where now.seconds == 0.6 { break }
     #expect(follower.picture.currentTime().seconds == 0.6)
 
     sound.play()
-    for await now in places where now > 0.6 { break }
+    for await now in places where now.seconds > 0.6 { break }
     sound.seek(toMs: 0)
-    for await now in places where now < 0.6 { break }
+    for await now in places where now.seconds < 0.6 { break }
+    follower.drop()
+  }
+
+  @Test("a picture that ran ahead is put back at the next window, and takes a new speed")
+  func correctsAndTakesTheSpeed() async throws {
+    let sound = player()
+    let follower = await showing(try await FileVideoFixture.write("call.mp4"), sound)
+    let (places, observer) = places(of: follower.picture)
+    defer { follower.picture.removeTimeObserver(observer) }
+
+    sound.play()
+    await MeetingCoordinatorTests.eventually("a window") { output.windows.isEmpty == false }
+    for await now in places where now.seconds > 0.5 { break }
+    // The first 250 ms are heard only now, so the picture is that far ahead or more.
+    output.playNext()
+    // A picture that is held for silence goes back too, but it does not run there.
+    for await now in places where now.seconds < 0.5 && now.rate == 1 { break }
+
+    sound.setPlaybackRate(2)
+    for await now in places where now.rate == 2 { break }
+    follower.drop()
+  }
+
+  /// Takes the one real second that the follower itself waits.
+  @Test("when no sound is heard for a second, the picture stops and goes back to the last place")
+  func silence() async throws {
+    let sound = player()
+    let follower = await showing(try await FileVideoFixture.write("call.mp4"), sound)
+    let (places, observer) = places(of: follower.picture)
+    defer { follower.picture.removeTimeObserver(observer) }
+
+    sound.play()
+    for await now in places where now.seconds > 0 { break }
+    // Left alone, the video would stop too, but at its end.
+    for await now in places where now.seconds == 0 { break }
+    #expect(follower.picture.rate == 0)
+    #expect(sound.state == .playing, "the sound player says nothing of it")
     follower.drop()
   }
 

@@ -206,31 +206,75 @@ struct ImportedRowPlaybackTests {
     #expect(sound.locateAnswer == nil)
   }
 
+  // MARK: - Done's picture
+
+  private func open(_ row: Transcript, on sound: TranscribeFileDoneSound, attempt: UUID?) async {
+    await sound.openOriginal(
+      attempt: attempt, sources: originals, transcripts: transcripts, arbiter: arbiter)
+  }
+
+  /// Done showing the picture of `row`, whose original is a real small video.
+  private func doneWithPicture(_ row: Transcript) async throws -> (
+    sound: TranscribeFileDoneSound, video: FileVideoFollower, file: URL
+  ) {
+    let file = try await FileVideoFixture.write("call.mp4")
+    place(row, at: file.path)
+    let sound = TranscribeFileDoneSound(playback: playback)
+    sound.show(row.id)
+    await open(row, on: sound, attempt: row.importAttemptID)
+    let video = try #require(sound.video)
+    await MeetingCoordinatorTests.eventually("the first frame") { video.status == .showing }
+    return (sound, video, file)
+  }
+
   @Test("a transcript that another run has rewritten in History loses its player on Done")
   func rewrittenRow() async throws {
     let row = try await savedRow()
-    place(row, at: try await FileVideoFixture.write("call.mp4").path)
-    let sound = TranscribeFileDoneSound(playback: playback)
-    sound.show(row.id)
-    func open(_ attempt: UUID?) async {
-      await sound.openOriginal(
-        attempt: attempt, sources: originals, transcripts: transcripts, arbiter: arbiter)
-    }
-    await open(row.importAttemptID)
+    let (sound, video, _) = try await doneWithPicture(row)
     let player = try #require(sound.player)
     player.play()
-    let video = try #require(sound.video)
     #expect(video.sound === player)
-    await open(row.importAttemptID)
+    await open(row, on: sound, attempt: row.importAttemptID)
     #expect(sound.video === video, "one picture for each player")
-    await MeetingCoordinatorTests.eventually("the first frame") { video.status == .showing }
 
-    await open(UUID())
+    await open(row, on: sound, attempt: UUID())
     #expect(player.state == .idle, "sound for other words stops")
     #expect(sound.player == nil)
     #expect(sound.video == nil)
     #expect(video.status == .none && video.picture.currentItem == nil, "its picture goes with it")
     #expect(sound.sourceLine == .removed, "nothing says that the file itself is broken")
+  }
+
+  enum Leaving: CaseIterable { case page, anotherFile, noFile }
+
+  @Test(
+    "the picture lets go of its file with the page and with the document",
+    arguments: Leaving.allCases)
+  func pictureGoes(_ leaving: Leaving) async throws {
+    let (sound, video, _) = try await doneWithPicture(savedRow())
+    switch leaving {
+    case .page: sound.close()
+    case .anotherFile: sound.show(try await savedRow().id)
+    case .noFile: sound.show(nil)
+    }
+    #expect(sound.video == nil)
+    #expect(video.status == .none && video.picture.currentItem == nil)
+  }
+
+  @Test("a file that is found at another place gets a new picture there")
+  func movedPicture() async throws {
+    let row = try await savedRow()
+    let (sound, video, file) = try await doneWithPicture(row)
+    let archived = file.deletingLastPathComponent().appendingPathComponent("archived.mp4")
+    try FileManager.default.moveItem(at: file, to: archived)
+    place(row, at: archived.path)
+    await open(row, on: sound, attempt: row.importAttemptID)
+
+    let moved = try #require(sound.video)
+    #expect(moved !== video && moved.sound === sound.player)
+    #expect(video.status == .none && video.picture.currentItem == nil)
+    await MeetingCoordinatorTests.eventually("its first frame") { moved.status == .showing }
+    sound.close()
   }
 
   @Test("a document counts as heard once, when it first plays")
