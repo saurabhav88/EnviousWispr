@@ -75,6 +75,38 @@ struct KernelLoadBesideRecordingTests {
   }
 
   @Test(
+    "after the stop the pill names the loading engine, then says Transcribing or shows the error",
+    arguments: [
+      (loadEndsFirst: true, fails: false), (loadEndsFirst: false, fails: false),
+      (loadEndsFirst: false, fails: true),
+    ])
+  func pillWhileTheStopWaits(_ row: (loadEndsFirst: Bool, fails: Bool)) async {
+    let rig = makeRig(failingLoads: row.fails ? 1 : 0, needsPerson: row.fails)
+    let driver = DictationRuntimeFixtures.makeFakeEngineDriver(rig.engine, kernel: rig.kernel)
+    var pushed: [OverlayIntent] = []
+    driver.onOverlayIntentChange = { pushed.append($0) }
+    let loading = OverlayIntent.processing(phase: .loadingModel(engineLabel: "Parakeet"))
+    let transcribing = OverlayIntent.processing(phase: .transcribing)
+    rig.capture.gateStopCaptureCall = 1  // holds `.stopping` open while the load ends
+    await rig.pressAndSpeak()
+    if row.loadEndsFirst { await rig.finishLoad(1) }
+    await rig.session.drainReadyWork()
+    await rig.session.apply(.stop)
+    await rig.capture.awaitStopCaptureGateReached()
+    #expect(driver.overlayIntent == (row.loadEndsFirst ? transcribing : loading))
+    if row.loadEndsFirst == false {
+      await rig.finishLoad(1)
+      await rig.session.drainReadyWork()
+      #expect(pushed.contains(transcribing) == !row.fails, "only a ready model says Transcribing")
+      #expect(driver.overlayIntent == (row.fails ? loading : transcribing))
+    }
+    rig.capture.releaseStopCaptureGate()
+    await rig.session.drainUntilConcluded()
+    #expect(driver.overlayIntent == (row.fails ? .error(reason: .asrFailed) : .hidden))
+    rig.clock.drainPending()
+  }
+
+  @Test(
     "a failed load gets one more try; a lost take ends by itself and the next press records",
     arguments: [
       (failing: 1, needsPerson: false, loads: 2, delivers: true),

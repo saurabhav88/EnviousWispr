@@ -102,6 +102,7 @@ struct RenderedPillFreezeTests {
       ),
       ("interruption.deviceRemoved", .interruption(reason: .deviceRemoved), 320, 44),
       ("cachingModel", .cachingModel(engineLabel: "Parakeet"), 320, 51),
+      ("processing.loadingModel", .processing(phase: .loadingModel(engineLabel: "Whisper")), 320, 51),
       ("engineReady", .engineReady, 320, 41),
       ("recoveringLastRecording", .recoveringLastRecording, 320, 67),
       ("recoverySucceeded", .recoverySucceeded, 320, 51),

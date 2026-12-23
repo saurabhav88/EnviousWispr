@@ -961,8 +961,13 @@ final class RecordingSessionKernel {
   private var cancelRequested = false
 
   /// #5622: this take records while the model the app freed loads beside it. Frozen at
-  /// acceptance; the driver reads it for the arming pill and the failed-load words.
+  /// acceptance; the driver reads it for the arming pill, the stop's loading words and the
+  /// failed-load words.
   private(set) var takeLoadsBesideRecording = false
+  /// #5636: that load ended with a model that serves. The driver reads it after the stop to choose
+  /// between the loading words and "Transcribing...". A failed or dropped load leaves it `false`,
+  /// so the pill goes from the loading words straight to the error.
+  private(set) var takeReloadSucceeded = false
   /// #5622: the take's load, started at `.live`; `true` when the model serves.
   private var takeModelLoad: Task<Bool, Never>?
   /// #5622: how long the stop waits for that load. 600 ticks = 60 s.
@@ -3825,7 +3830,10 @@ final class RecordingSessionKernel {
         return false
       }
       self.noteTakeModelAfterWarmUp(receipt)
-      if case .ready = result { return true }
+      if case .ready = result {
+        self.takeReloadSucceeded = true
+        return true
+      }
       self.deliverRecordingExitIfCurrent(.modelLoadFailed, sid: sid)
       return false
     }
@@ -4989,6 +4997,7 @@ final class RecordingSessionKernel {
     stopLatched = false
     cancelRequested = false
     takeLoadsBesideRecording = false
+    takeReloadSucceeded = false
     takeModelLoad = nil
     // #2087: a stale origin must not leak into the next take, and the latch
     // must clear with it — otherwise the first session's provenance would win
