@@ -224,31 +224,68 @@ private enum TranscribeFileCardInk {
 
 // MARK: - The cards
 
-/// The heading and the three cards, in as many columns as the width holds.
-struct TranscribeFileFeatureCards: View {
-  /// The room across the page, which decides the columns.
-  let width: CGFloat
+/// The three things a file comes back with, in the order shown.
+enum TranscribeFileFeature: CaseIterable {
+  case polish, speakers, subtitles
 
-  private static let minimumCardWidth: CGFloat = 240
-
-  private enum Feature: CaseIterable {
-    case polish, speakers, subtitles
-  }
-
-  private var rows: [[Feature]] {
-    let columns = max(
-      1,
-      min(
-        Feature.allCases.count,
-        Int((width + DesignSpacing.xxl) / (Self.minimumCardWidth + DesignSpacing.xxl))))
-    let all = Feature.allCases
-    return stride(from: 0, to: all.count, by: columns).map {
-      Array(all[$0..<min($0 + columns, all.count)])
+  var title: String {
+    switch self {
+    case .polish:
+      String(
+        localized: "AI-Polished Text",
+        comment: "Transcribe a File, Choose a file step: title of a feature card.")
+    case .speakers:
+      String(
+        localized: "Speaker Labels",
+        comment: "Transcribe a File, Choose a file step: title of a feature card.")
+    case .subtitles:
+      String(
+        localized: "Export SRT",
+        comment:
+          "Transcribe a File, Choose a file step: title of a feature card. SRT is a subtitle file type."
+      )
     }
   }
 
+  var sentence: String {
+    switch self {
+    case .polish:
+      String(
+        localized: "Filler words are removed, leaving clean, ready text.",
+        comment: "Transcribe a File, Choose a file step: what the AI polish feature card does.")
+    case .speakers:
+      String(
+        localized: "The text shows who is speaking at each moment.",
+        comment: "Transcribe a File, Choose a file step: what the speaker labels feature card does.")
+    case .subtitles:
+      String(
+        localized: "Save timed subtitles for your video as an SRT file.",
+        comment:
+          "Transcribe a File, Choose a file step: what the subtitle feature card does. SRT is a subtitle file type."
+      )
+    }
+  }
+
+  /// What VoiceOver reads for the card.
+  var spoken: String { "\(title). \(sentence)" }
+}
+
+/// The heading and the three cards: big and moving side by side, or small and still in rows
+/// when the width does not hold three big ones.
+struct TranscribeFileFeatureCards: View {
+  /// The room across the page, which decides the form.
+  let width: CGFloat
+  /// The page's height, which decides how tall the small cards are.
+  let pageHeight: CGFloat
+
+  private static let minimumCardWidth: CGFloat = 240
+
+  static func showsBigCards(width: CGFloat) -> Bool {
+    let count = CGFloat(TranscribeFileFeature.allCases.count)
+    return width >= count * minimumCardWidth + (count - 1) * DesignSpacing.xxl
+  }
+
   var body: some View {
-    let rows = rows
     VStack(alignment: .leading, spacing: DesignSpacing.xl) {
       Text(
         String(
@@ -258,61 +295,33 @@ struct TranscribeFileFeatureCards: View {
       .font(.stCardTitle)
       .foregroundStyle(Color.stTextSecondary)
       .accessibilityAddTraits(.isHeader)
-      VStack(spacing: DesignSpacing.xxl) {
-        ForEach(rows.indices, id: \.self) { index in
-          HStack(spacing: DesignSpacing.xxl) {
-            ForEach(rows[index], id: \.self) { card($0) }
-            // Keeps a short last row's cards the same width as the ones above.
-            ForEach(0..<(rows[0].count - rows[index].count), id: \.self) { _ in
-              Color.clear.frame(maxWidth: .infinity, maxHeight: 0)
-            }
-          }
+      if Self.showsBigCards(width: width) {
+        HStack(spacing: DesignSpacing.xxl) {
+          ForEach(TranscribeFileFeature.allCases, id: \.self) { card($0) }
         }
+      } else {
+        TranscribeFileSmallCards(pageHeight: pageHeight)
       }
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
   }
 
   @ViewBuilder
-  private func card(_ feature: Feature) -> some View {
+  private func card(_ feature: TranscribeFileFeature) -> some View {
     switch feature {
     case .polish:
-      TranscribeFileFeatureCard(
-        title: String(
-          localized: "AI-Polished Text",
-          comment: "Transcribe a File, Choose a file step: title of a feature card."),
-        spoken: String(
-          localized: "AI-Polished Text. Filler words are removed, leaving clean, ready text.",
-          comment: "Transcribe a File: what VoiceOver reads for the AI polish feature card.")
-      ) { TranscribeFilePolishPicture(time: $0) }
+      TranscribeFileFeatureCard(feature: feature) { TranscribeFilePolishPicture(time: $0) }
     case .speakers:
-      TranscribeFileFeatureCard(
-        title: String(
-          localized: "Speaker Labels",
-          comment: "Transcribe a File, Choose a file step: title of a feature card."),
-        spoken: String(
-          localized: "Speaker Labels. The text shows who is speaking at each moment.",
-          comment: "Transcribe a File: what VoiceOver reads for the speaker labels feature card.")
-      ) { TranscribeFileSpeakersPicture(time: $0) }
+      TranscribeFileFeatureCard(feature: feature) { TranscribeFileSpeakersPicture(time: $0) }
     case .subtitles:
-      TranscribeFileFeatureCard(
-        title: String(
-          localized: "Export SRT",
-          comment:
-            "Transcribe a File, Choose a file step: title of a feature card. SRT is a subtitle file type."
-        ),
-        spoken: String(
-          localized: "Export SRT. Save timed subtitles for your video as an SRT file.",
-          comment: "Transcribe a File: what VoiceOver reads for the subtitle feature card.")
-      ) { TranscribeFileSubtitlePicture(time: $0) }
+      TranscribeFileFeatureCard(feature: feature) { TranscribeFileSubtitlePicture(time: $0) }
     }
   }
 }
 
 /// A picture, a divider and a title; one VoiceOver element.
 private struct TranscribeFileFeatureCard<Picture: View>: View {
-  let title: String
-  let spoken: String
+  let feature: TranscribeFileFeature
   /// The picture at a time, nil for the still one.
   @ViewBuilder let picture: (TimeInterval?) -> Picture
 
@@ -329,7 +338,7 @@ private struct TranscribeFileFeatureCard<Picture: View>: View {
         .allowsHitTesting(false)
         .accessibilityHidden(true)
       Divider()
-      Text(verbatim: title)
+      Text(verbatim: feature.title)
         .font(.stCardTitle)
         .foregroundStyle(Color.stTextPrimary)
         .fixedSize(horizontal: false, vertical: true)
@@ -337,13 +346,20 @@ private struct TranscribeFileFeatureCard<Picture: View>: View {
         .padding(.vertical, SettingsLayout.rowPaddingV)
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-    .background(.sunlitCard(.stSectionBg))
-    .clipShape(RoundedRectangle(cornerRadius: SettingsLayout.sectionRadius))
-    .overlay(
-      RoundedRectangle(cornerRadius: SettingsLayout.sectionRadius).strokeBorder(Color.stDivider)
-    )
+    .transcribeFileCardSurface()
     .accessibilityElement(children: .ignore)
-    .accessibilityLabel(Text(verbatim: spoken))
+    .accessibilityLabel(Text(verbatim: feature.spoken))
+  }
+}
+
+extension View {
+  /// The ground, border and corners of a feature card, big or small.
+  func transcribeFileCardSurface() -> some View {
+    background(.sunlitCard(.stSectionBg))
+      .clipShape(RoundedRectangle(cornerRadius: SettingsLayout.sectionRadius))
+      .overlay(
+        RoundedRectangle(cornerRadius: SettingsLayout.sectionRadius).strokeBorder(Color.stDivider)
+      )
   }
 }
 
@@ -455,7 +471,7 @@ private struct TranscribeFilePolishPicture: View {
 }
 
 /// The wand, its stars and the arrow, drawn on the approved picture's own coordinates.
-private struct TranscribeFileWand: View {
+struct TranscribeFileWand: View {
   let moment: TranscribeFilePolishMoment
   let time: TimeInterval?
   @Environment(\.colorScheme) private var colorScheme
@@ -551,7 +567,7 @@ private struct TranscribeFileWand: View {
 
 // MARK: - Card 2, who speaks
 
-private struct TranscribeFileSpeakersPicture: View {
+struct TranscribeFileSpeakersPicture: View {
   let time: TimeInterval?
 
   var body: some View {
@@ -599,7 +615,7 @@ private struct TranscribeFileSpeakersPicture: View {
     speaker == 0 ? .stAccentSolid : .stSpeaker1
   }
 
-  private func wave(_ speaker: Int, _ moment: TranscribeFileSpeakersMoment) -> some View {
+  func wave(_ speaker: Int, _ moment: TranscribeFileSpeakersMoment) -> some View {
     Canvas { context, size in
       // One lookup for the whole wave: an app color costs more to look up than a bar to draw.
       let ink = context.resolve(.color(Self.color(speaker)))
@@ -721,30 +737,39 @@ private enum TranscribeFileCardArt {
   }
 }
 
-private struct TranscribeFileSubtitlePicture: View {
+struct TranscribeFileSubtitlePicture: View {
   let time: TimeInterval?
+  var showsCaptions = true
+  /// False draws the subtitle file alone.
+  var showsVideo = true
 
   /// The part of the approved drawing this picture shows, and the video inside it.
-  private static let drawing = CGRect(x: 45, y: 22, width: 255, height: 150)
+  private var drawing: CGRect {
+    showsVideo
+      ? CGRect(x: 45, y: 22, width: 255, height: 150)
+      : CGRect(x: 218, y: 70, width: 75, height: 97)
+  }
   private static let video = CGRect(x: 54, y: 31, width: 192, height: 120)
 
   var body: some View {
     let moment = TranscribeFileSubtitleMoment(time: time)
     GeometryReader { area in
       let scale = min(
-        area.size.width / Self.drawing.width, area.size.height / Self.drawing.height)
+        area.size.width / drawing.width, area.size.height / drawing.height)
       ZStack(alignment: .topLeading) {
-        TranscribeFileGlow(strength: 0.45 * moment.glow)
-          .frame(width: 144 * scale, height: 116 * scale)
-          .offset(x: 139 * scale, y: 52 * scale)
-        videoFrame(moment, scale)
-          .offset(
-            x: (Self.video.minX - Self.drawing.minX) * scale,
-            y: (Self.video.minY - Self.drawing.minY) * scale)
+        if showsVideo {
+          TranscribeFileGlow(strength: 0.45 * moment.glow)
+            .frame(width: 144 * scale, height: 116 * scale)
+            .offset(x: 139 * scale, y: 52 * scale)
+          videoFrame(moment, scale)
+            .offset(
+              x: (Self.video.minX - drawing.minX) * scale,
+              y: (Self.video.minY - drawing.minY) * scale)
+        }
         fileAndFlights(moment, scale)
       }
       .frame(
-        width: Self.drawing.width * scale, height: Self.drawing.height * scale,
+        width: drawing.width * scale, height: drawing.height * scale,
         alignment: .topLeading
       )
       .frame(width: area.size.width, height: area.size.height)
@@ -783,10 +808,12 @@ private struct TranscribeFileSubtitlePicture: View {
     }
     .clipShape(shape)
     .overlay(alignment: .bottomLeading) {
-      captions(moment)
-        .frame(maxWidth: width * 0.8, alignment: .leading)
-        .padding(.leading, 6 * scale)
-        .padding(.bottom, 8 * scale)
+      if showsCaptions {
+        captions(moment)
+          .frame(maxWidth: width * 0.8, alignment: .leading)
+          .padding(.leading, 6 * scale)
+          .padding(.bottom, 8 * scale)
+      }
     }
     .overlay(shape.strokeBorder(Color.stTextPrimary.opacity(0.2)))
   }
@@ -853,7 +880,7 @@ private struct TranscribeFileSubtitlePicture: View {
     let bob = time.map { -1.8 + 3.8 * TranscribeFileKeyframes.swing($0, half: 3.4) } ?? 0
     return Canvas { context, _ in
       context.scaleBy(x: scale, y: scale)
-      context.translateBy(x: -Self.drawing.minX, y: -Self.drawing.minY)
+      context.translateBy(x: -drawing.minX, y: -drawing.minY)
       for flight in moment.flights where flight.opacity > 0 {
         let rect = CGRect(
           x: 146 + flight.x - 58 * flight.scaleX, y: 133 + flight.y - 8 * flight.scaleY,
