@@ -139,11 +139,13 @@ public struct InverseTextNormalizer: Sendable {
   static let digitNumtok = #"\d{1,3}(?:,\d{3})+|\d+"#
   static let numtok = alt(numword) + "|" + digitNumtok
   static let numtokNoAnd = numwordNoAndAlt + "|" + digitNumtok
+  /// What may sit between two numbers of one run: spaces, and the speaker's "and".
+  static let numberGap = #"(?:\s+and)*\s+"#
   /// A spoken number run: it starts and ends with a number, and "and" may sit between two of
   /// them. An "and" at either end is the speaker's word and stays in the text (#5610).
   /// `token` must not match "and".
   static func numberRun(_ token: String) -> String {
-    #"(?:"# + token + #")(?:(?:\s+and)*\s+(?:"# + token + #"))*"#
+    #"(?:"# + token + #")(?:"# + numberGap + #"(?:"# + token + #"))*"#
   }
   static let tensAlt = alt(Array(tens.keys))
   static let unit19Alt = alt(units.filter { (1...9).contains($0.value) }.map(\.key))
@@ -429,7 +431,12 @@ public struct InverseTextNormalizer: Sendable {
     let datePat =
       #"\s(?<mon>"# + Self.monthsAlt + #")\s+(?<day>"# + ordAlt + #"|\d{1,2}),?\s+(?<yr>(?:"#
       + Self.numwordNoAndAlt + #")(?:(?:(?<=hundred|thousand)\s+and)?\s+(?:"#
-      + Self.numwordNoAndAlt + #")){1,3})(?=[\s.,;:!?)\]”"']|$)"#
+      + Self.numwordNoAndAlt + #")){1,3})"#
+      // The year gives a word back when that word starts the next clause: "twenty one of our
+      // volunteers", "twenty nine hundred people" (#5610).
+      + #"(?!\s+(?:hundred|thousand|million|billion)\b)"#
+      + #"(?!(?<=\b(?:one|two|three|four|five|six|seven|eight|nine))\s+of\b)"#
+      + #"(?=[\s.,;:!?)\]”"']|$)"#
     t = reSub(datePat, t) { m in
       guard let mon = Self.months[(m.g("mon") ?? "").lowercased()] else { return nil }
       let dayraw = (m.g("day") ?? "").trimmingCharacters(in: .whitespaces)
@@ -481,7 +488,7 @@ public struct InverseTextNormalizer: Sendable {
 
     // mixed-state: 'digit + scale' like '15 hundred'->1,500. hundred|thousand only (idempotence).
     let digitScalePat =
-      #"\b(\d[\d,]*\s+(?:hundred|thousand)(?:(?:\s+and)*\s+(?:"#
+      #"\b(\d[\d,]*\s+(?:hundred|thousand)(?:"# + Self.numberGap + #"(?:"#
       + Self.numwordNoAndAlt + #"))*)\b"#
     t = reSub(digitScalePat, t) { m in
       guard let n = Self.wordsToInt(Self.splitWords(m.g(1) ?? "")) else { return nil }
@@ -2318,8 +2325,8 @@ public struct InverseTextNormalizer: Sendable {
     // additive compound with a SCALE lead: 'one hundred (and) tenth'->110th, 'hundred and first'
     // ->101st. Lead must end in a scale word so this never touches 'twenty third' (comp owns that).
     let leadScale =
-      #"(?:(?:"# + Self.numwordNoAndAlt
-      + #")(?:\s+and)*\s+)*(?:hundred|thousand|million|billion)(?:\s+and)?"#
+      #"(?:(?:"# + Self.numwordNoAndAlt + #")"# + Self.numberGap
+      + #")*(?:hundred|thousand|million|billion)(?:\s+and)?"#
     let addPat =
       #"\b(?<lead>"# + leadScale + #")\s+(?<o>"# + Self.ordTailAlt + #")\b(?:\s+(?<nxt>[a-z]+))?"#
     t = reSub(addPat, t) { m in
