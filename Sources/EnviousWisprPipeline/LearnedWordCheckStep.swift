@@ -205,62 +205,15 @@ public final class LearnedWordCheckStep: TextProcessingStep, CorrectorVocabulary
 
   /// The selection for this take, or `.selectionTimedOut` once
   /// `selectionDeadline` passes. The late selection is cancelled and never
-  /// awaited, as in `decide(_:_:within:)`.
+  /// awaited, as in `BoundedWordCheck`.
   func boundedSelection(for model: LocalPolishModelID, language: String?) async
     -> LearnedWordCheckerSelection?
   {
     guard let selectionProvider else { return nil }
-    let deadline = selectionDeadline
-    let once = ResumeOnce()
-    return await withCheckedContinuation {
-      (continuation: CheckedContinuation<LearnedWordCheckerSelection, Never>) in
-      let work = Task { @MainActor in
-        let selection = await selectionProvider(model, language)
-        if once.claim() { continuation.resume(returning: selection) }
-      }
-      Task {
-        try? await Task.sleep(for: deadline)
-        if once.claim() {
-          work.cancel()
-          continuation.resume(returning: LearnedWordCheckerSelection(absence: .selectionTimedOut))
-        }
-      }
-    }
-  }
-
-  private enum Answer: Sendable {
-    case decided([LearnedWordCheckDecision])
-    case late
-    case cancelled
-    case failed
-  }
-
-  /// First of (checker answer, deadline) wins; the loser is cancelled and never
-  /// awaited, so the caller resumes at the deadline whatever the checker does.
-  private static func decide(
-    _ checker: any LearnedWordChecking, _ questions: [LearnedWordCheckQuestion],
-    within deadline: Duration
-  ) async -> Answer {
-    let once = ResumeOnce()
-    return await withCheckedContinuation { (continuation: CheckedContinuation<Answer, Never>) in
-      let work = Task {
-        let answer: Answer
-        do {
-          answer = .decided(try await checker.decide(questions))
-        } catch is CancellationError {
-          answer = .cancelled
-        } catch {
-          answer = .failed
-        }
-        if once.claim() { continuation.resume(returning: answer) }
-      }
-      Task {
-        try? await Task.sleep(for: deadline)
-        if once.claim() {
-          work.cancel()
-          continuation.resume(returning: .late)
-        }
-      }
+    return await BoundedWordCheck.first(
+      within: selectionDeadline, orLate: .init(absence: .selectionTimedOut)
+    ) {
+      await selectionProvider(model, language)
     }
   }
 
@@ -321,7 +274,7 @@ public final class LearnedWordCheckStep: TextProcessingStep, CorrectorVocabulary
       return context
     }
     let decisions: [LearnedWordCheckDecision]
-    switch await Self.decide(checker, questions, within: answerDeadline) {
+    switch await BoundedWordCheck.decide(checker, questions, within: answerDeadline) {
     case .decided(let answer):
       decisions = answer
     case .late, .cancelled:
@@ -346,19 +299,5 @@ public final class LearnedWordCheckStep: TextProcessingStep, CorrectorVocabulary
     var updated = context
     updated.text = result.text
     return updated
-  }
-}
-
-/// Lets exactly one of two racing tasks resume a continuation.
-private final class ResumeOnce: @unchecked Sendable {
-  private let lock = NSLock()
-  private var claimed = false
-
-  func claim() -> Bool {
-    lock.lock()
-    defer { lock.unlock() }
-    if claimed { return false }
-    claimed = true
-    return true
   }
 }

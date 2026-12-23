@@ -1904,7 +1904,8 @@ import os
         captured.requests.append(request)
         var result = Self.deliveredResult
         result.submittedPayload = .legacy
-        result.submittedScreenVersion = request.screenVersion != nil
+        result.submittedScreenVersion = request.screenVariant(
+          of: (request.allowedScreenTexts[.legacy] ?? request.legacyText, .legacy))
         return result
       })
 
@@ -1915,12 +1916,12 @@ import os
     let request = try #require(captured.requests.first)
     #expect(request.legacyText == spoken + " ")
     #expect(
-      request.allowedScreenVersion?.layouts[.legacy]?.text == (isLaidOut ? laidOut + " " : nil))
+      request.allowedLayouts?[.legacy]?.text == (isLaidOut ? laidOut + " " : nil))
     cursor.withLock { $0 = LineEdges(startsLine: false, endsLine: false) }
-    #expect(request.allowedScreenVersion == nil, "the cursor moved into a sentence")
+    #expect(request.allowedLayouts == nil, "the cursor moved into a sentence")
     cursor.withLock { $0 = edges }
     reader.settingsChanged(enabled: false, skippedApps: [])
-    #expect(request.allowedScreenVersion == nil, "a paste that still waits goes back to plain text")
+    #expect(request.allowedLayouts == nil, "a paste that still waits goes back to plain text")
     #expect(saved.transcript?.displayText == spoken)
     #expect(outcome.transcript?.metrics?.screenRead == "ready")
     #expect(outcome.transcript?.metrics?.emailLayoutApplied == isLaidOut)
@@ -1966,7 +1967,82 @@ import os
 
     let request = try #require(captured.requests.first)
     #expect(request.targetElementIsRetried)
-    #expect((request.allowedScreenVersion != nil) == isSameBox)
+    #expect((request.allowedLayouts != nil) == isSameBox)
+  }
+
+  /// The finished read of a text box in a code editor whose label is `SessionStore`.
+  private static func editorScreen(box: AXUIElement) async -> ScreenReader {
+    nonisolated(unsafe) let focused = box
+    var system = ScreenReader.System(
+      isTrusted: { true }, isSecureInputOn: { false }, focusedElement: { _, _ in focused },
+      attribute: { _, _, _ in (.noValue, nil) }, isSettable: { _, _, _ in true },
+      lineEdges: { _ in nil }, wait: { _ in })
+    system.values = { _, names, _ in
+      names.map { $0 == kAXDescriptionAttribute ? "SessionStore.swift" as CFString : nil }
+    }
+    let reader = ScreenReader(system: system)
+    await reader.begin(
+      ScreenReader.Target(pid: 1, bundleID: "com.microsoft.VSCode", isRemoteDesktop: false), enabled: true,
+      readsMail: false, skippedApps: [])?.value
+    return reader
+  }
+
+  /// #5556 part 3: when this fails, a name read off the screen is sent to the AI that polishes, is
+  /// saved in History, is learned as the user's own word, or is missing from the pasted text.
+  @Test("A file name on screen reaches only the paste")
+  func screenNamesReachOnlyThePaste() async throws {
+    let captured = DeliveryRequestBox()
+    let saved = SavedTranscriptBox()
+    let outcome = KernelFinalizationOutcome()
+    let context = KernelSessionContext()
+    context.config = .testDefault(
+      autoPasteToActiveApp: true, languageMode: .locked("en"), llmProvider: .claude,
+      llmModel: "claude-haiku-4-5")
+    let box = Self.stubCaretElement()
+    context.targetElement = box
+    let reader = await Self.editorScreen(box: box)
+    context.screenReader = reader
+    // A busy test Mac answers late, and that is not what this test is about.
+    context.screenNameDeadline = .seconds(60)
+
+    let spoken = "Add a test for session store dot swift."
+    let polish = LLMPolishStep(keychainManager: KeychainManager(), localPolishers: .llamaForTests)
+    polish.setPolish(provider: .claude)
+    polish.llmModel = "claude-haiku-4-5"
+    let sent = OSAllocatedUnfairLock(initialState: [String]())
+    polish.makePolisher = { _, _, _, _ in CannedPolisher(output: spoken, sent: sent) }
+    let registry = PasteCompletionRegistry()
+    let learned = CapturingObserver()
+    registry.subscribe(learned)
+    let wiring = makeWiring(
+      outcome: outcome, context: context, steps: makeSteps(polish: polish),
+      save: { transcript, _ in saved.transcript = transcript; return nil },
+      deliverPaste: { request in
+        captured.requests.append(request)
+        var result = Self.deliveredResult
+        result.submittedPayload = .legacy
+        result.submittedScreenVersion = request.screenVariant(
+          of: (request.allowedScreenTexts[.legacy] ?? request.legacyText, .legacy))
+        return result
+      },
+      registry: registry)
+
+    let processed = try await wiring.processText(spoken) {}
+    try await wiring.store(processed, UUID(), .ordinary)
+    _ = await wiring.deliver(processed, .ordinary)
+
+    let request = try #require(captured.requests.first)
+    let pasted = "Add a test for SessionStore.swift. "
+    #expect(request.allowedScreenTexts[.legacy] == pasted)
+    #expect(request.legacyText == spoken + " ", "every copy that stays keeps the spoken spelling")
+    #expect(request.allowedLayouts == nil, "names open no new way to paste")
+    #expect(learned.events.map(\.pastedText) == [pasted] && learned.events.allSatisfy(\.screenNamesApplied))
+    #expect(saved.transcript?.displayText == spoken)
+    let prompts = sent.withLock { $0 }
+    #expect(!prompts.isEmpty && prompts.allSatisfy { $0.contains("session store") && !$0.contains("SessionStore") })
+    #expect(outcome.transcript?.metrics?.screenFileNames == 1)
+    reader.settingsChanged(enabled: false, skippedApps: [])
+    #expect(request.allowedScreenTexts.isEmpty, "a paste that still waits goes back to plain text")
   }
 
   @Test("Paste spacing follows an accepted translation and falls back to the spoken language",
@@ -2988,6 +3064,43 @@ import os
     field += "Thanks "
     steps.casualEnding.casualModeEnabled = false
     #expect(try await dictate("See you.").fullStopJoin == nil)
+  }
+
+  @Test("A file name at the end is written as shown in Casual mode, and the next dictation does not type it again")
+  func fileNameAtTheEndInCasualMode() async throws {
+    let context = KernelSessionContext()
+    context.config = .testDefault(
+      autoPasteToActiveApp: true, smartInsertion: true, languageMode: .locked("en"))
+    let box = Self.stubCaretElement()
+    context.targetElement = box
+    context.screenReader = await Self.editorScreen(box: box)
+    context.screenNameDeadline = .seconds(60)
+    let steps = makeSteps()
+    steps.casualEnding.casualModeEnabled = true
+    var field = ""
+    var joins: [PasteService.FullStopJoin?] = []
+    let wiring = makeWiring(
+      context: context, steps: steps,
+      deliverPaste: { request in
+        joins.append(request.fullStopJoin)
+        let pasted = request.allowedScreenTexts[.legacy] ?? request.legacyText
+        field += pasted
+        var result = Self.deliveredResult
+        result.submittedPayload = .legacy
+        result.submittedScreenVersion = request.screenVariant(of: (pasted, .legacy))
+        return result
+      },
+      readCaretContext: { _, _, _ in
+        PasteService.CaretContext(
+          leftWindow: String(field.suffix(20)), rightWindow: "",
+          selectionLocation: field.utf16.count, selectionLength: 0,
+          leftReachesDocumentStart: field.count <= 20)
+      })
+    for spoken in ["Open session store dot swift and add a test to session store dot swift.", "We can close it today."] {
+      _ = await wiring.deliver(try await wiring.processText(spoken) {}, .ordinary)
+    }
+    #expect(field.hasPrefix("Open SessionStore.swift and add a test to SessionStore.swift "))
+    #expect(joins == [nil, nil], "the name of the screen stays out of the next text")
   }
 
   // MARK: - Snippet startup readiness (#4930 phase 6)
@@ -4336,6 +4449,8 @@ private final class CapturedRequest {
 private struct CannedPolisher: TranscriptPolisher {
   var output = "canned polish output"
   var expectedInstruction: String? = nil
+  /// Everything the polish was given.
+  var sent: OSAllocatedUnfairLock<[String]>? = nil
 
   func polish(
     text: String,
@@ -4346,6 +4461,7 @@ private struct CannedPolisher: TranscriptPolisher {
     if let expectedInstruction {
       #expect(instructions.systemPrompt.contains(expectedInstruction))
     }
+    sent?.withLock { $0 += [text + "\n" + instructions.systemPrompt] }
     return LLMResult(polishedText: output)
   }
 }

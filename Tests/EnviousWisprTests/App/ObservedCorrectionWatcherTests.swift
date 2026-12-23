@@ -361,13 +361,22 @@ struct ObservedCorrectionWatcherTests {
 
   func paste(
     _ text: String = "Ask sarah today", bundle: String? = "com.apple.Notes",
-    language: String? = "en", takeID: String? = nil
+    language: String? = "en", takeID: String? = nil, screenNames: Bool = false
   )
     -> PasteCompletionEvent
   {
     PasteCompletionEvent(
       pastedText: text, destinationBundleID: bundle, language: language, editCapture: edits,
-      takeID: takeID)
+      takeID: takeID, screenNamesApplied: screenNames)
+  }
+
+  @Test("#5556: nothing is learned from a paste that holds a name as the window spells it")
+  func learnsNothingFromAScreenName() async {
+    let watcher = makeWatcher()
+    watcher.pasteCompleted(paste(screenNames: true))
+    #expect(await waitForEvents(telemetry, count: 1))
+    #expect(telemetry.events == [.skipped(.screenSpelling)])
+    #expect(edits.requests.isEmpty && watcher.isWatching == false)
   }
 
   @Test(

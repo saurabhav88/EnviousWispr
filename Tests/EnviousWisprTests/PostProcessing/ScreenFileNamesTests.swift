@@ -1,0 +1,100 @@
+import Testing
+
+@testable import EnviousWisprPostProcessing
+
+/// #5556 part 3: when this fails, a file name on screen is pasted with the wrong spelling, or the user's
+/// own words turn into the name of a file they did not mean.
+@Suite("File names on screen (#5556)", .tags(.productOutcome))
+struct ScreenFileNamesTests {
+  private static let window = ScreenFileNames(
+    texts: [
+      "package.json\nREADME.md\nnode.js\nbudget.pdf", "Q3_forecast.xlsx",
+      "Meeting notes.docx - Word",
+      "src/app/SessionStore.swift:42", "0042_drop_flags.sql", "invoice_march.pdf", "user_guide.pdf",
+      "user_guide_v2.pdf", "photo.png", "photo.jpg", "old_sync.rb", "PnL-draft.xlsx",
+      "invoice_parser.go",
+      "He came at 9 a.m. to see example.com",
+    ])
+
+  private func write(_ said: String, before: String? = nil, saved: [String] = []) -> String {
+    var text = said
+    for edit in Self.window.edits(in: said, before: before, saved: saved).reversed() {
+      text.replaceSubrange(edit.range, with: edit.shown)
+    }
+    return text
+  }
+
+  @Test(
+    "A visible file name that was said with its ending is written as shown",
+    arguments: [
+      ("Open session store dot swift.", "Open SessionStore.swift."),
+      ("Open session store.swift, please.", "Open SessionStore.swift, please."),
+      (
+        "Look at zero zero forty two underscore drop flags dot SQL.", "Look at 0042_drop_flags.sql."
+      ),
+      ("Send the meeting notes dot docx to Ana.", "Send the Meeting notes.docx to Ana."),
+      ("Open user guide version two dot P D F.", "Open user_guide_v2.pdf."),
+      ("Use photo dot jpeg.", "Use photo.jpg."),
+      // What the three speech engines made of a file name, from real recordings.
+      ("I think package Jason still pins it.", "I think package.json still pins it."),
+      ("Update the README MD with it.", "Update the README.md with it."),
+      (
+        "Attached is invoice March PDF, payable now.", "Attached is invoice_march.pdf, payable now."
+      ),
+      ("Port the logic from old sync.abi.", "Port the logic from old_sync.rb."),
+      ("Write a test for invoice pass at.go first.", "Write a test for invoice_parser.go first."),
+      ("Use P&L draft dot xlsx.", "Use PnL-draft.xlsx."),
+      // What the AI polish made of one.
+      ("Why does `session-store.swift` fail?", "Why does SessionStore.swift fail?"),
+    ])
+  func writesTheVisibleName(said: String, pasted: String) {
+    #expect(write(said) == pasted)
+  }
+
+  @Test("A number that the AI polish took out of the name comes back")
+  func usesWhatWasSaid() {
+    #expect(
+      write(
+        "Add a migration to drop flags.SQL.", before: "Add a migration to 0042 drop flags dot SQL.")
+        == "Add a migration to 0042_drop_flags.sql.")
+  }
+
+  @Test(
+    "Other words stay as they were spoken",
+    arguments: [
+      "Open invoice_april.pdf, not the other one.", "Create session_store_tests.swift next.",
+      "Open the user guide v3.pdf.", "Export the user guide to PDF.", "Send me the budget PDF.",
+      "The package Jason sent has arrived.", "Put it in the session store.",
+      "We should rebuild this on Node.js.", "Meet me at 9 A.M. at example.com.",
+      "Look at stringphoto.png.", "Open meeting photo.gif.",
+    ])
+  func leavesOtherWordsAlone(said: String) {
+    #expect(write(said) == said)
+  }
+
+  @Test(
+    "A word that the user saved is not replaced, and one that the name also has does not stop it")
+  func savedWordsWin() {
+    #expect(
+      write("Open invoice pass at.go.", saved: ["Invoice Pass"]) == "Open invoice pass at.go.")
+    #expect(write("Open session store.swift.", saved: ["Swift"]) == "Open SessionStore.swift.")
+  }
+
+  @Test("A wrong spelling that is still in the text box does not hide the file")
+  func prefersTheFile() {
+    for texts in [
+      ["package.JSON", "session store.swift", "package.json", "SessionStore.swift"],
+      ["package.json", "SessionStore.swift", "package.JSON", "session store.swift"],
+    ] {
+      let names = ScreenFileNames(texts: texts)
+      #expect(names.edits(in: "Open package dot JSON.").map(\.shown) == ["package.json"])
+      #expect(names.edits(in: "Open session store.swift.").map(\.shown) == ["SessionStore.swift"])
+    }
+  }
+
+  @Test("Two names that sound the same change nothing")
+  func leavesATieAlone() {
+    let names = ScreenFileNames(texts: ["session-store.ts", "SessionStore.ts"])
+    #expect(names.edits(in: "Open session store dot ts.").isEmpty)
+  }
+}

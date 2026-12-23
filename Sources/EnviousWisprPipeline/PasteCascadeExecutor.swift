@@ -113,24 +113,52 @@ internal struct PasteDeliveryRequest {
   /// Tier 2 Cmd+V may use it, after `PasteService.selectForFullStopJoin` succeeds. Nil otherwise.
   var fullStopJoin: PasteService.FullStopJoin? = nil
 
-  /// #5556: the same payloads laid out as an email, or nil. Only the direct write and a local Cmd+V
-  /// may use it; every other route and every copy that stays keeps the text above.
+  /// #5556: the same payloads with what the screen adds, or nil. Only the direct write and a local
+  /// Cmd+V may use it; every other route and every copy that stays keeps the text above.
   var screenVersion: ScreenVersion? = nil
 
-  /// One text per payload kind, so the seam rules pick the kind exactly as without it.
+  /// Up to two texts per payload kind, so the seam rules pick the kind exactly as without them.
   struct ScreenVersion {
-    let layouts: [PasteService.PastePayloadKind: EmailEnvelope.Layout]
+    /// With the names as the window spells them.
+    var names: [PasteService.PastePayloadKind: String] = [:]
+    /// Laid out as an email, with those names when there are any.
+    var layouts: [PasteService.PastePayloadKind: EmailEnvelope.Layout] = [:]
     /// Whether the user still allows it. Asked at every write, because the switch or the list of
     /// skipped apps can change while a paste waits.
     let isAllowed: @MainActor () -> Bool
+    /// Whether the cursor is still where the layout expects it. Asked at every write too.
+    var isLayoutAllowed: @MainActor () -> Bool = { false }
   }
 
-  @MainActor var allowedScreenVersion: ScreenVersion? {
-    screenVersion.flatMap { $0.isAllowed() ? $0 : nil }
+  /// What a submitted text took from the screen.
+  enum ScreenVariant: Equatable {
+    case names, layout, namesAndLayout
+
+    var hasNames: Bool { self != .layout }
+    var hasLayout: Bool { self != .names }
   }
 
-  func isScreenVersion(_ payload: (text: String, kind: PasteService.PastePayloadKind)) -> Bool {
-    screenVersion?.layouts[payload.kind]?.text == payload.text
+  @MainActor var allowedLayouts: [PasteService.PastePayloadKind: EmailEnvelope.Layout]? {
+    guard let screenVersion, !screenVersion.layouts.isEmpty, screenVersion.isAllowed(),
+      screenVersion.isLayoutAllowed()
+    else { return nil }
+    return screenVersion.layouts
+  }
+
+  /// The best text for each payload kind that may be written now: the layout, else the names.
+  @MainActor var allowedScreenTexts: [PasteService.PastePayloadKind: String] {
+    guard let screenVersion, screenVersion.isAllowed() else { return [:] }
+    return screenVersion.names.merging((allowedLayouts ?? [:]).mapValues(\.text)) { $1 }
+  }
+
+  func screenVariant(
+    of payload: (text: String, kind: PasteService.PastePayloadKind)
+  ) -> ScreenVariant? {
+    let names = screenVersion?.names[payload.kind]
+    if screenVersion?.layouts[payload.kind]?.text == payload.text {
+      return names == nil ? .layout : .namesAndLayout
+    }
+    return names == payload.text ? .names : nil
   }
 
   func plainPayload(
@@ -245,8 +273,8 @@ internal struct PasteDeliveryResult {
   /// no route reached its write (#1785). Records what was SUBMITTED, never
   /// proof of what landed — Tier 2 only proves Cmd+V was posted.
   var submittedPayload: PasteService.PastePayloadKind?
-  /// #5556: whether that payload was its screen version (`PasteDeliveryRequest.screenVersion`).
-  var submittedScreenVersion = false
+  /// #5556: what that payload took from the screen (`PasteDeliveryRequest.screenVersion`), or nil.
+  var submittedScreenVersion: PasteDeliveryRequest.ScreenVariant?
   /// #1332. Why the Tier 1 fast route did not deliver, and both settability
   /// answers as one token. Nil when Tier 1 delivered.
   var axDeclineReason: String?
@@ -1095,8 +1123,8 @@ internal final class PasteCascadeExecutor {
     var unresolvedSubmission: UnresolvedClipboardSubmission? = nil
     let targetBundleID = request.targetApp?.bundleIdentifier
     let isRemoteDesktopTarget = SelectionAcquisition.isKeystrokeForwarding(targetBundleID)
-    /// #5556: whether the last submitted payload was laid out from what is on screen.
-    var submittedScreenVersion = false
+    /// #5556: what the last submitted payload took from the screen.
+    var submittedScreenVersion: PasteDeliveryRequest.ScreenVariant?
     if !axTrusted {
       classification = classifyPasteFocus(
         elementPresent: true, roleIsTextField: false, targetBundleID: nil)
@@ -1185,9 +1213,10 @@ internal final class PasteCascadeExecutor {
     }
     // #5556: Apple Mail's message is a web area, which is not a text role. The screen read confirmed
     // that this one is being edited, so Cmd+V may be used, as for a field with no readable role.
-    if classification == .nonText, axTrusted, request.allowedScreenVersion != nil {
-      classification = .missing
-    }
+    // Only for the layout: names alone open no new route.
+    let isKeyPasteForLayout =
+      classification == .nonText && axTrusted && request.allowedLayouts != nil
+    if isKeyPasteForLayout { classification = .missing }
     let canAttemptKeyPaste = classification.canAttemptKeyPaste
     // #1070: one clipboard decision for both key tiers and the cleanup below.
     let keyClipboard = request.keyPasteClipboardPolicy(for: classification)
@@ -1298,10 +1327,10 @@ internal final class PasteCascadeExecutor {
       let practiceEditor =
         request.origin == .dictation && !request.targetElementIsRetried
         ? PasteService.practiceEditorIdentifier(of: element) : nil
-      let layouts = request.allowedScreenVersion?.layouts
+      let screenTexts = request.allowedScreenTexts
       let insert = PasteService.insertViaAccessibility(
-        legacy: layouts?[.legacy]?.text ?? request.legacyText,
-        repaired: request.repairedText.map { layouts?[.repaired]?.text ?? $0 },
+        legacy: screenTexts[.legacy] ?? request.legacyText,
+        repaired: request.repairedText.map { screenTexts[.repaired] ?? $0 },
         context: request.caretContext,
         element: element,
         requireFocusedElementMatch: request.targetElementIsRetried || practiceEditor != nil,
@@ -1325,11 +1354,11 @@ internal final class PasteCascadeExecutor {
       if let attempted = insert.writeCall.attemptedText {
         copiesSubmittedLengths.append(attempted.utf16.count)
         if let kind = insert.submitted {
-          submittedScreenVersion = request.isScreenVersion((attempted, kind))
+          submittedScreenVersion = request.screenVariant(of: (attempted, kind))
         }
         #if DEBUG
           // The log never holds a digest of text shaped by what is on screen (#5556).
-          if !submittedScreenVersion {
+          if submittedScreenVersion == nil {
             submissionLedger.append(submissionToken(tier: .axDirect, text: attempted))
           }
         #endif
@@ -1339,7 +1368,7 @@ internal final class PasteCascadeExecutor {
       axDeclineReason = insert.declineReason
       axSettability = insert.settability
       axAllowsRetry = disposition.allowsAutomaticRetry
-      if disposition != .delivered { submittedScreenVersion = false }
+      if disposition != .delivered { submittedScreenVersion = nil }
       switch disposition {
       case .delivered:
         tier = .axDirect
@@ -1505,7 +1534,7 @@ internal final class PasteCascadeExecutor {
           joinSelection = selection
           payload = (join.text, .fullStopJoin)
         }
-        payload = screenVersion(of: payload, request: request)
+        payload = screenVersion(of: payload, request: request, layoutOnly: isKeyPasteForLayout)
         defer {
           if let joinSelection, tier != .cgEvent { PasteService.abandonJoinSelection(joinSelection) }
         }
@@ -1607,7 +1636,8 @@ internal final class PasteCascadeExecutor {
               preSnapshotBoardID: preSnapshotBoardID,
               initialPayload: payload,
               original: arrivalCapture,
-              joinSelection: joinSelection)
+              joinSelection: joinSelection,
+              isKeyPasteForLayout: isKeyPasteForLayout)
             {
             case .proceed(let refreshedPayload, let refreshedGate, let proceedArrival):
               payload = refreshedPayload
@@ -1650,12 +1680,12 @@ internal final class PasteCascadeExecutor {
               (snapshot != nil) ? keyClipboard : (restore: false, kind: PasteService.WriteKind.kept)
             tiersAttempted.append(.cgEvent)
             submittedKind = payload.kind
-            submittedScreenVersion = request.isScreenVersion(payload)
+            submittedScreenVersion = request.screenVariant(of: payload)
             copiesSubmittedLengths.append(payload.text.utf16.count)
             lastSubmittedAlreadyUnmarkedLegacy =
               payload.text == request.legacyText && keyClipboard.kind != .temporary
             #if DEBUG
-              if !submittedScreenVersion {
+              if submittedScreenVersion == nil {
                 submissionLedger.append(submissionToken(tier: .cgEvent, text: payload.text))
               }
             #endif
@@ -1761,7 +1791,7 @@ internal final class PasteCascadeExecutor {
             }
             let dispatchResult = await PasteService.pasteToActiveApp(
               payload.text, to: self.pasteboard,
-              kind: submittedScreenVersion ? .thisMacOnly : keyClipboard.kind,
+              kind: submittedScreenVersion != nil ? .thisMacOnly : keyClipboard.kind,
               beforeKeystroke: prePostGate,
               postKeystroke: poster)
             if let updatedReason = bounceReason.value {
@@ -2368,7 +2398,7 @@ internal final class PasteCascadeExecutor {
       routeWroteClipboard: tier != .axDirect,
       willRestoreUserClipboard: didScheduleRestore,
       fellBackToClipboardOnly: false,
-      submittedScreenVersion: submittedScreenVersion && tier == .cgEvent),
+      submittedScreenVersion: submittedScreenVersion != nil && tier == .cgEvent),
       Self.shouldRunLegacyRewrite(unresolved: unresolvedSubmission)
     {
       if let submitted = submittedClipboardChangeCount {
@@ -2473,7 +2503,7 @@ internal final class PasteCascadeExecutor {
       tier: tier, durationMs: durationMs, outcome: outcome, submittedPayload: submittedKind,
       axDeclineReason: axDeclineReason?.rawValue, axSettability: axSettability?.telemetryValue)
     result.submittedScreenVersion =
-      submittedScreenVersion && (tier == .axDirect || tier == .cgEvent)
+      tier == .axDirect || tier == .cgEvent ? submittedScreenVersion : nil
     if let before = copiesBeforeImage, let element = request.targetElement,
       !copiesSubmittedLengths.isEmpty
     {
@@ -2834,7 +2864,8 @@ internal final class PasteCascadeExecutor {
     preSnapshotBoardID: ObjectIdentifier,
     initialPayload: (text: String, kind: PasteService.PastePayloadKind),
     original: PasteArrivalCapture?,
-    joinSelection: PasteService.JoinSelection? = nil
+    joinSelection: PasteService.JoinSelection? = nil,
+    isKeyPasteForLayout: Bool = false
   ) -> PostCaptureRevalidationResult {
     switch capture {
     case .changedDuringRead:
@@ -2864,7 +2895,8 @@ internal final class PasteCascadeExecutor {
       // Only Cmd+V may carry the screen version (#5556); the other routes keep the plain text.
       let refreshedPayload =
         tier == .cgEvent
-        ? screenVersion(of: refreshedBase, request: request) : refreshedBase
+        ? screenVersion(of: refreshedBase, request: request, layoutOnly: isKeyPasteForLayout)
+        : refreshedBase
       #if DEBUG
         // #5311 Live UAT: ties a marker-witness row to a refreshed capture by take ID. The phase is
         // read before `prepare` finishes an armed original.
@@ -2941,15 +2973,21 @@ internal final class PasteCascadeExecutor {
   ///
   /// Cmd+V goes to whatever has the focus now. The user can move from the message to the subject line
   /// while the text is prepared, so the message must still be the focused box.
+  ///
+  /// - Parameter layoutOnly: Cmd+V is used only because of the layout, so without it the plain text goes.
   private func screenVersion(
-    of payload: (text: String, kind: PasteService.PastePayloadKind), request: PasteDeliveryRequest
+    of payload: (text: String, kind: PasteService.PastePayloadKind), request: PasteDeliveryRequest,
+    layoutOnly: Bool
   ) -> (text: String, kind: PasteService.PastePayloadKind) {
-    guard let element = request.targetElement,
-      let text = request.allowedScreenVersion?.layouts[payload.kind]?.text,
+    let text =
+      layoutOnly
+      ? request.allowedLayouts?[payload.kind]?.text : request.allowedScreenTexts[payload.kind]
+    guard let text, let element = request.targetElement,
       PasteService.freshFocusedElement(matching: element) != nil
     else {
-      // A payload that is already the screen version goes back to the plain text of its kind.
-      return request.isScreenVersion(payload) ? request.plainPayload(payload.kind) : payload
+      // A payload that is already a screen version goes back to the plain text of its kind.
+      return request.screenVariant(of: payload) != nil
+        ? request.plainPayload(payload.kind) : payload
     }
     return (text, payload.kind)
   }
