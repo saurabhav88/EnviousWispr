@@ -24,13 +24,17 @@ extension InverseTextNormalizer {
   private static let nameVerbs = wordSet("mark bill will may grant chase sue rob skip pat")
   /// The last word of an address cue after which "will" and "may" are names.
   private static let cueEnds = wordSet("is to at on")
+  /// Function words that are surnames when written with a capital ("David He", "Priya May").
+  private static let functionSurnames = wordSet("he may will do so no can must back")
   /// The first word of a place.
   private static let placeWords = wordSet("san santa saint sao são los las")
 
   private static let fullNameWord = #"\p{L}[\p{L}\p{M}]*(?:['’-]\p{L}[\p{L}\p{M}]*)*"#
   private static let fullNamePattern =
-    #"(?<![\p{L}\p{M}\p{N}_.@+'’/-])(?<first>"# + fullNameWord + #")\s+(?<last>"# + fullNameWord
-    + #")\s+(?<atw>at(?:\s+the\s+rate(?:\s+of)?)?|"# + addressAtAlt + #")\s+(?<host>(?:"# + uLabel
+    #"(?<![\p{L}\p{M}\p{N}_.@+'’/-])(?<first>"# + fullNameWord
+    + #")(?:(?<=[^\p{L}\p{M}]\p{L})\.)?\s+(?<last>"#
+    + fullNameWord + #")\s+(?<atw>at(?:\s+the\s+rate(?:\s+of)?)?|"# + addressAtAlt
+    + #")\s+(?<host>(?:"# + uLabel
     + #"(?:\.|\s+(?:"# + addressDotAlt + #")\s+)){1,6}(?<tld>"# + neutralDottedTLDAlt
     + #"))(?![\p{L}\p{M}\p{N}_@-]|\.[\p{L}\p{N}])"#
 
@@ -38,12 +42,13 @@ extension InverseTextNormalizer {
   ///   - english: the take is on the English route, where a word that is not ordinary English may
   ///     be a name too. On the others a name must be on the list, because German writes every noun
   ///     with a capital.
+  ///   - german: the take is on the German route, so "ü" in a mailbox is "ue".
   ///   - savedAddresses: whole addresses the user saved, lower case.
   /// - Returns: the text. A full name left as said carries `keptNameMark` after its surname, so no
   ///   later address pass gives the address to the surname alone ("Watch Harry
   ///   Potter@netflix.com"). The caller removes the marks after its last address pass.
   func fullNameAddresses(
-    _ t: String, english: Bool, savedAddresses: Set<String>,
+    _ t: String, english: Bool, german: Bool = false, savedAddresses: Set<String>,
     words: OrdinaryEnglishWords? = .shared
   ) -> String {
     let matches = reMatches(Self.fullNamePattern, t)
@@ -51,7 +56,9 @@ extension InverseTextNormalizer {
     var out = ""
     var copied = 0
     for m in matches {
-      switch readFullName(m, english: english, saved: savedAddresses, words: words) {
+      switch readFullName(
+        m, english: english, german: german, saved: savedAddresses, words: words)
+      {
       case .notAName: continue
       case .refused:
         let surname = m.result.range(withName: "last")
@@ -86,7 +93,7 @@ extension InverseTextNormalizer {
   }
 
   private func readFullName(
-    _ m: Match, english: Bool, saved: Set<String>, words: OrdinaryEnglishWords?
+    _ m: Match, english: Bool, german: Bool, saved: Set<String>, words: OrdinaryEnglishWords?
   ) -> FullNameReading {
     let ns = m.ns
     let first = m.g("first") ?? ""
@@ -95,27 +102,42 @@ extension InverseTextNormalizer {
     func isOrdinary(_ word: String) -> Bool { words?.contains(word) ?? true }
     func isListed(_ word: String) -> Bool { Self.firstNames.contains(word.lowercased()) }
 
+    let isCapitalised = Self.startsUppercase(first) && Self.startsUppercase(last)
+    // "John Q. Smith at", "Vincent van Gogh at": not read, and never the surname alone.
+    if Self.isInsideName(first), Self.startsUppercase(last),
+      let given = Self.givenName(ns, before: m.result.range.location),
+      isListed(given) || (english && !isOrdinary(given))
+    {
+      return .refused
+    }
     // Two words that are a first name and a surname.
     let lower = last.lowercased()
     var start = m.result.range.location
     var isCued = english && Self.cueStands(ns, before: start)
+    // "Cc Priya at", "meine E-Mail ist Sorb at": the first word is the end of the cue.
+    func firstEndsCue() -> Bool {
+      english && !isListed(first)
+        && Self.cueStands(ns, before: m.result.range(withName: "last").location)
+    }
     // A name right after an address cue that this pass cannot read ("my email: al taylor at"). The
     // other passes would write only its surname.
     let isNameLeftWhole =
       isCued && !Self.mailboxWords.contains(lower)
       && (isListed(first) || !isOrdinary(first)
         || Self.nameParticles.contains(first.lowercased()))
-      // "meine E-Mail ist Sorb at": the first word is the end of the cue.
-      && !Self.cueStands(ns, before: m.result.range(withName: "last").location)
+      && !firstEndsCue()
     guard first.count > 1, last.count > 1, !Self.nameParticles.contains(lower),
-      !Self.nameParticles.contains(first.lowercased()), !Self.functionWords.contains(lower),
+      !Self.nameParticles.contains(first.lowercased()),
+      !Self.functionWords.contains(lower)
+        || (isCapitalised && isListed(first) && Self.functionSurnames.contains(lower)
+          && !Self.nameVerbs.contains(first.lowercased())),
       !Self.notMailboxWords.contains(lower), !Self.mailboxWords.contains(lower),
       !Self.placeWords.contains(first.lowercased()), !first.contains("'"), !first.contains("’"),
       isListed(first) || !Self.isAllCapitals(first)
     else { return isNameLeftWhole ? .refused : .notAName }
     var names = [first, last]
     var previous = Self.wordBeforeName(ns, start)
-    if Self.startsUppercase(first), Self.startsUppercase(last) {
+    if isCapitalised {
       // Not on the list. These languages write no noun with a capital, so a capital inside the
       // sentence is a name. German does, so there an address cue must stand before it.
       let isNameByCapital =
@@ -127,12 +149,17 @@ extension InverseTextNormalizer {
       // Vostrik at", "email Customer Care at").
       guard isListed(first) || isNameByCapital || (english && (isCued || !isOrdinary(first)))
       else { return .notAName }
+      if firstEndsCue() { return .notAName }
+      // "Venmo Priya at gmail.com": the first word of the sentence is no name here.
+      if english, !isCued, !isListed(first), isListed(last), previous?.isAfterPunctuation ?? true {
+        return .refused
+      }
       // "Mark Priya at northwind.com as done": the first word is a verb here.
       if english, !isCued, previous?.isAfterPunctuation ?? true, isListed(last), lower != "smith",
         Self.nameVerbs.contains(first.lowercased()),
         previous != nil || !nothingFollows(m)
       {
-        return .notAName
+        return .refused
       }
       if let word = previous, !word.isAfterPunctuation, Self.startsUppercase(word.text),
         // "the CEO John Smith"
@@ -165,7 +192,8 @@ extension InverseTextNormalizer {
     }
 
     guard let host = fullNameHost(m, atWord: atWord) else { return .refused }
-    let mailbox = names.joined().lowercased().filter { $0 != "'" && $0 != "’" }
+    let mailbox = Self.plainLetters(
+      names.joined().lowercased().filter { $0 != "'" && $0 != "’" }, german: german)
     if let known = Self.savedSpelling(of: mailbox, host: host, saved) {
       return .address(known, start: start)
     }
@@ -183,6 +211,36 @@ extension InverseTextNormalizer {
       else { return .refused }
     }
     return .address(mailbox + "@" + host, start: start)
+  }
+
+  /// An initial, or a word such as "van": the name started before it.
+  private static func isInsideName(_ word: String) -> Bool {
+    word.trimmingCharacters(in: ["."]).count == 1 || nameParticles.contains(word.lowercased())
+  }
+
+  /// The capitalised word that starts a name whose next words are initials or words such as "van".
+  private static func givenName(_ ns: NSString, before start: Int) -> String? {
+    var word = wordBeforeName(ns, start)
+    for _ in 0..<2 {
+      guard let inside = word, isInsideName(inside.text) else { break }
+      word = wordBeforeName(ns, inside.location)
+    }
+    guard let word, !word.isAfterPunctuation, startsUppercase(word.text) else { return nil }
+    return word.text
+  }
+
+  /// Without accents: a mailbox almost never has one ("josenunez@gmail.com"). Text that is not in
+  /// Latin letters stays.
+  private static func plainLetters(_ mailbox: String, german: Bool) -> String {
+    var text = mailbox.precomposedStringWithCanonicalMapping
+    let umlauts = german ? [("ä", "ae"), ("ö", "oe"), ("ü", "ue")] : []
+    for (letter, plain) in umlauts + [
+      ("ß", "ss"), ("ø", "o"), ("æ", "ae"), ("œ", "oe"), ("ł", "l"),
+    ] {
+      text = text.replacingOccurrences(of: letter, with: plain)
+    }
+    text = text.folding(options: .diacriticInsensitive, locale: nil)
+    return text.utf8.allSatisfy { $0 < 128 } ? text : mailbox
   }
 
   private struct WordBeforeName {

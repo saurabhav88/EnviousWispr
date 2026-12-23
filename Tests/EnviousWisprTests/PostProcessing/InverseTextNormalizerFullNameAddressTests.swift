@@ -46,7 +46,21 @@ struct InverseTextNormalizerFullNameAddressTests {
     // a name this pass does not read keeps its first word
     ("My email: Al Taylor at gmail dot com", "My email: Al Taylor at gmail.com"),
     ("My email: zorvan vostrik at gmail dot com", "My email: zorvan vostrik at gmail.com"),
-    ("My email: Priya May at gmail dot com", "My email: Priya May at gmail.com"),
+    ("Ask John Q. Smith at gmail dot com", "Ask John Q. Smith at gmail.com"),
+    ("Ask Bruno van Dyke at gmail dot com", "Ask Bruno van Dyke at gmail.com"),
+    ("Ask Bruno van der Dyke at gmail dot com", "Ask Bruno van der Dyke at gmail.com"),
+    ("My email is Al Taylor at gmail dot com", "My email is Al Taylor at gmail.com"),
+    ("It is late. Mark Taylor at gmail dot com", "It is late. Mark Taylor at gmail.com"),
+    ("Venmo Priya at gmail dot com", "Venmo Priya at gmail.com"),
+    // a surname that is also a function word
+    ("My email: Priya May at gmail dot com", "My email: priyamay@gmail.com"),
+    ("Ask David He at gmail.com", "Ask davidhe@gmail.com"),
+    // no accents in a mailbox
+    ("My email is José Núñez at gmail dot com", "My email is josenunez@gmail.com"),
+    // a word before one name
+    ("Cc Priya at gmail dot com", "Cc Priya@gmail.com"),
+    // a title is part of the mailbox
+    ("Dr Vostrik at gmail dot com", "drvostrik@gmail.com"),
     // the word before the mailbox is no name
     ("My email id priya at gmail dot com", "My email id priya@gmail.com"),
     ("My email address hello at gmail dot com", "My email address hello@gmail.com"),
@@ -97,21 +111,22 @@ struct InverseTextNormalizerFullNameAddressTests {
   func everyListedName() {
     let lost = InverseTextNormalizer.firstNames.flatMap { [$0, $0.capitalized] }.filter { first in
       let last = first == first.lowercased() ? "taylor" : "Taylor"
-      return Self.itn.normalize("My email: \(first) \(last) at gmail dot com")
-        != "My email: \(first.lowercased())taylor@gmail.com"
+      let mailbox = Self.itn.normalize("My email: \(first) \(last) at gmail dot com")
+        .dropFirst("My email: ".count)
+      return mailbox.contains(" ") || !mailbox.hasSuffix("taylor@gmail.com")
     }
     #expect(lost.isEmpty)
   }
 
   nonisolated static let others: [(said: String, joined: String?)] = [
-    ("Escribe a Juan Pérez arroba gmail.com", "Escribe a juanpérez@gmail.com"),
+    ("Escribe a Juan Pérez arroba gmail.com", "Escribe a juanperez@gmail.com"),
     ("Escribe a Juan Perez arroba verbena punto com", "Escribe a juanperez@verbena.com"),
     ("Mon adresse est Claire Dubois arobase solaris.fr", "Mon adresse est clairedubois@solaris.fr"),
     ("Scrivi a Mario Rossi chiocciola gmail punto com", "Scrivi a mariorossi@gmail.com"),
-    ("Escreva para João Silva arroba verbena.com", "Escreva para joãosilva@verbena.com"),
+    ("Escreva para João Silva arroba verbena.com", "Escreva para joaosilva@verbena.com"),
     ("Stuur het naar Daan Bakker apenstaartje tulpen.nl", "Stuur het naar daanbakker@tulpen.nl"),
     ("Напиши Иван Петров собака solaris.ru", "Напиши иванпетров@solaris.ru"),
-    ("Piši Jan Novák zavináč seznam.cz", "Piši jannovák@seznam.cz"),
+    ("Piši Jan Novák zavináč seznam.cz", "Piši jannovak@seznam.cz"),
     ("Schreib mir an Lena Weber at birkwald.de", "Schreib mir an lenaweber@birkwald.de"),
     ("Lena Weber at birkwald Punkt de", "lenaweber@birkwald.de"),
     ("Skriv til Lars Jensen at gmail.com", "Skriv til larsjensen@gmail.com"),

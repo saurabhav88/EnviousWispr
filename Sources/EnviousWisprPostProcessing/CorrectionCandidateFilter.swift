@@ -156,7 +156,7 @@ package enum CorrectionCandidateFilter {
   /// "jsmith@northwind.com"): a finished address, not an edit abandoned half-way (#5632).
   private static func isInitialAndSurname(original: String, corrected: String) -> Bool {
     guard let old = SavedEmailAddress(original), let new = SavedEmailAddress(corrected),
-      old.host == new.host
+      old.host == new.host, !InverseTextNormalizer.mailboxWords.contains(old.mailbox)
     else { return false }
     let name = old.mailbox.filter(\.isLetter)
     let short = new.mailbox.filter(\.isLetter)

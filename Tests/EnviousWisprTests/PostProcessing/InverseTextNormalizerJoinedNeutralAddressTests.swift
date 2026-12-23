@@ -97,7 +97,7 @@ struct InverseTextNormalizerJoinedNeutralAddressTests {
     ("nella chiocciolaverbena.it", nil),
     ("juan 23 arroba verbena.com", nil),
     ("la palabra arroba verbena.com", nil),
-    // a full name, of which only the last word would be written
+    // a full name; one that no pass can read stays as said
     ("Scrivi a Mario Rossi chiocciola verbena.it", "Scrivi a mariorossi@verbena.it"),
     ("Scrivi a Mario Rossichiocciola verbena.it", nil),
     ("Mario di Rossi chiocciola verbena.it", nil),

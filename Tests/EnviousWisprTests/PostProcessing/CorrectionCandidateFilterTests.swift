@@ -433,6 +433,7 @@ import Testing
       ("johnsmith@northwind.com", "smith@northwind.com", false),
       ("johnsmith@northwind.com", "jsmi@northwind.com", false),
       ("johnsmith", "jsmith", false),
+      ("support@northwind.com", "sort@northwind.com", false),
     ])
   func addressCutToItsInitial(original: String, corrected: String, isJudged: Bool) {
     #expect(

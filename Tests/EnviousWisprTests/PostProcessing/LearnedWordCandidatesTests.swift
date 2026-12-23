@@ -441,6 +441,26 @@ struct LearnedWordCandidatesTests {
     #expect(questions.map(\.word) == (isAsked ? [new + "@northwind.com"] : []))
   }
 
+  @Test(
+    "#5632: a fixed full name is found as each engine and language writes it",
+    arguments: [
+      ("Write to John O'Brien at gmail.com", "johnobrien", "jobrien"),
+      ("Write to Mary Smith-Jones at gmail.com", "marysmith-jones", "mjones"),
+      ("Escribe a John Smith arroba gmail punto com", "johnsmith", "jsmith"),
+      ("Escribe a José Núñez arroba gmail.com", "josenunez", "jnunez"),
+      ("Schreib an Lena Müller ät gmail.com", "lenamueller", "lmueller"),
+      ("Escribe a ventas arroba gmail punto com", "ventas", "venta"),
+      // the second fix of one address
+      ("Write to John Smith at gmail.com", "john.smith", "jsmith"),
+    ])
+  func fixedNameInEachForm(text: String, old: String, new: String) {
+    let learned = [
+      LearnedWord(canonical: new + "@gmail.com", observedMisspellings: [old + "@gmail.com"])
+    ]
+    let questions = LearnedWordCandidates.questions(for: text, learned: learned)
+    #expect(questions.map(\.word) == [new + "@gmail.com"])
+  }
+
   @Test("#5620: an address after the word plus is still asked about")
   func addressAfterPlus() {
     let learned = [

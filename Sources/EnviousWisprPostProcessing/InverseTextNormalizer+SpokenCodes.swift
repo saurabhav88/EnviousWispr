@@ -409,7 +409,7 @@ extension InverseTextNormalizer {
     // nothing to convert comes back byte-identical.
     // Order (Codex plan r3 P2): addresses first, each refusing text an earlier pass wrote.
     // First, or a pass below writes only the last word of a full name (#5632).
-    var t = fullNameAddresses(text, english: false, savedAddresses: saved)
+    var t = fullNameAddresses(text, english: false, german: german, savedAddresses: saved)
     t = emails(t, neutral: true, savedAddresses: saved)
     t = neutralUnicodeEmails(t, savedAddresses: saved)
     t = neutralGluedAtWordEmails(t, savedAddresses: saved)
