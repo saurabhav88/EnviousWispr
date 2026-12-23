@@ -63,7 +63,16 @@
       .init(
         id: "stillInMeeting", title: "Still in a meeting? (10 quiet minutes)",
         content: .stillInMeeting(secondsLeft: 30)),
+      .init(
+        id: "fileReady", title: "Your transcript is ready (Transcribe a File)",
+        content: .fileReady(name: previewFileName)),
+      .init(
+        id: "fileNeedsAttention", title: "Your file needs attention (Transcribe a File)",
+        content: .fileNeedsAttention(name: previewFileName)),
     ]
+
+    /// Long enough to show how a file name is cut.
+    static let previewFileName = "NASA MAVEN pre-launch news conference, full recording.mp4"
 
     /// A fixed id for the preview's ready card; Open on a preview never opens anything.
     static let previewMeeting = UUID(uuidString: "00000000-0000-0000-0000-000000004232")!
@@ -85,6 +94,7 @@
       case .manualStart: CallDetectionCoordinator.manualStartLength
       case .firstTip, .lastTip, .needsAttention, .couldNotStart, .noTranscriptionEngine:
         CallDetectionPolicy.noteTimeout
+      case .fileReady, .fileNeedsAttention: FileImportFinishedCard.lifetimeSeconds
       case .endConfirmation: nil
       }
     }
