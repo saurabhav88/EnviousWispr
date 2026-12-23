@@ -226,6 +226,9 @@
         // The coordinator can move between the walk's last poll and this line; a reply
         // must describe the run it watched, never whatever is there now.
         let outcome = coordinator.generation == watchedGeneration ? observed : .superseded
+        // Read before the release: a refusal that keeps the audio (no speech) is released by
+        // `startOver()`, which clears the run's configuration with the file.
+        let polisher = coordinator.runConfiguration?.polishModel
         releaseOwnFileIfStillHeld()
         var fields = outcome.fields
         // Only a run this door started may claim a row; `superseded` names nothing, so a
@@ -245,8 +248,8 @@
         // THIS run's `beginRun()`: present on a finish and on a refusal raised after
         // Start (transcription threw, no speech, polisher not ready), absent on a refusal
         // before it (unreadable file, engine busy). Cloud review, PR #2887, rounds 2-3.
-        if outcome.claimsRun, let model = coordinator.runConfiguration?.polishModel {
-          fields["polisher"] = model
+        if outcome.claimsRun, let polisher {
+          fields["polisher"] = polisher
         }
         inFlight = nil
         walkTask = nil
@@ -326,7 +329,7 @@
         if !started {
           switch c.state {
           case .ready:
-            guard c.step == .upload else { return .unexpected("step=\(c.step)") }
+            guard c.step == .setUp else { return .unexpected("step=\(c.step)") }
             let readiness = await settledReadiness(deadline: deadline)
             // The probe suspended. Before EITHER branch: a cancellation means no reply;
             // a moved generation means the user took the coordinator and this file is no
@@ -338,11 +341,7 @@
             if case .blocked(let block) = readiness {
               return Outcome(status: "refused", detail: "polishNotReady:\(block)")
             }
-            for target in [FileImportCoordinator.Step.transcription, .polish, .review] {
-              c.advance()
-              guard c.step == target else { return .unexpected("step=\(c.step)") }
-            }
-            // Start. `advance()` at `.review` with no transcript in hand calls `start()`,
+            // Start. `advance()` on Set up with no transcript in hand calls `start()`,
             // which bumps the generation itself; re-captured so the guard above keeps
             // watching THIS run.
             c.advance()
@@ -384,8 +383,8 @@
 
     /// The ONE exit-side rule for the door's own file, applied after every walk, whatever
     /// its outcome: if the coordinator is still ours (generation unmoved) and holds audio
-    /// in hand (`isReadyToRun`: `.ready`, or a refusal about the ENGINE with the decoded
-    /// audio kept for the screen's Try again) or is still reading it, release it the way
+    /// in hand (`isReadyToRun`: `.ready`, or a refusal with the decoded audio kept for the
+    /// screen's Try again) or is still reading it, release it the way
     /// the screen releases its own (`startOver()`). Left there, that file reads as a
     /// user's file in hand and blocks every later request, and the door exposes no Try
     /// again. One rule at the exit instead of one per branch, because the branches kept

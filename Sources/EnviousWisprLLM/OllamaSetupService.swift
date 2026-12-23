@@ -201,6 +201,10 @@ public final class OllamaSetupService {
   /// `hostedModelAddState`. Cleared when any pull starts, on Cancel, when the user leaves
   /// Ollama (`cancelHostedResolution`), and when the daemon lists the model.
   package private(set) var lastPullFailure: PullFailure?
+  /// #5613: the models whose removal Ollama has not answered yet, by the name asked for.
+  package private(set) var removingModelNames: Set<String> = []
+  /// #5613: the models whose last removal Ollama did not do.
+  package private(set) var failedRemovalModelNames: Set<String> = []
 
   /// #3836: the exact name of the model a typed-name Download is for, so the Models sheet keeps
   /// that row (with progress and Cancel while it runs) after the search text changes or the sheet
@@ -1688,6 +1692,10 @@ public final class OllamaSetupService {
     request.httpBody = try? JSONSerialization.data(withJSONObject: body)
     request.timeoutInterval = 30
 
+    guard removingModelNames.insert(name).inserted else { return }
+    failedRemovalModelNames.remove(name)
+    defer { removingModelNames.remove(name) }
+
     let send = transport ?? { try await URLSession.shared.data(for: $0) }
     do {
       let (_, response) = try await send(request)
@@ -1708,9 +1716,12 @@ public final class OllamaSetupService {
           setupState = .runningNoModels
           UserDefaults.standard.set(false, forKey: Self.lastKnownStateKey)
         }
+      } else {
+        failedRemovalModelNames.insert(name)
       }
     } catch {
-      // Silently ignore delete errors -- user can try again
+      // The Models sheet says so under the row; the user can try again.
+      failedRemovalModelNames.insert(name)
     }
   }
 

@@ -18,13 +18,13 @@ import Testing
 struct TranscribeFileButtonTreatmentTests {
   /// Derived from this file rather than the working directory: a relative path would scan
   /// whichever checkout happens to be current, and this repo routinely has four open.
-  static var viewSource: String? {
+  static func source(_ file: String) -> String? {
     let url = URL(fileURLWithPath: #filePath)
       .deletingLastPathComponent()  // Views
       .deletingLastPathComponent()  // EnviousWisprTests
       .deletingLastPathComponent()  // Tests
       .deletingLastPathComponent()  // repo root
-      .appendingPathComponent("Sources/EnviousWisprAppKit/Views/Settings/TranscribeFileView.swift")
+      .appendingPathComponent("Sources/EnviousWisprAppKit/Views/Settings/\(file)")
     return try? String(contentsOf: url, encoding: .utf8)
   }
 
@@ -33,8 +33,8 @@ struct TranscribeFileButtonTreatmentTests {
   @Test("the wizard's secondary is the quiet treatment, never the purple pill")
   func theSecondaryIsQuiet() throws {
     let source = try #require(
-      Self.viewSource, "TranscribeFileView.swift is unreadable, so this check would prove nothing")
-    guard let helper = source.range(of: "private func wizardSecondary") else {
+      Self.source("TranscribeFilePageShell.swift"), "unreadable, so this check would prove nothing")
+    guard let helper = source.range(of: "func wizardSecondary") else {
       Issue.record("wizardSecondary is gone")
       return
     }
@@ -53,21 +53,41 @@ struct TranscribeFileButtonTreatmentTests {
     #expect(TranscribeFileView.dropAreaIsLit(hovered: true, dragTargeted: true))
   }
 
-  /// Controls 15: the formats are two fixed rows of four, so a narrow width cannot orphan one.
-  @Test("supported formats are two balanced rows holding every format once")
-  func formatRowsBalanced() {
-    let rows = TranscribeFileView.supportedFormatRows
-    #expect(rows.count == 2)
-    let split = rows.map { $0.split(separator: " ").map(String.init) }
-    #expect(split.map(\.count) == [4, 4])
-    #expect(split.flatMap { $0 } == TranscribeFileView.supportedFormats)
+  /// #5613: Back from Set up after a refusal once showed the empty box, and the only way on was
+  /// to read the same file again.
+  @Test("a refused file that can run again keeps its card; one that cannot gives the empty box")
+  @MainActor
+  func refusedFilePanel() {
+    let file = FileImportCoordinator.ChosenFile(
+      name: "talk.m4a", seconds: 60, byteCount: 1, codec: "AAC", sampleRate: 44_100, channelCount: 1
+    )
+    let refused = FileImportCoordinator.State.rejected(.noSpeechFound)
+    #expect(TranscribeFileView.startPanel(refused, file: file, canRetry: true) == .chosen(file))
+    #expect(TranscribeFileView.startPanel(refused, file: file, canRetry: false) == .drop)
+    #expect(TranscribeFileView.startPanel(.finished, file: file, canRetry: false) == .chosen(file))
+    #expect(TranscribeFileView.startPanel(.stopped, file: file, canRetry: false) == .drop)
+    #expect(TranscribeFileView.startPanel(.idle, file: nil, canRetry: false) == .drop)
+    #expect(
+      TranscribeFileView.startPanel(.reading(fileName: "a"), file: nil, canRetry: false)
+        == .reading("a"))
+  }
+
+  /// Controls 15: in a narrow window the types take two lines, and none may drop out.
+  @Test("the two lines of file types are balanced and together hold every type once")
+  @MainActor
+  func formatLinesHoldEveryType() {
+    for formats in [TranscribeFileView.supportedFormats, ["m4a", "mp3", "wav"]] {
+      let halves = TranscribeFileView.formatHalves(formats)
+      #expect(Array(halves.first) + Array(halves.second) == formats)
+      #expect(abs(halves.first.count - halves.second.count) <= 1, "one line is much longer")
+    }
   }
 
   /// Controls 15: drag entry is tracked through `onDrop`'s `isTargeted`, the formats are one
-  /// quiet text run (no chip outlines), and the area stays ONE button with one label.
+  /// quiet run of text (no chip outlines), and the area stays ONE button with one label.
   @Test("the drop area tracks drag entry, shows formats as quiet text, and stays one button")
   func dropAreaShape() throws {
-    let source = try #require(Self.viewSource)
+    let source = try #require(Self.source("TranscribeFileStartPage.swift"))
     let start = try #require(source.range(of: "private var dropZone: some View"))
     let end = try #require(source.range(of: "static let supportedFormats"))
     let body = String(source[start.lowerBound..<end.lowerBound])
@@ -81,7 +101,7 @@ struct TranscribeFileButtonTreatmentTests {
         ".strokeBorder(Self.dropAreaIsLit(hovered:dropAreaHovered,dragTargeted:dropAreaTargeted)"),
       "the border is not driven by dropAreaIsLit")
     #expect(flat.contains(".onHover{dropAreaHovered=$0}"), "hover does not set the state")
-    #expect(body.contains("ForEach(Self.supportedFormatRows"), "formats are not the fixed rows")
+    #expect(body.contains("formatRow(Self.supportedFormats"), "the file types are not listed")
     #expect(body.components(separatedBy: "Button(action:").count - 1 == 1, "one Button")
     #expect(body.components(separatedBy: ".accessibilityLabel(\"Choose a file\")").count - 1 == 1)
   }

@@ -26,7 +26,7 @@ struct SettingsNavigationProducerTests {
       owner: "label:openMainWindow", argument: ".history"),
     Route(
       "2 menu Transcribe a File", file: app + "WisprBootstrapper.swift", callee: "request",
-      owner: "label:openTranscribeFile", argument: ".transcribeFile"),
+      owner: "binding:openTranscribeFilePage", argument: ".transcribeFile"),
     Route(
       "3 shared permissions window", file: app + "WisprBootstrapper.swift", callee: "request",
       owner: "binding:openPermissionsWindow", argument: ".appSettings(.permissions)"),
@@ -109,6 +109,20 @@ struct SettingsNavigationProducerTests {
       #expect(
         users == ["openPermissionsWindow"],
         "\(callee): expected the shared permissions callback, found \(users)")
+    }
+  }
+
+  /// Route 2: the menu item and the finished-file card's Open (#5613) share ONE callback.
+  @Test("the Transcribe a File callback is shared by the menu and the finished card")
+  func transcribeFileCallbackHasBothUsers() throws {
+    let source = try String(
+      contentsOf: RepoRoot.url.appending(path: Self.app + "WisprBootstrapper.swift"),
+      encoding: .utf8)
+    for (callee, label) in [
+      ("MenuBarActions", "openTranscribeFile"), ("FileImportFinishedCard", "open"),
+    ] {
+      let users = Self.labeledArguments(in: source, callee: callee, label: label)
+      #expect(users == ["openTranscribeFilePage"], "\(callee): found \(users)")
     }
   }
 

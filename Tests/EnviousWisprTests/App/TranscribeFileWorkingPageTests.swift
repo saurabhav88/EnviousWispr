@@ -4,22 +4,19 @@ import Testing
 
 @testable import EnviousWisprAppKit
 
-/// #2918 — the Working page's own numbers under the step card: the file summary and the live
-/// counts, each either known or absent, never invented.
+/// #2918 — the Working page's live counts, each either known or absent, never invented.
 ///
-/// **When this fails, the user reads a count the run has not reached, a polisher the run did
-/// not freeze, or a length that is not the file's.** Product coverage.
+/// **When this fails, the user reads a count the run has not reached, or minutes that are not the
+/// file's.** Product coverage.
 @Suite(.tags(.productOutcome))
 struct TranscribeFileWorkingPageTests {
 
   private func make(
     fraction: Double? = nil, landed: Bool = false, speakers: Int? = nil,
-    done: Int? = nil, total: Int? = nil, words: Int? = nil, polisher: LLMProvider = .egOne,
-    size: EGOneSize? = nil, model: SpeechModelID = .whisper, fileSeconds: Double = 7_208.7
+    done: Int? = nil, total: Int? = nil, words: Int? = nil, fileSeconds: Double = 7_208.7
   ) -> WorkingPageModel {
     WorkingPageModel.make(
-      fileName: "4-elon-musk-jre-1470.m4a", fileSeconds: fileSeconds, model: model, polisher: polisher,
-      polisherEGOneSize: size, estimate: "about 8 minutes", transcribingFraction: fraction, transcriptLanded: landed,
+      fileSeconds: fileSeconds, transcribingFraction: fraction, transcriptLanded: landed,
       speakersFound: speakers, sectionsDone: done, sectionsTotal: total, words: words)
   }
 
@@ -27,28 +24,32 @@ struct TranscribeFileWorkingPageTests {
     model.counts.first { $0.kind == kind }?.value
   }
 
-  @Test("the summary is the run's frozen configuration and the file's own numbers")
-  func summary() {
-    let model = make()
-    #expect(model.summary.fileName == "4-elon-musk-jre-1470.m4a")
-    #expect(model.summary.length == "2 hr 0 min")
-    #expect(model.summary.engine == "Whisper")
-    #expect(model.summary.polisher == "EG-1")
-    #expect(model.summary.estimate == "about 8 minutes")
-    #expect(make(polisher: LLMProvider.none).summary.polisher == "None")
-    // #5442: an EG-1 run names the size it froze; no frozen size reads plain "EG-1".
-    #expect(make(size: .mini).summary.polisher == "EG-1 Mini")
-    #expect(make(model: .parakeet).summary.engine == SpeechModelTable.row(for: .parakeet).name)
-    // #5414: a file on another model names that model, never dictation's.
-    #expect(make(model: .cohereSmall).summary.engine == "Cohere Small")
+  @MainActor
+  @Test(
+    "the sound bars wear the logo's colors only once the speaker step is over with under two voices",
+    arguments: [
+      (FileImportCoordinator.SpeakerStepState.notStarted, Int?.none, false),
+      (.inProgress, nil, false),
+      (.inProgress, 1, false),
+      (.finished, nil, true),
+      (.finished, 0, true),
+      (.finished, 1, true),
+      (.finished, 2, false),
+    ])
+  func logoColorsForOneVoice(
+    step: FileImportCoordinator.SpeakerStepState, speakers: Int?, expected: Bool
+  ) {
+    #expect(
+      TranscribeFileWorkingScene.hasOneVoice(step: step, speakersFound: speakers) == expected)
   }
 
-  @Test("every count is absent until the run knows it, in the run's own order")
+  @Test("every count is absent until the run knows it, in the order the grid reads")
   func countsStartUnknown() {
     let model = make()
-    #expect(model.counts.map(\.kind) == [.transcribed, .speakers, .sections, .words])
+    #expect(model.counts.map(\.kind) == [.transcribed, .words, .speakers, .sections])
     #expect(model.counts.allSatisfy { $0.value == nil })
-    #expect(model.counts.map(\.label) == ["Transcribed", "Speakers found", "Sections cleaned", "Words so far"])
+    #expect(model.counts.map(\.label) == ["Transcribed", "Words", "Speakers found", "Sections cleaned"])
+    #expect(model.minutesReached == nil)
   }
 
   @Test("minutes transcribed follow the fraction, floor, and read the whole length once landed")
@@ -60,20 +61,20 @@ struct TranscribeFileWorkingPageTests {
     #expect(value(make(fraction: nil), .transcribed) == nil)
   }
 
-  /// Cloud review, #2918: the total is the SAME whole minutes the Length row shows, so a
+  /// Cloud review, #2918: the total is the SAME whole minutes the file's length shows, so a
   /// 90-second file never reads "1 min" long and "2 min" to transcribe. Under a minute there
   /// is no minute count at all.
-  @Test("the minute total is the Length row's own whole minutes, truncated, and zero has no count")
+  @Test("the minute total is the length's own whole minutes, truncated, and zero has no count")
   func minutesAgreeWithLength() {
     let ninety = make(fraction: 0.5, fileSeconds: 90)
-    #expect(ninety.summary.length == "1 min")
     #expect(value(ninety, .transcribed) == "0 of 1 min")
     #expect(value(make(landed: true, fileSeconds: 90), .transcribed) == "1 of 1 min")
+    #expect(make(landed: true, fileSeconds: 90).minutesReached == "1 min")
     #expect(value(make(fraction: 0.99, fileSeconds: 119), .transcribed) == "1 of 1 min")
     let short = make(fraction: 0.5, fileSeconds: 45)
-    #expect(short.summary.length == "45 sec")
     #expect(value(short, .transcribed) == nil, "no whole minute to count")
     #expect(value(make(landed: true, fileSeconds: 45), .transcribed) == "45 sec")
+    #expect(make(landed: true, fileSeconds: 45).minutesReached == "45 sec")
   }
 
   @Test("speakers come from the coordinator's post-assembly count, never the analyzer's own outcome")

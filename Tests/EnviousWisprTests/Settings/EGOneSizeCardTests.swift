@@ -204,8 +204,10 @@ struct EGOneSizeCardTests {
       (.failed(.network), false, true, [.tryAgain]), (.failed(.network), false, false, [.tryAgain]),
       (.installed, true, true, [.testLive, .remove]), (.installed, true, false, [.remove]),
       (.installed, false, true, [.remove]), (.installed, false, false, [.remove]),
+      (.removing, true, true, []), (.removing, true, false, []),
+      (.removing, false, true, []), (.removing, false, false, []),
     ]
-    #expect(rows.count == 7 * 4 + 4)
+    #expect(rows.count == 8 * 4 + 4)
     for (state, selected, allows, expected) in rows {
       let actual = P.actions(state, isSelected: selected, allowsRuntimeActivation: allows)
       #expect(actual == expected, "\(state) selected=\(selected) allows=\(allows)")

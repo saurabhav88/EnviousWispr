@@ -43,7 +43,7 @@ For these, read the Swift view named in `DESIGN.md` or `inventory.md`. Never gue
 ## Where the pictures come from
 
 - **Photo test pictures** (`"kind": "harness"`): `DesignRenderHarness` draws the real SwiftUI views offscreen with fixed fixtures (`Tests/EnviousWisprTests/Design/`). Pages are drawn at the 820pt window (578pt page area) and show the whole page, top to bottom.
-- **Hand photos** (`"kind": "hand"`): screens the photo test cannot set up (the full window with its sidebar, the menu bar menu, the Transcribe a File Review and Done steps, four Setup screens), photographed from the running dev app. Refresh them by hand.
+- **Hand photos** (`"kind": "hand"`): screens the photo test cannot set up (the full window with its sidebar, the menu bar menu, the Transcribe a File Set up and Done steps, four Setup screens), photographed from the running dev app. Refresh them by hand.
 
 If a picture and the running app disagree, the app wins. Refresh the pictures.
 

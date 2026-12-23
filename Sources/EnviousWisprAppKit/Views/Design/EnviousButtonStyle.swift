@@ -228,14 +228,17 @@ struct EnviousButtonFace: ViewModifier {
   /// from 6 to 5, so a row keeps about the height it had (16.7 + 10 against 14.3 + 12) while the
   /// words match the 14 pt row text beside them. `medium` and `large` are the prototype's `.btn`
   /// (14px, 8x14) and `.btn.big` (15px, 10x22), which the founder called "visibly larger than
-  /// shipped"; the library toolbar is `medium` and stays as it was.
+  /// shipped"; the library toolbar is `medium` and stays as it was. `hero` is the one button of
+  /// an empty page, Choose a file on Transcribe a File: the founder asked for it larger than
+  /// `large` (2026-12-22, #5613).
   enum Size {
-    case regular, medium, large
+    case regular, medium, large, hero
 
     var fontSize: CGFloat {
       switch self {
       case .regular, .medium: return 14
       case .large: return 15
+      case .hero: return 19
       }
     }
 
@@ -243,6 +246,7 @@ struct EnviousButtonFace: ViewModifier {
       switch self {
       case .regular, .medium: return 14
       case .large: return 22
+      case .hero: return 34
       }
     }
 
@@ -251,6 +255,7 @@ struct EnviousButtonFace: ViewModifier {
       case .regular: return 5
       case .medium: return 8
       case .large: return 10
+      case .hero: return 17
       }
     }
   }

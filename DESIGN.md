@@ -349,6 +349,22 @@ Edit values only here, then run `python3 scripts/design/generate-tokens.py`. Col
       "size": 14,
       "usage": "A settings row's short grey line under its name (#3385). Held at the 14pt floor by founder decision (2026-10-02) rather than the mockup's 13px; kept as its own token so the row line has one owner."
     },
+    "Font.stPageTitle": {
+      "size": 26, "weight": "bold",
+      "usage": "The heading of a Transcribe a File page (\"Ready when you are\") and the big numbers on its Working page (founder 2026-12-22, #5613)."
+    },
+    "Font.stPageTitleShort": {
+      "size": 20, "weight": "bold",
+      "usage": "The same heading near the smallest window, and the title of an engine or a problem inside a card or sheet (#5613)."
+    },
+    "Font.stPageSubtitle": {
+      "size": 15, "weight": "regular",
+      "usage": "The one line under a Transcribe a File page heading (#5613)."
+    },
+    "Font.stCardTitle": {
+      "size": 17, "weight": "semibold",
+      "usage": "The name of a large card on a Transcribe a File page: a feature card, the chosen file, the time a run needs (#5613)."
+    },
     "Font.stCelebrationNumber": {
       "size": 44, "weight": "heavy",
       "usage": "The big word count on the star card (approved mock-up 2026-12-21, #5582). One number, never a sentence."
@@ -435,6 +451,7 @@ Edit values only here, then run `python3 scripts/design/generate-tokens.py`. Col
 - **Two accent tokens (founder, 2026-07-03).** `stAccent` (lavender in dark) is for text and outlines only. A filled selected surface that carries white text uses `stAccentSolid`; a filled button under the pointer uses the darker `stAccentSolidHover`, never the lavender `stAccent` (#4906).
 - **Speaker colors tell speakers apart.** A transcript or meeting turn shows a thin bar in `stSpeaker1`...`stSpeaker6` beside the words (`speakerColor(forIndex:)`); dark mode also draws the speaker's name in that color, while light draws the name in `stTextPrimary`, because no light speaker color reads at 4.5:1 on Sunlit cards (#5452). They mean "who", never "how it went".
 - **Status colors are semantic.** Use `stSuccess`, `stWarning`, `stError`, never raw `.red`, `.green` or `.orange`.
+- **Marked up shows the old word, then the new one.** A removed or replaced word is `stError`, struck through; the word in its place is `stSuccess`, bold, on `obSuccess` at 22%. The ground is the brighter green because `stSuccess` over itself falls under 4.5:1 in light. `MarkUpPalette` owns it for Transcribe a File and all of History (#5613).
 - **One control fill.** Every field, picker box and segmented track uses `stInputBg` with the `stInputBorder` hairline, so a typable field never looks like a label.
 - **No default blue.** macOS settings use the brand accent purple, never the system blue.
 - Onboarding uses the `ob*` family, which mirrors the Settings values.
@@ -482,7 +499,7 @@ For any other surface use the `DesignRadius` scale (4, 6, 8, 10, 12, 16) in the 
 
 ## Gradients and the rainbow
 
-- The rainbow spectrum (red, orange, gold, lime, spring, cyan, blue, royal, violet) is the brand signature. In the app it is reserved for the logo mark and the recording pill and HUD, never for reading surfaces.
+- The rainbow spectrum (red, orange, gold, lime, spring, cyan, blue, royal, violet) is the brand signature. In the app it is reserved for the logo mark, the recording pill and HUD, and the sound bars that flow into the logo on the Working page of Transcribe a File when one person talks (founder 2026-12-23, #5613), never for reading surfaces.
 - **Never put a rainbow or warm-to-cool gradient on text** (founder, 2026-06-18: "rainbow font just never looks good"). For emphasis use solid accent or weight.
 - `Color.obRainbow` in `OnboardingDesignTokens.swift` is the app's rainbow gradient.
 
@@ -596,6 +613,10 @@ Use these. All live in `Sources/EnviousWisprAppKit/Views/Settings/SettingsCompon
 | `.floatingCardSurface()` (`App/PolishSetupCardView.swift`) | The body of a card in the pill's place: 320 pt wide, opaque Sunlit page, 18 pt corners, thin accent border. The overlay window draws the shadow. `PolishSetupCardChrome` (title, line, buttons) and the star card use it | Your own card background |
 | `DictionaryHelpTour` (`DictionaryHelpTour.swift`, scenes in `DictionaryHelpTourScenes.swift`) | The Dictionary Help guided tour: a strip of three ways, a stage that plays one short pass of a Film-kit picture (`FilmMacScreen`, `FilmWindow`, `FilmKeyCap`, `FilmRecordingPill`, `FilmLearnedPill`) only while it is seen, numbered captions and a footer with Play again and the way's link (approved mock v3, #5268) | A video, a looping animation, a new picture kit |
 | `HelpQuestionRow` (`DictionaryHelpSection.swift`) | A question that opens to show its answer: icon, question in `.stRowLabel`, a chevron that turns 90°, VoiceOver value Expanded or Collapsed | `DisclosureGroup`, an always-open list of answers |
+| `pageFrame`, `pageFooter`, `pageTitle` (`TranscribeFilePageShell.swift`) | A step of Transcribe a File: one heading, one line, the page in the middle, and a footer that never scrolls with the privacy line on the left and Back plus one filled button on the right (approved demo 2026-12-22, #5613) | A main button inside the scrolling page, a second filled button |
+| `TranscribeFileProblemSheet`, `TranscribeFileProblemLine` (`TranscribeFileProblemSheet.swift`) | A file that could not run: a 440 pt pop-up with an icon tile, what happened, the file and one filled next step. Closed, it leaves one quiet line with "Show help" on the page (approved demo 2026-12-22, #5613) | An orange `InsetNotice` for a refusal, an error with no next step |
+| `TranscribeFileFeatureCards` (`TranscribeFileFeatureCards.swift`) | The three cards on the first page of Transcribe a File. Wide: moving, side by side, soft loops, drawn still under Reduce Motion, resting while another app is in front or the window is out of sight (approved demo 2026-12-22, #5613). Narrow: three small still rows with a title and one sentence (`TranscribeFileSmallCards.swift`, founder 2026-12-23) | A video or GIF, moving cards on another page |
+| `EGOneSizeCards` with `style: .list` (`EGOneSizeCards.swift`) | The EG-1 sizes where the page must fit a small window: one row each, a radio circle, Download at the right, and the figures behind "Compare the numbers" (#5613) | The full size cards beside another list |
 
 A control must answer on the whole area it paints (`code-conventions.md` FACT: view-patterns).
 

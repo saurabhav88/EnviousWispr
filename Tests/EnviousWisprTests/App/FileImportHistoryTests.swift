@@ -780,6 +780,29 @@ struct FileImportHistoryTests {
     #expect(!c.canRetry, "Try again would re-transcribe; only the cleanup needs redoing")
   }
 
+  /// #5613: the finished card says "ready" only about words that are in History, so an end is
+  /// told after the run's writes, once, and by what History took.
+  @Test("a run says ready only when History has its words", arguments: ["saved", "refused", "raw"])
+  func theEndFollowsHistory(_ kind: String) async {
+    let spy = HistorySpy()
+    let c = Self.coordinator(
+      spy: spy, polisherStarts: kind != "raw",
+      onPart: { if kind == "refused" { spy.refuse = true } })
+    var ends: [FileImportCoordinator.RunEnd] = []
+    var settling: [Bool] = []
+    c.onRunNotice = { notice in
+      guard case .ended(let end, _) = notice else { return }
+      ends.append(end)
+      settling.append(c.isSettlingRunPersistence)
+    }
+    c.choose(url: Self.anyURL)
+    await settleUntil { c.isReadyToRun }
+    c.start()
+    await settleUntil { !ends.isEmpty && !c.isEngineHeld }
+    #expect(ends == [kind == "saved" ? .ready : .needsAttention])
+    #expect(settling == [false], "told before the writes were done")
+  }
+
   /// Lets a hook fired from inside the run reach the coordinator that owns it.
   @MainActor
   private final class CoordinatorBox {

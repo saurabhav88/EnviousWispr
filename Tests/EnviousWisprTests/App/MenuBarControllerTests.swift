@@ -1245,6 +1245,23 @@ struct MenuBarControllerTests {
     #expect(spy.fired.contains("toggleRecording"))
   }
 
+  @Test("the finished-file card's Open is in the menu while that card is up")
+  func fileNoticeItem() {
+    let spy = ActionSpy()
+    let controller = makeController(spy: spy)
+    func rendered() -> NSMenu {
+      let menu = NSMenu()
+      controller.renderMenu(into: menu, state: fixture(pipelineState: .idle))
+      return menu
+    }
+    #expect(item(rendered(), id: MenuBarItemID.fileNotice) == nil)
+    for end in [FileImportCoordinator.RunEnd.ready, .needsAttention] {
+      spy.fileNotice = .init(fileName: "a.m4a", end: end)
+      perform(item(rendered(), id: MenuBarItemID.fileNotice))
+    }
+    #expect(spy.fired == ["openFileNotice", "openFileNotice"])
+  }
+
   // MARK: - EnviousMeet (#3972 §3.8)
 
   @Test("the meeting block follows Transcribe a File: Start or Stop first, then its lines")
@@ -2032,7 +2049,9 @@ struct MenuBarControllerTests {
         overlayCard: { nil },
         performOverlayCardAction: { id, action in
           spy.fired.append("overlayCard:\(id.rawValue.uuidString):\(action)")
-        }
+        },
+        fileNotice: { spy.fileNotice },
+        openFileNotice: { spy.fired.append("openFileNotice") }
       )
     )
     return controller
@@ -2222,6 +2241,7 @@ final class ActionSpy {
   var openedAIPolishFor: [PolishSetupWarningSubjects] = []
   /// #4845: what `polishDownload` answers, and which models Resume was asked for.
   var polishDownload: PolishDownloadLine?
+  var fileNotice: FileImportFinishedCard.Notice?
   var resumed: [LocalPolishModelID] = []
   /// How often the unrelated menu inputs were sampled (the polish tick must leave them alone).
   var lastDictationReads = 0

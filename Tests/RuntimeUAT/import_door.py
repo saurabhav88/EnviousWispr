@@ -113,7 +113,7 @@ def transcribe_file_backend(pid, path, timeout=900, worktree=None, echo=True, ch
     Returns the reply dict. A refusal (`busy`, `malformed`, `wrongLaunch`, `duplicate`)
     is returned as-is with no wait; a RuntimeError names a door that never answered
     (a Release build, a wrong PID, or a build without #2885).
-    `choose_only` (#5414) leaves the file on the Upload step for the caller to drive the
+    `choose_only` (#5414) leaves the file on Set up for the caller to drive the
     wizard's own buttons; the terminal status is then `chosen` or `refused`.
     """
     pid = str(int(pid))

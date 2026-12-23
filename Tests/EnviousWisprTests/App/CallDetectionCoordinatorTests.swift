@@ -169,7 +169,6 @@
             dictationActive: { [weak self] in self?.dictation ?? false },
             showMeetingPage: { [weak self] in self?.pageShown += 1 },
             showMeetingModels: { [weak self] in self?.modelsPageShown += 1 },
-            anchor: { nil },
             emit: { [weak self] in self?.events.append($0) },
             snapshot: { [evidenceAnswer, evidenceReads, snapshotAnswer] rule, pid, retained in
               evidenceReads.withLock { $0 += 1 }
@@ -181,7 +180,7 @@
               return Self.snapshotValue(rule: rule, pid: pid, evidence: answer)
             },
             now: { [weak self] in self?.clock ?? Date() },
-            makePresenter: { [panel] _ in panel },
+            makePresenter: { [panel] in panel },
             pollMicrophone: { [weak self] in
               guard let self else { return }
               self.polls += 1
@@ -3333,6 +3332,8 @@
       case .switchNotConfirmed: "switchNotConfirmed"
       case .notesWriting: "notesWriting"
       case .notesReady: "notesReady"
+      case .fileReady: "fileReady"
+      case .fileNeedsAttention: "fileNeedsAttention"
       case .manualStart(.microphone(let sound)): sound ? "manualStart:microphone+sound" : "manualStart:microphone"
       case .manualStart(let identity): "manualStart:\(identity.displayName)"
       case .needsAttention: "needsAttention"

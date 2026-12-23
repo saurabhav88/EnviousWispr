@@ -161,6 +161,8 @@
       case .lastTip(let app):
         reply["panel"] = "lastTip"
         reply["panelApp"] = app
+      case .fileReady: reply["panel"] = "fileReady"
+      case .fileNeedsAttention: reply["panel"] = "fileNeedsAttention"
       case .stillInMeeting(let seconds):
         reply["panel"] = "stillInMeeting"
         reply["secondsLeft"] = seconds

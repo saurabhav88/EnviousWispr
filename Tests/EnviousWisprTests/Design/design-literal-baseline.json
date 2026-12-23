@@ -222,15 +222,11 @@
       "fontSize" : 3,
       "radius" : 3
     },
+    "Sources\/EnviousWisprAppKit\/Views\/Settings\/TranscribeFilePageShell.swift" : {
+      "fontSize" : 1
+    },
     "Sources\/EnviousWisprAppKit\/Views\/Settings\/TranscribeFileView.swift" : {
-      "fontSize" : 9,
-      "radius" : 4
-    },
-    "Sources\/EnviousWisprAppKit\/Views\/Settings\/TranscribeFileWorkingCard.swift" : {
       "fontSize" : 2
-    },
-    "Sources\/EnviousWisprAppKit\/Views\/Settings\/TranscribeFileWorkingPage.swift" : {
-      "fontSize" : 3
     },
     "Sources\/EnviousWisprAppKit\/Views\/Settings\/VocabPacksSection.swift" : {
       "radius" : 2
@@ -249,8 +245,8 @@
     }
   },
   "total" : {
-    "color" : 88,
-    "fontSize" : 201,
-    "radius" : 162
+    "color" : 84,
+    "fontSize" : 186,
+    "radius" : 152
   }
 }

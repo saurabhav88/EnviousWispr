@@ -91,6 +91,68 @@ struct FileImportPolisherSplitTests {
     #expect(settings.effectiveFileImportLLMProvider == .gemini)
   }
 
+  /// #5613: the founder's picture had EG-1 on both sides and the button still showing. A
+  /// choice equal to dictation's stays stored; there is only nothing for the button to change.
+  @Test(
+    "a file choice that equals dictation's is no difference",
+    arguments: [
+      LLMProvider.egOne, .appleIntelligence, LLMProvider.none, .openAI, .gemini, .claude, .ollama,
+    ])
+  func sameEngineAndModelIsNoDifference(provider: LLMProvider) {
+    let settings = Self.freshSettings()
+    settings.llmProvider = provider
+    PolishSettings.setProvider(provider, on: .fileImport, in: settings)
+    // Names left over from other engines, in the fields this engine never reads.
+    if provider != .openAI && provider != .gemini && provider != .claude {
+      settings.llmModel = "gpt-5-mini"
+      settings.fileImportLLMModel = "gemini-3-flash"
+    }
+    if provider != .ollama {
+      settings.ollamaModel = "qwen3:8b"
+      settings.fileImportOllamaModel = "llama3.2"
+    }
+
+    #expect(settings.fileImportLLMProvider == provider, "the choice stays the person's own")
+    #expect(!settings.fileImportPolishDiffersFromDictation)
+  }
+
+  @Test(
+    "the same engine with another model is a difference",
+    arguments: [LLMProvider.openAI, .gemini, .claude, .ollama])
+  func sameEngineAnotherModelIsADifference(provider: LLMProvider) {
+    let settings = Self.freshSettings()
+    settings.llmProvider = provider
+    PolishSettings.setProvider(provider, on: .fileImport, in: settings)
+    if provider == .ollama {
+      settings.ollamaModel = "qwen3:8b"
+      settings.fileImportOllamaModel = "llama3.2"
+    } else {
+      settings.llmModel = "model-for-dictation"
+      settings.fileImportLLMModel = "model-for-files"
+    }
+
+    #expect(settings.fileImportPolishDiffersFromDictation)
+  }
+
+  @Test("another engine is a difference, and following dictation is none")
+  func anotherEngineDiffersAndFollowingDoesNot() {
+    let settings = Self.freshSettings()
+    settings.llmProvider = .egOne
+    #expect(!settings.fileImportPolishDiffersFromDictation, "never chose")
+
+    PolishSettings.setProvider(.appleIntelligence, on: .fileImport, in: settings)
+    #expect(settings.fileImportPolishDiffersFromDictation)
+
+    settings.followDictationForFileImportPolish()
+    #expect(!settings.fileImportPolishDiffersFromDictation)
+
+    // A kept choice differs again as soon as dictation moves away from it.
+    PolishSettings.setProvider(.egOne, on: .fileImport, in: settings)
+    #expect(!settings.fileImportPolishDiffersFromDictation)
+    settings.llmProvider = .appleIntelligence
+    #expect(settings.fileImportPolishDiffersFromDictation)
+  }
+
   /// #2772 §3.3 — the shipped defect. For Ollama the ARMED model is `ollamaModel`;
   /// `llmModel` can still hold another provider's id after a visit away and back
   /// (`applyDiscoveredModels`, #1305/#1914). The import path froze the raw field, so an

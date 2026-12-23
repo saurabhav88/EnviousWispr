@@ -80,7 +80,7 @@ escape_recovery.kept	ungraded	ungraded	-	pre-#2987
 escape_recovery.restored	ungraded	ungraded	-	pre-#2987
 escape_recovery.started	ungraded	ungraded	-	pre-#2987
 file_import_completed	per_user_action	keep	analytics-operations.md FACT: app-posthog-events (ASR and polish outcome by backend, provider and model, #3069)	#3069
-file_import_journey	per_user_action	keep	posthog-events.md FACT: app-posthog-events (Transcribe a File attempt funnel: file_ready to started, furthest_step, polish_changed, result actions, #5498)	#5498
+file_import_journey	per_user_action	keep	posthog-events.md FACT: app-posthog-events (Transcribe a File attempt funnel: file_ready to started, furthest_step, polish_changed, finished_card, result actions, #5498, #5613)	#5498
 file_import_speakers	ungraded	ungraded	-	pre-#2987
 file_import_turns	ungraded	ungraded	-	pre-#2987
 file_import_turns_displayed	ungraded	ungraded	-	pre-#2987

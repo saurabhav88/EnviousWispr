@@ -112,7 +112,7 @@ enum ProviderSetupFileCopy {
       return String(
         localized:
           "The file's transcript goes to Anthropic, never the audio. Anthropic's own retention policy for your API account governs how long the request is kept.",
-        comment: "Transcribe a File, Polish step: what Claude receives.")
+        comment: "Transcribe a File, AI polish page: what Claude receives.")
     case .appleIntelligence, .egOne, .egM, .s1Mini, .ollama, .none: return nil
     }
   }
@@ -121,7 +121,7 @@ enum ProviderSetupFileCopy {
     String(
       localized:
         "The file's transcript goes to \(company), never the audio. EnviousWispr asks for it not to be stored.",
-      comment: "Transcribe a File, Polish step: what a cloud engine receives. %@ is OpenAI or Google.")
+      comment: "Transcribe a File, AI polish page: what a cloud engine receives. %@ is OpenAI or Google.")
   }
 }
 
@@ -881,14 +881,17 @@ struct ProviderSetupSection: View {
 
   /// #3385 (founder's Claude Design, 2026-10-03): "<NAME> · only for this model", then ONE card
   /// whose rows depend on the provider and which always ends with the WHY USE block. The same
-  /// card renders on the AI Polish page and on Transcribe a File's Polish step; the surface
+  /// card renders on the AI Polish page and on Transcribe a File's AI polish page; the surface
   /// decides what each choice writes and what this card may start.
   var body: some View {
     if let entry = PolishRailCatalog.entry(for: provider) {
       VStack(alignment: .leading, spacing: SettingsPR1Layout.headingGap) {
         // #4473: above EG-1's size cards the heading reads "Choose an EG-1 model" and names
         // this Mac's memory, which the "Best for this Mac" pill is based on.
-        if provider == .egOne {
+        if surface == .fileImport {
+          // #5613: the page already names the engine above this section.
+          EmptyView()
+        } else if provider == .egOne {
           PolishSectionHeading(
             provider: provider, title: EGOneSizeCardCopy.chooseAModel,
             trailing: EGOneSizeCardCopy.thisMac(
@@ -897,18 +900,12 @@ struct ProviderSetupSection: View {
         } else {
           PolishSectionHeading(provider: provider)
         }
-        if surface == .fileImport {
-          Text(SettingsCopy.frozenPerImport)
-            .font(.stHelper)
-            .foregroundStyle(Color.stTextSecondary)
-            .padding(.leading, 4)
-        }
         if splitsConnectionFromModel {
           // Connection (how it is signed in) and model (which one) are two decisions, so they
           // are two cards under the provider choice, not one long list of rows.
           VStack(alignment: .leading, spacing: SettingsLayout.sectionSpacing) {
-            PolishSectionCard { cloudConnectionRows }
-            PolishSectionCard {
+            sectionCard { cloudConnectionRows }
+            sectionCard {
               cloudModelRows
               PolishRowDivider()
               whyBlock
@@ -918,10 +915,9 @@ struct ProviderSetupSection: View {
             }
           }
         } else {
-          PolishSectionCard {
+          sectionCard {
             providerRows
-            // #4287: the WHY block explains dictation cleanup; the Summaries tab leaves it out.
-            if surface != .meetingSummary {
+            if showsWhy {
               PolishRowDivider()
               whyBlock
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -988,6 +984,30 @@ struct ProviderSetupSection: View {
     }
   }
 
+  /// #4287: the WHY block explains dictation cleanup, so the Summaries tab leaves it out. The
+  /// file page describes its engine above the setup (#5613) and leaves it out too, except for
+  /// S1-mini, whose licence asks for its maker's name wherever the model is shown.
+  private var showsWhy: Bool {
+    switch surface {
+    case .dictation: true
+    case .fileImport: provider == .s1Mini
+    case .meetingSummary: false
+    }
+  }
+
+  /// The card around the rows. On the file page (#5613) the page's own card already holds them, so
+  /// they draw no second one and line up with the text above.
+  @ViewBuilder
+  private func sectionCard(@ViewBuilder _ rows: @escaping () -> some View) -> some View {
+    if surface == .fileImport {
+      VStack(alignment: .leading, spacing: 0, content: rows)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, -PolishSectionLayout.rowPaddingH)
+    } else {
+      PolishSectionCard(content: rows)
+    }
+  }
+
   // MARK: - Status (#3385)
 
   /// #4473: the EG-1 size cards. The presenter decides what each card shows; this only gathers
@@ -1016,7 +1036,8 @@ struct ProviderSetupSection: View {
           systemUsedBytes: memorySampler?.usedBytes,
           modelFootprint: memorySampler?.modelFootprint,
           activity: memorySampler?.activity ?? [:])),
-      measuredOn: egOneSizeCatalog.facts.measuredOn
+      measuredOn: egOneSizeCatalog.facts.measuredOn,
+      style: surface == .fileImport ? .list : .cards
     ) { action, size in
       switch action {
       case .download, .resume, .resumeUpgrade, .finishUpgrade, .tryAgain: actions.download(size)
@@ -3436,6 +3457,20 @@ struct ProviderSetupSection: View {
             .controlSize(.small)
             .buttonStyle(.borderless)
           }
+        } else if setup.ollamaSetup.removingModelNames.contains(entry.name) {
+          HStack(spacing: 8) {
+            // Hidden from VoiceOver: the words beside it say it.
+            ProgressView()
+              .controlSize(.small)
+              .accessibilityHidden(true)
+            Text(
+              String(
+                localized: "Removing…",
+                comment: "AI Polish, EG-1 size card: status line while the size is being deleted.")
+            )
+            .font(.stHelper)
+            .foregroundStyle(Color.stTextSecondary)
+          }
         } else if entry.isDownloaded, OllamaCatalogPresentation.showsDeleteAction(entry) {
           ProviderStatusChip(
             status: ProviderStatus(
@@ -3525,6 +3560,18 @@ struct ProviderSetupSection: View {
           .font(.stHelper)
           .foregroundStyle(Color.stWarning)
           .fixedSize(horizontal: false, vertical: true)
+      }
+
+      // #5613: Ollama did not remove this model.
+      if entry.isDownloaded, setup.ollamaSetup.failedRemovalModelNames.contains(entry.name) {
+        Text(
+          String(
+            localized: "Couldn’t remove. Try again.",
+            comment: "Blocked words window: Remove could not save.")
+        )
+        .font(.stHelper)
+        .foregroundStyle(Color.stWarning)
+        .fixedSize(horizontal: false, vertical: true)
       }
 
       // #3836: why this model's download failed, under its own row and inside the sheet. The page

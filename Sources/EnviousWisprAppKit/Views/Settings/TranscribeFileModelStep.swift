@@ -1,7 +1,7 @@
 import EnviousWisprCore
 import Foundation
 
-/// #5414: what the Transcription step of Transcribe a File shows and what each press does, as
+/// #5414: what the speech model page of Transcribe a File shows and what each press does, as
 /// values: the speech model and language for THIS file only, in the shared model table. Approved
 /// screens: `other/final/app.js` (`filePage` step 2, `wantMsg`, the `lk` box).
 ///
@@ -55,7 +55,7 @@ enum TranscribeFileModelStep {
     /// The file's model is on this Mac.
     var isLive: Bool { install(choice.model) == .ready }
 
-    /// Continue is on: the file's model is on this Mac and knows the file's language.
+    /// Use is on: the file's model is on this Mac and knows the file's language.
     var canContinue: Bool { isLive && knows(choice.model) }
   }
 
@@ -99,20 +99,42 @@ enum TranscribeFileModelStep {
     .file(audioSeconds: facts.audioSeconds)
   }
 
-  // MARK: - The line beside Continue
+  // MARK: - What Set up lets a person change
+
+  /// With words in hand only the cleanup runs again, so the speech model, the language and the
+  /// file are fixed. AI polish stays a choice either way.
+  struct SetupChanges: Equatable {
+    let speechModel: Bool
+    let language: Bool
+    let file: Bool
+
+    init(hasWords: Bool) {
+      speechModel = !hasWords
+      language = !hasWords
+      file = !hasWords
+    }
+  }
+
+  // MARK: - The line above the page's buttons
 
   struct Footer: Equatable {
     let text: String
     let isWarning: Bool
+    var isDownloading = false
+
+    /// Shown only when it changes what the person can do or expects: why Use is off, or that a
+    /// download runs while Use still takes the file's model.
+    var isShown: Bool { isWarning || isDownloading }
   }
 
   static func footer(_ facts: Facts) -> Footer {
     if !facts.isLive {
       return Footer(
         text: String(
-          localized: "Choose a model to continue.",
+          localized: "Choose a model that is on this Mac, then press Use.",
           comment:
-            "Transcribe a File, Transcription step: beside Continue when no model is ready."),
+            "Transcribe a File, speech model page: above the buttons when the chosen model is not on this Mac. Use is the button."
+        ),
         isWarning: true)
     }
     let model = facts.name(facts.choice.model)
@@ -121,15 +143,15 @@ enum TranscribeFileModelStep {
         text: String(
           localized: "\(model) does not know \(facts.languageName). Choose another model.",
           comment:
-            "Transcribe a File, Transcription step: beside Continue. 1: model name, 2: language name."
+            "Transcribe a File, speech model page: above the buttons. 1: model name, 2: language name."
         ), isWarning: true)
     }
     if let pick = facts.downloadPick, pick != facts.choice.model {
       let name = facts.name(pick)
-      let continueUses = String(
-        localized: "Continue uses \(model).",
+      let stillUses = String(
+        localized: "You can still press Use \(model).",
         comment:
-          "Transcribe a File, Transcription step: while another model downloads, Continue still uses this one. %@ is a model name; Continue is the button."
+          "Transcribe a File, speech model page: while another model downloads, the button still takes this one. %@ is a model name; Use is the button, followed by that name."
       )
       let first: String? =
         switch facts.install(pick) {
@@ -138,12 +160,16 @@ enum TranscribeFileModelStep {
         case .failed: SpeechModelPage.Copy.didNotDownload(name)
         case .ready, .inUse, .notDownloaded: nil
         }
-      if let first { return Footer(text: "\(first) \(continueUses)", isWarning: false) }
+      if let first {
+        let isDownloading = if case .downloading = facts.install(pick) { true } else { false }
+        return Footer(
+          text: "\(first) \(stillUses)", isWarning: false, isDownloading: isDownloading)
+      }
     }
     return Footer(
       text: String(
         localized: "All models run on this Mac.",
-        comment: "Transcribe a File, Transcription step: beside Continue."),
+        comment: "Transcribe a File, speech model page: every model runs on this Mac."),
       isWarning: false)
   }
 
@@ -251,7 +277,7 @@ enum TranscribeFileModelStep {
     String(
       localized: "Only for this file. Dictation keeps \(dictation).",
       comment:
-        "Transcribe a File, Transcription step: line under the heading. %@ is the dictation model's name."
+        "Transcribe a File, speech model page: line under the heading. %@ is the dictation model's name."
     )
   }
 
@@ -261,21 +287,6 @@ enum TranscribeFileModelStep {
       localized: "Dictation still uses \(dictation).",
       comment:
         "Transcribe a File, Done step: beside the buttons. %@ is the dictation model's name.")
-  }
-
-  /// "Language: Greek" or "Language: Automatic", under the model on Review.
-  static func languageLine(_ choice: FileSpeechChoice) -> String {
-    let name: String
-    if let code = choice.languageCode {
-      name = LanguageCatalog.entry(forLockedCode: code, spelling: choice.spelling).nameInSentence
-    } else {
-      name = automatic
-    }
-    return String(
-      localized: "Language: \(name)",
-      comment:
-        "Transcribe a File, Review step: under the model in the processing path. %@ is a language name or Automatic."
-    )
   }
 
   /// The language button's text: "Automatic" or the language's name.
@@ -293,27 +304,27 @@ enum TranscribeFileModelStep {
   static var heading: String {
     String(
       localized: "Choose a speech model",
-      comment: "Transcribe a File, Transcription step: heading.")
+      comment: "Transcribe a File, speech model page: heading.")
   }
 
   static var languageTitle: String {
     String(
       localized: "Language of this file",
       comment:
-        "Transcribe a File, Transcription step: row name; also the language list title.")
+        "Transcribe a File, speech model page: row name; also the language list title.")
   }
 
   static var languageShortLine: String {
     String(
       localized: "The main language that people speak.",
-      comment: "Transcribe a File, Transcription step: short line under Language of this file.")
+      comment: "Transcribe a File, speech model page: short line under Language of this file.")
   }
 
   static var languageHelp: String {
     String(
       localized: "Leave it on Automatic if you do not know. Dictation keeps its own language.",
       comment:
-        "Transcribe a File, Transcription step: help for Language of this file. Automatic is the in-app label."
+        "Transcribe a File, speech model page: help for Language of this file. Automatic is the in-app label."
     )
   }
 

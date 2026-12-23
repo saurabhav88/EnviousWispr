@@ -231,6 +231,10 @@ enum EGOneSizeCardCopy {
       // The size in use says so in its pill at the top; its status line reads like the others.
       return String(
         localized: "Installed", comment: "AI Polish, EG-1 size card: downloaded, not in use.")
+    case .removing:
+      return String(
+        localized: "Removing…",
+        comment: "AI Polish, EG-1 size card: status line while the size is being deleted.")
     }
   }
 
@@ -241,10 +245,28 @@ enum EGOneSizeCardCopy {
       switch card.state {
       case .installed: versionAndSize(card)
       case .notDownloaded: card.downloadBytes.map { byteCount($0) }
-      case .downloading, .verifying, .paused, .updatePaused, .failed: nil
+      case .downloading, .verifying, .paused, .updatePaused, .failed, .removing: nil
       }
     return [status(card), detail].compactMap { $0 }.filter { !$0.isEmpty }
       .joined(separator: " · ")
+  }
+
+  /// The line under the name in a list: "Best quality · 4.7 GB" before the download, then
+  /// "Best quality · Installed".
+  static func rowLine(_ card: EGOneSizeCard) -> String {
+    var detail = status(card)
+    if card.state == .notDownloaded, let bytes = card.downloadBytes { detail = byteCount(bytes) }
+    return tagline(card.size) + " · " + detail
+  }
+
+  static func numbersTitle(isOpen: Bool) -> String {
+    isOpen
+      ? String(
+        localized: "Hide the numbers",
+        comment: "Transcribe a File, EG-1 sizes: closes the scores, speed and memory of each size.")
+      : String(
+        localized: "Compare the numbers",
+        comment: "Transcribe a File, EG-1 sizes: opens the scores, speed and memory of each size.")
   }
 }
 
@@ -258,8 +280,14 @@ enum EGOneSizeCardCopy {
 /// 2026-11-11); there is no separate Use button. Download and Cancel reach the size's own
 /// runtime through `EGOneSizeActions`; Remove follows plan §3.1.1 S9.
 struct EGOneSizeCards: View {
+  /// `list` is Transcribe a File's form (#5613): one size under the other, each with its button
+  /// at the right and the numbers behind one control, so that a small window still shows a size
+  /// together with its Download.
+  enum Style { case cards, list }
+
   let cards: [EGOneSizeCard]
   let measuredOn: String
+  var style: Style = .cards
   let perform: (EGOneSizeCard.Action, EGOneSize) -> Void
 
   static let cardSpacing: CGFloat = 12
@@ -278,6 +306,18 @@ struct EGOneSizeCards: View {
   /// The width the cards have, read from the layout (see `TranscribeFileView.polishStep` for
   /// why a background `GeometryReader` and not `onGeometryChange`, which is macOS 15).
   @State private var availableWidth: CGFloat = 0
+  @State private var numbersOpen = false
+
+  /// Read here, over the gathered cards, so that the press on Remove redraws them at once.
+  /// Optional: a surface hosted without runtimes has nothing to remove.
+  @Environment(LocalPolishRuntimeSet.self) private var runtimes: LocalPolishRuntimeSet?
+  private var shownCards: [EGOneSizeCard] {
+    guard let runtimes else { return cards }
+    return EGOneSizeCardPresenter.showingRemovals(
+      cards, of: EGOneSizeActions(runtimes: runtimes).removingSizes)
+  }
+
+  private var showsNumbers: Bool { style == .cards || numbersOpen }
 
   /// The shared key under the cards: shown when the bars have their two colours (a live
   /// figure); with none, each bar is the size's need alone and needs no key.
@@ -293,12 +333,14 @@ struct EGOneSizeCards: View {
       // (founder 2026-11-11). One set of card views in a switched layout, never two
       // alternatives: each card registers its buttons with the Settings Map once.
       let layout =
-        Self.isStacked(width: availableWidth, count: cards.count)
+        style == .list || Self.isStacked(width: availableWidth, count: cards.count)
         ? AnyLayout(VStackLayout(alignment: .leading, spacing: Self.cardSpacing))
         : AnyLayout(HStackLayout(alignment: .top, spacing: Self.cardSpacing))
       layout {
-        ForEach(cards) { card in
-          EGOneSizeCardView(card: card) { perform($0, card.size) }
+        ForEach(shownCards) { card in
+          EGOneSizeCardView(card: card, style: style, showsNumbers: showsNumbers) {
+            perform($0, card.size)
+          }
         }
       }
       // In the row: one height for all cards, the tallest card's.
@@ -310,12 +352,26 @@ struct EGOneSizeCards: View {
             .onAppear { availableWidth = geo.size.width }
             .onChange(of: geo.size.width) { _, width in availableWidth = width }
         })
-      if showsKey || showsFootnote {
+      if style == .list && cards.contains(where: \.hasFacts) {
+        numbersButton
+      }
+      if showsNumbers && (showsKey || showsFootnote) {
         keyAndFootnote
       }
     }
     .padding(.horizontal, PolishSectionLayout.rowPaddingH)
     .padding(.vertical, PolishSectionLayout.rowPaddingV)
+  }
+
+  private var numbersButton: some View {
+    Button {
+      numbersOpen.toggle()
+    } label: {
+      EnviousButtonLabel(
+        verbatim: EGOneSizeCardCopy.numbersTitle(isOpen: numbersOpen),
+        trailingSystemImage: numbersOpen ? "chevron.up" : "chevron.down")
+    }
+    .settingsButton(.quiet, shape: .roundedRect, isEnabled: true)
   }
 
   /// One line when it fits: the bar's key on the left, the footnote on the right; the footnote
@@ -354,8 +410,17 @@ struct EGOneSizeCards: View {
   }
 }
 
+extension EGOneSizeCard {
+  fileprivate var hasFacts: Bool {
+    englishPercent != nil || internationalPercent != nil || polishMilliseconds != nil
+      || memory != nil
+  }
+}
+
 private struct EGOneSizeCardView: View {
   let card: EGOneSizeCard
+  let style: EGOneSizeCards.Style
+  let showsNumbers: Bool
   let perform: (EGOneSizeCard.Action) -> Void
 
   /// The app's own action menu, the one History's More button opens (#4611). Optional: a
@@ -367,6 +432,15 @@ private struct EGOneSizeCardView: View {
   /// Size of `actionArea` as drawn over the card's bottom edge.
   @State private var actionAreaSize: CGSize = .zero
 
+  /// The first line of a size in the list; its buttons are centered in this height.
+  private static let listLineHeight: CGFloat = 44
+  private var inset: CGFloat { style == .list ? DesignSpacing.xl : 14 }
+  /// A running download keeps its bar and its buttons under the text in both forms.
+  private var buttonsAtTop: Bool {
+    if case .downloading = card.state { return false }
+    return style == .list
+  }
+
   var body: some View {
     // The selection area is the WHOLE card (founder 2026-11-11: a bottom strip that does not
     // answer a click looks broken). The card's own buttons are laid over its bottom edge as
@@ -377,16 +451,18 @@ private struct EGOneSizeCardView: View {
       perform(.use)
     } label: {
       VStack(alignment: .leading, spacing: 10) {
-        header
-        if hasFacts {
+        if style == .list { listLine } else { header }
+        if showsNumbers && card.hasFacts {
           Divider().overlay(Color.stDivider)
           facts
         }
-        Spacer(minLength: 0)
-        Divider().overlay(Color.stDivider)
-        bottomRow
+        if !buttonsAtTop {
+          Spacer(minLength: 0)
+          Divider().overlay(Color.stDivider)
+          bottomRow
+        }
       }
-      .padding(14)
+      .padding(inset)
       .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
       // On the label, inside the hit region's frame, so the tint and the target are one
       // rectangle (the same arrangement as `EngineCard`).
@@ -394,13 +470,15 @@ private struct EGOneSizeCardView: View {
       .contentShape(Rectangle())
     }
     .buttonStyle(.plain)
+    // A size on its way out cannot be chosen; the disabled look quiets the whole card.
+    .disabled(card.state == .removing)
     // The combined children are the label: VoiceOver reads everything the card shows (name,
     // the In use or Best for this Mac pill, the numbers, the memory line and any warning),
     // with no second copy of it to keep in step.
     .accessibilityElement(children: .combine)
     .accessibilityValue(card.isSelected ? SettingsCopy.selectedValue : "")
     .accessibilityAddTraits(card.isSelected ? [.isButton, .isSelected] : .isButton)
-    .overlay(alignment: .bottomTrailing) {
+    .overlay(alignment: buttonsAtTop ? .topTrailing : .bottomTrailing) {
       if hasActionArea {
         actionArea
           .background(
@@ -410,13 +488,19 @@ private struct EGOneSizeCardView: View {
                 .onChange(of: geo.size) { _, size in actionAreaSize = size }
             }
           )
-          .padding(14)
+          .frame(height: buttonsAtTop ? Self.listLineHeight : nil)
+          .padding(inset)
       }
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-    .background(
-      RoundedRectangle(cornerRadius: Self.radius, style: .continuous).fill(Color.stInputBg)
-    )
+    .background {
+      let shape = RoundedRectangle(cornerRadius: Self.radius, style: .continuous)
+      if style == .list && card.isSelected {
+        SunlitSelectedFill(shape: shape, tint: .stAccentLight)
+      } else {
+        shape.fill(Color.stInputBg)
+      }
+    }
     .clipShape(RoundedRectangle(cornerRadius: Self.radius, style: .continuous))
     .overlay(
       RoundedRectangle(cornerRadius: Self.radius, style: .continuous)
@@ -458,6 +542,50 @@ private struct EGOneSizeCardView: View {
     }
   }
 
+  /// The list's line: the choice, the name with its pill, what it is, and room for the buttons.
+  private var listLine: some View {
+    HStack(spacing: DesignSpacing.xl) {
+      Image(systemName: card.isSelected ? "largecircle.fill.circle" : "circle")
+        .font(.stBody)
+        .imageScale(.large)
+        .foregroundStyle(card.isSelected ? Color.stAccent : Color.stTextTertiary)
+        .accessibilityHidden(true)
+      VStack(alignment: .leading, spacing: DesignSpacing.xs) {
+        ViewThatFits(in: .horizontal) {
+          HStack(spacing: DesignSpacing.md) {
+            titleText
+            pill
+          }
+          VStack(alignment: .leading, spacing: DesignSpacing.xs) {
+            titleText
+            pill
+          }
+        }
+        Text(
+          verbatim: buttonsAtTop
+            ? EGOneSizeCardCopy.rowLine(card) : EGOneSizeCardCopy.tagline(card.size)
+        )
+        .font(.stHelper)
+        .foregroundStyle(Color.stTextSecondary)
+        .fixedSize(horizontal: false, vertical: true)
+        // The numbers carry this warning; while they are closed the line does.
+        if !(showsNumbers && card.hasFacts), let memory = card.memory,
+          let note = EGOneSizeCardCopy.memoryNote(memory)
+        {
+          Text(note)
+            .font(.stHelper)
+            .foregroundStyle(Color.stWarning)
+            .fixedSize(horizontal: false, vertical: true)
+        }
+      }
+      .frame(maxWidth: .infinity, alignment: .leading)
+      if buttonsAtTop && hasActionArea {
+        Color.clear.frame(width: actionAreaSize.width, height: 1).accessibilityHidden(true)
+      }
+    }
+    .frame(minHeight: Self.listLineHeight)
+  }
+
   private var titleText: some View {
     Text(verbatim: EGOneSizeCardCopy.title(card.size))
       .font(.stRowTitle)
@@ -481,11 +609,6 @@ private struct EGOneSizeCardView: View {
       Text(EGOneSizeCardCopy.bestForThisMac)
         .cardPill(tint: .stAccent, fill: .stAccentLight)
     }
-  }
-
-  private var hasFacts: Bool {
-    card.englishPercent != nil || card.internationalPercent != nil
-      || card.polishMilliseconds != nil || card.memory != nil
   }
 
   @ViewBuilder
@@ -630,6 +753,7 @@ private struct EGOneSizeCardView: View {
 
   private var hasActionArea: Bool {
     if case .downloading = card.state { return true }
+    if card.state == .removing { return true }
     return !buttons.isEmpty || hasMenu
   }
 
@@ -641,6 +765,11 @@ private struct EGOneSizeCardView: View {
         PolishProgressBar(fraction: fraction)
         buttonRow
       }
+    } else if card.state == .removing {
+      // Where the More button was. Hidden from VoiceOver: the card's status line says it.
+      ProgressView()
+        .controlSize(.small)
+        .accessibilityHidden(true)
     } else {
       buttonRow.fixedSize()
     }

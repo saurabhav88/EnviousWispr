@@ -16,7 +16,7 @@ import Foundation
 ///
 /// Its callers are the ones that never went through the normal dictation doors:
 /// crash recovery, the Diagnostics benchmark, and since #2648 file import, whose
-/// Transcription step lets the user pick All Languages for one recording — a
+/// speech model page lets the user pick All Languages for one recording — a
 /// direct `ASRManager.transcribe` there throws `ASRManagerNotOwnedError`, since
 /// Whisper does not live in the manager. Streaming deliberately
 /// stays on the manager — Whisper does not stream through it, and the manager

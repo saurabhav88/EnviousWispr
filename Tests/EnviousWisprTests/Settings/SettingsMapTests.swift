@@ -262,8 +262,8 @@ struct SettingsMapTests {
       title(.livePreviewLanguage, .previewLanguage(.init(name: "Deutsch", provenance: "x")))
         == "Deutsch")
     #expect(title(.recordingChimePreview, .chime(name: "Dust Mote")) == "Preview Dust Mote")
-    #expect(title(.transcribeFileSteps, .transcribeFileStep(.upload)) == "Upload")
-    #expect(title(.transcribeFileSteps, .transcribeFileStep(.polish)) == "Polish")
+    #expect(title(.transcribeFileSteps, .transcribeFileStep(.upload)) == "Choose a file")
+    #expect(title(.transcribeFileSteps, .transcribeFileStep(.setUp)) == "Set up")
     #expect(title(.aiPolishProvider, .provider(.gemini)) == "Google Gemini")
     #expect(title(.aiPolishProviderSection, .provider(.egOne)) == "EG-1")
     #expect(

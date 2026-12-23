@@ -23,7 +23,7 @@ struct CallPromptView: View {
 
 /// The slim EnviousMeet card (#4232): one row with the call's picture, a single line and ×,
 /// then at most two 32 pt buttons. No name header: the rainbow line already says it is ours
-/// (founder 2026-10-30).
+/// (founder 2026-10-30). The finished-file cards use the same card (#5613).
 private struct CallPromptCard: View {
   let content: CallPromptContent
   let actions: CallPromptActions
@@ -47,6 +47,15 @@ private struct CallPromptCard: View {
               .font(.system(size: 14))
               .foregroundStyle(Color.stTextSecondary)
               .fixedSize(horizontal: false, vertical: true)
+          }
+          if let fileName {
+            // A file name is the person's own text: one line, cut in the middle so that the
+            // start and the file type stay readable.
+            Text(verbatim: fileName)
+              .font(.stBody)
+              .foregroundStyle(Color.stTextSecondary)
+              .lineLimit(1)
+              .truncationMode(.middle)
           }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -110,7 +119,7 @@ private struct CallPromptCard: View {
     switch content {
     case .notesWriting:
       CallNotesLips(size: 40, animated: !reduceMotion)
-    case .notesReady:
+    case .notesReady, .fileReady, .fileNeedsAttention:
       CallNotesLips(size: 40, animated: false)
     case .ask(let identity), .switchMeeting(let identity), .endConfirmation(let identity),
       .switchNotConfirmed(let identity), .manualStart(let identity), .countdown(let identity?, _):
@@ -136,6 +145,12 @@ private struct CallPromptCard: View {
 
   private func resource(_ value: LocalizedStringResource) -> LocalizedStringResource {
     resourceTransform?(value) ?? value
+  }
+
+  private var fileName: String? {
+    if case .fileReady(let name) = content { return name }
+    if case .fileNeedsAttention(let name) = content { return name }
+    return nil
   }
 
   private var title: LocalizedStringResource {
@@ -228,6 +243,8 @@ private struct CallPromptCard: View {
         "Still in a meeting?",
         comment:
           "EnviousMeet: no words were heard for 10 minutes; the recording stops soon unless the user keeps it.")
+    case .fileReady: FileImportFinishedCard.title(.ready)
+    case .fileNeedsAttention: FileImportFinishedCard.title(.needsAttention)
     }
   }
 
@@ -298,7 +315,7 @@ private struct CallPromptCard: View {
             comment: "EnviousMeet: keep recording after an uncertain browser ending."),
           primary: true, action: actions.keepRecording)
       }
-    case .notesReady:
+    case .notesReady, .fileReady, .fileNeedsAttention:
       button(
         LocalizedStringResource(
           "Open", comment: "EnviousMeet: opens the recorded meeting in History."),

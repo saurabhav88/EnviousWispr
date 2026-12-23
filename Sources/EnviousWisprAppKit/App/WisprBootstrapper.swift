@@ -74,6 +74,8 @@ package final class WisprBootstrapper {
   /// #2648 — Transcribe a File's state machine, held here so the run survives
   /// the page being closed.
   let fileImportCoordinator: FileImportCoordinator
+  /// #5613: tells the person that a file ended while they were somewhere else.
+  let fileImportFinishedCard: FileImportFinishedCard
   let historyRepolish: HistoryRepolishRunner
   /// #3147 PR3: the original files of imported transcripts (lookup, relink, playback reader).
   let importedSources: ImportedSources
@@ -434,6 +436,7 @@ package final class WisprBootstrapper {
     // both constructed long before the import coordinator exists, and both have
     // to be able to see a running import.
     weak var fileImportCoordinatorForGates: FileImportCoordinator?
+    weak var fileImportFinishedCardForMenu: FileImportFinishedCard?
     // #3147 PR3: Transcribe again with is a file import too (same lease, same cleanup runner),
     // so every gate that sees a running import sees it.
     weak var transcriptRetranscriptionForGates: TranscriptRetranscription?
@@ -1891,7 +1894,7 @@ package final class WisprBootstrapper {
     // #1386 PR-2: the one door to whichever engine is active, for the callers
     // that never used the normal dictation doors — crash recovery, Diagnostics,
     // and since #2648 file import, which needs the engine the user picked on the
-    // Transcription step rather than the one the manager happens to own.
+    // speech model page rather than the one the manager happens to own.
     let activeEngine = ActiveEngineOperation.live(
       asrManager: asrManager, parakeetUpgrade: parakeetUpgrade,
       whisperBackend: whisperBackend, cohereBackend: cohereBackend)
@@ -2485,6 +2488,10 @@ package final class WisprBootstrapper {
     hotkeyService.onPasteLast = { lastDictationAction.pasteFromChord() }
     hotkeyService.onCopyLast = { lastDictationAction.copyFromChord() }
 
+    let openTranscribeFilePage: @MainActor () -> Void = {
+      navigationCoordinator.request(.transcribeFile)
+      appWindowCoordinator.showWindow()
+    }
     let menuBarController = MenuBarController(
       liveRecordingState: liveRecordingState,
       backendMetadata: backendMetadata,
@@ -2517,10 +2524,7 @@ package final class WisprBootstrapper {
         chooseMicrophone: { uid in
           microphoneChoices.choose(uid: uid) { settings.chooseInputDevice(uid: $0) }
         },
-        openTranscribeFile: {
-          navigationCoordinator.request(.transcribeFile)
-          appWindowCoordinator.showWindow()
-        },
+        openTranscribeFile: openTranscribeFilePage,
         openPermissions: openPermissionsWindow,
         // #3438: evaluated live as the menu is built (the monitor is bound later; until it is,
         // nothing shows).
@@ -2598,6 +2602,8 @@ package final class WisprBootstrapper {
         performOverlayCardAction: { [recordingOverlay] id, action in
           recordingOverlay.perform(action, on: id)
         },
+        fileNotice: { fileImportFinishedCardForMenu?.notice },
+        openFileNotice: { fileImportFinishedCardForMenu?.openFile() },
         recordTranslatedEligible: { [weak translateKeyEligibility] in
           translateKeyEligibility?.isEligible ?? false
         }
@@ -2914,6 +2920,7 @@ package final class WisprBootstrapper {
 
     let fileImportCoordinator = FileImportCoordinator(
       decode: { url in try await AudioFileDecoder.decode(url: url) },
+      readStill: { url in await FilePreview.still(of: url) },
       // **The user's locked language reaches ASR, not just the cleanup.** Cloud
       // review found `.default` here: Whisper uses `options.language` to turn
       // auto-detection OFF and Parakeet uses it for its language/script filter,
@@ -3020,8 +3027,16 @@ package final class WisprBootstrapper {
         settings.effectiveFileImportLLMProvider == .ollama
           ? ollamaRemoteness(settings.effectiveFileImportLLMModel) : false
       },
-      refreshOllamaFacts: { [ollamaSetup = setup.ollamaSetup] in
-        await ollamaSetup.refreshDownloadedModels()
+      refreshOllamaFacts: { [settings, ollamaSetup = setup.ollamaSetup] in
+        // #5613: the AI polish page shows Ollama's row whatever is chosen, and only a detect
+        // ends its launch `.detecting` ("Checking"). With Ollama chosen, the page's own
+        // arming detects, and a second detect here would supersede it.
+        if ollamaSetup.setupState == .detecting, settings.effectiveFileImportLLMProvider != .ollama
+        {
+          await ollamaSetup.detectState(trigger: "file_import")
+        } else {
+          await ollamaSetup.refreshDownloadedModels()
+        }
       },
       // Shared with EnviousMeet's final pass (#4052); reasons at their definitions above.
       disarmEngineTimers: disarmEngineTimers,
@@ -4100,6 +4115,23 @@ package final class WisprBootstrapper {
         requestSpeakerLabelsModel: { [modelDelivery] in
           modelDelivery.requestLiveSpeakerModel(meetingActive: meetingIsActive())
         }))
+    // #5613: one panel for the meeting cards and the finished-file card.
+    let callPromptPanel = CallPromptPanel(
+      anchor: { [menuBarControllerHolder] in menuBarControllerHolder.controller?.statusItemFrame },
+      makePanel: overlayEffects.makePanel)
+    let fileImportFinishedCard = FileImportFinishedCard(
+      seat: callPromptPanel.files,
+      isLookingAtPage: { [weak fileImportCoordinator, appWindowCoordinator] in
+        NSApp.isActive && fileImportCoordinator?.isWizardPresented == true
+          && appWindowCoordinator.mainWindowPresenter.onScreen.isOnScreen
+      },
+      open: openTranscribeFilePage,
+      note: { [weak fileImportCoordinator] in fileImportCoordinator?.noteFinishedCard($0) })
+    fileImportCoordinator.onRunNotice = { [weak fileImportFinishedCard] in
+      fileImportFinishedCard?.handle($0)
+    }
+    fileImportFinishedCardForMenu = fileImportFinishedCard
+    self.fileImportFinishedCard = fileImportFinishedCard
     let callDetection = CallDetectionCoordinator(
       dependencies: .init(
         settings: settings,
@@ -4132,13 +4164,9 @@ package final class WisprBootstrapper {
           navigationCoordinator.request(.meetings(.models))
           appWindowCoordinator.showWindow()
         },
-        anchor: { [menuBarControllerHolder] in menuBarControllerHolder.controller?.statusItemFrame
-        },
         emit: { TelemetryService.shared.trackMeetingCallPrompt($0) },
         now: callDetectionNow,
-        makePresenter: { [overlayEffects] anchor in
-          CallPromptPanel(anchor: anchor, makePanel: overlayEffects.makePanel)
-        },
+        makePresenter: { callPromptPanel },
         // #4232: the notes card follows one attempt; Open is the menu's Show in History.
         pendingAttemptID: { [weak meetingCoordinator] in
           meetingCoordinator?.pendingAttemptID(meetingID: $0)
@@ -4184,7 +4212,9 @@ package final class WisprBootstrapper {
           anchor: { [menuBarControllerHolder] in menuBarControllerHolder.controller?.statusItemFrame
           },
           makePanel: overlayEffects.makePanel, capturable: true),
-        realPopupIsShowing: { [callDetection] in callDetection.isPromptShowing },
+        realPopupIsShowing: { [callDetection, callPromptPanel] in
+          callDetection.isPromptShowing || callPromptPanel.files.isShowing
+        },
         // The real prompt's uptime clock: changing the Mac's clock never moves a card's lifetime.
         now: callDetectionNow)
     #endif
@@ -5143,6 +5173,7 @@ private struct AppHomesEnvironment: ViewModifier {
       .environment(\.historyClickMonitor, b.historyClickMonitor)
       .environment(b.transcriptCoordinator)
       .environment(b.fileImportCoordinator)
+      .environment(b.fileImportFinishedCard)
       .environment(b.historyRepolish)
       .environment(b.meetingCoordinator)
       // #3147: Recordings settings and History's storage warning.
