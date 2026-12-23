@@ -254,6 +254,17 @@ struct ASRManagerBackendInjectionTests {
     #expect(await controlBackend.unloadCount == 1, "control: an uncancelled queued unload runs")
     #expect(await cancelledBackend.unloadCount == 0)
     #expect(cancelled.isModelLoaded)
+    // #5626
+    #expect(control.modelFreedByIdleUnload && !cancelled.modelFreedByIdleUnload)
+    control.forgetIdleUnload(after: CancellationError())
+    #expect(control.modelFreedByIdleUnload, "a cancelled load says nothing about the model")
+    control.forgetIdleUnload(after: ASRError.notReady)
+    #expect(control.modelFreedByIdleUnload == false, "a failed load")
+    try await control.loadModel()
+    control.noteTranscriptionComplete(policy: .immediately)
+    await control.waitForQueuedIdleUnloadForTesting()
+    await control.unloadModel()
+    #expect(control.modelFreedByIdleUnload == false, "Remove is not the timer")
   }
 
   /// #3546 A3: when this fails, the in-session Ultra activation's unload returns while an idle

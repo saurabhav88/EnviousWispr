@@ -612,6 +612,12 @@ public final class KernelDictationDriver: HeartPathTelemetryTarget {
     kernel.applyEngineUnloadPolicy(policy)
   }
 
+  /// #5626: see `RecordingSessionKernel.isEngineHeldByOtherWorkload`.
+  package var isEngineHeldByOtherWorkload: @MainActor () -> Bool {
+    get { kernel.isEngineHeldByOtherWorkload }
+    set { kernel.isEngineHeldByOtherWorkload = newValue }
+  }
+
   /// #3546 §3.7 T1: the model this engine was asked to load, as a not-loaded
   /// attribution, or nil while undecided. For sessionless telemetry (a blocked
   /// press); a take's own attribution lives in the kernel.

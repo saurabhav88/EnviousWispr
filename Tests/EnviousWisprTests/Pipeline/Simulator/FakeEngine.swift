@@ -148,6 +148,14 @@ final class FakeEngine: ASREngineAdapter, @unchecked Sendable {
   var failingLoads = 0
   var loadFailureNeedsPerson = false
   func loadFailureNeedsUserAction(_ error: any Error) -> Bool { loadFailureNeedsPerson }
+  private(set) var abandonCount = 0
+  var holdAbandon = false
+  private var heldAbandon: CheckedContinuation<Void, Never>?
+  func abandonStuckLoad() async {
+    abandonCount += 1
+    if holdAbandon { await withCheckedContinuation { heldAbandon = $0 } }
+  }
+  func releaseAbandon() { heldAbandon?.resume() }
 
   // MARK: #3546 §3.7 T1 — scriptable model attribution
 
