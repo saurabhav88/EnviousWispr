@@ -8,6 +8,8 @@ import SwiftUI
 import Testing
 
 @testable import EnviousWisprAppKit
+@testable import EnviousWisprLocalPolish
+@testable import EnviousWisprModelDelivery
 @testable import EnviousWisprStorage
 
 /// Photographs every Transcribe a File page (#5613) in light and dark at the window sizes the
@@ -28,7 +30,8 @@ struct TranscribeFilePageRender {
   nonisolated static let enabled = environment["EW_RENDER_FILE_PAGES"] == "1"
 
   enum Scene: String, CaseIterable {
-    case first, setup, setupAudio, speech, polish, transcribing, cleaning, done, noSpeech
+    case first, setup, setupAudio, speech, polish, polishRemoving
+    case transcribing, cleaning, done, noSpeech
   }
 
   /// The page area of a 1440x840 window, of the window as it first opens (1100x760), of an
@@ -138,6 +141,9 @@ struct TranscribeFilePageRender {
     home.settings.llmProvider = .egOne
     // An engine of the file's own, so the page shows the way back to dictation's.
     if name.hasPrefix(Scene.polish.rawValue) { home.settings.fileImportLLMProvider = .egOne }
+    let removing =
+      name.hasPrefix(Scene.polishRemoving.rawValue)
+      ? try removingMiniRuntimes() : nil
     let sizes = EGOneSizeCatalog(
       facts: try JSONDecoder().decode(
         EGOneSizeFacts.self,
@@ -161,14 +167,44 @@ struct TranscribeFilePageRender {
         DesignPageCaptures.settle(host, window)
         _ = try DesignRenderHarness.writePNG(of: host, size: size, name: name, into: folder)
       })
-    let page = meetings(
-      AnyView(
-        TranscribeFileView().environment(coordinator)
-          .environment(\.egOneSizeCatalog, sizes)
-          .environment(ImportedSources(coordinator: history, arbiter: PlaybackArbiter()))))
+    var view = AnyView(
+      TranscribeFileView().environment(coordinator)
+        .environment(\.egOneSizeCatalog, sizes)
+        .environment(ImportedSources(coordinator: history, arbiter: PlaybackArbiter())))
+    // The inner environment wins over the harness's runtimes.
+    if let removing { view = AnyView(view.environment(removing)) }
+    let page = meetings(view)
     _ = try await SettingsMapRenderingTests.$captureHook.withValue(hook) {
       try await SettingsMapRenderingTests.registrations(page)
     }
+  }
+
+  /// Mini installed with a Remove that waits for a run, so the page shows "Removing…". The
+  /// pin means the delivery is never asked to delete anything.
+  private static func removingMiniRuntimes() throws -> LocalPolishRuntimeSet {
+    let suite = "file-pages-removing-\(UUID().uuidString)"
+    let defaults = try #require(TestDefaults.suite(suite))
+    let folder = FileManager.default.temporaryDirectory
+      .appendingPathComponent("file-pages-removing-\(UUID().uuidString)", isDirectory: true)
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    let delivery = EGOneDeliveryAdapter(
+      controller: ModelDeliveryController(defaults: try #require(TestDefaults.suite(suite))),
+      registration: try EGOneDeliveryAdapterMappingTests.shardedFixtureRegistration(
+        install: folder, metadata: folder),
+      version: nil, defaults: defaults)
+    let mini = LocalPolishRuntime(
+      manifest: nil, serverBinaryURL: nil, delivery: delivery, engine: TestLocalPolishEngine(),
+      defaults: defaults, modelID: .egOne(.mini))
+    mini.isPinnedInFlight = { true }
+    mini.removeModel()
+    let runtimes = LocalPolishRuntimeSet(
+      egOne: LocalPolishExactModelTests.runtime(.egOne(.full), defaults: defaults),
+      s1Mini: LocalPolishExactModelTests.runtime(.s1Mini, defaults: defaults),
+      additional: [
+        mini, LocalPolishExactModelTests.runtime(.egOne(.micro), defaults: defaults),
+      ])
+    runtimes.runtime(for: .egOne(.full))?.applyInstallStateForTesting(.installed(version: "1.3"))
+    return runtimes
   }
 
   // MARK: - The scenes
@@ -247,7 +283,7 @@ struct TranscribeFilePageRender {
     switch scene {
     case .first, .setup, .setupAudio: break
     case .speech: coordinator.openSetupPage(.speechModel)
-    case .polish: coordinator.openSetupPage(.polish)
+    case .polish, .polishRemoving: coordinator.openSetupPage(.polish)
     case .transcribing:
       coordinator.start()
       try await wait(coordinator, "part of the file is transcribed") {

@@ -101926,6 +101926,29 @@
         }
       }
     },
+    "Removing…" : {
+      "comment" : "AI Polish, EG-1 size card: status line while the size is being deleted.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wird entfernt…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eliminando…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suppression…"
+          }
+        }
+      }
+    },
     "Removing EG-M…" : {
       "comment" : "EnviousMeet Summaries, EG-M: deleting the model files.",
       "localizations" : {

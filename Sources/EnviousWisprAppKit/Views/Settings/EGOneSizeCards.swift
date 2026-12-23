@@ -231,6 +231,10 @@ enum EGOneSizeCardCopy {
       // The size in use says so in its pill at the top; its status line reads like the others.
       return String(
         localized: "Installed", comment: "AI Polish, EG-1 size card: downloaded, not in use.")
+    case .removing:
+      return String(
+        localized: "Removing…",
+        comment: "AI Polish, EG-1 size card: status line while the size is being deleted.")
     }
   }
 
@@ -241,7 +245,7 @@ enum EGOneSizeCardCopy {
       switch card.state {
       case .installed: versionAndSize(card)
       case .notDownloaded: card.downloadBytes.map { byteCount($0) }
-      case .downloading, .verifying, .paused, .updatePaused, .failed: nil
+      case .downloading, .verifying, .paused, .updatePaused, .failed, .removing: nil
       }
     return [status(card), detail].compactMap { $0 }.filter { !$0.isEmpty }
       .joined(separator: " · ")
@@ -304,6 +308,15 @@ struct EGOneSizeCards: View {
   @State private var availableWidth: CGFloat = 0
   @State private var numbersOpen = false
 
+  /// Read here, over the gathered cards, so that the press on Remove redraws them at once.
+  /// Optional: a surface hosted without runtimes has nothing to remove.
+  @Environment(LocalPolishRuntimeSet.self) private var runtimes: LocalPolishRuntimeSet?
+  private var shownCards: [EGOneSizeCard] {
+    guard let runtimes else { return cards }
+    return EGOneSizeCardPresenter.showingRemovals(
+      cards, of: EGOneSizeActions(runtimes: runtimes).removingSizes)
+  }
+
   private var showsNumbers: Bool { style == .cards || numbersOpen }
 
   /// The shared key under the cards: shown when the bars have their two colours (a live
@@ -324,7 +337,7 @@ struct EGOneSizeCards: View {
         ? AnyLayout(VStackLayout(alignment: .leading, spacing: Self.cardSpacing))
         : AnyLayout(HStackLayout(alignment: .top, spacing: Self.cardSpacing))
       layout {
-        ForEach(cards) { card in
+        ForEach(shownCards) { card in
           EGOneSizeCardView(card: card, style: style, showsNumbers: showsNumbers) {
             perform($0, card.size)
           }
@@ -457,6 +470,8 @@ private struct EGOneSizeCardView: View {
       .contentShape(Rectangle())
     }
     .buttonStyle(.plain)
+    // A size on its way out cannot be chosen; the disabled look quiets the whole card.
+    .disabled(card.state == .removing)
     // The combined children are the label: VoiceOver reads everything the card shows (name,
     // the In use or Best for this Mac pill, the numbers, the memory line and any warning),
     // with no second copy of it to keep in step.
@@ -738,6 +753,7 @@ private struct EGOneSizeCardView: View {
 
   private var hasActionArea: Bool {
     if case .downloading = card.state { return true }
+    if card.state == .removing { return true }
     return !buttons.isEmpty || hasMenu
   }
 
@@ -749,6 +765,11 @@ private struct EGOneSizeCardView: View {
         PolishProgressBar(fraction: fraction)
         buttonRow
       }
+    } else if card.state == .removing {
+      // Where the More button was. Hidden from VoiceOver: the card's status line says it.
+      ProgressView()
+        .controlSize(.small)
+        .accessibilityHidden(true)
     } else {
       buttonRow.fixedSize()
     }
