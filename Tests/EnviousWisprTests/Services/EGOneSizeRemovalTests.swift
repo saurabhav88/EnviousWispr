@@ -161,7 +161,7 @@ struct EGOneSizeRemovalTests {
     let suite = "eg1-removing-\(UUID().uuidString)"
     let defaults = try #require(TestDefaults.suite(suite))
     let delivery = EGOneDeliveryAdapter(
-      controller: ModelDeliveryController(defaults: try #require(TestDefaults.suite(suite))),
+      controller: ModelDeliveryController(defaults: TestDefaults.suite(suite)!),
       registration: registration,
       version: nil, defaults: defaults)
     try #require(await delivery.adoptIfPresent(), "fixture model was not admitted")

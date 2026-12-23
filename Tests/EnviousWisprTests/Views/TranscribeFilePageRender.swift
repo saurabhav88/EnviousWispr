@@ -188,7 +188,7 @@ struct TranscribeFilePageRender {
       .appendingPathComponent("file-pages-removing-\(UUID().uuidString)", isDirectory: true)
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
     let delivery = EGOneDeliveryAdapter(
-      controller: ModelDeliveryController(defaults: try #require(TestDefaults.suite(suite))),
+      controller: ModelDeliveryController(defaults: TestDefaults.suite(suite)!),
       registration: try EGOneDeliveryAdapterMappingTests.shardedFixtureRegistration(
         install: folder, metadata: folder),
       version: nil, defaults: defaults)
