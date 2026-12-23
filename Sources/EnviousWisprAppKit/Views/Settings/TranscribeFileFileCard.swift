@@ -227,7 +227,9 @@ struct TranscribeFileFileCard<Remove: View>: View {
     return HStack(spacing: DesignSpacing.xl) {
       if canPlay {
         playButton(HistoryTranscriptPresentation.playAction(for: player?.state ?? .idle))
-        time(shownMs)
+        // As wide as the length from the start: a wider "14:45" would push the bars along
+        // under the pointer, and a click would land beside its place.
+        time(durationMs).hidden().overlay(alignment: .leading) { time(shownMs) }
       }
       if withBars {
         scrubber(shownMs: shownMs, durationMs: durationMs, canPlay: canPlay)
