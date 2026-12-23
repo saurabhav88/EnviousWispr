@@ -49,7 +49,8 @@ final class QuickAddPanelModel {
     /// (`CustomWord.acceptsHardSwap`), so a hard swap asked for there is stored as Self-Learning
     /// (founder Q8: Hard swap is greyed for such a word, and a mismatch found at save time saves
     /// Self-Learning quietly). Otherwise, a spelling the checker would never be asked about
-    /// (`checkerCanAct == false`: it is, or contains, one of the user's own words, #3105) is
+    /// (`checkerCanAct == false`: it is, or contains, one of the user's own words, #3105, or it is
+    /// an email address too different from this one to be a mishearing, #5620) is
     /// stored as a hard swap, the only kind that works there (founder 2026-11-29, same design:
     /// Self-Learning is greyed, a mismatch at save time saves Hard swap quietly).
     static func storable(_ kind: SaveKind, on word: CustomWord?, checkerCanAct: Bool) -> SaveKind {

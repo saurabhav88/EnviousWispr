@@ -24,13 +24,6 @@ extension InverseTextNormalizer {
     lv lt is ie lu li mt cy rs by kz ge am az cl pe uy ec ve cr pa tv fm gg vc so sh gl la to im
     """)
 
-  /// Two-part endings, so `name.co.uk` is as short a host as `name.com`.
-  static let joinedAddressTwoPartEndings = wordSet(
-    """
-    co.uk org.uk ac.uk gov.uk com.au net.au org.au co.nz co.in com.br co.za com.mx com.ar co.jp
-    com.sg com.pl co.il com.tr co.kr com.cn com.hk com.tw
-    """)
-
   /// Words that are everyday mailbox names at a company's own host.
   static let mailboxWords = wordSet(
     """
@@ -40,17 +33,6 @@ extension InverseTextNormalizer {
 
   /// Mailboxes a system writes from.
   static let systemMailboxWords = wordSet("noreply no-reply webmaster postmaster")
-
-  /// Hosts that sell personal mail, where a name before them is a mailbox far more often than not.
-  static let personalMailHosts = wordSet(
-    """
-    gmail.com googlemail.com yahoo.com yahoo.co.uk ymail.com hotmail.com hotmail.co.uk outlook.com
-    live.com msn.com icloud.com me.com mac.com aol.com proton.me protonmail.com pm.me fastmail.com
-    hey.com gmx.com gmx.de gmx.net web.de t-online.de mail.com zoho.com comcast.net verizon.net
-    btinternet.com orange.fr wanadoo.fr laposte.net sfr.fr libero.it uol.com.br bol.com.br
-    terra.com.br wp.pl o2.pl onet.pl interia.pl mail.ru yandex.ru qq.com 163.com naver.com
-    rediffmail.com
-    """)
 
   /// Whether the host or the text right after it says this is not a whole address: a `www.` or
   /// glued "therate" host, a path, query or port, an apostrophe, or a further spoken "slash",
@@ -295,7 +277,7 @@ extension InverseTextNormalizer {
     // 8. Address cue.
     if hasCue() { return !Self.notMailboxWords.contains(lower) }
     // 9. A host with more labels than a company's own.
-    let isTwoPart = Self.joinedAddressTwoPartEndings.contains(
+    let isTwoPart = SavedEmailAddress.twoLabelEndings.contains(
       labels.suffix(2).joined(separator: "."))
     if labels.count != (isTwoPart ? 3 : 2) { return false }
     // 10. The whole dictation is this phrase.
@@ -328,7 +310,7 @@ extension InverseTextNormalizer {
       return false
     }
     // 16. Personal mail host.
-    if Self.personalMailHosts.contains(host) {
+    if SavedEmailAddress.personalMailHosts.contains(host) {
       return
         !(Self.determiners.contains(previous) || Self.notMailboxWords.contains(lower)
         || Self.mailboxWords.contains(lower))

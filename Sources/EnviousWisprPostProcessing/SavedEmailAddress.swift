@@ -7,13 +7,14 @@ package struct SavedEmailAddress: Sendable, Equatable {
   /// Lower-case, with at least one dot.
   package let host: String
 
-  /// Endings made of two labels.
+  /// Endings made of two labels, so `name.co.uk` is as short a host as `name.com`.
   package static let twoLabelEndings: Set<String> = Set(
     ("co.uk org.uk ac.uk gov.uk com.au net.au org.au co.nz co.in com.br co.za com.mx com.ar "
       + "co.jp com.sg com.pl co.il com.tr co.kr com.cn com.hk com.tw")
       .split(separator: " ").map(String.init))
 
-  /// Mail services where people hold personal mailboxes.
+  /// Mail services where people hold personal mailboxes, so a name before one is a mailbox far
+  /// more often than not.
   package static let personalMailHosts: Set<String> = Set(
     ("gmail.com googlemail.com yahoo.com yahoo.co.uk ymail.com hotmail.com hotmail.co.uk "
       + "outlook.com live.com msn.com icloud.com me.com mac.com aol.com proton.me "
