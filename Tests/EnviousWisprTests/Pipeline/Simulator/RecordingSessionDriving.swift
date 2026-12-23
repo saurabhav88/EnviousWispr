@@ -276,6 +276,7 @@ final class KernelRecordingSession: RecordingSessionDriving {
     vad: FakeVADSignalSource,
     clock: FakeClock,
     paste: FakePasteTarget,
+    adapter: (any ASREngineAdapter)? = nil,
     // #1408: the floor's regression guard needs the minimum-recording gate ARMED
     // (the inventory zeroes it, see the note at the `minimumRecordingTicks`
     // argument below). Defaulted so every existing scenario is unchanged.
@@ -349,7 +350,7 @@ final class KernelRecordingSession: RecordingSessionDriving {
     let captureTelemetry = self.captureTelemetry
     let deadMicLog = self.deadMicLog
     self.kernel = RecordingSessionKernel(
-      adapter: engine,
+      adapter: adapter ?? engine,
       audioCapture: capture,
       vad: vad,
       currentTick: { clock.now },

@@ -10,8 +10,17 @@ public final class ASRManager: ASRManagerInterface {
   public private(set) var activeBackendType: ASRBackendType = .parakeet
   public private(set) var isModelLoaded = false {
     // #3546 §3.7: a model that is no longer loaded no longer serves.
-    didSet { if !isModelLoaded { publishedSelection = nil } }
+    didSet {
+      if isModelLoaded {
+        modelFreedByIdleUnload = false
+      } else {
+        publishedSelection = nil
+      }
+    }
   }
+  /// #5626: nothing is loaded because "Unload model after" freed it, so a press may record
+  /// while it loads again. Any other unload, a switch or a failed load clears it.
+  public private(set) var modelFreedByIdleUnload = false
   /// #3546 §3.7 T1: the Parakeet request the current READY model was loaded
   /// from, set at the same publish that reports `didPublishLoad`. `nil` while
   /// nothing is loaded, after an unload or backend switch, and for a backend
@@ -350,6 +359,7 @@ public final class ASRManager: ASRManagerInterface {
     await activeBackend?.unload()
     activeBackendType = type
     isModelLoaded = false
+    modelFreedByIdleUnload = false
     isStreaming = false
   }
 
@@ -838,6 +848,7 @@ public final class ASRManager: ASRManagerInterface {
   /// Unload the active backend, freeing model RAM.
   /// Refuses to unload if a streaming session is active — cancel streaming first.
   public func unloadModel() async {
+    modelFreedByIdleUnload = false
     // #3546 A3: one unload at a time. A second caller (the in-session Ultra activation, while
     // an idle unload is already running) waits for the running one instead of starting its
     // own, so it never returns while the first is still releasing the model.
@@ -996,8 +1007,14 @@ public final class ASRManager: ASRManagerInterface {
     let generation = idleUnloadGeneration
     queuedIdleUnloadTask = Task { @MainActor [weak self] in
       guard let self, generation == self.idleUnloadGeneration else { return }
+      let wasLoaded = self.isModelLoaded
       await self.unloadModel()
+      if wasLoaded, !self.isModelLoaded { self.modelFreedByIdleUnload = true }
     }
+  }
+
+  public func forgetIdleUnload(after error: any Error) {
+    if Self.scopePhase(after: error) == .failed { modelFreedByIdleUnload = false }
   }
 
   /// The last queued idle unload, run or dropped, so a test waits for the subject itself. Not

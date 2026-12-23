@@ -285,6 +285,8 @@ final class ParakeetEngineAdapter: ASREngineAdapter, @unchecked Sendable {
     return isLoadInFlight ? .warming : .notReady
   }
 
+  var canRecordWhileReloading: Bool { asrManager.modelFreedByIdleUnload }
+
   // MARK: ASREngineAdapter — model attribution (#3546 §3.7 T1)
 
   var servingModelIdentity: ASRModelIdentity? {
@@ -388,7 +390,13 @@ final class ParakeetEngineAdapter: ASREngineAdapter, @unchecked Sendable {
 
     // #3546: the delivery stage (location, admission, the request the manager
     // reads) moved, with its reasons, into `ParakeetUpgradeCoordinator`.
-    let prepared = try await parakeetUpgrade.prepareLoad()
+    let prepared: ParakeetUpgradeCoordinator.PreparedLoad
+    do {
+      prepared = try await parakeetUpgrade.prepareLoad()
+    } catch {
+      asrManager.forgetIdleUnload(after: error)
+      throw error
+    }
 
     // #1707 Codex code-diff r9/r10: `delivery.ensureAvailable()` above (inside
     // `prepareLoad()` since #3546) is a
@@ -454,6 +462,7 @@ final class ParakeetEngineAdapter: ASREngineAdapter, @unchecked Sendable {
       modelReceipt?.attribution = attempted.identity.map {
         ASRModelAttribution(identity: $0, loaded: false, inferenceReached: false)
       }
+      asrManager.forgetIdleUnload(after: error)
       throw error
     }
     // #959: a superseded load throws from `loadModel()`, but recheck readiness
@@ -879,9 +888,16 @@ final class ParakeetEngineAdapter: ASREngineAdapter, @unchecked Sendable {
   /// engine — that IS the seam split.
   func cancel() async {
     await discardSession()
-    if isLoadInFlight {
+    // #5626: a model the app freed keeps loading; the next press needs it. A first load or a
+    // repair is still cancelled with the take.
+    if isLoadInFlight, !asrManager.modelFreedByIdleUnload {
       asrManager.cancelInFlightLoad()
     }
+  }
+
+  /// #5626: the take's limit ran out with the load still running.
+  func abandonStuckLoad() async {
+    await recoverFromWedge()
   }
 
   /// #959 HEAVY wedge recovery. The cheap discard PLUS an UNCONDITIONAL
@@ -933,6 +949,10 @@ final class ParakeetEngineAdapter: ASREngineAdapter, @unchecked Sendable {
   func cancelSessionlessWarmup() async {
     await parakeetUpgrade.cancelActiveFetch()
     await cancel()
+    // #5626: `cancel()` keeps a reload running; this Cancel means the load itself.
+    if isLoadInFlight, asrManager.modelFreedByIdleUnload {
+      asrManager.cancelInFlightLoad()
+    }
   }
 
   // MARK: ASREngineAdapter — cleanup

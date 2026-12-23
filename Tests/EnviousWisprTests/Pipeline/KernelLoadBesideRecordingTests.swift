@@ -2,6 +2,7 @@ import EnviousWisprCore
 import Foundation
 import Testing
 
+@testable import EnviousWisprASR
 @testable import EnviousWisprPipeline
 
 /// #5622. After the app frees a loaded model (memory event or idle timer), a press records and the
@@ -38,13 +39,14 @@ struct KernelLoadBesideRecordingTests {
   }
 
   private func makeRig(
-    loadTicks: Int = 2, failingLoads: Int = 0, needsPerson: Bool = false
+    failingLoads: Int = 0, needsPerson: Bool = false, quietLoad: Bool = false,
+    adapter: (any ASREngineAdapter)? = nil
   ) -> Rig {
     let clock = FakeClock()
     // No progress streams, as Cohere and Whisper: the only sleepers are the loads and the limit.
     let engine = FakeEngine(
-      behavior: .slowLoad(ticksToReady: loadTicks), clock: clock, loadProgressAbsent: true,
-      finalizeProgressAbsent: true)
+      behavior: quietLoad ? .wedgeOnLoad : .slowLoad(ticksToReady: 2), clock: clock,
+      loadProgressAbsent: !quietLoad, finalizeProgressAbsent: true)
     engine.canRecordWhileReloading = true
     engine.failingLoads = failingLoads
     engine.loadFailureNeedsPerson = needsPerson
@@ -52,7 +54,8 @@ struct KernelLoadBesideRecordingTests {
     let vad = FakeVADSignalSource()
     vad.segments = [SpeechSegment(startSample: 0, endSample: 48000)]
     let session = KernelRecordingSession(
-      engine: engine, capture: capture, vad: vad, clock: clock, paste: FakePasteTarget())
+      engine: engine, capture: capture, vad: vad, clock: clock, paste: FakePasteTarget(),
+      adapter: adapter)
     return Rig(clock: clock, engine: engine, capture: capture, session: session)
   }
 
@@ -104,22 +107,97 @@ struct KernelLoadBesideRecordingTests {
     rig.clock.drainPending()
   }
 
-  @Test("the stop's wait for the load ends at Cancel or at the 60 s limit", arguments: [true, false])
-  func theWaitCanEnd(cancel: Bool) async {
-    let rig = makeRig(loadTicks: 10_000)
+  @Test(
+    "the stop's wait ends at Cancel or at the 60 s limit; a stuck load is dropped before the end",
+    arguments: [(cancelWait: true, cancelDrop: false), (false, false), (false, true)])
+  func theWaitCanEnd(_ row: (cancelWait: Bool, cancelDrop: Bool)) async {
+    let rig = makeRig(quietLoad: true)  // load ticks, then silence: a stuck Parakeet reload
+    rig.engine.holdAbandon = true
     await rig.pressAndSpeak()
+    rig.clock.advance(by: 10_000)
+    await rig.session.drainReadyWork()
+    #expect(rig.kernel.state == .live, "quiet load ticks never throw the recording away")
     await rig.session.apply(.stop)
-    await rig.clock.waitForRegistrations(2)
-    if cancel {
+    await rig.clock.waitForRegistrations(1)  // the stop's limit
+    if row.cancelWait {
       await rig.session.apply(.cancel)
     } else {
       rig.clock.advance(by: 599)
       await rig.session.drainReadyWork()
       #expect(rig.kernel.recordingOutcome == nil, "a slow load is not cut before the limit")
       rig.clock.advance(by: 1)
+      await rig.session.drainUntil({ rig.engine.abandonCount == 1 }, what: "the load is dropped")
+      #expect(rig.kernel.recordingOutcome == nil, "a new press cannot meet the old load")
+      if row.cancelDrop { await rig.session.apply(.cancel) }
+      rig.engine.releaseAbandon()
     }
     await rig.session.drainUntilConcluded()
-    #expect(rig.kernel.recordingOutcome == (cancel ? .cancelled : .failed(.modelLoadFailed)))
+    let cancelled = row.cancelWait || row.cancelDrop
+    #expect(rig.kernel.recordingOutcome == (cancelled ? .cancelled : .failed(.modelLoadFailed)))
+    await rig.engine.recoverFromWedge()  // frees the parked load
+    rig.clock.drainPending()
+  }
+
+  /// A real engine whose model the app freed, with its next load held.
+  private func makeHeldReload(_ backendType: ASRBackendType) async throws -> (
+    adapter: any ASREngineAdapter, finishLoad: @MainActor () async -> Void,
+    unloads: @MainActor () async -> Int
+  ) {
+    if backendType == .parakeet {
+      let manager = StubParakeetASRManager()
+      manager.modelFreedByIdleUnload = true
+      manager.gateLoadModel = true
+      return (
+        ParakeetEngineAdapter(asrManager: manager, parakeetUpgrade: .legacyForTesting()),
+        { manager.releaseLoadGate() }, { manager.lastUnloadPolicy == nil ? 0 : 1 })
+    }
+    let backend = FakeCohereBackend()
+    let adapter = CohereEngineAdapter(
+      backend: backend, engineMutationScope: .alwaysAllowedForTesting, modelIdentity: { _ in nil })
+    try await adapter.warmUp(modelReceipt: nil)
+    adapter.applyUnloadPolicy(.immediately)
+    // deadline-fallback: Cohere's own unload is a detached task with no signal.
+    for _ in 0..<500 where !adapter.canRecordWhileReloading {
+      try await Task.sleep(for: .milliseconds(10))
+    }
+    await backend.setHoldPrepare()
+    return (adapter, { await backend.releasePrepare() }, { await backend.unloadCount - 1 })
+  }
+
+  @Test(
+    "a reload take with no text unloads once loaded, unless a newer take or a meeting has it",
+    arguments: [
+      (ASRBackendType.parakeet, "idle"), (.cohere, "idle"), (.parakeet, "newer take"),
+      (.cohere, "meeting"),
+    ])
+  func unusedReload(_ row: (backend: ASRBackendType, then: String)) async throws {
+    let held = try await makeHeldReload(row.backend)
+    let rig = makeRig(adapter: held.adapter)
+    let (session, kernel) = (rig.session, rig.kernel)
+    session.sessionConfigForTesting = .testDefault(
+      useStreamingASR: false, modelUnloadPolicy: .immediately)
+    kernel.isEngineHeldByOtherWorkload = { row.then == "meeting" }
+    await rig.pressAndSpeak()
+    await session.apply(.cancel)
+    await session.drainUntilConcluded()
+    if row.then == "newer take" {
+      await session.apply(.reset)
+      await rig.pressAndSpeak()
+    }
+    await held.finishLoad()
+    await kernel.unusedReloadUnload?.value
+    let expected = row.then == "idle" ? 1 : 0
+    // deadline-fallback: as above.
+    for _ in 0..<500 where await held.unloads() < expected {
+      try await Task.sleep(for: .milliseconds(10))
+    }
+    #expect(await held.unloads() == expected)
+    if row.then == "newer take" {
+      await held.finishLoad()
+      await session.apply(.stop)
+      await session.drainUntilConcluded()
+      #expect(kernel.recordingOutcome == .completed, "the model stayed for the newer take")
+    }
     rig.clock.drainPending()
   }
 }

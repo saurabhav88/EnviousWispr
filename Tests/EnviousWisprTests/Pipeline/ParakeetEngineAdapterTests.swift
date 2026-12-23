@@ -575,10 +575,13 @@ import Testing
     #expect(manager.cancelInFlightLoadCount == 0, "but must NOT kill the model load")
   }
 
-  @Test("#959 cancel() during an IN-FLIGHT cold load releases it so the kernel unblocks (Codex P1)")
-  func cancelDuringInFlightLoadReleasesIt() async throws {
+  @Test(
+    "#959 cancel() releases an in-flight cold load; #5626 a freed model keeps loading",
+    arguments: [false, true])
+  func cancelDuringInFlightLoadReleasesIt(freed: Bool) async throws {
     let manager = StubParakeetASRManager()
     manager.gateLoadModel = true
+    manager.modelFreedByIdleUnload = freed
     let adapter = ParakeetEngineAdapter(
       asrManager: manager, parakeetUpgrade: .legacyForTesting())
     let warmTask = Task { @MainActor in try? await adapter.warmUp(modelReceipt: nil) }
@@ -587,8 +590,10 @@ import Testing
     while manager.loadModelCount == 0 { await Task.yield() }
     await adapter.cancel()
     #expect(
-      manager.cancelInFlightLoadCount == 1,
+      manager.cancelInFlightLoadCount == (freed ? 0 : 1),
       "cancel during an in-flight cold load must release it so the kernel's warmUp await unblocks")
+    await adapter.cancelSessionlessWarmup()
+    #expect(manager.cancelInFlightLoadCount == (freed ? 1 : 2), "the sessionless Cancel stops it")
     manager.releaseLoadGate()
     _ = await warmTask.value
   }
@@ -1258,6 +1263,7 @@ final class StubParakeetASRManager: ASRManagerInterface {
   var transcribeCount = 0
   var cancelInFlightLoadCount = 0
   var attemptWedgeRecoveryUnloadCount = 0
+  var modelFreedByIdleUnload = false
   /// #4052: runs inside `cancelStreaming`, while the adapter's discard is suspended there.
   var onCancelStreaming: (@MainActor () -> Void)?
   var cancelInFlightStreamingStartCount = 0

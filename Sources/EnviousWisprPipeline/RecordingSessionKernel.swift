@@ -967,6 +967,15 @@ final class RecordingSessionKernel {
   private var takeModelLoad: Task<Bool, Never>?
   /// #5622: how long the stop waits for that load. 600 ticks = 60 s.
   private let takeModelWaitLimitTicks: Int
+  /// #5626: a meeting, file import or recovery holds the speech engine now. The app sets it; the
+  /// unload after a reload take with no text stands down then.
+  package var isEngineHeldByOtherWorkload: @MainActor () -> Bool = { false }
+  /// #5626: the last accepted take (`reset()` also changes `currentSessionID`), and whether an
+  /// unload was armed after one that had no text. The next take disarms it.
+  private var lastAcceptedSessionID: SessionID?
+  private var unusedReloadUnloadArmed = false
+  /// #5626: the last deferred unload, so a test waits for the subject itself.
+  private(set) var unusedReloadUnload: Task<Void, Never>?
 
   /// The recording-phase exit channel. The forward path parks on
   /// `awaitRecordingExit()`; one of stop / VAD / interruption resumes it once.
@@ -1220,6 +1229,12 @@ final class RecordingSessionKernel {
     }
     let sid = SessionID()
     currentSessionID = sid
+    lastAcceptedSessionID = sid
+    // #5626: before readiness is read below, so an unload still queued cannot take the model.
+    if unusedReloadUnloadArmed {
+      unusedReloadUnloadArmed = false
+      cancelPendingEngineUnload()
+    }
     resetSessionState()
     // #3195: an Apple session prepared for an earlier take never reaches this one.
     clearAFMSession(nil)
@@ -2149,7 +2164,8 @@ final class RecordingSessionKernel {
     // session, no behavior change). A future Rung 3 adapter that wants
     // unload-timer continuity across aborted sessions MUST re-arm in its
     // own beginSession/cancel/finalize implementation; the kernel does
-    // not guarantee re-arming.
+    // not guarantee re-arming. The one exception is a take that reloaded a
+    // model the app had freed and has no text (#5626, `unloadAfterUnusedReload`).
     cancelPendingEngineUnload()
     do {
       try await adapter.beginSession(
@@ -3014,7 +3030,14 @@ final class RecordingSessionKernel {
     if takeLoadsBesideRecording {
       let serving = await awaitTakeModel(sid)
       guard isCurrent(sid), recordingOutcome == nil else { return }
-      guard serving else {
+      if serving == nil {
+        // #5626: still loading at the limit. Drop it before the end is published; after that a
+        // new press could already own the engine. A Cancel meanwhile ends the take instead.
+        takeModelLoad?.cancel()
+        await adapter.abandonStuckLoad()
+        guard isCurrent(sid), recordingOutcome == nil else { return }
+      }
+      guard serving == true else {
         finishTerminal(.failed(.modelLoadFailed), sid: sid)
         return
       }
@@ -3749,7 +3772,8 @@ final class RecordingSessionKernel {
           self.loadTickCount += 1
           self.lastLoadTickAt = now
           self.bump()
-          if self.loadTickCount == 1 {
+          // #5626: never beside a recording; the watcher's only action throws the take away.
+          if self.loadTickCount == 1, !self.takeLoadsBesideRecording {
             self.spawn(sid) { [weak self] in
               await self?.detectLoadWedge(sid)
             }
@@ -3794,12 +3818,15 @@ final class RecordingSessionKernel {
       guard let self else { return false }
       let receipt = WarmUpModelReceipt()
       var result = await self.warmUp(sid, modelReceipt: receipt)
-      if case .loadFailed(needsPerson: false) = result, self.isCurrent(sid),
+      if case .loadFailed(needsPerson: false) = result, !Task.isCancelled, self.isCurrent(sid),
         self.recordingOutcome == nil
       {
         result = await self.warmUp(sid, modelReceipt: receipt)
       }
-      guard self.isCurrent(sid), self.recordingOutcome == nil else { return false }
+      // #5626: cancelled means the take's limit abandoned this load.
+      guard !Task.isCancelled, self.isCurrent(sid), self.recordingOutcome == nil else {
+        return false
+      }
       self.noteTakeModelAfterWarmUp(receipt)
       if case .ready = result { return true }
       self.deliverRecordingExitIfCurrent(.modelLoadFailed, sid: sid)
@@ -3809,13 +3836,13 @@ final class RecordingSessionKernel {
 
   /// #5622: wait for the take's load, for at most the limit counted from the start of this wait,
   /// which follows the stop's capture tail. A terminal (Cancel) cancels the task bag, which wakes
-  /// the limit sleeper and ends this wait.
-  private func awaitTakeModel(_ sid: SessionID) async -> Bool {
+  /// the limit sleeper and ends this wait. `nil` means the limit ran out first (#5626).
+  private func awaitTakeModel(_ sid: SessionID) async -> Bool? {
     guard let load = takeModelLoad else { return adapter.readiness == .ready }
     let limit = takeModelWaitLimitTicks
     return await withCheckedContinuation { continuation in
       var waiting = true
-      let settle: @MainActor (Bool) -> Void = { serving in
+      let settle: @MainActor (Bool?) -> Void = { serving in
         guard waiting else { return }
         waiting = false
         continuation.resume(returning: serving)
@@ -3823,8 +3850,26 @@ final class RecordingSessionKernel {
       spawn(sid) { settle(await load.value) }
       spawn(sid) { [sleepTicks] in
         await sleepTicks(limit)
-        settle(false)
+        settle(nil)
       }
+    }
+  }
+
+  /// #5626: a take that reloaded a freed model and has no text would leave it loaded. Once its
+  /// load ends (and the engine's session is discarded), apply the person's unload setting,
+  /// unless a newer take or another workload has the engine.
+  private func unloadAfterUnusedReload(
+    _ sid: SessionID, load: Task<Bool, Never>, after discard: Task<Void, Never>?,
+    policy: ModelUnloadPolicy
+  ) {
+    unusedReloadUnload = Task { @MainActor [weak self] in
+      await discard?.value
+      _ = await load.value
+      guard let self, self.lastAcceptedSessionID == sid, !self.isEngineHeldByOtherWorkload(),
+        self.adapter.readiness == .ready
+      else { return }
+      self.unusedReloadUnloadArmed = true
+      self.adapter.applyUnloadPolicy(policy)
     }
   }
 
@@ -4823,9 +4868,10 @@ final class RecordingSessionKernel {
     // Discard the adapter's open session — the only discard hook is
     // `cancel()`. A terminal after `beginSession()` but without a `finalize()`
     // would otherwise leave a real adapter mid-session (Codex P2-round3).
+    var discard: Task<Void, Never>?
     if adapterSessionActive {
       adapterSessionActive = false
-      detachedAdapterCancel()
+      discard = detachedAdapterCancel()
     }
 
     // Apply the model-unload policy once per session that produced a
@@ -4848,6 +4894,11 @@ final class RecordingSessionKernel {
       adapter.applyUnloadPolicy(policy)
     } else {
       log("model unload SKIPPED (no transcript-ready) terminal=\(terminal) sid=\(sid.raw)")  // PR-4.5 §8
+      // #5626: a failed or hung load is not "unused"; its own path owns it.
+      if let load = takeModelLoad, terminal != .failed(.modelLoadFailed) {
+        unloadAfterUnusedReload(
+          sid, load: load, after: discard, policy: sessionConfig?.modelUnloadPolicy ?? .never)
+      }
     }
 
     // Stop the capture engine. `resourcesReleased` flips true only once the
@@ -5433,9 +5484,10 @@ final class RecordingSessionKernel {
   /// absorb it into its initial sample and see nothing outstanding. That is the
   /// same bump-absorption shape `hasUnconsumedRecordingExit` exists to gate for
   /// the recording-exit hand-off.
-  private func detachedAdapterCancel() {
+  @discardableResult
+  private func detachedAdapterCancel() -> Task<Void, Never> {
     bump()
-    Task { @MainActor [weak self] in
+    return Task { @MainActor [weak self] in
       await self?.adapter.cancel()
       self?.bump()
     }

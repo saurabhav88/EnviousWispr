@@ -495,6 +495,11 @@ package protocol ASREngineAdapter: AnyObject, Sendable {
   /// `.notReady` and the next press warms the engine.
   func recoverFromWedge() async
 
+  /// #5626: a reload beside the take was still running at the take's limit. Drop it, so the
+  /// next press loads afresh instead of joining it. Default: nothing (Cohere and Whisper
+  /// cannot start a load until the old one ends).
+  func abandonStuckLoad() async
+
   // MARK: Engine interruption
 
   /// Fires when the engine's own backend dies mid-recording — distinct from a
@@ -606,4 +611,5 @@ extension ASREngineAdapter {
   public var shouldForceUnloadAfterFailure: Bool { false }
   public var canRecordWhileReloading: Bool { false }
   public func loadFailureNeedsUserAction(_ error: any Error) -> Bool { false }
+  public func abandonStuckLoad() async {}
 }

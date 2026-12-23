@@ -512,9 +512,15 @@ actor FakeCohereBackend: CohereBackendDriving {
     selectedModel = model
   }
 
+  private var holdPrepare = false
+  private var heldPrepares: [CheckedContinuation<Void, Never>] = []
+  func setHoldPrepare() { holdPrepare = true }
+  func releasePrepare() { if !heldPrepares.isEmpty { heldPrepares.removeFirst().resume() } }
+
   func prepare() async throws {
     prepareCount += 1
     if parked { throw ASRError.notReady }
+    if holdPrepare { await withCheckedContinuation { heldPrepares.append($0) } }
     isReady = true
   }
 
