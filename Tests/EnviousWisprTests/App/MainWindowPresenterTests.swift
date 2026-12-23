@@ -61,13 +61,16 @@ struct MainWindowPresenterTests {
     #expect(builds.value == 1)
   }
 
-  @Test("the window stops at its minimum size, and a smaller saved window opens at it")
+  @Test("the window stops at its minimum size, and a smaller saved window opens at it on screen")
   func minimumSizeHolds() throws {
     let sut = MainWindowPresenter()
     // A toolbar, as in the real window: SwiftUI rewrites the window's size limits with it.
     sut.makeContent = { AnyView(NavigationStack { Text("main").toolbar { Text("bar") } }) }
+    // Saved in the screen's bottom right corner, so growing in place would leave the screen.
+    let visible = try #require(NSScreen.main?.visibleFrame)
     sut.restoreSavedFrame = { window, _ in
-      window.setFrame(NSRect(x: 100, y: 100, width: 220, height: 200), display: false)
+      let saved = NSRect(x: visible.maxX - 220, y: visible.minY, width: 220, height: 200)
+      window.setFrame(saved, display: false)
       return true
     }
     sut.frameName = Self.throwawayFrameName()
@@ -79,6 +82,7 @@ struct MainWindowPresenterTests {
     let titlebar = window.frame.height - window.contentLayoutRect.height
     #expect(window.contentMinSize == NSSize(width: 750, height: 400 + titlebar))
     #expect(window.contentLayoutRect.size == NSSize(width: 750, height: 400))
+    #expect(visible.contains(window.frame))
   }
 
   @Test("with no saved frame the first open is centered on the screen")

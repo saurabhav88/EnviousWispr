@@ -138,11 +138,27 @@ final class MainWindowPresenter: NSObject, NSWindowDelegate {
         width: MainWindowLayout.firstOpen.width,
         height: MainWindowLayout.firstOpen.height + titlebar.titlebarHeight))
     window.center()
-    _ = restoreSavedFrame(window, frameName)
+    if restoreSavedFrame(window, frameName) {
+      growToMinimum(window, titlebarHeight: titlebar.titlebarHeight)
+    }
     window.setFrameAutosaveName(frameName)
     window.delegate = self
     self.window = window
     return window
+  }
+
+  /// A frame saved below the minimum (2.6.2 to 2.6.4 let the window shrink past it, #5633) grows
+  /// right and down from its corner, so a window saved at a screen edge would open mostly off the
+  /// screen. Grow it now, before it shows, and move it back onto the screen it was saved on.
+  private func growToMinimum(_ window: NSWindow, titlebarHeight: CGFloat) {
+    let minimum = MainWindowLayout.minimum
+    guard
+      window.frame.width < minimum.width
+        || window.frame.height < minimum.height + titlebarHeight,
+      let visible = (window.screen ?? NSScreen.main)?.visibleFrame
+    else { return }
+    window.layoutIfNeeded()
+    window.setFrame(SetupWindowPresenter.fitted(window.frame, in: visible), display: false)
   }
 
   func windowWillClose(_ notification: Notification) {
