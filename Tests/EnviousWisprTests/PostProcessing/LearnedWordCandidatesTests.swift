@@ -439,14 +439,17 @@ struct LearnedWordCandidatesTests {
     #expect(Self.spots(text, questions) == asked.map { "\($0)->\(old)x@gmail.com" })
   }
 
-  /// The clean-up writes that address, after it has checked that the text is not a website.
-  @Test("#5643: a spelling that lost only its @ is not asked about, and counts as one that works")
-  func lostSignIsNotAsked() {
-    let word = "support@verbena.com"
-    let learned = [LearnedWord(canonical: word, observedMisspellings: ["support.verbena.com"])]
-    let questions = LearnedWordCandidates.questions(for: "Open support.verbena.com", learned: learned)
-    #expect(questions.isEmpty)
-    #expect(LearnedWordCandidates.checkerWouldAsk(about: "support.verbena.com", for: word, in: []))
+  /// The clean-up writes that address, after it has checked that the text is not a website. It
+  /// cannot read a plus, so the check keeps that one.
+  @Test(
+    "#5643: a spelling that lost only its @ is not asked about when the clean-up can write it",
+    arguments: [("support", 0), ("ana+taller", 1)])
+  func lostSignIsNotAsked(mailbox: String, asked: Int) {
+    let (word, spelling) = ("\(mailbox)@verbena.com", "\(mailbox).verbena.com")
+    let learned = [LearnedWord(canonical: word, observedMisspellings: [spelling])]
+    let questions = LearnedWordCandidates.questions(for: "Open \(spelling)", learned: learned)
+    #expect(questions.count == asked)
+    #expect(LearnedWordCandidates.checkerWouldAsk(about: spelling, for: word, in: []))
   }
 
   @Test(

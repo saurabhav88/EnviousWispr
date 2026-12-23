@@ -138,6 +138,14 @@ extension InverseTextNormalizer {
     }
   }
 
+  /// Whether this pass can read `text` as an address the user saved. A mailbox with a plus, or a
+  /// host with a rare ending or an at-word in it, stays with the learned-word check.
+  static func canReadLostSign(_ text: String) -> Bool {
+    let lower = text.lowercased()
+    return firstMatch(lostAtPattern, lower) == lower && lower.utf8.count <= longestAddress
+      && !longAtWords.contains(where: lower.contains)
+  }
+
   // MARK: - Personal mail services
 
   private static func mailServiceReading(
