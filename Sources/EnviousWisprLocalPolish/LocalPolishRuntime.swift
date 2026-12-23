@@ -1376,8 +1376,9 @@ public final class LocalPolishRuntime: EGOneLeaseProviding {
     let generation = activationGeneration
     switch await server.lifecycle(for: modelID).state {
     case .stoppedOutside:
-      // A switch away while the lifecycle was read cancels the recovery.
-      guard generation == activationGeneration else { return }
+      // A switch away while the lifecycle was read cancels the recovery. So does a removal
+      // waiting for this take: any start cancels it (`beginDictationActivation`).
+      guard generation == activationGeneration, !removalPending else { return }
       await activateAndProbe()?.value
     case .pausedForMemoryPressure:
       await comeBackFromMemoryPause(generation: generation)
@@ -1397,8 +1398,9 @@ public final class LocalPolishRuntime: EGOneLeaseProviding {
   /// skip writes one log line with its reason.
   private func comeBackFromMemoryPause(generation: Int) async {
     let held = await server.wouldQueueStart
-    // A switch away while the coordinator was asked cancels the comeback.
-    guard generation == activationGeneration else { return }
+    // A switch away while the coordinator was asked cancels the comeback, and so does a
+    // removal waiting for this take: any start cancels it (`beginDictationActivation`).
+    guard generation == activationGeneration, !removalPending else { return }
     let level = memoryPressureLevel?()
     let now = currentInstant()
     let skip: String? =

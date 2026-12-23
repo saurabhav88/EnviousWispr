@@ -119,6 +119,18 @@ struct LocalPolishMemoryComebackTests {
     #expect(try launches(rig) == 3, "switched away: no load")
   }
 
+  @Test("a removal waiting for this take is not cancelled by a comeback")
+  func pendingRemovalStays() async throws {
+    let rig = try await makePausedRig()
+    defer { rig.cleanup() }
+    rig.runtime.isPinnedInFlight = { true }
+    #expect(rig.runtime.removeModel() == nil, "the take holds the engine, so the removal waits")
+    rig.runtime.isActiveProvider = { false }
+    await rig.runtime.loadForTake()
+    #expect(try launches(rig) == 1)
+    #expect(rig.runtime.isRemovalOutstanding)
+  }
+
   @Test("an engine a job holds is skipped, queues no start and keeps the 10 minutes unused")
   func heldEngineIsSkipped() async throws {
     let rig = try await makePausedRig()
