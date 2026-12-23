@@ -26,7 +26,7 @@ struct TranscribeFilePrivacyFooterTests {
   func cloudPolishNeverClaimsTheTextStaysHere() {
     for step in FileImportCoordinator.Step.allCases {
       let line = TranscribeFileView.footerDetail(
-        step: step, isCloudPolish: true, provider: .claude)
+        step: step, isCloudPolish: true, provider: .claude, keepsTwoVersions: true)
       for promise in Self.staysHerePromises {
         #expect(
           !line.contains(promise),
@@ -46,10 +46,10 @@ struct TranscribeFilePrivacyFooterTests {
   func narrowPageStaysTrue() {
     for step in FileImportCoordinator.Step.allCases {
       let cloud = TranscribeFileView.privacyWords(
-        step: step, isCloudPolish: true, provider: .claude, narrow: true)
+        step: step, isCloudPolish: true, provider: .claude, keepsTwoVersions: true, narrow: true)
       #expect(cloud.lead == nil && cloud.detail?.contains("Claude") == true, "\(step): \(cloud)")
       let local = TranscribeFileView.privacyWords(
-        step: step, isCloudPolish: false, provider: .claude, narrow: true)
+        step: step, isCloudPolish: false, provider: .claude, keepsTwoVersions: true, narrow: true)
       #expect(local.lead != nil && local.detail == nil, "\(step): \(local)")
     }
   }
@@ -59,11 +59,19 @@ struct TranscribeFilePrivacyFooterTests {
   func localPolishAlwaysSaysBothStayHere() {
     for step in FileImportCoordinator.Step.allCases {
       let line = TranscribeFileView.footerDetail(
-        step: step, isCloudPolish: false, provider: .claude)
+        step: step, isCloudPolish: false, provider: .claude, keepsTwoVersions: true)
       #expect(
         !line.contains("provider") && !line.contains("Claude"),
         "the \(step.title) step mentions a provider with none chosen: \"\(line)\"")
     }
+  }
+
+  /// A run stopped before its cleanup holds one version of the words.
+  @Test("Done says that words are kept beside the text only when there are two versions")
+  func oneVersionHasNothingBesideIt() {
+    let line = TranscribeFileView.footerDetail(
+      step: .done, isCloudPolish: false, provider: .egOne, keepsTwoVersions: false)
+    #expect(!line.contains("beside"), "\"\(line)\"")
   }
 
   /// The audio claim is the one half that is true on EVERY path, so it must never be qualified away.
@@ -72,7 +80,7 @@ struct TranscribeFilePrivacyFooterTests {
     for cloud in [true, false] {
       for step in FileImportCoordinator.Step.allCases {
         let line = TranscribeFileView.footerDetail(
-          step: step, isCloudPolish: cloud, provider: .claude)
+          step: step, isCloudPolish: cloud, provider: .claude, keepsTwoVersions: true)
         #expect(
           !line.lowercased().contains("audio is sent")
             && !line.lowercased().contains("audio goes"),
@@ -140,7 +148,7 @@ struct TranscribeFilePrivacyFooterTests {
   func everyProviderCanBeNamedInTheFooter() {
     for provider in LLMProvider.allCases where provider != .none {
       let line = TranscribeFileView.footerDetail(
-        step: .working, isCloudPolish: true, provider: provider)
+        step: .working, isCloudPolish: true, provider: provider, keepsTwoVersions: true)
       #expect(
         line.contains(provider.displayName),
         "\(provider) is not named in \"\(line)\"")
@@ -157,7 +165,7 @@ struct TranscribeFilePrivacyFooterTests {
     for provider in LLMProvider.allCases {
       for step in FileImportCoordinator.Step.allCases {
         let line = TranscribeFileView.footerDetail(
-          step: step, isCloudPolish: true, provider: provider)
+          step: step, isCloudPolish: true, provider: provider, keepsTwoVersions: true)
         let claimsKey = line.contains("under your own key")
         #expect(
           claimsKey == TranscribeFileView.usesTheUsersOwnKey(provider),
@@ -174,7 +182,7 @@ struct TranscribeFilePrivacyFooterTests {
         let line =
           TranscribeFileView.footerLead(step: step)
           + TranscribeFileView.footerDetail(
-            step: step, isCloudPolish: cloud, provider: .claude)
+            step: step, isCloudPolish: cloud, provider: .claude, keepsTwoVersions: true)
         #expect(!line.contains("\u{2014}") && !line.contains("\u{2013}"), "dash in \"\(line)\"")
       }
     }

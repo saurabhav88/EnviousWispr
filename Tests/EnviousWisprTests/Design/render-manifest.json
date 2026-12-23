@@ -2290,7 +2290,19 @@
       "scroll": 0,
       "appearance": "light",
       "locale": "en_US",
-      "state": "scroll position 1 of 1"
+      "state": "scroll position 1 of 2"
+    },
+    {
+      "name": "page-transcribeFile-820-light-s1",
+      "producer": "DesignRenderHarness",
+      "fixture": "page:transcribeFile",
+      "window": 820,
+      "pageWidth": 578,
+      "viewport": 560,
+      "scroll": 1,
+      "appearance": "light",
+      "locale": "en_US",
+      "state": "scroll position 2 of 2"
     },
     {
       "name": "page-transcribeFile-820-dark-s0",
@@ -2302,7 +2314,19 @@
       "scroll": 0,
       "appearance": "dark",
       "locale": "en_US",
-      "state": "scroll position 1 of 1"
+      "state": "scroll position 1 of 2"
+    },
+    {
+      "name": "page-transcribeFile-820-dark-s1",
+      "producer": "DesignRenderHarness",
+      "fixture": "page:transcribeFile",
+      "window": 820,
+      "pageWidth": 578,
+      "viewport": 560,
+      "scroll": 1,
+      "appearance": "dark",
+      "locale": "en_US",
+      "state": "scroll position 2 of 2"
     },
     {
       "name": "page-meetings-general-750-light-s0",

@@ -294,7 +294,7 @@ extension TranscribeFileView {
       words
       ?? Self.privacyWords(
         step: coordinator.step, isCloudPolish: isCloudPolish, provider: footerProvider,
-        narrow: size.isNarrow)
+        keepsTwoVersions: coordinator.hasCleanedVersion, narrow: size.isNarrow)
     return HStack(spacing: 8) {
       // Light uses the Sunlit-tested green; dark keeps the system green it had before (#5452).
       Image(systemName: "shield").foregroundStyle(footerGreen)
@@ -314,12 +314,15 @@ extension TranscribeFileView {
   /// A narrow page says less, never something false: "Local" alone would be wrong with a cloud
   /// engine, so there only the sentence that names it stays.
   static func privacyWords(
-    step: FileImportCoordinator.Step, isCloudPolish: Bool, provider: LLMProvider, narrow: Bool
+    step: FileImportCoordinator.Step, isCloudPolish: Bool, provider: LLMProvider,
+    keepsTwoVersions: Bool, narrow: Bool
   ) -> PrivacyWords {
     guard narrow else {
       return (
         footerLead(step: step),
-        footerDetail(step: step, isCloudPolish: isCloudPolish, provider: provider)
+        footerDetail(
+          step: step, isCloudPolish: isCloudPolish, provider: provider,
+          keepsTwoVersions: keepsTwoVersions)
       )
     }
     guard isCloudPolish else { return (footerLead(step: step), nil) }
@@ -373,8 +376,12 @@ extension TranscribeFileView {
   /// exists. Found in Live UAT: the footer read "Only the text goes to Ollama, under your
   /// own key" with no key involved anywhere. The clause belongs to the providers that need a
   /// key and only to them; OpenAI can also run on a ChatGPT plan (#5394), so it has no clause.
+  ///
+  /// `keepsTwoVersions`: a run stopped before its cleanup has one version, and nothing is kept
+  /// "beside" it.
   static func footerDetail(
-    step: FileImportCoordinator.Step, isCloudPolish: Bool, provider: LLMProvider
+    step: FileImportCoordinator.Step, isCloudPolish: Bool, provider: LLMProvider,
+    keepsTwoVersions: Bool
   ) -> String {
     let providerName = provider.displayName
     // Whole sentences: "under your own key" is never spliced in (#3142).
@@ -391,6 +398,7 @@ extension TranscribeFileView {
       )
     case .done:
       guard isCloudPolish else {
+        guard keepsTwoVersions else { return bothStay }
         return String(
           localized: "Your untouched words are kept beside this one.",
           comment:

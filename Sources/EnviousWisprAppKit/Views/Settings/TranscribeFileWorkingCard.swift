@@ -506,16 +506,8 @@ struct TranscribeFileWorkingCard: View {
     }
   }
 
-  /// "36 s": the elapsed seconds an active row with no honest fraction shows at its right,
-  /// so a 36-second wait reads as work, not a hang.
-  static func elapsedText(since start: Date, now: Date) -> String {
-    let seconds = max(0, Int(now.timeIntervalSince(start)))
-    return String(
-      localized: "\(String(seconds)) s",
-      comment: "Transcribe a File, Working step: seconds spent on a step. s abbreviates seconds.")
-  }
-
-  /// "1 min 3 s", in the system's duration wording.
+  /// "36 sec", "1 min 3 sec", in the system's duration wording: the time an active row with no
+  /// honest fraction shows at its right, so a 36-second wait reads as work, not a hang.
   static func durationSoFar(since start: Date, now: Date) -> String {
     let seconds = max(0, Int(now.timeIntervalSince(start)))
     return Duration.seconds(seconds)
@@ -594,10 +586,8 @@ struct TranscribeFileWorkingCard: View {
 
     private func numberText(now: Date) -> some View {
       let text: String? =
-        clocked
-        ? TranscribeFileWorkingCard.durationSoFar(since: stepStartedAt, now: now)
-        : indeterminate
-          ? TranscribeFileWorkingCard.elapsedText(since: stepStartedAt, now: now) : value
+        clocked || indeterminate
+        ? TranscribeFileWorkingCard.durationSoFar(since: stepStartedAt, now: now) : value
       return Text(verbatim: text ?? "")
         .font(.stHelper)
         .monospacedDigit()
@@ -650,7 +640,7 @@ struct TranscribeFileWorkingCard: View {
           parts.append(
             String(
               localized:
-                "in progress, \(TranscribeFileWorkingCard.elapsedText(since: stepStartedAt, now: now))",
+                "in progress, \(TranscribeFileWorkingCard.durationSoFar(since: stepStartedAt, now: now))",
               comment:
                 "VoiceOver, Transcribe a File: a Working row with no progress bar. %@ is the time spent, such as 36 s."
             ))

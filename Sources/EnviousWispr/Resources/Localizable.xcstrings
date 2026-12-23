@@ -4337,7 +4337,7 @@
       }
     },
     "%@ s" : {
-      "comment" : "Speech engine settings, engine card: a time in seconds. %@ is the number.\nTranscribe a File, Working step: seconds spent on a step. s abbreviates seconds.",
+      "comment" : "Speech engine settings, engine card: a time in seconds. %@ is the number.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -4345,13 +4345,13 @@
             "value" : "%@ Sek."
           }
         },
-        "fr" : {
+        "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ s"
           }
         },
-        "es" : {
+        "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ s"
@@ -82937,6 +82937,66 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@, %2$@."
+          }
+        }
+      }
+    },
+    "speechModelTable.narrow.downloadSize" : {
+      "comment" : "Speech model list in Transcribe a File, small window: column heading over each model's download size. No word may be wider than 'Processing'; use one short word.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Download size"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Größe"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tamaño"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Taille"
+          }
+        }
+      }
+    },
+    "speechModelTable.narrow.processingTime" : {
+      "comment" : "Speech model list in Transcribe a File, small window: column heading over the time this file takes to turn into text. No word may be wider than 'Processing'; use one short word.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Processing time"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dauer"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tiempo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Temps"
           }
         }
       }

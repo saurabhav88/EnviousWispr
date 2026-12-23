@@ -202,7 +202,7 @@ struct SpeechModelPickTable<Footer: View>: View {
       ForEach(Column.allCases, id: \.self) { column in
         Group {
           if shown.contains(column) {
-            Text(SpeechModelTable.heading(column, time: time))
+            Text(SpeechModelTable.heading(column, time: time, narrow: columns.timeBar == 0))
               .multilineTextAlignment(.center)
               .lineLimit(2)
               .fixedSize(horizontal: false, vertical: true)

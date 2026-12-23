@@ -1141,6 +1141,7 @@ struct FileImportCoordinatorSpeakerTests {
     #expect(finished)
     let first = Self.swappedTurnTexts(WordSwappingCleaner.first)
     #expect(turnTexts(store.current(historyID)) == [first.a, first.b], "Done must follow the one write")
+    #expect(coordinator.hasCleanedVersion)
     #expect(telemetry.stored.count == 1, "exactly one stored event: \(telemetry.events)")
     #expect(telemetry.stored.first?.turnCount == 2)
     #expect(telemetry.stored.first?.fallback == 0)
@@ -1703,6 +1704,7 @@ struct FileImportCoordinatorSpeakerTests {
     #expect(telemetry.events.map(\.outcome) == [.stopped], "\(telemetry.events)")
     #expect(store.current(historyID)?.polishedText == nil, "no polished document on a Stop")
     #expect(coordinator.isSavedToHistory, "the raw labeled document on screen is the saved one")
+    #expect(!coordinator.hasCleanedVersion, "every word on screen and in Copy is the original")
     await secondPartGate.open()
     for _ in 0..<20 { await Task.yield() }
     #expect(coordinator.state == .stopped, "a late part cannot finish a stopped run")

@@ -43,18 +43,20 @@ struct TranscribeFileCopyTests {
       for isCloud in [true, false] {
         #expect(
           TranscribeFileView.footerDetail(
-            step: .working, isCloudPolish: isCloud, provider: provider)
+            step: .working, isCloudPolish: isCloud, provider: provider, keepsTwoVersions: true)
             == (isCloud
               ? "Your audio never leaves this Mac. Only the text goes to \(name)\(underOwnKey)."
               : "We tell you when it is ready."))
         #expect(
-          TranscribeFileView.footerDetail(step: .done, isCloudPolish: isCloud, provider: provider)
+          TranscribeFileView.footerDetail(
+            step: .done, isCloudPolish: isCloud, provider: provider, keepsTwoVersions: true)
             == (isCloud
               ? "Your audio stayed on this Mac. Only the text went to \(name)\(underOwnKey)."
               : "Your untouched words are kept beside this one."))
         for step in [FileImportCoordinator.Step.upload, .setUp] {
           #expect(
-            TranscribeFileView.footerDetail(step: step, isCloudPolish: isCloud, provider: provider)
+            TranscribeFileView.footerDetail(
+              step: step, isCloudPolish: isCloud, provider: provider, keepsTwoVersions: true)
               == (isCloud
                 ? "Your audio never leaves this Mac. Only the text goes to \(name)\(underOwnKey)."
                 : "Your audio and text both stay on this Mac."))
@@ -88,10 +90,6 @@ struct TranscribeFileCopyTests {
       WorkingStepModel.transcribingTitle(fraction: 0.5, fileSeconds: 2_468 * 60)
         == "Transcribing 1234 of 2468 minutes")
     #expect(WorkingPageModel.minutesOf(1_234, 2_468) == "1234 of 2468 min")
-    #expect(
-      TranscribeFileWorkingCard.elapsedText(
-        since: .init(timeIntervalSince1970: 0), now: .init(timeIntervalSince1970: 1_500))
-        == "1500 s")
   }
 
   @Test("the marked-up text reads aloud as before")

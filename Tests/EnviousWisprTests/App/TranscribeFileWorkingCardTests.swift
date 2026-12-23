@@ -169,7 +169,10 @@ struct TranscribeFileWorkingCardTests {
     let sweep = TranscribeFileWorkingCard.StepRow(
       row: .init(kind: .findingSpeakers, title: "Finding who said what", state: .active, fraction: nil),
       detail: nil, stepStartedAt: start, showsSweep: true)
-    #expect(sweep.accessibilityText(now: now) == "Finding who said what, in progress, 36 s")
+    #expect(
+      sweep.accessibilityText(now: now)
+        == "Finding who said what, in progress, "
+        + Duration.seconds(36).formatted(.units(allowed: [.seconds], width: .abbreviated)))
     let filling = TranscribeFileWorkingCard.StepRow(
       row: .init(kind: .transcribing, title: "Transcribing 12 of 100 minutes", state: .active, fraction: 0.12),
       detail: "about 3 minutes left", stepStartedAt: start, showsSweep: true)
@@ -182,7 +185,9 @@ struct TranscribeFileWorkingCardTests {
       row: .init(kind: .cleaning, title: "Cleaning", state: .pending, fraction: nil),
       detail: nil, stepStartedAt: start, showsSweep: true)
     #expect(pending.accessibilityText(now: now) == "Cleaning, not started")
-    #expect(TranscribeFileWorkingCard.elapsedText(since: now, now: start) == "0 s", "never negative")
+    #expect(
+      TranscribeFileWorkingCard.durationSoFar(since: now, now: start)
+        == TranscribeFileWorkingCard.durationSoFar(since: now, now: now), "never negative")
   }
 
   @Test("the sweep glides once per 1.4 s and wraps; Reduce Motion is the pulse's own switch")

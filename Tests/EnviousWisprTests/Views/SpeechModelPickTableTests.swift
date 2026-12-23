@@ -331,13 +331,23 @@ struct SpeechModelPickTableTests {
     let value = NSFont.systemFont(ofSize: 14, weight: .semibold)
     let label = NSFont.systemFont(ofSize: 14, weight: .semibold)
     let languages = ["en", "de", "es", "fr"]
-    for key in ["Model", "Wait time", "Time", "Languages", "Size"] {
+    #expect(c.timeBar == 0, "the narrowest window has no bars, so it shows the narrow headings")
+    // What each screen really shows there. A heading with its own key has its English in the
+    // catalog too.
+    let headings = [
+      SpeechModelTable.TimeColumn.wait(languageSet: false), .file(audioSeconds: 60), .meeting,
+    ].flatMap { time in
+      SpeechModelTable.Column.allCases.map {
+        SpeechModelTable.heading($0, time: time, narrow: true).key
+      }
+    }
+    for key in Set(headings).union(["Model"]) {
       for language in languages {
-        let text = translated(key, language)
+        let text = catalog[key]?[language] ?? translated(key, language)
         #expect(!text.hasPrefix("MISSING"), "\(language) \(key)")
-        for word in text.split(separator: " ") {
+        for word in Self.unbreakable(text, language) {
           let room = key == "Model" ? c.name : c.value
-          #expect(width(String(word), helper) <= room, "\(language) \(key): \(word)")
+          #expect(width(word, helper) <= room, "\(language) \(key): \(word)")
         }
       }
     }
@@ -574,6 +584,22 @@ struct SpeechModelPickTableTests {
     // A press's action may run on the next main-queue turn; drain it before counting.
     await SettingsArrivalFocusTests.afterQueuedMainWork()
     await SettingsArrivalFocusTests.afterQueuedMainWork()
+  }
+
+  /// What stays on one line. Spanish and French text keeps a short word ("de", "la") with the
+  /// word after it, so "Tiempo de proceso" needs the room of "de proceso".
+  static func unbreakable(_ text: String, _ language: String) -> [String] {
+    var parts: [String] = []
+    var held = ""
+    for word in text.split(separator: " ").map(String.init) {
+      if ["es", "fr"].contains(language), word.count <= 2 {
+        held += word + " "
+      } else {
+        parts.append(held + word)
+        held = ""
+      }
+    }
+    return held.isEmpty ? parts : parts + [held]
   }
 
   /// The source catalog's translations, key to language to value.

@@ -459,11 +459,10 @@ extension TranscribeFileView {
   /// whole document shows. The Timestamps switch rides with it because it is the other control
   /// that changes the document; between them stands what the cleanup changed.
   ///
-  /// Each control keeps the gate it had in the chip run: the picker needs parts (it chooses
-  /// between cleaned and original words), the switch needs turns (it shows their times). A
-  /// labeled document can have turns and no parts, when the polisher never started or a
-  /// Stop landed before the first section; the switch stays offered there. Found by the cloud
-  /// review of PR #2908.
+  /// Each control keeps its own gate: the picker needs a cleaned version (it chooses between
+  /// cleaned and original words), the switch needs turns (it shows their times). A labeled
+  /// document can have turns and no cleaned version, when the polisher never started or after a
+  /// Stop; the switch stays offered there. Found by the cloud review of PR #2908.
   ///
   /// One row while the picker and the switch fit side by side, the switch under the picker when
   /// they do not (German and Spanish at the 750 point minimum, #5528), the same choice
@@ -513,7 +512,7 @@ extension TranscribeFileView {
   // Three states want one picker rather than two links (#2773).
   @ViewBuilder
   private var documentViewPicker: some View {
-    if !coordinator.parts.isEmpty {
+    if coordinator.hasCleanedVersion {
       let modes: [FileImportCoordinator.DocumentView] = [.cleaned, .markedUp, .original]
       BrandedSegmentedPicker(
         options: modes.map { (HistoryTranscriptView.modeLabel($0, polished: false), nil, $0) },
@@ -674,13 +673,13 @@ extension TranscribeFileView {
     if coordinator.hasDocument {
       if coordinator.isSavedToHistory {
         HStack(spacing: DesignSpacing.md) {
-          Image(systemName: "checkmark")
+          Image(systemName: "checkmark").accessibilityHidden(true)
           Text("Saved to History")
         }
         .modifier(TranscribeFileDonePill(tint: .stSuccess))
       } else {
         HStack(spacing: DesignSpacing.md) {
-          Image(systemName: "exclamationmark.triangle")
+          Image(systemName: "exclamationmark.triangle").accessibilityHidden(true)
           Text("This version is not saved")
         }
         .modifier(TranscribeFileDonePill(tint: .stWarning))
@@ -759,7 +758,8 @@ extension TranscribeFileView {
     Self.polishCredit(
       provider: coordinator.runConfiguration?.polishProvider,
       egOneSize: coordinator.runConfiguration?.localPolishModel?.size,
-      anyPartPolished: coordinator.parts.contains(where: \.wasPolished))
+      anyPartPolished: coordinator.hasCleanedVersion
+        && coordinator.parts.contains(where: \.wasPolished))
   }
 
   /// The rule behind the chip (#2817 item 4, founder 2026-09-12): "Polished by X" whenever
@@ -850,6 +850,9 @@ private struct TranscribeFileDonePill: ViewModifier {
 
   func body(content: Content) -> some View {
     content
+      // One element with the words only. On its own, a hidden symbol is still in the list a
+      // screen reader walks (macOS 27.4), and the check mark is called "Selected".
+      .accessibilityElement(children: .combine)
       .font(.stRowLabel)
       .foregroundStyle(tint)
       .padding(.horizontal, SettingsLayout.rowPaddingH)

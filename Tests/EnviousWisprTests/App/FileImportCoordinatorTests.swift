@@ -1341,6 +1341,7 @@ struct FileImportCoordinatorTests {
     #expect(coordinator.state == .stopped)
     #expect(
       coordinator.parts.count == 1, "stopping threw away work the user had already waited for")
+    #expect(coordinator.hasCleanedVersion, "without turns the page shows the finished part")
     // **Keeping the work is only half of it: the user has to be able to REACH
     // it.** Asserting the state alone passes against a screen still showing a
     // progress bar that will never move, beside a Stop button already pressed,

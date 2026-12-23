@@ -38,10 +38,10 @@ struct TranscribeFileProblemSheet: View {
       if let name = problem.fileName {
         fileChip(name)
       }
-      // Side by side, or one above the other when a language needs the room.
+      // Side by side at one width, or one above the other when a language needs the room.
       ViewThatFits(in: .horizontal) {
-        HStack(spacing: DesignSpacing.lg) { buttons }
-        VStack(spacing: DesignSpacing.md) { buttons }
+        HStack(spacing: DesignSpacing.lg) { buttons(asWideAsTheWidest: true) }
+        VStack(spacing: DesignSpacing.md) { buttons(asWideAsTheWidest: false) }
       }
     }
     .frame(maxWidth: .infinity, alignment: .leading)
@@ -111,23 +111,31 @@ struct TranscribeFileProblemSheet: View {
     .fixedSize()
   }
 
+  /// `asWideAsTheWidest` gives both titles the room of the longer one, so the row counts as
+  /// too wide as soon as one half could not hold its title on one line.
   @ViewBuilder
-  private var buttons: some View {
-    button(problem.primary, .filled, shortcut: .defaultAction)
+  private func buttons(asWideAsTheWidest: Bool) -> some View {
+    let widest = asWideAsTheWidest ? [problem.primary, problem.secondary].compactMap(\.self) : []
+    button(problem.primary, .filled, room: widest, shortcut: .defaultAction)
     if let secondary = problem.secondary {
-      button(secondary, .outlined)
+      button(secondary, .outlined, room: widest)
     }
   }
 
   private func button(
     _ action: FileProblem.Action, _ emphasis: EnviousButtonFace.Emphasis,
-    shortcut: KeyboardShortcut? = nil
+    room: [FileProblem.Action], shortcut: KeyboardShortcut? = nil
   ) -> some View {
     Button {
       onAction(action)
     } label: {
-      EnviousButtonLabel(verbatim: action.title, size: .medium)
-        .frame(maxWidth: .infinity)
+      ZStack {
+        ForEach(Array(room.enumerated()), id: \.offset) { _, other in
+          EnviousButtonLabel(verbatim: other.title, size: .medium).hidden()
+        }
+        EnviousButtonLabel(verbatim: action.title, size: .medium)
+      }
+      .frame(maxWidth: .infinity)
     }
     .settingsButton(
       emphasis, shape: .roundedRect, size: .medium, isEnabled: true, shortcut: shortcut)

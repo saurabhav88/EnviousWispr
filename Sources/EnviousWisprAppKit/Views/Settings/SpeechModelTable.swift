@@ -267,8 +267,23 @@ enum SpeechModelTable {
     return result
   }
 
-  /// A column's heading.
-  static func heading(_ column: Column, time: TimeColumn) -> LocalizedStringResource {
+  /// A column's heading. `narrow` is the grid without time bars, where a value column holds one
+  /// English word per line: Transcribe a File's two longer headings have their own texts there,
+  /// because their German, Spanish and French words are wider than the column.
+  static func heading(_ column: Column, time: TimeColumn, narrow: Bool = false)
+    -> LocalizedStringResource
+  {
+    if narrow, case .file = time {
+      switch column {
+      case .time: return narrowProcessingTimeHeading
+      case .languages: break
+      case .size: return narrowDownloadSizeHeading
+      }
+    }
+    return fullHeading(column, time: time)
+  }
+
+  private static func fullHeading(_ column: Column, time: TimeColumn) -> LocalizedStringResource {
     switch column {
     case .time: time.heading
     case .languages: languagesHeading
@@ -343,6 +358,16 @@ enum SpeechModelTable {
     "Processing time",
     comment:
       "Speech model list in Transcribe a File: column heading over the time this file takes to turn into text."
+  )
+  private static let narrowProcessingTimeHeading = LocalizedStringResource(
+    "speechModelTable.narrow.processingTime", defaultValue: "Processing time",
+    comment:
+      "Speech model list in Transcribe a File, small window: column heading over the time this file takes to turn into text. No word may be wider than 'Processing'; use one short word."
+  )
+  private static let narrowDownloadSizeHeading = LocalizedStringResource(
+    "speechModelTable.narrow.downloadSize", defaultValue: "Download size",
+    comment:
+      "Speech model list in Transcribe a File, small window: column heading over each model's download size. No word may be wider than 'Processing'; use one short word."
   )
   static func fileTimeNote(audioSeconds: Double) -> LocalizedStringResource {
     let length = FileImportCoordinator.durationText(audioSeconds)

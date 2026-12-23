@@ -211,10 +211,10 @@ struct TranscribeFileDoneLayoutTests {
     let picker = try Self.member("var documentViewPicker:", in: source)
     let timestamps = try Self.member("var timestampsSwitch:", in: source)
     // Each control keeps its own gate (cloud review of PR #2908): the row shows for turns OR
-    // parts, the picker needs parts, the switch needs turns.
+    // parts, the picker needs a cleaned version (#5613), the switch needs turns.
     #expect(
       controls.contains("if !coordinator.parts.isEmpty || coordinator.turns != nil {")
-        && picker.contains("if !coordinator.parts.isEmpty {")
+        && picker.contains("if coordinator.hasCleanedVersion {")
         && timestamps.contains("if coordinator.turns != nil { Toggle("),
       "the picker and the Timestamps switch must keep their separate gates")
     // Three layouts: one line, the changes under it, everything stacked. Each holds each control

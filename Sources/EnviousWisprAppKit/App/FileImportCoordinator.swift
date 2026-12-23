@@ -1830,6 +1830,17 @@ final class FileImportCoordinator {
   /// held rather than what was shown.
   var screenShowsRawWords: Bool { documentView == .original || parts.isEmpty }
 
+  /// Whether there is a cleaned version to show beside the original words.
+  ///
+  /// A labeled document shows and hands over its TURNS, so for it the answer is theirs: after a
+  /// Stop during a first cleanup the finished parts are still in memory while every turn on
+  /// screen is raw. Read by the version switch, the credit and the sentence that says the
+  /// untouched words are kept (#5613).
+  var hasCleanedVersion: Bool {
+    guard let turns, !turns.isEmpty else { return !parts.isEmpty }
+    return turns.contains { $0.processedText != nil }
+  }
+
   /// What Copy and Save hand over, which is always what the screen is showing.
   ///
   /// Turn-labeled documents route through the presenter FIRST (#2811, phase 4 of #2807) —
