@@ -267,6 +267,10 @@ package final class ParakeetUpgradeCoordinator {
   /// delivery awaits exactly as it did when the adapter ran them inline; later
   /// callers wait for its result.
   private var preparing = false
+  // #4890: Set up model can make consent "wanted" again. A preparation that started under the
+  // removed install must not act on the replacement's files.
+  private var removalGeneration: UInt64 = 0
+  private var retiringUltraForRefetch = false
   // Handoff only. Fresh invocations still run a stage.
   // Cleared at stage start; published before resuming waiters.
   private var completedPreparation: Result<PreparedLoad, any Error>?
@@ -279,6 +283,9 @@ package final class ParakeetUpgradeCoordinator {
   /// preparation open and act inside that window without timing guesses.
   var deliveryStageGateForTesting: (@MainActor () async -> Void)?
   var onWaiterParkedForTesting: (@MainActor () -> Void)?
+  /// Awaited after the stage reads whether Ultra is admitted, so a test can Remove and set up
+  /// again before the stage acts on that read.
+  var afterUltraAdmissionReadForTesting: (@MainActor () async -> Void)?
   /// Told when a queued cleanup task ends, whether it deleted, refused or was
   /// cancelled, so tests can wait for it without timing guesses.
   var onCleanupEndedForTesting: (@MainActor (ParakeetModel) -> Void)?
@@ -496,6 +503,7 @@ package final class ParakeetUpgradeCoordinator {
     var current = prepared
     var loads = 0
     while true {
+      try requireInstallWanted()
       do {
         loads += 1
         try await load()
@@ -878,6 +886,7 @@ extension ParakeetUpgradeCoordinator {
       if let frozen, parakeetSelection.current != frozen { freeze(frozen) }
       return PreparedLoad(selection: frozen, isSelectionLoad: false)
     }
+    let generation = removalGeneration
     let enabled = (delivery ?? target.delivery).isEnabled()
     var state = ParakeetUpgradeState.fresh
     var exhausted = false
@@ -889,10 +898,11 @@ extension ParakeetUpgradeCoordinator {
       emit(.storeUnavailable(reason))
       exhausted = true
     }
-    v3Accepted = v3RejectedThisLaunch ? false : await acceptV3()
+    let accepted = v3RejectedThisLaunch ? false : await acceptV3()
     // #4578: acceptance awaited the donor migration; a Remove recorded meanwhile stops here,
-    // before any vendor selection, admission read or fetch below.
-    try requireInstallWanted()
+    // before any vendor selection, admission read or fetch below. #4890: also after Set up model.
+    try requireInstallWanted(since: generation)
+    v3Accepted = accepted
 
     // The legacy route's location refusal (#2697) holds for the target too:
     // nothing reads, fetches into or deletes from a refused Ultra location.
@@ -918,7 +928,8 @@ extension ParakeetUpgradeCoordinator {
       throw rowT()
     }
     let ultraAdmitted = await target.delivery.isAdmitted()
-    try requireInstallWanted()
+    if let afterUltraAdmissionReadForTesting { await afterUltraAdmissionReadForTesting() }
+    try requireInstallWanted(since: generation)
     if ultraAdmitted {
       // A: admitted, within budget.
       if state.attempts < Self.attemptBudget {
@@ -933,12 +944,18 @@ extension ParakeetUpgradeCoordinator {
           state.refetchSpent = true
           try target.store.write(state)  // refetch intent BEFORE deleting
           emit(.refetchStarted)
-          guard
-            await target.delivery.retireOwnedInstall(ownedModelsRoot: target.ownedModelsRoot)
-          else {
-            // A cancelled preparation decides nothing; the next selection
-            // point continues from the persisted state.
-            try Task.checkCancellation()
+          let retired: Bool
+          do {
+            retiringUltraForRefetch = true
+            defer { retiringUltraForRefetch = false }
+            retired = await target.delivery.retireOwnedInstall(
+              ownedModelsRoot: target.ownedModelsRoot)
+          }
+          // A cancelled preparation decides nothing on either outcome; the next selection
+          // point continues from the persisted state. Remove cannot have recorded meanwhile:
+          // it waits for this retirement.
+          try Task.checkCancellation()
+          guard retired else {
             // Bytes that cannot be removed cannot be refetched: the spent
             // count and the refetch intent stay, and the target is exhausted.
             emit(.retirementFailed(.ultra))
@@ -947,7 +964,6 @@ extension ParakeetUpgradeCoordinator {
             if v3Accepted, let v3 = v3Request() { return selected(v3, row: "V") }
             throw rowT()
           }
-          try Task.checkCancellation()
           emit(.removedTarget)
           state.attempts = 0
           try target.store.write(state)
@@ -1253,6 +1269,13 @@ extension ParakeetUpgradeCoordinator {
     }
   }
 
+  /// #4890: wanted, and no Remove since `generation` was read. A newer install is not this
+  /// stage's to decide about, so it ends as cancelled and changes nothing.
+  private func requireInstallWanted(since generation: UInt64) throws {
+    try requireInstallWanted()
+    guard generation == removalGeneration else { throw CancellationError() }
+  }
+
   /// #4578: the launch migration of an existing v3 copy into our own directory (a local copy,
   /// never a fetch), skipped when the person removed Parakeet. Its result is discarded: it acts
   /// on nothing (see `ModelDeliveryHome.installParakeetUpgrade`).
@@ -1293,13 +1316,27 @@ extension ParakeetUpgradeCoordinator {
     return await delivery.ensureAvailable()
   }
 
-  /// #4578: Remove's first step. Persists "removed by the user" FIRST (a failure refuses the
-  /// removal and changes nothing), then ends every way bytes could come back in this process:
+  /// #4578: Remove's first step. #4890: it first waits for a running Ultra retirement (that
+  /// preparation accepted v3, so it ends without a download) and joins the physical load
+  /// (`settleLoad`, #4859); a download on its own is not waited for. Then it persists "removed
+  /// by the user" (a failure refuses the removal and changes nothing), then ends every way bytes
+  /// could come back in this process:
   /// the background upgrade (without recording a decline: Set up model restores it), the
   /// obsolete-install cleanup, the frozen load choice, and any foreground or background
   /// transfer on either handle (drained before this returns).
-  package func recordRemovalByUser() async throws {
+  package func recordRemovalByUser(settleLoad: @MainActor () async -> Void = {}) async throws {
+    // A newer retirement can start during either wait. Nothing suspends between the last
+    // check and the write.
+    repeat {
+      if retiringUltraForRefetch {
+        _ = try? await waitForPreparation()
+        try Task.checkCancellation()
+      }
+      await settleLoad()
+      try Task.checkCancellation()
+    } while retiringUltraForRefetch
     try installIntent?.write(removedByUser: true)
+    removalGeneration &+= 1
     backgroundCommandGeneration &+= 1
     foregroundCancelGeneration &+= 1
     backgroundFetch?.task.cancel()
