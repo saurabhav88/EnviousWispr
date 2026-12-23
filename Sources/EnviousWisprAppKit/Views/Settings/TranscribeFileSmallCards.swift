@@ -19,9 +19,21 @@ struct TranscribeFileSmallCards: View {
   }
 
   var body: some View {
+    if rowHeight == nil {
+      // The sentences only where all three fit beside their titles, so the rows look alike.
+      ViewThatFits(in: .horizontal) {
+        rows(showSentences: true)
+        rows(showSentences: false)
+      }
+    } else {
+      rows(showSentences: true)
+    }
+  }
+
+  private func rows(showSentences: Bool) -> some View {
     VStack(spacing: rowHeight == nil ? DesignSpacing.sm : DesignSpacing.lg) {
       ForEach(TranscribeFileFeature.allCases, id: \.self) {
-        TranscribeFileSmallCard(feature: $0, height: rowHeight)
+        TranscribeFileSmallCard(feature: $0, height: rowHeight, showsSentence: showSentences)
       }
     }
   }
@@ -32,6 +44,7 @@ private struct TranscribeFileSmallCard: View {
   let feature: TranscribeFileFeature
   /// Nil for a slim row.
   let height: CGFloat?
+  let showsSentence: Bool
 
   private static let slimPicture = CGSize(width: 40, height: 28)
   private static let tallPictureWidth: CGFloat = 120
@@ -49,13 +62,9 @@ private struct TranscribeFileSmallCard: View {
         .allowsHitTesting(false)
         .accessibilityHidden(true)
       if isSlim {
-        // The sentence only where it fits beside the title.
-        ViewThatFits(in: .horizontal) {
-          HStack(alignment: .firstTextBaseline, spacing: DesignSpacing.md) {
-            title
-            sentence.fixedSize()
-          }
+        HStack(alignment: .firstTextBaseline, spacing: DesignSpacing.md) {
           title
+          if showsSentence { sentence.fixedSize() }
         }
       } else {
         VStack(alignment: .leading, spacing: DesignSpacing.xs) {

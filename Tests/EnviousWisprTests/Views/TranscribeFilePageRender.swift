@@ -31,7 +31,7 @@ struct TranscribeFilePageRender {
 
   enum Scene: String, CaseIterable {
     case first, setup, setupAudio, speech, polish, polishRemoving
-    case transcribing, cleaning, done, noSpeech
+    case transcribing, cleaning, cleaningOne, done, noSpeech
   }
 
   /// The page area of a 1440x840 window, of the window as it first opens (1100x760), of an
@@ -247,7 +247,9 @@ struct TranscribeFilePageRender {
           wordTimingCoverage: .init(timed: words.timings.count, total: words.timings.count))
       },
       speakerLabeler: { _, _ in
-        .labeled(count: speakers.count, segments: words.segments)
+        // One voice: the Working page's bars wear the logo's colors.
+        scene == .cleaningOne
+          ? .single(segments: []) : .labeled(count: speakers.count, segments: words.segments)
       },
       engineAdmission: .live(lease: EngineLease(), as: .fileImport),
       beginRun: { _ in
@@ -264,7 +266,7 @@ struct TranscribeFilePageRender {
       historyRowExists: { history.hasRow(id: $0) },
       processParts: { pieces, _, emit in
         for (index, piece) in pieces.enumerated() {
-          if scene == .cleaning, index == pieces.count / 3 {
+          if scene == .cleaning || scene == .cleaningOne, index == pieces.count / 3 {
             // settle: held until the scene ends; Stop cancels it.
             try await Task.sleep(for: .seconds(600))
           }
@@ -293,6 +295,11 @@ struct TranscribeFilePageRender {
       coordinator.start()
       try await wait(coordinator, "some sections are clean") {
         $0.speakerSpansForDisplay != nil && $0.parts.count > 3
+      }
+    case .cleaningOne:
+      coordinator.start()
+      try await wait(coordinator, "one voice is found and some sections are clean") {
+        $0.speakerStepState == .finished && $0.parts.count > 3
       }
     case .done:
       coordinator.start()
