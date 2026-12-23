@@ -345,6 +345,8 @@ import Testing
     // collapse. Its sole production call site is
     // `ParakeetEngineAdapter.recoverFromWedge()`.
     "attemptWedgeRecoveryUnload",
+    // #5626: abandons a stuck load and unloads (Parakeet).
+    "abandonStuckLoad",
     // #3849: the engine switch's Whisper park and unpark at every layer (bootstrapper,
     // driver, adapter, backend), and the driver's renamed unload.
     "park", "unpark", "parkEngine", "unparkEngine", "unloadEngine",
@@ -1132,6 +1134,20 @@ import Testing
     CallSite(
       file: "Sources/EnviousWisprPipeline/ParakeetEngineAdapter.swift",
       matcher: "cancelInFlightLoad", text: "asrManager.cancelInFlightLoad()",
+      classification: .structurallySafe),
+    // #5626: `cancelSessionlessWarmup()`'s own release, for a load the app had freed.
+    CallSite(
+      file: "Sources/EnviousWisprPipeline/ParakeetEngineAdapter.swift",
+      matcher: "cancelInFlightLoad", text: "asrManager.cancelInFlightLoad()",
+      classification: .structurallySafe),
+    // #5626: `abandonStuckLoad()`, called only by a take's own load limit.
+    CallSite(
+      file: "Sources/EnviousWisprPipeline/ParakeetEngineAdapter.swift",
+      matcher: "recoverFromWedge", text: "await recoverFromWedge()",
+      classification: .transitivelyCoveredByCaller),
+    CallSite(
+      file: "Sources/EnviousWisprPipeline/RecordingSessionKernel.swift",
+      matcher: "abandonStuckLoad", text: "await adapter.abandonStuckLoad()",
       classification: .structurallySafe),
     // `recoverFromWedge()`'s release — called only by the kernel's
     // SESSION-scoped load-wedge detector.
