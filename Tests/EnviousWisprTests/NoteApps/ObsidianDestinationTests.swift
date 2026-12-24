@@ -315,12 +315,38 @@ struct ObsidianDestinationTests {
 
     #expect(
       await vault.destination.find(vault.attempt(folder: "Clients"))
-        == .unknown(.vaultMissing))
+        == .unknown(.permissionRefused))
 
     try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: folder)
     try vault.write("Archive/Locked.md", "text")
     let note = vault.root.appending(path: "Archive/Locked.md").path
     try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: note)
+
+    #expect(
+      await vault.destination.find(vault.attempt(folder: "Clients"))
+        == .unknown(.permissionRefused))
+  }
+
+  @Test("a note that fails to read for another reason is not called a permission problem")
+  func otherReadFailure() async throws {
+    let vault = try Vault()
+    // A link to itself cannot be opened, whatever the permissions are.
+    let loop = vault.root.appending(path: "Archive/Loop.md").path
+    try FileManager.default.createSymbolicLink(atPath: loop, withDestinationPath: loop)
+
+    #expect(
+      await vault.destination.find(vault.attempt(folder: "Clients")) == .unknown(.writeFailed))
+  }
+
+  @Test("a vault that cannot be listed is an unreadable vault")
+  func unlistableVault() async throws {
+    let vault = try Vault()
+    let root = vault.root.path
+    // It can still be entered, so it still looks like a vault.
+    try FileManager.default.setAttributes([.posixPermissions: 0o111], ofItemAtPath: root)
+    defer {
+      try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: root)
+    }
 
     #expect(
       await vault.destination.find(vault.attempt(folder: "Clients"))

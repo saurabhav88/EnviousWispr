@@ -47,6 +47,9 @@ public struct ObsidianDestination: NoteDestination {
     guard case .obsidian(let vaultPath, let bookmark, let folder) = attempt.place,
       let root = vaultRoot(vaultPath: vaultPath, bookmark: bookmark)
     else { return .unknown(.vaultMissing) }
+    // Only a vault that cannot be listed is unreadable as a whole. A single folder or note that
+    // cannot be read keeps its own reason.
+    guard (try? Self.names(in: root)) != nil else { return .unknown(.vaultMissing) }
 
     let planned = Self.numbered(attempt.title).compactMap { name -> String? in
       Self.isFileName(name) ? Self.join(folder, name + ".md") : nil
@@ -59,8 +62,7 @@ public struct ObsidianDestination: NoteDestination {
     switch search(for: attempt.id, under: root, folder: folder) {
     case .one(let path): return found(path, in: root)
     case .none: return .absent
-    // Two copies are unclear. Anything that could not be read counts as an unreadable vault.
-    case .unknown(let reason): return .unknown(reason == .unclear ? .unclear : .vaultMissing)
+    case .unknown(let reason): return .unknown(reason)
     }
   }
 
@@ -242,7 +244,7 @@ public struct ObsidianDestination: NoteDestination {
     case marker(UUID)
     case noMarker
     case missing
-    case unreadable
+    case unreadable(NoteSendFailure)
   }
 
   private enum Search {
@@ -321,7 +323,7 @@ public struct ObsidianDestination: NoteDestination {
         } else if childURL.pathExtension.lowercased() == "md" {
           switch read(childURL) {
           case .marker(marker): result.append(child)
-          case .unreadable: blocked = .permissionRefused
+          case .unreadable(let reason): blocked = reason
           case .marker, .noMarker, .missing: break
           }
         }
@@ -367,7 +369,7 @@ public struct ObsidianDestination: NoteDestination {
         data.append(more)
       }
     } catch {
-      return Self.isMissing(error) ? .missing : .unreadable
+      return Self.isMissing(error) ? .missing : .unreadable(Self.reason(for: error))
     }
   }
 
@@ -379,7 +381,7 @@ public struct ObsidianDestination: NoteDestination {
           noteID: path, title: url.deletingPathExtension().lastPathComponent,
           version: Self.hash(try Data(contentsOf: url))))
     } catch {
-      return .unknown(.vaultMissing)
+      return .unknown(Self.reason(for: error))
     }
   }
 
