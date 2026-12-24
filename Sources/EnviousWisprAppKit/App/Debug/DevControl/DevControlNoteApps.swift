@@ -93,7 +93,8 @@
 
     // MARK: - Send and read
 
-    /// `{meetingID, app, folder?, parts?}`: Send, only when the meeting's menu offers it.
+    /// `{meetingID, app, folder?, parts?}`: Send. The sender decides whether it applies, so
+    /// `changed` says whether anything we can read moved.
     func send(_ args: [String: Any]) async -> Result {
       let meetingID: UUID
       switch Self.meetingID(args, allowed: ["meetingID", "app", "folder", "parts"]) {
@@ -123,9 +124,8 @@
       guard Self.isBuilt(app) else { return Self.notBuilt }
       guard let model = sources.noteApps?() else { return unwiredResult }
       await settle(meetingID, owners)
-      let menu = owners.sender.menuState(meetingID, app)
-      guard menu == .canSend, let setup = model.setup[app] else {
-        return .failure(.rejected, "Send is not offered: \(Self.name(menu))")
+      guard let setup = model.setup[app] else {
+        return .failure(.rejected, "that app is not set up")
       }
       var place = setup.meetings
       if let folder {
@@ -136,9 +136,10 @@
           return .failure(.rejected, "folder is for Obsidian only")
         }
       }
-      owners.sender.send(meetingID, app: app, place: place, parts: parts ?? setup.parts)
-      await owners.sender.waitUntilIdle()
-      return .ok(await sentReply(meetingID, [app], owners, paths: false))
+      let reply = await asked(meetingID, app, owners, paths: false) {
+        owners.sender.send(meetingID, app: app, place: place, parts: parts ?? setup.parts)
+      }
+      return .ok(reply)
     }
 
     /// `{meetingID, app?, paths?}`: the menu state, the lines and our record, per app.
@@ -191,28 +192,25 @@
       }
       guard Self.isBuilt(app) else { return Self.notBuilt }
       await settle(meetingID, owners)
-      let before = await sentReply(meetingID, [app], owners, paths: true)
       let sender = owners.sender
-      switch action {
-      case .update: sender.update(meetingID, app)
-      case .keepTheirs: sender.keepTheirs(meetingID, app)
-      case .replaceTheirs: sender.replaceTheirs(meetingID, app)
-      case .undo: sender.undo(meetingID, app)
-      case .confirmRemove: sender.confirmRemove(meetingID, app)
-      case .keepNote: sender.keepNote(meetingID, app)
-      case .cancel: sender.cancel(meetingID, app)
-      case .tryNow: sender.tryNow(meetingID, app)
-      case .sendAgain: sender.sendAgain(meetingID, app)
-      case .confirmSendAgain: sender.confirmSendAgain(meetingID, app)
-      case .closeUnclear: sender.closeUnclear(meetingID, app)
-      case .sendWithoutTranscript: sender.sendWithoutTranscript(meetingID, app)
-      case .open: sender.open(meetingID, app)
+      var reply = await asked(meetingID, app, owners, paths: paths) {
+        switch action {
+        case .update: sender.update(meetingID, app)
+        case .keepTheirs: sender.keepTheirs(meetingID, app)
+        case .replaceTheirs: sender.replaceTheirs(meetingID, app)
+        case .undo: sender.undo(meetingID, app)
+        case .confirmRemove: sender.confirmRemove(meetingID, app)
+        case .keepNote: sender.keepNote(meetingID, app)
+        case .cancel: sender.cancel(meetingID, app)
+        case .tryNow: sender.tryNow(meetingID, app)
+        case .sendAgain: sender.sendAgain(meetingID, app)
+        case .confirmSendAgain: sender.confirmSendAgain(meetingID, app)
+        case .closeUnclear: sender.closeUnclear(meetingID, app)
+        case .sendWithoutTranscript: sender.sendWithoutTranscript(meetingID, app)
+        case .open: sender.open(meetingID, app)
+        }
       }
-      await sender.waitUntilIdle()
-      let after = await sentReply(meetingID, [app], owners, paths: true)
-      var reply = paths ? after : await sentReply(meetingID, [app], owners, paths: false)
       reply["action"] = action.rawValue
-      reply["changed"] = !NSDictionary(dictionary: before).isEqual(to: after)
       return .ok(reply)
     }
 
@@ -254,12 +252,24 @@
     }
 
     private func isContentReady(_ meetingID: UUID, _ coordinator: MeetingCoordinator) -> Bool {
-      if let ready = sources.noteContentReady { return ready(meetingID) }
       guard let transcripts = sources.transcripts() else { return true }
       return MeetingWiring.noteSource(coordinator, transcripts, meetingID: meetingID) != nil
     }
 
     // MARK: - Replies
+
+    /// Runs one call on the sender and answers with what it left, and whether that differs.
+    private func asked(
+      _ meetingID: UUID, _ app: NoteApp, _ owners: NoteOwners, paths: Bool, _ call: () -> Void
+    ) async -> [String: Any] {
+      let before = await sentReply(meetingID, [app], owners, paths: true)
+      call()
+      await owners.sender.waitUntilIdle()
+      let after = await sentReply(meetingID, [app], owners, paths: true)
+      var reply = paths ? after : await sentReply(meetingID, [app], owners, paths: false)
+      reply["changed"] = !NSDictionary(dictionary: before).isEqual(to: after)
+      return reply
+    }
 
     private func sentReply(
       _ meetingID: UUID, _ apps: [NoteApp], _ owners: NoteOwners, paths: Bool

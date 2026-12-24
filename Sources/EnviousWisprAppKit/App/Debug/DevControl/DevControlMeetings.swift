@@ -26,8 +26,6 @@
       var egOneSlots: (@MainActor () async -> EGOneSlotObservation)?
       /// #5652: the notes apps setup; nil when not wired.
       var noteApps: (@MainActor () -> NoteAppsModel?)?
-      /// #5652: whether the meeting's note can be made now. Nil: what the sender's source says.
-      var noteContentReady: (@MainActor (UUID) -> Bool)?
     }
 
     /// Rows `meeting.list` returns when the request names no limit, and the most it may ask.

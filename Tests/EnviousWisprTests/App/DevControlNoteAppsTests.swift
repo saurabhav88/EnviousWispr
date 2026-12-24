@@ -19,6 +19,7 @@
     static let summary = "Zebra decision text."
 
     @MainActor
+    @Observable
     final class Door {
       let rig: DevControlMeetingTests.Rig
       let app = FakeNotesApp()
@@ -27,6 +28,10 @@
       var source = MeetingNoteSource(
         title: "Pricing", date: Date(timeIntervalSince1970: 1_798_000_000),
         summary: DevControlNoteAppsTests.summary)
+      /// True: the sender reads the meeting as the app wires it, not `source`.
+      var usesPageSource = false
+      var notByItself: MeetingNoteSender.Line?
+      var shown: [URL] = []
 
       init() throws {
         rig = try DevControlMeetingTests.Rig()
@@ -38,15 +43,20 @@
             coordinator: { coordinator },
             startFlow: { [unowned rig] in rig.flow },
             transcripts: { [unowned rig] in rig.history.coordinator },
-            noteApps: { [model] in model },
-            noteContentReady: { _ in true }))
+            noteApps: { [model] in model }))
         coordinator.noteSender = MeetingNoteSender(
           dependencies: .init(
             destinations: [.obsidian: app], setup: { [model] in model.setup },
             exists: { coordinator.record(id: $0) != nil },
-            source: { [unowned self] _ in source }, flushTyping: { _ in true },
-            records: coordinator.noteRecords, show: { _, _ in }, showApp: { _ in },
-            watch: { _ in nil }, emit: { _ in }, log: { _ in }))
+            source: { [unowned self] id in
+              usesPageSource
+                ? MeetingWiring.noteSource(
+                  coordinator, rig.history.coordinator, meetingID: id) : source
+            },
+            flushTyping: { _ in true }, notByItself: { [unowned self] _ in notByItself },
+            records: coordinator.noteRecords, show: { [unowned self] url, _ in shown.append(url) },
+            showApp: { _ in }, watch: { _ in nil },
+            sleep: { _ in throw CancellationError() }, emit: { _ in }, log: { _ in }))
       }
 
       func vault(_ name: String = "Vault") throws -> URL {
@@ -56,18 +66,38 @@
         return vault
       }
 
-      func turnOn() async throws {
+      func turnOn(parts: [String] = ["summary", "ownNotes"]) async throws {
         let result = await rig.call(
-          "meeting.noteApps.set", ["app": "obsidian", "on": true, "vault": try vault().path])
+          "meeting.noteApps.set",
+          ["app": "obsidian", "on": true, "vault": try vault().path, "parts": parts])
         #expect(DevControlMeetingTests.ok(result) != nil)
       }
 
-      func meeting() async throws -> String {
+      /// A ready meeting. `savesRow`: History has its transcript row, as in the app.
+      func meeting(savesRow: Bool = true) async throws -> String {
         await rig.harness.coordinator.start(from: .history)
         let id = try #require(rig.harness.coordinator.meetings.first).id
         await rig.harness.coordinator.stop(reason: .user)
         await MeetingCoordinatorTests.livePassFinished(rig.harness.coordinator, id)
+        if savesRow { try await saveRow() }
         return id.uuidString
+      }
+
+      func saveRow() async throws {
+        let row = try #require(rig.harness.saved.last)
+        try await rig.history.coordinator.saveAndShowDurably(row)
+      }
+
+      func act(_ id: String, _ action: String) async -> (
+        entry: [String: Any], body: [String: Any], text: String
+      ) {
+        await obsidian(
+          "meeting.sent.act", ["meetingID": id, "app": "obsidian", "action": action])
+      }
+
+      /// The Obsidian lines' names, in the reply's entry.
+      static func lineNames(_ entry: [String: Any]) -> [String] {
+        (entry["lines"] as? [[String: Any]] ?? []).compactMap { $0["name"] as? String }
       }
 
       /// The reply's Obsidian entry, and the whole reply as text.
@@ -120,8 +150,11 @@
       #expect(!sent.text.contains(Self.summary))
       #expect(!sent.text.contains("Meetings"))
 
-      let again = await door.rig.call("meeting.send", ["meetingID": id, "app": "obsidian"])
-      #expect(DevControlMeetingTests.code(again) == "rejected")
+      #expect(sent.body["changed"] as? Bool == true)
+
+      // The sender's own guard, not the door, keeps a second send from a second note.
+      let again = await door.obsidian("meeting.send", ["meetingID": id, "app": "obsidian"])
+      #expect(again.body["changed"] as? Bool == false)
       #expect(door.app.calls == ["create"])
 
       let read = await door.obsidian("meeting.sent.get", ["meetingID": id, "paths": true])
@@ -142,22 +175,229 @@
       #expect(door.app.notes.first?.place.displayName == "Acme")
     }
 
-    @Test("an act calls the sender, and says whether anything moved")
-    func act() async throws {
+    @Test(
+      "each act name calls its own button of the sender",
+      arguments: DevControlMeetings.NoteAction.allCases)
+    func act(_ action: DevControlMeetings.NoteAction) async throws {
+      let door = try Door()
+      try await door.turnOn(parts: ["summary", "transcript"])
+      let id = try await door.meeting()
+      func send() async {
+        _ = await door.rig.call("meeting.send", ["meetingID": id, "app": "obsidian"])
+      }
+      /// Sent, then typed in by somebody in the other app.
+      func sendAndEdit() async {
+        await send()
+        door.app.editNote()
+      }
+      /// Written, but the answer is lost and a search cannot tell.
+      func sendUnproven() async {
+        door.app.answers = [.madeNoAnswer]
+        door.app.findAnswer = .unknown(.unclear)
+        await send()
+      }
+
+      // What is there before the act, then: the writes, the lines, receipt, stopped, changed.
+      let calls: [String]
+      var lines: [String] = []
+      var receipt = true
+      var stopped = false
+      var changed = true
+      switch action {
+      case .update:
+        await send()
+        door.source.summary = "New text"
+        calls = ["create", "update"]
+        lines = ["saved"]
+      case .keepTheirs, .replaceTheirs:
+        await sendAndEdit()
+        door.source.summary = "New text"
+        let asked = await door.act(id, "update")
+        #expect(Door.lineNames(asked.entry) == ["conflict"])
+        if action == .keepTheirs {
+          calls = ["create"]
+        } else {
+          calls = ["create", "update, old copy kept"]
+        }
+        lines = ["saved"]
+      case .undo:
+        await send()
+        calls = ["create", "remove"]
+        receipt = false
+        stopped = true
+      case .confirmRemove, .keepNote:
+        await sendAndEdit()
+        let asked = await door.act(id, "undo")
+        #expect(Door.lineNames(asked.entry) == ["askRemove"])
+        if action == .confirmRemove {
+          calls = ["create", "remove"]
+          receipt = false
+          stopped = true
+        } else {
+          calls = ["create"]
+          lines = ["saved"]
+        }
+      case .cancel, .tryNow:
+        door.app.answers = [.refuses(.offline)]
+        await send()
+        if action == .cancel {
+          calls = ["create"]
+          receipt = false
+          stopped = true
+        } else {
+          calls = ["create", "create"]
+          lines = ["saved"]
+        }
+      case .sendWithoutTranscript:
+        door.app.answers = [.refuses(.tooLarge)]
+        await send()
+        calls = ["create", "create"]
+        lines = ["saved"]
+      case .sendAgain:
+        await sendUnproven()
+        calls = ["create"]
+        lines = ["secondCopy"]
+        receipt = false
+      case .confirmSendAgain:
+        await sendUnproven()
+        _ = await door.act(id, "sendAgain")
+        door.app.findAnswer = nil
+        calls = ["create", "create"]
+        lines = ["saved"]
+      case .closeUnclear:
+        await sendUnproven()
+        calls = ["create"]
+        receipt = false
+        stopped = true
+      case .open:
+        await send()
+        calls = ["create"]
+        lines = ["saved"]
+        changed = false
+      }
+
+      let done = await door.act(id, action.rawValue)
+      #expect(done.body["action"] as? String == action.rawValue)
+      #expect(done.body["changed"] as? Bool == changed)
+      #expect(door.app.calls == calls)
+      #expect(Door.lineNames(done.entry) == lines)
+      #expect(done.entry["receipt"] as? Bool == receipt)
+      #expect(done.entry["stopped"] as? Bool == stopped)
+      #expect(door.shown == (action == .open ? [FakeNotesApp.address] : []))
+      if action == .sendWithoutTranscript {
+        let meeting = try #require(UUID(uuidString: id))
+        guard
+          case .loaded(let notes) = await door.rig.harness.coordinator.noteRecords.load(meeting)
+        else {
+          Issue.record("no record of the sent note")
+          return
+        }
+        #expect(notes[.obsidian]?.receipt?.parts.transcript == false)
+      }
+    }
+
+    @Test(
+      "a send that fails or waits reads back its line, pending request and reason",
+      arguments: [
+        (NoteSendFailure.offline, "waiting"), (NoteSendFailure.folderMissing, "folderGone"),
+      ])
+    func problems(_ reason: NoteSendFailure, _ name: String) async throws {
       let door = try Door()
       try await door.turnOn()
       let id = try await door.meeting()
+      door.app.answers = [.refuses(reason)]
       _ = await door.rig.call("meeting.send", ["meetingID": id, "app": "obsidian"])
 
-      let idle = await door.obsidian(
-        "meeting.sent.act", ["meetingID": id, "app": "obsidian", "action": "keepNote"])
-      #expect(idle.body["changed"] as? Bool == false)
-      let undone = await door.obsidian(
-        "meeting.sent.act", ["meetingID": id, "app": "obsidian", "action": "undo"])
-      #expect(undone.body["changed"] as? Bool == true)
-      #expect(undone.entry["receipt"] as? Bool == false)
-      #expect(undone.entry["stopped"] as? Bool == true)
-      #expect(door.app.calls == ["create", "remove"])
+      for paths in [false, true] {
+        let read = await door.obsidian("meeting.sent.get", ["meetingID": id, "paths": paths])
+        let line = try #require((read.entry["lines"] as? [[String: Any]])?.first)
+        #expect(line["name"] as? String == name)
+        #expect(line["action"] as? String == "create")
+        #expect(line["reason"] == nil)
+        #expect(line["place"] as? String == (paths ? "Meetings" : nil))
+        #expect(read.entry["pendingPhase"] as? String == "wanted")
+        #expect(read.entry["pendingAction"] as? String == "create")
+        #expect(read.entry["problem"] as? String == reason.rawValue)
+        #expect(read.entry["receipt"] as? Bool == false)
+      }
+    }
+
+    @Test("a line that waits for a click names why")
+    func lineReason() async throws {
+      let door = try Door()
+      try await door.turnOn()
+      let id = try await door.meeting()
+      door.notByItself = .notByItself(
+        .init(app: .obsidian, place: "Acme", action: .create, canChoosePlace: true),
+        client: "Acme", .declined)
+      let read = await door.obsidian("meeting.sent.get", ["meetingID": id])
+      let line = try #require((read.entry["lines"] as? [[String: Any]])?.first)
+      #expect(line["name"] as? String == "notByItself")
+      #expect(line["reason"] as? String == "declined")
+      #expect(!read.text.contains("Acme"))
+    }
+
+    @Test("a send waits for the meeting's saved transcript to be readable")
+    func sendWaitsForTranscript() async throws {
+      let door = try Door()
+      door.usesPageSource = true
+      try await door.turnOn(parts: ["ownNotes"])
+      let id = try await door.meeting(savesRow: false)
+      let meeting = try #require(UUID(uuidString: id))
+      await door.rig.harness.coordinator.documents.load(meeting)
+      door.rig.harness.coordinator.documents.setNotes(meeting, "Call them back")
+      let late = Task {
+        try await Task.sleep(for: .milliseconds(200))
+        try await door.saveRow()
+      }
+      let sent = await door.obsidian("meeting.send", ["meetingID": id, "app": "obsidian"])
+      try await late.value
+      #expect(sent.entry["receipt"] as? Bool == true)
+      #expect(door.app.calls == ["create"])
+    }
+
+    @Test("another vault takes the client folders and keeps the folder name")
+    func anotherVault() async throws {
+      let door = try Door()
+      let first = try door.vault("First")
+      let second = try door.vault("Second")
+      _ = await door.rig.call(
+        "meeting.noteApps.set",
+        ["app": "obsidian", "on": true, "vault": first.path, "folder": "Calls"])
+      let client = NotePlace.obsidian(vaultPath: first.path, bookmark: nil, folder: "Acme")
+      #expect(
+        door.model.save {
+          $0.clients = [.init(name: "Acme", domains: ["acme.example"], place: client)]
+        })
+
+      let moved = await door.rig.call(
+        "meeting.noteApps.set", ["app": "obsidian", "on": true, "vault": second.path])
+      #expect(DevControlMeetingTests.ok(moved) != nil)
+      for (place, folder) in [
+        (door.model.setup[.obsidian]?.meetings, "Calls"),
+        (door.model.setup.clients.first?.place, "Acme"),
+      ] {
+        guard case .obsidian(let vaultPath, _, let name)? = place else {
+          Issue.record("not an Obsidian place")
+          continue
+        }
+        #expect(URL(filePath: vaultPath).lastPathComponent == "Second")
+        #expect(name == folder)
+      }
+    }
+
+    @Test("a setup that a newer version saved is refused and left as it was")
+    func newerSetup() async throws {
+      let door = try Door()
+      let directory = door.folder.appending(path: "setup")
+      try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+      let file = directory.appending(path: NoteAppsStore.fileName)
+      let bytes = Data(#"{"formatVersion": 99}"#.utf8)
+      try bytes.write(to: file)
+      let result = await door.rig.call(
+        "meeting.noteApps.set", ["app": "obsidian", "on": true, "vault": try door.vault().path])
+      #expect(DevControlMeetingTests.code(result) == "rejected")
+      #expect(try Data(contentsOf: file) == bytes)
     }
 
     @Test("unknown apps, meetings, actions and folders are refused, never ok")
@@ -176,6 +416,7 @@
         ("meeting.noteApps.set", ["app": "notion", "on": false], "rejected"),
         ("meeting.send", ["meetingID": id, "app": "evernote"], "badArgs"),
         ("meeting.send", ["meetingID": id, "app": "appleNotes"], "rejected"),
+        ("meeting.sent.act", ["meetingID": id, "app": "notion", "action": "undo"], "rejected"),
         ("meeting.send", ["meetingID": id, "app": "obsidian", "folder": "../x"], "badArgs"),
         ("meeting.send", ["meetingID": id, "app": "obsidian", "parts": [String]()], "badArgs"),
         ("meeting.send", ["meetingID": other, "app": "obsidian"], "notFound"),

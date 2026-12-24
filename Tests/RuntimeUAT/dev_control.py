@@ -340,8 +340,8 @@ and text. With no transcript, the local after-recording pass supplies the turns.
 {"calendar": {"title", "rivalEvents", "isCanceled"}, "attendees": [{"name", "email",
 "role", "status", "isSelf", "isOrganizer"}], "callParties": [{"name", "number"}]}.
 meeting note-apps reads the notes apps setup; note-apps-set turns Obsidian on (--vault, an
-absolute Obsidian vault folder) or off. meeting send sends a meeting's note only when its menu
-offers Send; meeting sent reads menu state, lines and our record; meeting sent-act presses
+absolute Obsidian vault folder) or off. meeting send asks the sender to send a meeting's note
+(changed says whether anything moved); meeting sent reads menu state, lines and our record; meeting sent-act presses
 one button. Folders and note ids show only with --paths; no reply holds note text.
 --title names the fixture. meeting import-status ID reads an accepted import on the same launch.
 After relaunch, meeting get ID reads any saved meeting. Reuse the ID with --request-id
