@@ -1,0 +1,466 @@
+import Foundation
+
+/// How a written name sounds in English, roughly, so two spellings of one name can be compared
+/// (#5556 part 3). `Kathy` and `Cathy`, `Sean` and `Shaun`, `Shivon` and `Siobhan`.
+///
+/// Pure letter rules, no model and no lookup outside this file. One name can have several readings
+/// (`Joaquin`, `Xi`), so `readings` returns a small set and callers compare the best pair.
+///
+/// The alphabet of a reading: consonants keep one symbol per sound (`S` = sh, `C` = ch, `T` = th,
+/// `N` = ng, `J` = j or soft g), vowels are `a e i o u` for short sounds and `A E I O U` for long ones,
+/// `@` for an unstressed vowel.
+package enum ScreenNameSound {
+  /// Names whose letters say nothing about the sound. Kept short: only spellings that no rule reaches.
+  private static let irregular: [String: String] = [
+    "sean": "Son", "shaun": "Son", "shawn": "Son", "siobhan": "Siv@n", "niamh": "nEv",
+    "aoife": "Efa",
+    "saoirse": "sErSa", "caoimhe": "kEva", "eoin": "On", "owen": "O@n", "ewan": "U@n",
+    "euan": "U@n",
+    "stephen": "stEv@n", "steven": "stEv@n", "stephan": "stef@n", "john": "jon", "jon": "jon",
+    "thomas": "tom@s", "tomas": "tom@s", "geoffrey": "JefrE", "jeffrey": "JefrE", "geoff": "Jef",
+    "hugh": "hU", "hugo": "hUgO", "leigh": "lE", "lee": "lE", "li": "lE", "isla": "Ila",
+    "nguyen": "win",
+    "phoebe": "fEbE", "zoe": "zOE", "chloe": "klOE", "yvonne": "ivon", "yves": "Ev",
+    "jacques": "Jok",
+    "guy": "gI", "eli": "ElI", "philippe": "filEp", "phillipe": "filEp", "lucia": "lUSa",
+    "joaquin": "wokEn", "jorge": "horhA", "jose": "hOzA",
+    "jesus": "hAsUs",
+    "javier": "havEer",
+    "elisabeth": "elizab@T", "elizabeth": "elizab@T", "stephens": "stEv@ns",
+    "stevens": "stEv@ns", "alan": "al@n", "allen": "al@n", "allan": "al@n", "alen": "al@n",
+    "ashley": "aSlE", "ashleigh": "aSlE", "ashlee": "aSlE", "aidan": "Ad@n", "aiden": "Ad@n",
+    "aidyn": "Ad@n", "diane": "dIan", "dianne": "dIan", "riley": "rIlE", "reilly": "rIlE",
+    "rylee": "rIlE", "leila": "lIla", "lila": "lIla", "omar": "Omar", "umar": "Omar",
+    "ahmad": "am@d", "ahmed": "am@d", "brittany": "britnE", "brittney": "britnE",
+    "britney": "britnE", "barbara": "barbra", "barbra": "barbra", "haley": "hAlE",
+    "hayley": "hAlE", "hailey": "hAlE", "susan": "sUzan", "suzanne": "sUzAn", "whyte": "wIt",
+    "white": "wIt", "deborah": "debra", "debra": "debra", "vivian": "vivEan", "vivien": "vivEan",
+    "reuben": "rUb@n", "ruben": "rUb@n", "leo": "lEO", "lio": "lEO", "snyder": "snId@r",
+    "schneider": "snId@r", "snider": "snId@r", "isaac": "Iz@k", "izaak": "Iz@k",
+    "kathryn": "kaTrin", "katherine": "kaTrin", "catherine": "kaTrin", "cathryn": "kaTrin",
+    "naomi": "nAOmE", "noemi": "nAOmE", "schmidt": "Smit", "schmitt": "Smit",
+    "johnson": "jons@n", "rodgers": "roJ@rs", "rogers": "roJ@rs", "graham": "gram",
+    "graeme": "gram", "jacqueline": "jaklin", "jaclyn": "jaklin", "jacklyn": "jaklin",
+    "alicia": "aliSa", "alisha": "aliSa", "priya": "prEa", "pria": "prEa", "jamie": "JAmE",
+    "jaime": "JAmE", "moore": "mor", "more": "mor", "jayden": "JAd@n", "jaden": "JAd@n",
+    "hussain": "husAn", "hussein": "husAn", "stewart": "stU@rt", "stuart": "stU@rt",
+    "vivienne": "vivEen",
+    "rhys": "rEs", "krzysztof": "kSiStof", "leighanne": "lEan", "leanne": "lEan",
+    "caitlin": "kAtlin", "katelyn": "kAtlin", "youssef": "yUs@f", "yusuf": "yUs@f",
+    "schaefer": "SAfer",
+    "schaffer": "SAfer", "michaela": "mikAla", "meghan": "mAgan", "megan": "mAgan",
+    "katelynn": "kAtlin", "kaitlyn": "kAtlin", "kaitlin": "kAtlin", "caitlyn": "kAtlin",
+    "michael": "mIkel",
+    "meyer": "mIer", "meier": "mIer", "maier": "mIer", "mayer": "mIer", "makayla": "mikAla",
+    "xavier": "zAvEer", "xiomara": "zEomara", "ximena": "himAna",
+    "cillian": "kilEan", "killian": "kilEan", "kilian": "kilEan", "ciara": "kEra",
+    "kira": "kEra", "kiera": "kEra", "keira": "kEra", "roisin": "roSEn", "rosheen": "roSEn",
+    "sinead": "SinAd", "padraig": "podrig", "tadhg": "tIg", "eoghan": "O@n", "ruairi": "rorE",
+    "rory": "rorE", "oisin": "oSEn", "grainne": "gronya", "aisling": "aSlin", "ashling": "aSlin",
+    "orlaith": "orla", "orla": "orla", "cian": "kEan", "kian": "kEan", "deirdre": "dErdra",
+    "maeve": "mAv", "neve": "nEv", "sian": "Son", "ceri": "kerE", "keri": "kerE",
+    "dafydd": "daviT", "huw": "hU", "ioan": "yOan", "llewellyn": "luelin", "qiu": "CU",
+    "xu": "SU", "hsu": "SU", "shu": "SU", "zhao": "Jow", "zhang": "JaN", "zhou": "JO",
+    "cai": "tsI", "tsai": "tsI", "huynh": "win", "nguyet": "wet", "thuy": "twE", "phuong": "fuN",
+    "xiao": "Sow", "xin": "Sin", "joao": "Zow", "ines": "inez", "inez": "inez", "soren": "sor@n",
+    "jurgen": "yurg@n", "jorg": "yorg", "chiara": "kEara", "giulia": "JUlEa", "giulio": "JUlEO",
+    "gianluca": "JonlUka", "giovanna": "JOvona", "margaux": "morgO", "margot": "morgO",
+    "margo": "morgO", "thibault": "tEbO", "tebow": "tEbO", "renaud": "r@nO", "benoit": "benwo",
+    "guillaume": "gEOm", "beauchamp": "bEC@m", "beecham": "bEC@m", "siemens": "sEm@ns",
+    "thiago": "tEogO", "tiago": "tEogO", "anais": "anaEs", "guilherme": "gElerm",
+    "matthias": "matEas", "etienne": "etyen", "genevieve": "Jen@vEv", "francois": "fronswo",
+    "jean": "JEn", "mathieu": "matyU", "camille": "kamEl", "elodie": "elOdE", "aurelie": "orelE",
+    "loic": "lOEk", "noemie": "nOemE", "wojciech": "voyCek", "agnieszka": "agnyeSka",
+    "malgorzata": "malgoZata", "andrzej": "onJA", "jerzy": "yeZE", "lukasz": "lUkoS",
+    "tomasz": "tomoS", "zofia": "zofEa", "pawel": "povel", "michal": "mEhow", "kasia": "koSa",
+    "dvorak": "dvorZak", "jiri": "yErZE", "milos": "mEloS", "zeljko": "Zelko", "hakan": "hokon",
+    "asa": "Osa", "bjork": "byork", "jens": "yens", "johan": "yOhan", "joost": "yOst",
+    "geert": "gArt", "jimena": "himAna", "itzel": "Etsel", "xochitl": "sOCEl", "inigo": "inEgO",
+    "porsche": "porSa", "hermes": "ermAz", "nestle": "neslA", "givenchy": "JivonSE",
+    "huawei": "wowA", "hyundai": "hundA", "xero": "zErO", "ikea": "IkEa", "asus": "AsUs",
+    "adobe": "adObE", "kaylee": "kAlE", "kayleigh": "kAlE", "kaleigh": "kAlE", "caleigh": "kAlE",
+    "rylie": "rIlE", "cate": "kAt", "kate": "kAt", "brandi": "brandE", "brandy": "brandE",
+    "smythe": "smIT", "blythe": "blIT", "reese": "rEs", "reece": "rEs", "jaxon": "Jakson",
+    "jackson": "Jakson", "zack": "zak", "zach": "zak", "zac": "zak", "nic": "nik", "nick": "nik",
+    "nik": "nik", "mikhail": "mikAl", "yann": "yan",
+    "julia": "JUlEa", "julio": "hUlEO", "joe": "JO", "jo": "JO", "zero": "zErO", "fanshaw": "fanSo",
+    "fanshawe": "fanSo", "featherstonhaugh": "fanSo", "portia": "porSa", "zhuo": "Zow",
+    "sorin": "sorin",
+  ]
+
+  /// Up to `limit` ways to read `word`. Empty for a word without letters.
+  package static func readings(_ word: String, limit: Int = 12) -> [String] {
+    let letters = plain(word)
+    guard !letters.isEmpty else { return [] }
+    var out: [String] = []
+    if let fixed = irregular[letters] { out.append(fixed) }
+    for respelled in ScreenHardNames.respellings[letters] ?? [] {
+      out.append(regular(respelled.replacing("ow", with: "auw")))
+    }
+    // Read by its letters, "Eli" would be "Ellie".
+    if letters == "eli" { return out }
+    // The accents say how a name sounds: "Muñoz", "Đorđe", "Šárka".
+    var spellings = spellingVariants(letters)
+    let respelled = plain(String(word.lowercased().flatMap { accents[$0] ?? String($0) }))
+    if respelled != letters { spellings = spellingVariants(respelled) + spellings }
+    for variant in spellings {
+      let sound = regular(variant)
+      if !sound.isEmpty, !out.contains(sound) { out.append(sound) }
+      if out.count >= limit { break }
+    }
+    return out
+  }
+
+  /// Lower case ASCII letters only: `Renée` and `Renee` are one spelling here.
+  package static func plain(_ word: String) -> String {
+    let folded = word.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
+    var out = ""
+    for ch in folded {
+      switch ch {
+      case "ß": out += "ss"
+      case "ø": out += "o"
+      case "ł": out += "l"
+      case "æ": out += "ae"
+      case "œ": out += "oe"
+      case "đ", "ð": out += "d"
+      case "þ": out += "th"
+      default: if ch.isASCII, ch.isLetter { out.append(ch) }
+      }
+    }
+    return out
+  }
+
+  private static let accents: [Character: String] = [
+    "ñ": "ny", "ń": "ny", "ň": "ny", "ś": "sh", "š": "sh", "ş": "sh", "ș": "sh", "č": "ch",
+    "ć": "ch", "ž": "zh",
+    "ż": "zh", "ź": "zh", "ř": "rzh", "ł": "w", "ó": "oo", "ů": "oo", "ü": "oo", "ğ": "", "ț": "ts",
+    "ţ": "ts",
+    "ě": "ye", "å": "o", "đ": "j", "ą": "on", "ę": "en", "ø": "u", "ö": "u", "ã": "an",
+  ]
+
+  /// Letter groups that languages read in more than one way. Each rule adds a respelling.
+  private static let branches: [(find: String, use: [String])] = [
+    ("sio", ["sho"]), ("bh", ["v"]), ("mh", ["v"]), ("dh", ["d"]), ("aoi", ["ee"]), ("cz", ["ch"]),
+    ("sz", ["sh"]), ("rz", ["zh"]), ("sch", ["sh"]), ("tsch", ["ch"]), ("ch", ["sh", "k"]),
+    ("gn", ["ny"]),
+    ("gli", ["li"]), ("x", ["sh", "z", "h"]), ("zh", ["j"]), ("q", ["ch"]),
+    ("j", ["y", "h", "zh"]),
+    ("w", ["v"]), ("ll", ["y"]), ("ei", ["ie", "ay"]), ("ie", ["ee"]), ("g", ["j"]), ("th", ["t"]),
+    ("ng", ["n"]), ("kn", ["n"]), ("ps", ["s"]), ("ij", ["ay"]), ("oe", ["u"]), ("eu", ["oy"]),
+    ("z", ["ts"]),
+    ("kj", ["ch", "ki"]), ("aa", ["o"]),
+    ("ey", ["igh"]), ("ei", ["igh"]), ("ai", ["igh"]), ("ay", ["igh"]), ("aye", ["igh"]),
+    ("c", ["ts", "ch"]), ("au", ["ow"]), ("ae", ["ay"]),
+  ]
+
+  private static func spellingVariants(_ letters: String) -> [String] {
+    var out = [letters]
+    // "Nkosi", "Mbappe": the first letter is a syllable of its own.
+    let start = Array(letters.prefix(2))
+    if start.count == 2, "nm".contains(start[0]), !vowels.contains(start[1]),
+      !["y", "c", "h", start[0]].contains(start[1])
+    {
+      out.append("e" + letters)
+    }
+    for rule in branches where letters.contains(rule.find) {
+      for use in rule.use {
+        for base in Array(out.prefix(4)) {
+          let next = base.replacingOccurrences(of: rule.find, with: use)
+          if !out.contains(next) { out.append(next) }
+        }
+      }
+      if out.count > 24 { break }
+    }
+    return out
+  }
+
+  private static let vowels: Set<Character> = ["a", "e", "i", "o", "u"]
+
+  /// Plain English reading of a respelled word.
+  private static func regular(_ word: String) -> String {
+    let c = Array(word)
+    var out: [Character] = []
+    var i = 0
+    func at(_ n: Int) -> Character? { n >= 0 && n < c.count ? c[n] : nil }
+    func has(_ s: String) -> Bool {
+      let p = Array(s)
+      return i + p.count <= c.count && Array(c[i..<(i + p.count)]) == p
+    }
+    func isEnd(_ n: Int) -> Bool { i + n == c.count }
+    func put(_ s: String, _ n: Int) {
+      for ch in s where out.last != ch || Self.vowelSymbols.contains(ch) == false && out.last != ch
+      {
+        out.append(ch)
+      }
+      i += n
+    }
+    while i < c.count {
+      // Vowel groups first: longest match wins.
+      if has("eigh") {
+        put("A", 4)
+        continue
+      }
+      if has("augh") {
+        put("o", 4)
+        continue
+      }
+      if has("ough") {
+        put("O", 4)
+        continue
+      }
+      if has("igh") {
+        put("I", 3)
+        continue
+      }
+      if has("iew") {
+        put("U", 3)
+        continue
+      }
+      if has("eau") {
+        put("O", 3)
+        continue
+      }
+      if has("ey") || has("ay") || has("ai") {
+        // Unstressed `-ey` is "ee" (Tracey, Casey); elsewhere the group is "ay".
+        put(has("ey") && isEnd(2) && i > 1 ? "E" : "A", 2)
+        continue
+      }
+      if has("ei") {
+        put(isEnd(2) ? "I" : "E", 2)
+        continue
+      }
+      if has("ee") || has("ea") {
+        put("E", 2)
+        continue
+      }
+      if has("ie") {
+        put(isEnd(2) && i <= 1 ? "I" : "E", 2)
+        continue
+      }
+      if has("oa") {
+        put(at(i + 2) == "n" && at(i + 3) == "n" ? "Oa" : "O", 2)
+        continue
+      }
+      if has("oe"), isEnd(2) {
+        put("O", 2)
+        continue
+      }
+      if has("oo") || has("ou") || has("ew") || has("ue") {
+        put("U", 2)
+        continue
+      }
+      if has("au") || has("aw") {
+        put("o", 2)
+        continue
+      }
+      if has("oy") || has("oi") {
+        put("OE", 2)
+        continue
+      }
+      if has("ow") {
+        put("O", 2)
+        continue
+      }
+      // Consonant groups.
+      if has("sh") {
+        put("S", 2)
+        continue
+      }
+      if has("tch") {
+        put("C", 3)
+        continue
+      }
+      if has("ch") {
+        put(at(i + 2) == "r" || at(i + 2) == "l" ? "k" : "C", 2)
+        continue
+      }
+      if has("ph") {
+        put("f", 2)
+        continue
+      }
+      if has("th") {
+        put("T", 2)
+        continue
+      }
+      if has("ck") {
+        put("k", 2)
+        continue
+      }
+      if has("gh") {
+        put("g", 2)
+        continue
+      }
+      if has("wh") {
+        put("w", 2)
+        continue
+      }
+      if has("wr") {
+        put("r", 2)
+        continue
+      }
+      if has("qu") {
+        put("kw", 2)
+        continue
+      }
+      if has("ng"), isEnd(2) {
+        put("N", 2)
+        continue
+      }
+      let ch = c[i]
+      let next = at(i + 1)
+      switch ch {
+      case "a", "e", "i", "o", "u":
+        // A silent final e, also before a final s ("James"), makes the vowel before it long.
+        if ch == "e", isEnd(1), out.count > 1, let last = out.last,
+          !Self.vowelSymbols.contains(last)
+        {
+          i += 1
+          continue
+        }
+        let afterNext = at(i + 2)
+        let magic =
+          next.map { !vowels.contains($0) && $0 != "y" && $0 != "h" && $0 != "x" } == true
+          && afterNext == "e" && i + 3 == c.count
+        if magic {
+          put(String(ch).uppercased(), 1)
+        } else if ch == "i", isEnd(1) || next.map(vowels.contains) == true {
+          put("E", 1)
+        } else if ch == "o", isEnd(1) || next.map(vowels.contains) == true {
+          put("O", 1)
+        } else if ch == "u" {
+          put("u", 1)
+        } else {
+          put(String(ch), 1)
+        }
+      case "y":
+        if i == 0 || at(i - 1).map(vowels.contains) == true && next.map(vowels.contains) == true {
+          put(next.map(vowels.contains) == true ? "y" : "i", 1)
+        } else if isEnd(1) || next.map(vowels.contains) == true {
+          put("E", 1)
+        } else if let next, !vowels.contains(next), at(i + 2) == "e", i + 3 == c.count {
+          // "Thryve", "Northlyne": like a long i.
+          put("I", 1)
+        } else {
+          put("i", 1)
+        }
+      case "h":
+        // Sounded only before a vowel at the start or after a vowel ("Rahul"); silent in "Sarah", "Dhruv".
+        let sounded =
+          next.map { vowels.contains($0) || $0 == "y" } == true
+          && (i == 0 || at(i - 1).map(vowels.contains) == true)
+        put(sounded ? "h" : "", 1)
+      case "c": put(next == "e" || next == "i" || next == "y" ? "s" : "k", 1)
+      case "q": put("k", 1)
+      case "x": put("ks", 1)
+      case "g": put(next == "e" || next == "i" || next == "y" ? "J" : "g", 1)
+      case "j": put("J", 1)
+      default: put(String(ch), 1)
+      }
+    }
+    return String(out)
+  }
+
+  fileprivate static let vowelSymbols: Set<Character> = [
+    "a", "e", "i", "o", "u", "A", "E", "I", "O", "U", "@",
+  ]
+
+  // MARK: - Comparing
+
+  /// 1.0 = the same sound, 0.0 = nothing alike. The best pair of readings counts.
+  package static func similarity(_ a: String, _ b: String) -> Double {
+    similarity(readings(a), readings(b))
+  }
+
+  package static func similarity(_ a: [String], _ b: [String]) -> Double {
+    var best = 0.0
+    for x in a {
+      for y in b {
+        best = max(best, pair(Array(x), Array(y)))
+        if best >= 1 { return 1 }
+      }
+    }
+    return best
+  }
+
+  /// The nearest pair of readings of what was heard and of a visible name, for the word check.
+  ///
+  /// `likeness` has 3 digits. Of equally near pairs the first one counts, so two texts with nothing in
+  /// common give their first readings. A text without letters has the reading "".
+  package static func compare(
+    heard: String, shown: String
+  ) -> (likeness: Double, heard: String, shown: String, sameConsonants: Bool) {
+    let said = readings(heard.split(separator: " ").map { plain(String($0)) }.joined())
+    let visible = readings(shown)
+    var best = (likeness: 0.0, heard: said.first ?? "", shown: visible.first ?? "")
+    for x in said {
+      for y in visible {
+        let likeness = pair(Array(x), Array(y))
+        if likeness > best.likeness { best = (likeness, x, y) }
+      }
+    }
+    return (
+      (best.likeness * 1000).rounded() / 1000, best.heard, best.shown,
+      sameConsonants(said, visible)
+    )
+  }
+
+  /// Do two names share the same consonants in the same order, in any reading?
+  package static func sameConsonants(_ a: [String], _ b: [String]) -> Bool {
+    func bones(_ s: String) -> String {
+      s.filter { !vowelSymbols.contains($0) && !"hwy".contains($0) }
+    }
+    let left = Set(a.map(bones))
+    return b.contains { left.contains(bones($0)) }
+  }
+
+  /// Weighted edit distance: vowels cost little, a wrong consonant costs a lot, close consonants cost half.
+  private static func pair(_ a: [Character], _ b: [Character]) -> Double {
+    if a == b { return 1 }
+    guard !a.isEmpty, !b.isEmpty else { return 0 }
+    var prev = [Double](repeating: 0, count: b.count + 1)
+    for j in 1...b.count { prev[j] = prev[j - 1] + gap(b[j - 1]) }
+    for i in 1...a.count {
+      var cur = [Double](repeating: 0, count: b.count + 1)
+      cur[0] = prev[0] + gap(a[i - 1])
+      for j in 1...b.count {
+        cur[j] = min(
+          prev[j] + gap(a[i - 1]), cur[j - 1] + gap(b[j - 1]),
+          prev[j - 1] + swap(a[i - 1], b[j - 1]))
+      }
+      prev = cur
+    }
+    let weight = max(a.reduce(0) { $0 + gap($1) }, b.reduce(0) { $0 + gap($1) })
+    // The first sound carries a name: a different start is never a respelling of the same name.
+    // A lost "h" is a small slip ("Anna" for "Hannah").
+    let start = swap(a[0], b[0]) <= 0.55 ? 0 : (a[0] == "h") != (b[0] == "h") ? 0.1 : 0.25
+    return max(0, 1 - prev[b.count] / weight - start)
+  }
+
+  private static func gap(_ c: Character) -> Double {
+    if c == "@" { return 0.3 }
+    // Many voices drop it: "Zapia" for "Zapier".
+    if c == "r" { return 0.6 }
+    // "Keo" for "Kehoe".
+    if c == "h" { return 0.3 }
+    return vowelSymbols.contains(c) ? 0.5 : (c == "w" || c == "y" ? 0.6 : 1)
+  }
+
+  private static let close: [Set<Character>] = [
+    ["s", "z"], ["S", "C", "J"], ["t", "d", "T"], ["k", "g"], ["p", "b"], ["f", "v"],
+    ["m", "n", "N"],
+    ["s", "S"], ["T", "f"], ["z", "J"],
+  ]
+
+  private static func swap(_ x: Character, _ y: Character) -> Double {
+    if x == y { return 0 }
+    let vx = vowelSymbols.contains(x)
+    let vy = vowelSymbols.contains(y)
+    if vx, vy {
+      if x == "@" || y == "@" { return 0.1 }
+      // Same letter, short against long ("a" and "A"), or two long sounds: a small slip.
+      return 0.25
+    }
+    if vx != vy { return 1.2 }
+    return close.contains { $0.contains(x) && $0.contains(y) } ? 0.4 : 1
+  }
+}

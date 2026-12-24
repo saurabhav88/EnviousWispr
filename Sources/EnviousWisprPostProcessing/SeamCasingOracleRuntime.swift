@@ -5,7 +5,9 @@ import os
 
 /// The single runtime owner of seam-casing word knowledge, one language at a
 /// time: readiness, availability, the permanent timeout latch, and the only
-/// contact with `NSSpellChecker` and `NLTagger` in the app.
+/// contact with `NSSpellChecker` and `NLTagger` on the paste path.
+/// `ScreenWordKnowledge` (#5556) asks the same dictionary off that path;
+/// `SpellingGate` keeps the two apart.
 ///
 /// ## Why an owner at all
 ///
@@ -302,10 +304,12 @@ package enum SeamCasingOracleRuntime {
           word,
           sentinel: sentinel,
           spelledCorrectly: { candidate in
-            checker.checkSpelling(
-              of: candidate, startingAt: 0, language: identifier, wrap: false,
-              inSpellDocumentWithTag: tag, wordCount: nil
-            ).location == NSNotFound
+            SpellingGate.ask {
+              checker.checkSpelling(
+                of: candidate, startingAt: 0, language: identifier, wrap: false,
+                inSpellDocumentWithTag: tag, wordCount: nil
+              ).location == NSNotFound
+            }
           },
           onServiceFailure: { markUnavailableIfReady(.dictionaryUnavailable, base: base) })
         // A yes-to-everything service is an outage too, not a plain refusal.
@@ -314,7 +318,7 @@ package enum SeamCasingOracleRuntime {
         }
         return ordinary ? .ordinary : .notOrdinary
       },
-      isLearnedWord: { NSSpellChecker.shared.hasLearnedWord($0) },
+      isLearnedWord: { word in SpellingGate.ask { NSSpellChecker.shared.hasLearnedWord(word) } },
       isRecognizedName: { left, payload in
         let joined = left + payload
         // A fresh tagger per decision: the SDK forbids using one instance from
