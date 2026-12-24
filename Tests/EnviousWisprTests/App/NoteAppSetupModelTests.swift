@@ -101,14 +101,15 @@ struct NoteAppSetupModelTests {
     picker.next = try folder("Plain", isVault: false)
     await setup.chooseAnotherFolder()
     #expect(setup.vault == nil)
-    #expect(setup.notAVault)
-    #expect(!FileManager.default.fileExists(
-      atPath: picker.next!.appending(path: ".obsidian").path(percentEncoded: false)))
+    #expect(setup.rejectedFolder == "Plain")
+    #expect(
+      !FileManager.default.fileExists(
+        atPath: picker.next!.appending(path: ".obsidian").path(percentEncoded: false)))
 
     picker.next = try folder("Picked")
     await setup.chooseAnotherFolder()
     #expect(setup.vault?.lastPathComponent == "Picked")
-    #expect(!setup.notAVault)
+    #expect(setup.rejectedFolder == nil)
     #expect(!setup.vaultWasFound)
     #expect(setup.menuVaults.map(\.lastPathComponent) == ["Picked"])
     #expect(setup.canSave)

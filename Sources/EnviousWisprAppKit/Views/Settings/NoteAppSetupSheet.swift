@@ -80,10 +80,12 @@ struct NoteAppSetupSheet: View {
   }
 
   private var vaultLine: String? {
-    if model.notAVault {
+    if let folder = model.rejectedFolder {
       return String(
-        localized: "This folder is not an Obsidian vault.",
-        comment: "Note app setup: the folder the user picked has no Obsidian settings.")
+        localized: "“\(folder)” is not an Obsidian vault.",
+        comment:
+          "Note app setup: the folder the user picked has no Obsidian settings. The value is the folder's name."
+      )
     }
     if model.vault == nil {
       return String(

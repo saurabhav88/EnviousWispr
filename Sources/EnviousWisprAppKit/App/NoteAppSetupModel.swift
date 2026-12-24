@@ -14,7 +14,8 @@ final class NoteAppSetupModel: Identifiable {
   private(set) var foundVaults: [URL]
   var parts: NoteParts
   private(set) var saveFailed = false
-  private(set) var notAVault = false
+  /// The name of the last chosen folder that is not a vault. The vault stays as it was.
+  private(set) var rejectedFolder: String?
 
   @ObservationIgnored private let noteApps: NoteAppsModel
   @ObservationIgnored private let list: ObsidianVaults
@@ -62,7 +63,7 @@ final class NoteAppSetupModel: Identifiable {
 
   func select(_ url: URL) {
     vault = url
-    notAVault = false
+    rejectedFolder = nil
     saveFailed = false
   }
 
@@ -72,7 +73,7 @@ final class NoteAppSetupModel: Identifiable {
     if list.isVault(url) {
       select(url)
     } else {
-      notAVault = true
+      rejectedFolder = url.lastPathComponent
     }
   }
 
