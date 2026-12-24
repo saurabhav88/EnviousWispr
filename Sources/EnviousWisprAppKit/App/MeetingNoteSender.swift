@@ -109,6 +109,8 @@ final class MeetingNoteSender {
     case blockedByAdmin(About)
     case permissionRefused(About)
     case noteLocked(About)
+    /// The note has the user's own pictures or files in it, which an update would delete.
+    case holdsFiles(About)
     case tooLarge(About)
     case appChanged(About)
     case typingNotSaved(About)
@@ -321,6 +323,7 @@ final class MeetingNoteSender {
     case .blockedByAdmin: .blockedByAdmin(about)
     case .placeReadOnly: .placeReadOnly(about)
     case .noteLocked: .noteLocked(about)
+    case .holdsFiles: .holdsFiles(about)
     case .tooLarge: .tooLarge(about)
     case .appChanged: .appChanged(about)
     case .typingNotSaved: .typingNotSaved(about)
@@ -1354,8 +1357,8 @@ extension MeetingNoteSender.Line {
       .unclear(let about), .secondCopy(let about), .noteGone(let about), .folderGone(let about),
       .vaultGone(let about), .signIn(let about), .signInUnreadable(let about),
       .placeReadOnly(let about), .blockedByAdmin(let about), .permissionRefused(let about),
-      .noteLocked(let about), .tooLarge(let about), .appChanged(let about),
-      .typingNotSaved(let about), .failed(let about):
+      .noteLocked(let about), .holdsFiles(let about), .tooLarge(let about),
+      .appChanged(let about), .typingNotSaved(let about), .failed(let about):
       about
     }
   }
@@ -1405,8 +1408,8 @@ extension NoteSendFailure {
     case .offline, .serverUnavailable, .vaultMissing, .permissionRefused, .signInNeeded,
       .signInUnreadable, .appChanged, .unclear:
       true
-    case .folderMissing, .blockedByAdmin, .placeReadOnly, .noteLocked, .tooLarge, .typingNotSaved,
-      .writeFailed, .recordNotSaved, .noteMissing:
+    case .folderMissing, .blockedByAdmin, .placeReadOnly, .noteLocked, .holdsFiles, .tooLarge,
+      .typingNotSaved, .writeFailed, .recordNotSaved, .noteMissing:
       false
     }
   }

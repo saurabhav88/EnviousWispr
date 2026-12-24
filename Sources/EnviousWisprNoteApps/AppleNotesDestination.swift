@@ -68,6 +68,8 @@ public protocol AppleNotesEvents: Sendable {
   func makeFolder(named name: String, accountID: String) async -> AppleNotesAnswer<String>
   func createNote(folderID: String, body: String) async -> AppleNotesAnswer<String>
   func state(noteID: String) async -> AppleNotesAnswer<AppleNotesState>
+  /// Whether the note has pictures, scans or files in it. New text deletes them.
+  func holdsFiles(noteID: String) async -> AppleNotesAnswer<Bool>
   func setBody(noteID: String, body: String) async -> AppleNotesAnswer<Void>
   func delete(noteID: String) async -> AppleNotesAnswer<Void>
   func show(noteID: String) async -> AppleNotesAnswer<Void>
@@ -150,9 +152,18 @@ public struct AppleNotesDestination: NoteDestination {
     _ receipt: NoteReceipt, with note: MeetingNote, keepOldCopy: Bool
   ) async -> NoteWrite {
     switch await locate(receipt.noteID) {
+    // Our text has no image, so an image is the user's.
+    case .there(let state) where state.body.contains("<img"): return .nothingWritten(.holdsFiles)
     case .there: break
     case .missing: return .nothingWritten(.noteMissing)
     case .unknown(let reason): return .nothingWritten(reason)
+    }
+    switch await events.holdsFiles(noteID: receipt.noteID) {
+    case .answered(false): break
+    case .answered(true): return .nothingWritten(.holdsFiles)
+    case .refused(let code):
+      return .nothingWritten(Self.failure(code, missing: .noteMissing, other: .unclear))
+    case .noAnswer: return .nothingWritten(.unclear)
     }
     let body = html(note, receipt.markerID)
     switch await events.setBody(noteID: receipt.noteID, body: body) {

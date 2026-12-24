@@ -325,6 +325,13 @@ enum MeetingSendCopy {
       }
     case .noteLocked:
       return String(localized: "This note is locked.", comment: "Meeting page: the note is locked.")
+    case .holdsFiles:
+      return String(
+        localized:
+          "This note holds pictures or files. Move them out of it, then try again.",
+        comment:
+          "Meeting page: a note in Apple Notes with the user's own pictures or files in it cannot be updated."
+      )
     case .tooLarge:
       return String(
         localized: "This note is too long for \(app) with the transcript.",
@@ -366,7 +373,7 @@ enum MeetingSendCopy {
   ) -> String {
     switch failure {
     case .unclear, .writeFailed, .recordNotSaved, .typingNotSaved, .noteMissing, .noteLocked,
-      .tooLarge:
+      .holdsFiles, .tooLarge:
       switch (about.app, making) {
       case (.notion, true):
         return String(
@@ -490,8 +497,8 @@ enum MeetingSendCopy {
       return [button(.signIn, app)]
     case .placeReadOnly:
       return about.canChoosePlace ? [button(.choosePlace, app)] : [again]
-    case .signInUnreadable, .blockedByAdmin, .noteLocked, .typingNotSaved, .writeFailed,
-      .recordNotSaved:
+    case .signInUnreadable, .blockedByAdmin, .noteLocked, .holdsFiles, .typingNotSaved,
+      .writeFailed, .recordNotSaved:
       return [again]
     case .tooLarge:
       return [button(.sendWithoutTranscript, app)]
@@ -662,6 +669,8 @@ enum MeetingSendCopy {
       return problem(.permissionRefused)
     case .noteLocked:
       return problem(.noteLocked)
+    case .holdsFiles:
+      return problem(.holdsFiles, title: notDone(about))
     case .tooLarge:
       return problem(.tooLarge)
     case .appChanged:

@@ -71,6 +71,14 @@ public struct LiveAppleNotesEvents: AppleNotesEvents {
     }
   }
 
+  public func holdsFiles(noteID: String) async -> AppleNotesAnswer<Bool> {
+    await run {
+      try Self.send(
+        "core", "cnte", Self.object("note", id: noteID), [("kocl", Self.type("atts"))]
+      ).int32Value > 0
+    }
+  }
+
   public func setBody(noteID: String, body: String) async -> AppleNotesAnswer<Void> {
     await run {
       _ = try Self.send(

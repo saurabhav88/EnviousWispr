@@ -177,6 +177,21 @@ struct AppleNotesDestinationTests {
     #expect(notes.count == 1)
   }
 
+  @Test("a note with the user's picture or file in it is not changed", arguments: [true, false])
+  func holdsFiles(isListed: Bool) async throws {
+    let (_, receipt) = try await sent()
+    notes.edit("note 1") {
+      $0.holdsFiles = isListed
+      if !isListed { $0.body += "<img src=\"data:\">" }
+    }
+    let before = notes.note("note 1")?.body
+
+    #expect(
+      await destination.update(receipt, with: note("New"), keepOldCopy: true)
+        == .nothingWritten(.holdsFiles))
+    #expect(notes.note("note 1")?.body == before)
+  }
+
   @Test("a locked note is not changed or removed, and can still be shown")
   func locked() async throws {
     let (_, receipt) = try await sent()
@@ -287,6 +302,7 @@ private final class FakeNotes: AppleNotesEvents {
     var deleted = false
     var binAnswer = AppleNotesInRecentlyDeleted.yes
     var locked = false
+    var holdsFiles = false
   }
 
   private struct State {
@@ -356,6 +372,10 @@ private final class FakeNotes: AppleNotesEvents {
       AppleNotesState(
         body: note.locked ? "" : note.body, modified: note.modified,
         isInRecentlyDeleted: note.deleted ? note.binAnswer : .no, isLocked: note.locked))
+  }
+
+  func holdsFiles(noteID: String) async -> AppleNotesAnswer<Bool> {
+    answer(note(noteID)?.holdsFiles == true)
   }
 
   func setBody(noteID: String, body: String) async -> AppleNotesAnswer<Void> {

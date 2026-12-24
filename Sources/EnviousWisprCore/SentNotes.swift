@@ -78,6 +78,8 @@ public enum NoteSendFailure: String, Codable, Sendable, Equatable, CaseIterable,
   case vaultMissing, folderMissing, permissionRefused, signInNeeded, signInUnreadable
   case blockedByAdmin, placeReadOnly, noteLocked, tooLarge, appChanged
   case typingNotSaved, writeFailed, recordNotSaved
+  /// The user put a picture or a file into the note, and replacing its text would delete it.
+  case holdsFiles
   /// The note that we sent is not in the other app any more.
   case noteMissing
   /// No answer came, and we could not find the note. It may be there.
