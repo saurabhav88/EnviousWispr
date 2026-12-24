@@ -251,19 +251,20 @@ struct ImportedRowPlaybackTests {
     let row = try await savedRow()
     let (sound, video, _) = try await doneWithPicture(row)
     let refresh = {
-      await sound.refresh(sources: originals, transcripts: transcripts, arbiter: arbiter)
+      await sound.refresh(
+        rowID: $0, sources: originals, transcripts: transcripts, arbiter: arbiter)
     }
-    await refresh()
+    await refresh(row.id)
     #expect(sound.video === video)
 
     originals.states[row.id] = .missing
-    await refresh()
+    await refresh(row.id)
     #expect(sound.video == nil && video.picture.currentItem == nil, "the picture goes with it")
 
+    // Nothing else tells the sound about the next row: the lookup can be first on a page.
     let next = try await savedRow()
-    sound.show(next.id)
     originals.holdsOpen = true
-    let opening = Task { await refresh() }
+    let opening = Task { await refresh(next.id) }
     await MeetingCoordinatorTests.eventually("the open is held") { originals.held }
     #expect(sound.sourceLine == .checking, "not a file that cannot be played")
     originals.release()
@@ -271,7 +272,7 @@ struct ImportedRowPlaybackTests {
     #expect(sound.sourceLine == .plays && sound.video?.sound === sound.player)
 
     try await transcripts.removeRow(id: next.id)
-    await refresh()
+    await refresh(next.id)
     #expect(sound.video == nil && sound.sourceLine == .removed)
   }
 

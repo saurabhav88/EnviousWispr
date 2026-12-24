@@ -176,7 +176,8 @@ struct HistoryTranscriptView: View {
               reference: ImportedSourceReference(row), attempt: row.importAttemptID)
           ) {
             await sound.refresh(
-              sources: sources, transcripts: transcripts, arbiter: meetings.playbackArbiter)
+              rowID: rowID, sources: sources, transcripts: transcripts,
+              arbiter: meetings.playbackArbiter)
           }
           .task(
             id: SubtitleCapabilitiesKey(
@@ -199,8 +200,8 @@ struct HistoryTranscriptView: View {
       finishedReadID = rowID
     }
     .task(id: rowID) { await transcripts.holdCatalogDetail(rowID) }
-    .onChange(of: rowID, initial: true) { sound.show(rowID) }
     .onChange(of: rowID) {
+      sound.show(rowID)
       documentView = .cleaned
       timesOn = true
       notice = nil
@@ -1049,11 +1050,9 @@ struct HistoryTranscriptView: View {
     }
   }
 
-  private var sourceLine: P.SourceLine {
-    P.sourceLine(state: sound.playback.sourceState, playable: activePlayer != nil)
-  }
+  private var sourceLine: P.SourceLine { sound.sourceLine }
 
-  private var activePlayer: MeetingPlaybackController? { sound.playback.activePlayer(for: rowID) }
+  private var activePlayer: MeetingPlaybackController? { sound.player }
 
   private var offersLocate: Bool { P.offersLocate(sourceLine) }
 

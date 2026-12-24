@@ -9,7 +9,7 @@ import Observation
 @MainActor
 @Observable
 final class ImportedRowSound {
-  let playback: ImportedRowPlayback
+  private let playback: ImportedRowPlayback
   private(set) var rowID: UUID?
   var follow: MeetingAfterPresentation.Follow = .following
   var activeTurnID: String?
@@ -98,15 +98,18 @@ final class ImportedRowSound {
       matchVideo()
       return
     }
-    await refresh(sources: sources, transcripts: transcripts, arbiter: arbiter)
+    await refresh(rowID: rowID, sources: sources, transcripts: transcripts, arbiter: arbiter)
   }
 
-  /// Looks the original of the row on show up again, and matches the picture to what came of it.
+  /// Shows the row, looks its original up again, and matches the picture to what came of it. The
+  /// row comes with the call: on a page the lookup can start before anything else told which row
+  /// it shows, and nothing would ask again.
   func refresh(
-    sources: any ImportedSourceAccessing, transcripts: TranscriptCoordinator,
+    rowID: UUID, sources: any ImportedSourceAccessing, transcripts: TranscriptCoordinator,
     arbiter: PlaybackArbiter?
   ) async {
-    guard let rowID else { return }
+    guard !Task.isCancelled else { return }
+    show(rowID)
     guard transcripts.currentRow(id: rowID) != nil else {
       rowIsGone(transcripts: transcripts)
       return
