@@ -624,7 +624,8 @@ private struct TranscribeFileDoneColumn<Take: View, Speakers: View>: View {
   @ViewBuilder let speakers: Speakers
 
   var body: some View {
-    TranscribeFileVideoRoom(video: video, isColumn: true) { height, place in
+    TranscribeFileVideoRoom(video: video, isColumn: true, hasSpeakers: hasSpeakers) {
+      height, place in
       let showsVideo = place == .beside && video?.status == .showing
       // Its own height, not the page's: a notice or one more line in the header takes from it.
       let isLow = showsVideo || height < (hasSpeakers ? 520 : 310)
@@ -637,8 +638,7 @@ private struct TranscribeFileDoneColumn<Take: View, Speakers: View>: View {
         }
         if showsVideo {
           pinnedTake(
-            in: TranscribeFileVideoPlace.roomForTake(
-              inColumn: height, gap: gap, hasSpeakers: hasSpeakers)
+            in: TranscribeFileVideoPlace.roomForTake(inColumn: height, hasSpeakers: hasSpeakers)
           )
           .padding(.bottom, hasSpeakers ? gap : 0)
         }

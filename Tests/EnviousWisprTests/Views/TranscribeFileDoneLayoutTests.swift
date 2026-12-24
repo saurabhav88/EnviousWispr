@@ -202,9 +202,17 @@ struct TranscribeFileDoneLayoutTests {
 
   private func place(
     _ size: TranscribeFilePageSize, _ room: CGFloat, headerIsFixed: Bool = true,
-    isWanted: Bool = true
+    isWanted: Bool = true, hasSpeakers: Bool = true
   ) -> TranscribeFileVideoPlace {
-    .on(size, headerIsFixed: headerIsFixed, room: room, isWanted: isWanted)
+    .on(
+      size, headerIsFixed: headerIsFixed, room: room, isWanted: isWanted, hasSpeakers: hasSpeakers)
+  }
+
+  @Test("without the speakers' card the column has room for the video in a lower window")
+  func videoPlaceWithoutSpeakers() {
+    let size = TranscribeFilePageSize(width: 858, height: 693)
+    #expect(place(size, 316, hasSpeakers: false) == .beside)
+    #expect(place(size, 315.5, hasSpeakers: false) == .none)
   }
 
   @Test("the heading takes its low form only for a video that has no place without it")
@@ -275,6 +283,10 @@ struct TranscribeFileDoneLayoutTests {
       #expect(page.toldPlaces.last == isWanted)
     }
     #expect(page.videos.count == 1, "one picture through every size")
+    // Wide, but too low for the video and the buttons under it.
+    page.window.setContentSize(CGSize(width: 858, height: 443))
+    let isLeftOut = await settleUntilObserved { !page.showsVideo && page.toldPlaces.last == false }
+    #expect(isLeftOut, "\(page.toldPlaces)")
   }
 
   /// The controls outside the words and the column: on a wide page the player's five and the

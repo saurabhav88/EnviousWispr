@@ -17,10 +17,9 @@ enum TranscribeFileVideoPlace: Equatable {
   case hidden
   case none
 
-  /// The column's height with the picture, the short "Take it with you" in its longest language and
-  /// one speaker.
-  static let minimumColumnHeight: CGFloat = 360
   static let columnPictureHeight: CGFloat = 169
+  /// The lowest form of the short "Take it with you" in its longest language.
+  static let minimumTakeHeight: CGFloat = 135
   static let heightAboveWords: CGFloat = 166
   static let minimumWordsHeight: CGFloat = 150
   /// One row of the speakers' card.
@@ -28,15 +27,17 @@ enum TranscribeFileVideoPlace: Equatable {
 
   /// `room`: the height of the column beside the words, or the height that the words and a picture
   /// can have where there is none. `isWanted`: the person's own choice, which only the place over
-  /// the words has.
+  /// the words has. `hasSpeakers`: whether their card stands in the column too.
   ///
   /// Nothing stands over the words while the heading scrolls with them. The heading and the view
   /// switch then take from the same room, so a line or two would be left under the picture.
   static func on(
-    _ page: TranscribeFilePageSize, headerIsFixed: Bool, room: CGFloat, isWanted: Bool
+    _ page: TranscribeFilePageSize, headerIsFixed: Bool, room: CGFloat, isWanted: Bool,
+    hasSpeakers: Bool
   ) -> Self {
     if TranscribeFileView.doneShowsSide(pageWidth: page.width) {
-      return room < minimumColumnHeight ? .none : .beside
+      return roomForTake(inColumn: room, hasSpeakers: hasSpeakers) < minimumTakeHeight
+        ? .none : .beside
     }
     guard !TranscribeFileView.donePlayerIsSmall(page), headerIsFixed,
       room >= heightAboveWords + minimumWordsHeight
@@ -46,8 +47,9 @@ enum TranscribeFileVideoPlace: Equatable {
 
   /// The most that the short "Take it with you" may take in place under the picture, so that a
   /// speaker can still be used below it.
-  static func roomForTake(inColumn column: CGFloat, gap: CGFloat, hasSpeakers: Bool) -> CGFloat {
-    column - columnPictureHeight - gap - (hasSpeakers ? gap + minimumSpeakersHeight : 0)
+  static func roomForTake(inColumn column: CGFloat, hasSpeakers: Bool) -> CGFloat {
+    let gap = DesignSpacing.xl
+    return column - columnPictureHeight - gap - (hasSpeakers ? gap + minimumSpeakersHeight : 0)
   }
 }
 
@@ -118,6 +120,7 @@ struct TranscribeFileVideoRoom<Content: View>: View {
   /// A file with no picture has no place for one.
   let video: FileVideoFollower?
   let isColumn: Bool
+  var hasSpeakers = false
   var headerIsFixed = true
   var isWanted = true
   var spare = TranscribeFileVideoSpare()
@@ -133,8 +136,9 @@ struct TranscribeFileVideoRoom<Content: View>: View {
       let place: TranscribeFileVideoPlace =
         isUsed
         ? .on(
-          page, headerIsFixed: headerIsFixed, room: spare.room(area.size.height),
-          isWanted: isWanted)
+          page, headerIsFixed: headerIsFixed,
+          room: isColumn ? area.size.height : spare.room(area.size.height), isWanted: isWanted,
+          hasSpeakers: hasSpeakers)
         : .none
       content(area.size.height, place)
         .preference(

@@ -68,8 +68,8 @@ enum PlaybackSourceID: Hashable, Sendable {
 /// Plays one meeting's kept audio on the meeting timeline (#3972 §3.8, C5 items 29-31): play,
 /// pause, scrub and jump to a turn's time. Both tracks are mixed; a gap between segments plays
 /// as silence. Audio is read in short windows through `MeetingTrackAudio` (only the files a
-/// window touches are opened), never as one multi-hour array, and at most two windows are
-/// queued ahead. Every seek, pause and stop starts a new generation, so a window or a completion
+/// window touches are opened), never as one multi-hour array, and at most `windowsAhead` are
+/// queued. Every seek, pause and stop starts a new generation, so a window or a completion
 /// that belongs to an earlier one can never move the position or play stale audio.
 @MainActor
 @Observable
@@ -119,6 +119,10 @@ final class MeetingPlaybackController {
   @ObservationIgnored private let media: PlaybackMedia
   @ObservationIgnored private let output: MeetingPlaybackOutput
   @ObservationIgnored private let windowMs: Int
+  /// A window lasts only an eighth of a second at 2x, and the next one is asked for once this one
+  /// was heard, which the output tells about 0.1 s late. With two, a Mac that needed 60 ms more
+  /// for the page and the read left gaps (M1 with a 4K picture: 1.75x for 2x, #5634).
+  private static let windowsAhead = 4
   @ObservationIgnored private let read: Reader
   @ObservationIgnored private weak var arbiter: PlaybackArbiter?
   @ObservationIgnored private var audio: (any PlaybackWindowAudio)?
@@ -261,7 +265,7 @@ final class MeetingPlaybackController {
 
   /// Plays only `wanted` (stretches of the recording's timeline, in order), from the first one,
   /// then ends as the end of the recording does. The stretches are followed by the reads
-  /// themselves: two windows are always queued ahead, so a page watching the position would hear
+  /// themselves: some windows are always queued ahead, so a page watching the position would hear
   /// about a boundary too late and let the next person be heard.
   func play(only wanted: [Range<Int>]) {
     let kept = wanted.map { $0.clamped(to: 0..<durationMs) }.filter { !$0.isEmpty }
@@ -433,11 +437,11 @@ final class MeetingPlaybackController {
     queued = 0
   }
 
-  /// Reads and queues windows until two are waiting or the meeting ends.
+  /// Reads and queues windows until `windowsAhead` are waiting or the meeting ends.
   private func fill() {
-    guard state == .playing, !waitingForFlush, !reading, queued < 2, nextReadMs < durationMs else {
-      return
-    }
+    guard state == .playing, !waitingForFlush, !reading, queued < Self.windowsAhead,
+      nextReadMs < durationMs
+    else { return }
     reading = true
     let generation = generation
     let startMs = nextReadMs
