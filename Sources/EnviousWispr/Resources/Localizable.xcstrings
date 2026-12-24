@@ -32627,7 +32627,7 @@
       }
     },
     "Hide" : {
-      "comment" : "EnviousMeet: VoiceOver name of the x on a card with a running timer; it only hides the card and the timer goes on.",
+      "comment" : "EnviousMeet: VoiceOver name of the x on a card with a running timer; it only hides the card and the timer goes on.\nTranscribe a File, Done step: link on the video that hides it.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -32759,6 +32759,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Masquer les chiffres"
+          }
+        }
+      }
+    },
+    "Hide video" : {
+      "comment" : "Transcribe a File, Done step: tooltip and VoiceOver name of the Hide link on the video.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Video ausblenden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ocultar el vídeo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Masquer la vidéo"
           }
         }
       }
@@ -49595,6 +49618,29 @@
         }
       }
     },
+    "Playing" : {
+      "comment" : "Transcribe a File, Done step, VoiceOver: state of the video. The other is Paused.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wird abgespielt"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En reproducción"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En cours de lecture"
+          }
+        }
+      }
+    },
     "Plays %@ when recording starts and stops." : {
       "comment" : "Chimes settings, enabled. %@ is the chime name.",
       "localizations" : {
@@ -58562,6 +58608,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mostrar la grabación"
+          }
+        }
+      }
+    },
+    "Show video" : {
+      "comment" : "Transcribe a File, Done step: shows the video of the file above the transcript again.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Video einblenden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar el vídeo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afficher la vidéo"
           }
         }
       }
@@ -73114,6 +73183,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Versión: %@"
+          }
+        }
+      }
+    },
+    "Video" : {
+      "comment" : "Transcribe a File, Done step, VoiceOver: the picture of the video, a button that plays and pauses it.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Video"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vídeo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vidéo"
           }
         }
       }
@@ -99691,7 +99783,7 @@
       }
     },
     "Paused" : {
-      "comment" : "Dictionary, Learn from: status word after Fix words it learned: Enable Dictionary is off.",
+      "comment" : "Dictionary, Learn from: status word after Fix words it learned: Enable Dictionary is off.\nTranscribe a File, Done step, VoiceOver: state of the video. The other is Playing.",
       "localizations" : {
         "de" : {
           "stringUnit" : {

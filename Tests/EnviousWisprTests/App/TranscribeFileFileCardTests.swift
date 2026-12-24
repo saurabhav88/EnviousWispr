@@ -108,7 +108,7 @@ struct TranscribeFileFileCardTests {
     let (playback, outputs) = playbackWithOutputs()
     defer { playback.release() }
     playback.press(coordinator, arbiter: nil)
-    let started = await settleUntilObserved { outputs().first?.windows.count == 2 }
+    let started = await settleUntilObserved { outputs().first?.windows.count == 4 }
     try #require(started)
 
     playback.move(toMs: 900, coordinator, arbiter: nil)
@@ -128,7 +128,7 @@ struct TranscribeFileFileCardTests {
     let (playback, outputs) = playbackWithOutputs()
     defer { playback.release() }
     playback.press(coordinator, arbiter: nil)
-    let started = await settleUntilObserved { outputs().first?.windows.count == 2 }
+    let started = await settleUntilObserved { outputs().first?.windows.count == 4 }
     try #require(started)
     playback.press(coordinator, arbiter: nil)
 
