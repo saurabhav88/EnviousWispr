@@ -207,6 +207,91 @@ import Testing
       #expect(rig.app.calls == ["create", "create"])
     }
 
+    /// Where the first write may have put the note, and what we find when the user then picks
+    /// another place.
+    struct OtherPlace: CustomTestStringConvertible {
+      let firstIsGone: Bool
+      let noteIn: NotePlace?
+      let calls: [String]
+      let record: String
+      /// The place of the note, or of the question.
+      let place: NotePlace
+      var testDescription: String {
+        "first gone=\(firstIsGone) note in \(noteIn?.displayName ?? "none")"
+      }
+    }
+
+    nonisolated static let otherPlaces: [OtherPlace] = [
+      OtherPlace(
+        firstIsGone: true, noteIn: nil, calls: [], record: "writing vaultMissing",
+        place: Rig.elsewhere),
+      // The same vault, moved.
+      OtherPlace(
+        firstIsGone: true, noteIn: Rig.elsewhere, calls: [], record: "sent", place: Rig.elsewhere),
+      OtherPlace(
+        firstIsGone: false, noteIn: Rig.place, calls: [], record: "sent", place: Rig.place),
+      OtherPlace(
+        firstIsGone: false, noteIn: nil, calls: ["create"], record: "sent", place: Rig.elsewhere),
+    ]
+
+    @Test(
+      "another place gets a note only when the first one is proven to have none",
+      arguments: otherPlaces, [false, true])
+    func anotherPlaceWhileUnproven(_ row: OtherPlace, createsFolder: Bool) async throws {
+      let rig = try Rig()
+      try rig.put(.writing)
+      rig.app.unreachable = [Rig.place]
+      rig.sender.look(rig.meeting)
+      #expect(await rig.line() == "vaultGone")
+
+      if row.firstIsGone == false { rig.app.unreachable = [] }
+      if let place = row.noteIn {
+        _ = rig.app.add(try #require(rig.onDisk?.pending?.id), title: "Pricing", in: place)
+      }
+      if createsFolder {
+        rig.app.newFolder = Rig.elsewhere
+        rig.sender.createMissingFolder(rig.meeting, .obsidian)
+      } else {
+        rig.sender.chooseAnotherPlace(rig.meeting, Rig.elsewhere)
+      }
+      _ = await rig.line()
+      #expect(rig.record == row.record)
+      #expect(rig.app.calls == row.calls)
+      let line = rig.sender.lines(for: rig.meeting).first
+      #expect(line?.about.place == row.place.displayName)
+    }
+
+    @Test(
+      "the question about a second copy keeps the new place until a yes, a no or proof",
+      arguments: [false, true])
+    func secondCopyElsewhere(firstComesBack: Bool) async throws {
+      let rig = try Rig()
+      try rig.put(.writing)
+      let first = rig.onDisk?.pending?.id
+      rig.app.unreachable = [Rig.place]
+      rig.sender.chooseAnotherPlace(rig.meeting, Rig.elsewhere)
+      rig.sender.look(rig.meeting)
+      #expect(await rig.line() == "secondCopy")
+      rig.sender.cancel(rig.meeting, .obsidian)
+      #expect(await rig.line() == "vaultGone")
+      #expect(rig.app.calls.isEmpty)
+      #expect(rig.onDisk?.pending?.place == Rig.place)
+
+      rig.sender.chooseAnotherPlace(rig.meeting, Rig.elsewhere)
+      if firstComesBack {
+        #expect(await rig.line() == "secondCopy")
+        rig.app.unreachable = []
+        rig.trigger?()
+      } else {
+        rig.sender.confirmSendAgain(rig.meeting, .obsidian)
+      }
+      #expect(await rig.line() == "saved")
+      #expect(rig.app.calls == ["create"])
+      #expect(rig.onDisk?.receipt?.place == Rig.elsewhere)
+      // A second copy is a note of its own.
+      #expect((rig.onDisk?.receipt?.markerID == first) == firstComesBack)
+    }
+
     @Test("a second click finds the first one's result and writes nothing")
     func doubleClicks() async throws {
       let rig = try Rig()
@@ -303,7 +388,7 @@ import Testing
     func unclearRecordNotSaved() async throws {
       let rig = try Rig()
       try rig.put(.unclear)
-      _ = rig.app.add(try #require(rig.onDisk?.pending?.id), title: "Pricing")
+      _ = rig.app.add(try #require(rig.onDisk?.pending?.id), title: "Pricing", in: Rig.place)
       try rig.lockFolder(true)
       defer { try? rig.lockFolder(false) }
       rig.sender.sendAgain(rig.meeting, .obsidian)
@@ -417,7 +502,7 @@ import Testing
         event: .update, happened: false, edited: true, calls: ["update"], line: "conflict",
         record: "sent"),
       Unanswered(
-        event: .update, happened: true, edited: false, calls: ["update"], line: "conflict",
+        event: .update, happened: true, edited: false, calls: ["update"], line: "saved",
         record: "sent"),
       Unanswered(
         event: .undo, happened: false, edited: false, calls: ["remove", "remove"], line: nil,
@@ -458,6 +543,48 @@ import Testing
       #expect(rig.record == row.record)
       #expect(rig.app.notes.count == (row.record == "stopped" ? 0 : 1))
       #expect(rig.app.notes.contains { $0.version.hasSuffix("edited") } == row.edited)
+    }
+
+    @Test(
+      "in a real vault our own update is known after a quit, and text typed after it is not lost",
+      arguments: [false, true])
+    func updateCutShortInAVault(typedAfter: Bool) async throws {
+      let rig = try Rig()
+      let vault = try rig.makeVault(folder: "Clients")
+      let obsidian = ObsidianDestination()
+      rig.sender = rig.makeSender(obsidian)
+      let place = NotePlace.obsidian(vaultPath: vault.path, bookmark: nil, folder: "Clients")
+      rig.sender.send(rig.meeting, app: .obsidian, place: place, parts: NoteParts())
+      #expect(await rig.line() == "saved")
+      let receipt = try #require(rig.onDisk?.receipt)
+      let file = vault.appending(path: receipt.noteID)
+
+      // The update is in the vault, and our record still says that it is being written.
+      rig.source?.summary = "New text"
+      let source = try #require(rig.source)
+      let note = try #require(
+        MeetingNoteBuilder.note(from: source, parts: NoteParts(), headings: .interface))
+      _ = await obsidian.update(receipt, with: note, keepOldCopy: false)
+      let request = rig.request(.writing, .update, in: place)
+      try rig.store.saveSentNote(
+        SentNote(pending: request, receipt: receipt), for: .obsidian, meeting: rig.meeting)
+      var text = try String(contentsOf: file, encoding: .utf8)
+      #expect(text.contains("New text"))
+      if typedAfter {
+        text += "Typed in Obsidian"
+        try text.write(to: file, atomically: true, encoding: .utf8)
+      }
+
+      rig.sender = rig.makeSender(obsidian)
+      await rig.sender.launch([rig.meeting])
+      #expect(await rig.line() == (typedAfter ? "conflict" : "saved"))
+      #expect(rig.record == "sent")
+      #expect(try String(contentsOf: file, encoding: .utf8) == text)
+      if typedAfter == false {
+        #expect(rig.sender.menuState(rig.meeting, .obsidian) == .sent(canUpdate: false))
+        rig.sender.undo(rig.meeting, .obsidian)
+        #expect(await rig.line() == nil)
+      }
     }
 
     @Test("Replace it is a yes for one write: when its answer is lost we ask again")
@@ -575,40 +702,68 @@ import Testing
       rig.app.answers = [.refuses(.folderMissing)]
       rig.sender.contentReady(rig.meeting)
       #expect(await rig.line() == "folderGone")
-      #expect(rig.record == "none folderMissing")
+      #expect(rig.record == "wanted folderMissing")
       rig.sender.contentReady(rig.meeting)
       #expect(await rig.line() == "folderGone")
       #expect(rig.app.calls == ["create"])
 
-      let place = NotePlace.obsidian(vaultPath: "/v", bookmark: nil, folder: "Elsewhere")
-      rig.sender.chooseAnotherPlace(rig.meeting, place)
+      rig.sender.chooseAnotherPlace(rig.meeting, Rig.elsewhere)
       #expect(await rig.line() == "saved")
-      #expect(rig.onDisk?.receipt?.place == place)
+      #expect(rig.onDisk?.receipt?.place == Rig.elsewhere)
       #expect(rig.emitted.map(\.by) == [.automatic, .click])
     }
 
-    @Test("a failed automatic note that is not owed any more goes only where the user says")
-    func automaticNotOwedAnyMore() async throws {
+    @Test("a failed automatic note is tried again at the next launch while its rule asks for it")
+    func automaticAtNextLaunch() async throws {
       let rig = try Rig()
       try rig.put(.owed)
-      rig.app.answers = [.refuses(.folderMissing)]
+      rig.app.answers = [.refuses(.offline)]
       rig.sender.contentReady(rig.meeting)
-      #expect(await rig.line() == "folderGone")
+      #expect(await rig.line() == "waiting")
+
+      rig.sender = rig.makeSender()
+      await rig.sender.launch([rig.meeting])
+      #expect(await rig.line() == "saved")
+      #expect(rig.emitted.map(\.by) == [.automatic])
+    }
+
+    enum Button: CaseIterable {
+      case tryNow, withoutTranscript, createFolder, chooseFolder, sendInMenu
+    }
+
+    @Test(
+      "a failed automatic note that no rule asks for any more keeps its place and waits for a click",
+      arguments: Button.allCases)
+    func automaticNotOwedAnyMore(_ button: Button) async throws {
+      let rig = try Rig()
+      try rig.put(.owed)
+      rig.app.answers = [.refuses(.vaultMissing)]
+      rig.sender.contentReady(rig.meeting)
+      #expect(await rig.line() == "vaultGone")
 
       rig.owed = nil
       rig.setup[.obsidian]?.meetings =
         .obsidian(vaultPath: "/v", bookmark: nil, folder: "Meetings")
       rig.sender = rig.makeSender()
-      rig.sender.tryNow(rig.meeting, .obsidian)
-      rig.sender.createMissingFolder(rig.meeting, .obsidian)
-      rig.sender.sendWithoutTranscript(rig.meeting, .obsidian)
+      await rig.sender.launch([rig.meeting])
       #expect(await rig.line() == "notSent")
+      rig.trigger?()
+      #expect(await rig.line() == "notSent")
+      #expect(rig.sender.lines(for: rig.meeting).first?.about.place == Rig.place.displayName)
+      #expect(rig.sender.menuState(rig.meeting, .obsidian) == .canSend)
       #expect(rig.app.calls == ["create"])
-      #expect(rig.record == "none folderMissing")
 
-      rig.sender.chooseAnotherPlace(rig.meeting, Rig.place)
+      switch button {
+      case .tryNow: rig.sender.tryNow(rig.meeting, .obsidian)
+      case .withoutTranscript: rig.sender.sendWithoutTranscript(rig.meeting, .obsidian)
+      case .createFolder: rig.sender.createMissingFolder(rig.meeting, .obsidian)
+      case .chooseFolder: rig.sender.chooseAnotherPlace(rig.meeting, Rig.elsewhere)
+      case .sendInMenu: rig.send()
+      }
       #expect(await rig.line() == "saved")
-      #expect(rig.onDisk?.receipt?.place == Rig.place)
+      #expect(
+        rig.onDisk?.receipt?.place == (button == .chooseFolder ? Rig.elsewhere : Rig.place))
+      #expect(rig.emitted.last?.by == .click)
     }
 
     @Test("a note that is too large can go without its transcript")
@@ -642,9 +797,7 @@ import Testing
     @Test("Create folder makes the missing folders in a real vault and sends the note there")
     func createMissingFolder() async throws {
       let rig = try Rig()
-      let vault = TestTemporaryDirectory.url.appending(path: "vault-\(UUID().uuidString)")
-      try FileManager.default.createDirectory(
-        at: vault.appending(path: ".obsidian"), withIntermediateDirectories: true)
+      let vault = try rig.makeVault()
       rig.sender = rig.makeSender(ObsidianDestination())
       let place = NotePlace.obsidian(vaultPath: vault.path, bookmark: nil, folder: "Clients/Acme")
       rig.sender.send(rig.meeting, app: .obsidian, place: place, parts: NoteParts())
@@ -682,6 +835,32 @@ import Testing
       #expect(await state() == .sent(canUpdate: false))
     }
 
+    @Test("redraws do not read the meeting again; a change does, and tells the page")
+    func contentReadOnce() async throws {
+      let rig = try Rig()
+      rig.send()
+      #expect(await rig.line() == "saved")
+      func draw() -> MeetingNoteSender.MenuState {
+        _ = rig.sender.lines(for: rig.meeting)
+        return rig.sender.menuState(rig.meeting, .obsidian)
+      }
+      #expect(draw() == .sent(canUpdate: false))
+      let reads = rig.sourceReads
+      #expect(draw() == .sent(canUpdate: false))
+      withObservationTracking {
+        _ = draw()
+      } onChange: {
+        Task { @MainActor in rig.isToldToDraw = true }
+      }
+      #expect(rig.sourceReads == reads)
+
+      rig.source?.summary = "New text"
+      await MeetingCoordinatorTests.eventually("the page is told") { rig.isToldToDraw }
+      #expect(draw() == .sent(canUpdate: true))
+      #expect(draw() == .sent(canUpdate: true))
+      #expect(rig.sourceReads == reads + 1)
+    }
+
     @Test("Saved shows until the page is left")
     func pageLeft() async throws {
       let rig = try Rig()
@@ -697,7 +876,10 @@ import Testing
   @MainActor
   @Observable
   private final class Rig {
-    static let place = NotePlace.obsidian(vaultPath: "/v", bookmark: nil, folder: "Clients/Acme")
+    nonisolated static let place = NotePlace.obsidian(
+      vaultPath: "/v", bookmark: nil, folder: "Clients/Acme")
+    nonisolated static let elsewhere = NotePlace.obsidian(
+      vaultPath: "/other", bookmark: nil, folder: "Elsewhere")
 
     let store: MeetingStore
     let meeting: UUID
@@ -705,6 +887,8 @@ import Testing
     var setup = NoteAppsSetup()
     var source: MeetingNoteSource? = MeetingNoteSource(
       title: "Pricing", date: Date(timeIntervalSince1970: 1_798_000_000), summary: "We agreed.")
+    @ObservationIgnored var sourceReads = 0
+    var isToldToDraw = false
     var owed: PendingNote?
     var exists = true
     var typingSaves = true
@@ -736,7 +920,11 @@ import Testing
       MeetingNoteSender(
         dependencies: .init(
           destinations: [.obsidian: destination ?? app], setup: { [self] in setup },
-          exists: { [self] _ in exists }, source: { [self] _ in source },
+          exists: { [self] _ in exists },
+          source: { [self] _ in
+            sourceReads += 1
+            return source
+          },
           flushTyping: { [self] _ in typingSaves }, owed: { [self] _ in owed },
           records: MeetingNoteRecords(
             writer: MeetingFileWriter(store: store, writeRecord: { try $0.save($1) })),
@@ -783,10 +971,23 @@ import Testing
       return [state, note?.problem?.reason.rawValue].compactMap { $0 }.joined(separator: " ")
     }
 
-    func request(_ phase: PendingNote.Phase, byClick: Bool = true) -> PendingNote {
+    func request(
+      _ phase: PendingNote.Phase, _ action: PendingNote.Action = .create, byClick: Bool = true,
+      in place: NotePlace = place
+    ) -> PendingNote {
       PendingNote(
-        phase: phase, action: .create, byClick: byClick, place: Self.place, parts: NoteParts(),
+        phase: phase, action: action, byClick: byClick, place: place, parts: NoteParts(),
         title: "Pricing", sourceHash: "old", at: Date(timeIntervalSince1970: 0))
+    }
+
+    /// An empty Obsidian vault on disk, with `folder` in it.
+    func makeVault(folder: String? = nil) throws -> URL {
+      let vault = TestTemporaryDirectory.url.appending(path: "vault-\(UUID().uuidString)")
+      for name in [".obsidian", folder].compactMap(\.self) {
+        try FileManager.default.createDirectory(
+          at: vault.appending(path: name), withIntermediateDirectories: true)
+      }
+      return vault
     }
 
     /// Writes the files of a state as an earlier launch left them.
@@ -805,7 +1006,7 @@ import Testing
         app.findAnswer = .unknown(.unclear)
       case .sent, .changed:
         let marker = UUID()
-        let made = app.add(marker, title: "Pricing")
+        let made = app.add(marker, title: "Pricing", in: Self.place)
         note.receipt = NoteReceipt(
           markerID: marker, noteID: made.noteID, place: Self.place, title: "Pricing",
           parts: NoteParts(),
@@ -837,7 +1038,7 @@ import Testing
 /// A notes app that does what a test says.
 @MainActor
 @Observable
-final class FakeNotesApp: NoteDestination {
+final class FakeNotesApp: NoteVersionPredicting {
   enum Answer: Equatable {
     case refuses(NoteSendFailure)
     case madeNoAnswer, lostNoAnswer
@@ -847,6 +1048,7 @@ final class FakeNotesApp: NoteDestination {
   struct Made: Equatable {
     let marker: UUID
     let noteID: String
+    let place: NotePlace
     var title: String
     var version: String
     var written: WrittenNote { WrittenNote(noteID: noteID, title: title, version: version) }
@@ -862,11 +1064,15 @@ final class FakeNotesApp: NoteDestination {
   /// Replaces the search by marker, and the version of the note.
   var findAnswer: NoteLookup?
   var versionAnswer: NoteVersion?
+  /// Places that cannot be searched now.
+  var unreachable: Set<NotePlace> = []
+  /// What Create folder makes. Nil: the same place.
+  var newFolder: NotePlace?
   @ObservationIgnored var beforeWrite: (() async -> Void)?
 
-  func add(_ marker: UUID, title: String) -> Made {
+  func add(_ marker: UUID, title: String, in place: NotePlace) -> Made {
     let made = Made(
-      marker: marker, noteID: "Acme/\(notes.count).md", title: title, version: "v1")
+      marker: marker, noteID: "Acme/\(notes.count).md", place: place, title: title, version: "v1")
     notes.append(made)
     return made
   }
@@ -895,18 +1101,24 @@ final class FakeNotesApp: NoteDestination {
 
   func find(_ attempt: PendingNote) async -> NoteLookup {
     if let findAnswer { return findAnswer }
-    return notes.first { $0.marker == attempt.id }.map { .found($0.written) } ?? .absent
+    if unreachable.contains(attempt.place) { return .unknown(.vaultMissing) }
+    return notes.first { $0.marker == attempt.id && $0.place == attempt.place }
+      .map { .found($0.written) } ?? .absent
   }
 
   func create(_ note: MeetingNote, attempt: PendingNote) async -> NoteWrite {
     await write(
-      "create", { .written(add(attempt.id, title: note.title).written) },
+      "create", { .written(add(attempt.id, title: note.title, in: attempt.place).written) },
       refused: { .nothingWritten($0) }, noAnswer: .noAnswer)
   }
 
   func version(of receipt: NoteReceipt) async -> NoteVersion {
     if let versionAnswer { return versionAnswer }
     return notes.first { $0.noteID == receipt.noteID }.map { .version($0.version) } ?? .missing
+  }
+
+  nonisolated func version(of receipt: NoteReceipt, holding note: MeetingNote) -> String {
+    String(describing: note)
   }
 
   func update(
@@ -918,7 +1130,7 @@ final class FakeNotesApp: NoteDestination {
         guard let index = notes.firstIndex(where: { $0.noteID == receipt.noteID }) else {
           return .nothingWritten(.noteMissing)
         }
-        notes[index].version += "+"
+        notes[index].version = version(of: receipt, holding: note)
         return .written(notes[index].written)
       }, refused: { .nothingWritten($0) }, noAnswer: .noAnswer)
   }
@@ -943,5 +1155,5 @@ final class FakeNotesApp: NoteDestination {
 
   func makePlace(
     named name: String, beside place: NotePlace
-  ) async -> Result<NotePlace, NoteSendFailure> { .success(place) }
+  ) async -> Result<NotePlace, NoteSendFailure> { .success(newFolder ?? place) }
 }

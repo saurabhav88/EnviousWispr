@@ -4,6 +4,7 @@ import EnviousWisprNoteApps
 import EnviousWisprStorage
 import Foundation
 import Network
+import os
 
 /// Sends a meeting's note to a notes app and records it (#5652). The only caller of an adapter.
 ///
@@ -72,8 +73,8 @@ final class MeetingNoteSender {
     case waiting(About)
     case notByItself(About, client: String, Reason)
     case excerptsOnly(About)
-    /// An automatic note that will not go by itself any more. Its folder is not known now, so
-    /// only Choose folder sends it.
+    /// An automatic note that will not go by itself any more, and why it did not go. The button
+    /// for that reason sends it.
     case notSent(About, NoteSendFailure)
     /// It may have been saved: Open, Send again, close.
     case unclear(About)
@@ -107,11 +108,18 @@ final class MeetingNoteSender {
     let app: NoteApp
   }
 
-  private enum Question { case replace, remove, replaceUnseen, removeUnseen, secondCopy }
+  private enum Question: Equatable {
+    case replace, remove, replaceUnseen, removeUnseen
+    /// Names the place where Send again puts the note.
+    case secondCopy(NotePlace)
+  }
 
   /// One try to carry out a request.
   private struct Attempt {
     var request: PendingNote
+    /// The place that the user chose after a write to `request.place` that may have happened.
+    /// Nothing is written there before we know that the first place has no note.
+    var newPlace: NotePlace?
     /// The user pressed Send again. When we still cannot tell, we ask about a second copy.
     var isSendAgain = false
     /// The user agreed to lose the changes made in the other app.
@@ -120,6 +128,15 @@ final class MeetingNoteSender {
     var mayRepeat = true
     /// The problem that was reported before this try, so the same one is not reported again.
     var reported: NoteSendFailure?
+  }
+
+  /// What the page and the menu ask about a meeting's content at every redraw. To work it out we
+  /// read the whole transcript, so it is kept until the content changes.
+  private struct Content {
+    let hash: String
+    /// False: no chosen part has text.
+    let hasNote: Bool
+    let isCurrent: OSAllocatedUnfairLock<Bool>
   }
 
   /// How often we try again by ourselves. Then the next change around us does it.
@@ -136,8 +153,11 @@ final class MeetingNoteSender {
   /// Keep it: the version of the meeting whose changes the user does not want to send.
   private var keptTheirs: [Key: String] = [:]
   private var jobs: [Key: [UUID: Task<Void, Never>]] = [:]
+  /// Tells the views that a `Content` they used is out of date.
+  private var contentChanges = 0
 
   @ObservationIgnored private let deps: Dependencies
+  @ObservationIgnored private var contents: [UUID: [NoteParts: Content]] = [:]
   @ObservationIgnored private var lastJob: [Key: Task<Void, Never>] = [:]
   @ObservationIgnored private var queuedLooks: Set<Key> = []
   @ObservationIgnored private var loads: [UUID: Task<Void, Never>] = [:]
@@ -176,8 +196,8 @@ final class MeetingNoteSender {
         canUpdate: isOn(app) && note?.pending == nil && changedHash(key, since: receipt) != nil)
     }
     guard let parts = partsNow(app) else { return .notSetUp }
-    if note?.pending != nil { return .sending }
-    return record != nil && makeNote(meetingID, parts) != nil ? .canSend : .nothingToSend
+    if note?.isUnderWay == true { return .sending }
+    return record != nil && content(meetingID, parts)?.hasNote == true ? .canSend : .nothingToSend
   }
 
   /// True while a note is on its way: a relaunch waits.
@@ -189,12 +209,13 @@ final class MeetingNoteSender {
       newlySaved.remove(key)
       questions[key] = nil
     }
+    contents[meetingID] = nil
     // Perhaps the file can be read the next time.
     if readOnly.remove(meetingID) != nil { records[meetingID] = nil }
   }
 
   private func line(_ key: Key, _ note: SentNote) -> Line? {
-    let request = note.pending ?? owed(key)
+    let request = asked(key)
     let place = request?.place ?? note.receipt?.place
     let about = Line.About(
       app: key.app, place: place?.displayName ?? "", action: request?.action ?? .create)
@@ -206,11 +227,13 @@ final class MeetingNoteSender {
     case .remove: return .askRemove(about)
     case .replaceUnseen: return .cannotSeeChanges(asking(about, .update))
     case .removeUnseen: return .cannotSeeChanges(asking(about, .remove))
-    case .secondCopy: return .secondCopy(about)
+    case .secondCopy(let place):
+      return .secondCopy(
+        Line.About(app: key.app, place: place.displayName, action: about.action))
     case nil: break
     }
     if let reason = note.problem?.reason {
-      guard place != nil else { return .notSent(about, reason) }
+      if request?.isFromRule == true, owed(key) == nil { return .notSent(about, reason) }
       return line(for: reason, about, mayBeThere: note.pending?.phase == .writing)
     }
     if let pending = note.pending {
@@ -257,7 +280,7 @@ final class MeetingNoteSender {
     guard place.app == app else { return }
     perform(meetingID, app) { sender, key in
       let note = sender.entry(key)
-      guard note.pending == nil, note.receipt == nil, sender.isOn(app),
+      guard !note.isUnderWay, note.receipt == nil, sender.isOn(app),
         let request = sender.newRequest(key, place: place, parts: parts)
       else { return }
       await sender.start(key, request)
@@ -317,9 +340,9 @@ final class MeetingNoteSender {
   /// is not stopped.
   func cancel(_ meetingID: UUID, _ app: NoteApp) {
     perform(meetingID, app) { sender, key in
-      if sender.takeQuestion(key, .secondCopy) { return }
+      if sender.takeSecondCopy(key) != nil { return }
       let note = sender.entry(key)
-      let request = note.pending ?? sender.owed(key)
+      let request = sender.asked(key)
       guard note.pending?.phase != .writing, request != nil || note.problem != nil else { return }
       sender.stopRetrying(key)
       let saved = await sender.change(key) {
@@ -367,10 +390,10 @@ final class MeetingNoteSender {
   /// The user accepts that there may be two notes: a new attempt with its own marker.
   func confirmSendAgain(_ meetingID: UUID, _ app: NoteApp) {
     perform(meetingID, app) { sender, key in
-      guard sender.takeQuestion(key, .secondCopy), let pending = sender.entry(key).pending else {
+      guard let place = sender.takeSecondCopy(key), let pending = sender.entry(key).pending else {
         return
       }
-      await sender.start(key, pending.byUser(id: UUID(), phase: .wanted))
+      await sender.start(key, pending.byUser(id: UUID(), phase: .wanted, place: place))
     }
   }
 
@@ -390,15 +413,8 @@ final class MeetingNoteSender {
 
   func chooseAnotherPlace(_ meetingID: UUID, _ place: NotePlace) {
     perform(meetingID, place.app) { sender, key in
-      let note = sender.entry(key)
-      var request = sender.requestToRepeat(key)?.byUser(place: place)
-      if request == nil, note.problem != nil, note.receipt == nil,
-        let parts = sender.partsNow(place.app)
-      {
-        request = sender.newRequest(key, place: place, parts: parts)
-      }
-      guard let request, request.action == .create else { return }
-      await sender.start(key, request)
+      guard let request = sender.requestToRepeat(key), request.action == .create else { return }
+      await sender.start(key, request, in: place)
     }
   }
 
@@ -408,7 +424,7 @@ final class MeetingNoteSender {
         let request = sender.requestToRepeat(key), request.action == .create
       else { return }
       switch await destination.makePlace(named: request.place.lastName, beside: request.place) {
-      case .success(let place): await sender.start(key, request.byUser(place: place))
+      case .success(let place): await sender.start(key, request, in: place)
       case .failure(let reason):
         await sender.change(key) { $0.problem = NoteProblem(reason: reason, at: sender.deps.now()) }
       }
@@ -504,17 +520,22 @@ final class MeetingNoteSender {
       attemptOnDisk[key] = nil
       unrecorded[key] = nil
     }
+    contents[meetingID] = nil
   }
 
   private func goOn(_ key: Key) async {
     // The note is there and only our record is behind.
     if unrecorded[key] != nil, await change(key, { _ in }) != .yes { return }
-    let note = entry(key)
-    guard let request = note.pending ?? owed(key) else { return }
+    guard let request = asked(key) else { return }
     if isOff(key.app), !request.mayBeThere, request.action != .remove { return await drop(key) }
-    let reason = note.problem?.reason
+    if request.isFromRule, owed(key) == nil { return }
+    let reason = entry(key).problem?.reason
     guard request.mayBeThere || reason?.mayPassByItself != false else { return }
-    await run(key, Attempt(request: request, reported: reason))
+    var attempt = Attempt(request: request, reported: reason)
+    if case .secondCopy(let place) = questions[key], place != request.place {
+      attempt.newPlace = place
+    }
+    await run(key, attempt)
   }
 
   private func drop(_ key: Key) async {
@@ -528,15 +549,25 @@ final class MeetingNoteSender {
 
   // MARK: - Sending
 
-  /// Saves what the user asked for, so that it survives a quit, and does it.
+  /// Saves what the user asked for, so that it survives a quit, and does it. `place`: where the
+  /// user wants the note now.
   private func start(
-    _ key: Key, _ request: PendingNote, confirmed: Bool = false, isSendAgain: Bool = false
+    _ key: Key, _ request: PendingNote, in place: NotePlace? = nil, confirmed: Bool = false,
+    isSendAgain: Bool = false
   ) async {
     sending.insert(key)
     defer { sending.remove(key) }
     questions[key] = nil
     stopRetrying(key)
-    let attempt = Attempt(request: request, isSendAgain: isSendAgain, confirmed: confirmed)
+    var attempt = Attempt(request: request, isSendAgain: isSendAgain, confirmed: confirmed)
+    if let place, place != request.place {
+      if request.mayBeThere {
+        attempt.newPlace = place
+      } else {
+        attempt.request = request.byUser(place: place)
+      }
+    }
+    let request = attempt.request
     switch await change(
       key,
       {
@@ -569,6 +600,13 @@ final class MeetingNoteSender {
   private func find(_ key: Key, _ attempt: Attempt) async {
     guard let destination = deps.destinations[key.app], !Task.isCancelled else { return }
     var attempt = attempt
+    // The vault that the user chose can be the first one, moved: then the note is there.
+    if let request = attempt.newPlace.map({ attempt.request.byUser(place: $0) }),
+      case .found(let note) = await destination.find(request)
+    {
+      attempt.request = request
+      return await land(key, attempt, note)
+    }
     switch await destination.find(attempt.request) {
     case .found(let note): await land(key, attempt, note)
     case .absent where isOff(key.app): await drop(key)
@@ -579,10 +617,18 @@ final class MeetingNoteSender {
       }
       attempt.mayRepeat = false
       attempt.isSendAgain = false
+      if let place = attempt.newPlace {
+        attempt.newPlace = nil
+        attempt.request = attempt.request.byUser(phase: .wanted, place: place)
+        let request = attempt.request
+        guard await change(key, { $0.pending = request }) != .superseded else { return }
+      }
       await write(key, attempt)
     case .unknown(let reason):
-      if attempt.isSendAgain, reason == .unclear || reason.retriesByItself {
-        questions[key] = .secondCopy
+      if let place = attempt.newPlace {
+        questions[key] = .secondCopy(place)
+      } else if attempt.isSendAgain, reason == .unclear || reason.retriesByItself {
+        questions[key] = .secondCopy(attempt.request.place)
       }
       await markUnclear(key, attempt, reason)
     }
@@ -615,7 +661,7 @@ final class MeetingNoteSender {
       attempt.request.sourceHash = made.hash
     }
     if let receipt, attempt.request.action != .create, !attempt.confirmed {
-      guard await isAsWeLeftIt(key, attempt, receipt, destination) else { return }
+      guard await isAsWeLeftIt(key, attempt, receipt, note, destination) else { return }
     }
 
     attempt.request.phase = .writing
@@ -689,13 +735,22 @@ final class MeetingNoteSender {
     await write(key, attempt)
   }
 
-  /// Update and Remove go on only when nobody changed the note since we wrote it.
+  /// Update and Remove go on only when nobody changed the note since we wrote it. `note` is what
+  /// an update writes.
   private func isAsWeLeftIt(
-    _ key: Key, _ attempt: Attempt, _ receipt: NoteReceipt, _ destination: any NoteDestination
+    _ key: Key, _ attempt: Attempt, _ receipt: NoteReceipt, _ note: MeetingNote?,
+    _ destination: any NoteDestination
   ) async -> Bool {
     let isRemoval = attempt.request.action == .remove
+    let afterUpdate = note.flatMap {
+      (destination as? any NoteVersionPredicting)?.version(of: receipt, holding: $0)
+    }
     switch await destination.version(of: receipt) {
     case .version(receipt.theirVersion): return true
+    // Our own update did happen, and only its answer or our record of it was lost.
+    case .version(let there) where there == afterUpdate:
+      await land(
+        key, attempt, WrittenNote(noteID: receipt.noteID, title: receipt.title, version: there))
     case .version: await ask(key, attempt, isRemoval ? .remove : .replace)
     case .unknown(.unclear): await ask(key, attempt, isRemoval ? .removeUnseen : .replaceUnseen)
     case .unknown(let reason): await fail(key, attempt, reason)
@@ -737,12 +792,13 @@ final class MeetingNoteSender {
     }
   }
 
-  /// Nothing was written outside. A click waits for its reason to go away.
+  /// Nothing was written outside. The request stays in our record, with its place: a click goes
+  /// on when its reason has gone away, and a rule's note also needs the rule to ask for it still.
   private func fail(_ key: Key, _ attempt: Attempt, _ reason: NoteSendFailure) async {
     var request = attempt.request
     request.phase = .wanted
     let saved = await change(key) {
-      $0.pending = request.byClick && reason != .noteMissing ? request : nil
+      $0.pending = reason != .noteMissing ? request : nil
       $0.problem = NoteProblem(reason: reason, at: deps.now())
     }
     guard saved != .superseded else { return }
@@ -840,10 +896,15 @@ final class MeetingNoteSender {
       title: receipt.title, sourceHash: receipt.sourceHash, at: deps.now())
   }
 
-  /// What a button beside a problem repeats, in the same place. Nil for an automatic note that is
-  /// not owed any more: we do not know its folder, and another one would be a guess.
-  private func requestToRepeat(_ key: Key) -> PendingNote? {
-    (entry(key).pending ?? owed(key))?.byUser()
+  /// What a button beside a problem repeats, in the same place.
+  private func requestToRepeat(_ key: Key) -> PendingNote? { asked(key)?.byUser() }
+
+  /// What is asked for in our record or by a rule. A rule's note is worked out again each time;
+  /// the one in our record only keeps what did not go, for the user.
+  private func asked(_ key: Key) -> PendingNote? {
+    let pending = entry(key).pending
+    if let pending, !pending.isFromRule { return pending }
+    return owed(key) ?? pending
   }
 
   private func owed(_ key: Key) -> PendingNote? {
@@ -864,9 +925,34 @@ final class MeetingNoteSender {
 
   /// The meeting's hash when it is not the one that was sent.
   private func changedHash(_ key: Key, since receipt: NoteReceipt) -> String? {
-    guard let source = deps.source(key.meeting) else { return nil }
-    let hash = MeetingNoteBuilder.sourceHash(of: source, parts: receipt.parts)
+    guard let hash = content(key.meeting, receipt.parts)?.hash else { return nil }
     return hash == receipt.sourceHash ? nil : hash
+  }
+
+  /// Nil: not known, or the meeting is still in work. That is asked again each time.
+  private func content(_ meetingID: UUID, _ parts: NoteParts) -> Content? {
+    _ = contentChanges
+    if let known = contents[meetingID]?[parts], known.isCurrent.withLock({ $0 }) { return known }
+    let isCurrent = OSAllocatedUnfairLock(initialState: true)
+    let source = withObservationTracking {
+      deps.source(meetingID)
+    } onChange: { [weak self] in
+      let wasUsed = isCurrent.withLock { isCurrent in
+        defer { isCurrent = false }
+        return isCurrent
+      }
+      if wasUsed { Task { @MainActor in self?.contentChanges += 1 } }
+    }
+    guard let source else {
+      isCurrent.withLock { $0 = false }
+      return nil
+    }
+    let content = Content(
+      hash: MeetingNoteBuilder.sourceHash(of: source, parts: parts),
+      hasNote: MeetingNoteBuilder.note(from: source, parts: parts, headings: .interface) != nil,
+      isCurrent: isCurrent)
+    contents[meetingID, default: [:]][parts] = content
+    return content
   }
 
   private func isOn(_ app: NoteApp) -> Bool { partsNow(app) != nil }
@@ -886,6 +972,13 @@ final class MeetingNoteSender {
     guard let question = questions[key], expected.contains(question) else { return false }
     questions[key] = nil
     return true
+  }
+
+  /// The place where Send again puts the note.
+  private func takeSecondCopy(_ key: Key) -> NotePlace? {
+    guard case .secondCopy(let place) = questions[key] else { return nil }
+    questions[key] = nil
+    return place
   }
 
   // MARK: - Our record
@@ -1040,6 +1133,9 @@ extension PendingNote {
   /// the note's version instead.
   fileprivate var mayBeThere: Bool { phase == .writing && action == .create }
 
+  /// A rule asked for it, not the user, and nothing was written.
+  fileprivate var isFromRule: Bool { !byClick && phase == .wanted }
+
   /// The same request, now asked for by a click.
   fileprivate func byUser(
     id: UUID? = nil, phase: Phase? = nil, place: NotePlace? = nil, parts: NoteParts? = nil
@@ -1049,6 +1145,11 @@ extension PendingNote {
       place: place ?? self.place, parts: parts ?? self.parts, title: title,
       sourceHash: sourceHash, at: at)
   }
+}
+
+extension SentNote {
+  /// The user asked for something that has not ended, or a write has started: Send has to wait.
+  fileprivate var isUnderWay: Bool { pending.map { !$0.isFromRule } ?? false }
 }
 
 extension NotePlace {

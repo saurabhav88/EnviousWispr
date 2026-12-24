@@ -644,6 +644,9 @@ enum MeetingWiring {
     var row: Transcript?
     switch record.state {
     case .ready:
+      // The row is read from its file, which observation cannot see. This tells whoever keeps
+      // the answer that a saved row has changed.
+      _ = transcriptCoordinator.catalogSession?.revision
       row = transcriptCoordinator.verifiedRowForDelivery(
         id: record.transcriptID, fetchIfNeeded: true)
       guard let row, isCommittedRow(row, of: record) else { return nil }
