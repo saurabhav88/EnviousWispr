@@ -147,6 +147,8 @@ final class MeetingNoteSender {
     var mayRepeat = true
     /// The problem that was reported before this try, so the same one is not reported again.
     var reported: NoteSendFailure?
+    /// The problem that stood before this try: the same one again keeps its date.
+    var earlier: NoteProblem?
   }
 
   /// What the page and the menu ask about a meeting's content at every redraw. To work it out we
@@ -314,6 +316,31 @@ final class MeetingNoteSender {
     case .typingNotSaved: .typingNotSaved(about)
     case .writeFailed, .recordNotSaved: .failed(about)
     case .noteMissing: .noteGone(about)
+    }
+  }
+
+  // MARK: - What the Meetings list shows
+
+  /// The new notes that did not arrive and need the user. Reads only what is in memory; the
+  /// launch look has read the record of every unfinished note.
+  func failures() -> [MeetingNoteFailure] {
+    records.flatMap { meetingID, record -> [MeetingNoteFailure] in
+      guard !readOnly.contains(meetingID), deps.exists(meetingID) else { return [] }
+      return NoteApp.allCases.compactMap { app in
+        let key = Key(meeting: meetingID, app: app)
+        guard isOn(app), sending[key] == nil, let pending = record[app]?.pending,
+          pending.action == .create, let problem = record[app]?.problem
+        else { return nil }
+        let mayBeThere = pending.phase == .writing
+        // A note that only waits is left out, unless no rule will send it any more.
+        if !mayBeThere, problem.reason.retriesByItself {
+          guard pending.isFromRule, owed(key) == nil, !deps.isUndecided(meetingID) else {
+            return nil
+          }
+        }
+        return MeetingNoteFailure(
+          meetingID: meetingID, app: app, at: problem.at, couldNotConfirm: mayBeThere)
+      }
     }
   }
 
@@ -487,7 +514,7 @@ final class MeetingNoteSender {
       switch await destination.makePlace(named: request.place.lastName, beside: request.place) {
       case .success(let place): await sender.start(key, request, in: place)
       case .failure(let reason):
-        await sender.change(key) { $0.problem = NoteProblem(reason: reason, at: sender.deps.now()) }
+        await sender.change(key) { $0.problem = sender.problem(reason, after: $0.problem) }
       }
     }
   }
@@ -631,7 +658,8 @@ final class MeetingNoteSender {
     guard var request = asked(key) else { return }
     if isOff(key.app), !request.mayBeThere, request.action != .remove { return await drop(key) }
     if request.isFromRule, owed(key) == nil { return }
-    let reason = entry(key).problem?.reason
+    let earlier = entry(key).problem
+    let reason = earlier?.reason
     guard request.mayBeThere || reason?.mayPassByItself != false else { return }
     if request.isFromRule {
       await deps.refreshRules()
@@ -641,10 +669,11 @@ final class MeetingNoteSender {
       guard let latest = owed(key, forWriting: isTypingSaved) else { return }
       request = latest
       guard isTypingSaved else {
-        return await fail(key, Attempt(request: request, reported: reason), .typingNotSaved)
+        return await fail(
+          key, Attempt(request: request, reported: reason, earlier: earlier), .typingNotSaved)
       }
     }
-    var attempt = Attempt(request: request, reported: reason)
+    var attempt = Attempt(request: request, reported: reason, earlier: earlier)
     if case .secondCopy(let place) = questions[key], place != request.place {
       attempt.newPlace = place
     }
@@ -672,7 +701,9 @@ final class MeetingNoteSender {
     defer { sending[key] = nil }
     questions[key] = nil
     stopRetrying(key)
-    var attempt = Attempt(request: request, isSendAgain: isSendAgain, confirmed: confirmed)
+    var attempt = Attempt(
+      request: request, isSendAgain: isSendAgain, confirmed: confirmed,
+      earlier: entry(key).problem)
     if let place, place != request.place {
       if request.mayBeThere {
         attempt.newPlace = place
@@ -937,7 +968,7 @@ final class MeetingNoteSender {
     request.phase = .wanted
     let saved = await change(key) {
       $0.pending = reason != .noteMissing ? request : nil
-      $0.problem = NoteProblem(reason: reason, at: deps.now())
+      $0.problem = problem(reason, after: attempt.earlier)
     }
     guard saved != .superseded else { return }
     if reason.retriesByItself {
@@ -952,7 +983,7 @@ final class MeetingNoteSender {
     if entry(key).problem?.reason != reason {
       let saved = await change(key) {
         $0.pending = attempt.request
-        $0.problem = NoteProblem(reason: reason, at: deps.now())
+        $0.problem = problem(reason, after: attempt.earlier)
       }
       guard saved != .superseded else { return }
     }
@@ -961,6 +992,13 @@ final class MeetingNoteSender {
     } else if reason != attempt.reported {
       report(key, attempt.request, .unsure, reason)
     }
+  }
+
+  /// A failure that comes again for the same reason keeps its first date, so the line that the
+  /// user closed above the Meetings list stays closed.
+  private func problem(_ reason: NoteSendFailure, after earlier: NoteProblem?) -> NoteProblem {
+    if let earlier, earlier.reason == reason { return earlier }
+    return NoteProblem(reason: reason, at: deps.now())
   }
 
   private func ask(_ key: Key, _ attempt: Attempt, _ question: Question) async {

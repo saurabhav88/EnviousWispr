@@ -53,6 +53,13 @@ final class NoteAppsModel {
     return true
   }
 
+  /// Hides the line above the Meetings list until a newer failure.
+  @discardableResult
+  func closeFailureLine() -> Bool {
+    let closedAt = now()
+    return save { $0.failureLineClosedAt = closedAt }
+  }
+
   // MARK: - Clients
 
   /// Adds a client. A domain is in one client only, so when one of these is in a client already,
