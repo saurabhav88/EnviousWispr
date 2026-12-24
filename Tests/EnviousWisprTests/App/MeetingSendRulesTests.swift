@@ -190,6 +190,7 @@ struct MeetingSendRulesTests {
     await world.readEverything()
     #expect(world.rules.automaticMeetings() == [world.id])
     #expect(world.decide() == Self.goes(to: "Acme"))
+    #expect(world.rules.automaticEnds(world.id) == Self.now + 6 * Self.day)
     let reads = world.reads
     #expect(world.decide() == Self.goes(to: "Acme"))
     #expect(world.reads == reads)
@@ -232,7 +233,8 @@ struct MeetingSendRulesTests {
     await world.readEverything()
     #expect(
       world.rules.suggestion(for: world.id) == .client(.existing(world.setup.clients[0])))
-    #expect(world.rules.people(for: world.id) == ["Dana Lee"])
+    #expect(world.rules.people(for: world.id, of: ["acme.com"]) == ["Dana Lee"])
+    #expect(world.rules.people(for: world.id, of: ["other.com"]).isEmpty)
   }
 }
 

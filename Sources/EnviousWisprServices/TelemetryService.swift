@@ -4812,10 +4812,11 @@ public final class TelemetryService {
     postHogLane.capture("meeting.note_sent", properties: props)
   }
 
-  /// `reason` is sent only when the outcome is not `done`.
+  /// `reason` is sent only when the outcome is not `done`. The app is `note_app`, because every
+  /// row's `app` is overwritten with our own product name.
   static func meetingNoteSentProperties(_ event: MeetingNoteSentTelemetry) -> [String: Any] {
     var props: [String: Any] = [
-      "app": meetingNoteAppValue(event.app),
+      "note_app": meetingNoteAppValue(event.app),
       "action": event.action.rawValue,
       "by": event.by.rawValue,
       "outcome": event.outcome.rawValue,

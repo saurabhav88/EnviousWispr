@@ -123,6 +123,28 @@ struct NoteAppClientsTests {
         == .ask([.obsidian, .notion]))
   }
 
+  @Test("turning on makes the vault's Meetings folder first; when that fails, it stays off")
+  func turnOnMakesTheFolder() async throws {
+    let noteApps = try model(setup(notionOn: true))
+    let asked = MeetingSendMenuTests.Asked()
+    asked.refuse = .vaultMissing
+    let why = await NoteAppEveryoneElseSwitch.turnOn(.obsidian, in: noteApps, sender: asked)
+    #expect(why == "We cannot find your vault.")
+    #expect(noteApps.setup.everyoneElse == nil)
+
+    asked.refuse = nil
+    #expect(
+      await NoteAppEveryoneElseSwitch.turnOn(.obsidian, in: noteApps, sender: asked) == nil)
+    #expect(noteApps.setup.everyoneElse?.app == .obsidian)
+    #expect(noteApps.setup[.obsidian]?.meetings == place("Meetings"))
+    #expect(
+      asked.log == ["make Meetings beside Meetings", "make Meetings beside Meetings"])
+
+    // Setup made this page.
+    #expect(await NoteAppEveryoneElseSwitch.turnOn(.notion, in: noteApps, sender: asked) == nil)
+    #expect(asked.log.count == 2)
+  }
+
   @Test("clients are listed by name")
   func sorted() {
     let names = NoteAppClientsSection.sorted(

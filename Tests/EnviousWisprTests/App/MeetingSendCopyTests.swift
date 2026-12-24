@@ -229,6 +229,17 @@ struct MeetingSendCopyTests {
     #expect(Self.shown(content) == " | Not sent to Acme by itself: \(words). | ")
   }
 
+  @Test("the tick box and a client that was not saved are said in the plan's words")
+  func futureMeetings() {
+    #expect(
+      String(localized: MeetingSendCopy.futureMeetings("Acme"))
+        == "Send future meetings with Acme here")
+    #expect(
+      String(localized: MeetingSendCopy.futureMeetingsLine)
+        == "They go by themselves when we can confirm who was in the call.")
+    #expect(MeetingSendCopy.clientNotSaved == "We could not save this choice.")
+  }
+
   @Test("no line, menu title or pop-up text has a long dash")
   func noDashes() {
     var texts = Self.lines.map { Self.shown(MeetingSendCopy.content(for: $0.0)) }
@@ -252,6 +263,11 @@ struct MeetingSendCopyTests {
       MeetingSendCopy.createFolderButton, MeetingSendCopy.chooseFolderTitle,
       MeetingSendCopy.choosePageTitle, MeetingSendCopy.send, MeetingSendCopy.cancel,
       MeetingSendCopy.notAVault, MeetingSendCopy.vaultNotSaved,
+      MeetingSendCopy.popUpInterview, MeetingSendCopy.popUpClient("Acme"),
+      MeetingSendCopy.popUpClient("Acme", people: "Dana"),
+      MeetingSendCopy.popUpClient("Acme", first: "Dana", second: "Sam", more: 2),
+      MeetingSendCopy.interviewsFolder, String(localized: MeetingSendCopy.futureMeetings("Acme")),
+      String(localized: MeetingSendCopy.futureMeetingsLine), MeetingSendCopy.clientNotSaved,
     ]
     for text in texts {
       #expect(!text.contains("\u{2013}") && !text.contains("\u{2014}"), "\(text)")

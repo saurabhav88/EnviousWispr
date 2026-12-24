@@ -1072,7 +1072,9 @@ struct HistoryMeetingAfterView: View {
     .popover(isPresented: isSendPopUpShown, arrowEdge: .bottom) {
       if let popUp = sendPopUp, let noteSender, let noteApps {
         MeetingSendPopover(
-          popUp: popUp, sender: noteSender, noteApps: noteApps, close: { sendPopUp = nil }
+          popUp: popUp, sender: noteSender, noteApps: noteApps,
+          suggestion: { MeetingSendSuggestion(for: popUp.meetingID, from: meetings.sendRules) },
+          close: { sendPopUp = nil }
         )
         .sunlitPopoverBackground()
       }

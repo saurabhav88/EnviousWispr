@@ -606,7 +606,7 @@ struct ObsidianDestinationTests {
     ]
     try JSONSerialization.data(withJSONObject: ["vaults": entries]).write(to: list)
 
-    let found = await ObsidianVaults(listFile: list).listed()
+    let found = await ObsidianVaults(listFile: list).listed().vaults
 
     #expect(found.map(\.name) == ["open", "new", "old"])
   }
@@ -615,10 +615,10 @@ struct ObsidianDestinationTests {
   func damagedList() async throws {
     let vault = try Vault()
     let list = vault.base.appending(path: "obsidian.json")
-    #expect(await ObsidianVaults(listFile: list).listed().isEmpty)
+    #expect(await ObsidianVaults(listFile: list).listed().vaults.isEmpty)
 
     try Data("{\"vaults\":".utf8).write(to: list)
-    #expect(await ObsidianVaults(listFile: list).listed().isEmpty)
+    #expect(await ObsidianVaults(listFile: list).listed().vaults.isEmpty)
   }
 }
 

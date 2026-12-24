@@ -666,6 +666,15 @@ enum DesignPartsSheets {
         canCancel: canCancel)
     }
 
+    private func popUp(_ suggestion: MeetingSendSuggestion) -> some View {
+      MeetingSendPopover(
+        popUp: .init(meetingID: UUID(), mode: .send([.obsidian])), sender: parts.sender,
+        noteApps: parts.noteApps, suggestion: { suggestion }, close: {}
+      )
+      .sunlitSurfaceRoot()
+      .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+    }
+
     var body: some View {
       VStack(alignment: .leading, spacing: 16) {
         DesignPartsSheets.label("NoteAppTickRow, on and off")
@@ -692,13 +701,9 @@ enum DesignPartsSheets {
         Self.line(.saved(Self.about(.create)))
         Self.line(.conflict(Self.about(.update)))
         Self.line(.vaultGone(Self.about(.create, canCancel: true)))
-        DesignPartsSheets.label("MeetingSendPopover")
-        MeetingSendPopover(
-          popUp: .init(meetingID: UUID(), mode: .send([.obsidian])), sender: parts.sender,
-          noteApps: parts.noteApps, close: {}
-        )
-        .sunlitSurfaceRoot()
-        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        DesignPartsSheets.label("MeetingSendPopover, with a known client and without one")
+        popUp(parts.suggestion)
+        popUp(.init())
         DesignPartsSheets.label("NoteAppSetupSheet, at three quarters of its size")
         NoteAppSetupSheet(model: parts.setup)
           .sunlitSurfaceRoot()
@@ -720,14 +725,16 @@ enum DesignPartsSheets {
     }
   }
 
-  /// The state behind `NoteAppsSheet`. The pop-up reads an empty vault in the test folder; the
-  /// setup window has one with a fixed path, which is on no disk.
+  /// The state behind `NoteAppsSheet`. The pop-up reads a vault without notes in the test folder;
+  /// the setup window has one with a fixed path, which is on no disk.
   @MainActor
   struct NoteAppsParts {
     let noteApps: NoteAppsModel
     let sender: MeetingNoteSender
     let setup: NoteAppSetupModel
     let client: NoteAppsSetup.ClientRule
+    /// The same client with its switch off, so the pop-up has its box.
+    let suggestion: MeetingSendSuggestion
     let settings = SettingsManager(
       defaults: TestDefaults.suite("design-parts-\(UUID().uuidString)")!)
     let permissions = PermissionsService(
@@ -738,7 +745,7 @@ enum DesignPartsSheets {
     init() {
       let folder = TestTemporaryDirectory.url.appending(path: "NoteAppsSheet-\(UUID().uuidString)")
       let vault = folder.appending(path: "Work", directoryHint: .isDirectory)
-      for name in [".obsidian", "Meetings"] {
+      for name in [".obsidian", "Meetings", "Clients/Acme"] {
         try? FileManager.default.createDirectory(
           at: vault.appending(path: name), withIntermediateDirectories: true)
       }
@@ -759,6 +766,15 @@ enum DesignPartsSheets {
         automaticSince: .now)
       _ = noteApps.save { $0.clients = [client] }
       self.client = client
+      suggestion = .init(
+        who: .client(
+          .existing(
+            .init(
+              name: "Acme", domains: ["acme.com"],
+              place: .obsidian(
+                vaultPath: vault.path(percentEncoded: false), bookmark: nil,
+                folder: "Clients/Acme")))),
+        people: ["Dana Lee", "Sam Ortiz"])
       self.noteApps = noteApps
       sender = MeetingNoteSender(
         dependencies: .init(
