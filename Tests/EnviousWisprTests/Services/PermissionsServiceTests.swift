@@ -825,6 +825,11 @@ import Testing
         flagStore: TestDefaults.permissionFlags())
       defer { axSem.signal() }
 
+      let resolved = BoundedWait.Signal()
+      svc.onPermissionChange = {
+        if svc.resolvedAccessibilityGranted != nil { resolved.fire() }
+      }
+
       try await BoundedWait.until(axEntered)
       await svc.refreshMicrophoneStatusAsync()
 
@@ -843,7 +848,8 @@ import Testing
 
       axSem.signal()
       blockMainActorPastDeadline()
-      try? await Task.sleep(for: .milliseconds(30))
+      // A busy Mac can bring the answer late: wait for the service to report it, not for a time.
+      try await BoundedWait.until(resolved)
       #expect(svc.resolvedAccessibilityGranted == true)
       #expect(emitted == false)
     }
