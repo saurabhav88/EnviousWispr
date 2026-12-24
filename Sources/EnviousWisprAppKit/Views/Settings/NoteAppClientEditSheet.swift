@@ -70,11 +70,15 @@ final class NoteAppClientEditModel: Identifiable {
     saveFailed = false
   }
 
-  private var trimmedName: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
+  /// With one space between words, as the notes apps' `makePlace` names a folder. The send pop-up
+  /// looks for the folder by this name.
+  private var cleanName: String {
+    name.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+  }
 
   var canSave: Bool {
     guard noteApps.state != .readOnly, place != nil else { return false }
-    return subject == .everyoneElse || !trimmedName.isEmpty
+    return subject == .everyoneElse || !cleanName.isEmpty
   }
 
   /// False: nothing changed, and the window stays open.
@@ -82,7 +86,7 @@ final class NoteAppClientEditModel: Identifiable {
     guard canSave else { return false }
     let ok: Bool
     if var edited = client {
-      edited.name = trimmedName
+      edited.name = cleanName
       edited.place = place
       ok = noteApps.saveClient(edited)
     } else {

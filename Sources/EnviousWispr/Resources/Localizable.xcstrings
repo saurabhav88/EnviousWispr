@@ -5876,21 +5876,9 @@
           }
         },
         "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld note was not sent to %@."
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld notes were not sent to %@."
-                }
-              }
-            }
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld notes were not sent to %2$@."
           }
         },
         "es" : {
@@ -5959,24 +5947,6 @@
                 "stringUnit" : {
                   "state" : "translated",
                   "value" : "%lld Notizen wurden nicht gesendet."
-                }
-              }
-            }
-          }
-        },
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld note was not sent."
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld notes were not sent."
                 }
               }
             }
@@ -6763,6 +6733,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Se encontró 1 palabra nueva. Ya tienes %@."
+          }
+        }
+      }
+    },
+    "1 note was not sent to %@." : {
+      "comment" : "History, Meetings: the line above the list, for one note. %@ is a notes app.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 Notiz wurde nicht an %@ gesendet."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se envió 1 nota a %@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 note n’a pas été envoyée vers %@."
           }
         }
       }
@@ -76897,21 +76890,9 @@
           }
         },
         "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "We could not confirm %lld note in %@."
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "We could not confirm %lld notes in %@."
-                }
-              }
-            }
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "We could not confirm %1$lld notes in %2$@."
           }
         },
         "es" : {
@@ -76985,24 +76966,6 @@
             }
           }
         },
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "We could not confirm %lld note."
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "We could not confirm %lld notes."
-                }
-              }
-            }
-          }
-        },
         "es" : {
           "variations" : {
             "plural" : {
@@ -77049,6 +77012,29 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "We could not confirm 1 note in %@." : {
+      "comment" : "History, Meetings: the line above the list, for one note that may be there. %@ is a notes app.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wir konnten nicht feststellen, ob 1 Notiz in %@ gespeichert wurde."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No pudimos confirmar que 1 nota se haya guardado en %@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nous n’avons pas pu confirmer l’enregistrement de 1 note dans %@."
           }
         }
       }
@@ -77926,29 +77912,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cuando comienza una llamada, verás esta tarjeta"
-          }
-        }
-      }
-    },
-    "When a meeting starts, EnviousMeet looks for the calendar event at that time and uses its title. If several events overlap, it prefers one with a meeting link or a place, and otherwise keeps the date as the name. Who was invited is saved with the meeting on your Mac and helps write its summary, so it goes to the summary provider you chose and never to Envious Labs. Turning this off stops reading your calendar; what a meeting already saved stays until you delete the meeting. Your calendar is read on your Mac and never changed. You can rename any meeting in History." : {
-      "comment" : "EnviousMeet page: help for Name meetings from my calendar.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wenn ein Meeting beginnt, sucht EnviousMeet den Kalendertermin zu dieser Zeit und nutzt seinen Titel. Wenn sich mehrere Termine überschneiden, bevorzugt es einen mit Meeting-Link oder Ort und behält sonst das Datum als Namen. Die Information darüber, wer eingeladen war, wird mit dem Meeting auf deinem Mac gespeichert und hilft beim Schreiben der Zusammenfassung. Sie wird daher an den von dir gewählten Anbieter für Zusammenfassungen übermittelt, aber nie an Envious Labs. Wenn du das ausschaltest, liest EnviousMeet deinen Kalender nicht mehr; was bereits mit einem Meeting gespeichert wurde, bleibt erhalten, bis du das Meeting löschst. Dein Kalender wird auf deinem Mac gelesen und nie geändert. Im „Verlauf“ kannst du jedes Meeting umbenennen."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Lorsqu’une réunion commence, EnviousMeet recherche l’événement du calendrier correspondant à cette heure et utilise son titre. Si plusieurs événements se chevauchent, l’app privilégie celui qui comporte un lien de réunion ou un lieu et, sinon, utilise la date comme nom. Les personnes invitées sont enregistrées avec la réunion sur votre Mac et servent à rédiger son résumé. Elles sont donc transmises au fournisseur de résumés que vous avez choisi, et jamais à Envious Labs. La désactivation de cette option empêche la lecture de votre calendrier. Les informations déjà enregistrées avec une réunion restent conservées jusqu’à la suppression de celle-ci. Votre calendrier est lu sur votre Mac et n’est jamais modifié. Vous pouvez renommer n’importe quelle réunion dans l’Historique."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cuando empieza una reunión, EnviousMeet busca el evento del calendario que coincide con esa hora y usa su título. Si coinciden varios eventos, da prioridad a uno que tenga un enlace para unirse o un lugar indicado. Si no hay un evento adecuado, usa la fecha como nombre. La lista de personas invitadas se guarda con la reunión en tu Mac. Como se usa para redactar el resumen, se envía al proveedor de resúmenes que hayas elegido, nunca a Envious Labs. Si desactivas esta opción, EnviousMeet deja de leer tu calendario, pero los datos ya guardados con cada reunión se conservan hasta que la elimines. EnviousMeet lee el calendario en tu Mac y nunca lo modifica. Puedes cambiar el nombre de cualquier reunión en el Historial."
           }
         }
       }
