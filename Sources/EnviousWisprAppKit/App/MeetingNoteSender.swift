@@ -351,7 +351,8 @@ final class MeetingNoteSender {
       return NoteApp.allCases.compactMap { app in
         let key = Key(meeting: meetingID, app: app)
         guard isOn(app) || isInOtherWorkspace(app), sending[key] == nil,
-          let pending = record[app]?.pending, pending.action == .create, let problem = record[app]?.problem
+          let pending = record[app]?.pending, pending.action == .create,
+          let problem = record[app]?.problem
         else { return nil }
         let mayBeThere = pending.phase == .writing
         var at = problem.at

@@ -865,7 +865,7 @@ import Testing
       #expect(rig.app.notes.count == 1)
     }
 
-    @Test("a sign-in to another workspace keeps a note that the user sent, and the way back sends it")
+    @Test("a sign-in to another workspace keeps a note that the user sent; the way back sends it")
     func otherWorkspaceAndBack() async throws {
       let rig = try Rig()
       rig.app.answers = [.refuses(.signInNeeded), .refuses(.otherWorkspace)]
