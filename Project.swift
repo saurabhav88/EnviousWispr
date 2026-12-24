@@ -810,6 +810,9 @@ let project = Project(
         "Sources/EnviousWispr/Resources/InfoPlist.xcstrings",
         .folderReference(path: "Sources/EnviousWisprLLM/Resources/OutputClassifier.mlpackage"),
         .folderReference(path: "Sources/EnviousWisprLLM/Resources/OutputClassifierTokenizer"),
+        // #5556: the small model that checks a name from the screen (`ScreenNameCheck`), on the
+        // same route as the classifier. It reads with the classifier's tokenizer above.
+        .folderReference(path: "Sources/EnviousWisprLLM/Resources/ScreenNameCheck.mlpackage"),
         // #1271: EG-1 native polish — the model manifest and the bundled
         // llama-server inference binary ride the APP target (Bundle.main,
         // Contents/Resources), same route as the classifier above. The
