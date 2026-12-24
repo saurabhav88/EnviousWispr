@@ -36,8 +36,7 @@ public struct LiveAppleNotesEvents: AppleNotesEvents {
           id: accountID,
           name: try Self.string(of: "pnam", account),
           folders: zip(folderIDs, names).map {
-            AppleNotesFolder(
-              id: $0, name: $1, isRecentlyDeleted: Self.recentlyDeletedNames.contains($1))
+            AppleNotesFolder(id: $0, name: $1, isRecentlyDeleted: Self.inRecentlyDeleted($1))
           })
       }
     }
@@ -68,7 +67,7 @@ public struct LiveAppleNotesEvents: AppleNotesEvents {
       }
       return AppleNotesState(
         body: body, modified: modified,
-        isInRecentlyDeleted: Self.recentlyDeletedNames.contains(folderName), isLocked: locked)
+        isInRecentlyDeleted: Self.inRecentlyDeleted(folderName), isLocked: locked)
     }
   }
 
@@ -291,17 +290,25 @@ public struct LiveAppleNotesEvents: AppleNotesEvents {
 
   // MARK: - Recently Deleted
 
-  /// The folder's name in every language of Notes, because Notes gives no other sign of it.
-  private static let recentlyDeletedNames: Set<String> = {
+  private static let englishName = "Recently Deleted"
+
+  private static func inRecentlyDeleted(_ folderName: String) -> AppleNotesInRecentlyDeleted {
+    if folderName == englishName { return .yes }
+    guard let names = recentlyDeletedNames else { return .cannotTell }
+    return names.contains(folderName) ? .yes : .no
+  }
+
+  /// The folder's name in every language of Notes at once, because Notes gives no other sign of
+  /// it and its language need not be ours. So a user's own folder with such a name is not shown.
+  /// Nil when the list cannot be read.
+  private static let recentlyDeletedNames: Set<String>? = {
     let table = URL(
       filePath:
         "/System/Library/PrivateFrameworks/NotesShared.framework/Resources/Localizable.loctable")
-    guard let languages = NSDictionary(contentsOf: table) as? [String: Any] else {
-      return ["Recently Deleted"]
-    }
+    guard let languages = NSDictionary(contentsOf: table) as? [String: Any] else { return nil }
     let names = languages.values.compactMap {
-      ($0 as? [String: Any])?["Recently Deleted"] as? String
+      ($0 as? [String: Any])?[englishName] as? String
     }
-    return Set(names).union(["Recently Deleted"])
+    return names.isEmpty ? nil : Set(names)
   }()
 }

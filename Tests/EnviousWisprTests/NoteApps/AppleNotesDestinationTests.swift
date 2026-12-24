@@ -119,24 +119,32 @@ struct AppleNotesDestinationTests {
   }
 
   @Test(
-    "a note in Recently Deleted is missing: nothing is written, erased or made again",
-    arguments: [true, false])
-  func recentlyDeleted(folderShowsIt: Bool) async throws {
-    let (_, receipt) = try await sent()
-    // When the folder does not show it, Notes still refuses the write.
+    "a note in Recently Deleted is never written to, erased or made again",
+    arguments: [AppleNotesInRecentlyDeleted.yes, .cannotTell])
+  func recentlyDeleted(answer: AppleNotesInRecentlyDeleted) async throws {
+    let (written, receipt) = try await sent()
     notes.edit("note 1") {
       $0.deleted = true
-      $0.folderShowsIt = folderShowsIt
+      $0.binAnswer = answer
     }
+    let known = answer == .yes
 
+    #expect(await destination.find(attempt) == .unknown(.unclear))
+    #expect(
+      await destination.version(of: receipt) == (known ? .missing : .version(written.version)))
+    #expect(await destination.opening(receipt) == (known ? .missing : .shown))
+    // When we cannot tell, Notes itself refuses the write.
     #expect(
       await destination.update(receipt, with: note("New"), keepOldCopy: false)
         == .nothingWritten(.noteMissing))
-    if folderShowsIt {
-      #expect(await destination.version(of: receipt) == .missing)
-      #expect(await destination.remove(receipt) == .missing)
-    }
+    #expect(
+      await destination.remove(receipt) == (known ? .missing : .notRemoved(.appChanged)))
+    #expect(notes.note("note 1")?.body.contains("New") == false)
     #expect(notes.count == 1)
+
+    // The fake does erase on a second delete, so the count above can fail.
+    _ = await notes.delete(noteID: "note 1")
+    #expect(notes.count == 0)
   }
 
   @Test("remove deletes the note once, and then it is missing")
@@ -198,6 +206,32 @@ struct AppleNotesDestinationTests {
     #expect(notes.count == 1)
   }
 
+  @Test("a folder name that two accounts have says which account, and a unique name stays")
+  func sameNameInTwoAccounts() async {
+    notes.setAccounts([
+      AppleNotesAccount(
+        id: "a", name: "iCloud",
+        folders: [
+          AppleNotesFolder(id: "a1", name: "Meetings"),
+          AppleNotesFolder(id: "a2", name: "Ideas", isRecentlyDeleted: .cannotTell),
+        ]),
+      AppleNotesAccount(
+        id: "b", name: "Work", folders: [AppleNotesFolder(id: "b1", name: "Meetings")]),
+    ])
+    let beside = NotePlace.appleNotes(accountID: "b", folderID: "b1", name: "Meetings (Work)")
+
+    #expect(
+      await destination.places(near: beside)
+        == .success([
+          .appleNotes(accountID: "a", folderID: "a1", name: "Meetings (iCloud)"),
+          .appleNotes(accountID: "a", folderID: "a2", name: "Ideas"),
+          beside,
+        ]))
+    #expect(
+      await destination.makePlace(named: "Meetings", beside: beside)
+        == .success(.appleNotes(accountID: "b", folderID: "b1", name: "Meetings")))
+  }
+
   @Test("a folder with the same name is used again, and Recently Deleted is not offered")
   func places() async throws {
     let meetings = NotePlace.appleNotes(accountID: "a", folderID: "meetings", name: "Meetings")
@@ -217,7 +251,7 @@ private final class FakeNotes: AppleNotesEvents {
     var body: String
     var modified = Date(timeIntervalSince1970: 0)
     var deleted = false
-    var folderShowsIt = true
+    var binAnswer = AppleNotesInRecentlyDeleted.yes
     var locked = false
   }
 
@@ -226,6 +260,14 @@ private final class FakeNotes: AppleNotesEvents {
     var lost = false
     var readsFail = false
     var refusal: Int?
+    var accounts = [
+      AppleNotesAccount(
+        id: "a", name: "iCloud",
+        folders: [
+          AppleNotesFolder(id: "meetings", name: "Meetings"),
+          AppleNotesFolder(id: "bin", name: "Recently Deleted", isRecentlyDeleted: .yes),
+        ])
+    ]
   }
 
   private let state = OSAllocatedUnfairLock(initialState: State())
@@ -244,6 +286,7 @@ private final class FakeNotes: AppleNotesEvents {
   func erase(_ id: String) { state.withLock { $0.notes[id] = nil } }
   func failReads(_ fail: Bool) { state.withLock { $0.readsFail = fail } }
   func refuseAll(_ code: Int) { state.withLock { $0.refusal = code } }
+  func setAccounts(_ accounts: [AppleNotesAccount]) { state.withLock { $0.accounts = accounts } }
 
   private func answer<Value: Sendable>(_ value: Value) -> AppleNotesAnswer<Value> {
     if let code = state.withLock({ $0.refusal }) { return .refused(code: code) }
@@ -256,14 +299,7 @@ private final class FakeNotes: AppleNotesEvents {
   }
 
   func accounts() async -> AppleNotesAnswer<[AppleNotesAccount]> {
-    answer([
-      AppleNotesAccount(
-        id: "a", name: "iCloud",
-        folders: [
-          AppleNotesFolder(id: "meetings", name: "Meetings"),
-          AppleNotesFolder(id: "bin", name: "Recently Deleted", isRecentlyDeleted: true),
-        ])
-    ])
+    answer(state.withLock { $0.accounts })
   }
 
   func makeFolder(named name: String, accountID: String) async -> AppleNotesAnswer<String> {
@@ -285,7 +321,7 @@ private final class FakeNotes: AppleNotesEvents {
     return answer(
       AppleNotesState(
         body: note.locked ? "" : note.body, modified: note.modified,
-        isInRecentlyDeleted: note.deleted && note.folderShowsIt, isLocked: note.locked))
+        isInRecentlyDeleted: note.deleted ? note.binAnswer : .no, isLocked: note.locked))
   }
 
   func setBody(noteID: String, body: String) async -> AppleNotesAnswer<Void> {
@@ -296,7 +332,12 @@ private final class FakeNotes: AppleNotesEvents {
 
   func delete(noteID: String) async -> AppleNotesAnswer<Void> {
     if let code = state.withLock({ $0.refusal }) { return .refused(code: code) }
-    edit(noteID) { $0.deleted = true }
+    // Deleting a note that is in Recently Deleted erases it for good.
+    if note(noteID)?.deleted == true {
+      erase(noteID)
+    } else {
+      edit(noteID) { $0.deleted = true }
+    }
     return answerToWrite()
   }
 

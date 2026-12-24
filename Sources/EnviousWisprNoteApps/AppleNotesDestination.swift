@@ -9,6 +9,14 @@ public enum AppleNotesAnswer<Value: Sendable>: Sendable {
   case noAnswer
 }
 
+/// Whether something is in Recently Deleted. Notes gives no sign of it but a folder's name, so
+/// there are times when we cannot tell.
+public enum AppleNotesInRecentlyDeleted: Sendable, Equatable {
+  case yes
+  case no
+  case cannotTell
+}
+
 public struct AppleNotesAccount: Sendable, Equatable {
   public let id: String
   /// Tells apart folders of the same name in two accounts. Never logged.
@@ -25,9 +33,9 @@ public struct AppleNotesAccount: Sendable, Equatable {
 public struct AppleNotesFolder: Sendable, Equatable {
   public let id: String
   public let name: String
-  public let isRecentlyDeleted: Bool
+  public let isRecentlyDeleted: AppleNotesInRecentlyDeleted
 
-  public init(id: String, name: String, isRecentlyDeleted: Bool = false) {
+  public init(id: String, name: String, isRecentlyDeleted: AppleNotesInRecentlyDeleted = .no) {
     self.id = id
     self.name = name
     self.isRecentlyDeleted = isRecentlyDeleted
@@ -40,10 +48,12 @@ public struct AppleNotesState: Sendable, Equatable {
   public let body: String
   public let modified: Date
   /// A deleted note still answers by its id, so this is how we know that it is gone.
-  public let isInRecentlyDeleted: Bool
+  public let isInRecentlyDeleted: AppleNotesInRecentlyDeleted
   public let isLocked: Bool
 
-  public init(body: String, modified: Date, isInRecentlyDeleted: Bool, isLocked: Bool) {
+  public init(
+    body: String, modified: Date, isInRecentlyDeleted: AppleNotesInRecentlyDeleted, isLocked: Bool
+  ) {
     self.body = body
     self.modified = modified
     self.isInRecentlyDeleted = isInRecentlyDeleted
@@ -107,7 +117,7 @@ public struct AppleNotesDestination: NoteDestination {
     guard ids.count == 1, let id = ids.first else { return .unknown(.unclear) }
     switch await events.state(noteID: id) {
     case .answered(let state):
-      guard !state.isInRecentlyDeleted else { return .unknown(.unclear) }
+      guard state.isInRecentlyDeleted == .no else { return .unknown(.unclear) }
       return .found(WrittenNote(noteID: id, title: attempt.title, version: Self.version(state)))
     case .refused(let code):
       return .unknown(Self.failure(code, missing: .unclear, other: .unclear))
@@ -155,9 +165,11 @@ public struct AppleNotesDestination: NoteDestination {
   }
 
   public func remove(_ receipt: NoteReceipt) async -> NoteRemoval {
-    // Deleting a note that is in Recently Deleted would erase it for good.
+    // Deleting a note that is in Recently Deleted would erase it for good, so we delete only a
+    // note that we know is not there.
     switch await locate(receipt.noteID) {
-    case .there: break
+    case .there(let state):
+      guard state.isInRecentlyDeleted == .no else { return .notRemoved(.appChanged) }
     case .missing: return .missing
     case .unknown(let reason): return .notRemoved(reason)
     }
@@ -188,10 +200,17 @@ public struct AppleNotesDestination: NoteDestination {
 
   public func places(near place: NotePlace) async -> Result<[NotePlace], NoteSendFailure> {
     await accounts().map { accounts in
-      accounts.flatMap { account in
-        account.folders.filter { !$0.isRecentlyDeleted }.map {
-          .appleNotes(accountID: account.id, folderID: $0.id, name: $0.name)
-        }
+      let offered = accounts.flatMap { account in
+        account.folders.filter { $0.isRecentlyDeleted != .yes }.map { (account, $0) }
+      }
+      let accountsByName = Dictionary(grouping: offered, by: \.1.name)
+        .mapValues { Set($0.map(\.0.id)) }
+      return offered.map { account, folder in
+        // A name that two accounts have says which account it is in.
+        let shared = accountsByName[folder.name, default: []].count > 1
+        return .appleNotes(
+          accountID: account.id, folderID: folder.id,
+          name: shared ? "\(folder.name) (\(account.name))" : folder.name)
       }
     }
   }
@@ -212,7 +231,7 @@ public struct AppleNotesDestination: NoteDestination {
     case .failure(let reason): return .failure(reason)
     }
     let there = account.folders.first {
-      !$0.isRecentlyDeleted && $0.name.caseInsensitiveCompare(clean) == .orderedSame
+      $0.isRecentlyDeleted != .yes && $0.name.caseInsensitiveCompare(clean) == .orderedSame
     }
     if let there {
       return .success(.appleNotes(accountID: accountID, folderID: there.id, name: there.name))
@@ -234,11 +253,12 @@ public struct AppleNotesDestination: NoteDestination {
     case unknown(NoteSendFailure)
   }
 
-  /// A note that was moved to another folder is still there.
+  /// A note that was moved to another folder is still there. So is one where we cannot tell
+  /// whether it is in Recently Deleted: a caller that would erase it has to check.
   private func locate(_ noteID: String) async -> Location {
     switch await events.state(noteID: noteID) {
     case .answered(let state):
-      if state.isInRecentlyDeleted { return .missing }
+      if state.isInRecentlyDeleted == .yes { return .missing }
       return state.isLocked ? .unknown(.noteLocked) : .there(state)
     case .refused(Self.noSuchObject): return .missing
     case .refused(let code):
