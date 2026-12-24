@@ -736,7 +736,9 @@ struct MeetingWiringTests {
     let since = Date(timeIntervalSinceNow: -60 * 60)
     let noteApps = rig.inputs.noteApps
     noteApps.save {
-      $0[.obsidian] = .init(isOn: true, parts: NoteParts(), meetings: place("Meetings"))
+      $0[.obsidian] = .init(
+        isOn: true, parts: NoteParts(summary: false, ownNotes: true, transcript: true),
+        meetings: place("Meetings"))
       $0.clients = [
         .init(
           name: "Acme", domains: ["acme.com"], place: place("Acme"),
@@ -759,8 +761,7 @@ struct MeetingWiringTests {
         surface: .meet, source: .rules, status: .observed, lag: nil, rules: nil,
         roster: CallSpeakerRoster(names: ["Dana Lee"], selfNames: []),
         rosterFromParticipantList: true, observations: []), meeting: record.id)
-    _ = try rig.store.saveSummary(
-      "We agreed.", origin: .generated, inputs: nil, writer: .model, meeting: record.id)
+    _ = try rig.store.saveNotes("We agreed.", revision: 1, meeting: record.id)
     try await rig.transcripts.saveAndShowDurably(
       Transcript(
         id: record.transcriptID, text: "Hello Dana", backendType: .parakeet, meetingID: record.id))

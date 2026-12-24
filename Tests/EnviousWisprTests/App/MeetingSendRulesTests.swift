@@ -280,7 +280,8 @@ private final class World {
     _ = try store.saveNotes("Call them back", revision: 1, meeting: record.id)
     if let summary {
       _ = try store.saveSummary(
-        summary, origin: .generated, inputs: nil, writer: .model, meeting: record.id)
+        summary, origin: .generated, inputs: MeetingSummaryStaleNoticeTests.written,
+        writer: .model, meeting: record.id)
     }
     var gates: [Missing: MeetingCoordinatorTests.Gate] = [:]
     for thing in Missing.allCases {
