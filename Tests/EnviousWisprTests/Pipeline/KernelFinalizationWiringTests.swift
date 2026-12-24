@@ -1970,7 +1970,7 @@ import os
     #expect((request.allowedLayouts != nil) == isSameBox)
   }
 
-  /// The finished read of a text box in a code editor whose label is `SessionStore`.
+  /// The finished read of a text box in a code editor with a file name and two people beside it.
   private static func editorScreen(box: AXUIElement) async -> ScreenReader {
     nonisolated(unsafe) let focused = box
     var system = ScreenReader.System(
@@ -1979,8 +1979,15 @@ import os
         name == kAXRoleAttribute ? (.success, kAXTextAreaRole as CFString) : (.noValue, nil)
       }, isSettable: { _, _, _ in true }, lineEdges: { _ in nil }, wait: { _ in })
     system.values = { _, names, _ in
-      names.map { $0 == kAXDescriptionAttribute ? "SessionStore.swift" as CFString : nil }
+      names.map {
+        switch $0 {
+        case kAXDescriptionAttribute: "SessionStore.swift" as CFString
+        case kAXTitleAttribute: "Bryan Keller, Joaquin Reyes" as CFString
+        default: nil
+        }
+      }
     }
+    system.words = { .sample }
     let reader = ScreenReader(system: system)
     await reader.begin(
       ScreenReader.Target(pid: 1, bundleID: "com.microsoft.VSCode", isRemoteDesktop: false), enabled: true,
@@ -1988,9 +1995,17 @@ import os
     return reader
   }
 
+  private struct SureChecker: LearnedWordChecking {
+    let armName = "test"
+    let scoresAreComparable = true
+    func decide(_ questions: [LearnedWordCheckQuestion]) async throws -> [LearnedWordCheckDecision] {
+      questions.map { LearnedWordCheckDecision(questionID: $0.id, approved: true, score: 0.99) }
+    }
+  }
+
   /// #5556 part 3: when this fails, a name read off the screen is sent to the AI that polishes, is
   /// saved in History, is learned as the user's own word, or is missing from the pasted text.
-  @Test("A file name on screen reaches only the paste")
+  @Test("A file name and a person's name on screen reach only the paste")
   func screenNamesReachOnlyThePaste() async throws {
     let captured = DeliveryRequestBox()
     let saved = SavedTranscriptBox()
@@ -2003,10 +2018,11 @@ import os
     context.targetElement = box
     let reader = await Self.editorScreen(box: box)
     context.screenReader = reader
+    context.screenNameCheck = SureChecker()
     // A busy test Mac answers late, and that is not what this test is about.
     context.screenNameDeadline = .seconds(60)
 
-    let spoken = "Add a test for session store dot swift."
+    let spoken = "Ask Brian and Joakim to add a test for session store dot swift."
     let polish = LLMPolishStep(keychainManager: KeychainManager(), localPolishers: .llamaForTests)
     polish.setPolish(provider: .claude)
     polish.llmModel = "claude-haiku-4-5"
@@ -2033,15 +2049,20 @@ import os
     _ = await wiring.deliver(processed, .ordinary)
 
     let request = try #require(captured.requests.first)
-    let pasted = "Add a test for SessionStore.swift. "
+    let pasted = "Ask Bryan and Joaquin to add a test for SessionStore.swift. "
     #expect(request.allowedScreenTexts[.legacy] == pasted)
     #expect(request.legacyText == spoken + " ", "every copy that stays keeps the spoken spelling")
     #expect(request.allowedLayouts == nil, "names open no new way to paste")
     #expect(learned.events.map(\.pastedText) == [pasted] && learned.events.allSatisfy(\.screenNamesApplied))
     #expect(saved.transcript?.displayText == spoken)
     let prompts = sent.withLock { $0 }
-    #expect(!prompts.isEmpty && prompts.allSatisfy { $0.contains("session store") && !$0.contains("SessionStore") })
-    #expect(outcome.transcript?.metrics?.screenFileNames == 1)
+    #expect(!prompts.isEmpty && prompts.allSatisfy { $0.contains(spoken) })
+    for shown in ["SessionStore", "Bryan", "Joaquin"] {
+      #expect(prompts.allSatisfy { !$0.contains(shown) }, "\(shown)")
+    }
+    let metrics = outcome.transcript?.metrics
+    #expect(metrics?.screenFileNames == 1 && metrics?.screenNames == 2)
+    #expect(metrics?.screenNameCheck == "answered")
     reader.settingsChanged(enabled: false, skippedApps: [])
     #expect(request.allowedScreenTexts.isEmpty, "a paste that still waits goes back to plain text")
   }

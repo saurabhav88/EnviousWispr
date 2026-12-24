@@ -1,7 +1,9 @@
 import ApplicationServices
+import EnviousWisprPostProcessing
 import Foundation
 
-/// The words in the focused window, from the text box outwards (#5556 part 3).
+/// The words in the focused window, from the text box outwards, and where each one came from (#5556
+/// part 3).
 ///
 /// Bounded in elements, characters and time. At a bound it stops and keeps what it has, so a large
 /// window loses the parts that are far from the text box first.
@@ -13,30 +15,33 @@ struct ScreenWindow {
   private static let listPart = 100
 
   let system: ScreenReader.System
+  /// Only an email has receiver fields.
+  let isMail: Bool
   /// The time the next request may take, or nil when there must be no next request.
   let timeout: () -> Float?
 
-  private var found: [String] = []
+  private var found: [ScreenItem] = []
   private var known: Set<String> = []
   private var characters = 0
   private var visited: Set<AXUIElement> = []
   private var frame: CGRect?
 
-  init(system: ScreenReader.System, timeout: @escaping () -> Float?) {
+  init(system: ScreenReader.System, isMail: Bool, timeout: @escaping () -> Float?) {
     self.system = system
+    self.isMail = isMail
     self.timeout = timeout
   }
 
-  mutating func texts(around box: AXUIElement) -> [String] {
+  mutating func items(around box: AXUIElement) -> [ScreenItem] {
     if let window = element(values(box, [kAXWindowAttribute])[0]) {
       let about = values(window, [kAXTitleAttribute, kAXPositionAttribute, kAXSizeAttribute])
-      add(about[0])
+      add(.title, about[0])
       frame = Self.frame(about[1], about[2])
     }
     for label in values(
       box, [kAXDescriptionAttribute, kAXTitleAttribute, kAXPlaceholderValueAttribute])
     {
-      add(label)
+      add(.boxLabel, label)
     }
     read(box)
     var about = values(box, [kAXRoleAttribute, kAXParentAttribute])
@@ -62,19 +67,26 @@ struct ScreenWindow {
       guard visited.insert(next).inserted else { continue }
       let about = values(
         next,
-        [kAXRoleAttribute, kAXSubroleAttribute, kAXPositionAttribute, kAXSizeAttribute])
+        [
+          kAXRoleAttribute, kAXSubroleAttribute, kAXPositionAttribute, kAXSizeAttribute,
+          kAXIdentifierAttribute,
+        ])
       let role = about[0] as? String
       guard about[1] as? String != kAXSecureTextFieldSubrole, !Self.isNoText.contains(role ?? ""),
         isInView(about[2], about[3])
       else { continue }
+      let identifier = about[4] as? String
       switch role {
       case kAXTextAreaRole, kAXTextFieldRole, kAXComboBoxRole:
-        add(visibleText(of: next))
+        let isReceiver = isMail && isReceiverField(next, identifier)
+        add(isReceiver ? .to : .text, visibleText(of: next))
         continue
       case kAXStaticTextRole:
-        add(values(next, [kAXValueAttribute])[0])
+        add(.text, values(next, [kAXValueAttribute])[0])
       default:
-        for text in values(next, [kAXTitleAttribute, kAXDescriptionAttribute]) { add(text) }
+        for text in values(next, [kAXTitleAttribute, kAXDescriptionAttribute]) {
+          add(identifier == Self.chatHeader ? .header : .text, text)
+        }
       }
       waiting += children(of: next, role: role).reversed()
     }
@@ -82,15 +94,35 @@ struct ScreenWindow {
 
   private static let isNoText: Set<String> = [kAXScrollBarRole, kAXMenuBarRole]
 
-  private mutating func add(_ value: CFTypeRef?) {
+  /// WhatsApp: the name at the top of the chat.
+  private static let chatHeader = "NavigationBar_HeaderViewButton"
+
+  /// To, Cc and Bcc, by the identifier of the field or by its label in small letters. The check of real
+  /// mail apps before the merge may add a word here.
+  private static let receiverIdentifiers: Set<String> = [
+    "toTextField", "ccTextField", "bccTextField",
+  ]
+  private static let receiverLabels: Set<String> = [
+    "to", "cc", "bcc", "to recipients", "cc recipients", "bcc recipients",
+  ]
+
+  private func isReceiverField(_ field: AXUIElement, _ identifier: String?) -> Bool {
+    if let identifier, Self.receiverIdentifiers.contains(identifier) { return true }
+    return values(field, [kAXDescriptionAttribute, kAXTitleAttribute]).contains {
+      guard let label = ($0 as? String)?.lowercased() else { return false }
+      return Self.receiverLabels.contains(label.hasSuffix(":") ? String(label.dropLast()) : label)
+    }
+  }
+
+  private mutating func add(_ part: ScreenItem.Part, _ value: CFTypeRef?) {
     guard let text = (value as? String)?.trimmingCharacters(in: .whitespacesAndNewlines),
       !text.isEmpty, characters < Self.maxCharacters,
       // A row often repeats the words of its cells.
-      known.insert(text).inserted
+      known.insert(part.rawValue + text).inserted
     else { return }
     let kept = String(text.prefix(Self.maxCharacters - characters))
     characters += kept.count
-    found.append(kept)
+    found.append(ScreenItem(part, kept))
   }
 
   /// The visible part, else the part around the cursor, else a text that is short anyway.

@@ -3,8 +3,7 @@ import EnviousWisprPostProcessing
 import Foundation
 
 /// Asks a word check and never waits longer than it was told to. Shared by the two callers that stand
-/// between a dictation and its paste: learned words (#3105), and the file names on screen (#5556), which
-/// use only `first`.
+/// between a dictation and its paste: learned words (#3105), and the names on screen (#5556).
 enum BoundedWordCheck {
   enum Answer: Sendable {
     case decided([LearnedWordCheckDecision])

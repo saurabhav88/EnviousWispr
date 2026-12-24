@@ -204,6 +204,10 @@ final class KernelFinalizationOutcome {
   /// #5556: how many file names were delivered as the window spells them. Nil when the delivery had
   /// none to look at.
   var screenFileNames: Int?
+  /// The same for the other names, and what became of the questions about them
+  /// (`ScreenNameEdits.Check`).
+  var screenNames: Int?
+  var screenNameCheck: String?
   /// #1980. Whether the delivery-time retry (record-start capture came back
   /// nil) was ATTEMPTED, independent of whether it recovered an element —
   /// combine with `caretContextOutcome` to distinguish "retried and still
@@ -278,8 +282,13 @@ final class KernelSessionContext {
   var screenReader: ScreenReader?
   /// #5556: the words the user added, frozen with the take. A name on screen never replaces one.
   var savedWords: [String] = []
-  /// The file names on screen may hold the paste this long. A test may set it.
+  /// The names on screen may hold the paste this long, all steps together. A test may set it.
   var screenNameDeadline: Duration = .milliseconds(800)
+  /// #5556: process-lifetime, one for all engines. It answers whether a name that only sounds like a
+  /// visible one was meant. Nil: only sure names change.
+  var screenNameCheck: (any LearnedWordChecking)?
+  /// Starts loading it. Called when a take really looks at the window, so never at launch.
+  var prepareScreenNameCheck: (@MainActor () -> Void)?
   /// #5331: process-lifetime, not per take: the release gate this engine's takes ask.
   var chordModifierClear: ChordModifierClearRelay?
   /// #3438: the AI polish setup this recording started under, frozen beside `config` and
@@ -1255,7 +1264,9 @@ struct KernelFinalizationWiring {
         let submittedNames = result.submittedScreenVersion?.hasNames == true
         outcome.emailLayoutApplied = result.submittedScreenVersion?.hasLayout == true
         if let nameEdits {
-          outcome.screenFileNames = submittedNames ? nameEdits.count : 0
+          outcome.screenFileNames = nameEdits.count.map { submittedNames ? $0 : 0 }
+          outcome.screenNames = nameEdits.nameCount.map { submittedNames ? $0 : 0 }
+          outcome.screenNameCheck = nameEdits.nameCount.map { _ in nameEdits.check.rawValue }
         }
         outcome.chordModifierClear = result.chordModifierClear
         outcome.heldKeyWait = result.heldKeyWait
@@ -1646,7 +1657,7 @@ struct KernelFinalizationWiring {
     return texts
   }
 
-  // MARK: - File names on screen (#5556 part 3)
+  // MARK: - Names on screen (#5556 part 3)
 
   /// The computed payloads with the names as the window spells them, or nil when nothing changes.
   static func namesVersion(
@@ -1658,31 +1669,41 @@ struct KernelFinalizationWiring {
       ? nil : PasteDeliveryRequest.ScreenVersion(names: names, isAllowed: isAllowed)
   }
 
-  /// What the window changes in this dictation, or nil when it is not asked: no file names were read
-  /// in time, the text goes to the clipboard, a snippet supplied it, or it is not English (the rules
-  /// know how English sounds).
+  /// What the window changes in this dictation, or nil when it is not asked: no names were read in time,
+  /// the text goes to the clipboard, a snippet supplied it, or it is not English (the rules know how
+  /// English sounds).
   private static func screenNameEdits(
     for text: String, disposition: FinalizationDisposition, context: KernelSessionContext,
     outcome: KernelFinalizationOutcome
   ) async -> ScreenNameEdits? {
     outcome.screenFileNames = nil
+    outcome.screenNames = nil
+    outcome.screenNameCheck = nil
     guard !disposition.isEscapeRecovery, let config = context.config,
       config.autoPasteToActiveApp, !config.copyOnlyByPreference, !context.snippetExpansionFired,
-      let names = context.screenReader?.fileNames,
+      let reader = context.screenReader, reader.fileNames != nil || reader.spelling != nil,
       let language = outcome.acceptedTranslationTarget?.rawValue ?? config.lockedLanguageCode
         ?? outcome.learnLanguage ?? DictationLanguageResolver.identify(text)?.language,
       LanguageNormalizer.baseCode(language) == "en"
     else { return nil }
     let started = ContinuousClock.now
-    let (before, saved) = (outcome.rawText, context.savedWords)
-    let edits = await ScreenNameEdits.make(for: text, within: context.screenNameDeadline) {
-      names.edits(in: text, before: before, saved: saved)
+    let (before, saved, fileNames) = (outcome.rawText, context.savedWords, reader.fileNames)
+    let fileRules: @Sendable () -> [ScreenNameEdits.Edit] = {
+      fileNames?.edits(in: text, before: before, saved: saved) ?? []
     }
+    let edits = await ScreenNameEdits.make(
+      for: text, within: context.screenNameDeadline, spelling: reader.spelling, saved: saved,
+      checker: context.screenNameCheck, fileRules: fileNames == nil ? nil : fileRules)
     let ms = Int((ContinuousClock.now - started) / .milliseconds(1))
-    let count = edits.map { String($0.count) } ?? "late"
+    let files = edits.map { String($0.count ?? 0) } ?? "late"
+    let (names, questions) = (edits?.nameCount ?? 0, edits?.questionCount ?? 0)
+    let check = edits?.check ?? .late
     Task {
+      // Counts and closed values only: a name never reaches the log.
       await AppLogger.shared.log(
-        "SCREEN_NAMES files=\(count) ms=\(ms)", level: .info, category: "KernelFinalizationWiring")
+        "SCREEN_NAMES files=\(files) names=\(names) questions=\(questions) "
+          + "check=\(check.rawValue) ms=\(ms)",
+        level: .info, category: "KernelFinalizationWiring")
     }
     return edits
   }
@@ -2189,6 +2210,8 @@ struct KernelFinalizationWiring {
       screenRead: outcome.screenRead,
       emailLayoutApplied: outcome.emailLayoutApplied,
       screenFileNames: outcome.screenFileNames,
+      screenNames: outcome.screenNames,
+      screenNameCheck: outcome.screenNameCheck,
       pastePayloadKind: outcome.pasteResult?.submittedPayload?.rawValue,
       axDeclineReason: outcome.pasteResult?.axDeclineReason,
       axSettability: outcome.pasteResult?.axSettability,

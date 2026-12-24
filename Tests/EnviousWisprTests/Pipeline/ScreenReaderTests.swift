@@ -12,7 +12,7 @@ import os
 @MainActor
 @Suite("What the app may see of the screen (#5556)", .tags(.productOutcome))
 struct ScreenReaderTests {
-  /// A made-up screen. Every question about it is counted.
+  /// A made-up screen. Every question about it is counted, and so is the load of the name check.
   private final class Screen: @unchecked Sendable {
     let requests = OSAllocatedUnfairLock(initialState: [String]())
     var isTrusted = true
@@ -52,6 +52,8 @@ struct ScreenReaderTests {
         lineEdges: { _ in nil },
         wait: { _ in })
     }
+
+    @MainActor func load() { requests.withLock { $0.append("load") } }
   }
 
   private static func target(_ bundleID: String?, remote: Bool = false) -> ScreenReader.Target {
@@ -62,7 +64,8 @@ struct ScreenReaderTests {
     _ screen: Screen, in bundleID: String = "com.google.Chrome"
   ) async -> ScreenReader {
     let reader = ScreenReader(system: screen.system)
-    await reader.begin(target(bundleID), enabled: true, skippedApps: [])?.value
+    await reader.begin(
+      target(bundleID), enabled: true, skippedApps: [], willReadNames: screen.load)?.value
     return reader
   }
 
@@ -85,7 +88,8 @@ struct ScreenReaderTests {
       let screen = Screen()
       change(screen)
       let reader = ScreenReader(system: screen.system)
-      await reader.begin(target, enabled: enabled, skippedApps: skipped)?.value
+      await reader.begin(
+        target, enabled: enabled, skippedApps: skipped, willReadNames: screen.load)?.value
       #expect(reader.outcome == expected, "\(name)")
       #expect(screen.requests.withLock { $0 } == [], "\(name)")
       #expect(!reader.isMailBody(Screen.box), "\(name)")
@@ -148,8 +152,10 @@ struct ScreenReaderTests {
     #expect(screen.requests.withLock { $0.count } <= 1, "the old read asks nothing more")
   }
 
-  /// A window with file names in it. 101 is the text box, 110 the part around it, which also lists itself.
-  private static let window: [pid_t: (answers: [String: CFTypeRef], children: [pid_t])] = {
+  private typealias Window = [pid_t: (answers: [String: CFTypeRef], children: [pid_t])]
+
+  /// A window with names in it. 101 is the text box, 110 the part around it, which also lists itself.
+  private static let window: Window = {
     func at(_ y: CGFloat) -> CFTypeRef {
       var point = CGPoint(x: 10, y: y)
       return AXValueCreate(.cgPoint, &point)!
@@ -173,7 +179,7 @@ struct ScreenReaderTests {
         ], []
       ),
       110: ([kAXRoleAttribute: kAXGroupRole as CFString, kAXParentAttribute: root],
-        [101, 110, 111, 112, 113]),
+        [101, 110, 111, 112, 113, 114]),
       111: (text("SessionStore.swift"), []),
       112: (
         text("SecretToken").merging([
@@ -182,6 +188,7 @@ struct ScreenReaderTests {
         ]) { $1 }, []
       ),
       113: (text("ScrolledAway", y: 5_000), []),
+      114: (text("Bryan Keller"), []),
       120: (
         [
           kAXRoleAttribute: kAXWindowRole as CFString, kAXTitleAttribute: "token_budget.swift" as CFString,
@@ -193,9 +200,9 @@ struct ScreenReaderTests {
 
   /// `screen` with that window around its text box. `onWindow` runs at the first question about it.
   private static func withWindow(
-    _ screen: Screen, onWindow: @escaping @Sendable () -> Void = {}
+    _ screen: Screen, _ window: Window = window, onWindow: @escaping @Sendable () -> Void = {}
   ) -> ScreenReader.System {
-    nonisolated(unsafe) let window = Self.window
+    nonisolated(unsafe) let window = window
     @Sendable func id(_ element: AXUIElement) -> pid_t {
       var id: pid_t = 0
       AXUIElementGetPid(element, &id)
@@ -212,31 +219,86 @@ struct ScreenReaderTests {
       Array((window[id(element)]?.children ?? []).dropFirst(part.lowerBound).prefix(part.count))
         .map(AXUIElementCreateApplication)
     }
+    system.words = { .sample }
     return system
   }
 
   @Test(
-    "The file names come from what the window shows, and a password in it is never asked for",
+    "All names come from one look at what the window shows, and a password in it is never asked for",
     arguments: ["com.microsoft.VSCode", "com.microsoft.Outlook", "com.google.Chrome"])
   func readsTheNamesInTheWindow(app: String) async throws {
     let screen = Screen()
     let reader = ScreenReader(system: Self.withWindow(screen))
-    await reader.begin(Self.target(app), enabled: true, skippedApps: [])?.value
+    await reader.begin(
+      Self.target(app), enabled: true, skippedApps: [], willReadNames: screen.load)?.value
 
     let names = try #require(reader.fileNames)
     let requests = screen.requests.withLock { $0 }
-    #expect(requests.contains("111 \(kAXValueAttribute)"), "the control: this text is asked for")
+    #expect(requests.filter { $0 == "111 \(kAXValueAttribute)" }.count == 1)
+    #expect(requests.filter { $0 == "load" }.count == 1)
     for hidden in ["112", "113"] {
       for text in [kAXValueAttribute, kAXTitleAttribute, kAXDescriptionAttribute] {
         #expect(!requests.contains("\(hidden) \(text)"))
       }
     }
     #expect(names.edits(in: "Open session store dot swift").map(\.shown) == ["SessionStore.swift"])
+    let draft = reader.spelling?.draft("Ask Brian about lunch.", saved: [])
+    #expect(draft?.text == "Ask Bryan about lunch.")
     reader.settingsChanged(enabled: false, skippedApps: [])
-    #expect(reader.fileNames == nil && !reader.isBox(Screen.box))
+    #expect(reader.fileNames == nil && reader.spelling == nil && !reader.isBox(Screen.box))
   }
 
-  @Test("The file names of an ended dictation never reach the next one")
+  @Test("Without the dictionary the file names still work")
+  func readsWithoutWordKnowledge() async {
+    var system = Self.withWindow(Screen())
+    system.words = { nil }
+    let reader = ScreenReader(system: system)
+    await reader.begin(Self.target("com.microsoft.VSCode"), enabled: true, skippedApps: [])?.value
+    #expect(reader.fileNames != nil && reader.spelling == nil)
+  }
+
+  @Test("A dictation that can use no name looks at the text box only")
+  func readsNoNamesInVain() async {
+    let screen = Screen()
+    let reader = ScreenReader(system: Self.withWindow(screen))
+    await reader.begin(
+      Self.target("com.microsoft.Outlook"), enabled: true, skippedApps: [], namesWanted: false,
+      willReadNames: screen.load)?.value
+    #expect(reader.isMailBody(Screen.box) && reader.fileNames == nil && reader.spelling == nil)
+    #expect(!screen.requests.withLock { $0 }.contains { $0 == "load" || $0.first?.isNumber == true })
+  }
+
+  @Test("To, Cc and Bcc name the receivers in a mail, and nobody outside one")
+  func findsTheReceivers() async throws {
+    let fields = [
+      (kAXIdentifierAttribute, "toTextField"), (kAXIdentifierAttribute, "ccTextField"),
+      (kAXIdentifierAttribute, "bccTextField"), (kAXDescriptionAttribute, "To:"),
+      (kAXTitleAttribute, "Cc"), (kAXDescriptionAttribute, "Bcc recipients"),
+      (kAXDescriptionAttribute, "Subject"),
+    ]
+    for (app, page, isMail) in [
+      ("com.apple.mail", nil, true), ("com.tinyspeck.slackmacgap", nil, false),
+      ("com.google.Chrome", "https://mail.google.com/mail/u/0/#inbox", true),
+    ] {
+      for (attribute, name) in fields {
+        let screen = Screen()
+        screen.page = page
+        var window = Self.window
+        window[111]?.answers = [
+          kAXRoleAttribute: kAXTextFieldRole as CFString, attribute: name as CFString,
+          kAXValueAttribute: "Mehwish Keller" as CFString,
+        ]
+        let reader = ScreenReader(system: Self.withWindow(screen, window))
+        await reader.begin(Self.target(app), enabled: true, skippedApps: [])?.value
+        // Only a receiver takes a greeting that sounds this different.
+        let draft = try #require(reader.spelling).draft("Hi Mavis, are you free?", saved: [])
+        let isReceiver = draft.text == "Hi Mehwish, are you free?"
+        #expect(isReceiver == (isMail && name != "Subject"), "\(app) \(name)")
+      }
+    }
+  }
+
+  @Test("The names of an ended dictation never reach the next one")
   func dropsLateNames() async {
     let gate = DispatchSemaphore(value: 0)
     let (asked, ask) = AsyncStream.makeStream(of: Void.self)
@@ -251,7 +313,7 @@ struct ScreenReaderTests {
     reader.end()
     gate.signal()
     await read?.value
-    #expect(reader.fileNames == nil)
+    #expect(reader.fileNames == nil && reader.spelling == nil)
   }
 
   @Test("Turning the switch off or skipping the app also ends the dictation in progress")

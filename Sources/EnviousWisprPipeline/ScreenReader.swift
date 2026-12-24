@@ -12,9 +12,10 @@ import os
 /// the target is off limits, and otherwise reads on its own background lane. Delivery asks once and
 /// never waits: an answer that is not there yet is an answer that is not used.
 ///
-/// What it keeps is the text box, whether it is the message of an email, and the file names in the
-/// window. A page address and the other words of the window are looked at inside the read
-/// and dropped there. Nothing from here is logged, saved or sent anywhere.
+/// What it keeps is the text box, whether it is the message of an email, and the file names and the
+/// other names in the window, all of them only until the take ends. A page address and the other words
+/// of the window are looked at inside the read and dropped there. Nothing from here is logged, saved or
+/// sent anywhere.
 @MainActor
 package final class ScreenReader {
   /// How a take's read ended. The raw value is the `screen_read` telemetry value.
@@ -67,6 +68,8 @@ package final class ScreenReader {
     /// Some of the text of a text box.
     package var text:
       @Sendable (_ element: AXUIElement, _ range: CFRange, _ timeout: Float) -> String?
+    /// What is known about English words, asked once per take. Nil: only file names are used.
+    package var words: @Sendable () -> ScreenNames.WordKnowledge?
 
     package init(
       isTrusted: @escaping @Sendable () -> Bool,
@@ -82,7 +85,8 @@ package final class ScreenReader {
       list: @escaping @Sendable (AXUIElement, String, Range<Int>, Float) -> [AXUIElement] = {
         _, _, _, _ in []
       },
-      text: @escaping @Sendable (AXUIElement, CFRange, Float) -> String? = { _, _, _ in nil }
+      text: @escaping @Sendable (AXUIElement, CFRange, Float) -> String? = { _, _, _ in nil },
+      words: @escaping @Sendable () -> ScreenNames.WordKnowledge? = { nil }
     ) {
       self.isTrusted = isTrusted
       self.isSecureInputOn = isSecureInputOn
@@ -94,6 +98,7 @@ package final class ScreenReader {
       self.values = values
       self.list = list
       self.text = text
+      self.words = words
     }
   }
 
@@ -105,10 +110,14 @@ package final class ScreenReader {
     var isMailBody = false
     /// Comes after the rest of the answer. Nil until then, and when the window has none.
     var fileNames: ScreenFileNames?
+    /// The other names, from the same look at the window. Comes last: each word asks the dictionary.
+    var spelling: ScreenSpelling?
   }
 
   private let system: System
   private let lane = DispatchQueue(label: "com.enviouswispr.screen-reader", qos: .utility)
+  /// Not on `lane`: a dictionary that hangs may cost the names, never the next take's text box.
+  private let wordLane = DispatchQueue(label: "com.enviouswispr.screen-words", qos: .utility)
   /// The current take. A read for an older one stops at its next request and its answer is dropped.
   private let generation = OSAllocatedUnfairLock<UInt64>(initialState: 0)
   private var target: Target?
@@ -121,10 +130,17 @@ package final class ScreenReader {
   /// Starts this take's read. Call after the recording has started. The task ends when the read does;
   /// it is for tests, and nil when nothing was read. Delivery never waits for it.
   ///
-  /// The file names in the window come as a second answer, after the text box.
+  /// The names in the window come as further answers, after the text box: first the file names, then the
+  /// others.
+  ///
+  /// - Parameters:
+  ///   - namesWanted: false when this take can use no name. Then only the text box is looked at.
+  ///   - willReadNames: called once when the app is about to look at the window, so never for a target or
+  ///     a text box that is off limits.
   @discardableResult
   package func begin(
-    _ target: Target?, enabled: Bool, skippedApps: [String]
+    _ target: Target?, enabled: Bool, skippedApps: [String], namesWanted: Bool = true,
+    willReadNames: (@MainActor () -> Void)? = nil
   ) -> Task<Void, Never>? {
     let take = advance()
     self.target = target
@@ -143,23 +159,21 @@ package final class ScreenReader {
         guard generation.withLock({ $0 }) == take else { return 0 }
         return (deadline - clock.now) / .seconds(1)
       })
-    return Task { [weak self, lane] in
-      let first = await withCheckedContinuation { continuation in
-        lane.async { continuation.resume(returning: read.box()) }
-      }
-      self?.finish(first, take: take)
-      guard first.box != nil else { return }
+    return Task { [weak self, lane, wordLane] in
+      let first = await lane.answer { read.box() }
+      guard self?.finish(first, take: take) == true, first.box != nil, namesWanted else { return }
       let boxDone = clock.now
-      let second = await withCheckedContinuation { continuation in
-        lane.async { continuation.resume(returning: read.fileNames(around: first)) }
-      }
+      willReadNames?()
+      let (second, items) = await lane.answer { read.fileNames(around: first) }
       self?.finish(second, take: take)
+      let third = await wordLane.answer { read.spelling(from: items, after: second) }
+      self?.finish(third, take: take)
       let start = deadline - .seconds(Self.deadlineSeconds)
       // Times only: what was read is never logged.
       await AppLogger.shared.log(
         "SCREEN_READ box_ms=\(Int((boxDone - start) / .milliseconds(1))) "
           + "names_ms=\(Int((clock.now - start) / .milliseconds(1))) "
-          + "has_names=\(second.fileNames != nil)",
+          + "has_names=\(third.fileNames != nil || third.spelling != nil)",
         level: .info, category: "ScreenReader")
     }
   }
@@ -197,12 +211,18 @@ package final class ScreenReader {
   /// The file names in the window, or nil when there are none or they came too late.
   package var fileNames: ScreenFileNames? { reading?.fileNames }
 
+  /// The other names in the window, or nil when there are none or they came too late.
+  package var spelling: ScreenSpelling? { reading?.spelling }
+
   /// Where the cursor is in `element`'s line, or nil when the app does not say.
   package func lineEdges(of element: AXUIElement) -> LineEdges? { system.lineEdges(element) }
 
-  private func finish(_ result: Reading, take: UInt64) {
-    guard generation.withLock({ $0 }) == take, target != nil else { return }
+  /// False when the take is over or the user no longer allows it. The answer is dropped then.
+  @discardableResult
+  private func finish(_ result: Reading, take: UInt64) -> Bool {
+    guard generation.withLock({ $0 }) == take, target != nil else { return false }
     reading = result
+    return true
   }
 
   private func drop(_ outcome: Outcome) {
@@ -313,13 +333,26 @@ package final class ScreenReader {
         outcome: .ready, box: focused, isMailBody: MailDestination.isWebMail(pages: pages))
     }
 
-    /// The same answer with the file names of the window. Its other words end with this function.
-    func fileNames(around first: Reading) -> Reading {
-      guard let box = first.box, secondsLeft() > 0 else { return first }
-      var window = ScreenWindow(system: system, timeout: timeout)
-      let names = ScreenFileNames(texts: window.texts(around: box))
+    /// The same answer with the file names of the window, and the words of the window for `spelling`.
+    func fileNames(around first: Reading) -> (Reading, [ScreenItem]) {
+      guard let box = first.box, secondsLeft() > 0 else { return (first, []) }
+      var window = ScreenWindow(
+        system: system, isMail: first.isMailBody || MailDestination.isAppListed(bundleID),
+        timeout: timeout)
+      let items = window.items(around: box)
+      let names = ScreenFileNames(texts: items.map(\.text))
       var reading = first
       reading.fileNames = names.isEmpty ? nil : names
+      return (reading, items)
+    }
+
+    /// The same answer with the other names. The other words of the window end with this function.
+    func spelling(from items: [ScreenItem], after second: Reading) -> Reading {
+      guard !items.isEmpty, secondsLeft() > 0, let words = system.words() else { return second }
+      let names = ScreenSpelling(
+        items: items, codingApp: CodingApp.contains(bundleID), words: words)
+      var reading = second
+      reading.spelling = names.isEmpty ? nil : names
       return reading
     }
   }
@@ -331,6 +364,14 @@ package final class ScreenReader {
   private nonisolated static func url(_ answer: (AXError, CFTypeRef?)) -> URL? {
     guard answer.0 == .success, let value = answer.1 else { return nil }
     return value as? URL ?? (value as? String).flatMap(URL.init(string:))
+  }
+}
+
+extension DispatchQueue {
+  fileprivate func answer<T: Sendable>(_ work: @escaping @Sendable () -> T) async -> T {
+    await withCheckedContinuation { continuation in
+      self.async { continuation.resume(returning: work()) }
+    }
   }
 }
 
@@ -396,5 +437,6 @@ extension ScreenReader.System {
       let error = AXUIElementCopyParameterizedAttributeValue(
         element, kAXStringForRangeParameterizedAttribute as CFString, part, &text)
       return error == .success ? text as? String : nil
-    })
+    },
+    words: { ScreenWordKnowledge.english() })
 }

@@ -7,6 +7,7 @@ import Foundation
 package enum MailDestination {
   /// Mac apps whose only long text box is an email message.
   package static let appBundleIdentifiers: Set<String> = [
+    "ch.protonmail.desktop",
     "com.apple.mail",
     "com.edisonmail.edisonmail",
     "com.emclient.mail.client",
@@ -15,6 +16,7 @@ package enum MailDestination {
     "com.mailspring.mailspring",
     "com.microsoft.Outlook",
     "com.mimestream.Mimestream",
+    "com.missiveapp.osx",
     "com.postbox-inc.postbox",
     "com.readdle.SparkDesktop",
     "com.readdle.smartemail-Mac",
@@ -43,6 +45,7 @@ package enum MailDestination {
     Site(host: "mail.proton.me"),
     Site(host: "mail.zoho.com"),
     Site(host: "mail.zoho.eu"),
+    Site(host: "mail.missiveapp.com"),
     Site(host: "app.hey.com"),
     Site(host: "app.fastmail.com", paths: ["/mail"]),
     Site(host: "app.tuta.com"),
