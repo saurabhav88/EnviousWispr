@@ -5,8 +5,8 @@ import Foundation
 public enum MeetingNoteBuilder {
   /// Nil when no chosen part has text.
   ///
-  /// Order: the summary's Decisions, its Action items, the rest of the summary, the user's
-  /// notes, the transcript.
+  /// Order: summary text before its first heading, its Decisions, its Action items, the rest of
+  /// the summary, the user's notes, the transcript.
   public static func note(
     from source: MeetingNoteSource, parts: NoteParts, headings: NoteHeadings
   ) -> MeetingNote? {
@@ -139,8 +139,12 @@ public enum MeetingNoteBuilder {
     guard let decisions = section(decisionsTitle), let actions = section(actionItemsTitle),
       !decisions.overlaps(actions)
     else { return parsed.map(\.block) }
-    let rest = parsed.indices.filter { !decisions.contains($0) && !actions.contains($0) }
-    return (Array(decisions) + Array(actions) + rest).map { parsed[$0].block }
+    // Text with no heading of its own stays first, or it would read as part of a moved section.
+    let opening = parsed.prefix { $0.heading == nil }.indices
+    let rest = parsed.indices.dropFirst(opening.count).filter {
+      !decisions.contains($0) && !actions.contains($0)
+    }
+    return (Array(opening) + Array(decisions) + Array(actions) + rest).map { parsed[$0].block }
   }
 
   /// Line by line. A line that is nothing else is part of a paragraph, so no text is dropped.

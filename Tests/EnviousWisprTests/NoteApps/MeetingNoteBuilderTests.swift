@@ -14,7 +14,8 @@ struct MeetingNoteBuilderTests {
 
   private static func source(
     summary: String? = nil, ownNotes: String? = nil, transcript: [MeetingNoteSource.Line] = [],
-    speakers: [String] = [], invited: [String] = [], title: String = "Acme"
+    speakers: [String] = [], invited: [String] = [], title: String = "Acme",
+    date: Date = MeetingNoteBuilderTests.date
   ) -> MeetingNoteSource {
     MeetingNoteSource(
       title: title, date: date, speakers: speakers, invited: invited, summary: summary,
@@ -119,6 +120,46 @@ struct MeetingNoteBuilderTests {
         .bullet(depth: 0, .markdown("Ja")),
       ]),
     Order(
+      name: "a subsection stays with its moved section",
+      summary: """
+        ## Overview
+        A call.
+        ## Action items
+        - Top
+        ### For Sam
+        - Call back
+        ## Decisions
+        ### Price
+        - Keep it
+        ## Open questions
+        - Date
+        """,
+      blocks: [
+        .heading(level: 2, .markdown("Decisions")),
+        .heading(level: 3, .markdown("Price")),
+        .bullet(depth: 0, .markdown("Keep it")),
+        .heading(level: 2, .markdown("Action items")),
+        .task(depth: 0, done: false, .markdown("Top")),
+        .heading(level: 3, .markdown("For Sam")),
+        .task(depth: 0, done: false, .markdown("Call back")),
+        .heading(level: 2, .markdown("Overview")),
+        .paragraph(.markdown("A call.")),
+        .heading(level: 2, .markdown("Open questions")),
+        .bullet(depth: 0, .markdown("Date")),
+      ]),
+    Order(
+      name: "text before the first heading stays first",
+      summary: "Intro.\n## Overview\nA call.\n## Decisions\n- A\n## Action items\n- B",
+      blocks: [
+        .paragraph(.markdown("Intro.")),
+        .heading(level: 2, .markdown("Decisions")),
+        .bullet(depth: 0, .markdown("A")),
+        .heading(level: 2, .markdown("Action items")),
+        .task(depth: 0, done: false, .markdown("B")),
+        .heading(level: 2, .markdown("Overview")),
+        .paragraph(.markdown("A call.")),
+      ]),
+    Order(
       name: "tick boxes",
       summary: "## Key points\n- [ ] Open\n## Action items\n- [ ] Call\n- [x] Sent\n- Plain",
       blocks: [
@@ -178,23 +219,68 @@ struct MeetingNoteBuilderTests {
     #expect(nobody.people == nil)
   }
 
-  @Test func theHashFollowsOnlyWhatIsSent() {
-    let parts = NoteParts(summary: true, ownNotes: false, transcript: false)
-    let base = MeetingNoteBuilder.sourceHash(
-      of: Self.source(summary: "a", ownNotes: "b"), parts: parts)
+  struct HashCase: Sendable, CustomTestStringConvertible {
+    let name: String
+    var parts = NoteParts(summary: true, ownNotes: true, transcript: true)
+    var after: MeetingNoteSource
+    let changes: Bool
+    var testDescription: String { name }
+  }
+
+  private static let line = MeetingNoteSource.Line(speaker: "Dana", seconds: 5, text: "Hello")
+
+  private static func hashSource(
+    summary: String = "a", ownNotes: String = "b",
+    line: MeetingNoteSource.Line = MeetingNoteBuilderTests.line,
+    speakers: [String] = [], title: String = "Acme", date: Date = MeetingNoteBuilderTests.date
+  ) -> MeetingNoteSource {
+    source(
+      summary: summary, ownNotes: ownNotes, transcript: [line], speakers: speakers, title: title,
+      date: date)
+  }
+
+  static let hashCases: [HashCase] = [
+    HashCase(name: "nothing changed", after: hashSource(), changes: false),
+    HashCase(name: "chosen summary", after: hashSource(summary: "c"), changes: true),
+    HashCase(name: "chosen notes", after: hashSource(ownNotes: "c"), changes: true),
+    HashCase(
+      name: "chosen transcript text",
+      after: hashSource(line: .init(speaker: "Dana", seconds: 5, text: "Bye")), changes: true),
+    HashCase(
+      name: "chosen transcript speaker",
+      after: hashSource(line: .init(speaker: "Sam", seconds: 5, text: "Hello")), changes: true),
+    HashCase(
+      name: "chosen transcript second",
+      after: hashSource(line: .init(speaker: "Dana", seconds: 6, text: "Hello")), changes: true),
+    HashCase(name: "title", after: hashSource(title: "New"), changes: true),
+    HashCase(name: "date", after: hashSource(date: date + 86_400), changes: true),
+    HashCase(name: "people", after: hashSource(speakers: ["Dana"]), changes: true),
+    HashCase(
+      name: "summary not chosen",
+      parts: NoteParts(summary: false, ownNotes: true, transcript: true),
+      after: hashSource(summary: "c"), changes: false),
+    HashCase(
+      name: "notes not chosen",
+      parts: NoteParts(summary: true, ownNotes: false, transcript: true),
+      after: hashSource(ownNotes: "c"), changes: false),
+    HashCase(
+      name: "transcript not chosen",
+      parts: NoteParts(summary: true, ownNotes: true, transcript: false),
+      after: hashSource(line: .init(speaker: "Sam", seconds: 6, text: "Bye")), changes: false),
+  ]
+
+  @Test("the hash changes only when something sent changes", arguments: hashCases)
+  func theHashFollowsOnlyWhatIsSent(_ test: HashCase) {
+    let before = MeetingNoteBuilder.sourceHash(of: Self.hashSource(), parts: test.parts)
+    let after = MeetingNoteBuilder.sourceHash(of: test.after, parts: test.parts)
+    #expect((before != after) == test.changes)
+  }
+
+  @Test func choosingDifferentPartsChangesTheHash() {
+    let source = Self.hashSource()
     #expect(
-      MeetingNoteBuilder.sourceHash(
-        of: Self.source(summary: "a", ownNotes: "other"), parts: parts) == base)
-    #expect(
-      MeetingNoteBuilder.sourceHash(of: Self.source(summary: "c", ownNotes: "b"), parts: parts)
-        != base)
-    #expect(
-      MeetingNoteBuilder.sourceHash(
-        of: Self.source(summary: "a", ownNotes: "b", title: "New"), parts: parts) != base)
-    #expect(
-      MeetingNoteBuilder.sourceHash(
-        of: Self.source(summary: "a", ownNotes: "b", speakers: ["Dana"]), parts: parts) != base)
-    #expect(
-      MeetingNoteBuilder.sourceHash(of: Self.source(summary: "a"), parts: NoteParts()) != base)
+      MeetingNoteBuilder.sourceHash(of: source, parts: NoteParts())
+        != MeetingNoteBuilder.sourceHash(
+          of: source, parts: NoteParts(summary: true, ownNotes: false, transcript: false)))
   }
 }
