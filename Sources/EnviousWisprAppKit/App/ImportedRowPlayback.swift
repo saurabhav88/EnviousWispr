@@ -70,13 +70,13 @@ final class ImportedRowPlayback {
     let before = fence()
     let state = await sources.state(for: rowID)
     guard !Task.isCancelled, before == fence() else { return }
-    // #4831: `.removed` is applied by `dropPlayerForMissingRow()` once the row is
-    // confirmed missing.
-    if state != .removed { sourceState = state }
     switch state {
     case .available, .unverifiable:
+      // Told below, together with its player: until then the page is still checking. Told here,
+      // it read for a moment as an original that cannot be played (#5655).
       break
     case .missing, .changed, .unreadable:
+      sourceState = state
       // #4808: the same original may come back (moved and located again; `.changed` means
       // another file sits at the old path, and Locate accepts only the original), so the place
       // is kept for the row's stored fingerprint.
@@ -85,9 +85,11 @@ final class ImportedRowPlayback {
         retainingPlaceFor: transcripts.currentRow(id: rowID)?.sourceFingerprint)
       return
     case .unsupportedIdentity:
+      sourceState = state
       dropPlayer()
       return
     case .removed:
+      // #4831: applied by `dropPlayerForMissingRow()` once the row is confirmed missing.
       dropPlayerForMissingRow(rowID, transcripts: transcripts)
       return
     }
@@ -99,6 +101,7 @@ final class ImportedRowPlayback {
     }
     guard !Task.isCancelled, before == fence(), let row = transcripts.currentRow(id: rowID)
     else { return }
+    sourceState = state
     guard let opened else {
       dropPlayer(rowID: rowID, retainingPlaceFor: row.sourceFingerprint)
       return
@@ -156,6 +159,13 @@ final class ImportedRowPlayback {
   func dropPlayerForRewrittenRow() {
     dropPlayer()
     sourceState = .removed
+  }
+
+  /// The page shows another row, or none: neither the player nor what was found out about the
+  /// last original stays, so the next one reads as still being checked.
+  func startOver() {
+    dropPlayer()
+    sourceState = nil
   }
 
   /// The page closed: the player and its place are forgotten.

@@ -8,6 +8,8 @@
 // times for these URLs (a fresh checkout or the daily rebuild would otherwise
 // publish a false freshness signal).
 
+import { buildStaticPlayUrl } from '../utils/play-attribution.js';
+
 export const githubUrl = 'https://github.com/saurabhav88/EnviousWispr';
 // #2953: every on-site download goes through the /download doorway, which
 // records the download server-side (with the visitor's own cookie id and the
@@ -17,14 +19,11 @@ export const githubUrl = 'https://github.com/saurabhav88/EnviousWispr';
 export const downloadUrl = '/download?source=onsite';
 
 // #4161: EnviousWispr for Android is a Google Play install, not a doorway
-// download. Each button names its placement in the Play install referrer, so
-// Play Console's acquisition report can attribute the installs; the click is
-// counted on-site as android_store_clicked (SiteServices), never as
-// download_clicked, which counts Mac downloads.
-const PLAY_LISTING = 'https://play.google.com/store/apps/details?id=com.envi.wispr';
+// download. Each button starts with the static placement referrer as a no-JS
+// fallback; SiteServices rewrites it with preserved visit attribution and logs
+// android_store_clicked separately from Mac download_clicked.
 export function playUrl(placement) {
-  const referrer = `utm_source=enviouswispr.com&utm_medium=website&utm_campaign=${placement}`;
-  return `${PLAY_LISTING}&referrer=${encodeURIComponent(referrer)}`;
+  return buildStaticPlayUrl(placement);
 }
 
 export const catalog = [

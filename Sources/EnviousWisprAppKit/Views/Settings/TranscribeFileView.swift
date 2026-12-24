@@ -46,7 +46,7 @@ struct TranscribeFileView: View {
   @Environment(MeetingCoordinator.self) var meetings: MeetingCoordinator?
   /// #5613: the card that says a file ended; it goes when the person reaches this page.
   @Environment(FileImportFinishedCard.self) private var finishedCard: FileImportFinishedCard?
-  @Environment(MainWindowOnScreen.self) private var mainWindow: MainWindowOnScreen?
+  @Environment(WindowOnScreen.self) private var mainWindow: WindowOnScreen?
 
   /// #5414: the file's language window (it holds the needs-another-model box too), and the
   /// does-not-know box before using a model.
