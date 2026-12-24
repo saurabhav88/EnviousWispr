@@ -71,7 +71,8 @@ struct NotionDestinationTests {
       await rig.destination.create(note(), attempt: attempt).writtenNote)
 
     let page = try #require(rig.notion.page(written.noteID))
-    #expect(page.title == Self.title)
+    // The same escapes as in an update.
+    #expect(page.title == #"Pricing review: Q3 \[draft\]"#)
     #expect(page.text == Self.body)
     #expect(page.parent == Self.parent)
     #expect(written.title == Self.title)
@@ -376,10 +377,10 @@ struct NotionDestinationTests {
   @Test("a client's page is made under the chosen page once")
   func makePlace() async throws {
     let rig = try await rig()
-    let made = await rig.destination.makePlace(named: " Acme ", beside: Self.place)
-    #expect(made == .success(.notion(pageID: FakeNotion.id(1_001), name: "Acme")))
-    #expect(await rig.destination.makePlace(named: "ACME", beside: Self.place) == made)
-    #expect(rig.notion.children(of: Self.parent).map(\.title) == ["Acme"])
+    let made = await rig.destination.makePlace(named: " Acme [US] ", beside: Self.place)
+    #expect(made == .success(.notion(pageID: FakeNotion.id(1_001), name: "Acme [US]")))
+    #expect(await rig.destination.makePlace(named: "ACME [us]", beside: Self.place) == made)
+    #expect(rig.notion.children(of: Self.parent).map(\.title) == [#"Acme \[US\]"#])
 
     rig.notion.change { $0.cutReplies = true }
     #expect(

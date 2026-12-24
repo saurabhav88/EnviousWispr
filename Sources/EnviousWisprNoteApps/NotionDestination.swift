@@ -215,10 +215,14 @@ public struct NotionDestination: NoteDestination {
     let results: [Page]
   }
 
+  /// The title gets the same escapes as in an update, where Notion documents it as Markdown. For a
+  /// new page Notion does not say it, and the live check sent no title with marks.
   private func makePage(
     titled title: String, body: String?, under parent: String, within limit: NotionTimeLimit
   ) async throws(NotionFailure) -> String {
-    var page: [String: NotionJSON] = ["properties": ["title": .text(title)]]
+    var page: [String: NotionJSON] = [
+      "properties": ["title": .text(NotionNoteText.escaped(title))]
+    ]
     if let body { page["content"] = .text(body) }
     let reply: Created = try await client.call(
       .createPages,

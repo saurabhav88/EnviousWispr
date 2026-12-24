@@ -93,19 +93,23 @@ struct NotionSessionTests {
 
   /// Signed in at `now`. The clock then shows `at`.
   private func signedIn(
-    _ server: Server, store: Store = Store(), at date: Date = later
+    _ server: Server, store: Store = Store(), at date: Date = later,
+    onRefreshJoined: @escaping @Sendable () -> Void = {}
   ) async throws -> NotionSession {
     let before = NotionSession(
       store: store.live, http: { try await server.http($0) }, now: { Self.now })
     try await before.signIn(
       clientID: "client-1", tokenReply: Data(Self.tokens("access-1", "refresh+1/=").utf8))
-    return relaunched(server, store: store, at: date)
+    return relaunched(server, store: store, at: date, onRefreshJoined: onRefreshJoined)
   }
 
   private func relaunched(
-    _ server: Server, store: Store, at date: Date = later
+    _ server: Server, store: Store, at date: Date = later,
+    onRefreshJoined: @escaping @Sendable () -> Void = {}
   ) -> NotionSession {
-    NotionSession(store: store.live, http: { try await server.http($0) }, now: { date })
+    NotionSession(
+      store: store.live, http: { try await server.http($0) }, now: { date },
+      onRefreshJoined: onRefreshJoined)
   }
 
   private func value(_ result: Result<NotionToken, NoteSendFailure>) throws -> String {
@@ -148,14 +152,24 @@ struct NotionSessionTests {
       await asked.open()
       await mayAnswer.wait()
     }
-    let session = try await signedIn(server)
+    let joined = OSAllocatedUnfairLock(initialState: 0)
+    let allJoined = AsyncGate()
+    let session = try await signedIn(
+      server,
+      onRefreshJoined: {
+        let count = joined.withLock {
+          $0 += 1
+          return $0
+        }
+        if count == 5 { Task { await allJoined.open() } }
+      })
 
     let first = Task { await session.token() }
     await asked.wait()
     first.cancel()
     let others = (0..<4).map { _ in Task { await session.token() } }
-    // Lets the others reach the session. One that comes later asks nothing either.
-    for _ in 0..<20 { _ = await session.status() }
+    // One that came after the answer would find the new token and prove nothing.
+    await allJoined.wait()
     await mayAnswer.open()
 
     for caller in [first] + others { #expect(try value(await caller.value) == "access-2") }

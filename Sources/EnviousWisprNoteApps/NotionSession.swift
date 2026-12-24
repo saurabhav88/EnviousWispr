@@ -90,6 +90,7 @@ public actor NotionSession {
   private let store: NotionSessionStore
   private let http: NotionHTTP
   private let now: @Sendable () -> Date
+  private let onRefreshJoined: @Sendable () -> Void
   private var saved: Record?
   /// What the store refused to take. It must be saved before anything else happens.
   private var unsaved: Record?
@@ -99,12 +100,15 @@ public actor NotionSession {
     self.init(store: store, http: http, now: { Date() })
   }
 
+  /// `onRefreshJoined`: a test hears of each caller that is about to wait for a refresh.
   init(
-    store: NotionSessionStore, http: @escaping NotionHTTP, now: @escaping @Sendable () -> Date
+    store: NotionSessionStore, http: @escaping NotionHTTP, now: @escaping @Sendable () -> Date,
+    onRefreshJoined: @escaping @Sendable () -> Void = {}
   ) {
     self.store = store
     self.http = http
     self.now = now
+    self.onRefreshJoined = onRefreshJoined
   }
 
   // MARK: - Sign-in
@@ -171,6 +175,7 @@ public actor NotionSession {
     // have answered already.
     let task = refreshing ?? Task { await self.refresh(grant, clientID: clientID) }
     refreshing = task
+    onRefreshJoined()
     return await task.value
   }
 
