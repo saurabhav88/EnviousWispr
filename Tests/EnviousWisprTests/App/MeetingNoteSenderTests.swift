@@ -191,6 +191,22 @@ import Testing
       #expect(twice.emitted.map(\.reason) == [.writeFailed])
     }
 
+    @Test(
+      "a lost answer that proves nothing is unclear; only Send again asks about a second copy",
+      arguments: [NoteSendFailure.unclear, .offline])
+    func lostAnswerUnproven(_ reason: NoteSendFailure) async throws {
+      let rig = try Rig()
+      rig.app.answers = [.madeNoAnswer, .madeNoAnswer]
+      rig.app.findAnswer = .unknown(reason)
+      rig.send()
+      #expect(await rig.line() == "unclear")
+      rig.sender.sendAgain(rig.meeting, .obsidian)
+      #expect(await rig.line() == "secondCopy")
+      rig.sender.confirmSendAgain(rig.meeting, .obsidian)
+      #expect(await rig.line() == "unclear")
+      #expect(rig.app.calls == ["create", "create"])
+    }
+
     @Test("a second click finds the first one's result and writes nothing")
     func doubleClicks() async throws {
       let rig = try Rig()
@@ -283,6 +299,24 @@ import Testing
       #expect(rig.app.notes.count == 1)
     }
 
+    @Test("a note that may be there stays unproven when our record cannot be saved")
+    func unclearRecordNotSaved() async throws {
+      let rig = try Rig()
+      try rig.put(.unclear)
+      _ = rig.app.add(try #require(rig.onDisk?.pending?.id), title: "Pricing")
+      try rig.lockFolder(true)
+      defer { try? rig.lockFolder(false) }
+      rig.sender.sendAgain(rig.meeting, .obsidian)
+      #expect(await rig.line() == "secondCopy")
+
+      try rig.lockFolder(false)
+      rig.sender.tryNow(rig.meeting, .obsidian)
+      #expect(await rig.line() == "unclear")
+      #expect(rig.app.notes.count == 1)
+      #expect(rig.app.calls.isEmpty)
+      #expect(rig.record == "writing unclear")
+    }
+
     @Test("a receipt that cannot be saved is saved at the next look, or found after a relaunch")
     func recordNotSavedAfter() async throws {
       for relaunches in [false, true] {
@@ -360,6 +394,96 @@ import Testing
       #expect(await rig.line() == nil)
       #expect(rig.app.notes.isEmpty)
       #expect(rig.record == "stopped")
+    }
+
+    /// An update or a removal whose answer never came.
+    struct Unanswered: CustomTestStringConvertible {
+      let event: Event
+      /// The other app did it all the same.
+      let happened: Bool
+      /// Somebody typed in the note meanwhile.
+      let edited: Bool
+      let calls: [String]
+      let line: String?
+      let record: String
+      var testDescription: String { "\(event.rawValue) happened=\(happened) edited=\(edited)" }
+    }
+
+    nonisolated static let unanswered: [Unanswered] = [
+      Unanswered(
+        event: .update, happened: false, edited: false, calls: ["update", "update"],
+        line: "saved", record: "sent"),
+      Unanswered(
+        event: .update, happened: false, edited: true, calls: ["update"], line: "conflict",
+        record: "sent"),
+      Unanswered(
+        event: .update, happened: true, edited: false, calls: ["update"], line: "conflict",
+        record: "sent"),
+      Unanswered(
+        event: .undo, happened: false, edited: false, calls: ["remove", "remove"], line: nil,
+        record: "stopped"),
+      Unanswered(
+        event: .undo, happened: false, edited: true, calls: ["remove"], line: "askRemove",
+        record: "sent"),
+      Unanswered(
+        event: .undo, happened: true, edited: false, calls: ["remove"], line: nil,
+        record: "stopped"),
+    ]
+
+    @Test(
+      "an update or a removal without an answer is repeated only on the note as we left it",
+      arguments: unanswered, [false, true])
+    func changeWithoutAnswer(_ row: Unanswered, stops: Bool) async throws {
+      let rig = try Rig()
+      try rig.put(.changed)
+      rig.app.answers = [
+        stops
+          ? (row.happened ? .stopsAfter : .stopsBefore)
+          : (row.happened ? .madeNoAnswer : .lostNoAnswer)
+      ]
+      if row.edited { rig.app.beforeWrite = { rig.app.editNote() } }
+      if row.event == .update {
+        rig.sender.update(rig.meeting, .obsidian)
+      } else {
+        rig.sender.undo(rig.meeting, .obsidian)
+      }
+      if stops {
+        await MeetingCoordinatorTests.eventually("write started") { rig.app.calls.count == 1 }
+        #expect(rig.record == "writing")
+        rig.sender = rig.makeSender()
+        await rig.sender.launch([rig.meeting])
+      }
+      #expect(await rig.line() == row.line)
+      #expect(rig.app.calls == row.calls)
+      #expect(rig.record == row.record)
+      #expect(rig.app.notes.count == (row.record == "stopped" ? 0 : 1))
+      #expect(rig.app.notes.contains { $0.version.hasSuffix("edited") } == row.edited)
+    }
+
+    @Test("Replace it is a yes for one write: when its answer is lost we ask again")
+    func replaceWithoutAnswer() async throws {
+      let rig = try Rig()
+      try rig.put(.changed)
+      rig.app.editNote()
+      rig.app.answers = [.lostNoAnswer]
+      rig.sender.update(rig.meeting, .obsidian)
+      rig.sender.replaceTheirs(rig.meeting, .obsidian)
+      #expect(await rig.line() == "conflict")
+      #expect(rig.app.calls == ["update, old copy kept"])
+    }
+
+    @Test("an update that twice gets no answer is unclear, and Send again finishes it")
+    func updateTwiceWithoutAnswer() async throws {
+      let rig = try Rig()
+      try rig.put(.changed)
+      rig.app.answers = [.lostNoAnswer, .lostNoAnswer]
+      rig.sender.update(rig.meeting, .obsidian)
+      #expect(await rig.line() == "unclear")
+      #expect(rig.record == "writing unclear")
+      rig.sender.sendAgain(rig.meeting, .obsidian)
+      #expect(await rig.line() == "saved")
+      #expect(rig.app.calls == ["update", "update", "update"])
+      #expect(rig.app.notes.count == 1)
     }
 
     @Test("an app that cannot show changes always asks before an update or a removal")
@@ -461,6 +585,30 @@ import Testing
       #expect(await rig.line() == "saved")
       #expect(rig.onDisk?.receipt?.place == place)
       #expect(rig.emitted.map(\.by) == [.automatic, .click])
+    }
+
+    @Test("a failed automatic note that is not owed any more goes only where the user says")
+    func automaticNotOwedAnyMore() async throws {
+      let rig = try Rig()
+      try rig.put(.owed)
+      rig.app.answers = [.refuses(.folderMissing)]
+      rig.sender.contentReady(rig.meeting)
+      #expect(await rig.line() == "folderGone")
+
+      rig.owed = nil
+      rig.setup[.obsidian]?.meetings =
+        .obsidian(vaultPath: "/v", bookmark: nil, folder: "Meetings")
+      rig.sender = rig.makeSender()
+      rig.sender.tryNow(rig.meeting, .obsidian)
+      rig.sender.createMissingFolder(rig.meeting, .obsidian)
+      rig.sender.sendWithoutTranscript(rig.meeting, .obsidian)
+      #expect(await rig.line() == "notSent")
+      #expect(rig.app.calls == ["create"])
+      #expect(rig.record == "none folderMissing")
+
+      rig.sender.chooseAnotherPlace(rig.meeting, Rig.place)
+      #expect(await rig.line() == "saved")
+      #expect(rig.onDisk?.receipt?.place == Rig.place)
     }
 
     @Test("a note that is too large can go without its transcript")

@@ -613,10 +613,13 @@ struct MeetingWiringTests {
     #expect(rig.transcripts.hasRow(id: row.id))
   }
 
-  /// #5652: when this fails, a finished meeting cannot be sent to Obsidian, the note differs from
-  /// the meeting's page, its name is in the log, or deleting the meeting deletes the note.
-  @Test("a finished meeting goes to an Obsidian vault, and its note stays when it is deleted")
-  func noteToObsidian() async throws {
+  /// #5652: when this fails, a finished meeting cannot be sent to Obsidian, a note that a quit cut
+  /// short never arrives, the note differs from the meeting's page, its name is in the log, or
+  /// deleting the meeting deletes the note.
+  @Test(
+    "a finished meeting goes to an Obsidian vault, and its note stays when it is deleted",
+    arguments: [false, true])
+  func noteToObsidian(cutShortByQuit: Bool) async throws {
     let rig = try Rig()
     let vault = rig.root.appendingPathComponent("Vault", isDirectory: true)
     for folder in [".obsidian", "Clients"] {
@@ -644,14 +647,25 @@ struct MeetingWiringTests {
           originalTextRange: 0..<text.utf16.count)
       ], meetingID: record.id)
     try await rig.transcripts.saveAndShowDurably(row)
+    if cutShortByQuit {
+      let request = PendingNote(
+        phase: .writing, action: .create, byClick: true, place: place,
+        parts: NoteParts(transcript: true), title: "Pricing review", sourceHash: "", at: Date())
+      try rig.store.saveSentNote(
+        SentNote(pending: request), for: .obsidian, meeting: record.id)
+    }
     let coordinator = MeetingWiring.make(rig.inputs)
     let sender = try #require(coordinator.noteSender)
     coordinator.launch()
-    await MeetingCoordinatorTests.eventually("can be sent") {
-      sender.menuState(record.id, .obsidian) == .canSend
+    if cutShortByQuit {
+      // Nothing here may ask the sender first: only the launch can finish the note.
+      #expect(await rig.lineBox.waitForLine(containing: "app=obsidian action=create outcome=done"))
+    } else {
+      await MeetingCoordinatorTests.eventually("can be sent") {
+        sender.menuState(record.id, .obsidian) == .canSend
+      }
+      sender.send(record.id, app: .obsidian, place: place, parts: NoteParts(transcript: true))
     }
-
-    sender.send(record.id, app: .obsidian, place: place, parts: NoteParts(transcript: true))
     await MeetingCoordinatorTests.eventually("saved") {
       sender.menuState(record.id, .obsidian) == .sent(canUpdate: false)
     }

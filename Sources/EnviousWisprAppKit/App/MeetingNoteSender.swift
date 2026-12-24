@@ -72,7 +72,8 @@ final class MeetingNoteSender {
     case waiting(About)
     case notByItself(About, client: String, Reason)
     case excerptsOnly(About)
-    /// An automatic note that will not go by itself any more.
+    /// An automatic note that will not go by itself any more. Its folder is not known now, so
+    /// only Choose folder sends it.
     case notSent(About, NoteSendFailure)
     /// It may have been saved: Open, Send again, close.
     case unclear(About)
@@ -111,8 +112,8 @@ final class MeetingNoteSender {
   /// One try to carry out a request.
   private struct Attempt {
     var request: PendingNote
-    /// The user pressed a button for it just now.
-    var byUser = false
+    /// The user pressed Send again. When we still cannot tell, we ask about a second copy.
+    var isSendAgain = false
     /// The user agreed to lose the changes made in the other app.
     var confirmed = false
     /// A write that got no answer and is proven absent may be made once more.
@@ -338,9 +339,10 @@ final class MeetingNoteSender {
   /// Does again what did not work.
   func tryNow(_ meetingID: UUID, _ app: NoteApp) {
     perform(meetingID, app) { sender, key in
+      let note = sender.entry(key)
       if let request = sender.requestToRepeat(key) {
         await sender.start(key, request)
-      } else if sender.entry(key).problem != nil {
+      } else if note.problem != nil, note.receipt != nil {
         await sender.openNote(key)
       }
     }
@@ -353,7 +355,7 @@ final class MeetingNoteSender {
       let note = sender.entry(key)
       if let pending = note.pending {
         guard pending.phase == .writing else { return }
-        await sender.start(key, pending.byUser())
+        await sender.start(key, pending.byUser(), isSendAgain: true)
       } else if note.problem?.reason == .noteMissing, let receipt = note.receipt, sender.isOn(app),
         let request = sender.newRequest(key, place: receipt.place, parts: receipt.parts)
       {
@@ -388,8 +390,15 @@ final class MeetingNoteSender {
 
   func chooseAnotherPlace(_ meetingID: UUID, _ place: NotePlace) {
     perform(meetingID, place.app) { sender, key in
-      guard let request = sender.requestToRepeat(key), request.action == .create else { return }
-      await sender.start(key, request.byUser(place: place))
+      let note = sender.entry(key)
+      var request = sender.requestToRepeat(key)?.byUser(place: place)
+      if request == nil, note.problem != nil, note.receipt == nil,
+        let parts = sender.partsNow(place.app)
+      {
+        request = sender.newRequest(key, place: place, parts: parts)
+      }
+      guard let request, request.action == .create else { return }
+      await sender.start(key, request)
     }
   }
 
@@ -520,12 +529,14 @@ final class MeetingNoteSender {
   // MARK: - Sending
 
   /// Saves what the user asked for, so that it survives a quit, and does it.
-  private func start(_ key: Key, _ request: PendingNote, confirmed: Bool = false) async {
+  private func start(
+    _ key: Key, _ request: PendingNote, confirmed: Bool = false, isSendAgain: Bool = false
+  ) async {
     sending.insert(key)
     defer { sending.remove(key) }
     questions[key] = nil
     stopRetrying(key)
-    let attempt = Attempt(request: request, byUser: true, confirmed: confirmed)
+    let attempt = Attempt(request: request, isSendAgain: isSendAgain, confirmed: confirmed)
     switch await change(
       key,
       {
@@ -536,6 +547,9 @@ final class MeetingNoteSender {
       })
     {
     case .yes: await run(key, attempt)
+    // Our file still says `writing` and a search writes nothing. Without one the note would count
+    // as not sent, and the next try would make a second one.
+    case .no where request.mayBeThere: await run(key, attempt)
     case .no: await fail(key, attempt, .recordNotSaved)
     case .superseded: break
     }
@@ -564,9 +578,10 @@ final class MeetingNoteSender {
         return await fail(key, attempt, earlier == .unclear ? .writeFailed : earlier ?? .writeFailed)
       }
       attempt.mayRepeat = false
+      attempt.isSendAgain = false
       await write(key, attempt)
     case .unknown(let reason):
-      if attempt.byUser, reason == .unclear || reason.retriesByItself {
+      if attempt.isSendAgain, reason == .unclear || reason.retriesByItself {
         questions[key] = .secondCopy
       }
       await markUnclear(key, attempt, reason)
@@ -825,15 +840,10 @@ final class MeetingNoteSender {
       title: receipt.title, sourceHash: receipt.sourceHash, at: deps.now())
   }
 
-  /// What a button beside a problem repeats. An automatic note that is not owed any more goes to
-  /// the app's Meetings folder.
+  /// What a button beside a problem repeats, in the same place. Nil for an automatic note that is
+  /// not owed any more: we do not know its folder, and another one would be a guess.
   private func requestToRepeat(_ key: Key) -> PendingNote? {
-    let note = entry(key)
-    if let request = note.pending ?? owed(key) { return request.byUser() }
-    guard note.problem != nil, note.receipt == nil, isOn(key.app),
-      let app = deps.setup()?[key.app]
-    else { return nil }
-    return newRequest(key, place: app.meetings, parts: app.parts)
+    (entry(key).pending ?? owed(key))?.byUser()
   }
 
   private func owed(_ key: Key) -> PendingNote? {
