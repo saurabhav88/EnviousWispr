@@ -56,6 +56,10 @@ public struct ExecutionMetrics: Codable, Sendable {
   /// #5556: how many file names were delivered as the window spells them. Nil when the window gave
   /// none. Never the names.
   public var screenFileNames: Int?
+  /// #5556: the same for the other names of the window, and what became of the questions about them
+  /// (a closed set of names). Nil when the window gave none. Never the names.
+  public var screenNames: Int?
+  public var screenNameCheck: String?
   /// #1946. Present ONLY when the 100 ms casing deadline actually fired, which
   /// is the only time "which step was slow" has an answer. Names and durations,
   /// never text: `casingDeadlinePhase` is a closed-set label and
@@ -266,6 +270,8 @@ public struct ExecutionMetrics: Codable, Sendable {
     screenRead: String? = nil,
     emailLayoutApplied: Bool? = nil,
     screenFileNames: Int? = nil,
+    screenNames: Int? = nil,
+    screenNameCheck: String? = nil,
     pastePayloadKind: String? = nil,
     axDeclineReason: String? = nil,
     axSettability: String? = nil,
@@ -347,6 +353,8 @@ public struct ExecutionMetrics: Codable, Sendable {
     self.screenRead = screenRead
     self.emailLayoutApplied = emailLayoutApplied
     self.screenFileNames = screenFileNames
+    self.screenNames = screenNames
+    self.screenNameCheck = screenNameCheck
     self.pastePayloadKind = pastePayloadKind
     self.axDeclineReason = axDeclineReason
     self.axSettability = axSettability

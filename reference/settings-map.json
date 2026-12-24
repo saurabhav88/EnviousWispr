@@ -5,7 +5,7 @@
     "vocabularyBlocks" : 9984
   },
   "fingerprints" : {
-    "mapSHA256" : "9efbd09cc8c7762786e0fcc027a27756c499d10bd11c94150ed629c5c0044158",
+    "mapSHA256" : "720f35df4d9d1e86a0149a18656387e1148ca914e6a4e8236d4d3ec21a7086c3",
     "vocabularyCanonicalization" : "length-prefixed-v1",
     "vocabularySHA256" : "3202255a60f94420d6c8435958e58fb453dbbf6d0d976d0f0ad2ce0ca9dcf931"
   },
@@ -31724,11 +31724,11 @@
       "declaredIn" : "Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift",
       "description" : {
         "catalog" : "Sources/EnviousWispr/Resources/Localizable.xcstrings",
-        "de" : "Formatiert E-Mails. Schreibt Dateinamen so, wie sie auf dem Bildschirm stehen.",
-        "en" : "Lays out emails. Spells file names as shown on screen.",
-        "es" : "Da formato a los correos. Escribe los nombres de archivo como aparecen en pantalla.",
-        "fr" : "Met les e-mails en forme. Écrit les noms de fichiers comme ils apparaissent à l’écran.",
-        "key" : "Lays out emails. Spells file names as shown on screen.",
+        "de" : "Formatiert E-Mails. Schreibt Namen so, wie sie auf dem Bildschirm stehen.",
+        "en" : "Lays out emails. Spells names as shown on screen.",
+        "es" : "Da formato a los correos. Escribe los nombres como aparecen en pantalla.",
+        "fr" : "Met les e-mails en forme. Écrit les noms comme ils apparaissent à l’écran.",
+        "key" : "Lays out emails. Spells names as shown on screen.",
         "source" : "resource",
         "table" : "Localizable"
       },

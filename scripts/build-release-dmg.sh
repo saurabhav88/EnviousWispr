@@ -308,6 +308,17 @@ else
     echo "::error::Output-safety classifier model missing from app bundle: neither OutputClassifier.mlmodelc nor OutputClassifier.mlpackage in Contents/Resources (#1226)"; exit 1
 fi
 
+# #5556: the small model that checks a name from the screen. It is quiet when it is missing
+# (only the sure fixes are left), so the release checks for it. Either form is valid, as for the
+# classifier above, and it reads with the classifier's tokenizer, which is checked there.
+if [[ -d "$BUNDLE/Contents/Resources/ScreenNameCheck.mlmodelc" ]]; then
+    echo "    screen name model present in the app bundle (compiled .mlmodelc)"
+elif [[ -d "$BUNDLE/Contents/Resources/ScreenNameCheck.mlpackage" ]]; then
+    echo "    WARNING: screen name model ships as an uncompiled .mlpackage; the app will compile it on-device at first use"
+else
+    echo "::error::Screen name model missing from app bundle: neither ScreenNameCheck.mlmodelc nor ScreenNameCheck.mlpackage in Contents/Resources (#5556)"; exit 1
+fi
+
 # #2123: the universal preview engine's two bundled resources, same gate shape
 # and same reasoning as the VAD model above. Packaged ONLY by Project.swift —
 # Package.swift ships the manifest never (the app target excludes Resources) and
@@ -721,6 +732,11 @@ if [[ ! -d "$APP_IN_DMG/Contents/Resources/OutputClassifier.mlmodelc" \
     echo "::error::Output-safety classifier model missing from shipped app (#1226)"; exit 1
 fi
 echo "    output-safety classifier present in the shipped app (model + tokenizer)"
+if [[ ! -d "$APP_IN_DMG/Contents/Resources/ScreenNameCheck.mlmodelc" \
+    && ! -d "$APP_IN_DMG/Contents/Resources/ScreenNameCheck.mlpackage" ]]; then
+    echo "::error::Screen name model missing from shipped app (#5556)"; exit 1
+fi
+echo "    screen name model present in the shipped app"
 
 # GPLv3 §6 / MIT / BSD / Apache: assert the license material travels INSIDE the
 # signed app bundle (content checks, not just presence) — a stale/empty/wrong

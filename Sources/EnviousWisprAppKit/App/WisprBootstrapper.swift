@@ -946,6 +946,7 @@ package final class WisprBootstrapper {
     // construction would silently overwrite the first driver's VAD callback.
     let vadSource = KernelDictationDriverFactory.makeSharedVADSignalSource(
       audioCapture: audioCapture)
+    let screenNameCheck = KernelDictationDriverFactory.makeScreenNameCheck()
 
     // PR-4b.4 of #827: Parakeet recordings flow through the kernel via the
     // driver constructed by `KernelDictationDriverFactory`. The factory
@@ -1015,7 +1016,8 @@ package final class WisprBootstrapper {
         isSharedEngineHeldByOtherWorkload: { [engineLease] in
           engineLease.currentHolder == .meeting
         },
-        chordModifierClear: chordModifierClear
+        chordModifierClear: chordModifierClear,
+        screenNameCheck: screenNameCheck
       ))
 
     // W6: language-flip telemetry wired via a closure so `EnviousWisprASR`
@@ -1089,7 +1091,8 @@ package final class WisprBootstrapper {
             takeID: takeID, changeCount: changeCount, reportShown: reportShown)
         },
         snippetStartup: snippetsCoordinator.startup,
-        chordModifierClear: chordModifierClear
+        chordModifierClear: chordModifierClear,
+        screenNameCheck: screenNameCheck
       ))
     // #5414: the Cohere driver, one for both sizes.
     let cohereDriver = KernelDictationDriverFactory.makeForCohere(
@@ -1128,7 +1131,8 @@ package final class WisprBootstrapper {
             takeID: takeID, changeCount: changeCount, reportShown: reportShown)
         },
         snippetStartup: snippetsCoordinator.startup,
-        chordModifierClear: chordModifierClear
+        chordModifierClear: chordModifierClear,
+        screenNameCheck: screenNameCheck
       ))
     // #5414 §3.2: the one holder of every driver. Everything below reaches a driver through
     // it; the locals above exist only to build it.
