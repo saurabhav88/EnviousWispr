@@ -1,3 +1,4 @@
+import EnviousWisprCore
 import Foundation
 
 /// The vaults that Obsidian knows, read from its own list (#5652). Read only.
@@ -43,5 +44,20 @@ public struct ObsidianVaults: Sendable {
     }
 
     let vaults: [String: Entry]
+  }
+}
+
+extension NotePlace {
+  /// `folder` in a vault that the user chose. The bookmark finds the vault after it moved.
+  public static func folder(_ folder: String, inVault vault: URL) -> NotePlace {
+    .obsidian(
+      vaultPath: ObsidianDestination.path(vault), bookmark: try? vault.bookmarkData(),
+      folder: folder)
+  }
+
+  /// The folder of the same name in another vault. A place in another app stays as it is.
+  public func moved(toVault vault: URL) -> NotePlace {
+    guard case .obsidian(_, _, let folder) = self else { return self }
+    return .folder(folder, inVault: vault)
   }
 }

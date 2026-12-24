@@ -1,4 +1,5 @@
 import EnviousWisprCore
+import EnviousWisprNoteApps
 import EnviousWisprStorage
 import Foundation
 
@@ -62,5 +63,17 @@ final class NoteAppsModel {
       }
     loaded = first
     return first
+  }
+}
+
+extension NoteAppsSetup {
+  /// There is one vault. Another one takes the folders of the same names, also those of clients.
+  mutating func useVault(_ vault: URL) {
+    if let meetings = self[.obsidian]?.meetings {
+      self[.obsidian]?.meetings = meetings.moved(toVault: vault)
+    }
+    for index in clients.indices {
+      clients[index].place = clients[index].place.moved(toVault: vault)
+    }
   }
 }

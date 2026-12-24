@@ -123,7 +123,7 @@ public struct NoteProblem: Codable, Sendable, Equatable {
 /// outside, so a crash or a lost answer is followed by a search and never by a second note.
 public struct PendingNote: Codable, Sendable, Equatable {
   public enum Phase: String, Codable, Sendable {
-    /// The user asked for it. Nothing is written outside yet.
+    /// The user asked for it, or an automatic note did not go. Nothing is written outside.
     case wanted
     /// The outside write may have happened.
     case writing

@@ -497,7 +497,7 @@ public struct ObsidianDestination: NoteVersionPredicting {
     return root.appending(path: relative)
   }
 
-  private static func path(_ url: URL) -> String {
+  static func path(_ url: URL) -> String {
     var path = url.path(percentEncoded: false)
     while path.count > 1, path.hasSuffix("/") { path.removeLast() }
     return path

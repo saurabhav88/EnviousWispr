@@ -52,6 +52,8 @@ final class MeetingNoteSender {
       let place: String
       /// What was asked for.
       let action: PendingNote.Action
+      /// False: the note is there already, so choosing another folder changes nothing.
+      let canChoosePlace: Bool
     }
 
     /// Why a note for a known client waits for a click.
@@ -97,7 +99,10 @@ final class MeetingNoteSender {
   }
 
   enum MenuState: Equatable {
-    case notSetUp, canSend, nothingToSend, sending
+    case notSetUp, canSend, sending
+    /// Send is there, but disabled: the meeting has nothing to send now, or the line on its page
+    /// asks what to do with a note that may be there.
+    case cannotSendNow
     case sent(canUpdate: Bool)
     /// Our record of this meeting cannot be read, or a newer build wrote it.
     case readOnly
@@ -196,8 +201,10 @@ final class MeetingNoteSender {
         canUpdate: isOn(app) && note?.pending == nil && changedHash(key, since: receipt) != nil)
     }
     guard let parts = partsNow(app) else { return .notSetUp }
-    if note?.isUnderWay == true { return .sending }
-    return record != nil && content(meetingID, parts)?.hasNote == true ? .canSend : .nothingToSend
+    if note?.pending?.phase == .writing {
+      return note?.problem == nil ? .sending : .cannotSendNow
+    }
+    return record != nil && content(meetingID, parts)?.hasNote == true ? .canSend : .cannotSendNow
   }
 
   /// True while a note is on its way: a relaunch waits.
@@ -218,7 +225,8 @@ final class MeetingNoteSender {
     let request = asked(key)
     let place = request?.place ?? note.receipt?.place
     let about = Line.About(
-      app: key.app, place: place?.displayName ?? "", action: request?.action ?? .create)
+      app: key.app, place: place?.displayName ?? "", action: request?.action ?? .create,
+      canChoosePlace: request?.action == .create)
     if sending.contains(key) { return .sending(about) }
     // Nothing of ours is there, and the user turned the app off.
     if isOff(key.app), note.receipt == nil, note.pending?.phase != .writing { return nil }
@@ -229,7 +237,8 @@ final class MeetingNoteSender {
     case .removeUnseen: return .cannotSeeChanges(asking(about, .remove))
     case .secondCopy(let place):
       return .secondCopy(
-        Line.About(app: key.app, place: place.displayName, action: about.action))
+        Line.About(
+          app: key.app, place: place.displayName, action: about.action, canChoosePlace: true))
     case nil: break
     }
     if let reason = note.problem?.reason {
@@ -250,7 +259,7 @@ final class MeetingNoteSender {
   }
 
   private func asking(_ about: Line.About, _ action: PendingNote.Action) -> Line.About {
-    Line.About(app: about.app, place: about.place, action: action)
+    Line.About(app: about.app, place: about.place, action: action, canChoosePlace: false)
   }
 
   /// `mayBeThere`: the outside write may have happened, so the user looks there first.
@@ -276,11 +285,12 @@ final class MeetingNoteSender {
 
   // MARK: - What the user asks for
 
+  /// Takes the place of a request that did not go: nothing was written for it.
   func send(_ meetingID: UUID, app: NoteApp, place: NotePlace, parts: NoteParts) {
     guard place.app == app else { return }
     perform(meetingID, app) { sender, key in
       let note = sender.entry(key)
-      guard !note.isUnderWay, note.receipt == nil, sender.isOn(app),
+      guard note.pending?.phase != .writing, note.receipt == nil, sender.isOn(app),
         let request = sender.newRequest(key, place: place, parts: parts)
       else { return }
       await sender.start(key, request)
@@ -464,6 +474,24 @@ final class MeetingNoteSender {
     }
   }
 
+  /// Where the note is, or where it was to go.
+  func place(of meetingID: UUID, _ app: NoteApp) -> NotePlace? {
+    let key = Key(meeting: meetingID, app: app)
+    return asked(key)?.place ?? entry(key).receipt?.place
+  }
+
+  /// The folders or pages that Change… offers.
+  func places(near place: NotePlace) async -> Result<[NotePlace], NoteSendFailure> {
+    await deps.destinations[place.app]?.places(near: place) ?? .failure(.writeFailed)
+  }
+
+  func makePlace(named name: String, beside place: NotePlace) async
+    -> Result<NotePlace, NoteSendFailure>
+  {
+    await deps.destinations[place.app]?.makePlace(named: name, beside: place)
+      ?? .failure(.writeFailed)
+  }
+
   // MARK: - Looking again
 
   /// Something about the meeting may be new. Goes on with what is owed, waits or got no answer.
@@ -613,7 +641,8 @@ final class MeetingNoteSender {
     case .absent:
       guard attempt.mayRepeat, mayWriteAgain(key, attempt.request) else {
         let earlier = entry(key).problem?.reason
-        return await fail(key, attempt, earlier == .unclear ? .writeFailed : earlier ?? .writeFailed)
+        return await fail(
+          key, attempt, earlier == .unclear ? .writeFailed : earlier ?? .writeFailed)
       }
       attempt.mayRepeat = false
       attempt.isSendAgain = false
@@ -1145,11 +1174,6 @@ extension PendingNote {
       place: place ?? self.place, parts: parts ?? self.parts, title: title,
       sourceHash: sourceHash, at: at)
   }
-}
-
-extension SentNote {
-  /// The user asked for something that has not ended, or a write has started: Send has to wait.
-  fileprivate var isUnderWay: Bool { pending.map { !$0.isFromRule } ?? false }
 }
 
 extension NotePlace {

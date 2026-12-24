@@ -54,6 +54,37 @@ struct NoteAppsModelTests {
     #expect(changes == 0)
   }
 
+  @Test("another vault takes the folders of the old one; other apps keep their places")
+  func anotherVault() throws {
+    let vault = directory.appending(path: "New vault", directoryHint: .isDirectory)
+    try FileManager.default.createDirectory(at: vault, withIntermediateDirectories: true)
+    let page = NotePlace.notion(pageID: "p", name: "Notes")
+    var setup = NoteAppsSetup()
+    turnOn(&setup)
+    // The same vault before and after it moved.
+    setup.clients = [
+      .init(
+        name: "Acme", domains: [],
+        place: .obsidian(vaultPath: "/moved", bookmark: nil, folder: "Clients/Acme")),
+      .init(name: "Northwind", domains: [], place: page),
+    ]
+    setup.useVault(vault)
+
+    let places = [setup[.obsidian]?.meetings, setup.clients[0].place]
+    for (place, name) in zip(places, ["Meetings", "Clients/Acme"]) {
+      guard case .obsidian(let path, let bookmark?, let folder) = place else {
+        Issue.record("no bookmark for \(name)")
+        continue
+      }
+      var isStale = false
+      let found = try URL(resolvingBookmarkData: bookmark, bookmarkDataIsStale: &isStale)
+      #expect(found.lastPathComponent == "New vault")
+      #expect(path.hasSuffix("/New vault"))
+      #expect(folder == name)
+    }
+    #expect(setup.clients[1].place == page)
+  }
+
   @Test("a damaged setup asks for it again; one from a newer build is left alone")
   func unusableFiles() throws {
     try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)

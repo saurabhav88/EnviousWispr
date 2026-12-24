@@ -50,7 +50,7 @@ import Testing
       Row(.owed, .cancel, notes: 0, record: "stopped", line: nil),
       Row(.owed, .look, notes: 1, record: "sent", line: "saved"),
       Row(.owed, .appOff, notes: 0, record: "none", line: nil),
-      Row(.wanted, .send, notes: 0, record: "wanted", line: "waiting"),
+      Row(.wanted, .send, notes: 1, record: "sent", line: "saved"),
       Row(.wanted, .cancel, notes: 0, record: "stopped", line: nil),
       Row(.wanted, .look, notes: 1, record: "sent", line: "saved"),
       Row(.wanted, .appOff, notes: 0, record: "none", line: nil),
@@ -151,6 +151,8 @@ import Testing
       rig.sender = rig.makeSender()
       await rig.sender.launch([rig.meeting])
       #expect(await rig.line() == "unclear")
+      #expect(rig.sender.menuState(rig.meeting, .obsidian) == .cannotSendNow)
+      rig.send()
       rig.sender.look(rig.meeting)
       rig.sender.sendAgain(rig.meeting, .obsidian)
       #expect(await rig.line() == "secondCopy")
@@ -664,10 +666,26 @@ import Testing
       #expect(rig.emitted.map(\.reason) == (reason.retriesByItself ? [] : [reason]))
       #expect(rig.app.notes.isEmpty)
 
+      #expect(rig.sender.menuState(rig.meeting, .obsidian) == .canSend)
+
       rig.app.answers = []
       rig.sender.tryNow(rig.meeting, .obsidian)
       #expect(await rig.line() == "saved")
       #expect(rig.app.notes.count == 1)
+    }
+
+    @Test("Send after a refused send takes its place, also in another folder")
+    func sendAfterRefusal() async throws {
+      let rig = try Rig()
+      rig.app.answers = [.refuses(.folderMissing)]
+      rig.send()
+      #expect(await rig.line() == "folderGone")
+      #expect(rig.sender.lines(for: rig.meeting).first?.about.canChoosePlace == true)
+      #expect(rig.sender.place(of: rig.meeting, .obsidian) == Rig.place)
+      rig.sender.send(rig.meeting, app: .obsidian, place: Rig.elsewhere, parts: NoteParts())
+      #expect(await rig.line() == "saved")
+      #expect(rig.app.notes.map(\.place) == [Rig.elsewhere])
+      #expect(rig.onDisk?.receipt?.place == Rig.elsewhere)
     }
 
     @Test("offline is tried again after 1, 5 and 30 minutes, then at the next change around us")
@@ -725,6 +743,36 @@ import Testing
       await rig.sender.launch([rig.meeting])
       #expect(await rig.line() == "saved")
       #expect(rig.emitted.map(\.by) == [.automatic])
+    }
+
+    @Test(
+      "an automatic write that may have happened is not made again when no rule asks for it there",
+      arguments: [FakeNotesApp.Answer.stopsBefore, .lostNoAnswer], [nil, Rig.elsewhere])
+    func automaticWriteNotOwedAnyMore(
+      _ answer: FakeNotesApp.Answer, newPlace: NotePlace?
+    ) async throws {
+      let rig = try Rig()
+      try rig.put(.owed)
+      rig.app.answers = [answer]
+      rig.app.beforeWrite = { [unowned rig] in
+        rig.owed = newPlace.map { rig.request(.wanted, byClick: false, in: $0) }
+      }
+      rig.sender.contentReady(rig.meeting)
+      await MeetingCoordinatorTests.eventually("the rule changed") {
+        rig.app.calls == ["create"] && rig.owed?.place == newPlace
+      }
+      if answer == .stopsBefore {
+        rig.sender = rig.makeSender()
+        await rig.sender.launch([rig.meeting])
+      }
+      #expect(await rig.line() == (newPlace == nil ? "notSent" : "failed"))
+      rig.trigger?()
+      await rig.sender.waitUntilIdle()
+      #expect(rig.app.calls == ["create"])
+      #expect(rig.app.notes.isEmpty)
+      #expect(rig.record == "wanted writeFailed")
+      #expect(rig.onDisk?.pending?.place == Rig.place)
+      #expect(rig.onDisk?.pending?.byClick == false)
     }
 
     enum Button: CaseIterable {
@@ -788,6 +836,8 @@ import Testing
       rig.app.notes = []
       rig.sender.open(rig.meeting, .obsidian)
       #expect(await rig.line() == "noteGone")
+      #expect(rig.sender.lines(for: rig.meeting).first?.about.canChoosePlace == false)
+      #expect(rig.sender.place(of: rig.meeting, .obsidian) == Rig.place)
       rig.sender.sendAgain(rig.meeting, .obsidian)
       #expect(await rig.line() == "saved")
       #expect(rig.app.notes.count == 1)
@@ -822,7 +872,7 @@ import Testing
       #expect(await state() == .canSend)
       let source = rig.source
       rig.source = nil
-      #expect(await state() == .nothingToSend)
+      #expect(await state() == .cannotSendNow)
       rig.source = source
       rig.setup[.obsidian]?.isOn = false
       #expect(await state() == .notSetUp)
