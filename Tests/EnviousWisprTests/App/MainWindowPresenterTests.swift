@@ -229,4 +229,36 @@ struct MainWindowPresenterTests {
     sut.windowDidDeminiaturize(Notification(name: NSWindow.didDeminiaturizeNotification))
     #expect(sut.onScreen.isOnScreen)
   }
+
+  /// #5655: the same for a transcript in its own window, or its video runs on under other windows.
+  @Test(
+    "a transcript's own window learns when it is covered, minimized or hidden, and when it is back")
+  func transcriptWindowFollowsItsWindow() async throws {
+    let (own, other) = (NSWindow(), NSWindow())
+    let (onScreen, host) = (WindowOnScreen(), WeakWindow())
+    var visible = true
+    var read: [NSWindow] = []
+    host.window = own
+    own.contentView = NSHostingView(
+      rootView: Color.clear.modifier(
+        TranscriptWindowSight(onScreen: onScreen, hostWindow: host) {
+          read.append($0)
+          return visible
+        }))
+    own.contentView?.layoutSubtreeIfNeeded()
+    for (leaves, returns) in [
+      (NSWindow.didChangeOcclusionStateNotification, NSWindow.didChangeOcclusionStateNotification),
+      (NSWindow.didMiniaturizeNotification, NSWindow.didDeminiaturizeNotification),
+      (NSApplication.didHideNotification, NSApplication.didUnhideNotification),
+    ] {
+      for (name, isSeen) in [(leaves, false), (returns, true)] {
+        visible = isSeen
+        NotificationCenter.default.post(name: name, object: other)
+        NotificationCenter.default.post(name: name, object: own)
+        let isTold = await settleUntilObserved { onScreen.isOnScreen == isSeen }
+        #expect(isTold, "\(name.rawValue)")
+      }
+    }
+    #expect(read.allSatisfy { $0 === own }, "another window says nothing about this one")
+  }
 }

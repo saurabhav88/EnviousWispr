@@ -10,136 +10,6 @@ import SwiftUI
 
 // MARK: - Sound
 
-/// The sound of the finished document (#5613): the original file's player, the turn being heard,
-/// and which speaker is being played alone. Kept by `TranscribeFileDoneSoundScope`, so it lives
-/// exactly as long as the page.
-@MainActor
-@Observable
-final class TranscribeFileDoneSound {
-  let playback: ImportedRowPlayback
-  private(set) var rowID: UUID?
-  var follow: MeetingAfterPresentation.Follow = .following
-  var activeTurnID: String?
-  /// Whether anything of this document has played yet.
-  private(set) var hasPlayed = false
-  private var speakerID: String?
-  var locateRequested = false
-  /// What Locate original answered, until something plays.
-  var locateAnswer: (text: String, isError: Bool)?
-  /// The silent picture that follows `player` (#5634); nil without a player.
-  private(set) var video: FileVideoFollower?
-  /// The picture runs only while both hold: the window can be seen, and the page has its place.
-  @ObservationIgnored var windowIsOnScreen = true { didSet { tellVideoWhetherSeen() } }
-  var hasVideoPlace = false { didSet { tellVideoWhetherSeen() } }
-  /// What the parts above the words of a narrow page do for the picture.
-  var videoSpare = TranscribeFileVideoSpare()
-  /// Whether the page shows the picture now.
-  var showsVideo: Bool { hasVideoPlace && video?.status == .showing }
-
-  /// `playback` is replaceable so a test never opens a speaker.
-  init(playback: ImportedRowPlayback = ImportedRowPlayback()) {
-    self.playback = playback
-  }
-
-  var player: MeetingPlaybackController? { rowID.flatMap { playback.activePlayer(for: $0) } }
-
-  var sourceLine: HistoryTranscriptPresentation.SourceLine {
-    HistoryTranscriptPresentation.sourceLine(state: playback.sourceState, playable: player != nil)
-  }
-
-  /// The tinted turn: only once playback has started.
-  var shownTurnID: String? {
-    guard let player, player.state != .idle, player.state != .starting else { return nil }
-    return activeTurnID
-  }
-
-  var offersReturnToPlayback: Bool { follow == .suspended && player?.state == .playing }
-
-  /// Only a scroll while playing pauses following; reading before Play does not.
-  func readerScrolled() {
-    if follow == .following, player?.state == .playing { follow = .suspended }
-  }
-
-  /// One follower for each player: a new player, or none, lets go of the last one and its file.
-  func matchVideo() {
-    let player = player
-    guard video?.sound !== player else { return }
-    video?.drop()
-    video = nil
-    guard let player, let rowID, let source = playback.playableSource(for: rowID) else { return }
-    video = FileVideoFollower(
-      sound: player, url: source.url, isOnScreen: windowIsOnScreen && hasVideoPlace)
-  }
-
-  private func tellVideoWhetherSeen() { video?.isOnScreen = windowIsOnScreen && hasVideoPlace }
-
-  /// The page left: the player and its picture go. Named for the page, not "close": a close
-  /// call in this module counts as closing a window (`OverlayRetainedWindowTests`).
-  func pageLeft() {
-    playback.dropPlayer()
-    matchVideo()
-  }
-
-  /// Another History row (another file), or none: nothing of the last one stays.
-  func show(_ rowID: UUID?) {
-    guard rowID != self.rowID else { return }
-    self.rowID = rowID
-    if let rowID { playback.discardPlaybackForAnotherRow(rowID) } else { playback.dropPlayer() }
-    matchVideo()
-    follow = .following
-    activeTurnID = nil
-    hasPlayed = false
-    speakerID = nil
-    locateAnswer = nil
-  }
-
-  /// Opens the original of the row on show the way History does. `attempt`: the run that wrote
-  /// this document; a row that another run has written since is another document.
-  func openOriginal(
-    attempt: UUID?, sources: any ImportedSourceAccessing, transcripts: TranscriptCoordinator,
-    arbiter: PlaybackArbiter?
-  ) async {
-    guard let rowID else { return }
-    defer { matchVideo() }
-    guard let row = transcripts.currentRow(id: rowID) else {
-      playback.dropPlayerForMissingRow(rowID, transcripts: transcripts)
-      return
-    }
-    guard row.importAttemptID == attempt else {
-      playback.dropPlayerForRewrittenRow()
-      return
-    }
-    await playback.refreshSource(
-      rowID: rowID, sources: sources, transcripts: transcripts, arbiter: arbiter)
-  }
-
-  /// The player moved on; true when this document is heard for the first time.
-  func playerMoved(to state: MeetingPlaybackController.State?) -> Bool {
-    guard state == .playing else { return false }
-    locateAnswer = nil
-    defer { hasPlayed = true }
-    return !hasPlayed
-  }
-
-  /// Whether this speaker, alone, is what is being heard.
-  func isHearing(_ speaker: String) -> Bool {
-    guard speakerID == speaker, let player, player.ranges != nil else { return false }
-    return player.state == .playing || player.state == .starting
-  }
-
-  /// Plays only this speaker's turns, or pauses when that is what plays.
-  func hear(_ speaker: String, turns: [Turn]) {
-    guard let player else { return }
-    guard !isHearing(speaker) else {
-      player.pause()
-      return
-    }
-    speakerID = speaker
-    follow = .following
-    player.play(only: SpeakerPlaylist.ranges(turns: turns, speakerID: speaker))
-  }
-}
-
 /// Owns Done's sound: opens the original of this run's History row the way History does, and
 /// lets go of it when the page leaves, another file takes its place or the person starts over.
 struct TranscribeFileDoneSoundScope<Content: View>: View {
@@ -148,13 +18,13 @@ struct TranscribeFileDoneSoundScope<Content: View>: View {
   /// The run that wrote the row. A row another run has written since is not this document.
   let attempt: UUID?
   let onFirstPlay: () -> Void
-  @ViewBuilder let content: (TranscribeFileDoneSound) -> Content
+  @ViewBuilder let content: (ImportedRowSound) -> Content
 
-  @State private var sound = TranscribeFileDoneSound()
+  @State private var sound = ImportedRowSound()
   @Environment(TranscriptCoordinator.self) private var transcripts: TranscriptCoordinator?
   @Environment(MeetingCoordinator.self) private var meetings: MeetingCoordinator?
   @Environment(ImportedSources.self) private var sources: ImportedSources?
-  @Environment(MainWindowOnScreen.self) private var window: MainWindowOnScreen?
+  @Environment(WindowOnScreen.self) private var window: WindowOnScreen?
 
   private struct SourceKey: Equatable {
     let rowID: UUID?
@@ -231,8 +101,9 @@ struct TranscribeFileSpeaker: Identifiable, Equatable {
   }
 }
 
-/// The speakers, each with a button that plays only them and a field that names them.
-private struct TranscribeFileSpeakersCard: View {
+/// The speakers, each with a button that plays only them and a field that names them. Under the
+/// picture on History's transcript page too (#5655).
+struct TranscribeFileSpeakersCard: View {
   let speakers: [TranscribeFileSpeaker]
   /// Nil while nothing can be played: the buttons are absent then, never dead.
   let isHearing: ((String) -> Bool)?
@@ -601,6 +472,59 @@ private struct TranscribeFileTakeRow: View {
   }
 }
 
+/// Play one speaker on a page with no room for "Who is talking": Done's slim row, and the header of
+/// History's transcript (#5655). Absent, never dead, while nothing can be played or only one person
+/// can.
+struct TranscribeFileSpeakerMenu: View {
+  let turns: [Turn]
+  let names: [String: String]
+  let sound: ImportedRowSound
+
+  static var face: some View {
+    doneIconLabel(
+      "person.2", title: TranscribeFileSpeakersCard.title, chevron: true, enabled: true)
+  }
+
+  var body: some View {
+    let speakers = TranscribeFileSpeaker.all(turns: turns, names: names).filter(\.isTimed)
+    if sound.player != nil, speakers.count > 1 {
+      Menu {
+        ForEach(speakers) { speaker in
+          Button(TranscribeFileSpeakersCard.hearLabel(speaker, sound.isHearing(speaker.id))) {
+            sound.hear(speaker.id, turns: turns)
+          }
+        }
+      } label: {
+        Self.face
+      }
+      .menuStyle(.button)
+      .menuIndicator(.hidden)
+      .buttonStyle(.plain)
+      .fixedSize()
+      .accessibilityLabel(TranscribeFileSpeakersCard.title)
+    }
+  }
+}
+
+/// An icon-only button face for the slim row, the footer and the speakers' menu. The words stay the
+/// accessibility name and the tooltip, so nothing is lost to VoiceOver or the pointer.
+@MainActor
+func doneIconLabel(_ image: String, title: String, chevron: Bool = false, enabled: Bool)
+  -> some View
+{
+  HStack(spacing: 4) {
+    Image(systemName: image)
+    if chevron { Image(systemName: "chevron.down") }
+  }
+  .fontWeight(.semibold)
+  .modifier(
+    EnviousButtonFace(
+      emphasis: .quiet, shape: .roundedRect, size: .medium, paintsEnabled: enabled)
+  )
+  .accessibilityLabel(title)
+  .help(title)
+}
+
 // MARK: - The column
 
 /// How much "Take it with you" says for itself.
@@ -740,7 +664,7 @@ extension TranscribeFileView {
 
   /// "Take it with you" and "Who is talking", 300 points wide, under the picture of a video. It
   /// scrolls by itself, apart from the document, on a page too low for its cards.
-  func doneSide(_ sound: TranscribeFileDoneSound) -> some View {
+  func doneSide(_ sound: ImportedRowSound) -> some View {
     let turns = coordinator.turns
     let speakers = TranscribeFileSpeaker.all(turns: turns, names: coordinator.speakerNames)
     return TranscribeFileDoneColumn(
@@ -913,7 +837,7 @@ extension TranscribeFileView {
   /// Locate original beside them. Nothing while the file is still being looked up. The small
   /// player has its Play and Locate original in the slim row (`doneSoundButton`).
   @ViewBuilder
-  func donePlayer(_ size: TranscribeFilePageSize, _ sound: TranscribeFileDoneSound) -> some View {
+  func donePlayer(_ size: TranscribeFilePageSize, _ sound: ImportedRowSound) -> some View {
     let isSmall = Self.donePlayerIsSmall(size)
     if let player = sound.player {
       if isSmall {
@@ -962,11 +886,11 @@ extension TranscribeFileView {
     return words + AttributedString("  \(reason)")
   }
 
-  private func doneLocateButton(_ sound: TranscribeFileDoneSound) -> some View {
+  private func doneLocateButton(_ sound: ImportedRowSound) -> some View {
     wizardSecondary(HistoryTranscriptView.locateLabel) { locateOriginal(sound) }
   }
 
-  private func locateOriginal(_ sound: TranscribeFileDoneSound) {
+  private func locateOriginal(_ sound: ImportedRowSound) {
     sound.locateAnswer = nil
     sound.locateRequested = true
   }
@@ -975,7 +899,7 @@ extension TranscribeFileView {
   /// when the original cannot be played. Its words give way last, to a longer Copy in Marked up:
   /// the line above still says what is missing.
   @ViewBuilder
-  private func doneSoundButton(_ sound: TranscribeFileDoneSound, iconOnly: Bool) -> some View {
+  private func doneSoundButton(_ sound: ImportedRowSound, iconOnly: Bool) -> some View {
     if let player = sound.player {
       let action = HistoryTranscriptPresentation.playAction(for: player.state)
       Button {
@@ -1005,7 +929,7 @@ extension TranscribeFileView {
   /// icons for the last two when the words do not fit one row (a longer language, or Locate
   /// original in front of them).
   /// New transcription is in the footer, with its words.
-  func doneSlimActions(_ size: TranscribeFilePageSize, _ sound: TranscribeFileDoneSound)
+  func doneSlimActions(_ size: TranscribeFilePageSize, _ sound: ImportedRowSound)
     -> some View
   {
     VStack(alignment: .leading, spacing: DesignSpacing.sm) {
@@ -1040,11 +964,12 @@ extension TranscribeFileView {
   /// The card beside a wide page's document keeps the same rules.
   @ViewBuilder
   private func doneSlimButtons(
-    _ size: TranscribeFilePageSize, _ sound: TranscribeFileDoneSound, iconsOnly: Bool,
+    _ size: TranscribeFilePageSize, _ sound: ImportedRowSound, iconsOnly: Bool,
     locateIconOnly: Bool = false
   ) -> some View {
     if Self.donePlayerIsSmall(size) { doneSoundButton(sound, iconOnly: locateIconOnly) }
-    doneSpeakerMenu(sound)
+    TranscribeFileSpeakerMenu(
+      turns: coordinator.turns ?? [], names: coordinator.speakerNames, sound: sound)
     let labels = coordinator.exportButtonLabels
     let copy = copyPresentation
     wizardPrimary(
@@ -1094,50 +1019,6 @@ extension TranscribeFileView {
       EnviousButtonFace(
         emphasis: .quiet, shape: .roundedRect, size: .medium,
         paintsEnabled: coordinator.hasDocument))
-  }
-
-  /// Play one speaker on a page with no room for "Who is talking". Absent, never dead, while
-  /// nothing can be played or only one person can.
-  @ViewBuilder
-  private func doneSpeakerMenu(_ sound: TranscribeFileDoneSound) -> some View {
-    let turns = coordinator.turns ?? []
-    let speakers = TranscribeFileSpeaker.all(turns: turns, names: coordinator.speakerNames)
-      .filter(\.isTimed)
-    if sound.player != nil, speakers.count > 1 {
-      Menu {
-        ForEach(speakers) { speaker in
-          Button(TranscribeFileSpeakersCard.hearLabel(speaker, sound.isHearing(speaker.id))) {
-            sound.hear(speaker.id, turns: turns)
-          }
-        }
-      } label: {
-        doneIconLabel(
-          "person.2", title: TranscribeFileSpeakersCard.title, chevron: true, enabled: true)
-      }
-      .menuStyle(.button)
-      .menuIndicator(.hidden)
-      .buttonStyle(.plain)
-      .fixedSize()
-      .accessibilityLabel(TranscribeFileSpeakersCard.title)
-    }
-  }
-
-  /// An icon-only button face for the slim row and the footer. The words stay the accessibility
-  /// name and the tooltip, so nothing is lost to VoiceOver or the pointer.
-  func doneIconLabel(_ image: String, title: String, chevron: Bool = false, enabled: Bool)
-    -> some View
-  {
-    HStack(spacing: 4) {
-      Image(systemName: image)
-      if chevron { Image(systemName: "chevron.down") }
-    }
-    .fontWeight(.semibold)
-    .modifier(
-      EnviousButtonFace(
-        emphasis: .quiet, shape: .roundedRect, size: .medium, paintsEnabled: enabled)
-    )
-    .accessibilityLabel(title)
-    .help(title)
   }
 
   private func saveMenu(iconOnly: Bool, _ buttons: TranscribeFileShortButtons? = nil) -> some View {
