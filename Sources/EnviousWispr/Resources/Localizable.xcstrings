@@ -491,6 +491,29 @@
         }
       }
     },
+    "calendar is off" : {
+      "comment" : "Why a note did not go by itself.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Kalender ist ausgeschaltet"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "el calendario está desactivado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "le calendrier est désactivé"
+          }
+        }
+      }
+    },
     "clipboard.skippedApps.add" : {
       "comment" : "Clipboard settings, Apps to skip: button that opens a file picker to choose an app.",
       "localizations" : {
@@ -1811,6 +1834,29 @@
         }
       }
     },
+    "This removes the note from %@, with any changes you made there." : {
+      "comment" : "Meeting page: asks before removing. %@ is a notes app.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dadurch wird die Notiz aus %@ entfernt, zusammen mit allen Änderungen, die du dort vorgenommen hast."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esto elimina la nota de %@, junto con los cambios que hayas hecho allí."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La note sera supprimée dans %@, avec toutes les modifications que vous y avez apportées."
+          }
+        }
+      }
+    },
     "This subtitle format isn't supported by macOS on this Mac." : {
       "comment" : "Subtitle export error when UniformTypeIdentifiers refuses the file extension.",
       "localizations" : {
@@ -1991,6 +2037,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "La traducción ahora está en Atajos de teclado"
+          }
+        }
+      }
+    },
+    "Turn on Obsidian" : {
+      "comment" : "Note app setup: the button that turns Obsidian on.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Obsidian einschalten"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activar Obsidian"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activer Obsidian"
           }
         }
       }
@@ -2740,6 +2809,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ canales"
+          }
+        }
+      }
+    },
+    "%@ could not be reached." : {
+      "comment" : "Meeting page: why an automatic note was not sent. %@ is a notes app.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ war nicht erreichbar."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo conectar con %@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ était injoignable."
           }
         }
       }
@@ -7147,6 +7239,52 @@
         }
       }
     },
+    "A meeting note is a file in your Obsidian vault. A vault is the folder where Obsidian keeps your notes." : {
+      "comment" : "Note Apps tab: help for the Obsidian row.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine Meeting-Notiz ist eine Datei in deinem Obsidian-Vault. Ein Vault ist der Ordner, in dem Obsidian deine Notizen aufbewahrt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una nota de reunión es un archivo en tu bóveda de Obsidian. Una bóveda es la carpeta donde Obsidian guarda tus notas."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une note de réunion est un fichier dans votre coffre Obsidian. Un coffre est le dossier où Obsidian conserve vos notes."
+          }
+        }
+      }
+    },
+    "A newer version of EnviousWispr saved these settings, so you cannot change them here." : {
+      "comment" : "Note Apps tab: the settings file is from a newer version.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Einstellungen wurden mit einer neueren Version von EnviousWispr gespeichert. Deshalb kannst du sie hier nicht ändern."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estos ajustes se guardaron con una versión más reciente de EnviousWispr, así que no puedes cambiarlos aquí."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une version plus récente d’EnviousWispr a enregistré ces réglages. Vous ne pouvez donc pas les modifier ici."
+          }
+        }
+      }
+    },
     "A premium meeting notetaker, with summaries that can run offline on your Mac." : {
       "comment" : "EnviousMeet setup: welcome line under the title.",
       "localizations" : {
@@ -8878,7 +9016,7 @@
       }
     },
     "AI summary" : {
-      "comment" : "History meeting: the meeting summary pane.",
+      "comment" : "History meeting: the meeting summary pane.\nNote app setup: a part of the note that can be sent.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -9467,6 +9605,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Precisión medida"
+          }
+        }
+      }
+    },
+    "Acme wants to begin with 40 seats and grow in spring." : {
+      "comment" : "Note app setup, sample note: the summary of a made-up meeting.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Acme möchte mit 40 Lizenzen beginnen und im Frühjahr aufstocken."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Acme quiere empezar con 40 licencias y aumentar esa cifra en primavera."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Acme souhaite commencer avec 40 licences et en ajouter au printemps."
           }
         }
       }
@@ -13154,6 +13315,29 @@
         }
       }
     },
+    "Ask Sam about the renewal date." : {
+      "comment" : "Note app setup, sample note: a note the user typed. Sam is a person.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sam nach dem Verlängerungsdatum fragen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preguntar a Sam por la fecha de renovación."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demander à Sam la date de renouvellement."
+          }
+        }
+      }
+    },
     "Ask before removing audio." : {
       "comment" : "Storage warning in manual mode.",
       "localizations" : {
@@ -14485,6 +14669,29 @@
         }
       }
     },
+    "Book the security review" : {
+      "comment" : "Note app setup, sample note: a task from a made-up meeting.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Termin für die Sicherheitsprüfung vereinbaren"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Programar la revisión de seguridad"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Planifier la revue de sécurité"
+          }
+        }
+      }
+    },
     "Bosnian" : {
       "comment" : "A language name (dictation language picker).",
       "localizations" : {
@@ -15559,7 +15766,7 @@
       }
     },
     "Cancel" : {
-      "comment" : "AI Polish: stops waiting for the ChatGPT sign-in.\nApp Settings, Recordings: keeps the current keep period.\nEnviousMeet Live Preview language window: keeps the language instead of removing it.\nEnviousMeet: closes the call-sound explanation without recording.\nEnviousMeet: keeps the meeting as it is.\nHistory meeting: stops writing the new summary.\nHistory selection: keeps the selected items.\nLive Preview settings, Universal engine card: button. It stops the download.\nSettings > AI Polish, local model row: button that stops the download.\nSpeech model list: closes a box without changes.\nTranscribe a File: button that leaves a choice page and keeps the earlier choice.\nYour Words, Learn from: the Reset learning memory confirmation: keeps the memory.\nYour Words, Learn from: the self-learning dictionary row: button that stops the download.",
+      "comment" : "AI Polish: stops waiting for the ChatGPT sign-in.\nApp Settings, Recordings: keeps the current keep period.\nEnviousMeet Live Preview language window: keeps the language instead of removing it.\nEnviousMeet: closes the call-sound explanation without recording.\nEnviousMeet: keeps the meeting as it is.\nHistory meeting: stops writing the new summary.\nHistory selection: keeps the selected items.\nLive Preview settings, Universal engine card: button. It stops the download.\nMeeting page, send: closes or stops without sending.\nSettings > AI Polish, local model row: button that stops the download.\nSpeech model list: closes a box without changes.\nTranscribe a File: button that leaves a choice page and keeps the earlier choice.\nYour Words, Learn from: the Reset learning memory confirmation: keeps the memory.\nYour Words, Learn from: the self-learning dictionary row: button that stops the download.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -15883,7 +16090,7 @@
       }
     },
     "Change" : {
-      "comment" : "AI Polish: cue on the provider card that opens the provider list.\nDictation Settings, Engine: button on the model card that opens the model list.\nKeybind field: the chip inside the field; clicking the field changes the keys.\nSettings: button that opens the other choices for a setting.\nTranscribe a File, Set up: button beside a choice that opens its page.",
+      "comment" : "AI Polish: cue on the provider card that opens the provider list.\nDictation Settings, Engine: button on the model card that opens the model list.\nKeybind field: the chip inside the field; clicking the field changes the keys.\nNote Apps tab: button that changes an app's setup.\nSettings: button that opens the other choices for a setting.\nTranscribe a File, Set up: button beside a choice that opens its page.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -15947,6 +16154,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cambiar el motor de la Vista previa en tiempo real"
+          }
+        }
+      }
+    },
+    "Change Obsidian" : {
+      "comment" : "VoiceOver: the button that changes the Obsidian setup.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Obsidian-Einrichtung ändern"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cambiar la configuración de Obsidian"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modifier la configuration d’Obsidian"
           }
         }
       }
@@ -16185,6 +16415,29 @@
         }
       }
     },
+    "Change vault" : {
+      "comment" : "VoiceOver: the menu that changes which Obsidian vault gets the notes.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vault ändern"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cambiar de bóveda"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Changer de coffre"
+          }
+        }
+      }
+    },
     "Changes apply to new meetings" : {
       "comment" : "EnviousMeet page, Transcription, After the call: note beside the heading.",
       "localizations" : {
@@ -16250,6 +16503,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Solo cambia la grafía si la corrección encaja en la frase."
+          }
+        }
+      }
+    },
+    "Change…" : {
+      "comment" : "Note app setup: button that changes the vault.\nSend pop-up: picks another folder or page.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ändern…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cambiar…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Changer…"
           }
         }
       }
@@ -17029,7 +17305,7 @@
       }
     },
     "Choose" : {
-      "comment" : "Dictation Settings, Engine: button on the model card when no model is in use; opens the model list.",
+      "comment" : "Dictation Settings, Engine: button on the model card when no model is in use; opens the model list.\nNote app setup: the folder panel's confirm button.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -17922,6 +18198,29 @@
         }
       }
     },
+    "Choose another folder…" : {
+      "comment" : "Note app setup: the last choice in the vault menu; it opens a folder panel.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anderen Ordner wählen…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elegir otra carpeta…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisir un autre dossier…"
+          }
+        }
+      }
+    },
     "Choose another speech model" : {
       "localizations" : {
         "de" : {
@@ -17940,6 +18239,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Choisir un autre modèle vocal"
+          }
+        }
+      }
+    },
+    "Choose at least one." : {
+      "comment" : "Note app setup: no part of the note is ticked, so it cannot be saved.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wähle mindestens eine Option aus."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elige al menos una opción."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisissez au moins une option."
           }
         }
       }
@@ -18009,6 +18331,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Elegir archivo…"
+          }
+        }
+      }
+    },
+    "Choose folder" : {
+      "comment" : "Pop-up title: picks another folder for the note.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ordner wählen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elegir carpeta"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisir un dossier"
+          }
+        }
+      }
+    },
+    "Choose folder…" : {
+      "comment" : "Meeting page button: picks a folder.\nNote app setup: button that opens a folder panel.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ordner wählen…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elegir carpeta…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisir un dossier…"
           }
         }
       }
@@ -18241,6 +18609,52 @@
         }
       }
     },
+    "Choose page" : {
+      "comment" : "Pop-up title: picks another Notion page for the note.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seite wählen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elegir página"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisir une page"
+          }
+        }
+      }
+    },
+    "Choose page…" : {
+      "comment" : "Meeting page button: picks another page.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seite wählen…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elegir página…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisir une page…"
+          }
+        }
+      }
+    },
     "Choose short, distinctive words after the keyword." : {
       "localizations" : {
         "de" : {
@@ -18327,6 +18741,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Choisissez la retouche IA"
+          }
+        }
+      }
+    },
+    "Choose the folder of your Obsidian vault." : {
+      "comment" : "Note app setup: the text at the top of the folder panel.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wähle den Ordner deines Obsidian-Vaults."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elige la carpeta de tu bóveda de Obsidian."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisissez le dossier de votre coffre Obsidian."
           }
         }
       }
@@ -18446,6 +18883,29 @@
         }
       }
     },
+    "Choose the vault for your notes." : {
+      "comment" : "Note Apps tab: the line under Obsidian before it is set up.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wähle den Vault für deine Notizen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elige la bóveda para tus notas."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisissez le coffre où envoyer vos notes."
+          }
+        }
+      }
+    },
     "Choose the word you meant, or create a new one. Quick Add saves the highlighted spelling to your dictionary." : {
       "comment" : "Dictionary settings, Quick Add teaching card: step 3.",
       "localizations" : {
@@ -18465,6 +18925,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Elige la palabra que querías escribir o crea una nueva. “Añadir rápidamente” guarda en tu Diccionario la palabra tal como aparece resaltada."
+          }
+        }
+      }
+    },
+    "Choose vault…" : {
+      "comment" : "Meeting page button: picks the vault folder.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vault wählen…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elegir bóveda…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisir un coffre…"
           }
         }
       }
@@ -19467,7 +19950,7 @@
       }
     },
     "Close" : {
-      "comment" : "Blocked words window: spoken name of the close button.\nDictation language picker: VoiceOver name of the close button.\nEnviousMeet engine window: VoiceOver name of the close button.\nEnviousMeet: closes the call panel.\nHistory page banner, VoiceOver and tooltip: closes the setup notice about meeting summaries.\nLive Preview settings: catalog close label.\nSpeech model list: closes the open list.\nSpoken punctuation window: spoken name of the close button.\nTranscribe a File: closes the problem pop-up.",
+      "comment" : "Blocked words window: spoken name of the close button.\nDictation language picker: VoiceOver name of the close button.\nEnviousMeet engine window: VoiceOver name of the close button.\nEnviousMeet: closes the call panel.\nHistory page banner, VoiceOver and tooltip: closes the setup notice about meeting summaries.\nLive Preview settings: catalog close label.\nMeeting page: VoiceOver name of the line's close X.\nSpeech model list: closes the open list.\nSpoken punctuation window: spoken name of the close button.\nTranscribe a File: closes the problem pop-up.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -21970,6 +22453,29 @@
         }
       }
     },
+    "Create" : {
+      "comment" : "Send pop-up: makes the new folder.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erstellen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crear"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Créer"
+          }
+        }
+      }
+    },
     "Create a new word" : {
       "comment" : "Quick Add panel: the row that creates a word by hand.",
       "localizations" : {
@@ -21989,6 +22495,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Crear una palabra nueva"
+          }
+        }
+      }
+    },
+    "Create it" : {
+      "comment" : "Meeting page button: makes the missing folder.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ordner erstellen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crear la carpeta"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Créer le dossier"
           }
         }
       }
@@ -27809,6 +28338,52 @@
         }
       }
     },
+    "EnviousWispr may not use %@." : {
+      "comment" : "Meeting page: access to the notes app was refused. %@ is a notes app.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EnviousWispr darf %@ nicht verwenden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EnviousWispr no tiene permiso para usar %@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EnviousWispr n’est pas autorisé à utiliser %@."
+          }
+        }
+      }
+    },
+    "EnviousWispr may not use Notes." : {
+      "comment" : "Meeting page: macOS refused access to the Notes app.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EnviousWispr darf die App „Notizen“ nicht verwenden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EnviousWispr no tiene permiso para usar la app Notas."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EnviousWispr n’est pas autorisé à utiliser l’app Notes."
+          }
+        }
+      }
+    },
     "EnviousWispr needs Accessibility permission to read your selection. Turn it on in System Settings, then try again." : {
       "comment" : "Quick Add panel: why the selected text could not be read.",
       "localizations" : {
@@ -28372,6 +28947,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tous les modèles fonctionnent sur ce Mac."
+          }
+        }
+      }
+    },
+    "Every word, with speaker names." : {
+      "comment" : "Note app setup: what the full transcript has.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jedes Wort, mit den Namen der Sprechenden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cada palabra, con los nombres de los participantes."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chaque mot, avec le nom des intervenants."
           }
         }
       }
@@ -30565,6 +31163,52 @@
         }
       }
     },
+    "Folder" : {
+      "comment" : "Send pop-up: where the note goes, in Obsidian or Notes.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ordner"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carpeta"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dossier"
+          }
+        }
+      }
+    },
+    "Folder name" : {
+      "comment" : "Send pop-up: the field for a new folder's name.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ordnername"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nombre de la carpeta"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nom du dossier"
+          }
+        }
+      }
+    },
     "Follow playback" : {
       "comment" : "History meeting: the transcript scrolls along with the playing recording.",
       "localizations" : {
@@ -31364,6 +32008,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Se toma de los ajustes de idioma de tu Mac. Escribe para cambiarlo."
+          }
+        }
+      }
+    },
+    "Full transcript" : {
+      "comment" : "Note app setup: a part of the note that can be sent.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vollständiges Transkript"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transcripción completa"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transcription complète"
           }
         }
       }
@@ -33400,6 +34067,29 @@
         }
       }
     },
+    "I will send the new quote." : {
+      "comment" : "Note app setup, sample note: a line of a made-up transcript.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ich schicke das neue Angebot."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enviaré el nuevo presupuesto."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "J’enverrai le nouveau devis."
+          }
+        }
+      }
+    },
     "I'll keep recording unless you choose Stop recording." : {
       "comment" : "EnviousMeet: uncertain browser ending only, never the native countdown. No answer or Keep recording continues recording.",
       "localizations" : {
@@ -33967,6 +34657,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mejora el reconocimiento con tus palabras y tu vocabulario."
+          }
+        }
+      }
+    },
+    "In %@" : {
+      "comment" : "Meeting page, More menu: the note was sent; opens its actions. %@ is a notes app.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dans %@"
           }
         }
       }
@@ -35648,6 +36361,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mantener sincronizado al iniciar"
+          }
+        }
+      }
+    },
+    "Keep it" : {
+      "comment" : "Meeting page button: leaves the note alone.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Behalten"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conservar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conserver"
           }
         }
       }
@@ -40130,7 +40866,7 @@
       }
     },
     "Meetings" : {
-      "comment" : "App Settings, Recordings: picker title.\nHistory filter: meetings recorded with EnviousMeet, finished or still recording.",
+      "comment" : "App Settings, Recordings: picker title.\nHistory filter: meetings recorded with EnviousMeet, finished or still recording.\nNote app setup: the name of the folder that meeting notes go to in the vault. Saved once, at setup.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -41960,6 +42696,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nuevo mensaje"
+          }
+        }
+      }
+    },
+    "New folder" : {
+      "comment" : "Send pop-up: this folder does not exist yet.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neuer Ordner"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carpeta nueva"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nouveau dossier"
+          }
+        }
+      }
+    },
+    "New folder…" : {
+      "comment" : "Send pop-up, folder list: makes a new folder.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neuer Ordner…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carpeta nueva…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nouveau dossier…"
           }
         }
       }
@@ -43829,6 +44611,29 @@
         }
       }
     },
+    "No vault chosen" : {
+      "comment" : "Note app setup: no vault is chosen yet.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kein Vault gewählt"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No hay ninguna bóveda elegida"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun coffre choisi"
+          }
+        }
+      }
+    },
     "No vocabulary packs available." : {
       "localizations" : {
         "de" : {
@@ -44816,6 +45621,29 @@
         }
       }
     },
+    "Not removed from %@." : {
+      "comment" : "Meeting page: first line. %@ is a notes app.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht aus %@ entfernt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se eliminó de %@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La note n’a pas été supprimée dans %@."
+          }
+        }
+      }
+    },
     "Not running" : {
       "comment" : "AI Polish provider status chip.",
       "localizations" : {
@@ -45000,6 +45828,29 @@
         }
       }
     },
+    "Not updated in %@." : {
+      "comment" : "Meeting page: first line. %@ is a notes app.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht in %@ aktualisiert."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se actualizó en %@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La note n’a pas été mise à jour dans %@."
+          }
+        }
+      }
+    },
     "Not used while Record only my voice is on." : {
       "comment" : "EnviousMeet page: the call sound is not recorded, so its permission is not needed.",
       "localizations" : {
@@ -45046,6 +45897,29 @@
         }
       }
     },
+    "Note Apps" : {
+      "comment" : "EnviousMeet settings: tab name for the notes apps that meeting notes are sent to.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notiz-Apps"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apps de notas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apps de notes"
+          }
+        }
+      }
+    },
     "Notes" : {
       "comment" : "App name in the closing film (Apple Notes).\nHistory, a meeting: the notes box.\nHistory, a meeting: the tab with the user's own notes.",
       "localizations" : {
@@ -45065,6 +45939,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Notes"
+          }
+        }
+      }
+    },
+    "Notes app" : {
+      "comment" : "Send pop-up: VoiceOver name of the app choice.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notiz-App"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "App de notas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "App de notes"
+          }
+        }
+      }
+    },
+    "Notes go straight from this Mac to the app you choose. Envious Labs never receives them." : {
+      "comment" : "Note Apps tab: the last line.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notizen gehen direkt von diesem Mac an die App, die du wählst. Envious Labs erhält sie nie."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las notas van directamente de este Mac a la app que elijas. Envious Labs nunca las recibe."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les notes vont directement de ce Mac à l’app que vous choisissez. Envious Labs ne les reçoit jamais."
           }
         }
       }
@@ -45690,6 +46610,29 @@
         }
       }
     },
+    "Notion" : {
+      "comment" : "Name of the Notion app, in send texts.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notion"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notion"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notion"
+          }
+        }
+      }
+    },
     "OK" : {
       "comment" : "AI Polish, notice button.\nButton that closes a message.\nDismisses an alert.\nEnviousMeet: closes the Save error.\nHistory: closes the Paste message.\nHistory: closes the message about a failed action.\nHistory: dismisses the Locate original result.",
       "localizations" : {
@@ -45709,6 +46652,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "OK"
+          }
+        }
+      }
+    },
+    "Obsidian" : {
+      "comment" : "Name of the Obsidian notes app, in send texts.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Obsidian"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Obsidian"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Obsidian"
           }
         }
       }
@@ -46126,7 +47092,7 @@
       }
     },
     "On" : {
-      "comment" : "VoiceOver: the value of a switch that is on.",
+      "comment" : "Note Apps tab: the app is set up and on.\nVoiceOver: the value of a switch that is on.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -46742,7 +47708,7 @@
       }
     },
     "Open" : {
-      "comment" : "EnviousMeet: opens the recorded meeting in History.\nHistory meeting card: opens the meeting.\nHistory transcript card: opens the full transcript.",
+      "comment" : "EnviousMeet: opens the recorded meeting in History.\nHistory meeting card: opens the meeting.\nHistory transcript card: opens the full transcript.\nMeeting page: shows the sent note in the notes app.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -46765,7 +47731,7 @@
       }
     },
     "Open %@" : {
-      "comment" : "History meeting card: VoiceOver label of Open. %@ is the meeting's name.\nHistory transcript card: VoiceOver label of Open. %@ is the file name.\nMenu bar menu: opens the app's main window on History. %@ is the app name, EnviousWispr.",
+      "comment" : "History meeting card: VoiceOver label of Open. %@ is the meeting's name.\nHistory transcript card: VoiceOver label of Open. %@ is the file name.\nMeeting page button: opens the notes app to look. %@ is a notes app.\nMenu bar menu: opens the app's main window on History. %@ is the app name, EnviousWispr.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -47017,7 +47983,7 @@
       }
     },
     "Open System Settings" : {
-      "comment" : "AI Polish, leave pop-up button. System Settings is the name of the macOS app.\nEnviousMeet: opens the macOS privacy setting for recording the Mac's sound.",
+      "comment" : "AI Polish, leave pop-up button. System Settings is the name of the macOS app.\nEnviousMeet: opens the macOS privacy setting for recording the Mac's sound.\nMeeting page button: opens the macOS setting that allows Notes.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -48125,6 +49091,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Paquetes"
+          }
+        }
+      }
+    },
+    "Page" : {
+      "comment" : "Send pop-up: the Notion page that gets the note.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seite"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Página"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Page"
           }
         }
       }
@@ -50639,6 +51628,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Página anterior"
+          }
+        }
+      }
+    },
+    "Pricing review with Acme" : {
+      "comment" : "Note app setup: the title of the sample note. Acme is a made-up company.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preisbesprechung mit Acme"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Revisión de precios con Acme"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Point sur les tarifs avec Acme"
           }
         }
       }
@@ -53597,7 +54609,7 @@
       }
     },
     "Remove" : {
-      "comment" : "AI Polish, EG-1 size card: deletes this size's download.\nAI Polish, Ollama model list: removes a downloaded model from this Mac.\nEnviousMeet Live Preview language window: removes a kept Apple language.\nLive Preview languages sheet: stop keeping a downloaded language.\nLive Preview settings, Universal engine card: button. It deletes the downloaded engine.\nSpeech engine settings, remove confirm box: deletes the speech model.\nSpeech model list, Remove a model: deletes a model from this Mac.",
+      "comment" : "AI Polish, EG-1 size card: deletes this size's download.\nAI Polish, Ollama model list: removes a downloaded model from this Mac.\nEnviousMeet Live Preview language window: removes a kept Apple language.\nLive Preview languages sheet: stop keeping a downloaded language.\nLive Preview settings, Universal engine card: button. It deletes the downloaded engine.\nMeeting page button: removes the note.\nSpeech engine settings, remove confirm box: deletes the speech model.\nSpeech model list, Remove a model: deletes a model from this Mac.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -53710,6 +54722,29 @@
         }
       }
     },
+    "Remove from %@…" : {
+      "comment" : "Meeting page, More menu: removes the sent note. %@ is a notes app.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aus %@ entfernen…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eliminar de %@…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprimer dans %@…"
+          }
+        }
+      }
+    },
     "Remove imported names?" : {
       "localizations" : {
         "de" : {
@@ -53796,6 +54831,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Vos réglages de nettoyage habituels continuent de s’appliquer."
+          }
+        }
+      }
+    },
+    "“%@” is not an Obsidian vault." : {
+      "comment" : "Note app setup: the folder the user picked has no Obsidian settings. The value is the folder's name.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„%@“ ist kein Obsidian-Vault."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” no es una bóveda de Obsidian."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "« %@ » n’est pas un coffre Obsidian."
           }
         }
       }
@@ -54186,6 +55244,29 @@
         }
       }
     },
+    "Removing from %@…" : {
+      "comment" : "Meeting page: the sent note is being removed. %@ is a notes app.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wird aus %@ entfernt…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eliminando de %@…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suppression dans %@…"
+          }
+        }
+      }
+    },
     "Removing..." : {
       "comment" : "EnviousMeet Live Preview language window: a Remove is running.",
       "localizations" : {
@@ -54296,6 +55377,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Palabras repetidas o inventadas"
+          }
+        }
+      }
+    },
+    "Replace it" : {
+      "comment" : "Meeting page button: replaces the note's text.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ersetzen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reemplazar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remplacer"
+          }
+        }
+      }
+    },
+    "Replacing it removes those changes." : {
+      "comment" : "Meeting page: the second line of the question.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beim Ersetzen gehen diese Änderungen verloren."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si la reemplazas, se perderán esos cambios."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si vous la remplacez, ces modifications seront perdues."
           }
         }
       }
@@ -55573,7 +56700,7 @@
       }
     },
     "Save" : {
-      "comment" : "AI Polish: button that saves the API key.",
+      "comment" : "AI Polish: button that saves the API key.\nNote app setup: save the changes.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -55842,6 +56969,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Guardado en este Mac"
+          }
+        }
+      }
+    },
+    "Saved to %@" : {
+      "comment" : "Meeting page: the note was sent. %@ is the app.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In %@ gespeichert"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guardada en %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enregistrée dans %@"
+          }
+        }
+      }
+    },
+    "Saved to %@ in %@" : {
+      "comment" : "Meeting page: the note was sent. First %@ is the folder, second the app.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In %2$@ gespeichert: %1$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Saved to %1$@ in %2$@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guardada en %2$@: %1$@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enregistrée dans %2$@ : %1$@"
           }
         }
       }
@@ -57354,6 +58533,52 @@
         }
       }
     },
+    "Send" : {
+      "comment" : "Send pop-up: sends the note.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Senden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enviar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Envoyer"
+          }
+        }
+      }
+    },
+    "Send again" : {
+      "comment" : "Meeting page button: sends the note again.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erneut senden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Volver a enviar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Renvoyer"
+          }
+        }
+      }
+    },
     "Send crash reports" : {
       "comment" : "Permissions settings, Privacy: switch label.",
       "localizations" : {
@@ -57373,6 +58598,236 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Enviar informes de fallos"
+          }
+        }
+      }
+    },
+    "Send notes to" : {
+      "comment" : "Note Apps tab: heading above the notes apps.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notizen senden an"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enviar notas a"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Envoyer les notes vers"
+          }
+        }
+      }
+    },
+    "Send the new quote to Dana" : {
+      "comment" : "Note app setup, sample note: a task from a made-up meeting. Dana is a person.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das neue Angebot an Dana senden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enviar el nuevo presupuesto a Dana"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Envoyer le nouveau devis à Dana"
+          }
+        }
+      }
+    },
+    "Send to %@" : {
+      "comment" : "Send pop-up: its title. %@ is a notes app.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "An %@ senden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enviar a %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Envoyer vers %@"
+          }
+        }
+      }
+    },
+    "Send to %@…" : {
+      "comment" : "Meeting page, More menu: sends the meeting's note. %@ is a notes app.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "An %@ senden…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enviar a %@…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Envoyer vers %@…"
+          }
+        }
+      }
+    },
+    "Send to a notes app" : {
+      "comment" : "Send pop-up: its title with two or more apps on.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "An eine Notiz-App senden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enviar a una app de notas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Envoyer vers une app de notes"
+          }
+        }
+      }
+    },
+    "Send to a notes app…" : {
+      "comment" : "Meeting page, More menu: no notes app is set up; opens the setup.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "An eine Notiz-App senden…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enviar a una app de notas…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Envoyer vers une app de notes…"
+          }
+        }
+      }
+    },
+    "Send to notes app…" : {
+      "comment" : "Meeting page, More menu: two or three notes apps are on.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "An eine Notiz-App senden…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enviar a una app de notas…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Envoyer vers une app de notes…"
+          }
+        }
+      }
+    },
+    "Send without transcript" : {
+      "comment" : "Meeting page button: sends the note without the transcript.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ohne Transkript senden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enviar sin transcripción"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Envoyer sans la transcription"
+          }
+        }
+      }
+    },
+    "Sending again may make a second copy." : {
+      "comment" : "Meeting page: asks before sending again.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erneutes Senden kann eine zweite Kopie erzeugen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si la vuelves a enviar, puede crearse una segunda copia."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un nouvel envoi peut créer une deuxième copie."
+          }
+        }
+      }
+    },
+    "Sending to %@…" : {
+      "comment" : "Meeting page: the note is on its way. %@ is a notes app.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wird an %@ gesendet…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enviando a %@…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Envoi vers %@…"
           }
         }
       }
@@ -57624,6 +59079,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Configurar"
+          }
+        }
+      }
+    },
+    "Set up Obsidian" : {
+      "comment" : "Note app setup: the title of the Obsidian setup window.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Obsidian einrichten"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Configurar Obsidian"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Configurer Obsidian"
           }
         }
       }
@@ -58846,6 +60324,29 @@
         }
       }
     },
+    "Sign in" : {
+      "comment" : "Meeting page button: signs in to the notes app.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anmelden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Iniciar sesión"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se connecter"
+          }
+        }
+      }
+    },
     "Sign in again" : {
       "comment" : "AI Polish: ChatGPT signed the person out. Status chip and button.",
       "localizations" : {
@@ -58865,6 +60366,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Se reconnecter"
+          }
+        }
+      }
+    },
+    "Sign in to %@ again to send notes." : {
+      "comment" : "Meeting page: the sign-in ended. %@ is a notes app.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Melde dich erneut bei %@ an, um Notizen zu senden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vuelve a iniciar sesión en %@ para enviar notas."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reconnectez-vous à %@ pour envoyer des notes."
           }
         }
       }
@@ -61195,6 +62719,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Empezar a usar EnviousWispr"
+          }
+        }
+      }
+    },
+    "Start with the team plan in January." : {
+      "comment" : "Note app setup, sample note: a decision made in a made-up meeting.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Im Januar mit dem Team-Tarif starten."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Empezar con el plan de equipo en enero."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Commencer avec l’offre Équipe en janvier."
           }
         }
       }
@@ -64355,6 +65902,29 @@
         }
       }
     },
+    "The AI could not write this summary, so we did not send it by itself." : {
+      "comment" : "Meeting page: the summary is only excerpts.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die KI konnte diese Zusammenfassung nicht schreiben. Deshalb haben wir sie nicht automatisch gesendet."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La IA no pudo escribir este resumen, así que no lo enviamos automáticamente."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’IA n’a pas pu rédiger ce résumé. Nous ne l’avons donc pas envoyé automatiquement."
+          }
+        }
+      }
+    },
     "The AI engines that can write meeting summaries, grouped as in EnviousMeet settings." : {
       "comment" : "EnviousMeet setup, VoiceOver: what card 6's picture shows.",
       "localizations" : {
@@ -65479,6 +67049,52 @@
         }
       }
     },
+    "The folder %@ is gone." : {
+      "comment" : "Meeting page: the folder for the note is gone. %@ is the folder.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Ordner „%@“ ist nicht mehr da."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La carpeta “%@” ya no existe."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le dossier « %@ » n’existe plus."
+          }
+        }
+      }
+    },
+    "The folder is gone." : {
+      "comment" : "Meeting page: the folder is gone.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Ordner ist nicht mehr da."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La carpeta ya no existe."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le dossier n’existe plus."
+          }
+        }
+      }
+    },
     "The import didn't finish. Select the file again to retry." : {
       "comment" : "Transcribe a File: why the file was refused.",
       "localizations" : {
@@ -66002,6 +67618,75 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "El texto nuevo reemplaza esta transcripción, incluidos los nombres de los participantes y el pulido. El archivo original no se modifica."
+          }
+        }
+      }
+    },
+    "The note in %@ has changes too." : {
+      "comment" : "Meeting page: the sent note was edited there. %@ is a notes app.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Notiz in %@ wurde auch geändert."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La nota en %@ también tiene cambios."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La note dans %@ a aussi été modifiée."
+          }
+        }
+      }
+    },
+    "The note is still there." : {
+      "comment" : "Meeting page: a removal did not work.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Notiz ist noch da."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La nota sigue ahí."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La note est toujours là."
+          }
+        }
+      }
+    },
+    "The old note is still there." : {
+      "comment" : "Meeting page: an update did not work.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die alte Notiz ist noch da."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La nota anterior sigue ahí."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’ancienne note est toujours là."
           }
         }
       }
@@ -68202,6 +69887,75 @@
         }
       }
     },
+    "This note is locked." : {
+      "comment" : "Meeting page: the note is locked.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Notiz ist gesperrt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta nota está bloqueada."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cette note est verrouillée."
+          }
+        }
+      }
+    },
+    "This note is too long for %@ with the transcript." : {
+      "comment" : "Meeting page: the note is too large. %@ is a notes app.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mit dem Transkript ist diese Notiz zu lang für %@."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Con la transcripción, esta nota es demasiado larga para %@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avec la transcription, cette note est trop longue pour %@."
+          }
+        }
+      }
+    },
+    "This note was not sent." : {
+      "comment" : "Meeting page: the time for an automatic note is over.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Notiz wurde nicht gesendet."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta nota no se envió."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cette note n’a pas été envoyée."
+          }
+        }
+      }
+    },
     "This older transcript can't confirm which file it came from." : {
       "comment" : "History transcript: a transcript saved before the app stored file details; a file is there but nothing confirms it is the original.",
       "localizations" : {
@@ -69915,7 +71669,7 @@
       }
     },
     "Transcript" : {
-      "comment" : "Default subtitle filename stem.\nHistory detail title for a row made with Transcribe a File. Also the default file name when saving it.\nHistory meeting summary: a source link's place, the transcript.\nHistory meeting: the transcript pane's title.\nTranscribe a File, Done step: the document title when the file has no name.\nWindow menu name for a transcript opened in its own window.",
+      "comment" : "Default subtitle filename stem.\nHistory detail title for a row made with Transcribe a File. Also the default file name when saving it.\nHistory meeting summary: a source link's place, the transcript.\nHistory meeting: the transcript pane's title.\nMeeting note sent to a notes app: heading above the meeting's transcript.\nTranscribe a File, Done step: the document title when the file has no name.\nWindow menu name for a transcript opened in its own window.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -70235,7 +71989,7 @@
       }
     },
     "Try again" : {
-      "comment" : "AI Polish: starts the ChatGPT sign-in again.\nHistory meeting: runs the failed deletion again.\nHistory meeting: saves the notes again.\nHistory, a meeting: reads the saved notes again.\nHistory, a meeting: saves the notes again.\nHistory, a meeting: saves the summary changes again.\nHistory: reloads History after it could not be read.\nLive Preview settings: pack retry.\nMeetings: saves the meeting's new name again.\nSetup Downloads: retry one card's step.\nTranscribe a File, Done step: button that retries speaker labelling.\nTranscribe a File, Set up: button that starts the same file again after a refusal.\nYour Words, Learn from: the self-learning dictionary row: button that retries loading the model.\nYour Words, Learn from: the self-learning dictionary row: retry the word check download.",
+      "comment" : "AI Polish: starts the ChatGPT sign-in again.\nHistory meeting: runs the failed deletion again.\nHistory meeting: saves the notes again.\nHistory, a meeting: reads the saved notes again.\nHistory, a meeting: saves the notes again.\nHistory, a meeting: saves the summary changes again.\nHistory: reloads History after it could not be read.\nLive Preview settings: pack retry.\nMeeting page button: does the send again.\nMeetings: saves the meeting's new name again.\nSetup Downloads: retry one card's step.\nTranscribe a File, Done step: button that retries speaker labelling.\nTranscribe a File, Set up: button that starts the same file again after a refusal.\nYour Words, Learn from: the self-learning dictionary row: button that retries loading the model.\nYour Words, Learn from: the self-learning dictionary row: retry the word check download.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -70299,6 +72053,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Essayer un autre modèle"
+          }
+        }
+      }
+    },
+    "Try now" : {
+      "comment" : "Meeting page button: sends now.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jetzt versuchen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Intentarlo ahora"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Essayer maintenant"
           }
         }
       }
@@ -70549,6 +72326,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Actívalo para empezar a dictar."
+          }
+        }
+      }
+    },
+    "Turn off" : {
+      "comment" : "Note app setup: stop sending notes to this app.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ausschalten"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desactivar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Désactiver"
           }
         }
       }
@@ -71232,7 +73032,7 @@
       }
     },
     "Undo" : {
-      "comment" : "Blocked words window: puts back the fix just removed.\nButton on the pill shown after a word is added to the dictionary. Removes it again.\nHistory dictation card: undoes the text choice just made.\nPill button after Escape: brings the cancelled dictation back.",
+      "comment" : "Blocked words window: puts back the fix just removed.\nButton on the pill shown after a word is added to the dictionary. Removes it again.\nHistory dictation card: undoes the text choice just made.\nMeeting page: takes the sent note out again.\nPill button after Escape: brings the cancelled dictation back.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -71713,6 +73513,75 @@
         }
       }
     },
+    "Update" : {
+      "comment" : "Meeting page, More menu: sends the new text to the note.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aktualisieren"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actualizar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mettre à jour"
+          }
+        }
+      }
+    },
+    "Update EnviousWispr" : {
+      "comment" : "Meeting page: a newer version of the app wrote this meeting's send record.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EnviousWispr aktualisieren"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actualizar EnviousWispr"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mettre à jour EnviousWispr"
+          }
+        }
+      }
+    },
+    "Update EnviousWispr to send to %@." : {
+      "comment" : "Meeting page: the notes app changed and needs a newer version. %@ is a notes app.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aktualisiere EnviousWispr, um Notizen an %@ zu senden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actualiza EnviousWispr para enviar notas a %@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mettez à jour EnviousWispr pour envoyer des notes vers %@."
+          }
+        }
+      }
+    },
     "Update Ollama to version 0.12.6 or later to write summaries with it." : {
       "comment" : "History, a meeting: the Ollama app is too old for meeting summaries.",
       "localizations" : {
@@ -71799,6 +73668,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Actualización disponible, versión %@"
+          }
+        }
+      }
+    },
+    "Update in %@" : {
+      "comment" : "Meeting page button: sends the changed meeting. %@ is a notes app.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In %@ aktualisieren"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actualizar en %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mettre à jour dans %@"
           }
         }
       }
@@ -71891,6 +73783,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Actualización lista: termina de dictar para instalarla"
+          }
+        }
+      }
+    },
+    "Update replaces the note in %@, with any changes you made there." : {
+      "comment" : "Meeting page: asks before updating. %@ is a notes app.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„Aktualisieren“ ersetzt die Notiz in %@, zusammen mit allen Änderungen, die du dort vorgenommen hast."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“Actualizar” reemplaza la nota en %@, y se perderán los cambios que hayas hecho allí."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "« Mettre à jour » remplace la note dans %@ et efface les modifications que vous y avez apportées."
           }
         }
       }
@@ -73643,6 +75558,35 @@
         }
       }
     },
+    "Waiting to send to %@. It goes when %@ can be reached." : {
+      "comment" : "Meeting page: the app cannot be reached now. Both %@ are the notes app.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Senden an %1$@ steht noch aus. Die Notiz wird gesendet, sobald %2$@ erreichbar ist."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Waiting to send to %1$@. It goes when %2$@ can be reached."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Envío a %1$@ pendiente. La nota se enviará cuando se pueda conectar con %2$@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En attente d’envoi vers %1$@. La note partira quand %2$@ sera joignable."
+          }
+        }
+      }
+    },
     "Warn me at" : {
       "comment" : "App Settings, Recordings: picker title. A warning, never a limit.",
       "localizations" : {
@@ -73849,6 +75793,98 @@
         }
       }
     },
+    "We can start with 40 seats." : {
+      "comment" : "Note app setup, sample note: a line of a made-up transcript.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wir können mit 40 Lizenzen starten."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Podemos empezar con 40 licencias."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nous pouvons commencer avec 40 licences."
+          }
+        }
+      }
+    },
+    "We cannot find this note in %@." : {
+      "comment" : "Meeting page: the sent note is gone. %@ is a notes app.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wir können diese Notiz in %@ nicht finden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No encontramos esta nota en %@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nous ne trouvons pas cette note dans %@."
+          }
+        }
+      }
+    },
+    "We cannot find your %@ vault." : {
+      "comment" : "Meeting page: the Obsidian vault is gone. %@ is its folder name.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wir können deinen Vault „%@“ nicht finden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No encontramos tu bóveda “%@”."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nous ne trouvons pas votre coffre « %@ »."
+          }
+        }
+      }
+    },
+    "We cannot find your vault." : {
+      "comment" : "Meeting page: the vault is gone.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wir können deinen Vault nicht finden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No encontramos tu bóveda."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nous ne trouvons pas votre coffre."
+          }
+        }
+      }
+    },
     "We cannot open this file" : {
       "comment" : "Transcribe a File, problem pop-up: title when the file cannot be read.",
       "localizations" : {
@@ -73868,6 +75904,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Impossible d’ouvrir ce fichier"
+          }
+        }
+      }
+    },
+    "We cannot read your %@ sign-in right now." : {
+      "comment" : "Meeting page: the saved sign-in cannot be read. %@ is a notes app.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wir können deine Anmeldedaten für %@ gerade nicht lesen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ahora mismo no podemos leer tus datos de inicio de sesión en %@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nous ne pouvons pas lire vos informations de connexion à %@ pour le moment."
           }
         }
       }
@@ -73918,6 +75977,29 @@
         }
       }
     },
+    "We could not confirm that this note was saved. Look in %@ before you send it again." : {
+      "comment" : "Meeting page: the note may or may not be there. %@ is a notes app.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wir konnten nicht feststellen, ob diese Notiz gespeichert wurde. Sieh in %@ nach, bevor du sie erneut sendest."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No pudimos confirmar que esta nota se haya guardado. Mira en %@ antes de volver a enviarla."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nous n’avons pas pu confirmer que cette note a été enregistrée. Vérifiez dans %@ avant de la renvoyer."
+          }
+        }
+      }
+    },
     "We could not get what you highlighted in that app. You can still add the word by hand below." : {
       "comment" : "Quick Add panel: why the selected text could not be read.",
       "localizations" : {
@@ -73941,6 +76023,121 @@
         }
       }
     },
+    "We could not make this folder." : {
+      "comment" : "Send pop-up: the new folder could not be made.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wir konnten diesen Ordner nicht erstellen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No pudimos crear esta carpeta."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nous n’avons pas pu créer ce dossier."
+          }
+        }
+      }
+    },
+    "We could not make this page." : {
+      "comment" : "Send pop-up: the new Notion page could not be made.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wir konnten diese Seite nicht erstellen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No pudimos crear esta página."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nous n’avons pas pu créer cette page."
+          }
+        }
+      }
+    },
+    "We could not read your folders." : {
+      "comment" : "Send pop-up: the list of folders could not be read.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wir konnten deine Ordner nicht laden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No pudimos leer la lista de tus carpetas."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nous n’avons pas pu lire la liste de vos dossiers."
+          }
+        }
+      }
+    },
+    "We could not read your pages." : {
+      "comment" : "Send pop-up: the list of Notion pages could not be read.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wir konnten deine Seiten nicht laden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No pudimos leer la lista de tus páginas."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nous n’avons pas pu lire la liste de vos pages."
+          }
+        }
+      }
+    },
+    "We could not write the note." : {
+      "comment" : "Meeting page: the note could not be written.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wir konnten die Notiz nicht schreiben."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No pudimos escribir la nota."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nous n’avons pas pu écrire la note."
+          }
+        }
+      }
+    },
     "We couldn't move EnviousWispr automatically." : {
       "comment" : "Move to Applications result, any other failure: the heading. EnviousWispr is the app name; keep it.",
       "localizations" : {
@@ -73960,6 +76157,75 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No hemos podido mover EnviousWispr automáticamente."
+          }
+        }
+      }
+    },
+    "We did not find a vault. Choose the folder of your Obsidian vault." : {
+      "comment" : "Note app setup: Obsidian's list has no vault.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wir haben keinen Vault gefunden. Wähle den Ordner deines Obsidian-Vaults."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No encontramos ninguna bóveda. Elige la carpeta de tu bóveda de Obsidian."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nous n’avons trouvé aucun coffre. Choisissez le dossier de votre coffre Obsidian."
+          }
+        }
+      }
+    },
+    "We do not know the client of this meeting" : {
+      "comment" : "Send pop-up: the grey line under its title.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wir wissen nicht, zu welchem Kunden dieses Meeting gehört"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No sabemos a qué cliente corresponde esta reunión"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nous ne savons pas à quel client cette réunion est associée"
+          }
+        }
+      }
+    },
+    "We found this vault on your Mac." : {
+      "comment" : "Note app setup: the vault came from Obsidian's own list.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wir haben diesen Vault auf deinem Mac gefunden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Encontramos esta bóveda en tu Mac."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nous avons trouvé ce coffre sur votre Mac."
           }
         }
       }
@@ -74360,6 +76626,29 @@
         }
       }
     },
+    "What to send" : {
+      "comment" : "Note app setup: heading above the parts a note can have.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Was gesendet werden soll"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Qué enviar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Contenu à envoyer"
+          }
+        }
+      }
+    },
     "What we collect" : {
       "comment" : "Permissions settings, Privacy: row title.",
       "localizations" : {
@@ -74425,6 +76714,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ce que vous obtenez"
+          }
+        }
+      }
+    },
+    "What you typed during the meeting." : {
+      "comment" : "Note app setup: what Your notes has.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Was du während des Meetings getippt hast."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lo que escribiste durante la reunión."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce que vous avez saisi pendant la réunion."
           }
         }
       }
@@ -75164,6 +77476,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Con Whisper, la detección automática del idioma desactiva la Transcripción más rápida. Selecciona un idioma y vuelve a activarla si quieres usarla. Esta opción se comparte entre los motores; cambiar de motor no vuelve a activarla."
+          }
+        }
+      }
+    },
+    "With decisions and tasks." : {
+      "comment" : "Note app setup: what the AI summary part has.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mit Entscheidungen und Aufgaben."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Con decisiones y tareas."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avec les décisions et les tâches."
           }
         }
       }
@@ -76498,6 +78833,98 @@
         }
       }
     },
+    "You cannot add notes to this Notion page." : {
+      "comment" : "Meeting page: the Notion page is read only.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du kannst dieser Notion-Seite keine Notizen hinzufügen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No puedes añadir notas a esta página de Notion."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vous ne pouvez pas ajouter de notes à cette page Notion."
+          }
+        }
+      }
+    },
+    "You cannot add notes to this folder." : {
+      "comment" : "Meeting page: the folder is read only.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du kannst diesem Ordner keine Notizen hinzufügen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No puedes añadir notas a esta carpeta."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vous ne pouvez pas ajouter de notes à ce dossier."
+          }
+        }
+      }
+    },
+    "You changed this meeting after it was sent." : {
+      "comment" : "Meeting page: the meeting differs from the sent note.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du hast dieses Meeting nach dem Senden geändert."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cambiaste esta reunión después de enviar la nota."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vous avez modifié cette réunion après l’envoi de sa note."
+          }
+        }
+      }
+    },
+    "You changed this note in %@. Remove it anyway?" : {
+      "comment" : "Meeting page: asks before removing an edited note. %@ is a notes app.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du hast diese Notiz in %@ geändert. Trotzdem entfernen?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cambiaste esta nota en %@. ¿Eliminarla de todos modos?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vous avez modifié cette note dans %@. La supprimer quand même ?"
+          }
+        }
+      }
+    },
     "You clicked the desktop. Talk anyway." : {
       "comment" : "Closing film caption under 'No text box selected?'",
       "localizations" : {
@@ -76963,6 +79390,29 @@
         }
       }
     },
+    "Your %@ admin must allow EnviousWispr." : {
+      "comment" : "Meeting page: the workspace admin blocks the app. %@ is a notes app.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Admin für %@ muss EnviousWispr zulassen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu administrador de %@ debe autorizar EnviousWispr."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’administrateur de votre espace de travail %@ doit autoriser EnviousWispr."
+          }
+        }
+      }
+    },
     "Your %@ key is not saved yet." : {
       "comment" : "AI Polish, leave pop-up reason: a key was typed but Save was not pressed. %@ is a provider name, such as OpenAI.",
       "localizations" : {
@@ -77303,6 +79753,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tu llamada, tu decisión."
+          }
+        }
+      }
+    },
+    "Your choice could not be saved." : {
+      "comment" : "Meeting page: the chosen Obsidian vault could not be saved.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Auswahl konnte nicht gespeichert werden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo guardar tu elección."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Votre choix n’a pas pu être enregistré."
+          }
+        }
+      }
+    },
+    "Your choice could not be saved. Try again." : {
+      "comment" : "Note app setup: the settings file could not be written.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Auswahl konnte nicht gespeichert werden. Versuche es erneut."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo guardar tu elección. Inténtalo de nuevo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Votre choix n’a pas pu être enregistré. Réessayez."
           }
         }
       }
@@ -77833,6 +80329,29 @@
         }
       }
     },
+    "Your latest notes could not be saved, so we did not send this." : {
+      "comment" : "Meeting page: the user's typing could not be saved first.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine neuesten Notizen konnten nicht gespeichert werden. Deshalb haben wir diese Notiz nicht gesendet."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudieron guardar tus últimas notas, así que no enviamos esta nota."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vos dernières notes n’ont pas pu être enregistrées. Nous n’avons donc pas envoyé cette note."
+          }
+        }
+      }
+    },
     "Your main dictation language" : {
       "localizations" : {
         "de" : {
@@ -77947,8 +80466,31 @@
         }
       }
     },
+    "Your note app settings could not be read. Set up your apps again." : {
+      "comment" : "Note Apps tab: the settings file was damaged.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Einstellungen für die Notiz-Apps konnten nicht gelesen werden. Richte deine Apps erneut ein."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudieron leer los ajustes de tus apps de notas. Vuelve a configurar tus apps."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les réglages de vos apps de notes n’ont pas pu être lus. Configurez de nouveau vos apps."
+          }
+        }
+      }
+    },
     "Your notes" : {
-      "comment" : "History meeting summary: a source link's place, the notes.\nHistory meeting: the user's own notes pane.",
+      "comment" : "History meeting summary: a source link's place, the notes.\nHistory meeting: the user's own notes pane.\nNote app setup: a part of the note that can be sent.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -78631,6 +81173,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "El texto original, sin cambios, se conserva junto a esta versión."
+          }
+        }
+      }
+    },
+    "Your vault" : {
+      "comment" : "Note app setup: heading above the Obsidian vault (a folder) that gets the notes.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Vault"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu bóveda"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Votre coffre"
           }
         }
       }
@@ -82557,6 +85122,29 @@
         }
       }
     },
+    "more than one company was invited" : {
+      "comment" : "Why a note did not go by itself.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mehr als ein Unternehmen war eingeladen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "se invitó a más de una empresa"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "plusieurs entreprises étaient invitées"
+          }
+        }
+      }
+    },
     "move" : {
       "comment" : "Quick Add panel: keyboard legend beside the arrow keys. Lowercase, very short.",
       "localizations" : {
@@ -82690,6 +85278,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "no iniciado"
+          }
+        }
+      }
+    },
+    "noteApps.setUp" : {
+      "comment" : "Note Apps tab: button that opens an app's setup.",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einrichten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Set up"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Configurar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Configurer"
           }
         }
       }
@@ -83369,6 +85987,29 @@
         }
       }
     },
+    "the summary is out of date" : {
+      "comment" : "Why a note did not go by itself.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Zusammenfassung ist veraltet"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "el resumen está desactualizado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "le résumé n’est plus à jour"
+          }
+        }
+      }
+    },
     "to Team" : {
       "comment" : "Dictionary Help tour: who a sample email goes to.",
       "localizations" : {
@@ -83505,6 +86146,29 @@
         }
       }
     },
+    "two events were at the same time" : {
+      "comment" : "Why a note did not go by itself.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zwei Termine fanden zur selben Zeit statt"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "había dos eventos a la misma hora"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "deux événements avaient lieu en même temps"
+          }
+        }
+      }
+    },
     "um... like," : {
       "comment" : "Transcribe a File, feature card sample: the first filler words of a sentence that gets crossed out.",
       "localizations" : {
@@ -83596,6 +86260,29 @@
         }
       }
     },
+    "we could not confirm who was in the call" : {
+      "comment" : "Why a note did not go by itself.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wir konnten nicht feststellen, wer am Anruf teilgenommen hat"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "no pudimos confirmar quién estaba en la llamada"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "nous n’avons pas pu confirmer qui participait à l’appel"
+          }
+        }
+      }
+    },
     "wordCategory.general" : {
       "comment" : "Your Words: the category for words without a specific field.",
       "extractionState" : "extracted_with_value",
@@ -83645,6 +86332,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "palabras dictadas"
+          }
+        }
+      }
+    },
+    "you declined this event" : {
+      "comment" : "Why a note did not go by itself.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du hast diesen Termin abgelehnt"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "rechazaste este evento"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "vous avez refusé cet événement"
           }
         }
       }
@@ -99943,6 +102653,29 @@
         }
       }
     },
+    "Apple Notes" : {
+      "comment" : "Name of the Apple Notes app, in send texts.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Notizen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notas de Apple"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Notes"
+          }
+        }
+      }
+    },
     "Apple Screen Sharing pastes automatically when Shared Clipboard is turned on. Other remote desktop and virtual machine apps stay copy-only until you pick Ctrl+V or Cmd+V here, and they need guest clipboard sharing turned on (such as SPICE tools in a Linux VM). Dictations stay on your clipboard after pasting into a remote window. Paste Last and History Paste use your current choice right away." : {
       "comment" : "Clipboard settings: explains Remote desktop paste.",
       "localizations" : {
@@ -100265,6 +102998,29 @@
         }
       }
     },
+    "This is not an Obsidian vault." : {
+      "comment" : "Meeting page: the folder chosen as vault has no Obsidian settings.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das ist kein Obsidian-Vault."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esto no es una bóveda de Obsidian."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce n’est pas un coffre Obsidian."
+          }
+        }
+      }
+    },
     "This keybind is required and cannot be cleared." : {
       "comment" : "Keybind field: a required shortcut cannot be cleared, so it was kept as-is.",
       "localizations" : {
@@ -100420,6 +103176,58 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Grabar sin Pulido con IA"
+          }
+        }
+      }
+    },
+    "Not sent to %@ by itself: %@." : {
+      "comment" : "Meeting page: an automatic note did not go. First %@ is a client, second why.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht automatisch an %1$@ gesendet: %2$@."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Not sent to %1$@ by itself: %2$@."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se envió automáticamente a %1$@: %2$@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pas d’envoi automatique vers %1$@ : %2$@."
+          }
+        }
+      }
+    },
+    "Not sent to %@." : {
+      "comment" : "Meeting page: first line. %@ is a notes app.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht an %@ gesendet."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se envió a %@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La note n’a pas été envoyée vers %@."
           }
         }
       }
@@ -100766,6 +103574,167 @@
         }
       }
     },
+    "%@ vault. Sends the full transcript." : {
+      "comment" : "Note Apps tab: the Obsidian row when on. The value is the vault's name.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vault „%@“. Sendet das vollständige Transkript."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bóveda “%@”. Envía la transcripción completa."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coffre « %@ ». Envoie la transcription complète."
+          }
+        }
+      }
+    },
+    "%@ vault. Sends the summary and the full transcript." : {
+      "comment" : "Note Apps tab: the Obsidian row when on. The value is the vault's name.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vault „%@“. Sendet die Zusammenfassung und das vollständige Transkript."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bóveda “%@”. Envía el resumen y la transcripción completa."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coffre « %@ ». Envoie le résumé et la transcription complète."
+          }
+        }
+      }
+    },
+    "%@ vault. Sends the summary and your notes." : {
+      "comment" : "Note Apps tab: the Obsidian row when on. The value is the vault's name.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vault „%@“. Sendet die Zusammenfassung und deine Notizen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bóveda “%@”. Envía el resumen y tus notas."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coffre « %@ ». Envoie le résumé et vos notes."
+          }
+        }
+      }
+    },
+    "%@ vault. Sends the summary, your notes and the full transcript." : {
+      "comment" : "Note Apps tab: the Obsidian row when on. The value is the vault's name.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vault „%@“. Sendet die Zusammenfassung, deine Notizen und das vollständige Transkript."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bóveda “%@”. Envía el resumen, tus notas y la transcripción completa."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coffre « %@ ». Envoie le résumé, vos notes et la transcription complète."
+          }
+        }
+      }
+    },
+    "%@ vault. Sends the summary." : {
+      "comment" : "Note Apps tab: the Obsidian row when on. The value is the vault's name.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vault „%@“. Sendet die Zusammenfassung."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bóveda “%@”. Envía el resumen."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coffre « %@ ». Envoie le résumé."
+          }
+        }
+      }
+    },
+    "%@ vault. Sends your notes and the full transcript." : {
+      "comment" : "Note Apps tab: the Obsidian row when on. The value is the vault's name.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vault „%@“. Sendet deine Notizen und das vollständige Transkript."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bóveda “%@”. Envía tus notas y la transcripción completa."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coffre « %@ ». Envoie vos notes et la transcription complète."
+          }
+        }
+      }
+    },
+    "%@ vault. Sends your notes." : {
+      "comment" : "Note Apps tab: the Obsidian row when on. The value is the vault's name.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vault „%@“. Sendet deine Notizen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bóveda “%@”. Envía tus notas."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coffre « %@ ». Envoie vos notes."
+          }
+        }
+      }
+    },
     "%@ was not downloaded because the list was full. You can download it now." : {
       "comment" : "Live Preview languages sheet: a queued download refused at the kept limit, after a place was freed. The argument is the language name.",
       "localizations" : {
@@ -100854,6 +103823,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Formas mal reconocidas"
+          }
+        }
+      }
+    },
+    "How a note will look" : {
+      "comment" : "Note app setup: heading above the sample note.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "So sieht eine Notiz aus"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Así se verá una nota"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aperçu d’une note"
           }
         }
       }
@@ -102501,6 +105493,75 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Haz clic en **+**. Si aparece un menú, haz clic en **Seleccionar app**. En **Aplicaciones**, selecciona **EnviousWispr** y haz clic en **Añadir**."
+          }
+        }
+      }
+    },
+    "Invited" : {
+      "comment" : "Meeting note sent to a notes app: heading above the names of who was invited, when we do not know who was in the call.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eingeladen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invitados"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invités"
+          }
+        }
+      }
+    },
+    "My notes" : {
+      "comment" : "Meeting note sent to a notes app: heading above the notes the user typed.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meine Notizen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mis notas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mes notes"
+          }
+        }
+      }
+    },
+    "People" : {
+      "comment" : "Meeting note sent to a notes app: heading above the names of who was in the call.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Personen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Personas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Personnes"
           }
         }
       }

@@ -693,6 +693,26 @@
       "state": "rest; Set up with a chosen video; feature cards still; problem line and pop-up; EG-1 sizes chosen, loading and not downloaded"
     },
     {
+      "name": "parts-noteApps-light",
+      "producer": "DesignRenderHarness",
+      "fixture": "parts-noteApps",
+      "window": 820,
+      "pageWidth": 578,
+      "appearance": "light",
+      "locale": "en_US",
+      "state": "rest; tick row on and off; folder with and without a path; sample note; Obsidian setup; page lines saved, changed on both sides, vault gone; send pop-up while the folder list loads"
+    },
+    {
+      "name": "parts-noteApps-dark",
+      "producer": "DesignRenderHarness",
+      "fixture": "parts-noteApps",
+      "window": 820,
+      "pageWidth": 578,
+      "appearance": "dark",
+      "locale": "en_US",
+      "state": "rest; tick row on and off; folder with and without a path; sample note; Obsidian setup; page lines saved, changed on both sides, vault gone; send pop-up while the folder list loads"
+    },
+    {
       "name": "page-dictation-engine-750-light-s0",
       "producer": "DesignRenderHarness",
       "fixture": "page:dictation.engine",

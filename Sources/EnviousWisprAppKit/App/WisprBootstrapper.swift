@@ -7,6 +7,7 @@ import EnviousWisprLivePreview
 import EnviousWisprLlamaEngine
 import EnviousWisprLocalPolish
 import EnviousWisprModelDelivery
+import EnviousWisprNoteApps
 import EnviousWisprPipeline
 import EnviousWisprServices
 import EnviousWisprStorage
@@ -40,6 +41,8 @@ package final class WisprBootstrapper {
   let settingsKeyMonitor: any SettingsKeyMonitoring
   /// #4611: History's click watcher, so clicking away from a rename field saves it.
   let historyClickMonitor: any HistoryClickMonitoring
+  /// #5652: for the Apple Notes setup window, where macOS may ask for the permission.
+  let appleNotesSetupEvents: any AppleNotesEvents
   /// #4528 D5: the Setup shortcut screen's window-scoped rehearsal listener.
   // periphery:ignore - lifetime: the bootstrapper's reference keeps the Setup shortcut listener alive
   let setupShortcutMonitor: any SetupShortcutMonitoring
@@ -51,6 +54,8 @@ package final class WisprBootstrapper {
   /// #3972 — EnviousMeet's one owner of meetings: recording, the processing queue, recovery,
   /// deletion and quit.
   let meetingCoordinator: MeetingCoordinator
+  /// #5652: which notes apps are on. `meetingCoordinator.noteSender` sends the notes.
+  let noteAppsModel: NoteAppsModel
   /// #3972 C5: the one route to a meeting Start, shared by the EnviousMeet page and the menu bar.
   let meetingStartFlow: MeetingStartFlow
   /// #4017: EnviousMeet's setup visit, kept for the app run so leaving the page keeps the place.
@@ -280,6 +285,11 @@ package final class WisprBootstrapper {
     // #4611: History's click watcher. Required and non-defaulted for the same reason as
     // `scrollWheelMonitor`.
     historyClickMonitor: any HistoryClickMonitoring,
+    // #5652: Apple Notes for its setup window, which may make macOS ask for the permission, and
+    // for the sender, which never may. Required and non-defaulted for the same reason as
+    // `scrollWheelMonitor`.
+    appleNotesSetupEvents: any AppleNotesEvents,
+    appleNotesSendEvents: any AppleNotesEvents,
     // #4528 D5: the Setup shortcut rehearsal listener. Required and non-defaulted for the same
     // reason as `scrollWheelMonitor`.
     setupShortcutMonitor: any SetupShortcutMonitoring,
@@ -2770,6 +2780,7 @@ package final class WisprBootstrapper {
     self.updateCoordinatorHolder = updateCoordinatorHolder
     self.settingsKeyMonitor = settingsKeyMonitor
     self.historyClickMonitor = historyClickMonitor
+    self.appleNotesSetupEvents = appleNotesSetupEvents
     self.setupShortcutMonitor = setupShortcutMonitor
     self.historyScrollMonitor = historyScrollMonitor
     self.sparkleUpdateController = sparkleUpdateController
@@ -3438,7 +3449,8 @@ package final class WisprBootstrapper {
               transcripts: { [transcriptCoordinator] in transcriptCoordinator },
               egOneSlots: { [localPolishRuntimes] in
                 await localPolishRuntimes.egOne.observeServerSlotsForDebug()
-              })),
+              },
+              noteApps: { [meetingBox] in meetingBox.noteApps })),
           calls: DevControlCalls(
             sources: DevControlCalls.Sources(
               coordinator: { [meetingBox] in meetingBox.callDetection })),
@@ -3513,6 +3525,8 @@ package final class WisprBootstrapper {
     // words both go before the one residency wait and the delete.
     PreviewModelRemoval.install(
       on: modelDelivery, dictation: livePreview, meeting: meetingLiveWords)
+    let noteAppsModel = NoteAppsModel(
+      store: .live(bundleID: Bundle.main.bundleIdentifier ?? "com.enviouswispr.app"))
     var meetingInputs = MeetingWiring.Inputs(
       store: meetingStore,
       settings: settings, permissions: permissions, otherAudioHold: otherAudioHold,
@@ -3585,6 +3599,7 @@ package final class WisprBootstrapper {
       },
       keychain: keychainManager,
       cloudModelList: { [cloudModelList] in cloudModelList.snapshot?.list },
+      noteApps: noteAppsModel,
       detectedStartWanted: { [meetingBox] in
         await meetingBox.callDetection?.detectedStartStillWanted() ?? false
       },
@@ -3592,6 +3607,8 @@ package final class WisprBootstrapper {
         bluetoothFormat.meetingChanged(meetingBox.coordinator?.isCapturing ?? true)
         meetingBox.callDetection?.meetingPhaseChanged()
       })
+    meetingInputs.noteDestinations[.appleNotes] = AppleNotesDestination(
+      events: appleNotesSendEvents)
     meetingInputs.liveWords = meetingLiveWords
     meetingInputs.neuralSpeakersAvailable = { [modelDelivery] in
       let live = await modelDelivery.admittedLiveSpeakerModelDirectory()
@@ -3737,6 +3754,13 @@ package final class WisprBootstrapper {
         speechModels?.installedSnapshot(model: model) == true
       })
     let meetingCoordinator = MeetingWiring.make(meetingInputs)
+    noteAppsModel.onChange = { [weak meetingCoordinator] in
+      meetingCoordinator?.noteSender?.lookAtWaiting()
+    }
+    self.noteAppsModel = noteAppsModel
+    #if DEBUG
+      meetingBox.noteApps = noteAppsModel
+    #endif
     // #3147: one now-playing owner for meeting and dictation recordings: starting one pauses
     // the other, and every deletion stops that recording's players before its files go.
     let playbackArbiter = PlaybackArbiter()
@@ -5171,11 +5195,14 @@ private struct AppHomesEnvironment: ViewModifier {
       .environment(\.pasteCompletionRegistry, b.pasteCompletionRegistry)
       .environment(\.historyScrollMonitor, b.historyScrollMonitor)
       .environment(\.historyClickMonitor, b.historyClickMonitor)
+      .environment(\.appleNotesSetupEvents, b.appleNotesSetupEvents)
       .environment(b.transcriptCoordinator)
       .environment(b.fileImportCoordinator)
       .environment(b.fileImportFinishedCard)
       .environment(b.historyRepolish)
       .environment(b.meetingCoordinator)
+      .environment(b.noteAppsModel)
+      .environment(b.meetingCoordinator.noteSender)
       // #3147: Recordings settings and History's storage warning.
       .environment(b.recordingRetention)
       .environment(b.recordingUsage)
@@ -5316,6 +5343,10 @@ final class MeetingCoordinatorBox {
   weak var startFlow: MeetingStartFlow?
   /// Call detection receives accepted-start observations and the DEBUG `call.simulate` command.
   weak var callDetection: CallDetectionCoordinator?
+  #if DEBUG
+    /// #5652: the DEBUG `meeting.noteApps` commands.
+    weak var noteApps: NoteAppsModel?
+  #endif
 
   /// #4069: whether "Turn off dictation during meetings" refuses a dictation start now: the
   /// switch is on and a meeting is starting, recording or stopping. No coordinator, no meeting.

@@ -1,8 +1,10 @@
+import AppKit
 import EnviousWisprASR
 import EnviousWisprAudio
 import EnviousWisprCore
 import EnviousWisprLLM
 import EnviousWisprLivePreview
+import EnviousWisprNoteApps
 import EnviousWisprPipeline
 import EnviousWisprPostProcessing
 import EnviousWisprServices
@@ -57,6 +59,18 @@ enum MeetingWiring {
     /// The cloud model list in use now (`CloudModelListHolder.snapshot`), read once
     /// per summary attempt by `MeetingSummaryOwner`.
     let cloudModelList: @MainActor () -> CloudModelList?
+    /// #5652: which notes apps are on.
+    let noteApps: NoteAppsModel
+    var noteDestinations: [NoteApp: any NoteDestination] = [.obsidian: ObsidianDestination()]
+    /// Opens a sent note, or shows its file in Finder when no app takes the address.
+    var showNote: @MainActor (URL, _ orFile: URL?) -> Void = { url, file in
+      guard !NSWorkspace.shared.open(url), let file else { return }
+      NSWorkspace.shared.activateFileViewerSelecting([file])
+    }
+    /// The `meeting.note_sent` emitter.
+    var emitNoteSent: @MainActor (MeetingNoteSentTelemetry) -> Void = {
+      TelemetryService.shared.trackMeetingNoteSent($0)
+    }
     var egmSummaryEngine: EGMSummaryEngine?
     var isEGMWaitingForDownload: @MainActor () -> Bool = { false }
     var presentSummaryLimit:
@@ -456,6 +470,8 @@ enum MeetingWiring {
     }
     coordinator.summaries = makeSummaries(inputs, coordinator: coordinator, lane: lane)
     coordinator.summaryReferences = makeSummaryReferences(inputs, coordinator: coordinator)
+    coordinator.sendRules = makeSendRules(inputs, coordinator: coordinator)
+    coordinator.noteSender = makeNoteSender(inputs, coordinator: coordinator)
     // #3147 PR4B: compacted meeting audio, in the background behind dictation and the shared
     // local model lane (started by launch recovery, stopped by Quit).
     coordinator.audioCompaction = MeetingAudioCompactionScheduler(
@@ -553,6 +569,7 @@ enum MeetingWiring {
         assignTitle: { [weak coordinator] meetingID, title in
           await coordinator?.assignAITitle(meetingID: meetingID, title: title)
         },
+        contentReady: { [weak coordinator] in coordinator?.noteSender?.contentReady($0) },
         referenceSources: {
           [weak coordinator, transcriptCoordinator = inputs.transcriptCoordinator] meetingID in
           referenceSources(coordinator, transcriptCoordinator, meetingID: meetingID)
@@ -572,6 +589,151 @@ enum MeetingWiring {
         },
         physicalMemoryBytes: inputs.summaryPhysicalMemoryBytes),
       documents: coordinator.documents, lane: lane)
+  }
+
+  /// #5652: what may go without a click, and the client that is suggested.
+  static func makeSendRules(
+    _ inputs: Inputs, coordinator: MeetingCoordinator
+  ) -> MeetingSendRules {
+    let settings = inputs.settings
+    let permissions = inputs.permissions
+    return MeetingSendRules(
+      documents: coordinator.documents,
+      dependencies: .init(
+        setup: { [noteApps = inputs.noteApps] in
+          noteApps.state == .ready ? noteApps.setup : nil
+        },
+        record: { [weak coordinator] in keptRecord(coordinator, $0) },
+        meetings: { [weak coordinator] in coordinator?.meetings ?? [] },
+        hasReadEveryMeeting: { [weak coordinator] in coordinator?.hasReadEveryMeeting ?? false },
+        callLogVersion: { [weak coordinator] in coordinator?.callLogVersions[$0] ?? 0 },
+        readCallNames: { [weak coordinator] in await coordinator?.callNames(meetingID: $0) },
+        usesCalendar: { settings.meetingUseCalendarForNames },
+        calendarAccess: { permissions.calendarStatus },
+        readCalendarAccess: {
+          if case .value = await permissions.refreshCalendarStatusAsync() { return true }
+          return false
+        },
+        hasTranscript: {
+          [weak coordinator, transcriptCoordinator = inputs.transcriptCoordinator] meetingID in
+          hasPublishedWords(coordinator, transcriptCoordinator, meetingID: meetingID)
+        },
+        summaryHold: { [weak coordinator] in coordinator?.summaries?.noteHold($0) },
+        isSummaryOutOfDate: { [weak coordinator] in
+          coordinator?.summaries?.isOutOfDate($0) ?? true
+        },
+        lookAgain: { [weak coordinator] in coordinator?.noteSender?.look($0) },
+        lookAtAll: { [weak coordinator] in coordinator?.noteSender?.lookAtWaiting() }))
+  }
+
+  /// #5652: the meeting, unless it is gone or being deleted.
+  private static func keptRecord(_ coordinator: MeetingCoordinator?, _ meetingID: UUID)
+    -> MeetingRecord?
+  {
+    guard let coordinator, let record = coordinator.record(id: meetingID),
+      !record.deletionRequested, !coordinator.documents.isForgotten(meetingID)
+    else { return nil }
+    return record
+  }
+
+  /// #5652: whether the transcript that the meeting shows has words. Nil until its row is known
+  /// and the final pass has ended, because the pass still corrects words in a published row.
+  private static func hasPublishedWords(
+    _ coordinator: MeetingCoordinator?, _ transcriptCoordinator: TranscriptCoordinator,
+    meetingID: UUID
+  ) -> Bool? {
+    guard let coordinator, let record = coordinator.record(id: meetingID),
+      coordinator.processing?.meetingID != meetingID,
+      let row = committedRow(transcriptCoordinator, of: record)
+    else { return nil }
+    return !transcriptCoordinator.meetingPresenter.summaryHasNoWords(
+      of: row, info: historyInfo(coordinator, meetingID: meetingID))
+  }
+
+  /// #5652: the saved row of the meeting's transcript. It is read from its file, which
+  /// observation cannot see. The revision tells whoever keeps an answer that a row has changed.
+  private static func committedRow(
+    _ transcriptCoordinator: TranscriptCoordinator, of record: MeetingRecord
+  ) -> Transcript? {
+    _ = transcriptCoordinator.catalogSession?.revision
+    guard
+      let row = transcriptCoordinator.verifiedRowForDelivery(
+        id: record.transcriptID, fetchIfNeeded: true), isCommittedRow(row, of: record)
+    else { return nil }
+    return row
+  }
+
+  /// #5652: sends a meeting's note to the apps in `noteDestinations`.
+  static func makeNoteSender(
+    _ inputs: Inputs, coordinator: MeetingCoordinator
+  ) -> MeetingNoteSender {
+    MeetingNoteSender(
+      dependencies: .init(
+        destinations: inputs.noteDestinations,
+        setup: { [noteApps = inputs.noteApps] in
+          noteApps.state == .ready ? noteApps.setup : nil
+        },
+        exists: { [weak coordinator] in keptRecord(coordinator, $0) != nil },
+        source: {
+          [weak coordinator, transcriptCoordinator = inputs.transcriptCoordinator] meetingID in
+          noteSource(coordinator, transcriptCoordinator, meetingID: meetingID)
+        },
+        flushTyping: { [weak coordinator] in
+          await coordinator?.documents.flushTyping($0) ?? false
+        },
+        decide: { [weak coordinator] meetingID, sent, forWriting in
+          coordinator?.sendRules?.decision(for: meetingID, sent: sent, forWriting: forWriting)
+            ?? .nothing
+        },
+        isUndecided: { [weak coordinator] in coordinator?.sendRules?.isUndecided($0) ?? false },
+        automaticMeetings: { [weak coordinator] in coordinator?.sendRules?.automaticMeetings() },
+        refreshRules: { [weak coordinator] in
+          await coordinator?.sendRules?.refreshCalendarAccess()
+        },
+        records: coordinator.noteRecords,
+        show: inputs.showNote,
+        showApp: { [show = inputs.showNote] app in
+          let address: URL? =
+            switch app {
+            case .obsidian: URL(string: "obsidian://open")
+            case .notion: URL(string: "notion://")
+            case .appleNotes: URL(string: "notes://")
+            }
+          if let address { show(address, nil) }
+        },
+        watch: { [weak coordinator] onTrigger in
+          MeetingNoteTriggers {
+            onTrigger()
+            // A new answer looks at the meetings once more.
+            Task { await coordinator?.sendRules?.refreshCalendarAccess() }
+          }
+        },
+        emit: inputs.emitNoteSent,
+        log: inputs.log))
+  }
+
+  /// What the meeting page shows, for its note. Nil while the meeting is recorded or transcribed,
+  /// and while its documents or its transcript are not known.
+  static func noteSource(
+    _ coordinator: MeetingCoordinator?, _ transcriptCoordinator: TranscriptCoordinator,
+    meetingID: UUID
+  ) -> MeetingNoteSource? {
+    guard let coordinator, let record = coordinator.record(id: meetingID),
+      !record.deletionRequested, coordinator.documents.loadState(meetingID) == .loaded
+    else { return nil }
+    var row: Transcript?
+    switch record.state {
+    case .ready:
+      row = committedRow(transcriptCoordinator, of: record)
+      guard row != nil else { return nil }
+    case .notesOnly, .failed: break
+    case .recording, .stopping, .interrupted, .queued, .processing: return nil
+    }
+    let documents = coordinator.documents
+    return MeetingNoteSourceBuilder.source(
+      record: record, row: row, info: historyInfo(coordinator, meetingID: meetingID),
+      context: documents.context(meetingID), summary: documents.summary(meetingID),
+      ownNotes: documents.notes(meetingID))
   }
 
   /// #3147 PR4A (D5): the summary links' reader. It trusts a saved reference document only

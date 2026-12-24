@@ -457,6 +457,7 @@ let package = Package(
       name: "EnviousWisprDesktopEffects",
       dependencies: [
         "EnviousWisprAppKit",
+        "EnviousWisprNoteApps",
         "EnviousWisprServices",
       ],
       path: "Sources/EnviousWisprDesktopEffects"

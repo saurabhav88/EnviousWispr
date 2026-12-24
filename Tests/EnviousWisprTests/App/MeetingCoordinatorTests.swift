@@ -15,6 +15,7 @@ import os
 @testable import EnviousWisprServices
 @testable import EnviousWisprStorage
 import EnviousWisprAppKitTestSupport
+import EnviousWisprNoteApps
 
 /// #3972 C4a: when these fail, a meeting records twice, a Stop or quit misses a recording that
 /// is still starting, a meeting shows "ready" without its History row, a deleted meeting comes
@@ -785,6 +786,82 @@ struct MeetingCoordinatorTests {
     #expect(await coordinator.transcribeAgain(meetingID: id, engine: .parakeet))
     await Self.livePassFinished(coordinator, id, replacing: generation)
     #expect(corrections == ["Sunee brought the notes.", "Sunni brought the notes."])
+  }
+
+  /// #5652: when this fails, a meeting without a summary is never sent by its rule, an app update
+  /// ends a send, or a deleted meeting is still written to while its folder goes.
+  @Test("a first transcript with no summary to come goes out, and a deletion waits for the write")
+  func firstTranscriptSendsTheNote() async throws {
+    let harness = try Harness()
+    let coordinator = harness.coordinator
+    let app = FakeNotesApp()
+    let gate = Gate()
+    app.beforeWrite = { await gate.wait() }
+    let place = NotePlace.obsidian(vaultPath: "/v", bookmark: nil, folder: "Acme")
+    var setup = NoteAppsSetup()
+    setup[.obsidian] = .init(isOn: true, parts: NoteParts(), meetings: place)
+    coordinator.noteSender = MeetingNoteSender(
+      dependencies: .init(
+        destinations: [.obsidian: app], setup: { [setup] in setup },
+        exists: { coordinator.record(id: $0)?.deletionRequested == false },
+        source: { _ in
+          MeetingNoteSource(title: "T", date: Date(timeIntervalSince1970: 0), summary: "S")
+        },
+        flushTyping: { _ in true },
+        decide: { _, _, _ in .owed(.init(app: .obsidian, place: place, parts: NoteParts())) },
+        records: coordinator.noteRecords, show: { _, _ in }, showApp: { _ in },
+        watch: { _ in nil }, emit: { _ in }, log: { _ in }))
+    await coordinator.start(from: .history)
+    let id = try onlyMeeting(harness).id
+    await coordinator.stop(reason: .user)
+    await Self.livePassFinished(coordinator, id)
+    await Self.eventually("write runs") { gate.parked }
+    #expect(app.calls == ["create"])
+    #expect(coordinator.isWorkInFlight)
+
+    let deletion = Task { await coordinator.delete(meetingID: id) }
+    await Self.eventually("deletion waits") {
+      coordinator.noteSender?.lines(for: id).isEmpty == true
+    }
+    #expect(FileManager.default.fileExists(atPath: harness.store.folder(for: id).path))
+    gate.open()
+    #expect(await deletion.value)
+    #expect(FileManager.default.fileExists(atPath: harness.store.folder(for: id).path) == false)
+    #expect(coordinator.isWorkInFlight == false)
+  }
+
+  /// #5652: when this fails, a colleague counts as a client, or the user's own name proves that a
+  /// client was in the call.
+  @Test("after the launch every meeting is read; a call's names leave out the user")
+  func whatTheSendRulesNeed() async throws {
+    let harness = try Harness()
+    func readyMeeting() throws -> UUID {
+      var record = MeetingRecord(engine: .parakeet, trackStatus: [.microphone: .captured])
+      try harness.store.create(record)
+      record.state = .ready
+      try harness.store.save(record)
+      return record.id
+    }
+    let listed = try readyMeeting()
+    let without = try readyMeeting()
+    let damaged = try readyMeeting()
+    try harness.store.saveCallSpeakers(
+      CallSpeakerLog(
+        surface: .meet, source: .rules, status: .observed, lag: nil, rules: nil,
+        roster: CallSpeakerRoster(names: ["Dana Lee", "Me Myself"], selfNames: ["Me Myself"]),
+        rosterFromParticipantList: true, observations: []), meeting: listed)
+    try Data("{nope".utf8).write(to: harness.store.callSpeakersURL(for: damaged))
+
+    let coordinator = harness.coordinator
+    #expect(!coordinator.hasReadEveryMeeting)
+    coordinator.launch()
+    await Self.eventually("every meeting is read") { coordinator.hasReadEveryMeeting }
+    for id in [listed, without, damaged] {
+      #expect(coordinator.documents.loadState(id) == .loaded)
+    }
+    #expect(await coordinator.callNames(meetingID: listed) == ["Dana Lee"])
+    #expect(await coordinator.callNames(meetingID: without) == [])
+    #expect(await coordinator.callNames(meetingID: damaged) == nil)
   }
 
   @Test("the recording position counts from the recorder's anchor, only while recording")

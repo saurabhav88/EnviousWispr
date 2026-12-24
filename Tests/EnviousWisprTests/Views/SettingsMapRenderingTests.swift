@@ -945,6 +945,8 @@ struct SettingsMapRenderingTests {
       environment: .init(
         settings: home.settings,
         whisperSetup: WhisperSetupService(engineMutationScope: .alwaysAllowedForTesting)))
+    let noteApps = NoteAppsModel(
+      store: NoteAppsStore(directory: home.directory.appendingPathComponent("note-apps")))
     let resources = RepoRoot.sourceURL("Sources/EnviousWispr/Resources")
     let modelDelivery = ModelDeliveryHome(
       engineMutationScope: .live(
@@ -966,7 +968,7 @@ struct SettingsMapRenderingTests {
                 flagStore: TestDefaults.permissionFlags())
             ).environment(NavigationCoordinator())
             .environment(row).environment(engineRow).environment(speakerLabels)
-            .environment(modelDelivery))
+            .environment(modelDelivery).environment(noteApps))
       }
     )
   }

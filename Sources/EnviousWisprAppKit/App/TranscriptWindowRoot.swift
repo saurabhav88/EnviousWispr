@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import SwiftUI
 
 /// #3147 PR3: the detached transcript window's scene id and value. One window per History row:
@@ -24,6 +25,8 @@ struct TranscriptWindowRoot: View {
   @State private var pasteNotice = HistoryPasteNotice()
   /// The window this root is in, so Paste brings back THIS window. Weak.
   @State private var hostWindow = WeakWindow()
+  /// Whether anyone can see THIS window: its video stands still while nobody can (#5655).
+  @State private var onScreen = WindowOnScreen()
 
   var body: some View {
     HistoryTranscriptView(
@@ -69,13 +72,50 @@ struct TranscriptWindowRoot: View {
       b.importedSources.invalidateAll()
       Task { await b.importedModelCatalog.refresh() }
     }
+    .modifier(TranscriptWindowSight(onScreen: onScreen, hostWindow: hostWindow))
     .appHomes(b)
+  }
+}
+
+/// Tells the content of a transcript's own window whether anyone can see it (#5655), as
+/// `MainWindowPresenter` does for the main window. Another window or Space over it, a sleeping
+/// display and a locked screen all arrive as occlusion changes.
+struct TranscriptWindowSight: ViewModifier {
+  let onScreen: WindowOnScreen
+  let hostWindow: WeakWindow
+  /// Injected in tests, which have no window server occlusion.
+  var canBeSeen: @MainActor (NSWindow) -> Bool = WindowOnScreen.canBeSeen
+
+  private static let windowChanges = Publishers.MergeMany(
+    [
+      NSWindow.didChangeOcclusionStateNotification, NSWindow.didMiniaturizeNotification,
+      NSWindow.didDeminiaturizeNotification, NSWindow.didBecomeKeyNotification,
+    ].map { NotificationCenter.default.publisher(for: $0) })
+  /// An occlusion change on unhide can arrive before the app stops reading as hidden.
+  private static let appChanges = Publishers.MergeMany(
+    [NSApplication.didHideNotification, NSApplication.didUnhideNotification]
+      .map { NotificationCenter.default.publisher(for: $0) })
+
+  func body(content: Content) -> some View {
+    content
+      .environment(onScreen)
+      .onReceive(Self.windowChanges) { note in
+        guard let window = note.object as? NSWindow, window === hostWindow.window else { return }
+        onScreen.read(window, by: canBeSeen)
+      }
+      .onReceive(Self.appChanges) { _ in read() }
+      // Once the registrar knows the window.
+      .task { read() }
+  }
+
+  private func read() {
+    if let window = hostWindow.window { onScreen.read(window, by: canBeSeen) }
   }
 }
 
 /// A weak reference to the transcript window, filled in by the registrar.
 @MainActor
-private final class WeakWindow {
+final class WeakWindow {
   weak var window: NSWindow?
 }
 

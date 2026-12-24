@@ -1785,6 +1785,24 @@ final class TranscriptCoordinator: HistoryExpiryPulseWriter, HistoryBrowserWrite
     return try? readSavedHistoryRow(id, clock())
   }
 
+  /// The row's speaker names, with a name that is still being saved in place of the old one: Copy
+  /// pressed right after typing it has it (#5655), as on Transcribe a File's Done step.
+  func speakerNamesForDelivery(_ row: Transcript) -> [String: String] {
+    var names = row.speakerNames ?? [:]
+    for (speaker, sent) in namesOnTheWay where speaker.rowID == row.id {
+      names[speaker.id] = sent.name
+    }
+    return names
+  }
+
+  private struct RowSpeaker: Hashable {
+    let rowID: UUID
+    let id: String
+  }
+
+  /// The write's answer takes a name away again, whether it landed or failed.
+  @ObservationIgnored private var namesOnTheWay: [RowSpeaker: (name: String, request: UUID)] = [:]
+
   /// Renames a speaker id across every turn showing it, for a row History renders directly
   /// (#2811, phase 4 of #2807) — the History-side twin of `FileImportCoordinator
   /// .renameSpeaker`, both ordinary, symmetric callers of `mergeSpeakerFields` above. Re-reads
@@ -1809,6 +1827,10 @@ final class TranscriptCoordinator: HistoryExpiryPulseWriter, HistoryBrowserWrite
     // #4075 S1: the row's analysis and turns are resolved when the command runs, so the
     // rename changes the named speaker only, on whatever earlier commands left.
     let rename = RenamePair(speakerId: speakerId, name: name)
+    let speaker = RowSpeaker(rowID: transcriptID, id: speakerId)
+    let request = UUID()
+    namesOnTheWay[speaker] = (name, request)
+    defer { if namesOnTheWay[speaker]?.request == request { namesOnTheWay[speaker] = nil } }
     let outcome = await transactionExecutor.admit { [self] () async -> RenameOutcome in
       do {
         switch try await performExplicitSpeakerRename(id: transcriptID, rename: rename) {

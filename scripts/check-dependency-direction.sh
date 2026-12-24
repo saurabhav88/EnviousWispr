@@ -13,7 +13,7 @@
 #                             No EnviousWispr* module may import an EnviousDecode* module: none of
 #                             their lines below lists one, and this script reads both prefixes.
 #   EnviousWisprAppLive    -> AppKit, DesktopEffects (production composition root; #2455 C1/C2).
-#   EnviousWisprDesktopEffects -> AppKit, Services (#2455 C2). The ONLY module holding Carbon and
+#   EnviousWisprDesktopEffects -> AppKit, NoteApps, Services (#2455 C2, #5652). The ONLY module holding Carbon and
 #                             NSEvent calls. The UNIT and ASR targets do not declare it; the
 #                             dedicated EnviousWisprDesktopEffectsTests target DOES, deliberately —
 #                             three suites there need real AppKit behaviour. Absence alone does not
@@ -95,7 +95,7 @@ permitted_imports_for() {
     EnviousWisprPipeline)          echo "EnviousWisprCore EnviousWisprASR EnviousWisprAudio EnviousWisprLLM EnviousWisprLocalPolish EnviousWisprModelDelivery EnviousWisprPostProcessing EnviousWisprServices EnviousWisprStorage" ;;
     EnviousWisprAppKit)            echo "EnviousWisprCore EnviousWisprStorage EnviousWisprPostProcessing EnviousWisprAudio EnviousWisprServices EnviousWisprASR EnviousWisprLLM EnviousWisprModelDelivery EnviousWisprLocalPolish EnviousWisprLlamaEngine EnviousWisprEG1Engine EnviousWisprPipeline EnviousWisprContacts EnviousWisprNoteApps EnviousWisprLivePreview EnviousWisprWhisperPreviewAdapter EnviousWisprWordCheck" ;;
     EnviousWisprAppKitTestSupport) echo "EnviousWisprAppKit EnviousWisprCore" ;;
-    EnviousWisprDesktopEffects)    echo "EnviousWisprAppKit EnviousWisprServices" ;;
+    EnviousWisprDesktopEffects)    echo "EnviousWisprAppKit EnviousWisprNoteApps EnviousWisprServices" ;;
     EnviousWisprAppLive)           echo "EnviousWisprAppKit EnviousWisprDesktopEffects" ;;
     EnviousWispr)                  echo "EnviousWisprAppLive" ;;
     EnviousWisprShare)             echo "" ;;

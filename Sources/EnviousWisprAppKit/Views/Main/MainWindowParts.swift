@@ -13,7 +13,7 @@ struct StatusBadge: View {
   /// #5174: the pulse and the phase-change resize animated the toolbar's layout through every
   /// dictation even with the window hidden. Absent outside the main window, where both run as
   /// before.
-  @Environment(MainWindowOnScreen.self) private var mainWindowOnScreen: MainWindowOnScreen?
+  @Environment(WindowOnScreen.self) private var mainWindowOnScreen: WindowOnScreen?
 
   private var isSeen: Bool { mainWindowOnScreen?.isOnScreen ?? true }
 

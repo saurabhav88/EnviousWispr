@@ -67,7 +67,7 @@ struct TranscribeFileMotion<Content: View>: View {
   /// Seconds on a clock that only goes forward, or nil for the still picture.
   @ViewBuilder let content: (TimeInterval?) -> Content
 
-  @Environment(MainWindowOnScreen.self) private var window: MainWindowOnScreen?
+  @Environment(WindowOnScreen.self) private var window: WindowOnScreen?
   @Environment(\.controlActiveState) private var activeState
   @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
   @Environment(\.overlayReduceMotionOverride) private var reduceMotionOverride

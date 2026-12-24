@@ -28,7 +28,8 @@ public enum NotePlace: Codable, Sendable, Equatable, Hashable {
   case obsidian(vaultPath: String, bookmark: Data?, folder: String)
   /// The page that gets the note as a child page.
   case notion(pageID: String, name: String)
-  case appleNotes(accountID: String, folderID: String, name: String)
+  /// `account` is the account's name, for a folder whose name another account has too.
+  case appleNotes(accountID: String, folderID: String, name: String, account: String?)
 
   public var app: NoteApp {
     switch self {
@@ -42,7 +43,28 @@ public enum NotePlace: Codable, Sendable, Equatable, Hashable {
   public var displayName: String {
     switch self {
     case .obsidian(_, _, let folder): folder
-    case .notion(_, let name), .appleNotes(_, _, let name): name
+    case .notion(_, let name), .appleNotes(_, _, let name, _): name
+    }
+  }
+
+  /// What the user reads in a list. A folder name that two accounts have says which account.
+  public func displayName(among places: [NotePlace]) -> String {
+    guard case .appleNotes(let accountID, _, let name, let account?) = self else {
+      return displayName
+    }
+    let isShared = places.contains {
+      guard case .appleNotes(let other, _, let otherName, _) = $0 else { return false }
+      return other != accountID && otherName.caseInsensitiveCompare(name) == .orderedSame
+    }
+    return isShared ? "\(name) (\(account))" : name
+  }
+
+  /// The same page or folder, also when it has a new name since. A vault's folder is its path.
+  public func isSamePlace(as other: NotePlace) -> Bool {
+    switch (self, other) {
+    case (.notion(let one, _), .notion(let two, _)): one == two
+    case (.appleNotes(_, let one, _, _), .appleNotes(_, let two, _, _)): one == two
+    default: self == other
     }
   }
 }
@@ -97,15 +119,18 @@ public struct SentNote: Codable, Sendable, Equatable {
   public var stoppedAt: Date?
   /// The last failure that still stands. Success clears it.
   public var problem: NoteProblem?
+  /// Keep it: the meeting's `sourceHash` whose changes the user does not want to send.
+  public var keptHash: String?
 
   public init(
     pending: PendingNote? = nil, receipt: NoteReceipt? = nil, stoppedAt: Date? = nil,
-    problem: NoteProblem? = nil
+    problem: NoteProblem? = nil, keptHash: String? = nil
   ) {
     self.pending = pending
     self.receipt = receipt
     self.stoppedAt = stoppedAt
     self.problem = problem
+    self.keptHash = keptHash
   }
 }
 
@@ -123,7 +148,7 @@ public struct NoteProblem: Codable, Sendable, Equatable {
 /// outside, so a crash or a lost answer is followed by a search and never by a second note.
 public struct PendingNote: Codable, Sendable, Equatable {
   public enum Phase: String, Codable, Sendable {
-    /// The user asked for it. Nothing is written outside yet.
+    /// The user asked for it, or an automatic note did not go. Nothing is written outside.
     case wanted
     /// The outside write may have happened.
     case writing
@@ -141,6 +166,9 @@ public struct PendingNote: Codable, Sendable, Equatable {
   /// The note's planned title, so a search after a crash looks for the same note.
   public var title: String
   public var sourceHash: String
+  /// The version of the new note as we write it, where that is known before the write. A note
+  /// that is found later with another version was changed there since.
+  public var plannedVersion: String?
   public let at: Date
 
   public init(

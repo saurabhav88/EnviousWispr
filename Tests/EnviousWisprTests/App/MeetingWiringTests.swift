@@ -1,5 +1,6 @@
 import CoreAudio
 import EnviousWisprAppKitTestSupport
+import EnviousWisprNoteApps
 import Foundation
 import Testing
 import os
@@ -225,6 +226,8 @@ struct MeetingWiringTests {
     let lease: EngineLease
     let dictation: DictationSide
     let wakes: MeetingWakeSignal
+    /// What macOS answers about the calendar.
+    let calendarAccess: OSAllocatedUnfairLock<CalendarAccess.Status>
 
     init() throws {
       root = TestTemporaryDirectory.url
@@ -263,11 +266,15 @@ struct MeetingWiringTests {
       let speakers = SpeakerSpy()
       speakers.lease = lease
       self.speakers = speakers
+      let calendarAccess = OSAllocatedUnfairLock(initialState: CalendarAccess.Status.notAsked)
+      self.calendarAccess = calendarAccess
       inputs = MeetingWiring.Inputs(
         store: store,
         settings: SettingsManager(defaults: TestDefaults.suite("ew-meeting-\(UUID().uuidString)")!),
         permissions: PermissionsService(
-          microphoneReader: { .authorized }, flagStore: TestDefaults.permissionFlags()),
+          microphoneReader: { .authorized },
+          calendarReader: { calendarAccess.withLock { $0 } },
+          flagStore: TestDefaults.permissionFlags()),
         otherAudioHold: hold, transcriptCoordinator: transcripts,
         isDictationIdle: { true }, dictationWakes: wakes,
         sharedEngine: MeetingWiring.SharedEngine(
@@ -302,8 +309,27 @@ struct MeetingWiringTests {
           legacyStore: FileLegacyKeyStore(
             storageDirectory: root.appendingPathComponent("keys"))),
         cloudModelList: { nil },
+        noteApps: NoteAppsModel(
+          store: NoteAppsStore(directory: root.appendingPathComponent("noteApps"))),
+        emitNoteSent: { _ in },
         makeMeetingBackend: { [ownBackends] in ownBackends.make() },
         analyzeSpeakers: { [speakers] audio in await speakers.analyze(audio) })
+    }
+
+    /// History lists through the catalog, as the app wires it (#4586).
+    func attachCatalog() -> HistoryCatalogRig {
+      let changes = HistorySourceChanges()
+      let historyStore = TranscriptStore(
+        directory: root.appendingPathComponent("history"), historyChanges: changes)
+      let catalogRoot = TestTemporaryDirectory.url.appendingPathComponent(
+        "MeetingWiringTests-catalog-\(UUID().uuidString)", isDirectory: true)
+      let session = HistoryCatalogSession(
+        changes: changes, sources: historyStore.historyCatalogSources(meetings: store),
+        directory: catalogRoot)
+      transcripts.catalogSession = session
+      return HistoryCatalogRig(
+        root: catalogRoot, changes: changes, store: historyStore, meetings: store,
+        session: session, coordinator: transcripts)
     }
 
     /// The meeting's own backend factory, counted; its backends park in prepare on request.
@@ -555,26 +581,14 @@ struct MeetingWiringTests {
       id: record.transcriptID, text: "standup", backendType: .parakeet, meetingID: record.id)
     try await rig.transcripts.saveAndShowDurably(row)
 
-    // History lists through the catalog, as the app wires it (#4586): it indexes the meeting
-    // folder's facts when it starts, with no launch read involved.
-    let changes = HistorySourceChanges()
-    let historyStore = TranscriptStore(
-      directory: rig.root.appendingPathComponent("history"), historyChanges: changes)
-    let catalogRoot = TestTemporaryDirectory.url.appendingPathComponent(
-      "MeetingWiringTests-catalog-\(UUID().uuidString)", isDirectory: true)
-    let session = HistoryCatalogSession(
-      changes: changes, sources: historyStore.historyCatalogSources(meetings: rig.store),
-      directory: catalogRoot)
-    rig.transcripts.catalogSession = session
-    let history = HistoryCatalogRig(
-      root: catalogRoot, changes: changes, store: historyStore, meetings: rig.store,
-      session: session, coordinator: rig.transcripts)
+    // It indexes the meeting folder's facts when it starts, with no launch read involved.
+    let history = rig.attachCatalog()
     defer { history.remove() }
 
     let coordinator = MeetingWiring.make(rig.inputs)
     coordinator.launch()
     rig.transcripts.startHistoryCatalog()
-    await session.waitForIndexingForTesting()
+    await history.session.waitForIndexingForTesting()
     rig.transcripts.browser.setHistoryQuery("acme.com", in: .meetings)
     #expect(await history.listedRowIDs(.meetings) == [row.id])
     await MeetingCoordinatorTests.eventually("invited people loaded by the launch read") {
@@ -607,6 +621,188 @@ struct MeetingWiringTests {
       rig.transcripts.actionFailure == .delete
     }
     #expect(rig.transcripts.hasRow(id: row.id))
+  }
+
+  /// #5652: when this fails, a finished meeting cannot be sent to Obsidian, a note that a quit cut
+  /// short never arrives, the note differs from the meeting's page, its name is in the log, the
+  /// page does not notice a speaker's new name, or deleting the meeting deletes the note.
+  @Test(
+    "a finished meeting goes to an Obsidian vault, and its note stays when it is deleted",
+    arguments: [false, true])
+  func noteToObsidian(cutShortByQuit: Bool) async throws {
+    let rig = try Rig()
+    let vault = rig.root.appendingPathComponent("Vault", isDirectory: true)
+    for folder in [".obsidian", "Clients"] {
+      try FileManager.default.createDirectory(
+        at: vault.appendingPathComponent(folder), withIntermediateDirectories: true)
+    }
+    let place = NotePlace.obsidian(vaultPath: vault.path, bookmark: nil, folder: "Clients")
+    rig.inputs.noteApps.save {
+      $0[.obsidian] = .init(isOn: true, parts: NoteParts(transcript: true), meetings: place)
+    }
+    var record = MeetingRecord(engine: .parakeet, trackStatus: [.microphone: .captured])
+    record.title = "Pricing review"
+    try rig.store.create(record)
+    record.state = .ready
+    try rig.store.save(record)
+    _ = try rig.store.saveSummary(
+      "We agreed on a price.", origin: .userEdited, inputs: nil, meeting: record.id)
+    let text = "Hello Dana"
+    let row = Transcript(
+      id: record.transcriptID, text: text, backendType: .parakeet,
+      speakerAnalysis: .labeled(count: 1), speakerNames: ["sys:1": "Dana Li"],
+      turns: [
+        Turn(
+          id: "t0", speakerId: "sys:1", startMs: 0, endMs: 900,
+          originalTextRange: 0..<text.utf16.count)
+      ], meetingID: record.id)
+    try await rig.transcripts.saveAndShowDurably(row)
+    if cutShortByQuit {
+      let request = PendingNote(
+        phase: .writing, action: .create, byClick: true, place: place,
+        parts: NoteParts(transcript: true), title: "Pricing review", sourceHash: "", at: Date())
+      try rig.store.saveSentNote(
+        SentNote(pending: request), for: .obsidian, meeting: record.id)
+    }
+    let history = rig.attachCatalog()
+    defer { history.remove() }
+    let coordinator = MeetingWiring.make(rig.inputs)
+    let sender = try #require(coordinator.noteSender)
+    coordinator.launch()
+    rig.transcripts.startHistoryCatalog()
+    if cutShortByQuit {
+      // Nothing here may ask the sender first: only the launch can finish the note.
+      #expect(await rig.lineBox.waitForLine(containing: "app=obsidian action=create outcome=done"))
+    } else {
+      await MeetingCoordinatorTests.eventually("can be sent") {
+        sender.menuState(record.id, .obsidian) == .canSend
+      }
+      sender.send(record.id, app: .obsidian, place: place, parts: NoteParts(transcript: true))
+    }
+    await MeetingCoordinatorTests.eventually("saved") {
+      sender.menuState(record.id, .obsidian) == .sent(canUpdate: false)
+    }
+    let folder = vault.appendingPathComponent("Clients")
+    let names = try FileManager.default.contentsOfDirectory(atPath: folder.path)
+    #expect(names.count == 1)
+    let name = try #require(names.first)
+    #expect(name.hasSuffix("Pricing review.md"))
+    let note = try String(contentsOf: folder.appendingPathComponent(name), encoding: .utf8)
+    for part in ["We agreed on a price.", "Dana Li", "Hello Dana"] { #expect(note.contains(part)) }
+    #expect(rig.lineBox.lines.contains { $0.contains("app=obsidian") && $0.contains("done") })
+    for secret in ["Pricing", "Dana", "Clients", vault.path] {
+      #expect(rig.lineBox.lines.allSatisfy { !$0.contains(secret) })
+    }
+
+    await history.settle()
+    #expect(sender.menuState(record.id, .obsidian) == .sent(canUpdate: false))
+    let failure = await rig.transcripts.renameSpeaker(
+      id: row.id, speakerId: "sys:1", name: "Dana Lim", isMeeting: true)
+    #expect(failure == nil)
+    history.changes.externalChange(.transcript(row.id))
+    await MeetingCoordinatorTests.eventually("the new name can be sent") {
+      sender.menuState(record.id, .obsidian) == .sent(canUpdate: true)
+    }
+
+    await rig.transcripts.delete(row)
+    await MeetingCoordinatorTests.eventually("meeting gone") { coordinator.meetings.isEmpty }
+    #expect(FileManager.default.fileExists(atPath: rig.store.folder(for: record.id).path) == false)
+    #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path) == names)
+  }
+
+  enum LastThing: CaseIterable {
+    /// Nothing: the meeting became ready while the app was closed.
+    case launch
+    case clientRule, calendarSetting, calendarAccess
+  }
+
+  /// #5652: when this fails, a client's note never goes by itself, or goes to Meetings.
+  @Test(
+    "a ready meeting goes to its client's folder by itself once nothing stops it any more",
+    arguments: LastThing.allCases)
+  func noteGoesByItself(_ last: LastThing) async throws {
+    let rig = try Rig()
+    let vault = rig.root.appendingPathComponent("Vault", isDirectory: true)
+    for folder in [".obsidian", "Meetings", "Acme"] {
+      try FileManager.default.createDirectory(
+        at: vault.appendingPathComponent(folder), withIntermediateDirectories: true)
+    }
+    func place(_ folder: String) -> NotePlace {
+      .obsidian(vaultPath: vault.path, bookmark: nil, folder: folder)
+    }
+    rig.calendarAccess.withLock { $0 = last == .calendarAccess ? .denied : .granted }
+    let settings = rig.inputs.settings
+    settings.meetingUseCalendarForNames = last != .calendarSetting
+    let since = Date(timeIntervalSinceNow: -60 * 60)
+    let noteApps = rig.inputs.noteApps
+    noteApps.save {
+      $0[.obsidian] = .init(
+        isOn: true, parts: NoteParts(summary: false, ownNotes: true, transcript: true),
+        meetings: place("Meetings"))
+      $0.clients = [
+        .init(
+          name: "Acme", domains: ["acme.com"], place: place("Acme"),
+          automaticSince: last == .clientRule ? nil : since)
+      ]
+      // Without the calendar, everyone goes to Meetings.
+      if last == .launch || last == .clientRule {
+        $0.everyoneElse = .init(app: .obsidian, automaticSince: since)
+      }
+    }
+
+    var record = MeetingRecord(
+      title: "Sync", engine: .parakeet, trackStatus: [.microphone: .captured])
+    try rig.store.create(record)
+    record.state = .ready
+    try rig.store.save(record)
+    try rig.store.appendFacts(MeetingSendRulesTests.callFacts(), meeting: record.id)
+    try rig.store.saveCallSpeakers(
+      CallSpeakerLog(
+        surface: .meet, source: .rules, status: .observed, lag: nil, rules: nil,
+        roster: CallSpeakerRoster(names: ["Dana Lee"], selfNames: []),
+        rosterFromParticipantList: true, observations: []), meeting: record.id)
+    _ = try rig.store.saveNotes("We agreed.", revision: 1, meeting: record.id)
+    try await rig.transcripts.saveAndShowDurably(
+      Transcript(
+        id: record.transcriptID, text: "Hello Dana", backendType: .parakeet, meetingID: record.id))
+    let history = rig.attachCatalog()
+    defer { history.remove() }
+    let coordinator = MeetingWiring.make(rig.inputs)
+    let sender = try #require(coordinator.noteSender)
+    // As the app does it.
+    noteApps.onChange = { [weak sender] in sender?.lookAtWaiting() }
+    coordinator.launch()
+    rig.transcripts.startHistoryCatalog()
+
+    if last == .calendarSetting || last == .calendarAccess {
+      await MeetingCoordinatorTests.eventually("the page says why") {
+        sender.lines(for: record.id).contains {
+          if case .notByItself(_, client: "Acme", .calendarOff) = $0 { return true }
+          return false
+        }
+      }
+    }
+    switch last {
+    case .launch: break
+    case .clientRule:
+      await MeetingCoordinatorTests.eventually("launched") { coordinator.hasReadEveryMeeting }
+      noteApps.save { $0.clients[0].automaticSince = since }
+    case .calendarSetting: settings.meetingUseCalendarForNames = true
+    case .calendarAccess:
+      rig.calendarAccess.withLock { $0 = .granted }
+      await rig.inputs.permissions.refreshCalendarStatusAsync()
+    }
+    #expect(await rig.lineBox.waitForLine(containing: "app=obsidian action=create outcome=done"))
+    func notes(in folder: String) throws -> Int {
+      try FileManager.default.contentsOfDirectory(
+        atPath: vault.appendingPathComponent(folder).path
+      ).count
+    }
+    #expect(try notes(in: "Acme") == 1)
+    #expect(try notes(in: "Meetings") == 0)
+    for secret in ["Acme", "acme", "Dana", vault.path] {
+      #expect(rig.lineBox.lines.allSatisfy { !$0.contains(secret) })
+    }
   }
 
   @Test("History's Delete All marks the meeting, then EnviousMeet removes its folder")

@@ -576,6 +576,18 @@ final class MeetingCoordinator {
   /// #3147 PR4A (D5): checks the summary links History shows. Set by `MeetingWiring`; nil
   /// shows none.
   var summaryReferences: (any MeetingSummaryReferencing)?
+  /// #5652: sends meeting notes to the user's notes apps. Set by `MeetingWiring`; nil sends none.
+  var noteSender: MeetingNoteSender?
+  /// #5652: what may go without a click, and the suggested client. Set by `MeetingWiring`.
+  var sendRules: MeetingSendRules?
+  /// #5652: the documents of every saved meeting were read, so the user's own mail domains are
+  /// complete. False while a scan reads more, and while the meetings cannot be listed.
+  private(set) var hasReadEveryMeeting = false
+  @ObservationIgnored private var openDocumentScans = 0
+  /// #5652: counts the saves of each meeting's call log in this session.
+  private(set) var callLogVersions: [UUID: Int] = [:]
+  /// #5652: what was sent where, on the queue of all meeting files.
+  var noteRecords: MeetingNoteRecords { MeetingNoteRecords(writer: writer) }
 
   /// The final pass waits for a meeting summary call, not for dictation (R50).
   var passWaitsOnSummary: Bool {
@@ -885,7 +897,7 @@ final class MeetingCoordinator {
       || !deleting.isEmpty || !removingAudio.isEmpty
       || fileWorkInFlight > 0 || checkpointWrites.withLock { $0 } > 0
       || writer.pendingCount > 0 || documents.hasPendingWork
-      || (summaries?.hasWorkInFlight ?? false)
+      || (summaries?.hasWorkInFlight ?? false) || (noteSender?.hasWorkInFlight ?? false)
   }
 
   /// Live facts of the running pass for diagnostics (#3972 C6a, DEBUG dev control), or nil when
@@ -1029,6 +1041,19 @@ final class MeetingCoordinator {
     return CallSpeakerEvidence(log)
   }
 
+  /// #5652: the names of the other people in the call. Empty when the meeting keeps no list, nil
+  /// when its list cannot be read.
+  func callNames(meetingID: UUID) async -> [String]? {
+    guard rosterReadable(meetingID) else { return [] }
+    switch try? await writer.loadCallSpeakers(meeting: meetingID) {
+    case .usable(let log):
+      let roster = log.combinedRoster
+      return roster.names.filter { !roster.selfNames.contains($0) }
+    case .absent: return []
+    case .unusable, nil: return nil
+    }
+  }
+
   /// The latest intended state (`live`) and the open claims, not only what is on disk: a
   /// deletion or Delete audio counts from the moment it starts.
   private func rosterReadable(_ meetingID: UUID) -> Bool {
@@ -1113,6 +1138,8 @@ final class MeetingCoordinator {
       case .unreadable(let id): deps.log("meeting folder unreadable id=\(id.uuidString)")
       }
     }
+    openDocumentScans += 1
+    if !loaded.isEmpty { hasReadEveryMeeting = false }
     // #3973 C2: commit receipts are settled before History, the queue, summaries or audio
     // cleanup read these meetings. Committed ones pair History's previous row with its own
     // facts until published below; uncommitted ones are dropped.
@@ -1131,7 +1158,9 @@ final class MeetingCoordinator {
     }
     Task { [weak self] in
       for meetingID in loadedIDs { await self?.documents.load(meetingID) }
+      self?.documentScanEnded()
       await self?.summaries?.resumeOwed(readyMeetingIDs: ready)
+      await self?.noteSender?.launch(loadedIDs)
     }
     for loadedRecord in loaded {
       let meetingID = loadedRecord.id
@@ -1193,6 +1222,11 @@ final class MeetingCoordinator {
     // app launch starts with none.
     startQueueIfNeeded()
     if !quitting { audioCompaction?.start() }
+  }
+
+  private func documentScanEnded() {
+    openDocumentScans -= 1
+    if openDocumentScans == 0 { hasReadEveryMeeting = true }
   }
 
   /// #3973 C2: reads each meeting's commit receipt. A receipt whose candidate the record on disk
@@ -2783,6 +2817,8 @@ final class MeetingCoordinator {
         // stays owed; the next launch publishes the row, then resumes the summary.
         summaries?.startOwed(meetingID)
       }
+    } else if published != nil {
+      noteSender?.contentReady(meetingID)
     }
 
     do {
@@ -3833,6 +3869,8 @@ final class MeetingCoordinator {
     documents.forget(meetingID)
     // Logical summary attempt and document work end before the folder is removed (#5027).
     await summaries?.cancelAndWait(meetingID)
+    // #5652: no note is written for it any more; one that was sent stays in the other app.
+    await noteSender?.cancelAndWait(meetingID)
     switch phase {
     case .recording(let id, _) where id == meetingID: await stop(reason: .user)
     case .starting where activeMeetingID == meetingID: await stop(reason: .user)
@@ -4641,6 +4679,7 @@ final class MeetingCoordinator {
         save: { [weak self] log in
           guard let self else { return }
           try await self.writer.run { try $0.saveCallSpeakers(log, meeting: meetingID) }
+          self.callLogVersions[meetingID, default: 0] += 1
         },
         log: { [weak self] line in self?.deps.log(line) }, lane: deps.speakerCaptureLane,
         hostTime: deps.hostTime, tick: timing.tick, settle: timing.settle,

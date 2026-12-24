@@ -25,6 +25,9 @@ public protocol NoteDestination: Sendable {
   /// Moves the note to that app's trash.
   func remove(_ receipt: NoteReceipt) async -> NoteRemoval
 
+  /// The app has no trash for this note, so the user cannot get it back after `remove`.
+  func removesForGood(_ receipt: NoteReceipt) async -> Bool
+
   /// How to show the note. The app shell opens it.
   func opening(_ receipt: NoteReceipt) async -> NoteOpening
 
@@ -35,6 +38,10 @@ public protocol NoteDestination: Sendable {
   func makePlace(named name: String, beside place: NotePlace) async -> Result<
     NotePlace, NoteSendFailure
   >
+}
+
+extension NoteDestination {
+  public func removesForGood(_ receipt: NoteReceipt) async -> Bool { false }
 }
 
 /// A note as the other app has it after our write.

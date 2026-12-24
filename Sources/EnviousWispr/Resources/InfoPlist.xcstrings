@@ -8,25 +8,25 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "EnviousWispr uses AppleScript to paste your dictated text into the active app when direct insertion is not available, and to pause Music or Spotify while you dictate if you choose that setting."
+            "value" : "EnviousWispr uses AppleScript to paste your dictated text into the active app when direct insertion is not available, to pause Music or Spotify while you dictate if you choose that setting, and to save, update or remove the meeting notes that you send to Apple Notes."
           }
         },
         "de" : {
           "stringUnit" : {
-            "state" : "translated",
-            "value" : "EnviousWispr verwendet AppleScript, um deinen diktierten Text in die aktive App einzufügen, wenn das direkte Einfügen nicht möglich ist, und um Musik oder Spotify während des Diktierens anzuhalten, wenn du diese Einstellung wählst."
+            "state" : "needs_review",
+            "value" : "EnviousWispr verwendet AppleScript, um deinen diktierten Text in die aktive App einzufügen, wenn das direkte Einfügen nicht möglich ist, um Musik oder Spotify während des Diktierens anzuhalten, wenn du diese Einstellung wählst, und um die Meeting-Notizen, die du an Apple Notizen sendest, zu sichern, zu aktualisieren oder zu entfernen."
           }
         },
         "fr" : {
           "stringUnit" : {
-            "state" : "translated",
-            "value" : "EnviousWispr utilise AppleScript pour coller votre texte dicté dans l’app active lorsque l’insertion directe n’est pas disponible, et pour mettre en pause Musique ou Spotify pendant que vous dictez si vous choisissez ce réglage."
+            "state" : "needs_review",
+            "value" : "EnviousWispr utilise AppleScript pour coller votre texte dicté dans l’app active lorsque l’insertion directe n’est pas disponible, pour mettre en pause Musique ou Spotify pendant que vous dictez si vous choisissez ce réglage, et pour enregistrer, mettre à jour ou supprimer les notes de réunion que vous envoyez à Notes d’Apple."
           }
         },
         "es" : {
           "stringUnit" : {
-            "state" : "translated",
-            "value" : "EnviousWispr usa AppleScript para pegar tu texto dictado en la app activa cuando no es posible insertarlo directamente, y para pausar Música o Spotify mientras dictas si eliges ese ajuste."
+            "state" : "needs_review",
+            "value" : "EnviousWispr usa AppleScript para pegar tu texto dictado en la app activa cuando no es posible insertarlo directamente, para pausar Música o Spotify mientras dictas si eliges ese ajuste, y para guardar, actualizar o eliminar las notas de reuniones que envías a Notas de Apple."
           }
         }
       }
@@ -68,25 +68,25 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "EnviousWispr reads the calendar event at the time a meeting starts to name the meeting and note who was invited. It never changes your calendar. What it saves stays with the meeting on your Mac."
+            "value" : "EnviousWispr reads the calendar event at the time a meeting starts to name the meeting, note who was invited and find the client's folder in your notes app. It never changes your calendar. What it saves stays on your Mac, unless you choose a cloud AI for summaries or send notes to another app."
           }
         },
         "de" : {
           "stringUnit" : {
-            "state" : "translated",
-            "value" : "EnviousWispr liest den Kalendertermin zur Startzeit eines Meetings, um das Meeting zu benennen und festzuhalten, wer eingeladen war. Es ändert deinen Kalender nie. Was es speichert, bleibt beim Meeting auf deinem Mac."
+            "state" : "needs_review",
+            "value" : "EnviousWispr liest den Kalendertermin zur Startzeit eines Meetings, um das Meeting zu benennen, festzuhalten, wer eingeladen war, und in deiner Notizen-App den Ordner des Kunden zu finden. Es ändert deinen Kalender nie. Was es speichert, bleibt auf deinem Mac, außer du wählst für Zusammenfassungen eine Cloud-KI oder sendest Notizen an eine andere App."
           }
         },
         "fr" : {
           "stringUnit" : {
-            "state" : "translated",
-            "value" : "EnviousWispr lit l’événement du calendrier au moment où une réunion commence pour nommer la réunion et noter les personnes invitées. Il ne modifie jamais votre calendrier. Les données enregistrées restent associées à la réunion sur votre Mac."
+            "state" : "needs_review",
+            "value" : "EnviousWispr lit l’événement du calendrier au moment où une réunion commence pour nommer la réunion, noter les personnes invitées et trouver le dossier du client dans votre app de notes. Il ne modifie jamais votre calendrier. Les données enregistrées restent sur votre Mac, sauf si vous choisissez une IA dans le cloud pour les résumés ou si vous envoyez des notes à une autre app."
           }
         },
         "es" : {
           "stringUnit" : {
-            "state" : "translated",
-            "value" : "EnviousWispr lee el evento del calendario cuando empieza una reunión para ponerle nombre y anotar quién estaba invitado. Nunca modifica tu calendario. Lo que guarda permanece con la reunión en tu Mac."
+            "state" : "needs_review",
+            "value" : "EnviousWispr lee el evento del calendario cuando empieza una reunión para ponerle nombre, anotar quién estaba invitado y encontrar la carpeta del cliente en tu app de notas. Nunca modifica tu calendario. Lo que guarda permanece en tu Mac, a menos que elijas una IA en la nube para los resúmenes o envíes notas a otra app."
           }
         }
       }

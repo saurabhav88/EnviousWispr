@@ -119,6 +119,70 @@ struct ObsidianDestinationTests {
     #expect(vault.files("Clients") == ["Pricing review.md"])
   }
 
+  @Test("text typed after the versions were compared goes to the Trash before the write")
+  func typedBeforeTheWrite() async throws {
+    let vault = try Vault()
+    let (attempt, written) = try await vault.sent(folder: "Clients")
+    try vault.write(written.noteID, vault.expectedText("Typed just now", id: attempt.id))
+
+    let answer = await vault.destination.update(
+      vault.receipt(attempt, written), with: vault.note(body: "New"), keepOldCopy: false)
+    #expect(answer.note?.noteID == written.noteID)
+    #expect(vault.trashed.texts == [vault.expectedText("Typed just now", id: attempt.id)])
+    #expect(vault.text(written.noteID) == vault.expectedText("New", id: attempt.id))
+  }
+
+  @Test("a disk that does not answer ends the wait, and a later search sees the late note")
+  func diskWithoutAnswer() async throws {
+    let vault = try Vault()
+    let disk = DispatchSemaphore(value: 0)
+    let format = vault.format
+    let slow = ObsidianDestination(
+      format: ObsidianNoteFormat(
+        text: { note, id, zone in
+          disk.wait()
+          return format.text(note, id, zone)
+        }, fileName: format.fileName, marker: format.marker),
+      timeLimit: 0.05)
+    let attempt = vault.attempt(folder: "Clients")
+
+    #expect(await slow.create(vault.note(), attempt: attempt) == .noAnswer)
+    // The first write still runs, so nobody may say that the note is absent, or the vault.
+    #expect(await slow.find(attempt) == .unknown(.unclear))
+    let receipt = NoteReceipt(
+      markerID: attempt.id, noteID: "Clients/Pricing review.md", place: attempt.place,
+      title: "Pricing review", parts: attempt.parts, sourceHash: "", theirVersion: "",
+      sentAt: attempt.at)
+    #expect(await slow.version(of: receipt) == .unknown(.serverUnavailable))
+    #expect(await slow.opening(receipt) == .failed(.unclear))
+    #expect(await slow.places(near: attempt.place) == .failure(.serverUnavailable))
+    #expect(
+      await slow.makePlace(named: "New", beside: attempt.place) == .failure(.serverUnavailable))
+    #expect(await slow.create(vault.note(), attempt: attempt) == .noAnswer)
+    disk.signal()
+    disk.signal()
+    var found = await slow.find(attempt)
+    for _ in 0..<100 where found == .unknown(.unclear) { found = await slow.find(attempt) }
+    #expect(found.noteID == "Clients/Pricing review.md")
+    // The second write did not start in time, so it was left out.
+    #expect(vault.files("Clients") == ["Pricing review.md"])
+  }
+
+  @Test("on a disk without the one-step move a free name is taken first, a used one never")
+  func takeNameAndMove() throws {
+    let vault = try Vault()
+    let file = vault.root.appending(path: "Clients/.new.tmp")
+    let target = vault.root.appending(path: "Clients/Note.md")
+    try vault.write("Clients/.new.tmp", "First")
+    #expect(try ObsidianDestination.takeNameAndMove(file, to: target))
+    #expect(vault.files("Clients") == ["Note.md"])
+
+    try vault.write("Clients/.new.tmp", "Second")
+    #expect(try !ObsidianDestination.takeNameAndMove(file, to: target))
+    #expect(vault.text("Clients/Note.md") == "First")
+    #expect(vault.files("Clients") == [".new.tmp", "Note.md"])
+  }
+
   @Test("a folder that cannot be written keeps the old note whole and no temporary file")
   func readOnlyFolder() async throws {
     let vault = try Vault()
@@ -134,11 +198,11 @@ struct ObsidianDestinationTests {
       #expect(
         await vault.destination.update(
           vault.receipt(attempt, written), with: vault.note(body: "New"), keepOldCopy: keepOldCopy
-        ) == .nothingWritten(.permissionRefused))
+        ) == .nothingWritten(.noteLocked))
     }
     #expect(
       await vault.destination.create(vault.note(), attempt: vault.attempt(folder: "Clients"))
-        == .nothingWritten(.permissionRefused))
+        == .nothingWritten(.placeReadOnly))
     #expect(vault.text(written.noteID) == before)
     #expect(vault.files("Clients") == ["Pricing review.md"])
   }
@@ -157,7 +221,7 @@ struct ObsidianDestinationTests {
       #expect(
         await vault.destination.update(
           vault.receipt(attempt, written), with: vault.note(body: "New"), keepOldCopy: keepOldCopy
-        ) == .nothingWritten(.permissionRefused))
+        ) == .nothingWritten(.noteLocked))
       #expect(try Data(contentsOf: url) == before)
       #expect(vault.files("Clients") == ["Pricing review.md"])
     }
@@ -313,11 +377,11 @@ struct ObsidianDestinationTests {
     #expect(await vault.destination.find(attempt).noteID == "Clients/Pricing review.md")
   }
 
-  @Test("two copies away from the planned name give no answer")
+  @Test("two copies give no answer, whatever their names are")
   func twoCopies() async throws {
     let vault = try Vault()
     let attempt = vault.attempt(folder: "Clients")
-    for name in ["Clients/One.md", "Clients/Two.md"] {
+    for name in ["Clients/Pricing review.md", "Clients/Two.md"] {
       try vault.write(name, vault.expectedText("Body", id: attempt.id))
     }
 
@@ -524,7 +588,7 @@ struct ObsidianDestinationTests {
   // MARK: - Obsidian's vault list
 
   @Test("the open vault is first, then the newest, and only folders that are vaults")
-  func vaultOrder() throws {
+  func vaultOrder() async throws {
     let vault = try Vault()
     var roots: [String] = []
     for name in ["old", "new", "open"] {
@@ -542,19 +606,19 @@ struct ObsidianDestinationTests {
     ]
     try JSONSerialization.data(withJSONObject: ["vaults": entries]).write(to: list)
 
-    let found = ObsidianVaults(listFile: list).vaults()
+    let found = await ObsidianVaults(listFile: list).listed()
 
-    #expect(found.map(\.lastPathComponent) == ["open", "new", "old"])
+    #expect(found.map(\.name) == ["open", "new", "old"])
   }
 
   @Test("a missing or damaged vault list gives no vaults")
-  func damagedList() throws {
+  func damagedList() async throws {
     let vault = try Vault()
     let list = vault.base.appending(path: "obsidian.json")
-    #expect(ObsidianVaults(listFile: list).vaults().isEmpty)
+    #expect(await ObsidianVaults(listFile: list).listed().isEmpty)
 
     try Data("{\"vaults\":".utf8).write(to: list)
-    #expect(ObsidianVaults(listFile: list).vaults().isEmpty)
+    #expect(await ObsidianVaults(listFile: list).listed().isEmpty)
   }
 }
 
@@ -592,6 +656,7 @@ private struct Vault {
   let base: URL
   let root: URL
   let trashed = Trash()
+  let format: ObsidianNoteFormat
   let destination: ObsidianDestination
 
   init() throws {
@@ -601,7 +666,7 @@ private struct Vault {
       try FileManager.default.createDirectory(
         at: root.appendingPathComponent(folder), withIntermediateDirectories: true)
     }
-    let format = ObsidianNoteFormat(
+    format = ObsidianNoteFormat(
       text: { note, id, _ in
         guard case .paragraph(.plain(let body)) = note.blocks.first else { return "" }
         return "---\nid: \(id.uuidString)\n---\n# \(note.title)\n\(body)\n"
