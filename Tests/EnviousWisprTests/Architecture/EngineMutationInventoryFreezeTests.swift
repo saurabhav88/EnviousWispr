@@ -1003,6 +1003,13 @@ import Testing
       text: "let prepared = try? await prepare(expectedDetectedLanguage)",
       classification: .unrelatedDomain),
 
+    // MARK: ScreenNameCheck (#5556): the small word check of names on screen, not the ASR engine. It
+    // holds no adapter and no audio. Matched only by name coincidence; classified, as above.
+    CallSite(
+      file: "Sources/EnviousWisprPipeline/KernelDictationDriverFactory.swift", matcher: "prepare",
+      text: "context.prepareScreenNameCheck = { screenNameCheck?.prepare() }",
+      classification: .unrelatedDomain),
+
     // MARK: LivePreviewCoordinator (#1988) — Apple's `SpeechAnalyzer`, used for
     // DISPLAY ONLY. Not an ASR engine and not on the transcription path: nothing
     // it produces reaches the clipboard, and it holds no `ASREngineAdapter`.

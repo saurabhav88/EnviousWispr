@@ -55,19 +55,11 @@ public actor CoreMLOutputClassifier: OutputClassifierProtocol {
     model?.configuration.computeUnits ?? .cpuOnly
   }
 
-  /// Where the fallback compile of a bundled `.mlpackage` lives between loads:
-  /// `<caches>/EnviousWispr/OutputClassifier/<packageDigest>.mlmodelc`.
-  private static func compiledCacheDirectory() -> URL {
-    let caches =
-      FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first
-      ?? FileManager.default.temporaryDirectory
-    return caches.appendingPathComponent("EnviousWispr/OutputClassifier", isDirectory: true)
-  }
-
-  /// Load + verify + self-test from a bundle resource directory (normally
-  /// `Bundle.main.resourceURL`). `nonisolated`-by-default async means the heavy
-  /// compile/load runs off the caller's actor (off main) per SE-0338.
-  public static func load(resourceURL: URL) async throws -> CoreMLOutputClassifier {
+  /// Steps 1 to 3 of the load sequence: the shipped tokenizer and its verified contract.
+  /// `ScreenNameCheck` reads with the same word pieces, so it loads them here too (#5556).
+  static func loadTokenizer(resourceURL: URL) async throws -> (
+    tokenizer: TokenizerWrapper, contract: TokenizerContract
+  ) {
     let fileManager = FileManager.default
     let tokenizerFolder = resourceURL.appendingPathComponent(
       OutputClassifierManifest.tokenizerFolderName, isDirectory: true)
@@ -75,10 +67,6 @@ public actor CoreMLOutputClassifier: OutputClassifierProtocol {
       OutputClassifierManifest.contractFileName)
     let tokenizerJSON = tokenizerFolder.appendingPathComponent("tokenizer.json")
     let tokenizerConfig = tokenizerFolder.appendingPathComponent("tokenizer_config.json")
-    let compiledModel = resourceURL.appendingPathComponent(
-      OutputClassifierManifest.compiledModelName, isDirectory: true)
-    let mlpackage = resourceURL.appendingPathComponent(
-      OutputClassifierManifest.mlpackageName, isDirectory: true)
 
     for url in [contractURL, tokenizerJSON, tokenizerConfig]
     where !fileManager.fileExists(atPath: url.path) {
@@ -114,6 +102,14 @@ public actor CoreMLOutputClassifier: OutputClassifierProtocol {
     } catch {
       throw OutputClassifierError.disabled(.tokenizerLoadFailed)
     }
+    return (tokenizer, contract)
+  }
+
+  /// Load + verify + self-test from a bundle resource directory (normally
+  /// `Bundle.main.resourceURL`). `nonisolated`-by-default async means the heavy
+  /// compile/load runs off the caller's actor (off main) per SE-0338.
+  public static func load(resourceURL: URL) async throws -> CoreMLOutputClassifier {
+    let (tokenizer, contract) = try await loadTokenizer(resourceURL: resourceURL)
 
     // 4. Config-driven pair encoder; validate template specials resolve.
     let adapter = PairEncodingAdapter(contract: contract) { text in
@@ -121,51 +117,35 @@ public actor CoreMLOutputClassifier: OutputClassifierProtocol {
     }
     try adapter.validate()
 
-    // 5. Load the model. Xcode's CoreML build rule compiles the app-target
-    //    .mlpackage into OutputClassifier.mlmodelc at BUILD time, so the normal
-    //    path loads that directly (no on-device compile). Defensive fallback:
-    //    if only the source .mlpackage shipped (SwiftPM builds and tests),
-    //    compile it on-device once into `compiledCacheDirectory()`, keyed by the
-    //    package's tree digest. Compiling per load left one ~86 MB
-    //    `OutputClassifier_<UUID>.mlmodelc` in the temporary directory each time.
-    let model: MLModel
-    do {
-      // #1226: exclude the GPU. Measured on Mac16,8 by loading the compiled model
-      // and scoring 20 rows — at FLOAT32 the default `.all` places this model on
-      // the GPU and costs 203.8 MB resident, against 3.6 MB on `.cpuAndNeuralEngine`
-      // and 3.4 MB on `.cpuOnly`. (FLOAT16 showed the same shape: 158.4 MB on the
-      // GPU.) It is a GPU-backend cost, not a precision cost. The holder keeps this
-      // model for the process lifetime, so that would be permanent background memory
-      // in a menu-bar app, and Apple Intelligence is the DEFAULT provider
-      // (`SettingsDefaultValues.llmProvider`) so most installs would pay it.
-      //
-      // Accepted risk, stated plainly rather than argued away: `.cpuAndNeuralEngine`
-      // removes the GPU from Core ML's allowed devices, but Apple does not guarantee
-      // CPU fallback, load success, or equivalent placement across OS versions and
-      // hardware. On an unseen system this policy could disable or time out the
-      // classifier where `.all` could have used the GPU. `selfTest()` below and the
-      // 50 ms budget in `EnviousOutputFilter` contain that: both fail OPEN, so the
-      // worst case is the polish limb losing its safety net, never wrong text. We
-      // take that bounded risk because CPU and Neural Engine are both numerically
-      // correct in testing while GPU placement carries a measured permanent cost.
-      let configuration = MLModelConfiguration()
-      configuration.computeUnits = .cpuAndNeuralEngine
-      if fileManager.fileExists(atPath: compiledModel.path) {
-        model = try MLModel(contentsOf: compiledModel, configuration: configuration)
-      } else if fileManager.fileExists(atPath: mlpackage.path) {
-        model = try await CompiledModelCache.model(
-          package: mlpackage, key: try CoreMLCorrectionJudge.treeDigest(of: mlpackage),
-          cacheDirectory: compiledCacheDirectory(), configuration: configuration)
-      } else {
-        throw OutputClassifierError.disabled(.missingFile)
-      }
-    } catch let error as OutputClassifierError {
-      throw error
-    } catch is CancellationError {
-      throw CancellationError()
-    } catch {
-      throw OutputClassifierError.disabled(.modelLoadFailed)
-    }
+    // 5. Load the model that the build compiled; without it, compile the package once
+    //    (`CompiledModelCache.bundledModel`).
+    //
+    // #1226: exclude the GPU. Measured on Mac16,8 by loading the compiled model
+    // and scoring 20 rows — at FLOAT32 the default `.all` places this model on
+    // the GPU and costs 203.8 MB resident, against 3.6 MB on `.cpuAndNeuralEngine`
+    // and 3.4 MB on `.cpuOnly`. (FLOAT16 showed the same shape: 158.4 MB on the
+    // GPU.) It is a GPU-backend cost, not a precision cost. The holder keeps this
+    // model for the process lifetime, so that would be permanent background memory
+    // in a menu-bar app, and Apple Intelligence is the DEFAULT provider
+    // (`SettingsDefaultValues.llmProvider`) so most installs would pay it.
+    //
+    // Accepted risk, stated plainly rather than argued away: `.cpuAndNeuralEngine`
+    // removes the GPU from Core ML's allowed devices, but Apple does not guarantee
+    // CPU fallback, load success, or equivalent placement across OS versions and
+    // hardware. On an unseen system this policy could disable or time out the
+    // classifier where `.all` could have used the GPU. `selfTest()` below and the
+    // 50 ms budget in `EnviousOutputFilter` contain that: both fail OPEN, so the
+    // worst case is the polish limb losing its safety net, never wrong text. We
+    // take that bounded risk because CPU and Neural Engine are both numerically
+    // correct in testing while GPU placement carries a measured permanent cost.
+    let configuration = MLModelConfiguration()
+    configuration.computeUnits = .cpuAndNeuralEngine
+    let model = try await CompiledModelCache.bundledModel(
+      compiled: resourceURL.appendingPathComponent(
+        OutputClassifierManifest.compiledModelName, isDirectory: true),
+      package: resourceURL.appendingPathComponent(
+        OutputClassifierManifest.mlpackageName, isDirectory: true),
+      configuration: configuration)
 
     // 6. Verify the Core ML I/O contract (3 named multiarray inputs + logits).
     try verifyModelIO(model)

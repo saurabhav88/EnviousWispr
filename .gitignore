@@ -129,6 +129,10 @@ EnviousWispr.app/
 !Sources/EnviousWisprLLM/Resources/OutputClassifier.mlpackage/
 !Sources/EnviousWisprLLM/Resources/OutputClassifier.mlpackage/**
 
+# #5556: the small model for the names on screen is COMMITTED too, for the same reason. 14 MB.
+!Sources/EnviousWisprLLM/Resources/ScreenNameCheck.mlpackage/
+!Sources/EnviousWisprLLM/Resources/ScreenNameCheck.mlpackage/**
+
 # #1224 (#1543: relocated to the app target when audio capture came in-process):
 # the bundled Silero VAD model is COMMITTED (embed, never download — same
 # rationale as the classifier above). Re-include this one .mlmodelc + its inner

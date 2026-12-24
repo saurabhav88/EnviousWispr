@@ -523,7 +523,8 @@ public enum LearnedWordCandidates: Sendable {
       || scalar.value == 39 || scalar.value == 0x2019 || scalar.value == 46 || scalar.value == 45
   }
 
-  private static func contextRange(
+  /// The sentence around `spot`, cut to a window that every word check can read.
+  static func contextRange(
     in text: String, around spot: Range<String.Index>
   ) -> Range<String.Index> {
     let scalars = text.unicodeScalars

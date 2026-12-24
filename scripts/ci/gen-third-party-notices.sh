@@ -296,10 +296,11 @@ if [[ "$MODE" == "check" ]]; then
   # that exact capitalisation wherever it appears. Checked here so regenerating
   # without it fails the release gate rather than shipping quietly.
   # #996 phase D: mmBERT-small's attribution is appended after the S1 section
-  # (same reason), so the gate names it too; #3482 adds multilingual-e5-small's.
+  # (same reason), so the gate names it too; #3482 adds multilingual-e5-small's, #5556
+  # electra-small-discriminator's.
   # #4355 PR C: OpenMDW-1.1 requires its text and the notices of origin with the
   # speaker model, so the gate names the model, NVIDIA's origin and the agreement.
-  for needle in 'SLEEF by Naoki Shibata and contributors (functions ported into CTranscribe.framework)' 'Boost Software License - Version 1.0 - August 17th, 2003' 'https://github.com/shibatch/sleef' 'Qwen3.5 by Alibaba Cloud (base of the EG-1 polish models' 'z-lab/Qwen3.5-4B-DFlash' 'Moonlight556/Qwen3.5-0.8B-DFlash' 'Gemma 4 12B It by Google LLC (base of the EG-M meeting summary model' 'https://huggingface.co/google/gemma-4-12b-it' 'Unsloth' 'egm-12b-biz-dpo-v2-lora.gguf' 'S1-mini by Superwhisper' '"S1-mini" by "Superwhisper"' 'mmBERT-small by JHU CLSP' 'Copyright (c) 2026 JHU-CLSP' 'Gemma tokenizer by Google LLC' 'multilingual-e5-small by Microsoft Corporation' 'nvidia/Nemotron-3-Diarization by NVIDIA, OpenMDW-1.1' 'OpenMDW License Agreement, version 1.1'; do
+  for needle in 'SLEEF by Naoki Shibata and contributors (functions ported into CTranscribe.framework)' 'Boost Software License - Version 1.0 - August 17th, 2003' 'https://github.com/shibatch/sleef' 'Qwen3.5 by Alibaba Cloud (base of the EG-1 polish models' 'z-lab/Qwen3.5-4B-DFlash' 'Moonlight556/Qwen3.5-0.8B-DFlash' 'Gemma 4 12B It by Google LLC (base of the EG-M meeting summary model' 'https://huggingface.co/google/gemma-4-12b-it' 'Unsloth' 'egm-12b-biz-dpo-v2-lora.gguf' 'S1-mini by Superwhisper' '"S1-mini" by "Superwhisper"' 'mmBERT-small by JHU CLSP' 'Copyright (c) 2026 JHU-CLSP' 'Gemma tokenizer by Google LLC' 'multilingual-e5-small by Microsoft Corporation' 'electra-small-discriminator by Google LLC' 'nvidia/Nemotron-3-Diarization by NVIDIA, OpenMDW-1.1' 'OpenMDW License Agreement, version 1.1'; do
     if ! grep -qF "$needle" "$NOTICES"; then
       echo "error: THIRD-PARTY-NOTICES.txt is missing '$needle' — regenerate it (scripts/ci/gen-third-party-notices.sh > THIRD-PARTY-NOTICES.txt)." >&2
       stale=1
@@ -619,6 +620,24 @@ printf 'AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n
 printf 'LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n'
 printf 'OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n'
 printf 'SOFTWARE.\n'
+
+# #5556: the small model that checks a name from the screen. Envious Labs fine-tuned it from
+# electra-small-discriminator (Google; Apache-2.0) and it ships inside this disk image, so
+# section 4 owes the licence text and a change notice. The model card declares `apache-2.0`, the
+# project (https://github.com/google-research/electra) has the copyright line and no NOTICE file.
+# The licence text is the one printed above for Google's Gemma tokenizer.
+printf '\n'
+printf -- '--------------------------------------------------------------------------------\n'
+printf 'electra-small-discriminator by Google LLC (base of the model that checks names on screen, bundled in this disk image)\n'
+printf '  License: Apache-2.0\n'
+printf '  Source:  https://huggingface.co/google/electra-small-discriminator\n'
+printf -- '--------------------------------------------------------------------------------\n\n'
+printf 'EnviousWispr bundles a small on-device model that checks whether a name on\n'
+printf 'your screen is the name you said. Copyright 2020 The Google Research Authors.\n\n'
+printf 'Changes (Apache-2.0 section 4(b)): Envious Labs fine-tuned the model for this\n'
+printf 'question, added its own final layers, stored its weights in 8 bits and\n'
+printf 'converted it to Core ML. Licensed under the Apache License, Version 2.0,\n'
+printf 'reproduced in full in the Gemma tokenizer section above.\n'
 
 # #4473 BEGIN: the EG-1 family on the EnviousDecode engine (EG-1, EG-1 Mini, EG-1 Micro).
 # Envious Labs trained these models, but each polish model is a fine-tune of a Qwen3.5 base

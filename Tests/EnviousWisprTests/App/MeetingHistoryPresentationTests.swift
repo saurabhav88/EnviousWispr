@@ -3,6 +3,7 @@ import Testing
 
 @testable import EnviousWisprAppKit
 @testable import EnviousWisprCore
+@testable import EnviousWisprNoteApps
 @testable import EnviousWisprPipeline
 @testable import EnviousWisprServices
 @testable import EnviousWisprStorage
@@ -513,6 +514,38 @@ struct MeetingHistoryPresentationTests {
     #expect(harness.saved.count == 1, "no second row was written")
     #expect(coordinator.canTranscribeAgain(meetingID))
     #expect(coordinator.record(id: meetingID)?.pendingAttempt != nil, "the failed attempt is kept")
+  }
+
+  @Test("after a failed Transcribe again, a sent note still has the earlier transcript")
+  func failedRetryKeepsTheTranscriptInTheNote() async throws {
+    let harness = try Harness()
+    let history = Rig()
+    var deps = harness.dependencies()
+    deps.saveTranscript = { row, naming in
+      (row, try await history.coordinator.saveAndShowDurably(row, naming: naming))
+    }
+    let coordinator = MeetingCoordinator(dependencies: deps)
+    history.coordinator.meetingRecords = { coordinator.meetings }
+    let turns = try #require(Self.meetingRow().turns)
+    harness.jobBehavior = { _ in MeetingCoordinatorTests.result(text: Self.text, turns: turns) }
+    await coordinator.start(from: .history)
+    let meetingID = try #require(harness.recorders.first).configuration.meetingID
+    await coordinator.stop(reason: .user)
+    await eventually("ready") {
+      coordinator.record(id: meetingID)?.state == .ready && coordinator.processing == nil
+    }
+    #expect(await coordinator.documents.load(meetingID))
+    func transcript() -> [MeetingNoteSource.Line]? {
+      MeetingWiring.noteSource(coordinator, history.coordinator, meetingID: meetingID)?.transcript
+    }
+    let earlier = try #require(transcript())
+    #expect(!earlier.isEmpty)
+    harness.jobBehavior = { _ in throw MeetingTranscriptionJob.JobError.engineUnavailable("x") }
+    #expect(await coordinator.transcribeAgain(meetingID: meetingID, engine: .parakeet))
+    await eventually("retry failed") {
+      coordinator.record(id: meetingID)?.state == .failed && coordinator.processing == nil
+    }
+    #expect(transcript() == earlier)
   }
 
   @Test("a meeting whose ready save failed is recovered by Transcribe again into one readable row")
