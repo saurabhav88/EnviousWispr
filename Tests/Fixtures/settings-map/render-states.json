@@ -1152,6 +1152,7 @@
  "meetings.noteApps": {
   "exempt": {},
   "mapped": [
+   "meetingNoteAppAppleNotes",
    "meetingNoteAppObsidian",
    "meetingSendEveryoneElse",
    "meetings.tab.callApps",

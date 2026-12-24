@@ -61,6 +61,10 @@ package final class LiveApplication {
         settingsKeyMonitor: LiveSettingsKeyMonitor(),
         // #4611: the one place the real History click watcher is chosen.
         historyClickMonitor: LiveHistoryClickMonitor(),
+        // #5652: the one place the real Apple Notes requests are chosen. Only the setup window's
+        // may make macOS ask for the permission.
+        appleNotesSetupEvents: LiveAppleNotesEvents(askUserIfNeeded: true),
+        appleNotesSendEvents: LiveAppleNotesEvents(askUserIfNeeded: false),
         // #4528 D5: the one place the real Setup shortcut rehearsal listener is chosen.
         setupShortcutMonitor: LiveSetupShortcutMonitor(),
         historyScrollMonitor: LiveHistoryScrollMonitor(),

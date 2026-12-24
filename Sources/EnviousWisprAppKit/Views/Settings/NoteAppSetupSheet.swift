@@ -11,53 +11,22 @@ struct NoteAppSetupSheet: View {
   @State private var askingCalendar = false
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 16) {
-      Text("Set up Obsidian", comment: "Note app setup: the title of the Obsidian setup window.")
-        .font(LanguageWindowFonts.title)
-        .foregroundStyle(.stTextPrimary)
-        .accessibilityAddTraits(.isHeader)
-      HStack(alignment: .top, spacing: 24) {
-        VStack(alignment: .leading, spacing: 16) {
-          vaultSection
-          partsSection
-          calendarSection
-          Spacer(minLength: 0)
-        }
-        .frame(width: 320)
-        VStack(alignment: .leading, spacing: 8) {
-          heading(
-            LocalizedStringResource(
-              "How a note will look", comment: "Note app setup: heading above the sample note."))
-          NoteSampleCard(
-            title: NoteAppSetupModel.sampleTitle, date: NoteAppSetupModel.sampleDate,
-            note: model.sample)
-        }
-        .frame(maxWidth: .infinity)
-      }
-      if model.saveFailed {
-        InsetNotice(
-          verbatim: NoteAppsCopy.saveFailed,
-          systemImage: "exclamationmark.triangle", tint: .stError
-        ) { EmptyView() }
-      }
-      buttons
-    }
-    .padding(20)
-    .frame(width: 720, height: 660)
-    .sunlitSheet()
-  }
-
-  private func heading(_ title: LocalizedStringResource) -> some View {
-    Text(title)
-      .font(.stRowLabel)
-      .foregroundStyle(.stTextPrimary)
-      .accessibilityAddTraits(.isHeader)
+    NoteAppSetupLayout(
+      title: NoteAppsCopy.setUpObsidian,
+      turnOnTitle: LocalizedStringResource(
+        "Turn on Obsidian", comment: "Note app setup: the button that turns Obsidian on."),
+      isChange: model.isChange, parts: $model.parts, sample: model.sample,
+      problem: model.saveFailed ? NoteAppsCopy.saveFailed : nil, canSave: model.canSave,
+      turnOff: { if model.turnOff() { dismiss() } },
+      save: { if model.save() { dismiss() } },
+      place: { vaultSection },
+      more: { calendarSection })
   }
 
   @ViewBuilder
   private var vaultSection: some View {
     VStack(alignment: .leading, spacing: 8) {
-      heading(
+      NoteAppSetupHeading(
         LocalizedStringResource(
           "Your vault",
           comment:
@@ -74,12 +43,7 @@ struct NoteAppSetupSheet: View {
           path: ""
         ) { changeControl }
       }
-      if let note = vaultLine {
-        Text(verbatim: note)
-          .font(.stHelper)
-          .foregroundStyle(.stTextSecondary)
-          .fixedSize(horizontal: false, vertical: true)
-      }
+      if let note = vaultLine { NoteAppSetupLine(text: note) }
     }
   }
 
@@ -162,47 +126,12 @@ struct NoteAppSetupSheet: View {
       })
   }
 
-  private var partsSection: some View {
-    VStack(alignment: .leading, spacing: 10) {
-      heading(
-        LocalizedStringResource(
-          "What to send", comment: "Note app setup: heading above the parts a note can have."))
-      NoteAppTickRow(
-        title: LocalizedStringResource(
-          "AI summary", comment: "Note app setup: a part of the note that can be sent."),
-        line: LocalizedStringResource(
-          "With decisions and tasks.", comment: "Note app setup: what the AI summary part has."),
-        isOn: $model.parts.summary)
-      NoteAppTickRow(
-        title: LocalizedStringResource(
-          "Your notes", comment: "Note app setup: a part of the note that can be sent."),
-        line: LocalizedStringResource(
-          "What you typed during the meeting.", comment: "Note app setup: what Your notes has."),
-        isOn: $model.parts.ownNotes)
-      NoteAppTickRow(
-        title: LocalizedStringResource(
-          "Full transcript", comment: "Note app setup: a part of the note that can be sent."),
-        line: LocalizedStringResource(
-          "Every word, with speaker names.",
-          comment: "Note app setup: what the full transcript has."),
-        isOn: $model.parts.transcript)
-      if model.parts.isEmpty {
-        Text(
-          "Choose at least one.",
-          comment: "Note app setup: no part of the note is ticked, so it cannot be saved."
-        )
-        .font(.stHelper)
-        .foregroundStyle(.stTextSecondary)
-      }
-    }
-  }
-
   /// The calendar setting and permission of EnviousMeet. It changes at once, not at Save.
   private var calendarSection: some View {
     let row = NoteAppSetupModel.calendarRow(
       permissions.calendarStatus, usesCalendar: settings.meetingUseCalendarForNames)
     return VStack(alignment: .leading, spacing: 8) {
-      heading(
+      NoteAppSetupHeading(
         LocalizedStringResource(
           "Recognize clients",
           comment: "Note app setup: heading above the calendar row."))
@@ -278,38 +207,6 @@ struct NoteAppSetupSheet: View {
     Task {
       await NoteAppSetupModel.setCalendar(isOn, settings: settings, permissions: permissions)
       askingCalendar = false
-    }
-  }
-
-  private var buttons: some View {
-    HStack(spacing: 8) {
-      if model.isChange {
-        Button {
-          if model.turnOff() { dismiss() }
-        } label: {
-          EnviousButtonLabel(
-            LocalizedStringResource(
-              "Turn off", comment: "Note app setup: stop sending notes to this app."))
-        }
-        .settingsButton(.quiet, isEnabled: true)
-      }
-      Spacer()
-      Button {
-        dismiss()
-      } label: {
-        EnviousButtonLabel("Cancel")
-      }
-      .settingsButton(isEnabled: true, shortcut: .cancelAction)
-      Button {
-        if model.save() { dismiss() }
-      } label: {
-        EnviousButtonLabel(
-          model.isChange
-            ? LocalizedStringResource("Save", comment: "Note app setup: save the changes.")
-            : LocalizedStringResource(
-              "Turn on Obsidian", comment: "Note app setup: the button that turns Obsidian on."))
-      }
-      .settingsButton(.filled, isEnabled: model.canSave, shortcut: .defaultAction)
     }
   }
 

@@ -23,32 +23,37 @@ final class NoteAppClientEditModel: Identifiable {
 
   /// The saved client as the window opened it. Nil for "Everyone else".
   @ObservationIgnored let client: NoteAppsSetup.ClientRule?
+  /// The app that the window opened with.
+  @ObservationIgnored private let ownApp: NoteApp
   @ObservationIgnored private let noteApps: NoteAppsModel
 
   init(subject: Subject, noteApps: NoteAppsModel) {
     self.subject = subject
     self.noteApps = noteApps
     let setup = noteApps.setup
+    let first = setup.appsOn.first ?? .obsidian
     switch subject {
     case .client(let id):
       let client = setup.clients.first { $0.id == id }
       self.client = client
       name = client?.name ?? ""
       domains = client?.domains ?? []
-      app = client?.place.app ?? setup.appsOn.first ?? .obsidian
+      ownApp = client?.place.app ?? first
     case .everyoneElse:
       client = nil
       name = ""
       domains = []
-      app = setup.everyoneElse?.app ?? setup.appsOn.first ?? .obsidian
+      ownApp = setup.everyoneElse?.app ?? first
     }
+    app = ownApp
   }
 
-  /// What the app choice offers. Empty: there is no choice to show.
+  /// What the app choice offers: the apps that are on, and the one the window opened with, so
+  /// that a client can leave an app that is off. Empty: there is no choice to show.
   var apps: [NoteApp] {
     let on = noteApps.setup.appsOn
-    guard on.count > 1 else { return [] }
-    return on.contains(app) ? on : on + [app]
+    let offered = NoteApp.allCases.filter { on.contains($0) || $0 == ownApp }
+    return offered.count > 1 ? offered : []
   }
 
   /// The client's own folder in its own app, else the app's Meetings folder.
@@ -138,6 +143,8 @@ struct NoteAppClientEditSheet: View {
             })
         )
         .accessibilityLabel(Text(verbatim: MeetingSendCopy.appChoice))
+        // The folder that is being made belongs to the app that is chosen now.
+        .disabled(working)
       }
       if let place = model.place {
         NoteAppPlaceField(

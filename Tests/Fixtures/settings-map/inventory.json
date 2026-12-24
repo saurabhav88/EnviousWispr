@@ -2819,6 +2819,24 @@
    }
   },
   {
+   "id": "meetingNoteAppAppleNotes",
+   "kind": "setting",
+   "destination": {
+    "page": "meetings",
+    "tab": "noteApps"
+   },
+   "disposition": "mapped",
+   "parent": "meetings.tab.noteApps",
+   "target": "meetingNoteAppAppleNotes",
+   "fallbacks": [],
+   "dynamicTitle": false,
+   "seedParent": null,
+   "description": {
+    "kind": "static",
+    "english": "Your Mac asks for permission once."
+   }
+  },
+  {
    "id": "meetingSendEveryoneElse",
    "kind": "setting",
    "destination": {

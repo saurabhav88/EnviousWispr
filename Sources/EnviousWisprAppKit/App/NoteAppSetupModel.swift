@@ -93,13 +93,8 @@ final class NoteAppSetupModel: Identifiable {
         setup[.obsidian]?.isOn = true
         setup[.obsidian]?.parts = parts
       } else {
-        let folder = String(
-          localized: "Meetings",
-          comment:
-            "Note app setup: the name of the folder that meeting notes go to in the vault. Saved once, at setup."
-        )
         setup[.obsidian] = .init(
-          isOn: true, parts: parts, meetings: .folder(folder, inVault: vault))
+          isOn: true, parts: parts, meetings: .folder(Self.meetingsFolderName, inVault: vault))
       }
     }
     saveFailed = !ok
@@ -111,6 +106,15 @@ final class NoteAppSetupModel: Identifiable {
     let ok = noteApps.save { $0[.obsidian]?.isOn = false }
     saveFailed = !ok
     return ok
+  }
+
+  /// The folder that a new setup uses, in every notes app.
+  static var meetingsFolderName: String {
+    String(
+      localized: "Meetings",
+      comment:
+        "Note app setup: the name of the folder that meeting notes go to, in the Obsidian vault or in Apple Notes. Saved once, at setup."
+    )
   }
 
   /// The sample note for the chosen parts. Nil when nothing is chosen.
