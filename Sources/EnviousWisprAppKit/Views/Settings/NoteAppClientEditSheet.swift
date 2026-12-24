@@ -123,6 +123,8 @@ struct NoteAppClientEditSheet: View {
 
   private var isClient: Bool { model.subject != .everyoneElse }
 
+  private var place: NotePlace? { model.place.map(list.asListed) }
+
   var body: some View {
     VStack(alignment: .leading, spacing: 16) {
       header
@@ -146,7 +148,7 @@ struct NoteAppClientEditSheet: View {
         // The folder that is being made belongs to the app that is chosen now.
         .disabled(working)
       }
-      if let place = model.place {
+      if let place {
         NoteAppPlaceField(
           app: model.app, place: place, list: $list, chosen: $model.chosen, newName: $newName,
           problem: $problem, working: $working,
@@ -262,7 +264,7 @@ struct NoteAppClientEditSheet: View {
 
   /// Makes the folder first when one is asked for, as the send pop-up does.
   private func save() {
-    guard canSave, let place = model.place else { return }
+    guard canSave, let place else { return }
     var isNew = false
     if case .found(let places) = list { isNew = MeetingSendPopover.isNew(place, among: places) }
     let folder = MeetingSendPopover.folderToMake(named: newName, place: place, isNew: isNew)
@@ -298,7 +300,7 @@ struct NoteAppClientEditSheet: View {
     problem = MeetingSendCopy.placeWords(
       reason,
       .init(
-        app: model.app, place: model.place?.displayName ?? "", action: .create,
+        app: model.app, place: place?.displayName ?? "", action: .create,
         canChoosePlace: true),
       making: making)
   }

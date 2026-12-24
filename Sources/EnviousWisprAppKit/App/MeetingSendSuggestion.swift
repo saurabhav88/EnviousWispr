@@ -65,11 +65,11 @@ struct MeetingSendSuggestion: Equatable {
     if let place = client?.rule?.place, place.app == meetings.app,
       !place.isInOtherWorkspace(than: meetings)
     {
-      return Start(place: place)
+      return Start(place: list.asListed(place))
     }
     let name: String
     switch who {
-    case .meetings: return Start(place: meetings)
+    case .meetings: return Start(place: list.asListed(meetings))
     case .interview: name = MeetingSendCopy.interviewsFolder
     case .client: name = client?.name ?? ""
     }
@@ -77,7 +77,7 @@ struct MeetingSendSuggestion: Equatable {
     case .loading: return nil
     case .failed: return Self.startNew(name, beside: meetings)
     case .found(let places):
-      switch ClientMatch.folder(forClient: name, in: places) {
+      switch ClientMatch.folder(forClient: name, in: places, beside: meetings) {
       case .existing(let place): return Start(place: place)
       case .new(let name): return Self.startNew(name, beside: meetings)
       }
@@ -116,7 +116,7 @@ struct MeetingSendSuggestion: Equatable {
     switch (one, other) {
     case (.obsidian(_, _, let folder), .obsidian(_, _, let otherFolder)):
       folder.caseInsensitiveCompare(otherFolder) == .orderedSame
-    case (.obsidian, _), (.notion, _), (.appleNotes, _): one == other
+    case (.obsidian, _), (.notion, _), (.appleNotes, _): one.isSamePlace(as: other)
     }
   }
 

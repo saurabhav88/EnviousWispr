@@ -3626,6 +3626,29 @@
         }
       }
     },
+    "%@ is off, so these notes are not sent." : {
+      "comment" : "Note Apps tab: a row whose notes app is off. %@ is a notes app.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ist ausgeschaltet, daher werden diese Notizen nicht gesendet."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La app %@ está desactivada, así que estas notas no se envían."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’app %@ est désactivée. Ces notes ne sont donc pas envoyées."
+          }
+        }
+      }
+    },
     "%@ is on for your next dictation." : {
       "comment" : "Pill line under AI polish download complete. %@ is the AI polish model's name, such as EG-1 Mini.",
       "localizations" : {
@@ -5305,7 +5328,7 @@
       }
     },
     "%@, %@" : {
-      "comment" : "VoiceOver, Transcribe a File: a live count. The first %@ is its label, the second its value.\nVoiceOver, speech model list: a column heading, then this row's value, as in Wait time, 0.3 s.",
+      "comment" : "Note Apps tab: a client's row. First a notes app, then its folder or page.\nVoiceOver, Transcribe a File: a live count. The first %@ is its label, the second its value.\nVoiceOver, speech model list: a column heading, then this row's value, as in Wait time, 0.3 s.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -5386,6 +5409,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@, ejemplo: pega %2$@"
+          }
+        }
+      }
+    },
+    "%@, from your calendar." : {
+      "comment" : "Send pop-up: the grey line under its title. %@ is the client's company.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, aus deinem Kalender."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, según tu calendario."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, d’après votre calendrier."
           }
         }
       }
@@ -5495,6 +5541,64 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@. %2$@"
+          }
+        }
+      }
+    },
+    "%@. %@, %@ and %lld more, from your calendar." : {
+      "comment" : "Send pop-up: the grey line under its title. The client's company, two invited people, and how many more were invited, always 2 or more.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@. %@, %@ und %lld weitere, aus deinem Kalender."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@. %2$@, %3$@ and %4$lld more, from your calendar."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@. %@, %@ y %lld más, según tu calendario."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@. %@, %@ et %lld autres, d’après votre calendrier."
+          }
+        }
+      }
+    },
+    "%@. %@, from your calendar." : {
+      "comment" : "Send pop-up: the grey line under its title. First %@ is the client's company, then one to three invited people as a list, like Dana Lee and Sam Ortiz.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@. %@, aus deinem Kalender."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@. %2$@, from your calendar."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@. %@, según tu calendario."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@. %@, d’après votre calendrier."
           }
         }
       }
@@ -5746,6 +5850,184 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld ms"
+          }
+        }
+      }
+    },
+    "%lld notes were not sent to %@." : {
+      "comment" : "History, Meetings: the line above the list. The number counts notes; %@ is a notes app.",
+      "localizations" : {
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Notiz wurde nicht an %@ gesendet."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Notizen wurden nicht an %@ gesendet."
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld note was not sent to %@."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld notes were not sent to %@."
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "No se enviaron %lld notas a %@."
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "No se envió %lld nota a %@."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "No se enviaron %lld notas a %@."
+                }
+              }
+            }
+          }
+        },
+        "fr" : {
+          "variations" : {
+            "plural" : {
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld notes n’ont pas été envoyées vers %@."
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld note n’a pas été envoyée vers %@."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld notes n’ont pas été envoyées vers %@."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld notes were not sent." : {
+      "comment" : "History, Meetings: the line above the list, for more than one notes app. The number counts notes.",
+      "localizations" : {
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Notiz wurde nicht gesendet."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Notizen wurden nicht gesendet."
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld note was not sent."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld notes were not sent."
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "No se enviaron %lld notas."
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "No se envió %lld nota."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "No se enviaron %lld notas."
+                }
+              }
+            }
+          }
+        },
+        "fr" : {
+          "variations" : {
+            "plural" : {
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld notes n’ont pas été envoyées."
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld note n’a pas été envoyée."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld notes n’ont pas été envoyées."
+                }
+              }
+            }
           }
         }
       }
@@ -7075,6 +7357,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No se ha podido guardar un cambio en una reunión. Se conserva el último estado guardado."
+          }
+        }
+      }
+    },
+    "A client appears here after you choose to send its future meetings." : {
+      "comment" : "Note Apps tab: the line under No clients yet.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Kunde erscheint hier, sobald du festlegst, dass künftige Meetings mit ihm gesendet werden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un cliente aparece aquí cuando eliges enviar tus futuras reuniones con él."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un client apparaît ici dès que vous choisissez d’envoyer vos prochaines réunions avec lui."
           }
         }
       }
@@ -11252,7 +11557,7 @@
       }
     },
     "Allow" : {
-      "comment" : "EnviousMeet setup: asks macOS for a permission.",
+      "comment" : "EnviousMeet setup: asks macOS for a permission.\nNote app setup: button that asks macOS for calendar access.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -11772,6 +12077,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "También Whereby, Dialpad, Gather, Lark, VooV y sitios de llamadas como Google Voice."
+          }
+        }
+      }
+    },
+    "Also names your meetings and notes who was invited." : {
+      "comment" : "Note app setup: the line under Use my calendar.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Benennt außerdem deine Meetings und hält fest, wer eingeladen war."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "También pone nombre a tus reuniones y anota quién estaba invitado."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nomme aussi vos réunions et enregistre qui était invité."
           }
         }
       }
@@ -19903,6 +20231,29 @@
         }
       }
     },
+    "Clients" : {
+      "comment" : "Note Apps tab: heading above the list of clients.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kunden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clientes"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clients"
+          }
+        }
+      }
+    },
     "Clipboard" : {
       "comment" : "Clipboard settings: section heading, shown in capitals.\nDictation Settings: tab name.",
       "localizations" : {
@@ -19950,7 +20301,7 @@
       }
     },
     "Close" : {
-      "comment" : "Blocked words window: spoken name of the close button.\nDictation language picker: VoiceOver name of the close button.\nEnviousMeet engine window: VoiceOver name of the close button.\nEnviousMeet: closes the call panel.\nHistory page banner, VoiceOver and tooltip: closes the setup notice about meeting summaries.\nLive Preview settings: catalog close label.\nMeeting page: VoiceOver name of the line's close X.\nSpeech model list: closes the open list.\nSpoken punctuation window: spoken name of the close button.\nTranscribe a File: closes the problem pop-up.",
+      "comment" : "Blocked words window: spoken name of the close button.\nDictation language picker: VoiceOver name of the close button.\nEnviousMeet engine window: VoiceOver name of the close button.\nEnviousMeet: closes the call panel.\nHistory page banner, VoiceOver and tooltip: closes the setup notice about meeting summaries.\nHistory, Meetings: VoiceOver name of the close X of the line above the list.\nLive Preview settings: catalog close label.\nMeeting page: VoiceOver name of the line's close X.\nSpeech model list: closes the open list.\nSpoken punctuation window: spoken name of the close button.\nTranscribe a File: closes the problem pop-up.\nVoiceOver: the X that closes a client's edit window.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -27150,7 +27501,7 @@
       }
     },
     "Edit" : {
-      "comment" : "History meeting: a pane's Edit button (notes or summary).\nMenu bar menu in the closing film's picture of a Mac.\nYour Words table: column heading over each row's Edit button.",
+      "comment" : "History meeting: a pane's Edit button (notes or summary).\nMenu bar menu in the closing film's picture of a Mac.\nNote Apps tab: button that edits a client or Everyone else.\nYour Words table: column heading over each row's Edit button.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -27168,6 +27519,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Editar"
+          }
+        }
+      }
+    },
+    "Edit %@" : {
+      "comment" : "VoiceOver: a client's Edit button. %@ is the client's name.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ bearbeiten"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Editar %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modifier %@"
           }
         }
       }
@@ -27190,6 +27564,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Editar palabra personalizada"
+          }
+        }
+      }
+    },
+    "Edit client" : {
+      "comment" : "Note Apps tab: title of a client's edit window.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kunden bearbeiten"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Editar cliente"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modifier le client"
+          }
+        }
+      }
+    },
+    "Edit everyone else" : {
+      "comment" : "VoiceOver: the Edit button of the Everyone else row.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„Alle anderen“ bearbeiten"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Editar “Todos los demás”"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modifier « Tous les autres »"
           }
         }
       }
@@ -27281,6 +27701,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Correo electrónico"
+          }
+        }
+      }
+    },
+    "Email domains" : {
+      "comment" : "Client edit window: heading above the client's email domains, such as acme.com.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "E-Mail-Domains"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dominios de correo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Domaines e-mail"
           }
         }
       }
@@ -28970,6 +29413,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Chaque mot, avec le nom des intervenants."
+          }
+        }
+      }
+    },
+    "Everyone else" : {
+      "comment" : "Note Apps tab: the row, and its edit window, for meetings with no client.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle anderen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todos los demás"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tous les autres"
           }
         }
       }
@@ -32629,6 +33095,58 @@
         }
       }
     },
+    "Goes to %@ in %@ by itself." : {
+      "comment" : "Note Apps tab: the Everyone else row while its switch is on. First the folder, then the notes app.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Werden automatisch in „%@“ in %@ gesendet."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Goes to %1$@ in %2$@ by itself."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Van automáticamente a “%@” en %@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vont automatiquement vers « %@ » dans %@."
+          }
+        }
+      }
+    },
+    "Goes to the Meetings folder when you click Send." : {
+      "comment" : "Note Apps tab: the Everyone else row while its switch is off.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Werden in den Ordner „Meetings“ gesendet, wenn du auf „Senden“ klickst."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Van a la carpeta “Reuniones” cuando haces clic en “Enviar”."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vont dans le dossier « Réunions » lorsque vous cliquez sur « Envoyer »."
+          }
+        }
+      }
+    },
     "Good if you are not sure" : {
       "comment" : "Transcribe a File, Set up: under the language when it is Automatic.",
       "localizations" : {
@@ -35344,6 +35862,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Interrupción: %@"
+          }
+        }
+      }
+    },
+    "Interviews" : {
+      "comment" : "Send pop-up: the name of the folder for the notes of job interviews.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bewerbungsgespräche"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entrevistas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entretiens"
           }
         }
       }
@@ -41990,6 +42531,29 @@
         }
       }
     },
+    "Name" : {
+      "comment" : "Client edit window: the field with the client's name.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Name"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nombre"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nom"
+          }
+        }
+      }
+    },
     "Name meetings from my calendar" : {
       "comment" : "EnviousMeet page: switch that names a meeting after the calendar event at its start.",
       "localizations" : {
@@ -43376,6 +43940,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Aucune retouche"
+          }
+        }
+      }
+    },
+    "No clients yet" : {
+      "comment" : "Note Apps tab: the Clients list is empty.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noch keine Kunden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aún no hay clientes"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun client pour le moment"
           }
         }
       }
@@ -46031,6 +46618,64 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Notas o resumen"
+          }
+        }
+      }
+    },
+    "Notes that you already sent stay in %@. Future %@ meetings go to %@ in %@ by themselves." : {
+      "comment" : "Client edit window: under Remove Acme?, while Everyone else is sent automatically. A notes app, the client's name, then a folder and its notes app.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bereits gesendete Notizen bleiben in %@. Künftige Meetings mit %@ werden automatisch in „%@“ in %@ gesendet."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Notes that you already sent stay in %1$@. Future %2$@ meetings go to %3$@ in %4$@ by themselves."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las notas que ya enviaste se quedan en %@. Las futuras reuniones con %@ se envían automáticamente a “%@” en %@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les notes déjà envoyées restent dans %@. Les prochaines réunions avec %@ sont envoyées automatiquement vers « %@ » dans %@."
+          }
+        }
+      }
+    },
+    "Notes that you already sent stay in %@. Future %@ meetings wait for your click." : {
+      "comment" : "Client edit window: under Remove Acme? First a notes app, then the client's name.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bereits gesendete Notizen bleiben in %@. Künftige Meetings mit %@ werden erst gesendet, wenn du klickst."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Notes that you already sent stay in %1$@. Future %2$@ meetings wait for your click."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las notas que ya enviaste se quedan en %@. Las futuras reuniones con %@ esperan a que hagas clic."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les notes déjà envoyées restent dans %@. Les prochaines réunions avec %@ attendent que vous cliquiez."
           }
         }
       }
@@ -53039,6 +53684,29 @@
         }
       }
     },
+    "Recognize clients" : {
+      "comment" : "Note app setup: heading above the calendar row.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kunden erkennen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reconocer clientes"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reconnaître les clients"
+          }
+        }
+      }
+    },
     "Recognizes when you misspeak" : {
       "comment" : "Setup polish intro: a capability.",
       "localizations" : {
@@ -54632,7 +55300,7 @@
       }
     },
     "Remove %@?" : {
-      "comment" : "Speech model list: Remove confirm box title. %@ is a model name.",
+      "comment" : "Client edit window: asked before a client is removed. %@ is the client's name.\nSpeech model list: Remove confirm box title. %@ is a model name.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -54921,6 +55589,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Eliminar y volver a descargar"
+          }
+        }
+      }
+    },
+    "Remove client" : {
+      "comment" : "Client edit window: button that removes the client.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kunden entfernen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eliminar cliente"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprimer le client"
           }
         }
       }
@@ -56700,7 +57391,7 @@
       }
     },
     "Save" : {
-      "comment" : "AI Polish: button that saves the API key.\nNote app setup: save the changes.",
+      "comment" : "AI Polish: button that saves the API key.\nClient edit window: save the changes.\nNote app setup: save the changes.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -58556,6 +59247,29 @@
         }
       }
     },
+    "Send %@ notes automatically" : {
+      "comment" : "VoiceOver: a client's switch. %@ is the client's name.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notizen zu %@ automatisch senden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enviar automáticamente las notas de %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Envoyer automatiquement les notes pour %@"
+          }
+        }
+      }
+    },
     "Send again" : {
       "comment" : "Meeting page button: sends the note again.",
       "localizations" : {
@@ -58579,6 +59293,52 @@
         }
       }
     },
+    "Send all other notes automatically" : {
+      "comment" : "VoiceOver: the switch of the Everyone else row.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle anderen Notizen automatisch senden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enviar automáticamente todas las demás notas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Envoyer automatiquement toutes les autres notes"
+          }
+        }
+      }
+    },
+    "Send automatically" : {
+      "comment" : "Note Apps tab: beside the Clients heading, above the switches.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Automatisch senden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enviar automáticamente"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Envoyer automatiquement"
+          }
+        }
+      }
+    },
     "Send crash reports" : {
       "comment" : "Permissions settings, Privacy: switch label.",
       "localizations" : {
@@ -58598,6 +59358,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Enviar informes de fallos"
+          }
+        }
+      }
+    },
+    "Send future meetings with %@ here" : {
+      "comment" : "Send pop-up: the tick box under the folder. %@ is the client's company.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Künftige Meetings mit %@ hierhin senden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enviar aquí las futuras reuniones con %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Envoyer ici les prochaines réunions avec %@"
           }
         }
       }
@@ -59607,6 +60390,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "El atajo no responde: reparar Accesibilidad"
+          }
+        }
+      }
+    },
+    "Show" : {
+      "comment" : "History, Meetings: button that opens the meeting whose note was not sent.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anzeigen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afficher"
           }
         }
       }
@@ -64406,6 +65212,29 @@
         }
       }
     },
+    "Which app gets these notes?" : {
+      "comment" : "Note Apps tab: asked when Everyone else is turned on and several apps are on.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Welche App bekommt diese Notizen?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Qué app recibe estas notas?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quelle app reçoit ces notes ?"
+          }
+        }
+      }
+    },
     "Which key do you want to press to start dictating?" : {
       "localizations" : {
         "de" : {
@@ -68485,6 +69314,29 @@
         }
       }
     },
+    "The title has the word Interview." : {
+      "comment" : "Send pop-up: the grey line under its title, why the Interviews folder is suggested.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Laut Titel ist das ein Bewerbungsgespräch."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Según el título, es una entrevista."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "D’après le titre, il s’agit d’un entretien."
+          }
+        }
+      }
+    },
     "The transcript changed after this summary was written." : {
       "comment" : "History, a meeting: the transcript changed (Transcribe again, or an edit) after the AI summary was written.",
       "localizations" : {
@@ -68800,6 +69652,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Siguen guardados en tu Mac. No se ha cambiado ni eliminado nada, y EnviousWispr no los sobrescribirá. Reinicia la app y avísanos si sigue ocurriendo."
+          }
+        }
+      }
+    },
+    "They go by themselves when we can confirm who was in the call." : {
+      "comment" : "Send pop-up: the grey line of the tick box about a client's future meetings.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sie werden automatisch gesendet, wenn wir bestätigen können, wer am Anruf teilgenommen hat."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se envían automáticamente cuando podemos confirmar quién estuvo en la llamada."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elles sont envoyées automatiquement lorsque nous pouvons confirmer qui a participé à l’appel."
           }
         }
       }
@@ -74462,6 +75337,29 @@
         }
       }
     },
+    "Use my calendar" : {
+      "comment" : "Note app setup: the switch that finds clients by the calendar.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meinen Kalender verwenden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usar mi calendario"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Utiliser mon calendrier"
+          }
+        }
+      }
+    },
     "Use on-device polish" : {
       "comment" : "AI Polish: button that switches to a polish model that runs on this Mac.",
       "localizations" : {
@@ -75977,6 +76875,184 @@
         }
       }
     },
+    "We could not confirm %lld notes in %@." : {
+      "comment" : "History, Meetings: the line above the list, for notes that may be there. %@ is a notes app.",
+      "localizations" : {
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Wir konnten nicht feststellen, ob %lld Notiz in %@ gespeichert wurde."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Wir konnten nicht feststellen, ob %lld Notizen in %@ gespeichert wurden."
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "We could not confirm %lld note in %@."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "We could not confirm %lld notes in %@."
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "No pudimos confirmar que %lld notas se hayan guardado en %@."
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "No pudimos confirmar que %lld nota se haya guardado en %@."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "No pudimos confirmar que %lld notas se hayan guardado en %@."
+                }
+              }
+            }
+          }
+        },
+        "fr" : {
+          "variations" : {
+            "plural" : {
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Nous n’avons pas pu confirmer l’enregistrement de %lld notes dans %@."
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Nous n’avons pas pu confirmer l’enregistrement de %lld note dans %@."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Nous n’avons pas pu confirmer l’enregistrement de %lld notes dans %@."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "We could not confirm %lld notes." : {
+      "comment" : "History, Meetings: the line above the list, for notes that may be in more than one app.",
+      "localizations" : {
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Wir konnten nicht feststellen, ob %lld Notiz gespeichert wurde."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Wir konnten nicht feststellen, ob %lld Notizen gespeichert wurden."
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "We could not confirm %lld note."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "We could not confirm %lld notes."
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "No pudimos confirmar que %lld notas se hayan guardado."
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "No pudimos confirmar que %lld nota se haya guardado."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "No pudimos confirmar que %lld notas se hayan guardado."
+                }
+              }
+            }
+          }
+        },
+        "fr" : {
+          "variations" : {
+            "plural" : {
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Nous n’avons pas pu confirmer l’enregistrement de %lld notes."
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Nous n’avons pas pu confirmer l’enregistrement de %lld note."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Nous n’avons pas pu confirmer l’enregistrement de %lld notes."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "We could not confirm that this note was saved. Look in %@ before you send it again." : {
       "comment" : "Meeting page: the note may or may not be there. %@ is a notes app.",
       "localizations" : {
@@ -76111,6 +77187,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nous n’avons pas pu lire la liste de vos pages."
+          }
+        }
+      }
+    },
+    "We could not save this choice." : {
+      "comment" : "Send pop-up: the client could not be saved, so the note was not sent.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wir konnten diese Auswahl nicht speichern."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No pudimos guardar esta elección."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nous n’avons pas pu enregistrer ce choix."
           }
         }
       }
@@ -76854,6 +77953,29 @@
         }
       }
     },
+    "When a meeting starts, EnviousMeet looks for the calendar event at that time and uses its title. If several events overlap, it prefers one with a meeting link or a place, and otherwise keeps the date as the name. Who was invited is saved with the meeting on your Mac and helps write its summary, so it goes to the summary provider you chose and never to Envious Labs. If you send notes to a notes app, it also helps find the client's folder, and the names are in the note. Turning this off stops reading your calendar; what a meeting already saved stays until you delete the meeting. Your calendar is read on your Mac and never changed. You can rename any meeting in History." : {
+      "comment" : "EnviousMeet page: help for Name meetings from my calendar.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wenn ein Meeting beginnt, sucht EnviousMeet den Kalendertermin zu dieser Zeit und nutzt seinen Titel. Wenn sich mehrere Termine überschneiden, bevorzugt es einen mit Meeting-Link oder Ort und behält sonst das Datum als Namen. Die Information darüber, wer eingeladen war, wird mit dem Meeting auf deinem Mac gespeichert und hilft beim Schreiben der Zusammenfassung. Sie wird daher an den von dir gewählten Anbieter für Zusammenfassungen übermittelt, aber nie an Envious Labs. Wenn du Notizen an eine Notiz-App sendest, hilft diese Information auch, den Ordner des Kunden zu finden, und die Namen stehen in der Notiz. Wenn du das ausschaltest, liest EnviousMeet deinen Kalender nicht mehr; was bereits mit einem Meeting gespeichert wurde, bleibt erhalten, bis du das Meeting löschst. Dein Kalender wird auf deinem Mac gelesen und nie geändert. Im „Verlauf“ kannst du jedes Meeting umbenennen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cuando empieza una reunión, EnviousMeet busca el evento del calendario que coincide con esa hora y usa su título. Si coinciden varios eventos, da prioridad a uno que tenga un enlace para unirse o un lugar indicado; de lo contrario, mantiene la fecha como nombre. La lista de personas invitadas se guarda con la reunión en tu Mac. Como se usa para redactar el resumen, se envía al proveedor de resúmenes que hayas elegido, nunca a Envious Labs. Si envías notas a una app de notas, también sirve para encontrar la carpeta del cliente, y los nombres aparecen en la nota. Si desactivas esta opción, EnviousMeet deja de leer tu calendario, pero los datos ya guardados con cada reunión se conservan hasta que la elimines. EnviousMeet lee el calendario en tu Mac y nunca lo modifica. Puedes cambiar el nombre de cualquier reunión en el Historial."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lorsqu’une réunion commence, EnviousMeet recherche l’événement du calendrier correspondant à cette heure et utilise son titre. Si plusieurs événements se chevauchent, l’app privilégie celui qui comporte un lien de réunion ou un lieu et, sinon, conserve la date comme nom. La liste des personnes invitées est enregistrée avec la réunion sur votre Mac et sert à rédiger son résumé. Elle est donc transmise au fournisseur de résumés que vous avez choisi, et jamais à Envious Labs. Si vous envoyez des notes vers une app de notes, cette liste sert aussi à trouver le dossier du client, et les noms figurent dans la note. La désactivation de cette option met fin à la lecture de votre calendrier. Les informations déjà enregistrées avec une réunion restent conservées jusqu’à la suppression de celle-ci. Votre calendrier est lu sur votre Mac et n’est jamais modifié. Vous pouvez renommer n’importe quelle réunion dans l’Historique."
+          }
+        }
+      }
+    },
     "When exceeded" : {
       "comment" : "App Settings, Recordings: picker title for what happens over the storage warning threshold.",
       "localizations" : {
@@ -77499,6 +78621,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Avec les décisions et les tâches."
+          }
+        }
+      }
+    },
+    "With the switch on, meetings with no client go to your Meetings folder by themselves. Interviews, and clients whose switch is off, still wait for your click." : {
+      "comment" : "Note Apps tab: help for the Everyone else row.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wenn der Schalter eingeschaltet ist, werden Meetings ohne Kunden automatisch in deinen Ordner „Meetings“ gesendet. Bewerbungsgespräche und Meetings mit Kunden, deren Schalter ausgeschaltet ist, werden weiterhin erst gesendet, wenn du klickst."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Con el interruptor activado, las reuniones sin cliente se envían automáticamente a tu carpeta “Reuniones”. Las entrevistas y las reuniones con clientes que tienen el interruptor desactivado siguen esperando a que hagas clic."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lorsque cette option est activée, les réunions sans client sont envoyées automatiquement dans votre dossier « Réunions ». Les entretiens et les réunions avec les clients dont l’option est désactivée attendent toujours que vous cliquiez."
           }
         }
       }
@@ -103181,7 +104326,7 @@
       }
     },
     "Not sent to %@ by itself: %@." : {
-      "comment" : "Meeting page: an automatic note did not go. First %@ is a client, second why.",
+      "comment" : "Meeting page: an automatic note did not go. First %@ is a client or folder, then why.",
       "localizations" : {
         "de" : {
           "stringUnit" : {

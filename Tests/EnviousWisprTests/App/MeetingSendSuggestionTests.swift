@@ -23,8 +23,11 @@ struct MeetingSendSuggestionTests {
     .notion(pageID: "id of \(name)", name: name, workspaceID: workspace)
   }
 
-  nonisolated static let notesFolder = NotePlace.appleNotes(
-    accountID: "a", folderID: "f", name: "Meetings", account: "iCloud")
+  nonisolated static func notes(_ id: String, _ name: String) -> NotePlace {
+    .appleNotes(accountID: "a", folderID: id, name: name, account: "iCloud")
+  }
+
+  nonisolated static let notesFolder = notes("f", "Meetings")
 
   nonisolated static func rule(
     _ place: NotePlace, since: Date? = nil, name: String = "Acme"
@@ -152,6 +155,13 @@ struct MeetingSendSuggestionTests {
       name: "interview, no Notes folder", who: .interview, meetings: notesFolder,
       list: .found([notesFolder]), shown: notesFolder, newName: "Interviews",
       makes: "Interviews"),
+    Start(
+      name: "rule of Apple Notes, its folder has a new name", who: rule(notes("c", "Old")),
+      meetings: notesFolder, list: .found([notesFolder, notes("c", "New")]),
+      shown: notes("c", "New")),
+    Start(
+      name: "unknown, Meetings has a new name", who: .meetings, meetings: notesFolder,
+      list: .found([notes("f", "Calls")]), shown: notes("f", "Calls")),
     Start(name: "interview, no list yet", who: .interview, list: .loading, shown: nil),
     Start(
       name: "interview, one folder", who: .interview,
@@ -205,6 +215,7 @@ struct MeetingSendSuggestionTests {
     (automatic, folder("Calls"), false, true),
     (automatic, folder("Clients/Acme"), true, true),
     (automatic, page("Acme"), false, true),
+    (rule(notes("c", "Old"), since: before), notes("c", "New"), false, false),
     (.interview, folder("Interviews"), false, false),
     (.meetings, folder("Meetings"), false, false),
   ]

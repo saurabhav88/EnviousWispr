@@ -52,7 +52,7 @@ struct MeetingSendPopover: View {
     if let chosen, chosen.app == app { return .init(place: chosen) }
     switch popUp.mode {
     case .send: return savedPlace.flatMap { suggestion().start(meetings: $0, list: list) }
-    case .choosePlace: return savedPlace.map { .init(place: $0) }
+    case .choosePlace: return savedPlace.map { .init(place: list.asListed($0)) }
     }
   }
 
@@ -88,6 +88,13 @@ struct MeetingSendPopover: View {
         case .success(let places): .found(places)
         case .failure: .failed
         }
+    }
+
+    /// `place` with the name that it has now. A page and a Notes folder keep their id when the
+    /// user gives them another name; a vault folder is its name.
+    func asListed(_ place: NotePlace) -> NotePlace {
+      guard case .found(let places) = self, place.app != .obsidian else { return place }
+      return places.first { $0.isSamePlace(as: place) } ?? place
     }
   }
 

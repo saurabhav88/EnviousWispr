@@ -174,8 +174,13 @@ public enum SendDecision {
     // at the next look. Only turning off the calendar or the client's switch decides again.
     let asked = sent[everyone.app]?.pending?.place
     let staysWithAClient =
-      asked != place && facts.calendarUsable != false
-      && facts.setup.clients.contains { $0.automaticSince != nil && $0.place == asked }
+      facts.calendarUsable != false
+      && asked.map { asked in
+        !asked.isSamePlace(as: place)
+          && facts.setup.clients.contains {
+            $0.automaticSince != nil && $0.place.isSamePlace(as: asked)
+          }
+      } == true
     guard !staysWithAClient else { return .nothing }
     let ready = commonPart(facts, app: everyone.app, since: everyone.automaticSince)
     return decision(ready, failure: nil, app: everyone.app, place: place, client: nil)

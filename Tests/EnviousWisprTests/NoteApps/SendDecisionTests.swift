@@ -398,4 +398,28 @@ struct SendDecisionTests {
     row.change(&facts)
     #expect(SendDecision.owed(facts) == row.expected)
   }
+
+  @Test("a failed client note stays with its Notes folder when the folder gets a new name")
+  func renamedNotesFolder() {
+    func folder(_ id: String, _ name: String) -> NotePlace {
+      .appleNotes(accountID: "a", folderID: id, name: name, account: nil)
+    }
+    var setup = NoteAppsSetup()
+    setup[.appleNotes] = .init(isOn: true, parts: Self.parts, meetings: folder("m", "Meetings"))
+    setup.clients = [Self.rule("Acme", "acme.com", since: Self.since, place: folder("c", "New"))]
+    setup.everyoneElse = .init(app: .appleNotes, automaticSince: Self.since)
+    var facts = Self.facts()
+    facts.setup = setup
+    facts.sent = Self.sent(in: .appleNotes) {
+      $0.pending = PendingNote(
+        phase: .wanted, action: .create, byClick: false, place: folder("c", "Old"),
+        parts: Self.parts, title: "t", sourceHash: "h", at: Self.now)
+    }
+    facts.callNames = nil
+    #expect(
+      SendDecision.owed(facts)
+        == .waits(
+          .init(
+            reason: .notConfirmed, app: .appleNotes, place: folder("c", "New"), client: "Acme")))
+  }
 }

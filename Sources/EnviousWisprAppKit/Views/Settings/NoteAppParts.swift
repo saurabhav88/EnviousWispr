@@ -69,6 +69,7 @@ struct NoteAppFolderField<Trailing: View>: View {
 /// and keeps the choices.
 struct NoteAppPlaceField: View {
   let app: NoteApp
+  /// As the list has it, with the name that it has now.
   let place: NotePlace
   /// A new folder that is shown instead of `place`. It is made beside `place`.
   var startsNew: String?
@@ -117,10 +118,7 @@ struct NoteAppPlaceField: View {
     Menu {
       Picker(
         selection: Binding<NotePlace?>(
-          // The list has the folder's name as it is now; the saved one can be older.
-          get: {
-            startsNew == nil ? places?.first { $0.isSamePlace(as: place) } ?? place : nil
-          },
+          get: { startsNew == nil ? place : nil },
           set: {
             guard let picked = $0 else { return }
             chosen = picked
