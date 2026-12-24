@@ -63,7 +63,7 @@ final class AppleNotesSetupModel: Identifiable {
   @ObservationIgnored private let saved: NotePlace?
   @ObservationIgnored private let meetingsName = NoteAppSetupModel.meetingsFolderName
   @ObservationIgnored private var isAsking = false
-  @ObservationIgnored private var isClosed = false
+  @ObservationIgnored private var isStopped = false
 
   /// The Apple event error code for a permission that was not given.
   private static let notPermitted = -1743
@@ -83,12 +83,12 @@ final class AppleNotesSetupModel: Identifiable {
 
   /// Asks Notes for its folders: when the window opens, and at Try again.
   func load() async {
-    guard !isAsking, !isClosed else { return }
+    guard !isAsking, !isStopped else { return }
     isAsking = true
     defer { isAsking = false }
     answer = .looking
     let result = await events.accounts()
-    guard !isClosed else { return }
+    guard !isStopped else { return }
     switch result {
     case .answered(let accounts) where !accounts.isEmpty:
       answer = .found(accounts)
@@ -101,7 +101,7 @@ final class AppleNotesSetupModel: Identifiable {
   }
 
   /// An answer that comes after this changes nothing.
-  func close() { isClosed = true }
+  func stop() { isStopped = true }
 
   private func chooseStart(in accounts: [AppleNotesAccount]) {
     let all = accounts.flatMap(choices)
@@ -160,7 +160,7 @@ final class AppleNotesSetupModel: Identifiable {
 
   /// Makes the folder first when it is new. False: nothing is saved, and the window stays open.
   func save() async -> Bool {
-    guard canSave, !isClosed, let folder else { return false }
+    guard canSave, !isStopped, let folder else { return false }
     isWorking = true
     defer { isWorking = false }
     problem = nil
@@ -171,7 +171,7 @@ final class AppleNotesSetupModel: Identifiable {
         named: folder.name, beside: place)
       {
       case .success(let made):
-        guard !isClosed else { return false }
+        guard !isStopped else { return false }
         place = made
         choose(made: made)
       case .failure(let reason):

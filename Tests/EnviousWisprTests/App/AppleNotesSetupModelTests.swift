@@ -142,7 +142,7 @@ struct AppleNotesSetupModelTests {
     let noteApps = NoteAppsModel(store: store)
     notes.list = .answered([Self.account("iCloud", ["Meetings"])])
     let setup = AppleNotesSetupModel(noteApps: noteApps, events: notes)
-    notes.whileAsked = { setup.close() }
+    notes.whileAsked = { setup.stop() }
     await setup.load()
     #expect(setup.answer == .looking)
     #expect(setup.folder == nil)
@@ -152,7 +152,7 @@ struct AppleNotesSetupModelTests {
   func closedWhileMaking() async {
     let noteApps = NoteAppsModel(store: store)
     let setup = await opened(noteApps, .answered([Self.account("iCloud", [])]))
-    notes.whileAsked = { setup.close() }
+    notes.whileAsked = { setup.stop() }
     #expect(await setup.save() == false)
     #expect(noteApps.setup.appsOn.isEmpty)
   }
