@@ -11,10 +11,13 @@ public enum AppleNotesAnswer<Value: Sendable>: Sendable {
 
 public struct AppleNotesAccount: Sendable, Equatable {
   public let id: String
+  /// Tells apart folders of the same name in two accounts. Never logged.
+  public let name: String
   public let folders: [AppleNotesFolder]
 
-  public init(id: String, folders: [AppleNotesFolder]) {
+  public init(id: String, name: String, folders: [AppleNotesFolder]) {
     self.id = id
+    self.name = name
     self.folders = folders
   }
 }

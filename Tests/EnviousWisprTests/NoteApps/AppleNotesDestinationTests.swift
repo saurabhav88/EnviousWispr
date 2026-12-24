@@ -106,6 +106,44 @@ struct AppleNotesDestinationTests {
     #expect(await destination.remove(receipt) == .missing)
   }
 
+  @Test("a note that Notes no longer has is missing")
+  func erased() async throws {
+    let (_, receipt) = try await sent()
+    notes.erase("note 1")
+
+    #expect(await destination.version(of: receipt) == .missing)
+    #expect(
+      await destination.update(receipt, with: note("New"), keepOldCopy: false)
+        == .nothingWritten(.noteMissing))
+    #expect(await destination.remove(receipt) == .missing)
+    #expect(await destination.opening(receipt) == .missing)
+    #expect(notes.count == 0)
+  }
+
+  @Test("a new note that cannot be read back is unanswered, and is made once")
+  func readBackFails() async {
+    notes.failReads(true)
+
+    #expect(await destination.create(note(), attempt: attempt) == .noAnswer)
+    #expect(notes.count == 1)
+  }
+
+  @Test("a locked note is not changed or removed, and can still be shown")
+  func locked() async throws {
+    let (_, receipt) = try await sent()
+    notes.edit("note 1") { $0.locked = true }
+    let before = notes.note("note 1")?.body
+
+    #expect(await destination.version(of: receipt) == .unknown(.noteLocked))
+    #expect(
+      await destination.update(receipt, with: note("New"), keepOldCopy: false)
+        == .nothingWritten(.noteLocked))
+    #expect(await destination.remove(receipt) == .notRemoved(.noteLocked))
+    #expect(await destination.opening(receipt) == .shown)
+    #expect(notes.note("note 1")?.body == before)
+    #expect(notes.note("note 1")?.deleted == false)
+  }
+
   @Test("a refused permission is named, and nothing is written")
   func permissionRefused() async throws {
     let (_, receipt) = try await sent()
@@ -138,11 +176,13 @@ private final class FakeNotes: AppleNotesEvents {
     var body: String
     var deleted = false
     var folderShowsIt = true
+    var locked = false
   }
 
   private struct State {
     var notes: [String: Note] = [:]
     var lost = false
+    var readsFail = false
     var refusal: Int?
   }
 
@@ -159,6 +199,8 @@ private final class FakeNotes: AppleNotesEvents {
     }
   }
   func loseAnswers(_ lost: Bool) { state.withLock { $0.lost = lost } }
+  func erase(_ id: String) { state.withLock { $0.notes[id] = nil } }
+  func failReads(_ fail: Bool) { state.withLock { $0.readsFail = fail } }
   func refuseAll(_ code: Int) { state.withLock { $0.refusal = code } }
 
   private func answer<Value: Sendable>(_ value: Value) -> AppleNotesAnswer<Value> {
@@ -169,7 +211,7 @@ private final class FakeNotes: AppleNotesEvents {
   func accounts() async -> AppleNotesAnswer<[AppleNotesAccount]> {
     answer([
       AppleNotesAccount(
-        id: "a",
+        id: "a", name: "iCloud",
         folders: [
           AppleNotesFolder(id: "meetings", name: "Meetings"),
           AppleNotesFolder(id: "bin", name: "Recently Deleted", isRecentlyDeleted: true),
@@ -191,11 +233,12 @@ private final class FakeNotes: AppleNotesEvents {
   }
 
   func state(noteID: String) async -> AppleNotesAnswer<AppleNotesState> {
+    if self.state.withLock({ $0.readsFail }) { return .noAnswer }
     guard let note = note(noteID) else { return .refused(code: -1728) }
     return answer(
       AppleNotesState(
-        body: note.body, modified: Date(timeIntervalSince1970: 0),
-        isInRecentlyDeleted: note.deleted && note.folderShowsIt, isLocked: false))
+        body: note.locked ? "" : note.body, modified: Date(timeIntervalSince1970: 0),
+        isInRecentlyDeleted: note.deleted && note.folderShowsIt, isLocked: note.locked))
   }
 
   func setBody(noteID: String, body: String) async -> AppleNotesAnswer<Void> {

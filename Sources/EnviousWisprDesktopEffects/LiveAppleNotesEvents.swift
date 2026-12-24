@@ -28,11 +28,13 @@ public struct LiveAppleNotesEvents: AppleNotesEvents {
         ids.insert(ids.remove(at: index), at: 0)
       }
       return try ids.map { accountID in
-        let folders = Self.every("cfol", Self.object("acct", id: accountID))
+        let account = Self.object("acct", id: accountID)
+        let folders = Self.every("cfol", account)
         let folderIDs = Self.strings(try Self.get(Self.property("ID  ", of: folders)))
         let names = Self.strings(try Self.get(Self.property("pnam", of: folders)))
         return AppleNotesAccount(
           id: accountID,
+          name: try Self.string(of: "pnam", account),
           folders: zip(folderIDs, names).map {
             AppleNotesFolder(
               id: $0, name: $1, isRecentlyDeleted: Self.recentlyDeletedNames.contains($1))
