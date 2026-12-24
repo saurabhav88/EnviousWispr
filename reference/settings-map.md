@@ -14,7 +14,7 @@ The interface ships in English, German, Spanish and French. The other 28 languag
 
 337 nodes, 308 searchable, 9856 vocabulary blocks.
 
-Fingerprints: mapSHA256 `0b51cdbd14a8d02141ee8981135ffcd360f661cf86c7c50369b78c86357add31`, vocabularyCanonicalization `length-prefixed-v1`, vocabularySHA256 `2d70ab3681c8741f2d72ddddbcb48f7f3faef8616d150c4530c32e06e371754b`
+Fingerprints: mapSHA256 `186aa68c42aeaf1f1102a183cdd8715fd89e5e95f2cc798c30f600890ab589b3`, vocabularyCanonicalization `length-prefixed-v1`, vocabularySHA256 `2d70ab3681c8741f2d72ddddbcb48f7f3faef8616d150c4530c32e06e371754b`
 
 ## Structure
 
@@ -2368,8 +2368,8 @@ Fingerprints: mapSHA256 `0b51cdbd14a8d02141ee8981135ffcd360f661cf86c7c50369b78c8
 | Kind | setting |
 | Parent | [`section.clipboard`](#node-section-clipboard) |
 | Title source | catalog key `Use what’s on screen` |
-| Description | Lays out emails. Spells file names as shown on screen. / Formatiert E-Mails. Schreibt Dateinamen so, wie sie auf dem Bildschirm stehen. / Da formato a los correos. Escribe los nombres de archivo como aparecen en pantalla. / Met les e-mails en forme. Écrit les noms de fichiers comme ils apparaissent à l’écran. |
-| Description source | catalog key `Lays out emails. Spells file names as shown on screen.` |
+| Description | Lays out emails. Spells names as shown on screen. / Formatiert E-Mails. Schreibt Namen so, wie sie auf dem Bildschirm stehen. / Da formato a los correos. Escribe los nombres como aparecen en pantalla. / Met les e-mails en forme. Écrit les noms comme ils apparaissent à l’écran. |
+| Description source | catalog key `Lays out emails. Spells names as shown on screen.` |
 | Destination | `dictation` › `clipboard` |
 | Dictionary tab | none |
 | Shown when | `always` |
