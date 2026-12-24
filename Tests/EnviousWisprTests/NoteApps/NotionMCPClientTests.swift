@@ -27,6 +27,8 @@ final class FakeNotion: Sendable {
     case toolError(String)
     /// This in place of the reply's body.
     case body(String)
+    /// Notion's rate limit, as its docs describe it. `structured`: also as structured content.
+    case rateLimited(seconds: Int?, structured: Bool)
   }
 
   struct Call: Sendable, Equatable {
@@ -47,6 +49,8 @@ final class FakeNotion: Sendable {
       "notion-delete-pages",
     ]
     var cutReplies = false
+    /// In place of the text of every fetched page.
+    var fetchText: String?
     var usesEvents = false
     var leavesOutStructuredContent = false
     var badTokens: Set<String> = []
@@ -146,6 +150,16 @@ final class FakeNotion: Sendable {
       if didWork { _ = run(name, arguments) }
       throw URLError(code)
     case .toolError(let text): toolError = text
+    case .rateLimited(let seconds, let structured):
+      var error: [String: Any] = ["code": "rate_limited", "rate_limit_reason": "requests"]
+      error["retry_after_seconds"] = seconds
+      let content: [String: Any] = ["error": error]
+      var result: [String: Any] = [
+        "content": [["type": "text", "text": try json(content)]], "isError": true,
+      ]
+      if structured { result["structuredContent"] = content }
+      return try reply(
+        url, 200, try json(["jsonrpc": "2.0", "id": message["id"] ?? 0, "result": result]))
     case .works, nil: break
     }
 
@@ -228,7 +242,9 @@ final class FakeNotion: Sendable {
           return .failure(.init(text: Self.notFound))
         }
         state.clock += 1
-        let text = Self.shown(state.pages[index], in: state.pages, second: state.clock)
+        let text =
+          state.fetchText
+          ?? Self.shown(state.pages[index], in: state.pages, second: state.clock)
         var reply: [String: Any] = ["metadata": ["type": "page"], "text": text]
         reply["title"] = state.pages[index].page.title
         if state.cutReplies || state.pages[index].page.isCut {
@@ -467,6 +483,23 @@ struct NotionMCPClientTests {
 
     clock.withLock { $0 = NotionRig.now.addingTimeInterval(120) }
     #expect(await fetch(rig) == answer)
+  }
+
+  @Test(
+    "a rate limit from a tool is kept like Retry-After",
+    arguments: [(90, true), (90, false), (nil, true), (nil, false)] as [(Int?, Bool)])
+  func rateLimit(seconds: Int?, structured: Bool) async throws {
+    let rig = try await rig()
+    #expect(await fetch(rig) == answer)
+    rig.notion.fail("notion-fetch", .rateLimited(seconds: seconds, structured: structured))
+    #expect(await fetch(rig) == .failure(.refused(.serverUnavailable)))
+    #expect(
+      await rig.destination.retryAfter()
+        == seconds.map { NotionRig.now.addingTimeInterval(TimeInterval($0)) })
+
+    let sent = rig.notion.calls.count
+    #expect(await fetch(rig) == (seconds == nil ? answer : .failure(.refused(.serverUnavailable))))
+    #expect(rig.notion.calls.count == sent + (seconds == nil ? 1 : 0))
   }
 
   @Test("when the time is over, only a tool that was called may have worked")

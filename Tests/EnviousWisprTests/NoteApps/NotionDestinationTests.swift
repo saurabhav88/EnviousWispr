@@ -1,6 +1,7 @@
 import EnviousWisprCore
 import Foundation
 import Testing
+import os
 
 @testable import EnviousWisprNoteApps
 
@@ -228,6 +229,27 @@ struct NotionDestinationTests {
     #expect(await rig.destination.find(attempt) == .unknown(.serverUnavailable))
   }
 
+  @Test("a reply that does not look like a page means that Notion changed")
+  func notAPage() async throws {
+    let rig = try await rig()
+    let receipt = try await sent(rig)
+    rig.notion.change { $0.fetchText = "Something else" }
+    #expect(await rig.destination.find(attempt) == .unknown(.appChanged))
+    #expect(await rig.destination.version(of: receipt) == .unknown(.appChanged))
+  }
+
+  @Test("a list of child pages that cannot be read to its end proves nothing and adds no page")
+  func unreadableList() async throws {
+    let rig = try await rig()
+    rig.notion.edit(Self.parent) {
+      $0.text = #"<page url="https://app.notion.com/p/4403be21b3888138a096000000000002">"#
+    }
+    #expect(await rig.destination.find(attempt) == .unknown(.unclear))
+    #expect(
+      await rig.destination.makePlace(named: "Acme", beside: Self.place) == .failure(.unclear))
+    #expect(rig.notion.toolCalls == ["notion-fetch", "notion-fetch"])
+  }
+
   // MARK: - Version
 
   @Test("a change that the user made in Notion changes the version")
@@ -301,7 +323,7 @@ struct NotionDestinationTests {
     #expect(rig.notion.page(receipt.noteID)?.title == "My title")
   }
 
-  @Test("an update that fails says so, and a title that Notion refused is sent again next time")
+  @Test("an update that fails says so and writes nothing more")
   func failedUpdate() async throws {
     let rig = try await rig()
     let receipt = try await sent(rig)
@@ -311,17 +333,40 @@ struct NotionDestinationTests {
       #expect(
         await rig.destination.update(receipt, with: note(), keepOldCopy: false) == expected)
     }
-
     #expect(rig.notion.page(receipt.noteID)?.text == Self.body)
 
+    // The title goes first. When it fails, the text is not sent.
+    let calls = rig.notion.toolCalls.count
+    rig.notion.fail("notion-update-page", .toolError("something new"))
+    #expect(
+      await rig.destination.update(
+        receipt, with: note(title: "Pricing", decision: "Wait"), keepOldCopy: false) == .noAnswer)
+    #expect(rig.notion.toolCalls.count == calls + 1)
+    #expect(rig.notion.page(receipt.noteID)?.text == Self.body)
+  }
+
+  @Test("when the title worked and the text failed, the next update sends both again")
+  func failedText() async throws {
+    let rig = try await rig()
+    let receipt = try await sent(rig)
     let new = note(title: "Pricing", decision: "Wait")
-    rig.notion.fail("notion-update-page", .works, .toolError("something new"))
+    rig.notion.fail("notion-update-page", .works, .lost(.notConnectedToInternet))
+    #expect(
+      await rig.destination.update(receipt, with: new, keepOldCopy: false)
+        == .nothingWritten(.offline))
+    #expect(rig.notion.page(receipt.noteID)?.title == "Pricing")
+    #expect(rig.notion.page(receipt.noteID)?.text == Self.body)
+    // The new title changes no version, so it is no conflict.
+    #expect(await rig.destination.version(of: receipt) == .version(Self.bodyHash))
+
+    let sentBefore = rig.notion.arguments.count
     let written = try #require(
       await rig.destination.update(receipt, with: new, keepOldCopy: false).writtenNote)
-    #expect(written.title == Self.title)
+    #expect(written.title == "Pricing")
+    let again = rig.notion.arguments.dropFirst(sentBefore)
+    #expect(again.filter { $0.contains("update_properties") }.count == 1)
+    #expect(again.filter { $0.contains("replace_content") }.count == 1)
     #expect(rig.notion.page(receipt.noteID)?.text.contains("- Wait") == true)
-    _ = await rig.destination.update(self.receipt(written), with: new, keepOldCopy: false)
-    #expect(rig.notion.page(receipt.noteID)?.title == "Pricing")
   }
 
   @Test("a change that Notion took but does not show whole is never called done")
@@ -417,19 +462,48 @@ struct NotionDestinationTests {
     #expect(await rig.destination.places(near: Self.place) == .failure(.folderMissing))
   }
 
-  @Test("what we could not read under the chosen page is left out, and Notion is not asked on")
+  @Test(
+    "a page that cannot be read fails the look, never a shorter list",
+    arguments: [
+      (FakeNotion.Fault.status(403), NoteSendFailure.blockedByAdmin),
+      (.toolError(#"{"code":"unauthorized"}"#), .signInNeeded),
+      (.lost(.notConnectedToInternet), .offline),
+      (.status(429, retryAfter: "60"), .serverUnavailable),
+      (.toolError(#"{"error":{"code":"rate_limited"}}"#), .serverUnavailable),
+      (.status(503), .serverUnavailable),
+    ])
+  func placesUnreadable(fault: FakeNotion.Fault, reason: NoteSendFailure) async throws {
+    let rig = try await rig()
+    rig.notion.add(2, "Acme", under: Self.parent)
+    rig.notion.add(3, "Beta", under: Self.parent)
+    rig.notion.fail("notion-fetch", .works, .works, fault)
+    #expect(await rig.destination.places(near: Self.place) == .failure(reason))
+    #expect(rig.notion.toolCalls.count == 3)
+  }
+
+  @Test("our own limit of time or of reads ends the look with what was read")
   func placesCutShort() async throws {
-    let away = try await rig()
-    away.notion.add(2, "Acme", under: Self.parent)
-    away.notion.add(3, "Beta", under: Self.parent)
-    away.notion.add(4, "Old", under: FakeNotion.id(2))
-    away.notion.fail("notion-fetch", .works, .works, .status(503))
+    let reached = AsyncGate()
+    let end = AsyncGate()
+    let fetches = OSAllocatedUnfairLock(initialState: 0)
+    let slow = try await NotionRig(
+      FakeNotion { name in
+        guard name == "notion-fetch" else { return }
+        let count = fetches.withLock { count in
+          count += 1
+          return count
+        }
+        guard count == 3 else { return }
+        await reached.open()
+        await end.wait()
+      }, limit: { NotionTimeLimit(signal: { await reached.wait() }) })
+    slow.notion.add(1, "Clients")
+    slow.notion.add(2, "Acme", under: Self.parent)
+    slow.notion.add(3, "Beta", under: Self.parent)
     #expect(
-      await away.destination.places(near: Self.place)
-        == .success([
-          Self.place, .notion(pageID: FakeNotion.id(2), name: "Acme"),
-        ]))
-    #expect(away.notion.toolCalls.count == 3)
+      await slow.destination.places(near: Self.place)
+        == .success([Self.place, .notion(pageID: FakeNotion.id(2), name: "Acme")]))
+    await end.open()
 
     let many = try await rig()
     for number in 2...41 { many.notion.add(number, "Client \(number)", under: Self.parent) }
@@ -472,6 +546,17 @@ struct NotionDestinationTests {
     rig.notion.change { $0.cutReplies = true }
     #expect(
       await rig.destination.makePlace(named: "Beta", beside: Self.place) == .failure(.unclear))
+    #expect(rig.notion.children(of: Self.parent).count == 1)
+  }
+
+  @Test("a client's page whose title Notion stored with visible backslashes is still found")
+  func makePlaceEscapedTitle() async throws {
+    let rig = try await rig()
+    // Notion's Markdown for the stored title `Acme \[US\]`.
+    rig.notion.add(2, #"Acme \\\[US\\\]"#, under: Self.parent)
+    #expect(
+      await rig.destination.makePlace(named: "acme [US]", beside: Self.place)
+        == .success(.notion(pageID: FakeNotion.id(2), name: #"Acme \[US\]"#)))
     #expect(rig.notion.children(of: Self.parent).count == 1)
   }
 

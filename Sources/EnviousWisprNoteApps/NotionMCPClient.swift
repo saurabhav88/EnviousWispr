@@ -1,5 +1,6 @@
 import EnviousWisprCore
 import Foundation
+import os
 
 /// Sends one request and gives the whole reply, or throws when no reply came. The live one must
 /// not follow a redirect and must not keep cookies: the request carries the user's sign-in.
@@ -28,6 +29,10 @@ struct NotionTimeLimit: Sendable {
 
   private let end = ContinuousClock.now.advanced(by: .seconds(Self.seconds))
   private let signal: (@Sendable () async throws -> Void)?
+  private let over = OSAllocatedUnfairLock(initialState: false)
+
+  /// The time ran out during a `run`, so a failure after that is ours and not Notion's.
+  var isOver: Bool { over.withLock { $0 } }
 
   /// `signal`: a test ends the time when this returns.
   init(signal: (@Sendable () async throws -> Void)? = nil) { self.signal = signal }
@@ -37,8 +42,11 @@ struct NotionTimeLimit: Sendable {
     switch await withCancellableDeadlineImpl(
       seconds: Self.seconds, deadline: end, waitForDeadline: signal, operation: work)
     {
-    case .completed(let value): value
-    case .timedOut, .cancelled: nil
+    case .completed(let value): return value
+    case .timedOut:
+      over.withLock { $0 = true }
+      return nil
+    case .cancelled: return nil
     }
   }
 }
@@ -111,6 +119,7 @@ actor NotionMCPClient {
           "tools/call", ["name": .text(tool.rawValue), "arguments": arguments], token: token,
           sessionID: connection.sessionID, within: limit
         ).result
+        if let seconds = reply.retryAfterSeconds { keepRetryAfter(seconds: seconds) }
         if let failure = reply.failure { throw .failed(failure) }
         guard let value = reply.value else { throw .failed(.noAnswer(.appChanged)) }
         return value
@@ -267,9 +276,14 @@ actor NotionMCPClient {
 
   private func keepRetryAfter(of response: HTTPURLResponse) {
     guard let value = response.value(forHTTPHeaderField: "Retry-After"),
-      let seconds = Int(value.trimmingCharacters(in: .whitespaces)), seconds > 0
+      let seconds = Int(value.trimmingCharacters(in: .whitespaces))
     else { return }
-    retryAfter = now().addingTimeInterval(TimeInterval(min(seconds, Self.longestWait)))
+    keepRetryAfter(seconds: Double(seconds))
+  }
+
+  private func keepRetryAfter(seconds: Double) {
+    guard seconds > 0 else { return }
+    retryAfter = now().addingTimeInterval(min(seconds, Double(Self.longestWait)))
   }
 
   /// The JSON messages of a reply: the whole body, or the `data:` lines of each event.
@@ -403,9 +417,20 @@ private struct ToolList: Decodable, Sendable {
   let nextCursor: String?
 }
 
+/// Notion's MCP server says it in this way when we ask too often.
+private struct RateLimit: Decodable {
+  struct Details: Decodable {
+    let code: String
+    let retry_after_seconds: Double?
+  }
+  let error: Details
+}
+
 private struct ToolReply<Value: Decodable & Sendable>: Decodable, Sendable {
   let value: Value?
   let failure: NotionFailure?
+  /// The wait that a rate limit asks for, when it names one.
+  let retryAfterSeconds: Double?
 
   private enum Key: String, CodingKey { case content, structuredContent, isError }
   private struct Content: Decodable { let text: String? }
@@ -416,13 +441,23 @@ private struct ToolReply<Value: Decodable & Sendable>: Decodable, Sendable {
     let text = contents.lazy.compactMap(\.text).first ?? ""
     if try container.decodeIfPresent(Bool.self, forKey: .isError) == true {
       value = nil
-      failure = NotionFailure(toolError: text)
+      let limit =
+        (try? container.decode(RateLimit.self, forKey: .structuredContent))
+        ?? (try? JSONDecoder().decode(RateLimit.self, from: Data(text.utf8)))
+      if let limit, limit.error.code == "rate_limited" {
+        failure = .refused(.serverUnavailable)
+        retryAfterSeconds = limit.error.retry_after_seconds
+      } else {
+        failure = NotionFailure(toolError: text)
+        retryAfterSeconds = nil
+      }
     } else {
       // The same JSON is there two times. A server may leave the structured one out.
       value =
         (try? container.decode(Value.self, forKey: .structuredContent))
         ?? (try? JSONDecoder().decode(Value.self, from: Data(text.utf8)))
       failure = nil
+      retryAfterSeconds = nil
     }
   }
 }

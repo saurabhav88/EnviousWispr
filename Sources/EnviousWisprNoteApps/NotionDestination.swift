@@ -103,6 +103,10 @@ public struct NotionDestination: NoteDestination {
   }
 
   /// Notion keeps the old text in the page's history, so `keepOldCopy` changes nothing.
+  ///
+  /// A changed title goes first, and when it fails nothing else is written. When the text fails
+  /// after it, the receipt keeps the old title, so the next update sends both again. The version
+  /// covers only the text, so a title that is already new is no conflict.
   @concurrent
   public func update(
     _ receipt: NoteReceipt, with note: MeetingNote, keepOldCopy: Bool
@@ -110,6 +114,18 @@ public struct NotionDestination: NoteDestination {
     let limit = limit()
     let body = NotionNoteText.text(
       of: note, marker: receipt.markerID, locale: locale, timeZone: timeZone)
+    if note.title != receipt.title {
+      do throws(NotionFailure) {
+        try await change(
+          receipt.noteID,
+          [
+            "command": "update_properties",
+            "properties": ["title": .text(NotionNoteText.escaped(note.title))],
+          ], within: limit)
+      } catch {
+        return Self.write(error, missing: .noteMissing)
+      }
+    }
     do throws(NotionFailure) {
       try await change(
         receipt.noteID, ["command": "replace_content", "new_str": .text(body)], within: limit)
@@ -123,21 +139,8 @@ public struct NotionDestination: NoteDestination {
       }
       return Self.write(error, missing: .noteMissing)
     }
-    var title = receipt.title
-    if note.title != title {
-      // The text is in the page already. A title that Notion did not take stays the old one in
-      // the receipt, so the next update sends it again.
-      do throws(NotionFailure) {
-        try await change(
-          receipt.noteID,
-          [
-            "command": "update_properties",
-            "properties": ["title": .text(NotionNoteText.escaped(note.title))],
-          ], within: limit)
-        title = note.title
-      } catch {}
-    }
-    return await readBack(receipt.noteID, marker: receipt.markerID, title: title, within: limit)
+    return await readBack(
+      receipt.noteID, marker: receipt.markerID, title: note.title, within: limit)
   }
 
   @concurrent
@@ -168,8 +171,9 @@ public struct NotionDestination: NoteDestination {
   }
 
   /// The page itself, then the pages under it, at most three levels deep and the nearest first.
-  /// A list that Notion cut is shown as far as it goes. A page that we did not get to read is left
-  /// out.
+  /// A list that Notion cut is shown as far as it goes. Our own limits, the time for the whole
+  /// look and the number of reads, end it with what was read, and the other pages are left out. A
+  /// page that Notion does not let us read fails the look.
   @concurrent
   public func places(near place: NotePlace) async -> Result<[NotePlace], NoteSendFailure> {
     guard case .notion(let root, _) = place else { return .failure(.folderMissing) }
@@ -177,7 +181,7 @@ public struct NotionDestination: NoteDestination {
       let limit = limit()
       let page = try await read(root, within: limit)
       guard !page.isInTrash else { return .failure(.folderMissing) }
-      let pages = await pages(under: page, within: limit)
+      let pages = try await pages(under: page, within: limit)
       return .success([place] + pages.map { .notion(pageID: $0.id, name: $0.title) })
     } catch {
       return .failure(error == .missing ? .folderMissing : error.reason)
@@ -188,7 +192,7 @@ public struct NotionDestination: NoteDestination {
   /// read it.
   private func pages(
     under root: NotionPage, within limit: NotionTimeLimit
-  ) async -> [NotionPage.Child] {
+  ) async throws(NotionFailure) -> [NotionPage.Child] {
     var result: [NotionPage.Child] = []
     var level = root.children ?? []
     var readsLeft = Self.mostPlaceReads
@@ -211,7 +215,7 @@ public struct NotionDestination: NoteDestination {
         level = next
       }
     } catch {
-      // Notion is away or wants us to wait: more reads would not help.
+      guard limit.isOver else { throw error }
     }
     return result
   }
@@ -228,8 +232,12 @@ public struct NotionDestination: NoteDestination {
     do throws(NotionFailure) {
       let page = try await read(root, within: limit)
       guard !page.isInTrash else { return .failure(.folderMissing) }
+      // A new page's title may be stored with its escapes in view (see `makePage`).
+      let wanted = title.replacingOccurrences(of: "\\", with: "")
       for child in page.children ?? []
-      where child.title.caseInsensitiveCompare(title) == .orderedSame {
+      where child.title.replacingOccurrences(of: "\\", with: "")
+        .caseInsensitiveCompare(wanted) == .orderedSame
+      {
         // One of our notes can have the client's name.
         guard let there = try await readIfThere(child.id, within: limit), !there.isNote else {
           continue
