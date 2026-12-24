@@ -79,6 +79,7 @@ MEMBERS=(
   "appcast-shellcheck|shellcheck|build-check|tool"
   "appcast-self-test|bash git jq sha256sum|build-check|app"
   "settings-map-catalog|python3|build-check|app"
+  "ui-lookup|python3 git|build-check|app"
   "l10n-build-with-receipt-self-test|bash python3 git xcodebuild|other-job|tool"
   "third-party-notices|bash python3 perl|other-job|app"
   "worker-tests|node|other-job|app"
@@ -394,6 +395,13 @@ member_appcast_self_test() {
   bash scripts/ci/appcast-delivery.sh --self-test
 }
 
+# scripts/design/ui.py answers "where is this screen, part or setting" for agents (#4506).
+# --check fails when design/atlas/atlas.json or an Approved part in DESIGN.md names Swift code that was
+# renamed or removed; --self-test proves the reader finds known answers and that failure.
+member_ui_lookup() {
+  python3 scripts/design/ui.py --check && python3 scripts/design/ui.py --self-test
+}
+
 member_settings_map_catalog() {
   python3 scripts/settings-map/publish-catalog.py --self-test
   python3 scripts/settings-map/publish-catalog.py --check-mapping
@@ -658,7 +666,7 @@ run_all() { # run_all <ci> <tree> [all|app]
 
 # The member list, frozen independently of MEMBERS. Adding or removing a member
 # is a deliberate edit to both.
-EXPECTED_MEMBERS="ci-self-tests dependency-direction lane-verdict-self-test dev-app-lock-self-test seed-cleanup-contracts download-link-lint runtime-uat-self-tests cloud-model-self-tests judge-contracts eval-harness-self-tests language-data-generator language-data-generator-self-test l10n-receipt-self-test ci-action-pins ci-script-refs ci-yaml release-notes-self-test appcast-shellcheck appcast-self-test settings-map-catalog l10n-build-with-receipt-self-test third-party-notices worker-tests"
+EXPECTED_MEMBERS="ci-self-tests dependency-direction lane-verdict-self-test dev-app-lock-self-test seed-cleanup-contracts download-link-lint runtime-uat-self-tests cloud-model-self-tests judge-contracts eval-harness-self-tests language-data-generator language-data-generator-self-test l10n-receipt-self-test ci-action-pins ci-script-refs ci-yaml release-notes-self-test appcast-shellcheck appcast-self-test settings-map-catalog ui-lookup l10n-build-with-receipt-self-test third-party-notices worker-tests"
 
 member_names() { local r; for r in "$@"; do printf '%s ' "${r%%|*}"; done; }
 
@@ -703,12 +711,12 @@ self_test() {
   for name in $EXPECTED_MEMBERS; do
     check "member function exists for $name" "$(declare -F "member_${name//-/_}" > /dev/null && echo yes || echo no)" "yes"
   done
-  check "default selection has exactly twenty-three members" "$(selected_members 0 | wc -l | tr -d ' ')" "23"
-  check "--ci leaves out exactly the other-job members" "$(selected_members 1 | cut -d'|' -f1 | grep -c -e l10n-build-with-receipt-self-test -e third-party-notices -e worker-tests)|$(selected_members 1 | wc -l | tr -d ' ')" "0|20"
+  check "default selection has exactly twenty-four members" "$(selected_members 0 | wc -l | tr -d ' ')" "24"
+  check "--ci leaves out exactly the other-job members" "$(selected_members 1 | cut -d'|' -f1 | grep -c -e l10n-build-with-receipt-self-test -e third-party-notices -e worker-tests)|$(selected_members 1 | wc -l | tr -d ' ')" "0|21"
   # Frozen apart from the records: moving a member between the two kinds is a deliberate
   # edit to both, after checking what it reads.
   check "the app selection is exactly the members that read app content" "$(selected_members 0 app | cut -d'|' -f1 | tr '\n' ' ')" \
-    "dependency-direction download-link-lint runtime-uat-self-tests eval-harness-self-tests language-data-generator ci-script-refs release-notes-self-test appcast-self-test settings-map-catalog third-party-notices worker-tests "
+    "dependency-direction download-link-lint runtime-uat-self-tests eval-harness-self-tests language-data-generator ci-script-refs release-notes-self-test appcast-self-test settings-map-catalog ui-lookup third-party-notices worker-tests "
 
   # Exercise the real entrypoint and member body against a distinct tree. A
   # checkout-absolute fixture or helper path could still pass its own suite;

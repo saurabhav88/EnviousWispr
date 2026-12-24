@@ -4,6 +4,8 @@ What the macOS app looks like, as pictures and as HTML parts you can copy. Use i
 
 `DESIGN.md` at the repo root owns the rules, tokens and Swift parts. This folder shows them.
 
+To find one screen, part, setting or on-screen text, run `python3 scripts/design/ui.py <words>` first. It names the right picture, the Swift view behind it and whether the picture may be older than that view.
+
 ## What is here
 
 | Path | What it is |
@@ -15,7 +17,7 @@ What the macOS app looks like, as pictures and as HTML parts you can copy. Use i
 | `atlas.css` | CSS variables generated from the `DESIGN.md` values block, then the part classes. |
 | `parts/*.html` | Copy-ready HTML parts, each between `<!-- part: ... -->` and `<!-- /part -->`. |
 | `logos/` | SVG brand marks translated from their Swift owners (each file names its owner). |
-| `atlas.json` | The list of pictures: id, title, group, and how each one is made. |
+| `atlas.json` | The list of pictures: id, title, `view` (the Swift type that draws it), group, and how each one is made. A new picture needs a `view`, and a renamed Swift type needs its new name here: `python3 scripts/design/ui.py --check` fails without it. |
 
 ## Build a mockup from it
 
