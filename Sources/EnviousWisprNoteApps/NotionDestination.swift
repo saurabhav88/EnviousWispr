@@ -173,7 +173,8 @@ public struct NotionDestination: NoteDestination {
   /// The page itself, then the pages under it, at most three levels deep and the nearest first.
   /// A list that Notion cut is shown as far as it goes. Our own limits, the time for the whole
   /// look and the number of reads, end it with what was read, and the other pages are left out. A
-  /// page that Notion does not let us read fails the look.
+  /// page that Notion does not let us read fails the look, and so does a list of child pages that
+  /// cannot be read to its end on a page that Notion did not cut.
   @concurrent
   public func places(near place: NotePlace) async -> Result<[NotePlace], NoteSendFailure> {
     guard case .notion(let root, _) = place else { return .failure(.folderMissing) }
@@ -194,7 +195,7 @@ public struct NotionDestination: NoteDestination {
     under root: NotionPage, within limit: NotionTimeLimit
   ) async throws(NotionFailure) -> [NotionPage.Child] {
     var result: [NotionPage.Child] = []
-    var level = root.children ?? []
+    var level = try listed(under: root)
     var readsLeft = Self.mostPlaceReads
     do throws(NotionFailure) {
       for _ in 1...Self.placeDepth {
@@ -209,7 +210,7 @@ public struct NotionDestination: NoteDestination {
             knownNotes.withLock { _ = $0.insert(child.id) }
           } else {
             result.append(child)
-            next += page.children ?? []
+            next += try listed(under: page)
           }
         }
         level = next
@@ -218,6 +219,13 @@ public struct NotionDestination: NoteDestination {
       guard limit.isOver else { throw error }
     }
     return result
+  }
+
+  /// A list that cannot be read on a page that Notion did not cut would hide its pages.
+  private func listed(under page: NotionPage) throws(NotionFailure) -> [NotionPage.Child] {
+    if let children = page.children { return children }
+    guard page.isCut else { throw .noAnswer(.unclear) }
+    return []
   }
 
   /// A client's page goes under the page that the user chose, not beside it.

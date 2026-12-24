@@ -241,13 +241,18 @@ struct NotionDestinationTests {
   @Test("a list of child pages that cannot be read to its end proves nothing and adds no page")
   func unreadableList() async throws {
     let rig = try await rig()
-    rig.notion.edit(Self.parent) {
-      $0.text = #"<page url="https://app.notion.com/p/4403be21b3888138a096000000000002">"#
-    }
+    let broken = #"<page url="https://app.notion.com/p/4403be21b3888138a096000000000002">"#
+    rig.notion.edit(Self.parent) { $0.text = broken }
     #expect(await rig.destination.find(attempt) == .unknown(.unclear))
     #expect(
       await rig.destination.makePlace(named: "Acme", beside: Self.place) == .failure(.unclear))
     #expect(rig.notion.toolCalls == ["notion-fetch", "notion-fetch"])
+    #expect(await rig.destination.places(near: Self.place) == .failure(.unclear))
+
+    // The same on a page under the chosen one, which would hide all that is under it.
+    rig.notion.edit(Self.parent) { $0.text = "" }
+    rig.notion.add(2, "Acme", broken, under: Self.parent)
+    #expect(await rig.destination.places(near: Self.place) == .failure(.unclear))
   }
 
   // MARK: - Version
