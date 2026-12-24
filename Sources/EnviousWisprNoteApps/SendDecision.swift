@@ -1,0 +1,261 @@
+import EnviousWisprCore
+import Foundation
+
+/// Whether a meeting's note is sent without a click (#5652). This is the only place that allows
+/// an automatic write, and anything unknown means that no note goes.
+public enum SendDecision {
+  /// What is known about one meeting. Nil always means "not known", never false or zero.
+  public struct Facts: Sendable, Equatable {
+    public var now: Date
+    public var startedAt: Date
+    public var shownTitle: String
+    public var setup: NoteAppsSetup
+    /// Nil when the sent record cannot be read. A meeting never sent has an empty record.
+    public var sent: SentNotes?
+    public var transcriptPublished: Bool?
+    public var typingSaved: Bool?
+    public var summaryBeingWritten: Bool?
+    public var summaryOutOfDate: Bool?
+    public var summaryWriter: MeetingDocumentsManifest.Writer?
+    /// Whether each part has any text.
+    public var hasSummary: Bool?
+    public var hasOwnNotes: Bool?
+    public var hasTranscript: Bool?
+    /// The calendar setting is on and access is granted now.
+    public var calendarUsable: Bool?
+    /// The saved calendar event. Nil when the meeting has none.
+    public var event: CalendarEventFact?
+    /// The saved invited people. Nil when the meeting has no calendar facts.
+    public var invitees: [ClientMatch.Invitee]?
+    public var ownDomains: Set<String>
+    /// The names the call showed. Nil when they could not be read.
+    public var callNames: [String]?
+
+    public init(
+      now: Date, startedAt: Date, shownTitle: String, setup: NoteAppsSetup, sent: SentNotes?,
+      transcriptPublished: Bool?, typingSaved: Bool?, summaryBeingWritten: Bool?,
+      summaryOutOfDate: Bool?, summaryWriter: MeetingDocumentsManifest.Writer?, hasSummary: Bool?,
+      hasOwnNotes: Bool?, hasTranscript: Bool?, calendarUsable: Bool?, event: CalendarEventFact?,
+      invitees: [ClientMatch.Invitee]?, ownDomains: Set<String>, callNames: [String]?
+    ) {
+      self.now = now
+      self.startedAt = startedAt
+      self.shownTitle = shownTitle
+      self.setup = setup
+      self.sent = sent
+      self.transcriptPublished = transcriptPublished
+      self.typingSaved = typingSaved
+      self.summaryBeingWritten = summaryBeingWritten
+      self.summaryOutOfDate = summaryOutOfDate
+      self.summaryWriter = summaryWriter
+      self.hasSummary = hasSummary
+      self.hasOwnNotes = hasOwnNotes
+      self.hasTranscript = hasTranscript
+      self.calendarUsable = calendarUsable
+      self.event = event
+      self.invitees = invitees
+      self.ownDomains = ownDomains
+      self.callNames = callNames
+    }
+  }
+
+  /// One reason per sentence that the meeting page can show.
+  public enum Reason: Sendable, Equatable, CaseIterable {
+    case declined, twoEvents, moreThanOneCompany, notConfirmed, summaryOutOfDate, calendarOff
+    case summaryExcerpts
+  }
+
+  public struct Owed: Sendable, Equatable {
+    public let app: NoteApp
+    public let place: NotePlace
+    public let parts: NoteParts
+
+    public init(app: NoteApp, place: NotePlace, parts: NoteParts) {
+      self.app = app
+      self.place = place
+      self.parts = parts
+    }
+  }
+
+  public enum Decision: Sendable, Equatable {
+    case owed(Owed)
+    /// The page says why the note did not go.
+    case waits(Reason)
+    /// Nothing goes and nothing is said.
+    case nothing
+  }
+
+  static let maximumAge: TimeInterval = 7 * 24 * 60 * 60
+
+  public static func owed(_ facts: Facts) -> Decision {
+    let invitees = facts.invitees ?? []
+    guard let rule = automaticRule(for: invitees, facts: facts) else {
+      return toMeetings(facts, invitees: invitees)
+    }
+    // A meeting from before the client's switch was on waits, and does not go to Meetings.
+    guard let since = rule.automaticSince, facts.startedAt > since else { return .nothing }
+
+    let app = rule.place.app
+    let ready = commonPart(facts, app: app, since: since)
+    let failure = proofFailure(facts, rule: rule, invitees: invitees)
+    guard let failure else {
+      switch ready {
+      case .ready(let parts): return .owed(Owed(app: app, place: rule.place, parts: parts))
+      case .stop(let decision): return decision
+      }
+    }
+    let clientDecision: Decision
+    switch ready {
+    case .ready: clientDecision = .waits(failure)
+    case .stop(let decision): clientDecision = decision
+    }
+    let meetings = toMeetings(facts, invitees: invitees)
+    switch meetings {
+    case .owed: return meetings
+    case .waits, .nothing: return clientDecision
+    }
+  }
+
+  /// The automatic rule of a client who was invited: the rule of the one company in the call
+  /// when there is one, else the first.
+  private static func automaticRule(for invitees: [ClientMatch.Invitee], facts: Facts)
+    -> NoteAppsSetup.ClientRule?
+  {
+    let invited = Set(invitees.filter { !$0.isSelf }.compactMap(\.domain))
+    let rules = facts.setup.clients.filter {
+      $0.automaticSince != nil && !invited.isDisjoint(with: $0.domains)
+    }
+    let outside = ClientMatch.outsideDomains(invitees, ownDomains: ownDomains(facts))
+    if outside.count == 1, let domain = outside.first,
+      let rule = rules.first(where: { $0.domains.contains(domain) })
+    {
+      return rule
+    }
+    return rules.first
+  }
+
+  private static func toMeetings(_ facts: Facts, invitees: [ClientMatch.Invitee]) -> Decision {
+    guard let everyone = facts.setup.everyoneElse else { return .nothing }
+    let invited = Set(invitees.filter { !$0.isSelf }.compactMap(\.domain))
+    let manual = facts.setup.clients.contains {
+      $0.automaticSince == nil && !invited.isDisjoint(with: $0.domains)
+    }
+    guard !manual, let place = facts.setup[everyone.app]?.meetings, place.app == everyone.app
+    else { return .nothing }
+    switch commonPart(facts, app: everyone.app, since: everyone.automaticSince) {
+    case .ready(let parts): return .owed(Owed(app: everyone.app, place: place, parts: parts))
+    case .stop(let decision): return decision
+    }
+  }
+
+  private enum Readiness {
+    case ready(NoteParts)
+    case stop(Decision)
+  }
+
+  /// Conditions a to c, for one app. Only an unfinished summary gives a reason, so age and
+  /// "never send this one" are looked at first.
+  private static func commonPart(_ facts: Facts, app: NoteApp, since: Date) -> Readiness {
+    let nothing = Readiness.stop(.nothing)
+    guard let setup = facts.setup[app], setup.isOn else { return nothing }
+    // a
+    guard facts.startedAt > since, facts.now.timeIntervalSince(facts.startedAt) < maximumAge
+    else { return nothing }
+    // c
+    guard !ClientMatch.isInterview(facts.shownTitle),
+      facts.event.map({ ClientMatch.isInterview($0.title) }) != true,
+      let sent = facts.sent, sent[app]?.receipt == nil, sent[app]?.stoppedAt == nil
+    else { return nothing }
+    // b
+    let parts = setup.parts
+    guard facts.transcriptPublished == true, facts.typingSaved == true else { return nothing }
+    var hasText = false
+    if parts.summary {
+      guard facts.summaryBeingWritten == false, let hasSummary = facts.hasSummary else {
+        return nothing
+      }
+      if hasSummary {
+        switch facts.summaryWriter {
+        case .model: break
+        case .excerpts: return .stop(.waits(.summaryExcerpts))
+        case nil: return nothing
+        }
+        guard let outOfDate = facts.summaryOutOfDate else { return nothing }
+        if outOfDate { return .stop(.waits(.summaryOutOfDate)) }
+        hasText = true
+      }
+    }
+    if parts.ownNotes {
+      guard let has = facts.hasOwnNotes else { return nothing }
+      hasText = hasText || has
+    }
+    if parts.transcript {
+      guard let has = facts.hasTranscript else { return nothing }
+      hasText = hasText || has
+    }
+    return hasText ? .ready(parts) : nothing
+  }
+
+  /// Conditions d to f, in order. Nil when the call is proven to be this client's.
+  private static func proofFailure(
+    _ facts: Facts, rule: NoteAppsSetup.ClientRule, invitees: [ClientMatch.Invitee]
+  ) -> Reason? {
+    // d
+    guard facts.calendarUsable == true else { return .calendarOff }
+    // e
+    guard let event = facts.event, event.isCanceled == false else { return .notConfirmed }
+    if invitees.contains(where: { $0.isSelf && $0.declined }) { return .declined }
+    guard let rivals = event.rivalEvents else { return .notConfirmed }
+    if rivals != 0 { return .twoEvents }
+    if invitees.contains(where: { !$0.declined && !$0.isSelf && $0.domain == nil }) {
+      return .notConfirmed
+    }
+    let own = ownDomains(facts)
+    guard !own.isEmpty else { return .notConfirmed }
+    let outside = ClientMatch.outsideDomains(invitees, ownDomains: own)
+    if outside.count > 1 { return .moreThanOneCompany }
+    guard let domain = outside.first, rule.domains.contains(domain) else { return .notConfirmed }
+    // f
+    let proven = (facts.callNames ?? []).contains {
+      proves($0, domain: domain, invitees: invitees)
+    }
+    return proven ? nil : .notConfirmed
+  }
+
+  private static func ownDomains(_ facts: Facts) -> Set<String> {
+    Set(facts.ownDomains.map { $0.lowercased() })
+  }
+
+  /// Whether `callName` is an invitee of the company at `domain`, and cannot as well be someone
+  /// of another company. One first name that both companies have proves nothing.
+  private static func proves(
+    _ callName: String, domain: String, invitees: [ClientMatch.Invitee]
+  ) -> Bool {
+    let words = ClientMatch.words(callName)
+    guard !words.isEmpty else { return false }
+    let isClient = invitees.contains {
+      !$0.isSelf && !$0.declined && $0.domain == domain && isNamed(words, $0)
+    }
+    let isAlsoOther = invitees.contains {
+      guard $0.isSelf || $0.domain != domain else { return false }
+      if isNamed(words, $0) { return true }
+      guard words.count == 1 else { return false }
+      return [$0.name, localPart($0)].contains {
+        $0.map(ClientMatch.words)?.first == words[0]
+      }
+    }
+    return isClient && !isAlsoOther
+  }
+
+  /// The same name, or the same words as the address before the "@" in any order.
+  private static func isNamed(_ words: [String], _ invitee: ClientMatch.Invitee) -> Bool {
+    if let name = invitee.name, ClientMatch.words(name) == words { return true }
+    guard let local = localPart(invitee) else { return false }
+    return ClientMatch.words(local).sorted() == words.sorted()
+  }
+
+  private static func localPart(_ invitee: ClientMatch.Invitee) -> String? {
+    guard let address = invitee.address, let at = address.lastIndex(of: "@") else { return nil }
+    return String(address[..<at])
+  }
+}
