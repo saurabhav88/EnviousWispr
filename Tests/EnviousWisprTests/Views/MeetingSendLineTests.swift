@@ -58,6 +58,76 @@ struct MeetingSendLineTests {
   }
 }
 
+/// #5652: when this fails, a button of a line does something else than it says, such as Undo
+/// keeping the note.
+@MainActor
+@Suite("Meeting send line buttons (#5652)", .tags(.productOutcome))
+struct MeetingSendActionTests {
+  /// Writes down what it was asked for.
+  private final class Asked: MeetingSendActing {
+    var calls: [String] = []
+    let meeting: UUID
+
+    init(_ meeting: UUID) { self.meeting = meeting }
+
+    func note(_ call: String, _ meetingID: UUID, _ app: NoteApp) {
+      #expect(meetingID == meeting)
+      calls.append("\(call) \(app.rawValue)")
+    }
+
+    func open(_ id: UUID, _ app: NoteApp) { note("open", id, app) }
+    func undo(_ id: UUID, _ app: NoteApp) { note("undo", id, app) }
+    func update(_ id: UUID, _ app: NoteApp) { note("update", id, app) }
+    func keepTheirs(_ id: UUID, _ app: NoteApp) { note("keepTheirs", id, app) }
+    func replaceTheirs(_ id: UUID, _ app: NoteApp) { note("replaceTheirs", id, app) }
+    func confirmRemove(_ id: UUID, _ app: NoteApp) { note("confirmRemove", id, app) }
+    func keepNote(_ id: UUID, _ app: NoteApp) { note("keepNote", id, app) }
+    func tryNow(_ id: UUID, _ app: NoteApp) { note("tryNow", id, app) }
+    func cancel(_ id: UUID, _ app: NoteApp) { note("cancel", id, app) }
+    func sendAgain(_ id: UUID, _ app: NoteApp) { note("sendAgain", id, app) }
+    func confirmSendAgain(_ id: UUID, _ app: NoteApp) { note("confirmSendAgain", id, app) }
+    func closeUnclear(_ id: UUID, _ app: NoteApp) { note("closeUnclear", id, app) }
+    func createMissingFolder(_ id: UUID, _ app: NoteApp) { note("createMissingFolder", id, app) }
+    func sendWithoutTranscript(_ id: UUID, _ app: NoteApp) {
+      note("sendWithoutTranscript", id, app)
+    }
+  }
+
+  nonisolated static let table: [(MeetingSendAction, String)] = [
+    (.open, "open notion"), (.undo, "undo notion"), (.update, "update notion"),
+    (.keepTheirs, "keepTheirs notion"), (.replaceTheirs, "replaceTheirs notion"),
+    (.remove, "confirmRemove notion"), (.keepNote, "keepNote notion"),
+    (.tryNow, "tryNow notion"), (.cancel, "cancel notion"), (.sendAgain, "sendAgain notion"),
+    (.confirmSendAgain, "confirmSendAgain notion"), (.closeUnclear, "closeUnclear notion"),
+    (.createFolder, "createMissingFolder notion"),
+    (.sendWithoutTranscript, "sendWithoutTranscript notion"), (.choosePlace, "choosePlace notion"),
+    (.chooseVault, "chooseVault"), (.signIn, "openNoteApps"),
+    (
+      .openSystemSettings,
+      "x-apple.systempreferences:com.apple.preference.security?Privacy_Automation"
+    ),
+  ]
+
+  @Test("every action has a row here")
+  func everyActionIsListed() {
+    #expect(Set(Self.table.map(\.0)) == Set(MeetingSendAction.allCases))
+    #expect(Self.table.count == MeetingSendAction.allCases.count)
+  }
+
+  @Test("each button asks for its own thing, once", arguments: table)
+  func asks(_ action: MeetingSendAction, _ expected: String) {
+    let meeting = UUID()
+    let asked = Asked(meeting)
+    MeetingSendLine.perform(
+      action, meetingID: meeting, app: .notion, sender: asked,
+      choosePlace: { asked.calls.append("choosePlace \($0.rawValue)") },
+      chooseVault: { asked.calls.append("chooseVault") },
+      openNoteApps: { asked.calls.append("openNoteApps") },
+      openURL: { asked.calls.append($0.absoluteString) })
+    #expect(asked.calls == [expected])
+  }
+}
+
 #if DEBUG
   /// #5652: when these fail, Choose vault takes a folder that is no vault, or the note that waits
   /// does not go into the chosen one.
@@ -128,6 +198,14 @@ struct MeetingSendLineTests {
         }
         return URL(filePath: path).lastPathComponent
       }
+    }
+
+    @Test("a first send into a vault that is gone leaves a line that offers Choose vault")
+    func firstSendOffersChooseVault() async throws {
+      let waiting = try await Waiting()
+      let line = try #require(waiting.sender.lines(for: waiting.meeting).first)
+      let content = MeetingSendCopy.content(for: line, vaultName: "gone")
+      #expect(content.buttons.map(\.action) == [.chooseVault, .tryNow])
     }
 
     @Test("a folder that is no vault is refused and nothing changes")

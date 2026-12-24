@@ -39,8 +39,19 @@ struct MeetingSendLine: View {
   }
 
   private func perform(_ action: MeetingSendAction) {
-    let app = line.about.app
     vaultProblem = nil
+    Self.perform(
+      action, meetingID: meetingID, app: line.about.app, sender: sender,
+      choosePlace: choosePlace, chooseVault: chooseVault, openNoteApps: openNoteApps,
+      openURL: { openURL($0) })
+  }
+
+  /// What each button of a line does.
+  static func perform(
+    _ action: MeetingSendAction, meetingID: UUID, app: NoteApp, sender: some MeetingSendActing,
+    choosePlace: (NoteApp) -> Void, chooseVault: () -> Void, openNoteApps: () -> Void,
+    openURL: (URL) -> Void
+  ) {
     switch action {
     case .open: sender.open(meetingID, app)
     case .undo: sender.undo(meetingID, app)
@@ -95,6 +106,27 @@ struct MeetingSendLine: View {
     return nil
   }
 }
+
+/// What a line's buttons ask of `MeetingNoteSender`.
+@MainActor
+protocol MeetingSendActing {
+  func open(_ meetingID: UUID, _ app: NoteApp)
+  func undo(_ meetingID: UUID, _ app: NoteApp)
+  func update(_ meetingID: UUID, _ app: NoteApp)
+  func keepTheirs(_ meetingID: UUID, _ app: NoteApp)
+  func replaceTheirs(_ meetingID: UUID, _ app: NoteApp)
+  func confirmRemove(_ meetingID: UUID, _ app: NoteApp)
+  func keepNote(_ meetingID: UUID, _ app: NoteApp)
+  func tryNow(_ meetingID: UUID, _ app: NoteApp)
+  func cancel(_ meetingID: UUID, _ app: NoteApp)
+  func sendAgain(_ meetingID: UUID, _ app: NoteApp)
+  func confirmSendAgain(_ meetingID: UUID, _ app: NoteApp)
+  func closeUnclear(_ meetingID: UUID, _ app: NoteApp)
+  func createMissingFolder(_ meetingID: UUID, _ app: NoteApp)
+  func sendWithoutTranscript(_ meetingID: UUID, _ app: NoteApp)
+}
+
+extension MeetingNoteSender: MeetingSendActing {}
 
 /// Where each button of a line is, in the line's own space.
 struct MeetingSendButtonFrames: PreferenceKey {
@@ -159,7 +191,9 @@ struct MeetingSendLineBody: View {
       Button {
         perform(button.action)
       } label: {
-        EnviousButtonLabel(verbatim: button.label)
+        EnviousButtonLabel(
+          verbatim: button.label,
+          systemImage: button.action == .update ? "arrow.clockwise" : nil)
       }
       .settingsButton(button.style == .quiet ? .quiet : .outlined, isEnabled: true)
       .fixedSize()

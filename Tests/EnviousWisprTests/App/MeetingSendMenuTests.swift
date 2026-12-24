@@ -133,15 +133,26 @@ struct MeetingSendMenuTests {
     #expect(MeetingSendPopover.name(of: place("")) == "Work")
   }
 
+  @Test("a folder list that failed leaves Send on, so the page can offer the fix")
+  func failedListDoesNotBlockSend() {
+    let place = NotePlace.obsidian(vaultPath: "/gone", bookmark: nil, folder: "Meetings")
+    let failed = MeetingSendPopover.FolderList(.failure(.vaultMissing))
+    #expect(failed == .failed)
+    #expect(MeetingSendPopover.FolderList(.success([place])) == .found([place]))
+    #expect(MeetingSendPopover.canSend(place: place, list: failed, working: false))
+    #expect(!MeetingSendPopover.canSend(place: place, list: failed, working: true))
+  }
+
   @Test("Send waits for the folder list, and a folder that was there is not listed twice")
   func sendWaitsForTheList() {
     let place = { (folder: String) in
       NotePlace.obsidian(vaultPath: "/tmp/Work", bookmark: nil, folder: folder)
     }
-    #expect(!MeetingSendPopover.canSend(place: place("Meetings"), places: nil, working: false))
-    #expect(MeetingSendPopover.canSend(place: place("Meetings"), places: [], working: false))
-    #expect(!MeetingSendPopover.canSend(place: place("Meetings"), places: [], working: true))
-    #expect(!MeetingSendPopover.canSend(place: nil, places: [], working: false))
+    let meetings = place("Meetings")
+    #expect(!MeetingSendPopover.canSend(place: meetings, list: .loading, working: false))
+    #expect(MeetingSendPopover.canSend(place: meetings, list: .found([]), working: false))
+    #expect(!MeetingSendPopover.canSend(place: meetings, list: .found([]), working: true))
+    #expect(!MeetingSendPopover.canSend(place: nil, list: .found([]), working: false))
 
     let list = [place(""), place("Meetings")]
     #expect(MeetingSendPopover.adding(place("Meetings"), to: list) == list)

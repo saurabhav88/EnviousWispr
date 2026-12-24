@@ -12,7 +12,7 @@ struct MeetingSendPopover: View {
   @State private var picked: NoteApp?
   /// The folder or page that the user chose here.
   @State private var chosen: NotePlace?
-  @State private var places: [NotePlace]?
+  @State private var list = FolderList.loading
   @State private var newName: String?
   @State private var problem: String?
   @State private var working = false
@@ -37,6 +37,10 @@ struct MeetingSendPopover: View {
 
   private var place: NotePlace? { chosen ?? startPlace }
 
+  private var places: [NotePlace]? {
+    if case .found(let places) = list { places } else { nil }
+  }
+
   private var isNewFolder: Bool {
     guard let place, let places else { return false }
     return Self.isNew(place, among: places)
@@ -49,9 +53,26 @@ struct MeetingSendPopover: View {
       && !places.contains { $0.displayName.caseInsensitiveCompare(folder) == .orderedSame }
   }
 
+  /// What we know of the folders beside the start place.
+  enum FolderList: Equatable {
+    case loading
+    case found([NotePlace])
+    case failed
+
+    init(_ answer: Result<[NotePlace], NoteSendFailure>) {
+      self =
+        switch answer {
+        case .success(let places): .found(places)
+        case .failure: .failed
+        }
+    }
+  }
+
   /// Send waits for the folder list: without it we cannot tell that a folder must be made first.
-  static func canSend(place: NotePlace?, places: [NotePlace]?, working: Bool) -> Bool {
-    place != nil && places != nil && !working
+  /// A list that failed does not block Send: the sender then records why and the page offers the
+  /// fix, such as Choose vault.
+  static func canSend(place: NotePlace?, list: FolderList, working: Bool) -> Bool {
+    place != nil && list != .loading && !working
   }
 
   /// `made` can be a folder that was there already; the list holds each one once.
@@ -88,7 +109,7 @@ struct MeetingSendPopover: View {
             set: {
               picked = $0
               chosen = nil
-              places = nil
+              list = .loading
               newName = nil
               problem = nil
             })
@@ -124,10 +145,8 @@ struct MeetingSendPopover: View {
       guard let start = startPlace else { return }
       let found = await sender.places(near: start)
       guard !Task.isCancelled else { return }
-      switch found {
-      case .success(let found): places = found
-      case .failure(let reason): show(reason)
-      }
+      list = FolderList(found)
+      if case .failure(let reason) = found { show(reason) }
     }
   }
 
@@ -139,7 +158,7 @@ struct MeetingSendPopover: View {
   }
 
   private var canSend: Bool {
-    Self.canSend(place: place, places: places, working: working)
+    Self.canSend(place: place, list: list, working: working)
   }
 
   private func placeRow(_ app: NoteApp, _ place: NotePlace) -> some View {
@@ -236,7 +255,7 @@ struct MeetingSendPopover: View {
       switch await sender.makePlace(named: name, beside: place) {
       case .success(let made):
         chosen = made
-        places = places.map { Self.adding(made, to: $0) }
+        if let places { list = .found(Self.adding(made, to: places)) }
         newName = nil
         problem = nil
       case .failure(let reason): show(reason)

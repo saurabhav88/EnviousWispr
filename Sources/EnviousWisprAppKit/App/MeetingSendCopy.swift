@@ -2,7 +2,7 @@ import EnviousWisprCore
 import Foundation
 
 /// What a button under a meeting's title asks for (#5652).
-enum MeetingSendAction: String, Hashable {
+enum MeetingSendAction: String, Hashable, CaseIterable {
   case open, undo, update, keepTheirs, replaceTheirs, remove, keepNote, tryNow, cancel
   case sendAgain, confirmSendAgain, closeUnclear, choosePlace, createFolder, chooseVault
   case signIn, openSystemSettings, sendWithoutTranscript
