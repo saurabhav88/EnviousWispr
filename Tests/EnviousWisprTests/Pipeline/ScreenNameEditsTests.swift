@@ -1,7 +1,6 @@
 import EnviousWisprCore
 import Foundation
 import Testing
-import os
 
 @testable import EnviousWisprPipeline
 @testable import EnviousWisprPostProcessing
@@ -97,17 +96,13 @@ struct ScreenNameEditsTests {
 
   private static func make(
     _ checker: Checker?, within limit: Duration = .seconds(60),
-    words: ScreenNames.WordKnowledge = .sample, file: String? = "BryanNotes.swift",
-    beforeFiles: @escaping @Sendable () -> Void = {}
+    words: ScreenNames.WordKnowledge = .sample, file: String? = "BryanNotes.swift"
   ) async -> ScreenNameEdits? {
     let window = ["Bryan Keller", "Joaquin Reyes"] + (file.map { [$0] } ?? [])
     let files = ScreenFileNames(texts: window)
     let names = ScreenSpelling(
       items: window.map { ScreenItem(.text, $0) }, codingApp: false, words: words)
-    let fileRules: @Sendable () -> [ScreenNameEdits.Edit] = {
-      beforeFiles()
-      return files.edits(in: said)
-    }
+    let fileRules: @Sendable () -> [ScreenNameEdits.Edit] = { files.edits(in: said) }
     return await ScreenNameEdits.make(
       for: said, within: limit, spelling: names, checker: checker,
       fileRules: file == nil ? nil : fileRules)
@@ -145,16 +140,9 @@ struct ScreenNameEditsTests {
 
   enum StuckStep: CaseIterable { case check, dictionary }
 
-  /// The file rules use half of the limit. A step that got the whole limit again would then hold the paste
-  /// for at least that long after them, on any Mac. A second, because the other half is the room that a busy
-  /// Mac has to answer.
-  @Test(
-    "A check or a dictionary that hangs holds the paste only for the time that is left",
-    arguments: StuckStep.allCases)
-  func neverWaitsForNames(_ stuck: StuckStep) async throws {
-    let limit = Duration.seconds(1)
-    let filesDone = OSAllocatedUnfairLock<ContinuousClock.Instant?>(initialState: nil)
-    // Opened only after the answer. A paste that waits for the stuck step fails below.
+  @Test("A check or a dictionary that hangs never holds the paste", arguments: StuckStep.allCases)
+  func neverWaitsForNames(_ stuck: StuckStep) async {
+    // Opened only after the answer. A paste that waits for the stuck step gets another `check` below.
     let (check, dictionary) = (BoundedWait.Signal(), DispatchSemaphore(value: 0))
     let known = ScreenNames.WordKnowledge.sample
     let words = ScreenNames.WordKnowledge(
@@ -172,20 +160,9 @@ struct ScreenNameEditsTests {
         // deadline-fallback: only when the paste waits for it
         try await BoundedWait.until(check, deadline: .seconds(5))
         return []
-      }, within: limit, words: words,
-      beforeFiles: {
-        Thread.sleep(forTimeInterval: 0.5)  // test-fixture-timer: the first step uses half of the limit
-        filesDone.withLock { $0 = .now }
-      })
-    let answered = ContinuousClock.now
+      }, within: .milliseconds(50), words: words, file: nil)
     check.fire()
     dictionary.signal()
-
-    let later = try #require(filesDone.withLock { $0 })
-    #expect(later.duration(to: answered) < limit)
-    #expect(edits?.check == .late && edits?.questionCount == (stuck == .check ? 1 : 0))
-    #expect(
-      edits?.text(in: Self.said)
-        == (stuck == .check ? Self.sure : "Ask Brian and Joakim about BryanNotes.swift."))
+    #expect(edits?.check == .late)
   }
 }

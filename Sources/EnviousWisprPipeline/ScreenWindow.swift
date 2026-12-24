@@ -6,7 +6,8 @@ import Foundation
 /// part 3).
 ///
 /// Bounded in elements, characters and time. At a bound it stops and keeps what it has, so a large
-/// window loses the parts that are far from the text box first.
+/// window loses the parts that are far from the text box first. Slack with a long list at the side takes
+/// about two seconds, so what is there is handed out on the way too.
 struct ScreenWindow {
   private static let maxElements = 1_500
   private static let maxCharacters = 20_000
@@ -15,10 +16,14 @@ struct ScreenWindow {
   private static let listPart = 100
 
   let system: ScreenReader.System
+  let bundleID: String
   /// Only an email has receiver fields.
   let isMail: Bool
   /// The time the next request may take, or nil when there must be no next request.
   let timeout: () -> Float?
+  /// Asked before each element. True: `found` is handed out now, and the read goes on.
+  let isHandOut: () -> Bool
+  let handOut: ([ScreenItem]) -> Void
 
   private var found: [ScreenItem] = []
   private var known: Set<String> = []
@@ -26,16 +31,22 @@ struct ScreenWindow {
   private var visited: Set<AXUIElement> = []
   private var frame: CGRect?
 
-  init(system: ScreenReader.System, isMail: Bool, timeout: @escaping () -> Float?) {
+  init(
+    system: ScreenReader.System, bundleID: String, isMail: Bool, timeout: @escaping () -> Float?,
+    isHandOut: @escaping () -> Bool, handOut: @escaping ([ScreenItem]) -> Void
+  ) {
     self.system = system
+    self.bundleID = bundleID
     self.isMail = isMail
     self.timeout = timeout
+    self.isHandOut = isHandOut
+    self.handOut = handOut
   }
 
   mutating func items(around box: AXUIElement) -> [ScreenItem] {
     if let window = element(values(box, [kAXWindowAttribute])[0]) {
       let about = values(window, [kAXTitleAttribute, kAXPositionAttribute, kAXSizeAttribute])
-      add(.title, about[0])
+      add(Self.isTitledByTheChat(bundleID) ? .header : .title, about[0])
       frame = Self.frame(about[1], about[2])
     }
     for label in values(
@@ -64,6 +75,7 @@ struct ScreenWindow {
   private mutating func read(_ top: AXUIElement) {
     var waiting = [top]
     while let next = waiting.popLast(), mayGoOn {
+      if isHandOut() { handOut(found) }
       guard visited.insert(next).inserted else { continue }
       let about = values(
         next,
@@ -80,9 +92,20 @@ struct ScreenWindow {
       case kAXTextAreaRole, kAXTextFieldRole, kAXComboBoxRole:
         let isReceiver = isMail && isReceiverField(next, identifier)
         add(isReceiver ? .to : .text, visibleText(of: next))
+        // Apple Mail: each receiver is a small field of its own in the field.
+        for person in isReceiver ? children(of: next, role: role) : [] {
+          add(.to, values(person, [kAXValueAttribute])[0])
+        }
         continue
       case kAXStaticTextRole:
-        add(.text, values(next, [kAXValueAttribute])[0])
+        // Messages has the rows of its list only as a description.
+        let texts = values(next, [kAXValueAttribute, kAXDescriptionAttribute]).compactMap {
+          $0 as? String
+        }
+        if let text = texts.first(where: { !$0.isEmpty }) {
+          add(isMail && Self.isNameWithAddress(text) ? .to : .text, text as CFString)
+          continue
+        }
       default:
         for text in values(next, [kAXTitleAttribute, kAXDescriptionAttribute]) {
           add(identifier == Self.chatHeader ? .header : .text, text)
@@ -97,14 +120,24 @@ struct ScreenWindow {
   /// WhatsApp: the name at the top of the chat.
   private static let chatHeader = "NavigationBar_HeaderViewButton"
 
-  /// To, Cc and Bcc, by the identifier of the field or by its label in small letters. The check of real
-  /// mail apps before the merge may add a word here.
+  /// Messages: the window has the name of the chat and nothing else as its title.
+  private static func isTitledByTheChat(_ bundleID: String) -> Bool {
+    bundleID == "com.apple.MobileSMS"
+  }
+
+  /// To, Cc and Bcc, by the identifier of the field (Outlook, Apple Mail) or by its label in small letters.
   private static let receiverIdentifiers: Set<String> = [
-    "toTextField", "ccTextField", "bccTextField",
+    "toTextField", "ccTextField", "bccTextField", "Mail.toField", "Mail.ccField", "Mail.bccField",
   ]
   private static let receiverLabels: Set<String> = [
     "to", "cc", "bcc", "to recipients", "cc recipients", "bcc recipients",
   ]
+
+  /// Gmail: while the user is in the message, each receiver is a line of its own above it, "Danielle Brooks
+  /// (danielle@example.com)".
+  private static func isNameWithAddress(_ text: String) -> Bool {
+    text.wholeMatch(of: /[^()@]+ \([^()@\s]+@[^()@\s]+\)/) != nil
+  }
 
   private func isReceiverField(_ field: AXUIElement, _ identifier: String?) -> Bool {
     if let identifier, Self.receiverIdentifiers.contains(identifier) { return true }

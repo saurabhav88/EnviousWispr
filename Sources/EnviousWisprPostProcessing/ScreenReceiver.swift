@@ -80,7 +80,8 @@ struct ScreenReceiver: Sendable {
     names = isMail ? found : found.filter { !Self.isGroupName($0, words) }
     let isChat = items.contains {
       $0.part == .header
-        || ($0.part == .title && (Self.isChannel($0.text) || $0.text.hasPrefix("Chat | ")))
+        || ($0.part == .title
+          && (Self.isChannel($0.text) || $0.text.hasPrefix("Chat | ") || $0.text.hasSuffix(" - Discord")))
     }
     receivers = names.compactMap(Person.init)
     writers =
@@ -113,14 +114,18 @@ struct ScreenReceiver: Sendable {
         // "Danielle Brooks, danielle@example.com", "Danielle Brooks (danielle@example.com)".
         for piece in item.text.split(whereSeparator: { ",;<>()\n".contains($0) }) { add(piece) }
       case .title:
-        // Slack: "Danielle Brooks (DM) - Fernway - Slack". Teams: "Chat | Danielle Brooks".
+        // Slack: "Danielle Brooks (DM) - Fernway - Slack". Teams: "Chat | Danielle Brooks". Discord:
+        // "@Danielle Brooks - Discord".
         if let end = item.text.range(of: " (DM) - ") {
           for piece in item.text[..<end.lowerBound].split(separator: ",") { add(piece) }
         } else if item.text.hasPrefix("Chat | ") {
           let rest = item.text.dropFirst("Chat | ".count).split(separator: "|").first ?? ""
           for piece in rest.split(separator: ",") { add(piece) }
+        } else if item.text.hasPrefix("@"), item.text.hasSuffix(" - Discord") {
+          add(item.text.dropFirst().dropLast(" - Discord".count))
         }
       case .boxLabel:
+        if item.text.hasPrefix("Message @") { add(item.text.dropFirst("Message @".count)) }
         guard !isChannel, item.text.hasPrefix("Message to ") else { continue }
         for piece in item.text.dropFirst("Message to ".count).split(separator: ",") { add(piece) }
       case .header: add(item.text)

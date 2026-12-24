@@ -183,7 +183,7 @@ struct ScreenReaderTests {
         ], []
       ),
       110: ([kAXRoleAttribute: kAXGroupRole as CFString, kAXParentAttribute: root],
-        [101, 110, 111, 112, 113, 114]),
+        [101, 110, 111, 112, 113, 114, 115]),
       111: (text("SessionStore.swift"), []),
       112: (
         text("SecretToken").merging([
@@ -193,6 +193,7 @@ struct ScreenReaderTests {
       ),
       113: (text("ScrolledAway", y: 5_000), []),
       114: (text("Bryan Keller"), []),
+      115: (text("n8n"), []),
       120: (
         [
           kAXRoleAttribute: kAXWindowRole as CFString, kAXTitleAttribute: "token_budget.swift" as CFString,
@@ -248,8 +249,34 @@ struct ScreenReaderTests {
     #expect(names.edits(in: "Open session store dot swift").map(\.shown) == ["SessionStore.swift"])
     let draft = reader.spelling?.draft("Ask Brian about lunch.", saved: [])
     #expect(draft?.text == "Ask Bryan about lunch.")
+    // In a code editor such a word is code.
+    let tool = reader.spelling?.draft("Open n eight n today.", saved: [])
+    #expect((tool?.text == "Open n8n today.") == (app != "com.microsoft.VSCode"))
     reader.settingsChanged(enabled: false, skippedApps: [])
     #expect(reader.fileNames == nil && reader.spelling == nil && !reader.isBox(Screen.box))
+  }
+
+  @Test("A slow window gives the names near the text box before it is read to the end")
+  func givesNamesOnTheWay() async {
+    let rest = DispatchSemaphore(value: 0)
+    var system = Self.withWindow(Screen())
+    nonisolated(unsafe) let answers = system.values
+    system.values = { element, names, timeout in
+      if CFEqual(element, AXUIElementCreateApplication(114)) {
+        rest.wait()
+        rest.signal()
+      }
+      return answers(element, names, timeout)
+    }
+    let reader = ScreenReader(system: system, pace: .init(limit: 600, handOuts: [0]))
+    let read = reader.begin(Self.target("com.microsoft.VSCode"), enabled: true, skippedApps: [])
+    for _ in 0..<2_000 where reader.fileNames == nil { try? await Task.sleep(for: .milliseconds(5)) }
+    #expect(reader.fileNames != nil)
+    func ask() -> String? { reader.spelling?.draft("Ask Brian about lunch.", saved: []).text }
+    #expect(ask() != "Ask Bryan about lunch.", "that name was not read yet")
+    rest.signal()
+    await read?.value
+    #expect(ask() == "Ask Bryan about lunch.")
   }
 
   @Test("Without the dictionary the file names still work")
@@ -352,6 +379,61 @@ struct ScreenReaderTests {
         #expect(isReceiver == (isMail && name != "Subject"), "\(app) \(name)")
       }
     }
+  }
+
+  @Test("Each app shows in its own way who the message goes to")
+  func findsTheReceiverInEachApp() async throws {
+    let gmail = "https://mail.google.com/mail/u/0/#inbox"
+    func field(_ text: String, in window: inout Window) {
+      window[111] = (
+        [
+          kAXRoleAttribute: kAXTextFieldRole as CFString,
+          kAXIdentifierAttribute: "Mail.toField" as CFString, kAXValueAttribute: "\u{FFFC}" as CFString,
+        ], [116]
+      )
+      window[116] = (
+        [kAXRoleAttribute: kAXTextFieldRole as CFString, kAXValueAttribute: text as CFString], []
+      )
+    }
+    func line(_ text: String, in window: inout Window) {
+      window[111]?.answers[kAXValueAttribute] = text as CFString
+    }
+    func title(_ text: String, in window: inout Window) {
+      window[120]?.answers[kAXTitleAttribute] = text as CFString
+    }
+    let cases: [(app: String, page: String?, show: (String, inout Window) -> Void, text: String, found: Bool)] =
+      [
+        ("com.apple.mail", nil, field, "Mehwish Keller", true),
+        ("com.google.Chrome", gmail, line, "Mehwish Keller (mehwish@example.com)", true),
+        ("com.google.Chrome", nil, line, "Mehwish Keller (mehwish@example.com)", false),
+        ("com.google.Chrome", gmail, line, "Mehwish Keller (from the office)", false),
+        ("com.apple.MobileSMS", nil, title, "Mehwish Keller", true),
+        ("com.example.chat", nil, title, "Mehwish Keller", false),
+        ("com.hnc.Discord", nil, title, "@Mehwish Keller - Discord", true),
+        ("com.hnc.Discord", nil, title, "#general | Mehwish Keller - Discord", false),
+      ]
+    for item in cases {
+      let screen = Screen()
+      screen.page = item.page
+      var window = Self.window
+      item.show(item.text, &window)
+      let reader = ScreenReader(system: Self.withWindow(screen, window))
+      await reader.begin(Self.target(item.app), enabled: true, skippedApps: [])?.value
+      let draft = try #require(reader.spelling).draft("Hi Mavis, are you free?", saved: [])
+      #expect(
+        (draft.text == "Hi Mehwish, are you free?") == item.found, "\(item.app) \(item.text)")
+    }
+  }
+
+  @Test("A line without a value gives its description")
+  func readsDescriptions() async throws {
+    var window = Self.window
+    window[114]?.answers[kAXValueAttribute] = nil
+    window[114]?.answers[kAXDescriptionAttribute] = "Bryan Keller" as CFString
+    let reader = ScreenReader(system: Self.withWindow(Screen(), window))
+    await reader.begin(Self.target("com.apple.MobileSMS"), enabled: true, skippedApps: [])?.value
+    let draft = try #require(reader.spelling).draft("Ask Brian about lunch.", saved: [])
+    #expect(draft.text == "Ask Bryan about lunch.")
   }
 
   @Test("The names of an ended dictation never reach the next one")
