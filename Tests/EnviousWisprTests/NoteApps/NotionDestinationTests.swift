@@ -345,16 +345,18 @@ struct NotionDestinationTests {
     #expect(rig.notion.page(receipt.noteID)?.title == "My title")
   }
 
-  @Test("when both titles changed, the user's own stays unless they chose to replace the note")
-  func bothTitlesChanged() async throws {
+  @Test(
+    "when both titles changed, the user's own stays unless they chose to replace the note",
+    arguments: ["My title", "Pricing review / Q3 [draft]", "✅ Pricing review: Q3 [draft]"])
+  func bothTitlesChanged(own: String) async throws {
     let rig = try await rig()
     let receipt = try await sent(rig)
-    rig.notion.edit(receipt.noteID) { $0.title = "My title" }
+    rig.notion.edit(receipt.noteID) { $0.title = own }
     let new = note(title: "Pricing", decision: "Wait")
 
     let kept = await rig.destination.update(receipt, with: new, keepOldCopy: false)
     #expect(kept.writtenNote != nil)
-    #expect(rig.notion.page(receipt.noteID)?.title == "My title")
+    #expect(rig.notion.page(receipt.noteID)?.title == own)
     #expect(rig.notion.page(receipt.noteID)?.text.contains("- Wait") == true)
 
     let replaced = await rig.destination.update(receipt, with: new, keepOldCopy: true)

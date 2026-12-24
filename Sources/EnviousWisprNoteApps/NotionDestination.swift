@@ -429,12 +429,15 @@ struct NotionPage: Sendable {
 
   var version: String { MeetingDocumentHash.sha256(content) }
 
-  /// Not proven: whether Notion shows a title's marks here with its escapes. So both forms count.
+  /// Not proven: whether Notion shows a title's marks here with its escapes. So both forms count,
+  /// without backslashes. Any other change, also of one mark or symbol, is the user's own title.
   func isTitled(_ other: String) -> Bool {
     guard let title else { return false }
-    return [title, Self.shown(title[...])].contains {
-      Self.comparable($0) == Self.comparable(other)
+    let plain = { (text: String) in
+      text.replacingOccurrences(of: "\\", with: "")
+        .split(whereSeparator: \.isWhitespace).joined(separator: " ")
     }
+    return [title, Self.shown(title[...])].contains { plain($0) == plain(other) }
   }
 
   /// All of our note is there: its last line is our marker.
