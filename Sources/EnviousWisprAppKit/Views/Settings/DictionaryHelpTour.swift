@@ -59,7 +59,7 @@ extension HelpTourWay {
 ///
 /// Playback (§3.4): one pass of the selected way, only while the picture can be seen, then it rests
 /// on the last picture. Seen means mounted, the picture overlapping the visible part of the Help
-/// pane, and the main window on screen (`MainWindowOnScreen`, #5174), the gate the #5007 demo used.
+/// pane, and the main window on screen (`WindowOnScreen`, #5174), the gate the #5007 demo used.
 /// Help is an eager stack, so scrolling past the picture does not unmount it: the picture's own
 /// overlap with the scroll view is measured, as Apple's `onGeometryChange` example does. One
 /// `.task(id:)` keyed to the way, the replay count, what is seen and Reduce Motion runs the
@@ -90,7 +90,7 @@ struct DictionaryHelpTour: View {
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   /// False while the main window is minimized, hidden or covered (#5174). Absent outside the main
   /// window, where it counts as seen.
-  @Environment(MainWindowOnScreen.self) private var mainWindowOnScreen: MainWindowOnScreen?
+  @Environment(WindowOnScreen.self) private var mainWindowOnScreen: WindowOnScreen?
   @State private var shown = HelpTourShownFrame()
   /// Play again presses.
   @State private var replays = 0

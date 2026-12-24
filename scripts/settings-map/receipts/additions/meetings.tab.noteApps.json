@@ -1,0 +1,411 @@
+{
+  "id": "meetings.tab.noteApps",
+  "blocks": {
+    "ar": {
+      "title": "تطبيقات الملاحظات",
+      "words": [
+        "ربط تطبيق ملاحظات",
+        "تكامل تطبيقات الملاحظات",
+        "تصدير ملاحظات الاجتماعات"
+      ],
+      "phrases": [
+        "كيف أربط تطبيق الملاحظات لإرسال ملاحظات الاجتماعات إليه",
+        "حفظ ملخص الاجتماع والنص الكامل للمحادثة في تطبيق الملاحظات"
+      ]
+    },
+    "bg": {
+      "title": "приложения за бележки",
+      "words": [
+        "интеграции",
+        "експорт на бележки"
+      ],
+      "phrases": [
+        "как да свържа приложението си за бележки",
+        "изпращане на бележки от срещи към приложение за бележки",
+        "експорт на обобщения и транскрипции към приложение за бележки"
+      ]
+    },
+    "cs": {
+      "title": "aplikace na poznámky",
+      "words": [
+        "integrace poznámkových aplikací",
+        "export poznámek ze schůzek"
+      ],
+      "phrases": [
+        "připojit aplikaci na poznámky",
+        "posílat poznámky ze schůzek do aplikace na poznámky",
+        "uložit shrnutí a přepis schůzky do aplikace na poznámky"
+      ]
+    },
+    "da": {
+      "title": "noteapps",
+      "words": [
+        "noteprogrammer",
+        "integrationer"
+      ],
+      "phrases": [
+        "tilslut min noteapp",
+        "send mødenoter til min noteapp",
+        "eksporter mødereferat og transskription til min noteapp"
+      ]
+    },
+    "de": {
+      "words": [
+        "Notiz-Apps",
+        "Integrationen",
+        "Notizexport"
+      ],
+      "phrases": [
+        "Notiz-App verbinden",
+        "Meetingnotizen an Notiz-App senden",
+        "Zusammenfassung und Transkript in Notiz-App exportieren"
+      ]
+    },
+    "el": {
+      "title": "εφαρμογές σημειώσεων",
+      "words": [
+        "διασυνδέσεις",
+        "σύνδεση εφαρμογής σημειώσεων",
+        "εξαγωγή σημειώσεων συναντήσεων",
+        "αποστολή περίληψης",
+        "εξαγωγή απομαγνητοφώνησης"
+      ],
+      "phrases": [
+        "πώς συνδέω την εφαρμογή που χρησιμοποιώ για σημειώσεις",
+        "πώς στέλνω τις σημειώσεις μιας συνάντησης στην εφαρμογή σημειώσεών μου",
+        "να αποθηκεύονται η περίληψη και η απομαγνητοφώνηση στην εφαρμογή σημειώσεών μου"
+      ]
+    },
+    "en": {
+      "words": [
+        "note app integrations",
+        "meeting notes export"
+      ],
+      "phrases": [
+        "connect my notes app",
+        "send meeting notes to my notes app",
+        "export meeting summaries and transcripts to my notes app"
+      ]
+    },
+    "es": {
+      "words": [
+        "apps de notas",
+        "integraciones de notas",
+        "exportar notas de reuniones"
+      ],
+      "phrases": [
+        "cómo conectar mi app de notas",
+        "guardar las notas de mis reuniones en mi app de notas",
+        "enviar el resumen y la transcripción de la reunión a mi app de notas"
+      ]
+    },
+    "et": {
+      "title": "märkmerakendused",
+      "words": [
+        "märkmeäpid",
+        "integratsioonid",
+        "märkmete eksport"
+      ],
+      "phrases": [
+        "ühenda oma märkmeäpp",
+        "salvesta koosolekumärkmed märkmeäppi",
+        "saada koosoleku kokkuvõte ja transkriptsioon märkmeäppi"
+      ]
+    },
+    "fi": {
+      "title": "muistiinpanosovellukset",
+      "words": [
+        "integraatiot",
+        "muistiinpanojen vienti"
+      ],
+      "phrases": [
+        "yhdistä muistiinpanosovellus",
+        "lähetä kokousmuistiinpanot muistiinpanosovellukseen",
+        "vie kokouksen yhteenveto ja litterointi muistiinpanosovellukseen"
+      ]
+    },
+    "fr": {
+      "words": [
+        "apps de notes",
+        "intégrations",
+        "export des notes de réunion",
+        "export des transcriptions"
+      ],
+      "phrases": [
+        "connecter votre appli de notes à EnviousMeet",
+        "envoyer vos notes de réunion vers votre appli de notes",
+        "exporter vos résumés et transcriptions de réunion vers votre appli de notes"
+      ]
+    },
+    "hi": {
+      "title": "नोट्स ऐप",
+      "words": [
+        "नोट्स ऐप जोड़ें",
+        "नोट्स ऐप इंटीग्रेशन",
+        "मीटिंग नोट्स एक्सपोर्ट"
+      ],
+      "phrases": [
+        "अपना नोट्स ऐप कैसे जोड़ें",
+        "मीटिंग के नोट्स अपने नोट्स ऐप में कैसे भेजें",
+        "मीटिंग का सारांश और ट्रांसक्रिप्ट अपने नोट्स ऐप में सेव करना है"
+      ]
+    },
+    "hr": {
+      "title": "aplikacije za bilješke",
+      "words": [
+        "integracije",
+        "izvoz bilješki"
+      ],
+      "phrases": [
+        "poveži aplikaciju za bilješke",
+        "pošalji bilješke sa sastanka u aplikaciju za bilješke",
+        "izvezi sažetak i transkript sastanka u aplikaciju za bilješke"
+      ]
+    },
+    "hu": {
+      "title": "jegyzetappok",
+      "words": [
+        "jegyzetapp-integráció",
+        "jegyzetexport"
+      ],
+      "phrases": [
+        "jegyzetapp csatlakoztatása",
+        "megbeszélés jegyzeteinek mentése a jegyzetappomba",
+        "összefoglaló és átirat küldése a jegyzetappomba"
+      ]
+    },
+    "it": {
+      "title": "app per le note",
+      "words": [
+        "integrazioni",
+        "esportazione note"
+      ],
+      "phrases": [
+        "collegare la mia app per le note",
+        "salvare gli appunti delle riunioni nella mia app per le note",
+        "inviare riepiloghi e trascrizioni delle riunioni alla mia app per le note"
+      ]
+    },
+    "ja": {
+      "title": "メモアプリ",
+      "words": [
+        "ノートアプリ",
+        "メモアプリ連携",
+        "外部連携",
+        "会議メモの書き出し"
+      ],
+      "phrases": [
+        "会議メモをメモアプリに送る",
+        "会議の要約や文字起こしをメモアプリに保存する",
+        "使っているノートアプリと連携する"
+      ]
+    },
+    "ko": {
+      "title": "메모 앱",
+      "words": [
+        "노트 앱",
+        "메모 앱 연결",
+        "메모 앱 연동",
+        "회의록 내보내기"
+      ],
+      "phrases": [
+        "회의 메모를 쓰던 노트 앱으로 보내기",
+        "회의 요약을 메모 앱에 저장",
+        "회의 녹취록을 메모 앱으로 내보내기"
+      ]
+    },
+    "lt": {
+      "title": "užrašų programėlės",
+      "words": [
+        "užrašų programos",
+        "integracijos",
+        "užrašų eksportas"
+      ],
+      "phrases": [
+        "prijungti užrašų programėlę",
+        "siųsti susitikimų užrašus į užrašų programėlę",
+        "išsaugoti susitikimo santrauką ir transkripciją užrašų programėlėje"
+      ]
+    },
+    "lv": {
+      "title": "piezīmju lietotnes",
+      "words": [
+        "lietotņu integrācijas",
+        "piezīmju eksports",
+        "transkripta eksports"
+      ],
+      "phrases": [
+        "pievienot piezīmju lietotni",
+        "saglabāt sapulču piezīmes piezīmju lietotnē",
+        "nosūtīt sapulces kopsavilkumu un transkriptu uz piezīmju lietotni"
+      ]
+    },
+    "mt": {
+      "title": "apps għan-noti",
+      "words": [
+        "integrazzjonijiet",
+        "app tan-noti",
+        "esportazzjoni tan-noti"
+      ],
+      "phrases": [
+        "qabbad l-app tan-noti tiegħi",
+        "ibgħat in-noti tal-laqgħat lill-app tan-noti",
+        "esporta s-sommarju u t-traskrizzjoni tal-laqgħa lejn l-app tan-noti"
+      ]
+    },
+    "nl": {
+      "title": "notitie-apps",
+      "words": [
+        "notitie-integraties",
+        "notitie-export"
+      ],
+      "phrases": [
+        "mijn notitie-app koppelen",
+        "vergadernotities opslaan in mijn notitie-app",
+        "samenvatting en transcript naar mijn notitie-app sturen"
+      ]
+    },
+    "pl": {
+      "title": "aplikacje do notatek",
+      "words": [
+        "integracje",
+        "eksport notatek",
+        "eksport transkrypcji"
+      ],
+      "phrases": [
+        "podłącz aplikację do notatek",
+        "wyślij notatki ze spotkań do aplikacji do notatek",
+        "zapisz podsumowanie i transkrypcję w aplikacji do notatek"
+      ]
+    },
+    "pt": {
+      "title": "apps de notas",
+      "words": [
+        "apps de anotações",
+        "integrações",
+        "exportar notas de reuniões"
+      ],
+      "phrases": [
+        "conectar meu app de notas",
+        "enviar notas de reuniões para meu app de notas",
+        "exportar resumos e transcrições para um app de notas"
+      ]
+    },
+    "ro": {
+      "title": "aplicații de notițe",
+      "words": [
+        "integrări",
+        "export notițe"
+      ],
+      "phrases": [
+        "cum conectez aplicația mea de notițe",
+        "trimite notițele de la ședințe în aplicația mea de notițe",
+        "exportă rezumatul și transcrierea ședinței în aplicația de notițe"
+      ]
+    },
+    "ru": {
+      "title": "приложения для заметок",
+      "words": [
+        "интеграции",
+        "экспорт заметок",
+        "экспорт расшифровки"
+      ],
+      "phrases": [
+        "подключить приложение для заметок",
+        "отправлять заметки со встреч в приложение для заметок",
+        "сохранять сводки и расшифровки встреч в приложении для заметок"
+      ]
+    },
+    "sk": {
+      "title": "aplikácie na poznámky",
+      "words": [
+        "poznámkové aplikácie",
+        "integrácie",
+        "export poznámok"
+      ],
+      "phrases": [
+        "pripojiť aplikáciu na poznámky",
+        "posielať poznámky zo stretnutí do aplikácie na poznámky",
+        "exportovať zhrnutia a prepisy stretnutí do aplikácie na poznámky"
+      ]
+    },
+    "sl": {
+      "title": "aplikacije za zapiske",
+      "words": [
+        "integracije",
+        "izvoz zapiskov",
+        "pošiljanje zapiskov"
+      ],
+      "phrases": [
+        "poveži aplikacijo za zapiske",
+        "pošlji zapiske s sestanka v aplikacijo za zapiske",
+        "shrani povzetek in prepis sestanka v aplikacijo za zapiske"
+      ]
+    },
+    "sv": {
+      "title": "anteckningsappar",
+      "words": [
+        "integrationer",
+        "anteckningsprogram",
+        "exportera mötesanteckningar"
+      ],
+      "phrases": [
+        "koppla en anteckningsapp till EnviousMeet",
+        "skicka mötesanteckningar till min anteckningsapp",
+        "spara sammanfattning och transkription i min anteckningsapp"
+      ]
+    },
+    "tr": {
+      "title": "not uygulamaları",
+      "words": [
+        "not uygulaması entegrasyonu",
+        "toplantı notlarını dışa aktar"
+      ],
+      "phrases": [
+        "not uygulamamı bağla",
+        "toplantı özetini not uygulamama gönder",
+        "toplantı dökümünü not uygulamama aktar"
+      ]
+    },
+    "uk": {
+      "title": "застосунки для нотаток",
+      "words": [
+        "додатки для нотаток",
+        "інтеграції",
+        "експорт нотаток"
+      ],
+      "phrases": [
+        "як підключити застосунок для нотаток",
+        "як надіслати нотатки із зустрічі у свій застосунок для нотаток",
+        "як експортувати підсумок і транскрипцію зустрічі в застосунок для нотаток"
+      ]
+    },
+    "vi": {
+      "title": "ứng dụng ghi chú",
+      "words": [
+        "app ghi chú",
+        "tích hợp ứng dụng ghi chú",
+        "xuất ghi chú cuộc họp"
+      ],
+      "phrases": [
+        "kết nối ứng dụng ghi chú",
+        "gửi ghi chú và bản tóm tắt cuộc họp sang app ghi chú",
+        "lưu bản chép lời cuộc họp vào ứng dụng ghi chú"
+      ]
+    },
+    "zh": {
+      "title": "笔记应用",
+      "words": [
+        "笔记应用集成",
+        "会议笔记导出",
+        "会议摘要导出",
+        "会议转录导出"
+      ],
+      "phrases": [
+        "怎么连接我用的笔记应用",
+        "把会议摘要和转录全文发送到笔记应用",
+        "怎么选会议笔记保存到哪个文件夹"
+      ]
+    }
+  }
+}

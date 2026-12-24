@@ -90,19 +90,24 @@ struct MeetingSendLine: View {
         return (panel, { response in response == .OK ? panel.url : nil })
       }
       guard let url, let noteApps else { return }
-      vaultProblem = Self.takeVault(url, meetingID: meetingID, app: app, sender, noteApps)
+      vaultProblem = await Self.takeVault(url, meetingID: meetingID, app: app, sender, noteApps)
     }
   }
 
   /// Keeps the vault for all later notes and sends the waiting one into it. Returns why not.
   static func takeVault(
-    _ vault: URL, meetingID: UUID, app: NoteApp, _ sender: MeetingNoteSender,
-    _ noteApps: NoteAppsModel
-  ) -> String? {
-    guard ObsidianVaults().isVault(vault) else { return MeetingSendCopy.notAVault }
+    _ folder: URL, meetingID: UUID, app: NoteApp, _ sender: MeetingNoteSender,
+    _ noteApps: NoteAppsModel, list: ObsidianVaults = ObsidianVaults()
+  ) async -> String? {
+    let vault: ObsidianVault
+    switch await list.look(at: folder) {
+    case .vault(let there): vault = there
+    case .notAVault: return MeetingSendCopy.notAVault
+    case .noAnswer: return MeetingSendCopy.vaultNotSaved
+    }
     let place = sender.place(of: meetingID, app)
     guard noteApps.save({ $0.useVault(vault) }) else { return MeetingSendCopy.vaultNotSaved }
-    if let place { sender.chooseAnotherPlace(meetingID, place.moved(toVault: vault)) }
+    if let place { sender.chooseAnotherPlace(meetingID, place.moved(to: vault)) }
     return nil
   }
 }

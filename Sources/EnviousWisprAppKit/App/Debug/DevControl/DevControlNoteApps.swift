@@ -35,7 +35,7 @@
 
     /// `{app, on: true, vault, folder?, parts?}` or `{app, on: false}`. Another vault takes the
     /// client folders with it, as the setup sheet does. Turning off keeps the rest.
-    func noteAppsSet(_ args: [String: Any]) -> Result {
+    func noteAppsSet(_ args: [String: Any]) async -> Result {
       guard Set(args.keys).isSubset(of: ["app", "on", "vault", "folder", "parts"]) else {
         return .failure(.badArgs, "meeting.noteApps.set takes app, on, vault, folder and parts")
       }
@@ -45,14 +45,14 @@
       guard let raw = args["on"], let on = DevControlSettings.Codec.bool(raw) else {
         return .failure(.badArgs, "on must be a JSON boolean")
       }
-      var vault: URL?
+      var vaultFolder: URL?
       var folder: String?
       var parts: NoteParts?
       if on {
         guard let path = args["vault"] as? String, path.hasPrefix("/") else {
           return .failure(.badArgs, "vault must be an absolute folder path")
         }
-        vault = URL(filePath: path, directoryHint: .isDirectory).standardizedFileURL
+        vaultFolder = URL(filePath: path, directoryHint: .isDirectory).standardizedFileURL
         if let value = args["folder"] {
           guard let name = value as? String, Self.isRelativeFolder(name) else {
             return .failure(.badArgs, "folder must be a relative path inside the vault")
@@ -67,14 +67,18 @@
         return .failure(.badArgs, "on: false takes app only")
       }
       guard Self.isBuilt(app) else { return Self.notBuilt }
-      if let vault, !ObsidianVaults().isVault(vault) {
-        return .failure(.badValue, "that folder is not an Obsidian vault")
+      var vault: ObsidianVault?
+      if let vaultFolder {
+        guard case .vault(let there) = await ObsidianVaults().look(at: vaultFolder) else {
+          return .failure(.badValue, "that folder is not an Obsidian vault")
+        }
+        vault = there
       }
       guard let model = sources.noteApps?() else { return unwiredResult }
       guard model.state != .readOnly else {
         return .failure(.rejected, "a newer version saved the notes apps setup")
       }
-      let saved = model.save { setup in
+      let saved = model.save { [vault] setup in
         guard let vault else {
           setup[app]?.isOn = false
           return
@@ -85,7 +89,7 @@
         if name == nil, case .obsidian(_, _, let current)? = before?.meetings { name = current }
         setup[app] = .init(
           isOn: true, parts: parts ?? before?.parts ?? NoteParts(),
-          meetings: .folder(name ?? "Meetings", inVault: vault))
+          meetings: .folder(name ?? "Meetings", in: vault))
       }
       guard saved else { return .failure(.storeFailed, "the notes apps setup was not saved") }
       return .ok(Self.setupReply(model, paths: false))

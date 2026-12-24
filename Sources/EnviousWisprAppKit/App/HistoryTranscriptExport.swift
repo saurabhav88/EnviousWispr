@@ -18,7 +18,7 @@ enum HistoryTranscriptExport {
     guard let base = coordinator.textForDelivery(live) else { return nil }
     if let turns = live.turns,
       let result = TranscriptDocumentPresenter.exportText(
-        turns: turns, rawText: live.text, speakerNames: live.speakerNames ?? [:],
+        turns: turns, rawText: live.text, speakerNames: coordinator.speakerNamesForDelivery(live),
         timesOn: timesOn, mode: mode)
     {
       return result.text

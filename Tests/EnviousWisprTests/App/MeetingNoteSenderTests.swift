@@ -798,6 +798,38 @@ import Testing
       #expect(rig.app.notes.count == 1)
     }
 
+    @Test("a refused send can be canceled, and then it never goes by itself", arguments: problems)
+    func cancelRefused(_ reason: NoteSendFailure, _ line: String) async throws {
+      let rig = try Rig()
+      rig.app.answers = [.refuses(reason)]
+      rig.send()
+      #expect(await rig.line() == line)
+      #expect(rig.buttons.contains(.cancel))
+      rig.sender.cancel(rig.meeting, .obsidian)
+      #expect(await rig.line() == nil)
+      rig.trigger?()
+      await rig.sender.waitUntilIdle()
+      #expect(rig.app.calls == ["create"])
+      #expect(rig.app.notes.isEmpty)
+    }
+
+    @Test("a refused update can be canceled, and the note stays as it was")
+    func cancelRefusedUpdate() async throws {
+      let rig = try Rig()
+      try rig.put(.changed)
+      let note = rig.app.notes
+      rig.app.answers = [.refuses(.vaultMissing)]
+      rig.sender.update(rig.meeting, .obsidian)
+      #expect(await rig.line() == "vaultGone")
+      #expect(rig.buttons == [.tryNow, .cancel])
+      rig.sender.cancel(rig.meeting, .obsidian)
+      #expect(await rig.line() == "changed")
+      rig.trigger?()
+      await rig.sender.waitUntilIdle()
+      #expect(rig.app.notes == note)
+      #expect(rig.app.calls == ["update"])
+    }
+
     @Test("Send after a refused send takes its place, also in another folder")
     func sendAfterRefusal() async throws {
       let rig = try Rig()
@@ -965,6 +997,35 @@ import Testing
       rig.sender.sendAgain(rig.meeting, .obsidian)
       #expect(await rig.line() == "saved")
       #expect(rig.app.notes.count == 1)
+      #expect(rig.record == "sent")
+    }
+
+    @Test("Send again makes no second note when the user has put the first one back")
+    func noteWasPutBack() async throws {
+      let rig = try Rig()
+      try rig.put(.sent)
+      let note = rig.app.notes
+      rig.app.notes = []
+      rig.sender.open(rig.meeting, .obsidian)
+      #expect(await rig.line() == "noteGone")
+      #expect(rig.buttons == [.sendAgain])
+
+      // Nobody can say whether it is there, so nothing is made and nothing waits.
+      rig.app.versionAnswer = .unknown(.serverUnavailable)
+      rig.sender.sendAgain(rig.meeting, .obsidian)
+      #expect(await rig.line() == "notSent")
+      #expect(rig.buttons == [.tryNow])
+      #expect(rig.onDisk?.pending == nil)
+
+      rig.app.versionAnswer = nil
+      rig.sender.tryNow(rig.meeting, .obsidian)
+      #expect(await rig.line() == "noteGone")
+      rig.app.notes = note
+      rig.sender.sendAgain(rig.meeting, .obsidian)
+      #expect(await rig.line() == nil)
+      #expect(rig.shown == [FakeNotesApp.address])
+      #expect(rig.app.notes == note)
+      #expect(rig.app.calls.isEmpty)
       #expect(rig.record == "sent")
     }
 
@@ -1210,6 +1271,13 @@ import Testing
       return sender.lines(for: meeting).first.map {
         String(String(describing: $0).prefix { $0 != "(" })
       }
+    }
+
+    /// The buttons of the first line, as the page shows them.
+    var buttons: [MeetingSendAction] {
+      sender.lines(for: meeting).first.map {
+        MeetingSendCopy.content(for: $0).buttons.map(\.action)
+      } ?? []
     }
 
     var onDisk: SentNote? {

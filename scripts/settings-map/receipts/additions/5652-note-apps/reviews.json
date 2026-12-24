@@ -1,0 +1,981 @@
+{
+  "languages": {
+    "ar": {
+      "meetings.tab.noteApps": {
+        "language": "ar",
+        "title": "تطبيقات الملاحظات",
+        "words": [
+          "ربط تطبيق ملاحظات",
+          "تكامل تطبيقات الملاحظات",
+          "تصدير ملاحظات الاجتماعات"
+        ],
+        "phrases": [
+          "كيف أربط تطبيق الملاحظات لإرسال ملاحظات الاجتماعات إليه",
+          "حفظ ملخص الاجتماع والنص الكامل للمحادثة في تطبيق الملاحظات"
+        ]
+      },
+      "meetingNoteAppObsidian": {
+        "language": "ar",
+        "title": "Obsidian",
+        "words": [
+          "خزنة Obsidian",
+          "Markdown"
+        ],
+        "phrases": [
+          "اختيار خزنة Obsidian لملاحظات الاجتماعات",
+          "حفظ ملاحظات الاجتماعات في Obsidian بصيغة Markdown",
+          "إرسال ملخصات الاجتماعات إلى Obsidian"
+        ]
+      }
+    },
+    "bg": {
+      "meetings.tab.noteApps": {
+        "language": "bg",
+        "title": "приложения за бележки",
+        "words": [
+          "интеграции",
+          "експорт на бележки"
+        ],
+        "phrases": [
+          "как да свържа приложението си за бележки",
+          "изпращане на бележки от срещи към приложение за бележки",
+          "експорт на обобщения и транскрипции към приложение за бележки"
+        ]
+      },
+      "meetingNoteAppObsidian": {
+        "language": "bg",
+        "title": "Obsidian",
+        "words": [
+          "хранилище на Obsidian",
+          "vault",
+          "Markdown"
+        ],
+        "phrases": [
+          "как да избера хранилище в Obsidian",
+          "как да запазвам бележките от срещите в Obsidian"
+        ]
+      }
+    },
+    "cs": {
+      "meetings.tab.noteApps": {
+        "language": "cs",
+        "title": "aplikace na poznámky",
+        "words": [
+          "integrace poznámkových aplikací",
+          "export poznámek ze schůzek"
+        ],
+        "phrases": [
+          "připojit aplikaci na poznámky",
+          "posílat poznámky ze schůzek do aplikace na poznámky",
+          "uložit shrnutí a přepis schůzky do aplikace na poznámky"
+        ]
+      },
+      "meetingNoteAppObsidian": {
+        "language": "cs",
+        "title": "Obsidian",
+        "words": [
+          "Obsidian",
+          "vault",
+          "Markdown"
+        ],
+        "phrases": [
+          "posílat poznámky ze schůzek do Obsidianu",
+          "vybrat trezor v Obsidianu",
+          "ukládat shrnutí schůzek do Obsidianu v Markdownu"
+        ]
+      }
+    },
+    "da": {
+      "meetings.tab.noteApps": {
+        "language": "da",
+        "title": "noteapps",
+        "words": [
+          "noteprogrammer",
+          "integrationer"
+        ],
+        "phrases": [
+          "tilslut min noteapp",
+          "send mødenoter til min noteapp",
+          "eksporter mødereferat og transskription til min noteapp"
+        ]
+      },
+      "meetingNoteAppObsidian": {
+        "language": "da",
+        "title": "Obsidian",
+        "words": [
+          "Obsidian-vault",
+          "vault",
+          "Markdown"
+        ],
+        "phrases": [
+          "gem mødenoter i Obsidian",
+          "vælg en Obsidian-vault",
+          "send mødenoter til Obsidian som Markdown"
+        ]
+      }
+    },
+    "de": {
+      "meetings.tab.noteApps": {
+        "language": "de",
+        "words": [
+          "Notiz-Apps",
+          "Integrationen",
+          "Notizexport"
+        ],
+        "phrases": [
+          "meine Notiz-App verbinden",
+          "Meetingnotizen an meine Notiz-App senden",
+          "Zusammenfassung und Transkript in meine Notiz-App exportieren"
+        ]
+      },
+      "meetingNoteAppObsidian": {
+        "language": "de",
+        "words": [
+          "Obsidian",
+          "Obsidian-Vault",
+          "Markdown"
+        ],
+        "phrases": [
+          "Meetingnotizen in Obsidian speichern",
+          "Vault für meine Meetingnotizen in Obsidian auswählen",
+          "Meetingzusammenfassung als Markdown-Notiz an Obsidian senden"
+        ]
+      }
+    },
+    "el": {
+      "meetings.tab.noteApps": {
+        "language": "el",
+        "title": "εφαρμογές σημειώσεων",
+        "words": [
+          "διασυνδέσεις",
+          "σύνδεση εφαρμογής σημειώσεων",
+          "εξαγωγή σημειώσεων συναντήσεων",
+          "αποστολή περίληψης",
+          "εξαγωγή απομαγνητοφώνησης"
+        ],
+        "phrases": [
+          "πώς συνδέω την εφαρμογή που χρησιμοποιώ για σημειώσεις",
+          "πώς στέλνω τις σημειώσεις μιας συνάντησης στην εφαρμογή σημειώσεών μου",
+          "να αποθηκεύονται η περίληψη και η απομαγνητοφώνηση στην εφαρμογή σημειώσεών μου"
+        ]
+      },
+      "meetingNoteAppObsidian": {
+        "language": "el",
+        "title": "Obsidian",
+        "words": [
+          "Obsidian",
+          "vault",
+          "επιλογή vault",
+          "Markdown"
+        ],
+        "phrases": [
+          "να αποθηκεύονται οι σημειώσεις των συναντήσεών μου στο Obsidian",
+          "πώς διαλέγω vault στο Obsidian για τις σημειώσεις μου",
+          "αποστολή σημειώσεων στο Obsidian σε μορφή Markdown"
+        ]
+      }
+    },
+    "en": {
+      "meetings.tab.noteApps": {
+        "language": "en",
+        "words": [
+          "note app integrations",
+          "meeting notes export"
+        ],
+        "phrases": [
+          "connect my notes app",
+          "send meeting notes to my notes app",
+          "export meeting summaries and transcripts to my notes app"
+        ]
+      },
+      "meetingNoteAppObsidian": {
+        "language": "en",
+        "words": [
+          "Obsidian",
+          "vault",
+          "Obsidian vault",
+          "Markdown"
+        ],
+        "phrases": [
+          "save meeting notes to Obsidian",
+          "choose which Obsidian vault gets my meeting notes"
+        ]
+      }
+    },
+    "es": {
+      "meetings.tab.noteApps": {
+        "language": "es",
+        "words": [
+          "apps de notas",
+          "integraciones de notas",
+          "exportar notas de reuniones"
+        ],
+        "phrases": [
+          "cómo conectar mi app de notas",
+          "guardar las notas de mis reuniones en mi app de notas",
+          "enviar el resumen y la transcripción de la reunión a mi app de notas"
+        ]
+      },
+      "meetingNoteAppObsidian": {
+        "language": "es",
+        "words": [
+          "Obsidian",
+          "bóveda de Obsidian",
+          "vault de Obsidian",
+          "Markdown"
+        ],
+        "phrases": [
+          "enviar las notas de mis reuniones a Obsidian",
+          "cómo elegir la bóveda de Obsidian",
+          "guardar los resúmenes de reuniones en Obsidian en formato Markdown"
+        ]
+      }
+    },
+    "et": {
+      "meetings.tab.noteApps": {
+        "language": "et",
+        "title": "märkmerakendused",
+        "words": [
+          "märkmeäpid",
+          "integratsioonid",
+          "märkmete eksport"
+        ],
+        "phrases": [
+          "ühenda oma märkmeäpp",
+          "salvesta koosolekumärkmed märkmeäppi",
+          "saada koosoleku kokkuvõte ja transkriptsioon märkmeäppi"
+        ]
+      },
+      "meetingNoteAppObsidian": {
+        "language": "et",
+        "title": "Obsidian",
+        "words": [
+          "Obsidiani hoidla",
+          "vault",
+          "Markdown"
+        ],
+        "phrases": [
+          "vali Obsidiani hoidla",
+          "saada koosolekumärkmed Obsidiani",
+          "salvesta koosoleku kokkuvõte Obsidiani Markdowni failina"
+        ]
+      }
+    },
+    "fi": {
+      "meetings.tab.noteApps": {
+        "language": "fi",
+        "title": "muistiinpanosovellukset",
+        "words": [
+          "integraatiot",
+          "muistiinpanojen vienti"
+        ],
+        "phrases": [
+          "yhdistä muistiinpanosovellus",
+          "lähetä kokousmuistiinpanot muistiinpanosovellukseen",
+          "vie kokouksen yhteenveto ja litterointi muistiinpanosovellukseen"
+        ]
+      },
+      "meetingNoteAppObsidian": {
+        "language": "fi",
+        "title": "Obsidian",
+        "words": [
+          "Obsidianin holvi",
+          "vault",
+          "Markdown"
+        ],
+        "phrases": [
+          "valitse Obsidianin holvi",
+          "tallenna kokousmuistiinpanot Obsidianiin",
+          "vie kokousyhteenveto Obsidianiin Markdown-muodossa"
+        ]
+      }
+    },
+    "fr": {
+      "meetings.tab.noteApps": {
+        "language": "fr",
+        "words": [
+          "apps de notes",
+          "intégrations",
+          "export des notes de réunion",
+          "export des transcriptions"
+        ],
+        "phrases": [
+          "connecter votre appli de notes à EnviousMeet",
+          "envoyer vos notes de réunion vers votre appli de notes",
+          "exporter vos résumés et transcriptions de réunion vers votre appli de notes"
+        ]
+      },
+      "meetingNoteAppObsidian": {
+        "language": "fr",
+        "words": [
+          "Obsidian",
+          "coffre Obsidian",
+          "vault Obsidian",
+          "Markdown"
+        ],
+        "phrases": [
+          "envoyer vos résumés de réunion dans Obsidian",
+          "choisir le coffre Obsidian pour vos notes de réunion",
+          "enregistrer vos notes de réunion en Markdown dans Obsidian"
+        ]
+      }
+    },
+    "hi": {
+      "meetings.tab.noteApps": {
+        "language": "hi",
+        "title": "नोट्स ऐप",
+        "words": [
+          "नोट्स ऐप जोड़ें",
+          "नोट्स ऐप इंटीग्रेशन",
+          "मीटिंग नोट्स एक्सपोर्ट"
+        ],
+        "phrases": [
+          "अपना नोट्स ऐप कैसे जोड़ें",
+          "मीटिंग के नोट्स अपने नोट्स ऐप में कैसे भेजें",
+          "मीटिंग का सारांश और ट्रांसक्रिप्ट अपने नोट्स ऐप में सेव करना है"
+        ]
+      },
+      "meetingNoteAppObsidian": {
+        "language": "hi",
+        "title": "Obsidian",
+        "words": [
+          "Obsidian",
+          "वॉल्ट",
+          "vault",
+          "Markdown"
+        ],
+        "phrases": [
+          "मीटिंग के नोट्स के लिए Obsidian में वॉल्ट कैसे चुनें",
+          "मीटिंग का सारांश Obsidian में कैसे भेजें",
+          "मीटिंग के नोट्स Obsidian में Markdown में सेव करें"
+        ]
+      }
+    },
+    "hr": {
+      "meetings.tab.noteApps": {
+        "language": "hr",
+        "title": "aplikacije za bilješke",
+        "words": [
+          "integracije",
+          "izvoz bilješki"
+        ],
+        "phrases": [
+          "poveži aplikaciju za bilješke",
+          "pošalji bilješke sa sastanka u aplikaciju za bilješke",
+          "izvezi sažetak i transkript sastanka u aplikaciju za bilješke"
+        ]
+      },
+      "meetingNoteAppObsidian": {
+        "language": "hr",
+        "title": "Obsidian",
+        "words": [
+          "Obsidian",
+          "vault",
+          "Markdown"
+        ],
+        "phrases": [
+          "spremi bilješke sa sastanka u Obsidian",
+          "odaberi trezor u Obsidianu"
+        ]
+      }
+    },
+    "hu": {
+      "meetings.tab.noteApps": {
+        "language": "hu",
+        "title": "jegyzetappok",
+        "words": [
+          "jegyzetapp-integráció",
+          "jegyzetexport"
+        ],
+        "phrases": [
+          "jegyzetapp csatlakoztatása",
+          "megbeszélés jegyzeteinek mentése a jegyzetappomba",
+          "összefoglaló és átirat küldése a jegyzetappomba"
+        ]
+      },
+      "meetingNoteAppObsidian": {
+        "language": "hu",
+        "title": "Obsidian",
+        "words": [
+          "Obsidian-tároló",
+          "vault",
+          "Markdown"
+        ],
+        "phrases": [
+          "Obsidian-tároló kiválasztása",
+          "megbeszélés jegyzeteinek mentése az Obsidianba",
+          "összefoglaló mentése az Obsidianba Markdown-formátumban"
+        ]
+      }
+    },
+    "it": {
+      "meetings.tab.noteApps": {
+        "language": "it",
+        "title": "app per le note",
+        "words": [
+          "integrazioni",
+          "esportazione note"
+        ],
+        "phrases": [
+          "collegare la mia app per le note",
+          "salvare gli appunti delle riunioni nella mia app per le note",
+          "inviare riepiloghi e trascrizioni delle riunioni alla mia app per le note"
+        ]
+      },
+      "meetingNoteAppObsidian": {
+        "language": "it",
+        "title": "Obsidian",
+        "words": [
+          "vault di Obsidian",
+          "note Markdown"
+        ],
+        "phrases": [
+          "salvare le note delle riunioni in Obsidian",
+          "scegliere il vault di Obsidian",
+          "esportare i riepiloghi in Obsidian come note Markdown"
+        ]
+      }
+    },
+    "ja": {
+      "meetings.tab.noteApps": {
+        "language": "ja",
+        "title": "メモアプリ",
+        "words": [
+          "ノートアプリ",
+          "メモアプリ連携",
+          "外部連携",
+          "会議メモの書き出し"
+        ],
+        "phrases": [
+          "会議メモをメモアプリに送る",
+          "会議の要約や文字起こしをメモアプリに保存する",
+          "使っているノートアプリと連携する"
+        ]
+      },
+      "meetingNoteAppObsidian": {
+        "language": "ja",
+        "title": "Obsidian",
+        "words": [
+          "保管庫",
+          "vault",
+          "Markdown"
+        ],
+        "phrases": [
+          "会議メモをObsidianに保存する",
+          "Obsidianの保管庫を選ぶ",
+          "Obsidianに送る内容を選ぶ"
+        ]
+      }
+    },
+    "ko": {
+      "meetings.tab.noteApps": {
+        "language": "ko",
+        "title": "메모 앱",
+        "words": [
+          "노트 앱",
+          "메모 앱 연결",
+          "메모 앱 연동",
+          "회의록 내보내기"
+        ],
+        "phrases": [
+          "회의 메모를 쓰던 노트 앱으로 보내기",
+          "회의 요약을 메모 앱에 저장",
+          "회의 녹취록을 메모 앱으로 내보내기"
+        ]
+      },
+      "meetingNoteAppObsidian": {
+        "language": "ko",
+        "title": "Obsidian",
+        "words": [
+          "옵시디언",
+          "볼트",
+          "vault",
+          "마크다운",
+          "markdown"
+        ],
+        "phrases": [
+          "옵시디언에 회의록 저장",
+          "옵시디언 볼트 선택",
+          "회의 요약을 옵시디언으로 보내기"
+        ]
+      }
+    },
+    "lt": {
+      "meetings.tab.noteApps": {
+        "language": "lt",
+        "title": "užrašų programėlės",
+        "words": [
+          "užrašų programos",
+          "integracijos",
+          "užrašų eksportas"
+        ],
+        "phrases": [
+          "prijungti užrašų programėlę",
+          "siųsti susitikimų užrašus į užrašų programėlę",
+          "išsaugoti susitikimo santrauką ir transkripciją užrašų programėlėje"
+        ]
+      },
+      "meetingNoteAppObsidian": {
+        "language": "lt",
+        "title": "Obsidian",
+        "words": [
+          "Obsidian saugykla",
+          "vault",
+          "Markdown"
+        ],
+        "phrases": [
+          "pasirinkti Obsidian saugyklą",
+          "siųsti susitikimų užrašus į Obsidian",
+          "išsaugoti susitikimo santrauką Obsidian Markdown formatu"
+        ]
+      }
+    },
+    "lv": {
+      "meetings.tab.noteApps": {
+        "language": "lv",
+        "title": "piezīmju lietotnes",
+        "words": [
+          "lietotņu integrācijas",
+          "piezīmju eksports",
+          "transkripta eksports"
+        ],
+        "phrases": [
+          "pievienot piezīmju lietotni",
+          "saglabāt sapulču piezīmes piezīmju lietotnē",
+          "nosūtīt sapulces kopsavilkumu un transkriptu uz piezīmju lietotni"
+        ]
+      },
+      "meetingNoteAppObsidian": {
+        "language": "lv",
+        "title": "Obsidian",
+        "words": [
+          "Obsidian krātuve",
+          "Obsidian vault",
+          "Markdown"
+        ],
+        "phrases": [
+          "izvēlēties Obsidian krātuvi",
+          "saglabāt sapulču piezīmes Obsidian krātuvē",
+          "nosūtīt sapulces kopsavilkumu uz Obsidian"
+        ]
+      }
+    },
+    "mt": {
+      "meetings.tab.noteApps": {
+        "language": "mt",
+        "title": "apps għan-noti",
+        "words": [
+          "integrazzjonijiet",
+          "app tan-noti",
+          "esportazzjoni tan-noti"
+        ],
+        "phrases": [
+          "qabbad l-app tan-noti tiegħi",
+          "ibgħat in-noti tal-laqgħat lill-app tan-noti",
+          "esporta s-sommarju u t-traskrizzjoni tal-laqgħa lejn l-app tan-noti"
+        ]
+      },
+      "meetingNoteAppObsidian": {
+        "language": "mt",
+        "title": "Obsidian",
+        "words": [
+          "vault",
+          "vault ta’ Obsidian",
+          "Markdown"
+        ],
+        "phrases": [
+          "agħżel il-vault ta’ Obsidian",
+          "ibgħat in-noti tal-laqgħat f’Obsidian"
+        ]
+      }
+    },
+    "nl": {
+      "meetings.tab.noteApps": {
+        "language": "nl",
+        "title": "notitie-apps",
+        "words": [
+          "notitie-integraties",
+          "notitie-export"
+        ],
+        "phrases": [
+          "mijn notitie-app koppelen",
+          "vergadernotities opslaan in mijn notitie-app",
+          "samenvatting en transcript naar mijn notitie-app sturen"
+        ]
+      },
+      "meetingNoteAppObsidian": {
+        "language": "nl",
+        "title": "Obsidian",
+        "words": [
+          "Obsidian-kluis",
+          "vault",
+          "Markdown"
+        ],
+        "phrases": [
+          "vergadernotities opslaan in Obsidian",
+          "Obsidian-vault kiezen",
+          "vergadersamenvatting als Markdown naar Obsidian sturen"
+        ]
+      }
+    },
+    "pl": {
+      "meetings.tab.noteApps": {
+        "language": "pl",
+        "title": "aplikacje do notatek",
+        "words": [
+          "integracje",
+          "eksport notatek",
+          "eksport transkrypcji"
+        ],
+        "phrases": [
+          "podłącz aplikację do notatek",
+          "wyślij notatki ze spotkań do aplikacji do notatek",
+          "zapisz podsumowanie i transkrypcję w aplikacji do notatek"
+        ]
+      },
+      "meetingNoteAppObsidian": {
+        "language": "pl",
+        "title": "Obsidian",
+        "words": [
+          "skarbiec Obsidiana",
+          "vault Obsidiana",
+          "Markdown"
+        ],
+        "phrases": [
+          "wyślij notatki ze spotkań do Obsidiana",
+          "wybierz skarbiec Obsidiana na notatki ze spotkań",
+          "zapisz podsumowanie spotkania w Obsidianie w formacie Markdown"
+        ]
+      }
+    },
+    "pt": {
+      "meetings.tab.noteApps": {
+        "language": "pt",
+        "title": "apps de notas",
+        "words": [
+          "apps de anotações",
+          "integrações",
+          "exportar notas de reuniões"
+        ],
+        "phrases": [
+          "conectar meu app de notas",
+          "enviar notas de reuniões para meu app de notas",
+          "exportar resumos e transcrições para um app de notas"
+        ]
+      },
+      "meetingNoteAppObsidian": {
+        "language": "pt",
+        "title": "Obsidian",
+        "words": [
+          "cofre do Obsidian",
+          "vault",
+          "Markdown"
+        ],
+        "phrases": [
+          "escolher o cofre do Obsidian",
+          "enviar notas de reuniões para o Obsidian",
+          "salvar resumos de reuniões no Obsidian"
+        ]
+      }
+    },
+    "ro": {
+      "meetings.tab.noteApps": {
+        "language": "ro",
+        "title": "aplicații de notițe",
+        "words": [
+          "integrări",
+          "export notițe"
+        ],
+        "phrases": [
+          "cum conectez aplicația mea de notițe",
+          "trimite notițele de la ședințe în aplicația mea de notițe",
+          "exportă rezumatul și transcrierea ședinței în aplicația de notițe"
+        ]
+      },
+      "meetingNoteAppObsidian": {
+        "language": "ro",
+        "title": "Obsidian",
+        "words": [
+          "vault Obsidian",
+          "seif Obsidian",
+          "Markdown"
+        ],
+        "phrases": [
+          "salvează notițele de la ședințe în Obsidian",
+          "cum aleg vault-ul din Obsidian"
+        ]
+      }
+    },
+    "ru": {
+      "meetings.tab.noteApps": {
+        "language": "ru",
+        "title": "приложения для заметок",
+        "words": [
+          "интеграции",
+          "экспорт заметок",
+          "экспорт расшифровки"
+        ],
+        "phrases": [
+          "подключить приложение для заметок",
+          "отправлять заметки со встреч в приложение для заметок",
+          "сохранять сводки и расшифровки встреч в приложении для заметок"
+        ]
+      },
+      "meetingNoteAppObsidian": {
+        "language": "ru",
+        "title": "Obsidian",
+        "words": [
+          "хранилище Obsidian",
+          "Markdown",
+          "обсидиан"
+        ],
+        "phrases": [
+          "сохранять заметки со встреч в Obsidian",
+          "выбрать хранилище Obsidian",
+          "отправлять сводки встреч в Obsidian в формате Markdown"
+        ]
+      }
+    },
+    "sk": {
+      "meetings.tab.noteApps": {
+        "language": "sk",
+        "title": "aplikácie na poznámky",
+        "words": [
+          "poznámkové aplikácie",
+          "integrácie",
+          "export poznámok"
+        ],
+        "phrases": [
+          "pripojiť aplikáciu na poznámky",
+          "posielať poznámky zo stretnutí do aplikácie na poznámky",
+          "exportovať zhrnutia a prepisy stretnutí do aplikácie na poznámky"
+        ]
+      },
+      "meetingNoteAppObsidian": {
+        "language": "sk",
+        "title": "Obsidian",
+        "words": [
+          "trezor v Obsidiane",
+          "vault",
+          "Markdown"
+        ],
+        "phrases": [
+          "ukladať poznámky zo stretnutí do Obsidianu",
+          "vybrať trezor v Obsidiane"
+        ]
+      }
+    },
+    "sl": {
+      "meetings.tab.noteApps": {
+        "language": "sl",
+        "title": "aplikacije za zapiske",
+        "words": [
+          "integracije",
+          "izvoz zapiskov",
+          "pošiljanje zapiskov"
+        ],
+        "phrases": [
+          "poveži aplikacijo za zapiske",
+          "pošlji zapiske s sestanka v aplikacijo za zapiske",
+          "shrani povzetek in prepis sestanka v aplikacijo za zapiske"
+        ]
+      },
+      "meetingNoteAppObsidian": {
+        "language": "sl",
+        "title": "Obsidian",
+        "words": [
+          "shramba v Obsidianu",
+          "vault",
+          "Markdown"
+        ],
+        "phrases": [
+          "pošlji zapiske s sestanka v Obsidian",
+          "izberi shrambo v Obsidianu",
+          "shrani povzetek sestanka v Obsidian kot Markdown"
+        ]
+      }
+    },
+    "sv": {
+      "meetings.tab.noteApps": {
+        "language": "sv",
+        "title": "anteckningsappar",
+        "words": [
+          "integrationer",
+          "anteckningsprogram",
+          "exportera mötesanteckningar"
+        ],
+        "phrases": [
+          "koppla en anteckningsapp till EnviousMeet",
+          "skicka mötesanteckningar till min anteckningsapp",
+          "spara sammanfattning och transkription i min anteckningsapp"
+        ]
+      },
+      "meetingNoteAppObsidian": {
+        "language": "sv",
+        "title": "Obsidian",
+        "words": [
+          "Obsidian-valv",
+          "vault",
+          "Markdown"
+        ],
+        "phrases": [
+          "spara mötesanteckningar i Obsidian",
+          "välja valv i Obsidian"
+        ]
+      }
+    },
+    "tr": {
+      "meetings.tab.noteApps": {
+        "language": "tr",
+        "title": "not uygulamaları",
+        "words": [
+          "not uygulaması entegrasyonu",
+          "toplantı notlarını dışa aktar"
+        ],
+        "phrases": [
+          "not uygulamamı bağla",
+          "toplantı özetini not uygulamama gönder",
+          "toplantı dökümünü not uygulamama aktar"
+        ]
+      },
+      "meetingNoteAppObsidian": {
+        "language": "tr",
+        "title": "Obsidian",
+        "words": [
+          "Obsidian kasası",
+          "vault",
+          "Markdown"
+        ],
+        "phrases": [
+          "toplantı notlarını Obsidian'a kaydet",
+          "Obsidian kasasını seç"
+        ]
+      }
+    },
+    "uk": {
+      "meetings.tab.noteApps": {
+        "language": "uk",
+        "title": "застосунки для нотаток",
+        "words": [
+          "додатки для нотаток",
+          "інтеграції",
+          "експорт нотаток"
+        ],
+        "phrases": [
+          "як підключити застосунок для нотаток",
+          "як надіслати нотатки із зустрічі у свій застосунок для нотаток",
+          "як експортувати підсумок і транскрипцію зустрічі в застосунок для нотаток"
+        ]
+      },
+      "meetingNoteAppObsidian": {
+        "language": "uk",
+        "title": "Obsidian",
+        "words": [
+          "сховище Obsidian",
+          "Markdown"
+        ],
+        "phrases": [
+          "як зберігати нотатки із зустрічей в Obsidian",
+          "як вибрати сховище Obsidian для нотаток із зустрічей"
+        ]
+      }
+    },
+    "vi": {
+      "meetings.tab.noteApps": {
+        "language": "vi",
+        "title": "ứng dụng ghi chú",
+        "words": [
+          "app ghi chú",
+          "tích hợp ứng dụng ghi chú",
+          "xuất ghi chú cuộc họp"
+        ],
+        "phrases": [
+          "kết nối ứng dụng ghi chú",
+          "gửi ghi chú và bản tóm tắt cuộc họp sang app ghi chú",
+          "lưu bản chép lời cuộc họp vào ứng dụng ghi chú"
+        ]
+      },
+      "meetingNoteAppObsidian": {
+        "language": "vi",
+        "title": "Obsidian",
+        "words": [
+          "vault Obsidian",
+          "Markdown"
+        ],
+        "phrases": [
+          "chọn kho Obsidian",
+          "lưu ghi chú cuộc họp vào Obsidian",
+          "gửi bản tóm tắt cuộc họp sang Obsidian"
+        ]
+      }
+    },
+    "zh": {
+      "meetings.tab.noteApps": {
+        "language": "zh",
+        "title": "笔记应用",
+        "words": [
+          "笔记应用集成",
+          "会议笔记导出",
+          "会议摘要导出",
+          "会议转录导出"
+        ],
+        "phrases": [
+          "怎么连接我用的笔记应用",
+          "把会议摘要和转录全文发送到笔记应用",
+          "怎么选会议笔记保存到哪个文件夹"
+        ]
+      },
+      "meetingNoteAppObsidian": {
+        "language": "zh",
+        "title": "Obsidian",
+        "words": [
+          "Obsidian 仓库",
+          "vault",
+          "Obsidian 导出",
+          "Markdown 笔记"
+        ],
+        "phrases": [
+          "怎么把会议笔记保存到 Obsidian",
+          "怎么选用来保存会议笔记的 Obsidian 仓库",
+          "把会议摘要以 Markdown 格式导出到 Obsidian"
+        ]
+      }
+    }
+  },
+  "edits": [
+    {
+      "language": "de",
+      "id": "meetings.tab.noteApps",
+      "field": "phrases",
+      "value": [
+        "Notiz-App verbinden",
+        "Meetingnotizen an Notiz-App senden",
+        "Zusammenfassung und Transkript in Notiz-App exportieren"
+      ],
+      "why": "council: no \"meine\""
+    },
+    {
+      "language": "de",
+      "id": "meetingNoteAppObsidian",
+      "field": "words",
+      "value": [
+        "Obsidian",
+        "Obsidian-Vault",
+        "Vault",
+        "Markdown"
+      ],
+      "why": "council: the word alone"
+    },
+    {
+      "language": "de",
+      "id": "meetingNoteAppObsidian",
+      "field": "phrases",
+      "value": [
+        "Meetingnotizen in Obsidian speichern",
+        "Obsidian-Vault für Meetingnotizen auswählen",
+        "Meetingzusammenfassung als Markdown-Notiz an Obsidian senden"
+      ],
+      "why": "council: the vault is not chosen in Obsidian"
+    }
+  ]
+}

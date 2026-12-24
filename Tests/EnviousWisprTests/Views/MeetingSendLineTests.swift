@@ -1,12 +1,12 @@
 import AppKit
 import EnviousWisprAppKitTestSupport
-import EnviousWisprNoteApps
 import Foundation
 import SwiftUI
 import Testing
 
 @testable import EnviousWisprAppKit
 @testable import EnviousWisprCore
+@testable import EnviousWisprNoteApps
 @testable import EnviousWisprStorage
 
 /// #5652: when this fails, a button of a line under the meeting's title is cut off or cannot be
@@ -204,9 +204,9 @@ struct MeetingSendActionTests {
         return url
       }
 
-      func take(_ vault: URL) async -> String? {
-        let problem = MeetingSendLine.takeVault(
-          vault, meetingID: meeting, app: .obsidian, sender, noteApps)
+      func take(_ vault: URL, list: ObsidianVaults = ObsidianVaults()) async -> String? {
+        let problem = await MeetingSendLine.takeVault(
+          vault, meetingID: meeting, app: .obsidian, sender, noteApps, list: list)
         await sender.waitUntilIdle()
         return problem
       }
@@ -224,7 +224,7 @@ struct MeetingSendActionTests {
       let waiting = try await Waiting()
       let line = try #require(waiting.sender.lines(for: waiting.meeting).first)
       let content = MeetingSendCopy.content(for: line, vaultName: "gone")
-      #expect(content.buttons.map(\.action) == [.chooseVault, .tryNow])
+      #expect(content.buttons.map(\.action) == [.chooseVault, .tryNow, .cancel])
     }
 
     @Test("a folder that is no vault is refused and nothing changes")
@@ -243,6 +243,21 @@ struct MeetingSendActionTests {
       try FileManager.default.removeItem(at: waiting.setupFolder)
       try Data().write(to: waiting.setupFolder)
       let problem = await waiting.take(vault)
+      #expect(problem == "Your choice could not be saved.")
+      #expect(waiting.meetingsVault == "gone")
+      #expect(waiting.app.calls == ["create"])
+    }
+
+    @Test("a vault whose disk does not answer is not taken, and is not called something else")
+    func noAnswer() async throws {
+      let waiting = try await Waiting()
+      let disk = DispatchSemaphore(value: 0)
+      defer { disk.signal() }
+      let list = ObsidianVaults(listFile: waiting.folder, timeLimit: 0.05) { _ in
+        disk.wait()
+        return nil
+      }
+      let problem = await waiting.take(try waiting.folder("Slow", isVault: true), list: list)
       #expect(problem == "Your choice could not be saved.")
       #expect(waiting.meetingsVault == "gone")
       #expect(waiting.app.calls == ["create"])

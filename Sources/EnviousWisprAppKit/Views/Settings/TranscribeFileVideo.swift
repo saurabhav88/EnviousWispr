@@ -2,12 +2,13 @@ import AVFoundation
 import AppKit
 import SwiftUI
 
-// The picture of a video on step 4 of Transcribe a File (#5634): where the page has a place for
-// it, the box that shows it, and the place over the words with its Hide and Show video.
+// The picture of a video on step 4 of Transcribe a File (#5634) and on History's transcript page
+// (#5655): where the page has a place for it, the box that shows it, and the place over the words
+// with its Hide and Show video.
 
 // MARK: - The place
 
-/// Where the picture stands on the Done page.
+/// Where the picture stands on the Done page and on History's transcript page.
 enum TranscribeFileVideoPlace: Equatable {
   /// At the top of the column beside the words.
   case beside
@@ -27,17 +28,18 @@ enum TranscribeFileVideoPlace: Equatable {
 
   /// `room`: the height of the column beside the words, or the height that the words and a picture
   /// can have where there is none. `isWanted`: the person's own choice, which only the place over
-  /// the words has. `hasSpeakers`: whether their card stands in the column too.
+  /// the words has. `hasSpeakers`: whether their card stands in the column too. `leastUnder`: the
+  /// height that has to be left under the picture in the column; Done has "Take it with you" there
+  /// (`minimumTakeHeight`), History nothing.
   ///
   /// Nothing stands over the words while the heading scrolls with them. The heading and the view
   /// switch then take from the same room, so a line or two would be left under the picture.
   static func on(
     _ page: TranscribeFilePageSize, headerIsFixed: Bool, room: CGFloat, isWanted: Bool,
-    hasSpeakers: Bool
+    hasSpeakers: Bool, leastUnder: CGFloat
   ) -> Self {
     if TranscribeFileView.doneShowsSide(pageWidth: page.width) {
-      return roomForTake(inColumn: room, hasSpeakers: hasSpeakers) < minimumTakeHeight
-        ? .none : .beside
+      return roomForTake(inColumn: room, hasSpeakers: hasSpeakers) < leastUnder ? .none : .beside
     }
     guard !TranscribeFileView.donePlayerIsSmall(page), headerIsFixed,
       room >= heightAboveWords + minimumWordsHeight
@@ -121,6 +123,10 @@ struct TranscribeFileVideoRoom<Content: View>: View {
   let video: FileVideoFollower?
   let isColumn: Bool
   var hasSpeakers = false
+  var leastUnder = TranscribeFileVideoPlace.minimumTakeHeight
+  /// History has the place from the start, while it is not known yet whether the file has a
+  /// picture (`HistoryTranscriptVideo.keepsPlace`).
+  var keepsPlace = false
   var headerIsFixed = true
   var isWanted = true
   var spare = TranscribeFileVideoSpare()
@@ -131,18 +137,21 @@ struct TranscribeFileVideoRoom<Content: View>: View {
   var body: some View {
     GeometryReader { area in
       let isUsed =
-        video.map { $0.status != .none } == true
+        (keepsPlace || video.map { $0.status != .none } == true)
         && isColumn == TranscribeFileView.doneShowsSide(pageWidth: page.width)
       let place: TranscribeFileVideoPlace =
         isUsed
         ? .on(
           page, headerIsFixed: headerIsFixed,
           room: isColumn ? area.size.height : spare.room(area.size.height), isWanted: isWanted,
-          hasSpeakers: hasSpeakers)
+          hasSpeakers: hasSpeakers, leastUnder: leastUnder)
         : .none
+      // Added to what the content says: on History's page the place over the words is inside the
+      // room of the column.
       content(area.size.height, place)
-        .preference(
-          key: TranscribeFileVideoPlaceKey.self, value: place == .beside || place == .above)
+        .transformPreference(TranscribeFileVideoPlaceKey.self) {
+          $0 = $0 || place == .beside || place == .above
+        }
     }
   }
 }
@@ -154,24 +163,35 @@ struct TranscribeFileVideoAboveWords: ViewModifier {
   let headerIsFixed: Bool
   @Binding var isWanted: Bool
   @Binding var spare: TranscribeFileVideoSpare
+  /// See `TranscribeFileVideoRoom`: an empty box, or room for the line, till the picture comes.
+  var keepsPlace = false
 
   @Environment(\.transcribeFilePageSize) private var page
 
   func body(content: Content) -> some View {
     TranscribeFileVideoRoom(
-      video: video, isColumn: false, headerIsFixed: headerIsFixed, isWanted: isWanted, spare: spare
+      video: video, isColumn: false, keepsPlace: keepsPlace, headerIsFixed: headerIsFixed,
+      isWanted: isWanted, spare: spare
     ) { height, place in
       let isShown = place == .above && video?.status == .showing
+      let isKept = place == .above && keepsPlace
       // Until its first frame it is here, clear, hidden or without a place too: only with a frame
       // is there something to bring back.
       let isChecked =
         video?.status == .checking && !TranscribeFileView.doneShowsSide(pageWidth: page.width)
       VStack(spacing: 0) {
         if let video, isShown || isChecked {
-          TranscribeFileVideoBox(video: video, onHide: { isWanted = false })
+          TranscribeFileVideoBox(video: video, isKept: isKept, onHide: { isWanted = false })
             .id(ObjectIdentifier(video))
-        } else if place == .hidden, video?.status == .showing {
+        } else if isKept {
+          TranscribeFileVideoBox(keptInColumn: false)
+        }
+        if place == .hidden, video?.status == .showing || keepsPlace {
+          let isOffered = video?.status == .showing
           showLine
+            .opacity(isOffered ? 1 : 0)
+            .disabled(!isOffered)
+            .accessibilityHidden(!isOffered)
         }
         content
       }
@@ -223,9 +243,11 @@ private struct TranscribeFileVideoLinkLabel: View {
 /// black at its sides.
 ///
 /// It is on the page before there is anything to show, clear, out of the way of the pointer and
-/// taking no room, so the video's layer has its place and size when the first frame comes.
+/// taking no room, so the video's layer has its place and size when the first frame comes. Where
+/// its place is kept till then (History), it is that place: black, empty and with nothing to press.
 struct TranscribeFileVideoBox<Picture: View>: View {
   let isShown: Bool
+  var isKept = false
   let state: MeetingPlaybackController.State
   let onPress: () -> Void
   /// Nil in the column, which always shows it.
@@ -238,7 +260,9 @@ struct TranscribeFileVideoBox<Picture: View>: View {
       isCard
       ? TranscribeFileVideoPlace.columnPictureHeight : TranscribeFileVideoPlace.heightAboveWords
     let shape = RoundedRectangle(cornerRadius: isCard ? SettingsLayout.sectionRadius : 0)
+    let takesPlace = isShown || isKept
     picture
+      .opacity(isShown ? 1 : 0)
       .frame(maxWidth: isCard ? 300 : .infinity)
       .frame(height: height)
       // A filled shape: a plain color here is drawn with the round corners of the card around it.
@@ -248,13 +272,14 @@ struct TranscribeFileVideoBox<Picture: View>: View {
         shape.strokeBorder(isCard ? Color.stDivider : Color.clear, lineWidth: 1)
           .allowsHitTesting(false)
       )
-      .opacity(isShown ? 1 : 0)
+      .opacity(takesPlace ? 1 : 0)
       .overlay { if isShown { playButton } }
       .overlay(alignment: .topTrailing) {
         if isShown, let onHide { hideButton(onHide) }
       }
       .allowsHitTesting(isShown)
-      .frame(height: isShown ? height : 0, alignment: .top)
+      .accessibilityHidden(!isShown)
+      .frame(height: takesPlace ? height : 0, alignment: .top)
   }
 
   private var playButton: some View {
@@ -323,11 +348,20 @@ struct TranscribeFileVideoBox<Picture: View>: View {
   }
 }
 
+extension TranscribeFileVideoBox where Picture == Color {
+  /// The kept place before there is a player, and so no picture to wait for either.
+  init(keptInColumn: Bool) {
+    self.init(
+      isShown: false, isKept: true, state: .idle, onPress: {}, onHide: keptInColumn ? nil : {}
+    ) { Color.clear }
+  }
+}
+
 extension TranscribeFileVideoBox where Picture == TranscribeFileVideoLayer {
-  init(video: FileVideoFollower, onHide: (() -> Void)? = nil) {
+  init(video: FileVideoFollower, isKept: Bool = false, onHide: (() -> Void)? = nil) {
     let sound = video.sound
     self.init(
-      isShown: video.status == .showing, state: sound.state,
+      isShown: video.status == .showing, isKept: isKept, state: sound.state,
       onPress: {
         if HistoryTranscriptPresentation.playAction(for: sound.state) == .pause {
           sound.pause()

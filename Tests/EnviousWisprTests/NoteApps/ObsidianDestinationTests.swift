@@ -147,13 +147,22 @@ struct ObsidianDestinationTests {
     let attempt = vault.attempt(folder: "Clients")
 
     #expect(await slow.create(vault.note(), attempt: attempt) == .noAnswer)
-    // The first write still runs, so nobody may say that the note is absent.
-    #expect(await slow.find(attempt) == .unknown(.vaultMissing))
+    // The first write still runs, so nobody may say that the note is absent, or the vault.
+    #expect(await slow.find(attempt) == .unknown(.unclear))
+    let receipt = NoteReceipt(
+      markerID: attempt.id, noteID: "Clients/Pricing review.md", place: attempt.place,
+      title: "Pricing review", parts: attempt.parts, sourceHash: "", theirVersion: "",
+      sentAt: attempt.at)
+    #expect(await slow.version(of: receipt) == .unknown(.serverUnavailable))
+    #expect(await slow.opening(receipt) == .failed(.unclear))
+    #expect(await slow.places(near: attempt.place) == .failure(.serverUnavailable))
+    #expect(
+      await slow.makePlace(named: "New", beside: attempt.place) == .failure(.serverUnavailable))
     #expect(await slow.create(vault.note(), attempt: attempt) == .noAnswer)
     disk.signal()
     disk.signal()
     var found = await slow.find(attempt)
-    for _ in 0..<100 where found == .unknown(.vaultMissing) { found = await slow.find(attempt) }
+    for _ in 0..<100 where found == .unknown(.unclear) { found = await slow.find(attempt) }
     #expect(found.noteID == "Clients/Pricing review.md")
     // The second write did not start in time, so it was left out.
     #expect(vault.files("Clients") == ["Pricing review.md"])
@@ -579,7 +588,7 @@ struct ObsidianDestinationTests {
   // MARK: - Obsidian's vault list
 
   @Test("the open vault is first, then the newest, and only folders that are vaults")
-  func vaultOrder() throws {
+  func vaultOrder() async throws {
     let vault = try Vault()
     var roots: [String] = []
     for name in ["old", "new", "open"] {
@@ -597,19 +606,19 @@ struct ObsidianDestinationTests {
     ]
     try JSONSerialization.data(withJSONObject: ["vaults": entries]).write(to: list)
 
-    let found = ObsidianVaults(listFile: list).vaults()
+    let found = await ObsidianVaults(listFile: list).listed()
 
-    #expect(found.map(\.lastPathComponent) == ["open", "new", "old"])
+    #expect(found.map(\.name) == ["open", "new", "old"])
   }
 
   @Test("a missing or damaged vault list gives no vaults")
-  func damagedList() throws {
+  func damagedList() async throws {
     let vault = try Vault()
     let list = vault.base.appending(path: "obsidian.json")
-    #expect(ObsidianVaults(listFile: list).vaults().isEmpty)
+    #expect(await ObsidianVaults(listFile: list).listed().isEmpty)
 
     try Data("{\"vaults\":".utf8).write(to: list)
-    #expect(ObsidianVaults(listFile: list).vaults().isEmpty)
+    #expect(await ObsidianVaults(listFile: list).listed().isEmpty)
   }
 }
 

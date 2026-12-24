@@ -64,7 +64,7 @@ struct NoteAppSetupSheet: View {
             "Note app setup: heading above the Obsidian vault (a folder) that gets the notes."
         ))
       if let vault = model.vault {
-        NoteAppFolderField(name: vault.lastPathComponent, path: Self.shownPath(vault)) {
+        NoteAppFolderField(name: vault.name, path: Self.shownPath(vault.path)) {
           changeControl
         }
       } else {
@@ -99,7 +99,7 @@ struct NoteAppSetupSheet: View {
     if model.vaultIsMissing {
       return MeetingSendCopy.words(
         .vaultMissing, .init(app: .obsidian, place: "", action: nil, canChoosePlace: false),
-        vaultName: model.vault?.lastPathComponent)
+        vaultName: model.vault?.name)
     }
     guard model.vaultWasFound else { return nil }
     return String(
@@ -127,7 +127,7 @@ struct NoteAppSetupSheet: View {
         selection: vaultChoice, valueLabel: String(localized: changeTitle)
       ) {
         ForEach(model.menuVaults, id: \.self) { vault in
-          Text(verbatim: vault.lastPathComponent).tag(vault.path(percentEncoded: false))
+          Text(verbatim: vault.name).tag(vault.path)
         }
         Text(
           "Choose another folder…",
@@ -152,9 +152,9 @@ struct NoteAppSetupSheet: View {
   /// The empty tag is "Choose another folder".
   private var vaultChoice: Binding<String> {
     Binding(
-      get: { model.vault?.path(percentEncoded: false) ?? "" },
+      get: { model.vault?.path ?? "" },
       set: { path in
-        if let vault = model.menuVaults.first(where: { $0.path(percentEncoded: false) == path }) {
+        if let vault = model.menuVaults.first(where: { $0.path == path }) {
           model.select(vault)
         } else {
           Task { await model.chooseAnotherFolder() }
@@ -314,9 +314,7 @@ struct NoteAppSetupSheet: View {
   }
 
   /// "Documents/Work" for a folder in the home folder, else the whole path.
-  static func shownPath(_ url: URL) -> String {
-    var path = url.path(percentEncoded: false)
-    while path.count > 1, path.hasSuffix("/") { path.removeLast() }
+  static func shownPath(_ path: String) -> String {
     var home = URL.homeDirectory.path(percentEncoded: false)
     if !home.hasSuffix("/") { home += "/" }
     return path.hasPrefix(home) ? String(path.dropFirst(home.count)) : path

@@ -1764,6 +1764,34 @@ struct TranscriptCoordinatorMeetingTests {
       #expect(gate.anyTimedOut == false, "a held write was released by its timeout")
     }
 
+    @Test("a speaker's name that is still being saved is in what History copies (#5655)")
+    func copiesANameOnItsWay() async throws {
+      let coordinator = TranscriptCoordinator(store: TranscriptStore(directory: Self.makeTempDir()))
+      let turn = Turn(id: "t1", speakerId: "mic:1", startMs: 0, endMs: 900, originalTextRange: 0..<5)
+      let row = Transcript(
+        text: "hello", backendType: .parakeet, importedFileName: "call.mp4",
+        speakerAnalysis: .labeled(count: 1), speakerNames: ["mic:1": "Ana"], turns: [turn])
+      try await coordinator.saveAndShow(row)
+      let copied = {
+        HistoryTranscriptExport.text(
+          rowID: row.id, coordinator: coordinator, mode: .cleaned, timesOn: false) ?? ""
+      }
+      #expect(copied().contains("Ana"))
+      let gate = WorkerGate()
+      defer { gate.releaseAll() }
+      coordinator.transactionExecutorForTesting.ordinaryWriteWillStartForTesting = { gate.hook() }
+      let rename = Task { @MainActor in
+        await coordinator.renameSpeaker(id: row.id, speakerId: "mic:1", name: "Bea", isMeeting: false)
+      }
+      try #require(await gate.waitForStart(), "the rename never reached the worker")
+      #expect(coordinator.currentRow(id: row.id)?.speakerNames?["mic:1"] == "Ana", "not saved yet")
+      #expect(copied().contains("Bea") && !copied().contains("Ana"))
+      gate.releaseOne()
+      #expect(await rename.value == nil)
+      #expect(copied().contains("Bea"))
+      #expect(gate.anyTimedOut == false, "a held write was released by its timeout")
+    }
+
     @Test("a cleaned update keeps a rename queued before it, and an import rename uses the row as it is then")
     func semanticUpdatesKeepWhatEarlierCommandsLeft() async throws {
       let dir = Self.makeTempDir()
