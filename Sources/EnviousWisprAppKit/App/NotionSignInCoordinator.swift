@@ -111,6 +111,8 @@ final class NotionSignInCoordinator {
   ) async throws(NoteSendFailure) -> Phase {
     if signingOutFirst {
       let isConfirmed = try await session.signOut()
+      // Cancel stops the new sign-in and not this sign-out, so Notion's no is shown after a
+      // Cancel too, until the next sign-in starts.
       if !isConfirmed, attempt == current { signOutUnconfirmed = true }
       guard isWaiting(current) else { return .idle }
     }

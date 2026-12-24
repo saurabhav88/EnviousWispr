@@ -19,14 +19,21 @@ struct NotionSignInCoordinatorTests {
       var registrations = 0
       var exchanges: [[String: String]] = []
       var revoked: [String] = []
+      /// Sign-outs that we broke off, so Notion may never hear of them.
+      var brokenOff = 0
       var unknownClients: Set<String> = []
       var confirmsSignOut = true
     }
     private let state = OSAllocatedUnfairLock(initialState: State())
     private let beforeRegistration: @Sendable () async -> Void
+    private let beforeSignOut: @Sendable () async -> Void
 
-    init(beforeRegistration: @escaping @Sendable () async -> Void = {}) {
+    init(
+      beforeRegistration: @escaping @Sendable () async -> Void = {},
+      beforeSignOut: @escaping @Sendable () async -> Void = {}
+    ) {
       self.beforeRegistration = beforeRegistration
+      self.beforeSignOut = beforeSignOut
     }
 
     var now: State { state.withLock { $0 } }
@@ -38,6 +45,14 @@ struct NotionSignInCoordinatorTests {
       if isRegistration { await beforeRegistration() }
       let form = isRegistration ? "" : String(decoding: request.httpBody ?? Data(), as: UTF8.self)
       let sent = NotionSignInCoordinatorTests.fields(form)
+      if sent["token"] != nil {
+        await beforeSignOut()
+        // The live HTTP stops with the task that sent it.
+        if Task.isCancelled {
+          state.withLock { $0.brokenOff += 1 }
+          throw URLError(.cancelled)
+        }
+      }
       let (status, body) = state.withLock { state -> (Int, String) in
         if isRegistration {
           state.registrations += 1
@@ -257,6 +272,45 @@ struct NotionSignInCoordinatorTests {
     try await world.allow(page)
     #expect(world.phase == .signedIn(workspace: "Space 2"))
     #expect(world.notion.now.registrations == 1)
+  }
+
+  enum Stop: CaseIterable { case cancel, signOut }
+
+  @Test(
+    "Cancel or Sign out while the old sign-in ends at Notion: it still ends there, and no page opens",
+    arguments: Stop.allCases)
+  func stopWhileTheOldSignInEnds(_ stop: Stop) async throws {
+    let asked = AsyncGate()
+    let mayAnswer = AsyncGate()
+    let world = World(
+      Notion(beforeSignOut: {
+        await asked.open()
+        await mayAnswer.wait()
+      }))
+    let first = try await world.open()
+    try await world.allow(first)
+    world.notion.set { $0.confirmsSignOut = false }
+
+    world.coordinator.useAnotherWorkspace()
+    await asked.wait()
+    switch stop {
+    case .cancel: world.coordinator.cancel()
+    case .signOut: await world.coordinator.signOut()
+    }
+    #expect(world.phase == .idle)
+    #expect(await world.session.status() == .signedOut)
+    await mayAnswer.open()
+    await world.wait { $0.notion.now.revoked.count + $0.notion.now.brokenOff > 0 }
+    #expect(world.notion.now.revoked == ["refresh-1"])
+    // Notion did not confirm, and the user hears it although the sign-in was stopped.
+    await world.wait { $0.coordinator.signOutUnconfirmed }
+    #expect(world.phase == .idle)
+
+    // A page of the stopped sign-in would stand between these two.
+    let next = try await world.open()
+    #expect(world.opened == [first, next])
+    #expect(world.coordinator.signOutUnconfirmed == false)
+    world.coordinator.cancel()
   }
 
   @Test("a registration that Notion removed is replaced at the next start, one time only")

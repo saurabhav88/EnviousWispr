@@ -150,8 +150,13 @@ public actor NotionSession {
       ("token", grant.refreshToken.value), ("token_type_hint", "refresh_token"),
       ("client_id", clientID),
     ])
-    guard let (_, response) = try? await http(request) else { return false }
-    return (response as? HTTPURLResponse)?.statusCode == 200
+    // Not a child of the caller: one that gives up must not stop this. The token is gone here, so
+    // nobody can ask Notion again.
+    let isConfirmed = Task { [http] in
+      guard let (_, response) = try? await http(request) else { return false }
+      return (response as? HTTPURLResponse)?.statusCode == 200
+    }
+    return await isConfirmed.value
   }
 
   // MARK: - Tokens
