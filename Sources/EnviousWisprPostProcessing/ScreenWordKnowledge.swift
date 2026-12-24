@@ -32,7 +32,7 @@ package enum ScreenWordKnowledge {
     let famous = OSAllocatedUnfairLock(initialState: [String: Bool]())
     return ScreenNames.WordKnowledge(
       isOrdinary: ordinary.contains, isKnownSpelling: isSpelled,
-      nameWords: { tags.of($0).names }, placeWords: { tags.of($0).places },
+      nameWords: tags.of,
       isFamous: { first, last in
         let name = "\(first) \(last)"
         if let answer = famous.withLock({ $0[name] }) { return answer }
@@ -46,15 +46,17 @@ package enum ScreenWordKnowledge {
   /// How long one question waits, in seconds, while the paste asks the same dictionaries.
   private static let patience = 0.25
 
-  /// The names and the places in a text. It reads a text once and remembers the last one: a dictation is
-  /// asked about several times, before the polish and at the paste. The lines of the window go through here
-  /// too, and none of them stays.
+  /// The names in a text. It remembers the last text, letter for letter: a dictation is asked about several
+  /// times, before the polish and at the paste. The lines of the window go through here too, and none of
+  /// them stays.
   private final class Tags: Sendable {
-    typealias Found = (names: Set<String>, places: Set<String>)
+    typealias Found = (all: Set<String>, places: Set<String>)
     private let last = OSAllocatedUnfairLock<(text: String, found: Found)?>(initialState: nil)
 
     func of(_ text: String) -> Found {
-      if let last = last.withLock({ $0 }), last.text == text { return last.found }
+      if let last = last.withLock({ $0 }), last.text.utf8.elementsEqual(text.utf8) {
+        return last.found
+      }
       let found = Self.read(text)
       last.withLock { $0 = (text, found) }
       return found
@@ -70,7 +72,7 @@ package enum ScreenWordKnowledge {
       ) { tag, range in
         let isPlace = tag == .placeName || tag == .organizationName
         if isPlace { found.places.insert(String(text[range])) }
-        if isPlace || tag == .personalName { found.names.insert(String(text[range])) }
+        if isPlace || tag == .personalName { found.all.insert(String(text[range])) }
         return true
       }
       return found

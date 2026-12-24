@@ -19,9 +19,9 @@ extension ScreenNames.WordKnowledge {
       isOrdinary: { ordinary.contains($0.lowercased()) },
       isKnownSpelling: { names.contains($0) || ordinary.contains($0.lowercased()) },
       nameWords: { text in
-        Set(text.split { !$0.isLetter }.map(String.init).filter(names.contains))
+        (Set(text.split { !$0.isLetter }.map(String.init).filter(names.contains)), [])
       },
-      placeWords: { _ in [] }, isFamous: { _, _ in false }, isOrdinaryPhrase: { _ in false })
+      isFamous: { _, _ in false }, isOrdinaryPhrase: { _ in false })
   }()
 }
 

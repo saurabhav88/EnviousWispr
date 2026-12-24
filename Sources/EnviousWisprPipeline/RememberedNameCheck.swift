@@ -42,6 +42,7 @@ final class RememberedNameCheck: LearnedWordChecking {
   /// that fails leaves the rest to the paste.
   func askAhead(_ questions: @escaping @Sendable () -> [LearnedWordCheckQuestion]) {
     let early = Task {
+      if Task.isCancelled { return }
       for question in questions() {
         if Task.isCancelled { return }
         do { _ = try await ask(question) } catch { return }

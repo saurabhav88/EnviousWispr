@@ -153,7 +153,7 @@ struct ScreenNameEditsTests {
           _ = dictionary.wait(timeout: .now() + 5)  // deadline-fallback: only when the paste waits for it
         }
         return known.nameWords(text)
-      }, placeWords: known.placeWords, isFamous: known.isFamous,
+      }, isFamous: known.isFamous,
       isOrdinaryPhrase: known.isOrdinaryPhrase)
     let edits = await Self.make(
       Checker { _ in
