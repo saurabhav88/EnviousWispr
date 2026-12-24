@@ -147,9 +147,9 @@ struct ImportedRowPlaybackTests {
 
   /// Done showing `row`, its original found.
   private func done(_ row: Transcript) async throws -> (
-    sound: TranscribeFileDoneSound, player: MeetingPlaybackController
+    sound: ImportedRowSound, player: MeetingPlaybackController
   ) {
-    let sound = TranscribeFileDoneSound(playback: playback)
+    let sound = ImportedRowSound(playback: playback)
     sound.show(row.id)
     await refresh(row)
     return (sound, try #require(sound.player))
@@ -209,18 +209,18 @@ struct ImportedRowPlaybackTests {
 
   // MARK: - Done's picture
 
-  private func open(_ row: Transcript, on sound: TranscribeFileDoneSound, attempt: UUID?) async {
+  private func open(_ row: Transcript, on sound: ImportedRowSound, attempt: UUID?) async {
     await sound.openOriginal(
       attempt: attempt, sources: originals, transcripts: transcripts, arbiter: arbiter)
   }
 
   /// Done showing the picture of `row`, whose original is a real small video.
   private func doneWithPicture(_ row: Transcript) async throws -> (
-    sound: TranscribeFileDoneSound, video: FileVideoFollower, file: URL
+    sound: ImportedRowSound, video: FileVideoFollower, file: URL
   ) {
     let file = try await FileVideoFixture.write("call.mp4")
     place(row, at: file.path)
-    let sound = TranscribeFileDoneSound(playback: playback)
+    let sound = ImportedRowSound(playback: playback)
     sound.show(row.id)
     await open(row, on: sound, attempt: row.importAttemptID)
     let video = try #require(sound.video)
@@ -244,6 +244,35 @@ struct ImportedRowPlaybackTests {
     #expect(sound.video == nil)
     #expect(video.status == .none && video.picture.currentItem == nil, "its picture goes with it")
     #expect(sound.sourceLine == .removed, "nothing says that the file itself is broken")
+  }
+
+  @Test("History keeps one picture for each player, and reads an original that opens as checking")
+  func historyRefreshes() async throws {
+    let row = try await savedRow()
+    let (sound, video, _) = try await doneWithPicture(row)
+    let refresh = {
+      await sound.refresh(sources: originals, transcripts: transcripts, arbiter: arbiter)
+    }
+    await refresh()
+    #expect(sound.video === video)
+
+    originals.states[row.id] = .missing
+    await refresh()
+    #expect(sound.video == nil && video.picture.currentItem == nil, "the picture goes with it")
+
+    let next = try await savedRow()
+    sound.show(next.id)
+    originals.holdsOpen = true
+    let opening = Task { await refresh() }
+    await MeetingCoordinatorTests.eventually("the open is held") { originals.held }
+    #expect(sound.sourceLine == .checking, "not a file that cannot be played")
+    originals.release()
+    await opening.value
+    #expect(sound.sourceLine == .plays && sound.video?.sound === sound.player)
+
+    try await transcripts.removeRow(id: next.id)
+    await refresh()
+    #expect(sound.video == nil && sound.sourceLine == .removed)
   }
 
   enum Leaving: CaseIterable { case page, anotherFile, noFile }
@@ -284,7 +313,7 @@ struct ImportedRowPlaybackTests {
 
   /// The page's two places for the picture, telling the sound about them as the page does.
   private struct Places: View {
-    let sound: TranscribeFileDoneSound
+    let sound: ImportedRowSound
     let page: TranscribeFilePageSize
     let isWanted: Bool
     let onTold: () -> Void
@@ -390,5 +419,9 @@ struct ImportedRowPlaybackTests {
     #expect(sound.offersReturnToPlayback)
     sound.hear("s2", turns: Self.turns)
     #expect(sound.follow == .following, "a speaker's button goes to their words")
+
+    sound.follow = .off
+    sound.hear("s1", turns: Self.turns)
+    #expect(sound.isHearing("s1") && sound.follow == .off, "History's switch stays off")
   }
 }

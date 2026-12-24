@@ -44,7 +44,7 @@ extension TranscribeFileView {
     .task(id: coordinator.subtitleCapabilitiesCacheKey) { await refreshSubtitleCapabilities() }
   }
 
-  private func doneLayout(_ size: TranscribeFilePageSize, _ sound: TranscribeFileDoneSound)
+  private func doneLayout(_ size: TranscribeFilePageSize, _ sound: ImportedRowSound)
     -> some View
   {
     GeometryReader { proxy in
@@ -117,7 +117,7 @@ extension TranscribeFileView {
   /// notice is seen; after that only playback moves it, to the turn being heard, until the
   /// reader scrolls.
   private func doneTranscript(
-    _ size: TranscribeFilePageSize, _ sound: TranscribeFileDoneSound, headerFixed: Bool
+    _ size: TranscribeFilePageSize, _ sound: ImportedRowSound, headerFixed: Bool
   ) -> some View {
     // Read once for the whole page: see `renderedTurns`.
     let diffs = coordinator.turnDiffs
@@ -210,7 +210,7 @@ extension TranscribeFileView {
   /// draws them; for any document with nothing turn-shaped it falls back to the wizard's own
   /// rendering below — "a solo memo looks exactly like today" (plan §2.1).
   private func doneDocument(
-    _ size: TranscribeFilePageSize, _ sound: TranscribeFileDoneSound,
+    _ size: TranscribeFilePageSize, _ sound: ImportedRowSound,
     diffs: [String: WordDiff.Result]?, showsChanges: Bool
   ) -> some View {
     VStack(alignment: .leading, spacing: 14) {
@@ -357,7 +357,7 @@ extension TranscribeFileView {
   }
 
   /// Tells how much lower the heading is in its low form. Never seen or read out.
-  private func doneHeadingSpare(_ size: TranscribeFilePageSize, _ sound: TranscribeFileDoneSound)
+  private func doneHeadingSpare(_ size: TranscribeFilePageSize, _ sound: ImportedRowSound)
     -> some View
   {
     TranscribeFileHeightDifference {

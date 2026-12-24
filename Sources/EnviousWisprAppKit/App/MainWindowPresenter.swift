@@ -32,14 +32,11 @@ final class MainWindowPresenter: NSObject, NSWindowDelegate {
   var onMainWindowClosed: (@MainActor (NSWindow) -> Void)?
 
   /// Whether the main window is on screen, injected into its content (#5174).
-  let onScreen = MainWindowOnScreen()
+  let onScreen = WindowOnScreen()
 
   /// The on-screen reading, the same one the Setup window uses. Injected in tests, which have no
   /// window server occlusion; production asks the window and the app.
-  var isOnScreen: (NSWindow) -> Bool = { window in
-    window.isVisible && !window.isMiniaturized && !NSApp.isHidden
-      && window.occlusionState.contains(.visible)
-  }
+  var isOnScreen: @MainActor (NSWindow) -> Bool = WindowOnScreen.canBeSeen
 
   /// The saved-frame key. Tests use a throwaway name so they never read or overwrite the user's
   /// saved main-window frame (`NSWindow Frame main`).
@@ -71,8 +68,7 @@ final class MainWindowPresenter: NSObject, NSWindowDelegate {
   /// Space covering it, a sleeping display and a locked screen all arrive as occlusion changes.
   func updateOnScreen() {
     guard let window else { return }
-    let visible = isOnScreen(window)
-    if onScreen.isOnScreen != visible { onScreen.isOnScreen = visible }
+    onScreen.read(window, by: isOnScreen)
   }
 
   override init() {
@@ -214,9 +210,22 @@ enum MainWindowLayout {
   static let frameName = "main"
 }
 
-/// Whether the main window is on screen (#5174). A view that animates for the eye reads it so the
-/// animation stops while nobody can see it; true until the window first reports otherwise.
+/// Whether the window of a view is on screen: the main window (#5174) or a transcript's own window
+/// (#5655). A view that animates for the eye reads it so the animation stops while nobody can see
+/// it; true until the window first reports otherwise.
 @MainActor @Observable
-final class MainWindowOnScreen {
+final class WindowOnScreen {
   var isOnScreen = true
+
+  /// The one reading of both windows.
+  static func canBeSeen(_ window: NSWindow) -> Bool {
+    window.isVisible && !window.isMiniaturized && !NSApp.isHidden
+      && window.occlusionState.contains(.visible)
+  }
+
+  /// Reads `window` again, and tells its views only about a change.
+  func read(_ window: NSWindow, by canBeSeen: @MainActor (NSWindow) -> Bool) {
+    let visible = canBeSeen(window)
+    if isOnScreen != visible { isOnScreen = visible }
+  }
 }

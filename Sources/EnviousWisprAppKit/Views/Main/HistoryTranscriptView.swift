@@ -85,6 +85,8 @@ struct HistoryTranscriptView: View {
   @Environment(HistoryRepolishRunner.self) private var historyRepolish
   @Environment(HistoryMenuPresenter.self) private var historyMenu
   @Environment(AppWindowCoordinator.self) private var appWindow
+  @Environment(SettingsManager.self) private var settings
+  @Environment(WindowOnScreen.self) private var window: WindowOnScreen?
   @Environment(\.historyHighlightQuery) private var searchQuery
 
   // Document
@@ -92,14 +94,12 @@ struct HistoryTranscriptView: View {
   @State private var flatComparison: HistoryDictationPresentation.Prepared?
   @State private var polishPreview = HistoryPolishPreview()
   @State private var timesOn = true
-  /// #4611 T8/T9: Follow playback, as on the meeting page; resets with each row.
-  @State private var follow: MeetingAfterPresentation.Follow = .following
-  @State private var activeTurnID: String?
   @State private var subtitlePresentation = HistoryDelivery.SubtitlePresentationScope()
 
   // Original file
-  /// The player of this row's original, shared with Transcribe a File's Done step (#5613).
-  @State private var playback = ImportedRowPlayback()
+  /// The player of this row's original with its picture, and Follow playback (#4611 T8/T9), which
+  /// resets with each row. The same object as on Transcribe a File's Done step (#5613, #5655).
+  @State private var sound = ImportedRowSound()
 
   // Actions
   @State private var saveError: String?
@@ -175,9 +175,8 @@ struct HistoryTranscriptView: View {
               rowID: rowID, revision: sources.revision(for: rowID),
               reference: ImportedSourceReference(row), attempt: row.importAttemptID)
           ) {
-            await playback.refreshSource(
-              rowID: rowID, sources: sources, transcripts: transcripts,
-              arbiter: meetings.playbackArbiter)
+            await sound.refresh(
+              sources: sources, transcripts: transcripts, arbiter: meetings.playbackArbiter)
           }
           .task(
             id: SubtitleCapabilitiesKey(
@@ -188,7 +187,7 @@ struct HistoryTranscriptView: View {
           }
       } else if finishedReadID == rowID {
         removedPlaceholder
-          .onAppear { playback.dropPlayerForMissingRow(rowID, transcripts: transcripts) }
+          .onAppear { sound.rowIsGone(transcripts: transcripts) }
       } else {
         Color.clear
       }
@@ -200,18 +199,22 @@ struct HistoryTranscriptView: View {
       finishedReadID = rowID
     }
     .task(id: rowID) { await transcripts.holdCatalogDetail(rowID) }
+    .onChange(of: rowID, initial: true) { sound.show(rowID) }
     .onChange(of: rowID) {
-      playback.discardPlaybackForAnotherRow(rowID)
       documentView = .cleaned
       timesOn = true
-      follow = .following
-      activeTurnID = nil
       notice = nil
       subtitlePresentation = subtitlePresentation.invalidateAndReset()
     }
+    // A player can also end by itself, when its file is deleted or can no longer be read.
+    .onChange(of: sound.player.map { ObjectIdentifier($0) }) { sound.matchVideo() }
+    .onChange(of: window?.isOnScreen ?? true, initial: true) { _, isOnScreen in
+      sound.windowIsOnScreen = isOnScreen
+    }
+    .onPreferenceChange(TranscribeFileVideoPlaceKey.self) { sound.hasVideoPlace = $0 }
     .onDisappear {
       polishPreview.cancel()
-      playback.dropPlayer()
+      sound.pageLeft()
       subtitlePresentation = subtitlePresentation.invalidateAndReset()
     }
   }
@@ -219,15 +222,22 @@ struct HistoryTranscriptView: View {
   // MARK: - Layout
 
   private func content(_ row: Transcript) -> some View {
-    VStack(spacing: 0) {
-      header(row)
-        .padding(.horizontal, SettingsLayout.contentH)
-        .padding(.top, SettingsLayout.contentTop)
-        .padding(.bottom, DesignSpacing.lg)
-      transcriptPane(row)
-        .padding(.horizontal, SettingsLayout.contentH)
-        .padding(.bottom, DesignSpacing.xl)
-      dock
+    let keepsVideoPlace = HistoryTranscriptVideo.keepsPlace(
+      fileName: row.importedFileName, source: sourceLine, video: sound.video?.status)
+    return GeometryReader { area in
+      let page = TranscribeFilePageSize(width: area.size.width, height: area.size.height)
+      VStack(spacing: 0) {
+        header(row)
+          .padding(.horizontal, SettingsLayout.contentH)
+          .padding(.top, SettingsLayout.contentTop)
+          .padding(.bottom, DesignSpacing.lg)
+        transcriptWithVideo(row, keepsVideoPlace: keepsVideoPlace, page: page)
+          .padding(.horizontal, SettingsLayout.contentH)
+          .padding(.bottom, DesignSpacing.xl)
+        dock(keepsVideoPlace: keepsVideoPlace, pageWidth: page.width)
+      }
+      .frame(width: area.size.width, height: area.size.height)
+      .environment(\.transcribeFilePageSize, page)
     }
     .confirmationDialog(
       Text(
@@ -686,14 +696,54 @@ struct HistoryTranscriptView: View {
 
   // MARK: - Transcript pane (#4611 T1, T3, T8, T9)
 
+  /// The transcript with the video it was made from (#5655): beside it on a wide page, with who is
+  /// talking under it, or over the words in the pane. The pane is the same view with and without
+  /// it, so the reader's place, a selection and a name being typed are kept. A file with no picture
+  /// leaves the pane the whole width.
+  private func transcriptWithVideo(
+    _ row: Transcript, keepsVideoPlace: Bool, page: TranscribeFilePageSize
+  ) -> some View {
+    let turns = row.turns ?? []
+    let speakers = TranscribeFileSpeaker.all(turns: turns, names: row.speakerNames ?? [:])
+    return TranscribeFileVideoRoom(
+      video: sound.video, isColumn: true, hasSpeakers: speakers.count > 1, leastUnder: 0,
+      keepsPlace: keepsVideoPlace
+    ) { _, place in
+      let hasColumn =
+        place == .beside && (keepsVideoPlace || sound.video?.status == .showing)
+      HStack(alignment: .top, spacing: 0) {
+        transcriptPane(row, keepsVideoPlace: keepsVideoPlace, hasColumn: hasColumn, page: page)
+        if TranscribeFileView.doneShowsSide(pageWidth: page.width) {
+          HistoryTranscriptVideoColumn(
+            video: sound.video, isShown: hasColumn, isKept: hasColumn && keepsVideoPlace,
+            hasSpeakers: speakers.count > 1
+          ) {
+            TranscribeFileSpeakersCard(
+              speakers: speakers,
+              isHearing: activePlayer == nil ? nil : { sound.isHearing($0) },
+              onHear: { sound.hear($0, turns: turns) },
+              onRename: { id, name in
+                await transcripts.renameSpeaker(
+                  id: row.id, speakerId: id, name: name, isMeeting: row.isMeeting)
+              },
+              onRenameCancelled: { transcripts.noteRenameCancelled(isMeeting: row.isMeeting) })
+          }
+        }
+      }
+    }
+  }
+
   /// The transcript in the meeting page's pane card: one header row (the view picker, Copy and
   /// the settings button), then the words scrolling under it, for one speaker or several, with
   /// or without the original. Follow playback scrolls to the turn that plays; a deliberate scroll
   /// pauses it, and Return to playback floats over the bottom until the reader comes back.
-  private func transcriptPane(_ row: Transcript) -> some View {
-    ScrollViewReader { proxy in
+  private func transcriptPane(
+    _ row: Transcript, keepsVideoPlace: Bool, hasColumn: Bool, page: TranscribeFilePageSize
+  ) -> some View {
+    @Bindable var settings = settings
+    return ScrollViewReader { proxy in
       VStack(spacing: 0) {
-        paneHeader(row)
+        paneHeader(row, keepsVideoPlace: keepsVideoPlace, hasColumn: hasColumn, page: page)
           .padding(.horizontal, DesignSpacing.lg)
           .padding(.vertical, DesignSpacing.md)
           .frame(maxWidth: .infinity, alignment: .leading)
@@ -706,16 +756,21 @@ struct HistoryTranscriptView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         // Only a scroll while playing pauses following; reading before Play does not (T9).
-        .meetingUserScroll {
-          if follow == .following, activePlayer?.state == .playing { follow = .suspended }
-        }
+        .meetingUserScroll { sound.readerScrolled() }
+        .modifier(
+          TranscribeFileVideoAboveWords(
+            video: sound.video, headerIsFixed: true,
+            isWanted: $settings.transcribeFileShowsVideo,
+            // Nothing here gives way to the picture, as Done's heading does.
+            spare: .constant(TranscribeFileVideoSpare(changes: 0, heading: 0)),
+            keepsPlace: keepsVideoPlace))
       }
       .background(
         .sunlitCard(.stSectionBg), in: RoundedRectangle(cornerRadius: SettingsLayout.sectionRadius))
       .clipShape(RoundedRectangle(cornerRadius: SettingsLayout.sectionRadius))
       .overlay(alignment: .bottom) {
-        if canFollow(row), follow == .suspended, activePlayer?.state == .playing {
-          HistoryReturnToPlaybackButton { follow = .following }
+        if canFollow(row), sound.offersReturnToPlayback {
+          HistoryReturnToPlaybackButton { sound.follow = .following }
             .shadow(color: .black.opacity(0.28), radius: 9, y: 6)
             .padding(.bottom, DesignSpacing.xl)
         }
@@ -723,8 +778,9 @@ struct HistoryTranscriptView: View {
       .background {
         if let player = activePlayer, let turns = row.turns, !turns.isEmpty {
           MeetingFollowDriver(
-            player: player, turns: turns, activeTurnID: $activeTurnID,
-            following: follow == .following,
+            player: player, turns: turns,
+            activeTurnID: Binding(get: { sound.activeTurnID }, set: { sound.activeTurnID = $0 }),
+            following: sound.follow == .following,
             scroll: { id in
               proxy.scrollTo(TurnRowKey(turnID: id, occurrence: 0), anchor: .center)
             },
@@ -737,40 +793,101 @@ struct HistoryTranscriptView: View {
   }
 
   /// The view picker (only when there is something to choose), then Copy and the settings button.
-  private func paneHeader(_ row: Transcript) -> some View {
+  /// A video with no column beside the words has who is talking before them (#5655): one speaker
+  /// alone is played from there. Where one row has no room for it, a second row has it with Copy;
+  /// near the smallest window, where the video has no place, that row would leave no words in sight,
+  /// so the menu gives way. While the place of the video is kept, so is the place of this menu.
+  @ViewBuilder
+  private func paneHeader(
+    _ row: Transcript, keepsVideoPlace: Bool, hasColumn: Bool, page: TranscribeFilePageSize
+  ) -> some View {
+    let turns = row.turns ?? []
+    let names = row.speakerNames ?? [:]
+    let offersSpeakers = !hasColumn && activePlayer != nil && sound.video?.status == .showing
+    let hasSpeakerMenu =
+      (offersSpeakers || (!hasColumn && keepsVideoPlace))
+      && TranscribeFileSpeaker.all(turns: turns, names: names).filter(\.isTimed).count > 1
+    if hasSpeakerMenu {
+      let menu = Group {
+        if offersSpeakers {
+          TranscribeFileSpeakerMenu(turns: turns, names: names, sound: sound)
+        } else {
+          TranscribeFileSpeakerMenu.face.hidden()
+        }
+      }
+      ViewThatFits(in: .horizontal) {
+        paneHeaderRow(row) { menu }
+        if TranscribeFileView.donePlayerIsSmall(page) {
+          paneHeaderRow(row) {}
+        } else {
+          VStack(spacing: DesignSpacing.xs) {
+            HStack(spacing: 0) {
+              paneViewPicker(row)
+              Spacer(minLength: 0)
+            }
+            HStack(spacing: DesignSpacing.md) {
+              Spacer(minLength: 0)
+              menu
+              paneActions(row)
+            }
+          }
+        }
+      }
+      .frame(minHeight: 34)
+      // The words give way on a low page, never the two rows.
+      .fixedSize(horizontal: false, vertical: true)
+    } else {
+      paneHeaderRow(row) {}
+        .frame(minHeight: 34)
+    }
+  }
+
+  private func paneHeaderRow<Speakers: View>(
+    _ row: Transcript, @ViewBuilder speakers: () -> Speakers
+  ) -> some View {
+    HStack(alignment: .center, spacing: DesignSpacing.md) {
+      paneViewPicker(row)
+      Spacer(minLength: 0)
+      speakers()
+      paneActions(row)
+    }
+  }
+
+  @ViewBuilder
+  private func paneViewPicker(_ row: Transcript) -> some View {
+    if P.hasRenderableTurns(row) || HistoryDictationPresentation.Texts(row).differ {
+      viewPicker(row)
+    }
+  }
+
+  private func paneActions(_ row: Transcript) -> some View {
     let hasTimes = Self.hasTimes(row)
     let follows = canFollow(row)
     let availability = TranscriptDocumentPresenter.exportAvailability(
       turns: row.turns, fallback: transcripts.textForDelivery(row))
-    return HStack(alignment: .center, spacing: DesignSpacing.md) {
-      if P.hasRenderableTurns(row) || HistoryDictationPresentation.Texts(row).differ {
-        viewPicker(row)
-      }
-      Spacer(minLength: 0)
-      HStack(spacing: DesignSpacing.xs) {
-        paneCopyButton(row, isEnabled: availability != .none)
-        MeetingTranscriptSettingsButton(
-          follow: follows
-            ? Binding(get: { follow != .off }, set: { follow = $0 ? .following : .off }) : nil,
-          timestamps: hasTimes ? $timesOn : nil,
-          followUnavailable: follows
-            ? nil
-            : activePlayer == nil
-              ? Text(
-                "Needs audio",
-                comment: "History transcript settings: Follow playback needs the original to play.")
-              : Text(
-                "Needs timestamps",
-                comment: "History transcript settings: Follow playback needs saved turn times."),
-          timestampsUnavailable: hasTimes
-            ? nil
+    return HStack(spacing: DesignSpacing.xs) {
+      paneCopyButton(row, isEnabled: availability != .none)
+      MeetingTranscriptSettingsButton(
+        follow: follows
+          ? Binding(
+            get: { sound.follow != .off }, set: { sound.follow = $0 ? .following : .off }) : nil,
+        timestamps: hasTimes ? $timesOn : nil,
+        followUnavailable: follows
+          ? nil
+          : activePlayer == nil
+            ? Text(
+              "Needs audio",
+              comment: "History transcript settings: Follow playback needs the original to play.")
             : Text(
-              "No times saved",
-              comment: "History transcript settings: this transcript was saved without turn times."))
-      }
-      .fixedSize()
+              "Needs timestamps",
+              comment: "History transcript settings: Follow playback needs saved turn times."),
+        timestampsUnavailable: hasTimes
+          ? nil
+          : Text(
+            "No times saved",
+            comment: "History transcript settings: this transcript was saved without turn times."))
     }
-    .frame(minHeight: 34)
+    .fixedSize()
   }
 
   /// #4611 T3: Copy beside the words, copying what this view copies (Marked up copies the cleaned
@@ -808,11 +925,7 @@ struct HistoryTranscriptView: View {
   }
 
   /// The tinted turn: only while Follow playback is on and playback has started.
-  private var shownActiveTurnID: String? {
-    guard follow != .off, let player = activePlayer, player.state != .idle, player.state != .starting
-    else { return nil }
-    return activeTurnID
-  }
+  private var shownActiveTurnID: String? { sound.follow == .off ? nil : sound.shownTurnID }
 
   @ViewBuilder
   private func retranscriptionStatus(_ row: Transcript) -> some View {
@@ -914,9 +1027,10 @@ struct HistoryTranscriptView: View {
 
   /// #4611 T6/T7: the meeting page's player card (D10), with no note markers, while the original
   /// plays; without it the same place says "Audio unavailable" and why (Locate original stays in
-  /// More). While the original is still being checked, nothing shows, as before.
+  /// More). While the original is still being checked, nothing shows, as before; under a place kept
+  /// for a video (#5655) the card has its own place too, so it takes none from the words later.
   @ViewBuilder
-  private var dock: some View {
+  private func dock(keepsVideoPlace: Bool, pageWidth: CGFloat) -> some View {
     if let player = activePlayer {
       MeetingAfterPlayerBar(content: .player(player))
         .id(ObjectIdentifier(player))
@@ -928,14 +1042,18 @@ struct HistoryTranscriptView: View {
       )
       .padding(.horizontal, SettingsLayout.contentH)
       .padding(.bottom, DesignSpacing.xl)
+    } else if keepsVideoPlace {
+      Color.clear
+        .frame(height: HistoryTranscriptVideo.playerCardHeight(pageWidth: pageWidth))
+        .padding(.bottom, DesignSpacing.xl)
     }
   }
 
   private var sourceLine: P.SourceLine {
-    P.sourceLine(state: playback.sourceState, playable: activePlayer != nil)
+    P.sourceLine(state: sound.playback.sourceState, playable: activePlayer != nil)
   }
 
-  private var activePlayer: MeetingPlaybackController? { playback.activePlayer(for: rowID) }
+  private var activePlayer: MeetingPlaybackController? { sound.playback.activePlayer(for: rowID) }
 
   private var offersLocate: Bool { P.offersLocate(sourceLine) }
 
