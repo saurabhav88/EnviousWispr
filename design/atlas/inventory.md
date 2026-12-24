@@ -426,8 +426,8 @@ Taken from the running dev app because the photo test cannot set these screens u
 - **Swift:** `Views/Settings/TranscribeFileDonePage.swift` and `Views/Settings/TranscribeFileDoneSide.swift`; Timestamps switch `timestampsSwitch`.
 
 ## hand-transcribeFile-done-video
-**Transcribe a File, Done, for a video.** The page card only, from the window at `1100 x 760 pt`, a few seconds into the sound and paused. Manual photo, refresh by hand (captured 2026-12-23 on a development build, #5634). Sample file: a made color picture with two computer voices, named `Atlas sample.mp4`.
-- **Right column, top to bottom:** the picture (`300 x 169 pt`, no controls on it; a press is Play or Pause), then "TAKE IT WITH YOU" in its short form: "Copy everything" (filled) with "Save as..." (menu of the file kinds) and "Share..." under it, then "WHO IS TALKING", which scrolls in the room that is left.
+**Transcribe a File, Done, for a video.** The page card only, from the window at `1100 x 760 pt`, a few seconds into the sound and paused. Manual photo, refresh by hand (captured 2026-12-24 on a development build, #5634). Sample file: a made color picture with two computer voices, named `Atlas sample.mp4`.
+- **Right column, top to bottom:** the picture (`300 x 169 pt`; a press is Play or Pause, and while it stands still a `44 pt` Play sign is in its middle), then "TAKE IT WITH YOU" in its short form: "Copy everything" (filled) with "Save as..." (menu of the file kinds) and "Share..." under it, then "WHO IS TALKING", which scrolls in the room that is left.
 - **Transcript card:** as in the Done photo; the turn being heard has a tinted background.
 - **Half screen window (not in a photo):** the picture stands over the text on a black band `166 pt` high with "Hide" at its top right. Hidden, "Show video" stands in the row of the view switch. A window too low for the picture and every button has no video.
 - **Swift:** `Views/Settings/TranscribeFileVideo.swift`; the column in `Views/Settings/TranscribeFileDoneSide.swift`; what the picture shows, `App/FileVideoFollower.swift`.
