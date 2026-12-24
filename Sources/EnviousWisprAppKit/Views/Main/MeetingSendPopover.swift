@@ -1,0 +1,268 @@
+import EnviousWisprCore
+import SwiftUI
+
+/// The small pop-up that sends a meeting's note, or picks another folder for one (#5652).
+/// Closing it changes nothing.
+struct MeetingSendPopover: View {
+  let popUp: MeetingSendPopUp
+  let sender: MeetingNoteSender
+  let noteApps: NoteAppsModel
+  let close: () -> Void
+
+  @State private var picked: NoteApp?
+  /// The folder or page that the user chose here.
+  @State private var chosen: NotePlace?
+  @State private var places: [NotePlace]?
+  @State private var newName: String?
+  @State private var problem: String?
+  @State private var working = false
+  @FocusState private var nameFocused: Bool
+
+  private var apps: [NoteApp] {
+    switch popUp.mode {
+    case .send(let apps): apps
+    case .choosePlace(let app): [app]
+    }
+  }
+
+  private var app: NoteApp? { picked ?? apps.first }
+
+  private var startPlace: NotePlace? {
+    guard let app else { return nil }
+    switch popUp.mode {
+    case .send: return noteApps.setup[app]?.meetings
+    case .choosePlace: return sender.place(of: popUp.meetingID, app)
+    }
+  }
+
+  private var place: NotePlace? { chosen ?? startPlace }
+
+  private var isNewFolder: Bool {
+    guard let place, let places else { return false }
+    return Self.isNew(place, among: places)
+  }
+
+  /// The folder or page is not there yet.
+  static func isNew(_ place: NotePlace, among places: [NotePlace]) -> Bool {
+    guard case .obsidian(_, _, let folder) = place else { return !places.contains(place) }
+    return !folder.isEmpty
+      && !places.contains { $0.displayName.caseInsensitiveCompare(folder) == .orderedSame }
+  }
+
+  /// A vault's root has no folder name; it is shown with the vault's name.
+  static func name(of place: NotePlace) -> String {
+    if case .obsidian(let path, _, let folder) = place, folder.isEmpty {
+      return URL(filePath: path).lastPathComponent
+    }
+    return place.displayName
+  }
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: DesignSpacing.xl) {
+      VStack(alignment: .leading, spacing: DesignSpacing.xxs) {
+        Text(verbatim: title)
+          .font(.stRowTitle)
+          .foregroundStyle(.stTextPrimary)
+        if case .send = popUp.mode {
+          Text(verbatim: MeetingSendCopy.popUpUnknownClient)
+            .font(.stHelper)
+            .foregroundStyle(.stTextSecondary)
+            .fixedSize(horizontal: false, vertical: true)
+        }
+      }
+      if apps.count > 1 {
+        BrandedSegmentedPicker(
+          options: apps.map { (MeetingSendCopy.appName($0), nil, $0) },
+          selection: Binding(
+            get: { app ?? .obsidian },
+            set: {
+              picked = $0
+              chosen = nil
+              places = nil
+              newName = nil
+              problem = nil
+            })
+        )
+        .accessibilityLabel(Text(verbatim: MeetingSendCopy.appChoice))
+      }
+      if let app, let place { placeRow(app, place) }
+      if newName != nil { newFolderRow }
+      if let problem {
+        Text(verbatim: problem)
+          .font(.stHelper)
+          .foregroundStyle(.stError)
+          .fixedSize(horizontal: false, vertical: true)
+      }
+      HStack(spacing: DesignSpacing.md) {
+        Spacer(minLength: 0)
+        Button(action: close) {
+          EnviousButtonLabel(verbatim: MeetingSendCopy.cancel)
+        }
+        .settingsButton(.quiet, isEnabled: true, shortcut: .cancelAction)
+        Button(action: confirm) {
+          EnviousButtonLabel(verbatim: MeetingSendCopy.send)
+        }
+        .settingsButton(.filled, isEnabled: canSend, shortcut: .defaultAction)
+        .disabled(!canSend)
+      }
+    }
+    .padding(DesignSpacing.xxl)
+    .frame(width: 320)
+    .task(id: app) {
+      guard let start = startPlace else { return }
+      let found = await sender.places(near: start)
+      guard !Task.isCancelled else { return }
+      switch found {
+      case .success(let found): places = found
+      case .failure(let reason): show(reason)
+      }
+    }
+  }
+
+  private var title: String {
+    if case .choosePlace(let app) = popUp.mode {
+      return app == .notion ? MeetingSendCopy.choosePageTitle : MeetingSendCopy.chooseFolderTitle
+    }
+    return MeetingSendCopy.popUpTitle(apps)
+  }
+
+  private var canSend: Bool { place != nil && !working }
+
+  private func placeRow(_ app: NoteApp, _ place: NotePlace) -> some View {
+    VStack(alignment: .leading, spacing: DesignSpacing.xs) {
+      Text(verbatim: MeetingSendCopy.placeLabel(app))
+        .font(.stRowLabel)
+        .foregroundStyle(.stTextPrimary)
+      HStack(spacing: DesignSpacing.md) {
+        Image(systemName: "folder")
+          .foregroundStyle(.stAccent)
+          .accessibilityHidden(true)
+        VStack(alignment: .leading, spacing: 0) {
+          Text(verbatim: Self.name(of: place))
+            .font(.stBody)
+            .foregroundStyle(.stTextPrimary)
+            .fixedSize(horizontal: false, vertical: true)
+          if isNewFolder {
+            Text(verbatim: MeetingSendCopy.newFolderTag)
+              .font(.stHelper)
+              .foregroundStyle(.stTextSecondary)
+          }
+        }
+        Spacer(minLength: 0)
+        changeMenu(place)
+      }
+      .padding(DesignSpacing.md)
+      .background(Color.stInputBg, in: RoundedRectangle(cornerRadius: DesignRadius.md))
+      .overlay(
+        RoundedRectangle(cornerRadius: DesignRadius.md)
+          .strokeBorder(Color.stInputBorder, lineWidth: 1))
+    }
+  }
+
+  /// The Mac's own menu under a button, drawn as `SettingsMenuPicker` draws its button.
+  private func changeMenu(_ place: NotePlace) -> some View {
+    Menu {
+      Picker(
+        selection: Binding(
+          get: { place },
+          set: {
+            chosen = $0
+            problem = nil
+          })
+      ) {
+        ForEach(places ?? [], id: \.self) { Text(verbatim: Self.name(of: $0)).tag($0) }
+      } label: {
+        Text(verbatim: MeetingSendCopy.change)
+      }
+      .pickerStyle(.inline)
+      .labelsHidden()
+      Divider()
+      Button(MeetingSendCopy.newFolderItem) {
+        newName = ""
+        problem = nil
+        nameFocused = true
+      }
+    } label: {
+      EnviousButtonLabel(verbatim: MeetingSendCopy.change)
+        .modifier(
+          EnviousButtonFace(
+            emphasis: .quiet, shape: .roundedRect, size: .regular, paintsEnabled: true))
+    }
+    .menuStyle(.button)
+    .menuIndicator(.hidden)
+    .buttonStyle(.plain)
+    .fixedSize()
+  }
+
+  private var newFolderRow: some View {
+    HStack(spacing: DesignSpacing.md) {
+      TextField(
+        MeetingSendCopy.newFolderName,
+        text: Binding(get: { newName ?? "" }, set: { newName = $0 })
+      )
+      .settingsFieldChrome(focused: $nameFocused)
+      .focused($nameFocused)
+      .onSubmit(createFolder)
+      Button(action: createFolder) {
+        EnviousButtonLabel(verbatim: MeetingSendCopy.createFolderButton)
+      }
+      .settingsButton(.outlined, isEnabled: canCreate)
+      .disabled(!canCreate)
+    }
+  }
+
+  private var canCreate: Bool {
+    !working && !(newName ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+  }
+
+  private func createFolder() {
+    guard canCreate, let name = newName, let place else { return }
+    working = true
+    Task {
+      switch await sender.makePlace(named: name, beside: place) {
+      case .success(let made):
+        chosen = made
+        places?.append(made)
+        newName = nil
+        problem = nil
+      case .failure(let reason): show(reason)
+      }
+      working = false
+    }
+  }
+
+  private func confirm() {
+    guard canSend, let app, let place else { return }
+    let parts = noteApps.setup[app]?.parts
+    let isNew = isNewFolder
+    working = true
+    Task {
+      var target = place
+      if isNew, case .obsidian(_, _, let folder) = place,
+        let name = folder.split(separator: "/").last
+      {
+        switch await sender.makePlace(named: String(name), beside: place) {
+        case .success(let made): target = made
+        case .failure(let reason):
+          show(reason)
+          working = false
+          return
+        }
+      }
+      switch popUp.mode {
+      case .send:
+        if let parts { sender.send(popUp.meetingID, app: app, place: target, parts: parts) }
+      case .choosePlace:
+        sender.chooseAnotherPlace(popUp.meetingID, target)
+      }
+      close()
+    }
+  }
+
+  private func show(_ reason: NoteSendFailure) {
+    guard let app else { return }
+    problem = MeetingSendCopy.words(
+      reason,
+      .init(app: app, place: place?.displayName ?? "", action: .create, canChoosePlace: true))
+  }
+}
