@@ -28,7 +28,7 @@ struct NotionSetupSheet: View {
 
   private var setup: some View {
     NoteAppSetupLayout(
-      title: NoteAppsCopy.setUpNotion, turnOnTitle: NotionSetupCopy.turnOn,
+      app: .notion, title: NoteAppsCopy.setUpNotion, turnOnTitle: NotionSetupCopy.turnOn,
       isChange: model.isChange, parts: $model.parts, sample: model.sample, problem: model.problem,
       canSave: model.canSave,
       turnOff: { if model.turnOff() { dismiss() } },
