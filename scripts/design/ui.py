@@ -708,7 +708,7 @@ def lookup(e: Everything, phrase: str) -> list[str]:
         return out + (view_card(e, views[0]["name"]) if len(views) == 1 else [])
     heading = next((t for t in e.book.heading if t.lower() == name.lower() and t not in ("Approved parts", "Values")), None)
     if heading:
-        return section_lines(e, heading)
+        return [*section_lines(e, heading), "NEXT: this is only the DESIGN.md section. Add one more word to search the screens, parts and tokens too."]
     bare = re.sub(r"[({].*$", "", name).lstrip(".")
     folded = {n.lower(): n for n in e.code.views}
     pictures = {p["id"].lower(): p for p in e.atlas.pictures}
