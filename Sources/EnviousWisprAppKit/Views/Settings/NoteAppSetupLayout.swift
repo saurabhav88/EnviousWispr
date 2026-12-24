@@ -2,9 +2,9 @@ import EnviousWisprCore
 import EnviousWisprNoteApps
 import SwiftUI
 
-/// The setup window of every notes app (#5652): the title, the app's own sections around the
-/// parts to send, the sample note, an error and the buttons.
-struct NoteAppSetupLayout<Place: View, More: View>: View {
+/// The setup window of every notes app (#5652): the title, the app's own sections, the parts to
+/// send, the calendar row, the sample note, an error and the buttons.
+struct NoteAppSetupLayout<Place: View>: View {
   let app: NoteApp
   let title: LocalizedStringResource
   let turnOnTitle: LocalizedStringResource
@@ -21,10 +21,11 @@ struct NoteAppSetupLayout<Place: View, More: View>: View {
   let save: () -> Void
   /// Above the parts: where the notes go.
   @ViewBuilder let place: Place
-  /// Under the parts.
-  @ViewBuilder let more: More
 
   @Environment(\.dismiss) private var dismiss
+
+  /// Room for the ring around a focused control, which a scroll view cuts off at its edge.
+  private static var focusRing: CGFloat { 4 }
 
   var body: some View {
     VStack(alignment: .leading, spacing: 16) {
@@ -33,12 +34,18 @@ struct NoteAppSetupLayout<Place: View, More: View>: View {
         .foregroundStyle(.stTextPrimary)
         .accessibilityAddTraits(.isHeader)
       HStack(alignment: .top, spacing: 24) {
-        VStack(alignment: .leading, spacing: 16) {
-          place
-          partsSection
-          more
-          Spacer(minLength: 0)
+        // Longer words or a problem can need more height than the window has.
+        ScrollView {
+          VStack(alignment: .leading, spacing: 16) {
+            place
+            partsSection
+            NoteAppCalendarSection()
+          }
+          .frame(maxWidth: .infinity, alignment: .leading)
+          .padding(Self.focusRing)
         }
+        .scrollBounceBehavior(.basedOnSize)
+        .padding(-Self.focusRing)
         .frame(width: 320)
         .disabled(isWorking)
         VStack(alignment: .leading, spacing: 8) {
@@ -128,7 +135,7 @@ extension View {
   /// The size and the background of a setup window, and of a page that is shown in its place.
   func noteAppSetupWindow() -> some View {
     padding(20)
-      .frame(width: 720, height: 660)
+      .frame(width: 720, height: 700)
       .sunlitSheet()
   }
 }
