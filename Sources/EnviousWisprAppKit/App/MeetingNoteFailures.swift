@@ -33,10 +33,21 @@ struct MeetingNoteFailureSummary: Equatable {
     newestMeetingID = newest.meetingID
   }
 
-  /// The String Catalog holds the singular and plural forms of each sentence.
+  /// One note is always for one app. Its sentences are written out, because the catalog tool keeps
+  /// no singular form for English.
   var text: LocalizedStringResource {
     let appName = app.map(MeetingSendCopy.appName)
     switch (couldNotConfirm, appName) {
+    case (false, let name?) where count == 1:
+      return LocalizedStringResource(
+        "1 note was not sent to \(name).",
+        comment: "History, Meetings: the line above the list, for one note. %@ is a notes app.")
+    case (true, let name?) where count == 1:
+      return LocalizedStringResource(
+        "We could not confirm 1 note in \(name).",
+        comment:
+          "History, Meetings: the line above the list, for one note that may be there. %@ is a notes app."
+      )
     case (false, let name?):
       return LocalizedStringResource(
         "\(count) notes were not sent to \(name).",

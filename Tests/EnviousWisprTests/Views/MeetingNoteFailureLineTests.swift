@@ -24,16 +24,17 @@ struct MeetingNoteFailureLineTests {
     let apps: [NoteApp]
     let unconfirmed: [NoteApp]
     let count: Int
-    /// The String Catalog's key, whose plural forms give "1 note".
     let key: String
-    /// The text for more than one note.
-    var text: String?
+    let text: String
   }
 
   nonisolated static let words: [Words] = [
     Words(
       testDescription: "one note", apps: [.obsidian], unconfirmed: [], count: 1,
-      key: "%lld notes were not sent to %@."),
+      key: "1 note was not sent to %@.", text: "1 note was not sent to Obsidian."),
+    Words(
+      testDescription: "one unconfirmed note", apps: [], unconfirmed: [.notion], count: 1,
+      key: "We could not confirm 1 note in %@.", text: "We could not confirm 1 note in Notion."),
     Words(
       testDescription: "one app", apps: [.obsidian, .obsidian, .obsidian], unconfirmed: [],
       count: 3, key: "%lld notes were not sent to %@.",
@@ -63,9 +64,7 @@ struct MeetingNoteFailureLineTests {
     let summary = try #require(MeetingNoteFailureSummary(failures, closedAt: nil))
     #expect(summary.count == row.count)
     #expect(summary.text.key == row.key)
-    if let text = row.text {
-      #expect(MeetingNoteFailureLine.content(for: summary).text == text)
-    }
+    #expect(MeetingNoteFailureLine.content(for: summary).text == row.text)
   }
 
   @Test("no failure, or none newer than the last Close, draws nothing")
