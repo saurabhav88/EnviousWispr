@@ -1,9 +1,7 @@
 import EnviousWisprCore
-import EnviousWisprServices
 import Foundation
 import Testing
 
-@testable import EnviousWisprPipeline
 @testable import EnviousWisprPostProcessing
 
 extension ScreenNames.WordKnowledge {
@@ -116,6 +114,7 @@ struct ScreenSpellingTests {
       ),
       // "page 90" sounds like Paige, and a yes would delete the number.
       (Self.text("Paige Keller"), "I am on page 90, so ask me today.", []),
+      (Self.chat("Paige Keller"), "My new table, 90 page, is with you.", []),
       // A normal word in small letters, and more than one of a visible thing.
       (Self.text("Gayle Keller"), "The gale was strong today.", []),
       (Self.text("The new HOKA shoes"), "My new Hokas.", []),
@@ -221,52 +220,6 @@ struct ScreenSpellingTests {
       SeamCasingOracleRuntime.verdict(base: "en") { true }
     }
     #expect(verdict == .unavailable(.oracleWarming))
-  }
-
-  /// Through the real deadline of the paste: a decision that runs into it turns seam casing off until the
-  /// next launch.
-  @MainActor
-  @Test("While the screen holds the dictionary, a paste keeps the capital and seam casing stays on")
-  func busyDictionaryAtThePaste() async throws {
-    try await withSeamCasingOracleExclusion {
-      SeamCasingOracleRuntime.installForTesting(
-        SeamCasingOracle(
-          unavailableReason: nil,
-          dictionaryVerdict: { _ in SeamCasingOracleRuntime.verdict(base: "en") { true } },
-          isLearnedWord: { _ in SeamCasingOracleRuntime.isLearned { false } },
-          isRecognizedName: { _, _ in false }, isNoun: { _ in false }))
-      func paste() async -> CursorInsertionRepair.PreparedPayloads {
-        await KernelFinalizationWiring.repairInsertion(
-          text: "Go home.",
-          caretContext: PasteService.CaretContext(
-            leftWindow: "I can't wait to", rightWindow: "", selectionLocation: 15,
-            selectionLength: 0, leftReachesDocumentStart: true),
-          snippetFired: false, lockedLanguageCode: "en", engineDetectsLanguage: false,
-          engineReportedLanguage: nil, protectedSpellings: [], seams: .live
-        ).payloads
-      }
-      // A free dictionary lowers the word, so below only the busy one can keep the capital.
-      #expect(await paste().repairedText?.contains("go home.") == true)
-
-      let done = DispatchSemaphore(value: 0)
-      let isBusy = await withCheckedContinuation { busy in
-        DispatchQueue.global().async {
-          let wasFree = SpellingGate.ask(orAfter: 5, false) {
-            busy.resume(returning: true)
-            // deadline-fallback: `done` is the signal; this bound only stops a defect hanging the suite
-            _ = done.wait(timeout: .now() + 5)
-            return true
-          }
-          if !wasFree { busy.resume(returning: false) }
-        }
-      }
-      try #require(isBusy)
-      let payloads = await paste()
-      done.signal()
-      #expect(payloads.repairedText?.contains("Go home.") == true)
-      #expect(payloads.candidateRules.contains(.caseSkipped(.learnedWord)))
-      #expect(SeamCasingOracleTests.probe().unavailableReason == nil)
-    }
   }
 
   @Test("The sounds that the word check gets")

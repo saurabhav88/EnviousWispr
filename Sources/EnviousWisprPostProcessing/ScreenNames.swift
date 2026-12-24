@@ -120,7 +120,7 @@ package struct ScreenNames: Sendable {
       fullName = []
       if kind == .label {
         before = token.endsPhrase ? nil : token.bare
-        if ScreenNameSound.plain(token.bare).count > 4,
+        if ScreenNameSound.plain(token.bare).count > Self.shortName,
           !labels.contains(where: { $0.shown == token.bare })
         {
           labels.append(Name(token.bare, isLabel: true))
@@ -778,7 +778,7 @@ package struct ScreenNames: Sendable {
       var (lower, upper) = (start, end)
       while lower < upper, !isWordCharacter(text[lower]) {
         let next = text.index(after: lower)
-        // ".zshrc": the dot belongs to the word.
+        // ".zshrc": with its dot this word is no name.
         if text[lower] == ".", next < upper, isWordCharacter(text[next]) { break }
         lower = next
       }

@@ -332,7 +332,9 @@ struct ScreenReceiver: Sendable {
   ) -> Range<Int>? {
     for start in tokens.indices where start == 0 || tokens[start - 1].endsPhrase {
       guard let end = tokens[start...].firstIndex(where: \.endsPhrase),
-        (1...2).contains(end - start)
+        (1...2).contains(end - start),
+        // "My report, 90 page, is with you": a number is no part of a name.
+        tokens[start...end].allSatisfy({ !ScreenNameSound.plain($0.bare).isEmpty })
       else { continue }
       let heard = ScreenNameSound.readings(tokens[start...end].map(\.bare).joined())
       if people.contains(where: {
