@@ -80,7 +80,8 @@ struct MeetingNotesV2StoreTests {
       providerID: "openAI", configurationSHA256: "c")
     // The generated summary's checked write reads the notes revision the migration keeps.
     let outcome = try store.saveGeneratedSummary(
-      "Summary", inputs: inputs, writtenInParts: false, approvedUserEdit: nil, meeting: record.id)
+      "Summary", inputs: inputs, writtenInParts: false, writer: .model, approvedUserEdit: nil,
+      meeting: record.id)
     guard case .saved = outcome else {
       Issue.record("a summary of unchanged migrated notes was refused: \(outcome)")
       return

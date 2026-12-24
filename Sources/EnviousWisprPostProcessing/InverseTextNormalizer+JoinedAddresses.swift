@@ -1,3 +1,4 @@
+import EnviousWisprCore
 import Foundation
 
 /// #5620: a spoken email whose website part already has its dot ("priya at northwind.com") is
@@ -325,7 +326,7 @@ extension InverseTextNormalizer {
       return false
     }
     // 16. Personal mail host.
-    if SavedEmailAddress.personalMailHosts.contains(host) {
+    if PersonalMailHosts.all.contains(host) {
       return
         !(followsDeterminer || Self.notMailboxWords.contains(lower)
         || Self.webVerbs.contains(lower) || Self.mailboxWords.contains(lower))
@@ -342,7 +343,7 @@ extension InverseTextNormalizer {
     if notMailboxWords.contains(name) || webVerbs.contains(name) { return false }
     return !ordinary || mailboxWords.contains(name) || systemMailboxWords.contains(name)
       || departmentWords.contains(name) || firstNames.contains(name)
-      || SavedEmailAddress.personalMailHosts.contains(host)
+      || PersonalMailHosts.all.contains(host)
   }
 
   /// A file or domain name ("report.pdf"), a version or a clock form. `name` is lower-case.

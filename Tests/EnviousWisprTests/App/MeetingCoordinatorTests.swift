@@ -1344,7 +1344,7 @@ struct MeetingCoordinatorTests {
         AttendeeFact(
           name: name, email: name.lowercased().replacingOccurrences(of: " ", with: ".") + "@acme.com",
           role: .required, status: .accepted, isSelf: false, isOrganizer: index == 0)
-      })
+      }, rivalEvents: 0, isCanceled: false)
   }
 
   @Test("the matched event's facts are saved once the Start commits, stamped with its start time")

@@ -143,21 +143,33 @@ public struct CalendarEventFact: Sendable, Equatable {
   public var title: String
   public var start: Date
   public var end: Date
+  /// How many other named timed events were also near the meeting's start (#5652). Nil when
+  /// unknown (a file written before this key), never zero.
+  public var rivalEvents: Int?
+  /// Whether the calendar showed the event as canceled (#5652). Nil when unknown, never false.
+  public var isCanceled: Bool?
 
-  public init(title: String, start: Date, end: Date) {
+  public init(
+    title: String, start: Date, end: Date, rivalEvents: Int? = nil, isCanceled: Bool? = nil
+  ) {
     self.title = title
     self.start = start
     self.end = end
+    self.rivalEvents = rivalEvents
+    self.isCanceled = isCanceled
   }
 
   public func fact(source: String, capturedAt: Date) -> MeetingFact {
-    MeetingFact(
+    var object: [String: MeetingFactValue] = [
+      "title": .string(title),
+      "start": .number(start.timeIntervalSinceReferenceDate),
+      "end": .number(end.timeIntervalSinceReferenceDate),
+    ]
+    if let rivalEvents { object["rivalEvents"] = .number(Double(rivalEvents)) }
+    if let isCanceled { object["isCanceled"] = .bool(isCanceled) }
+    return MeetingFact(
       kind: MeetingFact.calendarEventKind, source: source, capturedAt: capturedAt,
-      value: .object([
-        "title": .string(title),
-        "start": .number(start.timeIntervalSinceReferenceDate),
-        "end": .number(end.timeIntervalSinceReferenceDate),
-      ]))
+      value: .object(object))
   }
 }
 
@@ -251,7 +263,9 @@ extension MeetingFact {
     else { return nil }
     return CalendarEventFact(
       title: title, start: Date(timeIntervalSinceReferenceDate: start),
-      end: Date(timeIntervalSinceReferenceDate: end))
+      end: Date(timeIntervalSinceReferenceDate: end),
+      rivalEvents: object["rivalEvents"]?.numberValue.flatMap { Int(exactly: $0) },
+      isCanceled: object["isCanceled"]?.boolValue)
   }
 
   /// This fact as an invited person, or nil for another kind or a value with neither a name nor
@@ -281,7 +295,9 @@ public enum MeetingCalendarFacts {
     -> [MeetingFact]
   {
     let source = MeetingFact.eventKitSource
-    let event = CalendarEventFact(title: snapshot.title, start: snapshot.start, end: snapshot.end)
+    let event = CalendarEventFact(
+      title: snapshot.title, start: snapshot.start, end: snapshot.end,
+      rivalEvents: snapshot.rivalEvents, isCanceled: snapshot.isCanceled)
     return [event.fact(source: source, capturedAt: capturedAt)]
       + snapshot.attendees.map { $0.fact(source: source, capturedAt: capturedAt) }
   }

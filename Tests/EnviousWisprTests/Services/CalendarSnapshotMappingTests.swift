@@ -64,14 +64,16 @@ struct CalendarSnapshotMappingTests {
     for (calendar, expected) in statuses { #expect(map(status: calendar)?.status == expected) }
   }
 
-  @Test("an event's facts are its title and times plus one fact per invitee, nothing else")
+  @Test("an event's facts are its title, times and match evidence plus one fact per invitee")
   func facts() throws {
     let at = Date(timeIntervalSinceReferenceDate: 815_000_000)
     let dana = try #require(map(isOrganizer: true))
     let li = try #require(map("Li Wu", url: "mailto:li@acme.com", status: .declined))
     let snapshot = CalendarEventSnapshot(
       title: "Acme renewal", start: Date(timeIntervalSinceReferenceDate: 815_000_100),
-      end: Date(timeIntervalSinceReferenceDate: 815_002_800), attendees: [dana, li])
+      end: Date(timeIntervalSinceReferenceDate: 815_002_800), attendees: [dana, li],
+      rivalEvents: 2,
+      isCanceled: true)
     let facts = MeetingCalendarFacts.facts(from: snapshot, at: at)
     #expect(facts.map(\.kind) == ["calendarEvent", "attendee", "attendee"])
     #expect(facts.allSatisfy { $0.source == "calendar.eventkit" && $0.capturedAt == at })
@@ -79,7 +81,7 @@ struct CalendarSnapshotMappingTests {
       facts.first?.value
         == .object([
           "title": .string("Acme renewal"), "start": .number(815_000_100),
-          "end": .number(815_002_800),
+          "end": .number(815_002_800), "rivalEvents": .number(2), "isCanceled": .bool(true),
         ]))
     #expect(facts.compactMap(\.attendee) == [dana, li])
   }

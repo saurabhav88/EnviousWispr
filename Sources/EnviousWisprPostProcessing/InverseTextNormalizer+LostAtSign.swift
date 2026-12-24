@@ -1,3 +1,4 @@
+import EnviousWisprCore
 import Foundation
 
 /// #5643: puts back the "@" that the engine wrote as a dot or a hyphen: "Julie Martin arobase gmail
@@ -173,7 +174,7 @@ extension InverseTextNormalizer {
     // Engines write "hotmail.com" as `mail.com` when they lose the sign, so a name before it is
     // not proof (#5643, French).
     case "mail": return nil
-    default: return SavedEmailAddress.personalMailHosts.contains(host) ? .portal : nil
+    default: return PersonalMailHosts.all.contains(host) ? .portal : nil
     }
   }
 

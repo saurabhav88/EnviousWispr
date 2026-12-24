@@ -44,7 +44,8 @@ public enum CalendarAccess {
   /// event whose time span contains `date` (with ten minutes of slack each side), skipping
   /// all-day events. When several match, one with a meeting link or a location wins; still
   /// several, or none, gives nil (a wrong name is worse than the date). The title and the
-  /// invited people come from that one event. Nil without full access.
+  /// invited people come from that one event, with the count of other named events near `date`
+  /// and whether it is canceled (#5652). Nil without full access.
   public static func eventSnapshot(at date: Date) -> CalendarEventSnapshot? {
     guard status() == .granted else { return nil }
     let store = EKEventStore()
@@ -57,18 +58,18 @@ public enum CalendarAccess {
         && event.startDate.addingTimeInterval(-slack) <= date
         && date <= event.endDate.addingTimeInterval(slack)
     }
+    let values = candidates.map {
+      Candidate(title: $0.title, hasMeetingPlace: $0.url != nil || !($0.location ?? "").isEmpty)
+    }
     guard
-      let index = pick(
-        candidates.map {
-          Candidate(
-            title: $0.title, hasMeetingPlace: $0.url != nil || !($0.location ?? "").isEmpty)
-        }),
+      let index = pick(values),
       let title = cleanTitle(candidates[index].title)
     else { return nil }
     let event = candidates[index]
     return CalendarEventSnapshot(
       title: title, start: event.startDate, end: event.endDate,
-      attendees: attendees(of: event))
+      attendees: attendees(of: event), rivalEvents: rivalEvents(values, besides: index),
+      isCanceled: event.status == .canceled)
   }
 
   /// The choice rule on plain values, so it can be tested without a calendar.
@@ -89,6 +90,12 @@ public enum CalendarAccess {
     let pool = preferred.isEmpty ? named : preferred
     guard pool.count == 1 else { return nil }
     return pool[0]
+  }
+
+  /// How many events other than the one at `index` have a title, counted before the
+  /// meeting-link-or-place preference in `pick` (#5652).
+  public static func rivalEvents(_ candidates: [Candidate], besides index: Int) -> Int {
+    candidates.indices.filter { $0 != index && cleanTitle(candidates[$0].title) != nil }.count
   }
 
   /// The title trimmed and cut to 120 characters, or nil when blank.
