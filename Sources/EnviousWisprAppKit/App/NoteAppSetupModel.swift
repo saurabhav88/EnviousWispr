@@ -14,7 +14,7 @@ final class NoteAppSetupModel: Identifiable {
   /// The saved vault is not where it was, and not where its bookmark leads.
   private(set) var vaultIsMissing = false
   /// The vaults Obsidian knows, the one in use first.
-  let foundVaults: [ObsidianVault]
+  private(set) var foundVaults: [ObsidianVault]
   var parts: NoteParts
   private(set) var saveFailed = false
   /// The name of the last chosen folder that is not a vault. The vault stays as it was.
@@ -29,6 +29,8 @@ final class NoteAppSetupModel: Identifiable {
   /// The vaults as they were just before the sheet opened.
   struct Vaults {
     var found: [ObsidianVault] = []
+    /// The looks at vaults that did not answer yet.
+    var waiting: [Task<ObsidianVault?, Never>] = []
     var saved: ObsidianVault?
     var savedIsMissing = false
 
@@ -49,7 +51,7 @@ final class NoteAppSetupModel: Identifiable {
         case .noAnswer: break
         }
       }
-      self.found = await found
+      (self.found, waiting) = await (found.vaults, found.waiting)
     }
   }
 
@@ -82,6 +84,19 @@ final class NoteAppSetupModel: Identifiable {
     } else {
       vault = foundVaults.first
     }
+    for look in vaults.waiting {
+      Task { [weak self] in
+        if let late = await look.value { self?.add(late) }
+      }
+    }
+  }
+
+  /// A vault that answers after the sheet opened, such as after the user allowed the app to open
+  /// iCloud Drive. It never takes the place of a vault that is shown already.
+  private func add(_ late: ObsidianVault) {
+    guard !foundVaults.contains(where: { $0.isSame(as: late) }) else { return }
+    foundVaults.append(late)
+    if vault == nil { vault = late }
   }
 
   var canSave: Bool { vault != nil && !parts.isEmpty }
