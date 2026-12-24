@@ -59,8 +59,8 @@ package final class ScreenNameCheck: LearnedWordChecking {
 
   /// #4376: on macOS 14 a processor-only Core ML model can corrupt memory (see
   /// `BundledSpeakerModelLoader.fbankComputeUnits`), so macOS 14 may use the graphics chip too.
-  /// The price there is memory: about 350 MB after the first questions, against 13 MB on the
-  /// processor (M5 Max). The answers of 6,998 questions were at most 0.04 apart.
+  /// The price there is memory: about 350 MB after the first questions, against less than 30 MB
+  /// on the processor (M5 Max). The answers of 6,998 questions were at most 0.04 apart.
   static func computeUnits(_ os: OperatingSystemVersion) -> MLComputeUnits {
     os.majorVersion < 15 ? .cpuAndGPU : .cpuOnly
   }

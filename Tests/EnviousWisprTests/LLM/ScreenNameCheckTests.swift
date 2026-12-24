@@ -109,7 +109,8 @@ struct ScreenNameCheckTests {
   }
 
   /// Pieces are the numbers in the text here, so the cut is easy to see. No trial question was
-  /// long enough to be cut. The name holds an invisible mark, as names in chat apps can.
+  /// long enough to be cut. The name holds an invisible mark, as names in chat apps can, and an
+  /// accent that is a character of its own. With either one left in, its piece would be 9.
   @Test(
     "a long sentence keeps the words around the place",
     arguments: [
@@ -121,7 +122,8 @@ struct ScreenNameCheckTests {
   func longSentence(left: Int, right: Int, keptLeft: Int, keptRight: Int) throws {
     let before = (0..<left).map { 1000 + $0 }
     let after = (0..<right).map { 2000 + $0 }
-    let input = try #require(try Self.input(before: before, after: after, word: "7\u{200E} 7"))
+    let word = "7\u{200E} 7\u{0301}"
+    let input = try #require(try Self.input(before: before, after: after, word: word))
     let expected =
       [101] + before.suffix(keptLeft) + [9, 5, 9] + after.prefix(keptRight)
       + [102, 7, 7, 102, 3, 102, 4, 4, 102]
