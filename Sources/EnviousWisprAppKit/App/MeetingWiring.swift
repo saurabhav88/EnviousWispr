@@ -687,6 +687,7 @@ enum MeetingWiring {
         },
         isUndecided: { [weak coordinator] in coordinator?.sendRules?.isUndecided($0) ?? false },
         automaticMeetings: { [weak coordinator] in coordinator?.sendRules?.automaticMeetings() },
+        automaticEnds: { [weak coordinator] in coordinator?.sendRules?.automaticEnds($0) },
         refreshRules: { [weak coordinator] in
           await coordinator?.sendRules?.refreshCalendarAccess()
         },

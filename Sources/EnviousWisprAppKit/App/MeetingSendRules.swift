@@ -105,6 +105,11 @@ final class MeetingSendRules {
     return deps.meetings().filter { $0.state == .ready && isYoung($0) }.map(\.id)
   }
 
+  /// When this meeting gets too old to be sent by itself.
+  func automaticEnds(_ meetingID: UUID) -> Date? {
+    deps.record(meetingID)?.createdAt.addingTimeInterval(SendDecision.maximumAge)
+  }
+
   private var hasAutomaticRule: Bool {
     guard let setup = deps.setup() else { return false }
     return setup.everyoneElse != nil || setup.clients.contains { $0.automaticSince != nil }

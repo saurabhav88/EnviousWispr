@@ -36,6 +36,8 @@ final class MeetingNoteSender {
     var isUndecided: @MainActor (UUID) -> Bool = { _ in false }
     /// The meetings that a rule may still send. Nil: no rule sends anything by itself.
     var automaticMeetings: @MainActor () -> [UUID]? = { nil }
+    /// When a meeting gets too old to be sent by itself. Nil: there is no such meeting.
+    var automaticEnds: @MainActor (UUID) -> Date? = { _ in nil }
     /// Reads again what a rule needs and nobody reports, before a note goes by itself.
     var refreshRules: @MainActor () async -> Void = {}
     var records: MeetingNoteRecords
@@ -332,14 +334,18 @@ final class MeetingNoteSender {
           pending.action == .create, let problem = record[app]?.problem
         else { return nil }
         let mayBeThere = pending.phase == .writing
+        var at = problem.at
         // A note that only waits is left out, unless no rule will send it any more.
         if !mayBeThere, problem.reason.retriesByItself {
           guard pending.isFromRule, owed(key) == nil, !deps.isUndecided(meetingID) else {
             return nil
           }
+          // It failed when its time ended, not when it began to wait. A Close in between was
+          // for other notes.
+          if let end = deps.automaticEnds(meetingID), end <= deps.now() { at = max(at, end) }
         }
         return MeetingNoteFailure(
-          meetingID: meetingID, app: app, at: problem.at, couldNotConfirm: mayBeThere)
+          meetingID: meetingID, app: app, at: at, couldNotConfirm: mayBeThere)
       }
     }
   }

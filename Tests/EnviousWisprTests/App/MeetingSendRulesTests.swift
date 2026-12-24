@@ -190,6 +190,7 @@ struct MeetingSendRulesTests {
     await world.readEverything()
     #expect(world.rules.automaticMeetings() == [world.id])
     #expect(world.decide() == Self.goes(to: "Acme"))
+    #expect(world.rules.automaticEnds(world.id) == Self.now + 6 * Self.day)
     let reads = world.reads
     #expect(world.decide() == Self.goes(to: "Acme"))
     #expect(world.reads == reads)

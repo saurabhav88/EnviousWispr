@@ -125,6 +125,44 @@ import Testing
       #expect(summary?.count == 1)
     }
 
+    @Test("a note whose time ended after Close shows, and a second Close hides it")
+    func timeEndedAfterClose() async throws {
+      let rig = try Rig()
+      let end = rig.clock.date + 100
+      var note = SentNote()
+      note.pending = PendingNote(
+        phase: .wanted, action: .create, byClick: false, place: Rig.place, parts: NoteParts(),
+        title: "Pricing", sourceHash: "h", at: rig.clock.date)
+      note.problem = NoteProblem(reason: .offline, at: rig.clock.date)
+      try rig.store.saveSentNote(note, for: .obsidian, meeting: rig.meeting)
+      rig.automaticEnds = end
+      rig.ruleAsks = true
+      await rig.read()
+      #expect(rig.sender.failures().isEmpty, "a rule still sends it")
+
+      let closedBefore = rig.clock.date + 10
+      rig.clock.date = end + 5
+      rig.ruleAsks = false
+      #expect(MeetingNoteFailureSummary(rig.sender.failures(), closedAt: closedBefore)?.count == 1)
+      #expect(MeetingNoteFailureSummary(rig.sender.failures(), closedAt: rig.clock.date) == nil)
+    }
+
+    @Test("a note whose rule was turned off counts from its problem, not from a later day")
+    func ruleTurnedOff() async throws {
+      let rig = try Rig()
+      let began = rig.clock.date
+      var note = SentNote()
+      note.pending = PendingNote(
+        phase: .wanted, action: .create, byClick: false, place: Rig.place, parts: NoteParts(),
+        title: "Pricing", sourceHash: "h", at: began)
+      note.problem = NoteProblem(reason: .offline, at: began)
+      try rig.store.saveSentNote(note, for: .obsidian, meeting: rig.meeting)
+      rig.automaticEnds = began + 100
+      rig.clock.date = began + 10
+      await rig.read()
+      #expect(rig.sender.failures().first?.at == began)
+    }
+
     /// One meeting on disk and a sender that reads it.
     @MainActor
     private final class Rig {
@@ -140,6 +178,7 @@ import Testing
       let clock = Clock()
       var setup = NoteAppsSetup()
       var ruleAsks = false
+      var automaticEnds: Date?
       var exists = true
       lazy var sender = makeSender()
 
@@ -167,6 +206,7 @@ import Testing
               ruleAsks
                 ? .owed(.init(app: .obsidian, place: Self.place, parts: NoteParts())) : .nothing
             },
+            automaticEnds: { [self] _ in automaticEnds },
             records: MeetingNoteRecords(
               writer: MeetingFileWriter(store: store, writeRecord: { try $0.save($1) })),
             show: { _, _ in }, showApp: { _ in }, watch: { _ in nil },
