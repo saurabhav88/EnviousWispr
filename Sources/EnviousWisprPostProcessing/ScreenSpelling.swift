@@ -64,13 +64,13 @@ package struct ScreenSpelling: Sendable {
     _ text: String, saved: [String], protected: [Range<String.Index>] = []
   ) -> Draft {
     let saved = ScreenNames.Saved(saved)
-    var kept = protected
+    var kept = protected + saved.places(in: text)
     var edits: [Edit] = []
     if let greeted = receiver.greeted(in: text),
-      !protected.contains(where: { $0.overlaps(greeted.range) })
+      !kept.contains(where: { $0.overlaps(greeted.range) })
     {
       let heard = String(text[greeted.range])
-      if heard == greeted.shown || saved.contains(heard) {
+      if heard == greeted.shown {
         kept.append(greeted.range)
       } else {
         edits.append(Edit(range: greeted.range, heard: heard, shown: greeted.shown))
@@ -122,6 +122,15 @@ package struct ScreenSpelling: Sendable {
     )
   }
 
+  /// Two answers for the same words, with names that sound the same: "Shawn" beside Sean and Shaun.
+  private static func nobodyKnows(
+    _ one: LearnedWordCheckQuestion, _ other: LearnedWordCheckQuestion
+  ) -> Bool {
+    one.range.overlaps(other.range)
+      && ScreenNameSound.plain(one.word) != ScreenNameSound.plain(other.word)
+      && ScreenNameSound.similarity(one.word, other.word) >= 1
+  }
+
   /// The changes from left to right, never overlapping. Without decisions: the sure ones only.
   package func finish(_ draft: Draft, _ decisions: [LearnedWordCheckDecision]) -> [Edit] {
     var edits = draft.places.compactMap(\.edit)
@@ -141,7 +150,8 @@ package struct ScreenSpelling: Sendable {
       }
       return (question, score)
     }
-    for (question, _) in answers.sorted(by: { $0.1 > $1.1 }) {
+    for (question, _) in answers.sorted(by: { $0.1 > $1.1 })
+    where !answers.contains(where: { Self.nobodyKnows(question, $0.0) }) {
       change(question.range, to: question.word)
     }
     // The same misspelling again in this text is the same person.

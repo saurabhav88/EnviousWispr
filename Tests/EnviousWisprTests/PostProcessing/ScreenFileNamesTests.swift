@@ -79,6 +79,10 @@ struct ScreenFileNamesTests {
     #expect(
       write("Open invoice pass at.go.", saved: ["Invoice Pass"]) == "Open invoice pass at.go.")
     #expect(write("Open session store.swift.", saved: ["Swift"]) == "Open SessionStore.swift.")
+    // The saved phrase begins before the place of the file name.
+    #expect(
+      write("Open my invoice pass at.go.", saved: ["My Invoice Pass"])
+        == "Open my invoice pass at.go.")
   }
 
   @Test("A wrong spelling that is still in the text box does not hide the file")

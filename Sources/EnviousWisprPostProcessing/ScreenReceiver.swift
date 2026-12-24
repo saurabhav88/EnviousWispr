@@ -213,6 +213,7 @@ struct ScreenReceiver: Sendable {
   ) -> ScreenNames.Change? {
     // "Hi Daniela Brooks": the last name follows the greeted first name.
     var best: (words: ArraySlice<ScreenNames.Piece>, person: Person, score: Double)?
+    var isTie = false
     for count in 1...said.count {
       let words = said.prefix(count)
       let heard = words.map(\.bare).joined()
@@ -222,7 +223,8 @@ struct ScreenReceiver: Sendable {
         let score =
           person.plain == plain
           ? Self.sameLetters : ScreenNameSound.similarity(readings, person.readings)
-        if score > best?.score ?? 0 { best = (words, person, score) }
+        if score == best?.score, person.plain != best?.person.plain { isTie = true }
+        if score > best?.score ?? 0 { (best, isTie) = ((words, person, score), false) }
       }
     }
     guard let best else { return nil }
@@ -247,6 +249,8 @@ struct ScreenReceiver: Sendable {
     }
     // Somebody else with exactly this name is in the window: "Hi Devon" in the chat with Devin.
     if visible.contains(heard) { return asSaid }
+    // "Hi Shawn" to Sean Keller and Shaun Reyes. In "Hi Shawn Reyes" the full name decides.
+    if isTie { return best.words.count < said.count ? nil : asSaid }
     if best.score < ScreenNames.sameSound {
       if isShortForm(heard) { return asSaid }
       if fitsSomebodyElse(heard, better: best.score) { return nil }

@@ -209,24 +209,10 @@ package struct ScreenNames: Sendable {
       readings = words.map { ScreenNameSound.readings($0) }.filter { !$0.isEmpty }
     }
 
-    /// Has a saved word these letters?
-    func contains(_ heard: String) -> Bool { plain.contains(ScreenNameSound.plain(heard)) }
-
-    /// Is one of these words a saved one, or some that stand side by side? `said` is
-    /// `ScreenNameSound.plain`.
-    func isIn(_ said: ArraySlice<String>) -> Bool {
-      guard !plain.isEmpty else { return false }
-      return said.indices.contains { first in
-        (first..<said.endIndex).contains {
-          let joined = said[first...$0].joined()
-          return !joined.isEmpty && plain.contains(joined)
-        }
-      }
-    }
-
-    /// Is one of these words a saved one, or all of them together? `said` is `ScreenNameSound.plain`.
-    func isOneOrAll(of said: ArraySlice<String>) -> Bool {
-      said.contains(where: plain.contains) || plain.contains(said.joined())
+    /// Where `text` has a saved word or phrase. No name changes any part of these places: in "Brian Keller"
+    /// the first name is not free.
+    func places(in text: String) -> [Range<String.Index>] {
+      ScreenNames.places(of: plain, in: text)
     }
 
     /// Do these words say a saved one? "K nine s" is the saved "K9s".
@@ -245,6 +231,25 @@ package struct ScreenNames: Sendable {
         ScreenNameSound.similarity(heard, $0, atLeast: Self.sameWord) >= Self.sameWord
       }
     }
+  }
+
+  /// Where `text` has one of `phrases`, also in several pieces ("Work Day" for "Workday"). They are
+  /// `ScreenNameSound.plain`.
+  static func places(of phrases: Set<String>, in text: String) -> [Range<String.Index>] {
+    let longest = phrases.map(\.utf8.count).max() ?? 0
+    guard longest > 0 else { return [] }
+    let tokens = pieces(text)
+    let said = tokens.map { ScreenNameSound.plain($0.bare) }
+    var places: [Range<String.Index>] = []
+    for first in tokens.indices where !said[first].isEmpty {
+      var joined = ""
+      for last in first..<tokens.count where !said[last].isEmpty {
+        joined += said[last]
+        if joined.utf8.count > longest { break }
+        if phrases.contains(joined) { places.append(span(tokens[first...last], in: text)) }
+      }
+    }
+    return places
   }
 
   // MARK: - The sure changes
@@ -276,7 +281,7 @@ package struct ScreenNames: Sendable {
       changes.append(Change(range: range, shown: shown))
     }
     func isOpen(_ place: Range<Int>) -> Bool {
-      !taken[place].contains(true) && !saved.isIn(plain[place])
+      !taken[place].contains(true)
     }
     /// The longest places first.
     func changeAll(upTo longest: Int, _ match: (Range<Int>) -> String?) {
@@ -410,7 +415,7 @@ package struct ScreenNames: Sendable {
           break
         }
         let range = Self.span(tokens[place], in: text)
-        guard !kept.contains(where: { $0.overlaps(range) }), !saved.isOneOrAll(of: plain[place]),
+        guard !kept.contains(where: { $0.overlaps(range) }),
           count > 1 || canBeName(tokens[start], plain[start])
         else { continue }
         let found = alike(

@@ -192,20 +192,32 @@ package final class ScreenReader {
           looks.finish()
         }
       }
-      var (firstNames, names): (ContinuousClock.Instant?, Reading) = (nil, first)
-      for await look in looks {
-        names = look.reading
-        self?.finish(names, take: take)
-        names = await wordLane.answer { read.spelling(from: look) }
-        guard self?.finish(names, take: take) == true else { break }
-        firstNames = firstNames ?? clock.now
+      // A look is used at once for the file names. The dictionary gets the newest one when it is free.
+      let (toSpell, spell) = AsyncStream.makeStream(
+        of: [ScreenItem].self, bufferingPolicy: .bufferingNewest(1))
+      let spelling = Task {
+        var firstNames: ContinuousClock.Instant?
+        for await items in toSpell {
+          let names = await wordLane.answer { read.spelling(of: items) }
+          guard self?.finish(names, take: take) == true else { break }
+          firstNames = firstNames ?? clock.now
+        }
+        return firstNames
       }
+      var hasFileNames = false
+      for await look in looks {
+        guard self?.finish(look.reading, take: take) == true else { break }
+        hasFileNames = look.reading.fileNames != nil
+        spell.yield(look.items)
+      }
+      spell.finish()
+      let firstNames = await spelling.value
       // Times only: what was read is never logged. A dictionary that hangs costs the line.
       await AppLogger.shared.log(
         "SCREEN_READ box_ms=\(Int((boxDone - start) / .milliseconds(1))) "
           + "first_names_ms=\(Int(((firstNames ?? clock.now) - start) / .milliseconds(1))) "
           + "names_ms=\(Int((clock.now - start) / .milliseconds(1))) "
-          + "has_names=\(names.fileNames != nil || names.spelling != nil)",
+          + "has_names=\(hasFileNames || self?.reading?.spelling != nil)",
         level: .info, category: "ScreenReader")
     }
   }
@@ -250,14 +262,24 @@ package final class ScreenReader {
   package func lineEdges(of element: AXUIElement) -> LineEdges? { system.lineEdges(element) }
 
   /// False when the take is over or the user no longer allows it. The answer is dropped then.
-  @discardableResult
   private func finish(_ result: Reading, take: UInt64) -> Bool {
-    guard generation.withLock({ $0 }) == take, target != nil else { return false }
+    guard isAllowed(take) else { return false }
     // The names of the look before stay until the dictionary has answered for this one.
     let known = reading?.spelling
     reading = result
-    if result.spelling == nil { reading?.spelling = known }
+    reading?.spelling = known
     return true
+  }
+
+  /// The same for the other names. Nil when the look had none.
+  private func finish(_ names: ScreenSpelling?, take: UInt64) -> Bool {
+    guard isAllowed(take) else { return false }
+    if let names { reading?.spelling = names }
+    return true
+  }
+
+  private func isAllowed(_ take: UInt64) -> Bool {
+    generation.withLock { $0 } == take && target != nil
   }
 
   private func drop(_ outcome: Outcome) {
@@ -396,15 +418,13 @@ package final class ScreenReader {
       handOut(window.items(around: box))
     }
 
-    /// The same answer with the other names. The other words of the window end with this function. It has
-    /// no time limit: a window that was read to the last moment still gives its names.
-    func spelling(from look: Look) -> Reading {
-      guard !look.items.isEmpty, isCurrent(), let words = system.words() else { return look.reading }
+    /// The other names, or nil when there are none. The other words of the window end with this function.
+    /// It has no time limit: a window that was read to the last moment still gives its names.
+    func spelling(of items: [ScreenItem]) -> ScreenSpelling? {
+      guard !items.isEmpty, isCurrent(), let words = system.words() else { return nil }
       let names = ScreenSpelling(
-        items: look.items, codingApp: CodingApp.contains(bundleID), words: words)
-      var reading = look.reading
-      reading.spelling = names.isEmpty ? nil : names
-      return reading
+        items: items, codingApp: CodingApp.contains(bundleID), words: words)
+      return names.isEmpty ? nil : names
     }
   }
 

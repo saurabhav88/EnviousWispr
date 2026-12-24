@@ -76,18 +76,19 @@ struct ScreenReaderTests {
   @Test("Nothing is asked of a screen that is off limits")
   func refusesBeforeAsking() async {
     let mail = Self.target("com.apple.mail")
-    let cases: [(String, ScreenReader.Target?, Bool, [String], (Screen) -> Void, ScreenReader.Outcome)] =
-      [
-        ("switch off", mail, false, [], { _ in }, .off),
-        ("no permission", mail, true, [], { $0.isTrusted = false }, .noAccess),
-        ("skipped app", mail, true, ["COM.apple.Mail"], { _ in }, .skipped),
-        ("password app", Self.target("com.1password.1password"), true, [], { _ in }, .skipped),
-        ("our own app", Self.target("com.enviouswispr.app"), true, [], { _ in }, .skipped),
-        ("remote desktop", Self.target("com.x.y", remote: true), true, [], { _ in }, .skipped),
-        ("password entry", mail, true, [], { $0.isSecureInputOn = true }, .skipped),
-        ("unknown app", Self.target(nil), true, [], { _ in }, .unreadable),
-        ("no app", nil, true, [], { _ in }, .unreadable),
-      ]
+    let cases:
+      [(String, ScreenReader.Target?, Bool, [String], (Screen) -> Void, ScreenReader.Outcome)] =
+        [
+          ("switch off", mail, false, [], { _ in }, .off),
+          ("no permission", mail, true, [], { $0.isTrusted = false }, .noAccess),
+          ("skipped app", mail, true, ["COM.apple.Mail"], { _ in }, .skipped),
+          ("password app", Self.target("com.1password.1password"), true, [], { _ in }, .skipped),
+          ("our own app", Self.target("com.enviouswispr.app"), true, [], { _ in }, .skipped),
+          ("remote desktop", Self.target("com.x.y", remote: true), true, [], { _ in }, .skipped),
+          ("password entry", mail, true, [], { $0.isSecureInputOn = true }, .skipped),
+          ("unknown app", Self.target(nil), true, [], { _ in }, .unreadable),
+          ("no app", nil, true, [], { _ in }, .unreadable),
+        ]
     for (name, target, enabled, skipped, change, expected) in cases {
       let screen = Screen()
       change(screen)
@@ -182,8 +183,10 @@ struct ScreenReaderTests {
           kAXWindowAttribute: root,
         ], []
       ),
-      110: ([kAXRoleAttribute: kAXGroupRole as CFString, kAXParentAttribute: root],
-        [101, 110, 111, 112, 113, 114, 115]),
+      110: (
+        [kAXRoleAttribute: kAXGroupRole as CFString, kAXParentAttribute: root],
+        [101, 110, 111, 112, 113, 114, 115]
+      ),
       111: (text("SessionStore.swift"), []),
       112: (
         text("SecretToken").merging([
@@ -196,7 +199,8 @@ struct ScreenReaderTests {
       115: (text("n8n"), []),
       120: (
         [
-          kAXRoleAttribute: kAXWindowRole as CFString, kAXTitleAttribute: "token_budget.swift" as CFString,
+          kAXRoleAttribute: kAXWindowRole as CFString,
+          kAXTitleAttribute: "token_budget.swift" as CFString,
           kAXPositionAttribute: at(0), kAXSizeAttribute: large,
         ], [110]
       ),
@@ -270,13 +274,54 @@ struct ScreenReaderTests {
     }
     let reader = ScreenReader(system: system, pace: .init(limit: 600, handOuts: [0]))
     let read = reader.begin(Self.target("com.microsoft.VSCode"), enabled: true, skippedApps: [])
-    for _ in 0..<2_000 where reader.fileNames == nil { try? await Task.sleep(for: .milliseconds(5)) }
+    for _ in 0..<2_000 where reader.fileNames == nil {
+      try? await Task.sleep(for: .milliseconds(5))
+    }
     #expect(reader.fileNames != nil)
     func ask() -> String? { reader.spelling?.draft("Ask Brian about lunch.", saved: []).text }
     #expect(ask() != "Ask Bryan about lunch.", "that name was not read yet")
     rest.signal()
     await read?.value
     #expect(ask() == "Ask Bryan about lunch.")
+  }
+
+  @Test("A dictionary that hangs does not hide a file name that was read later")
+  func givesFileNamesWhileTheDictionaryHangs() async {
+    let (asked, dictionary) = (DispatchSemaphore(value: 0), DispatchSemaphore(value: 0))
+    var system = Self.withWindow(Screen())
+    nonisolated(unsafe) let answers = system.values
+    system.values = { element, names, timeout in
+      let found = answers(element, names, timeout)
+      guard CFEqual(element, AXUIElementCreateApplication(114)),
+        found.contains(where: { $0 != nil })
+      else { return found }
+      // The dictionary already has the names near the text box.
+      asked.wait()
+      asked.signal()
+      return zip(names, found).map { name, answer in
+        name == kAXValueAttribute ? "late_report.swift\nBryan Keller" as CFString : answer
+      }
+    }
+    system.words = {
+      asked.signal()
+      dictionary.wait()
+      dictionary.signal()
+      return .sample
+    }
+    let reader = ScreenReader(system: system, pace: .init(limit: 600, handOuts: [0]))
+    let read = reader.begin(Self.target("com.microsoft.VSCode"), enabled: true, skippedApps: [])
+    func write() -> [String]? {
+      reader.fileNames?.edits(in: "Open late report dot swift").map(\.shown)
+    }
+    for _ in 0..<2_000 where write() != ["late_report.swift"] {
+      try? await Task.sleep(for: .milliseconds(5))
+    }
+    #expect(write() == ["late_report.swift"] && reader.spelling == nil)
+    dictionary.signal()
+    await read?.value
+    #expect(write() == ["late_report.swift"])
+    let draft = reader.spelling?.draft("Ask Brian about lunch.", saved: [])
+    #expect(draft?.text == "Ask Bryan about lunch.")
   }
 
   @Test("Without the dictionary the file names still work")
@@ -308,7 +353,8 @@ struct ScreenReaderTests {
     #expect((reader.fileNames != nil) == reads && (reader.spelling != nil) == reads)
     let requests = screen.requests.withLock { $0 }
     #expect(requests.contains("load") == reads)
-    #expect(requests.contains { $0.first?.isNumber == true } == reads, "a question about the window")
+    #expect(
+      requests.contains { $0.first?.isNumber == true } == reads, "a question about the window")
   }
 
   #if DEBUG
@@ -328,7 +374,8 @@ struct ScreenReaderTests {
         inputs: .init(
           audioCapture: audio, asrManager: StubParakeetASRManager(),
           parakeetUpgrade: .legacyForTesting(),
-          vadSignalSource: KernelDictationDriverFactory.makeSharedVADSignalSource(audioCapture: audio),
+          vadSignalSource: KernelDictationDriverFactory.makeSharedVADSignalSource(
+            audioCapture: audio),
           historyCommit: DictationRuntimeFixtures.historyCommit(writingTo: TranscriptStore()),
           keychainManager: KeychainManager(), localPolishers: .llamaForTests,
           captureTelemetry: CaptureTelemetryState(),
@@ -388,7 +435,8 @@ struct ScreenReaderTests {
       window[111] = (
         [
           kAXRoleAttribute: kAXTextFieldRole as CFString,
-          kAXIdentifierAttribute: "Mail.toField" as CFString, kAXValueAttribute: "\u{FFFC}" as CFString,
+          kAXIdentifierAttribute: "Mail.toField" as CFString,
+          kAXValueAttribute: "\u{FFFC}" as CFString,
         ], [116]
       )
       window[116] = (
@@ -401,17 +449,20 @@ struct ScreenReaderTests {
     func title(_ text: String, in window: inout Window) {
       window[120]?.answers[kAXTitleAttribute] = text as CFString
     }
-    let cases: [(app: String, page: String?, show: (String, inout Window) -> Void, text: String, found: Bool)] =
-      [
-        ("com.apple.mail", nil, field, "Mehwish Keller", true),
-        ("com.google.Chrome", gmail, line, "Mehwish Keller (mehwish@example.com)", true),
-        ("com.google.Chrome", nil, line, "Mehwish Keller (mehwish@example.com)", false),
-        ("com.google.Chrome", gmail, line, "Mehwish Keller (from the office)", false),
-        ("com.apple.MobileSMS", nil, title, "Mehwish Keller", true),
-        ("com.example.chat", nil, title, "Mehwish Keller", false),
-        ("com.hnc.Discord", nil, title, "@Mehwish Keller - Discord", true),
-        ("com.hnc.Discord", nil, title, "#general | Mehwish Keller - Discord", false),
-      ]
+    let cases:
+      [(
+        app: String, page: String?, show: (String, inout Window) -> Void, text: String, found: Bool
+      )] =
+        [
+          ("com.apple.mail", nil, field, "Mehwish Keller", true),
+          ("com.google.Chrome", gmail, line, "Mehwish Keller (mehwish@example.com)", true),
+          ("com.google.Chrome", nil, line, "Mehwish Keller (mehwish@example.com)", false),
+          ("com.google.Chrome", gmail, line, "Mehwish Keller (from the office)", false),
+          ("com.apple.MobileSMS", nil, title, "Mehwish Keller", true),
+          ("com.example.chat", nil, title, "Mehwish Keller", false),
+          ("com.hnc.Discord", nil, title, "@Mehwish Keller - Discord", true),
+          ("com.hnc.Discord", nil, title, "#general | Mehwish Keller - Discord", false),
+        ]
     for item in cases {
       let screen = Screen()
       screen.page = item.page

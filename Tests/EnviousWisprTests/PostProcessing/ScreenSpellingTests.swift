@@ -82,6 +82,11 @@ struct ScreenSpellingTests {
         [.init(.to, "Niamh Reyes, Bryan Keller")], "Hi Neve and Brian, are you free?",
         "Hi Niamh and Bryan, are you free?"
       ),
+      // Two receivers with one sound: the last name says who is meant.
+      (
+        [.init(.to, "Sean Keller, Shaun Reyes")], "Hi Shawn Reyes, are you free?",
+        "Hi Shaun Reyes, are you free?"
+      ),
     ]
     for item in cases {
       let spelling = Self.spelling(item.items)
@@ -99,6 +104,10 @@ struct ScreenSpellingTests {
       (Self.chat("Mehwish Keller"), "Hi Mavis, are you free?", ["Mavis"]),
       (Self.text("Look at k9s today"), "Open K nine s now.", ["K9s"]),
       (Self.text("Joaquin Keller"), "Ask Joakim about lunch.", ["Joakim"]),
+      // No part of a saved phrase either: greeted, with the same sound, or only a little alike.
+      (Self.chat("Bryan Keller"), "Hi Brian Keller, are you free?", ["Brian Keller"]),
+      (Self.text("Bryan Kessler"), "Ask Brian Keller about lunch.", ["Brian Keller"]),
+      (Self.text("Joaquin Reyes"), "Ask Joakim Keller about lunch.", ["Joakim Keller"]),
       // Both spellings are visible, so the heard one may be meant.
       (Self.text("Bryan Keller", "Brian Reyes"), "Ask Brian about lunch.", []),
       // Another real name is another person.
@@ -112,6 +121,8 @@ struct ScreenSpellingTests {
         Self.group("launch (Channel) - Acme - Slack", "Sean Keller", "Shaun Reyes"),
         "Hi Shawn, are you free?", []
       ),
+      // Two receivers fit equally well.
+      ([.init(.to, "Sean Keller, Shaun Reyes")], "Hi Shawn, are you free?", []),
       // "page 90" sounds like Paige, and a yes would delete the number.
       (Self.text("Paige Keller"), "I am on page 90, so ask me today.", []),
       (Self.chat("Paige Keller"), "My new table, 90 page, is with you.", []),
@@ -128,17 +139,29 @@ struct ScreenSpellingTests {
     }
   }
 
-  @Test("Two visible people fit: only a yes from the word check decides")
+  @Test("Two visible people with one sound: only a yes for just one of them decides")
   func twoPeopleFit() {
     let spelling = Self.spelling(Self.text("Sean Keller", "Shaun Reyes"))
     let draft = spelling.draft("Ask Shawn about lunch.", saved: [])
     #expect(draft.text == "Ask Shawn about lunch.")
     #expect(Set(draft.questions.map(\.word)) == ["Sean", "Shaun"])
     #expect(spelling.finish(draft, []).isEmpty)
-    // One yes, then two for the same place: the surest answer wins.
-    for (sean, shaun, shown) in [(0.9, 0.5, "Sean"), (0.9, 0.95, "Shaun"), (0.95, 0.9, "Sean")] {
+    for (sean, shaun, shown) in [(0.9, 0.5, ["Sean"]), (0.5, 0.9, ["Shaun"]), (0.9, 0.95, [])] {
       let answers = draft.questions.indices.map {
         Self.yes(draft, $0, draft.questions[$0].word == "Sean" ? sean : shaun)
+      }
+      #expect(spelling.finish(draft, answers).map(\.shown) == shown)
+    }
+  }
+
+  @Test("Two yes answers for the same words: the surest one wins")
+  func surestAnswerWins() throws {
+    let spelling = Self.spelling(Self.text("Joaquin Keller", "Joachim Reyes"))
+    let draft = spelling.draft("Ask Joakin about lunch.", saved: [])
+    try #require(Set(draft.questions.map(\.word)) == ["Joaquin", "Joachim"])
+    for (joaquin, joachim, shown) in [(0.98, 0.99, "Joachim"), (0.99, 0.98, "Joaquin")] {
+      let answers = draft.questions.indices.map {
+        Self.yes(draft, $0, draft.questions[$0].word == "Joaquin" ? joaquin : joachim)
       }
       #expect(spelling.finish(draft, answers).map(\.shown) == [shown])
     }
