@@ -96,7 +96,7 @@ public struct ObsidianDestination: NoteDestination {
       do {
         return .version(Self.hash(try Data(contentsOf: url)))
       } catch {
-        return .unknown(Self.reason(for: error))
+        return .unknown(Self.readReason(for: error))
       }
     case .missing: return .missing
     case .unknown(let reason): return .unknown(reason)
@@ -186,7 +186,7 @@ public struct ObsidianDestination: NoteDestination {
     do {
       try walk([])
     } catch {
-      return .failure(Self.reason(for: error))
+      return .failure(Self.readReason(for: error))
     }
     let sorted = folders.sorted { one, other in
       for (a, b) in zip(one, other) where a != b {
@@ -311,7 +311,7 @@ public struct ObsidianDestination: NoteDestination {
       do {
         names = try Self.names(in: url)
       } catch {
-        blocked = Self.reason(for: error)
+        blocked = Self.readReason(for: error)
         return []
       }
       var result: [String] = []
@@ -369,7 +369,7 @@ public struct ObsidianDestination: NoteDestination {
         data.append(more)
       }
     } catch {
-      return Self.isMissing(error) ? .missing : .unreadable(Self.reason(for: error))
+      return Self.isMissing(error) ? .missing : .unreadable(Self.readReason(for: error))
     }
   }
 
@@ -381,7 +381,7 @@ public struct ObsidianDestination: NoteDestination {
           noteID: path, title: url.deletingPathExtension().lastPathComponent,
           version: Self.hash(try Data(contentsOf: url))))
     } catch {
-      return .unknown(Self.reason(for: error))
+      return .unknown(Self.readReason(for: error))
     }
   }
 
@@ -505,16 +505,25 @@ public struct ObsidianDestination: NoteDestination {
       || (error.domain == NSPOSIXErrorDomain && error.code == Int(ENOENT))
   }
 
+  /// Why a write failed.
   private static func reason(for error: any Error) -> NoteSendFailure {
+    isPermission(error) ? .permissionRefused : .writeFailed
+  }
+
+  /// Why a read failed. Nothing was written, so it is never `.writeFailed`.
+  private static func readReason(for error: any Error) -> NoteSendFailure {
+    isPermission(error) ? .permissionRefused : .unclear
+  }
+
+  private static func isPermission(_ error: any Error) -> Bool {
     let error = error as NSError
-    if error.domain == NSPOSIXErrorDomain, error.code == Int(EACCES) || error.code == Int(EPERM) {
-      return .permissionRefused
+    switch error.domain {
+    case NSPOSIXErrorDomain:
+      return error.code == Int(EACCES) || error.code == Int(EPERM)
+    case NSCocoaErrorDomain:
+      return error.code == NSFileReadNoPermissionError || error.code == NSFileWriteNoPermissionError
+    default:
+      return false
     }
-    if error.domain == NSCocoaErrorDomain,
-      error.code == NSFileReadNoPermissionError || error.code == NSFileWriteNoPermissionError
-    {
-      return .permissionRefused
-    }
-    return .writeFailed
   }
 }

@@ -335,7 +335,7 @@ struct ObsidianDestinationTests {
     try FileManager.default.createSymbolicLink(atPath: loop, withDestinationPath: loop)
 
     #expect(
-      await vault.destination.find(vault.attempt(folder: "Clients")) == .unknown(.writeFailed))
+      await vault.destination.find(vault.attempt(folder: "Clients")) == .unknown(.unclear))
   }
 
   @Test("a vault that cannot be listed is an unreadable vault")
@@ -365,6 +365,42 @@ struct ObsidianDestinationTests {
     #expect(
       await vault.destination.version(of: vault.receipt(attempt, written))
         == .version(written.version))
+  }
+
+  @Test(
+    "when the bookmark does not lead to a vault, the stored path is used", arguments: [false, true])
+  func deadBookmark(leadsToPlainFolder: Bool) async throws {
+    let vault = try Vault()
+    let plain = vault.base.appending(path: "Plain")
+    try FileManager.default.createDirectory(at: plain, withIntermediateDirectories: true)
+    let bookmark = leadsToPlainFolder ? try plain.bookmarkData() : Data("not a bookmark".utf8)
+
+    let (attempt, written) = try await vault.sent(folder: "Clients", bookmark: bookmark)
+
+    #expect(vault.files("Clients") == ["Pricing review.md"])
+    #expect(await vault.destination.find(attempt) == .found(written))
+    #expect(try FileManager.default.contentsOfDirectory(atPath: plain.path).isEmpty)
+  }
+
+  @Test(
+    "a stored folder that leads out of the vault gets no note",
+    arguments: ["../Outside", "Clients/../../Outside", "/Outside", "Clients//Deep"])
+  func folderOutsideVault(folder: String) async throws {
+    let vault = try Vault()
+    let outside = vault.base.appending(path: "Outside")
+    for url in [
+      outside, vault.root.appending(path: "Outside"), vault.root.appending(path: "Clients/Deep"),
+    ] {
+      try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+    }
+
+    #expect(
+      await vault.destination.create(vault.note(), attempt: vault.attempt(folder: folder))
+        == .nothingWritten(.folderMissing))
+
+    #expect(try FileManager.default.contentsOfDirectory(atPath: outside.path).isEmpty)
+    #expect(vault.files("Outside").isEmpty)
+    #expect(vault.files("Clients/Deep").isEmpty)
   }
 
   @Test("a bookmark that leads into the Trash is not followed", arguments: [".Trash", ".Trashes"])
