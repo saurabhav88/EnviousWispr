@@ -95,10 +95,10 @@ struct TranscribeFileDoneLayoutTests {
     // when short; both are decided by `doneHeaderIsFixed`.
     let layout = try Self.member("func doneLayout(", in: source)
     #expect(
-      layout.contains("if headerFixed { doneHeader(size)")
+      layout.contains("if headerFixed { doneHeader(size, isLow:")
         && inside.contains("if !headerFixed { doneHeader(size) }")
         && transcript.contains(
-          "if headerFixed { documentControls(size, diffs: diffs, showsChanges: !changesScroll) } ScrollView"
+          "if headerFixed { documentControls(size, diffs: diffs, showsChanges: !hasPictureAbove) } ScrollView"
         )
         && inside.contains("if !headerFixed { documentControls(size, diffs: diffs) } doneDocument("),
       "the header must be fixed OR scroll with the document, decided by `doneHeaderIsFixed`")
@@ -109,6 +109,11 @@ struct TranscribeFileDoneLayoutTests {
     // The player is on screen at every size, before and after anything plays; only its form
     // depends on the page.
     #expect(layout.contains("headerFixed: headerFixed) donePlayer(size, sound) }"))
+    // The line about the cleanup leaves its place only while the picture stands there (#5634).
+    #expect(
+      transcript.contains(
+        "let hasPictureAbove = headerFixed && !Self.doneShowsSide(pageWidth: size.width) && sound.showsVideo"
+      ))
     // The picture runs only while the page says that it has a place (#5634).
     #expect(
       layout.contains(
@@ -202,6 +207,14 @@ struct TranscribeFileDoneLayoutTests {
     .on(size, headerIsFixed: headerIsFixed, room: room, isWanted: isWanted)
   }
 
+  @Test("the heading takes its low form only for a video that has no place without it")
+  func headingGivesWay() {
+    var spare = TranscribeFileVideoSpare(heading: 40)
+    #expect(!spare.needsHeading(316) && spare.needsHeading(315.5))
+    spare.headingIsLow = true
+    #expect(!spare.needsHeading(356) && spare.needsHeading(355.5))
+  }
+
   @Test("while the heading scrolls with the words, no video stands over them; the column keeps it")
   func videoPlaceUnderAScrollingHeading() {
     let half = TranscribeFilePageSize(width: 514, height: 640)
@@ -210,26 +223,19 @@ struct TranscribeFileDoneLayoutTests {
     #expect(place(wide, 400, headerIsFixed: false) == .beside)
   }
 
-  /// Under the 169 of the picture: a gap of 12, the card, and for the speakers another gap and 44.
   @Test(
-    "the card under the video stays in place while a speaker can still be used below it",
+    "a button's longer words break into two lines where both are short",
     arguments: [
-      (column: 393, take: 156, hasSpeakers: true, isPinned: true),
-      (column: 392.5, take: 156, hasSpeakers: true, isPinned: false),
-      // The message about a saved file makes the card higher.
-      (column: 393, take: 185, hasSpeakers: true, isPinned: false),
-      (column: 337, take: 156, hasSpeakers: false, isPinned: true),
-      (column: 336.5, take: 156, hasSpeakers: false, isPinned: false),
-    ] as [(column: CGFloat, take: CGFloat, hasSpeakers: Bool, isPinned: Bool)])
-  func takeIsPinned(_ row: (column: CGFloat, take: CGFloat, hasSpeakers: Bool, isPinned: Bool)) {
-    #expect(
-      TranscribeFileVideoPlace.pinsTake(
-        ofHeight: row.take, inColumn: row.column, gap: 12, hasSpeakers: row.hasSpeakers)
-        == row.isPinned)
+      ("Save cleaned as…", "Save\ncleaned as…"), ("Sichern unter…", "Sichern\nunter…"),
+      ("Share…", "Share…"),
+    ])
+  func wordsInTwoLines(title: String, lines: String) {
+    #expect(TranscribeFileShortButtons.inTwoLines(title) == lines)
   }
 
-  /// The pages of 1440x840, 1100x760 and 756x850 windows. A look at Marked up must not take the
-  /// video away; over the words only a notice may, which needs its room.
+  /// The pages of 1440x840, 1100x760 and 756x850 windows, and of one 550 high, whose column is
+  /// hardly higher than the video needs. A look at Marked up must not take the video away; over the
+  /// words only a notice may, which needs its room.
   /// Up to three seconds: a real video file, a finished run and the whole page, because no smaller
   /// part can show that all of them fit together.
   @MainActor
@@ -237,16 +243,9 @@ struct TranscribeFileDoneLayoutTests {
     "Copy, Save as, Share and the player stay whole on the page, with a video and with a notice",
     arguments: [false, true])
   func controlsStayOnThePage(hasNotice: Bool) async throws {
-    let page = try await DonePage(hasNotice: hasNotice)
+    let page = try await DonePage(hasNotice: hasNotice, name: Self.longName)
     defer { page.close() }
-    func check(_ state: String, expecting count: Int, video: Bool) async throws {
-      let isSettled = await settleUntilObserved {
-        page.problems(expecting: count).isEmpty && page.showsVideo == video
-      }
-      try #require(
-        isSettled, "\(state): video \(page.showsVideo), \(page.problems(expecting: count))")
-    }
-    for (width, height) in [(1198.0, 773.0), (858, 693), (514, 783)] {
+    for (width, height) in [(1198.0, 773.0), (858, 693), (858, 483), (514, 783)] {
       page.window.setContentSize(CGSize(width: width, height: height))
       let isNarrow = width < 840
       for view in [FileImportCoordinator.DocumentView.cleaned, .markedUp, .cleaned] {
@@ -255,21 +254,55 @@ struct TranscribeFileDoneLayoutTests {
           let isCompared = await settleUntilObserved { page.hasComparedWords }
           try #require(isCompared, "Marked up has nothing to count")
         }
-        // The player's five, Copy, Save as, Share and the footer's two; who is talking stands
-        // with them only on a narrow page.
-        try await check(
-          "\(width) \(view)", expecting: isNarrow && !hasNotice ? 11 : 10,
+        // The player's five, Copy, Save as, Share and the footer's two. With them stand who is
+        // talking on a narrow page, and the video where the heading scrolls with the words.
+        try await page.check(
+          "\(width)x\(height) \(view)",
+          expecting: isNarrow && !hasNotice || height == 483 ? 11 : 10,
           video: !(isNarrow && hasNotice))
+        if !isNarrow {
+          let (save, share) = try page.saveAndShare()
+          #expect(save.width == share.width && share.width > 120, "\(save) \(share)")
+        }
       }
     }
     let lostItsPlace = page.toldPlaces.drop { !$0 }.contains(false)
     #expect(lostItsPlace == hasNotice, "from one place to the other the answer stays yes")
     for isWanted in hasNotice ? [] : [false, true] {
       page.settings.transcribeFileShowsVideo = isWanted
-      try await check("wanted \(isWanted)", expecting: 11, video: isWanted)
+      try await page.check("wanted \(isWanted)", expecting: 11, video: isWanted)
       #expect(page.toldPlaces.last == isWanted)
     }
     #expect(page.videos.count == 1, "one picture through every size")
+  }
+
+  /// A heading with this name takes one line more than the video leaves it, as every heading does
+  /// in German, Spanish and French, so it has to give way.
+  private static let longName = "NASA MAVEN pre-launch news conference, all questions, day two.mp4"
+
+  /// The video is offered only after its first frame, which it has to get without being shown.
+  @MainActor
+  @Test("a half screen opened with its video hidden offers it, and a long heading gives way to it")
+  func hiddenVideoIsOffered() async throws {
+    let page = try await DonePage(
+      hasNotice: false, name: Self.longName, size: CGSize(width: 514, height: 783),
+      showsVideo: false)
+    defer { page.close() }
+    let isOffered = await settleUntilObserved { page.offersVideo }
+    try #require(isOffered, "no Show video on the words")
+    #expect(!page.showsVideo && !page.toldPlaces.contains(true), "a hidden video does not run")
+
+    page.settings.transcribeFileShowsVideo = true
+    try await page.check("shown", expecting: 11, video: true)
+    #expect(!page.offersVideo)
+    page.coordinator.noteSaveSucceeded(fileName: "conference.txt")
+    try await page.check("saved", expecting: 11, video: true)
+    let told = page.toldPlaces.count
+    page.window.setContentSize(CGSize(width: 858, height: 693))
+    try await page.check("beside", expecting: 10, video: true)
+    page.window.setContentSize(CGSize(width: 514, height: 783))
+    try await page.check("above again", expecting: 11, video: true)
+    #expect(page.toldPlaces.count == told, "the picture rested on its way: \(page.toldPlaces)")
   }
 
   /// The pinned slim row is Copy, Save as and Share; New transcription, which clears the page, is
@@ -353,8 +386,8 @@ struct TranscribeFileDoneLayoutTests {
       #expect(!chips.contains("Picker") && !chips.contains("timestampsSwitch"))
     }
     // Who made the words, and that dictation did not change (#5414), are read above them.
-    let header = try Self.member("func doneHeader(", in: source)
-    #expect(header.contains("doneCredits(size)"))
+    #expect(try Self.member("func doneHeader(", in: source).contains("doneHeading("))
+    #expect(try Self.member("func doneHeading(", in: source).contains("doneCredits(size)"))
     for fact in ["speechModelChip(", "polishCredit", "documentDate", "doneDictationLine"] {
       #expect(credits.contains(fact), "\(fact) is not under the heading")
     }
@@ -369,12 +402,14 @@ private final class DonePage {
   /// What the page said about a place for its picture, each time that changed.
   private(set) var toldPlaces: [Bool] = []
   private(set) var videos: Set<ObjectIdentifier> = []
-  private let host = NSHostingView(rootView: AnyView(EmptyView()))
+  let host = NSHostingView(rootView: AnyView(EmptyView()))
   let window: NSWindow
 
   /// `hasNotice`: the speakers were not found, which the page says above the words.
-  init(hasNotice: Bool) async throws {
-    let file = try await FileVideoFixture.write("call.mp4")
+  init(
+    hasNotice: Bool, name: String = "call.mp4", size: CGSize = .zero, showsVideo: Bool = true
+  ) async throws {
+    let file = try await FileVideoFixture.write(name)
     let history = TranscriptCoordinator(
       store: TranscriptStore(directory: file.deletingLastPathComponent().appending(path: "history"))
     )
@@ -427,8 +462,10 @@ private final class DonePage {
       })
     let (home, _, meetings) = try SettingsMapRenderingTests.meetingsEnvironment()
     settings = home.settings
+    settings.transcribeFileShowsVideo = showsVideo
     window = NSWindow(
-      contentRect: .zero, styleMask: [.borderless], backing: .buffered, defer: false)
+      contentRect: CGRect(origin: .zero, size: size), styleMask: [.borderless], backing: .buffered,
+      defer: false)
     window.isReleasedWhenClosed = false
     window.contentView = host
     host.rootView = meetings(
@@ -470,19 +507,17 @@ private final class DonePage {
     return !layers.isEmpty
   }
 
-  /// What is wrong with the controls that stay in place below the top of the words. SwiftUI gives
-  /// each control a view for its focus ring, so that is where they are read. A control inside a
-  /// scroll view is not counted: it can be scrolled away.
+  func check(_ state: String, expecting count: Int, video: Bool) async throws {
+    let isSettled = await settleUntilObserved {
+      self.problems(expecting: count).isEmpty && self.showsVideo == video
+    }
+    try #require(isSettled, "\(state): video \(showsVideo), \(problems(expecting: count))")
+  }
+
+  /// What is wrong with the controls that stay in place below the top of the words.
   func problems(expecting count: Int) -> [String] {
-    host.layoutSubtreeIfNeeded()
-    let scrolls = views(NSScrollView.self)
-    guard let words = scrolls.map(place).min(by: { $0.minX < $1.minX }) else { return ["no words"] }
-    let controls = views(NSView.self)
-      .filter { ring in
-        "\(type(of: ring))".contains("FocusRingView")
-          && !scrolls.contains { ring.isDescendant(of: $0) }
-      }
-      .map(place).filter { $0.minY >= words.minY }
+    guard let words else { return ["no words"] }
+    let controls = controls.filter { $0.minY >= words.minY }
     var problems = controls.filter { !host.bounds.contains($0) }.map { "off the page: \($0)" }
     for (index, control) in controls.enumerated() {
       problems += controls.dropFirst(index + 1).filter(control.intersects)
@@ -490,6 +525,38 @@ private final class DonePage {
     }
     if controls.count != count { problems.append("\(controls.count) controls, not \(count)") }
     return problems
+  }
+
+  /// Show video: the one small control that stands on the top of the words.
+  var offersVideo: Bool {
+    guard let words else { return false }
+    return controls.contains { abs($0.maxY - words.minY) < 1 && $0.height < 40 }
+  }
+
+  /// The two buttons under Copy, in the column beside the words.
+  func saveAndShare() throws -> (save: CGRect, share: CGRect) {
+    let words = try #require(words)
+    let column = controls.filter { $0.minX > words.maxX && $0.minY > words.minY }
+      .sorted { ($0.minY, $0.minX) < ($1.minY, $1.minX) }
+    try #require(column.count > 2)
+    return (column[1], column[2])
+  }
+
+  private var words: CGRect? {
+    host.layoutSubtreeIfNeeded()
+    return views(NSScrollView.self).map(place).min { $0.minX < $1.minX }
+  }
+
+  /// SwiftUI gives each control a view for its focus ring, so that is where they are read. A
+  /// control inside a scroll view is not counted: it can be scrolled away.
+  private var controls: [CGRect] {
+    let scrolls = views(NSScrollView.self)
+    return views(NSView.self)
+      .filter { ring in
+        "\(type(of: ring))".contains("FocusRingView")
+          && !scrolls.contains { ring.isDescendant(of: $0) }
+      }
+      .map(place)
   }
 
   private func place(_ view: NSView) -> CGRect { view.convert(view.bounds, to: host) }

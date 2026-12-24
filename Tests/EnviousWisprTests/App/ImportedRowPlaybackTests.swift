@@ -293,7 +293,8 @@ struct ImportedRowPlaybackTests {
       HStack(spacing: 0) {
         Color.clear.modifier(
           TranscribeFileVideoAboveWords(
-            video: sound.video, headerIsFixed: true, isWanted: .constant(isWanted)))
+            video: sound.video, headerIsFixed: true, isWanted: .constant(isWanted),
+            spare: .constant(.init())))
         if TranscribeFileView.doneShowsSide(pageWidth: page.width) {
           TranscribeFileVideoRoom(isColumn: true) { _, place in
             if place == .beside, let video = sound.video { TranscribeFileVideoBox(video: video) }

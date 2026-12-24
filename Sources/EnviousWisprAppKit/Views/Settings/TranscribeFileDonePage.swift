@@ -54,7 +54,13 @@ extension TranscribeFileView {
       let gap = Self.doneGap(size)
       VStack(alignment: .leading, spacing: gap) {
         if headerFixed {
-          doneHeader(size).padding(.bottom, SettingsLayout.sectionSpacing - gap)
+          doneHeader(size, isLow: !showsSide && sound.videoSpare.headingIsLow)
+            .background(alignment: .top) {
+              if !showsSide, let video = sound.video, video.status != .none {
+                doneHeadingSpare(size, sound)
+              }
+            }
+            .padding(.bottom, SettingsLayout.sectionSpacing - gap)
         }
         HStack(alignment: .top, spacing: SettingsLayout.sectionSpacing) {
           VStack(alignment: .leading, spacing: gap) {
@@ -116,26 +122,33 @@ extension TranscribeFileView {
     // Read once for the whole page: see `renderedTurns`.
     let diffs = coordinator.turnDiffs
     // A picture over the words needs the room of the line that says what the cleanup changed, so
-    // that line scrolls with them. Fixed above them, it took the picture away with the first look
-    // at Marked up.
-    let changesScroll =
-      headerFixed && !Self.doneShowsSide(pageWidth: size.width) && sound.video?.status == .showing
+    // that line scrolls with them while the picture shows. Fixed above them, it took the picture
+    // away with the first look at Marked up.
+    let hasPictureAbove =
+      headerFixed && !Self.doneShowsSide(pageWidth: size.width) && sound.showsVideo
+    let headingIsLow = hasPictureAbove && sound.videoSpare.headingIsLow
     @Bindable var settings = settings
+    @Bindable var sound = sound
     return ScrollViewReader { proxy in
       VStack(spacing: 0) {
         if headerFixed {
-          documentControls(size, diffs: diffs, showsChanges: !changesScroll)
+          documentControls(size, diffs: diffs, showsChanges: !hasPictureAbove)
         }
         ScrollView {
           VStack(alignment: .leading, spacing: Self.doneGap(size)) {
             if !headerFixed { doneHeader(size) }
             VStack(spacing: 0) {
               if !headerFixed { documentControls(size, diffs: diffs) }
-              doneDocument(size, sound, diffs: diffs, showsChanges: changesScroll)
+              doneDocument(size, sound, diffs: diffs, showsChanges: hasPictureAbove)
             }
             .modifier(TranscribeFileDoneCard(isDrawn: !headerFixed))
-            // Near the smallest window nothing above the words has room for it.
-            if size.isShort, coordinator.isSavedToHistory { savedToHistoryChip }
+            // Nothing above the words has room for it near the smallest window, or over a picture
+            // whose place the heading had to make.
+            if size.isShort || headingIsLow, coordinator.isSavedToHistory {
+              savedToHistoryChip
+                .padding(.horizontal, headingIsLow ? Self.doneTextInset(size) : 0)
+                .padding(.bottom, headingIsLow ? DesignSpacing.lg : 0)
+            }
           }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -143,8 +156,9 @@ extension TranscribeFileView {
         .modifier(
           TranscribeFileVideoAboveWords(
             video: sound.video, headerIsFixed: headerFixed,
-            isWanted: $settings.transcribeFileShowsVideo))
+            isWanted: $settings.transcribeFileShowsVideo, spare: $sound.videoSpare))
       }
+      .onPreferenceChange(TranscribeFileVideoChangesKey.self) { sound.videoSpare.changes = $0 }
       .modifier(TranscribeFileDoneCard(isDrawn: headerFixed))
       .overlay(alignment: .bottom) {
         if sound.offersReturnToPlayback {
@@ -321,15 +335,43 @@ extension TranscribeFileView {
 
   /// Everything above the document's card on Done: the heading with the facts line and the
   /// History chip, which engines made the words, then the notices. `doneLayout` decides whether
-  /// it is fixed or scrolls.
-  private func doneHeader(_ size: TranscribeFilePageSize) -> some View {
+  /// it is fixed or scrolls. `isLow`: the heading as a low page has it.
+  private func doneHeader(_ size: TranscribeFilePageSize, isLow: Bool = false) -> some View {
     VStack(alignment: .leading, spacing: size.isShort ? DesignSpacing.md : DesignSpacing.xl) {
-      VStack(alignment: .leading, spacing: size.isShort ? DesignSpacing.xxs : DesignSpacing.md) {
-        doneTitle(size)
-        doneCredits(size)
-      }
+      doneHeading(isLow ? Self.lowPage(size) : size)
       doneNotices
     }
+  }
+
+  private func doneHeading(_ size: TranscribeFilePageSize) -> some View {
+    VStack(alignment: .leading, spacing: size.isShort ? DesignSpacing.xxs : DesignSpacing.md) {
+      doneTitle(size)
+      doneCredits(size)
+    }
+    .environment(\.transcribeFilePageSize, size)
+  }
+
+  /// A page as wide as this one and low enough for the low form of what it shows.
+  private static func lowPage(_ size: TranscribeFilePageSize) -> TranscribeFilePageSize {
+    TranscribeFilePageSize(width: size.width, height: 0)
+  }
+
+  /// Tells how much lower the heading is in its low form. Never seen or read out.
+  private func doneHeadingSpare(_ size: TranscribeFilePageSize, _ sound: TranscribeFileDoneSound)
+    -> some View
+  {
+    TranscribeFileHeightDifference {
+      doneHeading(size)
+      doneHeading(Self.lowPage(size))
+    }
+    .hidden()
+    .accessibilityHidden(true)
+    .onGeometryChange(for: CGFloat.self) {
+      $0.size.height
+    } action: {
+      sound.videoSpare.heading = $0
+    }
+    .onDisappear { sound.videoSpare.heading = nil }
   }
 
   /// Which engines made the words and when, under the facts line: at the end of a long
@@ -507,18 +549,26 @@ extension TranscribeFileView {
             Spacer(minLength: DesignSpacing.md)
             timestampsSwitch
           }
-          if let changes { changes }
+          if let changes { changes.background(Self.changesHeight) }
         }
         VStack(alignment: .leading, spacing: DesignSpacing.md) {
           documentViewPicker
           timestampsSwitch
-          if let changes { changes }
+          if let changes { changes.background(Self.changesHeight) }
         }
       }
       .padding(.horizontal, size.isCompact ? DesignSpacing.xl : DesignSpacing.xxl)
       .padding(.vertical, size.isShort ? Self.doneShortInset(size) : DesignSpacing.xl)
       .frame(maxWidth: .infinity, alignment: .leading)
       Divider()
+    }
+  }
+
+  /// What the fixed line about the cleanup takes when it has its own row.
+  private static var changesHeight: some View {
+    GeometryReader {
+      Color.clear.preference(
+        key: TranscribeFileVideoChangesKey.self, value: $0.size.height + DesignSpacing.md)
     }
   }
 

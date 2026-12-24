@@ -22,11 +22,12 @@ enum TranscribeFileVideoPlace: Equatable {
   static let columnPictureHeight: CGFloat = 169
   static let heightAboveWords: CGFloat = 166
   static let minimumWordsHeight: CGFloat = 150
-  /// One row of the speakers' card, 32 points, with a little of what is above or under it.
-  static let minimumSpeakersHeight: CGFloat = 44
+  /// One row of the speakers' card.
+  static let minimumSpeakersHeight: CGFloat = 32
 
-  /// `room`: the height of the column beside the words, or of the words where there is none.
-  /// `isWanted`: the person's own choice, which only the place over the words has.
+  /// `room`: the height of the column beside the words, or the height that the words and a picture
+  /// can have where there is none. `isWanted`: the person's own choice, which only the place over
+  /// the words has.
   ///
   /// Nothing stands over the words while the heading scrolls with them. The heading and the view
   /// switch then take from the same room, so a line or two would be left under the picture.
@@ -42,14 +43,36 @@ enum TranscribeFileVideoPlace: Equatable {
     return isWanted ? .above : .hidden
   }
 
-  /// Whether the short "Take it with you" stays in place under the picture, so that only the
-  /// speakers scroll. It scrolls with them where it would leave no room to use one of them, and
-  /// where it does not fit itself: its last lines are the message about a saved file.
-  static func pinsTake(
-    ofHeight take: CGFloat, inColumn column: CGFloat, gap: CGFloat, hasSpeakers: Bool
-  ) -> Bool {
-    let left = column - columnPictureHeight - gap - take
-    return left >= (hasSpeakers ? gap + minimumSpeakersHeight : 0)
+  /// The most that the short "Take it with you" may take in place under the picture, so that a
+  /// speaker can still be used below it.
+  static func roomForTake(inColumn column: CGFloat, gap: CGFloat, hasSpeakers: Bool) -> CGFloat {
+    column - columnPictureHeight - gap - (hasSpeakers ? gap + minimumSpeakersHeight : 0)
+  }
+}
+
+/// What the parts above the words of a narrow page can do for a picture, which takes the place of
+/// that many lines: a longer language or a long file name leaves too few.
+struct TranscribeFileVideoSpare: Equatable {
+  /// The line that says what the cleanup changed, while it is fixed above the words. It scrolls
+  /// with them while a picture shows.
+  var changes: CGFloat = 0
+  /// How much lower the heading is in its form for a low page. Nil until it is measured on this
+  /// narrow page: there is room till then, so a picture that comes from the column does not stop.
+  var heading: CGFloat?
+  /// Whether it has that form now: only while a picture shows that has no place without it.
+  var headingIsLow = false
+
+  /// The height that the words and a picture can have, when they have `words` now.
+  func room(_ words: CGFloat) -> CGFloat {
+    guard let heading else { return .infinity }
+    return words + changes + (headingIsLow ? 0 : heading)
+  }
+
+  /// Whether a picture that shows needs the heading's lower form.
+  func needsHeading(_ words: CGFloat) -> Bool {
+    guard let heading else { return false }
+    return room(words) - heading
+      < TranscribeFileVideoPlace.heightAboveWords + TranscribeFileVideoPlace.minimumWordsHeight
   }
 }
 
@@ -61,11 +84,40 @@ struct TranscribeFileVideoPlaceKey: PreferenceKey {
   static func reduce(value: inout Bool, nextValue: () -> Bool) { value = nextValue() || value }
 }
 
+/// How high the fixed line about the cleanup is; nothing while there is none.
+struct TranscribeFileVideoChangesKey: PreferenceKey {
+  static let defaultValue: CGFloat = 0
+  static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+    value = max(value, nextValue())
+  }
+}
+
+/// As high as its first view is higher than its second, at the same width. It draws neither: it
+/// only tells how much a page gains with the second.
+struct TranscribeFileHeightDifference: Layout {
+  func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+    let heights = subviews.map {
+      $0.sizeThatFits(ProposedViewSize(width: proposal.width, height: nil)).height
+    }
+    guard let first = heights.first, let second = heights.last else { return .zero }
+    return CGSize(width: proposal.width ?? 0, height: max(0, first - second))
+  }
+
+  func placeSubviews(
+    in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()
+  ) {
+    for view in subviews {
+      view.place(at: bounds.origin, proposal: ProposedViewSize(width: bounds.width, height: nil))
+    }
+  }
+}
+
 /// Measures one of the two places and hands its content the height and what stands there.
 struct TranscribeFileVideoRoom<Content: View>: View {
   let isColumn: Bool
   var headerIsFixed = true
   var isWanted = true
+  var spare = TranscribeFileVideoSpare()
   @ViewBuilder let content: (CGFloat, TranscribeFileVideoPlace) -> Content
 
   @Environment(\.transcribeFilePageSize) private var page
@@ -76,7 +128,8 @@ struct TranscribeFileVideoRoom<Content: View>: View {
       let place: TranscribeFileVideoPlace =
         isUsed
         ? .on(
-          page, headerIsFixed: headerIsFixed, room: area.size.height, isWanted: isWanted)
+          page, headerIsFixed: headerIsFixed, room: spare.room(area.size.height),
+          isWanted: isWanted)
         : .none
       content(area.size.height, place)
         .preference(
@@ -91,21 +144,30 @@ struct TranscribeFileVideoAboveWords: ViewModifier {
   let video: FileVideoFollower?
   let headerIsFixed: Bool
   @Binding var isWanted: Bool
+  @Binding var spare: TranscribeFileVideoSpare
+
+  @Environment(\.transcribeFilePageSize) private var page
 
   func body(content: Content) -> some View {
     TranscribeFileVideoRoom(
-      isColumn: false, headerIsFixed: headerIsFixed, isWanted: isWanted
-    ) { _, place in
+      isColumn: false, headerIsFixed: headerIsFixed, isWanted: isWanted, spare: spare
+    ) { height, place in
+      let isShown = place == .above && video?.status == .showing
+      // Until its first frame it is here, clear, hidden or without a place too: only with a frame
+      // is there something to bring back.
+      let isChecked =
+        video?.status == .checking && !TranscribeFileView.doneShowsSide(pageWidth: page.width)
       VStack(spacing: 0) {
-        if let video {
-          if place == .above, video.status != .none {
-            TranscribeFileVideoBox(video: video, onHide: { isWanted = false })
-              .id(ObjectIdentifier(video))
-          } else if place == .hidden, video.status == .showing {
-            showLine
-          }
+        if let video, isShown || isChecked {
+          TranscribeFileVideoBox(video: video, onHide: { isWanted = false })
+            .id(ObjectIdentifier(video))
+        } else if place == .hidden, video?.status == .showing {
+          showLine
         }
         content
+      }
+      .onChange(of: isShown && spare.needsHeading(height), initial: true) { _, isLow in
+        spare.headingIsLow = isLow
       }
     }
   }
