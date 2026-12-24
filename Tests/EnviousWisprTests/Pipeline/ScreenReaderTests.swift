@@ -1,9 +1,12 @@
 import ApplicationServices
 import EnviousWisprCore
+import EnviousWisprStorage
 import Foundation
 import Testing
 import os
 
+@testable import EnviousWisprASR
+@testable import EnviousWisprLLM
 @testable import EnviousWisprPipeline
 @testable import EnviousWisprPostProcessing
 @testable import EnviousWisprServices
@@ -280,6 +283,46 @@ struct ScreenReaderTests {
     #expect(requests.contains("load") == reads)
     #expect(requests.contains { $0.first?.isNumber == true } == reads, "a question about the window")
   }
+
+  #if DEBUG
+    /// The driver as the app makes it. Only the screen, the text box's app and the model are made up.
+    @Test(
+      "A dictation reads the names and loads their check, but not when it ends in another language",
+      arguments: [(LanguageMode.auto, true), (.locked("de"), false)])
+    func dictationReadsTheNames(language: LanguageMode, reads: Bool) async {
+      let loads = OSAllocatedUnfairLock(initialState: 0)
+      let check = ScreenNameCheck(
+        load: {
+          loads.withLock { $0 += 1 }
+          throw OutputClassifierError.disabled(.missingFile)
+        }, sound: { _, _ in (0, "", "", false) })
+      let audio = FakeAudioCapture()
+      let driver = KernelDictationDriverFactory.makeForParakeet(
+        inputs: .init(
+          audioCapture: audio, asrManager: StubParakeetASRManager(),
+          parakeetUpgrade: .legacyForTesting(),
+          vadSignalSource: KernelDictationDriverFactory.makeSharedVADSignalSource(audioCapture: audio),
+          historyCommit: DictationRuntimeFixtures.historyCommit(writingTo: TranscriptStore()),
+          keychainManager: KeychainManager(), localPolishers: .llamaForTests,
+          captureTelemetry: CaptureTelemetryState(),
+          pasteCompletionRegistry: PasteCompletionRegistry(),
+          engineMutationScope: .alwaysAllowedForTesting, revealPatience: PasteRevealPatience(),
+          snippetStartup: .alreadyReady, isSharedEngineHeldByOtherWorkload: { false },
+          screenNameCheck: check))
+      let context = driver.contextForTesting
+      #expect(context.screenNameCheck as? ScreenNameCheck === check, "delivery asks the same one")
+      let reader = ScreenReader(system: Self.withWindow(Screen()))
+      context.screenReader = reader
+
+      let config = DictationSessionConfig.testDefault(
+        screenAwareness: true, languageMode: language, llmProvider: .appleIntelligence)
+      await driver.beginScreenRead(of: Self.target("com.microsoft.VSCode"), for: config)?.value
+      await check.loading?.value
+      #expect(reader.isBox(Screen.box))
+      #expect((reader.fileNames != nil) == reads && (reader.spelling != nil) == reads)
+      #expect(loads.withLock { $0 } == (reads ? 1 : 0))
+    }
+  #endif
 
   @Test("To, Cc and Bcc name the receivers in a mail, and nobody outside one")
   func findsTheReceivers() async throws {

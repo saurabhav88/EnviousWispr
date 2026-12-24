@@ -128,7 +128,8 @@ package final class ScreenReader {
   }
 
   /// Whether `config`'s take may end in English, the only text that names are written into. A take that is
-  /// sure to end in another language needs none.
+  /// sure to end in another language needs none. With the language on auto nobody knows yet: such a take
+  /// reads the names and loads the check, and delivery leaves a text that is not English as it is.
   static func canUseNames(_ config: DictationSessionConfig) -> Bool {
     let spoken = LanguageNormalizer.baseCode(config.lockedLanguageCode)
     let written = LanguageNormalizer.baseCode(config.translationTarget?.rawValue)
@@ -174,13 +175,15 @@ package final class ScreenReader {
       willReadNames?()
       let (second, items) = await lane.answer { read.fileNames(around: first) }
       self?.finish(second, take: take)
+      let namesDone = clock.now
       let third = await wordLane.answer { read.spelling(from: items, after: second) }
       self?.finish(third, take: take)
       let start = deadline - .seconds(Self.deadlineSeconds)
-      // Times only: what was read is never logged.
+      // Times only: what was read is never logged. `names_ms` ends with the file names. The line still waits
+      // for the other names, because `has_names` is about both: a dictionary that hangs costs the line.
       await AppLogger.shared.log(
         "SCREEN_READ box_ms=\(Int((boxDone - start) / .milliseconds(1))) "
-          + "names_ms=\(Int((clock.now - start) / .milliseconds(1))) "
+          + "names_ms=\(Int((namesDone - start) / .milliseconds(1))) "
           + "has_names=\(third.fileNames != nil || third.spelling != nil)",
         level: .info, category: "ScreenReader")
     }

@@ -1,6 +1,7 @@
 import EnviousWisprCore
 import Foundation
 import Testing
+import os
 
 @testable import EnviousWisprPipeline
 @testable import EnviousWisprPostProcessing
@@ -77,10 +78,10 @@ struct ScreenNameEditsTests {
   private struct Checker: LearnedWordChecking {
     let armName = "test"
     let scoresAreComparable = true
-    let answer: @Sendable ([LearnedWordCheckQuestion]) throws -> [LearnedWordCheckDecision]
+    let answer: @Sendable ([LearnedWordCheckQuestion]) async throws -> [LearnedWordCheckDecision]
 
     func decide(_ questions: [LearnedWordCheckQuestion]) async throws -> [LearnedWordCheckDecision] {
-      try answer(questions)
+      try await answer(questions)
     }
 
     /// The same answer to every question.
@@ -93,20 +94,22 @@ struct ScreenNameEditsTests {
   /// the file name, so only the file rules may change it.
   private static let said = "Ask Brian and Joakim about Brian notes dot swift."
   private static let sure = "Ask Bryan and Joakim about BryanNotes.swift."
-  private static let limit = Duration.seconds(60)
 
   private static func make(
-    _ checker: Checker?, words: ScreenNames.WordKnowledge = .sample,
-    file: String? = "BryanNotes.swift",
-    timer: @escaping BoundedWordCheck.Timer = BoundedWordCheck.realTime
+    _ checker: Checker?, within limit: Duration = .seconds(60),
+    words: ScreenNames.WordKnowledge = .sample, file: String? = "BryanNotes.swift",
+    beforeFiles: @escaping @Sendable () -> Void = {}
   ) async -> ScreenNameEdits? {
     let window = ["Bryan Keller", "Joaquin Reyes"] + (file.map { [$0] } ?? [])
     let files = ScreenFileNames(texts: window)
     let names = ScreenSpelling(
       items: window.map { ScreenItem(.text, $0) }, codingApp: false, words: words)
-    let fileRules: @Sendable () -> [ScreenNameEdits.Edit] = { files.edits(in: said) }
+    let fileRules: @Sendable () -> [ScreenNameEdits.Edit] = {
+      beforeFiles()
+      return files.edits(in: said)
+    }
     return await ScreenNameEdits.make(
-      for: said, within: limit, spelling: names, checker: checker, timer: timer,
+      for: said, within: limit, spelling: names, checker: checker,
       fileRules: file == nil ? nil : fileRules)
   }
 
@@ -140,53 +143,49 @@ struct ScreenNameEditsTests {
     #expect(edits.count == nil && edits.nameCount == 3)
   }
 
-  /// A step that hangs, and a time limit that runs out only once it does. So no earlier step is ever
-  /// late, however busy the Mac is.
-  private struct StuckStep {
-    private let reached = BoundedWait.Signal()
-    private let gate = DispatchSemaphore(value: 0)
+  enum StuckStep: CaseIterable { case check, dictionary }
 
-    func hang() {
-      reached.fire()
-      // deadline-fallback: a paste that waits for this step fails the test and does not block it.
-      _ = gate.wait(timeout: .now() + 60)
-    }
-
-    @Sendable func timer(_ left: Duration) async {
-      #expect(left <= limit, "all steps share one limit")
-      try? await BoundedWait.until(reached, deadline: limit)
-    }
-
-    func release() { gate.signal() }
-  }
-
-  @Test("A check or a dictionary that hangs never holds the paste")
-  func neverWaitsForNames() async {
-    let (check, dictionary) = (StuckStep(), StuckStep())
-    let stuckCheck = await Self.make(
-      Checker { _ in
-        check.hang()
-        return []
-      }, timer: check.timer)
-    check.release()
-    #expect(stuckCheck?.check == .late && stuckCheck?.text(in: Self.said) == Self.sure)
-
+  /// The file rules use half of the limit. A step that got the whole limit again would then hold the paste
+  /// for at least that long after them, on any Mac. A second, because the other half is the room that a busy
+  /// Mac has to answer.
+  @Test(
+    "A check or a dictionary that hangs holds the paste only for the time that is left",
+    arguments: StuckStep.allCases)
+  func neverWaitsForNames(_ stuck: StuckStep) async throws {
+    let limit = Duration.seconds(1)
+    let filesDone = OSAllocatedUnfairLock<ContinuousClock.Instant?>(initialState: nil)
+    // Opened only after the answer. A paste that waits for the stuck step fails below.
+    let (check, dictionary) = (BoundedWait.Signal(), DispatchSemaphore(value: 0))
     let known = ScreenNames.WordKnowledge.sample
-    let hangs: @Sendable (String) -> Set<String> = { text in
-      // It answered while the window was read, and hangs on the dictation.
-      if text == Self.said { dictionary.hang() }
-      return known.nameWords(text)
-    }
-    let stuckWords = await Self.make(
-      nil,
-      words: .init(
-        isOrdinary: known.isOrdinary, isKnownSpelling: known.isKnownSpelling, nameWords: hangs,
-        placeWords: known.placeWords, isFamous: known.isFamous,
-        isOrdinaryPhrase: known.isOrdinaryPhrase),
-      timer: dictionary.timer)
-    dictionary.release()
+    let words = ScreenNames.WordKnowledge(
+      isOrdinary: known.isOrdinary, isKnownSpelling: known.isKnownSpelling,
+      nameWords: { text in
+        // It answered while the window was read, and hangs on the dictation.
+        if stuck == .dictionary, text == Self.said {
+          _ = dictionary.wait(timeout: .now() + 5)  // deadline-fallback: only when the paste waits for it
+        }
+        return known.nameWords(text)
+      }, placeWords: known.placeWords, isFamous: known.isFamous,
+      isOrdinaryPhrase: known.isOrdinaryPhrase)
+    let edits = await Self.make(
+      Checker { _ in
+        // deadline-fallback: only when the paste waits for it
+        try await BoundedWait.until(check, deadline: .seconds(5))
+        return []
+      }, within: limit, words: words,
+      beforeFiles: {
+        Thread.sleep(forTimeInterval: 0.5)  // test-fixture-timer: the first step uses half of the limit
+        filesDone.withLock { $0 = .now }
+      })
+    let answered = ContinuousClock.now
+    check.fire()
+    dictionary.signal()
+
+    let later = try #require(filesDone.withLock { $0 })
+    #expect(later.duration(to: answered) < limit)
+    #expect(edits?.check == .late && edits?.questionCount == (stuck == .check ? 1 : 0))
     #expect(
-      stuckWords?.check == .late
-        && stuckWords?.text(in: Self.said) == "Ask Brian and Joakim about BryanNotes.swift.")
+      edits?.text(in: Self.said)
+        == (stuck == .check ? Self.sure : "Ask Brian and Joakim about BryanNotes.swift."))
   }
 }
