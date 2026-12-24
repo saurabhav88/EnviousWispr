@@ -151,11 +151,13 @@ public enum SendDecision {
     let isInAnotherApp = NoteApp.allCases.contains {
       $0 != everyone.app && sent[$0].map { $0 != SentNote() } == true
     }
-    // The user did not say yes for a client whose switch is off, or was off at the meeting.
+    // The user did not say yes for a client whose switch is off, or was off at the meeting. Nor
+    // for one whose own app is off: its notes do not move to another app.
     let invited = Set(invitees.filter { !$0.isSelf }.compactMap(\.domain))
     let waitsForAClick = facts.setup.clients.contains { client in
       !invited.isDisjoint(with: client.domains)
-        && client.automaticSince.map { facts.startedAt > $0 } != true
+        && (client.automaticSince.map { facts.startedAt > $0 } != true
+          || facts.setup[client.place.app]?.isOn != true)
     }
     guard !isInAnotherApp, !waitsForAClick, let place = facts.setup[everyone.app]?.meetings,
       place.app == everyone.app

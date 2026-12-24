@@ -318,6 +318,14 @@ struct SendDecisionTests {
       $0.invitees = nil
     },
     Row("N1 on, client in another app, not sent", toMeetings) { notionClient(&$0) },
+    Row("N1 on, client's app turned off", .nothing) {
+      notionClient(&$0)
+      $0.setup[.notion]?.isOn = false
+    },
+    Row("N1 on, sent by click to another app: still to the client's folder", toClient) {
+      $0.setup = setup(everyoneElse: true)
+      $0.sent = sent(in: .notion) { $0.receipt = receipt }
+    },
     Row("N1 on, already sent in the client's app", .nothing) {
       notionClient(&$0)
       $0.sent = sent(in: .notion) { $0.receipt = receipt }
