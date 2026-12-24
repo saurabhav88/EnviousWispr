@@ -354,24 +354,53 @@ struct NotionDestinationTests {
 
   // MARK: - Places
 
-  @Test("the places are the chosen page and the pages in it")
+  @Test("the places are the chosen page and the pages under it, three levels deep, without notes")
   func places() async throws {
     let rig = try await rig()
     #expect(await rig.destination.places(near: Self.place) == .success([Self.place]))
 
     rig.notion.add(2, #"Acme \[US\] &amp; Co"#, under: Self.parent)
     rig.notion.add(3, "Beta", under: Self.parent)
-    rig.notion.add(4, "Notes", under: FakeNotion.id(3))
+    rig.notion.add(4, "Old", under: FakeNotion.id(3))
+    rig.notion.add(5, "Gamma", under: FakeNotion.id(4))
+    rig.notion.add(6, "Too deep", under: FakeNotion.id(5))
+    // Notes, one of them with the name of its client and one with the user's own last line.
+    rig.notion.add(7, "Beta", Self.body, under: FakeNotion.id(3))
+    rig.notion.add(8, Self.title, Self.body + "\n\nmy own line", under: Self.parent)
     rig.notion.edit(Self.parent) { $0.text = #"Text such as \<page url="x">"# }
     #expect(
       await rig.destination.places(near: Self.place)
         == .success([
           Self.place, .notion(pageID: FakeNotion.id(2), name: "Acme [US] & Co"),
           .notion(pageID: FakeNotion.id(3), name: "Beta"),
+          .notion(pageID: FakeNotion.id(4), name: "Old"),
+          .notion(pageID: FakeNotion.id(5), name: "Gamma"),
         ]))
 
     rig.notion.edit(Self.parent) { $0.isInTrash = true }
     #expect(await rig.destination.places(near: Self.place) == .failure(.folderMissing))
+  }
+
+  @Test("what we could not read under the chosen page is left out, and Notion is not asked on")
+  func placesCutShort() async throws {
+    let away = try await rig()
+    away.notion.add(2, "Acme", under: Self.parent)
+    away.notion.add(3, "Beta", under: Self.parent)
+    away.notion.add(4, "Old", under: FakeNotion.id(2))
+    away.notion.fail("notion-fetch", .works, .works, .status(503))
+    #expect(
+      await away.destination.places(near: Self.place)
+        == .success([
+          Self.place, .notion(pageID: FakeNotion.id(2), name: "Acme"),
+          .notion(pageID: FakeNotion.id(3), name: "Beta"),
+        ]))
+    #expect(away.notion.toolCalls.count == 3)
+
+    let many = try await rig()
+    for number in 2...41 { many.notion.add(number, "Client \(number)", under: Self.parent) }
+    many.notion.add(50, "Old", under: FakeNotion.id(2))
+    #expect(try await many.destination.places(near: Self.place).get().count == 41)
+    #expect(many.notion.toolCalls.count == 31)
   }
 
   @Test("a client's page is made under the chosen page once")

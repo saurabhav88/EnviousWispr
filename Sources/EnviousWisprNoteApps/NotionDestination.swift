@@ -8,6 +8,10 @@ import Foundation
 public struct NotionDestination: NoteDestination {
   public var app: NoteApp { .notion }
 
+  private static let placeDepth = 3
+  /// About ten seconds of reads, one after the other. Notion also limits requests per minute.
+  private static let mostPlaceReads = 30
+
   private let client: NotionMCPClient
   private let limit: @Sendable () -> NotionTimeLimit
   private let locale: Locale
@@ -160,19 +164,51 @@ public struct NotionDestination: NoteDestination {
     return .open(url, orShow: nil)
   }
 
-  /// The page itself, then the pages right under it. Notes are pages too, so to look deeper
-  /// would mean to read every note. A list that Notion cut is shown as far as it goes.
+  /// The page itself, then the pages under it, at most three levels deep and the nearest first.
+  /// A list that Notion cut is shown as far as it goes.
   @concurrent
   public func places(near place: NotePlace) async -> Result<[NotePlace], NoteSendFailure> {
     guard case .notion(let root, _) = place else { return .failure(.folderMissing) }
     do throws(NotionFailure) {
-      let page = try await read(root, within: limit())
+      let limit = limit()
+      let page = try await read(root, within: limit)
       guard !page.isInTrash else { return .failure(.folderMissing) }
-      let children = page.children ?? []
-      return .success([place] + children.map { .notion(pageID: $0.id, name: $0.title) })
+      let pages = await pages(under: page, within: limit)
+      return .success([place] + pages.map { .notion(pageID: $0.id, name: $0.title) })
     } catch {
       return .failure(error == .missing ? .folderMissing : error.reason)
     }
+  }
+
+  /// Our notes are pages too, and one can have its client's name. So a page is read before we
+  /// show it, and one that we did not get to is shown only when it is right under `root`.
+  private func pages(
+    under root: NotionPage, within limit: NotionTimeLimit
+  ) async -> [NotionPage.Child] {
+    var result: [NotionPage.Child] = []
+    var level = root.children ?? []
+    var readsLeft = Self.mostPlaceReads
+    for depth in 1...Self.placeDepth {
+      var next: [NotionPage.Child] = []
+      for child in level {
+        var page: NotionPage?
+        if readsLeft > 0 {
+          readsLeft -= 1
+          do throws(NotionFailure) {
+            page = try await readIfThere(child.id, within: limit)
+            // Gone meanwhile, or a note.
+            if page?.isNote ?? true { continue }
+          } catch {
+            // Notion is away or wants us to wait: more reads would not help.
+            readsLeft = 0
+          }
+        }
+        if page != nil || depth == 1 { result.append(child) }
+        next += page?.children ?? []
+      }
+      level = next
+    }
+    return result
   }
 
   /// A client's page goes under the page that the user chose, not beside it.
@@ -334,6 +370,15 @@ struct NotionPage: Sendable {
   func isWhole(with marker: String) -> Bool {
     let last = content.split(whereSeparator: \.isNewline).last { !$0.allSatisfy(\.isWhitespace) }
     return !isCut && last?.trimmingCharacters(in: .whitespaces) == marker
+  }
+
+  /// One of our notes, also when the user wrote more under our marker.
+  var isNote: Bool {
+    content.split(whereSeparator: \.isNewline).contains { line in
+      let line = line.trimmingCharacters(in: .whitespaces)
+      let id = UUID(uuidString: "\(line.suffix(8))-0000-0000-0000-000000000000")
+      return id.map(NoteMarker.line) == line
+    }
   }
 
   /// The pages in this page, in its order. Nil when the list cannot be read to its end.
