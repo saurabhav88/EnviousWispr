@@ -574,6 +574,13 @@ let project = Project(
         .target(name: "EnviousWisprCore")
       ]),
 
+    // #5652: meeting notes in other apps. Core only; same placement as Contacts above.
+    firstPartyLibrary(
+      "EnviousWisprNoteApps",
+      dependencies: [
+        .target(name: "EnviousWisprCore")
+      ]),
+
     // The live preview limb (#1988, #2077). Same rationale as the SPM target:
     // the short dependency list IS the limb boundary, so no preview engine can
     // reach capture, ASR, the kernel or the paste path. Added to AppKit and the
@@ -626,6 +633,7 @@ let project = Project(
       dependencies: firstPartyTargetDeps + [
         .target(name: "EnviousWisprEG1Engine"),  // #4473 P2: the app shell composes both engines
         .target(name: "EnviousWisprContacts"),
+        .target(name: "EnviousWisprNoteApps"),
         .target(name: "EnviousWisprLivePreview"),
         .target(name: "EnviousWisprWhisperPreviewAdapter"),
         .package(product: "CTranscribe"),  // #3735: transcribe.cpp; Xcode does not propagate it transitively
@@ -1013,6 +1021,7 @@ let project = Project(
         .target(name: "EnviousWisprAppKit"),
         .target(name: "EnviousWisprAppKitTestSupport"),
         .target(name: "EnviousWisprContacts"),
+        .target(name: "EnviousWisprNoteApps"),
         .target(name: "EnviousWisprLivePreview"),
         // #2108: the preview-engine tests import the adapter directly. Xcode
         // test targets need every direct import as a declared edge (#1174).
@@ -1091,6 +1100,7 @@ let project = Project(
       dependencies: firstPartyTargetDeps + [
         .target(name: "EnviousWisprAppKit"),
         .target(name: "EnviousWisprContacts"),
+        .target(name: "EnviousWisprNoteApps"),
         .target(name: "EnviousWisprLivePreview"),
         .target(name: "EnviousWisprObservabilityCore"),
         .target(name: "EnviousWisprFluidAudioBridge"),

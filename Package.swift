@@ -228,6 +228,14 @@ let package = Package(
       dependencies: ["EnviousWisprCore"],
       path: "Sources/EnviousWisprContacts"
     ),
+    // #5652: meeting notes in other apps (Obsidian, Notion, Apple Notes): the neutral note,
+    // its texts, the client match and one adapter per app. Core only, so it cannot reach
+    // recording, dictation or the meeting files.
+    .target(
+      name: "EnviousWisprNoteApps",
+      dependencies: ["EnviousWisprCore"],
+      path: "Sources/EnviousWisprNoteApps"
+    ),
     .target(
       name: "EnviousWisprAudio",
       dependencies: [
@@ -408,6 +416,7 @@ let package = Package(
         "EnviousWisprLLM",
         "EnviousWisprPipeline",
         "EnviousWisprContacts",
+        "EnviousWisprNoteApps",
         // #3242: composition only. `WordCheckRuntime` owns the Kev model's load and unload.
         "EnviousWisprWordCheck",
         "FluidAudio",
@@ -542,6 +551,7 @@ let package = Package(
         "EnviousWisprAppKit",
         "EnviousWisprAppKitTestSupport",
         "EnviousWisprContacts",
+        "EnviousWisprNoteApps",
         // #3242: KevEncodingTests exercise the word check's encoder directly.
         "EnviousWisprWordCheck",
         // #4473 P2: DFlashTapeRollbackTests check the kit's tape kernels and rollback cache
