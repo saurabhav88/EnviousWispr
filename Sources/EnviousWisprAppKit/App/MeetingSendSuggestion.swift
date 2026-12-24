@@ -53,39 +53,45 @@ struct MeetingSendSuggestion: Equatable {
     return apps.first
   }
 
+  struct Start: Equatable {
+    var place: NotePlace
+    /// A page or a Notes folder has no id before it is made. Send makes this one beside `place`.
+    var newName: String?
+  }
+
   /// The place that is shown until the user picks one. Nil: the folder list must come first.
   /// `meetings`: the plain Meetings place of the shown app.
-  func startPlace(meetings: NotePlace, list: MeetingSendPopover.FolderList) -> NotePlace? {
-    if let place = client?.rule?.place, place.app == meetings.app { return place }
+  func start(meetings: NotePlace, list: MeetingSendPopover.FolderList) -> Start? {
+    if let place = client?.rule?.place, place.app == meetings.app { return Start(place: place) }
     let name: String
     switch who {
-    case .meetings: return meetings
+    case .meetings: return Start(place: meetings)
     case .interview: name = MeetingSendCopy.interviewsFolder
     case .client: name = client?.name ?? ""
     }
     switch list {
     case .loading: return nil
-    case .failed: return Self.newPlace(named: name, beside: meetings)
+    case .failed: return Self.startNew(name, beside: meetings)
     case .found(let places):
       switch ClientMatch.folder(forClient: name, in: places) {
-      case .existing(let place): return place
-      case .new(let name): return Self.newPlace(named: name, beside: meetings)
+      case .existing(let place): return Start(place: place)
+      case .new(let name): return Self.startNew(name, beside: meetings)
       }
     }
   }
 
-  /// A vault folder has the name that `ObsidianDestination.makePlace` will give it. A page or a
-  /// Notes folder that is not there has no id to name it by, so Meetings stays.
-  private static func newPlace(named name: String, beside meetings: NotePlace) -> NotePlace {
+  /// A vault folder has the name that `ObsidianDestination.makePlace` will give it.
+  private static func startNew(_ name: String, beside meetings: NotePlace) -> Start {
     switch meetings {
     case .obsidian(let vaultPath, let bookmark, let folder):
       let clean = name.replacingOccurrences(of: "/", with: "-")
         .replacingOccurrences(of: ":", with: "-")
       let parts = folder.split(separator: "/").dropLast().map(String.init) + [clean]
-      return .obsidian(
-        vaultPath: vaultPath, bookmark: bookmark, folder: parts.joined(separator: "/"))
+      return Start(
+        place: .obsidian(
+          vaultPath: vaultPath, bookmark: bookmark, folder: parts.joined(separator: "/")))
     case .notion, .appleNotes:
-      return meetings
+      return Start(place: meetings, newName: name)
     }
   }
 

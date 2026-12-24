@@ -48,13 +48,15 @@ struct MeetingSendPopover: View {
     }
   }
 
-  private var place: NotePlace? {
-    if let chosen, chosen.app == app { return chosen }
+  private var start: MeetingSendSuggestion.Start? {
+    if let chosen, chosen.app == app { return .init(place: chosen) }
     switch popUp.mode {
-    case .send: return savedPlace.flatMap { suggestion().startPlace(meetings: $0, list: list) }
-    case .choosePlace: return savedPlace
+    case .send: return savedPlace.flatMap { suggestion().start(meetings: $0, list: list) }
+    case .choosePlace: return savedPlace.map { .init(place: $0) }
     }
   }
+
+  private var place: NotePlace? { start?.place }
 
   private var places: [NotePlace]? {
     if case .found(let places) = list { places } else { nil }
@@ -101,8 +103,8 @@ struct MeetingSendPopover: View {
     places.contains { $0.isSamePlace(as: made) } ? places : places + [made]
   }
 
-  /// The folder that must be made before the note can go: the one that is being named, else a
-  /// place that is not there yet.
+  /// The folder that must be made before the note can go: the one that is being named or that the
+  /// pop-up starts with, else a place that is not there yet.
   static func folderToMake(named typed: String?, place: NotePlace, isNew: Bool) -> String? {
     let typed = (typed ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
     if !typed.isEmpty { return typed }
@@ -182,11 +184,12 @@ struct MeetingSendPopover: View {
         .accessibilityLabel(Text(verbatim: MeetingSendCopy.appChoice))
       }
       if let app {
-        if let place {
+        if let start {
           NoteAppPlaceField(
-            app: app, place: place,
+            app: app, place: start.place, startsNew: start.newName,
             list: Binding(get: { lists[app] ?? .loading }, set: { lists[app] = $0 }),
-            chosen: $chosen, newName: naming(beside: place), problem: $problem, working: $working,
+            chosen: $chosen, newName: naming(beside: start.place), problem: $problem,
+            working: $working,
             makePlace: { await sender.makePlace(named: $0, beside: $1) },
             failed: { show($0, making: true) })
         } else if list == .loading {
@@ -273,7 +276,7 @@ struct MeetingSendPopover: View {
   }
 
   private var isNaming: Bool {
-    newName?.contains { !$0.isWhitespace } == true
+    (newName ?? start?.newName)?.contains { !$0.isWhitespace } == true
   }
 
   private var title: String {
@@ -290,7 +293,8 @@ struct MeetingSendPopover: View {
   private func confirm() {
     guard canSend, let app, let place else { return }
     let parts = noteApps.setup[app]?.parts
-    let folder = Self.folderToMake(named: newName, place: place, isNew: isNewFolder)
+    let folder = Self.folderToMake(
+      named: newName ?? start?.newName, place: place, isNew: isNewFolder)
     let shown = suggestion()
     let isTicked = asksForFuture && tickedFor == client?.domains
     working = true
@@ -312,7 +316,9 @@ struct MeetingSendPopover: View {
     guard let app else { return }
     problem = MeetingSendCopy.placeWords(
       reason,
-      .init(app: app, place: place?.displayName ?? "", action: .create, canChoosePlace: true),
+      .init(
+        app: app, place: start?.newName ?? place?.displayName ?? "", action: .create,
+        canChoosePlace: true),
       making: making)
   }
 }
