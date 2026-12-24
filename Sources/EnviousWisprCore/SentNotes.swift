@@ -161,6 +161,8 @@ public struct PendingNote: Codable, Sendable, Equatable {
   public var phase: Phase
   public let action: Action
   public let byClick: Bool
+  /// The client whose rule asked for the note. Nil for a click and for Everyone else.
+  public let client: UUID?
   public let place: NotePlace
   public var parts: NoteParts
   /// The note's planned title, so a search after a crash looks for the same note.
@@ -172,13 +174,14 @@ public struct PendingNote: Codable, Sendable, Equatable {
   public let at: Date
 
   public init(
-    id: UUID = UUID(), phase: Phase, action: Action, byClick: Bool, place: NotePlace,
-    parts: NoteParts, title: String, sourceHash: String, at: Date
+    id: UUID = UUID(), phase: Phase, action: Action, byClick: Bool, client: UUID? = nil,
+    place: NotePlace, parts: NoteParts, title: String, sourceHash: String, at: Date
   ) {
     self.id = id
     self.phase = phase
     self.action = action
     self.byClick = byClick
+    self.client = client
     self.place = place
     self.parts = parts
     self.title = title

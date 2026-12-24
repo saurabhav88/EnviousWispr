@@ -70,11 +70,14 @@ public enum SendDecision {
     public let app: NoteApp
     public let place: NotePlace
     public let parts: NoteParts
+    /// The client whose rule asks. Nil for Everyone else.
+    public let client: UUID?
 
-    public init(app: NoteApp, place: NotePlace, parts: NoteParts) {
+    public init(app: NoteApp, place: NotePlace, parts: NoteParts, client: UUID? = nil) {
       self.app = app
       self.place = place
       self.parts = parts
+      self.client = client
     }
   }
 
@@ -123,7 +126,7 @@ public enum SendDecision {
 
     let failure = proofFailure(facts, rule: rule, invitees: invitees)
     let clientDecision = decision(
-      ready, failure: failure, app: rule.place.app, place: rule.place, client: rule.name)
+      ready, failure: failure, app: rule.place.app, place: rule.place, client: rule)
     guard failure != nil else { return clientDecision }
     let meetings = toMeetings(facts, invitees: invitees)
     switch meetings {
@@ -171,16 +174,12 @@ public enum SendDecision {
       place.app == everyone.app
     else { return .nothing }
     // A note that did not reach a client's folder stays with that client when the proof is gone
-    // at the next look. Only turning off the calendar or the client's switch decides again.
-    let asked = sent[everyone.app]?.pending?.place
+    // at the next look, also after the client got another folder. Only turning off the calendar
+    // or the client's switch decides again.
+    let asked = sent[everyone.app]?.pending
     let staysWithAClient =
-      facts.calendarUsable != false
-      && asked.map { asked in
-        !asked.isSamePlace(as: place)
-          && facts.setup.clients.contains {
-            $0.automaticSince != nil && $0.place.isSamePlace(as: asked)
-          }
-      } == true
+      facts.calendarUsable != false && asked?.place.isSamePlace(as: place) != true
+      && facts.setup.clients.contains { $0.automaticSince != nil && $0.id == asked?.client }
     guard !staysWithAClient else { return .nothing }
     let ready = commonPart(facts, app: everyone.app, since: everyone.automaticSince)
     return decision(ready, failure: nil, app: everyone.app, place: place, client: nil)
@@ -188,17 +187,20 @@ public enum SendDecision {
 
   /// What the note itself is missing is said before a missing proof.
   private static func decision(
-    _ ready: Readiness, failure: Reason?, app: NoteApp, place: NotePlace, client: String?
+    _ ready: Readiness, failure: Reason?, app: NoteApp, place: NotePlace,
+    client: NoteAppsSetup.ClientRule?
   ) -> Decision {
     let reason: Reason
     switch ready {
     case .stop(nil): return .nothing
     case .stop(let missing?): reason = missing
     case .ready(let parts):
-      guard let failure else { return .owed(Owed(app: app, place: place, parts: parts)) }
+      guard let failure else {
+        return .owed(Owed(app: app, place: place, parts: parts, client: client?.id))
+      }
       reason = failure
     }
-    return .waits(Waiting(reason: reason, app: app, place: place, client: client))
+    return .waits(Waiting(reason: reason, app: app, place: place, client: client?.name))
   }
 
   /// Sent, or the user said not to send it by itself.

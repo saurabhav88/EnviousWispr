@@ -516,7 +516,7 @@ final class MeetingNoteSender {
   }
 
   func chooseAnotherPlace(_ meetingID: UUID, _ place: NotePlace) {
-    perform(meetingID, place.app) { sender, key in
+    perform(meetingID, place.app, isSend: true) { sender, key in
       guard let request = sender.requestToRepeat(key), request.action == .create else { return }
       await sender.start(key, request, in: place)
     }
@@ -828,6 +828,9 @@ final class MeetingNoteSender {
         return await fail(key, attempt, .typingNotSaved)
       }
       if !attempt.request.byClick {
+        // The user clicked while this note was made ready or waited for its turn. The click has
+        // its own folder, and it is next.
+        guard queuedSends[key] == nil else { return }
         // The content chosen now, not when this note began to wait for its turn.
         guard let owed = owed(key, forWriting: true),
           owed.place.isSamePlace(as: attempt.request.place)
@@ -1126,8 +1129,8 @@ final class MeetingNoteSender {
     else { return nil }
     // `write` names the note when it makes it.
     return PendingNote(
-      phase: .wanted, action: .create, byClick: false, place: owed.place, parts: owed.parts,
-      title: "", sourceHash: "", at: deps.now())
+      phase: .wanted, action: .create, byClick: false, client: owed.client, place: owed.place,
+      parts: owed.parts, title: "", sourceHash: "", at: deps.now())
   }
 
   private func decide(_ meetingID: UUID, forWriting: Bool = false) -> SendDecision.Decision {
