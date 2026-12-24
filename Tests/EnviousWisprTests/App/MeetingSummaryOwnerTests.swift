@@ -460,6 +460,7 @@ struct MeetingSummaryOwnerTests {
     rig.world.model = "a-different-default"
     #expect(await rig.owner.keepPreview(id, candidateID: keep.id))
     #expect(rig.summaryOnDisk(id) == keep.text)
+    #expect(try rig.manifest(id).summary?.writer == .model)
     #expect(try rig.manifest(id).summary?.inputs?.modelOverride?.model == choice.model)
     #expect(rig.owner.isOutOfDate(id) == false)
     #expect(rig.world.titles.isEmpty)
