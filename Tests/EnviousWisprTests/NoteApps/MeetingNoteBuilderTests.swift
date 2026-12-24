@@ -148,14 +148,14 @@ struct MeetingNoteBuilderTests {
         .bullet(depth: 0, .markdown("Date")),
       ]),
     Order(
-      name: "text before the first heading keeps its place in the rest of the summary",
+      name: "text before the first heading stays first",
       summary: "Intro.\n## Overview\nA call.\n## Decisions\n- A\n## Action items\n- B",
       blocks: [
+        .paragraph(.markdown("Intro.")),
         .heading(level: 2, .markdown("Decisions")),
         .bullet(depth: 0, .markdown("A")),
         .heading(level: 2, .markdown("Action items")),
         .task(depth: 0, done: false, .markdown("B")),
-        .paragraph(.markdown("Intro.")),
         .heading(level: 2, .markdown("Overview")),
         .paragraph(.markdown("A call.")),
       ]),
