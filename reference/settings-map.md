@@ -12,9 +12,9 @@ Generated from the compiled Settings Map and the validated search vocabulary. Do
 
 The interface ships in English, German, Spanish and French. The other 28 languages (ar, bg, cs, da, el, et, fi, hi, hr, hu, it, ja, ko, lt, lv, mt, nl, pl, pt, ro, ru, sk, sl, sv, tr, uk, vi, zh) are search metadata only: words and titles people may type, matched against the same places. Titles below read English / German / Spanish / French.
 
-337 nodes, 308 searchable, 9856 vocabulary blocks.
+339 nodes, 310 searchable, 9920 vocabulary blocks.
 
-Fingerprints: mapSHA256 `0b51cdbd14a8d02141ee8981135ffcd360f661cf86c7c50369b78c86357add31`, vocabularyCanonicalization `length-prefixed-v1`, vocabularySHA256 `2d70ab3681c8741f2d72ddddbcb48f7f3faef8616d150c4530c32e06e371754b`
+Fingerprints: mapSHA256 `96d51772fbb5aa32296d31784589d0ecb9f0c8c50e13bbb8be26e74a13177669`, vocabularyCanonicalization `length-prefixed-v1`, vocabularySHA256 `b34a883419bf7a1762299bae765812e226a31a51eebb3dcc609625a2c452b1ae`
 
 ## Structure
 
@@ -342,6 +342,8 @@ Fingerprints: mapSHA256 `0b51cdbd14a8d02141ee8981135ffcd360f661cf86c7c50369b78c8
         - [Claude](#node-meetingSummaryEngine-claude) `meetingSummaryEngine.claude` (choice)
     - [Call Apps / Anruf-Apps / Apps de llamadas / Apps d’appel](#node-meetings-tab-callApps) `meetings.tab.callApps` (feature)
       - [Notice calls in / Anrufe erkennen in / Detectar llamadas en / Détecter les appels dans](#node-meetingCallApps) `meetingCallApps` (setting)
+    - [Note Apps / Notiz-Apps / Apps de notas / Apps de notes](#node-meetings-tab-noteApps) `meetings.tab.noteApps` (feature)
+      - [Obsidian](#node-meetingNoteAppObsidian) `meetingNoteAppObsidian` (setting)
     - [Permissions / Berechtigungen / Permisos / Autorisations](#node-meetings-tab-permissions) `meetings.tab.permissions` (feature)
   - [Snippets / Textbausteine / Fragmentos de texto / Extraits de texte](#node-page-snippets) `page.snippets` (page)
     - [Paste the text you type over and over, by voice / Füge Text, den du oft tippst, per Stimme ein / Pega con la voz el texto que escribes una y otra vez / Coller à la voix les textes que vous saisissez souvent](#node-snippets) `snippets` (feature)
@@ -3096,6 +3098,30 @@ Fingerprints: mapSHA256 `0b51cdbd14a8d02141ee8981135ffcd360f661cf86c7c50369b78c8
 | Search (fr) | phrases: choisir les applis où détecter les appels; ne plus me proposer d’enregistrer les appels de cette appli |
 | Search (other 28 languages) | titles, words and phrases in [settings-map.json](settings-map.json) under this id |
 
+<a id="node-meetingNoteAppObsidian"></a>
+
+### Obsidian (`meetingNoteAppObsidian`)
+
+| Field | Value |
+|---|---|
+| Structure | item |
+| Kind | setting |
+| Parent | [`meetings.tab.noteApps`](#node-meetings-tab-noteApps) |
+| Title source | product name |
+| Description | Choose the vault for your notes. / Wähle den Vault für deine Notizen. / Elige la bóveda para tus notas. / Choisissez le coffre où envoyer vos notes. |
+| Description source | catalog key `Choose the vault for your notes.` |
+| Destination | `meetings` › `noteApps` |
+| Dictionary tab | none |
+| Shown when | `always` |
+| Arrival target | [`meetingNoteAppObsidian`](#node-meetingNoteAppObsidian) |
+| Fallbacks, in order | none |
+| Declared in | [Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift](../Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift) |
+| Search (en) | words: Obsidian, vault, Obsidian vault, Markdown<br>phrases: save meeting notes to Obsidian; choose which Obsidian vault gets my meeting notes |
+| Search (de) | words: Obsidian, Obsidian-Vault, Vault, Markdown<br>phrases: Meetingnotizen in Obsidian speichern; Obsidian-Vault für Meetingnotizen auswählen; Meetingzusammenfassung als Markdown-Notiz an Obsidian senden |
+| Search (es) | words: Obsidian, bóveda de Obsidian, vault de Obsidian, Markdown<br>phrases: enviar las notas de mis reuniones a Obsidian; cómo elegir la bóveda de Obsidian; guardar los resúmenes de reuniones en Obsidian en formato Markdown |
+| Search (fr) | words: Obsidian, coffre Obsidian, vault Obsidian, Markdown<br>phrases: envoyer vos résumés de réunion dans Obsidian; choisir le coffre Obsidian pour vos notes de réunion; enregistrer vos notes de réunion en Markdown dans Obsidian |
+| Search (other 28 languages) | titles, words and phrases in [settings-map.json](settings-map.json) under this id |
+
 <a id="node-enableAIPolish"></a>
 
 ### Enable AI Polish / KI-Nachbearbeitung aktivieren / Activar Pulido con IA / Activer la retouche IA (`enableAIPolish`)
@@ -5071,6 +5097,29 @@ Fingerprints: mapSHA256 `0b51cdbd14a8d02141ee8981135ffcd360f661cf86c7c50369b78c8
 | Search (de) | words: Zoom, Microsoft Teams, FaceTime, Slack, Webex, Google Meet<br>phrases: lege fest, bei welchen Apps EnviousMeet Anrufe erkennt; schalte die Anruferkennung für Zoom aus; schalte die Anruferkennung für Meetings im Browser aus |
 | Search (es) | phrases: pestaña de apps de llamadas; lista de aplicaciones de llamadas en EnviousMeet |
 | Search (fr) | words: applis d’appel<br>phrases: paramètres des applications d’appel; liste des applications d’appel |
+| Search (other 28 languages) | titles, words and phrases in [settings-map.json](settings-map.json) under this id |
+
+<a id="node-meetings-tab-noteApps"></a>
+
+### Note Apps / Notiz-Apps / Apps de notas / Apps de notes (`meetings.tab.noteApps`)
+
+| Field | Value |
+|---|---|
+| Structure | tab |
+| Kind | feature |
+| Parent | [`page.meetings`](#node-page-meetings) |
+| Title source | catalog key `Note Apps` |
+| Description | none |
+| Destination | `meetings` › `noteApps` |
+| Dictionary tab | none |
+| Shown when | `always` |
+| Arrival target | [`meetings.tab.noteApps`](#node-meetings-tab-noteApps) |
+| Fallbacks, in order | none |
+| Declared in | [Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift](../Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift) |
+| Search (en) | words: note app integrations, meeting notes export<br>phrases: connect my notes app; send meeting notes to my notes app; export meeting summaries and transcripts to my notes app |
+| Search (de) | words: Notiz-Apps, Integrationen, Notizexport<br>phrases: Notiz-App verbinden; Meetingnotizen an Notiz-App senden; Zusammenfassung und Transkript in Notiz-App exportieren |
+| Search (es) | words: apps de notas, integraciones de notas, exportar notas de reuniones<br>phrases: cómo conectar mi app de notas; guardar las notas de mis reuniones en mi app de notas; enviar el resumen y la transcripción de la reunión a mi app de notas |
+| Search (fr) | words: apps de notes, intégrations, export des notes de réunion, export des transcriptions<br>phrases: connecter votre appli de notes à EnviousMeet; envoyer vos notes de réunion vers votre appli de notes; exporter vos résumés et transcriptions de réunion vers votre appli de notes |
 | Search (other 28 languages) | titles, words and phrases in [settings-map.json](settings-map.json) under this id |
 
 <a id="node-meetings-tab-permissions"></a>

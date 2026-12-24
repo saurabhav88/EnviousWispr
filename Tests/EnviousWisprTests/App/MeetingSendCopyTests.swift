@@ -68,6 +68,10 @@ struct MeetingSendCopyTests {
       " | Not sent to Acme by itself: you declined this event. | "
     ),
     (
+      .notByItself(about(place: "Meetings"), client: nil, .summaryOutOfDate),
+      " | Not sent to Meetings by itself: the summary is out of date. | "
+    ),
+    (
       .excerptsOnly(about()),
       " | The AI could not write this summary, so we did not send it by itself. | "
     ),
@@ -169,6 +173,21 @@ struct MeetingSendCopyTests {
     #expect(
       Self.shown(MeetingSendCopy.content(for: .failed(Self.about(action: .remove))))
         == "Not removed from Obsidian. | The note is still there. | Try again")
+  }
+
+  @Test("a note that did not go and is still asked for can be canceled, once")
+  func cancel() {
+    var asked = Self.about()
+    asked.canCancel = true
+    #expect(
+      Self.shown(MeetingSendCopy.content(for: .vaultGone(asked)))
+        == "Not sent to Obsidian. | We cannot find your vault. | Choose vault…, Try again (quiet), Cancel (quiet)"
+    )
+    #expect(
+      Self.shown(MeetingSendCopy.content(for: .notSent(asked, .offline)))
+        == "This note was not sent. | Obsidian could not be reached. | Try again, Cancel (quiet)")
+    let waiting = MeetingSendCopy.content(for: .waiting(asked)).buttons.map(\.action)
+    #expect(waiting == [.tryNow, .cancel])
   }
 
   @Test("where no other place can be chosen, only Try again is offered")

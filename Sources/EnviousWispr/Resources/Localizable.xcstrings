@@ -18243,6 +18243,29 @@
         }
       }
     },
+    "Choose at least one." : {
+      "comment" : "Note app setup: no part of the note is ticked, so it cannot be saved.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wähle mindestens eine Option aus."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elige al menos una opción."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisissez au moins une option."
+          }
+        }
+      }
+    },
     "Choose engine" : {
       "comment" : "Notice after a dictation, button: opens AI Polish settings to pick another engine.",
       "localizations" : {
@@ -55217,6 +55240,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Al eliminar el modelo se liberan %@. Si el dictado, la función “Transcribir un archivo” o los resúmenes de reuniones usan este modelo, pasarán a usar Apple Intelligence."
+          }
+        }
+      }
+    },
+    "Removing from %@…" : {
+      "comment" : "Meeting page: the sent note is being removed. %@ is a notes app.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wird aus %@ entfernt…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eliminando de %@…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suppression dans %@…"
           }
         }
       }

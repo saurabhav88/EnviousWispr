@@ -464,7 +464,9 @@ enum MeetingSendCopy {
     func problem(_ failure: NoteSendFailure, title: String? = nil) -> MeetingSendLineContent {
       MeetingSendLineContent(
         title: title, text: words(failure, about, vaultName: vaultName),
-        systemImage: "exclamationmark.triangle", tone: .error, buttons: buttons(failure, about))
+        systemImage: "exclamationmark.triangle", tone: .error,
+        buttons: buttons(failure, about)
+          + (about.canCancel ? [button(.cancel, about.app, .quiet)] : []))
     }
     func question(
       title: String? = nil, _ text: String, _ buttons: [MeetingSendButton]
@@ -552,11 +554,15 @@ enum MeetingSendCopy {
             label: String(localized: "Try now", comment: "Meeting page button: sends now.")),
           button(.cancel, about.app, .quiet),
         ])
-    case .notByItself(_, let client, let why):
+    case .notByItself(let about, let client, let why):
+      // A note for the vault itself has no folder to name.
+      let target = client ?? (about.place.isEmpty ? app : about.place)
       return MeetingSendLineContent(
         text: String(
-          localized: "Not sent to \(client) by itself: \(reason(why)).",
-          comment: "Meeting page: an automatic note did not go. First %@ is a client, second why."),
+          localized: "Not sent to \(target) by itself: \(reason(why)).",
+          comment:
+            "Meeting page: an automatic note did not go. First %@ is a client or folder, then why."
+        ),
         systemImage: "info.circle", tone: .accent)
     case .excerptsOnly:
       return MeetingSendLineContent(

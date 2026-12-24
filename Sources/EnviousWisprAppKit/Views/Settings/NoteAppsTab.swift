@@ -76,7 +76,13 @@ struct NoteAppsTab: View {
       control(
         isOn: app?.isOn == true, setUpName: NoteAppsCopy.setUpObsidian,
         changeName: NoteAppsCopy.changeObsidian
-      ) { setup = .obsidian(NoteAppSetupModel(noteApps: noteApps)) }
+      ) {
+        Task {
+          let model = await NoteAppSetupModel.open(noteApps: noteApps)
+          // Another click on a slow disk.
+          if setup == nil { setup = .obsidian(model) }
+        }
+      }
     }
     .stateShortLine(app.flatMap(NoteAppsCopy.onLine))
   }

@@ -4,7 +4,7 @@ import EnviousWisprStorage
 import Foundation
 
 /// The notes apps setup as the app uses it (#5652): which apps are on, what they get, and which
-/// client goes where. The file is read at the first use, never at launch.
+/// client goes where. The file is read at the first use.
 @MainActor
 @Observable
 final class NoteAppsModel {
@@ -155,12 +155,12 @@ final class NoteAppsModel {
 
 extension NoteAppsSetup {
   /// There is one vault. Another one takes the folders of the same names, also those of clients.
-  mutating func useVault(_ vault: URL) {
+  mutating func useVault(_ vault: ObsidianVault) {
     if let meetings = self[.obsidian]?.meetings {
-      self[.obsidian]?.meetings = meetings.moved(toVault: vault)
+      self[.obsidian]?.meetings = meetings.moved(to: vault)
     }
     for index in clients.indices {
-      clients[index].place = clients[index].place.moved(toVault: vault)
+      clients[index].place = clients[index].place.moved(to: vault)
     }
   }
 }

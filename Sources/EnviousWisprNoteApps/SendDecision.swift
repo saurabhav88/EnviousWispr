@@ -78,15 +78,32 @@ public enum SendDecision {
     }
   }
 
+  /// A note that waits for a click, and where that click sends it.
+  public struct Waiting: Sendable, Equatable {
+    public let reason: Reason
+    public let app: NoteApp
+    public let place: NotePlace
+    /// The client's name. Nil for Meetings.
+    public let client: String?
+
+    public init(reason: Reason, app: NoteApp, place: NotePlace, client: String?) {
+      self.reason = reason
+      self.app = app
+      self.place = place
+      self.client = client
+    }
+  }
+
   public enum Decision: Sendable, Equatable {
     case owed(Owed)
     /// The page says why the note did not go.
-    case waits(Reason)
+    case waits(Waiting)
     /// Nothing goes and nothing is said.
     case nothing
   }
 
-  static let maximumAge: TimeInterval = 7 * 24 * 60 * 60
+  /// No older meeting is sent by itself.
+  public static let maximumAge: TimeInterval = 7 * 24 * 60 * 60
 
   public static func owed(_ facts: Facts) -> Decision {
     // Without the invitees, a client whose switch is off cannot be ruled out.
@@ -104,19 +121,10 @@ public enum SendDecision {
       return toMeetings(facts, invitees: invitees)
     }
 
-    let app = rule.place.app
     let failure = proofFailure(facts, rule: rule, invitees: invitees)
-    guard let failure else {
-      switch ready {
-      case .ready(let parts): return .owed(Owed(app: app, place: rule.place, parts: parts))
-      case .stop(let decision): return decision
-      }
-    }
-    let clientDecision: Decision
-    switch ready {
-    case .ready: clientDecision = .waits(failure)
-    case .stop(let decision): clientDecision = decision
-    }
+    let clientDecision = decision(
+      ready, failure: failure, app: rule.place.app, place: rule.place, client: rule.name)
+    guard failure != nil else { return clientDecision }
     let meetings = toMeetings(facts, invitees: invitees)
     switch meetings {
     case .owed: return meetings
@@ -169,10 +177,23 @@ public enum SendDecision {
       asked != place && facts.calendarUsable != false
       && facts.setup.clients.contains { $0.automaticSince != nil && $0.place == asked }
     guard !staysWithAClient else { return .nothing }
-    switch commonPart(facts, app: everyone.app, since: everyone.automaticSince) {
-    case .ready(let parts): return .owed(Owed(app: everyone.app, place: place, parts: parts))
-    case .stop(let decision): return decision
+    let ready = commonPart(facts, app: everyone.app, since: everyone.automaticSince)
+    return decision(ready, failure: nil, app: everyone.app, place: place, client: nil)
+  }
+
+  /// What the note itself is missing is said before a missing proof.
+  private static func decision(
+    _ ready: Readiness, failure: Reason?, app: NoteApp, place: NotePlace, client: String?
+  ) -> Decision {
+    let reason: Reason
+    switch ready {
+    case .stop(nil): return .nothing
+    case .stop(let missing?): reason = missing
+    case .ready(let parts):
+      guard let failure else { return .owed(Owed(app: app, place: place, parts: parts)) }
+      reason = failure
     }
+    return .waits(Waiting(reason: reason, app: app, place: place, client: client))
   }
 
   /// Sent, or the user said not to send it by itself.
@@ -182,13 +203,14 @@ public enum SendDecision {
 
   private enum Readiness {
     case ready(NoteParts)
-    case stop(Decision)
+    /// With the reason that the page can show, if there is one.
+    case stop(Reason?)
 
     var rank: Int {
       switch self {
       case .ready: 2
-      case .stop(.waits): 1
-      case .stop(.nothing), .stop(.owed): 0
+      case .stop(.some): 1
+      case .stop(nil): 0
       }
     }
   }
@@ -196,7 +218,7 @@ public enum SendDecision {
   /// Conditions a to c, for one app. Only an unfinished summary gives a reason, so age and
   /// "never send this one" are looked at first.
   private static func commonPart(_ facts: Facts, app: NoteApp, since: Date) -> Readiness {
-    let nothing = Readiness.stop(.nothing)
+    let nothing = Readiness.stop(nil)
     guard let setup = facts.setup[app], setup.isOn else { return nothing }
     // a
     guard facts.startedAt > since, facts.now.timeIntervalSince(facts.startedAt) < maximumAge
@@ -217,11 +239,11 @@ public enum SendDecision {
       if hasSummary {
         switch facts.summaryWriter {
         case .model: break
-        case .excerpts: return .stop(.waits(.summaryExcerpts))
+        case .excerpts: return .stop(.summaryExcerpts)
         case nil: return nothing
         }
         guard let outOfDate = facts.summaryOutOfDate else { return nothing }
-        if outOfDate { return .stop(.waits(.summaryOutOfDate)) }
+        if outOfDate { return .stop(.summaryOutOfDate) }
         hasText = true
       }
     }

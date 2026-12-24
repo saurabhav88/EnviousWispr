@@ -10,11 +10,11 @@ import Foundation
 final class NoteAppSetupModel: Identifiable {
   /// The app is on already, so the sheet changes it instead of turning it on.
   let isChange: Bool
-  private(set) var vault: URL?
+  private(set) var vault: ObsidianVault?
   /// The saved vault is not where it was, and not where its bookmark leads.
   private(set) var vaultIsMissing = false
   /// The vaults Obsidian knows, the one in use first.
-  private(set) var foundVaults: [URL]
+  let foundVaults: [ObsidianVault]
   var parts: NoteParts
   private(set) var saveFailed = false
   /// The name of the last chosen folder that is not a vault. The vault stays as it was.
@@ -24,10 +24,48 @@ final class NoteAppSetupModel: Identifiable {
   @ObservationIgnored private let list: ObsidianVaults
   @ObservationIgnored private let chooseFolder: @MainActor () async -> URL?
   /// The vault the saved places are in.
-  @ObservationIgnored private let savedVault: URL?
+  @ObservationIgnored private let savedVault: ObsidianVault?
+
+  /// The vaults as they were just before the sheet opened.
+  struct Vaults {
+    var found: [ObsidianVault] = []
+    var saved: ObsidianVault?
+    var savedIsMissing = false
+
+    init(found: [ObsidianVault] = [], saved: ObsidianVault? = nil) {
+      self.found = found
+      self.saved = saved
+    }
+
+    /// The saved vault keeps its saved path when its disk does not answer.
+    @MainActor
+    init(_ list: ObsidianVaults, of noteApps: NoteAppsModel) async {
+      async let found = list.listed()
+      saved = noteApps.setup[.obsidian].flatMap { ObsidianVault(savedIn: $0.meetings) }
+      if let old = saved {
+        switch await list.look(at: old) {
+        case .vault(let there): saved = there
+        case .notAVault: savedIsMissing = true
+        case .noAnswer: break
+        }
+      }
+      self.found = await found
+    }
+  }
+
+  /// Looks for the vaults first, away from the app's main thread. A disk that does not answer
+  /// holds back the sheet for a few seconds, and never the app.
+  static func open(
+    noteApps: NoteAppsModel, list: ObsidianVaults = ObsidianVaults(),
+    chooseFolder: @escaping @MainActor () async -> URL? = NoteAppSetupModel.openFolderPanel
+  ) async -> NoteAppSetupModel {
+    NoteAppSetupModel(
+      noteApps: noteApps, vaults: await Vaults(list, of: noteApps), list: list,
+      chooseFolder: chooseFolder)
+  }
 
   init(
-    noteApps: NoteAppsModel, list: ObsidianVaults = ObsidianVaults(),
+    noteApps: NoteAppsModel, vaults: Vaults, list: ObsidianVaults = ObsidianVaults(),
     chooseFolder: @escaping @MainActor () async -> URL? = NoteAppSetupModel.openFolderPanel
   ) {
     self.noteApps = noteApps
@@ -36,14 +74,14 @@ final class NoteAppSetupModel: Identifiable {
     let existing = noteApps.setup[.obsidian]
     isChange = existing?.isOn == true
     parts = existing?.parts ?? NoteParts()
-    foundVaults = list.vaults()
-    savedVault = existing.flatMap { Self.vaultURL(of: $0.meetings, list: list) }
-    if let savedVault, existing?.isOn == true || list.isVault(savedVault) {
-      vault = savedVault
+    foundVaults = vaults.found
+    savedVault = vaults.saved
+    if let saved = vaults.saved, existing?.isOn == true || !vaults.savedIsMissing {
+      vault = saved
+      vaultIsMissing = vaults.savedIsMissing
     } else {
       vault = foundVaults.first
     }
-    vaultIsMissing = vault.map { !list.isVault($0) } ?? false
   }
 
   var canSave: Bool { vault != nil && !parts.isEmpty }
@@ -51,22 +89,22 @@ final class NoteAppSetupModel: Identifiable {
   /// Obsidian's own list has the chosen vault.
   var vaultWasFound: Bool {
     guard let vault else { return false }
-    return foundVaults.contains { Self.isSame($0, vault) }
+    return foundVaults.contains { $0.isSame(as: vault) }
   }
 
   /// What the Change menu offers: the found vaults, and the chosen one if it is not among them.
-  var menuVaults: [URL] {
+  var menuVaults: [ObsidianVault] {
     guard let vault, !vaultWasFound else { return foundVaults }
     return [vault] + foundVaults
   }
 
   /// False for one vault or none: Change then opens the folder panel at once.
   var hasOtherVaults: Bool {
-    foundVaults.contains { found in vault.map { !Self.isSame(found, $0) } ?? true }
+    foundVaults.contains { found in vault.map { !found.isSame(as: $0) } ?? true }
   }
 
-  func select(_ url: URL) {
-    vault = url
+  func select(_ chosen: ObsidianVault) {
+    vault = chosen
     vaultIsMissing = false
     rejectedFolder = nil
     saveFailed = false
@@ -75,10 +113,10 @@ final class NoteAppSetupModel: Identifiable {
   /// A folder that is not a vault is not taken: we never make a vault.
   func chooseAnotherFolder() async {
     guard let url = await chooseFolder() else { return }
-    if list.isVault(url) {
-      select(url)
-    } else {
-      rejectedFolder = url.lastPathComponent
+    switch await list.look(at: url) {
+    case .vault(let chosen): select(chosen)
+    case .notAVault: rejectedFolder = url.lastPathComponent
+    case .noAnswer: saveFailed = true
     }
   }
 
@@ -89,12 +127,12 @@ final class NoteAppSetupModel: Identifiable {
     let savedVault = savedVault
     let ok = noteApps.save { setup in
       if setup[.obsidian] != nil {
-        if savedVault.map({ !Self.isSame($0, vault) }) ?? true { setup.useVault(vault) }
+        if savedVault.map({ !$0.isSame(as: vault) }) ?? true { setup.useVault(vault) }
         setup[.obsidian]?.isOn = true
         setup[.obsidian]?.parts = parts
       } else {
         setup[.obsidian] = .init(
-          isOn: true, parts: parts, meetings: .folder(Self.meetingsFolderName, inVault: vault))
+          isOn: true, parts: parts, meetings: .folder(Self.meetingsFolderName, in: vault))
       }
     }
     saveFailed = !ok
@@ -202,27 +240,6 @@ final class NoteAppSetupModel: Identifiable {
       return
     }
     await MeetingCalendarNames.turnOn(settings: settings, permissions: permissions)
-  }
-
-  /// The saved vault: where its bookmark finds it now, else the saved path, as the sender does.
-  static func vaultURL(of place: NotePlace, list: ObsidianVaults) -> URL? {
-    guard case .obsidian(let path, let bookmark, _) = place else { return nil }
-    if let bookmark {
-      var stale = false
-      if let url = try? URL(
-        resolvingBookmarkData: bookmark, options: [.withoutUI, .withoutMounting],
-        relativeTo: nil, bookmarkDataIsStale: &stale),
-        !url.pathComponents.contains(".Trash"), !url.pathComponents.contains(".Trashes"),
-        list.isVault(url)
-      {
-        return url
-      }
-    }
-    return path.isEmpty ? nil : URL(filePath: path, directoryHint: .isDirectory)
-  }
-
-  static func isSame(_ one: URL, _ other: URL) -> Bool {
-    one.resolvingSymlinksInPath().pathComponents == other.resolvingSymlinksInPath().pathComponents
   }
 
   static func openFolderPanel() async -> URL? {

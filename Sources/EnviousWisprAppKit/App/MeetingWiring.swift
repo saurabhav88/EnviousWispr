@@ -470,6 +470,7 @@ enum MeetingWiring {
     }
     coordinator.summaries = makeSummaries(inputs, coordinator: coordinator, lane: lane)
     coordinator.summaryReferences = makeSummaryReferences(inputs, coordinator: coordinator)
+    coordinator.sendRules = makeSendRules(inputs, coordinator: coordinator)
     coordinator.noteSender = makeNoteSender(inputs, coordinator: coordinator)
     // #3147 PR4B: compacted meeting audio, in the background behind dictation and the shared
     // local model lane (started by launch recovery, stopped by Quit).
@@ -590,6 +591,78 @@ enum MeetingWiring {
       documents: coordinator.documents, lane: lane)
   }
 
+  /// #5652: what may go without a click, and the client that is suggested.
+  static func makeSendRules(
+    _ inputs: Inputs, coordinator: MeetingCoordinator
+  ) -> MeetingSendRules {
+    let settings = inputs.settings
+    let permissions = inputs.permissions
+    return MeetingSendRules(
+      documents: coordinator.documents,
+      dependencies: .init(
+        setup: { [noteApps = inputs.noteApps] in
+          noteApps.state == .ready ? noteApps.setup : nil
+        },
+        record: { [weak coordinator] in keptRecord(coordinator, $0) },
+        meetings: { [weak coordinator] in coordinator?.meetings ?? [] },
+        hasReadEveryMeeting: { [weak coordinator] in coordinator?.hasReadEveryMeeting ?? false },
+        callLogVersion: { [weak coordinator] in coordinator?.callLogVersions[$0] ?? 0 },
+        readCallNames: { [weak coordinator] in await coordinator?.callNames(meetingID: $0) },
+        usesCalendar: { settings.meetingUseCalendarForNames },
+        calendarAccess: { permissions.calendarStatus },
+        readCalendarAccess: {
+          if case .value = await permissions.refreshCalendarStatusAsync() { return true }
+          return false
+        },
+        hasTranscript: {
+          [weak coordinator, transcriptCoordinator = inputs.transcriptCoordinator] meetingID in
+          hasPublishedWords(coordinator, transcriptCoordinator, meetingID: meetingID)
+        },
+        summaryHold: { [weak coordinator] in coordinator?.summaries?.noteHold($0) },
+        isSummaryOutOfDate: { [weak coordinator] in
+          coordinator?.summaries?.isOutOfDate($0) ?? true
+        },
+        lookAgain: { [weak coordinator] in coordinator?.noteSender?.look($0) },
+        lookAtAll: { [weak coordinator] in coordinator?.noteSender?.lookAtWaiting() }))
+  }
+
+  /// #5652: the meeting, unless it is gone or being deleted.
+  private static func keptRecord(_ coordinator: MeetingCoordinator?, _ meetingID: UUID)
+    -> MeetingRecord?
+  {
+    guard let coordinator, let record = coordinator.record(id: meetingID),
+      !record.deletionRequested, !coordinator.documents.isForgotten(meetingID)
+    else { return nil }
+    return record
+  }
+
+  /// #5652: whether the transcript that the meeting shows has words. Nil until its row is known
+  /// and the final pass has ended, because the pass still corrects words in a published row.
+  private static func hasPublishedWords(
+    _ coordinator: MeetingCoordinator?, _ transcriptCoordinator: TranscriptCoordinator,
+    meetingID: UUID
+  ) -> Bool? {
+    guard let coordinator, let record = coordinator.record(id: meetingID),
+      coordinator.processing?.meetingID != meetingID,
+      let row = committedRow(transcriptCoordinator, of: record)
+    else { return nil }
+    return !transcriptCoordinator.meetingPresenter.summaryHasNoWords(
+      of: row, info: historyInfo(coordinator, meetingID: meetingID))
+  }
+
+  /// #5652: the saved row of the meeting's transcript. It is read from its file, which
+  /// observation cannot see. The revision tells whoever keeps an answer that a row has changed.
+  private static func committedRow(
+    _ transcriptCoordinator: TranscriptCoordinator, of record: MeetingRecord
+  ) -> Transcript? {
+    _ = transcriptCoordinator.catalogSession?.revision
+    guard
+      let row = transcriptCoordinator.verifiedRowForDelivery(
+        id: record.transcriptID, fetchIfNeeded: true), isCommittedRow(row, of: record)
+    else { return nil }
+    return row
+  }
+
   /// #5652: sends a meeting's note to the apps in `noteDestinations`.
   static func makeNoteSender(
     _ inputs: Inputs, coordinator: MeetingCoordinator
@@ -600,21 +673,22 @@ enum MeetingWiring {
         setup: { [noteApps = inputs.noteApps] in
           noteApps.state == .ready ? noteApps.setup : nil
         },
-        exists: { [weak coordinator] meetingID in
-          guard let coordinator, let record = coordinator.record(id: meetingID) else {
-            return false
-          }
-          return !record.deletionRequested && !coordinator.documents.isForgotten(meetingID)
-        },
+        exists: { [weak coordinator] in keptRecord(coordinator, $0) != nil },
         source: {
           [weak coordinator, transcriptCoordinator = inputs.transcriptCoordinator] meetingID in
           noteSource(coordinator, transcriptCoordinator, meetingID: meetingID)
         },
-        flushTyping: { [weak coordinator] meetingID in
-          guard let documents = coordinator?.documents else { return false }
-          let notesSaved = await documents.flush(meetingID)
-          let summarySaved = await documents.flushSummary(meetingID)
-          return notesSaved && summarySaved
+        flushTyping: { [weak coordinator] in
+          await coordinator?.documents.flushTyping($0) ?? false
+        },
+        decide: { [weak coordinator] meetingID, sent, forWriting in
+          coordinator?.sendRules?.decision(for: meetingID, sent: sent, forWriting: forWriting)
+            ?? .nothing
+        },
+        isUndecided: { [weak coordinator] in coordinator?.sendRules?.isUndecided($0) ?? false },
+        automaticMeetings: { [weak coordinator] in coordinator?.sendRules?.automaticMeetings() },
+        refreshRules: { [weak coordinator] in
+          await coordinator?.sendRules?.refreshCalendarAccess()
         },
         records: coordinator.noteRecords,
         show: inputs.showNote,
@@ -627,7 +701,13 @@ enum MeetingWiring {
             }
           if let address { show(address, nil) }
         },
-        watch: { MeetingNoteTriggers(onTrigger: $0) },
+        watch: { [weak coordinator] onTrigger in
+          MeetingNoteTriggers {
+            onTrigger()
+            // A new answer looks at the meetings once more.
+            Task { await coordinator?.sendRules?.refreshCalendarAccess() }
+          }
+        },
         emit: inputs.emitNoteSent,
         log: inputs.log))
   }
@@ -644,12 +724,8 @@ enum MeetingWiring {
     var row: Transcript?
     switch record.state {
     case .ready:
-      // The row is read from its file, which observation cannot see. This tells whoever keeps
-      // the answer that a saved row has changed.
-      _ = transcriptCoordinator.catalogSession?.revision
-      row = transcriptCoordinator.verifiedRowForDelivery(
-        id: record.transcriptID, fetchIfNeeded: true)
-      guard let row, isCommittedRow(row, of: record) else { return nil }
+      row = committedRow(transcriptCoordinator, of: record)
+      guard row != nil else { return nil }
     case .notesOnly, .failed: break
     case .recording, .stopping, .interrupted, .queued, .processing: return nil
     }

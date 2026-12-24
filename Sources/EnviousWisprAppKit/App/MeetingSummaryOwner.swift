@@ -69,7 +69,8 @@ final class MeetingSummaryOwner {
     /// #4012 D8, R6: names a meeting that has no name yet with the summary's AI title
     /// (`MeetingCoordinator.assignAITitle`).
     var assignTitle: @MainActor (UUID, String) async -> Void = { _, _ in }
-    /// #5652: a summary was saved, with its links and its title: the meeting's note may go.
+    /// #5652: work on the summary has ended, with its links and its title or without a summary:
+    /// the meeting's note may go.
     var contentReady: @MainActor (UUID) -> Void = { _ in }
     /// #3147 PR4A (D5): the meeting's visible turns (the same projection `visibleTranscript`
     /// reads, echo hidden) and its note blocks, for a summary with references. Nil when they
@@ -233,6 +234,34 @@ final class MeetingSummaryOwner {
   /// A summary is being written for the meeting (waiting, calling or saving).
   func isWriting(_ meetingID: UUID) -> Bool { currentAttempt[meetingID] != nil }
 
+  /// #5652: why a note with the summary in it does not go by itself yet.
+  enum NoteHold {
+    /// A summary is being written, or a new one waits for the user's choice.
+    case working
+    /// A summary that was asked for could not be written or kept, and the page says so.
+    case failed
+  }
+
+  func noteHold(_ meetingID: UUID) -> NoteHold? {
+    if isWriting(meetingID) || requesting.contains(meetingID) || savingFirst.contains(meetingID) {
+      return .working
+    }
+    switch previews[meetingID] {
+    case .generating, .comparing: return .working
+    case .failed, .modelLimit: return .failed
+    case nil: break
+    }
+    if case .failed = activity[meetingID] { return .failed }
+    return firstSaveRefused.contains(meetingID) ? .failed : nil
+  }
+
+  /// #5652: work on the meeting's summary has ended, with or without a new one. Without one, a
+  /// note for an app that does not get the summary may still go.
+  private func summaryWorkEnded(_ meetingID: UUID) {
+    guard !terminating, !documents.isForgotten(meetingID) else { return }
+    deps.contentReady(meetingID)
+  }
+
   private func updateWriteProgress(
     _ meetingID: UUID, attempt: UUID, _ progress: SummaryWriteProgress
   ) {
@@ -328,6 +357,7 @@ final class MeetingSummaryOwner {
         failureReason: kind == .none ? nil : .storageFailed))
     deps.log("meeting summary not started; owed mark unwritable")
     activity[meetingID] = .failed(.storageFailed)
+    summaryWorkEnded(meetingID)
   }
 
   /// "Write again": a new attempt. `replacing` is the SHA-256 of the user's own summary the
@@ -451,7 +481,10 @@ final class MeetingSummaryOwner {
   private(set) var savingFirst: Set<UUID> = []
   private(set) var firstSaveRefused: Set<UUID> = []
 
-  func dismissFirstSaveRefusal(_ meetingID: UUID) { firstSaveRefused.remove(meetingID) }
+  func dismissFirstSaveRefusal(_ meetingID: UUID) {
+    firstSaveRefused.remove(meetingID)
+    summaryWorkEnded(meetingID)
+  }
 
   func startPreview(_ meetingID: UUID, with choice: HistoryPolishChoice) {
     guard currentAttempt[meetingID] == nil, !requesting.contains(meetingID), !terminating,
@@ -471,7 +504,7 @@ final class MeetingSummaryOwner {
   func discardPreview(_ meetingID: UUID) {
     cancelComparingPreviewIfNeeded(meetingID)
     if case .generating(let id) = previews[meetingID] { attempts[id]?.task.cancel() }
-    previews[meetingID] = nil
+    if previews.removeValue(forKey: meetingID) != nil { summaryWorkEnded(meetingID) }
   }
 
   /// The meeting page closed. A first summary still being written keeps going and is kept when
@@ -529,6 +562,7 @@ final class MeetingSummaryOwner {
     defer {
       keepingCandidate[meetingID] = nil
       requesting.remove(meetingID)
+      summaryWorkEnded(meetingID)
     }
     let recovery = candidate.answer.recoveryReason
     let recoveryFallback: MeetingSummaryFinishedTelemetry.Fallback? =
@@ -566,7 +600,6 @@ final class MeetingSummaryOwner {
         provider: candidate.choice.provider,
         fallback: recoveryFallback, failureReason: recovery)
       await publishReferences(meetingID, answer: candidate.answer, text: candidate.text)
-      deps.contentReady(meetingID)
       return true
     case .userEditKept, .notesChanged, .baseChanged:
       emitAndLogFinished(
@@ -747,6 +780,9 @@ final class MeetingSummaryOwner {
         let kept = await keepPreview(meetingID, candidateID: attempt)
         savingFirst.remove(meetingID)
         if !kept, !terminating { firstSaveRefused.insert(meetingID) }
+      } else if current, previews[meetingID] == nil {
+        // Cancelled: this attempt held the note until now.
+        summaryWorkEnded(meetingID)
       }
       return
     }
@@ -759,7 +795,8 @@ final class MeetingSummaryOwner {
     {
       // The mark goes with the attempt; if it cannot, the attempt stays owed and unsettled, so
       // a later run settles it and sends its one row (never two).
-      settled = await documents.setSummaryPending(meetingID, false)
+      settled = await documents.setSummaryPending(
+        meetingID, false, missed: ending.end != .nothingToSummarize)
       // Replaced during that wait: the newer attempt owns the mark now and settles it, so this
       // attempt is settled whatever its own clear did.
       if !settled, currentAttempt[meetingID] != attempt { settled = true }
@@ -1090,7 +1127,6 @@ final class MeetingSummaryOwner {
       if unchanged, titleWanted, deps.isEnabled(), let title, !Task.isCancelled {
         await deps.assignTitle(meetingID, title)
       }
-      deps.contentReady(meetingID)
       return Ending(
         end: unchanged ? .written : .stale, savedMark: true,
         failureReason: recovery, fallback: recoveryFallback)
@@ -1467,6 +1503,8 @@ final class MeetingSummaryOwner {
       if current, !terminating, !documents.isForgotten(meetingID) {
         waitingForModelDownload.insert(meetingID)
         activity[meetingID] = nil
+        // The summary stays owed, so only an app that does not get it may take the note now.
+        summaryWorkEnded(meetingID)
       }
       return
     }
@@ -1479,6 +1517,7 @@ final class MeetingSummaryOwner {
       deps.log("meeting summary unsettled; stays owed")
     }
     guard current, !terminating else { return }
+    defer { summaryWorkEnded(meetingID) }
     switch end {
     case .problem(.modelLimit(let failure)):
       guard settled, !Task.isCancelled, !documents.isForgotten(meetingID) else {
