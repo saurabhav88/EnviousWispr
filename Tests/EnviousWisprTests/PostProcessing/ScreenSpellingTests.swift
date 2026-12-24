@@ -10,8 +10,8 @@ extension ScreenNames.WordKnowledge {
     let names: Set = ["Brian", "Daniela", "Danielle", "Gale", "Keller", "Neve", "Reyes"]
     let ordinary = Set(
       """
-      about and are ask at be can free gale hi i is lunch me my new run shoes spoke strong table \
-      the today was with you
+      about am and are ask at be can free gale hi i is lunch me my new on page run shoes so spoke \
+      strong table the today was with you
       """.split(whereSeparator: \.isWhitespace).map(String.init))
     return Self(
       isOrdinary: { ordinary.contains($0.lowercased()) },
@@ -90,6 +90,8 @@ struct ScreenSpellingTests {
       // Another real name is another person.
       (Self.chat("Danielle Reyes"), "Hi Daniela, are you free?", []),
       (Self.text("Danielle Reyes"), "I spoke with Daniela today.", []),
+      // "page 90" sounds like Paige, and a yes would delete the number.
+      (Self.text("Paige Keller"), "I am on page 90, so ask me today.", []),
       // A normal word in small letters, and more than one of a visible thing.
       (Self.text("Gayle Keller"), "The gale was strong today.", []),
       (Self.text("The new HOKA shoes"), "My new Hokas.", []),

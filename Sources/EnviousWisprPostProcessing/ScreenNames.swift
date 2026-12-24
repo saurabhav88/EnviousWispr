@@ -198,8 +198,7 @@ package struct ScreenNames: Sendable {
     /// Two words that sound this much alike are the same saved word.
     private static let sameWord = 0.9
 
-    /// `ScreenNameSound.plain` of each word. It holds "" when a saved word has no letters ("1099"): no
-    /// question then touches a word without letters.
+    /// `ScreenNameSound.plain` of each word. It holds "" when a saved word has no letters ("1099").
     private let plain: Set<String>
     private let spoken: Set<String>
     private let readings: [[String]]
@@ -404,7 +403,10 @@ package struct ScreenNames: Sendable {
     for start in tokens.indices {
       for count in 1...3 where start + count <= tokens.count {
         let place = start..<(start + count)
-        if tokens[place].dropLast().contains(where: \.endsPhrase) { break }
+        // "Page 90, so": a yes for "Paige" replaces all these words, so a number is never one of them.
+        if tokens[place].dropLast().contains(where: \.endsPhrase) || plain[place].contains("") {
+          break
+        }
         let range = Self.span(tokens[place], in: text)
         guard !kept.contains(where: { $0.overlaps(range) }), !saved.isOneOrAll(of: plain[place]),
           count > 1 || canBeName(tokens[start], plain[start])
