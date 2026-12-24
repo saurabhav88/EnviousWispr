@@ -69,10 +69,11 @@
       guard Self.isBuilt(app) else { return Self.notBuilt }
       var vault: ObsidianVault?
       if let vaultFolder {
-        guard case .vault(let there) = await ObsidianVaults().look(at: vaultFolder) else {
-          return .failure(.badValue, "that folder is not an Obsidian vault")
+        switch await ObsidianVaults().look(at: vaultFolder) {
+        case .vault(let there): vault = there
+        case .notAVault: return .failure(.badValue, "that folder is not an Obsidian vault")
+        case .noAnswer: return .failure(.rejected, "the disk of that folder does not answer")
         }
-        vault = there
       }
       guard let model = sources.noteApps?() else { return unwiredResult }
       guard model.state != .readOnly else {
