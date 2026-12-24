@@ -144,7 +144,7 @@ struct MeetingSendMenuTests {
   }
 
   /// Records what the pop-up asks for.
-  private final class Asked: MeetingSendPlacing {
+  final class Asked: MeetingSendPlacing {
     var log: [String] = []
     var refuse: NoteSendFailure?
     var closesMeanwhile = false
@@ -170,14 +170,14 @@ struct MeetingSendMenuTests {
   private static func confirm(
     _ asked: Asked, mode: MeetingSendPopUp.Mode = .send([.obsidian]), typed: String? = nil,
     isNew: Bool = false
-  ) async -> NoteSendFailure? {
+  ) async -> MeetingSendPopover.Refusal? {
     let place = NotePlace.obsidian(vaultPath: "/tmp/Work", bookmark: nil, folder: "Clients/Acme")
     return await Task {
       await MeetingSendPopover.confirm(
         MeetingSendPopUp(meetingID: UUID(), mode: mode), app: .obsidian, place: place,
         parts: NoteParts(summary: true, ownNotes: true, transcript: true),
         making: MeetingSendPopover.folderToMake(named: typed, place: place, isNew: isNew),
-        sender: asked)
+        sender: asked, saveClient: { _ in true })
     }.value
   }
 
@@ -210,7 +210,7 @@ struct MeetingSendMenuTests {
   func nothingIsSentWithoutTheFolder() async {
     let refused = Asked()
     refused.refuse = .placeReadOnly
-    #expect(await Self.confirm(refused, isNew: true) == .placeReadOnly)
+    #expect(await Self.confirm(refused, isNew: true) == .place(.placeReadOnly))
     #expect(refused.log == ["make Acme beside Clients/Acme"])
 
     let closed = Asked()

@@ -391,6 +391,21 @@ def routes_and_values(r, tree):
           "parts": ["summary", "transcript"]}),
         (["meeting", "note-apps-set", "--app", "obsidian", "--off"], "meeting.noteApps.set",
          {"app": "obsidian", "on": False}),
+        (["meeting", "note-client-add", "--name=-Acme", "--domain", "acme.example",
+          "--domain", "acme.test", "--app", "obsidian", "--folder=Clients/Acme"],
+         "meeting.noteApps.set",
+         {"client": "add", "name": "-Acme", "domains": ["acme.example", "acme.test"],
+          "app": "obsidian", "folder": "Clients/Acme"}),
+        (["meeting", "note-client-switch", word_id, "on"], "meeting.noteApps.set",
+         {"client": "switch", "id": word_id, "on": True}),
+        (["meeting", "note-client-switch", word_id, "off"], "meeting.noteApps.set",
+         {"client": "switch", "id": word_id, "on": False}),
+        (["meeting", "note-client-remove", word_id], "meeting.noteApps.set",
+         {"client": "remove", "id": word_id}),
+        (["meeting", "note-everyone-else", "on", "--app", "obsidian"], "meeting.noteApps.set",
+         {"everyoneElse": True, "app": "obsidian"}),
+        (["meeting", "note-everyone-else", "off"], "meeting.noteApps.set",
+         {"everyoneElse": False}),
         (["meeting", "send", "--app", "obsidian", "--", word_id], "meeting.send",
          {"meetingID": word_id, "app": "obsidian"}),
         (["meeting", "send", "--app", "obsidian", "--folder=", "--parts=ownNotes", "--", word_id],
@@ -530,7 +545,13 @@ def routes_and_values(r, tree):
                      ["onboarding", "profile"],
                      ["onboarding", "permissions"],
                      ["onboarding", "fault"],
-                     ["onboarding", "fault", "meltdown"]):
+                     ["onboarding", "fault", "meltdown"],
+                     ["meeting", "note-client-add", "--name", "Acme", "--app", "obsidian"],
+                     ["meeting", "note-client-switch", word_id],
+                     ["meeting", "note-client-switch", word_id, "true"],
+                     ["meeting", "note-client-remove"],
+                     ["meeting", "note-everyone-else", "on"],
+                     ["meeting", "note-everyone-else", "off", "--app", "obsidian"]):
             door.received.clear()
             b = FakeBoundaries({"111": exe}, door=door, lock=FakeLock(session=AGENT, status=0))
             status, document, out, _ = _run(["--worktree", tree.wt] + argv, b)
@@ -653,6 +674,10 @@ def lock_cases(r, tree):
         ["history", "delete", word_id],
         ["meeting", "notes-set", word_id, "--text", "x"],
         ["meeting", "summary-write", word_id],
+        ["meeting", "note-client-add", "--name", "x", "--domain", "x.test", "--app", "obsidian"],
+        ["meeting", "note-client-switch", word_id, "on"],
+        ["meeting", "note-client-remove", word_id],
+        ["meeting", "note-everyone-else", "off"],
     ]
     try:
         for argv in mutations:

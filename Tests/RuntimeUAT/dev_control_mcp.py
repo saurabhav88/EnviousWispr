@@ -595,7 +595,8 @@ def build_server():
 
     @server.tool()
     def ew_meeting_note_apps(paths: bool = False) -> CallToolResult:
-        """Which notes apps are set up and on; folders only with paths."""
+        """Which notes apps are set up and on, the clients and their switches, and everyone else;
+        names, mail domains and folders only with paths."""
         return call("meeting", "note-apps", *(["--paths"] if paths else []))
 
     @server.tool()
@@ -610,6 +611,36 @@ def build_server():
         return call("meeting", "note-apps-set", *args, mutation=True)
 
     @server.tool()
+    def ew_meeting_note_client_add(name: str, domains: list[str],
+                                   app: Literal["obsidian", "notion", "appleNotes"],
+                                   folder: str | None = None) -> CallToolResult:
+        """Save a client by its mail domains, with its switch off (folder: default Meetings)."""
+        args = option("--name", name)
+        for domain in domains:
+            args += option("--domain", domain)
+        args += option("--app", app) + option("--folder", folder)
+        return call("meeting", "note-client-add", *args, mutation=True)
+
+    @server.tool()
+    def ew_meeting_note_client_switch(id: str, on: bool) -> CallToolResult:
+        """Send a client's future meetings by themselves, or not (id: from note_apps)."""
+        return call("meeting", "note-client-switch", "--", id, "on" if on else "off",
+                    mutation=True)
+
+    @server.tool()
+    def ew_meeting_note_client_remove(id: str) -> CallToolResult:
+        """Remove a client from the notes apps setup; sent notes stay."""
+        return call("meeting", "note-client-remove", "--", id, mutation=True)
+
+    @server.tool()
+    def ew_meeting_note_everyone_else(
+        on: bool, app: Literal["obsidian", "notion", "appleNotes"] | None = None
+    ) -> CallToolResult:
+        """Send all other meetings to the Meetings folder of app by themselves, or not."""
+        return call("meeting", "note-everyone-else", *option("--app", app), "--",
+                    "on" if on else "off", mutation=True)
+
+    @server.tool()
     def ew_meeting_send(id: str, app: Literal["obsidian", "notion", "appleNotes"],
                         folder: str | None = None,
                         parts: list[Literal["summary", "ownNotes", "transcript"]]
@@ -622,7 +653,8 @@ def build_server():
     @server.tool()
     def ew_meeting_sent(id: str, app: Literal["obsidian", "notion", "appleNotes"] | None = None,
                         paths: bool = False) -> CallToolResult:
-        """A meeting's send menu state, lines and record; note id and place only with paths."""
+        """A meeting's send menu state, lines and record, and what the send pop-up suggests; note
+        id, place and client name only with paths."""
         args = option("--app", app) + (["--paths"] if paths else [])
         return call("meeting", "sent", *args, "--", id)
 
