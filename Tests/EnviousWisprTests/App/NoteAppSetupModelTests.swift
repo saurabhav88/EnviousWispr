@@ -69,8 +69,8 @@ struct NoteAppSetupModelTests {
 
   @Test("Allow turns the setting on only after macOS said yes", arguments: [true, false])
   func allow(answer: Bool) async throws {
-    let settings = SettingsManager(
-      defaults: try #require(TestDefaults.suite("ew.tests.5652.calendar.\(UUID().uuidString)")))
+    let defaults = try #require(TestDefaults.suite("ew.tests.5652.calendar.\(UUID().uuidString)"))
+    let settings = SettingsManager(defaults: defaults)
     #expect(settings.meetingUseCalendarForNames == false)
     let permissions = PermissionsService(
       calendarReader: { answer ? .granted : .denied },

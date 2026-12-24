@@ -113,7 +113,7 @@ struct MeetingSendPopover: View {
   }
 
   /// A vault's root has no folder name; it is shown with the vault's name.
-  static func name(of place: NotePlace) -> String {
+  nonisolated static func name(of place: NotePlace) -> String {
     if case .obsidian(let path, _, let folder) = place, folder.isEmpty {
       return URL(filePath: path).lastPathComponent
     }

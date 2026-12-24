@@ -121,6 +121,9 @@ struct NoteAppClientEditSheet: View {
           selection: Binding(
             get: { model.app },
             set: {
+              // The picker assigns on every click, and a click on the current app must keep
+              // the folder choice and the list.
+              guard $0 != model.app else { return }
               model.select($0)
               list = .loading
               newName = nil

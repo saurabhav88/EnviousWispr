@@ -195,9 +195,9 @@ struct NoteAppClientsSection: View {
   }
 
   private func automaticSwitch(
-    _ row: NoteAppClientRowState, set: @escaping (Bool) -> Void
+    _ row: NoteAppClientRowState, set: @escaping @MainActor (Bool) -> Void
   ) -> some View {
-    Toggle("", isOn: Binding(get: { row.isOn }, set: set))
+    Toggle("", isOn: Binding(get: { row.isOn }, set: { set($0) }))
       .labelsHidden()
       .toggleStyle(BrandedToggleStyle(arrivalFocusEnabled: row.switchEnabled))
       .fixedSize()

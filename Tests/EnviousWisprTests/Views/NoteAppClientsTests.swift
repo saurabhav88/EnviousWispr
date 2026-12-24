@@ -65,9 +65,11 @@ struct NoteAppClientsTests {
     #expect(others.switchEnabled == false && others.editEnabled == false)
   }
 
-  @Test("everyone else says where notes go, off and on")
-  func everyoneElse() {
-    var value = setup()
+  @Test(
+    "everyone else says where notes go, off and on, with one and with two apps on",
+    arguments: [false, true])
+  func everyoneElse(twoApps: Bool) {
+    var value = setup(notionOn: twoApps)
     let off = NoteAppClientRowState.everyoneElse(setup: value, state: .ready)
     #expect(off.name == "Everyone else")
     #expect(off.line == "Goes to the Meetings folder when you click Send.")
@@ -78,15 +80,38 @@ struct NoteAppClientsTests {
 
     value.everyoneElse = .init(app: .obsidian, automaticSince: Date())
     let on = NoteAppClientRowState.everyoneElse(setup: value, state: .ready)
+    #expect(on.name == "Everyone else")
     #expect(on.line == "Goes to Meetings in Obsidian by itself.")
     #expect(on.isOn)
+    #expect(on.switchEnabled && on.editEnabled)
+    #expect(on.switchName == "Send all other notes automatically")
+    #expect(on.editName == "Edit everyone else")
   }
 
-  @Test("with no app on, everyone else is greyed")
-  func noApp() {
-    let row = NoteAppClientRowState.everyoneElse(
-      setup: setup(obsidianOn: false), state: .ready)
+  @Test("with two apps on, everyone else names the app that was chosen")
+  func everyoneElseOtherApp() {
+    var value = setup(notionOn: true)
+    value.everyoneElse = .init(app: .notion, automaticSince: Date())
+    let row = NoteAppClientRowState.everyoneElse(setup: value, state: .ready)
+    #expect(row.line == "Goes to Notes in Notion by itself.")
+    #expect(row.isOn)
+  }
+
+  @Test("with no app on, everyone else is greyed", arguments: [false, true])
+  func noApp(wasOn: Bool) {
+    var value = setup(obsidianOn: false)
+    if wasOn { value.everyoneElse = .init(app: .obsidian, automaticSince: Date()) }
+    let row = NoteAppClientRowState.everyoneElse(setup: value, state: .ready)
+    #expect(row.name == "Everyone else")
+    #expect(
+      row.line
+        == (wasOn
+          ? "Obsidian is off, so these notes are not sent."
+          : "Goes to the Meetings folder when you click Send."))
+    #expect(row.isOn == wasOn)
     #expect(row.switchEnabled == false && row.editEnabled == false)
+    #expect(row.switchName == "Send all other notes automatically")
+    #expect(row.editName == "Edit everyone else")
   }
 
   @Test("one app is turned on at once; two apps ask which one")
