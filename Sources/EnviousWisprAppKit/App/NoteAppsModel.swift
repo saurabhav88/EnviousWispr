@@ -73,7 +73,8 @@ final class NoteAppsModel {
     for domain in domains.map({ $0.lowercased() }) where !unique.contains(domain) {
       unique.append(domain)
     }
-    let since = goesByItself ? now() : nil
+    let now = now()
+    let since = goesByItself ? now : nil
     return save { setup in
       let holds = { (client: NoteAppsSetup.ClientRule) in
         client.domains.contains(where: unique.contains)
@@ -85,7 +86,7 @@ final class NoteAppsModel {
         return
       }
       setup.clients[index].name = name
-      setup.clients[index].place = place
+      setup.clients[index].move(to: place, now: now)
       if setup.clients[index].automaticSince == nil { setup.clients[index].automaticSince = since }
       for other in setup.clients.indices where other != index {
         setup.clients[other].domains.removeAll(where: unique.contains)
@@ -95,12 +96,13 @@ final class NoteAppsModel {
     }
   }
 
-  /// Saves an edited client. Its domains and its automatic sending stay as they are saved.
+  /// Saves an edited client. Its domains and its switch stay as they are saved.
   @discardableResult
   func saveClient(_ client: NoteAppsSetup.ClientRule) -> Bool {
-    changeClient(client.id) {
+    let now = now()
+    return changeClient(client.id) {
       $0.name = client.name
-      $0.place = client.place
+      $0.move(to: client.place, now: now)
     }
   }
 
@@ -164,6 +166,14 @@ final class NoteAppsModel {
       }
     loaded = first
     return first
+  }
+}
+
+extension NoteAppsSetup.ClientRule {
+  /// Another app gets only later meetings by itself: the notes of before are in the old app.
+  fileprivate mutating func move(to place: NotePlace, now: Date) {
+    if automaticSince != nil, place.app != self.place.app { automaticSince = now }
+    self.place = place
   }
 }
 

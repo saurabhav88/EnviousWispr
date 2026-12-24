@@ -117,6 +117,29 @@ struct NoteAppsModelTests {
     #expect(model.saveClient(client) == false)
   }
 
+  @Test(
+    "a client that moves to another app starts again there, so its older notes do not go twice",
+    arguments: [false, true])
+  func anotherApp(fromPopUp: Bool) throws {
+    let clock = Clock()
+    let model = NoteAppsModel(store: store, now: { clock.date })
+    #expect(
+      model.addClient(
+        name: "Acme", domains: ["acme.com"], place: place("Acme"), goesByItself: true))
+    var client = try #require(model.setup.clients.first)
+    clock.date = Date(timeIntervalSince1970: 2_000)
+    client.place = .notion(pageID: "p", name: "Acme")
+    let isSaved =
+      fromPopUp
+      ? model.addClient(
+        name: "Acme", domains: ["acme.com"], place: client.place, goesByItself: true)
+      : model.saveClient(client)
+    #expect(isSaved)
+    let moved = try #require(reloaded().clients.first)
+    #expect(moved.place == client.place)
+    #expect(moved.automaticSince == clock.date)
+  }
+
   @Test("everyone else is turned on, moved with its folder, and turned off, on disk")
   func everyoneElse() throws {
     let clock = Clock()
