@@ -239,6 +239,8 @@ enum SettingsProjection {
     case .wordCorrectionEnabled: return [.wordCorrection]
     // #5268: hiding a discovery card is not a preference worth a settings delta (plan §8).
     case .switchingCardHiddenOnYourWords, .switchingCardHiddenOnSnippets: return []
+    // #5634: how one page is arranged, not a preference to report.
+    case .transcribeFileShowsVideo: return []
     case .fillerRemovalEnabled: return [.fillerRemoval]
     case .contactsSyncOnLaunchEnabled: return [.contactsSync]
     case .emojiFormatterEnabled: return [.emojiFormatter]

@@ -49,6 +49,12 @@ final class ImportedRowPlayback {
     return player
   }
 
+  /// The checked original behind `activePlayer(for:)`, for a page that shows its picture too
+  /// (#5634). Nil exactly when that player is nil.
+  func playableSource(for rowID: UUID) -> ResolvedImportedSource? {
+    activePlayer(for: rowID) == nil ? nil : playerSource
+  }
+
   /// Reads the original's state, then opens it for playback. Both answers are dropped when a
   /// deletion or Delete All overtook them, so a removed row never gets a player.
   func refreshSource(

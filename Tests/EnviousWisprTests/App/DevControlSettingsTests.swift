@@ -76,10 +76,10 @@
 
     // MARK: - Catalog
 
-    @Test("the table lists exactly the 112 declared keys, once each, in four kinds")
+    @Test("the table lists exactly the 113 declared keys, once each, in four kinds")
     func catalogMatchesDeclaration() throws {
       let declared = try Self.declaredKeyNames()
-      #expect(declared.count == 112)
+      #expect(declared.count == 113)
       #expect(Set(declared).count == declared.count)
       let listed = DevControlSettings.allKeys.map(DevControlSettings.name)
       #expect(listed == declared)
@@ -90,7 +90,7 @@
 
       let (_, _, settings) = Self.fixture()
       let rows = DevControlSettings.catalog(settings)
-      #expect(rows.count == 112)
+      #expect(rows.count == 113)
       #expect(rows.compactMap { $0["key"] as? String } == declared)
       for row in rows {
         #expect(row["value"] != nil)
@@ -101,7 +101,7 @@
       for row in rows {
         kinds[row["kind"] as? String ?? "?", default: []].append(row["key"] as? String ?? "?")
       }
-      #expect(kinds["direct"]?.count == 70)
+      #expect(kinds["direct"]?.count == 71)
       #expect(kinds["viaOwner"]?.count == 8)
       #expect(kinds["extractedCheck"]?.count == 22)
       #expect(kinds["staging"]?.count == 12)
@@ -373,6 +373,8 @@
       bool(
         "switchingCardHiddenOnSnippets", \.switchingCardHiddenOnSnippets,
         fires: .switchingCardHiddenOnSnippets),
+      bool(
+        "transcribeFileShowsVideo", \.transcribeFileShowsVideo, fires: .transcribeFileShowsVideo),
       bool("fillerRemovalEnabled", \.fillerRemovalEnabled, fires: .fillerRemovalEnabled),
       bool("emojiFormatterEnabled", \.emojiFormatterEnabled, fires: .emojiFormatterEnabled),
       Row(
@@ -525,8 +527,8 @@
         }
         exercised += 1
       }
-      #expect(exercised == 109)
-      #expect(readChecks == 112)
+      #expect(exercised == 110)
+      #expect(readChecks == 113)
     }
 
     @Test("hasCompletedOnboarding is the onboarding alias; forcing it moves onboardingState")
@@ -1006,7 +1008,7 @@
         if route == .shortcutField { shortcutFields.insert(DevControlSettings.name(key)) }
       }
       #expect(shortcutFields == Self.shortcutNames)
-      #expect(counts[.typed] == 82)
+      #expect(counts[.typed] == 83)
       #expect(counts[.modelCatalog] == 1)
       #expect(counts[.inputDevice] == 2)
       #expect(counts[.spokenPunctuation] == 1)
@@ -1022,7 +1024,7 @@
       #expect(counts[.bluetoothConsent] == 1)
       #expect(counts[.shortcutField] == 10)
       #expect(counts[.shortcutBinding] == 2)
-      #expect(counts.values.reduce(0, +) == 112)
+      #expect(counts.values.reduce(0, +) == 113)
       #expect(DevControlSettings.route(.llmModel) == .modelCatalog)
       #expect(DevControlSettings.route(.hasCompletedOnboarding) == .typed)
     }
@@ -1307,7 +1309,7 @@
         #expect(fired.contains(row.fires), "\(row.name) fired \(fired)")
         written += 1
       }
-      #expect(written == 82)
+      #expect(written == 83)
     }
 
     private static func model(
