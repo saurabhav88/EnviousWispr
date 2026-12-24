@@ -72,6 +72,8 @@ struct MeetingSummaryOwnerTests {
     @ObservationIgnored var limitIsCurrent: (@MainActor () -> Bool)?
     /// #4012: titles the owner handed to the coordinator, in order.
     var titles: [String] = []
+    /// #5652: how many titles were set each time the meeting's note was said to be ready.
+    var titlesAtContentReady: [Int] = []
     var calls: [String] = []
     /// When set, every call waits for `releaseCall()`.
     var holdCalls = false
@@ -236,6 +238,7 @@ struct MeetingSummaryOwnerTests {
             world.limitIsCurrent = isCurrent
           },
           assignTitle: { _, title in world.titles.append(title) },
+          contentReady: { _ in world.titlesAtContentReady.append(world.titles.count) },
           referenceSources: { _ in world.sources },
           writesReferences: { _, _ in world.referencing },
           saveReferences: { _, document in
@@ -386,6 +389,8 @@ struct MeetingSummaryOwnerTests {
     await Self.eventually("finished") { rig.world.finished.count == 1 }
     #expect(rig.summaryOnDisk(id) == "## Overview\nShip Friday.")
     #expect(rig.world.titles == ["Friday launch plan"])
+    // #5652: the note is made after the title, so it never has the old one.
+    #expect(rig.world.titlesAtContentReady == [1])
   }
 
   @Test("#4012: an answer that is only a Title line keeps the summary saved before")
@@ -640,8 +645,10 @@ struct MeetingSummaryOwnerTests {
     rig.world.holdFinish = false
     rig.world.releaseFinish()
     let candidate = try await rig.preview(id)
+    #expect(rig.world.titlesAtContentReady.isEmpty)
     #expect(await rig.owner.keepPreview(id, candidateID: candidate.id))
     #expect(rig.summaryOnDisk(id) == candidate.text)
+    #expect(rig.world.titlesAtContentReady == [0], "a kept summary makes the note ready too")
 
     // The meeting changes during cleanup: no comparison of a stale summary opens.
     rig.world.holdFinish = true

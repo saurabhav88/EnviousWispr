@@ -1,0 +1,705 @@
+{
+  "meetings.tab.noteApps": {
+    "id": "meetings.tab.noteApps",
+    "blocks": [
+      {
+        "language": "ar",
+        "title": "تطبيقات تدوين الملاحظات",
+        "words": [
+          "برامج الملاحظات",
+          "تطبيقات ملاحظات الاجتماعات"
+        ],
+        "phrases": [
+          "وين ألقى تطبيقات ملاحظات الاجتماعات",
+          "تطبيقات لكتابة الملاحظات في الاجتماعات"
+        ]
+      },
+      {
+        "language": "bg",
+        "title": "приложения за бележки",
+        "words": [
+          "програми за бележки"
+        ],
+        "phrases": [
+          "приложения за водене на бележки от срещи"
+        ]
+      },
+      {
+        "language": "cs",
+        "title": "aplikace na poznámky",
+        "words": [
+          "poznámkové aplikace"
+        ],
+        "phrases": [
+          "aplikace na zapisování poznámek z porad"
+        ]
+      },
+      {
+        "language": "da",
+        "title": "noteapps",
+        "words": [
+          "noteprogrammer"
+        ],
+        "phrases": [
+          "apps til at tage noter på møder"
+        ]
+      },
+      {
+        "language": "de",
+        "words": [
+          "Notizprogramme",
+          "Apps für Meetingnotizen"
+        ],
+        "phrases": [
+          "zeig mir Apps für Besprechungsnotizen"
+        ]
+      },
+      {
+        "language": "el",
+        "title": "εφαρμογές σημειώσεων",
+        "words": [
+          "apps για σημειώσεις"
+        ],
+        "phrases": [
+          "εφαρμογές για να κρατάω σημειώσεις στις συσκέψεις"
+        ]
+      },
+      {
+        "language": "en",
+        "words": [
+          "note-taking apps",
+          "notebook apps"
+        ],
+        "phrases": [
+          "apps for taking notes in meetings",
+          "where are the apps for meeting notes"
+        ]
+      },
+      {
+        "language": "es",
+        "words": [
+          "aplicaciones para apuntes",
+          "apps de notas de reuniones"
+        ],
+        "phrases": [
+          "muéstrame las apps para tomar notas en reuniones"
+        ]
+      },
+      {
+        "language": "et",
+        "title": "märkmerakendused",
+        "words": [
+          "märkmeäpid"
+        ],
+        "phrases": [
+          "äpid koosolekul märkmete tegemiseks"
+        ]
+      },
+      {
+        "language": "fi",
+        "title": "muistiinpanosovellukset",
+        "words": [
+          "muistiinpanoapit"
+        ],
+        "phrases": [
+          "sovellukset kokousmuistiinpanojen tekemiseen"
+        ]
+      },
+      {
+        "language": "fr",
+        "words": [
+          "applis de prise de notes",
+          "logiciels de prise de notes"
+        ],
+        "phrases": [
+          "montrez-moi les applis pour prendre des notes en réunion"
+        ]
+      },
+      {
+        "language": "hi",
+        "title": "नोट्स लेने वाले ऐप",
+        "words": [
+          "नोटपैड ऐप",
+          "मीटिंग नोट्स ऐप"
+        ],
+        "phrases": [
+          "मीटिंग में नोट्स लिखने के ऐप कहाँ हैं"
+        ]
+      },
+      {
+        "language": "hr",
+        "title": "aplikacije za bilješke",
+        "words": [
+          "programi za bilješke"
+        ],
+        "phrases": [
+          "aplikacije za bilježenje na sastancima"
+        ]
+      },
+      {
+        "language": "hu",
+        "title": "jegyzetelő alkalmazások",
+        "words": [
+          "jegyzetelő appok",
+          "jegyzetprogramok"
+        ],
+        "phrases": [
+          "appok, amikkel jegyzetelhetek a megbeszéléseken"
+        ]
+      },
+      {
+        "language": "it",
+        "title": "app per le note",
+        "words": [
+          "app per appunti",
+          "programmi per prendere appunti"
+        ],
+        "phrases": [
+          "app per prendere appunti durante le riunioni"
+        ]
+      },
+      {
+        "language": "ja",
+        "title": "メモアプリ",
+        "words": [
+          "ノートアプリ",
+          "会議メモ用アプリ"
+        ],
+        "phrases": [
+          "会議でメモを取るアプリ"
+        ]
+      },
+      {
+        "language": "ko",
+        "title": "메모 앱",
+        "words": [
+          "노트 앱",
+          "회의 메모용 앱"
+        ],
+        "phrases": [
+          "회의에서 메모할 때 쓰는 앱"
+        ]
+      },
+      {
+        "language": "lt",
+        "title": "užrašų programėlės",
+        "words": [
+          "užrašinės",
+          "užrašų programos"
+        ],
+        "phrases": [
+          "programėlės pastaboms pasižymėti per susitikimus"
+        ]
+      },
+      {
+        "language": "lv",
+        "title": "piezīmju lietotnes",
+        "words": [
+          "piezīmju aplikācijas"
+        ],
+        "phrases": [
+          "lietotnes, kur pierakstīt piezīmes sapulces laikā"
+        ]
+      },
+      {
+        "language": "mt",
+        "title": "apps għan-noti",
+        "words": [
+          "apps tal-memo"
+        ],
+        "phrases": [
+          "apps biex nieħu n-noti waqt il-laqgħat"
+        ]
+      },
+      {
+        "language": "nl",
+        "title": "notitie-apps",
+        "words": [
+          "notitieprogramma’s",
+          "notitieblok-apps"
+        ],
+        "phrases": [
+          "apps om aantekeningen te maken tijdens vergaderingen"
+        ]
+      },
+      {
+        "language": "pl",
+        "title": "aplikacje do notatek",
+        "words": [
+          "programy do notatek",
+          "apki do notowania"
+        ],
+        "phrases": [
+          "aplikacje do robienia notatek na spotkaniach"
+        ]
+      },
+      {
+        "language": "pt",
+        "title": "aplicações de notas",
+        "words": [
+          "apps de notas",
+          "apps de anotações"
+        ],
+        "phrases": [
+          "apps para fazer anotações em reuniões",
+          "aplicações para tirar notas nas reuniões"
+        ]
+      },
+      {
+        "language": "ro",
+        "title": "aplicații pentru notițe",
+        "words": [
+          "programe de notițe"
+        ],
+        "phrases": [
+          "aplicații în care să iau notițe la ședințe"
+        ]
+      },
+      {
+        "language": "ru",
+        "title": "приложения для заметок",
+        "words": [
+          "программы для заметок",
+          "приложения для записей на встречах"
+        ],
+        "phrases": [
+          "в каких приложениях можно делать заметки на встречах"
+        ]
+      },
+      {
+        "language": "sk",
+        "title": "aplikácie na poznámky",
+        "words": [
+          "poznámkové aplikácie"
+        ],
+        "phrases": [
+          "aplikácie na zapisovanie poznámok z porád"
+        ]
+      },
+      {
+        "language": "sl",
+        "title": "aplikacije za zapiske",
+        "words": [
+          "programi za zapiske",
+          "aplikacije za beležke"
+        ],
+        "phrases": [
+          "aplikacije za pisanje zapiskov na sestankih"
+        ]
+      },
+      {
+        "language": "sv",
+        "title": "anteckningsappar",
+        "words": [
+          "anteckningsprogram",
+          "appar för mötesanteckningar"
+        ],
+        "phrases": [
+          "appar för att föra anteckningar på möten"
+        ]
+      },
+      {
+        "language": "tr",
+        "title": "not alma uygulamaları",
+        "words": [
+          "not defteri uygulamaları"
+        ],
+        "phrases": [
+          "toplantıda not almak için uygulamalar"
+        ]
+      },
+      {
+        "language": "uk",
+        "title": "застосунки для нотаток",
+        "words": [
+          "додатки для нотаток",
+          "програми для нотаток"
+        ],
+        "phrases": [
+          "у яких застосунках робити нотатки під час зустрічей"
+        ]
+      },
+      {
+        "language": "vi",
+        "title": "ứng dụng ghi chú",
+        "words": [
+          "app ghi chú",
+          "phần mềm ghi chú"
+        ],
+        "phrases": [
+          "app để ghi chú trong cuộc họp"
+        ]
+      },
+      {
+        "language": "zh",
+        "title": "笔记应用",
+        "words": [
+          "记事软件",
+          "笔记软件",
+          "筆記工具"
+        ],
+        "phrases": [
+          "开会记笔记用什么应用",
+          "開會做筆記用哪個 app"
+        ]
+      }
+    ]
+  },
+  "meetingNoteAppObsidian": {
+    "id": "meetingNoteAppObsidian",
+    "blocks": [
+      {
+        "language": "ar",
+        "title": "Obsidian",
+        "words": [
+          "خزنة Obsidian",
+          "vault"
+        ],
+        "phrases": [
+          "كيف أختار خزنة Obsidian لملاحظات الاجتماعات؟"
+        ]
+      },
+      {
+        "language": "bg",
+        "title": "Obsidian",
+        "words": [
+          "хранилище на Obsidian",
+          "vault"
+        ],
+        "phrases": [
+          "как да избера в кое хранилище на Obsidian да се записват бележките от срещите"
+        ]
+      },
+      {
+        "language": "cs",
+        "title": "Obsidian",
+        "words": [
+          "trezor v Obsidianu",
+          "vault"
+        ],
+        "phrases": [
+          "jak vybrat trezor v Obsidianu pro poznámky ze schůzek"
+        ]
+      },
+      {
+        "language": "da",
+        "title": "Obsidian",
+        "words": [
+          "Obsidian-boks",
+          "vault"
+        ],
+        "phrases": [
+          "vælg hvilken boks i Obsidian mødenoterne skal gemmes i"
+        ]
+      },
+      {
+        "language": "de",
+        "words": [
+          "Obsidian-Vault",
+          "Tresor"
+        ],
+        "phrases": [
+          "Vault für deine Besprechungsnotizen in Obsidian auswählen"
+        ]
+      },
+      {
+        "language": "el",
+        "title": "Obsidian",
+        "words": [
+          "χώρος αποθήκευσης Obsidian",
+          "vault"
+        ],
+        "phrases": [
+          "πώς διαλέγω vault στο Obsidian για τις σημειώσεις των συναντήσεων"
+        ]
+      },
+      {
+        "language": "en",
+        "words": [
+          "vault",
+          "Obsidian vault"
+        ],
+        "phrases": [
+          "choose which Obsidian vault gets my meeting notes"
+        ]
+      },
+      {
+        "language": "es",
+        "words": [
+          "bóveda de Obsidian",
+          "vault"
+        ],
+        "phrases": [
+          "cómo elegir la bóveda de Obsidian para tus notas de reuniones"
+        ]
+      },
+      {
+        "language": "et",
+        "title": "Obsidian",
+        "words": [
+          "Obsidiani hoidla",
+          "vault"
+        ],
+        "phrases": [
+          "kuidas valida Obsidianis koosolekumärkmete hoidla"
+        ]
+      },
+      {
+        "language": "fi",
+        "title": "Obsidian",
+        "words": [
+          "Obsidian-holvi",
+          "vault"
+        ],
+        "phrases": [
+          "miten valitsen Obsidian-holvin kokousmuistiinpanoille"
+        ]
+      },
+      {
+        "language": "fr",
+        "words": [
+          "coffre Obsidian",
+          "vault"
+        ],
+        "phrases": [
+          "comment choisir le coffre Obsidian pour vos notes de réunion"
+        ]
+      },
+      {
+        "language": "hi",
+        "title": "Obsidian",
+        "words": [
+          "वॉल्ट",
+          "vault"
+        ],
+        "phrases": [
+          "मीटिंग के नोट्स के लिए Obsidian में वॉल्ट कैसे चुनें"
+        ]
+      },
+      {
+        "language": "hr",
+        "title": "Obsidian",
+        "words": [
+          "trezor u Obsidianu",
+          "vault"
+        ],
+        "phrases": [
+          "kako odabrati trezor u Obsidianu za bilješke sa sastanaka"
+        ]
+      },
+      {
+        "language": "hu",
+        "title": "Obsidian",
+        "words": [
+          "Obsidian-tároló",
+          "vault"
+        ],
+        "phrases": [
+          "hogyan válasszak Obsidian-tárolót a megbeszélések jegyzeteinek"
+        ]
+      },
+      {
+        "language": "it",
+        "title": "Obsidian",
+        "words": [
+          "cassaforte di Obsidian",
+          "vault"
+        ],
+        "phrases": [
+          "come scegliere il vault di Obsidian per le note delle riunioni"
+        ]
+      },
+      {
+        "language": "ja",
+        "title": "Obsidian",
+        "words": [
+          "保管庫",
+          "ボールト",
+          "vault"
+        ],
+        "phrases": [
+          "会議メモの保存先にするObsidianの保管庫を選びたい"
+        ]
+      },
+      {
+        "language": "ko",
+        "title": "Obsidian",
+        "words": [
+          "옵시디언",
+          "보관함",
+          "볼트",
+          "vault"
+        ],
+        "phrases": [
+          "회의 메모를 저장할 옵시디언 보관함 선택"
+        ]
+      },
+      {
+        "language": "lt",
+        "title": "Obsidian",
+        "words": [
+          "Obsidian saugykla",
+          "vault"
+        ],
+        "phrases": [
+          "kaip pasirinkti Obsidian saugyklą susitikimų užrašams"
+        ]
+      },
+      {
+        "language": "lv",
+        "title": "Obsidian",
+        "words": [
+          "Obsidian krātuve",
+          "vault"
+        ],
+        "phrases": [
+          "kā izvēlēties Obsidian krātuvi sapulču piezīmēm"
+        ]
+      },
+      {
+        "language": "mt",
+        "title": "Obsidian",
+        "words": [
+          "vault",
+          "vault ta’ Obsidian"
+        ],
+        "phrases": [
+          "kif nagħżel il-vault ta’ Obsidian għan-noti tal-laqgħat"
+        ]
+      },
+      {
+        "language": "nl",
+        "title": "Obsidian",
+        "words": [
+          "Obsidian-kluis",
+          "vault"
+        ],
+        "phrases": [
+          "in welke Obsidian-kluis komen mijn vergadernotities"
+        ]
+      },
+      {
+        "language": "pl",
+        "title": "Obsidian",
+        "words": [
+          "sejf Obsidiana",
+          "vault"
+        ],
+        "phrases": [
+          "jak wybrać sejf w Obsidianie na notatki ze spotkań"
+        ]
+      },
+      {
+        "language": "pt",
+        "title": "Obsidian",
+        "words": [
+          "cofre do Obsidian",
+          "vault"
+        ],
+        "phrases": [
+          "como escolher o cofre do Obsidian para as notas das reuniões"
+        ]
+      },
+      {
+        "language": "ro",
+        "title": "Obsidian",
+        "words": [
+          "seif Obsidian",
+          "vault"
+        ],
+        "phrases": [
+          "cum aleg seiful din Obsidian pentru notițele de la ședințe"
+        ]
+      },
+      {
+        "language": "ru",
+        "title": "Obsidian",
+        "words": [
+          "хранилище Obsidian",
+          "vault"
+        ],
+        "phrases": [
+          "как выбрать хранилище Obsidian для заметок со встреч"
+        ]
+      },
+      {
+        "language": "sk",
+        "title": "Obsidian",
+        "words": [
+          "trezor v Obsidiane",
+          "vault"
+        ],
+        "phrases": [
+          "ako vybrať trezor v Obsidiane na poznámky zo stretnutí"
+        ]
+      },
+      {
+        "language": "sl",
+        "title": "Obsidian",
+        "words": [
+          "shramba v Obsidianu",
+          "vault"
+        ],
+        "phrases": [
+          "kako izberem shrambo v Obsidianu za zapiske s sestankov"
+        ]
+      },
+      {
+        "language": "sv",
+        "title": "Obsidian",
+        "words": [
+          "Obsidian-valv",
+          "vault"
+        ],
+        "phrases": [
+          "välja vilket valv i Obsidian mötesanteckningarna ska sparas i"
+        ]
+      },
+      {
+        "language": "tr",
+        "title": "Obsidian",
+        "words": [
+          "Obsidian kasası",
+          "vault"
+        ],
+        "phrases": [
+          "toplantı notları için Obsidian kasası nasıl seçilir"
+        ]
+      },
+      {
+        "language": "uk",
+        "title": "Obsidian",
+        "words": [
+          "сховище Obsidian",
+          "vault"
+        ],
+        "phrases": [
+          "як вибрати сховище Obsidian для нотаток із зустрічей"
+        ]
+      },
+      {
+        "language": "vi",
+        "title": "Obsidian",
+        "words": [
+          "kho lưu trữ Obsidian",
+          "vault"
+        ],
+        "phrases": [
+          "chọn kho Obsidian để lưu ghi chú cuộc họp"
+        ]
+      },
+      {
+        "language": "zh",
+        "title": "Obsidian",
+        "words": [
+          "Obsidian 仓库",
+          "笔记库",
+          "vault"
+        ],
+        "phrases": [
+          "怎么选保存会议笔记的 Obsidian 仓库"
+        ]
+      }
+    ]
+  }
+}

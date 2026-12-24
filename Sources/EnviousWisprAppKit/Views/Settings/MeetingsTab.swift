@@ -7,6 +7,8 @@ enum MeetingsTab: String, CaseIterable, Hashable, Identifiable {
   /// #4287: the summary engine, chosen independently of dictation's AI Polish.
   case summaries
   case callApps
+  /// #5652: where meeting notes are sent.
+  case noteApps
   case permissions
 
   var id: Self { self }
@@ -18,6 +20,7 @@ enum MeetingsTab: String, CaseIterable, Hashable, Identifiable {
     case .models: .meetingsTabModels
     case .summaries: .meetingsTabSummaries
     case .callApps: .meetingsTabCallApps
+    case .noteApps: .meetingsTabNoteApps
     case .permissions: .meetingsTabPermissions
     }
   }
@@ -37,6 +40,10 @@ enum MeetingsTab: String, CaseIterable, Hashable, Identifiable {
     case .callApps:
       LocalizedStringResource(
         "Call Apps", comment: "EnviousMeet settings: tab name for the per-app call switches.")
+    case .noteApps:
+      LocalizedStringResource(
+        "Note Apps",
+        comment: "EnviousMeet settings: tab name for the notes apps that meeting notes are sent to.")
     case .permissions:
       LocalizedStringResource(
         "Permissions",
@@ -50,6 +57,7 @@ enum MeetingsTab: String, CaseIterable, Hashable, Identifiable {
     case .models: "cpu"
     case .summaries: "sparkles"
     case .callApps: "phone.badge.waveform"
+    case .noteApps: "note.text"
     case .permissions: "hand.raised"
     }
   }

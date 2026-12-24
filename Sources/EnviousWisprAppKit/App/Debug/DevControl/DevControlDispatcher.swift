@@ -108,6 +108,12 @@
       case meetingLiveWordsStatus = "meeting.liveWordsStatus"
       /// #4319: EG-1's bundled server slots, content-free (read only).
       case meetingEgOneSlots = "meeting.egOneSlots"
+      /// #5652: notes apps, through the owners the page and the settings tab use.
+      case meetingNoteAppsGet = "meeting.noteApps.get"
+      case meetingNoteAppsSet = "meeting.noteApps.set"
+      case meetingSend = "meeting.send"
+      case meetingSentGet = "meeting.sent.get"
+      case meetingSentAct = "meeting.sent.act"
       case callSimulate = "call.simulate"
       /// The features that are not plain settings (`DevControlFeatures`).
       case snippetsList = "snippets.list"
@@ -491,6 +497,16 @@
         return await meetings.liveWordsStatus(args)
       case .meetingEgOneSlots:
         return await meetings.egOneSlots(args)
+      case .meetingNoteAppsGet:
+        return meetings.noteAppsGet(args)
+      case .meetingNoteAppsSet:
+        return await meetings.noteAppsSet(args)
+      case .meetingSend:
+        return await meetings.send(args)
+      case .meetingSentGet:
+        return await meetings.sentGet(args)
+      case .meetingSentAct:
+        return await meetings.sentAct(args)
       case .callSimulate:
         return calls.simulate(args)
       case .snippetsList:

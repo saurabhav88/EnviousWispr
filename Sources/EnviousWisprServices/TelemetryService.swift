@@ -4807,6 +4807,70 @@ public final class TelemetryService {
     return props
   }
 
+  /// #5652: one `meeting.note_sent` row per finished send, update or remove of a meeting note.
+  /// Closed values and flags only: never a name, folder, title, domain, path or id.
+  public func trackMeetingNoteSent(_ event: MeetingNoteSentTelemetry) {
+    let props = Self.meetingNoteSentProperties(event)
+    #if DEBUG
+      testEventHook?(
+        CapturedTelemetryEvent(
+          name: "meeting.note_sent",
+          stringProps: props.compactMapValues { $0 as? String },
+          intProps: [:], doubleProps: [:],
+          boolProps: props.compactMapValues { $0 as? Bool }))
+    #endif
+    postHogLane.capture("meeting.note_sent", properties: props)
+  }
+
+  /// `reason` is sent only when the outcome is not `done`. The app is `note_app`, because every
+  /// row's `app` is overwritten with our own product name.
+  static func meetingNoteSentProperties(_ event: MeetingNoteSentTelemetry) -> [String: Any] {
+    var props: [String: Any] = [
+      "note_app": meetingNoteAppValue(event.app),
+      "action": event.action.rawValue,
+      "by": event.by.rawValue,
+      "outcome": event.outcome.rawValue,
+      "part_summary": event.parts.summary,
+      "part_own_notes": event.parts.ownNotes,
+      "part_transcript": event.parts.transcript,
+      "known_client": event.knownClient,
+    ]
+    if event.outcome != .done, let reason = event.reason {
+      props["reason"] = meetingNoteFailureValue(reason)
+    }
+    return props
+  }
+
+  private static func meetingNoteAppValue(_ app: NoteApp) -> String {
+    switch app {
+    case .obsidian: "obsidian"
+    case .notion: "notion"
+    case .appleNotes: "apple_notes"
+    }
+  }
+
+  private static func meetingNoteFailureValue(_ reason: NoteSendFailure) -> String {
+    switch reason {
+    case .offline: "offline"
+    case .serverUnavailable: "server_unavailable"
+    case .vaultMissing: "vault_missing"
+    case .folderMissing: "folder_missing"
+    case .permissionRefused: "permission_refused"
+    case .signInNeeded: "sign_in_needed"
+    case .signInUnreadable: "sign_in_unreadable"
+    case .blockedByAdmin: "blocked_by_admin"
+    case .placeReadOnly: "place_read_only"
+    case .noteLocked: "note_locked"
+    case .tooLarge: "too_large"
+    case .appChanged: "app_changed"
+    case .typingNotSaved: "typing_not_saved"
+    case .writeFailed: "write_failed"
+    case .recordNotSaved: "record_not_saved"
+    case .noteMissing: "note_missing"
+    case .unclear: "unclear"
+    }
+  }
+
   /// #4017 R8: one `meeting.setup` row per visit to EnviousMeet's setup that finished or left.
   /// Closed enums and a duration only; never calendar or event content.
   public func trackMeetingSetup(_ event: MeetingSetupTelemetry) {

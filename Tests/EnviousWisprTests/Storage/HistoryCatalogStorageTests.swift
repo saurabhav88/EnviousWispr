@@ -423,3 +423,34 @@ extension HistoryCatalogStorageTests {
     #expect(proposed.incomplete)
   }
 }
+
+extension HistoryCatalogStorageTests {
+  /// #5652: saving what was sent re-checks that one meeting, both from the store's own notice
+  /// and from the file watcher, never the whole catalog.
+  @Test("A sent notes save re-reads that one meeting only")
+  func sentNotesSaveNamesOneMeeting() async throws {
+    let folder = directory()
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let root = folder.appendingPathComponent("meetings", isDirectory: true)
+    let record = MeetingRecord(engine: .parakeet, trackStatus: [.microphone: .captured])
+    try MeetingStore(root: root).create(record)
+    let changes = HistorySourceChanges()
+    let store = MeetingStore(root: root, historyChanges: changes)
+
+    try store.saveSentNote(SentNote(), for: .notion, meeting: record.id)
+
+    // One write interval: its opening and its settling. Checked before reading the stream, so
+    // a missing notice fails here instead of waiting for one.
+    try #require(changes.admission.revision == 2)
+    #expect(changes.admission.settled)
+    var delta = HistorySourceChanges.Delta()
+    var stream = changes.changes.makeAsyncIterator()
+    for _ in 0..<2 { delta.include(try #require(await stream.next())) }
+    #expect(delta.scopes == [.meeting(record.id)])
+
+    let sources = HistoryCatalogSources(
+      transcriptDirectory: folder.appendingPathComponent("transcripts", isDirectory: true),
+      readTranscript: { _ in nil }, meetings: store)
+    #expect(sources.scope(forPath: store.sentNotesURL(for: record.id).path) == .meeting(record.id))
+  }
+}

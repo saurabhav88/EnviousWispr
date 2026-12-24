@@ -783,6 +783,13 @@ enum SettingsMap {
       description: .resource(MeetingsCopy.callAppsShort),
       parent: .meetingsTabCallApps, destination: .meetings(.callApps), dictionaryTab: nil,
       visibility: .always, target: .meetingCallApps, fallbacks: []),
+    // #5652: the Obsidian row on the Note Apps tab. The app's name is not translated.
+    SettingsMapNode(
+      id: .meetingNoteAppObsidian, structure: .item, item: .setting,
+      title: .verbatim(NoteAppsCopy.obsidianName),
+      description: .resource(NoteAppsCopy.obsidianShort),
+      parent: .meetingsTabNoteApps, destination: .meetings(.noteApps), dictionaryTab: nil,
+      visibility: .always, target: .meetingNoteAppObsidian, fallbacks: []),
     SettingsMapNode(
       id: .enableAIPolish, structure: .item, item: .setting,
       title: .resource(SettingsItemCopy.AIPolish.enable),
@@ -1279,6 +1286,12 @@ enum SettingsMap {
       description: nil,
       parent: .pageMeetings, destination: .meetings(.callApps), dictionaryTab: nil,
       visibility: .always, target: .meetingsTabCallApps, fallbacks: []),
+    SettingsMapNode(
+      id: .meetingsTabNoteApps, structure: .tab, item: .feature,
+      title: .resource(MeetingsTab.noteApps.label),
+      description: nil,
+      parent: .pageMeetings, destination: .meetings(.noteApps), dictionaryTab: nil,
+      visibility: .always, target: .meetingsTabNoteApps, fallbacks: []),
     SettingsMapNode(
       id: .meetingsTabPermissions, structure: .tab, item: .feature,
       title: .resource(MeetingsTab.permissions.label),

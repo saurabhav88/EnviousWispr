@@ -1,0 +1,97 @@
+#!/usr/bin/env python3
+"""#5652: one fresh isolated Codex session per language reviews the drafted search blocks of the
+Note Apps tab and the Obsidian row together (accuracy, naturalness, collisions). Same isolation as
+screenAwareness/review-driver.py.txt.
+Usage: review-driver.py <worktree> <outdir> <tab draft.json> <row draft.json>"""
+import concurrent.futures
+import json
+import os
+import pathlib
+import shutil
+import subprocess
+import sys
+import tempfile
+
+wt = pathlib.Path(sys.argv[1])
+out = pathlib.Path(sys.argv[2])
+drafts = [json.load(open(p, encoding="utf-8")) for p in sys.argv[3:5]]
+out.mkdir(parents=True, exist_ok=True)
+IDS = [d["id"] for d in drafts]
+assert IDS == ["meetings.tab.noteApps", "meetingNoteAppObsidian"], IDS
+INTERFACE = {"en", "de", "es", "fr"}
+SIBLINGS = ["meetings.tab.summaries", "meetings.tab.general", "meetingWriteSummary",
+            "meetingSummaryEngine", "meetingUseCalendarForNames", "yourWords.export"]
+vocab = json.load(open(wt / "Sources/EnviousWisprAppKit/Resources/SettingsSearchVocabulary.json", encoding="utf-8"))
+by_id = {e["id"]: {b["language"]: b for b in e["blocks"]} for e in vocab["entries"]}
+blocks = [{b["language"]: b for b in d["blocks"]} for d in drafts]
+
+BRIEF = """You are reviewing two draft search vocabulary blocks for TWO places in the Settings search box of EnviousWispr, a macOS dictation app. Its part EnviousMeet records meetings and writes notes of them. The language you review is "{lang}".
+
+Use ONLY this brief and the data below. Do not open, search or read any file, folder, repository or website. Do not run commands.
+
+Place 1, id "meetings.tab.noteApps": the tab "Note Apps" (German "Notiz-Apps", French "Apps de notes", Spanish "Apps de notas") of the EnviousMeet settings.
+What it really does: here the person connects the notes app they already use, so that EnviousMeet can SEND finished meeting notes to it (the AI summary, the person's own notes and, if wanted, the full transcript). The person chooses the app, the folder and what is sent. It is NOT a list of apps for taking notes in meetings, it does not take notes, and it does not read or import notes.
+
+Place 2, id "meetingNoteAppObsidian": the row "Obsidian" on that tab. English description: "Choose the vault for your notes."
+What it really does: it turns sending meeting notes to Obsidian on or off, and lets the person choose the Obsidian vault (in the app: German "Vault", French "coffre", Spanish "bóveda") and what each note contains. A sent meeting becomes a Markdown note in a folder of the vault. It does not read the vault.
+
+Review both draft blocks for language "{lang}" below:
+1. Accuracy: remove or rewrite anything the place does not do. Place 1 must cover: send, save or export meeting notes (summary, transcript) to a notes app; connect a notes app; integrations. The author of the draft for place 1 did not know what the tab does, so its phrases are probably wrong: replace them. Place 2 must cover: Obsidian by name, sending or saving meeting notes or summaries to Obsidian, choosing the vault, Markdown.
+2. Collisions: place 1 must not name Obsidian, Notion or Apple Notes, because those rows have their own words. Neither block may fit the sibling places equally well: writing a summary and choosing the AI for it belong to the siblings.
+3. Naturalness: wording a native speaker of "{lang}" would really type into a settings search box. Keep English loanwords only if speakers of "{lang}" really search them. No em dashes or en dashes anywhere. Lowercase except nouns or names the language capitalises. "words" 0 to 6 short terms; "phrases" 1 to 3 everyday searches, at least one. {title_rule}
+
+Draft blocks:
+{draft}
+
+Sibling blocks in "{lang}" (id -> block):
+{siblings}
+
+Output: one JSON object only, no commentary, no code fence, in this shape: {{"meetings.tab.noteApps": {shape}, "meetingNoteAppObsidian": {shape}}}. After the JSON add nothing.
+"""
+
+
+def run(lang: str) -> tuple[str, int]:
+    dest = out / f"review-{lang}.txt"
+    if dest.exists():
+        return lang, 0
+    pair = [dict(b[lang]) for b in blocks]
+    if lang in INTERFACE:
+        for b in pair:
+            b.pop("title", None)
+        title_rule = f'For "{lang}" there is NO title field because the app interface supplies it (omit "title"); for de use du-form, for fr use vous-form (with U+00A0 before : ; ? ! and typographic ’), for es use tú-form.'
+        shape = f'{{"language": "{lang}", "words": [...], "phrases": [...]}}'
+    else:
+        title_rule = f'The "title" of place 1 is how a macOS app in "{lang}" would label this tab (short, non-empty). The "title" of place 2 is always exactly "Obsidian".'
+        shape = f'{{"language": "{lang}", "title": "...", "words": [...], "phrases": [...]}}'
+    prompt = BRIEF.format(
+        lang=lang, title_rule=title_rule, shape=shape,
+        draft=json.dumps(dict(zip(IDS, pair)), ensure_ascii=False, indent=1),
+        siblings=json.dumps({i: by_id[i][lang] for i in SIBLINGS if lang in by_id.get(i, {})},
+                            ensure_ascii=False, indent=1),
+    )
+    iso = pathlib.Path(tempfile.mkdtemp(prefix="ew-vocab-review."))
+    try:
+        (iso / "work").mkdir()
+        (iso / "codex-home").mkdir()
+        os.symlink(os.path.expanduser("~/.codex/auth.json"), iso / "codex-home" / "auth.json")
+        answer = iso / "out.txt"
+        env = dict(os.environ, CODEX_HOME=str(iso / "codex-home"))
+        proc = subprocess.run(
+            [os.path.expanduser("~/.claude/bin/codex-run"), str(answer), "-c", "tools.web_search=false", "exec",
+             "--sandbox", "read-only", "--skip-git-repo-check", "--ignore-rules", "--ephemeral", "-C", str(iso / "work")],
+            input=prompt, text=True, env=env, cwd=str(iso / "work"), capture_output=True)
+        last = pathlib.Path(str(answer) + ".last")
+        if proc.returncode == 0 and last.exists():
+            dest.write_text(last.read_text(encoding="utf-8"), encoding="utf-8")
+        else:
+            (out / f"review-{lang}.FAILED").write_text(f"exit {proc.returncode}\n{proc.stderr[-2000:]}", encoding="utf-8")
+        return lang, proc.returncode
+    finally:
+        shutil.rmtree(iso, ignore_errors=True)
+
+
+langs = [b["language"] for b in drafts[0]["blocks"]]
+with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
+    for lang, rc in pool.map(run, langs):
+        print(f"{lang}: exit {rc}", flush=True)
+print("DONE", flush=True)

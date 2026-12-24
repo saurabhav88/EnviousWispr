@@ -185,7 +185,10 @@ struct MeetingStoreCompressedAudioTests {
       "micclean-complete-00001-00001.json",
     ]
     for name in audio { try rig.write(name, bytes: 4) }
-    let kept = ["notes.md", "notes.json", "summary.md", "documents.json", "context.json"]
+    // Retention removes audio through this same delete (#5652: the sent notes record stays).
+    let kept = [
+      "notes.md", "notes.json", "summary.md", "documents.json", "context.json", "sent-notes.json",
+    ]
     for name in kept { try rig.write(name, bytes: 4) }
 
     try rig.store.deleteAudio(meeting: rig.record.id)
@@ -194,6 +197,15 @@ struct MeetingStoreCompressedAudioTests {
     for name in kept { #expect(rig.exists(name), "\(name) must stay") }
     #expect(try rig.store.load(id: rig.record.id) == rig.record)
     #expect(try rig.store.audioBytes(meeting: rig.record.id) == 0)
+  }
+
+  @Test("Delete meeting removes the sent notes record with the folder")
+  func deleteMeetingRemovesSentNotes() throws {
+    let rig = try Self.makeRig()
+    try rig.store.saveSentNote(SentNote(), for: .notion, meeting: rig.record.id)
+    #expect(rig.exists("sent-notes.json"))
+    try rig.store.deleteFolder(meeting: rig.record.id)
+    #expect(rig.exists("sent-notes.json") == false)
   }
 
   @Test("Delete audio refuses a meeting a newer build wrote and leaves its compacted audio")

@@ -1,13 +1,13 @@
 {
   "counts" : {
-    "nodes" : 337,
-    "searchable" : 308,
-    "vocabularyBlocks" : 9856
+    "nodes" : 339,
+    "searchable" : 310,
+    "vocabularyBlocks" : 9920
   },
   "fingerprints" : {
-    "mapSHA256" : "186aa68c42aeaf1f1102a183cdd8715fd89e5e95f2cc798c30f600890ab589b3",
+    "mapSHA256" : "cefb6a6ba5f67accfa68f06b8e0e23fd9f3b273fe21d9cbfe40ba06dfdb5247f",
     "vocabularyCanonicalization" : "length-prefixed-v1",
-    "vocabularySHA256" : "2d70ab3681c8741f2d72ddddbcb48f7f3faef8616d150c4530c32e06e371754b"
+    "vocabularySHA256" : "b34a883419bf7a1762299bae765812e226a31a51eebb3dcc609625a2c452b1ae"
   },
   "interfaceLanguages" : [
     "en",
@@ -43273,6 +43273,454 @@
     {
       "context" : [
         "window.settings",
+        "page.meetings",
+        "meetings.tab.noteApps"
+      ],
+      "declaredIn" : "Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift",
+      "description" : {
+        "catalog" : "Sources/EnviousWispr/Resources/Localizable.xcstrings",
+        "de" : "Wähle den Vault für deine Notizen.",
+        "en" : "Choose the vault for your notes.",
+        "es" : "Elige la bóveda para tus notas.",
+        "fr" : "Choisissez le coffre où envoyer vos notes.",
+        "key" : "Choose the vault for your notes.",
+        "source" : "resource",
+        "table" : "Localizable"
+      },
+      "destination" : {
+        "page" : "meetings",
+        "tab" : "noteApps"
+      },
+      "dictionaryTab" : null,
+      "fallbacks" : [
+
+      ],
+      "id" : "meetingNoteAppObsidian",
+      "kind" : "setting",
+      "parent" : "meetings.tab.noteApps",
+      "searchable" : true,
+      "structure" : "item",
+      "target" : "meetingNoteAppObsidian",
+      "title" : {
+        "note" : "a shared product name, the same in every language",
+        "source" : "verbatim",
+        "text" : "Obsidian"
+      },
+      "visibility" : "always",
+      "vocabulary" : {
+        "ar" : {
+          "phrases" : [
+            "اختيار خزنة Obsidian لملاحظات الاجتماعات",
+            "حفظ ملاحظات الاجتماعات في Obsidian بصيغة Markdown",
+            "إرسال ملخصات الاجتماعات إلى Obsidian"
+          ],
+          "title" : "Obsidian",
+          "words" : [
+            "خزنة Obsidian",
+            "Markdown"
+          ]
+        },
+        "bg" : {
+          "phrases" : [
+            "как да избера хранилище в Obsidian",
+            "как да запазвам бележките от срещите в Obsidian"
+          ],
+          "title" : "Obsidian",
+          "words" : [
+            "хранилище на Obsidian",
+            "vault",
+            "Markdown"
+          ]
+        },
+        "cs" : {
+          "phrases" : [
+            "posílat poznámky ze schůzek do Obsidianu",
+            "vybrat trezor v Obsidianu",
+            "ukládat shrnutí schůzek do Obsidianu v Markdownu"
+          ],
+          "title" : "Obsidian",
+          "words" : [
+            "Obsidian",
+            "vault",
+            "Markdown"
+          ]
+        },
+        "da" : {
+          "phrases" : [
+            "gem mødenoter i Obsidian",
+            "vælg en Obsidian-vault",
+            "send mødenoter til Obsidian som Markdown"
+          ],
+          "title" : "Obsidian",
+          "words" : [
+            "Obsidian-vault",
+            "vault",
+            "Markdown"
+          ]
+        },
+        "de" : {
+          "phrases" : [
+            "Meetingnotizen in Obsidian speichern",
+            "Obsidian-Vault für Meetingnotizen auswählen",
+            "Meetingzusammenfassung als Markdown-Notiz an Obsidian senden"
+          ],
+          "words" : [
+            "Obsidian",
+            "Obsidian-Vault",
+            "Vault",
+            "Markdown"
+          ]
+        },
+        "el" : {
+          "phrases" : [
+            "να αποθηκεύονται οι σημειώσεις των συναντήσεών μου στο Obsidian",
+            "πώς διαλέγω vault στο Obsidian για τις σημειώσεις μου",
+            "αποστολή σημειώσεων στο Obsidian σε μορφή Markdown"
+          ],
+          "title" : "Obsidian",
+          "words" : [
+            "Obsidian",
+            "vault",
+            "επιλογή vault",
+            "Markdown"
+          ]
+        },
+        "en" : {
+          "phrases" : [
+            "save meeting notes to Obsidian",
+            "choose which Obsidian vault gets my meeting notes"
+          ],
+          "words" : [
+            "Obsidian",
+            "vault",
+            "Obsidian vault",
+            "Markdown"
+          ]
+        },
+        "es" : {
+          "phrases" : [
+            "enviar las notas de mis reuniones a Obsidian",
+            "cómo elegir la bóveda de Obsidian",
+            "guardar los resúmenes de reuniones en Obsidian en formato Markdown"
+          ],
+          "words" : [
+            "Obsidian",
+            "bóveda de Obsidian",
+            "vault de Obsidian",
+            "Markdown"
+          ]
+        },
+        "et" : {
+          "phrases" : [
+            "vali Obsidiani hoidla",
+            "saada koosolekumärkmed Obsidiani",
+            "salvesta koosoleku kokkuvõte Obsidiani Markdowni failina"
+          ],
+          "title" : "Obsidian",
+          "words" : [
+            "Obsidiani hoidla",
+            "vault",
+            "Markdown"
+          ]
+        },
+        "fi" : {
+          "phrases" : [
+            "valitse Obsidianin holvi",
+            "tallenna kokousmuistiinpanot Obsidianiin",
+            "vie kokousyhteenveto Obsidianiin Markdown-muodossa"
+          ],
+          "title" : "Obsidian",
+          "words" : [
+            "Obsidianin holvi",
+            "vault",
+            "Markdown"
+          ]
+        },
+        "fr" : {
+          "phrases" : [
+            "envoyer vos résumés de réunion dans Obsidian",
+            "choisir le coffre Obsidian pour vos notes de réunion",
+            "enregistrer vos notes de réunion en Markdown dans Obsidian"
+          ],
+          "words" : [
+            "Obsidian",
+            "coffre Obsidian",
+            "vault Obsidian",
+            "Markdown"
+          ]
+        },
+        "hi" : {
+          "phrases" : [
+            "मीटिंग के नोट्स के लिए Obsidian में वॉल्ट कैसे चुनें",
+            "मीटिंग का सारांश Obsidian में कैसे भेजें",
+            "मीटिंग के नोट्स Obsidian में Markdown में सेव करें"
+          ],
+          "title" : "Obsidian",
+          "words" : [
+            "Obsidian",
+            "वॉल्ट",
+            "vault",
+            "Markdown"
+          ]
+        },
+        "hr" : {
+          "phrases" : [
+            "spremi bilješke sa sastanka u Obsidian",
+            "odaberi trezor u Obsidianu"
+          ],
+          "title" : "Obsidian",
+          "words" : [
+            "Obsidian",
+            "vault",
+            "Markdown"
+          ]
+        },
+        "hu" : {
+          "phrases" : [
+            "Obsidian-tároló kiválasztása",
+            "megbeszélés jegyzeteinek mentése az Obsidianba",
+            "összefoglaló mentése az Obsidianba Markdown-formátumban"
+          ],
+          "title" : "Obsidian",
+          "words" : [
+            "Obsidian-tároló",
+            "vault",
+            "Markdown"
+          ]
+        },
+        "it" : {
+          "phrases" : [
+            "salvare le note delle riunioni in Obsidian",
+            "scegliere il vault di Obsidian",
+            "esportare i riepiloghi in Obsidian come note Markdown"
+          ],
+          "title" : "Obsidian",
+          "words" : [
+            "vault di Obsidian",
+            "note Markdown"
+          ]
+        },
+        "ja" : {
+          "phrases" : [
+            "会議メモをObsidianに保存する",
+            "Obsidianの保管庫を選ぶ",
+            "Obsidianに送る内容を選ぶ"
+          ],
+          "title" : "Obsidian",
+          "words" : [
+            "保管庫",
+            "vault",
+            "Markdown"
+          ]
+        },
+        "ko" : {
+          "phrases" : [
+            "옵시디언에 회의록 저장",
+            "옵시디언 볼트 선택",
+            "회의 요약을 옵시디언으로 보내기"
+          ],
+          "title" : "Obsidian",
+          "words" : [
+            "옵시디언",
+            "볼트",
+            "vault",
+            "마크다운",
+            "markdown"
+          ]
+        },
+        "lt" : {
+          "phrases" : [
+            "pasirinkti Obsidian saugyklą",
+            "siųsti susitikimų užrašus į Obsidian",
+            "išsaugoti susitikimo santrauką Obsidian Markdown formatu"
+          ],
+          "title" : "Obsidian",
+          "words" : [
+            "Obsidian saugykla",
+            "vault",
+            "Markdown"
+          ]
+        },
+        "lv" : {
+          "phrases" : [
+            "izvēlēties Obsidian krātuvi",
+            "saglabāt sapulču piezīmes Obsidian krātuvē",
+            "nosūtīt sapulces kopsavilkumu uz Obsidian"
+          ],
+          "title" : "Obsidian",
+          "words" : [
+            "Obsidian krātuve",
+            "Obsidian vault",
+            "Markdown"
+          ]
+        },
+        "mt" : {
+          "phrases" : [
+            "agħżel il-vault ta’ Obsidian",
+            "ibgħat in-noti tal-laqgħat f’Obsidian"
+          ],
+          "title" : "Obsidian",
+          "words" : [
+            "vault",
+            "vault ta’ Obsidian",
+            "Markdown"
+          ]
+        },
+        "nl" : {
+          "phrases" : [
+            "vergadernotities opslaan in Obsidian",
+            "Obsidian-vault kiezen",
+            "vergadersamenvatting als Markdown naar Obsidian sturen"
+          ],
+          "title" : "Obsidian",
+          "words" : [
+            "Obsidian-kluis",
+            "vault",
+            "Markdown"
+          ]
+        },
+        "pl" : {
+          "phrases" : [
+            "wyślij notatki ze spotkań do Obsidiana",
+            "wybierz skarbiec Obsidiana na notatki ze spotkań",
+            "zapisz podsumowanie spotkania w Obsidianie w formacie Markdown"
+          ],
+          "title" : "Obsidian",
+          "words" : [
+            "skarbiec Obsidiana",
+            "vault Obsidiana",
+            "Markdown"
+          ]
+        },
+        "pt" : {
+          "phrases" : [
+            "escolher o cofre do Obsidian",
+            "enviar notas de reuniões para o Obsidian",
+            "salvar resumos de reuniões no Obsidian"
+          ],
+          "title" : "Obsidian",
+          "words" : [
+            "cofre do Obsidian",
+            "vault",
+            "Markdown"
+          ]
+        },
+        "ro" : {
+          "phrases" : [
+            "salvează notițele de la ședințe în Obsidian",
+            "cum aleg vault-ul din Obsidian"
+          ],
+          "title" : "Obsidian",
+          "words" : [
+            "vault Obsidian",
+            "seif Obsidian",
+            "Markdown"
+          ]
+        },
+        "ru" : {
+          "phrases" : [
+            "сохранять заметки со встреч в Obsidian",
+            "выбрать хранилище Obsidian",
+            "отправлять сводки встреч в Obsidian в формате Markdown"
+          ],
+          "title" : "Obsidian",
+          "words" : [
+            "хранилище Obsidian",
+            "Markdown",
+            "обсидиан"
+          ]
+        },
+        "sk" : {
+          "phrases" : [
+            "ukladať poznámky zo stretnutí do Obsidianu",
+            "vybrať trezor v Obsidiane"
+          ],
+          "title" : "Obsidian",
+          "words" : [
+            "trezor v Obsidiane",
+            "vault",
+            "Markdown"
+          ]
+        },
+        "sl" : {
+          "phrases" : [
+            "pošlji zapiske s sestanka v Obsidian",
+            "izberi shrambo v Obsidianu",
+            "shrani povzetek sestanka v Obsidian kot Markdown"
+          ],
+          "title" : "Obsidian",
+          "words" : [
+            "shramba v Obsidianu",
+            "vault",
+            "Markdown"
+          ]
+        },
+        "sv" : {
+          "phrases" : [
+            "spara mötesanteckningar i Obsidian",
+            "välja valv i Obsidian"
+          ],
+          "title" : "Obsidian",
+          "words" : [
+            "Obsidian-valv",
+            "vault",
+            "Markdown"
+          ]
+        },
+        "tr" : {
+          "phrases" : [
+            "toplantı notlarını Obsidian'a kaydet",
+            "Obsidian kasasını seç"
+          ],
+          "title" : "Obsidian",
+          "words" : [
+            "Obsidian kasası",
+            "vault",
+            "Markdown"
+          ]
+        },
+        "uk" : {
+          "phrases" : [
+            "як зберігати нотатки із зустрічей в Obsidian",
+            "як вибрати сховище Obsidian для нотаток із зустрічей"
+          ],
+          "title" : "Obsidian",
+          "words" : [
+            "сховище Obsidian",
+            "Markdown"
+          ]
+        },
+        "vi" : {
+          "phrases" : [
+            "chọn kho Obsidian",
+            "lưu ghi chú cuộc họp vào Obsidian",
+            "gửi bản tóm tắt cuộc họp sang Obsidian"
+          ],
+          "title" : "Obsidian",
+          "words" : [
+            "vault Obsidian",
+            "Markdown"
+          ]
+        },
+        "zh" : {
+          "phrases" : [
+            "怎么把会议笔记保存到 Obsidian",
+            "怎么选用来保存会议笔记的 Obsidian 仓库",
+            "把会议摘要以 Markdown 格式导出到 Obsidian"
+          ],
+          "title" : "Obsidian",
+          "words" : [
+            "Obsidian 仓库",
+            "vault",
+            "Obsidian 导出",
+            "Markdown 笔记"
+          ]
+        }
+      }
+    },
+    {
+      "context" : [
+        "window.settings",
         "page.aiPolish"
       ],
       "declaredIn" : "Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift",
@@ -73887,6 +74335,447 @@
             "Slack",
             "Webex",
             "Google Meet"
+          ]
+        }
+      }
+    },
+    {
+      "context" : [
+        "window.settings",
+        "page.meetings"
+      ],
+      "declaredIn" : "Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift",
+      "description" : null,
+      "destination" : {
+        "page" : "meetings",
+        "tab" : "noteApps"
+      },
+      "dictionaryTab" : null,
+      "fallbacks" : [
+
+      ],
+      "id" : "meetings.tab.noteApps",
+      "kind" : "feature",
+      "parent" : "page.meetings",
+      "searchable" : true,
+      "structure" : "tab",
+      "target" : "meetings.tab.noteApps",
+      "title" : {
+        "catalog" : "Sources/EnviousWispr/Resources/Localizable.xcstrings",
+        "de" : "Notiz-Apps",
+        "en" : "Note Apps",
+        "es" : "Apps de notas",
+        "fr" : "Apps de notes",
+        "key" : "Note Apps",
+        "source" : "resource",
+        "table" : "Localizable"
+      },
+      "visibility" : "always",
+      "vocabulary" : {
+        "ar" : {
+          "phrases" : [
+            "كيف أربط تطبيق الملاحظات لإرسال ملاحظات الاجتماعات إليه",
+            "حفظ ملخص الاجتماع والنص الكامل للمحادثة في تطبيق الملاحظات"
+          ],
+          "title" : "تطبيقات الملاحظات",
+          "words" : [
+            "ربط تطبيق ملاحظات",
+            "تكامل تطبيقات الملاحظات",
+            "تصدير ملاحظات الاجتماعات"
+          ]
+        },
+        "bg" : {
+          "phrases" : [
+            "как да свържа приложението си за бележки",
+            "изпращане на бележки от срещи към приложение за бележки",
+            "експорт на обобщения и транскрипции към приложение за бележки"
+          ],
+          "title" : "приложения за бележки",
+          "words" : [
+            "интеграции",
+            "експорт на бележки"
+          ]
+        },
+        "cs" : {
+          "phrases" : [
+            "připojit aplikaci na poznámky",
+            "posílat poznámky ze schůzek do aplikace na poznámky",
+            "uložit shrnutí a přepis schůzky do aplikace na poznámky"
+          ],
+          "title" : "aplikace na poznámky",
+          "words" : [
+            "integrace poznámkových aplikací",
+            "export poznámek ze schůzek"
+          ]
+        },
+        "da" : {
+          "phrases" : [
+            "tilslut min noteapp",
+            "send mødenoter til min noteapp",
+            "eksporter mødereferat og transskription til min noteapp"
+          ],
+          "title" : "noteapps",
+          "words" : [
+            "noteprogrammer",
+            "integrationer"
+          ]
+        },
+        "de" : {
+          "phrases" : [
+            "Notiz-App verbinden",
+            "Meetingnotizen an Notiz-App senden",
+            "Zusammenfassung und Transkript in Notiz-App exportieren"
+          ],
+          "words" : [
+            "Notiz-Apps",
+            "Integrationen",
+            "Notizexport"
+          ]
+        },
+        "el" : {
+          "phrases" : [
+            "πώς συνδέω την εφαρμογή που χρησιμοποιώ για σημειώσεις",
+            "πώς στέλνω τις σημειώσεις μιας συνάντησης στην εφαρμογή σημειώσεών μου",
+            "να αποθηκεύονται η περίληψη και η απομαγνητοφώνηση στην εφαρμογή σημειώσεών μου"
+          ],
+          "title" : "εφαρμογές σημειώσεων",
+          "words" : [
+            "διασυνδέσεις",
+            "σύνδεση εφαρμογής σημειώσεων",
+            "εξαγωγή σημειώσεων συναντήσεων",
+            "αποστολή περίληψης",
+            "εξαγωγή απομαγνητοφώνησης"
+          ]
+        },
+        "en" : {
+          "phrases" : [
+            "connect my notes app",
+            "send meeting notes to my notes app",
+            "export meeting summaries and transcripts to my notes app"
+          ],
+          "words" : [
+            "note app integrations",
+            "meeting notes export"
+          ]
+        },
+        "es" : {
+          "phrases" : [
+            "cómo conectar mi app de notas",
+            "guardar las notas de mis reuniones en mi app de notas",
+            "enviar el resumen y la transcripción de la reunión a mi app de notas"
+          ],
+          "words" : [
+            "apps de notas",
+            "integraciones de notas",
+            "exportar notas de reuniones"
+          ]
+        },
+        "et" : {
+          "phrases" : [
+            "ühenda oma märkmeäpp",
+            "salvesta koosolekumärkmed märkmeäppi",
+            "saada koosoleku kokkuvõte ja transkriptsioon märkmeäppi"
+          ],
+          "title" : "märkmerakendused",
+          "words" : [
+            "märkmeäpid",
+            "integratsioonid",
+            "märkmete eksport"
+          ]
+        },
+        "fi" : {
+          "phrases" : [
+            "yhdistä muistiinpanosovellus",
+            "lähetä kokousmuistiinpanot muistiinpanosovellukseen",
+            "vie kokouksen yhteenveto ja litterointi muistiinpanosovellukseen"
+          ],
+          "title" : "muistiinpanosovellukset",
+          "words" : [
+            "integraatiot",
+            "muistiinpanojen vienti"
+          ]
+        },
+        "fr" : {
+          "phrases" : [
+            "connecter votre appli de notes à EnviousMeet",
+            "envoyer vos notes de réunion vers votre appli de notes",
+            "exporter vos résumés et transcriptions de réunion vers votre appli de notes"
+          ],
+          "words" : [
+            "apps de notes",
+            "intégrations",
+            "export des notes de réunion",
+            "export des transcriptions"
+          ]
+        },
+        "hi" : {
+          "phrases" : [
+            "अपना नोट्स ऐप कैसे जोड़ें",
+            "मीटिंग के नोट्स अपने नोट्स ऐप में कैसे भेजें",
+            "मीटिंग का सारांश और ट्रांसक्रिप्ट अपने नोट्स ऐप में सेव करना है"
+          ],
+          "title" : "नोट्स ऐप",
+          "words" : [
+            "नोट्स ऐप जोड़ें",
+            "नोट्स ऐप इंटीग्रेशन",
+            "मीटिंग नोट्स एक्सपोर्ट"
+          ]
+        },
+        "hr" : {
+          "phrases" : [
+            "poveži aplikaciju za bilješke",
+            "pošalji bilješke sa sastanka u aplikaciju za bilješke",
+            "izvezi sažetak i transkript sastanka u aplikaciju za bilješke"
+          ],
+          "title" : "aplikacije za bilješke",
+          "words" : [
+            "integracije",
+            "izvoz bilješki"
+          ]
+        },
+        "hu" : {
+          "phrases" : [
+            "jegyzetapp csatlakoztatása",
+            "megbeszélés jegyzeteinek mentése a jegyzetappomba",
+            "összefoglaló és átirat küldése a jegyzetappomba"
+          ],
+          "title" : "jegyzetappok",
+          "words" : [
+            "jegyzetapp-integráció",
+            "jegyzetexport"
+          ]
+        },
+        "it" : {
+          "phrases" : [
+            "collegare la mia app per le note",
+            "salvare gli appunti delle riunioni nella mia app per le note",
+            "inviare riepiloghi e trascrizioni delle riunioni alla mia app per le note"
+          ],
+          "title" : "app per le note",
+          "words" : [
+            "integrazioni",
+            "esportazione note"
+          ]
+        },
+        "ja" : {
+          "phrases" : [
+            "会議メモをメモアプリに送る",
+            "会議の要約や文字起こしをメモアプリに保存する",
+            "使っているノートアプリと連携する"
+          ],
+          "title" : "メモアプリ",
+          "words" : [
+            "ノートアプリ",
+            "メモアプリ連携",
+            "外部連携",
+            "会議メモの書き出し"
+          ]
+        },
+        "ko" : {
+          "phrases" : [
+            "회의 메모를 쓰던 노트 앱으로 보내기",
+            "회의 요약을 메모 앱에 저장",
+            "회의 녹취록을 메모 앱으로 내보내기"
+          ],
+          "title" : "메모 앱",
+          "words" : [
+            "노트 앱",
+            "메모 앱 연결",
+            "메모 앱 연동",
+            "회의록 내보내기"
+          ]
+        },
+        "lt" : {
+          "phrases" : [
+            "prijungti užrašų programėlę",
+            "siųsti susitikimų užrašus į užrašų programėlę",
+            "išsaugoti susitikimo santrauką ir transkripciją užrašų programėlėje"
+          ],
+          "title" : "užrašų programėlės",
+          "words" : [
+            "užrašų programos",
+            "integracijos",
+            "užrašų eksportas"
+          ]
+        },
+        "lv" : {
+          "phrases" : [
+            "pievienot piezīmju lietotni",
+            "saglabāt sapulču piezīmes piezīmju lietotnē",
+            "nosūtīt sapulces kopsavilkumu un transkriptu uz piezīmju lietotni"
+          ],
+          "title" : "piezīmju lietotnes",
+          "words" : [
+            "lietotņu integrācijas",
+            "piezīmju eksports",
+            "transkripta eksports"
+          ]
+        },
+        "mt" : {
+          "phrases" : [
+            "qabbad l-app tan-noti tiegħi",
+            "ibgħat in-noti tal-laqgħat lill-app tan-noti",
+            "esporta s-sommarju u t-traskrizzjoni tal-laqgħa lejn l-app tan-noti"
+          ],
+          "title" : "apps għan-noti",
+          "words" : [
+            "integrazzjonijiet",
+            "app tan-noti",
+            "esportazzjoni tan-noti"
+          ]
+        },
+        "nl" : {
+          "phrases" : [
+            "mijn notitie-app koppelen",
+            "vergadernotities opslaan in mijn notitie-app",
+            "samenvatting en transcript naar mijn notitie-app sturen"
+          ],
+          "title" : "notitie-apps",
+          "words" : [
+            "notitie-integraties",
+            "notitie-export"
+          ]
+        },
+        "pl" : {
+          "phrases" : [
+            "podłącz aplikację do notatek",
+            "wyślij notatki ze spotkań do aplikacji do notatek",
+            "zapisz podsumowanie i transkrypcję w aplikacji do notatek"
+          ],
+          "title" : "aplikacje do notatek",
+          "words" : [
+            "integracje",
+            "eksport notatek",
+            "eksport transkrypcji"
+          ]
+        },
+        "pt" : {
+          "phrases" : [
+            "conectar meu app de notas",
+            "enviar notas de reuniões para meu app de notas",
+            "exportar resumos e transcrições para um app de notas"
+          ],
+          "title" : "apps de notas",
+          "words" : [
+            "apps de anotações",
+            "integrações",
+            "exportar notas de reuniões"
+          ]
+        },
+        "ro" : {
+          "phrases" : [
+            "cum conectez aplicația mea de notițe",
+            "trimite notițele de la ședințe în aplicația mea de notițe",
+            "exportă rezumatul și transcrierea ședinței în aplicația de notițe"
+          ],
+          "title" : "aplicații de notițe",
+          "words" : [
+            "integrări",
+            "export notițe"
+          ]
+        },
+        "ru" : {
+          "phrases" : [
+            "подключить приложение для заметок",
+            "отправлять заметки со встреч в приложение для заметок",
+            "сохранять сводки и расшифровки встреч в приложении для заметок"
+          ],
+          "title" : "приложения для заметок",
+          "words" : [
+            "интеграции",
+            "экспорт заметок",
+            "экспорт расшифровки"
+          ]
+        },
+        "sk" : {
+          "phrases" : [
+            "pripojiť aplikáciu na poznámky",
+            "posielať poznámky zo stretnutí do aplikácie na poznámky",
+            "exportovať zhrnutia a prepisy stretnutí do aplikácie na poznámky"
+          ],
+          "title" : "aplikácie na poznámky",
+          "words" : [
+            "poznámkové aplikácie",
+            "integrácie",
+            "export poznámok"
+          ]
+        },
+        "sl" : {
+          "phrases" : [
+            "poveži aplikacijo za zapiske",
+            "pošlji zapiske s sestanka v aplikacijo za zapiske",
+            "shrani povzetek in prepis sestanka v aplikacijo za zapiske"
+          ],
+          "title" : "aplikacije za zapiske",
+          "words" : [
+            "integracije",
+            "izvoz zapiskov",
+            "pošiljanje zapiskov"
+          ]
+        },
+        "sv" : {
+          "phrases" : [
+            "koppla en anteckningsapp till EnviousMeet",
+            "skicka mötesanteckningar till min anteckningsapp",
+            "spara sammanfattning och transkription i min anteckningsapp"
+          ],
+          "title" : "anteckningsappar",
+          "words" : [
+            "integrationer",
+            "anteckningsprogram",
+            "exportera mötesanteckningar"
+          ]
+        },
+        "tr" : {
+          "phrases" : [
+            "not uygulamamı bağla",
+            "toplantı özetini not uygulamama gönder",
+            "toplantı dökümünü not uygulamama aktar"
+          ],
+          "title" : "not uygulamaları",
+          "words" : [
+            "not uygulaması entegrasyonu",
+            "toplantı notlarını dışa aktar"
+          ]
+        },
+        "uk" : {
+          "phrases" : [
+            "як підключити застосунок для нотаток",
+            "як надіслати нотатки із зустрічі у свій застосунок для нотаток",
+            "як експортувати підсумок і транскрипцію зустрічі в застосунок для нотаток"
+          ],
+          "title" : "застосунки для нотаток",
+          "words" : [
+            "додатки для нотаток",
+            "інтеграції",
+            "експорт нотаток"
+          ]
+        },
+        "vi" : {
+          "phrases" : [
+            "kết nối ứng dụng ghi chú",
+            "gửi ghi chú và bản tóm tắt cuộc họp sang app ghi chú",
+            "lưu bản chép lời cuộc họp vào ứng dụng ghi chú"
+          ],
+          "title" : "ứng dụng ghi chú",
+          "words" : [
+            "app ghi chú",
+            "tích hợp ứng dụng ghi chú",
+            "xuất ghi chú cuộc họp"
+          ]
+        },
+        "zh" : {
+          "phrases" : [
+            "怎么连接我用的笔记应用",
+            "把会议摘要和转录全文发送到笔记应用",
+            "怎么选会议笔记保存到哪个文件夹"
+          ],
+          "title" : "笔记应用",
+          "words" : [
+            "笔记应用集成",
+            "会议笔记导出",
+            "会议摘要导出",
+            "会议转录导出"
           ]
         }
       }

@@ -78,7 +78,7 @@ PRODUCTION_TARGETS = [
     "EnviousWisprServices", "EnviousWisprFluidAudioBridge", "EnviousWisprTranscribeCpp", "EnviousWisprASR",
     "EnviousWisprLLM", "EnviousWisprLlamaEngine", "EnviousWisprEG1Engine", "EnviousWisprWordCheck",
     "EnviousWisprPipeline",
-    "EnviousWisprContacts",
+    "EnviousWisprContacts", "EnviousWisprNoteApps",
     "EnviousWisprLivePreview", "EnviousWisprWhisperPreviewAdapter", "EnviousWisprAppKit",
     "EnviousWisprDesktopEffects", "EnviousWisprAppLive", "EnviousDecodeKit", "EnviousDecodeHelper",
     "EnviousWispr",
