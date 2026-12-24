@@ -289,6 +289,11 @@ final class KernelSessionContext {
   var screenNameCheck: (any LearnedWordChecking)?
   /// Starts loading it. Called when a take really looks at the window, so never at launch.
   var prepareScreenNameCheck: (@MainActor () -> Void)?
+  /// This take's `screenNameCheck`, with what it already answered during the polish. Nil: it was not asked.
+  var rememberedNameCheck: RememberedNameCheck? { didSet { oldValue?.stopAskingAhead() } }
+  /// The user cancelled this take with Escape Recovery on: its text is held and not pasted. Set when the
+  /// text steps start.
+  var holdsText = false
   /// #5331: process-lifetime, not per take: the release gate this engine's takes ask.
   var chordModifierClear: ChordModifierClearRelay?
   /// #3438: the AI polish setup this recording started under, frozen beside `config` and
@@ -681,6 +686,8 @@ struct KernelFinalizationWiring {
       context.casualModeRan = false
       context.casualRemovedMark = nil
       steps.llmPolish.onWillProcess = { onPolishStarted() }
+      context.rememberedNameCheck = nil
+      steps.llmPolish.onRequest = { Self.askAboutNames(in: $0, context: context) }
       // PR-5 Rung 5 (#827): wire engine LID -> polish for engines that detect.
       // Parakeet (no LID) returns nil through the cast; polish-step stays nil
       // and planner uses legacy prompt path. Whisper returns the last LID
@@ -1669,9 +1676,39 @@ struct KernelFinalizationWiring {
       ? nil : PasteDeliveryRequest.ScreenVersion(names: names, isAllowed: isAllowed)
   }
 
-  /// What the window changes in this dictation, or nil when it is not asked: no names were read in time,
-  /// the text goes to the clipboard, a snippet supplied it, or it is not English (the rules know how
-  /// English sounds).
+  /// The window that may change this text, or nil: the text is held or goes to the clipboard, a snippet
+  /// supplied it, no names were read in time, or it is not English (the rules know how English sounds).
+  private static func screenWithNames(
+    for text: String, isHeld: Bool, hasSnippet: Bool, context: KernelSessionContext,
+    translation: DictationTranslationTarget?, learnLanguage: String?
+  ) -> ScreenReader? {
+    guard !isHeld, !hasSnippet, let config = context.config, config.autoPasteToActiveApp,
+      !config.copyOnlyByPreference, let reader = context.screenReader,
+      reader.fileNames != nil || reader.spelling != nil,
+      let language = translation?.rawValue ?? config.lockedLanguageCode ?? learnLanguage
+        ?? DictationLanguageResolver.identify(text)?.language,
+      LanguageNormalizer.baseCode(language) == "en"
+    else { return nil }
+    return reader
+  }
+
+  /// Asks the word check about the text that goes to the AI polish. Most questions about the final text are
+  /// the same ones, so the paste finds their answers. The text itself does not change here.
+  private static func askAboutNames(in request: TextProcessingContext, context: KernelSessionContext) {
+    guard let check = context.screenNameCheck,
+      let spelling = screenWithNames(
+        for: request.text, isHeld: context.holdsText,
+        hasSnippet: !request.protectedExpansions.isEmpty, context: context,
+        translation: context.config?.translationTarget, learnLanguage: request.learnLanguage
+      )?.spelling
+    else { return }
+    let (text, saved) = (request.text, context.savedWords)
+    let remembered = RememberedNameCheck(check)
+    context.rememberedNameCheck = remembered
+    remembered.askAhead { spelling.draft(text, saved: saved).questions }
+  }
+
+  /// What the window changes in this dictation, or nil when it is not asked.
   private static func screenNameEdits(
     for text: String, disposition: FinalizationDisposition, context: KernelSessionContext,
     outcome: KernelFinalizationOutcome
@@ -1679,12 +1716,14 @@ struct KernelFinalizationWiring {
     outcome.screenFileNames = nil
     outcome.screenNames = nil
     outcome.screenNameCheck = nil
-    guard !disposition.isEscapeRecovery, let config = context.config,
-      config.autoPasteToActiveApp, !config.copyOnlyByPreference, !context.snippetExpansionFired,
-      let reader = context.screenReader, reader.fileNames != nil || reader.spelling != nil,
-      let language = outcome.acceptedTranslationTarget?.rawValue ?? config.lockedLanguageCode
-        ?? outcome.learnLanguage ?? DictationLanguageResolver.identify(text)?.language,
-      LanguageNormalizer.baseCode(language) == "en"
+    // The paste asks what is not answered yet.
+    let remembered = context.rememberedNameCheck
+    remembered?.stopAskingAhead()
+    guard
+      let reader = screenWithNames(
+        for: text, isHeld: disposition.isEscapeRecovery, hasSnippet: context.snippetExpansionFired,
+        context: context, translation: outcome.acceptedTranslationTarget,
+        learnLanguage: outcome.learnLanguage)
     else { return nil }
     let started = ContinuousClock.now
     let (before, saved, fileNames) = (outcome.rawText, context.savedWords, reader.fileNames)
@@ -1693,16 +1732,16 @@ struct KernelFinalizationWiring {
     }
     let edits = await ScreenNameEdits.make(
       for: text, within: context.screenNameDeadline, spelling: reader.spelling, saved: saved,
-      checker: context.screenNameCheck, fileRules: fileNames == nil ? nil : fileRules)
+      checker: remembered ?? context.screenNameCheck, fileRules: fileNames == nil ? nil : fileRules)
     let ms = Int((ContinuousClock.now - started) / .milliseconds(1))
     let files = edits.map { String($0.count ?? 0) } ?? "late"
     let (names, questions) = (edits?.nameCount ?? 0, edits?.questionCount ?? 0)
-    let check = edits?.check ?? .late
+    let (check, reused) = (edits?.check ?? .late, remembered?.reused ?? 0)
     Task {
       // Counts and closed values only: a name never reaches the log.
       await AppLogger.shared.log(
         "SCREEN_NAMES files=\(files) names=\(names) questions=\(questions) "
-          + "check=\(check.rawValue) ms=\(ms)",
+          + "reused=\(reused) check=\(check.rawValue) ms=\(ms)",
         level: .info, category: "KernelFinalizationWiring")
     }
     return edits

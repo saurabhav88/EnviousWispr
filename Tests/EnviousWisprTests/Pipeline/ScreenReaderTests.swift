@@ -395,6 +395,9 @@ struct ScreenReaderTests {
       #expect(reader.isBox(Screen.box))
       #expect((reader.fileNames != nil) == reads && (reader.spelling != nil) == reads)
       #expect(loads.withLock { $0 } == (reads ? 1 : 0))
+      context.rememberedNameCheck = RememberedNameCheck(check)
+      driver.screenAwarenessChanged(enabled: false, skippedApps: [])
+      #expect(context.rememberedNameCheck == nil, "the switch drops the answers with the names")
     }
   #endif
 

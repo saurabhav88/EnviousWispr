@@ -10,21 +10,26 @@ import Foundation
 /// `N` = ng, `J` = j or soft g), vowels are `a e i o u` for short sounds and `A E I O U` for long ones,
 /// `@` for an unstressed vowel.
 package enum ScreenNameSound {
+  /// Only plain letters and symbols are read here, so one is a single number. A `Character` costs far more,
+  /// and the names of a full window are read while the paste waits.
+  fileprivate typealias Letter = Unicode.Scalar
+
   /// One way to say a word, with everything that a comparison needs of it. The paste waits for up to a
   /// million comparisons, so they work on numbers that are made once.
   package struct Reading: Sendable, Equatable {
-    package let text: String
-    /// The symbols of `text` as numbers from 0 (`@`) to 58 (`z`). Another character counts as `@`.
+    package var text: String { String(decoding: symbols.map { UInt8($0 + 64) }, as: UTF8.self) }
+    /// The symbols as numbers from 0 (`@`) to 58 (`z`). Another character counts as `@`.
     fileprivate let symbols: [Int]
     /// The cost of all symbols.
     fileprivate let weight: Double
-    fileprivate let consonants: String
+    fileprivate let consonants: [Int]
 
-    init(_ text: String) {
-      self.text = text
-      symbols = text.utf8.map { (64...122).contains($0) ? Int($0) - 64 : 0 }
+    init(_ text: String) { self.init(Array(text.unicodeScalars)) }
+
+    fileprivate init(_ text: [Letter]) {
+      symbols = text.map { (64...122).contains($0.value) ? Int($0.value) - 64 : 0 }
       weight = symbols.reduce(0) { $0 + gaps[$1] }
-      consonants = text.filter { !vowelSymbols.contains($0) && !"hwy".contains($0) }
+      consonants = symbols.filter { isConsonant[$0] }
     }
 
     static func + (first: Reading, last: Reading) -> Reading { Reading(first.text + last.text) }
@@ -112,23 +117,27 @@ package enum ScreenNameSound {
   package static func readings(_ word: String, limit: Int = 12) -> [Reading] {
     let letters = plain(word)
     guard !letters.isEmpty else { return [] }
-    var out: [String] = []
-    if let fixed = irregular[letters] { out.append(fixed) }
+    var out: [[Letter]] = []
+    if let fixed = irregular[letters] { out.append(Array(fixed.unicodeScalars)) }
     for respelled in ScreenHardNames.respellings[letters] ?? [] {
-      out.append(regular(respelled.replacing("ow", with: "auw")))
+      out.append(regular(Array(respelled.replacing("ow", with: "auw").unicodeScalars)))
     }
     // Read by its letters, "Eli" would be "Ellie".
-    if letters == "eli" { return out.map(Reading.init) }
+    if letters == "eli" { return out.map { Reading($0) } }
     // The accents say how a name sounds: "Muñoz", "Đorđe", "Šárka".
-    var spellings = spellingVariants(letters)
-    let respelled = plain(String(word.lowercased().flatMap { accents[$0] ?? String($0) }))
-    if respelled != letters { spellings = spellingVariants(respelled) + spellings }
+    var spellings = spellingVariants(Array(letters.unicodeScalars))
+    if !word.utf8.allSatisfy({ $0 < 128 }) {
+      let respelled = plain(String(word.lowercased().flatMap { accents[$0] ?? String($0) }))
+      if respelled != letters {
+        spellings = spellingVariants(Array(respelled.unicodeScalars)) + spellings
+      }
+    }
     for variant in spellings {
       let sound = regular(variant)
       if !sound.isEmpty, !out.contains(sound) { out.append(sound) }
       if out.count >= limit { break }
     }
-    return out.map(Reading.init)
+    return out.map { Reading($0) }
   }
 
   /// Lower case ASCII letters only: `Renée` and `Renee` are one spelling here.
@@ -173,19 +182,22 @@ package enum ScreenNameSound {
     ("c", ["ts", "ch"]), ("au", ["ow"]), ("ae", ["ay"]),
   ]
 
-  private static func spellingVariants(_ letters: String) -> [String] {
+  private static let branchLetters = branches.map { rule in
+    (find: Array(rule.find.unicodeScalars), use: rule.use.map { Array($0.unicodeScalars) })
+  }
+
+  private static func spellingVariants(_ letters: [Letter]) -> [[Letter]] {
     var out = [letters]
     // "Nkosi", "Mbappe": the first letter is a syllable of its own.
-    let start = Array(letters.prefix(2))
-    if start.count == 2, "nm".contains(start[0]), !vowels.contains(start[1]),
-      !["y", "c", "h", start[0]].contains(start[1])
+    if letters.count >= 2, letters[0] == "n" || letters[0] == "m", !isVowel(letters[1]),
+      !["y", "c", "h", letters[0]].contains(letters[1])
     {
-      out.append("e" + letters)
+      out.append(["e"] + letters)
     }
-    for rule in branches where letters.contains(rule.find) {
+    for rule in branchLetters where place(of: rule.find, in: letters) != nil {
       for use in rule.use {
-        for base in Array(out.prefix(4)) {
-          let next = base.replacingOccurrences(of: rule.find, with: use)
+        for base in out.prefix(4) {
+          let next = replacing(rule.find, with: use, in: base)
           if !out.contains(next) { out.append(next) }
         }
       }
@@ -194,24 +206,47 @@ package enum ScreenNameSound {
     return out
   }
 
-  private static let vowels: Set<Character> = ["a", "e", "i", "o", "u"]
+  /// Where `part` begins in `letters`, at `from` or later.
+  private static func place(of part: [Letter], in letters: [Letter], from: Int = 0) -> Int? {
+    let last = letters.count - part.count
+    guard last >= from else { return nil }
+    return (from...last).first { start in
+      part.indices.allSatisfy { letters[start + $0] == part[$0] }
+    }
+  }
+
+  private static func replacing(_ part: [Letter], with use: [Letter], in letters: [Letter])
+    -> [Letter]
+  {
+    var out: [Letter] = []
+    var from = 0
+    while let start = place(of: part, in: letters, from: from) {
+      out += letters[from..<start] + use
+      from = start + part.count
+    }
+    return out + letters[from...]
+  }
+
+  private static func isVowel(_ letter: Letter?) -> Bool {
+    switch letter {
+    case "a", "e", "i", "o", "u": true
+    default: false
+    }
+  }
 
   /// Plain English reading of a respelled word.
-  private static func regular(_ word: String) -> String {
-    let c = Array(word)
-    var out: [Character] = []
+  private static func regular(_ c: [Letter]) -> [Letter] {
+    var out: [Letter] = []
     var i = 0
-    func at(_ n: Int) -> Character? { n >= 0 && n < c.count ? c[n] : nil }
-    func has(_ s: String) -> Bool {
-      let p = Array(s)
-      return i + p.count <= c.count && Array(c[i..<(i + p.count)]) == p
+    func at(_ n: Int) -> Letter? { n >= 0 && n < c.count ? c[n] : nil }
+    func has(_ s: StaticString) -> Bool {
+      let count = s.utf8CodeUnitCount
+      return i + count <= c.count
+        && (0..<count).allSatisfy { c[i + $0] == Letter(s.utf8Start[$0]) }
     }
     func isEnd(_ n: Int) -> Bool { i + n == c.count }
-    func put(_ s: String, _ n: Int) {
-      for ch in s where out.last != ch || Self.vowelSymbols.contains(ch) == false && out.last != ch
-      {
-        out.append(ch)
-      }
+    func put(_ letter: Letter, _ n: Int) {
+      if out.last != letter { out.append(letter) }
       i += n
     }
     while i < c.count {
@@ -258,7 +293,9 @@ package enum ScreenNameSound {
         continue
       }
       if has("oa") {
-        put(at(i + 2) == "n" && at(i + 3) == "n" ? "Oa" : "O", 2)
+        put("O", 0)
+        if at(i + 2) == "n", at(i + 3) == "n" { put("a", 0) }
+        i += 2
         continue
       }
       if has("oe"), isEnd(2) {
@@ -274,7 +311,8 @@ package enum ScreenNameSound {
         continue
       }
       if has("oy") || has("oi") {
-        put("OE", 2)
+        put("O", 0)
+        put("E", 2)
         continue
       }
       if has("ow") {
@@ -319,7 +357,8 @@ package enum ScreenNameSound {
         continue
       }
       if has("qu") {
-        put("kw", 2)
+        put("k", 0)
+        put("w", 2)
         continue
       }
       if has("ng"), isEnd(2) {
@@ -332,32 +371,30 @@ package enum ScreenNameSound {
       case "a", "e", "i", "o", "u":
         // A silent final e, also before a final s ("James"), makes the vowel before it long.
         if ch == "e", isEnd(1), out.count > 1, let last = out.last,
-          !Self.vowelSymbols.contains(last)
+          !vowelSymbols.contains(Character(last))
         {
           i += 1
           continue
         }
         let afterNext = at(i + 2)
         let magic =
-          next.map { !vowels.contains($0) && $0 != "y" && $0 != "h" && $0 != "x" } == true
+          !isVowel(next) && next != "y" && next != "h" && next != "x"
           && afterNext == "e" && i + 3 == c.count
         if magic {
-          put(String(ch).uppercased(), 1)
-        } else if ch == "i", isEnd(1) || next.map(vowels.contains) == true {
+          put(Letter(UInt8(ch.value) - 32), 1)
+        } else if ch == "i", isEnd(1) || isVowel(next) {
           put("E", 1)
-        } else if ch == "o", isEnd(1) || next.map(vowels.contains) == true {
+        } else if ch == "o", isEnd(1) || isVowel(next) {
           put("O", 1)
-        } else if ch == "u" {
-          put("u", 1)
         } else {
-          put(String(ch), 1)
+          put(ch, 1)
         }
       case "y":
-        if i == 0 || at(i - 1).map(vowels.contains) == true && next.map(vowels.contains) == true {
-          put(next.map(vowels.contains) == true ? "y" : "i", 1)
-        } else if isEnd(1) || next.map(vowels.contains) == true {
+        if i == 0 || isVowel(at(i - 1)) && isVowel(next) {
+          put(isVowel(next) ? "y" : "i", 1)
+        } else if isEnd(1) || isVowel(next) {
           put("E", 1)
-        } else if let next, !vowels.contains(next), at(i + 2) == "e", i + 3 == c.count {
+        } else if at(i + 2) == "e", i + 3 == c.count {
           // "Thryve", "Northlyne": like a long i.
           put("I", 1)
         } else {
@@ -365,19 +402,20 @@ package enum ScreenNameSound {
         }
       case "h":
         // Sounded only before a vowel at the start or after a vowel ("Rahul"); silent in "Sarah", "Dhruv".
-        let sounded =
-          next.map { vowels.contains($0) || $0 == "y" } == true
-          && (i == 0 || at(i - 1).map(vowels.contains) == true)
-        put(sounded ? "h" : "", 1)
+        let sounded = (isVowel(next) || next == "y") && (i == 0 || isVowel(at(i - 1)))
+        if sounded { put("h", 0) }
+        i += 1
       case "c": put(next == "e" || next == "i" || next == "y" ? "s" : "k", 1)
       case "q": put("k", 1)
-      case "x": put("ks", 1)
+      case "x":
+        put("k", 0)
+        put("s", 1)
       case "g": put(next == "e" || next == "i" || next == "y" ? "J" : "g", 1)
       case "j": put("J", 1)
-      default: put(String(ch), 1)
+      default: put(ch, 1)
       }
     }
-    return String(out)
+    return out
   }
 
   fileprivate static let vowelSymbols: Set<Character> = [
@@ -434,6 +472,7 @@ package enum ScreenNameSound {
   }
 
   private static let symbols = (64...122).map { Character(UnicodeScalar(UInt8($0))) }
+  private static let isConsonant = symbols.map { !vowelSymbols.contains($0) && !"hwy".contains($0) }
   private static let gaps = symbols.map(gap)
   /// `swap` of each symbol with each other one.
   private static let swaps = symbols.map { x in symbols.map { swap(x, $0) } }

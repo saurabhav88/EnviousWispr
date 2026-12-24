@@ -312,6 +312,11 @@ public final class LLMPolishStep: TextProcessingStep, PolishVocabularyConsumer {
   /// Called before LLM processing starts (pipeline uses this to set .polishing state).
   public var onWillProcess: (() -> Void)?
 
+  /// Called when the text is handed to the connector: after every check here that can skip the polish, so
+  /// not for a short text or an engine that is not ready. `text` of the context is what the model gets.
+  /// The polish does not wait for what this starts.
+  var onRequest: ((TextProcessingContext) -> Void)?
+
   /// #4287 PR 3: the provider of the EnviousMeet summary call running on a local engine now, or
   /// nil. Only the live dictation steps are wired (`WisprBootstrapper`); file import, re-polish
   /// and recovery keep this default and never skip for a summary.
@@ -1308,6 +1313,7 @@ public final class LLMPolishStep: TextProcessingStep, PolishVocabularyConsumer {
       let prewarmOutcome: AppleIntelligenceConnector.AFMPrewarmOutcome?
       // #1454: the Apple path stamps the request window like every other path, so the setup
       // observation (`observationStamp`) reads a real stamp for the Apple evidence arms.
+      onRequest?(context)
       setupObservation.requestStartedAt = .now
       do {
         (result, prewarmOutcome) = try await polishAppleWithinDeadline(
@@ -1448,6 +1454,7 @@ public final class LLMPolishStep: TextProcessingStep, PolishVocabularyConsumer {
 
     let llmStart = CFAbsoluteTimeGetCurrent()
     let response: LLMResult
+    onRequest?(context)
     setupObservation.requestStartedAt = .now
     do {
       response = try await polisher.polish(

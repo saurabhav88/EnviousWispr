@@ -13,10 +13,9 @@ package struct ScreenNames: Sendable {
     package let isOrdinary: @Sendable (String) -> Bool
     /// Is this a spelling that the dictionary accepts, as a word or as a well known name?
     package let isKnownSpelling: @Sendable (String) -> Bool
-    /// The words of a text that read as a person, place or organisation in that text.
-    package let nameWords: @Sendable (String) -> Set<String>
-    /// The words of a text that read as a place or an organisation in that text ("Milan", "Kroger").
-    package let placeWords: @Sendable (String) -> Set<String>
+    /// The words of a text that read as a person, place or organisation in that text, and those of them
+    /// that read as a place or an organisation ("Milan", "Kroger").
+    package let nameWords: @Sendable (String) -> (all: Set<String>, places: Set<String>)
     /// Is this the full name of somebody the dictionary has an entry for ("Claude", "Monet")?
     package let isFamous: @Sendable (_ first: String, _ last: String) -> Bool
     /// Is this phrase of two or more words a dictionary entry of its own ("pull request")?
@@ -101,7 +100,7 @@ package struct ScreenNames: Sendable {
     // Code lines name things, not people. "Mona Feld (mona@example.com)" is a person.
     if text.contains(where: { "{};=<>".contains($0) }) || text.contains(/[\w)]\(|\(\)/) { return }
     let line = Line(
-      tagged: words.nameWords(text), hasSmallLetters: text.contains(where: \.isLowercase),
+      tagged: words.nameWords(text).all, hasSmallLetters: text.contains(where: \.isLowercase),
       isCode: codingApp)
     var fullName: [Name] = []
     var before: String?
@@ -265,8 +264,7 @@ package struct ScreenNames: Sendable {
     guard !names.isEmpty || !digitNames.isEmpty else { return [] }
     let tokens = Self.pieces(text)
     let plain = tokens.map { ScreenNameSound.plain($0.bare) }
-    let tagged = words.nameWords(text)
-    let places = words.placeWords(text)
+    let (tagged, places) = words.nameWords(text)
     var taken = tokens.map { token in kept.contains { token.core.overlaps($0) } }
     var changes: [Change] = []
 

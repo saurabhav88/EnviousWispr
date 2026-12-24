@@ -2000,8 +2000,10 @@ import os
   private struct SureChecker: LearnedWordChecking {
     let armName = "test"
     let scoresAreComparable = true
+    let asked = OSAllocatedUnfairLock(initialState: 0)
     func decide(_ questions: [LearnedWordCheckQuestion]) async throws -> [LearnedWordCheckDecision] {
-      questions.map { LearnedWordCheckDecision(questionID: $0.id, approved: true, score: 0.99) }
+      asked.withLock { $0 += questions.count }
+      return questions.map { .init(questionID: $0.id, approved: true, score: 0.99) }
     }
   }
 
@@ -2022,7 +2024,8 @@ import os
     context.targetElement = box
     let reader = await Self.editorScreen(box: box, file: file)
     context.screenReader = reader
-    context.screenNameCheck = SureChecker()
+    let checker = SureChecker()
+    context.screenNameCheck = checker
     // A busy test Mac answers late, and that is not what this test is about.
     context.screenNameDeadline = .seconds(60)
 
@@ -2050,7 +2053,10 @@ import os
 
     let processed = try await wiring.processText(spoken) {}
     try await wiring.store(processed, UUID(), .ordinary)
+    await context.rememberedNameCheck?.early?.value
+    #expect(checker.asked.withLock { $0 } == 1, "asked while the polish runs")
     _ = await wiring.deliver(processed, .ordinary)
+    #expect(checker.asked.withLock { $0 } == 1, "and not again at the paste")
 
     let request = try #require(captured.requests.first)
     let pasted = "Ask Bryan and Joaquin to add a test for \(file ?? "session store dot swift"). "
@@ -2069,6 +2075,42 @@ import os
     #expect(metrics?.screenNameCheck == "answered")
     reader.settingsChanged(enabled: false, skippedApps: [])
     #expect(request.allowedScreenTexts.isEmpty, "a paste that still waits goes back to plain text")
+  }
+
+  /// #5556: when this fails, the app works on names for a text that can take none.
+  @Test("Nothing is asked during the polish for a text that takes no names")
+  func asksOnlyForAPaste() async throws {
+    let context = KernelSessionContext()
+    let box = Self.stubCaretElement()
+    context.screenReader = await Self.editorScreen(box: box)
+    context.screenNameCheck = SureChecker()
+    let polish = LLMPolishStep(keychainManager: KeychainManager(), localPolishers: .llamaForTests)
+    polish.setPolish(provider: .claude)
+    polish.llmModel = "claude-haiku-4-5"
+    polish.makePolisher = { _, _, _, _ in CannedPolisher(output: "Ask Joakim to add a test.") }
+    let steps = makeSteps(polish: polish)
+    steps.snippetExpansion.snippetVocabulary = Self.emailSnippets
+    let wiring = makeWiring(context: context, steps: steps)
+    let usual = "Ask Joakim to add a test."
+    for (name, said, pastes, copyOnly, language, isHeld) in [
+      ("usual", usual, true, false, "en", false),
+      ("held by Escape Recovery", usual, true, false, "en", true),
+      ("no paste", usual, false, false, "en", false),
+      ("copy only", usual, true, true, "en", false),
+      ("German", usual, true, false, "de", false),
+      ("three words", "Ask Joakim now.", true, false, "en", false),
+      ("a snippet", "Ask Joakim at backslash my email address.", true, false, "en", false),
+    ] {
+      context.config = .testDefault(
+        autoPasteToActiveApp: pastes, copyOnlyByPreference: copyOnly, languageMode: .locked(language),
+        llmProvider: .claude, llmModel: "claude-haiku-4-5")
+      context.holdsText = isHeld
+      _ = try await wiring.processText(said) {}
+      #expect((context.rememberedNameCheck != nil) == (name == "usual"), "\(name)")
+      // A model that loads sends this signal too.
+      polish.onWillProcess?()
+      #expect((context.rememberedNameCheck != nil) == (name == "usual"), "\(name)")
+    }
   }
 
   @Test("Paste spacing follows an accepted translation and falls back to the spoken language",

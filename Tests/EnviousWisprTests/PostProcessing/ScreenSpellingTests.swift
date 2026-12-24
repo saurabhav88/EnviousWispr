@@ -19,9 +19,9 @@ extension ScreenNames.WordKnowledge {
       isOrdinary: { ordinary.contains($0.lowercased()) },
       isKnownSpelling: { names.contains($0) || ordinary.contains($0.lowercased()) },
       nameWords: { text in
-        Set(text.split { !$0.isLetter }.map(String.init).filter(names.contains))
+        (Set(text.split { !$0.isLetter }.map(String.init).filter(names.contains)), [])
       },
-      placeWords: { _ in [] }, isFamous: { _, _ in false }, isOrdinaryPhrase: { _ in false })
+      isFamous: { _, _ in false }, isOrdinaryPhrase: { _ in false })
   }()
 }
 
@@ -254,5 +254,45 @@ struct ScreenSpellingTests {
     let other = ScreenNameSound.compare(heard: "Marcus", shown: "Zedify")
     #expect(other.likeness < 0.5)
     #expect(other.sameConsonants == false)
+  }
+
+  /// #5556: when this fails, a visible name that sounds like the heard one is missed, or another one is
+  /// written. These words use every letter rule at least once. The readings are those of the first version.
+  @Test("Each word has the readings that the limits were chosen with")
+  func readingsStayTheSame() {
+    let table = """
+      Adobe: adObE adOb; \
+      Agnieszka: agnyeSka agnEeSka agnEszka agnESka anEszka anESka aJnEszka aJnESka agnEstska anEstska; \
+      Aoi: owE aOE E; Ashley: aSlE aSlI; Ashling: aSlin aSliN aSlinJ; Augh: o oJ Og OJ; Aye: Ae Ie I; \
+      Ayşe: AS IS As Is; Becker: beker betsker beCker; \
+      Björk: byork bJurk bEurk burk bzurk bJork bEork bork bzork; Cate: kAt tsAt CAt; \
+      Christopher: kristofer Sristofer tSristofer Cristofer; Dhruv: drUv druv; Doughty: dOtE dUJtE; \
+      Dvořák: dvorZak dvorzak vorzak dvozak dvorJak dvoJak dvortSak dvotSak dvorak; Eau: O eO; \
+      Eigh: A Eg Ag EJ AJ Ig IJ; Eli: ElI; Erdoğan: erdOn erdowan erdogan erdoJan; Fitch: fiC fitS fitk; \
+      Genevieve: Jen@vEv zonvEev JenevEv; Ghosh: gOS goS JoS; Gli: glE lE JlE; Heidi: hEdE hAdE hIdE; \
+      Huawei: wowA huoI huavI huoE huavE huoA huavA; Hussain: husAn husIn; Iew: U Ev Ew; \
+      Ivaň: Evan ivanE ivan; Izaak: Iz@k izak itsak izok itsok; Joanna: yOna JOana yOana hOana zOana; \
+      João: Zow zwow Jwow JOnO yOnO hOnO zOnO JO yO hO zO; \
+      Jůza: JUza yUza hUza zUza JUtsa yUtsa hUtsa tSUtsa Juza yuza huza zuza; \
+      Kamińska: kaminiska kaminska; Knightley: knItlE kniJtlE nItlE niJtlE knItlI kniJtlI nItlI niJtlI; \
+      Kovačić: kovaCiC kovaSiS kovakik kovatSitS kovasik kovatsits; Maeve: mAv maEv; \
+      Monroe: monrO monru; Muñoz: mUnEoz munEoz munEots munoz munots; Müller: mUler mUyer muler muyer; \
+      Mądry: mondrE madrE; Niamh: nEv nEam nEav; Nkosi: nkosE enkosE; Phelps: felps fels; \
+      Phoebe: fEbE fOEb fUb; Qiu: CU CEo kEu CEu; Quinn: kwin Cuin; \
+      Siobhan: Siv@n sEoban Soban sEovan Sovan; Søren: sor@n sern suren soren; Thryve: TrIv trIv; \
+      Tsch: tsC tS C tsS S tsk k tstS; Txt: tkst tSt tzt Tt; Věra: vEera vera; \
+      Wałęsa: woensa vavensa walesa valesa; White: wIt vIt; Wright: rIt vrIt riJt vriJt; Yves: Ev ives; \
+      Åsa: Osa osa asa; Þór: TUr tUr Tor tor; Đorđe: JorJ yorEe hor zorz dord; Œuvre: Oeuvr uvr Uivr; \
+      Światek: SwEatek SvEatek swEatek svEatek; Šárka: Sarka sarka; \
+      Ţurcanu: tsurkanu tsurtsanu tsurCanu turkanu turtsanu turCanu; \
+      Źrebak: zrebak Jrebak tSrebak tsrebak; Żuk: zuk Juk tSuk tsuk; Žižek: zizek JiJek tSitSek tsitsek; \
+      Țepeș: tsepeS tepes
+      """
+    let words = table.split(separator: "; ").map { $0.split(separator: ": ") }
+    #expect(words.count == 67)
+    for word in words {
+      let readings = ScreenNameSound.readings(String(word[0])).map(\.text)
+      #expect(readings.joined(separator: " ") == word[1], "\(word[0])")
+    }
   }
 }
