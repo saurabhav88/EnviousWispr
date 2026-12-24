@@ -626,7 +626,7 @@ Use these. All live in `Sources/EnviousWisprAppKit/Views/Settings/SettingsCompon
 | `NoteAppTickRow` (`NoteAppParts.swift`) | A thing to include, in a setup sheet: a tick box, a title and one grey line, several under one heading. Also the one choice about future meetings in `MeetingSendPopover` (approved click-through 2026-12-23, #5652) | A switch row for a set where several apply at once |
 | `NoteAppFolderField` (`NoteAppParts.swift`) | The folder a setup uses: a folder icon, its name, its path and one button to change it (approved click-through 2026-12-23, #5652) | A text field for a path, a bare path label |
 | `NoteSampleCard` (`NoteAppParts.swift`) | A live sample of the note a choice makes, beside the choices (approved click-through 2026-12-23, #5652) | A picture or a fixed text sample |
-| `NoteAppSetupSheet` (`NoteAppSetupSheet.swift`) | The setup of one notes app: choices on the left, the sample on the right, Cancel and one filled button (approved click-through 2026-12-23, #5652) | A second setup window, settings spread over the tab |
+| `NoteAppSetupLayout` (`NoteAppSetupLayout.swift`) | The setup window of every notes app: choices on the left with `NoteAppSetupHeading` and `NoteAppSetupLine`, the sample on the right, Cancel and one filled button (approved click-through 2026-12-23, #5652) | A setup window with its own layout, settings spread over the tab |
 
 A control must answer on the whole area it paints (`code-conventions.md` FACT: view-patterns).
 

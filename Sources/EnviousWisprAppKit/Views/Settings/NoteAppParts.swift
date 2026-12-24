@@ -70,6 +70,8 @@ struct NoteAppFolderField<Trailing: View>: View {
 struct NoteAppPlaceField: View {
   let app: NoteApp
   let place: NotePlace
+  /// A new folder that is shown instead of `place`. It is made beside `place`.
+  var startsNew: String?
   @Binding var list: MeetingSendPopover.FolderList
   @Binding var chosen: NotePlace?
   /// Not nil while a new folder is being named.
@@ -86,6 +88,7 @@ struct NoteAppPlaceField: View {
   }
 
   private var isNewFolder: Bool {
+    if startsNew != nil { return true }
     guard let places else { return false }
     return MeetingSendPopover.isNew(place, among: places)
   }
@@ -103,7 +106,7 @@ struct NoteAppPlaceField: View {
         .font(.stRowLabel)
         .foregroundStyle(.stTextPrimary)
       NoteAppFolderField(
-        name: MeetingSendPopover.name(of: place, among: places ?? []),
+        name: startsNew ?? MeetingSendPopover.name(of: place, among: places ?? []),
         path: isNewFolder ? MeetingSendCopy.newFolderTag : ""
       ) { changeMenu }
     }
@@ -113,17 +116,21 @@ struct NoteAppPlaceField: View {
   private var changeMenu: some View {
     Menu {
       Picker(
-        selection: Binding(
+        selection: Binding<NotePlace?>(
           // The list has the folder's name as it is now; the saved one can be older.
-          get: { places?.first { $0.isSamePlace(as: place) } ?? place },
+          get: {
+            startsNew == nil ? places?.first { $0.isSamePlace(as: place) } ?? place : nil
+          },
           set: {
-            chosen = $0
+            guard let picked = $0 else { return }
+            chosen = picked
             newName = nil
             problem = nil
           })
       ) {
         ForEach(places ?? [], id: \.self) {
-          Text(verbatim: MeetingSendPopover.name(of: $0, among: places ?? [])).tag($0)
+          Text(verbatim: MeetingSendPopover.name(of: $0, among: places ?? []))
+            .tag(Optional($0))
         }
       } label: {
         Text(verbatim: MeetingSendCopy.change)
