@@ -361,8 +361,13 @@ struct TelemetryEmitterRegistryTests {
   /// single site, same per-take cadence; closed labels in `paste_key_wait` and an Int wait time,
   /// omitted when the take never asked to wait; no content, zero new rows; registry row unchanged
   /// apart from its named reader).
+  /// #5652: one new per_user_action meeting.note_sent site (`trackMeetingNoteSent`), keep whole;
+  /// one row per finished send, update or remove of a meeting note. Closed values and flags
+  /// only, no name, folder, title, domain, path or id. No existing row can carry it:
+  /// meeting.summary_finished is written before a send exists. Reader: founder and Claude, two
+  /// weeks after release.
   static let sitesFingerprint =
-    "15b4c1221f73f10c39f8918b67385872c0b7ad77c327f5bb62cd5f4ddbe1051b"
+    "39f3628a70e9964ac5087b471e2baec3f1cf22028d62f859df156a85c244b308"
   /// #4721: `api_key.validation_completed` graded (per_launch, keep) when the launch key check
   /// added `source=launch`; ceiling 106 -> 105. #4930 phase 2: `dictation.completed` graded
   /// (per_take, keep) when it gained the History commit timing fields; ceiling 105 -> 104.
