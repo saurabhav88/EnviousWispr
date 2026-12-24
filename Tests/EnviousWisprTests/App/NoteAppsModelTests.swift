@@ -1,0 +1,73 @@
+import EnviousWisprAppKitTestSupport
+import Foundation
+import Testing
+
+@testable import EnviousWisprAppKit
+@testable import EnviousWisprCore
+@testable import EnviousWisprStorage
+
+/// #5652: when these fail, a notes app looks set up although it was not saved, or a setup that
+/// this build cannot read is replaced.
+@MainActor
+@Suite("Notes apps setup in the app (#5652)", .tags(.productOutcome))
+struct NoteAppsModelTests {
+  private let directory = TestTemporaryDirectory.url
+    .appending(path: "NoteAppsModelTests-\(UUID().uuidString)", directoryHint: .isDirectory)
+  private var file: URL { directory.appending(path: "note-apps.json") }
+  private var store: NoteAppsStore { NoteAppsStore(directory: directory) }
+
+  private func turnOn(_ setup: inout NoteAppsSetup) {
+    setup[.obsidian] = .init(
+      isOn: true, parts: NoteParts(),
+      meetings: .obsidian(vaultPath: "/v", bookmark: nil, folder: "Meetings"))
+  }
+
+  @Test("the file is read at the first use, and a change is on disk before the app has it")
+  func loadsLateAndSavesFirst() throws {
+    let model = NoteAppsModel(store: store)
+    // Written after the model was made: only a late read sees it.
+    var saved = NoteAppsSetup()
+    turnOn(&saved)
+    try store.save(saved)
+    #expect(model.setup.appsOn == [.obsidian])
+
+    var changes = 0
+    model.onChange = { changes += 1 }
+    #expect(model.save { $0[.obsidian]?.isOn = false })
+    #expect(model.setup.appsOn.isEmpty)
+    #expect(store.load() == .loaded(model.setup))
+    #expect(model.save { _ in })
+    #expect(changes == 1)
+  }
+
+  @Test("a change that cannot be saved is not shown as made")
+  func failedSave() throws {
+    let model = NoteAppsModel(store: store)
+    #expect(model.setup.appsOn.isEmpty)
+    var changes = 0
+    model.onChange = { changes += 1 }
+    // A newer build wrote the file after our first read.
+    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    try Data(#"{"formatVersion": 99}"#.utf8).write(to: file)
+    #expect(model.save { turnOn(&$0) } == false)
+    #expect(model.setup.appsOn.isEmpty)
+    #expect(changes == 0)
+  }
+
+  @Test("a damaged setup asks for it again; one from a newer build is left alone")
+  func unusableFiles() throws {
+    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    try Data("{not json".utf8).write(to: file)
+    let damaged = NoteAppsModel(store: store)
+    #expect(damaged.state == .needsSetupAgain)
+    #expect(damaged.save { turnOn(&$0) })
+    #expect(damaged.state == .ready)
+
+    let bytes = Data(#"{"formatVersion": 99}"#.utf8)
+    try bytes.write(to: file)
+    let newer = NoteAppsModel(store: store)
+    #expect(newer.state == .readOnly)
+    #expect(newer.save { turnOn(&$0) } == false)
+    #expect(try Data(contentsOf: file) == bytes)
+  }
+}

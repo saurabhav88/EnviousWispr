@@ -223,7 +223,7 @@ public struct ObsidianDestination: NoteDestination {
     guard !clean.isEmpty else { return .failure(.writeFailed) }
 
     let parent = folder.split(separator: "/").dropLast().joined(separator: "/")
-    guard let parentURL = Self.folderURL(parent, in: root), Self.isFolder(parentURL) else {
+    guard let parentURL = Self.folderURL(parent, in: root) else {
       return .failure(.folderMissing)
     }
     func result(_ name: String) -> Result<NotePlace, NoteSendFailure> {
@@ -232,6 +232,8 @@ public struct ObsidianDestination: NoteDestination {
           vaultPath: Self.path(root), bookmark: bookmark, folder: Self.join(parent, name)))
     }
     do {
+      // The folders around it can be gone too.
+      try FileManager.default.createDirectory(at: parentURL, withIntermediateDirectories: true)
       let there = try Self.names(in: parentURL).first {
         $0.caseInsensitiveCompare(clean) == .orderedSame
           && Self.isFolder(parentURL.appending(path: $0))

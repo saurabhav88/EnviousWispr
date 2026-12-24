@@ -69,6 +69,8 @@ final class MeetingSummaryOwner {
     /// #4012 D8, R6: names a meeting that has no name yet with the summary's AI title
     /// (`MeetingCoordinator.assignAITitle`).
     var assignTitle: @MainActor (UUID, String) async -> Void = { _, _ in }
+    /// #5652: a summary was saved, with its links and its title: the meeting's note may go.
+    var contentReady: @MainActor (UUID) -> Void = { _ in }
     /// #3147 PR4A (D5): the meeting's visible turns (the same projection `visibleTranscript`
     /// reads, echo hidden) and its note blocks, for a summary with references. Nil when they
     /// are not known; read only on a qualified route.
@@ -564,6 +566,7 @@ final class MeetingSummaryOwner {
         provider: candidate.choice.provider,
         fallback: recoveryFallback, failureReason: recovery)
       await publishReferences(meetingID, answer: candidate.answer, text: candidate.text)
+      deps.contentReady(meetingID)
       return true
     case .userEditKept, .notesChanged, .baseChanged:
       emitAndLogFinished(
@@ -1087,6 +1090,7 @@ final class MeetingSummaryOwner {
       if unchanged, titleWanted, deps.isEnabled(), let title, !Task.isCancelled {
         await deps.assignTitle(meetingID, title)
       }
+      deps.contentReady(meetingID)
       return Ending(
         end: unchanged ? .written : .stale, savedMark: true,
         failureReason: recovery, fallback: recoveryFallback)
