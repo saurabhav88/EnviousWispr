@@ -214,6 +214,15 @@ enum NotionSetupCopy {
       "Notion setup window: the user is signed out on this Mac, and Notion gave no answer. Connections is a page in Notion's settings."
   )
 
+  /// Why the last sign-in did not work.
+  static func problem(_ phase: NotionSignInCoordinator.Phase) -> String? {
+    switch phase {
+    case .notAllowed: String(localized: notAllowed)
+    case .failed(let reason): signInFailed(reason)
+    case .idle, .waitingForBrowser, .finishing, .signedIn: nil
+    }
+  }
+
   static func signInFailed(_ reason: NoteSendFailure) -> String {
     if reason == .signInNeeded { return String(localized: signInNotFinished) }
     return MeetingSendCopy.words(reason, NotionSetupModel.about(place: ""))

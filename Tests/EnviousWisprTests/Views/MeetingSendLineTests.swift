@@ -120,7 +120,8 @@ struct MeetingSendActionTests {
     (.confirmSendAgain, "confirmSendAgain notion"), (.closeUnclear, "closeUnclear notion"),
     (.createFolder, "createMissingFolder notion"),
     (.sendWithoutTranscript, "sendWithoutTranscript notion"), (.choosePlace, "choosePlace notion"),
-    (.chooseVault, "chooseVault"), (.signIn, "openNoteApps"),
+    (.chooseVault, "chooseVault"), (.signIn, "signIn"), (.openBrowserAgain, "openBrowserAgain"),
+    (.cancelSignIn, "cancelSignIn"), (.openSetup, "openNoteApps"),
     (
       .openSystemSettings,
       "x-apple.systempreferences:com.apple.preference.security?Privacy_Automation"
@@ -139,10 +140,14 @@ struct MeetingSendActionTests {
     let asked = Asked(meeting)
     MeetingSendLine.perform(
       action, meetingID: meeting, app: .notion, sender: asked,
-      choosePlace: { asked.calls.append("choosePlace \($0.rawValue)") },
-      chooseVault: { asked.calls.append("chooseVault") },
-      openNoteApps: { asked.calls.append("openNoteApps") },
-      openURL: { asked.calls.append($0.absoluteString) })
+      others: .init(
+        signIn: { asked.calls.append("signIn") },
+        openBrowserAgain: { asked.calls.append("openBrowserAgain") },
+        cancelSignIn: { asked.calls.append("cancelSignIn") },
+        choosePlace: { asked.calls.append("choosePlace \($0.rawValue)") },
+        chooseVault: { asked.calls.append("chooseVault") },
+        openNoteApps: { asked.calls.append("openNoteApps") },
+        openURL: { asked.calls.append($0.absoluteString) }))
     #expect(asked.calls == [expected])
   }
 }

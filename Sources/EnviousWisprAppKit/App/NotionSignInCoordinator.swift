@@ -39,6 +39,8 @@ final class NotionSignInCoordinator {
   @ObservationIgnored private var running: Task<Void, Never>?
   @ObservationIgnored private var attempt = 0
   @ObservationIgnored private var page: URL?
+  /// What to show after this sign-in. Nil: the settings.
+  @ObservationIgnored private var showsWhenDone: (@MainActor () -> Void)?
   /// Our registration from a sign-in that is not finished. A finished one is in the session.
   @ObservationIgnored private var newClientID: String?
   /// The registration that Notion did not know. It is replaced one time only.
@@ -52,10 +54,13 @@ final class NotionSignInCoordinator {
 
   var isBusy: Bool { phase == .waitingForBrowser || phase == .finishing }
 
-  func start() { begin(signingOutFirst: false) }
+  /// `showing` brings back the window that asked for the sign-in. Nil: the settings.
+  func start(showing: (@MainActor () -> Void)? = nil) {
+    begin(signingOutFirst: false, showing: showing)
+  }
 
   /// Signs out here and at Notion, then opens Notion's page again.
-  func useAnotherWorkspace() { begin(signingOutFirst: true) }
+  func useAnotherWorkspace() { begin(signingOutFirst: true, showing: nil) }
 
   func openBrowserAgain() {
     guard phase == .waitingForBrowser, let page else { return }
@@ -88,8 +93,9 @@ final class NotionSignInCoordinator {
 
   // MARK: - One attempt
 
-  private func begin(signingOutFirst: Bool) {
+  private func begin(signingOutFirst: Bool, showing: (@MainActor () -> Void)?) {
     guard !isBusy else { return }
+    showsWhenDone = showing
     attempt += 1
     let current = attempt
     phase = .waitingForBrowser
@@ -201,8 +207,9 @@ final class NotionSignInCoordinator {
     }
     if case .signedIn(let workspace) = end {
       dependencies.signedIn(workspace)
-      dependencies.showSettings()
+      (showsWhenDone ?? dependencies.showSettings)()
     }
+    showsWhenDone = nil
   }
 }
 

@@ -65,6 +65,8 @@ final class MeetingNoteSender {
       let canChoosePlace: Bool
       /// False: the app is off, so nothing new is sent to it.
       var isOn = true
+      /// It is the page that all our other pages are in, so only the setup can choose another one.
+      var isRootPage = false
       /// The app has no trash for this note.
       var removesForGood = false
       /// It did not go, and it is still asked for.
@@ -109,6 +111,8 @@ final class MeetingNoteSender {
     case blockedByAdmin(About)
     case permissionRefused(About)
     case noteLocked(About)
+    /// The note in Notion has the user's own pages in it, which an update would delete.
+    case holdsPages(About)
     case tooLarge(About)
     case appChanged(About)
     case typingNotSaved(About)
@@ -248,6 +252,7 @@ final class MeetingNoteSender {
       app: key.app, place: place?.displayName ?? "",
       action: request?.action ?? newlySaved[key] ?? (note.receipt == nil ? .create : nil),
       canChoosePlace: request?.action == .create, isOn: isOn(key.app),
+      isRootPage: rootPage.map { place?.isSamePlace(as: $0) == true } ?? false,
       canCancel: note.pending?.phase == .wanted, canClose: note.pending?.phase == .writing)
     if let action = sending[key] { return .sending(asking(about, action)) }
     // Nothing of ours is there, and the user turned the app off.
@@ -321,6 +326,7 @@ final class MeetingNoteSender {
     case .blockedByAdmin: .blockedByAdmin(about)
     case .placeReadOnly: .placeReadOnly(about)
     case .noteLocked: .noteLocked(about)
+    case .holdsPages: .holdsPages(about)
     case .tooLarge: .tooLarge(about)
     case .appChanged: .appChanged(about)
     case .typingNotSaved: .typingNotSaved(about)
@@ -524,10 +530,8 @@ final class MeetingNoteSender {
 
   func createMissingFolder(_ meetingID: UUID, _ app: NoteApp) {
     perform(meetingID, app) { sender, key in
-      guard let destination = sender.deps.destinations[app],
-        let request = sender.requestToRepeat(key), request.action == .create
-      else { return }
-      switch await destination.makePlace(named: request.place.lastName, beside: request.place) {
+      guard let request = sender.requestToRepeat(key), request.action == .create else { return }
+      switch await sender.makePlace(named: request.place.lastName, beside: request.place) {
       case .success(let place): await sender.start(key, request, in: place)
       case .failure(let reason):
         await sender.change(key) { $0.problem = sender.problem(reason, after: $0.problem) }
@@ -592,14 +596,30 @@ final class MeetingNoteSender {
 
   /// The folders or pages that Change… offers.
   func places(near place: NotePlace) async -> Result<[NotePlace], NoteSendFailure> {
-    await deps.destinations[place.app]?.places(near: place) ?? .failure(.writeFailed)
+    await deps.destinations[place.app]?.places(near: base(for: place)) ?? .failure(.writeFailed)
   }
 
   func makePlace(named name: String, beside place: NotePlace) async
     -> Result<NotePlace, NoteSendFailure>
   {
-    await deps.destinations[place.app]?.makePlace(named: name, beside: place)
+    let base = base(for: place)
+    if let rootPage, base == rootPage,
+      name.caseInsensitiveCompare(rootPage.displayName) == .orderedSame
+    {
+      return .success(rootPage)
+    }
+    return await deps.destinations[place.app]?.makePlace(named: name, beside: base)
       ?? .failure(.writeFailed)
+  }
+
+  /// The Notion page from the setup. All our other pages there are in it.
+  private var rootPage: NotePlace? { deps.setup()?[.notion]?.meetings }
+
+  /// Where the list of folders starts and where a new one goes. A Notion page lists only the
+  /// pages in it, and the page of a note can be gone, so there it is always the root page.
+  private func base(for place: NotePlace) -> NotePlace {
+    guard case .notion = place else { return place }
+    return rootPage ?? place
   }
 
   // MARK: - Looking again
@@ -1341,8 +1361,8 @@ extension MeetingNoteSender.Line {
       .unclear(let about), .secondCopy(let about), .noteGone(let about), .folderGone(let about),
       .vaultGone(let about), .signIn(let about), .signInUnreadable(let about),
       .placeReadOnly(let about), .blockedByAdmin(let about), .permissionRefused(let about),
-      .noteLocked(let about), .tooLarge(let about), .appChanged(let about),
-      .typingNotSaved(let about), .failed(let about):
+      .noteLocked(let about), .holdsPages(let about), .tooLarge(let about),
+      .appChanged(let about), .typingNotSaved(let about), .failed(let about):
       about
     }
   }
@@ -1392,8 +1412,8 @@ extension NoteSendFailure {
     case .offline, .serverUnavailable, .vaultMissing, .permissionRefused, .signInNeeded,
       .signInUnreadable, .appChanged, .unclear:
       true
-    case .folderMissing, .blockedByAdmin, .placeReadOnly, .noteLocked, .tooLarge, .typingNotSaved,
-      .writeFailed, .recordNotSaved, .noteMissing:
+    case .folderMissing, .blockedByAdmin, .placeReadOnly, .noteLocked, .holdsPages, .tooLarge,
+      .typingNotSaved, .writeFailed, .recordNotSaved, .noteMissing:
       false
     }
   }

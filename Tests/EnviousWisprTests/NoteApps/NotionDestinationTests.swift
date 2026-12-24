@@ -449,7 +449,7 @@ struct NotionDestinationTests {
     rig.notion.edit(FakeNotion.id(5)) { $0.isDatabase = isDatabase }
     #expect(
       await rig.destination.update(receipt, with: note(decision: "Wait"), keepOldCopy: true)
-        == .nothingWritten(.writeFailed))
+        == .nothingWritten(.holdsPages))
     #expect(rig.notion.page(receipt.noteID)?.text == Self.body)
     #expect(rig.notion.page(FakeNotion.id(5))?.isInTrash == false)
   }
