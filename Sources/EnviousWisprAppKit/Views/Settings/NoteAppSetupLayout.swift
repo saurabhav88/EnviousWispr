@@ -99,12 +99,12 @@ struct NoteAppSetupLayout<Place: View, More: View>: View {
   private var buttons: some View {
     HStack(spacing: 8) {
       if isChange {
-        Button(action: turnOff) {
+        Button(role: .destructive, action: turnOff) {
           EnviousButtonLabel(
             LocalizedStringResource(
               "Turn off", comment: "Note app setup: stop sending notes to this app."))
         }
-        .settingsButton(.quiet, isEnabled: !isWorking)
+        .settingsButton(isEnabled: !isWorking)
       }
       Spacer()
       Button {
