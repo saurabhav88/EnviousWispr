@@ -1,12 +1,14 @@
 # EnviousWispr Design Book
 
-The single source for how the macOS app looks. Every Claude or Codex session reads this file before it designs, builds or changes any app screen, card, control, icon or animation.
+The single source for how the macOS app looks. Every Claude or Codex session looks here, through the lookup under "How to use this book", before it designs, builds or changes any app screen, card, control, icon or animation.
 
 - **Scope:** the macOS app (Settings window, onboarding, the recording pill and its notices). The website is not covered yet (#4508). Marketing visuals follow `.claude/skills/brand-guide/SKILL.md`.
 - **Authority:** the values block below is the only place token values are edited. `scripts/design/generate-tokens.py` writes `Sources/EnviousWisprAppKit/Views/Design/DesignTokens.generated.swift` from it. Never edit the generated file. `DesignTokensSyncTests` fails when the two disagree. When adding a color, font, layout or motion token, also add it to the matching `compiled*` table in `DesignTokensSyncTests.swift`.
 - **The look is approved.** It came out of many founder review rounds. Reuse it. Do not redesign, "improve" or restyle a part while building a feature. A visible change needs the founder's approval as its own change.
 
 ## How to use this book
+
+**Start with the lookup, not with this file:** `python3 scripts/design/ui.py` prints the rules, parts and screens on one page. `python3 scripts/design/ui.py <words or an exact name>` finds a screen, part, setting, token or on-screen text, and gives its Swift file and line, its picture (and whether the picture may be old), the parts it uses, its tests and the founder decisions about it. It reads this book, the atlas, the Settings Map and the code each time, so change those, never the script's output. Read a section here when the lookup points to it.
 
 0. **See it before you build it.** Before you build, describe or mock up any screen, open the screen atlas in `design/atlas/` (`README.md`, `inventory.md`, `index.html`). It has a picture of every Settings page and tab, the three recording pill designs in their states, one picture per kind of pill notice, the logos as files, a starter page, and copy-ready HTML parts on these tokens. Its README lists what it does not show yet. Copy from it instead of drawing EnviousWispr from scratch.
 1. **Pick a part from "Approved parts".** If a part exists for the job, use it. Never build a second card, banner, button, row or badge.
