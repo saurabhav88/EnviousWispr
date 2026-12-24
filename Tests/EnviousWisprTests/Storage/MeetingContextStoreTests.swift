@@ -107,6 +107,14 @@ struct MeetingContextStoreTests {
     #expect((deep[2] as? [String: String]) == ["x": "y"])
     #expect((facts[1]["value"] as? [String: Any])?["location"] as? String == "Room 4")
     #expect(facts[2]["kind"] as? String == "attendee")
+    guard case .loaded(let context) = store.loadContext(meeting: record.id) else {
+      Issue.record("context did not load")
+      return
+    }
+    // A fact saved before these keys reads them as unknown, never zero or false.
+    let older = try #require(context.calendarEvents.first)
+    #expect(older.rivalEvents == nil)
+    #expect(older.isCanceled == nil)
   }
 
   @Test("damaged JSON or a folder at the path reads as unreadable; append refuses and keeps it")

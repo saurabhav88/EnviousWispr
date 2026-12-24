@@ -465,11 +465,12 @@ final class MeetingDocumentsOwner {
     // reached disk before this edit (#4044).
     let inputs = entry.manifest.summary?.inputs
     let writtenInParts = entry.manifest.summary?.writtenInParts
+    let summaryWriter = entry.manifest.summary?.writer
     let gen = generation(meetingID)
     let result = await perform(meetingID) {
       try $0.saveSummary(
         text, origin: .userEdited, inputs: inputs, writtenInParts: writtenInParts,
-        meeting: meetingID)
+        writer: summaryWriter, meeting: meetingID)
     }
     await deps.afterEditWrite()
     guard generation(meetingID) == gen, var current = entries[meetingID] else { return }
@@ -495,7 +496,8 @@ final class MeetingDocumentsOwner {
   /// when the meeting was deleted or the write failed.
   func publishGeneratedSummary(
     _ meetingID: UUID, text: String, inputs: SummaryInputs, writtenInParts: Bool,
-    approvedUserEdit: String?, publication: MeetingStore.SummaryPublication = .automatic
+    writer: MeetingDocumentsManifest.Writer, approvedUserEdit: String?,
+    publication: MeetingStore.SummaryPublication = .automatic
   ) async -> MeetingStore.GeneratedSummarySave? {
     guard !forgotten.contains(meetingID) else { return nil }
     // Typing in the summary not yet saved is saved first: it is the user's text, so the
@@ -512,7 +514,7 @@ final class MeetingDocumentsOwner {
     let gen = generation(meetingID)
     let result = await perform(meetingID) {
       try $0.saveGeneratedSummary(
-        text, inputs: inputs, writtenInParts: writtenInParts,
+        text, inputs: inputs, writtenInParts: writtenInParts, writer: writer,
         approvedUserEdit: approvedUserEdit, meeting: meetingID, publication: publication)
     }
     await deps.afterGeneratedWrite()
@@ -632,12 +634,13 @@ final class MeetingDocumentsOwner {
       guard let text = entry.summary else { continue }
       let inputs = entry.manifest.summary?.inputs
       let writtenInParts = entry.manifest.summary?.writtenInParts
+      let summaryWriter = entry.manifest.summary?.writer
       let outcome = writer.runBounded(
         until: deadline,
         {
           _ = try $0.saveSummary(
             text, origin: .userEdited, inputs: inputs, writtenInParts: writtenInParts,
-            meeting: meetingID)
+            writer: summaryWriter, meeting: meetingID)
         },
         late: { _ in })
       if case .finished(.failure(let error)) = outcome {

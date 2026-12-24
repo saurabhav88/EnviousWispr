@@ -13,7 +13,8 @@ struct MeetingCalendarLookupTests {
   private typealias Candidate = CalendarAccess.Candidate
 
   private static func snapshot(_ title: String) -> CalendarEventSnapshot {
-    CalendarEventSnapshot(title: title, start: Date(), end: Date(), attendees: [])
+    CalendarEventSnapshot(
+      title: title, start: Date(), end: Date(), attendees: [], rivalEvents: 0, isCanceled: false)
   }
 
   @Test("one event is used; none gives nil")
@@ -48,6 +49,18 @@ struct MeetingCalendarLookupTests {
       Candidate(title: "Acme renewal call", hasMeetingPlace: true),
     ]
     #expect(CalendarAccess.pick(events) == 1)
+  }
+
+  @Test("other named events count as rivals, with or without a link; blank titles do not")
+  func rivals() {
+    let call = Candidate(title: "Acme call", hasMeetingPlace: true)
+    #expect(CalendarAccess.rivalEvents([call], besides: 0) == 0)
+    let events = [
+      Candidate(title: "Focus time", hasMeetingPlace: false), call,
+      Candidate(title: "  ", hasMeetingPlace: true),
+    ]
+    #expect(CalendarAccess.pick(events) == 1)
+    #expect(CalendarAccess.rivalEvents(events, besides: 1) == 1)
   }
 
   @Test("blank titles never count, and long ones are cut to 120 characters")

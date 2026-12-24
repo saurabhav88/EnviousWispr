@@ -209,32 +209,36 @@ struct MeetingDocumentsStoreTests {
       promptVersion: 3, providerID: "appleIntelligence", configurationSHA256: "c")
 
     let outcome = try store.saveGeneratedSummary(
-      "Generated", inputs: inputs, writtenInParts: true,
+      "Generated", inputs: inputs, writtenInParts: true, writer: .excerpts,
       approvedUserEdit: nil, meeting: record.id)
     guard case .saved(let saved) = outcome else {
       Issue.record("Generated summary was not saved")
       return
     }
     #expect(saved.summary?.writtenInParts == true)
+    #expect(saved.summary?.writer == .excerpts)
 
     let decoded = try MeetingStore.decoder.decode(
       MeetingDocumentsManifest.self,
       from: Data(contentsOf: store.documentsURL(for: record.id)))
     #expect(decoded.summary?.writtenInParts == true)
+    #expect(decoded.summary?.writer == .excerpts)
 
     _ = try store.saveSummary(
       "Edited", origin: .userEdited, inputs: inputs,
-      writtenInParts: decoded.summary?.writtenInParts, meeting: record.id)
+      writtenInParts: decoded.summary?.writtenInParts, writer: decoded.summary?.writer,
+      meeting: record.id)
     #expect(try store.loadDocuments(meeting: record.id).manifest.summary?.writtenInParts == true)
+    #expect(try store.loadDocuments(meeting: record.id).manifest.summary?.writer == .excerpts)
 
     // Same inputs, another generation: the older edited text keeps its own provenance.
     _ = try store.saveGeneratedSummary(
-      "New generation", inputs: inputs, writtenInParts: false,
+      "New generation", inputs: inputs, writtenInParts: false, writer: .model,
       approvedUserEdit: MeetingDocumentHash.sha256("Edited"), meeting: record.id)
     #expect(try store.loadDocuments(meeting: record.id).manifest.summary?.writtenInParts == false)
     _ = try store.saveSummary(
       "Edit of the older generation", origin: .userEdited, inputs: inputs,
-      writtenInParts: true, meeting: record.id)
+      writtenInParts: true, writer: .model, meeting: record.id)
     #expect(try store.loadDocuments(meeting: record.id).manifest.summary?.writtenInParts == true)
 
     // An edit made outside the app keeps the record the same way.
@@ -242,15 +246,17 @@ struct MeetingDocumentsStoreTests {
     let repaired = try store.loadDocuments(meeting: record.id)
     #expect(repaired.repaired == true)
     #expect(repaired.manifest.summary?.writtenInParts == true)
+    #expect(repaired.manifest.summary?.writer == .model)
 
     // A summary the user wrote from scratch has no provenance, whatever the caller passes.
     let (emptyStore, emptyRecord) = try makeMeeting()
     _ = try emptyStore.saveSummary(
       "My own summary", origin: .userEdited, inputs: nil, writtenInParts: true,
-      meeting: emptyRecord.id)
+      writer: .model, meeting: emptyRecord.id)
     let scratch = try emptyStore.loadDocuments(meeting: emptyRecord.id)
     #expect(scratch.manifest.summary?.inputs == nil)
     #expect(scratch.manifest.summary?.writtenInParts == nil)
+    #expect(scratch.manifest.summary?.writer == nil)
   }
 
   @Test("an old documents file without parts provenance loads as unknown")
@@ -273,6 +279,7 @@ struct MeetingDocumentsStoreTests {
     #expect(loaded.summary == text)
     #expect(loaded.manifest.summary?.inputs?.providerID == "appleIntelligence")
     #expect(loaded.manifest.summary?.writtenInParts == nil)
+    #expect(loaded.manifest.summary?.writer == nil)
     #expect(loaded.repaired == false)
     // #4286: a manifest from before the facts fingerprint decodes with none.
     #expect(loaded.manifest.summary?.inputs?.contextSHA256 == nil)
@@ -313,7 +320,7 @@ struct MeetingDocumentsStoreTests {
       transcriptSHA256: "t", notesRevision: 0, speakerNamesSHA256: "s", promptVersion: 4,
       providerID: "openAI", configurationSHA256: "c", contextSHA256: "f")
     _ = try store.saveGeneratedSummary(
-      "Generated", inputs: inputs, writtenInParts: false, approvedUserEdit: nil,
+      "Generated", inputs: inputs, writtenInParts: false, writer: .model, approvedUserEdit: nil,
       meeting: record.id)
     let raw = try JSONSerialization.jsonObject(
       with: Data(contentsOf: store.documentsURL(for: record.id))) as? [String: Any]

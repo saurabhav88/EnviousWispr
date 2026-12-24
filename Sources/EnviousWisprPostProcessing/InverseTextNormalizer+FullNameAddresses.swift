@@ -1,3 +1,4 @@
+import EnviousWisprCore
 import Foundation
 
 /// #5632: "John Smith at gmail.com" is `johnsmith@gmail.com`.
@@ -197,7 +198,7 @@ extension InverseTextNormalizer {
     if let known = Self.savedSpelling(of: mailbox, host: host, saved) {
       return .address(known, start: start)
     }
-    if english, !isCued, !SavedEmailAddress.personalMailHosts.contains(host) {
+    if english, !isCued, !PersonalMailHosts.all.contains(host) {
       // A company host: not the person's own website, a work or a brand.
       let labels = host.split(separator: ".").map(String.init)
       let hasLongEnding = SavedEmailAddress.twoLabelEndings.contains(

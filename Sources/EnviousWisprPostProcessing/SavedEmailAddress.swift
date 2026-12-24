@@ -1,3 +1,4 @@
+import EnviousWisprCore
 import Foundation
 
 /// A string that is exactly ONE email address, written with `@` or with a spoken "at" (#5620).
@@ -11,17 +12,6 @@ package struct SavedEmailAddress: Sendable, Equatable {
   package static let twoLabelEndings: Set<String> = Set(
     ("co.uk org.uk ac.uk gov.uk com.au net.au org.au co.nz co.in com.br co.za com.mx com.ar "
       + "co.jp com.sg com.pl co.il com.tr co.kr com.cn com.hk com.tw")
-      .split(separator: " ").map(String.init))
-
-  /// Mail services where people hold personal mailboxes, so a name before one is a mailbox far
-  /// more often than not.
-  package static let personalMailHosts: Set<String> = Set(
-    ("gmail.com googlemail.com yahoo.com yahoo.co.uk ymail.com hotmail.com hotmail.co.uk "
-      + "outlook.com live.com msn.com icloud.com me.com mac.com aol.com proton.me "
-      + "protonmail.com pm.me fastmail.com hey.com gmx.com gmx.de gmx.net web.de t-online.de "
-      + "mail.com zoho.com comcast.net verizon.net btinternet.com orange.fr wanadoo.fr "
-      + "laposte.net sfr.fr libero.it uol.com.br bol.com.br terra.com.br wp.pl o2.pl onet.pl "
-      + "interia.pl mail.ru yandex.ru qq.com 163.com naver.com rediffmail.com")
       .split(separator: " ").map(String.init))
 
   /// What stands between the mailbox and the host. A longer form comes before the one inside it;
@@ -57,7 +47,7 @@ package struct SavedEmailAddress: Sendable, Equatable {
     let forms = Self.separators.map { mailbox + $0 + host }
     // At any other host this can be a website (`support.verbena.com`).
     let isMailbox =
-      Self.personalMailHosts.contains(host) && !InverseTextNormalizer.mailboxWords.contains(mailbox)
+      PersonalMailHosts.all.contains(host) && !InverseTextNormalizer.mailboxWords.contains(mailbox)
     return isMailbox ? forms + formsWithoutSign : forms
   }
 
@@ -140,7 +130,7 @@ package struct SavedEmailAddress: Sendable, Equatable {
   /// each half that changed, at most half of the letters differ. The host is compared without
   /// its ending, and a changed host is never a mishearing of a personal mail service.
   package func looksLikeMishearing(of other: SavedEmailAddress) -> Bool {
-    if host != other.host, Self.personalMailHosts.contains(host) { return false }
+    if host != other.host, PersonalMailHosts.all.contains(host) { return false }
     func isClose(_ a: String, _ b: String) -> Bool {
       CustomWordsImportCompareEngine.editDistance(a, b, cap: max(a.count, b.count) / 2) != nil
     }

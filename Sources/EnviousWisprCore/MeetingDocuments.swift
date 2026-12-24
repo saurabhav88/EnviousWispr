@@ -54,15 +54,26 @@ public struct MeetingDocumentsManifest: Sendable, Equatable, Codable {
     /// Whether the generation this text came from summarized in parts (#4044); edits keep it.
     /// Nil when unknown: no inputs, or a file written before this field.
     public var writtenInParts: Bool?
+    /// Who wrote the generated text this came from (#5652); edits keep it. Nil when unknown: no
+    /// inputs, or a file written before this field.
+    public var writer: Writer?
 
     public init(
-      sha256: String, origin: Origin, inputs: SummaryInputs?, writtenInParts: Bool? = nil
+      sha256: String, origin: Origin, inputs: SummaryInputs?, writtenInParts: Bool? = nil,
+      writer: Writer? = nil
     ) {
       self.sha256 = sha256
       self.origin = origin
       self.inputs = inputs
       self.writtenInParts = writtenInParts
+      self.writer = writer
     }
+  }
+
+  public enum Writer: String, Sendable, Equatable, Codable {
+    case model
+    /// The model did not finish: the text is excerpts from the meeting.
+    case excerpts
   }
 
   public enum Origin: String, Sendable, Equatable, Codable {

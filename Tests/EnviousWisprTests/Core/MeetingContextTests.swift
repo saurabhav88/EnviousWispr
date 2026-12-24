@@ -162,7 +162,7 @@ struct MeetingContextTests {
   func writtenFactsReadBack() throws {
     let event = CalendarEventFact(
       title: "Acme x Envious: renewal", start: Date(timeIntervalSinceReferenceDate: 815_000_000),
-      end: Date(timeIntervalSinceReferenceDate: 815_002_700))
+      end: Date(timeIntervalSinceReferenceDate: 815_002_700), rivalEvents: 1, isCanceled: false)
     let person = AttendeeFact(
       name: nil, email: "li@acme.com", role: .optional, status: .tentative, isSelf: false,
       isOrganizer: false)
@@ -175,5 +175,14 @@ struct MeetingContextTests {
     #expect(reread.calendarEvents == [event])
     #expect(reread.attendees == [person])
     #expect(reread.facts.allSatisfy { $0.source == "calendar.eventkit" && $0.capturedAt == at })
+    // The match evidence is not told to the summary.
+    let plain = CalendarEventFact(title: event.title, start: event.start, end: event.end)
+    let without = MeetingContext(facts: [
+      plain.fact(source: MeetingFact.eventKitSource, capturedAt: at),
+      person.fact(source: MeetingFact.eventKitSource, capturedAt: at),
+    ])
+    #expect(
+      MeetingPromptFacts(startedAt: at, recordedDurationMs: 1, callApp: nil, context: context)
+        == MeetingPromptFacts(startedAt: at, recordedDurationMs: 1, callApp: nil, context: without))
   }
 }

@@ -1625,6 +1625,7 @@ struct MeetingSummaryOwnerTests {
         ])
       let saved = try #require(rig.summaryOnDisk(id))
       #expect(saved.contains("we ship Friday"))
+      #expect(try rig.manifest(id).summary?.writer == .excerpts)
     }
 
     // Preview replacement path also preserves fallback + failureReason when kept.
@@ -1644,6 +1645,7 @@ struct MeetingSummaryOwnerTests {
       previewRig.world.finished == [
         Self.row(.written, .local, provider: .egM, fallback: .highlights, failureReason: .truncated)
       ])
+    #expect(try previewRig.manifest(id).summary?.writer == .excerpts)
   }
 
   @Test(
@@ -2821,12 +2823,14 @@ struct MeetingSummaryOwnerTests {
       await Self.eventually("summary settled") { world.finished.count == 1 }
       let summary = try #require(try rig.manifest(id).summary)
       #expect(summary.writtenInParts == inParts)
+      #expect(summary.writer == .model)
       #expect(rig.summaryOnDisk(id) == "## Overview\nShip Friday.")
       #expect(await rig.documents.load(id))
 
       rig.documents.setSummary(id, "Edited")
       #expect(await rig.documents.flushSummary(id))
       #expect(try rig.manifest(id).summary?.writtenInParts == inParts)
+      #expect(try rig.manifest(id).summary?.writer == .model)
 
       // Hold the debounce so the quit path is the writer being tested.
       let gate = MeetingDocumentsOwnerTests.DebounceGate()
@@ -2837,6 +2841,7 @@ struct MeetingSummaryOwnerTests {
       quitting.flushForQuit(deadline: .now() + .seconds(5))
       #expect(rig.summaryOnDisk(id) == "Edited at quit")
       #expect(try rig.manifest(id).summary?.writtenInParts == inParts)
+      #expect(try rig.manifest(id).summary?.writer == .model)
     }
   }
 
