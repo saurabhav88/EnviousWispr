@@ -1,13 +1,17 @@
 import AppKit
+import EnviousWisprAppKitTestSupport
 import EnviousWisprCore
+import EnviousWisprNoteApps
 import EnviousWisprServices
+import EnviousWisprStorage
 import SwiftUI
 
 @testable import EnviousWisprAppKit
 
 /// The approved-parts sheets for `DesignRenderHarness` (#4506): every part DESIGN.md lists under
 /// "Approved parts", built from the real production component with fixed test data and actions
-/// that do nothing. Four sheets keep each one readable: structure, controls, cards and filePages.
+/// that do nothing. Five sheets keep each one readable: structure, controls, cards, filePages and
+/// noteApps.
 ///
 /// States, per the component's own contract (a state is shown only where the part has it):
 /// - at rest: every part;
@@ -30,7 +34,8 @@ import SwiftUI
 /// issue: `DictionaryHelpTour` and `HelpQuestionRow` (#5268), `OpenAIAuthModeRow` and
 /// `PolishWhyBlock` (#5394), `LibraryToolbar` and `LibraryToolbarButton` (#5472),
 /// `MoreActionsButton` (EG-1 size cards follow-up to #5482), `.floatingCardSurface()` (#5582),
-/// the whole `filePages` sheet (#5613), `TranscribeFileVideoBox` in it (#5634).
+/// the whole `filePages` sheet (#5613), `TranscribeFileVideoBox` in it (#5634), the whole
+/// `noteApps` sheet (#5652).
 enum DesignPartsSheets {
   /// DESIGN.md "Approved parts" names, mapped to where each appears in the sheets below.
   /// `DesignRenderHarness.partsSheetsCoverTheBook` compares this list with DESIGN.md.
@@ -87,6 +92,12 @@ enum DesignPartsSheets {
     "TranscribeFileVideoBox": "filePages",
     "EGOneSizeCards": "filePages",
     "style: .list": "filePages",
+    "MeetingSendLine": "noteApps",
+    "MeetingSendPopover": "noteApps",
+    "NoteAppTickRow": "noteApps",
+    "NoteAppFolderField": "noteApps",
+    "NoteSampleCard": "noteApps",
+    "NoteAppSetupSheet": "noteApps",
   ]
 
   /// `filePage`: the real Set up page of Transcribe a File, which only the `filePages` sheet
@@ -98,6 +109,7 @@ enum DesignPartsSheets {
     case "controls": AnyView(ControlsSheet())
     case "cards": AnyView(CardsSheet())
     case "filePages": AnyView(FilePagesSheet(page: filePage ?? AnyView(EmptyView())))
+    case "noteApps": AnyView(NoteAppsSheet())
     default: nil
     }
   }
@@ -632,6 +644,102 @@ enum DesignPartsSheets {
           }
         }
       }
+    }
+  }
+
+  /// Sending meeting notes to a notes app (#5652). Nothing here reads a vault or sends a note.
+  struct NoteAppsSheet: View {
+    private let parts = NoteAppsParts()
+
+    private static func line(_ line: MeetingNoteSender.Line) -> some View {
+      MeetingSendLineBody(content: MeetingSendCopy.content(for: line, vaultName: "Work")) { _ in }
+    }
+
+    private static func about(_ action: PendingNote.Action?) -> MeetingNoteSender.Line.About {
+      .init(app: .obsidian, place: "Clients/Acme", action: action, canChoosePlace: true)
+    }
+
+    var body: some View {
+      VStack(alignment: .leading, spacing: 16) {
+        DesignPartsSheets.label("NoteAppTickRow, on and off")
+        NoteAppTickRow(
+          title: "AI summary", line: "With decisions and tasks.", isOn: .constant(true))
+        NoteAppTickRow(
+          title: "Full transcript", line: "Every word, with speaker names.", isOn: .constant(false))
+        DesignPartsSheets.label("NoteAppFolderField, with and without a path")
+        NoteAppFolderField(name: "Work", path: "Documents/Work") {
+          Button {
+          } label: {
+            EnviousButtonLabel("Change\u{2026}")
+          }
+          .settingsButton(.quiet, isEnabled: true)
+        }
+        NoteAppFolderField(name: "No vault chosen", path: "") { EmptyView() }
+        DesignPartsSheets.label("NoteSampleCard")
+        NoteSampleCard(
+          title: NoteAppSetupModel.sampleTitle, date: NoteAppSetupModel.sampleDate,
+          note: NoteAppSetupModel.sample(parts: NoteParts())
+        )
+        .frame(height: 360)
+        DesignPartsSheets.label("MeetingSendLine: saved, changed on both sides, vault gone")
+        Self.line(.saved(Self.about(.create)))
+        Self.line(.conflict(Self.about(.update)))
+        Self.line(.vaultGone(Self.about(.create)))
+        DesignPartsSheets.label("MeetingSendPopover")
+        MeetingSendPopover(
+          popUp: .init(meetingID: UUID(), mode: .send([.obsidian])), sender: parts.sender,
+          noteApps: parts.noteApps, close: {}
+        )
+        .sunlitSurfaceRoot()
+        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        DesignPartsSheets.label("NoteAppSetupSheet, at three quarters of its size")
+        NoteAppSetupSheet(model: parts.setup)
+          .sunlitSurfaceRoot()
+          .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+          .scaleEffect(0.75, anchor: .topLeading)
+          .frame(width: 540, height: 420, alignment: .topLeading)
+      }
+      .padding(16)
+    }
+  }
+
+  /// The state behind `NoteAppsSheet`. The pop-up reads an empty vault in the test folder; the
+  /// setup window has one with a fixed path, which is on no disk.
+  @MainActor
+  struct NoteAppsParts {
+    let noteApps: NoteAppsModel
+    let sender: MeetingNoteSender
+    let setup: NoteAppSetupModel
+
+    init() {
+      let folder = TestTemporaryDirectory.url.appending(path: "NoteAppsSheet-\(UUID().uuidString)")
+      let vault = folder.appending(path: "Work", directoryHint: .isDirectory)
+      for name in [".obsidian", "Meetings"] {
+        try? FileManager.default.createDirectory(
+          at: vault.appending(path: name), withIntermediateDirectories: true)
+      }
+      func model(vault: String, in store: String) -> NoteAppsModel {
+        let model = NoteAppsModel(store: NoteAppsStore(directory: folder.appending(path: store)))
+        _ = model.save {
+          $0[.obsidian] = .init(
+            isOn: true, parts: NoteParts(),
+            meetings: .obsidian(vaultPath: vault, bookmark: nil, folder: "Meetings"))
+        }
+        return model
+      }
+      let noteApps = model(vault: vault.path(percentEncoded: false), in: "PopUp")
+      self.noteApps = noteApps
+      sender = MeetingNoteSender(
+        dependencies: .init(
+          destinations: [.obsidian: ObsidianDestination()], setup: { noteApps.setup },
+          exists: { _ in true }, source: { _ in nil }, flushTyping: { _ in true },
+          records: MeetingNoteRecords(
+            writer: MeetingFileWriter(
+              store: MeetingStore(root: folder), writeRecord: { try $0.save($1) })),
+          show: { _, _ in }, showApp: { _ in }, watch: { _ in nil }, emit: { _ in }, log: { _ in }))
+      setup = NoteAppSetupModel(
+        noteApps: model(vault: "/Users/Shared/Documents/Work", in: "Setup"),
+        list: ObsidianVaults(listFile: folder.appending(path: "none.json")), chooseFolder: { nil })
     }
   }
 }
