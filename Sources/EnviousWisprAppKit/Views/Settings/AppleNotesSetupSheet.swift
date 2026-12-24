@@ -16,7 +16,8 @@ struct AppleNotesSetupSheet: View {
 
   var body: some View {
     NoteAppSetupLayout(
-      title: NoteAppsCopy.setUpAppleNotes, turnOnTitle: AppleNotesSetupCopy.turnOn,
+      app: .appleNotes, title: NoteAppsCopy.setUpAppleNotes,
+      turnOnTitle: AppleNotesSetupCopy.turnOn,
       isChange: model.isChange, parts: $model.parts, sample: model.sample, problem: model.problem,
       canSave: model.canSave, isWorking: model.isWorking,
       turnOff: { if model.turnOff() { dismiss() } },

@@ -691,12 +691,14 @@ enum DesignPartsSheets {
           .settingsButton(.quiet, isEnabled: true)
         }
         NoteAppFolderField(name: "No vault chosen", path: "") { EmptyView() }
-        DesignPartsSheets.label("NoteSampleCard")
-        NoteSampleCard(
-          title: NoteAppSetupModel.sampleTitle, date: NoteAppSetupModel.sampleDate,
-          note: NoteAppSetupModel.sample(parts: NoteParts())
-        )
-        .frame(height: 360)
+        DesignPartsSheets.label("NoteSampleCard, for Obsidian and for Apple Notes")
+        ForEach([NoteApp.obsidian, .appleNotes], id: \.self) { app in
+          NoteSampleCard(
+            app: app, title: NoteAppSetupModel.sampleTitle, date: NoteAppSetupModel.sampleDate,
+            note: NoteAppSetupModel.sample(parts: NoteParts())
+          )
+          .frame(height: 360)
+        }
         DesignPartsSheets.label("MeetingSendLine: saved, changed on both sides, vault gone")
         Self.line(.saved(Self.about(.create)))
         Self.line(.conflict(Self.about(.update)))
