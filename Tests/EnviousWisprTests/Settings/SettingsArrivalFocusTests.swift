@@ -398,7 +398,8 @@ struct SettingsArrivalFocusTests {
         .meetingCallDetection, .meetingCaptureCallSound,
         .meetingTurnsOffDictation, .meetingFollowsCallMute, .meetingUseCalendarForNames,
         .meetingsTabGeneral,
-        .meetingsTabModels, .meetingsTabSummaries, .meetingsTabCallApps, .meetingsTabPermissions,
+        .meetingsTabModels, .meetingsTabSummaries, .meetingsTabCallApps, .meetingsTabNoteApps,
+        .meetingsTabPermissions,
       ],
       []
     ),
@@ -408,7 +409,8 @@ struct SettingsArrivalFocusTests {
       [
         .meetingWriteSummary, .meetingSummaryEngine, .meetingSummaryEngineChange,
         .meetingsTabGeneral, .meetingsTabModels,
-        .meetingsTabSummaries, .meetingsTabCallApps, .meetingsTabPermissions,
+        .meetingsTabSummaries, .meetingsTabCallApps, .meetingsTabNoteApps,
+        .meetingsTabPermissions,
       ],
       // With no engine chosen the card stays closed (choose later), so it has a Change button.
       []
@@ -425,7 +427,8 @@ struct SettingsArrivalFocusTests {
         .meetingLiveWords, .meetingLiveWordsChange, .meetingLiveWordsLanguage,
         .meetingTranscriptEngineChange, .meetingTranscriptLanguage,
         .meetingsTabGeneral,
-        .meetingsTabModels, .meetingsTabSummaries, .meetingsTabCallApps, .meetingsTabPermissions,
+        .meetingsTabModels, .meetingsTabSummaries, .meetingsTabCallApps, .meetingsTabNoteApps,
+        .meetingsTabPermissions,
       ],
       [.meetingTranscriptEngine]
     ),
@@ -435,7 +438,17 @@ struct SettingsArrivalFocusTests {
       "meetings.callApps",
       [
         .meetingCallApps, .meetingsTabGeneral, .meetingsTabModels, .meetingsTabSummaries,
-        .meetingsTabCallApps, .meetingsTabPermissions,
+        .meetingsTabCallApps, .meetingsTabNoteApps,
+        .meetingsTabPermissions,
+      ],
+      []
+    ),
+    // #5652: the Note Apps tab; the Obsidian row's Set up button lands on the row.
+    (
+      "meetings.noteApps",
+      [
+        .meetingNoteAppObsidian, .meetingsTabGeneral, .meetingsTabModels, .meetingsTabSummaries,
+        .meetingsTabCallApps, .meetingsTabNoteApps, .meetingsTabPermissions,
       ],
       []
     ),

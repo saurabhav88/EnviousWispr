@@ -30,7 +30,7 @@ import SwiftUI
 /// issue: `DictionaryHelpTour` and `HelpQuestionRow` (#5268), `OpenAIAuthModeRow` and
 /// `PolishWhyBlock` (#5394), `LibraryToolbar` and `LibraryToolbarButton` (#5472),
 /// `MoreActionsButton` (EG-1 size cards follow-up to #5482), `.floatingCardSurface()` (#5582),
-/// the whole `filePages` sheet (#5613).
+/// the whole `filePages` sheet (#5613), `TranscribeFileVideoBox` in it (#5634).
 enum DesignPartsSheets {
   /// DESIGN.md "Approved parts" names, mapped to where each appears in the sheets below.
   /// `DesignRenderHarness.partsSheetsCoverTheBook` compares this list with DESIGN.md.
@@ -84,6 +84,7 @@ enum DesignPartsSheets {
     "TranscribeFileProblemSheet": "filePages",
     "TranscribeFileProblemLine": "filePages",
     "TranscribeFileFeatureCards": "filePages",
+    "TranscribeFileVideoBox": "filePages",
     "EGOneSizeCards": "filePages",
     "style: .list": "filePages",
   ]
@@ -413,6 +414,14 @@ enum DesignPartsSheets {
       rejection: .noSpeechFound, hasAudio: true, hasWords: false, modelName: "Cohere Large",
       downloadSize: "2.1 GB", fileName: "City council meeting.mp4", fileLength: "1 hr 3 min")
 
+    /// In place of a video, in its shape.
+    private static var picture: some View {
+      LinearGradient(
+        colors: [.blue, .orange], startPoint: .topLeading, endPoint: .bottomTrailing
+      )
+      .aspectRatio(16 / 9, contentMode: .fit)
+    }
+
     private static func size(
       _ size: EGOneSize, bytes: Int64, state: EGOneSizeCard.State, isSelected: Bool = false,
       actions: [EGOneSizeCard.Action]
@@ -432,6 +441,11 @@ enum DesignPartsSheets {
           DesignPartsSheets.label("TranscribeFileFeatureCards, narrow")
           TranscribeFileFeatureCards(
             width: Self.pageSize.width - 32, pageHeight: Self.pageSize.height)
+          DesignPartsSheets.label("TranscribeFileVideoBox, beside the words and over them")
+          TranscribeFileVideoBox(isShown: true, state: .paused, onPress: {}) { Self.picture }
+          TranscribeFileVideoBox(isShown: true, state: .paused, onPress: {}, onHide: {}) {
+            Self.picture
+          }
           DesignPartsSheets.label("TranscribeFileProblemLine")
           BrandedSection {
             BrandedRow(showDivider: false) {

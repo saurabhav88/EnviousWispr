@@ -413,6 +413,15 @@ enum HistoryTranscriptPresentation {
     }
   }
 
+  /// #5634: what stands in the middle of a video's picture while it stands still, because a still
+  /// picture alone does not say that a press plays it. Nil while it runs, and with nothing to play.
+  static func stillPictureSymbol(for state: MeetingPlaybackController.State) -> String? {
+    switch state {
+    case .starting, .playing, .unavailable: nil
+    case .idle, .paused, .finished: playSymbol(playAction(for: state))
+    }
+  }
+
   /// Whether a fresh, deletion-fenced lookup needs a new player: none yet, another file, or a
   /// player a deletion or read failure stopped for good.
   @MainActor static func needsNewPlayer(

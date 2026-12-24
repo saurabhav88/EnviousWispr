@@ -16,11 +16,18 @@ struct ObsidianNoteFormat: Sendable {
     marker: { ObsidianNoteText.marker(in: $0) })
 }
 
+/// An adapter that knows the version of a note before it writes it. So the sender can tell its own
+/// update, whose answer was lost, from a change that somebody made there.
+public protocol NoteVersionPredicting: NoteDestination {
+  /// The version of the receipt's note once it holds `note`.
+  func version(of receipt: NoteReceipt, holding note: MeetingNote) -> String
+}
+
 /// Meeting notes as files in an Obsidian vault (#5652). `noteID` is the note's path in the vault.
 ///
 /// We are the only writer of our own note and every write ends before the answer, so a search
 /// that read everything and found nothing proves that the note is not there.
-public struct ObsidianDestination: NoteDestination {
+public struct ObsidianDestination: NoteVersionPredicting {
   public var app: NoteApp { .obsidian }
 
   private let format: ObsidianNoteFormat
@@ -123,7 +130,7 @@ public struct ObsidianDestination: NoteDestination {
     }
     let title = url.deletingPathExtension().lastPathComponent
     let folder = url.deletingLastPathComponent()
-    let data = Data(format.text(note, receipt.markerID, timeZone).utf8)
+    let data = updated(receipt, with: note)
 
     do {
       if keepOldCopy {
@@ -139,6 +146,15 @@ public struct ObsidianDestination: NoteDestination {
       return .nothingWritten(Self.reason(for: error))
     }
     return .written(WrittenNote(noteID: path, title: title, version: Self.hash(data)))
+  }
+
+  public func version(of receipt: NoteReceipt, holding note: MeetingNote) -> String {
+    Self.hash(updated(receipt, with: note))
+  }
+
+  /// The whole file after an update.
+  private func updated(_ receipt: NoteReceipt, with note: MeetingNote) -> Data {
+    Data(format.text(note, receipt.markerID, timeZone).utf8)
   }
 
   @concurrent
@@ -223,7 +239,7 @@ public struct ObsidianDestination: NoteDestination {
     guard !clean.isEmpty else { return .failure(.writeFailed) }
 
     let parent = folder.split(separator: "/").dropLast().joined(separator: "/")
-    guard let parentURL = Self.folderURL(parent, in: root), Self.isFolder(parentURL) else {
+    guard let parentURL = Self.folderURL(parent, in: root) else {
       return .failure(.folderMissing)
     }
     func result(_ name: String) -> Result<NotePlace, NoteSendFailure> {
@@ -232,6 +248,8 @@ public struct ObsidianDestination: NoteDestination {
           vaultPath: Self.path(root), bookmark: bookmark, folder: Self.join(parent, name)))
     }
     do {
+      // The folders around it can be gone too.
+      try FileManager.default.createDirectory(at: parentURL, withIntermediateDirectories: true)
       let there = try Self.names(in: parentURL).first {
         $0.caseInsensitiveCompare(clean) == .orderedSame
           && Self.isFolder(parentURL.appending(path: $0))
@@ -479,7 +497,7 @@ public struct ObsidianDestination: NoteDestination {
     return root.appending(path: relative)
   }
 
-  private static func path(_ url: URL) -> String {
+  static func path(_ url: URL) -> String {
     var path = url.path(percentEncoded: false)
     while path.count > 1, path.hasSuffix("/") { path.removeLast() }
     return path

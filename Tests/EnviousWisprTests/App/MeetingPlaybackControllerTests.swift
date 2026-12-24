@@ -106,28 +106,27 @@ struct MeetingPlaybackControllerTests {
   @Test("plays a track's audio window by window, in order, and finishes at its end")
   func playsInOrder() async throws {
     let folder = try MeetingAudioFixture.folder("playback")
-    let mic = try MeetingAudioFixture.writeSegment(in: folder, index: 1, startMs: 0, frames: 16_000)
+    let mic = try MeetingAudioFixture.writeSegment(in: folder, index: 1, startMs: 0, frames: 24_000)
     let output = FakeOutput()
     let player = MeetingPlaybackController(
-      files: [.microphone: [(mic, 0)]], durationMs: 1_000, output: output, windowMs: 250)
+      files: [.microphone: [(mic, 0)]], durationMs: 1_500, output: output, windowMs: 250)
     player.play()
     #expect(player.state == .playing)
-    await eventually("two queued") { output.windows.count == 2 }
+    await eventually("four queued") { output.windows.count == 4 }
     // The first window is the file's first 250 ms, sample for sample.
     #expect(output.windows[0].count == 250 * Self.rate)
     #expect(abs(output.windows[0][100] - Self.value(100, seed: 0)) <= MeetingAudioFixture.tolerance)
     #expect(abs(output.windows[1][0] - Self.value(4_000, seed: 0)) <= MeetingAudioFixture.tolerance)
     output.playNext()
     #expect(player.positionMs == 250)
-    await eventually("third queued") { output.windows.count == 3 }
+    await eventually("fifth queued") { output.windows.count == 5 }
     output.playNext()
     #expect(player.positionMs == 500)
-    await eventually("fourth queued") { output.windows.count == 4 }
-    output.playNext()
-    output.playNext()
-    #expect(player.positionMs == 1_000)
+    await eventually("sixth queued") { output.windows.count == 6 }
+    for _ in 0..<4 { output.playNext() }
+    #expect(player.positionMs == 1_500)
     #expect(player.state == .finished)
-    #expect(output.windows.count == 4, "never more than the meeting")
+    #expect(output.windows.count == 6, "never more than the meeting")
     // Play after the end starts again from the beginning.
     player.play()
     #expect(player.positionMs == 0)
@@ -146,7 +145,7 @@ struct MeetingPlaybackControllerTests {
       files: [.microphone: [(mic, 0)], .callSound: [(call, 0)]], durationMs: 1_500,
       output: output, windowMs: 500)
     player.play()
-    await eventually("two queued") { output.windows.count == 2 }
+    await eventually("all three queued") { output.windows.count == 3 }
     let i = 1_234
     #expect(
       abs(output.windows[0][i] - (Self.value(i, seed: 0) + Self.value(i, seed: 1)))
@@ -154,8 +153,6 @@ struct MeetingPlaybackControllerTests {
     // 500..1000 ms: the microphone file ended, the call sound goes on.
     #expect(
       abs(output.windows[1][10] - Self.value(8_010, seed: 1)) <= MeetingAudioFixture.tolerance)
-    output.playNext()
-    await eventually("third queued") { output.windows.count == 3 }
     // 1000..1500 ms: no file covers it on either track.
     #expect(output.windows[2].allSatisfy { $0 == 0 })
     player.stop()
@@ -239,14 +236,14 @@ struct MeetingPlaybackControllerTests {
     let player = MeetingPlaybackController(
       files: [.microphone: [(mic, 0)]], durationMs: 2_000, output: output, windowMs: 250)
     player.play()
-    await eventually("two queued") { output.windows.count == 2 }
+    await eventually("four queued") { output.windows.count == 4 }
     player.seek(toMs: 1_500)
     #expect(player.positionMs == 1_500)
     output.playStale()
     #expect(player.positionMs == 1_500, "a window from before the seek moves nothing")
-    await eventually("queued after seek") { output.windows.count == 4 }
+    await eventually("queued after seek") { output.windows.count == 6 }
     #expect(
-      abs(output.windows[2][0] - Self.value(24_000, seed: 0)) <= MeetingAudioFixture.tolerance)
+      abs(output.windows[4][0] - Self.value(24_000, seed: 0)) <= MeetingAudioFixture.tolerance)
 
     player.pause()
     #expect(player.state == .paused)
@@ -257,8 +254,8 @@ struct MeetingPlaybackControllerTests {
     #expect(player.state == .paused)
     #expect(player.positionMs == 250)
     player.play()
-    await eventually("resumed") { output.windows.count == 6 }
-    #expect(abs(output.windows[4][0] - Self.value(4_000, seed: 0)) <= MeetingAudioFixture.tolerance)
+    await eventually("resumed") { output.windows.count == 10 }
+    #expect(abs(output.windows[6][0] - Self.value(4_000, seed: 0)) <= MeetingAudioFixture.tolerance)
     // Seeks are clamped to the meeting; a seek to the end while playing finishes.
     player.seek(toMs: 99_999)
     #expect(player.positionMs == 2_000)
@@ -388,7 +385,7 @@ struct MeetingPlaybackControllerTests {
       files: [.microphone: [(gone, 0), (good, 500), (damaged, 1_000)]], durationMs: 1_500,
       output: output, windowMs: 500)
     player.play()
-    await eventually("two queued") { output.windows.count == 2 }
+    await eventually("all three queued") { output.windows.count == 3 }
     #expect(player.state == .playing)
     #expect(output.windows[0].allSatisfy { $0 == 0 }, "the missing first file is silence")
     #expect(abs(output.windows[1][0] - Self.value(0, seed: 0)) <= MeetingAudioFixture.tolerance)
@@ -399,20 +396,20 @@ struct MeetingPlaybackControllerTests {
   func deletedWhilePlaying() async throws {
     let folder = try MeetingAudioFixture.folder("playback-delete")
     let first = try MeetingAudioFixture.writeSegment(
-      in: folder, index: 1, startMs: 0, frames: 16_000)
+      in: folder, index: 1, startMs: 0, frames: 32_000)
     let second = try MeetingAudioFixture.writeSegment(
-      in: folder, index: 2, startMs: 1_000, frames: 16_000)
+      in: folder, index: 2, startMs: 2_000, frames: 16_000)
     let output = FakeOutput()
     let player = MeetingPlaybackController(
-      files: [.microphone: [(first, 0), (second, 1_000)]], durationMs: 2_000, output: output,
+      files: [.microphone: [(first, 0), (second, 2_000)]], durationMs: 3_000, output: output,
       windowMs: 500)
     player.play()
-    await eventually("two queued") { output.windows.count == 2 }
+    await eventually("four queued") { output.windows.count == 4 }
     try FileManager.default.removeItem(at: second)
     output.playNext()
     await eventually("unavailable") { player.state == .unavailable }
     #expect(output.stops >= 1)
-    #expect(output.windows.count == 2)
+    #expect(output.windows.count == 4)
   }
 
   @Test("an output that cannot start leaves playback unavailable; an empty meeting plays nothing")
@@ -487,7 +484,7 @@ struct MeetingPlaybackControllerTests {
         files: [.microphone: [(mic, 0)]], durationMs: 1_000, output: output, windowMs: 250)
       if pauseFirst {
         player.play()
-        await eventually("queued") { output.windows.count == 2 }
+        await eventually("queued") { output.windows.count == 4 }
         player.pause()
       }
       player.seek(toMs: 1_000)
@@ -495,9 +492,9 @@ struct MeetingPlaybackControllerTests {
       player.play()
       #expect(player.state == .playing)
       #expect(player.positionMs == 0)
-      await eventually("plays from the start") { output.windows.count >= (pauseFirst ? 4 : 2) }
+      await eventually("plays from the start") { output.windows.count >= (pauseFirst ? 8 : 4) }
       #expect(
-        abs(output.windows[pauseFirst ? 2 : 0][0] - Self.value(0, seed: 0))
+        abs(output.windows[pauseFirst ? 4 : 0][0] - Self.value(0, seed: 0))
           <= MeetingAudioFixture.tolerance)
       player.stop()
     }
@@ -872,11 +869,13 @@ struct MeetingPlaybackControllerTests {
     // The last stretch is cut at the end of the recording.
     #expect(player.ranges == [100..<500, 900..<1_000, 2_900..<3_000])
     #expect(player.positionMs == 100)
-    // At the end of a stretch the position is already the next one's start.
-    for (index, position) in [350, 900, 2_900, 3_000].enumerated() {
-      await eventually("window \(index)") { output.windows.count == min(index + 2, 4) }
+    #expect(player.jump == .init(count: 1, refilled: true))
+    // At the end of a stretch the position is already the next one's start, which is a jump.
+    for (index, (position, jumps)) in [(350, 1), (900, 2), (2_900, 3), (3_000, 3)].enumerated() {
+      await eventually("window \(index)") { output.windows.count == 4 }
       output.playNext()
       #expect(player.positionMs == position)
+      #expect(player.jump == .init(count: jumps, refilled: jumps == 1))
     }
     #expect(log.windows.withLock { $0 } == expected)
     #expect(player.state == .finished)
@@ -886,8 +885,38 @@ struct MeetingPlaybackControllerTests {
     // The next Play is the whole recording again.
     player.play()
     #expect(player.positionMs == 0)
-    await eventually("the whole recording") { output.windows.count == 6 }
-    #expect(log.windows.withLock { Array($0.suffix(2)) } == [0..<250, 250..<500])
+    await eventually("the whole recording") { output.windows.count == 8 }
+    #expect(
+      log.windows.withLock { Array($0.suffix(4)) }
+        == [0..<250, 250..<500, 500..<750, 750..<1_000])
+    player.stop()
+  }
+
+  /// #5634: when this fails, a video's picture takes a jump for hearing, or hearing for a jump,
+  /// and shows another moment than the one that is heard.
+  @Test("a seek is a jump, playing or not; a window that was heard is not")
+  func jumpsAreCounted() async {
+    let output = FakeOutput()
+    let player = MeetingPlaybackController(
+      media: .transcript(WindowLog()), durationMs: 3_000, output: output, windowMs: 250)
+    player.play()
+    await eventually("playing") { output.windows.count == 4 }
+    output.playNext()
+    #expect(player.positionMs == 250)
+    #expect(player.jump == .init(count: 0, refilled: false))
+    player.seek(toMs: 350)
+    #expect(player.jump == .init(count: 1, refilled: true))
+    player.pause()
+    player.seek(toMs: 350)
+    #expect(player.jump == .init(count: 2, refilled: true))
+
+    // The second stretch starts where the first one ends, so nothing is skipped.
+    let played = output.windows.count
+    player.play(only: [1_000..<1_100, 1_100..<1_200])
+    await eventually("both stretches") { output.windows.count == played + 2 }
+    output.playNext()
+    #expect(player.positionMs == 1_100)
+    #expect(player.jump == .init(count: 3, refilled: true))
     player.stop()
   }
 
@@ -916,9 +945,9 @@ struct MeetingPlaybackControllerTests {
       media: .transcript(log), durationMs: 3_000, output: output, windowMs: 250)
     // Started while everything plays: the stretches take over at once.
     player.play()
-    await eventually("playing") { output.windows.count == 2 }
+    await eventually("playing") { output.windows.count == 4 }
     player.play(only: [1_000..<1_100, 2_000..<2_100])
-    await eventually("both stretches") { output.windows.count == 4 }
+    await eventually("both stretches") { output.windows.count == 6 }
     #expect(
       log.windows.withLock { Array($0.suffix(2)) } == [1_000..<1_100, 2_000..<2_100])
     if seeks {
@@ -930,9 +959,10 @@ struct MeetingPlaybackControllerTests {
       player.play()
     }
     #expect(player.ranges == nil)
-    await eventually("reading on past the stretch") { output.windows.count == 6 }
+    await eventually("reading on past the stretch") { output.windows.count == 10 }
     #expect(
-      log.windows.withLock { Array($0.suffix(2)) } == [1_050..<1_300, 1_300..<1_550])
+      log.windows.withLock { Array($0.suffix(4)) }
+        == [1_050..<1_300, 1_300..<1_550, 1_550..<1_800, 1_800..<2_050])
     output.playStale()
     #expect(player.positionMs == 1_050)
     player.stop()
