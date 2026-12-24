@@ -1,5 +1,6 @@
 import EnviousWisprCore
 import EnviousWisprLLM
+import EnviousWisprNoteApps
 import EnviousWisprStorage
 import Foundation
 import Observation
@@ -78,6 +79,9 @@ final class MeetingDocumentsOwner {
     var summarySaveFailed = false
     /// The meeting's saved facts (#4286), as last read or written; nil when none were read.
     var context: MeetingContext?
+    /// #5652: facts were captured, and not all of them can be read. A meeting without a facts
+    /// file has none, which is known.
+    var hasUnknownFacts = false
     /// #3147 PR4A (D5): the summary's reference document as last read or written; nil when
     /// there is none or it cannot be read. Never trusted alone: the reference validator checks
     /// it against the summary shown.
@@ -97,6 +101,9 @@ final class MeetingDocumentsOwner {
   }
 
   private(set) var entries: [UUID: Entry] = [:]
+  /// #5652: the mail domains of the user's own invitations, over all meetings read so far.
+  /// Changes only when the set does, so typing a note redraws nothing that shows it.
+  private(set) var ownDomains: Set<String> = []
   private let writer: MeetingFileWriter
   private let deps: Dependencies
   private var generations: [UUID: Int] = [:]
@@ -142,6 +149,29 @@ final class MeetingDocumentsOwner {
   func context(_ meetingID: UUID) -> MeetingContext? {
     guard !forgotten.contains(meetingID) else { return nil }
     return entries[meetingID]?.context
+  }
+
+  /// #5652: some of the meeting's saved facts cannot be read, so `context` does not say who was
+  /// invited. Asked once the documents are loaded.
+  func hasUnknownFacts(_ meetingID: UUID) -> Bool {
+    entries[meetingID]?.hasUnknownFacts ?? false
+  }
+
+  /// Takes the facts that a read or a save found.
+  private func adopt(_ found: MeetingStore.MeetingContextLoad, into entry: inout Entry) {
+    switch found {
+    case .loaded(let context):
+      entry.context = context
+      // Stays set after a failed save: the file does not have those facts.
+      if context.formatVersion > MeetingContext.currentFormatVersion {
+        entry.hasUnknownFacts = true
+      }
+      let own = MeetingParticipants.resolve(attendees: context.attendees)
+        .filter(\.isSelf).compactMap { ClientMatch.Invitee($0).domain }
+      if !ownDomains.isSuperset(of: own) { ownDomains.formUnion(own) }
+    case .absent: break
+    case .unreadable: entry.hasUnknownFacts = true
+    }
   }
 
   /// What History search matches a meeting's people by (`MeetingContext.searchTerms`), from the
@@ -217,15 +247,12 @@ final class MeetingDocumentsOwner {
 
   private func readFromDisk(_ meetingID: UUID, generation gen: Int) async {
     // #4286: the facts are read in the same file operation; an absent or unreadable
-    // `context.json` reads as no facts and never fails the documents.
+    // `context.json` never fails the documents.
     let read = await perform(meetingID, counted: false) {
-      store -> (Result<MeetingStore.LoadedDocuments, any Error>, MeetingContext?, Data?) in
-      let context: MeetingContext?
-      if case .loaded(let loaded) = store.loadContext(meeting: meetingID) {
-        context = loaded
-      } else {
-        context = nil
-      }
+      store -> (
+        Result<MeetingStore.LoadedDocuments, any Error>, MeetingStore.MeetingContextLoad, Data?
+      ) in
+      let context = store.loadContext(meeting: meetingID)
       // #3147 PR4A (D5): an unreadable reference file reads as none: no links, never a
       // failed load.
       let references = (try? store.loadSummaryReferences(meeting: meetingID)) ?? nil
@@ -242,7 +269,7 @@ final class MeetingDocumentsOwner {
       entry.summaryReferences = references.flatMap(MeetingSummaryReferences.decode)
       // A fact save that finished while this read was on its way already holds the newest
       // saved facts (it rereads the file after appending): never replace them with this read.
-      if entry.context == nil { entry.context = context }
+      if entry.context == nil { adopt(context, into: &entry) }
     }
     switch result {
     case .failure(let error):
@@ -701,22 +728,25 @@ final class MeetingDocumentsOwner {
   func recordFacts(_ meetingID: UUID, _ facts: [MeetingFact]) async -> Bool {
     guard !forgotten.contains(meetingID) else { return false }
     let gen = generation(meetingID)
-    let result = await perform(meetingID) { store -> MeetingContext? in
+    let result = await perform(meetingID) { store in
       try store.appendFacts(facts, meeting: meetingID)
-      if case .loaded(let saved) = store.loadContext(meeting: meetingID) { return saved }
-      return nil
+      return store.loadContext(meeting: meetingID)
     }
     guard generation(meetingID) == gen, !forgotten.contains(meetingID) else { return false }
+    var entry = entries[meetingID] ?? Entry()
+    defer { entries[meetingID] = entry }
     switch result {
     case .failure(let error):
       deps.log("meeting facts save failed error=\(type(of: error))")
+      entry.hasUnknownFacts = true
       return false
-    case .success(nil):
-      deps.log("meeting facts reread failed")
-      return false
-    case .success(let saved?):
-      entries[meetingID, default: Entry()].context = saved
+    case .success(.loaded(let saved)):
+      adopt(.loaded(saved), into: &entry)
       return true
+    case .success(.absent), .success(.unreadable):
+      deps.log("meeting facts reread failed")
+      entry.hasUnknownFacts = true
+      return false
     }
   }
 

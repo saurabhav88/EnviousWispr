@@ -25,6 +25,12 @@ struct SendDecisionTests {
   private static let toMeetings = SendDecision.Decision.owed(
     .init(app: .obsidian, place: meetingsPlace, parts: parts))
 
+  private static func waits(
+    _ reason: SendDecision.Reason, client: String? = "Acme", place: NotePlace = clientPlace
+  ) -> SendDecision.Decision {
+    .waits(.init(reason: reason, app: .obsidian, place: place, client: client))
+  }
+
   private static let me = Invitee(name: "Me Myself", address: "me@ourco.com", isSelf: true)
   private static let dana = Invitee(name: "Dana Lée", address: "dana.lee@acme.com")
 
@@ -111,8 +117,8 @@ struct SendDecisionTests {
     Row("b: no transcript", .nothing) { $0.transcriptPublished = false },
     Row("b: typing not saved", .nothing) { $0.typingSaved = false },
     Row("b: summary being written", .nothing) { $0.summaryBeingWritten = true },
-    Row("b: excerpts", .waits(.summaryExcerpts)) { $0.summaryWriter = .excerpts },
-    Row("b: out of date", .waits(.summaryOutOfDate)) { $0.summaryOutOfDate = true },
+    Row("b: excerpts", waits(.summaryExcerpts)) { $0.summaryWriter = .excerpts },
+    Row("b: out of date", waits(.summaryOutOfDate)) { $0.summaryOutOfDate = true },
     Row("b: every part empty", .nothing) {
       $0.hasSummary = false
       $0.hasOwnNotes = false
@@ -126,44 +132,47 @@ struct SendDecisionTests {
     Row("c: interview, event title", .nothing) { $0.event?.title = "Entretien" },
     Row("c: already sent", .nothing) { $0.sent = sent { $0.receipt = receipt } },
     Row("c: stopped", .nothing) { $0.sent = sent { $0.stoppedAt = now } },
-    Row("d: calendar off", .waits(.calendarOff)) { $0.calendarUsable = false },
+    Row("d: calendar off", waits(.calendarOff)) { $0.calendarUsable = false },
     Row("d: rule not automatic", .nothing) { $0.setup = setup(client: nil) },
-    Row("e: canceled", .waits(.notConfirmed)) { $0.event?.isCanceled = true },
-    Row("e: declined", .waits(.declined)) {
+    Row("e: canceled", waits(.notConfirmed)) { $0.event?.isCanceled = true },
+    Row("e: declined", waits(.declined)) {
       var mine = me
       mine.declined = true
       $0.invitees = [mine, dana]
     },
-    Row("e: two events", .waits(.twoEvents)) { $0.event?.rivalEvents = 1 },
-    Row("e: invitee without address", .waits(.notConfirmed)) {
+    Row("e: two events", waits(.twoEvents)) { $0.event?.rivalEvents = 1 },
+    Row("e: invitee without address", waits(.notConfirmed)) {
       $0.invitees = invitees(dana, Invitee(name: "Kim", address: nil))
     },
-    Row("e: two outside domains", .waits(.moreThanOneCompany)) {
+    Row("e: two outside domains", waits(.moreThanOneCompany)) {
       $0.invitees = invitees(dana, Invitee(name: nil, address: "kim@other.com"))
     },
-    Row("e: two automatic clients", .waits(.moreThanOneCompany)) {
+    Row("e: two automatic clients", waits(.moreThanOneCompany)) {
       $0.setup = setup(extra: [rule("Other", "other.com", since: since)])
       $0.invitees = invitees(dana, Invitee(name: nil, address: "kim@other.com"))
     },
-    Row("e: own entry without address", .waits(.notConfirmed)) {
+    Row("e: own entry without address", waits(.notConfirmed)) {
       var mine = me
       mine.address = nil
       $0.invitees = [mine, dana]
     },
-    Row("e: two clients, first listed switched on later", .waits(.moreThanOneCompany)) {
+    Row(
+      "e: two clients, first listed switched on later",
+      waits(.moreThanOneCompany, client: "Other")
+    ) {
       $0.setup = setup(client: now, extra: [rule("Other", "other.com", since: since)])
       $0.invitees = invitees(dana, Invitee(name: nil, address: "kim@other.com"))
     },
-    Row("e: two clients, last listed switched on later", .waits(.moreThanOneCompany)) {
+    Row("e: two clients, last listed switched on later", waits(.moreThanOneCompany)) {
       $0.setup = setup(extra: [rule("Other", "other.com", since: now)])
       $0.invitees = invitees(dana, Invitee(name: nil, address: "kim@other.com"))
     },
-    Row("e: two clients, first listed uses an app that is off", .waits(.moreThanOneCompany)) {
+    Row("e: two clients, first listed uses an app that is off", waits(.moreThanOneCompany)) {
       let notion = NotePlace.notion(pageID: "p", name: "Other")
       $0.setup.clients.insert(rule("Other", "other.com", since: since, place: notion), at: 0)
       $0.invitees = invitees(dana, Invitee(name: nil, address: "kim@other.com"))
     },
-    Row("e: only the client declined", .waits(.notConfirmed)) {
+    Row("e: only the client declined", waits(.notConfirmed)) {
       var declined = dana
       declined.declined = true
       $0.invitees = invitees(declined)
@@ -174,12 +183,12 @@ struct SendDecisionTests {
       $0.invitees = invitees(
         dana, Invitee(name: nil, address: "kim@other.com", declined: true))
     },
-    Row("f: the name in the call is of a declined invitee", .waits(.notConfirmed)) {
+    Row("f: the name in the call is of a declined invitee", waits(.notConfirmed)) {
       var declined = dana
       declined.declined = true
       $0.invitees = invitees(declined, Invitee(name: "Sam Ortiz", address: "sam@acme.com"))
     },
-    Row("f: nobody of the client in the call", .waits(.notConfirmed)) {
+    Row("f: nobody of the client in the call", waits(.notConfirmed)) {
       $0.callNames = ["Me Myself", "Kim"]
     },
     Row("f: display name without case and accents", toClient) {
@@ -190,19 +199,19 @@ struct SendDecisionTests {
       $0.invitees = invitees(Invitee(name: nil, address: "dana.lee@acme.com"))
       $0.callNames = ["Lee Dana"]
     },
-    Row("f: first name shared by two companies", .waits(.notConfirmed)) {
+    Row("f: first name shared by two companies", waits(.notConfirmed)) {
       $0.invitees = invitees(
         Invitee(name: "Dana", address: "dana@acme.com"),
         Invitee(name: "Dana Fox", address: "fox@ourco.com"))
       $0.callNames = ["Dana"]
     },
-    Row("f: first name shared, the colleague written last name first", .waits(.notConfirmed)) {
+    Row("f: first name shared, the colleague written last name first", waits(.notConfirmed)) {
       $0.invitees = invitees(
         Invitee(name: "Dana", address: "dana@acme.com"),
         Invitee(name: "Fox, Dana", address: "dfox@ourco.com"))
       $0.callNames = ["Dana"]
     },
-    Row("f: first name shared, only in the colleague's address", .waits(.notConfirmed)) {
+    Row("f: first name shared, only in the colleague's address", waits(.notConfirmed)) {
       $0.invitees = invitees(
         Invitee(name: "Dana", address: "dana@acme.com"),
         Invitee(name: nil, address: "fox.dana@ourco.com"))
@@ -238,14 +247,14 @@ struct SendDecisionTests {
       $0.setup = setup(parts: NoteParts(transcript: true))
       $0.hasTranscript = nil
     },
-    Row("calendar access", .waits(.calendarOff)) { $0.calendarUsable = nil },
-    Row("event", .waits(.notConfirmed)) { $0.event = nil },
-    Row("canceled flag", .waits(.notConfirmed)) { $0.event?.isCanceled = nil },
-    Row("rival events", .waits(.notConfirmed)) { $0.event?.rivalEvents = nil },
+    Row("calendar access", waits(.calendarOff)) { $0.calendarUsable = nil },
+    Row("event", waits(.notConfirmed)) { $0.event = nil },
+    Row("canceled flag", waits(.notConfirmed)) { $0.event?.isCanceled = nil },
+    Row("rival events", waits(.notConfirmed)) { $0.event?.rivalEvents = nil },
     Row("invitees unreadable", .nothing) { $0.invitees = nil },
-    Row("own domains", .waits(.notConfirmed)) { $0.ownDomains = [] },
-    Row("call names unreadable", .waits(.notConfirmed)) { $0.callNames = nil },
-    Row("call names empty", .waits(.notConfirmed)) { $0.callNames = [] },
+    Row("own domains", waits(.notConfirmed)) { $0.ownDomains = [] },
+    Row("call names unreadable", waits(.notConfirmed)) { $0.callNames = nil },
+    Row("call names empty", waits(.notConfirmed)) { $0.callNames = [] },
   ]
 
   @Test(arguments: conditions + missingEvidence)
@@ -284,7 +293,7 @@ struct SendDecisionTests {
       $0.setup = setup(everyoneElse: true)
       $0.callNames = nil
     },
-    Row("N1 off, proof failed", .waits(.notConfirmed)) { $0.callNames = nil },
+    Row("N1 off, proof failed", waits(.notConfirmed)) { $0.callNames = nil },
     Row("N1 on, calendar off", toMeetings) {
       $0.setup = setup(everyoneElse: true)
       $0.calendarUsable = false
@@ -296,7 +305,7 @@ struct SendDecisionTests {
       $0.setup = setup(client: nil, everyoneElse: true)
       $0.calendarUsable = false
     },
-    Row("N1 on, one of two clients switched off", .waits(.moreThanOneCompany)) {
+    Row("N1 on, one of two clients switched off", waits(.moreThanOneCompany)) {
       $0.setup = setup(everyoneElse: true, extra: [rule("Other", "other.com", since: nil)])
       $0.invitees = invitees(dana, Invitee(name: nil, address: "kim@other.com"))
     },
@@ -350,7 +359,7 @@ struct SendDecisionTests {
       unknownMeeting(&$0)
       $0.sent = sent { $0.pending = pending }
     },
-    Row("N1 on, failed for the client, then no proof: stays there", .waits(.notConfirmed)) {
+    Row("N1 on, failed for the client, then no proof: stays there", waits(.notConfirmed)) {
       $0.setup = setup(everyoneElse: true)
       $0.sent = sent { $0.pending = failedForClient }
       $0.callNames = nil
@@ -373,7 +382,7 @@ struct SendDecisionTests {
       unknownMeeting(&$0)
       $0.shownTitle = "Interview"
     },
-    Row("N1 on, excerpts", .waits(.summaryExcerpts)) {
+    Row("N1 on, excerpts", waits(.summaryExcerpts, client: nil, place: meetingsPlace)) {
       unknownMeeting(&$0)
       $0.summaryWriter = .excerpts
     },

@@ -59,6 +59,10 @@ struct MeetingSendCopyTests {
       " | Not sent to Acme by itself: you declined this event. | "
     ),
     (
+      .notByItself(about(place: "Meetings"), client: nil, .summaryOutOfDate),
+      " | Not sent to Meetings by itself: the summary is out of date. | "
+    ),
+    (
       .excerptsOnly(about()),
       " | The AI could not write this summary, so we did not send it by itself. | "
     ),

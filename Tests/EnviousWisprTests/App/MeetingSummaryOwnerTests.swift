@@ -393,6 +393,36 @@ struct MeetingSummaryOwnerTests {
     #expect(rig.world.titlesAtContentReady == [1])
   }
 
+  /// #5652: when this fails, a note for an app that gets no summary never goes, or a note goes
+  /// without the summary that the user asked for.
+  @Test("work that ends without a summary looks at the note again, and a failure still holds it")
+  func endWithoutSummary() async throws {
+    let rig = try Rig()
+    let id = try rig.readyMeeting()
+    #expect(rig.owner.noteHold(id) == nil)
+    rig.world.holdCalls = true
+    rig.world.callFailures = [LLMError.requestFailed("synthetic")]
+    _ = await Self.schedule(rig, id)
+    await Self.eventually("calling") { rig.world.callsWaiting == 1 }
+    #expect(rig.owner.noteHold(id) == .working)
+    #expect(rig.world.titlesAtContentReady.isEmpty)
+    rig.world.releaseCall()
+    await Self.eventually("ended") { rig.world.titlesAtContentReady.count == 1 }
+    #expect(rig.owner.noteHold(id) == .failed)
+
+    let compared = try rig.readyMeeting()
+    _ = try rig.store.saveSummary("Mine.", origin: .userEdited, inputs: nil, meeting: compared)
+    rig.world.holdCalls = false
+    rig.owner.startPreview(
+      compared,
+      with: HistoryPolishChoice(provider: .claude, model: "claude-test", sendsTextOffMac: true))
+    _ = try await rig.preview(compared)
+    #expect(rig.owner.noteHold(compared) == .working, "the user has not chosen yet")
+    rig.owner.discardPreview(compared)
+    #expect(rig.owner.noteHold(compared) == nil)
+    #expect(rig.world.titlesAtContentReady.count == 2)
+  }
+
   @Test("#4012: an answer that is only a Title line keeps the summary saved before")
   func titleOnlyKeepsSummary() async throws {
     let rig = try Rig()

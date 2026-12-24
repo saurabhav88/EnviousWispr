@@ -30,7 +30,7 @@
         summary: DevControlNoteAppsTests.summary)
       /// True: the sender reads the meeting as the app wires it, not `source`.
       var usesPageSource = false
-      var notByItself: MeetingNoteSender.Line?
+      var decision = SendDecision.Decision.nothing
       var shown: [URL] = []
 
       init() throws {
@@ -53,7 +53,7 @@
                 ? MeetingWiring.noteSource(
                   coordinator, rig.history.coordinator, meetingID: id) : source
             },
-            flushTyping: { _ in true }, notByItself: { [unowned self] _ in notByItself },
+            flushTyping: { _ in true }, decide: { [unowned self] _, _, _ in decision },
             records: coordinator.noteRecords, show: { [unowned self] url, _ in shown.append(url) },
             showApp: { _ in }, watch: { _ in nil },
             sleep: { _ in throw CancellationError() }, emit: { _ in }, log: { _ in }))
@@ -327,9 +327,10 @@
       let door = try Door()
       try await door.turnOn()
       let id = try await door.meeting()
-      door.notByItself = .notByItself(
-        .init(app: .obsidian, place: "Acme", action: .create, canChoosePlace: true),
-        client: "Acme", .declined)
+      door.decision = .waits(
+        .init(
+          reason: .declined, app: .obsidian,
+          place: .obsidian(vaultPath: "/v", bookmark: nil, folder: "Acme"), client: "Acme"))
       let read = await door.obsidian("meeting.sent.get", ["meetingID": id])
       let line = try #require((read.entry["lines"] as? [[String: Any]])?.first)
       #expect(line["name"] as? String == "notByItself")
