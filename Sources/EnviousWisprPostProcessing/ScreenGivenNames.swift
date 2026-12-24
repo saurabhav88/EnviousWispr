@@ -24,9 +24,9 @@ enum ScreenGivenNames {
     let (heard, visible) = (ScreenNameSound.readings(said), ScreenNameSound.readings(shown))
     if ScreenNameSound.similarity(heard, visible) >= 1 { return true }
     // A real name is said as it is normally said. A visible name that is on no list may be said in any way.
-    guard let first = heard.first.map(withWeakVowels) else { return false }
+    guard let first = (heard.first?.text).map(withWeakVowels) else { return false }
     return (contains(shown) ? Array(visible.prefix(1)) : visible)
-      .contains { withWeakVowels($0) == first }
+      .contains { withWeakVowels($0.text) == first }
   }
 
   /// Every short vowel after the first vowel counts as the same weak one.

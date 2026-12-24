@@ -31,7 +31,7 @@ struct ScreenReceiver: Sendable {
   private struct Person: Sendable {
     let first: String
     let plain: String
-    let readings: [String]
+    let readings: [ScreenNameSound.Reading]
 
     init?(_ name: String) {
       let first = name.split(separator: " ").map(String.init).first {
@@ -81,7 +81,8 @@ struct ScreenReceiver: Sendable {
     let isChat = items.contains {
       $0.part == .header
         || ($0.part == .title
-          && (Self.isChannel($0.text) || $0.text.hasPrefix("Chat | ") || $0.text.hasSuffix(" - Discord")))
+          && (Self.isChannel($0.text) || $0.text.hasPrefix("Chat | ")
+            || $0.text.hasSuffix(" - Discord")))
     }
     receivers = names.compactMap(Person.init)
     writers =

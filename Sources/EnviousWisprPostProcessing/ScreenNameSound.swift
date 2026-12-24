@@ -10,6 +10,26 @@ import Foundation
 /// `N` = ng, `J` = j or soft g), vowels are `a e i o u` for short sounds and `A E I O U` for long ones,
 /// `@` for an unstressed vowel.
 package enum ScreenNameSound {
+  /// One way to say a word, with everything that a comparison needs of it. The paste waits for up to a
+  /// million comparisons, so they work on numbers that are made once.
+  package struct Reading: Sendable, Equatable {
+    package let text: String
+    /// The symbols of `text` as numbers from 0 (`@`) to 58 (`z`). Another character counts as `@`.
+    fileprivate let symbols: [Int]
+    /// The cost of all symbols.
+    fileprivate let weight: Double
+    fileprivate let consonants: String
+
+    init(_ text: String) {
+      self.text = text
+      symbols = text.utf8.map { (64...122).contains($0) ? Int($0) - 64 : 0 }
+      weight = symbols.reduce(0) { $0 + gaps[$1] }
+      consonants = text.filter { !vowelSymbols.contains($0) && !"hwy".contains($0) }
+    }
+
+    static func + (first: Reading, last: Reading) -> Reading { Reading(first.text + last.text) }
+  }
+
   /// Names whose letters say nothing about the sound. Kept short: only spellings that no rule reaches.
   private static let irregular: [String: String] = [
     "sean": "Son", "shaun": "Son", "shawn": "Son", "siobhan": "Siv@n", "niamh": "nEv",
@@ -89,7 +109,7 @@ package enum ScreenNameSound {
   ]
 
   /// Up to `limit` ways to read `word`. Empty for a word without letters.
-  package static func readings(_ word: String, limit: Int = 12) -> [String] {
+  package static func readings(_ word: String, limit: Int = 12) -> [Reading] {
     let letters = plain(word)
     guard !letters.isEmpty else { return [] }
     var out: [String] = []
@@ -98,7 +118,7 @@ package enum ScreenNameSound {
       out.append(regular(respelled.replacing("ow", with: "auw")))
     }
     // Read by its letters, "Eli" would be "Ellie".
-    if letters == "eli" { return out }
+    if letters == "eli" { return out.map(Reading.init) }
     // The accents say how a name sounds: "Muñoz", "Đorđe", "Šárka".
     var spellings = spellingVariants(letters)
     let respelled = plain(String(word.lowercased().flatMap { accents[$0] ?? String($0) }))
@@ -108,7 +128,7 @@ package enum ScreenNameSound {
       if !sound.isEmpty, !out.contains(sound) { out.append(sound) }
       if out.count >= limit { break }
     }
-    return out
+    return out.map(Reading.init)
   }
 
   /// Lower case ASCII letters only: `Renée` and `Renee` are one spelling here.
@@ -371,11 +391,15 @@ package enum ScreenNameSound {
     similarity(readings(a), readings(b))
   }
 
-  package static func similarity(_ a: [String], _ b: [String]) -> Double {
+  /// - Parameter least: what the caller needs. A pair that cannot reach it counts as 0, which saves nearly
+  ///   all of the work beside a full window.
+  package static func similarity(
+    _ a: [Reading], _ b: [Reading], atLeast least: Double = 0
+  ) -> Double {
     var best = 0.0
     for x in a {
       for y in b {
-        best = max(best, pair(Array(x), Array(y)))
+        best = max(best, pair(x, y, atLeast: least))
         if best >= 1 { return 1 }
       }
     }
@@ -391,11 +415,11 @@ package enum ScreenNameSound {
   ) -> (likeness: Double, heard: String, shown: String, sameConsonants: Bool) {
     let said = readings(heard.split(separator: " ").map { plain(String($0)) }.joined())
     let visible = readings(shown)
-    var best = (likeness: 0.0, heard: said.first ?? "", shown: visible.first ?? "")
+    var best = (likeness: 0.0, heard: said.first?.text ?? "", shown: visible.first?.text ?? "")
     for x in said {
       for y in visible {
-        let likeness = pair(Array(x), Array(y))
-        if likeness > best.likeness { best = (likeness, x, y) }
+        let likeness = pair(x, y, atLeast: 0)
+        if likeness > best.likeness { best = (likeness, x.text, y.text) }
       }
     }
     return (
@@ -405,35 +429,48 @@ package enum ScreenNameSound {
   }
 
   /// Do two names share the same consonants in the same order, in any reading?
-  package static func sameConsonants(_ a: [String], _ b: [String]) -> Bool {
-    func bones(_ s: String) -> String {
-      s.filter { !vowelSymbols.contains($0) && !"hwy".contains($0) }
-    }
-    let left = Set(a.map(bones))
-    return b.contains { left.contains(bones($0)) }
+  package static func sameConsonants(_ a: [Reading], _ b: [Reading]) -> Bool {
+    b.contains { shown in a.contains { $0.consonants == shown.consonants } }
   }
 
+  private static let symbols = (64...122).map { Character(UnicodeScalar(UInt8($0))) }
+  private static let gaps = symbols.map(gap)
+  /// `swap` of each symbol with each other one.
+  private static let swaps = symbols.map { x in symbols.map { swap(x, $0) } }
+  private static let h = Reading("h").symbols[0]
+
   /// Weighted edit distance: vowels cost little, a wrong consonant costs a lot, close consonants cost half.
-  private static func pair(_ a: [Character], _ b: [Character]) -> Double {
+  private static func pair(_ x: Reading, _ y: Reading, atLeast least: Double) -> Double {
+    let (a, b) = (x.symbols, y.symbols)
     if a == b { return 1 }
     guard !a.isEmpty, !b.isEmpty else { return 0 }
-    var prev = [Double](repeating: 0, count: b.count + 1)
-    for j in 1...b.count { prev[j] = prev[j - 1] + gap(b[j - 1]) }
-    for i in 1...a.count {
-      var cur = [Double](repeating: 0, count: b.count + 1)
-      cur[0] = prev[0] + gap(a[i - 1])
-      for j in 1...b.count {
-        cur[j] = min(
-          prev[j] + gap(a[i - 1]), cur[j - 1] + gap(b[j - 1]),
-          prev[j - 1] + swap(a[i - 1], b[j - 1]))
-      }
-      prev = cur
-    }
-    let weight = max(a.reduce(0) { $0 + gap($1) }, b.reduce(0) { $0 + gap($1) })
+    let (gaps, weight) = (gaps, max(x.weight, y.weight))
     // The first sound carries a name: a different start is never a respelling of the same name.
     // A lost "h" is a small slip ("Anna" for "Hannah").
-    let start = swap(a[0], b[0]) <= 0.55 ? 0 : (a[0] == "h") != (b[0] == "h") ? 0.1 : 0.25
-    return max(0, 1 - prev[b.count] / weight - start)
+    let first = swaps[a[0]][b[0]]
+    let start = first <= 0.55 ? 0 : (a[0] == h) != (b[0] == h) ? 0.1 : 0.25
+    func likeness(_ distance: Double) -> Double { 1 - distance / weight - start }
+    // The first sounds alone already cost this much.
+    if likeness(min(first, gaps[a[0]], gaps[b[0]])) < least { return 0 }
+
+    var row = [Double](repeating: 0, count: b.count + 1)
+    for j in 1...b.count { row[j] = row[j - 1] + gaps[b[j - 1]] }
+    for symbol in a {
+      let (lost, swaps) = (gaps[symbol], swaps[symbol])
+      var corner = row[0]
+      row[0] += lost
+      var nearest = row[0]
+      for j in 1...b.count {
+        let y = b[j - 1]
+        let above = row[j]
+        row[j] = min(above + lost, row[j - 1] + gaps[y], corner + swaps[y])
+        nearest = min(nearest, row[j])
+        corner = above
+      }
+      // The distance never gets smaller than the best of a row.
+      if likeness(nearest) < least { return 0 }
+    }
+    return max(0, likeness(row[b.count]))
   }
 
   private static func gap(_ c: Character) -> Double {

@@ -27,7 +27,7 @@ package struct ScreenNames: Sendable {
   private struct Name: Sendable {
     let shown: String
     let plain: String
-    let readings: [String]
+    let readings: [ScreenNameSound.Reading]
     /// It has a capital inside: "QuickBooks".
     var isBrand = false
     /// It is a dictionary word with a capital: "Kestrel".
@@ -201,7 +201,7 @@ package struct ScreenNames: Sendable {
     /// `ScreenNameSound.plain` of each word. It holds "" when a saved word has no letters ("1099").
     private let plain: Set<String>
     private let spoken: Set<String>
-    private let readings: [[String]]
+    private let readings: [[ScreenNameSound.Reading]]
 
     init(_ words: [String]) {
       plain = Set(words.map(ScreenNameSound.plain))
@@ -241,7 +241,9 @@ package struct ScreenNames: Sendable {
     func sounds(like heard: String) -> Bool {
       guard !readings.isEmpty else { return false }
       let heard = ScreenNameSound.readings(heard)
-      return readings.contains { ScreenNameSound.similarity(heard, $0) >= Self.sameWord }
+      return readings.contains {
+        ScreenNameSound.similarity(heard, $0, atLeast: Self.sameWord) >= Self.sameWord
+      }
     }
   }
 
@@ -344,7 +346,7 @@ package struct ScreenNames: Sendable {
       if character.isASCII, let digit = character.wholeNumberValue { out.append(digits[digit]) }
     }
     endRun()
-    return out.map { ScreenNameSound.readings($0).first ?? "" }
+    return out.map { ScreenNameSound.readings($0).first?.text ?? "" }
   }
 
   /// The visible name with a digit that these words say. One of them must be a digit, a letter or a word
@@ -445,7 +447,9 @@ package struct ScreenNames: Sendable {
     let isGivenName = givenNames > 0 && !(place.count == 2 && givenNames == 2)
     let isSpeech = isOrdinarySpeech(tokens[place])
     return near.compactMap { name in
-      let score = name.plain == said ? 1 : ScreenNameSound.similarity(heard, name.readings)
+      let score =
+        name.plain == said
+        ? 1 : ScreenNameSound.similarity(heard, name.readings, atLeast: Self.worthAsking)
       let isSame = score >= Self.sameSound
       // A real first name with another sound is somebody else: "Daniela" is not "Danielle".
       guard score >= Self.worthAsking, isSame || !isGivenName else { return nil }
@@ -481,7 +485,7 @@ package struct ScreenNames: Sendable {
   /// One heard half of a full name.
   private struct Half {
     let plain: String
-    let readings: [String]
+    let readings: [ScreenNameSound.Reading]
     let isKnown: Bool
 
     init(_ word: String, isKnown: Bool) {
@@ -496,7 +500,7 @@ package struct ScreenNames: Sendable {
       if isKnown, !ScreenNameSound.sameConsonants(Array(readings.prefix(1)), name.readings) {
         return 0
       }
-      return ScreenNameSound.similarity(readings, name.readings)
+      return ScreenNameSound.similarity(readings, name.readings, atLeast: ScreenNames.alikeForHalf)
     }
   }
 
@@ -557,6 +561,7 @@ package struct ScreenNames: Sendable {
   /// How much a word that no dictionary knows must sound like a visible name.
   private static let alikeForUnknownWord = 0.82
   /// The same when the other half of the full name was said next to it: that half is the stronger sign.
+  /// The least of these limits.
   private static let alikeForUnknownWordInFullName = 0.7
   /// The same for several words: they may be ordinary speech.
   private static let alikeForUnknownWords = 0.88
@@ -594,7 +599,11 @@ package struct ScreenNames: Sendable {
       {
         return nil
       }
-      return (ScreenNameSound.similarity(heard, name.readings), name)
+      return (
+        ScreenNameSound.similarity(
+          heard, name.readings, atLeast: Self.alikeForUnknownWordInFullName - Self.marginForName),
+        name
+      )
     }.sorted { $0.score > $1.score }
     guard let best = fits.first,
       let least = leastLikeness(isKnown: isKnown, best.name, tokens, place), best.score >= least,
