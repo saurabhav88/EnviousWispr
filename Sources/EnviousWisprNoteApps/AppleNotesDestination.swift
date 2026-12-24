@@ -103,7 +103,7 @@ public struct AppleNotesDestination: NoteDestination {
   private static let cannotChange = -10000
 
   public func find(_ attempt: PendingNote) async -> NoteLookup {
-    guard case .appleNotes(_, let folderID, _) = attempt.place else {
+    guard case .appleNotes(_, let folderID, _, _) = attempt.place else {
       return .unknown(.folderMissing)
     }
     let ids: [String]
@@ -126,7 +126,7 @@ public struct AppleNotesDestination: NoteDestination {
   }
 
   public func create(_ note: MeetingNote, attempt: PendingNote) async -> NoteWrite {
-    guard case .appleNotes(_, let folderID, _) = attempt.place else {
+    guard case .appleNotes(_, let folderID, _, _) = attempt.place else {
       return .nothingWritten(.folderMissing)
     }
     switch await events.createNote(folderID: folderID, body: html(note, attempt.id)) {
@@ -182,6 +182,15 @@ public struct AppleNotesDestination: NoteDestination {
     }
   }
 
+  /// An account that shows no Recently Deleted folder has none, as far as Notes tells us.
+  public func removesForGood(_ receipt: NoteReceipt) async -> Bool {
+    guard case .appleNotes(let accountID, _, _, _) = receipt.place,
+      case .success(let all) = await accounts(),
+      let account = all.first(where: { $0.id == accountID })
+    else { return false }
+    return account.folders.allSatisfy { $0.isRecentlyDeleted == .no }
+  }
+
   public func opening(_ receipt: NoteReceipt) async -> NoteOpening {
     switch await locate(receipt.noteID) {
     // A locked note can be shown; Notes asks for its password.
@@ -200,17 +209,11 @@ public struct AppleNotesDestination: NoteDestination {
 
   public func places(near place: NotePlace) async -> Result<[NotePlace], NoteSendFailure> {
     await accounts().map { accounts in
-      let offered = accounts.flatMap { account in
-        account.folders.filter { $0.isRecentlyDeleted != .yes }.map { (account, $0) }
-      }
-      let accountsByName = Dictionary(grouping: offered, by: \.1.name)
-        .mapValues { Set($0.map(\.0.id)) }
-      return offered.map { account, folder in
-        // A name that two accounts have says which account it is in.
-        let shared = accountsByName[folder.name, default: []].count > 1
-        return .appleNotes(
-          accountID: account.id, folderID: folder.id,
-          name: shared ? "\(folder.name) (\(account.name))" : folder.name)
+      accounts.flatMap { account in
+        account.folders.filter { $0.isRecentlyDeleted != .yes }.map {
+          NotePlace.appleNotes(
+            accountID: account.id, folderID: $0.id, name: $0.name, account: account.name)
+        }
       }
     }
   }
@@ -220,7 +223,7 @@ public struct AppleNotesDestination: NoteDestination {
   ) async -> Result<NotePlace, NoteSendFailure> {
     let clean = name.split(whereSeparator: \.isWhitespace).joined(separator: " ")
     guard !clean.isEmpty else { return .failure(.writeFailed) }
-    guard case .appleNotes(let accountID, _, _) = place else { return .failure(.folderMissing) }
+    guard case .appleNotes(let accountID, _, _, _) = place else { return .failure(.folderMissing) }
     let account: AppleNotesAccount
     switch await accounts() {
     case .success(let all):
@@ -234,11 +237,14 @@ public struct AppleNotesDestination: NoteDestination {
       $0.isRecentlyDeleted != .yes && $0.name.caseInsensitiveCompare(clean) == .orderedSame
     }
     if let there {
-      return .success(.appleNotes(accountID: accountID, folderID: there.id, name: there.name))
+      return .success(
+        .appleNotes(
+          accountID: accountID, folderID: there.id, name: there.name, account: account.name))
     }
     switch await events.makeFolder(named: clean, accountID: accountID) {
     case .answered(let id):
-      return .success(.appleNotes(accountID: accountID, folderID: id, name: clean))
+      return .success(
+        .appleNotes(accountID: accountID, folderID: id, name: clean, account: account.name))
     case .refused(let code):
       return .failure(Self.failure(code, missing: .folderMissing, other: .writeFailed))
     case .noAnswer: return .failure(.unclear)

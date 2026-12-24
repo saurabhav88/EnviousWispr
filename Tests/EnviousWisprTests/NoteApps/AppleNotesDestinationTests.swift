@@ -11,7 +11,7 @@ struct AppleNotesDestinationTests {
   private var destination: AppleNotesDestination { AppleNotesDestination(events: notes) }
   private let attempt = PendingNote(
     phase: .writing, action: .create, byClick: true,
-    place: .appleNotes(accountID: "a", folderID: "meetings", name: "Meetings"),
+    place: .appleNotes(accountID: "a", folderID: "meetings", name: "Meetings", account: "iCloud"),
     parts: NoteParts(), title: "Pricing", sourceHash: "h",
     at: Date(timeIntervalSince1970: 0))
 
@@ -206,7 +206,7 @@ struct AppleNotesDestinationTests {
     #expect(notes.count == 1)
   }
 
-  @Test("a folder name that two accounts have says which account, and a unique name stays")
+  @Test("only a folder name that two accounts have says which account, and only in a list")
   func sameNameInTwoAccounts() async {
     notes.setAccounts([
       AppleNotesAccount(
@@ -218,30 +218,64 @@ struct AppleNotesDestinationTests {
       AppleNotesAccount(
         id: "b", name: "Work", folders: [AppleNotesFolder(id: "b1", name: "Meetings")]),
     ])
-    let beside = NotePlace.appleNotes(accountID: "b", folderID: "b1", name: "Meetings (Work)")
+    let beside = NotePlace.appleNotes(
+      accountID: "b", folderID: "b1", name: "Meetings", account: "Work")
+    let places = [
+      NotePlace.appleNotes(accountID: "a", folderID: "a1", name: "Meetings", account: "iCloud"),
+      .appleNotes(accountID: "a", folderID: "a2", name: "Ideas", account: "iCloud"),
+      beside,
+    ]
 
+    #expect(await destination.places(near: beside) == .success(places))
     #expect(
-      await destination.places(near: beside)
-        == .success([
-          .appleNotes(accountID: "a", folderID: "a1", name: "Meetings (iCloud)"),
-          .appleNotes(accountID: "a", folderID: "a2", name: "Ideas"),
-          beside,
-        ]))
-    #expect(
-      await destination.makePlace(named: "Meetings", beside: beside)
-        == .success(.appleNotes(accountID: "b", folderID: "b1", name: "Meetings")))
+      places.map { $0.displayName(among: places) }
+        == ["Meetings (iCloud)", "Ideas", "Meetings (Work)"])
+    #expect(beside.displayName == "Meetings")
+    #expect(await destination.makePlace(named: "Meetings", beside: beside) == .success(beside))
   }
 
   @Test("a folder with the same name is used again, and Recently Deleted is not offered")
   func places() async throws {
-    let meetings = NotePlace.appleNotes(accountID: "a", folderID: "meetings", name: "Meetings")
+    let meetings = NotePlace.appleNotes(
+      accountID: "a", folderID: "meetings", name: "Meetings", account: "iCloud")
 
     #expect(await destination.places(near: meetings) == .success([meetings]))
     #expect(
       await destination.makePlace(named: "meetings", beside: meetings) == .success(meetings))
     #expect(
       await destination.makePlace(named: "Acme", beside: meetings)
-        == .success(.appleNotes(accountID: "a", folderID: "made Acme", name: "Acme")))
+        == .success(
+          .appleNotes(accountID: "a", folderID: "made Acme", name: "Acme", account: "iCloud")))
+  }
+
+  @Test("a folder with a new name or account name is the same place, another folder is not")
+  func samePlace() {
+    func place(_ folder: String, _ name: String, _ account: String?) -> NotePlace {
+      .appleNotes(accountID: "a", folderID: folder, name: name, account: account)
+    }
+    let saved = place("a1", "Meetings", nil)
+    #expect(saved.isSamePlace(as: place("a1", "Calls", "iCloud")))
+    #expect(!saved.isSamePlace(as: place("a2", "Meetings", nil)))
+    #expect(!saved.isSamePlace(as: .notion(pageID: "a1", name: "Meetings")))
+  }
+
+  @Test("a note cannot come back only in an account without Recently Deleted")
+  func removesForGood() async throws {
+    let (_, receipt) = try await sent()
+    func answer(_ last: AppleNotesFolder?) async -> Bool {
+      notes.setAccounts([
+        AppleNotesAccount(
+          id: "a", name: "On My Mac",
+          folders: [AppleNotesFolder(id: "meetings", name: "Meetings")] + (last.map { [$0] } ?? []))
+      ])
+      return await destination.removesForGood(receipt)
+    }
+    #expect(await answer(nil))
+    #expect(
+      await answer(.init(id: "bin", name: "Recently Deleted", isRecentlyDeleted: .yes)) == false)
+    #expect(await answer(.init(id: "x", name: "X", isRecentlyDeleted: .cannotTell)) == false)
+    notes.refuseAll(-1743)
+    #expect(await destination.removesForGood(receipt) == false)
   }
 }
 
