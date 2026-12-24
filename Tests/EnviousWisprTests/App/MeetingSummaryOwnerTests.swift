@@ -33,6 +33,7 @@ struct MeetingSummaryOwnerTests {
     var execution: MeetingSummary.Execution = .hosted
     var physicalMemoryBytes: UInt64 = 16 * (1 << 30)
     var unavailable: MeetingSummaryProviders.Unavailable?
+    var isWaitingForDownload = false
     var window = MeetingSummary.Window(contextTokens: 128_000, outputReserveTokens: 1_500)
     /// #4353 D6: the cloud model list the owner reads, and each list `prepare` received.
     var cloudModelList: CloudModelList?
@@ -254,6 +255,7 @@ struct MeetingSummaryOwnerTests {
               waitForDeadline: waitForDeadline, admit: admit, complete: complete)
           },
           artifactRevision: { _ in world.artifactRevision },
+          isEGMWaitingForDownload: { world.isWaitingForDownload },
           physicalMemoryBytes: { world.physicalMemoryBytes }),
         documents: documents ?? self.documents, lane: lane)
     }
@@ -421,6 +423,27 @@ struct MeetingSummaryOwnerTests {
     rig.owner.discardPreview(compared)
     #expect(rig.owner.noteHold(compared) == nil)
     #expect(rig.world.titlesAtContentReady.count == 2)
+  }
+
+  /// #5652: when this fails, a note for an app that gets no summary does not go while the
+  /// summary's model is still downloading.
+  @Test("a summary that waits for its model stays owed, and the note is looked at again")
+  func modelStillDownloads() async throws {
+    let rig = try Rig()
+    let id = try rig.readyMeeting()
+    rig.world.provider = .egM
+    rig.world.unavailable = .notReady
+    rig.world.isWaitingForDownload = true
+    rig.world.holdPrepare = true
+    #expect(await Self.schedule(rig, id) == .scheduled)
+    await Self.eventually("preparing") { rig.world.preparing }
+    #expect(rig.owner.noteHold(id) == .working)
+    #expect(rig.world.titlesAtContentReady.isEmpty)
+    rig.world.releasePrepare()
+    await Self.eventually("looked at again") { rig.world.titlesAtContentReady.count == 1 }
+    #expect(rig.owner.noteHold(id) == nil)
+    #expect(try rig.manifest(id).summaryPending == true)
+    #expect(rig.world.finished.isEmpty)
   }
 
   @Test("#4012: an answer that is only a Title line keeps the summary saved before")

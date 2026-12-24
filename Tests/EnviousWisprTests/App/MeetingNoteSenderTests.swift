@@ -674,7 +674,7 @@ import Testing
     }
 
     @Test(
-      "typed text is saved before an automatic note, and a failed save sends nothing",
+      "typed text is saved before an automatic note; a failed save sends nothing and says so",
       arguments: [true, false])
     func automaticSavesTyping(_ saves: Bool) async throws {
       let rig = try Rig()
@@ -682,9 +682,29 @@ import Testing
       rig.isTypingSaved = false
       rig.typingSaves = saves
       rig.sender.contentReady(rig.meeting)
-      #expect(await rig.line() == (saves ? "saved" : nil))
-      #expect(rig.record == (saves ? "sent" : "none"))
+      #expect(await rig.line() == (saves ? "saved" : "typingNotSaved"))
+      #expect(rig.record == (saves ? "sent" : "wanted typingNotSaved"))
       #expect(rig.app.calls == (saves ? ["create"] : []))
+      #expect(rig.emitted.map(\.reason) == [saves ? nil : .typingNotSaved])
+      guard !saves else { return }
+      rig.typingSaves = true
+      rig.sender.tryNow(rig.meeting, .obsidian)
+      #expect(await rig.line() == "saved")
+      #expect(rig.app.calls == ["create"])
+    }
+
+    @Test("typed text that cannot be saved is no failure of a note that no rule asks for any more")
+    func typingNotSavedAndNotOwed() async throws {
+      let rig = try Rig()
+      try rig.put(.owed)
+      rig.isTypingSaved = false
+      rig.typingSaves = false
+      rig.whileSavingTyping = { [unowned rig] in rig.owed = nil }
+      rig.sender.contentReady(rig.meeting)
+      #expect(await rig.line() == nil)
+      #expect(rig.record == "none")
+      #expect(rig.app.calls.isEmpty)
+      #expect(rig.emitted.isEmpty)
     }
 
     /// By hand from the plan's table of reasons.
@@ -1019,6 +1039,7 @@ import Testing
     var typingSaves = true
     /// False: a decision for writing finds typed text that is not saved.
     var isTypingSaved = true
+    @ObservationIgnored var whileSavingTyping: (@MainActor () -> Void)?
     /// True: a retry's time passes at once. False: it never does.
     var sleeps = false
     var slept: [Duration] = []
@@ -1053,6 +1074,7 @@ import Testing
             return source
           },
           flushTyping: { [self] _ in
+            whileSavingTyping?()
             if typingSaves { isTypingSaved = true }
             return typingSaves
           },

@@ -1502,6 +1502,8 @@ final class MeetingSummaryOwner {
       if current, !terminating, !documents.isForgotten(meetingID) {
         waitingForModelDownload.insert(meetingID)
         activity[meetingID] = nil
+        // The summary stays owed, so only an app that does not get it may take the note now.
+        summaryWorkEnded(meetingID)
       }
       return
     }

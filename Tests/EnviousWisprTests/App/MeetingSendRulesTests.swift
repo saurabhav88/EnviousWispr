@@ -112,6 +112,20 @@ struct MeetingSendRulesTests {
     #expect(world.reads.filter { $0 == "call names" }.count == 2)
   }
 
+  @Test("Delete audio takes the call's names away, so the client's note waits for a click")
+  func audioDeleted() async throws {
+    let world = try World()
+    world.setup.everyoneElse = nil
+    await world.readEverything()
+    #expect(world.decide(forWriting: true) == Self.goes(to: "Acme"))
+    world.record.audioKept = false
+    let waits = SendDecision.Decision.waits(
+      .init(reason: .notConfirmed, app: .obsidian, place: Self.folder("Acme"), client: "Acme"))
+    #expect(world.decide() == waits)
+    #expect(world.decide(forWriting: true) == waits)
+    #expect(world.rules.isUndecided(world.id) == false, "only the user can go on")
+  }
+
   // MARK: - The summary and typing
 
   @Test("a summary that is owed, in work or failed holds the note; one nobody asked for does not")
@@ -226,7 +240,7 @@ private final class World {
   typealias Missing = MeetingSendRulesTests.Missing
 
   let store: MeetingStore
-  let record: MeetingRecord
+  var record: MeetingRecord
   let documents: MeetingDocumentsOwner
   /// Each read waits for its gate. Only the gate of what is missing starts closed.
   let gates: [Missing: MeetingCoordinatorTests.Gate]

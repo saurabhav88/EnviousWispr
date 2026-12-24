@@ -596,11 +596,14 @@ final class MeetingNoteSender {
     guard request.mayBeThere || reason?.mayPassByItself != false else { return }
     if request.isFromRule {
       await deps.refreshRules()
-      // What the user typed last can change the answer.
-      guard await deps.flushTyping(key.meeting), let latest = owed(key, forWriting: true) else {
-        return
-      }
+      let isTypingSaved = await deps.flushTyping(key.meeting)
+      // What the user typed last can change the answer. When it is not saved, the rule must still
+      // ask for the note, or there is no failure to tell about.
+      guard let latest = owed(key, forWriting: isTypingSaved) else { return }
       request = latest
+      guard isTypingSaved else {
+        return await fail(key, Attempt(request: request, reported: reason), .typingNotSaved)
+      }
     }
     var attempt = Attempt(request: request, reported: reason)
     if case .secondCopy(let place) = questions[key], place != request.place {

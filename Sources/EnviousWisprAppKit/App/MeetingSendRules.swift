@@ -123,7 +123,7 @@ final class MeetingSendRules {
 
     // All are asked, so that everything missing is read at the same time.
     let documentsRead = areDocumentsRead(meetingID)
-    let call = callNames(meetingID)
+    let call = callNames(record)
     let calendar = isCalendarUsable()
     if documentsRead == false { return .nothing }
     guard documentsRead == true, let call, let calendar, deps.hasReadEveryMeeting(),
@@ -213,9 +213,11 @@ final class MeetingSendRules {
     return nil
   }
 
-  /// Nil: not yet.
-  private func callNames(_ meetingID: UUID) -> CallNames? {
+  /// Nil: not yet. Delete audio takes the names away too, also those that we have read.
+  private func callNames(_ record: MeetingRecord) -> CallNames? {
+    let meetingID = record.id
     let version = deps.callLogVersion(meetingID)
+    guard record.audioKept else { return CallNames(version: version, names: []) }
     if let known = knownCallNames[meetingID], known.version == version { return known }
     if readingCallNames.insert(meetingID).inserted {
       Task { [weak self] in
