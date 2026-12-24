@@ -284,7 +284,7 @@
       #expect(done.entry["receipt"] as? Bool == receipt)
       #expect(done.entry["stopped"] as? Bool == stopped)
       #expect(door.shown == (action == .open ? [FakeNotesApp.address] : []))
-      if action == .sendWithoutTranscript {
+      if action == .sendWithoutTranscript || action == .tryNow {
         let meeting = try #require(UUID(uuidString: id))
         guard
           case .loaded(let notes) = await door.rig.harness.coordinator.noteRecords.load(meeting)
@@ -292,7 +292,7 @@
           Issue.record("no record of the sent note")
           return
         }
-        #expect(notes[.obsidian]?.receipt?.parts.transcript == false)
+        #expect(notes[.obsidian]?.receipt?.parts.transcript == (action == .tryNow))
       }
     }
 

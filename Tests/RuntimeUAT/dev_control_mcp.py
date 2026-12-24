@@ -614,7 +614,7 @@ def build_server():
                         folder: str | None = None,
                         parts: list[Literal["summary", "ownNotes", "transcript"]]
                         | None = None) -> CallToolResult:
-        """Send a meeting's note; changed says whether the sender did anything."""
+        """Send a meeting's note; changed says whether what the reply reads moved."""
         args = (option("--app", app) + option("--folder", folder)
                 + option("--parts", None if parts is None else ",".join(parts)))
         return call("meeting", "send", *args, "--", id, mutation=True)
