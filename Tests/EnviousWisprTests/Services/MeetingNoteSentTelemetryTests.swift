@@ -38,7 +38,7 @@ import Testing
       let row = try #require(capture(event))
       #expect(
         row.stringProps == [
-          "app": "apple_notes", "action": "create", "by": "automatic", "outcome": "done",
+          "note_app": "apple_notes", "action": "create", "by": "automatic", "outcome": "done",
         ])
       #expect(
         row.boolProps == [
@@ -56,7 +56,7 @@ import Testing
       let row = try #require(capture(event))
       #expect(
         row.stringProps == [
-          "app": "notion", "action": "update", "by": "click", "outcome": "failed",
+          "note_app": "notion", "action": "update", "by": "click", "outcome": "failed",
           "reason": "sign_in_needed",
         ])
       #expect(
@@ -65,6 +65,20 @@ import Testing
           "known_client": false,
         ])
       #expect(TelemetryService.meetingNoteSentProperties(event).count == 9)
+    }
+
+    @Test("every property leaves the app with the value we gave it", arguments: NoteApp.allCases)
+    func survivesTheLastStep(app: NoteApp) throws {
+      let props = TelemetryService.meetingNoteSentProperties(
+        MeetingNoteSentTelemetry(
+          app: app, action: .update, by: .automatic, outcome: .failed, reason: .placeReadOnly,
+          parts: NoteParts(summary: true, ownNotes: false, transcript: true), knownClient: true))
+      let sent = try #require(
+        ObservabilityBootstrap.processPostHogEvent(
+          name: "meeting.note_sent", properties: props, uuid: UUID()))
+      for (key, value) in props {
+        #expect("\(sent[key] ?? "missing")" == "\(value)", "\(key)")
+      }
     }
 
     @Test("every failure reason has its own snake_case wire value")
@@ -90,7 +104,7 @@ import Testing
         TelemetryService.meetingNoteSentProperties(
           MeetingNoteSentTelemetry(
             app: app, action: .create, by: .click, outcome: .done, reason: nil,
-            parts: NoteParts(), knownClient: false))["app"] as? String
+            parts: NoteParts(), knownClient: false))["note_app"] as? String
       }
       #expect(apps == ["obsidian", "notion", "apple_notes"])
       #expect(

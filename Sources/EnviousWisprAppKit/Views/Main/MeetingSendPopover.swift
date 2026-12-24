@@ -2,18 +2,22 @@ import EnviousWisprCore
 import SwiftUI
 
 /// The small pop-up that sends a meeting's note, or picks another folder for one (#5652).
-/// Closing it changes nothing.
+/// Closing it without Send changes nothing.
 struct MeetingSendPopover: View {
   let popUp: MeetingSendPopUp
   let sender: MeetingNoteSender
   let noteApps: NoteAppsModel
+  /// Read while the view is drawn, because the answer can change while the pop-up is open.
+  let suggestion: @MainActor () -> MeetingSendSuggestion
   let close: () -> Void
 
   @State private var picked: NoteApp?
   /// The folder or page that the user chose here.
   @State private var chosen: NotePlace?
-  @State private var list = FolderList.loading
+  @State private var lists: [NoteApp: FolderList] = [:]
   @State private var newName: String?
+  /// The domains of the client that the box was ticked for. Another client starts without a tick.
+  @State private var tickedFor: [String]?
   @State private var problem: String?
   @State private var working = false
   @State private var sending: Task<Void, Never>?
@@ -25,9 +29,18 @@ struct MeetingSendPopover: View {
     }
   }
 
-  private var app: NoteApp? { picked ?? apps.first }
+  private var app: NoteApp? {
+    if let app = picked ?? chosen?.app { return app }
+    switch popUp.mode {
+    case .send: return suggestion().firstApp(of: apps)
+    case .choosePlace(let app): return app
+    }
+  }
 
-  private var startPlace: NotePlace? {
+  private var list: FolderList { app.flatMap { lists[$0] } ?? .loading }
+
+  /// A place of the shown app that is known without its folder list.
+  private var savedPlace: NotePlace? {
     guard let app else { return nil }
     switch popUp.mode {
     case .send: return noteApps.setup[app]?.meetings
@@ -35,7 +48,13 @@ struct MeetingSendPopover: View {
     }
   }
 
-  private var place: NotePlace? { chosen ?? startPlace }
+  private var place: NotePlace? {
+    if let chosen, chosen.app == app { return chosen }
+    switch popUp.mode {
+    case .send: return savedPlace.flatMap { suggestion().startPlace(meetings: $0, list: list) }
+    case .choosePlace: return savedPlace
+    }
+  }
 
   private var places: [NotePlace]? {
     if case .found(let places) = list { places } else { nil }
@@ -91,23 +110,31 @@ struct MeetingSendPopover: View {
     return folder.split(separator: "/").last.map(String.init)
   }
 
-  /// Makes the folder first when one is asked for, then hands the note over. Returns why the
-  /// folder could not be made; then, and when the pop-up closed meanwhile, nothing is sent.
+  /// Why Send did nothing.
+  enum Refusal: Equatable {
+    case place(NoteSendFailure)
+    case clientNotSaved
+  }
+
+  /// Makes the folder first when one is asked for, then saves the client, then hands the note
+  /// over. After a refusal, and when the pop-up closed meanwhile, nothing is sent.
   static func confirm(
     _ popUp: MeetingSendPopUp, app: NoteApp, place: NotePlace, parts: NoteParts?,
-    making folder: String?, sender: some MeetingSendPlacing
-  ) async -> NoteSendFailure? {
+    making folder: String?, sender: some MeetingSendPlacing, saveClient: (NotePlace) -> Bool
+  ) async -> Refusal? {
     var target = place
     if let folder {
       switch await sender.makePlace(named: folder, beside: place) {
       case .success(let made): target = made
-      case .failure(let reason): return reason
+      case .failure(let reason): return .place(reason)
       }
       guard !Task.isCancelled else { return nil }
     }
     switch popUp.mode {
     case .send:
-      if let parts { sender.send(popUp.meetingID, app: app, place: target, parts: parts) }
+      guard let parts else { return nil }
+      guard saveClient(target) else { return .clientNotSaved }
+      sender.send(popUp.meetingID, app: app, place: target, parts: parts)
     case .choosePlace:
       sender.chooseAnotherPlace(popUp.meetingID, target)
     }
@@ -130,7 +157,7 @@ struct MeetingSendPopover: View {
           .font(.stRowTitle)
           .foregroundStyle(.stTextPrimary)
         if case .send = popUp.mode {
-          Text(verbatim: MeetingSendCopy.popUpUnknownClient)
+          Text(verbatim: suggestion().sentence)
             .font(.stHelper)
             .foregroundStyle(.stTextSecondary)
             .fixedSize(horizontal: false, vertical: true)
@@ -147,19 +174,32 @@ struct MeetingSendPopover: View {
               guard $0 != app else { return }
               picked = $0
               chosen = nil
-              list = .loading
+              lists[$0] = nil
               newName = nil
               problem = nil
             })
         )
         .accessibilityLabel(Text(verbatim: MeetingSendCopy.appChoice))
       }
-      if let app, let place {
-        NoteAppPlaceField(
-          app: app, place: place, list: $list, chosen: $chosen, newName: $newName,
-          problem: $problem, working: $working,
-          makePlace: { await sender.makePlace(named: $0, beside: $1) },
-          failed: { show($0, making: true) })
+      if let app {
+        if let place {
+          NoteAppPlaceField(
+            app: app, place: place,
+            list: Binding(get: { lists[app] ?? .loading }, set: { lists[app] = $0 }),
+            chosen: $chosen, newName: naming(beside: place), problem: $problem, working: $working,
+            makePlace: { await sender.makePlace(named: $0, beside: $1) },
+            failed: { show($0, making: true) })
+        } else if list == .loading {
+          waitingPlace(app)
+        }
+      }
+      if asksForFuture, let client {
+        NoteAppTickRow(
+          title: MeetingSendCopy.futureMeetings(client.name),
+          line: MeetingSendCopy.futureMeetingsLine,
+          isOn: Binding(
+            get: { tickedFor == client.domains },
+            set: { tickedFor = $0 ? client.domains : nil }))
       }
       if let problem {
         Text(verbatim: problem)
@@ -186,13 +226,54 @@ struct MeetingSendPopover: View {
     .padding(DesignSpacing.xxl)
     .frame(width: 320)
     .task(id: app) {
-      guard let start = startPlace else { return }
+      problem = nil
+      guard let app, let start = savedPlace else { return }
       let found = await sender.places(near: start)
       guard !Task.isCancelled else { return }
-      list = FolderList(found)
+      lists[app] = FolderList(found)
       if case .failure(let reason) = found { show(reason, making: false) }
     }
     .onDisappear { sending?.cancel() }
+  }
+
+  /// The field without a folder, until the list is there.
+  private func waitingPlace(_ app: NoteApp) -> some View {
+    VStack(alignment: .leading, spacing: DesignSpacing.xs) {
+      Text(verbatim: MeetingSendCopy.placeLabel(app))
+        .font(.stRowLabel)
+        .foregroundStyle(.stTextPrimary)
+      NoteAppFolderField(name: " ", path: "") {
+        Button {
+        } label: {
+          EnviousButtonLabel(verbatim: MeetingSendCopy.change)
+        }
+        .settingsButton(.quiet, isEnabled: false)
+        .disabled(true)
+      }
+    }
+  }
+
+  /// The new folder is made beside `place`, so that place stays from the moment it is named.
+  private func naming(beside place: NotePlace) -> Binding<String?> {
+    Binding(
+      get: { newName },
+      set: {
+        newName = $0
+        if $0 != nil { chosen = place }
+      })
+  }
+
+  private var client: MeetingSendSuggestion.Client? {
+    guard case .send = popUp.mode else { return nil }
+    return suggestion().client
+  }
+
+  private var asksForFuture: Bool {
+    client != nil && suggestion().asksForFuture(place: place, isNaming: isNaming)
+  }
+
+  private var isNaming: Bool {
+    newName?.contains { !$0.isWhitespace } == true
   }
 
   private var title: String {
@@ -210,17 +291,20 @@ struct MeetingSendPopover: View {
     guard canSend, let app, let place else { return }
     let parts = noteApps.setup[app]?.parts
     let folder = Self.folderToMake(named: newName, place: place, isNew: isNewFolder)
+    let shown = suggestion()
+    let isTicked = asksForFuture && tickedFor == client?.domains
     working = true
     sending = Task {
-      let reason = await Self.confirm(
-        popUp, app: app, place: place, parts: parts, making: folder, sender: sender)
+      let refusal = await Self.confirm(
+        popUp, app: app, place: place, parts: parts, making: folder, sender: sender,
+        saveClient: { shown.saveClient(goesByItself: isTicked, place: $0, in: noteApps) })
       guard !Task.isCancelled else { return }
-      if let reason {
-        show(reason, making: true)
-        working = false
-      } else {
-        close()
+      switch refusal {
+      case .place(let reason): show(reason, making: true)
+      case .clientNotSaved: problem = MeetingSendCopy.clientNotSaved
+      case nil: return close()
       }
+      working = false
     }
   }
 

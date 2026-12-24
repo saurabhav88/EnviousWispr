@@ -252,6 +252,40 @@ struct NoteAppSetupModelTests {
     #expect(noteApps.setup == before)
   }
 
+  @Test("a vault that answers after the Mac asked the user joins the open sheet")
+  func answerAfterTheMacAsked() async throws {
+    let cloud = try folder("Cloud")
+    let work = try folder("Work")
+    let allowed = DispatchSemaphore(value: 0)
+    defer { allowed.signal() }
+    func vaults(_ folders: [URL]) throws -> ObsidianVaults {
+      _ = try list(folders)
+      return ObsidianVaults(
+        listFile: directory.appending(path: "obsidian.json"), timeLimit: 0.2
+      ) { folder in
+        if folder.lastPathComponent == "Cloud" { allowed.wait() }
+        return ObsidianVault(at: folder)
+      }
+    }
+    let noteApps = NoteAppsModel(store: store)
+
+    let only = await model(noteApps, try vaults([cloud]))
+    #expect(only.vault == nil)
+    #expect(!only.canSave)
+    allowed.signal()
+    await MeetingCoordinatorTests.eventually("the vault is shown") { only.vault != nil }
+    #expect(only.vault?.name == "Cloud")
+    #expect(only.vaultWasFound)
+    #expect(only.canSave)
+
+    let both = await model(noteApps, try vaults([cloud, work]))
+    #expect(both.vault?.name == "Work")
+    allowed.signal()
+    await MeetingCoordinatorTests.eventually("the vault is offered") { both.hasOtherVaults }
+    #expect(both.vault?.name == "Work")
+    #expect(both.menuVaults.map(\.name) == ["Work", "Cloud"])
+  }
+
   @Test("another vault takes the Meetings folder and the client folders with it")
   func changeVault() async throws {
     let work = try folder("Work")

@@ -134,6 +134,13 @@ struct NoteAppsModelTests {
     #expect(reloaded().everyoneElse == nil)
   }
 
+  @Test("closing the line above the Meetings list is on disk")
+  func closeFailureLine() {
+    let model = NoteAppsModel(store: store, now: { Date(timeIntervalSince1970: 1_000) })
+    #expect(model.closeFailureLine())
+    #expect(reloaded().failureLineClosedAt == Date(timeIntervalSince1970: 1_000))
+  }
+
   @Test("a client change that cannot be saved changes nothing")
   func failedClientSave() throws {
     let model = NoteAppsModel(store: store)

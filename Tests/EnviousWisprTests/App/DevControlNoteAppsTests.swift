@@ -31,6 +31,8 @@
       /// True: the sender reads the meeting as the app wires it, not `source`.
       var usesPageSource = false
       var decision = SendDecision.Decision.nothing
+      /// Another title than the saved one, for the suggestion.
+      var shownTitle: String?
       var shown: [URL] = []
 
       init() throws {
@@ -357,6 +359,90 @@
       #expect(door.app.calls == ["create"])
     }
 
+    @Test("clients and everyone else change through the model, and names show only when asked")
+    func clients() async throws {
+      let door = try Door()
+      try await door.turnOn()
+      func set(_ args: [String: Any]) async -> [String: Any]? {
+        DevControlMeetingTests.ok(await door.rig.call("meeting.noteApps.set", args))
+      }
+      let added = await set([
+        "client": "add", "name": "Acme", "domains": ["Acme.example"], "app": "obsidian",
+        "folder": "Clients/Acme",
+      ])
+      #expect(added?["clientCount"] as? Int == 1)
+      let client = try #require(door.model.setup.clients.first)
+      #expect(client.name == "Acme")
+      #expect(client.domains == ["acme.example"])
+      #expect(client.place.displayName == "Clients/Acme")
+      #expect(client.automaticSince == nil)
+
+      let id = client.id.uuidString
+      _ = await set(["client": "switch", "id": id, "on": true])
+      let since = try #require(door.model.setup.clients.first?.automaticSince)
+      _ = await set(["client": "switch", "id": id, "on": true])
+      #expect(door.model.setup.clients.first?.automaticSince == since)
+      _ = await set(["everyoneElse": true, "app": "obsidian"])
+      #expect(door.model.setup.everyoneElse?.app == .obsidian)
+
+      let quiet = await door.obsidian("meeting.noteApps.get", [:])
+      let listed = try #require((quiet.body["clients"] as? [[String: Any]])?.first)
+      #expect(listed["id"] as? String == id)
+      #expect(listed["automatic"] as? Bool == true)
+      #expect(quiet.body["everyoneElse"] as? String == "obsidian")
+      #expect(!quiet.text.lowercased().contains("acme"))
+      let asked = await door.obsidian("meeting.noteApps.get", ["paths": true])
+      let named = try #require((asked.body["clients"] as? [[String: Any]])?.first)
+      #expect(named["name"] as? String == "Acme")
+      #expect(named["domains"] as? [String] == ["acme.example"])
+      #expect((named["place"] as? [String: Any])?["folder"] as? String == "Clients/Acme")
+
+      _ = await set(["client": "switch", "id": id, "on": false])
+      #expect(door.model.setup.clients.first?.automaticSince == nil)
+      _ = await set(["client": "remove", "id": id])
+      _ = await set(["everyoneElse": false])
+      #expect(door.model.setup.clients.isEmpty)
+      #expect(door.model.setup.everyoneElse == nil)
+    }
+
+    @Test("the reply about a meeting says what the pop-up suggests")
+    func suggestion() async throws {
+      let door = try Door()
+      try await door.turnOn()
+      let id = try await door.meeting()
+      let meeting = try #require(UUID(uuidString: id))
+      let coordinator = door.rig.harness.coordinator
+      func suggested(paths: Bool = false) async -> (kind: String?, name: String?, text: String) {
+        let read = await door.obsidian("meeting.sent.get", ["meetingID": id, "paths": paths])
+        let suggestion = read.body["suggestion"] as? [String: Any]
+        return (suggestion?["kind"] as? String, suggestion?["name"] as? String, read.text)
+      }
+      #expect(await suggested().kind == "meetings")
+
+      coordinator.sendRules = MeetingSendRules(
+        documents: coordinator.documents,
+        dependencies: .init(
+          setup: { [model = door.model] in model.setup },
+          record: { [door] id in
+            var record = coordinator.record(id: id)
+            if let title = door.shownTitle { record?.title = title }
+            return record
+          },
+          meetings: { coordinator.meetings }, hasReadEveryMeeting: { true },
+          callLogVersion: { _ in 0 }, readCallNames: { _ in [] }, usesCalendar: { true },
+          calendarAccess: { .granted }, readCalendarAccess: { true }, hasTranscript: { _ in true },
+          summaryHold: { _ in nil }, isSummaryOutOfDate: { _ in false }, lookAgain: { _ in },
+          lookAtAll: {}))
+      #expect(
+        await coordinator.documents.recordFacts(meeting, MeetingSendRulesTests.callFacts()))
+      let quiet = await suggested()
+      #expect(quiet.kind == "client")
+      #expect(!quiet.text.lowercased().contains("acme"))
+      #expect(await suggested(paths: true).name == "Acme")
+      door.shownTitle = "Interview with Dana"
+      #expect(await suggested().kind == "interview")
+    }
+
     @Test("another vault takes the client folders and keeps the folder name")
     func anotherVault() async throws {
       let door = try Door()
@@ -407,6 +493,10 @@
       try await door.turnOn()
       let id = try await door.meeting()
       let other = UUID().uuidString
+      func add(_ change: [String: Any]) -> [String: Any] {
+        ["client": "add", "name": "Acme", "domains": ["acme.example"], "app": "obsidian"]
+          .merging(change) { $1 }
+      }
       let cases: [(String, [String: Any], String)] = [
         ("meeting.noteApps.get", ["paths": 1], "badArgs"),
         ("meeting.noteApps.set", ["app": "evernote", "on": false], "badArgs"),
@@ -415,6 +505,22 @@
         ("meeting.noteApps.set", ["app": "obsidian", "on": false, "parts": ["summary"]], "badArgs"),
         ("meeting.noteApps.set", ["app": "obsidian", "on": true, "vault": "/nowhere"], "badValue"),
         ("meeting.noteApps.set", ["app": "notion", "on": false], "rejected"),
+        ("meeting.noteApps.set", ["client": "rename", "id": other], "badArgs"),
+        ("meeting.noteApps.set", ["client": "remove", "id": other, "on": true], "badArgs"),
+        ("meeting.noteApps.set", ["client": "remove", "id": "acme"], "badArgs"),
+        ("meeting.noteApps.set", ["client": "switch", "id": other, "on": 1], "badArgs"),
+        ("meeting.noteApps.set", ["client": "switch", "id": other], "badArgs"),
+        ("meeting.noteApps.set", ["client": "switch", "id": other, "on": true], "notFound"),
+        ("meeting.noteApps.set", ["client": "remove", "id": other], "notFound"),
+        ("meeting.noteApps.set", add(["name": " "]), "badArgs"),
+        ("meeting.noteApps.set", add(["domains": [String]()]), "badArgs"),
+        ("meeting.noteApps.set", add(["domains": ["dana@acme.example"]]), "badArgs"),
+        ("meeting.noteApps.set", add(["folder": "../x"]), "badArgs"),
+        ("meeting.noteApps.set", add(["app": "notion"]), "rejected"),
+        ("meeting.noteApps.set", ["everyoneElse": true], "badArgs"),
+        ("meeting.noteApps.set", ["everyoneElse": 0], "badArgs"),
+        ("meeting.noteApps.set", ["everyoneElse": false, "app": "obsidian"], "badArgs"),
+        ("meeting.noteApps.set", ["everyoneElse": true, "app": "appleNotes"], "rejected"),
         ("meeting.send", ["meetingID": id, "app": "evernote"], "badArgs"),
         ("meeting.send", ["meetingID": id, "app": "appleNotes"], "rejected"),
         ("meeting.sent.act", ["meetingID": id, "app": "notion", "action": "undo"], "rejected"),
@@ -431,6 +537,8 @@
           DevControlMeetingTests.code(await door.rig.call(name, args)) == code, "\(name) \(args)")
       }
       #expect(door.app.calls.isEmpty)
+      #expect(door.model.setup.clients.isEmpty)
+      #expect(door.model.setup.everyoneElse == nil)
     }
 
     @Test("an imported meeting saves the facts file's calendar and call facts")
