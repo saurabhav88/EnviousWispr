@@ -79,11 +79,8 @@ package enum ScreenWordKnowledge {
 enum SpellingGate {
   private static let lock = NSLock()
 
-  static func ask<T>(_ question: () -> T) -> T {
-    lock.withLock(question)
-  }
-
-  /// The screen can go without an answer, so a dictionary that hangs in another question never holds it.
+  /// Both sides can go without an answer, so a dictionary that hangs in a question of the one never holds
+  /// the other.
   static func ask<T>(orAfter seconds: Double, _ fallback: T, _ question: () -> T) -> T {
     guard lock.lock(before: Date(timeIntervalSinceNow: seconds)) else { return fallback }
     defer { lock.unlock() }

@@ -56,6 +56,7 @@ struct ScreenSpellingTests {
       // The same sound, anywhere in the text.
       (Self.text("Bryan Keller"), "Ask Brian about lunch.", "Ask Bryan about lunch."),
       (Self.text("The new HOKA shoes"), "My new Hoka shoes.", "My new HOKA shoes."),
+      (Self.text("Look at k9s today"), "Open K nine s now.", "Open k9s now."),
       // Three people in one message.
       (
         Self.text("Bryan Keller", "Siobhan Reyes", "Wojciech Nowak"),
@@ -78,7 +79,12 @@ struct ScreenSpellingTests {
   @Test("The text stays as it was said, and nothing is asked")
   func staysAsSaid() {
     let cases: [(items: [ScreenItem], said: String, saved: [String])] = [
+      // A saved word: not changed, not even when it is greeted or was heard with its number as a word, and
+      // not asked about.
       (Self.text("Bryan Keller"), "Ask Brian about lunch.", ["Brian"]),
+      (Self.chat("Mehwish Keller"), "Hi Mavis, are you free?", ["Mavis"]),
+      (Self.text("Look at k9s today"), "Open K nine s now.", ["K9s"]),
+      (Self.text("Joaquin Keller"), "Ask Joakim about lunch.", ["Joakim"]),
       // Both spellings are visible, so the heard one may be meant.
       (Self.text("Bryan Keller", "Brian Reyes"), "Ask Brian about lunch.", []),
       // Another real name is another person.
@@ -104,6 +110,13 @@ struct ScreenSpellingTests {
     #expect(draft.text == "Ask Shawn about lunch.")
     #expect(Set(draft.questions.map(\.word)) == ["Sean", "Shaun"])
     #expect(spelling.finish(draft, []).isEmpty)
+    // One yes, then two for the same place: the surest answer wins.
+    for (sean, shaun, shown) in [(0.9, 0.5, "Sean"), (0.9, 0.95, "Shaun"), (0.95, 0.9, "Sean")] {
+      let answers = draft.questions.indices.map {
+        Self.yes(draft, $0, draft.questions[$0].word == "Sean" ? sean : shaun)
+      }
+      #expect(spelling.finish(draft, answers).map(\.shown) == [shown])
+    }
   }
 
   @Test("How sure the word check must be")
@@ -167,6 +180,14 @@ struct ScreenSpellingTests {
     #expect(edits.map(\.heard) == ["Shivon", "Joakim"])
     #expect(edits.map { String(said[$0.range]) } == ["Shivon", "Joakim"])
     #expect(Self.written(said, edits) == "👩‍👩‍👧 Ask Siobhan and Joaquin about lunch 🍜.")
+  }
+
+  @Test("A dictionary that is busy with the screen never holds the paste")
+  func busyDictionary() {
+    let answer = SpellingGate.ask(orAfter: 60, "not asked") {
+      SpellingGate.ask(orAfter: 0, "went on") { "asked" }
+    }
+    #expect(answer == "went on")
   }
 
   @Test("The sounds that the word check gets")

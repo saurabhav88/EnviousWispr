@@ -132,13 +132,13 @@ struct ScreenReceiver: Sendable {
       && !name.contains { "@/_#0123456789".contains($0) } && name.contains(where: \.isLowercase)
   }
 
-  /// "Launch Team", "Family", "Mia's party", "Chris & Sam wedding": a title that is no person. So is one
-  /// ordinary word that is no first name, or a first name with ordinary words after it.
+  /// "Launch Team", "Family", "Mia's party", "Chris & Sam": a title that is no person. So is one ordinary
+  /// word that is no first name, or a first name with two or more ordinary words after it.
   private static func isGroupName(_ name: String, _ words: ScreenNames.WordKnowledge) -> Bool {
-    let written = name.split(separator: " ").map(String.init)
-    let parts = written.map(ScreenNames.bare)
+    let parts = name.split(separator: " ").map { ScreenNames.bare(String($0)) }
+      .filter { !$0.isEmpty }
     guard let first = parts.first else { return true }
-    if name.contains(where: { "&+/".contains($0) }) || parts != written { return true }
+    if name.contains(where: { "&+/".contains($0) }) { return true }
     if parts.contains(where: { groupWords.contains($0.lowercased()) }) { return true }
     if ScreenGivenNames.contains(first) {
       return parts.count > 2

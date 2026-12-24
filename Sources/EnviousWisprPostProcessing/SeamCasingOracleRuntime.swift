@@ -7,7 +7,9 @@ import os
 /// time: readiness, availability, the permanent timeout latch, and the only
 /// contact with `NSSpellChecker` and `NLTagger` on the paste path.
 /// `ScreenWordKnowledge` (#5556) asks the same dictionary off that path;
-/// `SpellingGate` keeps the two apart.
+/// `SpellingGate` keeps the two apart. A decision that finds the dictionary
+/// busy with the screen refuses after `patience` and keeps the capital: a longer
+/// wait would run into the caller's deadline, whose latch is permanent.
 ///
 /// ## Why an owner at all
 ///
@@ -128,6 +130,10 @@ package enum SeamCasingOracleRuntime {
   }
 
   private static let state = OSAllocatedUnfairLock(initialState: State())
+
+  /// How long one question waits, in seconds, while the screen asks the
+  /// dictionary. A decision has two, and the caller gives the whole repair 100 ms.
+  private static let patience = 0.02
 
   // MARK: - Prewarm
 
@@ -300,25 +306,30 @@ package enum SeamCasingOracleRuntime {
           markUnavailableIfReady(.dictionaryUnavailable, base: base)
           return .unavailable(.dictionaryUnavailable)
         }
-        let ordinary = isOrdinary(
-          word,
-          sentinel: sentinel,
-          spelledCorrectly: { candidate in
-            SpellingGate.ask {
+        let answer: Bool? = SpellingGate.ask(orAfter: patience, nil) {
+          isOrdinary(
+            word,
+            sentinel: sentinel,
+            spelledCorrectly: { candidate in
               checker.checkSpelling(
                 of: candidate, startingAt: 0, language: identifier, wrap: false,
                 inSpellDocumentWithTag: tag, wordCount: nil
               ).location == NSNotFound
-            }
-          },
-          onServiceFailure: { markUnavailableIfReady(.dictionaryUnavailable, base: base) })
+            },
+            onServiceFailure: { markUnavailableIfReady(.dictionaryUnavailable, base: base) })
+        }
+        // The same answer as while a preparation is inside the checker.
+        guard let ordinary = answer else { return .unavailable(.oracleWarming) }
         // A yes-to-everything service is an outage too, not a plain refusal.
         if !ordinary, case .unavailable(let reason)? = currentUnavailableReason(base) {
           return .unavailable(reason)
         }
         return ordinary ? .ordinary : .notOrdinary
       },
-      isLearnedWord: { word in SpellingGate.ask { NSSpellChecker.shared.hasLearnedWord(word) } },
+      // Busy counts as learned, the answer that keeps the capital.
+      isLearnedWord: { word in
+        SpellingGate.ask(orAfter: patience, true) { NSSpellChecker.shared.hasLearnedWord(word) }
+      },
       isRecognizedName: { left, payload in
         let joined = left + payload
         // A fresh tagger per decision: the SDK forbids using one instance from

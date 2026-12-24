@@ -109,7 +109,8 @@ package struct ScreenNames: Sendable {
       let kind = kind(of: token.bare, in: line)
       if kind == .name || kind == .brand {
         let name = Name(token.bare, isBrand: kind == .brand)
-        // "Thyme Kraft": a dictionary word in front of a name belongs to it.
+        // "Thyme Kraft": a dictionary word in front of a name belongs to it. Other words may stand between
+        // the two.
         if fullName.isEmpty, let before { addPair(Name(before), name) }
         before = nil
         fullName.append(name)
@@ -117,9 +118,8 @@ package struct ScreenNames: Sendable {
       }
       add(fullName)
       fullName = []
-      before = nil
       if kind == .label {
-        if !token.endsPhrase { before = token.bare }
+        before = token.endsPhrase ? nil : token.bare
         if ScreenNameSound.plain(token.bare).count > 4,
           !labels.contains(where: { $0.shown == token.bare })
         {
@@ -193,41 +193,56 @@ package struct ScreenNames: Sendable {
   // MARK: - Saved words
 
   /// The words the user added. A name on screen never replaces one, also when it was heard with another
-  /// spelling.
+  /// spelling or with its numbers as words.
   struct Saved: Sendable {
+    /// Two words that sound this much alike are the same saved word.
+    private static let sameWord = 0.9
+
+    /// `ScreenNameSound.plain` of each word. It holds "" when a saved word has no letters ("1099"): no
+    /// question then touches a word without letters.
     private let plain: Set<String>
+    private let spoken: Set<String>
     private let readings: [[String]]
-    private let withDigits: Set<String>
 
     init(_ words: [String]) {
-      let words = words.map(ScreenNames.bare)
-      plain = Set(words.map(ScreenNameSound.plain).filter { !$0.isEmpty })
+      plain = Set(words.map(ScreenNameSound.plain))
+      spoken = Set(words.map { ScreenNames.spokenKey(ScreenNames.parts($0)) })
       readings = words.map { ScreenNameSound.readings($0) }.filter { !$0.isEmpty }
-      withDigits = Set(words.filter { $0.contains(where: \.isNumber) }.map(Self.lettersAndDigits))
     }
 
-    /// Is one of these words a saved one, or some of them together? `said` is `ScreenNameSound.plain`.
+    /// Has a saved word these letters?
+    func contains(_ heard: String) -> Bool { plain.contains(ScreenNameSound.plain(heard)) }
+
+    /// Is one of these words a saved one, or some that stand side by side? `said` is
+    /// `ScreenNameSound.plain`.
     func isIn(_ said: ArraySlice<String>) -> Bool {
       guard !plain.isEmpty else { return false }
       return said.indices.contains { first in
-        (first..<said.endIndex).contains { plain.contains(said[first...$0].joined()) }
+        (first..<said.endIndex).contains {
+          let joined = said[first...$0].joined()
+          return !joined.isEmpty && plain.contains(joined)
+        }
       }
     }
 
-    /// Do these words together sound like a saved one? "K nine s" is the saved "K9s".
-    func sounds(like said: ArraySlice<Piece>) -> Bool {
-      let words = said.map(\.bare)
-      let withDigits = words.map { word in
-        ScreenNames.digits.firstIndex(of: word.lowercased()).map(String.init) ?? word
-      }
-      if self.withDigits.contains(Self.lettersAndDigits(withDigits.joined())) { return true }
+    /// Is one of these words a saved one, or all of them together? `said` is `ScreenNameSound.plain`.
+    func isOneOrAll(of said: ArraySlice<String>) -> Bool {
+      said.contains(where: plain.contains) || plain.contains(said.joined())
+    }
+
+    /// Do these words say a saved one? "K nine s" is the saved "K9s".
+    func isSaid(by said: ArraySlice<Piece>) -> Bool {
+      guard !spoken.isEmpty else { return false }
+      let parts = said.flatMap { ScreenNames.parts($0.text) }.filter { $0 != "dot" }
+      return spoken.contains(ScreenNames.spokenKey(parts))
+        || sounds(like: said.map(\.bare).joined())
+    }
+
+    /// Does this sound like a saved word?
+    func sounds(like heard: String) -> Bool {
       guard !readings.isEmpty else { return false }
-      let heard = ScreenNameSound.readings(words.joined())
-      return readings.contains { ScreenNameSound.similarity(heard, $0) >= 0.9 }
-    }
-
-    private static func lettersAndDigits(_ word: String) -> String {
-      word.lowercased().filter { $0.isLetter || $0.isNumber }
+      let heard = ScreenNameSound.readings(heard)
+      return readings.contains { ScreenNameSound.similarity(heard, $0) >= Self.sameWord }
     }
   }
 
@@ -267,7 +282,7 @@ package struct ScreenNames: Sendable {
       for count in stride(from: longest, through: 1, by: -1) where count <= tokens.count {
         for start in 0...(tokens.count - count) {
           let place = start..<(start + count)
-          guard isOpen(place), let shown = match(place), !saved.sounds(like: tokens[place])
+          guard isOpen(place), let shown = match(place), !saved.isSaid(by: tokens[place])
           else { continue }
           change(place, to: shown)
         }
@@ -278,7 +293,7 @@ package struct ScreenNames: Sendable {
     for first in tokens.indices.dropLast() {
       let place = first..<(first + 2)
       guard isOpen(place), let shown = fullName(tokens[first], tokens[first + 1]),
-        !saved.sounds(like: tokens[place])
+        !saved.isSaid(by: tokens[place])
       else { continue }
       change(first..<(first + 1), to: shown.first)
       change((first + 1)..<(first + 2), to: shown.last)
@@ -391,12 +406,12 @@ package struct ScreenNames: Sendable {
         let place = start..<(start + count)
         if tokens[place].dropLast().contains(where: \.endsPhrase) { break }
         let range = Self.span(tokens[place], in: text)
-        guard !kept.contains(where: { $0.overlaps(range) }), !saved.isIn(plain[place]),
+        guard !kept.contains(where: { $0.overlaps(range) }), !saved.isOneOrAll(of: plain[place]),
           count > 1 || canBeName(tokens[start], plain[start])
         else { continue }
         let found = alike(
           to: count == 1 ? forOneWord : names, tokens, place, plain: plain[place], range: range)
-        if !found.isEmpty, !saved.sounds(like: tokens[place]) { all += found }
+        if !found.isEmpty, !saved.sounds(like: plain[place].joined()) { all += found }
       }
     }
     // Places of one name that overlap count once.
@@ -783,6 +798,66 @@ package struct ScreenNames: Sendable {
       if isPart { current.append(character) }
     }
     return current.isEmpty ? out : out + [current.lowercased()]
+  }
+
+  private static let units = Dictionary(
+    uniqueKeysWithValues: zip(
+      digits + [
+        "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen",
+        "eighteen", "nineteen",
+      ], 0...))
+  private static let tens = Dictionary(
+    uniqueKeysWithValues: zip(
+      ["twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"],
+      stride(from: 20, through: 90, by: 10)))
+
+  /// These parts as one word, with numbers as digits and without the words that only name a mark: "episode
+  /// forty one" and "episode-041" are the same.
+  private static func spokenKey(_ parts: [String]) -> String {
+    func isNumber(_ i: Int) -> Bool {
+      guard parts.indices.contains(i) else { return false }
+      return units[parts[i]] != nil || tens[parts[i]] != nil || parts[i].first?.isNumber == true
+    }
+    var key = ""
+    var next = 0
+    /// The "one" of "forty one", when `next` stands behind the ten.
+    func unitAfterTen() -> Int {
+      guard next < parts.count, tens[parts[next - 1]] != nil, let unit = units[parts[next]],
+        (1...9).contains(unit)
+      else { return 0 }
+      next += 1
+      return unit
+    }
+    while next < parts.count {
+      let part = parts[next]
+      next += 1
+      if ["dash", "hyphen", "underscore", "dot"].contains(part)
+        || (part == "point" && isNumber(next - 2) && isNumber(next))
+      {
+        continue
+      }
+      // "oh five".
+      if part == "oh", isNumber(next), tens[parts[next]] == nil { continue }
+      let isDigits = part.count < 10 && part.allSatisfy { $0.isASCII && $0.isNumber }
+      guard var number = units[part] ?? tens[part] ?? (isDigits ? Int(part) : nil) else {
+        key += part
+        continue
+      }
+      number += unitAfterTen()
+      if next < parts.count, parts[next] == "hundred", number < 100 {
+        number *= 100
+        next += 1
+      }
+      // "twenty twenty six" is a year.
+      if number == 19 || number == 20, next < parts.count,
+        let rest = tens[parts[next]] ?? units[parts[next]], rest >= 10
+      {
+        next += 1
+        number = number * 100 + rest + unitAfterTen()
+      }
+      key += String(number)
+    }
+    return key
   }
 
   /// "drops", "gets", "returned": a form that follows a subject. Rough on purpose; only a hint.

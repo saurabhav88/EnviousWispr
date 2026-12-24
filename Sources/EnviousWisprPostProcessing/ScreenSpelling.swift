@@ -55,6 +55,7 @@ package struct ScreenSpelling: Sendable {
     receiver = ScreenReceiver(items: items, words: words)
   }
 
+  /// True when nothing in the window can change a text or raise a question.
   package var isEmpty: Bool { names.isEmpty && receiver.isEmpty }
 
   /// - Parameter protected: places that somebody else already changes (file names). No edit and no question
@@ -69,7 +70,7 @@ package struct ScreenSpelling: Sendable {
       !protected.contains(where: { $0.overlaps(greeted.range) })
     {
       let heard = String(text[greeted.range])
-      if heard == greeted.shown || saved.isIn([ScreenNameSound.plain(heard)]) {
+      if heard == greeted.shown || saved.contains(heard) {
         kept.append(greeted.range)
       } else {
         edits.append(Edit(range: greeted.range, heard: heard, shown: greeted.shown))
