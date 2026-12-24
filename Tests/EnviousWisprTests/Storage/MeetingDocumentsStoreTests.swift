@@ -286,6 +286,28 @@ struct MeetingDocumentsStoreTests {
     #expect(loaded.manifest.summary?.inputs?.contextSHA256 == nil)
   }
 
+  @Test("#5652: a summary that is not kept because the notes changed is marked as missed")
+  func missedSummary() throws {
+    let (store, record) = try makeMeeting()
+    let notes = try store.saveNotes("Typed meanwhile", revision: 1, meeting: record.id)
+    #expect(try store.setSummaryPending(true, meeting: record.id).summaryMissed == nil)
+    func save(_ notesRevision: Int) throws {
+      _ = try store.saveGeneratedSummary(
+        "Generated",
+        inputs: SummaryInputs(
+          transcriptSHA256: "t", notesRevision: notesRevision, speakerNamesSHA256: "s",
+          promptVersion: 3, providerID: "appleIntelligence", configurationSHA256: "c"),
+        writtenInParts: false, writer: .model, approvedUserEdit: nil, meeting: record.id)
+    }
+    try save(0)
+    let missed = try store.loadDocuments(meeting: record.id).manifest
+    #expect(missed.summary == nil && missed.summaryPending == nil && missed.summaryMissed == true)
+
+    try save(try #require(notes.notes?.revision))
+    let saved = try store.loadDocuments(meeting: record.id).manifest
+    #expect(saved.summary != nil && saved.summaryMissed == nil)
+  }
+
   @Test("the pre-change summary shape ignores an added parts key")
   func oldReaderIgnoresPartsKey() throws {
     struct OldSummary: Codable {

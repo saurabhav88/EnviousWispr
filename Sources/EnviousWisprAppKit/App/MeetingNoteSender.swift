@@ -27,16 +27,23 @@ final class MeetingNoteSender {
     var source: @MainActor (UUID) -> MeetingNoteSource?
     /// Saves what the user typed. False: something could not be saved.
     var flushTyping: @MainActor (UUID) async -> Bool
-    /// The note that a rule asks for now. Nil: none.
-    var owed: @MainActor (UUID) -> PendingNote? = { _ in nil }
-    /// Why a note with a rule did not go by itself. Nil: nothing to say.
-    var notByItself: @MainActor (UUID) -> Line? = { _ in nil }
+    /// Whether a rule sends this meeting, whose record we hold. `forWriting`: we write next, so
+    /// typing that is not saved must stop it.
+    var decide: @MainActor (UUID, SentNotes, _ forWriting: Bool) -> SendDecision.Decision = {
+      _, _, _ in .nothing
+    }
+    /// `decide` may soon answer something else for this meeting, without the user.
+    var isUndecided: @MainActor (UUID) -> Bool = { _ in false }
+    /// The meetings that a rule may still send. Nil: no rule sends anything by itself.
+    var automaticMeetings: @MainActor () -> [UUID]? = { nil }
+    /// Reads again what a rule needs and nobody reports, before a note goes by itself.
+    var refreshRules: @MainActor () async -> Void = {}
     var records: MeetingNoteRecords
     /// Opens a note, or shows the file when no app takes the address.
     var show: @MainActor (URL, _ orFile: URL?) -> Void
     var showApp: @MainActor (NoteApp) -> Void
     /// Calls back whenever something that stopped a send may be over. Asked for once, when the
-    /// first note waits. The answer is kept as long as the sender.
+    /// first note waits or a rule sends by itself. The answer is kept as long as the sender.
     var watch: @MainActor (@escaping @MainActor () -> Void) -> AnyObject?
     var now: @MainActor () -> Date = { Date() }
     var sleep: @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
@@ -58,7 +65,7 @@ final class MeetingNoteSender {
       var isOn = true
     }
 
-    /// Why a note for a known client waits for a click.
+    /// Why a note that has a rule waits for a click.
     enum Reason {
       case declined, twoEvents, severalCompanies, notConfirmed, summaryOutOfDate, calendarOff
     }
@@ -75,7 +82,8 @@ final class MeetingNoteSender {
     case cannotSeeChanges(About)
     /// It goes when the app can be reached: Try now, Cancel.
     case waiting(About)
-    case notByItself(About, client: String, Reason)
+    /// `client` is nil when the note would go to Meetings.
+    case notByItself(About, client: String?, Reason)
     case excerptsOnly(About)
     /// An automatic note that will not go by itself any more, and why it did not go. The button
     /// for that reason sends it.
@@ -185,8 +193,9 @@ final class MeetingNoteSender {
 
   func lines(for meetingID: UUID) -> [Line] {
     guard let record = shownRecord(meetingID), !readOnly.contains(meetingID) else { return [] }
+    let decision = decide(meetingID)
     return NoteApp.allCases.compactMap {
-      line(Key(meeting: meetingID, app: $0), record[$0] ?? SentNote())
+      line(Key(meeting: meetingID, app: $0), record[$0] ?? SentNote(), decision)
     }
   }
 
@@ -220,8 +229,8 @@ final class MeetingNoteSender {
     if readOnly.remove(meetingID) != nil { records[meetingID] = nil }
   }
 
-  private func line(_ key: Key, _ note: SentNote) -> Line? {
-    let request = asked(key)
+  private func line(_ key: Key, _ note: SentNote, _ decision: SendDecision.Decision) -> Line? {
+    let request = asked(key, decision)
     let place = request?.place ?? note.receipt?.place
     let about = Line.About(
       app: key.app, place: place?.displayName ?? "",
@@ -242,7 +251,9 @@ final class MeetingNoteSender {
     case nil: break
     }
     if let reason = note.problem?.reason {
-      if request?.isFromRule == true, owed(key) == nil { return .notSent(about, reason) }
+      if request?.isFromRule == true, owed(key, decision) == nil, !deps.isUndecided(key.meeting) {
+        return .notSent(about, reason)
+      }
       return line(for: reason, about, mayBeThere: note.pending?.phase == .writing)
     }
     if let pending = note.pending {
@@ -254,8 +265,24 @@ final class MeetingNoteSender {
       }
       return newlySaved[key] != nil ? .saved(about) : nil
     }
-    guard let line = deps.notByItself(key.meeting), line.about.app == key.app else { return nil }
-    return line
+    guard case .waits(let waiting) = decision, waiting.app == key.app else { return nil }
+    return line(for: waiting)
+  }
+
+  private func line(for waiting: SendDecision.Waiting) -> Line {
+    let about = Line.About(
+      app: waiting.app, place: waiting.place.displayName, action: .create, canChoosePlace: true)
+    let reason: Line.Reason
+    switch waiting.reason {
+    case .summaryExcerpts: return .excerptsOnly(about)
+    case .declined: reason = .declined
+    case .twoEvents: reason = .twoEvents
+    case .moreThanOneCompany: reason = .severalCompanies
+    case .notConfirmed: reason = .notConfirmed
+    case .summaryOutOfDate: reason = .summaryOutOfDate
+    case .calendarOff: reason = .calendarOff
+    }
+    return .notByItself(about, client: waiting.client, reason)
   }
 
   private func asking(_ about: Line.About, _ action: PendingNote.Action) -> Line.About {
@@ -520,24 +547,32 @@ final class MeetingNoteSender {
     }
   }
 
-  /// The meeting has a transcript and, when one was asked for, its summary.
+  /// The meeting has a transcript and, when one was asked for, its summary, or the summary could
+  /// not be written.
   func contentReady(_ meetingID: UUID) { look(meetingID) }
 
   /// Something around us changed: the app is in front, the Mac woke, a disk or the network is
-  /// back, or the setup is new.
+  /// back, or the setup or the calendar access is new.
   func lookAtWaiting() {
-    for (meetingID, record) in records
-    where NoteApp.allCases.contains(where: {
-      record[$0]?.pending != nil || record[$0]?.problem != nil
-        || unrecorded[Key(meeting: meetingID, app: $0)] != nil
-    }) {
-      look(meetingID)
+    let waiting = records.filter { meetingID, record in
+      NoteApp.allCases.contains {
+        record[$0]?.pending != nil || record[$0]?.problem != nil
+          || unrecorded[Key(meeting: meetingID, app: $0)] != nil
+      }
     }
+    lookAtAutomatic(and: Array(waiting.keys))
   }
 
-  /// Once per launch: goes on with the notes that were not finished.
+  /// Once per launch: goes on with the notes that were not finished, and with the meetings that
+  /// became ready while the app was closed.
   func launch(_ meetingIDs: [UUID]) async {
-    for meetingID in await deps.records.unfinished(among: meetingIDs) { look(meetingID) }
+    lookAtAutomatic(and: await deps.records.unfinished(among: meetingIDs))
+  }
+
+  private func lookAtAutomatic(and others: [UUID]) {
+    let automatic = deps.automaticMeetings()
+    if automatic != nil { startWatching() }
+    for meetingID in Set(others).union(automatic ?? []) { look(meetingID) }
   }
 
   /// The meeting is being deleted. Returns once nothing more is written for it. A note that was
@@ -570,11 +605,22 @@ final class MeetingNoteSender {
   private func goOn(_ key: Key) async {
     // The note is there and only our record is behind.
     if unrecorded[key] != nil, await change(key, { _ in }) != .yes { return }
-    guard let request = asked(key) else { return }
+    guard var request = asked(key) else { return }
     if isOff(key.app), !request.mayBeThere, request.action != .remove { return await drop(key) }
     if request.isFromRule, owed(key) == nil { return }
     let reason = entry(key).problem?.reason
     guard request.mayBeThere || reason?.mayPassByItself != false else { return }
+    if request.isFromRule {
+      await deps.refreshRules()
+      let isTypingSaved = await deps.flushTyping(key.meeting)
+      // What the user typed last can change the answer. When it is not saved, the rule must still
+      // ask for the note, or there is no failure to tell about.
+      guard let latest = owed(key, forWriting: isTypingSaved) else { return }
+      request = latest
+      guard isTypingSaved else {
+        return await fail(key, Attempt(request: request, reported: reason), .typingNotSaved)
+      }
+    }
     var attempt = Attempt(request: request, reported: reason)
     if case .secondCopy(let place) = questions[key], place != request.place {
       attempt.newPlace = place
@@ -654,6 +700,8 @@ final class MeetingNoteSender {
     switch await destination.find(attempt.request) {
     case .found(let note): await land(key, attempt, note)
     case .absent where isOff(key.app): await drop(key)
+    // The look that follows the rule's answer starts here again.
+    case .absent where isRuleUndecided(key, attempt.request): break
     case .absent:
       guard attempt.mayRepeat, mayWriteAgain(key, attempt.request) else {
         return await fail(key, attempt, entry(key).problem?.reason ?? .writeFailed)
@@ -677,6 +725,10 @@ final class MeetingNoteSender {
     }
   }
 
+  private func isRuleUndecided(_ key: Key, _ request: PendingNote) -> Bool {
+    !request.byClick && owed(key) == nil && deps.isUndecided(key.meeting)
+  }
+
   /// A click, or a rule that still asks for the same note.
   private func mayWriteAgain(_ key: Key, _ request: PendingNote) -> Bool {
     entry(key).stoppedAt == nil && (request.byClick || owed(key)?.place == request.place)
@@ -697,7 +749,9 @@ final class MeetingNoteSender {
       guard await deps.flushTyping(key.meeting) else {
         return await fail(key, attempt, .typingNotSaved)
       }
-      guard attempt.request.byClick || owed(key)?.place == attempt.request.place else { return }
+      guard
+        attempt.request.byClick || owed(key, forWriting: true)?.place == attempt.request.place
+      else { return }
       guard let made = makeNote(key.meeting, attempt.request.parts) else {
         // No chosen part has text, so there is nothing to wait for.
         if deps.source(key.meeting) != nil { return await drop(key) }
@@ -959,18 +1013,30 @@ final class MeetingNoteSender {
 
   /// What is asked for in our record or by a rule. A rule's note is worked out again each time;
   /// the one in our record only keeps what did not go, for the user.
-  private func asked(_ key: Key) -> PendingNote? {
+  private func asked(_ key: Key, _ decision: SendDecision.Decision? = nil) -> PendingNote? {
     let pending = entry(key).pending
     if let pending, !pending.isFromRule { return pending }
-    return owed(key) ?? pending
+    return owed(key, decision) ?? pending
   }
 
-  private func owed(_ key: Key) -> PendingNote? {
+  /// The note that a rule asks for now. `decision`: for a caller that has it already.
+  private func owed(
+    _ key: Key, _ decision: SendDecision.Decision? = nil, forWriting: Bool = false
+  ) -> PendingNote? {
     let note = entry(key)
-    guard note.receipt == nil, note.stoppedAt == nil, let owed = deps.owed(key.meeting),
-      owed.place.app == key.app
+    guard note.receipt == nil, note.stoppedAt == nil,
+      case .owed(let owed) = decision ?? decide(key.meeting, forWriting: forWriting),
+      owed.app == key.app
     else { return nil }
-    return owed
+    // `write` names the note when it makes it.
+    return PendingNote(
+      phase: .wanted, action: .create, byClick: false, place: owed.place, parts: owed.parts,
+      title: "", sourceHash: "", at: deps.now())
+  }
+
+  private func decide(_ meetingID: UUID, forWriting: Bool = false) -> SendDecision.Decision {
+    guard let record = records[meetingID] else { return .nothing }
+    return deps.decide(meetingID, record, forWriting)
   }
 
   private func makeNote(_ meetingID: UUID, _ parts: NoteParts) -> (note: MeetingNote, hash: String)?
@@ -1113,7 +1179,11 @@ final class MeetingNoteSender {
   }
 
   private func watchIfNeeded(_ note: SentNote) {
-    guard !isWatching, note.pending != nil || note.problem != nil else { return }
+    if note.pending != nil || note.problem != nil { startWatching() }
+  }
+
+  private func startWatching() {
+    guard !isWatching else { return }
     isWatching = true
     watcher = deps.watch { [weak self] in self?.lookAtWaiting() }
   }

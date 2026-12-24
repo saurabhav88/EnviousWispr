@@ -4,7 +4,7 @@ import EnviousWisprStorage
 import Foundation
 
 /// The notes apps setup as the app uses it (#5652): which apps are on, what they get, and which
-/// client goes where. The file is read at the first use, never at launch.
+/// client goes where. The file is read at the first use.
 @MainActor
 @Observable
 final class NoteAppsModel {

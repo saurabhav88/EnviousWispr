@@ -339,10 +339,14 @@ extension MeetingStore {
       return .userEditKept(manifest)
     }
     if (manifest.notes?.revision ?? 0) != inputs.notesRevision {
-      if case .automatic = publication { try writeManifest(manifest, meeting: id) }
+      if case .automatic = publication {
+        manifest.summaryMissed = true
+        try writeManifest(manifest, meeting: id)
+      }
       return .notesChanged(manifest)
     }
     manifest.summaryPending = nil
+    manifest.summaryMissed = nil
     if manifest.summary?.inputs != inputs { manifest.summaryNoticeDismissed = nil }
     manifest.summary = MeetingDocumentsManifest.Summary(
       sha256: MeetingDocumentHash.sha256(text), origin: .generated, inputs: inputs,
@@ -353,8 +357,8 @@ extension MeetingStore {
   }
 
   /// Marks a summary as owed, or no longer owed (#3972 R50), keeping the rest of the manifest
-  /// as on disk.
-  public func setSummaryPending(_ pending: Bool, meeting id: UUID) throws
+  /// as on disk. `missed`: the one that was owed ended without a summary (#5652).
+  public func setSummaryPending(_ pending: Bool, missed: Bool = false, meeting id: UUID) throws
     -> MeetingDocumentsManifest
   {
     historyChanges?.begin()
@@ -362,6 +366,7 @@ extension MeetingStore {
     try refuseDocumentWrite(id)
     var next = try currentManifest(id)
     next.summaryPending = pending ? true : nil
+    next.summaryMissed = missed ? true : nil
     try writeManifest(next, meeting: id)
     return next
   }
