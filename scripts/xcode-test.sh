@@ -32,6 +32,7 @@ if [ "${1:-}" = "--self-test" ]; then
   python3 "$PROJECT_ROOT/scripts/lib/settings-map-fingerprint.py" --self-test
   python3 "$PROJECT_ROOT/scripts/lib/test-run-log.py" --self-test
   bash "$PROJECT_ROOT/scripts/lib/ensure-generated-test.sh"
+  bash "$PROJECT_ROOT/scripts/lib/pinned-xcode-test.sh"
   if [ "$#" -gt 0 ]; then
     # Extra arguments (such as --runner PATH) belong to xcode-test-self-test.py:
     # keep the old one-file-at-a-time order for that baseline comparison.
@@ -51,6 +52,10 @@ if [ "${1:-}" = "--self-test" ]; then
     "$PROJECT_ROOT/scripts/lib/build-folder-lock-test.py" \
     "$PROJECT_ROOT/scripts/local-ci-queue-test.py"
 fi
+# Before the first use of Xcode: the backup Macs, the receipt and the build all read its version.
+# shellcheck source=scripts/lib/pinned-xcode.sh
+. "$PROJECT_ROOT/scripts/lib/pinned-xcode.sh"
+ew_use_pinned_xcode
 # #3524: keep the tracked pre-push hook switched on (scripts/githooks/install.sh owns the
 # policy). Silent when it is on; never stops this run.
 if [ -e "$PROJECT_ROOT/scripts/githooks/install.sh" ]; then

@@ -87,6 +87,9 @@ ew_seed_consume() { echo seed >> "$TRACE"; }
 ew_seed_publish() { cp "$PACKAGE_STATE" "$PUBLISHED_STATE"; echo publish >> "$TRACE"; }
 ew_seed_resolve_or_unseed() { [ "${STUB_SEEDED:-1}" = 1 ] || return 0; shift; "$@"; }
 ''')
+        # The real owner has its own test (pinned-xcode-test.sh); this one records when it ran.
+        (lib / 'pinned-xcode.sh').write_text(
+            'ew_use_pinned_xcode() { [ -e "$CALLS" ] && echo late >> "$TRACE.xcode" || echo first >> "$TRACE.xcode"; }\n')
         (lib / 'log-dir.sh').write_text('''ew_resolve_log_dir() { echo "$2"; }
 ew_take_default_lane() { mkdir -p "$1"; }
 ew_publish_latest_lane() { :; }
@@ -275,6 +278,11 @@ print(json.dumps({'testNodes': [{'nodeType': 'Test Plan', 'children': nodes}]}))
         """#4243: configurations of the build-only compiles of the cloud critical bundle."""
         return [row[row.index('-configuration') + 1] for row in self.calls
                 if row[0] == 'build-for-testing' and 'EnviousWispr-Critical' in row]
+
+    def test_the_pinned_xcode_is_chosen_once_before_any_use_of_xcode(self):
+        self.run_runner('--filter', 'EnviousWisprTests/A')
+        self.assertTrue(self.tests)
+        self.assertEqual((self.root / 'trace.xcode').read_text().splitlines(), ['first'])
 
     def test_batch_runs_all_eight_filters_with_one_setup(self):
         filters = [f'Target/Suite{i}' for i in range(8)]

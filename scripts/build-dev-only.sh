@@ -14,9 +14,16 @@ set -euo pipefail
 # descriptor number in EW_BUILD_LOCK_FD; the helper checks that descriptor names
 # this checkout's lock file before relying on it.
 #
-# Usage: scripts/build-dev-only.sh   (no arguments)
+# Usage: scripts/build-dev-only.sh [--with-tests]
+#   --with-tests also compiles the test bundles, in the folder and configuration of the local
+#   Debug test lane. It runs no test, so it never waits for a test slot (scripts/local-ci-queue.py).
 
-[ "$#" -eq 0 ] || { echo "usage: scripts/build-dev-only.sh (no arguments)" >&2; exit 2; }
+WITH_TESTS=0
+case "$#:${1:-}" in
+  0:) ;;
+  1:--with-tests) WITH_TESTS=1 ;;
+  *) echo "usage: scripts/build-dev-only.sh [--with-tests]" >&2; exit 2 ;;
+esac
 
 PROJECT_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 DERIVED_DATA="$PROJECT_ROOT/.derivedData/Dev"
@@ -29,6 +36,9 @@ BUILD_LOCK_HELPER="$PROJECT_ROOT/scripts/lib/build-folder-lock.py"
 . "$PROJECT_ROOT/scripts/lib/spm-seed.sh"
 # shellcheck source=scripts/lib/l10n-build-with-receipt.sh
 . "$PROJECT_ROOT/scripts/lib/l10n-build-with-receipt.sh"
+# shellcheck source=scripts/lib/pinned-xcode.sh
+. "$PROJECT_ROOT/scripts/lib/pinned-xcode.sh"
+ew_use_pinned_xcode
 # ONE cleanup handler, releasing every seed lock this process owns.
 trap 'ew_seed_on_exit' EXIT
 # bash exits on a signal WITHOUT running the EXIT trap, which would strand a
@@ -82,12 +92,18 @@ echo "==> Step 4: Building EnviousWispr-Dev (Dev config, self-signed)..."
 # receipt (if it cannot, no new one is written) and writes .derivedData/Dev/ew-l10n-receipt.json
 # only after a successful compile of unmoved inputs. The receipt covers the compile's string extraction, not the signing, deploy or launch
 # in build-dev-app.sh. xcodebuild's exit status is still this step's status.
-ew_l10n_build_with_receipt "$PROJECT_ROOT" "$DERIVED_DATA" xcodebuild build \
+ACTION=build SCHEME="EnviousWispr-Dev" DESTINATION='generic/platform=macOS'
+if [ "$WITH_TESTS" = 1 ]; then
+  # The test lane's own scheme and destination (scripts/xcode-test.sh run_lane), so its next
+  # local run finds everything compiled. In the Dev configuration it also builds the dev app.
+  ACTION=build-for-testing SCHEME=EnviousWispr DESTINATION='platform=macOS,arch=arm64'
+fi
+ew_l10n_build_with_receipt "$PROJECT_ROOT" "$DERIVED_DATA" xcodebuild "$ACTION" \
   -project EnviousWispr.xcodeproj \
-  -scheme "EnviousWispr-Dev" \
+  -scheme "$SCHEME" \
   -configuration Dev \
   -derivedDataPath "$DERIVED_DATA" \
-  -destination 'generic/platform=macOS' \
+  -destination "$DESTINATION" \
   -onlyUsePackageVersionsFromResolvedFile \
   ARCHS=arm64 \
   ONLY_ACTIVE_ARCH=YES \
