@@ -1,0 +1,245 @@
+import EnviousWisprAppKitTestSupport
+import Foundation
+import Testing
+
+@testable import EnviousWisprAppKit
+@testable import EnviousWisprCore
+@testable import EnviousWisprNoteApps
+@testable import EnviousWisprStorage
+
+/// #5652: when these fail, the user turns Obsidian on for the wrong folder or with nothing to
+/// send, loses client folders after a change, or sees a sample that is not what gets sent.
+@MainActor
+@Suite("Obsidian setup sheet (#5652)", .tags(.productOutcome))
+struct NoteAppSetupModelTests {
+  private let directory = TestTemporaryDirectory.url
+    .appending(path: "NoteAppSetupModelTests-\(UUID().uuidString)", directoryHint: .isDirectory)
+  private var store: NoteAppsStore { NoteAppsStore(directory: directory.appending(path: "setup")) }
+
+  private final class Picker {
+    var next: URL?
+  }
+
+  private func folder(_ name: String, isVault: Bool = true) throws -> URL {
+    let url = directory.appending(path: name, directoryHint: .isDirectory)
+    try FileManager.default.createDirectory(
+      at: isVault ? url.appending(path: ".obsidian") : url, withIntermediateDirectories: true)
+    return url
+  }
+
+  /// Obsidian's list, in the order given: the first is the one used last.
+  private func list(_ vaults: [URL]) throws -> ObsidianVaults {
+    var entries: [String: Any] = [:]
+    for (index, vault) in vaults.enumerated() {
+      entries["v\(index)"] = [
+        "path": vault.path(percentEncoded: false), "ts": Double(1_000 - index),
+      ]
+    }
+    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    let file = directory.appending(path: "obsidian.json")
+    try JSONSerialization.data(withJSONObject: ["vaults": entries]).write(to: file)
+    return ObsidianVaults(listFile: file)
+  }
+
+  private func model(
+    _ noteApps: NoteAppsModel, _ vaults: ObsidianVaults, picker: Picker = Picker()
+  ) -> NoteAppSetupModel {
+    NoteAppSetupModel(noteApps: noteApps, list: vaults, chooseFolder: { picker.next })
+  }
+
+  private func place(_ setup: NoteAppsSetup) throws -> (path: String, folder: String) {
+    guard case .obsidian(let path, _, let folder)? = setup[.obsidian]?.meetings else {
+      throw TestFailure.noPlace
+    }
+    return (URL(filePath: path).lastPathComponent, folder)
+  }
+
+  private enum TestFailure: Error { case noPlace }
+
+  @Test("one vault is found, shown, and turned on with a Meetings folder")
+  func oneVault() throws {
+    let work = try folder("Work")
+    let noteApps = NoteAppsModel(store: store)
+    let setup = model(noteApps, try list([work]))
+    #expect(setup.vault?.lastPathComponent == "Work")
+    #expect(setup.vaultWasFound)
+    #expect(!setup.hasOtherVaults)
+    #expect(!setup.isChange)
+    #expect(setup.parts == NoteParts(summary: true, ownNotes: true, transcript: false))
+    #expect(setup.save())
+    #expect(noteApps.setup.appsOn == [.obsidian])
+    let saved = try place(noteApps.setup)
+    #expect(saved.path == "Work")
+    #expect(saved.folder == "Meetings")
+    #expect(store.load() == .loaded(noteApps.setup))
+  }
+
+  @Test("with several vaults the first is chosen and the others are offered")
+  func severalVaults() throws {
+    let work = try folder("Work")
+    let home = try folder("Home")
+    let setup = model(NoteAppsModel(store: store), try list([work, home]))
+    #expect(setup.vault?.lastPathComponent == "Work")
+    #expect(setup.hasOtherVaults)
+    #expect(setup.menuVaults.map(\.lastPathComponent) == ["Work", "Home"])
+    setup.select(setup.menuVaults[1])
+    #expect(setup.vault?.lastPathComponent == "Home")
+    #expect(setup.vaultWasFound)
+  }
+
+  @Test("with no vault nothing can be turned on until a vault folder is picked")
+  func noVault() async throws {
+    let picker = Picker()
+    let noteApps = NoteAppsModel(store: store)
+    let setup = model(noteApps, try list([]), picker: picker)
+    #expect(setup.vault == nil)
+    #expect(!setup.canSave)
+    #expect(!setup.save())
+    #expect(noteApps.setup.appsOn.isEmpty)
+
+    // A folder without Obsidian's settings is not taken, and we never make a vault.
+    picker.next = try folder("Plain", isVault: false)
+    await setup.chooseAnotherFolder()
+    #expect(setup.vault == nil)
+    #expect(setup.notAVault)
+    #expect(!FileManager.default.fileExists(
+      atPath: picker.next!.appending(path: ".obsidian").path(percentEncoded: false)))
+
+    picker.next = try folder("Picked")
+    await setup.chooseAnotherFolder()
+    #expect(setup.vault?.lastPathComponent == "Picked")
+    #expect(!setup.notAVault)
+    #expect(!setup.vaultWasFound)
+    #expect(setup.menuVaults.map(\.lastPathComponent) == ["Picked"])
+    #expect(setup.canSave)
+  }
+
+  @Test("with no box ticked Turn on is disabled")
+  func nothingTicked() throws {
+    let setup = model(NoteAppsModel(store: store), try list([try folder("Work")]))
+    setup.parts = NoteParts(summary: false, ownNotes: false, transcript: false)
+    #expect(!setup.canSave)
+    #expect(!setup.save())
+    setup.parts.transcript = true
+    #expect(setup.canSave)
+  }
+
+  @Test("a save that fails says so and changes nothing")
+  func saveFailure() throws {
+    let noteApps = NoteAppsModel(store: store)
+    #expect(noteApps.setup.appsOn.isEmpty)
+    let setup = model(noteApps, try list([try folder("Work")]))
+    // A newer build wrote the file after our first read.
+    let folder = directory.appending(path: "setup")
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    try Data(#"{"formatVersion": 99}"#.utf8).write(to: folder.appending(path: "note-apps.json"))
+    #expect(!setup.save())
+    #expect(setup.saveFailed)
+    #expect(noteApps.setup.appsOn.isEmpty)
+  }
+
+  /// A setup that is on, with a folder of its own and one client.
+  private func existing(vault: URL, noteApps: NoteAppsModel) {
+    #expect(
+      noteApps.save {
+        $0[.obsidian] = .init(
+          isOn: true, parts: NoteParts(summary: true, ownNotes: false, transcript: true),
+          meetings: .folder("Notes/Calls", inVault: vault))
+        $0.clients = [
+          .init(name: "Acme", domains: ["acme.example"], place: .folder("Acme", inVault: vault))
+        ]
+      })
+  }
+
+  @Test("Change shows the saved values and keeps the folders when the vault stays")
+  func changeKeepsValues() throws {
+    let work = try folder("Work")
+    let other = try folder("Other")
+    let noteApps = NoteAppsModel(store: store)
+    existing(vault: work, noteApps: noteApps)
+    let before = noteApps.setup
+
+    // Obsidian now lists another vault first; the saved one stays chosen.
+    let setup = model(noteApps, try list([other, work]))
+    #expect(setup.isChange)
+    #expect(setup.vault?.lastPathComponent == "Work")
+    #expect(setup.parts == before[.obsidian]?.parts)
+    setup.parts.ownNotes = true
+    #expect(setup.save())
+    #expect(noteApps.setup[.obsidian]?.meetings == before[.obsidian]?.meetings)
+    #expect(noteApps.setup.clients == before.clients)
+    #expect(noteApps.setup[.obsidian]?.parts.ownNotes == true)
+  }
+
+  @Test("another vault takes the Meetings folder and the client folders with it")
+  func changeVault() throws {
+    let work = try folder("Work")
+    let other = try folder("Other")
+    let noteApps = NoteAppsModel(store: store)
+    existing(vault: work, noteApps: noteApps)
+
+    let setup = model(noteApps, try list([work, other]))
+    setup.select(setup.menuVaults[1])
+    #expect(setup.save())
+    let saved = try place(noteApps.setup)
+    #expect(saved.path == "Other")
+    #expect(saved.folder == "Notes/Calls")
+    guard case .obsidian(let path, _, let folder) = noteApps.setup.clients[0].place else {
+      Issue.record("the client left Obsidian")
+      return
+    }
+    #expect(URL(filePath: path).lastPathComponent == "Other")
+    #expect(folder == "Acme")
+  }
+
+  @Test("Turn off keeps the client rules and the folders, and turning on again uses them")
+  func turnOff() throws {
+    let work = try folder("Work")
+    let noteApps = NoteAppsModel(store: store)
+    existing(vault: work, noteApps: noteApps)
+    let before = noteApps.setup
+
+    let vaults = try list([work])
+    #expect(model(noteApps, vaults).turnOff())
+    #expect(noteApps.setup.appsOn.isEmpty)
+    #expect(noteApps.setup.clients == before.clients)
+    #expect(noteApps.setup[.obsidian]?.meetings == before[.obsidian]?.meetings)
+
+    let again = model(noteApps, vaults)
+    #expect(!again.isChange)
+    #expect(again.save())
+    #expect(noteApps.setup == before)
+  }
+
+  private func text(_ note: MeetingNote?) -> String {
+    (note?.blocks ?? []).map { block in
+      switch block {
+      case .heading(_, let text), .paragraph(let text), .bullet(_, let text),
+        .numbered(_, _, let text), .task(_, _, let text):
+        switch text {
+        case .markdown(let value), .plain(let value): value
+        }
+      }
+    }.joined(separator: "\n")
+  }
+
+  @Test("the sample note follows each box")
+  func sampleFollowsTheBoxes() throws {
+    let setup = model(NoteAppsModel(store: store), try list([]))
+    let base = text(setup.sample)
+    #expect(base.contains("Decisions") && base.contains("Action items"))
+    #expect(base.contains("Ask Sam about the renewal date."))
+    #expect(!base.contains("We can start with 40 seats."))
+    let tasks = (setup.sample?.blocks ?? []).filter { if case .task = $0 { true } else { false } }
+    #expect(tasks.count == 2)
+
+    setup.parts.summary = false
+    #expect(!text(setup.sample).contains("Decisions"))
+    #expect(text(setup.sample).contains("Ask Sam about the renewal date."))
+    setup.parts.ownNotes = false
+    #expect(setup.sample == nil)
+    setup.parts.transcript = true
+    #expect(text(setup.sample).contains("We can start with 40 seats."))
+    #expect(!text(setup.sample).contains("Ask Sam about the renewal date."))
+  }
+}
