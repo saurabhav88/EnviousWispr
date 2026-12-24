@@ -2087,6 +2087,7 @@ public final class KernelDictationDriver: HeartPathTelemetryTarget {
   /// #5556: the setting went off or an app was skipped; a take in progress stops using the screen.
   public func screenAwarenessChanged(enabled: Bool, skippedApps: [String]) {
     context.screenReader?.settingsChanged(enabled: enabled, skippedApps: skippedApps)
+    if context.screenReader?.spelling == nil { context.rememberedNameCheck = nil }
   }
 
   private func clearContextConfigIfTerminalOrIdle() {
@@ -2111,6 +2112,7 @@ public final class KernelDictationDriver: HeartPathTelemetryTarget {
       context.targetWindow = nil  // #3304: the recorded window ends with the recording
       context.targetFieldWindow = nil  // #3961: so does the field's recorded window
       context.screenReader?.end()
+      context.rememberedNameCheck = nil
     case .arming, .live, .stopping, .delivering:
       break
     }

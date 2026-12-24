@@ -1003,8 +1003,9 @@ public enum KernelDictationDriverFactory {
     let processText:
       @MainActor (_ raw: String, _ onPolishStarted: @escaping @MainActor () -> Void)
         async throws -> String = { [limbSteps] raw, onPolishStarted in
-          Self.polishAtStandardSpeedIfEscapeRecovery(
-            limbSteps.llmPolish, disposition: kernelRef.kernel?.finalizationDisposition)
+          let disposition = kernelRef.kernel?.finalizationDisposition
+          Self.polishAtStandardSpeedIfEscapeRecovery(limbSteps.llmPolish, disposition: disposition)
+          context.holdsText = disposition?.isEscapeRecovery == true
           return try await wiring.processText(raw, onPolishStarted)
         }
     let kernel = RecordingSessionKernel(

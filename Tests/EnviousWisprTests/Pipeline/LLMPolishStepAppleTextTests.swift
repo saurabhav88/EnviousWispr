@@ -38,10 +38,13 @@ struct LLMPolishStepAppleTextTests {
     step.polishInstructions = instructions
     step.makePolisher = { _, _, _, _ in TextRecordingPolisher(box: box) }
     let transcript = "so i was thinking we could maybe ship the new thing some time next week or so"
+    var requests: [String] = []
+    step.onRequest = { requests.append($0.text) }
 
     _ = try await step.process(TextProcessingContext(text: transcript, language: "en"))
 
     #expect(box.text == transcript)
+    #expect(requests == [transcript])
   }
 
   /// A call that ignores cancellation, as Apple's does on macOS 26 (#5026): it returns only
