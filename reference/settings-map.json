@@ -1,13 +1,13 @@
 {
   "counts" : {
-    "nodes" : 341,
-    "searchable" : 312,
-    "vocabularyBlocks" : 9984
+    "nodes" : 342,
+    "searchable" : 313,
+    "vocabularyBlocks" : 10016
   },
   "fingerprints" : {
-    "mapSHA256" : "9efbd09cc8c7762786e0fcc027a27756c499d10bd11c94150ed629c5c0044158",
+    "mapSHA256" : "fe4ecbe14b913d9635d7a192c28d4530b76dd2cbe4a3c7d47a5f91fae3724a1e",
     "vocabularyCanonicalization" : "length-prefixed-v1",
-    "vocabularySHA256" : "3202255a60f94420d6c8435958e58fb453dbbf6d0d976d0f0ad2ce0ca9dcf931"
+    "vocabularySHA256" : "bf98f34a9b908bc1bf37b52f6ff70880db369d5cd8068751738174fb625580dd"
   },
   "interfaceLanguages" : [
     "en",
@@ -43714,6 +43714,402 @@
             "vault",
             "Obsidian 导出",
             "Markdown 笔记"
+          ]
+        }
+      }
+    },
+    {
+      "context" : [
+        "window.settings",
+        "page.meetings",
+        "meetings.tab.noteApps"
+      ],
+      "declaredIn" : "Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift",
+      "description" : {
+        "catalog" : "Sources/EnviousWispr/Resources/Localizable.xcstrings",
+        "de" : "Melde dich mit deinem Notion-Account an.",
+        "en" : "Sign in with your Notion account.",
+        "es" : "Inicia sesión con tu cuenta de Notion.",
+        "fr" : "Connectez-vous avec votre compte Notion.",
+        "key" : "Sign in with your Notion account.",
+        "source" : "resource",
+        "table" : "Localizable"
+      },
+      "destination" : {
+        "page" : "meetings",
+        "tab" : "noteApps"
+      },
+      "dictionaryTab" : null,
+      "fallbacks" : [
+
+      ],
+      "id" : "meetingNoteAppNotion",
+      "kind" : "setting",
+      "parent" : "meetings.tab.noteApps",
+      "searchable" : true,
+      "structure" : "item",
+      "target" : "meetingNoteAppNotion",
+      "title" : {
+        "note" : "a shared product name, the same in every language",
+        "source" : "verbatim",
+        "text" : "Notion"
+      },
+      "visibility" : "always",
+      "vocabulary" : {
+        "ar" : {
+          "phrases" : [
+            "إرسال ملاحظات الاجتماعات إلى Notion",
+            "اختيار صفحة Notion لملاحظات الاجتماعات",
+            "تسجيل الدخول إلى Notion"
+          ],
+          "title" : "Notion",
+          "words" : [
+            "نوشن"
+          ]
+        },
+        "bg" : {
+          "phrases" : [
+            "изпращай бележките от срещите в Notion",
+            "как да избера страница в Notion за бележките от срещите",
+            "вход в Notion"
+          ],
+          "title" : "Notion",
+          "words" : [
+            "Notion"
+          ]
+        },
+        "cs" : {
+          "phrases" : [
+            "přihlásit se do Notionu",
+            "posílat poznámky ze schůzek do Notionu",
+            "vybrat stránku v Notionu pro poznámky ze schůzek"
+          ],
+          "title" : "Notion",
+          "words" : [
+
+          ]
+        },
+        "da" : {
+          "phrases" : [
+            "log ind på Notion",
+            "send mødenoter til Notion",
+            "vælg side til mødereferater i Notion"
+          ],
+          "title" : "Notion",
+          "words" : [
+
+          ]
+        },
+        "de" : {
+          "phrases" : [
+            "Meetingnotizen in Notion speichern",
+            "Notion-Seite auswählen",
+            "bei Notion anmelden"
+          ],
+          "words" : [
+            "Notion",
+            "Notion-Konto"
+          ]
+        },
+        "el" : {
+          "phrases" : [
+            "σύνδεση στο Notion",
+            "να στέλνονται οι περιλήψεις των συναντήσεων στο Notion",
+            "πώς διαλέγω σελίδα στο Notion για τις σημειώσεις των συναντήσεων"
+          ],
+          "title" : "Notion",
+          "words" : [
+
+          ]
+        },
+        "en" : {
+          "phrases" : [
+            "sign in to Notion",
+            "send meeting notes to Notion",
+            "choose which Notion page gets my meeting summaries"
+          ],
+          "words" : [
+            "Notion"
+          ]
+        },
+        "es" : {
+          "phrases" : [
+            "iniciar sesión en Notion",
+            "enviar las notas de mis reuniones a Notion",
+            "elegir en qué página de Notion se guardan las notas de reuniones"
+          ],
+          "words" : [
+            "Notion",
+            "resúmenes en Notion"
+          ]
+        },
+        "et" : {
+          "phrases" : [
+            "saada koosolekumärkmed Notioni",
+            "vali Notionis leht, kuhu märkmed lähevad",
+            "logi Notioni sisse"
+          ],
+          "title" : "Notion",
+          "words" : [
+            "Notioni leht"
+          ]
+        },
+        "fi" : {
+          "phrases" : [
+            "kirjaudu Notioniin",
+            "tallenna kokousmuistiinpanot Notioniin",
+            "valitse Notion-sivu kokousmuistiinpanoille"
+          ],
+          "title" : "Notion",
+          "words" : [
+
+          ]
+        },
+        "fr" : {
+          "phrases" : [
+            "envoyer vos notes de réunion dans Notion",
+            "choisir la page Notion où enregistrer vos notes de réunion",
+            "vous connecter à Notion"
+          ],
+          "words" : [
+            "Notion",
+            "page Notion",
+            "connexion à Notion"
+          ]
+        },
+        "hi" : {
+          "phrases" : [
+            "मीटिंग के नोट्स Notion में सेव करें",
+            "मीटिंग के नोट्स के लिए Notion में पेज चुनें",
+            "Notion में लॉग इन करें"
+          ],
+          "title" : "Notion",
+          "words" : [
+            "Notion",
+            "नोशन"
+          ]
+        },
+        "hr" : {
+          "phrases" : [
+            "prijava u Notion",
+            "pošalji bilješke sa sastanka u Notion",
+            "odaberi stranicu u Notionu za bilješke sa sastanaka"
+          ],
+          "title" : "Notion",
+          "words" : [
+            "Notion"
+          ]
+        },
+        "hu" : {
+          "phrases" : [
+            "megbeszélés jegyzeteinek mentése a Notionba",
+            "céloldal kiválasztása a Notionban",
+            "bejelentkezés a Notionba"
+          ],
+          "title" : "Notion",
+          "words" : [
+            "Notion-oldal"
+          ]
+        },
+        "it" : {
+          "phrases" : [
+            "accedere a Notion",
+            "inviare i riepiloghi delle riunioni a Notion",
+            "scegliere la pagina di Notion in cui salvare le note delle riunioni"
+          ],
+          "title" : "Notion",
+          "words" : [
+
+          ]
+        },
+        "ja" : {
+          "phrases" : [
+            "Notionにログイン",
+            "会議メモをNotionに保存する",
+            "会議メモの保存先にするNotionページを選ぶ"
+          ],
+          "title" : "Notion",
+          "words" : [
+            "ノーション"
+          ]
+        },
+        "ko" : {
+          "phrases" : [
+            "노션에 회의록 저장",
+            "노션에서 회의록을 보낼 페이지 선택",
+            "Notion 계정으로 로그인"
+          ],
+          "title" : "Notion",
+          "words" : [
+            "노션",
+            "노션 로그인"
+          ]
+        },
+        "lt" : {
+          "phrases" : [
+            "prisijungti prie Notion",
+            "siųsti susitikimų užrašus į Notion",
+            "pasirinkti Notion puslapį susitikimų užrašams"
+          ],
+          "title" : "Notion",
+          "words" : [
+            "Notion"
+          ]
+        },
+        "lv" : {
+          "phrases" : [
+            "nosūtīt sapulču piezīmes uz Notion",
+            "izvēlēties Notion lapu sapulču piezīmēm",
+            "pierakstīties Notion kontā"
+          ],
+          "title" : "Notion",
+          "words" : [
+
+          ]
+        },
+        "mt" : {
+          "phrases" : [
+            "ibgħat in-noti tal-laqgħat f’Notion",
+            "agħżel il-paġna ta’ Notion fejn imorru n-noti tal-laqgħat",
+            "idħol fil-kont ta’ Notion"
+          ],
+          "title" : "Notion",
+          "words" : [
+            "Notion"
+          ]
+        },
+        "nl" : {
+          "phrases" : [
+            "inloggen bij Notion",
+            "vergadernotities opslaan in Notion",
+            "Notion-pagina kiezen voor vergadernotities"
+          ],
+          "title" : "Notion",
+          "words" : [
+
+          ]
+        },
+        "pl" : {
+          "phrases" : [
+            "zaloguj się do Notion",
+            "wysyłaj notatki ze spotkań do Notion",
+            "wybierz stronę w Notion na notatki ze spotkań"
+          ],
+          "title" : "Notion",
+          "words" : [
+
+          ]
+        },
+        "pt" : {
+          "phrases" : [
+            "entrar na conta do Notion",
+            "enviar notas de reuniões para o Notion",
+            "escolher a página do Notion onde ficam as notas"
+          ],
+          "title" : "Notion",
+          "words" : [
+
+          ]
+        },
+        "ro" : {
+          "phrases" : [
+            "conectare la contul Notion",
+            "trimite notițele de la ședințe în Notion",
+            "alege pagina din Notion unde ajung notițele"
+          ],
+          "title" : "Notion",
+          "words" : [
+
+          ]
+        },
+        "ru" : {
+          "phrases" : [
+            "войти в Notion",
+            "сохранять заметки со встреч в Notion",
+            "выбрать страницу Notion для заметок со встреч"
+          ],
+          "title" : "Notion",
+          "words" : [
+            "ноушен"
+          ]
+        },
+        "sk" : {
+          "phrases" : [
+            "prihlásiť sa do Notionu",
+            "posielať poznámky zo stretnutí do Notionu",
+            "vybrať stránku pre poznámky zo stretnutí v Notione"
+          ],
+          "title" : "Notion",
+          "words" : [
+
+          ]
+        },
+        "sl" : {
+          "phrases" : [
+            "prijava v Notion",
+            "pošlji zapiske s sestanka v Notion",
+            "izberi stran v Notionu za zapiske s sestankov"
+          ],
+          "title" : "Notion",
+          "words" : [
+
+          ]
+        },
+        "sv" : {
+          "phrases" : [
+            "logga in på Notion",
+            "skicka mötesanteckningar till Notion",
+            "välja Notion-sida för mötesanteckningar"
+          ],
+          "title" : "Notion",
+          "words" : [
+
+          ]
+        },
+        "tr" : {
+          "phrases" : [
+            "toplantı notlarını Notion'a gönder",
+            "toplantı notları için Notion'da sayfa seç",
+            "Notion hesabıma giriş yap"
+          ],
+          "title" : "Notion",
+          "words" : [
+
+          ]
+        },
+        "uk" : {
+          "phrases" : [
+            "увійти в Notion",
+            "надсилати нотатки із зустрічей у Notion",
+            "вибрати сторінку в Notion для нотаток із зустрічей"
+          ],
+          "title" : "Notion",
+          "words" : [
+            "вхід у Notion",
+            "сторінка Notion"
+          ]
+        },
+        "vi" : {
+          "phrases" : [
+            "đăng nhập vào Notion",
+            "lưu ghi chú cuộc họp vào Notion",
+            "chọn trang Notion để lưu ghi chú cuộc họp"
+          ],
+          "title" : "Notion",
+          "words" : [
+
+          ]
+        },
+        "zh" : {
+          "phrases" : [
+            "登录 Notion 账号",
+            "把会议笔记存到 Notion",
+            "选个 Notion 页面来存会议笔记"
+          ],
+          "title" : "Notion",
+          "words" : [
+            "Notion 登录",
+            "Notion 页面"
           ]
         }
       }

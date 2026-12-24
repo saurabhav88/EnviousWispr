@@ -406,6 +406,11 @@
       "id": "meetingNoteAppAppleNotes",
       "review": "additions/meetingNoteAppAppleNotes.json",
       "reviewSHA256": "bf42e0bc3aaedd521730a53cdb0e9717b423e649363a8a56627f786598731a62"
+    },
+    {
+      "id": "meetingNoteAppNotion",
+      "review": "additions/meetingNoteAppNotion.json",
+      "reviewSHA256": "a3ea5020cb91b81bad879fd860ef634d2d480309cde955fee8840d1dbbae5948"
     }
   ],
   "retiredIDs": [
@@ -506,8 +511,8 @@
     }
   ],
   "resource": {
-    "sha256": "3202255a60f94420d6c8435958e58fb453dbbf6d0d976d0f0ad2ce0ca9dcf931",
-    "bytes": 2056703
+    "sha256": "bf98f34a9b908bc1bf37b52f6ff70880db369d5cd8068751738174fb625580dd",
+    "bytes": 2063079
   },
   "sources": [
     {
@@ -815,7 +820,7 @@
   "languages": [
     {
       "language": "ar",
-      "contentSHA256": "2d0e1bf4d0986f3d85866191e27218fe5aec1d8593525b9f51b6c824d1fe66da",
+      "contentSHA256": "9be2dfd607f5b3fe79f16e10d7ebab86f4bbc6812f780a44f9e521dffa4c6b59",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -2747,13 +2752,33 @@
             "sha256": "de81060ae6b48aa17354cd76437de3ced58ffeb3e348bf2ff894d7aca3b6ae9b"
           },
           "disposition": "Adopted as returned by the review."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingNoteAppNotion",
+          "issue": 5652,
+          "date": "2026-12-24",
+          "method": "Codex, one fresh isolated session for this language, the three rows together (accuracy, naturalness, collisions with the sibling EnviousMeet settings); first drafts by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/5652-notion/drafts.json",
+            "sha256": "598948a1793d01097cfc80ec700015fdd614eb24c510bb112afb93301089ee06"
+          },
+          "prompt": {
+            "path": "additions/5652-notion/review-driver.py.txt",
+            "sha256": "33f56743497775f60bdd8f6cde3993937b07f64993c1d7347e0b6cef47a8cf8e"
+          },
+          "output": {
+            "path": "additions/5652-notion/reviews.json",
+            "sha256": "af0f3f6586c7639fca08e2e990b91319feed119baf12acd80a1483c1c20ec9c3"
+          },
+          "disposition": "Adopted as returned by the review."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "bg",
-      "contentSHA256": "75366cd7c097f736308d45b80f837e83a5a9d33f48dc0c2de06a3889f408cac2",
+      "contentSHA256": "e3447bdb12f8c4ea5160e75505f612fe4bb934dcb00e6581a42e6ea6d012a8a0",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -4676,13 +4701,33 @@
             "sha256": "de81060ae6b48aa17354cd76437de3ced58ffeb3e348bf2ff894d7aca3b6ae9b"
           },
           "disposition": "Adopted as returned by the review."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingNoteAppNotion",
+          "issue": 5652,
+          "date": "2026-12-24",
+          "method": "Codex, one fresh isolated session for this language, the three rows together (accuracy, naturalness, collisions with the sibling EnviousMeet settings); first drafts by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/5652-notion/drafts.json",
+            "sha256": "598948a1793d01097cfc80ec700015fdd614eb24c510bb112afb93301089ee06"
+          },
+          "prompt": {
+            "path": "additions/5652-notion/review-driver.py.txt",
+            "sha256": "33f56743497775f60bdd8f6cde3993937b07f64993c1d7347e0b6cef47a8cf8e"
+          },
+          "output": {
+            "path": "additions/5652-notion/reviews.json",
+            "sha256": "af0f3f6586c7639fca08e2e990b91319feed119baf12acd80a1483c1c20ec9c3"
+          },
+          "disposition": "Adopted as returned by the review."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "cs",
-      "contentSHA256": "2207adc782941521ee8778d6f746aa4df280ca5598e7c10644c396982a607cce",
+      "contentSHA256": "8ba2d17ae8158b930b0dae9b954dbb29af7fea54518d16831966731abba35277",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -6605,13 +6650,33 @@
             "sha256": "de81060ae6b48aa17354cd76437de3ced58ffeb3e348bf2ff894d7aca3b6ae9b"
           },
           "disposition": "Adopted as returned by the review."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingNoteAppNotion",
+          "issue": 5652,
+          "date": "2026-12-24",
+          "method": "Codex, one fresh isolated session for this language, the three rows together (accuracy, naturalness, collisions with the sibling EnviousMeet settings); first drafts by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/5652-notion/drafts.json",
+            "sha256": "598948a1793d01097cfc80ec700015fdd614eb24c510bb112afb93301089ee06"
+          },
+          "prompt": {
+            "path": "additions/5652-notion/review-driver.py.txt",
+            "sha256": "33f56743497775f60bdd8f6cde3993937b07f64993c1d7347e0b6cef47a8cf8e"
+          },
+          "output": {
+            "path": "additions/5652-notion/reviews.json",
+            "sha256": "af0f3f6586c7639fca08e2e990b91319feed119baf12acd80a1483c1c20ec9c3"
+          },
+          "disposition": "Adopted as returned by the review."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "da",
-      "contentSHA256": "82793b276af329fb84309f4a03bc0b3b898d2a7b36021ede518c2ca7ac700d68",
+      "contentSHA256": "2f9d9c23370e7cc061e031c3f35191fe23a1b7ffdb4a12a0801d75bb4dfaa59b",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -8534,13 +8599,33 @@
             "sha256": "de81060ae6b48aa17354cd76437de3ced58ffeb3e348bf2ff894d7aca3b6ae9b"
           },
           "disposition": "Adopted as returned by the review."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingNoteAppNotion",
+          "issue": 5652,
+          "date": "2026-12-24",
+          "method": "Codex, one fresh isolated session for this language, the three rows together (accuracy, naturalness, collisions with the sibling EnviousMeet settings); first drafts by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/5652-notion/drafts.json",
+            "sha256": "598948a1793d01097cfc80ec700015fdd614eb24c510bb112afb93301089ee06"
+          },
+          "prompt": {
+            "path": "additions/5652-notion/review-driver.py.txt",
+            "sha256": "33f56743497775f60bdd8f6cde3993937b07f64993c1d7347e0b6cef47a8cf8e"
+          },
+          "output": {
+            "path": "additions/5652-notion/reviews.json",
+            "sha256": "af0f3f6586c7639fca08e2e990b91319feed119baf12acd80a1483c1c20ec9c3"
+          },
+          "disposition": "Adopted as returned by the review."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "de",
-      "contentSHA256": "731e1dc419cb0edf6439eb10df32ef3dff419301a69e1badc0a9fa7c0f88de66",
+      "contentSHA256": "b9809989324d233125d811902146cdce9e2d75ed91e87bf799189186cb99a835",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -11048,13 +11133,45 @@
             "sha256": "05b9e733e199b3b5b548755d5a7150ee9fe1ab50284cc64c92c8601af8ccc615"
           },
           "disposition": "Adopted the German edits recorded in additions/5652-apple-notes/reviews.json."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingNoteAppNotion",
+          "issue": 5652,
+          "date": "2026-12-24",
+          "method": "Codex, one fresh isolated session for this language, the three rows together (accuracy, naturalness, collisions with the sibling EnviousMeet settings); first drafts by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/5652-notion/drafts.json",
+            "sha256": "598948a1793d01097cfc80ec700015fdd614eb24c510bb112afb93301089ee06"
+          },
+          "prompt": {
+            "path": "additions/5652-notion/review-driver.py.txt",
+            "sha256": "33f56743497775f60bdd8f6cde3993937b07f64993c1d7347e0b6cef47a8cf8e"
+          },
+          "output": {
+            "path": "additions/5652-notion/reviews.json",
+            "sha256": "af0f3f6586c7639fca08e2e990b91319feed119baf12acd80a1483c1c20ec9c3"
+          },
+          "disposition": "Adopted with the de edits named in additions/5652-notion/reviews.json."
+        },
+        {
+          "kind": "german-council",
+          "id": "meetingNoteAppNotion",
+          "issue": 5652,
+          "date": "2026-12-24",
+          "method": "GPT and Gemini reviewed the German words and phrases after the language check.",
+          "output": {
+            "path": "additions/5652-notion/council-de.md",
+            "sha256": "05b9e733e199b3b5b548755d5a7150ee9fe1ab50284cc64c92c8601af8ccc615"
+          },
+          "disposition": "Adopted the German edits recorded in additions/5652-notion/reviews.json."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "el",
-      "contentSHA256": "e5bf6a6841fcfee2ba6848091e7eb4eee6edd447be28adb3c612cc36097708b6",
+      "contentSHA256": "2ea229d7cfa047ac1efd0f724fc57de6200da88cc2b8de8b561b284480b242fc",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -12986,13 +13103,33 @@
             "sha256": "de81060ae6b48aa17354cd76437de3ced58ffeb3e348bf2ff894d7aca3b6ae9b"
           },
           "disposition": "Adopted as returned by the review."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingNoteAppNotion",
+          "issue": 5652,
+          "date": "2026-12-24",
+          "method": "Codex, one fresh isolated session for this language, the three rows together (accuracy, naturalness, collisions with the sibling EnviousMeet settings); first drafts by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/5652-notion/drafts.json",
+            "sha256": "598948a1793d01097cfc80ec700015fdd614eb24c510bb112afb93301089ee06"
+          },
+          "prompt": {
+            "path": "additions/5652-notion/review-driver.py.txt",
+            "sha256": "33f56743497775f60bdd8f6cde3993937b07f64993c1d7347e0b6cef47a8cf8e"
+          },
+          "output": {
+            "path": "additions/5652-notion/reviews.json",
+            "sha256": "af0f3f6586c7639fca08e2e990b91319feed119baf12acd80a1483c1c20ec9c3"
+          },
+          "disposition": "Adopted as returned by the review."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "en",
-      "contentSHA256": "00731e461dd63f4987b4d9ba6bdda9f21cc35611295688ea1cf37e691980148d",
+      "contentSHA256": "aa16cc76b797f5ba906d507e3e1ce61362ffb2ae0d711056f563308bed6b88a9",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -14949,13 +15086,33 @@
             "sha256": "de81060ae6b48aa17354cd76437de3ced58ffeb3e348bf2ff894d7aca3b6ae9b"
           },
           "disposition": "Adopted as returned by the review."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingNoteAppNotion",
+          "issue": 5652,
+          "date": "2026-12-24",
+          "method": "Codex, one fresh isolated session for this language, the three rows together (accuracy, naturalness, collisions with the sibling EnviousMeet settings); first drafts by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/5652-notion/drafts.json",
+            "sha256": "598948a1793d01097cfc80ec700015fdd614eb24c510bb112afb93301089ee06"
+          },
+          "prompt": {
+            "path": "additions/5652-notion/review-driver.py.txt",
+            "sha256": "33f56743497775f60bdd8f6cde3993937b07f64993c1d7347e0b6cef47a8cf8e"
+          },
+          "output": {
+            "path": "additions/5652-notion/reviews.json",
+            "sha256": "af0f3f6586c7639fca08e2e990b91319feed119baf12acd80a1483c1c20ec9c3"
+          },
+          "disposition": "Adopted as returned by the review."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "es",
-      "contentSHA256": "67a65ded114ea7ddae68fd43e3c8421854f52e56fbde1c339700d858b81f7312",
+      "contentSHA256": "94bee7af1509cc14aab2d9dd16df460624d99ca3d6f733aaa58462cdadcb3a6f",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -16908,13 +17065,33 @@
             "sha256": "de81060ae6b48aa17354cd76437de3ced58ffeb3e348bf2ff894d7aca3b6ae9b"
           },
           "disposition": "Adopted as returned by the review."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingNoteAppNotion",
+          "issue": 5652,
+          "date": "2026-12-24",
+          "method": "Codex, one fresh isolated session for this language, the three rows together (accuracy, naturalness, collisions with the sibling EnviousMeet settings); first drafts by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/5652-notion/drafts.json",
+            "sha256": "598948a1793d01097cfc80ec700015fdd614eb24c510bb112afb93301089ee06"
+          },
+          "prompt": {
+            "path": "additions/5652-notion/review-driver.py.txt",
+            "sha256": "33f56743497775f60bdd8f6cde3993937b07f64993c1d7347e0b6cef47a8cf8e"
+          },
+          "output": {
+            "path": "additions/5652-notion/reviews.json",
+            "sha256": "af0f3f6586c7639fca08e2e990b91319feed119baf12acd80a1483c1c20ec9c3"
+          },
+          "disposition": "Adopted as returned by the review."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "et",
-      "contentSHA256": "7c4db845bdced588786badc9695f11a7a66bc0191ca7f492605eff95d5a42629",
+      "contentSHA256": "72210818ef7bad016e8b98c9332d613997ab5b63a5bb00dd9d255428d49a1609",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -18837,13 +19014,33 @@
             "sha256": "de81060ae6b48aa17354cd76437de3ced58ffeb3e348bf2ff894d7aca3b6ae9b"
           },
           "disposition": "Adopted as returned by the review."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingNoteAppNotion",
+          "issue": 5652,
+          "date": "2026-12-24",
+          "method": "Codex, one fresh isolated session for this language, the three rows together (accuracy, naturalness, collisions with the sibling EnviousMeet settings); first drafts by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/5652-notion/drafts.json",
+            "sha256": "598948a1793d01097cfc80ec700015fdd614eb24c510bb112afb93301089ee06"
+          },
+          "prompt": {
+            "path": "additions/5652-notion/review-driver.py.txt",
+            "sha256": "33f56743497775f60bdd8f6cde3993937b07f64993c1d7347e0b6cef47a8cf8e"
+          },
+          "output": {
+            "path": "additions/5652-notion/reviews.json",
+            "sha256": "af0f3f6586c7639fca08e2e990b91319feed119baf12acd80a1483c1c20ec9c3"
+          },
+          "disposition": "Adopted as returned by the review."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "fi",
-      "contentSHA256": "98e5ec39c881394404c1f969e07aa2c14a2a63f7db80e268f7c57ac19effa016",
+      "contentSHA256": "1f0f84ac9992f4a70a090f02cefbcf49ea500d7dcbec7c135581bb729d8d505e",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -20766,13 +20963,33 @@
             "sha256": "de81060ae6b48aa17354cd76437de3ced58ffeb3e348bf2ff894d7aca3b6ae9b"
           },
           "disposition": "Adopted as returned by the review."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingNoteAppNotion",
+          "issue": 5652,
+          "date": "2026-12-24",
+          "method": "Codex, one fresh isolated session for this language, the three rows together (accuracy, naturalness, collisions with the sibling EnviousMeet settings); first drafts by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/5652-notion/drafts.json",
+            "sha256": "598948a1793d01097cfc80ec700015fdd614eb24c510bb112afb93301089ee06"
+          },
+          "prompt": {
+            "path": "additions/5652-notion/review-driver.py.txt",
+            "sha256": "33f56743497775f60bdd8f6cde3993937b07f64993c1d7347e0b6cef47a8cf8e"
+          },
+          "output": {
+            "path": "additions/5652-notion/reviews.json",
+            "sha256": "af0f3f6586c7639fca08e2e990b91319feed119baf12acd80a1483c1c20ec9c3"
+          },
+          "disposition": "Adopted as returned by the review."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "fr",
-      "contentSHA256": "61eb4f44e0933d45bafc63d1ec2dffda33d43ed4a31c6f158e831a814223ced1",
+      "contentSHA256": "2493a4582cc7002d748e40ee3bc5bc69d67dcb4bfecd7cdbecd03030e2a3fd4a",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -22716,13 +22933,33 @@
             "sha256": "de81060ae6b48aa17354cd76437de3ced58ffeb3e348bf2ff894d7aca3b6ae9b"
           },
           "disposition": "Adopted as returned by the review."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingNoteAppNotion",
+          "issue": 5652,
+          "date": "2026-12-24",
+          "method": "Codex, one fresh isolated session for this language, the three rows together (accuracy, naturalness, collisions with the sibling EnviousMeet settings); first drafts by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/5652-notion/drafts.json",
+            "sha256": "598948a1793d01097cfc80ec700015fdd614eb24c510bb112afb93301089ee06"
+          },
+          "prompt": {
+            "path": "additions/5652-notion/review-driver.py.txt",
+            "sha256": "33f56743497775f60bdd8f6cde3993937b07f64993c1d7347e0b6cef47a8cf8e"
+          },
+          "output": {
+            "path": "additions/5652-notion/reviews.json",
+            "sha256": "af0f3f6586c7639fca08e2e990b91319feed119baf12acd80a1483c1c20ec9c3"
+          },
+          "disposition": "Adopted as returned by the review."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "hi",
-      "contentSHA256": "cc798ff7d3d35951b17ec3de6df257970fc22a64834b816d73dd545bc2a58f26",
+      "contentSHA256": "f3a1b8b5dc5f1286d318cbd001572140258cf0bdb54f3a4b44d5e10bbaa20636",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -24645,13 +24882,33 @@
             "sha256": "de81060ae6b48aa17354cd76437de3ced58ffeb3e348bf2ff894d7aca3b6ae9b"
           },
           "disposition": "Adopted as returned by the review."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingNoteAppNotion",
+          "issue": 5652,
+          "date": "2026-12-24",
+          "method": "Codex, one fresh isolated session for this language, the three rows together (accuracy, naturalness, collisions with the sibling EnviousMeet settings); first drafts by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/5652-notion/drafts.json",
+            "sha256": "598948a1793d01097cfc80ec700015fdd614eb24c510bb112afb93301089ee06"
+          },
+          "prompt": {
+            "path": "additions/5652-notion/review-driver.py.txt",
+            "sha256": "33f56743497775f60bdd8f6cde3993937b07f64993c1d7347e0b6cef47a8cf8e"
+          },
+          "output": {
+            "path": "additions/5652-notion/reviews.json",
+            "sha256": "af0f3f6586c7639fca08e2e990b91319feed119baf12acd80a1483c1c20ec9c3"
+          },
+          "disposition": "Adopted as returned by the review."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "hr",
-      "contentSHA256": "d48c2f64b137e0376b11a124dd64784dd1dca58325bc533be118fabd25a95a12",
+      "contentSHA256": "d097858c665750dff564f106daaf099d9e7ebe0a6cda4418976065124eac37e5",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -26574,13 +26831,33 @@
             "sha256": "de81060ae6b48aa17354cd76437de3ced58ffeb3e348bf2ff894d7aca3b6ae9b"
           },
           "disposition": "Adopted as returned by the review."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingNoteAppNotion",
+          "issue": 5652,
+          "date": "2026-12-24",
+          "method": "Codex, one fresh isolated session for this language, the three rows together (accuracy, naturalness, collisions with the sibling EnviousMeet settings); first drafts by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/5652-notion/drafts.json",
+            "sha256": "598948a1793d01097cfc80ec700015fdd614eb24c510bb112afb93301089ee06"
+          },
+          "prompt": {
+            "path": "additions/5652-notion/review-driver.py.txt",
+            "sha256": "33f56743497775f60bdd8f6cde3993937b07f64993c1d7347e0b6cef47a8cf8e"
+          },
+          "output": {
+            "path": "additions/5652-notion/reviews.json",
+            "sha256": "af0f3f6586c7639fca08e2e990b91319feed119baf12acd80a1483c1c20ec9c3"
+          },
+          "disposition": "Adopted as returned by the review."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "hu",
-      "contentSHA256": "5470ec23e708970ebacf6db2d98009da984a928a8c3c07a09447593190323bb0",
+      "contentSHA256": "7da4e302ff3e03ab99bb91e221a0e2e251ee21a808b4de38374aaf89c377e0f9",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -28503,13 +28780,33 @@
             "sha256": "de81060ae6b48aa17354cd76437de3ced58ffeb3e348bf2ff894d7aca3b6ae9b"
           },
           "disposition": "Adopted as returned by the review."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingNoteAppNotion",
+          "issue": 5652,
+          "date": "2026-12-24",
+          "method": "Codex, one fresh isolated session for this language, the three rows together (accuracy, naturalness, collisions with the sibling EnviousMeet settings); first drafts by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/5652-notion/drafts.json",
+            "sha256": "598948a1793d01097cfc80ec700015fdd614eb24c510bb112afb93301089ee06"
+          },
+          "prompt": {
+            "path": "additions/5652-notion/review-driver.py.txt",
+            "sha256": "33f56743497775f60bdd8f6cde3993937b07f64993c1d7347e0b6cef47a8cf8e"
+          },
+          "output": {
+            "path": "additions/5652-notion/reviews.json",
+            "sha256": "af0f3f6586c7639fca08e2e990b91319feed119baf12acd80a1483c1c20ec9c3"
+          },
+          "disposition": "Adopted as returned by the review."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "it",
-      "contentSHA256": "6a128d975d9462eb001137dba05173fe3fcae5200d118b0c1d1d443ea22d75a1",
+      "contentSHA256": "69bae603824d4420d8d7a49c26454d95271169f308d21832d01413ebc341271f",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -30441,13 +30738,33 @@
             "sha256": "de81060ae6b48aa17354cd76437de3ced58ffeb3e348bf2ff894d7aca3b6ae9b"
           },
           "disposition": "Adopted as returned by the review."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingNoteAppNotion",
+          "issue": 5652,
+          "date": "2026-12-24",
+          "method": "Codex, one fresh isolated session for this language, the three rows together (accuracy, naturalness, collisions with the sibling EnviousMeet settings); first drafts by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/5652-notion/drafts.json",
+            "sha256": "598948a1793d01097cfc80ec700015fdd614eb24c510bb112afb93301089ee06"
+          },
+          "prompt": {
+            "path": "additions/5652-notion/review-driver.py.txt",
+            "sha256": "33f56743497775f60bdd8f6cde3993937b07f64993c1d7347e0b6cef47a8cf8e"
+          },
+          "output": {
+            "path": "additions/5652-notion/reviews.json",
+            "sha256": "af0f3f6586c7639fca08e2e990b91319feed119baf12acd80a1483c1c20ec9c3"
+          },
+          "disposition": "Adopted as returned by the review."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "ja",
-      "contentSHA256": "cc826c5dce4e95618e23b396019233529d94f11c1e74b10d3849357f9abffb0c",
+      "contentSHA256": "193848778fab538d51cf861fa5883eea48b76880a0af8cf448d55468710b5f17",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -32370,13 +32687,33 @@
             "sha256": "de81060ae6b48aa17354cd76437de3ced58ffeb3e348bf2ff894d7aca3b6ae9b"
           },
           "disposition": "Adopted as returned by the review."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingNoteAppNotion",
+          "issue": 5652,
+          "date": "2026-12-24",
+          "method": "Codex, one fresh isolated session for this language, the three rows together (accuracy, naturalness, collisions with the sibling EnviousMeet settings); first drafts by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/5652-notion/drafts.json",
+            "sha256": "598948a1793d01097cfc80ec700015fdd614eb24c510bb112afb93301089ee06"
+          },
+          "prompt": {
+            "path": "additions/5652-notion/review-driver.py.txt",
+            "sha256": "33f56743497775f60bdd8f6cde3993937b07f64993c1d7347e0b6cef47a8cf8e"
+          },
+          "output": {
+            "path": "additions/5652-notion/reviews.json",
+            "sha256": "af0f3f6586c7639fca08e2e990b91319feed119baf12acd80a1483c1c20ec9c3"
+          },
+          "disposition": "Adopted as returned by the review."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "ko",
-      "contentSHA256": "93c86f65138e2722551a1cbf753a2e8f9e9c55f7dd425a74bc5e95c3640cf460",
+      "contentSHA256": "db1816e1afa07f22f3edc361be943b01a80af497e2851a60e5363f9b72ad54ec",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -34299,13 +34636,33 @@
             "sha256": "de81060ae6b48aa17354cd76437de3ced58ffeb3e348bf2ff894d7aca3b6ae9b"
           },
           "disposition": "Adopted as returned by the review."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingNoteAppNotion",
+          "issue": 5652,
+          "date": "2026-12-24",
+          "method": "Codex, one fresh isolated session for this language, the three rows together (accuracy, naturalness, collisions with the sibling EnviousMeet settings); first drafts by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/5652-notion/drafts.json",
+            "sha256": "598948a1793d01097cfc80ec700015fdd614eb24c510bb112afb93301089ee06"
+          },
+          "prompt": {
+            "path": "additions/5652-notion/review-driver.py.txt",
+            "sha256": "33f56743497775f60bdd8f6cde3993937b07f64993c1d7347e0b6cef47a8cf8e"
+          },
+          "output": {
+            "path": "additions/5652-notion/reviews.json",
+            "sha256": "af0f3f6586c7639fca08e2e990b91319feed119baf12acd80a1483c1c20ec9c3"
+          },
+          "disposition": "Adopted as returned by the review."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "lt",
-      "contentSHA256": "5bae0616145d3f0f39a59421b0885402f827704eb2d5d7b7d54e06f8c1ad589b",
+      "contentSHA256": "e24d28a474767c4de036dcde3da5fe7806635039c70a657f65c1c5ea939592db",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -36237,13 +36594,33 @@
             "sha256": "de81060ae6b48aa17354cd76437de3ced58ffeb3e348bf2ff894d7aca3b6ae9b"
           },
           "disposition": "Adopted as returned by the review."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingNoteAppNotion",
+          "issue": 5652,
+          "date": "2026-12-24",
+          "method": "Codex, one fresh isolated session for this language, the three rows together (accuracy, naturalness, collisions with the sibling EnviousMeet settings); first drafts by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/5652-notion/drafts.json",
+            "sha256": "598948a1793d01097cfc80ec700015fdd614eb24c510bb112afb93301089ee06"
+          },
+          "prompt": {
+            "path": "additions/5652-notion/review-driver.py.txt",
+            "sha256": "33f56743497775f60bdd8f6cde3993937b07f64993c1d7347e0b6cef47a8cf8e"
+          },
+          "output": {
+            "path": "additions/5652-notion/reviews.json",
+            "sha256": "af0f3f6586c7639fca08e2e990b91319feed119baf12acd80a1483c1c20ec9c3"
+          },
+          "disposition": "Adopted as returned by the review."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "lv",
-      "contentSHA256": "6834a7a51e549e4f1964e5f9f278d620f7ac8327e23b80b14df87399fb7902cb",
+      "contentSHA256": "e624c8038dd4829fa3b4fee547ad759c39beb23b41472f40046297ff340b3af9",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -38166,13 +38543,33 @@
             "sha256": "de81060ae6b48aa17354cd76437de3ced58ffeb3e348bf2ff894d7aca3b6ae9b"
           },
           "disposition": "Adopted as returned by the review."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingNoteAppNotion",
+          "issue": 5652,
+          "date": "2026-12-24",
+          "method": "Codex, one fresh isolated session for this language, the three rows together (accuracy, naturalness, collisions with the sibling EnviousMeet settings); first drafts by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/5652-notion/drafts.json",
+            "sha256": "598948a1793d01097cfc80ec700015fdd614eb24c510bb112afb93301089ee06"
+          },
+          "prompt": {
+            "path": "additions/5652-notion/review-driver.py.txt",
+            "sha256": "33f56743497775f60bdd8f6cde3993937b07f64993c1d7347e0b6cef47a8cf8e"
+          },
+          "output": {
+            "path": "additions/5652-notion/reviews.json",
+            "sha256": "af0f3f6586c7639fca08e2e990b91319feed119baf12acd80a1483c1c20ec9c3"
+          },
+          "disposition": "Adopted as returned by the review."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "mt",
-      "contentSHA256": "da3d448dc448b1094c098026ceb3552a74bca031eabbc977bc21f8c1be27acc0",
+      "contentSHA256": "17a333b53330bf9733b8e36e01ecd9f6f7948e2b79e5e7598f0e72b2bd501cce",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -40104,13 +40501,33 @@
             "sha256": "de81060ae6b48aa17354cd76437de3ced58ffeb3e348bf2ff894d7aca3b6ae9b"
           },
           "disposition": "Adopted as returned by the review."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingNoteAppNotion",
+          "issue": 5652,
+          "date": "2026-12-24",
+          "method": "Codex, one fresh isolated session for this language, the three rows together (accuracy, naturalness, collisions with the sibling EnviousMeet settings); first drafts by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/5652-notion/drafts.json",
+            "sha256": "598948a1793d01097cfc80ec700015fdd614eb24c510bb112afb93301089ee06"
+          },
+          "prompt": {
+            "path": "additions/5652-notion/review-driver.py.txt",
+            "sha256": "33f56743497775f60bdd8f6cde3993937b07f64993c1d7347e0b6cef47a8cf8e"
+          },
+          "output": {
+            "path": "additions/5652-notion/reviews.json",
+            "sha256": "af0f3f6586c7639fca08e2e990b91319feed119baf12acd80a1483c1c20ec9c3"
+          },
+          "disposition": "Adopted as returned by the review."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "nl",
-      "contentSHA256": "a2bb05923c85825a44b16ad488c1d27690386ba813860aecb52fbca1abb88c3f",
+      "contentSHA256": "fc4362650b18999f1640566c3c92df01b2303318481c4da38fcf97478224beff",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -42033,13 +42450,33 @@
             "sha256": "de81060ae6b48aa17354cd76437de3ced58ffeb3e348bf2ff894d7aca3b6ae9b"
           },
           "disposition": "Adopted as returned by the review."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingNoteAppNotion",
+          "issue": 5652,
+          "date": "2026-12-24",
+          "method": "Codex, one fresh isolated session for this language, the three rows together (accuracy, naturalness, collisions with the sibling EnviousMeet settings); first drafts by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/5652-notion/drafts.json",
+            "sha256": "598948a1793d01097cfc80ec700015fdd614eb24c510bb112afb93301089ee06"
+          },
+          "prompt": {
+            "path": "additions/5652-notion/review-driver.py.txt",
+            "sha256": "33f56743497775f60bdd8f6cde3993937b07f64993c1d7347e0b6cef47a8cf8e"
+          },
+          "output": {
+            "path": "additions/5652-notion/reviews.json",
+            "sha256": "af0f3f6586c7639fca08e2e990b91319feed119baf12acd80a1483c1c20ec9c3"
+          },
+          "disposition": "Adopted as returned by the review."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "pl",
-      "contentSHA256": "2bcaabd41d1c0a3a57ca8d78204a5528b392915558abedb3b07ef1896e8b3453",
+      "contentSHA256": "51254164efa339c5e5aa20a7ae48f88207febf8c90c1e25f11139c657a5ee363",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -43962,13 +44399,33 @@
             "sha256": "de81060ae6b48aa17354cd76437de3ced58ffeb3e348bf2ff894d7aca3b6ae9b"
           },
           "disposition": "Adopted as returned by the review."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingNoteAppNotion",
+          "issue": 5652,
+          "date": "2026-12-24",
+          "method": "Codex, one fresh isolated session for this language, the three rows together (accuracy, naturalness, collisions with the sibling EnviousMeet settings); first drafts by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/5652-notion/drafts.json",
+            "sha256": "598948a1793d01097cfc80ec700015fdd614eb24c510bb112afb93301089ee06"
+          },
+          "prompt": {
+            "path": "additions/5652-notion/review-driver.py.txt",
+            "sha256": "33f56743497775f60bdd8f6cde3993937b07f64993c1d7347e0b6cef47a8cf8e"
+          },
+          "output": {
+            "path": "additions/5652-notion/reviews.json",
+            "sha256": "af0f3f6586c7639fca08e2e990b91319feed119baf12acd80a1483c1c20ec9c3"
+          },
+          "disposition": "Adopted as returned by the review."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "pt",
-      "contentSHA256": "e6f01556ea0f8f2d34fc1cc22c52fa3cfb763eb6427e3dab69a29c2ab08a1f5f",
+      "contentSHA256": "d4a4e86172dd40884422960ec535c23a8f58024a0fa1f2a9d6745e67f1cbc358",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -45899,13 +46356,33 @@
             "sha256": "de81060ae6b48aa17354cd76437de3ced58ffeb3e348bf2ff894d7aca3b6ae9b"
           },
           "disposition": "Adopted as returned by the review."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingNoteAppNotion",
+          "issue": 5652,
+          "date": "2026-12-24",
+          "method": "Codex, one fresh isolated session for this language, the three rows together (accuracy, naturalness, collisions with the sibling EnviousMeet settings); first drafts by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/5652-notion/drafts.json",
+            "sha256": "598948a1793d01097cfc80ec700015fdd614eb24c510bb112afb93301089ee06"
+          },
+          "prompt": {
+            "path": "additions/5652-notion/review-driver.py.txt",
+            "sha256": "33f56743497775f60bdd8f6cde3993937b07f64993c1d7347e0b6cef47a8cf8e"
+          },
+          "output": {
+            "path": "additions/5652-notion/reviews.json",
+            "sha256": "af0f3f6586c7639fca08e2e990b91319feed119baf12acd80a1483c1c20ec9c3"
+          },
+          "disposition": "Adopted as returned by the review."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "ro",
-      "contentSHA256": "8154d897f568506d553f39b9ffb98ad6ab6b325923d574104f0592832eafe607",
+      "contentSHA256": "130fae9ad7b74268bb3added4f8716ee5c1db82cf457f9736a719e05441dad35",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -47828,13 +48305,33 @@
             "sha256": "de81060ae6b48aa17354cd76437de3ced58ffeb3e348bf2ff894d7aca3b6ae9b"
           },
           "disposition": "Adopted as returned by the review."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingNoteAppNotion",
+          "issue": 5652,
+          "date": "2026-12-24",
+          "method": "Codex, one fresh isolated session for this language, the three rows together (accuracy, naturalness, collisions with the sibling EnviousMeet settings); first drafts by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/5652-notion/drafts.json",
+            "sha256": "598948a1793d01097cfc80ec700015fdd614eb24c510bb112afb93301089ee06"
+          },
+          "prompt": {
+            "path": "additions/5652-notion/review-driver.py.txt",
+            "sha256": "33f56743497775f60bdd8f6cde3993937b07f64993c1d7347e0b6cef47a8cf8e"
+          },
+          "output": {
+            "path": "additions/5652-notion/reviews.json",
+            "sha256": "af0f3f6586c7639fca08e2e990b91319feed119baf12acd80a1483c1c20ec9c3"
+          },
+          "disposition": "Adopted as returned by the review."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "ru",
-      "contentSHA256": "ca391bbded8738bb46e944b586b3eb5a1f4b8147e706711a68307fd1d0c9b101",
+      "contentSHA256": "be2f717eeb70696e425e198e2becc4a9aa3123864da0e189b88aacc3e47c1be6",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -49757,13 +50254,33 @@
             "sha256": "de81060ae6b48aa17354cd76437de3ced58ffeb3e348bf2ff894d7aca3b6ae9b"
           },
           "disposition": "Adopted as returned by the review."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingNoteAppNotion",
+          "issue": 5652,
+          "date": "2026-12-24",
+          "method": "Codex, one fresh isolated session for this language, the three rows together (accuracy, naturalness, collisions with the sibling EnviousMeet settings); first drafts by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/5652-notion/drafts.json",
+            "sha256": "598948a1793d01097cfc80ec700015fdd614eb24c510bb112afb93301089ee06"
+          },
+          "prompt": {
+            "path": "additions/5652-notion/review-driver.py.txt",
+            "sha256": "33f56743497775f60bdd8f6cde3993937b07f64993c1d7347e0b6cef47a8cf8e"
+          },
+          "output": {
+            "path": "additions/5652-notion/reviews.json",
+            "sha256": "af0f3f6586c7639fca08e2e990b91319feed119baf12acd80a1483c1c20ec9c3"
+          },
+          "disposition": "Adopted as returned by the review."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "sk",
-      "contentSHA256": "a1a79477cf010d8351ddcee9778295ccf161cf31ab7c7c9883432823e7bf6c42",
+      "contentSHA256": "5496b12a86044c6304043a12a5c75031e9051db0d9e0eefddfd0d8c7b0a4672f",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -51686,13 +52203,33 @@
             "sha256": "de81060ae6b48aa17354cd76437de3ced58ffeb3e348bf2ff894d7aca3b6ae9b"
           },
           "disposition": "Adopted as returned by the review."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingNoteAppNotion",
+          "issue": 5652,
+          "date": "2026-12-24",
+          "method": "Codex, one fresh isolated session for this language, the three rows together (accuracy, naturalness, collisions with the sibling EnviousMeet settings); first drafts by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/5652-notion/drafts.json",
+            "sha256": "598948a1793d01097cfc80ec700015fdd614eb24c510bb112afb93301089ee06"
+          },
+          "prompt": {
+            "path": "additions/5652-notion/review-driver.py.txt",
+            "sha256": "33f56743497775f60bdd8f6cde3993937b07f64993c1d7347e0b6cef47a8cf8e"
+          },
+          "output": {
+            "path": "additions/5652-notion/reviews.json",
+            "sha256": "af0f3f6586c7639fca08e2e990b91319feed119baf12acd80a1483c1c20ec9c3"
+          },
+          "disposition": "Adopted as returned by the review."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "sl",
-      "contentSHA256": "5aa35e8dcf2e190fc463d40ec3ffe8e7cf0ab8c2e02d14e01b9c822af1980b11",
+      "contentSHA256": "d755bb6cd04fe6bd02d4ab8195596889cfd41dcb454ee75f4b42471e0850968f",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -53624,13 +54161,33 @@
             "sha256": "de81060ae6b48aa17354cd76437de3ced58ffeb3e348bf2ff894d7aca3b6ae9b"
           },
           "disposition": "Adopted as returned by the review."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingNoteAppNotion",
+          "issue": 5652,
+          "date": "2026-12-24",
+          "method": "Codex, one fresh isolated session for this language, the three rows together (accuracy, naturalness, collisions with the sibling EnviousMeet settings); first drafts by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/5652-notion/drafts.json",
+            "sha256": "598948a1793d01097cfc80ec700015fdd614eb24c510bb112afb93301089ee06"
+          },
+          "prompt": {
+            "path": "additions/5652-notion/review-driver.py.txt",
+            "sha256": "33f56743497775f60bdd8f6cde3993937b07f64993c1d7347e0b6cef47a8cf8e"
+          },
+          "output": {
+            "path": "additions/5652-notion/reviews.json",
+            "sha256": "af0f3f6586c7639fca08e2e990b91319feed119baf12acd80a1483c1c20ec9c3"
+          },
+          "disposition": "Adopted as returned by the review."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "sv",
-      "contentSHA256": "71e4a5320ae1bfaac06dedf0ddf1e8b9f5eab43666061ce1bf78ea4b060d8c4d",
+      "contentSHA256": "4e47fc3b1e27d3d880d7acd53da87bbad45cab35479386010c03ce13780d40f8",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -55553,13 +56110,33 @@
             "sha256": "de81060ae6b48aa17354cd76437de3ced58ffeb3e348bf2ff894d7aca3b6ae9b"
           },
           "disposition": "Adopted as returned by the review."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingNoteAppNotion",
+          "issue": 5652,
+          "date": "2026-12-24",
+          "method": "Codex, one fresh isolated session for this language, the three rows together (accuracy, naturalness, collisions with the sibling EnviousMeet settings); first drafts by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/5652-notion/drafts.json",
+            "sha256": "598948a1793d01097cfc80ec700015fdd614eb24c510bb112afb93301089ee06"
+          },
+          "prompt": {
+            "path": "additions/5652-notion/review-driver.py.txt",
+            "sha256": "33f56743497775f60bdd8f6cde3993937b07f64993c1d7347e0b6cef47a8cf8e"
+          },
+          "output": {
+            "path": "additions/5652-notion/reviews.json",
+            "sha256": "af0f3f6586c7639fca08e2e990b91319feed119baf12acd80a1483c1c20ec9c3"
+          },
+          "disposition": "Adopted as returned by the review."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "tr",
-      "contentSHA256": "afbd0c3dfeb06dda70ffc91bd61c56814afbfa1c4ad8f34deaf1c7599b48ab12",
+      "contentSHA256": "7133b0599f84d37950e46a4b2dbaf58bca051244e5e61de09d4bcd6350a183c7",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -57482,13 +58059,33 @@
             "sha256": "de81060ae6b48aa17354cd76437de3ced58ffeb3e348bf2ff894d7aca3b6ae9b"
           },
           "disposition": "Adopted as returned by the review."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingNoteAppNotion",
+          "issue": 5652,
+          "date": "2026-12-24",
+          "method": "Codex, one fresh isolated session for this language, the three rows together (accuracy, naturalness, collisions with the sibling EnviousMeet settings); first drafts by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/5652-notion/drafts.json",
+            "sha256": "598948a1793d01097cfc80ec700015fdd614eb24c510bb112afb93301089ee06"
+          },
+          "prompt": {
+            "path": "additions/5652-notion/review-driver.py.txt",
+            "sha256": "33f56743497775f60bdd8f6cde3993937b07f64993c1d7347e0b6cef47a8cf8e"
+          },
+          "output": {
+            "path": "additions/5652-notion/reviews.json",
+            "sha256": "af0f3f6586c7639fca08e2e990b91319feed119baf12acd80a1483c1c20ec9c3"
+          },
+          "disposition": "Adopted as returned by the review."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "uk",
-      "contentSHA256": "ca26cbdaf5a811e286d51b1cdcf1faf9b4b8848b21ad459137fc3c5bd1c98a5b",
+      "contentSHA256": "c604f09eb3e260603c13223a5449190b7a79a0fd1b16c4b5c579d9a55cb1261d",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -59420,13 +60017,33 @@
             "sha256": "de81060ae6b48aa17354cd76437de3ced58ffeb3e348bf2ff894d7aca3b6ae9b"
           },
           "disposition": "Adopted as returned by the review."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingNoteAppNotion",
+          "issue": 5652,
+          "date": "2026-12-24",
+          "method": "Codex, one fresh isolated session for this language, the three rows together (accuracy, naturalness, collisions with the sibling EnviousMeet settings); first drafts by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/5652-notion/drafts.json",
+            "sha256": "598948a1793d01097cfc80ec700015fdd614eb24c510bb112afb93301089ee06"
+          },
+          "prompt": {
+            "path": "additions/5652-notion/review-driver.py.txt",
+            "sha256": "33f56743497775f60bdd8f6cde3993937b07f64993c1d7347e0b6cef47a8cf8e"
+          },
+          "output": {
+            "path": "additions/5652-notion/reviews.json",
+            "sha256": "af0f3f6586c7639fca08e2e990b91319feed119baf12acd80a1483c1c20ec9c3"
+          },
+          "disposition": "Adopted as returned by the review."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "vi",
-      "contentSHA256": "eab91ed4040aa4d8bfd9f72b466bf96cb2dde0a33bc9c2ddfeb19b1d411bd766",
+      "contentSHA256": "4c1de664eb74fc2923963e988d5cebb8c984010aeae8b08fb90ecd87874f1470",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -61349,13 +61966,33 @@
             "sha256": "de81060ae6b48aa17354cd76437de3ced58ffeb3e348bf2ff894d7aca3b6ae9b"
           },
           "disposition": "Adopted as returned by the review."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingNoteAppNotion",
+          "issue": 5652,
+          "date": "2026-12-24",
+          "method": "Codex, one fresh isolated session for this language, the three rows together (accuracy, naturalness, collisions with the sibling EnviousMeet settings); first drafts by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/5652-notion/drafts.json",
+            "sha256": "598948a1793d01097cfc80ec700015fdd614eb24c510bb112afb93301089ee06"
+          },
+          "prompt": {
+            "path": "additions/5652-notion/review-driver.py.txt",
+            "sha256": "33f56743497775f60bdd8f6cde3993937b07f64993c1d7347e0b6cef47a8cf8e"
+          },
+          "output": {
+            "path": "additions/5652-notion/reviews.json",
+            "sha256": "af0f3f6586c7639fca08e2e990b91319feed119baf12acd80a1483c1c20ec9c3"
+          },
+          "disposition": "Adopted as returned by the review."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "zh",
-      "contentSHA256": "b04d8ace37b7f340dbaac6f92bdb92276de0a99306cf3cc9bb8d50ca96d5d18d",
+      "contentSHA256": "3c701c33bcfee017b102cc71c96601b97866599a5ecdb455957066cb69d557c1",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -63278,6 +63915,26 @@
             "sha256": "de81060ae6b48aa17354cd76437de3ced58ffeb3e348bf2ff894d7aca3b6ae9b"
           },
           "disposition": "Adopted as returned by the review."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingNoteAppNotion",
+          "issue": 5652,
+          "date": "2026-12-24",
+          "method": "Codex, one fresh isolated session for this language, the three rows together (accuracy, naturalness, collisions with the sibling EnviousMeet settings); first drafts by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/5652-notion/drafts.json",
+            "sha256": "598948a1793d01097cfc80ec700015fdd614eb24c510bb112afb93301089ee06"
+          },
+          "prompt": {
+            "path": "additions/5652-notion/review-driver.py.txt",
+            "sha256": "33f56743497775f60bdd8f6cde3993937b07f64993c1d7347e0b6cef47a8cf8e"
+          },
+          "output": {
+            "path": "additions/5652-notion/reviews.json",
+            "sha256": "af0f3f6586c7639fca08e2e990b91319feed119baf12acd80a1483c1c20ec9c3"
+          },
+          "disposition": "Adopted as returned by the review."
         }
       ],
       "phraseExemptions": []
@@ -63595,7 +64252,8 @@
     "meetingNoteAppObsidian": "0504e7dd776123f7e7cdd27bc0fa4714d45d2869602200a2ac62a8065eb4d00e",
     "meetings.tab.noteApps": "678e8cef5ccea8b46dbf22d74be05aad1169ec00558aeb9d690c0f4695a22a33",
     "meetingSendEveryoneElse": "4d8ee83a0d1c995e373d88ec9b03764b2b2fb88cffa459916c31e2b4ea002e2c",
-    "meetingNoteAppAppleNotes": "ca5e42c98ffaf98749731da96b2b17160111ee7fa2cb5e2e464f333a1f7fb09e"
+    "meetingNoteAppAppleNotes": "ca5e42c98ffaf98749731da96b2b17160111ee7fa2cb5e2e464f333a1f7fb09e",
+    "meetingNoteAppNotion": "3b2d5acd67f653902c24b7b42fd362de5a3110484979741fd194bc6a08268855"
   },
   "reviewedSourceNote": "Per searchable id, the SHA-256 of the English title and description its translations were reviewed against (reference/settings-map.json; SettingsSearchVocabularyTests.sourceFingerprint). First recorded 2026-10-07 at be0086b6 from the export the Phase 0 and council reviews covered. When a test names an id here, re-review that id's translated blocks, then record the hash the test prints. Limit: dynamic titles are bound by resolver name, not template wording."
 }

@@ -1,0 +1,259 @@
+{
+  "meetingNoteAppNotion": {
+    "id": "meetingNoteAppNotion",
+    "blocks": [
+      {
+        "language": "ar",
+        "title": "Notion",
+        "words": [],
+        "phrases": [
+          "تسجيل الدخول إلى Notion"
+        ]
+      },
+      {
+        "language": "bg",
+        "title": "Notion",
+        "words": [],
+        "phrases": [
+          "вход в Notion"
+        ]
+      },
+      {
+        "language": "cs",
+        "title": "Notion",
+        "words": [],
+        "phrases": [
+          "přihlásit se do Notion"
+        ]
+      },
+      {
+        "language": "da",
+        "title": "Notion",
+        "words": [],
+        "phrases": [
+          "log ind på Notion"
+        ]
+      },
+      {
+        "language": "de",
+        "words": [],
+        "phrases": [
+          "melde dich bei Notion an"
+        ]
+      },
+      {
+        "language": "el",
+        "title": "Notion",
+        "words": [],
+        "phrases": [
+          "σύνδεση στο Notion"
+        ]
+      },
+      {
+        "language": "en",
+        "words": [],
+        "phrases": [
+          "sign in to Notion"
+        ]
+      },
+      {
+        "language": "es",
+        "words": [],
+        "phrases": [
+          "inicia sesión en Notion"
+        ]
+      },
+      {
+        "language": "et",
+        "title": "Notion",
+        "words": [],
+        "phrases": [
+          "logi Notioni sisse"
+        ]
+      },
+      {
+        "language": "fi",
+        "title": "Notion",
+        "words": [],
+        "phrases": [
+          "kirjaudu Notioniin"
+        ]
+      },
+      {
+        "language": "fr",
+        "words": [],
+        "phrases": [
+          "connectez-vous à Notion"
+        ]
+      },
+      {
+        "language": "hi",
+        "title": "Notion",
+        "words": [],
+        "phrases": [
+          "Notion में लॉग इन करें"
+        ]
+      },
+      {
+        "language": "hr",
+        "title": "Notion",
+        "words": [],
+        "phrases": [
+          "prijava u Notion"
+        ]
+      },
+      {
+        "language": "hu",
+        "title": "Notion",
+        "words": [],
+        "phrases": [
+          "bejelentkezés a Notion-fiókba"
+        ]
+      },
+      {
+        "language": "it",
+        "title": "Notion",
+        "words": [],
+        "phrases": [
+          "accedi a Notion"
+        ]
+      },
+      {
+        "language": "ja",
+        "title": "Notion",
+        "words": [],
+        "phrases": [
+          "Notionにログイン"
+        ]
+      },
+      {
+        "language": "ko",
+        "title": "Notion",
+        "words": [],
+        "phrases": [
+          "Notion 계정으로 로그인"
+        ]
+      },
+      {
+        "language": "lt",
+        "title": "Notion",
+        "words": [],
+        "phrases": [
+          "prisijungti prie Notion"
+        ]
+      },
+      {
+        "language": "lv",
+        "title": "Notion",
+        "words": [],
+        "phrases": [
+          "pierakstīties Notion kontā"
+        ]
+      },
+      {
+        "language": "mt",
+        "title": "Notion",
+        "words": [],
+        "phrases": [
+          "idħol fil-kont ta’ Notion"
+        ]
+      },
+      {
+        "language": "nl",
+        "title": "Notion",
+        "words": [],
+        "phrases": [
+          "inloggen bij Notion"
+        ]
+      },
+      {
+        "language": "pl",
+        "title": "Notion",
+        "words": [],
+        "phrases": [
+          "zaloguj się do Notion"
+        ]
+      },
+      {
+        "language": "pt",
+        "title": "Notion",
+        "words": [],
+        "phrases": [
+          "entrar na conta do Notion"
+        ]
+      },
+      {
+        "language": "ro",
+        "title": "Notion",
+        "words": [],
+        "phrases": [
+          "conectare la contul Notion"
+        ]
+      },
+      {
+        "language": "ru",
+        "title": "Notion",
+        "words": [],
+        "phrases": [
+          "войти в Notion"
+        ]
+      },
+      {
+        "language": "sk",
+        "title": "Notion",
+        "words": [],
+        "phrases": [
+          "prihlásiť sa do Notion"
+        ]
+      },
+      {
+        "language": "sl",
+        "title": "Notion",
+        "words": [],
+        "phrases": [
+          "prijava v Notion"
+        ]
+      },
+      {
+        "language": "sv",
+        "title": "Notion",
+        "words": [],
+        "phrases": [
+          "logga in på Notion"
+        ]
+      },
+      {
+        "language": "tr",
+        "title": "Notion",
+        "words": [],
+        "phrases": [
+          "Notion hesabına giriş yap"
+        ]
+      },
+      {
+        "language": "uk",
+        "title": "Notion",
+        "words": [],
+        "phrases": [
+          "увійти в Notion"
+        ]
+      },
+      {
+        "language": "vi",
+        "title": "Notion",
+        "words": [],
+        "phrases": [
+          "đăng nhập vào Notion"
+        ]
+      },
+      {
+        "language": "zh",
+        "title": "Notion",
+        "words": [],
+        "phrases": [
+          "登录 Notion 账号"
+        ]
+      }
+    ]
+  }
+}

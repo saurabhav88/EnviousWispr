@@ -12,9 +12,9 @@ Generated from the compiled Settings Map and the validated search vocabulary. Do
 
 The interface ships in English, German, Spanish and French. The other 28 languages (ar, bg, cs, da, el, et, fi, hi, hr, hu, it, ja, ko, lt, lv, mt, nl, pl, pt, ro, ru, sk, sl, sv, tr, uk, vi, zh) are search metadata only: words and titles people may type, matched against the same places. Titles below read English / German / Spanish / French.
 
-341 nodes, 312 searchable, 9984 vocabulary blocks.
+342 nodes, 313 searchable, 10016 vocabulary blocks.
 
-Fingerprints: mapSHA256 `9efbd09cc8c7762786e0fcc027a27756c499d10bd11c94150ed629c5c0044158`, vocabularyCanonicalization `length-prefixed-v1`, vocabularySHA256 `3202255a60f94420d6c8435958e58fb453dbbf6d0d976d0f0ad2ce0ca9dcf931`
+Fingerprints: mapSHA256 `fe4ecbe14b913d9635d7a192c28d4530b76dd2cbe4a3c7d47a5f91fae3724a1e`, vocabularyCanonicalization `length-prefixed-v1`, vocabularySHA256 `bf98f34a9b908bc1bf37b52f6ff70880db369d5cd8068751738174fb625580dd`
 
 ## Structure
 
@@ -344,6 +344,7 @@ Fingerprints: mapSHA256 `9efbd09cc8c7762786e0fcc027a27756c499d10bd11c94150ed629c
       - [Notice calls in / Anrufe erkennen in / Detectar llamadas en / Détecter les appels dans](#node-meetingCallApps) `meetingCallApps` (setting)
     - [Note Apps / Notiz-Apps / Apps de notas / Apps de notes](#node-meetings-tab-noteApps) `meetings.tab.noteApps` (feature)
       - [Obsidian](#node-meetingNoteAppObsidian) `meetingNoteAppObsidian` (setting)
+      - [Notion](#node-meetingNoteAppNotion) `meetingNoteAppNotion` (setting)
       - [Apple Notes / Apple Notizen / Notas de Apple / Apple Notes](#node-meetingNoteAppAppleNotes) `meetingNoteAppAppleNotes` (setting)
       - [Everyone else / Alle anderen / Todos los demás / Tous les autres](#node-meetingSendEveryoneElse) `meetingSendEveryoneElse` (setting)
     - [Permissions / Berechtigungen / Permisos / Autorisations](#node-meetings-tab-permissions) `meetings.tab.permissions` (feature)
@@ -3122,6 +3123,30 @@ Fingerprints: mapSHA256 `9efbd09cc8c7762786e0fcc027a27756c499d10bd11c94150ed629c
 | Search (de) | words: Obsidian, Obsidian-Vault, Vault, Markdown<br>phrases: Meetingnotizen in Obsidian speichern; Obsidian-Vault für Meetingnotizen auswählen; Meetingzusammenfassung als Markdown-Notiz an Obsidian senden |
 | Search (es) | words: Obsidian, bóveda de Obsidian, vault de Obsidian, Markdown<br>phrases: enviar las notas de mis reuniones a Obsidian; cómo elegir la bóveda de Obsidian; guardar los resúmenes de reuniones en Obsidian en formato Markdown |
 | Search (fr) | words: Obsidian, coffre Obsidian, vault Obsidian, Markdown<br>phrases: envoyer vos résumés de réunion dans Obsidian; choisir le coffre Obsidian pour vos notes de réunion; enregistrer vos notes de réunion en Markdown dans Obsidian |
+| Search (other 28 languages) | titles, words and phrases in [settings-map.json](settings-map.json) under this id |
+
+<a id="node-meetingNoteAppNotion"></a>
+
+### Notion (`meetingNoteAppNotion`)
+
+| Field | Value |
+|---|---|
+| Structure | item |
+| Kind | setting |
+| Parent | [`meetings.tab.noteApps`](#node-meetings-tab-noteApps) |
+| Title source | product name |
+| Description | Sign in with your Notion account. / Melde dich mit deinem Notion-Account an. / Inicia sesión con tu cuenta de Notion. / Connectez-vous avec votre compte Notion. |
+| Description source | catalog key `Sign in with your Notion account.` |
+| Destination | `meetings` › `noteApps` |
+| Dictionary tab | none |
+| Shown when | `always` |
+| Arrival target | [`meetingNoteAppNotion`](#node-meetingNoteAppNotion) |
+| Fallbacks, in order | none |
+| Declared in | [Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift](../Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift) |
+| Search (en) | words: Notion<br>phrases: sign in to Notion; send meeting notes to Notion; choose which Notion page gets my meeting summaries |
+| Search (de) | words: Notion, Notion-Konto<br>phrases: Meetingnotizen in Notion speichern; Notion-Seite auswählen; bei Notion anmelden |
+| Search (es) | words: Notion, resúmenes en Notion<br>phrases: iniciar sesión en Notion; enviar las notas de mis reuniones a Notion; elegir en qué página de Notion se guardan las notas de reuniones |
+| Search (fr) | words: Notion, page Notion, connexion à Notion<br>phrases: envoyer vos notes de réunion dans Notion; choisir la page Notion où enregistrer vos notes de réunion; vous connecter à Notion |
 | Search (other 28 languages) | titles, words and phrases in [settings-map.json](settings-map.json) under this id |
 
 <a id="node-meetingNoteAppAppleNotes"></a>
