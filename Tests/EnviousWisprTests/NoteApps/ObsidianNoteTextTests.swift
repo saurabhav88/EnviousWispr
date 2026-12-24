@@ -104,6 +104,35 @@ struct ObsidianNoteTextTests {
         """)
   }
 
+  struct Heading: Sendable {
+    let title: String
+    let line: String
+  }
+
+  static let headings: [Heading] = [
+    Heading(title: #"A/B: "plan" [[x]] *y*"#, line: #"# A/B: "plan" \[\[x\]\] \*y\*"#),
+    Heading(title: "#1 Launch 🚀", line: ##"# \#1 Launch 🚀"##),
+    Heading(title: "פגישה_עם_דנה", line: #"# פגישה\_עם\_דנה"#),
+    Heading(
+      title: String(repeating: "a", count: 200), line: "# " + String(repeating: "a", count: 200)),
+  ]
+
+  @Test("the title is shown as it is", arguments: headings)
+  func titleLine(_ heading: Heading) {
+    let text = ObsidianNoteText.text(
+      of: Self.note(title: heading.title), marker: Self.id, timeZone: Self.utc)
+    #expect(
+      text == """
+        ---
+        date: 2026-12-23
+        enviousmeet-id: 3F2A91C4-0000-4000-8000-000000000001
+        ---
+
+        \(heading.line)
+
+        """)
+  }
+
   struct Name: Sendable {
     let title: String
     let file: String
