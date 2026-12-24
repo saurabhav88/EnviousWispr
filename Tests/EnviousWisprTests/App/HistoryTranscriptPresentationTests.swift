@@ -204,6 +204,16 @@ struct HistoryTranscriptPresentationTests {
     #expect(P.playAction(for: .idle) == .play)
   }
 
+  @Test(
+    "a video that stands still shows what a press on it does, a running one shows only its picture",
+    arguments: [
+      (MeetingPlaybackController.State.idle, "play.fill"), (.paused, "play.fill"),
+      (.finished, "arrow.counterclockwise"), (.starting, nil), (.playing, nil), (.unavailable, nil),
+    ] as [(MeetingPlaybackController.State, String?)])
+  func stillPicture(state: MeetingPlaybackController.State, symbol: String?) {
+    #expect(P.stillPictureSymbol(for: state) == symbol)
+  }
+
   @Test("a new player replaces a stopped one or another file's, and keeps a working one")
   func playerReplacement() {
     let a = ResolvedImportedSource(

@@ -365,6 +365,10 @@ protocol MeetingPlaybackGraph: AnyObject {
 private final class NativePlaybackGraph: MeetingPlaybackGraph {
   private let engine = AVAudioEngine()
   private let player = AVAudioPlayerNode()
+  /// Converts to the device's sample rate before the speed changes (#5634). Fed at 16 kHz, the
+  /// speed unit takes a little more than it plays on every pull and keeps the rest. Windows were
+  /// then reported as heard ever earlier: by 0.13 s after 90 s at 1.25 times the speed.
+  private let resampler = AVAudioMixerNode()
   /// Speed with the pitch kept (#3147 PR3), between the player and the mixer.
   private let timePitch = AVAudioUnitTimePitch()
   private let format = AVAudioFormat(
@@ -373,6 +377,7 @@ private final class NativePlaybackGraph: MeetingPlaybackGraph {
 
   init() throws {
     engine.attach(player)
+    engine.attach(resampler)
     engine.attach(timePitch)
     connectChain()
     engine.prepare()
@@ -381,8 +386,12 @@ private final class NativePlaybackGraph: MeetingPlaybackGraph {
   }
 
   private func connectChain() {
-    engine.connect(player, to: timePitch, format: format)
-    engine.connect(timePitch, to: engine.mainMixerNode, format: format)
+    let deviceRate = engine.outputNode.outputFormat(forBus: 0).sampleRate
+    let speedFormat =
+      deviceRate > 0 ? AVAudioFormat(standardFormatWithSampleRate: deviceRate, channels: 1) : nil
+    engine.connect(player, to: resampler, format: format)
+    engine.connect(resampler, to: timePitch, format: speedFormat ?? format)
+    engine.connect(timePitch, to: engine.mainMixerNode, format: speedFormat ?? format)
   }
 
   private func ensureRunningForPlayback() throws {
@@ -395,6 +404,7 @@ private final class NativePlaybackGraph: MeetingPlaybackGraph {
     if !engine.isRunning || formatDrifted {
       if engine.isRunning { engine.stop() }
       engine.disconnectNodeOutput(player)
+      engine.disconnectNodeOutput(resampler)
       engine.disconnectNodeOutput(timePitch)
       engine.disconnectNodeOutput(engine.mainMixerNode)
       connectChain()
@@ -442,6 +452,7 @@ private final class NativePlaybackGraph: MeetingPlaybackGraph {
 
   func tearDown() {
     engine.detach(player)
+    engine.detach(resampler)
     engine.detach(timePitch)
   }
 }
