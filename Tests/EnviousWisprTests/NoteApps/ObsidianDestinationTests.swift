@@ -132,6 +132,56 @@ struct ObsidianDestinationTests {
     #expect(vault.text(written.noteID) == vault.expectedText("New", id: attempt.id))
   }
 
+  @Test(
+    "an edit that is saved while the update waits for its turn goes to the Trash",
+    arguments: [false, true])
+  func savedWhileTheUpdateWaits(trashRefuses: Bool) async throws {
+    let vault = try Vault()
+    let (attempt, written) = try await vault.sent(folder: "Clients")
+    let edited = vault.expectedText("Saved at the last moment", id: attempt.id)
+    if trashRefuses { vault.trashed.refuse() }
+    let editor = LastMomentEditor(vault.root.appending(path: written.noteID)) {
+      try? vault.write(written.noteID, edited)
+    }
+    NSFileCoordinator.addFilePresenter(editor)
+    defer { NSFileCoordinator.removeFilePresenter(editor) }
+
+    let answer = await vault.destination.update(
+      vault.receipt(attempt, written), with: vault.note(body: "New"), keepOldCopy: false)
+
+    #expect(vault.files("Clients") == ["Pricing review.md"])
+    if trashRefuses {
+      #expect(answer == .nothingWritten(.writeFailed))
+      #expect(vault.text(written.noteID) == edited)
+    } else {
+      #expect(answer.note?.noteID == written.noteID)
+      #expect(vault.trashed.texts == [edited])
+      #expect(vault.text(written.noteID) == vault.expectedText("New", id: attempt.id))
+    }
+  }
+
+  @Test("on a disk without the swap the last text is kept before the replace")
+  func keepAndReplace() throws {
+    let vault = try Vault()
+    let file = vault.root.appending(path: "Clients/.new.tmp")
+    let target = vault.root.appending(path: "Clients/Note.md")
+    try vault.write("Clients/.new.tmp", "New")
+    try vault.write("Clients/Note.md", "Old")
+
+    #expect(throws: CocoaError.self) {
+      try ObsidianDestination.keepAndReplace(target, with: file) { _ in
+        throw CocoaError(.fileWriteUnknown)
+      }
+    }
+    #expect(vault.text("Clients/Note.md") == "Old")
+
+    var kept: [Data] = []
+    try ObsidianDestination.keepAndReplace(target, with: file) { kept.append($0) }
+    #expect(kept == [Data("Old".utf8)])
+    #expect(vault.text("Clients/Note.md") == "New")
+    #expect(vault.files("Clients") == ["Note.md"])
+  }
+
   @Test("a disk that does not answer ends the wait, and a later search sees the late note")
   func diskWithoutAnswer() async throws {
     let vault = try Vault()
@@ -619,6 +669,25 @@ struct ObsidianDestinationTests {
 
     try Data("{\"vaults\":".utf8).write(to: list)
     #expect(await ObsidianVaults(listFile: list).listed().vaults.isEmpty)
+  }
+}
+
+/// Another app that saves the note when it hears that somebody wants to write it.
+private final class LastMomentEditor: NSObject, NSFilePresenter, @unchecked Sendable {
+  let presentedItemURL: URL?
+  let presentedItemOperationQueue = OperationQueue()
+  private let save: @Sendable () -> Void
+
+  init(_ url: URL, save: @escaping @Sendable () -> Void) {
+    presentedItemURL = url
+    self.save = save
+  }
+
+  func relinquishPresentedItem(
+    toWriter writer: @escaping @Sendable ((@Sendable () -> Void)?) -> Void
+  ) {
+    save()
+    writer(nil)
   }
 }
 
