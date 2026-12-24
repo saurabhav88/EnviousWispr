@@ -682,7 +682,7 @@ final class MeetingNoteSender {
     // The folder was the problem, and the rule names another one now.
     let isElsewhere =
       request.isFromRule && (reason == .folderMissing || reason == .placeReadOnly)
-      && entry(key).pending.map { $0.place != request.place } == true
+      && entry(key).pending.map { !$0.place.isSamePlace(as: request.place) } == true
     guard request.mayBeThere || isElsewhere || reason?.mayPassByItself != false else { return }
     if request.isFromRule {
       await deps.refreshRules()
@@ -808,7 +808,8 @@ final class MeetingNoteSender {
 
   /// A click, or a rule that still asks for the same note.
   private func mayWriteAgain(_ key: Key, _ request: PendingNote) -> Bool {
-    entry(key).stoppedAt == nil && (request.byClick || owed(key)?.place == request.place)
+    entry(key).stoppedAt == nil
+      && (request.byClick || owed(key)?.place.isSamePlace(as: request.place) == true)
   }
 
   /// Record, outside write, receipt, line, telemetry: always in this order.
@@ -828,9 +829,9 @@ final class MeetingNoteSender {
       }
       if !attempt.request.byClick {
         // The content chosen now, not when this note began to wait for its turn.
-        guard let owed = owed(key, forWriting: true), owed.place == attempt.request.place else {
-          return
-        }
+        guard let owed = owed(key, forWriting: true),
+          owed.place.isSamePlace(as: attempt.request.place)
+        else { return }
         attempt.request.parts = owed.parts
       }
       guard let made = makeNote(key.meeting, attempt.request.parts) else {
@@ -1052,7 +1053,8 @@ final class MeetingNoteSender {
       MeetingNoteSentTelemetry(
         app: key.app, action: request.action, by: request.byClick ? .click : .automatic,
         outcome: outcome, reason: reason, parts: request.parts,
-        knownClient: deps.setup()?.clients.contains { $0.place == request.place } ?? false))
+        knownClient: deps.setup()?.clients.contains { $0.place.isSamePlace(as: request.place) }
+          ?? false))
   }
 
   /// A note that only waits sends no telemetry until it ends.

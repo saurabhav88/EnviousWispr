@@ -62,10 +62,12 @@ struct MeetingSendSuggestion: Equatable {
   /// The place that is shown until the user picks one. Nil: the folder list must come first.
   /// `meetings`: the plain Meetings place of the shown app.
   func start(meetings: NotePlace, list: MeetingSendPopover.FolderList) -> Start? {
-    if let place = client?.rule?.place, place.app == meetings.app { return Start(place: place) }
+    if let place = client?.rule?.place, place.app == meetings.app {
+      return Start(place: list.asListed(place))
+    }
     let name: String
     switch who {
-    case .meetings: return Start(place: meetings)
+    case .meetings: return Start(place: list.asListed(meetings))
     case .interview: name = MeetingSendCopy.interviewsFolder
     case .client: name = client?.name ?? ""
     }
@@ -73,7 +75,7 @@ struct MeetingSendSuggestion: Equatable {
     case .loading: return nil
     case .failed: return Self.startNew(name, beside: meetings)
     case .found(let places):
-      switch ClientMatch.folder(forClient: name, in: places) {
+      switch ClientMatch.folder(forClient: name, in: places, beside: meetings) {
       case .existing(let place): return Start(place: place)
       case .new(let name): return Self.startNew(name, beside: meetings)
       }
@@ -112,7 +114,7 @@ struct MeetingSendSuggestion: Equatable {
     switch (one, other) {
     case (.obsidian(_, _, let folder), .obsidian(_, _, let otherFolder)):
       folder.caseInsensitiveCompare(otherFolder) == .orderedSame
-    case (.obsidian, _), (.notion, _), (.appleNotes, _): one == other
+    case (.obsidian, _), (.notion, _), (.appleNotes, _): one.isSamePlace(as: other)
     }
   }
 

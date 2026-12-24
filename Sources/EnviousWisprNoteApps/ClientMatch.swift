@@ -141,9 +141,14 @@ public enum ClientMatch {
     case new(name: String)
   }
 
-  /// The one place named after the client, without case, else a new one. A vault folder counts at
-  /// most three levels deep. Of several we cannot tell which one is meant.
-  public static func folder(forClient name: String, in places: [NotePlace]) -> FolderChoice {
+  /// The one place named after the client, without case, else a new one beside `meetings`. A vault
+  /// folder counts at most three levels deep. Of several we cannot tell which one is meant.
+  ///
+  /// `makePlace` makes no second Notes folder of one name in an account, and no second page of one
+  /// name under the user's page. So there the answer is the one that it would take.
+  public static func folder(
+    forClient name: String, in places: [NotePlace], beside meetings: NotePlace
+  ) -> FolderChoice {
     let matches = places.filter { place in
       let last: String
       switch place {
@@ -156,6 +161,15 @@ public enum ClientMatch {
       }
       return last.compare(name, options: .caseInsensitive) == .orderedSame
     }
-    return matches.count == 1 ? .existing(matches[0]) : .new(name: name)
+    if matches.count == 1 { return .existing(matches[0]) }
+    let taken = matches.first {
+      switch ($0, meetings) {
+      case (.appleNotes(let account, _, _, _), .appleNotes(let ours, _, _, _)): account == ours
+      // The list has the nearest pages first.
+      case (.notion, .notion): true
+      default: false
+      }
+    }
+    return taken.map(FolderChoice.existing) ?? .new(name: name)
   }
 }
