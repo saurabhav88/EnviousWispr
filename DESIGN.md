@@ -602,7 +602,9 @@ Use these. All live in `Sources/EnviousWisprAppKit/Views/Settings/SettingsCompon
 | `OpenAIAuthModeRow` (`ChatGPTPlanRows.swift`) | Two ways to connect one provider, side by side: radio circle, title, one grey line; the chosen card has the accent fill and border (founder 2026-12-15, #5394) | `EngineCard` for a choice with no specs, a segmented control whose options need a line of explanation |
 | `PolishWhyBlock` (`PolishSectionViews.swift`) | "Why use" texts: one box per point with an icon, a bold title and a short grey text (founder 2026-12-15, #5394) | Plain paragraphs with a bold first phrase |
 | `ProviderStatusChip` | A provider's status | Your own badge |
-| `InsetNotice` | A quiet note inside a card | A new notice view |
+| `InsetNotice` | A quiet note inside a card. `actionsBeside`: its buttons at the right while they fit (approved click-through 2026-12-23, #5652) | A new notice view |
+| `MeetingSendLine` (`MeetingSendLine.swift`) | What became of a meeting's sent note, under the meeting's title, with its buttons (approved click-through 2026-12-23, #5652) | An alert, a pill |
+| `MeetingSendPopover` (`MeetingSendPopover.swift`) | Sends one meeting's note: the folder, Cancel and one filled Send, 320 pt under the More button (approved click-through 2026-12-23, #5652) | A sheet for one send |
 | `WrappingHStack` | Chips or tags that wrap | Your own flow layout |
 | `LibraryToolbar`, `LibraryToolbarButton` (`LibraryToolbar.swift`) | The search-and-actions row of a library page (Snippets, Dictionary > Your Words): search field, outlined medium actions, the filled primary action last; search above the buttons when narrow (founder 2026-12-18, #5472) | A page's own search row or button sizes |
 | `MoreActionsButton` (`Views/Main/HistoryActionMenu.swift`) | Every "•••" More button: the round quiet button that opens the app's own action menu (`HistoryMenuPresenter`), on History cards and pages and the EG-1 size cards. One label, "More actions" | A hand-drawn `ellipsis` button, a SwiftUI `Menu` button face |

@@ -156,7 +156,7 @@ struct MeetingSendLineBody: View {
       } else {
         InsetNotice(
           verbatim: content.text, title: content.title, systemImage: content.systemImage,
-          tint: tint, busy: content.busy
+          tint: tint, busy: content.busy, actionsBeside: true
         ) {
           WrappingHStack(spacing: DesignSpacing.md) {
             ForEach(content.buttons, id: \.action) { button in

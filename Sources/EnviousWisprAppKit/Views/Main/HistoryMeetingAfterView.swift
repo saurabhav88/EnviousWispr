@@ -742,7 +742,7 @@ struct HistoryMeetingAfterView: View {
   }
 
   private func openNoteApps() {
-    navigation.request(.meetings(.general))
+    navigation.request(.meetings(.noteApps))
     appWindowCoordinator.showWindow()
   }
 

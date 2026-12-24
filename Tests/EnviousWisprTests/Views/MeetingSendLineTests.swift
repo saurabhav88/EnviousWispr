@@ -28,6 +28,33 @@ struct MeetingSendLineTests {
     text + String(repeating: "m", count: (text.count * 2 + 4) / 5)
   }
 
+  private static func frames(_ content: MeetingSendLineContent) -> [MeetingSendAction: CGRect] {
+    var frames: [MeetingSendAction: CGRect] = [:]
+    let host = NSHostingView(
+      rootView: MeetingSendLineBody(content: content, perform: { _ in })
+        .onPreferenceChange(MeetingSendButtonFrames.self) { found in
+          MainActor.assumeIsolated { frames = found }
+        }
+        .frame(width: width))
+    host.frame = NSRect(x: 0, y: 0, width: width, height: 600)
+    host.layoutSubtreeIfNeeded()
+    return frames
+  }
+
+  @Test("short words leave the buttons on one row at the right, as in the approved picture")
+  func buttonsStandBesideShortWords() throws {
+    let frames = Self.frames(
+      MeetingSendCopy.content(
+        for: .saved(
+          .init(app: .obsidian, place: "Meetings", action: .create, canChoosePlace: false))))
+    let open = try #require(frames[.open])
+    let undo = try #require(frames[.undo])
+    #expect(open.midY.rounded() == undo.midY.rounded(), "\(frames)")
+    #expect(open.minX > Self.width / 2 && open.maxX <= undo.minX, "\(frames)")
+    // The box has a side margin of 12.
+    #expect(abs(undo.maxX - (Self.width - 12)) < 1, "\(frames)")
+  }
+
   @Test("long words wrap and every button stays inside at the smallest window")
   func buttonsStayInside() {
     let content = MeetingSendLineContent(
@@ -39,15 +66,7 @@ struct MeetingSendLineTests {
         .init(action: .sendAgain, label: Self.longer("Open System Settings"), style: .quiet),
         .init(action: .closeUnclear, label: "Close", style: .close),
       ])
-    var frames: [MeetingSendAction: CGRect] = [:]
-    let host = NSHostingView(
-      rootView: MeetingSendLineBody(content: content, perform: { _ in })
-        .onPreferenceChange(MeetingSendButtonFrames.self) { found in
-          MainActor.assumeIsolated { frames = found }
-        }
-        .frame(width: Self.width))
-    host.frame = NSRect(x: 0, y: 0, width: Self.width, height: 600)
-    host.layoutSubtreeIfNeeded()
+    let frames = Self.frames(content)
 
     #expect(frames.count == 3, "the harness returned \(frames)")
     for (action, frame) in frames {

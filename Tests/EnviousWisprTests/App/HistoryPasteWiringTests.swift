@@ -218,6 +218,8 @@ struct MeetingSendPageWiringTests {
     #expect(page.contains("open: { noteSender.open(meetingID, $0) }"))
     #expect(page.contains("update: { noteSender.update(meetingID, $0) }"))
     #expect(page.contains("remove: { noteSender.undo(meetingID, $0) }"))
+    #expect(page.contains("private func openNoteApps() { navigation.request(.meetings(.noteApps))"))
+    #expect(page.contains("setUp: openNoteApps,"))
   }
 
   @Test("the header draws the sender's lines, and the More button holds the pop-up")
@@ -225,6 +227,9 @@ struct MeetingSendPageWiringTests {
     let (page, tree) = try Self.page()
     #expect(page.contains("} below: { sendLines "))
     #expect(page.contains("ForEach(noteSender.lines(for: meetingID), id: \\.about.app)"))
+    #expect(page.contains("openNoteApps: openNoteApps,"))
+    #expect(
+      page.contains("sendPopUp = MeetingSendPopUp(meetingID: meetingID, mode: .choosePlace(app))"))
     #expect(page.contains("MeetingSendLine( meetingID: meetingID, line: line, sender: noteSender"))
     let popOver = Self.calls("popover", in: tree)
       .filter { $0.contains("isPresented: isSendPopUpShown") }

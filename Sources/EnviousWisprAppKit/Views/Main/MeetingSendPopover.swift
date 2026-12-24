@@ -201,29 +201,9 @@ struct MeetingSendPopover: View {
       Text(verbatim: MeetingSendCopy.placeLabel(app))
         .font(.stRowLabel)
         .foregroundStyle(.stTextPrimary)
-      HStack(spacing: DesignSpacing.md) {
-        Image(systemName: "folder")
-          .foregroundStyle(.stAccent)
-          .accessibilityHidden(true)
-        VStack(alignment: .leading, spacing: 0) {
-          Text(verbatim: Self.name(of: place))
-            .font(.stBody)
-            .foregroundStyle(.stTextPrimary)
-            .fixedSize(horizontal: false, vertical: true)
-          if isNewFolder {
-            Text(verbatim: MeetingSendCopy.newFolderTag)
-              .font(.stHelper)
-              .foregroundStyle(.stTextSecondary)
-          }
-        }
-        Spacer(minLength: 0)
-        changeMenu(place)
-      }
-      .padding(DesignSpacing.md)
-      .background(Color.stInputBg, in: RoundedRectangle(cornerRadius: DesignRadius.md))
-      .overlay(
-        RoundedRectangle(cornerRadius: DesignRadius.md)
-          .strokeBorder(Color.stInputBorder, lineWidth: 1))
+      NoteAppFolderField(
+        name: Self.name(of: place), path: isNewFolder ? MeetingSendCopy.newFolderTag : ""
+      ) { changeMenu(place) }
     }
   }
 
