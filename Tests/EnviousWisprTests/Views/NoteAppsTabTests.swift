@@ -56,6 +56,7 @@ struct NoteAppsTabTests {
   }
 
   private static let signedInAt = Date(timeIntervalSince1970: 1_790_000_000)
+  private static let acme = NotionWorkspace(id: "w", name: "Acme")
 
   private func notionRow(
     isOn: Bool = true, _ status: NotionSessionStatus?, now: Date = Self.signedInAt,
@@ -68,15 +69,15 @@ struct NoteAppsTabTests {
 
   @Test("Notion without a sign-in that works offers Sign in, and does not say that it sends")
   func notionSignInIsOver() throws {
-    for status in [NotionSessionStatus.ended(workspace: "Acme"), .signedOut] {
+    for status in [NotionSessionStatus.ended(Self.acme), .signedOut] {
       let row = try notionRow(status)
       #expect(row.line == "Sign in to Notion again to send notes.")
       #expect(row.hasSignIn)
-      #expect(row.hasSetup == false)
+      #expect(row.showsOn == false)
     }
     let unreadable = try notionRow(.unreadable)
     #expect(unreadable.line == "We cannot read your Notion sign-in right now.")
-    #expect(unreadable.hasSetup)
+    #expect(unreadable.showsOn)
     #expect(unreadable.hasSignIn == false)
   }
 
@@ -84,25 +85,24 @@ struct NoteAppsTabTests {
   func notionSignInEndsSoon() throws {
     // 180 days after 21 September 2026.
     let end = Self.signedInAt.addingTimeInterval(180 * 86_400)
-    let status = NotionSessionStatus.signedIn(workspace: "Acme", since: Self.signedInAt)
+    let status = NotionSessionStatus.signedIn(Self.acme, since: Self.signedInAt)
     let early = try notionRow(status, now: end.addingTimeInterval(-15 * 86_400))
     #expect(early.line == "Meetings page. Sends the summary and your notes.")
-    #expect(early.hasSetup)
+    #expect(early.showsOn)
     #expect(early.hasSignIn == false)
 
     let soon = end.addingTimeInterval(-14 * 86_400)
     let row = try notionRow(status, now: soon)
     #expect(row.line == "Sign in again by 20 March.")
-    #expect(row.hasSetup)
+    #expect(row.showsOn)
     #expect(row.hasSignIn)
     #expect(try notionRow(status, now: soon, locale: "en_US").line == "Sign in again by March 20.")
   }
 
   @Test("Notion that is off, or whose sign-in is not read yet, asks for no sign-in")
   func notionAsksForNothing() throws {
-    let off = try notionRow(isOn: false, .ended(workspace: "Acme"))
+    let off = try notionRow(isOn: false, .ended(Self.acme))
     #expect(off.line == nil)
-    #expect(off.hasSetup)
     #expect(off.hasSignIn == false)
     let unknown = try notionRow(nil)
     #expect(unknown.line == "Meetings page. Sends the summary and your notes.")

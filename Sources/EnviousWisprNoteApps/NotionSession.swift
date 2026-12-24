@@ -15,16 +15,27 @@ public struct NotionSessionStore: Sendable {
   }
 }
 
+public struct NotionWorkspace: Codable, Sendable, Equatable {
+  /// Nil: Notion did not say.
+  public let id: String?
+  public let name: String
+
+  public init(id: String?, name: String) {
+    self.id = id
+    self.name = name
+  }
+}
+
 /// What the settings may show about the Notion sign-in. Never a token.
 public enum NotionSessionStatus: Sendable, Equatable {
   /// The saved sign-in cannot be read now. This never means signed out.
   case unreadable
   case signedOut
   /// Notion ended the sign-in.
-  case ended(workspace: String)
+  case ended(NotionWorkspace)
   /// `since`: when the user allowed it. A refresh does not change it, and Notion ends the
   /// sign-in at most 180 days after it.
-  case signedIn(workspace: String, since: Date)
+  case signedIn(NotionWorkspace, since: Date)
 }
 
 /// A token that never prints itself.
@@ -63,7 +74,7 @@ public actor NotionSession {
     var expiresAt: Date
     var refreshToken: NotionSecret
     let grantedAt: Date
-    var workspaceName: String
+    let workspace: NotionWorkspace
   }
 
   private struct Record: Codable, Sendable {
@@ -71,7 +82,7 @@ public actor NotionSession {
     var clientID: String?
     var grant: Grant?
     /// The workspace of a sign-in that Notion ended.
-    var endedWorkspace: String?
+    var endedWorkspace: NotionWorkspace?
   }
 
   private enum Answer {
@@ -125,9 +136,9 @@ public actor NotionSession {
   public func status() -> NotionSessionStatus {
     guard let record = unsaved ?? (try? load()) else { return .unreadable }
     if let grant = record.grant {
-      return .signedIn(workspace: grant.workspaceName, since: grant.grantedAt)
+      return .signedIn(grant.workspace, since: grant.grantedAt)
     }
-    return record.endedWorkspace.map { .ended(workspace: $0) } ?? .signedOut
+    return record.endedWorkspace.map { .ended($0) } ?? .signedOut
   }
 
   /// Our registration, so that a new sign-in does not make a second one.
@@ -143,7 +154,7 @@ public actor NotionSession {
       id: UUID(), accessToken: NotionSecret(reply.access_token),
       expiresAt: now().addingTimeInterval(reply.lifetime),
       refreshToken: NotionSecret(refreshToken), grantedAt: now(),
-      workspaceName: reply.workspace_name ?? "")
+      workspace: NotionWorkspace(id: reply.workspace_id, name: reply.workspace_name ?? ""))
     try save(Record(clientID: clientID, grant: grant))
   }
 
@@ -215,13 +226,12 @@ public actor NotionSession {
       renewed.accessToken = NotionSecret(reply.access_token)
       renewed.expiresAt = now().addingTimeInterval(reply.lifetime)
       if let next = reply.refresh_token { renewed.refreshToken = NotionSecret(next) }
-      if let name = reply.workspace_name { renewed.workspaceName = name }
       record.grant = renewed
       guard keep(record) else { return .failure(.signInUnreadable) }
       return .success(NotionToken(secret: renewed.accessToken, grant: renewed.id))
     case .ended:
       record.grant = nil
-      record.endedWorkspace = current.workspaceName
+      record.endedWorkspace = current.workspace
       _ = keep(record)
       return .failure(.signInNeeded)
     case .failed(let reason), .lost(let reason):
@@ -295,6 +305,7 @@ public actor NotionSession {
     let access_token: String
     let refresh_token: String?
     let expires_in: Double?
+    let workspace_id: String?
     let workspace_name: String?
 
     /// An hour when Notion does not say.

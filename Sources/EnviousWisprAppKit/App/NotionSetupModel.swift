@@ -79,8 +79,8 @@ final class NotionSetupModel: Identifiable {
   @ObservationIgnored private let access: NotionAccess
   @ObservationIgnored private let signsIn: Bool
   @ObservationIgnored private let typingPause: @Sendable () async -> Void
-  /// The workspace of the last sign-in that we know. The page belongs to it.
-  @ObservationIgnored private var workspace: String?
+  /// The workspace that the page is in. Nil until we know it.
+  @ObservationIgnored private var workspaceID: String?
   @ObservationIgnored private var reading: Task<Void, Never>?
   @ObservationIgnored private var question = 0
   @ObservationIgnored private var isOpen = false
@@ -110,18 +110,19 @@ final class NotionSetupModel: Identifiable {
     isChange = existing?.isOn == true
     parts = existing?.parts ?? NoteParts()
     page = existing.map { Page(place: $0.meetings, parent: nil) }
+    workspaceID = existing?.workspaceID
     saved = Self.account(status)
-    workspace = Self.workspace(status)
+    take(Self.workspace(status))
   }
 
-  /// The window is on screen. Without a sign-in the browser opens at once.
+  /// The window is on screen. For the first setup the browser opens at once.
   func opened() {
     guard !isOpen, !isClosed else { return }
     isOpen = true
     follow()
     if signIn.isBusy {
       attempt = .signIn
-    } else if signsIn || saved == .signedOut {
+    } else if signsIn || (saved == .signedOut && !isChange) {
       startSignIn()
     }
   }
@@ -141,7 +142,8 @@ final class NotionSetupModel: Identifiable {
     switch signIn.phase {
     case .waitingForBrowser: return .waiting
     case .finishing: return .finishing
-    case .signedIn(let workspace) where attempt == .signIn: return .ready(workspace: workspace)
+    case .signedIn(let workspace) where attempt == .signIn:
+      return .ready(workspace: workspace.name)
     case .notAllowed where attempt == .signIn: return .notAllowed
     case .failed(let reason) where attempt != nil: return .failed(reason)
     case .idle, .signedIn, .notAllowed, .failed: return saved
@@ -179,7 +181,7 @@ final class NotionSetupModel: Identifiable {
     attempt = .signIn
     saved = .signedOut
     page = nil
-    workspace = nil
+    workspaceID = nil
     signIn.useAnotherWorkspace()
   }
 
@@ -217,12 +219,12 @@ final class NotionSetupModel: Identifiable {
     switch signIn.phase {
     case .waitingForBrowser, .finishing:
       return
-    case .signedIn(let name):
+    case .signedIn(let workspace):
       attempt = nil
-      saved = .ready(workspace: name)
-      // In the browser the user can choose another workspace.
-      if let workspace, workspace != name { page = nil }
-      workspace = name
+      saved = .ready(workspace: workspace.name)
+      take(workspace)
+      // Another workspace turned the app off.
+      isChange = noteApps.setup[.notion]?.isOn == true
       if page == nil { showPages() }
     case .idle, .notAllowed, .failed:
       await readAccount()
@@ -234,18 +236,25 @@ final class NotionSetupModel: Identifiable {
     let status = await access.status()
     guard signIn.phase == phase else { return }
     saved = Self.account(status)
-    workspace = Self.workspace(status) ?? workspace
+    take(Self.workspace(status))
+  }
+
+  /// In the browser the user can choose another workspace. A page is in one workspace only.
+  private func take(_ workspace: NotionWorkspace?) {
+    guard let id = workspace?.id else { return }
+    if let workspaceID, workspaceID != id { page = nil }
+    workspaceID = id
   }
 
   private static func account(_ status: NotionSessionStatus) -> Account {
     switch status {
     case .unreadable: .failed(.signInUnreadable)
     case .signedOut, .ended: .signedOut
-    case .signedIn(let workspace, _): .ready(workspace: workspace)
+    case .signedIn(let workspace, _): .ready(workspace: workspace.name)
     }
   }
 
-  private static func workspace(_ status: NotionSessionStatus) -> String? {
+  private static func workspace(_ status: NotionSessionStatus) -> NotionWorkspace? {
     switch status {
     case .unreadable, .signedOut: nil
     case .ended(let workspace), .signedIn(let workspace, _): workspace
@@ -384,7 +393,10 @@ final class NotionSetupModel: Identifiable {
   /// False: nothing is saved, and the window stays open.
   func save() -> Bool {
     guard canSave, let page else { return false }
-    return keep { $0[.notion] = .init(isOn: true, parts: parts, meetings: page.place) }
+    return keep {
+      $0[.notion] = .init(
+        isOn: true, parts: parts, meetings: page.place, workspaceID: workspaceID)
+    }
   }
 
   /// The sign-in, the page, sent notes and client rules stay.

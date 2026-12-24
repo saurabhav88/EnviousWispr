@@ -104,12 +104,10 @@ struct NoteAppsTab: View {
       map: .id(.meetingNoteAppNotion), icon: "doc.text", help: NoteAppsCopy.notionHelp
     ) {
       HStack(spacing: 10) {
-        if row.hasSetup {
-          control(
-            isOn: app?.isOn == true, setUpName: NoteAppsCopy.setUpNotion,
-            changeName: NoteAppsCopy.changeNotion
-          ) { openNotion(signsIn: false) }
-        }
+        control(
+          isOn: app?.isOn == true, showsOn: row.showsOn, setUpName: NoteAppsCopy.setUpNotion,
+          changeName: NoteAppsCopy.changeNotion
+        ) { openNotion(signsIn: false) }
         if row.hasSignIn {
           Button {
             openNotion(signsIn: true)
@@ -157,11 +155,11 @@ struct NoteAppsTab: View {
 
   /// "On", and the button that opens the app's setup. The two names are for VoiceOver.
   private func control(
-    isOn: Bool, setUpName: LocalizedStringResource, changeName: LocalizedStringResource,
-    open: @escaping () -> Void
+    isOn: Bool, showsOn: Bool = true, setUpName: LocalizedStringResource,
+    changeName: LocalizedStringResource, open: @escaping () -> Void
   ) -> some View {
     HStack(spacing: 10) {
-      if isOn {
+      if isOn, showsOn {
         HStack(spacing: 4) {
           Image(systemName: "checkmark")
             .accessibilityHidden(true)
@@ -183,8 +181,8 @@ struct NoteAppsTab: View {
 struct NotionRowState: Equatable {
   /// Nil: the usual line.
   let line: String?
-  /// "On" with Change, or Set up.
-  var hasSetup = true
+  /// False: it is on, but nothing can be sent before a new sign-in.
+  var showsOn = true
   var hasSignIn = false
 
   init(
@@ -199,7 +197,7 @@ struct NotionRowState: Equatable {
     switch status {
     case .ended, .signedOut:
       line = MeetingSendCopy.words(.signInNeeded, about)
-      hasSetup = false
+      showsOn = false
       hasSignIn = true
     case .unreadable:
       line = MeetingSendCopy.words(.signInUnreadable, about)

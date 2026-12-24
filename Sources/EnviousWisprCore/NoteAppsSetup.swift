@@ -34,11 +34,14 @@ public struct NoteAppsSetup: Codable, Sendable, Equatable {
     public var parts: NoteParts
     /// The plain Meetings folder: where a note goes when no client is known.
     public var meetings: NotePlace
+    /// Notion only: the workspace that `meetings` is in.
+    public var workspaceID: String?
 
-    public init(isOn: Bool, parts: NoteParts, meetings: NotePlace) {
+    public init(isOn: Bool, parts: NoteParts, meetings: NotePlace, workspaceID: String? = nil) {
       self.isOn = isOn
       self.parts = parts
       self.meetings = meetings
+      self.workspaceID = workspaceID
     }
   }
 

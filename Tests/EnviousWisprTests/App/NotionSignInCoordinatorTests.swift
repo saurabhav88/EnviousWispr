@@ -71,7 +71,7 @@ struct NotionSignInCoordinatorTests {
           200,
           """
           {"access_token":"access-\(count)","refresh_token":"refresh-\(count)",\
-          "expires_in":28800,"workspace_name":"Space \(count)"}
+          "expires_in":28800,"workspace_id":"space-\(count)","workspace_name":"Space \(count)"}
           """
         )
       }
@@ -88,6 +88,8 @@ struct NotionSignInCoordinatorTests {
     var shown = 0
     /// How often the notes that wait for a sign-in were told of one.
     var signedIn = 0
+    /// What the app does with a sign-in before that.
+    var onSignIn: (NotionWorkspace) -> Void = { _ in }
     let notion: Notion
     let session: NotionSession
     private(set) var coordinator: NotionSignInCoordinator!
@@ -103,7 +105,10 @@ struct NotionSignInCoordinatorTests {
         dependencies: .init(
           openURL: { [unowned self] in opened.append($0) },
           showSettings: { [unowned self] in shown += 1 },
-          signedIn: { [unowned self] in signedIn += 1 }, timeLimit: timeLimit))
+          signedIn: { [unowned self] in
+            onSignIn($0)
+            signedIn += 1
+          }, timeLimit: timeLimit))
     }
 
     var phase: NotionSignInCoordinator.Phase { coordinator.phase }
@@ -129,6 +134,10 @@ struct NotionSignInCoordinatorTests {
       #expect(try await get(callback(page, ["error": "access_denied"])) == 200)
       await wait { !$0.coordinator.isBusy }
     }
+  }
+
+  static func space(_ number: Int) -> NotionWorkspace {
+    NotionWorkspace(id: "space-\(number)", name: "Space \(number)")
   }
 
   private nonisolated static func fields(_ query: String) -> [String: String] {
@@ -177,12 +186,12 @@ struct NotionSignInCoordinatorTests {
     }
 
     try await world.allow(page)
-    #expect(world.phase == .signedIn(workspace: "Space 1"))
+    #expect(world.phase == .signedIn(Self.space(1)))
     #expect(world.shown == 1)
     #expect(world.signedIn == 1)
     // The address is closed now, so this one fails.
     _ = try? await Self.get(try Self.callback(page, ["code": "again"]))
-    #expect(world.phase == .signedIn(workspace: "Space 1"))
+    #expect(world.phase == .signedIn(Self.space(1)))
     #expect(world.notion.now.registrations == 1)
     #expect(world.notion.now.exchanges.map { $0["code"] } == ["c"])
     #expect(store.text.contains("refresh-1"))
@@ -203,7 +212,7 @@ struct NotionSignInCoordinatorTests {
     #expect(Self.fields(of: page)["redirect_uri"] != Self.fields(of: otherPage)["redirect_uri"])
     #expect(Self.fields(of: page)["client_id"] == "client-1")
     try await next.allow(page)
-    #expect(next.phase == .signedIn(workspace: "Space 2"))
+    #expect(next.phase == .signedIn(Self.space(2)))
     #expect(next.notion.now.registrations == 1)
     #expect(
       next.notion.now.exchanges.last?["redirect_uri"] == Self.fields(of: page)["redirect_uri"])
@@ -219,7 +228,7 @@ struct NotionSignInCoordinatorTests {
     #expect(world.signedIn == 0)
 
     try await world.allow(try await world.open())
-    #expect(world.phase == .signedIn(workspace: "Space 1"))
+    #expect(world.phase == .signedIn(Self.space(1)))
     #expect(world.notion.now.registrations == 1)
   }
 
@@ -279,7 +288,7 @@ struct NotionSignInCoordinatorTests {
     #expect(await world.session.status() == .signedOut)
     #expect(world.coordinator.signOutUnconfirmed == false)
     try await world.allow(page)
-    #expect(world.phase == .signedIn(workspace: "Space 2"))
+    #expect(world.phase == .signedIn(Self.space(2)))
     #expect(world.notion.now.registrations == 1)
   }
 
@@ -338,7 +347,7 @@ struct NotionSignInCoordinatorTests {
 
     world.notion.set { $0.unknownClients = ["client-1"] }
     try await world.allow(try await world.open())
-    #expect(world.phase == .signedIn(workspace: "Space 5"))
+    #expect(world.phase == .signedIn(Self.space(5)))
     #expect(try await world.session.clientID() == "client-2")
   }
 

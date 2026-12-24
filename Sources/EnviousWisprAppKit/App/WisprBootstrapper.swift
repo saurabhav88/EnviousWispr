@@ -3774,7 +3774,8 @@ package final class WisprBootstrapper {
             navigationCoordinator?.request(.meetings(.noteApps))
             appWindowCoordinator?.showWindow()
           },
-          signedIn: { [weak meetingCoordinator] in
+          signedIn: { [weak meetingCoordinator, weak noteAppsModel] workspace in
+            noteAppsModel?.signedInToNotion(workspaceID: workspace.id)
             meetingCoordinator?.noteSender?.lookAtWaiting()
           })),
       session: notionSession, destination: notionDestination)

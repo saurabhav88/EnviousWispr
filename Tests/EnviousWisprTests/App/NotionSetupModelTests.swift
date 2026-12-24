@@ -76,7 +76,8 @@ struct NotionSetupModelTests {
     let noteApps = NoteAppsModel(store: store)
     #expect(
       noteApps.save {
-        $0[.notion] = .init(isOn: true, parts: NoteParts(), meetings: Self.saved)
+        $0[.notion] = .init(
+          isOn: true, parts: NoteParts(), meetings: Self.saved, workspaceID: "w")
         $0.clients = [
           .init(
             id: UUID(), name: "Acme", domains: ["acme.com"],
@@ -136,7 +137,7 @@ struct NotionSetupModelTests {
       onDisk[.notion]
         == .init(
           isOn: true, parts: NoteParts(summary: true, ownNotes: true, transcript: true),
-          meetings: place))
+          meetings: place, workspaceID: "space-1"))
   }
 
   @Test("Turn on needs a page and one part, and a setup that cannot be saved says so")
@@ -239,16 +240,67 @@ struct NotionSetupModelTests {
     #expect(model.page.map(NotionSetupCopy.pageLine) == "A page in your Notion")
   }
 
-  @Test("another workspace that is chosen in the browser takes no page of the old one along")
-  func otherWorkspaceInTheBrowser() async throws {
+  /// The model that the app has, which hears of each sign-in.
+  private func turnedOnInTheApp() -> NoteAppsModel {
+    let noteApps = turnedOn()
+    world.onSignIn = { noteApps.signedInToNotion(workspaceID: $0.id) }
+    return noteApps
+  }
+
+  @Test(
+    "another workspace takes no page of the old one along, and Notion is off until a page is chosen",
+    arguments: [true, false])
+  func otherWorkspaceInTheBrowser(closesAfterSignIn: Bool) async throws {
     try await signIn()
-    let model = await NotionSetupModel.open(noteApps: turnedOn(), access: access, signsIn: true)
+    let noteApps = turnedOnInTheApp()
+    var model = await NotionSetupModel.open(noteApps: noteApps, access: access, signsIn: true)
+    pages.lists[""] = .success([Self.projects])
     try await world.allow(try await world.open { _ in model.opened() })
-    await wait { model.isPicking }
+    #expect(onDisk.appsOn.isEmpty)
+    if closesAfterSignIn {
+      model.close()
+      model = await window(noteApps)
+      model.opened()
+      model.showPages()
+    }
+    await wait { model.isPicking && model.pages != nil }
     #expect(model.account == .ready(workspace: "Space 1"))
     #expect(model.page == nil)
+    #expect(model.isChange == false)
     #expect(model.canSave == false)
     #expect(onDisk[.notion]?.meetings == Self.saved)
+
+    await model.choose(Self.projects)
+    #expect(model.save())
+    #expect(onDisk.appsOn == [.notion])
+    #expect(onDisk[.notion]?.workspaceID == "space-1")
+  }
+
+  @Test("a new sign-in to the same workspace changes nothing")
+  func sameWorkspace() {
+    let noteApps = turnedOn()
+    let before = onDisk
+    noteApps.signedInToNotion(workspaceID: "w")
+    noteApps.signedInToNotion(workspaceID: nil)
+    #expect(onDisk == before)
+  }
+
+  @Test("after Sign out and a sign-in to another workspace the old page is not offered")
+  func signOutThenAnotherWorkspace() async throws {
+    try await signIn()
+    let noteApps = turnedOnInTheApp()
+    let first = await window(noteApps)
+    first.opened()
+    await first.signOut()
+    first.close()
+
+    let model = await window(noteApps)
+    #expect(model.page?.place == Self.saved)
+    #expect(model.canSave == false)
+    try await world.allow(try await world.open { _ in model.opened() })
+    await wait { model.isPicking }
+    #expect(model.page == nil)
+    #expect(model.canSave == false)
   }
 
   @Test("Use a different workspace forgets the page, and saves nothing before a new one is chosen")
@@ -329,10 +381,10 @@ struct NotionSetupModelTests {
         NotionSetupCopy.signInFailed(.signInUnreadable)
           == "We cannot read your Notion sign-in right now.")
     } else {
-      _ = try await world.open { _ in model.opened() }
-      model.cancelSignIn()
+      model.opened()
       #expect(model.account == .signedOut)
     }
+    #expect(world.opened.isEmpty)
     #expect(model.isChange)
     model.parts.transcript = true
     #expect(model.save())
