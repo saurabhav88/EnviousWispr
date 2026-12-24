@@ -1,13 +1,13 @@
 {
   "counts" : {
-    "nodes" : 340,
-    "searchable" : 311,
-    "vocabularyBlocks" : 9952
+    "nodes" : 341,
+    "searchable" : 312,
+    "vocabularyBlocks" : 9984
   },
   "fingerprints" : {
-    "mapSHA256" : "2e01a81b414c1a2567dbe5aed5ab5ebec7246d72297f61a34f685142e97473a8",
+    "mapSHA256" : "9efbd09cc8c7762786e0fcc027a27756c499d10bd11c94150ed629c5c0044158",
     "vocabularyCanonicalization" : "length-prefixed-v1",
-    "vocabularySHA256" : "a9c11315212d07aa4e228253bd38ff370a2179a8a74f7f511edb3e299da695f7"
+    "vocabularySHA256" : "3202255a60f94420d6c8435958e58fb453dbbf6d0d976d0f0ad2ce0ca9dcf931"
   },
   "interfaceLanguages" : [
     "en",
@@ -43714,6 +43714,419 @@
             "vault",
             "Obsidian 导出",
             "Markdown 笔记"
+          ]
+        }
+      }
+    },
+    {
+      "context" : [
+        "window.settings",
+        "page.meetings",
+        "meetings.tab.noteApps"
+      ],
+      "declaredIn" : "Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift",
+      "description" : {
+        "catalog" : "Sources/EnviousWispr/Resources/Localizable.xcstrings",
+        "de" : "Dein Mac bittet dich einmal um Erlaubnis.",
+        "en" : "Your Mac asks for permission once.",
+        "es" : "Tu Mac pide permiso una sola vez.",
+        "fr" : "Votre Mac demande l’autorisation une seule fois.",
+        "key" : "Your Mac asks for permission once.",
+        "source" : "resource",
+        "table" : "Localizable"
+      },
+      "destination" : {
+        "page" : "meetings",
+        "tab" : "noteApps"
+      },
+      "dictionaryTab" : null,
+      "fallbacks" : [
+
+      ],
+      "id" : "meetingNoteAppAppleNotes",
+      "kind" : "setting",
+      "parent" : "meetings.tab.noteApps",
+      "searchable" : true,
+      "structure" : "item",
+      "target" : "meetingNoteAppAppleNotes",
+      "title" : {
+        "catalog" : "Sources/EnviousWispr/Resources/Localizable.xcstrings",
+        "de" : "Apple Notizen",
+        "en" : "Apple Notes",
+        "es" : "Notas de Apple",
+        "fr" : "Apple Notes",
+        "key" : "Apple Notes",
+        "source" : "resource",
+        "table" : "Localizable"
+      },
+      "visibility" : "always",
+      "vocabulary" : {
+        "ar" : {
+          "phrases" : [
+            "حفظ ملاحظات الاجتماعات في ملاحظات Apple",
+            "اختيار مجلد الاجتماعات في ملاحظات Apple"
+          ],
+          "title" : "ملاحظات Apple",
+          "words" : [
+            "Apple Notes",
+            "ملاحظات آبل",
+            "ملاحظات الماك"
+          ]
+        },
+        "bg" : {
+          "phrases" : [
+            "запазвай бележките от срещите в Apple Notes",
+            "как да избера папка в Бележки на Apple"
+          ],
+          "title" : "Бележки на Apple",
+          "words" : [
+            "Apple Notes",
+            "бележки на Mac"
+          ]
+        },
+        "cs" : {
+          "phrases" : [
+            "ukládat poznámky ze schůzek do Poznámek Apple",
+            "vybrat složku v Poznámkách Apple"
+          ],
+          "title" : "Poznámky Apple",
+          "words" : [
+            "Apple Notes",
+            "poznámky na Macu"
+          ]
+        },
+        "da" : {
+          "phrases" : [
+            "gem mødenoter i Apple Noter",
+            "vælg mappe til mødereferater i Apple Noter"
+          ],
+          "title" : "Apple Noter",
+          "words" : [
+            "Apple Notes",
+            "Noter på Mac"
+          ]
+        },
+        "de" : {
+          "phrases" : [
+            "Meetingnotizen in Apple Notizen speichern",
+            "Meetingzusammenfassung an Apple Notizen senden",
+            "Ordner in Apple Notizen auswählen"
+          ],
+          "words" : [
+            "Apple Notizen",
+            "Apple Notes",
+            "macOS-Notizen"
+          ]
+        },
+        "el" : {
+          "phrases" : [
+            "να αποθηκεύονται οι σημειώσεις των συναντήσεων στις Σημειώσεις της Apple",
+            "πώς διαλέγω φάκελο στις Σημειώσεις της Apple για τις συναντήσεις μου"
+          ],
+          "title" : "Σημειώσεις Apple",
+          "words" : [
+            "Apple Notes",
+            "Σημειώσεις στο Mac"
+          ]
+        },
+        "en" : {
+          "phrases" : [
+            "save meeting notes to Apple Notes",
+            "choose the Apple Notes folder for my meeting summaries"
+          ],
+          "words" : [
+            "Apple Notes",
+            "Mac Notes",
+            "built-in Notes app"
+          ]
+        },
+        "es" : {
+          "phrases" : [
+            "guardar las notas de mis reuniones en Notas de Apple",
+            "enviar los resúmenes de reuniones a Notas de Apple",
+            "elegir en qué carpeta de Notas de Apple se guardan las notas de reuniones"
+          ],
+          "words" : [
+            "Notas de Apple",
+            "Notas del Mac",
+            "Apple Notes"
+          ]
+        },
+        "et" : {
+          "phrases" : [
+            "salvesta koosolekumärkmed Apple’i Märkmetesse",
+            "vali Apple’i Märkmetes kaust"
+          ],
+          "title" : "Apple’i Märkmed",
+          "words" : [
+            "Apple Notes",
+            "Maci märkmed"
+          ]
+        },
+        "fi" : {
+          "phrases" : [
+            "tallenna kokousmuistiinpanot Applen Muistiinpanoihin",
+            "valitse kansio Applen Muistiinpanoista",
+            "vie kokouksen yhteenveto Applen Muistiinpanoihin"
+          ],
+          "title" : "Applen Muistiinpanot",
+          "words" : [
+            "Apple Notes",
+            "Macin muistiinpanot"
+          ]
+        },
+        "fr" : {
+          "phrases" : [
+            "enregistrer vos notes de réunion dans Notes sur Mac",
+            "envoyer vos résumés de réunion dans Apple Notes",
+            "choisir le dossier dans Notes d’Apple pour vos notes de réunion"
+          ],
+          "words" : [
+            "Apple Notes",
+            "Notes d’Apple",
+            "Notes sur Mac"
+          ]
+        },
+        "hi" : {
+          "phrases" : [
+            "मीटिंग के नोट्स Apple नोट्स में सेव करें",
+            "मीटिंग के नोट्स के लिए Apple नोट्स में फ़ोल्डर चुनें"
+          ],
+          "title" : "Apple नोट्स",
+          "words" : [
+            "Apple Notes",
+            "ऐपल नोट्स",
+            "Mac के नोट्स"
+          ]
+        },
+        "hr" : {
+          "phrases" : [
+            "spremi bilješke sa sastanka u Apple Bilješke",
+            "odaberi mapu za sastanke u Apple Bilješkama"
+          ],
+          "title" : "Apple Bilješke",
+          "words" : [
+            "Apple Notes",
+            "Bilješke na Macu"
+          ]
+        },
+        "hu" : {
+          "phrases" : [
+            "megbeszélés jegyzeteinek mentése az Apple Jegyzetekbe",
+            "megbeszélés összefoglalójának küldése az Apple Jegyzetekbe",
+            "mentési mappa kiválasztása az Apple Jegyzetekben"
+          ],
+          "title" : "Apple Jegyzetek",
+          "words" : [
+            "Jegyzetek",
+            "Apple Notes"
+          ]
+        },
+        "it" : {
+          "phrases" : [
+            "salvare le note delle riunioni in Note di Apple",
+            "scegliere la cartella di Note di Apple per le riunioni"
+          ],
+          "title" : "Note di Apple",
+          "words" : [
+            "Apple Notes",
+            "Note del Mac"
+          ]
+        },
+        "ja" : {
+          "phrases" : [
+            "会議メモをMacのメモに保存する",
+            "会議の要約をAppleのメモに送る",
+            "Appleのメモで保存先のフォルダを選ぶ"
+          ],
+          "title" : "Appleの「メモ」",
+          "words" : [
+            "Apple Notes",
+            "Macのメモ",
+            "純正メモ"
+          ]
+        },
+        "ko" : {
+          "phrases" : [
+            "맥 메모 앱에 회의록 저장",
+            "회의 요약을 애플 메모로 보내기",
+            "애플 메모에서 회의록 저장 폴더 선택"
+          ],
+          "title" : "Apple 메모",
+          "words" : [
+            "애플 메모",
+            "맥 메모",
+            "Apple Notes"
+          ]
+        },
+        "lt" : {
+          "phrases" : [
+            "išsaugoti susitikimo užrašus „Apple“ užrašuose",
+            "pasirinkti aplanką „Apple“ užrašuose"
+          ],
+          "title" : "„Apple“ užrašai",
+          "words" : [
+            "Apple Notes",
+            "„Mac“ užrašai"
+          ]
+        },
+        "lv" : {
+          "phrases" : [
+            "saglabāt sapulču piezīmes Apple piezīmēs",
+            "izvēlēties mapi Apple piezīmēs"
+          ],
+          "title" : "Apple piezīmes",
+          "words" : [
+            "Apple Notes",
+            "Mac piezīmes"
+          ]
+        },
+        "mt" : {
+          "phrases" : [
+            "issejvja n-noti tal-laqgħat f’Apple Notes",
+            "agħżel il-folder għan-noti tal-laqgħat f’Apple Notes"
+          ],
+          "title" : "Apple Notes",
+          "words" : [
+            "Apple Notes",
+            "noti ta’ Apple"
+          ]
+        },
+        "nl" : {
+          "phrases" : [
+            "vergadernotities opslaan in Apple Notities",
+            "map kiezen in Apple Notities"
+          ],
+          "title" : "Apple Notities",
+          "words" : [
+            "Apple Notes",
+            "Notities op de Mac"
+          ]
+        },
+        "pl" : {
+          "phrases" : [
+            "zapisuj notatki ze spotkań w Notatkach Apple",
+            "zapisuj podsumowania spotkań w Notatkach Apple",
+            "wybierz folder docelowy w Notatkach Apple"
+          ],
+          "title" : "Notatki Apple",
+          "words" : [
+            "Apple Notes",
+            "Notatki na Macu"
+          ]
+        },
+        "pt" : {
+          "phrases" : [
+            "salvar notas de reuniões no Notas da Apple",
+            "enviar resumos de reuniões para o Notas do Mac",
+            "escolher a pasta no Notas da Apple"
+          ],
+          "title" : "Notas da Apple",
+          "words" : [
+            "Apple Notes",
+            "Notas do Mac"
+          ]
+        },
+        "ro" : {
+          "phrases" : [
+            "salvează notițele de la ședințe în Apple Notes",
+            "alege dosarul din Notițe Apple"
+          ],
+          "title" : "Notițe Apple",
+          "words" : [
+            "Apple Notes",
+            "Notițe pe Mac"
+          ]
+        },
+        "ru" : {
+          "phrases" : [
+            "сохранять заметки со встреч в Заметках Apple",
+            "выбрать папку в Заметках Apple"
+          ],
+          "title" : "Заметки Apple",
+          "words" : [
+            "Apple Notes",
+            "Заметки на Mac"
+          ]
+        },
+        "sk" : {
+          "phrases" : [
+            "ukladať poznámky zo stretnutí do Poznámok Apple",
+            "vybrať priečinok pre poznámky zo stretnutí v Poznámkach Apple"
+          ],
+          "title" : "Poznámky Apple",
+          "words" : [
+            "Apple Notes",
+            "Poznámky na Macu"
+          ]
+        },
+        "sl" : {
+          "phrases" : [
+            "shrani zapiske s sestanka v Apple Notes",
+            "izberi mapo v Applovih Zapiskih"
+          ],
+          "title" : "Applovi Zapiski",
+          "words" : [
+            "Apple Notes",
+            "Zapiski na Macu"
+          ]
+        },
+        "sv" : {
+          "phrases" : [
+            "spara mötesanteckningar i Apples Anteckningar",
+            "välja mapp i Apples Anteckningar"
+          ],
+          "title" : "Apples Anteckningar",
+          "words" : [
+            "Apple Notes",
+            "Anteckningar på Mac"
+          ]
+        },
+        "tr" : {
+          "phrases" : [
+            "toplantı notlarını Apple Notlar'a kaydet",
+            "toplantı notları için Apple Notlar'da klasör seç"
+          ],
+          "title" : "Apple Notlar",
+          "words" : [
+            "Apple Notes",
+            "Notlar"
+          ]
+        },
+        "uk" : {
+          "phrases" : [
+            "зберігати нотатки із зустрічей у Нотатках Apple",
+            "вибрати папку в Нотатках Apple для нотаток із зустрічей"
+          ],
+          "title" : "Нотатки Apple",
+          "words" : [
+            "Apple Notes",
+            "Нотатки на Mac"
+          ]
+        },
+        "vi" : {
+          "phrases" : [
+            "lưu ghi chú cuộc họp vào Ghi chú trên Mac",
+            "gửi bản tóm tắt cuộc họp sang Apple Notes",
+            "chọn thư mục lưu ghi chú cuộc họp trong Apple Notes"
+          ],
+          "title" : "Ghi chú của Apple",
+          "words" : [
+            "Apple Notes",
+            "Ghi chú trên Mac"
+          ]
+        },
+        "zh" : {
+          "phrases" : [
+            "把会议笔记存到苹果备忘录",
+            "选个备忘录文件夹来存会议笔记"
+          ],
+          "title" : "Apple 备忘录",
+          "words" : [
+            "备忘录",
+            "苹果备忘录",
+            "Mac 备忘录",
+            "Apple Notes"
           ]
         }
       }
