@@ -12,9 +12,7 @@
   /// that the page would not offer, or prints a folder nobody asked for. No customer sees the
   /// door; the proof of sending does.
   @MainActor
-  @Suite(
-    "Notes apps dev-control commands", .tags(.harnessContract, .localParallel),
-    .timeLimit(.minutes(1)))
+  @Suite("Notes apps dev-control commands", .tags(.harnessContract), .timeLimit(.minutes(1)))
   struct DevControlNoteAppsTests {
     static let summary = "Zebra decision text."
 
