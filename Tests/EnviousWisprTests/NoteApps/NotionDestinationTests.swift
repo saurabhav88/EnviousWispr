@@ -185,6 +185,17 @@ struct NotionDestinationTests {
         == .found(WrittenNote(noteID: FakeNotion.id(4), title: Self.title, version: Self.bodyHash)))
   }
 
+  @Test("a note is found again when its title has the letters of an entity")
+  func literalEntity() async throws {
+    let rig = try await rig()
+    var attempt = attempt
+    attempt.title = "A &amp; B"
+    let written = try #require(
+      await rig.destination.create(note(), attempt: attempt).writtenNote)
+    #expect(rig.notion.children(of: Self.parent).map(\.title) == [#"A \&amp; B"#])
+    #expect(await rig.destination.find(attempt) == .found(written))
+  }
+
   @Test("a marker that is not at the end, or is there two times, gives no answer")
   func unclearMarker() async throws {
     let edited = try await rig()
@@ -313,6 +324,31 @@ struct NotionDestinationTests {
     #expect(rig.notion.page(receipt.noteID)?.title == "Pricing")
   }
 
+  @Test("a change that Notion took but does not show whole is never called done")
+  func unprovenChange() async throws {
+    let rig = try await rig()
+    let receipt = try await sent(rig)
+    let new = note(decision: "Wait")
+    rig.notion.fail("notion-fetch", .status(500))
+    #expect(await rig.destination.update(receipt, with: new, keepOldCopy: false) == .noAnswer)
+    #expect(rig.notion.page(receipt.noteID)?.text.contains("- Wait") == true)
+
+    rig.notion.edit(receipt.noteID) { $0.isCut = true }
+    #expect(await rig.destination.update(receipt, with: new, keepOldCopy: false) == .noAnswer)
+
+    // The first reply names our page, so it shows that the second one is read too.
+    for (listed, expected) in [
+      (receipt.noteID, NoteRemoval.removed), (FakeNotion.id(2), .noAnswer),
+    ] {
+      let request = rig.notion.calls.filter { $0.name != "notifications/initialized" }.count + 1
+      rig.notion.fail(
+        "notion-delete-pages",
+        .body(
+          #"{"id":\#(request),"result":{"structuredContent":{"results":[{"id":"\#(listed)"}]}}}"#))
+      #expect(await rig.destination.remove(receipt) == expected)
+    }
+  }
+
   @Test("a note that holds the user's own pages is not replaced")
   func notePlusPages() async throws {
     let rig = try await rig()
@@ -392,15 +428,37 @@ struct NotionDestinationTests {
       await away.destination.places(near: Self.place)
         == .success([
           Self.place, .notion(pageID: FakeNotion.id(2), name: "Acme"),
-          .notion(pageID: FakeNotion.id(3), name: "Beta"),
         ]))
     #expect(away.notion.toolCalls.count == 3)
 
     let many = try await rig()
     for number in 2...41 { many.notion.add(number, "Client \(number)", under: Self.parent) }
     many.notion.add(50, "Old", under: FakeNotion.id(2))
-    #expect(try await many.destination.places(near: Self.place).get().count == 41)
-    #expect(many.notion.toolCalls.count == 31)
+    #expect(try await many.destination.places(near: Self.place).get().count == 42)
+    #expect(many.notion.toolCalls.count == 42)
+
+    for number in 100..<250 { many.notion.add(number, "Client \(number)", under: Self.parent) }
+    #expect(try await many.destination.places(near: Self.place).get().count == 151)
+    #expect(many.notion.toolCalls.count == 42 + 151)
+  }
+
+  @Test("many notes are never shown, do not hide the pages under them, and are read only once")
+  func placesBesideNotes() async throws {
+    let rig = try await rig()
+    for number in 100..<140 { rig.notion.add(number, "Acme", Self.body, under: Self.parent) }
+    rig.notion.add(2, "Acme", under: Self.parent)
+    rig.notion.add(3, "Old", under: FakeNotion.id(2))
+    rig.notion.add(4, "Gamma", under: FakeNotion.id(3))
+    for calls in [44, 48] {
+      #expect(
+        await rig.destination.places(near: Self.place)
+          == .success([
+            Self.place, .notion(pageID: FakeNotion.id(2), name: "Acme"),
+            .notion(pageID: FakeNotion.id(3), name: "Old"),
+            .notion(pageID: FakeNotion.id(4), name: "Gamma"),
+          ]))
+      #expect(rig.notion.toolCalls.count == calls)
+    }
   }
 
   @Test("a client's page is made under the chosen page once")
@@ -415,6 +473,21 @@ struct NotionDestinationTests {
     #expect(
       await rig.destination.makePlace(named: "Beta", beside: Self.place) == .failure(.unclear))
     #expect(rig.notion.children(of: Self.parent).count == 1)
+  }
+
+  @Test("a note with the client's name is not taken for the client's page")
+  func makePlaceBesideNote() async throws {
+    let rig = try await rig()
+    rig.notion.add(2, "Acme", Self.body, under: Self.parent)
+    rig.notion.fail("notion-fetch", .works, .status(503))
+    #expect(
+      await rig.destination.makePlace(named: "Acme", beside: Self.place)
+        == .failure(.serverUnavailable))
+    #expect(rig.notion.children(of: Self.parent).count == 1)
+
+    let made = await rig.destination.makePlace(named: "Acme", beside: Self.place)
+    #expect(made == .success(.notion(pageID: FakeNotion.id(1_002), name: "Acme")))
+    #expect(await rig.destination.makePlace(named: "Acme", beside: Self.place) == made)
   }
 }
 

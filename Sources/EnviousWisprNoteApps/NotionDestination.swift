@@ -1,5 +1,6 @@
 import EnviousWisprCore
 import Foundation
+import os
 
 /// Meeting notes as pages in Notion (#5652). `noteID` is the page's id.
 ///
@@ -9,13 +10,15 @@ public struct NotionDestination: NoteDestination {
   public var app: NoteApp { .notion }
 
   private static let placeDepth = 3
-  /// About ten seconds of reads, one after the other. Notion also limits requests per minute.
-  private static let mostPlaceReads = 30
+  /// Most plans allow 180 requests a minute, and a send right after this needs some of them.
+  private static let mostPlaceReads = 150
 
   private let client: NotionMCPClient
   private let limit: @Sendable () -> NotionTimeLimit
   private let locale: Locale
   private let timeZone: TimeZone
+  /// The ids of our notes that a search for places met, so that each one costs one read only.
+  private let knownNotes = OSAllocatedUnfairLock<Set<String>>(initialState: [])
 
   /// `appVersion`: Notion gets it with our name when we connect.
   public init(session: NotionSession, http: @escaping NotionHTTP, appVersion: String) {
@@ -165,7 +168,8 @@ public struct NotionDestination: NoteDestination {
   }
 
   /// The page itself, then the pages under it, at most three levels deep and the nearest first.
-  /// A list that Notion cut is shown as far as it goes.
+  /// A list that Notion cut is shown as far as it goes. A page that we did not get to read is left
+  /// out.
   @concurrent
   public func places(near place: NotePlace) async -> Result<[NotePlace], NoteSendFailure> {
     guard case .notion(let root, _) = place else { return .failure(.folderMissing) }
@@ -180,33 +184,34 @@ public struct NotionDestination: NoteDestination {
     }
   }
 
-  /// Our notes are pages too, and one can have its client's name. So a page is read before we
-  /// show it, and one that we did not get to is shown only when it is right under `root`.
+  /// Our notes are pages too, and one can have its client's name. So a page counts only after we
+  /// read it.
   private func pages(
     under root: NotionPage, within limit: NotionTimeLimit
   ) async -> [NotionPage.Child] {
     var result: [NotionPage.Child] = []
     var level = root.children ?? []
     var readsLeft = Self.mostPlaceReads
-    for depth in 1...Self.placeDepth {
-      var next: [NotionPage.Child] = []
-      for child in level {
-        var page: NotionPage?
-        if readsLeft > 0 {
+    do throws(NotionFailure) {
+      for _ in 1...Self.placeDepth {
+        var next: [NotionPage.Child] = []
+        let notes = knownNotes.withLock { $0 }
+        for child in level where !notes.contains(child.id) {
+          guard readsLeft > 0 else { return result }
           readsLeft -= 1
-          do throws(NotionFailure) {
-            page = try await readIfThere(child.id, within: limit)
-            // Gone meanwhile, or a note.
-            if page?.isNote ?? true { continue }
-          } catch {
-            // Notion is away or wants us to wait: more reads would not help.
-            readsLeft = 0
+          // Nil: gone meanwhile.
+          guard let page = try await readIfThere(child.id, within: limit) else { continue }
+          if page.isNote {
+            knownNotes.withLock { _ = $0.insert(child.id) }
+          } else {
+            result.append(child)
+            next += page.children ?? []
           }
         }
-        if page != nil || depth == 1 { result.append(child) }
-        next += page?.children ?? []
+        level = next
       }
-      level = next
+    } catch {
+      // Notion is away or wants us to wait: more reads would not help.
     }
     return result
   }
@@ -223,10 +228,14 @@ public struct NotionDestination: NoteDestination {
     do throws(NotionFailure) {
       let page = try await read(root, within: limit)
       guard !page.isInTrash else { return .failure(.folderMissing) }
-      let there = page.children?.first {
-        $0.title.caseInsensitiveCompare(title) == .orderedSame
+      for child in page.children ?? []
+      where child.title.caseInsensitiveCompare(title) == .orderedSame {
+        // One of our notes can have the client's name.
+        guard let there = try await readIfThere(child.id, within: limit), !there.isNote else {
+          continue
+        }
+        return .success(.notion(pageID: child.id, name: child.title))
       }
-      if let there { return .success(.notion(pageID: there.id, name: there.title)) }
       // It may be in the part that we did not get, and then this would be a second one.
       guard !page.isCut, page.children != nil else { return .failure(.unclear) }
       let id = try await makePage(titled: title, body: nil, under: root, within: limit)
@@ -252,7 +261,8 @@ public struct NotionDestination: NoteDestination {
   }
 
   /// The title gets the same escapes as in an update, where Notion documents it as Markdown. For a
-  /// new page Notion does not say it, and the live check sent no title with marks.
+  /// new page this is not proven: Notion does not say it, and the live check sent no title with
+  /// marks. If Notion takes it as it stands, the user sees the backslashes.
   private func makePage(
     titled title: String, body: String?, under parent: String, within limit: NotionTimeLimit
   ) async throws(NotionFailure) -> String {
@@ -420,20 +430,23 @@ struct NotionPage: Sendable {
     return id
   }
 
-  /// A title as the user sees it, without Notion's escapes.
+  private static let entities = [("&lt;", "<"), ("&gt;", ">"), ("&quot;", "\""), ("&amp;", "&")]
+
+  /// A title as the user sees it, without Notion's escapes. After a backslash, `&amp;` is text.
   private static func shown(_ markdown: Substring) -> String {
     var result = ""
-    var isEscaped = false
-    for character in markdown {
-      if character == "\\", !isEscaped {
-        isEscaped = true
+    var rest = markdown
+    while let character = rest.popFirst() {
+      if character == "\\", let escaped = rest.popFirst() {
+        result.append(escaped)
+      } else if character == "&",
+        let (name, mark) = entities.first(where: { rest.hasPrefix($0.0.dropFirst()) })
+      {
+        result += mark
+        rest = rest.dropFirst(name.count - 1)
       } else {
         result.append(character)
-        isEscaped = false
       }
-    }
-    for (name, mark) in [("&lt;", "<"), ("&gt;", ">"), ("&quot;", "\""), ("&amp;", "&")] {
-      result = result.replacingOccurrences(of: name, with: mark)
     }
     return result.split(whereSeparator: \.isWhitespace).joined(separator: " ")
   }
