@@ -174,7 +174,7 @@ public struct NotionDestination: NoteDestination {
   /// A list that Notion cut is shown as far as it goes. Our own limits, the time for the whole
   /// look and the number of reads, end it with what was read, and the other pages are left out. A
   /// page that Notion does not let us read fails the look, and so does a list of child pages that
-  /// cannot be read to its end on a page that Notion did not cut.
+  /// we need and cannot read to its end on a page that Notion did not cut.
   @concurrent
   public func places(near place: NotePlace) async -> Result<[NotePlace], NoteSendFailure> {
     guard case .notion(let root, _) = place else { return .failure(.folderMissing) }
@@ -198,7 +198,7 @@ public struct NotionDestination: NoteDestination {
     var level = try listed(under: root)
     var readsLeft = Self.mostPlaceReads
     do throws(NotionFailure) {
-      for _ in 1...Self.placeDepth {
+      for depth in 1...Self.placeDepth {
         var next: [NotionPage.Child] = []
         let notes = knownNotes.withLock { $0 }
         for child in level where !notes.contains(child.id) {
@@ -210,7 +210,8 @@ public struct NotionDestination: NoteDestination {
             knownNotes.withLock { _ = $0.insert(child.id) }
           } else {
             result.append(child)
-            next += try listed(under: page)
+            // The pages under the last level are not shown, so their list is not needed.
+            if depth < Self.placeDepth { next += try listed(under: page) }
           }
         }
         level = next

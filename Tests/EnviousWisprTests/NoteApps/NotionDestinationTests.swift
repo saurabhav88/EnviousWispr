@@ -253,6 +253,18 @@ struct NotionDestinationTests {
     rig.notion.edit(Self.parent) { $0.text = "" }
     rig.notion.add(2, "Acme", broken, under: Self.parent)
     #expect(await rig.destination.places(near: Self.place) == .failure(.unclear))
+
+    // On the last level that we show, nothing under the page is looked for.
+    rig.notion.edit(FakeNotion.id(2)) { $0.text = "" }
+    rig.notion.add(3, "Old", under: FakeNotion.id(2))
+    rig.notion.add(4, "Gamma", broken, under: FakeNotion.id(3))
+    #expect(
+      await rig.destination.places(near: Self.place)
+        == .success([
+          Self.place, .notion(pageID: FakeNotion.id(2), name: "Acme"),
+          .notion(pageID: FakeNotion.id(3), name: "Old"),
+          .notion(pageID: FakeNotion.id(4), name: "Gamma"),
+        ]))
   }
 
   // MARK: - Version
