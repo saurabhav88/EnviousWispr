@@ -87,6 +87,10 @@ struct SendDecisionTests {
     markerID: UUID(), noteID: "n", place: clientPlace, title: "t", parts: parts,
     sourceHash: "h", theirVersion: "v", sentAt: now)
 
+  private static let pending = PendingNote(
+    phase: .writing, action: .create, byClick: false, place: meetingsPlace, parts: parts,
+    title: "t", sourceHash: "h", at: now)
+
   private static func invitees(_ others: Invitee...) -> [Invitee] { [me] + others }
 
   /// One condition fails in each row; the rest of the meeting is in order.
@@ -279,8 +283,15 @@ struct SendDecisionTests {
       $0.setup = setup(everyoneElse: true, extra: [rule("Other", "other.com", since: nil)])
       $0.invitees = invitees(dana, Invitee(name: nil, address: "kim@other.com"))
     },
-    Row("N1 on, meeting before the client's switch", toMeetings) {
+    Row("N1 on, meeting before the client's switch", .nothing) {
       $0.setup = setup(client: now, everyoneElse: true)
+    },
+    Row("N1 on, a company with no rule", toMeetings) {
+      $0.setup = setup(everyoneElse: true)
+      $0.invitees = invitees(Invitee(name: nil, address: "kim@other.com"))
+    },
+    Row("N1 off, a company with no rule", .nothing) {
+      $0.invitees = invitees(Invitee(name: nil, address: "kim@other.com"))
     },
     Row("N1 off, meeting before the client's switch", .nothing) {
       $0.setup = setup(client: now)
@@ -297,6 +308,22 @@ struct SendDecisionTests {
     Row("N1 on, stopped in the client's app", .nothing) {
       notionClient(&$0)
       $0.sent = sent(in: .notion) { $0.stoppedAt = now }
+    },
+    Row("N1 on, asked for in another app", .nothing) {
+      unknownMeeting(&$0)
+      $0.sent = sent(in: .notion) { $0.pending = pending }
+    },
+    Row("N1 on, refused in another app", .nothing) {
+      unknownMeeting(&$0)
+      $0.sent = sent(in: .notion) { $0.problem = NoteProblem(reason: .offline, at: now) }
+    },
+    Row("N1 on, an earlier try in the same app did not work", toMeetings) {
+      unknownMeeting(&$0)
+      $0.sent = sent { $0.problem = NoteProblem(reason: .offline, at: now) }
+    },
+    Row("N1 on, our own write to Meetings has no answer yet", toMeetings) {
+      unknownMeeting(&$0)
+      $0.sent = sent { $0.pending = pending }
     },
     Row("N1 on, client already sent", .nothing) {
       $0.setup = setup(everyoneElse: true)

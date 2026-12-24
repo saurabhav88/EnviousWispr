@@ -110,8 +110,8 @@ struct ClientMatchTests {
       name: "only part of the name", places: [vault("Acme Old"), vault("")],
       expected: .new(name: "Acme")),
     FolderRow(
-      name: "two of them, the least deep", places: [vault("Clients/acme"), vault("Acme")],
-      expected: .existing(vault("Acme"))),
+      name: "two of them", places: [vault("Clients/acme"), vault("Acme")],
+      expected: .new(name: "Acme")),
     FolderRow(
       name: "Notion page title", places: [.notion(pageID: "p", name: "acme")],
       expected: .existing(.notion(pageID: "p", name: "acme"))),

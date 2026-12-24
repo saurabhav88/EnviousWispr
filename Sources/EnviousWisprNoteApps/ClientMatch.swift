@@ -141,8 +141,8 @@ public enum ClientMatch {
     case new(name: String)
   }
 
-  /// A place named after the client, without case, else a new one. A vault folder counts at
-  /// most three levels deep. Of several, the least deep wins, whatever the order of the list.
+  /// The one place named after the client, without case, else a new one. A vault folder counts at
+  /// most three levels deep. Of several we cannot tell which one is meant.
   public static func folder(forClient name: String, in places: [NotePlace]) -> FolderChoice {
     let matches = places.filter { place in
       let last: String
@@ -156,15 +156,6 @@ public enum ClientMatch {
       }
       return last.compare(name, options: .caseInsensitive) == .orderedSame
     }
-    guard let match = matches.min(by: { order($0) < order($1) }) else { return .new(name: name) }
-    return .existing(match)
-  }
-
-  private static func order(_ place: NotePlace) -> (Int, String, String) {
-    switch place {
-    case .obsidian(let vault, _, let folder): (folder.split(separator: "/").count, folder, vault)
-    case .notion(let pageID, let name): (1, name, pageID)
-    case .appleNotes(let account, let folder, let name): (1, name, account + "/" + folder)
-    }
+    return matches.count == 1 ? .existing(matches[0]) : .new(name: name)
   }
 }

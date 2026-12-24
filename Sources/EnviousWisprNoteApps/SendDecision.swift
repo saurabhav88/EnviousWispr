@@ -101,7 +101,7 @@ public enum SendDecision {
     // Several rules are here only when the call proves no one of them, so the one whose app can
     // say most speaks, whatever the order of the list.
     guard let (rule, ready) = checked.max(by: { $0.ready.rank < $1.ready.rank }) else {
-      return toMeetings(facts, invitees: invitees, clientRules: rules)
+      return toMeetings(facts, invitees: invitees)
     }
 
     let app = rule.place.app
@@ -117,7 +117,7 @@ public enum SendDecision {
     case .ready: clientDecision = .waits(failure)
     case .stop(let decision): clientDecision = decision
     }
-    let meetings = toMeetings(facts, invitees: invitees, clientRules: rules)
+    let meetings = toMeetings(facts, invitees: invitees)
     switch meetings {
     case .owed: return meetings
     case .waits, .nothing: return clientDecision
@@ -142,20 +142,23 @@ public enum SendDecision {
     return rules
   }
 
-  /// `clientRules` are those of the invited clients. A note already sent or stopped in one of
-  /// their apps does not go out again to Meetings in another app.
   private static func toMeetings(
-    _ facts: Facts, invitees: [ClientMatch.Invitee], clientRules: [NoteAppsSetup.ClientRule]
+    _ facts: Facts, invitees: [ClientMatch.Invitee]
   ) -> Decision {
-    guard let everyone = facts.setup.everyoneElse else { return .nothing }
-    guard let sent = facts.sent,
-      !clientRules.contains(where: { isDone(sent[$0.place.app]) })
-    else { return .nothing }
-    let invited = Set(invitees.filter { !$0.isSelf }.compactMap(\.domain))
-    let manual = facts.setup.clients.contains {
-      $0.automaticSince == nil && !invited.isDisjoint(with: $0.domains)
+    guard let everyone = facts.setup.everyoneElse, let sent = facts.sent else { return .nothing }
+    // Meetings is never a second place: anything sent, asked for, stopped or failed in another
+    // app keeps the meeting there.
+    let isInAnotherApp = NoteApp.allCases.contains {
+      $0 != everyone.app && sent[$0].map { $0 != SentNote() } == true
     }
-    guard !manual, let place = facts.setup[everyone.app]?.meetings, place.app == everyone.app
+    // The user did not say yes for a client whose switch is off, or was off at the meeting.
+    let invited = Set(invitees.filter { !$0.isSelf }.compactMap(\.domain))
+    let waitsForAClick = facts.setup.clients.contains { client in
+      !invited.isDisjoint(with: client.domains)
+        && client.automaticSince.map { facts.startedAt > $0 } != true
+    }
+    guard !isInAnotherApp, !waitsForAClick, let place = facts.setup[everyone.app]?.meetings,
+      place.app == everyone.app
     else { return .nothing }
     switch commonPart(facts, app: everyone.app, since: everyone.automaticSince) {
     case .ready(let parts): return .owed(Owed(app: everyone.app, place: place, parts: parts))
