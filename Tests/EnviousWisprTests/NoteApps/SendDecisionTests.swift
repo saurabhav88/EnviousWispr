@@ -91,6 +91,11 @@ struct SendDecisionTests {
     phase: .writing, action: .create, byClick: false, place: meetingsPlace, parts: parts,
     title: "t", sourceHash: "h", at: now)
 
+  /// An automatic note that did not reach Acme's folder.
+  private static let failedForClient = PendingNote(
+    phase: .wanted, action: .create, byClick: false, place: clientPlace, parts: parts,
+    title: "t", sourceHash: "h", at: now)
+
   private static func invitees(_ others: Invitee...) -> [Invitee] { [me] + others }
 
   /// One condition fails in each row; the rest of the meeting is in order.
@@ -336,6 +341,21 @@ struct SendDecisionTests {
     Row("N1 on, our own write to Meetings has no answer yet", toMeetings) {
       unknownMeeting(&$0)
       $0.sent = sent { $0.pending = pending }
+    },
+    Row("N1 on, failed for the client, then no proof: stays there", .waits(.notConfirmed)) {
+      $0.setup = setup(everyoneElse: true)
+      $0.sent = sent { $0.pending = failedForClient }
+      $0.callNames = nil
+    },
+    Row("N1 on, failed for the client, then calendar off", toMeetings) {
+      $0.setup = setup(everyoneElse: true)
+      $0.sent = sent { $0.pending = failedForClient }
+      $0.calendarUsable = false
+    },
+    Row("N1 on, failed for the client, then switch off", .nothing) {
+      $0.setup = setup(client: nil, everyoneElse: true)
+      $0.sent = sent { $0.pending = failedForClient }
+      $0.callNames = nil
     },
     Row("N1 on, client already sent", .nothing) {
       $0.setup = setup(everyoneElse: true)

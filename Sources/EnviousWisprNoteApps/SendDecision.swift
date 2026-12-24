@@ -160,6 +160,13 @@ public enum SendDecision {
     guard !isInAnotherApp, !waitsForAClick, let place = facts.setup[everyone.app]?.meetings,
       place.app == everyone.app
     else { return .nothing }
+    // A note that did not reach a client's folder stays with that client when the proof is gone
+    // at the next look. Only turning off the calendar or the client's switch decides again.
+    let asked = sent[everyone.app]?.pending?.place
+    let staysWithAClient =
+      asked != place && facts.calendarUsable != false
+      && facts.setup.clients.contains { $0.automaticSince != nil && $0.place == asked }
+    guard !staysWithAClient else { return .nothing }
     switch commonPart(facts, app: everyone.app, since: everyone.automaticSince) {
     case .ready(let parts): return .owed(Owed(app: everyone.app, place: place, parts: parts))
     case .stop(let decision): return decision
