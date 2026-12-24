@@ -107,6 +107,8 @@ public struct NotionDestination: NoteDestination {
   /// A changed title goes first, and when it fails nothing else is written. When the text fails
   /// after it, the receipt keeps the old title, so the next update sends both again. The version
   /// covers only the text, so a title that is already new is no conflict.
+  ///
+  /// A title that the user wrote in Notion stays, unless they chose to replace the note.
   @concurrent
   public func update(
     _ receipt: NoteReceipt, with note: MeetingNote, keepOldCopy: Bool
@@ -114,7 +116,19 @@ public struct NotionDestination: NoteDestination {
     let limit = limit()
     let body = NotionNoteText.text(
       of: note, marker: receipt.markerID, locale: locale, timeZone: timeZone)
-    if note.title != receipt.title {
+    var sendsTitle = note.title != receipt.title
+    if sendsTitle, !keepOldCopy {
+      do throws(NotionFailure) {
+        guard let page = try await readIfThere(receipt.noteID, within: limit) else {
+          return .nothingWritten(.noteMissing)
+        }
+        sendsTitle = page.isTitled(receipt.title) || page.isTitled(note.title)
+      } catch {
+        // Only a read failed, so there is nothing to confirm.
+        return .nothingWritten(error.reason == .unclear ? .writeFailed : error.reason)
+      }
+    }
+    if sendsTitle {
       do throws(NotionFailure) {
         try await change(
           receipt.noteID,
@@ -362,6 +376,8 @@ struct NotionPage: Sendable {
 
   /// The text of the page and nothing around it, which holds the time of the request.
   let content: String
+  /// As Notion wrote it. Nil when it cannot be read.
+  let title: String?
   let isInTrash: Bool
   /// Notion left something out.
   let isCut: Bool
@@ -373,6 +389,7 @@ struct NotionPage: Sendable {
       let tag = text[open.upperBound...].firstIndex(of: ">").map({ text[open.upperBound..<$0] })
     else { return nil }
     isInTrash = tag.split(separator: " ").contains("deleted")
+    title = Self.title(in: text[tag.endIndex...])
     isCut =
       reply.truncated == true || (reply.unknown_block_count ?? 0) > 0
       || reply.unknown_block_ids?.isEmpty == false
@@ -392,6 +409,14 @@ struct NotionPage: Sendable {
   }
 
   var version: String { MeetingDocumentHash.sha256(content) }
+
+  /// Not proven: whether Notion shows a title's marks here with its escapes. So both forms count.
+  func isTitled(_ other: String) -> Bool {
+    guard let title else { return false }
+    return [title, Self.shown(title[...])].contains {
+      Self.comparable($0) == Self.comparable(other)
+    }
+  }
 
   /// All of our note is there: its last line is our marker.
   func isWhole(with marker: String) -> Bool {
@@ -452,6 +477,17 @@ struct NotionPage: Sendable {
       id.append(digit)
     }
     return id
+  }
+
+  /// The properties stand before the text of the page, so the user's text cannot be taken for them.
+  private static func title(in page: Substring) -> String? {
+    struct Properties: Decodable { let title: String }
+    guard let open = page.range(of: "\n<properties>\n"),
+      let close = page[open.upperBound...].range(of: "\n</properties>"),
+      page.range(of: "\n<content>\n").map({ open.lowerBound < $0.lowerBound }) ?? true
+    else { return nil }
+    let json = Data(page[open.upperBound..<close.lowerBound].utf8)
+    return (try? JSONDecoder().decode(Properties.self, from: json))?.title
   }
 
   private static let entities = [("&lt;", "<"), ("&gt;", ">"), ("&quot;", "\""), ("&amp;", "&")]

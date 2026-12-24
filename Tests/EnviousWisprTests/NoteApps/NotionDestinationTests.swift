@@ -340,6 +340,36 @@ struct NotionDestinationTests {
     #expect(rig.notion.page(receipt.noteID)?.title == "My title")
   }
 
+  @Test("when both titles changed, the user's own stays unless they chose to replace the note")
+  func bothTitlesChanged() async throws {
+    let rig = try await rig()
+    let receipt = try await sent(rig)
+    rig.notion.edit(receipt.noteID) { $0.title = "My title" }
+    let new = note(title: "Pricing", decision: "Wait")
+
+    let kept = await rig.destination.update(receipt, with: new, keepOldCopy: false)
+    #expect(kept.writtenNote != nil)
+    #expect(rig.notion.page(receipt.noteID)?.title == "My title")
+    #expect(rig.notion.page(receipt.noteID)?.text.contains("- Wait") == true)
+
+    let replaced = await rig.destination.update(receipt, with: new, keepOldCopy: true)
+    #expect(replaced.writtenNote != nil)
+    #expect(rig.notion.page(receipt.noteID)?.title == "Pricing")
+  }
+
+  @Test("a new title goes through when Notion shows the old one, with or without its escapes")
+  func newTitle() async throws {
+    for shown in [Self.title, #"Pricing review: Q3 \[draft\]"#] {
+      let rig = try await rig()
+      let receipt = try await sent(rig)
+      rig.notion.edit(receipt.noteID) { $0.title = shown }
+      let written = await rig.destination.update(
+        receipt, with: note(title: "Pricing"), keepOldCopy: false)
+      #expect(written.writtenNote != nil)
+      #expect(rig.notion.page(receipt.noteID)?.title == "Pricing")
+    }
+  }
+
   @Test("an update that fails says so and writes nothing more")
   func failedUpdate() async throws {
     let rig = try await rig()
@@ -358,7 +388,7 @@ struct NotionDestinationTests {
     #expect(
       await rig.destination.update(
         receipt, with: note(title: "Pricing", decision: "Wait"), keepOldCopy: false) == .noAnswer)
-    #expect(rig.notion.toolCalls.count == calls + 1)
+    #expect(rig.notion.toolCalls.dropFirst(calls) == ["notion-fetch", "notion-update-page"])
     #expect(rig.notion.page(receipt.noteID)?.text == Self.body)
   }
 

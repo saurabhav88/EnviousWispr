@@ -319,12 +319,13 @@ final class FakeNotion: Sendable {
       blocks.isEmpty || entry.page.isInTrash
       ? "<blank-page>This page is blank and has no content.</blank-page>"
       : "<content>\n\(blocks)\n</content>"
+    let title = entry.page.title.replacing("\\", with: "\\\\").replacing("\"", with: "\\\"")
     return """
       Here is the result of "fetch" for the Page with URL \(url) as of 2026-12-24T02:18:\(second)Z:
       <page url="\(url)"\(entry.page.isInTrash ? " deleted" : "")>
       <ancestor-path></ancestor-path>
       <properties>
-      {"title":"\(entry.page.title)"}
+      {"title":"\(title)"}
       </properties>
       <iconMetadata>null</iconMetadata>
       \(content)
