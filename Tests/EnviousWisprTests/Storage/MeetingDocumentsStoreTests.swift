@@ -238,15 +238,16 @@ struct MeetingDocumentsStoreTests {
     #expect(try store.loadDocuments(meeting: record.id).manifest.summary?.writtenInParts == false)
     _ = try store.saveSummary(
       "Edit of the older generation", origin: .userEdited, inputs: inputs,
-      writtenInParts: true, writer: .model, meeting: record.id)
+      writtenInParts: true, writer: .excerpts, meeting: record.id)
     #expect(try store.loadDocuments(meeting: record.id).manifest.summary?.writtenInParts == true)
+    #expect(try store.loadDocuments(meeting: record.id).manifest.summary?.writer == .excerpts)
 
     // An edit made outside the app keeps the record the same way.
     try Data("Edited outside".utf8).write(to: store.summaryURL(for: record.id))
     let repaired = try store.loadDocuments(meeting: record.id)
     #expect(repaired.repaired == true)
     #expect(repaired.manifest.summary?.writtenInParts == true)
-    #expect(repaired.manifest.summary?.writer == .model)
+    #expect(repaired.manifest.summary?.writer == .excerpts)
 
     // A summary the user wrote from scratch has no provenance, whatever the caller passes.
     let (emptyStore, emptyRecord) = try makeMeeting()

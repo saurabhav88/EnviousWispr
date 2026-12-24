@@ -545,7 +545,7 @@ final class MeetingSummaryOwner {
     }
     let saved = await documents.publishGeneratedSummary(
       meetingID, text: candidate.text, inputs: candidate.inputs.summaryInputs,
-      writtenInParts: candidate.answer.inParts, writer: recovery != nil ? .excerpts : .model,
+      writtenInParts: candidate.answer.inParts, writer: candidate.answer.writer,
       approvedUserEdit: candidate.base?.sha256,
       publication: .replacing(candidate.base))
     if case .comparing(let current) = previews[meetingID], current.id == candidateID {
@@ -1076,7 +1076,7 @@ final class MeetingSummaryOwner {
     defer { busy.remove(attempt) }
     switch await documents.publishGeneratedSummary(
       meetingID, text: text, inputs: inputs.summaryInputs, writtenInParts: answer.inParts,
-      writer: recovery != nil ? .excerpts : .model, approvedUserEdit: approvedUserEdit)
+      writer: answer.writer, approvedUserEdit: approvedUserEdit)
     {
     case .saved:
       await publishReferences(meetingID, answer: answer, text: text)

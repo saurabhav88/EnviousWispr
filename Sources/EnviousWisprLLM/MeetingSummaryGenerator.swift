@@ -536,6 +536,10 @@ public enum MeetingSummary {
     public let document: MeetingSummaryDocument?
     /// #4443: failure reason caught when Highlights recovery stood in for a failed model run.
     public let recoveryReason: MeetingSummaryFinishedTelemetry.FailureReason?
+    /// #5652: who wrote `text`, saved with the summary.
+    public var writer: MeetingDocumentsManifest.Writer {
+      recoveryReason == nil ? .model : .excerpts
+    }
 
     public init(
       text: String, inParts: Bool, document: MeetingSummaryDocument? = nil,
