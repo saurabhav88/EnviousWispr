@@ -566,12 +566,14 @@ def build_server():
 
     @server.tool()
     def ew_meeting_import(audio: str, transcript: str | None = None, title: str | None = None,
-                          request_id: str | None = None,
+                          facts: str | None = None, request_id: str | None = None,
                           timeout: float = 900.0) -> CallToolResult:
         """Load a local audio file (absolute path) as a fixture meeting and wait until it is
-        ready. transcript: absolute path of a JSON array of turns. Reuse request_id to retry."""
+        ready. transcript: absolute path of a JSON array of turns. facts: absolute path of a JSON
+        object with calendar, attendees and callParties. Reuse request_id to retry."""
         args = (option("--audio", audio) + option("--transcript", transcript)
-                + option("--title", title) + option("--request-id", request_id)
+                + option("--title", title) + option("--facts", facts)
+                + option("--request-id", request_id)
                 + option("--timeout", repr(float(timeout))))
         return call("meeting", "import", *args, timeout=CALL_SECONDS + float(timeout),
                     mutation=True)
@@ -590,6 +592,50 @@ def build_server():
     def ew_meeting_eg1_slots() -> CallToolResult:
         """What EG-1's server slots are doing: ids, busy and token counts, no text."""
         return call("meeting", "eg1-slots")
+
+    @server.tool()
+    def ew_meeting_note_apps(paths: bool = False) -> CallToolResult:
+        """Which notes apps are set up and on; folders only with paths."""
+        return call("meeting", "note-apps", *(["--paths"] if paths else []))
+
+    @server.tool()
+    def ew_meeting_note_apps_set(app: Literal["obsidian", "notion", "appleNotes"], on: bool,
+                                 vault: str | None = None, folder: str | None = None,
+                                 parts: list[Literal["summary", "ownNotes", "transcript"]]
+                                 | None = None) -> CallToolResult:
+        """Turn a notes app on (vault: absolute Obsidian vault folder) or off."""
+        args = (option("--app", app) + ["--on" if on else "--off"] + option("--vault", vault)
+                + option("--folder", folder)
+                + option("--parts", None if parts is None else ",".join(parts)))
+        return call("meeting", "note-apps-set", *args, mutation=True)
+
+    @server.tool()
+    def ew_meeting_send(id: str, app: Literal["obsidian", "notion", "appleNotes"],
+                        folder: str | None = None,
+                        parts: list[Literal["summary", "ownNotes", "transcript"]]
+                        | None = None) -> CallToolResult:
+        """Send a meeting's note, only when its menu offers Send."""
+        args = (option("--app", app) + option("--folder", folder)
+                + option("--parts", None if parts is None else ",".join(parts)))
+        return call("meeting", "send", *args, "--", id, mutation=True)
+
+    @server.tool()
+    def ew_meeting_sent(id: str, app: Literal["obsidian", "notion", "appleNotes"] | None = None,
+                        paths: bool = False) -> CallToolResult:
+        """A meeting's send menu state, lines and record; note id and place only with paths."""
+        args = option("--app", app) + (["--paths"] if paths else [])
+        return call("meeting", "sent", *args, "--", id)
+
+    @server.tool()
+    def ew_meeting_sent_act(
+        id: str, app: Literal["obsidian", "notion", "appleNotes"],
+        action: Literal["update", "keepTheirs", "replaceTheirs", "undo", "confirmRemove",
+                        "keepNote", "cancel", "tryNow", "sendAgain", "confirmSendAgain",
+                        "closeUnclear", "sendWithoutTranscript", "open"],
+        paths: bool = False) -> CallToolResult:
+        """Press one button of a sent note's line or menu item; changed says if state moved."""
+        args = option("--app", app) + (["--paths"] if paths else [])
+        return call("meeting", "sent-act", *args, "--", id, action, mutation=True)
 
     @server.tool()
     def ew_call_simulate(

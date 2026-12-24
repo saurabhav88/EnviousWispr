@@ -336,6 +336,13 @@ for one meeting.
 meeting import --audio /abs/audio.wav waits for a ready fixture meeting. Optional
 --transcript /abs/turns.json supplies an array of turns with speaker, startMs, endMs
 and text. With no transcript, the local after-recording pass supplies the turns.
+--facts (absolute JSON file) saves calendar and call facts with it:
+{"calendar": {"title", "rivalEvents", "isCanceled"}, "attendees": [{"name", "email",
+"role", "status", "isSelf", "isOrganizer"}], "callParties": [{"name", "number"}]}.
+meeting note-apps reads the notes apps setup; note-apps-set turns Obsidian on (--vault, an
+absolute Obsidian vault folder) or off. meeting send sends a meeting's note only when its menu
+offers Send; meeting sent reads menu state, lines and our record; meeting sent-act presses
+one button. Folders and note ids show only with --paths; no reply holds note text.
 --title names the fixture. meeting import-status ID reads an accepted import on the same launch.
 After relaunch, meeting get ID reads any saved meeting. Reuse the ID with --request-id
 to retry the same import without creating another meeting.
@@ -397,6 +404,12 @@ CALL_PANEL_BUTTONS = ("yes", "no", "keepRecording", "stopRecording", "endRecordi
 MEETING_ENGINES = ("parakeet", "whisper") + COHERE_MODELS
 # MeetingEntryPoint raw values; the door refuses anything else.
 MEETING_ENTRY_POINTS = ("history", "menu")
+# NoteApp, NoteParts and NoteAction names (#5652); the door refuses anything else.
+NOTE_APPS = ("obsidian", "notion", "appleNotes")
+NOTE_PARTS = ("summary", "ownNotes", "transcript")
+NOTE_ACTIONS = ("update", "keepTheirs", "replaceTheirs", "undo", "confirmRemove", "keepNote",
+                "cancel", "tryNow", "sendAgain", "confirmSendAgain", "closeUnclear",
+                "sendWithoutTranscript", "open")
 # CLI verb -> door command for the meeting commands that take only a meeting id; all change
 # the app.
 MEETING_ID_ACTIONS = {"stop": "meeting.stop", "retry": "meeting.retry",
@@ -591,6 +604,7 @@ def build_parser():
     meeting_import.add_argument("--audio", required=True)
     meeting_import.add_argument("--transcript")
     meeting_import.add_argument("--title")
+    meeting_import.add_argument("--facts", help="calendar and call facts, a JSON file")
     meeting_import.add_argument("--request-id")
     meeting_import.add_argument("--timeout", type=float, default=900.0)
     meeting.add_parser("import-status").add_argument("id")
@@ -618,6 +632,29 @@ def build_parser():
     meeting.add_parser("live")
     meeting.add_parser("live-words-status")
     meeting.add_parser("eg1-slots")
+    meeting.add_parser("note-apps").add_argument("--paths", action="store_true")
+    apps_set = meeting.add_parser("note-apps-set")
+    apps_set.add_argument("--app", choices=NOTE_APPS, required=True)
+    switch = apps_set.add_mutually_exclusive_group(required=True)
+    switch.add_argument("--on", dest="on", action="store_true")
+    switch.add_argument("--off", dest="on", action="store_false")
+    apps_set.add_argument("--vault")
+    apps_set.add_argument("--folder")
+    apps_set.add_argument("--parts", help="comma separated: " + ",".join(NOTE_PARTS))
+    send = meeting.add_parser("send")
+    send.add_argument("id")
+    send.add_argument("--app", choices=NOTE_APPS, required=True)
+    send.add_argument("--folder")
+    send.add_argument("--parts", help="comma separated: " + ",".join(NOTE_PARTS))
+    sent = meeting.add_parser("sent")
+    sent.add_argument("id")
+    sent.add_argument("--app", choices=NOTE_APPS)
+    sent.add_argument("--paths", action="store_true")
+    sent_act = meeting.add_parser("sent-act")
+    sent_act.add_argument("id")
+    sent_act.add_argument("act", metavar="ACTION", choices=NOTE_ACTIONS)
+    sent_act.add_argument("--app", choices=NOTE_APPS, required=True)
+    sent_act.add_argument("--paths", action="store_true")
 
     call = sub.add_parser("call", help="EnviousMeet call detection (simulated)").add_subparsers(
         dest="action", required=True, metavar="ACTION")
@@ -829,6 +866,10 @@ def route(args):
             wire["transcript"] = args.transcript
         if args.title is not None:
             wire["title"] = args.title
+        if args.facts is not None:
+            if not os.path.isabs(args.facts):
+                raise CliError("usage", "meeting fixture paths must be absolute", EXIT_USAGE)
+            wire["facts"] = args.facts
         return "meeting.import", wire, True
     if key == ("meeting", "import-status"):
         return "meeting.importStatus", {"meetingID": args.id}, False
@@ -862,6 +903,36 @@ def route(args):
         return "meeting.liveWordsStatus", {}, False
     if key == ("meeting", "eg1-slots"):
         return "meeting.egOneSlots", {}, False
+    if key == ("meeting", "note-apps"):
+        return "meeting.noteApps.get", ({"paths": True} if args.paths else {}), False
+    if key == ("meeting", "note-apps-set"):
+        wire = {"app": args.app, "on": args.on}
+        if args.vault is not None:
+            wire["vault"] = args.vault
+        if args.folder is not None:
+            wire["folder"] = args.folder
+        if args.parts is not None:
+            wire["parts"] = args.parts.split(",")
+        return "meeting.noteApps.set", wire, True
+    if key == ("meeting", "send"):
+        wire = {"meetingID": args.id, "app": args.app}
+        if args.folder is not None:
+            wire["folder"] = args.folder
+        if args.parts is not None:
+            wire["parts"] = args.parts.split(",")
+        return "meeting.send", wire, True
+    if key == ("meeting", "sent"):
+        wire = {"meetingID": args.id}
+        if args.app is not None:
+            wire["app"] = args.app
+        if args.paths:
+            wire["paths"] = True
+        return "meeting.sent.get", wire, False
+    if key == ("meeting", "sent-act"):
+        wire = {"meetingID": args.id, "app": args.app, "action": args.act}
+        if args.paths:
+            wire["paths"] = True
+        return "meeting.sent.act", wire, True
     if key == ("call", "simulate"):
         if args.clear:
             return "call.simulate", {"clear": True}, True

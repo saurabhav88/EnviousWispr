@@ -46,6 +46,8 @@ EXPECTED_TOOLS = {
     "ew_onboarding_permissions", "ew_onboarding_fault", "ew_onboarding_stall_main",
     "ew_meeting_import", "ew_meeting_import_status", "ew_meeting_live_words_status",
     "ew_meeting_eg1_slots", "ew_call_simulate",
+    "ew_meeting_note_apps", "ew_meeting_note_apps_set", "ew_meeting_send", "ew_meeting_sent",
+    "ew_meeting_sent_act",
 }
 # A tool call and the door request the SHIPPED CLI makes from the argv the tool built.
 UUID = "5F1D7A3C-0000-4000-8000-000000000002"
@@ -92,6 +94,19 @@ DOOR_REQUESTS = (
      ("meeting.start", {"entryPoint": "menu", "liveEngine": "universal"}, True)),
     ("ew_meeting_import", {"audio": "/a.wav", "title": "-T", "request_id": UUID},
      ("meeting.import", {"meetingID": UUID, "audio": "/a.wav", "title": "-T"}, True)),
+    ("ew_meeting_import", {"audio": "/a.wav", "facts": "/f.json", "request_id": UUID},
+     ("meeting.import", {"meetingID": UUID, "audio": "/a.wav", "facts": "/f.json"}, True)),
+    ("ew_meeting_note_apps", {}, ("meeting.noteApps.get", {}, False)),
+    ("ew_meeting_note_apps_set",
+     {"app": "obsidian", "on": True, "vault": "/v", "folder": "-F", "parts": ["summary"]},
+     ("meeting.noteApps.set",
+      {"app": "obsidian", "on": True, "vault": "/v", "folder": "-F", "parts": ["summary"]}, True)),
+    ("ew_meeting_send", {"id": UUID, "app": "obsidian"},
+     ("meeting.send", {"meetingID": UUID, "app": "obsidian"}, True)),
+    ("ew_meeting_sent", {"id": UUID, "paths": True},
+     ("meeting.sent.get", {"meetingID": UUID, "paths": True}, False)),
+    ("ew_meeting_sent_act", {"id": UUID, "app": "obsidian", "action": "open"},
+     ("meeting.sent.act", {"meetingID": UUID, "app": "obsidian", "action": "open"}, True)),
     ("ew_meeting_import_status", {"id": UUID}, ("meeting.importStatus", {"meetingID": UUID}, False)),
     ("ew_meeting_live_words_status", {}, ("meeting.liveWordsStatus", {}, False)),
     ("ew_meeting_eg1_slots", {}, ("meeting.egOneSlots", {}, False)),

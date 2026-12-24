@@ -24,6 +24,10 @@
       var now: @MainActor () -> Date = { Date() }
       /// #4319: EG-1's bundled server slots (read only); nil when not wired.
       var egOneSlots: (@MainActor () async -> EGOneSlotObservation)?
+      /// #5652: the notes apps setup; nil when not wired.
+      var noteApps: (@MainActor () -> NoteAppsModel?)?
+      /// #5652: whether the meeting's note can be made now. Nil: what the sender's source says.
+      var noteContentReady: (@MainActor (UUID) -> Bool)?
     }
 
     /// Rows `meeting.list` returns when the request names no limit, and the most it may ask.
@@ -36,11 +40,13 @@
     /// A `meeting.start` is awaiting its outcome; another is refused until it returns.
     private var startInFlight = false
     private var importing: (id: UUID, fixture: DevControlMeetingFixture)?
+    /// The accepted import's work, so a test can await it.
+    private(set) var importTask: Task<Void, Never>?
     private var importReceipts: [(id: UUID, fixture: DevControlMeetingFixture, outcome: Result)] = []
     /// The most stored transcript text `meeting.get` returns whole; larger asks page the turns.
     static let maxTextBytes = 256 * 1024
 
-    private let sources: Sources
+    let sources: Sources
 
     init(sources: Sources) {
       self.sources = sources
@@ -52,7 +58,7 @@
         sources: Sources(coordinator: { nil }, startFlow: { nil }, transcripts: { nil }))
     }
 
-    private var unwiredResult: Result {
+    var unwiredResult: Result {
       .failure(.notWired, "the EnviousMeet owners are not wired")
     }
 
@@ -132,14 +138,15 @@
     /// a read-only request observes the outcome for that exact fixture.
     func startImport(_ args: [String: Any]) -> Result {
       let id: UUID
-      switch Self.meetingID(args, allowed: ["meetingID", "audio", "transcript", "title"]) {
+      switch Self.meetingID(args, allowed: ["meetingID", "audio", "transcript", "title", "facts"]) {
       case .failure(let result): return result
       case .success(let value): id = value
       }
       let fixture: DevControlMeetingFixture
       do { fixture = try DevControlMeetingFixture(args.filter { $0.key != "meetingID" }) } catch {
         return .failure(
-          .badArgs, "meeting.import takes an absolute WAV path and optional transcript path and title")
+          .badArgs,
+          "meeting.import takes an absolute WAV path and optional transcript path, title and facts path")
       }
       guard let coordinator = sources.coordinator() else { return unwiredResult }
       let accepted = Result.ok(["meetingID": id.uuidString, "state": "importing"])
@@ -157,12 +164,24 @@
           receipt: ["meetingID": id.uuidString])
       }
       importing = (id, fixture)
-      Task { @MainActor [weak self] in
+      importTask = Task { @MainActor [weak self] in
         guard let self else { return }
         let outcome: Result
         do {
+          // Read before the import, so a bad facts file leaves no meeting behind.
+          let facts = try await Task.detached(priority: .utility) { try fixture.facts() }.value
           let record = try await coordinator.importFixture(fixture, meetingID: id)
-          if let failure = record.failureCode {
+          var factsSaved = true
+          if let facts {
+            factsSaved = await coordinator.documents.recordFacts(
+              id, facts.meetingFacts(for: record, capturedAt: sources.now()))
+          }
+          if !factsSaved {
+            outcome = .errorWithReceipt(
+              code: DevControlDispatcher.ErrorCode.storeFailed.rawValue,
+              message: "the meeting was imported but its facts were not saved",
+              receipt: ["meetingID": id.uuidString, "state": "ready"])
+          } else if let failure = record.failureCode {
             outcome = .errorWithReceipt(
               code: DevControlDispatcher.ErrorCode.checkFailed.rawValue,
               message: "the local transcription finished with gaps",
@@ -199,6 +218,7 @@
       case .transcript: return (.badValue, "the fixture transcript is unreadable or has invalid turns")
       case .busy: return (.busy, "a meeting capture or after-recording pass is active")
       case .engine: return (.checkFailed, "no local meeting speech engine is ready")
+      case .facts: return (.badValue, "the facts file is unreadable or has invalid facts")
       case .arguments: return (.badArgs, "the fixture arguments are invalid")
       case .storage, nil:
         if error is CancellationError { return (.superseded, "the fixture import was interrupted") }
@@ -907,12 +927,12 @@
 
     // MARK: - Arguments
 
-    private enum IDLookup {
+    enum IDLookup {
       case success(UUID)
       case failure(Result)
     }
 
-    private static func meetingID(_ args: [String: Any], allowed: Set<String>) -> IDLookup {
+    static func meetingID(_ args: [String: Any], allowed: Set<String>) -> IDLookup {
       guard Set(args.keys).isSubset(of: allowed) else {
         return .failure(.failure(.badArgs, "unexpected argument"))
       }
