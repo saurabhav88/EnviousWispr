@@ -71,10 +71,17 @@ package struct ScreenFileNames: Sendable {
       }
     }
     let own = saved.map { Self.parts($0).joined() }.filter { !$0.isEmpty }
+    let phrases = ScreenNames.places(of: Set(saved.map(ScreenNameSound.plain)), in: text)
     return found.sorted { $0.range.lowerBound < $1.range.lowerBound }.compactMap { match in
       let said = Self.words(String(text[match.range])).flatMap(\.parts).joined()
       let shown = Self.parts(match.file.shown).joined()
-      guard !own.contains(where: { said.contains($0) && !shown.contains($0) }) else { return nil }
+      guard !own.contains(where: { said.contains($0) && !shown.contains($0) }),
+        // "Open Brian Keller dot swift" with `Kellar.swift`: only a part of the saved phrase is said here.
+        !phrases.contains(where: {
+          $0.overlaps(match.range)
+            && !shown.contains(Self.parts(String(text[$0.clamped(to: match.range)])).joined())
+        })
+      else { return nil }
       let range = Self.withCodeMarks(match.range, in: text)
       return text[range] == match.file.shown ? nil : (range, match.file.shown)
     }
