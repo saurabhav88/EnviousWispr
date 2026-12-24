@@ -2,9 +2,77 @@
 <script>
   import {
     STORAGE_KEY,
+    isSameSiteContinuation,
     resolveVisitAttribution,
     buildPlayTarget,
   } from '../utils/play-attribution.js';
+
+  function isReloadNavigation() {
+    try {
+      const nav = window.performance?.getEntriesByType?.('navigation')?.[0];
+      return nav?.type === 'reload';
+    } catch {
+      return false;
+    }
+  }
+
+  // Current-page attribution runs immediately without touching sessionStorage so
+  // opt-out visitors never have storage read or written before the real SDK loads.
+  let visitAttribution = resolveVisitAttribution({
+    search: window.location.search,
+    referrer: document.referrer,
+    ownHost: window.location.hostname,
+  });
+
+  function applyPlayLinks() {
+    document.querySelectorAll('a[data-play-source]').forEach((link) => {
+      const { href } = buildPlayTarget(link.dataset.playSource, visitAttribution);
+      link.href = href;
+    });
+  }
+
+  // The sole sessionStorage read/write/clear decision runs inside PostHog's
+  // loaded callback, where instance.has_opted_out_capturing() returns a real boolean.
+  function syncAttributionStorage(phInstance) {
+    if (
+      !phInstance ||
+      typeof phInstance.has_opted_out_capturing !== 'function' ||
+      phInstance.has_opted_out_capturing() !== false
+    ) {
+      return;
+    }
+    const continuation = isSameSiteContinuation({
+      referrer: document.referrer,
+      ownHost: window.location.hostname,
+      isReload: isReloadNavigation(),
+    });
+    let stored = null;
+    if (continuation) {
+      try {
+        const raw = window.sessionStorage.getItem(STORAGE_KEY);
+        if (raw) stored = JSON.parse(raw);
+      } catch {
+        stored = null;
+      }
+    }
+    visitAttribution = resolveVisitAttribution({
+      search: window.location.search,
+      referrer: document.referrer,
+      ownHost: window.location.hostname,
+      stored,
+      isReload: isReloadNavigation(),
+    });
+    applyPlayLinks();
+    try {
+      if (visitAttribution) {
+        window.sessionStorage.setItem(STORAGE_KEY, JSON.stringify(visitAttribution));
+      } else {
+        window.sessionStorage.removeItem(STORAGE_KEY);
+      }
+    } catch {
+      // Blocked or private storage: current-page href rewriting still holds.
+    }
+  }
 
   let postHogLoaded = false;
   function loadPostHog() {
@@ -76,6 +144,7 @@
         maskTextSelector: '[contenteditable], #help-search-status',
         blockSelector: '.crisp-client',
       },
+      loaded: syncAttributionStorage,
     });
   }
   // Crisp chat: its loader pulls ~400 KB of script and opens a socket, so it
@@ -155,45 +224,9 @@
 
   // #4161: a Google Play button is an Android install intent, not a Mac
   // download, so it gets its own event and never feeds download_clicked.
-  // Resolve visit attribution once at init so same-tab navigation preserves
-  // approved campaign UTMs and external referrer buckets in the Play referrer
-  // parameter as well as on android_store_clicked.
-  function canUseAttributionStorage() {
-    try {
-      return !(
-        typeof window.posthog?.has_opted_out_capturing === 'function' &&
-        window.posthog.has_opted_out_capturing()
-      );
-    } catch {
-      return false;
-    }
-  }
-  let storedAttribution = null;
-  if (canUseAttributionStorage()) {
-    try {
-      const raw = window.sessionStorage.getItem(STORAGE_KEY);
-      if (raw) storedAttribution = JSON.parse(raw);
-    } catch {
-      storedAttribution = null;
-    }
-  }
-  const visitAttribution = resolveVisitAttribution({
-    search: window.location.search,
-    referrer: document.referrer,
-    ownHost: window.location.hostname,
-    stored: storedAttribution,
-  });
-  if (visitAttribution && canUseAttributionStorage()) {
-    try {
-      window.sessionStorage.setItem(STORAGE_KEY, JSON.stringify(visitAttribution));
-    } catch {
-      // Blocked or private storage: keep single-page href rewriting working.
-    }
-  }
-  document.querySelectorAll('a[data-play-source]').forEach((link) => {
-    const { href } = buildPlayTarget(link.dataset.playSource, visitAttribution);
-    link.href = href;
-  });
+  // Links are prepared immediately from the current page; sessionStorage sync
+  // runs only after the real PostHog SDK confirms opt-in in loaded().
+  applyPlayLinks();
 
   function trackPlay(e) {
     const link = e.target.closest('a[data-play-source]');

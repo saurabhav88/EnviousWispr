@@ -200,7 +200,26 @@ test('direct visits preserve the exact legacy website Play referrer tuple', () =
   });
 });
 
-test('direct campaign-only overlay attaches to valid stored attribution', () => {
+test('direct return visit in the same tab does not inherit previous campaign', () => {
+  const previous = resolveVisitAttribution({ search: '?utm_source=reddit&utm_medium=social' });
+  const directReturn = resolveVisitAttribution({
+    search: '',
+    referrer: '',
+    stored: previous,
+    isReload: false,
+  });
+  assert.equal(directReturn, null);
+
+  const reload = resolveVisitAttribution({
+    search: '',
+    referrer: '',
+    stored: previous,
+    isReload: true,
+  });
+  assert.deepEqual(reload, previous);
+});
+
+test('direct campaign-only overlay attaches to valid stored attribution on same-site continuation', () => {
   const stored = { source: 'reddit', medium: 'social', campaign: null, origin: 'referrer' };
   const overlaid = resolveVisitAttribution({
     search: '?utm_campaign=enviouswispr-202612-say-the-emoji-on-android',

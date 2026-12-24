@@ -245,12 +245,29 @@ export function validateStoredAttribution(raw) {
   return { source, medium, campaign, origin };
 }
 
+function isSameOriginHost(referrer, ownHost) {
+  if (!referrer || typeof referrer !== 'string') return false;
+  try {
+    const host = new URL(referrer).hostname.toLowerCase();
+    const normalizedOwn = String(ownHost || '').toLowerCase();
+    return host === normalizedOwn || host === 'enviouswispr.com' || host === 'www.enviouswispr.com';
+  } catch {
+    return false;
+  }
+}
+
+export function isSameSiteContinuation({ referrer = '', ownHost = 'enviouswispr.com', isReload = false } = {}) {
+  return Boolean(isReload) || isSameOriginHost(referrer, ownHost);
+}
+
 /**
  * Resolves the active external attribution for a page visit.
  * Precedence:
  *   1. Recognized explicit utm_source in the URL query.
  *   2. Fresh external document.referrer.
- *   3. Valid stored sessionStorage attribution (with optional campaign overlay).
+ *   3. Valid stored sessionStorage attribution ONLY on same-origin navigation or reload
+ *      (with optional campaign overlay), so a later direct visit in the same tab clears
+ *      and never inherits a previous campaign.
  *   4. null (direct visit fallback).
  */
 export function resolveVisitAttribution({
@@ -258,6 +275,7 @@ export function resolveVisitAttribution({
   referrer = '',
   ownHost = 'enviouswispr.com',
   stored = null,
+  isReload = false,
 } = {}) {
   const params = new URLSearchParams(search);
   const explicitSource = sanitizeSource(params.get('utm_source') || '');
@@ -275,14 +293,16 @@ export function resolveVisitAttribution({
     return { source: ref.source, medium: ref.medium, campaign: explicitCampaign, origin: 'referrer' };
   }
 
-  const prev = validateStoredAttribution(stored);
-  if (prev) {
-    return {
-      source: prev.source,
-      medium: prev.medium,
-      campaign: explicitCampaign || prev.campaign,
-      origin: prev.origin,
-    };
+  if (isSameSiteContinuation({ referrer, ownHost, isReload })) {
+    const prev = validateStoredAttribution(stored);
+    if (prev) {
+      return {
+        source: prev.source,
+        medium: prev.medium,
+        campaign: explicitCampaign || prev.campaign,
+        origin: prev.origin,
+      };
+    }
   }
 
   return null;
@@ -301,35 +321,39 @@ export function buildStaticPlayUrl(placement) {
 export function buildPlayTarget(placement, attribution) {
   const safePlacement = sanitizePlacement(placement);
   const valid = validateStoredAttribution(attribution);
-  if (!valid) {
-    return {
-      href: buildStaticPlayUrl(safePlacement),
-      eventProps: {
-        attribution_source: 'enviouswispr.com',
-        attribution_medium: 'website',
-        attribution_campaign: safePlacement,
-        attribution_origin: 'direct',
-      },
-    };
-  }
+  const resolved = valid
+    ? {
+        source: valid.source,
+        medium: valid.medium,
+        campaign: valid.campaign,
+        content: safePlacement,
+        origin: valid.origin,
+      }
+    : {
+        source: 'enviouswispr.com',
+        medium: 'website',
+        campaign: safePlacement,
+        content: null,
+        origin: 'direct',
+      };
 
   const parts = [
-    ['utm_source', valid.source],
-    ['utm_medium', valid.medium],
+    ['utm_source', resolved.source],
+    ['utm_medium', resolved.medium],
   ];
-  if (valid.campaign) parts.push(['utm_campaign', valid.campaign]);
+  if (resolved.campaign) parts.push(['utm_campaign', resolved.campaign]);
   // Never echo untrusted URL utm_content; stamp the site's own button placement.
-  parts.push(['utm_content', safePlacement]);
+  if (resolved.content) parts.push(['utm_content', resolved.content]);
 
   const inner = parts.map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&');
   return {
     href: `${PLAY_LISTING}&referrer=${encodeURIComponent(inner)}`,
     eventProps: {
-      attribution_source: valid.source,
-      attribution_medium: valid.medium,
-      ...(valid.campaign ? { attribution_campaign: valid.campaign } : {}),
-      attribution_content: safePlacement,
-      attribution_origin: valid.origin,
+      attribution_source: resolved.source,
+      attribution_medium: resolved.medium,
+      ...(resolved.campaign ? { attribution_campaign: resolved.campaign } : {}),
+      ...(resolved.content ? { attribution_content: resolved.content } : {}),
+      attribution_origin: resolved.origin,
     },
   };
 }
