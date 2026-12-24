@@ -578,15 +578,8 @@ private final class DonePage {
     defer { window.orderOut(nil) }
     host.layoutSubtreeIfNeeded()
     window.displayIfNeeded()
-    for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
-      let event = try #require(
-        NSEvent.mouseEvent(
-          with: type, location: host.convert(CGPoint(x: link.midX, y: link.midY), to: nil),
-          modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
-          windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1,
-          pressure: 1))
-      window.sendEvent(event)
-    }
+    try sendClick(
+      at: host.convert(CGPoint(x: link.midX, y: link.midY), to: nil), in: window)
   }
 
   /// The two buttons under Copy, in the column beside the words.
@@ -603,16 +596,17 @@ private final class DonePage {
     return views(NSScrollView.self).map(place).min { $0.minX < $1.minX }
   }
 
-  /// SwiftUI gives each control a view for its focus ring, so that is where they are read. A
-  /// control inside a scroll view is not counted: it can be scrolled away.
+  /// SwiftUI gives each control a view for its focus ring, so that is where they are read. macOS 26
+  /// gives a slider none: there the slider itself is read. A control inside a scroll view is not
+  /// counted: it can be scrolled away.
   private var controls: [CGRect] {
     let scrolls = views(NSScrollView.self)
-    return views(NSView.self)
-      .filter { ring in
-        "\(type(of: ring))".contains("FocusRingView")
-          && !scrolls.contains { ring.isDescendant(of: $0) }
-      }
-      .map(place)
+    let fixed = views(NSView.self).filter { view in
+      !scrolls.contains { view.isDescendant(of: $0) }
+    }
+    let rings = fixed.filter { "\(type(of: $0))".contains("FocusRingView") }.map(place)
+    let sliders = fixed.filter { $0 is NSSlider }.map(place)
+    return rings + sliders.filter { slider in !rings.contains(where: slider.intersects) }
   }
 
   private func place(_ view: NSView) -> CGRect { view.convert(view.bounds, to: host) }

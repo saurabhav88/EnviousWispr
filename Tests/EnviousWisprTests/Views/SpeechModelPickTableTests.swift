@@ -572,15 +572,7 @@ struct SpeechModelPickTableTests {
     }
     host.layoutSubtreeIfNeeded()
     window.displayIfNeeded()
-    let location = NSPoint(x: point.x, y: host.bounds.height - point.y)
-    for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
-      let event = try #require(
-        NSEvent.mouseEvent(
-          with: type, location: location, modifierFlags: [],
-          timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
-          context: nil, eventNumber: 0, clickCount: 1, pressure: 1))
-      window.sendEvent(event)
-    }
+    try sendClick(at: NSPoint(x: point.x, y: host.bounds.height - point.y), in: window)
     // A press's action may run on the next main-queue turn; drain it before counting.
     await SettingsArrivalFocusTests.afterQueuedMainWork()
     await SettingsArrivalFocusTests.afterQueuedMainWork()
