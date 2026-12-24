@@ -35613,6 +35613,737 @@
       },
       "review": "additions/meetingNoteAppObsidian.json",
       "reviewSHA256": "763d9074b66518eb7cc3ae27e21cac357a4cf6970823abb0c2ad167cb45238ed"
+    },
+    "meetingSendEveryoneElse": {
+      "blocks": {
+        "ar": {
+          "title": "الجميع غيرهم",
+          "words": [
+            "الإرسال التلقائي",
+            "مجلد الاجتماعات"
+          ],
+          "phrases": [
+            "إرسال ملاحظات الاجتماعات تلقائيًا لغير العملاء",
+            "إرسال ملاحظات اجتماعاتي مع أشخاص جدد تلقائيًا",
+            "إرسال ملاحظات الاجتماعات مع أشخاص خارج قائمة العملاء بدون ضغط زر"
+          ]
+        },
+        "bg": {
+          "title": "всички останали",
+          "words": [
+            "автоматично изпращане",
+            "срещи с нови хора"
+          ],
+          "phrases": [
+            "изпращай бележките от срещи с нови хора без да натискам нищо",
+            "автоматично изпращане на бележки от срещи с хора извън списъка с клиенти"
+          ]
+        },
+        "cs": {
+          "title": "všichni ostatní",
+          "words": [
+            "ostatní schůzky",
+            "automatické odesílání"
+          ],
+          "phrases": [
+            "automaticky posílat poznámky ze schůzek s novými lidmi",
+            "odesílat poznámky z ostatních schůzek bez kliknutí"
+          ]
+        },
+        "da": {
+          "title": "alle andre",
+          "words": [
+            "automatisk afsendelse"
+          ],
+          "phrases": [
+            "send mødenoter automatisk uden at trykke på send",
+            "send automatisk noter fra møder med nye eller ukendte deltagere"
+          ]
+        },
+        "de": {
+          "words": [
+            "automatisch senden",
+            "sonstige Meetings"
+          ],
+          "phrases": [
+            "Notizen für nicht gelistete Kunden automatisch senden",
+            "Meetingnotizen mit neuen oder unbekannten Kontakten automatisch senden",
+            "Notizen aus allen anderen Meetings automatisch senden"
+          ]
+        },
+        "el": {
+          "title": "όλοι οι υπόλοιποι",
+          "words": [
+            "αυτόματη αποστολή",
+            "εκτός λίστας πελατών"
+          ],
+          "phrases": [
+            "να στέλνονται χωρίς κλικ οι σημειώσεις από συναντήσεις εκτός λίστας πελατών",
+            "αυτόματη αποστολή σημειώσεων για συναντήσεις με άτομα που δεν ξέρω"
+          ]
+        },
+        "en": {
+          "words": [
+            "auto send",
+            "non-client meetings"
+          ],
+          "phrases": [
+            "send meeting notes automatically without clicking send",
+            "automatically send notes from meetings with new people",
+            "auto send meeting notes for people outside my client list"
+          ]
+        },
+        "es": {
+          "words": [
+            "envío automático de notas"
+          ],
+          "phrases": [
+            "enviar las notas de las demás reuniones sin pulsar enviar",
+            "enviar automáticamente las notas de reuniones con gente nueva",
+            "enviar automáticamente las notas de reuniones con empresas que no están en mi lista de clientes"
+          ]
+        },
+        "et": {
+          "title": "kõik teised",
+          "words": [
+            "automaatne saatmine"
+          ],
+          "phrases": [
+            "saada koosolekumärkmed automaatselt",
+            "saada koosolekumärkmed ilma nuppu vajutamata",
+            "saada automaatselt ka uute inimestega peetud koosolekute märkmed"
+          ]
+        },
+        "fi": {
+          "title": "kaikki muut",
+          "words": [
+            "automaattinen lähetys"
+          ],
+          "phrases": [
+            "lähetä kokousmuistiinpanot automaattisesti ilman klikkausta",
+            "lähetä muistiinpanot myös tapaamisista uusien ihmisten kanssa",
+            "lähetä automaattisesti myös asiakaslistan ulkopuolisten kokousten muistiinpanot"
+          ]
+        },
+        "fr": {
+          "words": [
+            "envoi automatique",
+            "envoi sans clic",
+            "dossier Réunions"
+          ],
+          "phrases": [
+            "envoyer automatiquement vos notes de réunion pour les personnes qui ne sont pas dans votre liste de clients",
+            "envoyer sans clic vos notes de réunion avec de nouveaux contacts",
+            "activer l’envoi automatique des notes des autres réunions"
+          ]
+        },
+        "hi": {
+          "title": "बाकी सभी",
+          "words": [
+            "ऑटो सेंड"
+          ],
+          "phrases": [
+            "बाकी मीटिंग के नोट्स बिना क्लिक किए भेजें",
+            "नए लोगों के साथ हुई मीटिंग के नोट्स अपने आप भेजें"
+          ]
+        },
+        "hr": {
+          "title": "svi ostali",
+          "words": [
+            "automatsko slanje"
+          ],
+          "phrases": [
+            "automatski šalji bilješke sa sastanaka s novim ljudima",
+            "šalji bilješke s ostalih sastanaka bez klika",
+            "automatski šalji bilješke sa sastanaka s ljudima koji nisu na popisu klijenata"
+          ]
+        },
+        "hu": {
+          "title": "mindenki más",
+          "words": [
+            "automatikus küldés",
+            "többi megbeszélés"
+          ],
+          "phrases": [
+            "a többi megbeszélés jegyzeteinek automatikus küldése",
+            "jegyzetek mentése új vagy ismeretlen résztvevőkkel tartott megbeszélések után",
+            "jegyzetek küldése kattintás nélkül a többi megbeszélés után"
+          ]
+        },
+        "it": {
+          "title": "tutti gli altri",
+          "words": [
+            "invio automatico"
+          ],
+          "phrases": [
+            "inviare le note delle altre riunioni senza cliccare su invia",
+            "inviare automaticamente le note delle riunioni con persone che incontro per la prima volta"
+          ]
+        },
+        "ja": {
+          "title": "その他の人",
+          "words": [
+            "自動送信",
+            "未登録の相手"
+          ],
+          "phrases": [
+            "初めて会う相手との会議メモを自動で送る",
+            "取引先リストにない相手との会議メモをクリックせずに送る"
+          ]
+        },
+        "ko": {
+          "title": "그 외 모든 사람",
+          "words": [
+            "자동 전송",
+            "자동 보내기"
+          ],
+          "phrases": [
+            "처음 만난 사람과의 회의 메모 자동으로 보내기",
+            "고객 목록에 없는 사람과의 회의 메모 자동 전송",
+            "클릭 없이 회의 메모 보내기"
+          ]
+        },
+        "lt": {
+          "title": "visi kiti",
+          "words": [
+            "automatinis siuntimas",
+            "kiti susitikimai"
+          ],
+          "phrases": [
+            "automatiškai siųsti susitikimų užrašus",
+            "siųsti susitikimų užrašus be paspaudimo",
+            "siųsti susitikimų su naujais žmonėmis užrašus"
+          ]
+        },
+        "lv": {
+          "title": "visi pārējie",
+          "words": [
+            "automātiska nosūtīšana"
+          ],
+          "phrases": [
+            "automātiski sūtīt sapulču piezīmes",
+            "nosūtīt sapulču piezīmes bez klikšķa",
+            "sūtīt piezīmes no sapulcēm ar jauniem cilvēkiem"
+          ]
+        },
+        "mt": {
+          "title": "l-oħrajn kollha",
+          "words": [
+            "bgħit awtomatiku",
+            "mingħajr klikk"
+          ],
+          "phrases": [
+            "ibgħat in-noti tal-laqgħat l-oħra awtomatikament",
+            "ibgħat in-noti tal-laqgħat ma’ nies li ma nafx mingħajr ma nagħfas xejn"
+          ]
+        },
+        "nl": {
+          "title": "alle anderen",
+          "words": [
+            "automatisch verzenden"
+          ],
+          "phrases": [
+            "vergadernotities automatisch versturen",
+            "vergadernotities versturen zonder te klikken",
+            "notities van vergaderingen met nieuwe mensen automatisch versturen"
+          ]
+        },
+        "pl": {
+          "title": "wszyscy pozostali",
+          "words": [
+            "automatyczna wysyłka"
+          ],
+          "phrases": [
+            "automatycznie wysyłaj notatki ze spotkań z nowymi osobami",
+            "wysyłaj notatki ze spotkań spoza listy klientów bez klikania"
+          ]
+        },
+        "pt": {
+          "title": "todos os outros",
+          "words": [
+            "envio automático"
+          ],
+          "phrases": [
+            "enviar automaticamente as notas das reuniões com pessoas novas",
+            "enviar sem clicar as notas das reuniões com quem não está na lista de clientes"
+          ]
+        },
+        "ro": {
+          "title": "toți ceilalți",
+          "words": [
+            "trimitere automată"
+          ],
+          "phrases": [
+            "trimite automat notițele de la întâlnirile cu persoane noi",
+            "trimite fără clic notițele de la întâlnirile cu firme care nu sunt în lista de clienți"
+          ]
+        },
+        "ru": {
+          "title": "все остальные",
+          "words": [
+            "автоотправка заметок",
+            "встречи вне списка клиентов"
+          ],
+          "phrases": [
+            "автоматически отправлять заметки со встреч с новыми людьми",
+            "отправлять заметки с остальных встреч без нажатия кнопки"
+          ]
+        },
+        "sk": {
+          "title": "všetci ostatní",
+          "words": [
+            "automatické odosielanie",
+            "stretnutia s neznámymi ľuďmi"
+          ],
+          "phrases": [
+            "automaticky posielať poznámky zo stretnutí mimo zoznamu klientov",
+            "posielať poznámky zo stretnutí s novými ľuďmi bez kliknutia"
+          ]
+        },
+        "sl": {
+          "title": "vsi drugi",
+          "words": [
+            "samodejno pošiljanje",
+            "sestanki zunaj seznama strank"
+          ],
+          "phrases": [
+            "pošlji zapiske z drugih sestankov brez klika",
+            "samodejno pošlji zapiske s sestankov z ljudmi, ki jih ni na seznamu strank",
+            "samodejno pošlji zapiske s sestankov z novimi ljudmi"
+          ]
+        },
+        "sv": {
+          "title": "alla andra",
+          "words": [
+            "autosändning",
+            "övriga möten"
+          ],
+          "phrases": [
+            "skicka anteckningar från möten med nya personer automatiskt",
+            "skicka mötesanteckningar utan att klicka för möten med andra än mina kunder"
+          ]
+        },
+        "tr": {
+          "title": "diğer herkes",
+          "words": [
+            "otomatik gönderim"
+          ],
+          "phrases": [
+            "müşteri listemde olmayan kişilerle yaptığım toplantıların notlarını otomatik gönder",
+            "yeni tanıştığım kişilerle yaptığım toplantıların notlarını gönder düğmesine basmadan gönder"
+          ]
+        },
+        "uk": {
+          "title": "усі інші",
+          "words": [
+            "автонадсилання нотаток",
+            "нові співрозмовники"
+          ],
+          "phrases": [
+            "автоматично надсилати нотатки з інших зустрічей",
+            "надсилати нотатки із зустрічей з новими людьми без натискання кнопки",
+            "автоматично надсилати нотатки із зустрічей з тими, кого немає в списку клієнтів"
+          ]
+        },
+        "vi": {
+          "title": "những người còn lại",
+          "words": [
+            "tự động gửi"
+          ],
+          "phrases": [
+            "tự động gửi ghi chú cuộc họp với người mới",
+            "gửi ghi chú cuộc họp ngoài danh sách khách hàng mà không cần bấm gửi"
+          ]
+        },
+        "zh": {
+          "title": "其他人",
+          "words": [
+            "自动发送",
+            "名单外会议"
+          ],
+          "phrases": [
+            "不用点发送就能自动发送其他会议的笔记",
+            "跟新认识的人开完会后自动发送会议笔记",
+            "自动发送客户名单外的会议笔记"
+          ]
+        }
+      },
+      "review": "additions/meetingSendEveryoneElse.json",
+      "reviewSHA256": "01ae7931dbe03866ddf11282e30e73a35759ac66d16859e0b1eba89656f038c5"
+    },
+    "meetingNoteAppAppleNotes": {
+      "blocks": {
+        "ar": {
+          "title": "ملاحظات Apple",
+          "words": [
+            "Apple Notes",
+            "ملاحظات آبل",
+            "ملاحظات الماك"
+          ],
+          "phrases": [
+            "حفظ ملاحظات الاجتماعات في ملاحظات Apple",
+            "اختيار مجلد الاجتماعات في ملاحظات Apple"
+          ]
+        },
+        "bg": {
+          "title": "Бележки на Apple",
+          "words": [
+            "Apple Notes",
+            "бележки на Mac"
+          ],
+          "phrases": [
+            "запазвай бележките от срещите в Apple Notes",
+            "как да избера папка в Бележки на Apple"
+          ]
+        },
+        "cs": {
+          "title": "Poznámky Apple",
+          "words": [
+            "Apple Notes",
+            "poznámky na Macu"
+          ],
+          "phrases": [
+            "ukládat poznámky ze schůzek do Poznámek Apple",
+            "vybrat složku v Poznámkách Apple"
+          ]
+        },
+        "da": {
+          "title": "Apple Noter",
+          "words": [
+            "Apple Notes",
+            "Noter på Mac"
+          ],
+          "phrases": [
+            "gem mødenoter i Apple Noter",
+            "vælg mappe til mødereferater i Apple Noter"
+          ]
+        },
+        "de": {
+          "words": [
+            "Apple Notizen",
+            "Apple Notes",
+            "macOS-Notizen"
+          ],
+          "phrases": [
+            "Meetingnotizen in Apple Notizen speichern",
+            "Meetingzusammenfassung an Apple Notizen senden",
+            "Ordner in Apple Notizen auswählen"
+          ]
+        },
+        "el": {
+          "title": "Σημειώσεις Apple",
+          "words": [
+            "Apple Notes",
+            "Σημειώσεις στο Mac"
+          ],
+          "phrases": [
+            "να αποθηκεύονται οι σημειώσεις των συναντήσεων στις Σημειώσεις της Apple",
+            "πώς διαλέγω φάκελο στις Σημειώσεις της Apple για τις συναντήσεις μου"
+          ]
+        },
+        "en": {
+          "words": [
+            "Apple Notes",
+            "Mac Notes",
+            "built-in Notes app"
+          ],
+          "phrases": [
+            "save meeting notes to Apple Notes",
+            "choose the Apple Notes folder for my meeting summaries"
+          ]
+        },
+        "es": {
+          "words": [
+            "Notas de Apple",
+            "Notas del Mac",
+            "Apple Notes"
+          ],
+          "phrases": [
+            "guardar las notas de mis reuniones en Notas de Apple",
+            "enviar los resúmenes de reuniones a Notas de Apple",
+            "elegir en qué carpeta de Notas de Apple se guardan las notas de reuniones"
+          ]
+        },
+        "et": {
+          "title": "Apple’i Märkmed",
+          "words": [
+            "Apple Notes",
+            "Maci märkmed"
+          ],
+          "phrases": [
+            "salvesta koosolekumärkmed Apple’i Märkmetesse",
+            "vali Apple’i Märkmetes kaust"
+          ]
+        },
+        "fi": {
+          "title": "Applen Muistiinpanot",
+          "words": [
+            "Apple Notes",
+            "Macin muistiinpanot"
+          ],
+          "phrases": [
+            "tallenna kokousmuistiinpanot Applen Muistiinpanoihin",
+            "valitse kansio Applen Muistiinpanoista",
+            "vie kokouksen yhteenveto Applen Muistiinpanoihin"
+          ]
+        },
+        "fr": {
+          "words": [
+            "Apple Notes",
+            "Notes d’Apple",
+            "Notes sur Mac"
+          ],
+          "phrases": [
+            "enregistrer vos notes de réunion dans Notes sur Mac",
+            "envoyer vos résumés de réunion dans Apple Notes",
+            "choisir le dossier dans Notes d’Apple pour vos notes de réunion"
+          ]
+        },
+        "hi": {
+          "title": "Apple नोट्स",
+          "words": [
+            "Apple Notes",
+            "ऐपल नोट्स",
+            "Mac के नोट्स"
+          ],
+          "phrases": [
+            "मीटिंग के नोट्स Apple नोट्स में सेव करें",
+            "मीटिंग के नोट्स के लिए Apple नोट्स में फ़ोल्डर चुनें"
+          ]
+        },
+        "hr": {
+          "title": "Apple Bilješke",
+          "words": [
+            "Apple Notes",
+            "Bilješke na Macu"
+          ],
+          "phrases": [
+            "spremi bilješke sa sastanka u Apple Bilješke",
+            "odaberi mapu za sastanke u Apple Bilješkama"
+          ]
+        },
+        "hu": {
+          "title": "Apple Jegyzetek",
+          "words": [
+            "Jegyzetek",
+            "Apple Notes"
+          ],
+          "phrases": [
+            "megbeszélés jegyzeteinek mentése az Apple Jegyzetekbe",
+            "megbeszélés összefoglalójának küldése az Apple Jegyzetekbe",
+            "mentési mappa kiválasztása az Apple Jegyzetekben"
+          ]
+        },
+        "it": {
+          "title": "Note di Apple",
+          "words": [
+            "Apple Notes",
+            "Note del Mac"
+          ],
+          "phrases": [
+            "salvare le note delle riunioni in Note di Apple",
+            "scegliere la cartella di Note di Apple per le riunioni"
+          ]
+        },
+        "ja": {
+          "title": "Appleの「メモ」",
+          "words": [
+            "Apple Notes",
+            "Macのメモ",
+            "純正メモ"
+          ],
+          "phrases": [
+            "会議メモをMacのメモに保存する",
+            "会議の要約をAppleのメモに送る",
+            "Appleのメモで保存先のフォルダを選ぶ"
+          ]
+        },
+        "ko": {
+          "title": "Apple 메모",
+          "words": [
+            "애플 메모",
+            "맥 메모",
+            "Apple Notes"
+          ],
+          "phrases": [
+            "맥 메모 앱에 회의록 저장",
+            "회의 요약을 애플 메모로 보내기",
+            "애플 메모에서 회의록 저장 폴더 선택"
+          ]
+        },
+        "lt": {
+          "title": "„Apple“ užrašai",
+          "words": [
+            "Apple Notes",
+            "„Mac“ užrašai"
+          ],
+          "phrases": [
+            "išsaugoti susitikimo užrašus „Apple“ užrašuose",
+            "pasirinkti aplanką „Apple“ užrašuose"
+          ]
+        },
+        "lv": {
+          "title": "Apple piezīmes",
+          "words": [
+            "Apple Notes",
+            "Mac piezīmes"
+          ],
+          "phrases": [
+            "saglabāt sapulču piezīmes Apple piezīmēs",
+            "izvēlēties mapi Apple piezīmēs"
+          ]
+        },
+        "mt": {
+          "title": "Apple Notes",
+          "words": [
+            "Apple Notes",
+            "noti ta’ Apple"
+          ],
+          "phrases": [
+            "issejvja n-noti tal-laqgħat f’Apple Notes",
+            "agħżel il-folder għan-noti tal-laqgħat f’Apple Notes"
+          ]
+        },
+        "nl": {
+          "title": "Apple Notities",
+          "words": [
+            "Apple Notes",
+            "Notities op de Mac"
+          ],
+          "phrases": [
+            "vergadernotities opslaan in Apple Notities",
+            "map kiezen in Apple Notities"
+          ]
+        },
+        "pl": {
+          "title": "Notatki Apple",
+          "words": [
+            "Apple Notes",
+            "Notatki na Macu"
+          ],
+          "phrases": [
+            "zapisuj notatki ze spotkań w Notatkach Apple",
+            "zapisuj podsumowania spotkań w Notatkach Apple",
+            "wybierz folder docelowy w Notatkach Apple"
+          ]
+        },
+        "pt": {
+          "title": "Notas da Apple",
+          "words": [
+            "Apple Notes",
+            "Notas do Mac"
+          ],
+          "phrases": [
+            "salvar notas de reuniões no Notas da Apple",
+            "enviar resumos de reuniões para o Notas do Mac",
+            "escolher a pasta no Notas da Apple"
+          ]
+        },
+        "ro": {
+          "title": "Notițe Apple",
+          "words": [
+            "Apple Notes",
+            "Notițe pe Mac"
+          ],
+          "phrases": [
+            "salvează notițele de la ședințe în Apple Notes",
+            "alege dosarul din Notițe Apple"
+          ]
+        },
+        "ru": {
+          "title": "Заметки Apple",
+          "words": [
+            "Apple Notes",
+            "Заметки на Mac"
+          ],
+          "phrases": [
+            "сохранять заметки со встреч в Заметках Apple",
+            "выбрать папку в Заметках Apple"
+          ]
+        },
+        "sk": {
+          "title": "Poznámky Apple",
+          "words": [
+            "Apple Notes",
+            "Poznámky na Macu"
+          ],
+          "phrases": [
+            "ukladať poznámky zo stretnutí do Poznámok Apple",
+            "vybrať priečinok pre poznámky zo stretnutí v Poznámkach Apple"
+          ]
+        },
+        "sl": {
+          "title": "Applovi Zapiski",
+          "words": [
+            "Apple Notes",
+            "Zapiski na Macu"
+          ],
+          "phrases": [
+            "shrani zapiske s sestanka v Apple Notes",
+            "izberi mapo v Applovih Zapiskih"
+          ]
+        },
+        "sv": {
+          "title": "Apples Anteckningar",
+          "words": [
+            "Apple Notes",
+            "Anteckningar på Mac"
+          ],
+          "phrases": [
+            "spara mötesanteckningar i Apples Anteckningar",
+            "välja mapp i Apples Anteckningar"
+          ]
+        },
+        "tr": {
+          "title": "Apple Notlar",
+          "words": [
+            "Apple Notes",
+            "Notlar"
+          ],
+          "phrases": [
+            "toplantı notlarını Apple Notlar'a kaydet",
+            "toplantı notları için Apple Notlar'da klasör seç"
+          ]
+        },
+        "uk": {
+          "title": "Нотатки Apple",
+          "words": [
+            "Apple Notes",
+            "Нотатки на Mac"
+          ],
+          "phrases": [
+            "зберігати нотатки із зустрічей у Нотатках Apple",
+            "вибрати папку в Нотатках Apple для нотаток із зустрічей"
+          ]
+        },
+        "vi": {
+          "title": "Ghi chú của Apple",
+          "words": [
+            "Apple Notes",
+            "Ghi chú trên Mac"
+          ],
+          "phrases": [
+            "lưu ghi chú cuộc họp vào Ghi chú trên Mac",
+            "gửi bản tóm tắt cuộc họp sang Apple Notes",
+            "chọn thư mục lưu ghi chú cuộc họp trong Apple Notes"
+          ]
+        },
+        "zh": {
+          "title": "Apple 备忘录",
+          "words": [
+            "备忘录",
+            "苹果备忘录",
+            "Mac 备忘录",
+            "Apple Notes"
+          ],
+          "phrases": [
+            "把会议笔记存到苹果备忘录",
+            "选个备忘录文件夹来存会议笔记"
+          ]
+        }
+      },
+      "review": "additions/meetingNoteAppAppleNotes.json",
+      "reviewSHA256": "bf42e0bc3aaedd521730a53cdb0e9717b423e649363a8a56627f786598731a62"
     }
   },
   "retired": {

@@ -12,7 +12,7 @@ struct NoteAppSetupSheet: View {
 
   var body: some View {
     NoteAppSetupLayout(
-      title: NoteAppsCopy.setUpObsidian,
+      app: .obsidian, title: NoteAppsCopy.setUpObsidian,
       turnOnTitle: LocalizedStringResource(
         "Turn on Obsidian", comment: "Note app setup: the button that turns Obsidian on."),
       isChange: model.isChange, parts: $model.parts, sample: model.sample,

@@ -1,0 +1,1230 @@
+{
+  "languages": {
+    "ar": {
+      "meetingSendEveryoneElse": {
+        "language": "ar",
+        "title": "الجميع غيرهم",
+        "words": [
+          "الإرسال التلقائي",
+          "مجلد الاجتماعات"
+        ],
+        "phrases": [
+          "إرسال ملاحظات الاجتماعات تلقائيًا لغير العملاء",
+          "إرسال ملاحظات اجتماعاتي مع أشخاص جدد تلقائيًا",
+          "إرسال ملاحظات الاجتماعات مع أشخاص خارج قائمة العملاء بدون ضغط زر"
+        ]
+      },
+      "meetingNoteAppAppleNotes": {
+        "language": "ar",
+        "title": "ملاحظات Apple",
+        "words": [
+          "Apple Notes",
+          "ملاحظات آبل",
+          "ملاحظات الماك"
+        ],
+        "phrases": [
+          "حفظ ملاحظات الاجتماعات في ملاحظات Apple",
+          "اختيار مجلد الاجتماعات في ملاحظات Apple"
+        ]
+      },
+      "meetingNoteAppNotion": {
+        "language": "ar",
+        "title": "Notion",
+        "words": [
+          "نوشن"
+        ],
+        "phrases": [
+          "إرسال ملاحظات الاجتماعات إلى Notion",
+          "اختيار صفحة Notion لملاحظات الاجتماعات",
+          "تسجيل الدخول إلى Notion"
+        ]
+      }
+    },
+    "bg": {
+      "meetingSendEveryoneElse": {
+        "language": "bg",
+        "title": "всички останали",
+        "words": [
+          "автоматично изпращане",
+          "срещи с нови хора"
+        ],
+        "phrases": [
+          "изпращай бележките от срещи с нови хора без да натискам нищо",
+          "автоматично изпращане на бележки от срещи с хора извън списъка с клиенти"
+        ]
+      },
+      "meetingNoteAppAppleNotes": {
+        "language": "bg",
+        "title": "Бележки на Apple",
+        "words": [
+          "Apple Notes",
+          "бележки на Mac"
+        ],
+        "phrases": [
+          "запазвай бележките от срещите в Apple Notes",
+          "как да избера папка в Бележки на Apple"
+        ]
+      },
+      "meetingNoteAppNotion": {
+        "language": "bg",
+        "title": "Notion",
+        "words": [
+          "Notion"
+        ],
+        "phrases": [
+          "изпращай бележките от срещите в Notion",
+          "как да избера страница в Notion за бележките от срещите",
+          "вход в Notion"
+        ]
+      }
+    },
+    "cs": {
+      "meetingSendEveryoneElse": {
+        "language": "cs",
+        "title": "všichni ostatní",
+        "words": [
+          "ostatní schůzky",
+          "automatické odesílání"
+        ],
+        "phrases": [
+          "automaticky posílat poznámky ze schůzek s novými lidmi",
+          "odesílat poznámky z ostatních schůzek bez kliknutí"
+        ]
+      },
+      "meetingNoteAppAppleNotes": {
+        "language": "cs",
+        "title": "Poznámky Apple",
+        "words": [
+          "Apple Notes",
+          "poznámky na Macu"
+        ],
+        "phrases": [
+          "ukládat poznámky ze schůzek do Poznámek Apple",
+          "vybrat složku v Poznámkách Apple"
+        ]
+      },
+      "meetingNoteAppNotion": {
+        "language": "cs",
+        "title": "Notion",
+        "words": [],
+        "phrases": [
+          "přihlásit se do Notionu",
+          "posílat poznámky ze schůzek do Notionu",
+          "vybrat stránku v Notionu pro poznámky ze schůzek"
+        ]
+      }
+    },
+    "da": {
+      "meetingSendEveryoneElse": {
+        "language": "da",
+        "title": "alle andre",
+        "words": [
+          "automatisk afsendelse"
+        ],
+        "phrases": [
+          "send mødenoter automatisk uden at trykke på send",
+          "send automatisk noter fra møder med nye eller ukendte deltagere"
+        ]
+      },
+      "meetingNoteAppAppleNotes": {
+        "language": "da",
+        "title": "Apple Noter",
+        "words": [
+          "Apple Notes",
+          "Noter på Mac"
+        ],
+        "phrases": [
+          "gem mødenoter i Apple Noter",
+          "vælg mappe til mødereferater i Apple Noter"
+        ]
+      },
+      "meetingNoteAppNotion": {
+        "language": "da",
+        "title": "Notion",
+        "words": [],
+        "phrases": [
+          "log ind på Notion",
+          "send mødenoter til Notion",
+          "vælg side til mødereferater i Notion"
+        ]
+      }
+    },
+    "de": {
+      "meetingSendEveryoneElse": {
+        "language": "de",
+        "words": [
+          "automatisch senden"
+        ],
+        "phrases": [
+          "Notizen aus Meetings mit Kunden außerhalb der Liste automatisch senden",
+          "Meetingnotizen bei Treffen mit neuen oder unbekannten Leuten automatisch senden",
+          "Notizen aus allen anderen Meetings ohne Klick senden"
+        ]
+      },
+      "meetingNoteAppAppleNotes": {
+        "language": "de",
+        "words": [
+          "Apple Notizen",
+          "Apple Notes"
+        ],
+        "phrases": [
+          "Meetingnotizen in Apple Notizen speichern",
+          "Meetingzusammenfassung an Apple Notizen senden",
+          "Ordner für Meetingnotizen in Apple Notizen auswählen"
+        ]
+      },
+      "meetingNoteAppNotion": {
+        "language": "de",
+        "words": [
+          "Notion"
+        ],
+        "phrases": [
+          "Meetingnotizen in Notion speichern",
+          "Notion-Seite für Meetingnotizen auswählen",
+          "bei Notion anmelden"
+        ]
+      }
+    },
+    "el": {
+      "meetingSendEveryoneElse": {
+        "language": "el",
+        "title": "όλοι οι υπόλοιποι",
+        "words": [
+          "αυτόματη αποστολή",
+          "εκτός λίστας πελατών"
+        ],
+        "phrases": [
+          "να στέλνονται χωρίς κλικ οι σημειώσεις από συναντήσεις εκτός λίστας πελατών",
+          "αυτόματη αποστολή σημειώσεων για συναντήσεις με άτομα που δεν ξέρω"
+        ]
+      },
+      "meetingNoteAppAppleNotes": {
+        "language": "el",
+        "title": "Σημειώσεις Apple",
+        "words": [
+          "Apple Notes",
+          "Σημειώσεις στο Mac"
+        ],
+        "phrases": [
+          "να αποθηκεύονται οι σημειώσεις των συναντήσεων στις Σημειώσεις της Apple",
+          "πώς διαλέγω φάκελο στις Σημειώσεις της Apple για τις συναντήσεις μου"
+        ]
+      },
+      "meetingNoteAppNotion": {
+        "language": "el",
+        "title": "Notion",
+        "words": [],
+        "phrases": [
+          "σύνδεση στο Notion",
+          "να στέλνονται οι περιλήψεις των συναντήσεων στο Notion",
+          "πώς διαλέγω σελίδα στο Notion για τις σημειώσεις των συναντήσεων"
+        ]
+      }
+    },
+    "en": {
+      "meetingSendEveryoneElse": {
+        "language": "en",
+        "words": [
+          "auto send",
+          "non-client meetings"
+        ],
+        "phrases": [
+          "send meeting notes automatically without clicking send",
+          "automatically send notes from meetings with new people",
+          "auto send meeting notes for people outside my client list"
+        ]
+      },
+      "meetingNoteAppAppleNotes": {
+        "language": "en",
+        "words": [
+          "Apple Notes",
+          "Mac Notes",
+          "built-in Notes app"
+        ],
+        "phrases": [
+          "save meeting notes to Apple Notes",
+          "choose the Apple Notes folder for my meeting summaries"
+        ]
+      },
+      "meetingNoteAppNotion": {
+        "language": "en",
+        "words": [
+          "Notion"
+        ],
+        "phrases": [
+          "sign in to Notion",
+          "send meeting notes to Notion",
+          "choose which Notion page gets my meeting summaries"
+        ]
+      }
+    },
+    "es": {
+      "meetingSendEveryoneElse": {
+        "language": "es",
+        "words": [
+          "envío automático de notas"
+        ],
+        "phrases": [
+          "enviar las notas de las demás reuniones sin pulsar enviar",
+          "enviar automáticamente las notas de reuniones con gente nueva",
+          "enviar automáticamente las notas de reuniones con empresas que no están en mi lista de clientes"
+        ]
+      },
+      "meetingNoteAppAppleNotes": {
+        "language": "es",
+        "words": [
+          "Notas de Apple",
+          "Notas del Mac",
+          "Apple Notes"
+        ],
+        "phrases": [
+          "guardar las notas de mis reuniones en Notas de Apple",
+          "enviar los resúmenes de reuniones a Notas de Apple",
+          "elegir en qué carpeta de Notas de Apple se guardan las notas de reuniones"
+        ]
+      },
+      "meetingNoteAppNotion": {
+        "language": "es",
+        "words": [
+          "Notion",
+          "resúmenes en Notion"
+        ],
+        "phrases": [
+          "iniciar sesión en Notion",
+          "enviar las notas de mis reuniones a Notion",
+          "elegir en qué página de Notion se guardan las notas de reuniones"
+        ]
+      }
+    },
+    "et": {
+      "meetingSendEveryoneElse": {
+        "language": "et",
+        "title": "kõik teised",
+        "words": [
+          "automaatne saatmine"
+        ],
+        "phrases": [
+          "saada koosolekumärkmed automaatselt",
+          "saada koosolekumärkmed ilma nuppu vajutamata",
+          "saada automaatselt ka uute inimestega peetud koosolekute märkmed"
+        ]
+      },
+      "meetingNoteAppAppleNotes": {
+        "language": "et",
+        "title": "Apple’i Märkmed",
+        "words": [
+          "Apple Notes",
+          "Maci märkmed"
+        ],
+        "phrases": [
+          "salvesta koosolekumärkmed Apple’i Märkmetesse",
+          "vali Apple’i Märkmetes kaust"
+        ]
+      },
+      "meetingNoteAppNotion": {
+        "language": "et",
+        "title": "Notion",
+        "words": [
+          "Notioni leht"
+        ],
+        "phrases": [
+          "saada koosolekumärkmed Notioni",
+          "vali Notionis leht, kuhu märkmed lähevad",
+          "logi Notioni sisse"
+        ]
+      }
+    },
+    "fi": {
+      "meetingSendEveryoneElse": {
+        "language": "fi",
+        "title": "kaikki muut",
+        "words": [
+          "automaattinen lähetys"
+        ],
+        "phrases": [
+          "lähetä kokousmuistiinpanot automaattisesti ilman klikkausta",
+          "lähetä muistiinpanot myös tapaamisista uusien ihmisten kanssa",
+          "lähetä automaattisesti myös asiakaslistan ulkopuolisten kokousten muistiinpanot"
+        ]
+      },
+      "meetingNoteAppAppleNotes": {
+        "language": "fi",
+        "title": "Applen Muistiinpanot",
+        "words": [
+          "Apple Notes",
+          "Macin muistiinpanot"
+        ],
+        "phrases": [
+          "tallenna kokousmuistiinpanot Applen Muistiinpanoihin",
+          "valitse kansio Applen Muistiinpanoista",
+          "vie kokouksen yhteenveto Applen Muistiinpanoihin"
+        ]
+      },
+      "meetingNoteAppNotion": {
+        "language": "fi",
+        "title": "Notion",
+        "words": [],
+        "phrases": [
+          "kirjaudu Notioniin",
+          "tallenna kokousmuistiinpanot Notioniin",
+          "valitse Notion-sivu kokousmuistiinpanoille"
+        ]
+      }
+    },
+    "fr": {
+      "meetingSendEveryoneElse": {
+        "language": "fr",
+        "words": [
+          "envoi automatique",
+          "envoi sans clic",
+          "dossier Réunions"
+        ],
+        "phrases": [
+          "envoyer automatiquement vos notes de réunion pour les personnes qui ne sont pas dans votre liste de clients",
+          "envoyer sans clic vos notes de réunion avec de nouveaux contacts",
+          "activer l’envoi automatique des notes des autres réunions"
+        ]
+      },
+      "meetingNoteAppAppleNotes": {
+        "language": "fr",
+        "words": [
+          "Apple Notes",
+          "Notes d’Apple",
+          "Notes sur Mac"
+        ],
+        "phrases": [
+          "enregistrer vos notes de réunion dans Notes sur Mac",
+          "envoyer vos résumés de réunion dans Apple Notes",
+          "choisir le dossier dans Notes d’Apple pour vos notes de réunion"
+        ]
+      },
+      "meetingNoteAppNotion": {
+        "language": "fr",
+        "words": [
+          "Notion",
+          "page Notion",
+          "connexion à Notion"
+        ],
+        "phrases": [
+          "envoyer vos notes de réunion dans Notion",
+          "choisir la page Notion où enregistrer vos notes de réunion",
+          "vous connecter à Notion"
+        ]
+      }
+    },
+    "hi": {
+      "meetingSendEveryoneElse": {
+        "language": "hi",
+        "title": "बाकी सभी",
+        "words": [
+          "ऑटो सेंड"
+        ],
+        "phrases": [
+          "बाकी मीटिंग के नोट्स बिना क्लिक किए भेजें",
+          "नए लोगों के साथ हुई मीटिंग के नोट्स अपने आप भेजें"
+        ]
+      },
+      "meetingNoteAppAppleNotes": {
+        "language": "hi",
+        "title": "Apple नोट्स",
+        "words": [
+          "Apple Notes",
+          "ऐपल नोट्स",
+          "Mac के नोट्स"
+        ],
+        "phrases": [
+          "मीटिंग के नोट्स Apple नोट्स में सेव करें",
+          "मीटिंग के नोट्स के लिए Apple नोट्स में फ़ोल्डर चुनें"
+        ]
+      },
+      "meetingNoteAppNotion": {
+        "language": "hi",
+        "title": "Notion",
+        "words": [
+          "Notion",
+          "नोशन"
+        ],
+        "phrases": [
+          "मीटिंग के नोट्स Notion में सेव करें",
+          "मीटिंग के नोट्स के लिए Notion में पेज चुनें",
+          "Notion में लॉग इन करें"
+        ]
+      }
+    },
+    "hr": {
+      "meetingSendEveryoneElse": {
+        "language": "hr",
+        "title": "svi ostali",
+        "words": [
+          "automatsko slanje"
+        ],
+        "phrases": [
+          "automatski šalji bilješke sa sastanaka s novim ljudima",
+          "šalji bilješke s ostalih sastanaka bez klika",
+          "automatski šalji bilješke sa sastanaka s ljudima koji nisu na popisu klijenata"
+        ]
+      },
+      "meetingNoteAppAppleNotes": {
+        "language": "hr",
+        "title": "Apple Bilješke",
+        "words": [
+          "Apple Notes",
+          "Bilješke na Macu"
+        ],
+        "phrases": [
+          "spremi bilješke sa sastanka u Apple Bilješke",
+          "odaberi mapu za sastanke u Apple Bilješkama"
+        ]
+      },
+      "meetingNoteAppNotion": {
+        "language": "hr",
+        "title": "Notion",
+        "words": [
+          "Notion"
+        ],
+        "phrases": [
+          "prijava u Notion",
+          "pošalji bilješke sa sastanka u Notion",
+          "odaberi stranicu u Notionu za bilješke sa sastanaka"
+        ]
+      }
+    },
+    "hu": {
+      "meetingSendEveryoneElse": {
+        "language": "hu",
+        "title": "mindenki más",
+        "words": [
+          "automatikus küldés",
+          "többi megbeszélés"
+        ],
+        "phrases": [
+          "a többi megbeszélés jegyzeteinek automatikus küldése",
+          "jegyzetek mentése új vagy ismeretlen résztvevőkkel tartott megbeszélések után",
+          "jegyzetek küldése kattintás nélkül a többi megbeszélés után"
+        ]
+      },
+      "meetingNoteAppAppleNotes": {
+        "language": "hu",
+        "title": "Apple Jegyzetek",
+        "words": [
+          "Jegyzetek",
+          "Apple Notes"
+        ],
+        "phrases": [
+          "megbeszélés jegyzeteinek mentése az Apple Jegyzetekbe",
+          "megbeszélés összefoglalójának küldése az Apple Jegyzetekbe",
+          "mentési mappa kiválasztása az Apple Jegyzetekben"
+        ]
+      },
+      "meetingNoteAppNotion": {
+        "language": "hu",
+        "title": "Notion",
+        "words": [
+          "Notion-oldal"
+        ],
+        "phrases": [
+          "megbeszélés jegyzeteinek mentése a Notionba",
+          "céloldal kiválasztása a Notionban",
+          "bejelentkezés a Notionba"
+        ]
+      }
+    },
+    "it": {
+      "meetingSendEveryoneElse": {
+        "language": "it",
+        "title": "tutti gli altri",
+        "words": [
+          "invio automatico"
+        ],
+        "phrases": [
+          "inviare le note delle altre riunioni senza cliccare su invia",
+          "inviare automaticamente le note delle riunioni con persone che incontro per la prima volta"
+        ]
+      },
+      "meetingNoteAppAppleNotes": {
+        "language": "it",
+        "title": "Note di Apple",
+        "words": [
+          "Apple Notes",
+          "Note del Mac"
+        ],
+        "phrases": [
+          "salvare le note delle riunioni in Note di Apple",
+          "scegliere la cartella di Note di Apple per le riunioni"
+        ]
+      },
+      "meetingNoteAppNotion": {
+        "language": "it",
+        "title": "Notion",
+        "words": [],
+        "phrases": [
+          "accedere a Notion",
+          "inviare i riepiloghi delle riunioni a Notion",
+          "scegliere la pagina di Notion in cui salvare le note delle riunioni"
+        ]
+      }
+    },
+    "ja": {
+      "meetingSendEveryoneElse": {
+        "language": "ja",
+        "title": "その他の人",
+        "words": [
+          "自動送信",
+          "未登録の相手"
+        ],
+        "phrases": [
+          "初めて会う相手との会議メモを自動で送る",
+          "取引先リストにない相手との会議メモをクリックせずに送る"
+        ]
+      },
+      "meetingNoteAppAppleNotes": {
+        "language": "ja",
+        "title": "Appleの「メモ」",
+        "words": [
+          "Apple Notes",
+          "Macのメモ",
+          "純正メモ"
+        ],
+        "phrases": [
+          "会議メモをMacのメモに保存する",
+          "会議の要約をAppleのメモに送る",
+          "Appleのメモで保存先のフォルダを選ぶ"
+        ]
+      },
+      "meetingNoteAppNotion": {
+        "language": "ja",
+        "title": "Notion",
+        "words": [
+          "ノーション"
+        ],
+        "phrases": [
+          "Notionにログイン",
+          "会議メモをNotionに保存する",
+          "会議メモの保存先にするNotionページを選ぶ"
+        ]
+      }
+    },
+    "ko": {
+      "meetingSendEveryoneElse": {
+        "language": "ko",
+        "title": "그 외 모든 사람",
+        "words": [
+          "자동 전송",
+          "자동 보내기"
+        ],
+        "phrases": [
+          "처음 만난 사람과의 회의 메모 자동으로 보내기",
+          "고객 목록에 없는 사람과의 회의 메모 자동 전송",
+          "클릭 없이 회의 메모 보내기"
+        ]
+      },
+      "meetingNoteAppAppleNotes": {
+        "language": "ko",
+        "title": "Apple 메모",
+        "words": [
+          "애플 메모",
+          "맥 메모",
+          "Apple Notes"
+        ],
+        "phrases": [
+          "맥 메모 앱에 회의록 저장",
+          "회의 요약을 애플 메모로 보내기",
+          "애플 메모에서 회의록 저장 폴더 선택"
+        ]
+      },
+      "meetingNoteAppNotion": {
+        "language": "ko",
+        "title": "Notion",
+        "words": [
+          "노션",
+          "노션 로그인"
+        ],
+        "phrases": [
+          "노션에 회의록 저장",
+          "노션에서 회의록을 보낼 페이지 선택",
+          "Notion 계정으로 로그인"
+        ]
+      }
+    },
+    "lt": {
+      "meetingSendEveryoneElse": {
+        "language": "lt",
+        "title": "visi kiti",
+        "words": [
+          "automatinis siuntimas",
+          "kiti susitikimai"
+        ],
+        "phrases": [
+          "automatiškai siųsti susitikimų užrašus",
+          "siųsti susitikimų užrašus be paspaudimo",
+          "siųsti susitikimų su naujais žmonėmis užrašus"
+        ]
+      },
+      "meetingNoteAppAppleNotes": {
+        "language": "lt",
+        "title": "„Apple“ užrašai",
+        "words": [
+          "Apple Notes",
+          "„Mac“ užrašai"
+        ],
+        "phrases": [
+          "išsaugoti susitikimo užrašus „Apple“ užrašuose",
+          "pasirinkti aplanką „Apple“ užrašuose"
+        ]
+      },
+      "meetingNoteAppNotion": {
+        "language": "lt",
+        "title": "Notion",
+        "words": [
+          "Notion"
+        ],
+        "phrases": [
+          "prisijungti prie Notion",
+          "siųsti susitikimų užrašus į Notion",
+          "pasirinkti Notion puslapį susitikimų užrašams"
+        ]
+      }
+    },
+    "lv": {
+      "meetingSendEveryoneElse": {
+        "language": "lv",
+        "title": "visi pārējie",
+        "words": [
+          "automātiska nosūtīšana"
+        ],
+        "phrases": [
+          "automātiski sūtīt sapulču piezīmes",
+          "nosūtīt sapulču piezīmes bez klikšķa",
+          "sūtīt piezīmes no sapulcēm ar jauniem cilvēkiem"
+        ]
+      },
+      "meetingNoteAppAppleNotes": {
+        "language": "lv",
+        "title": "Apple piezīmes",
+        "words": [
+          "Apple Notes",
+          "Mac piezīmes"
+        ],
+        "phrases": [
+          "saglabāt sapulču piezīmes Apple piezīmēs",
+          "izvēlēties mapi Apple piezīmēs"
+        ]
+      },
+      "meetingNoteAppNotion": {
+        "language": "lv",
+        "title": "Notion",
+        "words": [],
+        "phrases": [
+          "nosūtīt sapulču piezīmes uz Notion",
+          "izvēlēties Notion lapu sapulču piezīmēm",
+          "pierakstīties Notion kontā"
+        ]
+      }
+    },
+    "mt": {
+      "meetingSendEveryoneElse": {
+        "language": "mt",
+        "title": "l-oħrajn kollha",
+        "words": [
+          "bgħit awtomatiku",
+          "mingħajr klikk"
+        ],
+        "phrases": [
+          "ibgħat in-noti tal-laqgħat l-oħra awtomatikament",
+          "ibgħat in-noti tal-laqgħat ma’ nies li ma nafx mingħajr ma nagħfas xejn"
+        ]
+      },
+      "meetingNoteAppAppleNotes": {
+        "language": "mt",
+        "title": "Apple Notes",
+        "words": [
+          "Apple Notes",
+          "noti ta’ Apple"
+        ],
+        "phrases": [
+          "issejvja n-noti tal-laqgħat f’Apple Notes",
+          "agħżel il-folder għan-noti tal-laqgħat f’Apple Notes"
+        ]
+      },
+      "meetingNoteAppNotion": {
+        "language": "mt",
+        "title": "Notion",
+        "words": [
+          "Notion"
+        ],
+        "phrases": [
+          "ibgħat in-noti tal-laqgħat f’Notion",
+          "agħżel il-paġna ta’ Notion fejn imorru n-noti tal-laqgħat",
+          "idħol fil-kont ta’ Notion"
+        ]
+      }
+    },
+    "nl": {
+      "meetingSendEveryoneElse": {
+        "language": "nl",
+        "title": "alle anderen",
+        "words": [
+          "automatisch verzenden"
+        ],
+        "phrases": [
+          "vergadernotities automatisch versturen",
+          "vergadernotities versturen zonder te klikken",
+          "notities van vergaderingen met nieuwe mensen automatisch versturen"
+        ]
+      },
+      "meetingNoteAppAppleNotes": {
+        "language": "nl",
+        "title": "Apple Notities",
+        "words": [
+          "Apple Notes",
+          "Notities op de Mac"
+        ],
+        "phrases": [
+          "vergadernotities opslaan in Apple Notities",
+          "map kiezen in Apple Notities"
+        ]
+      },
+      "meetingNoteAppNotion": {
+        "language": "nl",
+        "title": "Notion",
+        "words": [],
+        "phrases": [
+          "inloggen bij Notion",
+          "vergadernotities opslaan in Notion",
+          "Notion-pagina kiezen voor vergadernotities"
+        ]
+      }
+    },
+    "pl": {
+      "meetingSendEveryoneElse": {
+        "language": "pl",
+        "title": "wszyscy pozostali",
+        "words": [
+          "automatyczna wysyłka"
+        ],
+        "phrases": [
+          "automatycznie wysyłaj notatki ze spotkań z nowymi osobami",
+          "wysyłaj notatki ze spotkań spoza listy klientów bez klikania"
+        ]
+      },
+      "meetingNoteAppAppleNotes": {
+        "language": "pl",
+        "title": "Notatki Apple",
+        "words": [
+          "Apple Notes",
+          "Notatki na Macu"
+        ],
+        "phrases": [
+          "zapisuj notatki ze spotkań w Notatkach Apple",
+          "zapisuj podsumowania spotkań w Notatkach Apple",
+          "wybierz folder docelowy w Notatkach Apple"
+        ]
+      },
+      "meetingNoteAppNotion": {
+        "language": "pl",
+        "title": "Notion",
+        "words": [],
+        "phrases": [
+          "zaloguj się do Notion",
+          "wysyłaj notatki ze spotkań do Notion",
+          "wybierz stronę w Notion na notatki ze spotkań"
+        ]
+      }
+    },
+    "pt": {
+      "meetingSendEveryoneElse": {
+        "language": "pt",
+        "title": "todos os outros",
+        "words": [
+          "envio automático"
+        ],
+        "phrases": [
+          "enviar automaticamente as notas das reuniões com pessoas novas",
+          "enviar sem clicar as notas das reuniões com quem não está na lista de clientes"
+        ]
+      },
+      "meetingNoteAppAppleNotes": {
+        "language": "pt",
+        "title": "Notas da Apple",
+        "words": [
+          "Apple Notes",
+          "Notas do Mac"
+        ],
+        "phrases": [
+          "salvar notas de reuniões no Notas da Apple",
+          "enviar resumos de reuniões para o Notas do Mac",
+          "escolher a pasta no Notas da Apple"
+        ]
+      },
+      "meetingNoteAppNotion": {
+        "language": "pt",
+        "title": "Notion",
+        "words": [],
+        "phrases": [
+          "entrar na conta do Notion",
+          "enviar notas de reuniões para o Notion",
+          "escolher a página do Notion onde ficam as notas"
+        ]
+      }
+    },
+    "ro": {
+      "meetingSendEveryoneElse": {
+        "language": "ro",
+        "title": "toți ceilalți",
+        "words": [
+          "trimitere automată"
+        ],
+        "phrases": [
+          "trimite automat notițele de la întâlnirile cu persoane noi",
+          "trimite fără clic notițele de la întâlnirile cu firme care nu sunt în lista de clienți"
+        ]
+      },
+      "meetingNoteAppAppleNotes": {
+        "language": "ro",
+        "title": "Notițe Apple",
+        "words": [
+          "Apple Notes",
+          "Notițe pe Mac"
+        ],
+        "phrases": [
+          "salvează notițele de la ședințe în Apple Notes",
+          "alege dosarul din Notițe Apple"
+        ]
+      },
+      "meetingNoteAppNotion": {
+        "language": "ro",
+        "title": "Notion",
+        "words": [],
+        "phrases": [
+          "conectare la contul Notion",
+          "trimite notițele de la ședințe în Notion",
+          "alege pagina din Notion unde ajung notițele"
+        ]
+      }
+    },
+    "ru": {
+      "meetingSendEveryoneElse": {
+        "language": "ru",
+        "title": "все остальные",
+        "words": [
+          "автоотправка заметок",
+          "встречи вне списка клиентов"
+        ],
+        "phrases": [
+          "автоматически отправлять заметки со встреч с новыми людьми",
+          "отправлять заметки с остальных встреч без нажатия кнопки"
+        ]
+      },
+      "meetingNoteAppAppleNotes": {
+        "language": "ru",
+        "title": "Заметки Apple",
+        "words": [
+          "Apple Notes",
+          "Заметки на Mac"
+        ],
+        "phrases": [
+          "сохранять заметки со встреч в Заметках Apple",
+          "выбрать папку в Заметках Apple"
+        ]
+      },
+      "meetingNoteAppNotion": {
+        "language": "ru",
+        "title": "Notion",
+        "words": [
+          "ноушен"
+        ],
+        "phrases": [
+          "войти в Notion",
+          "сохранять заметки со встреч в Notion",
+          "выбрать страницу Notion для заметок со встреч"
+        ]
+      }
+    },
+    "sk": {
+      "meetingSendEveryoneElse": {
+        "language": "sk",
+        "title": "všetci ostatní",
+        "words": [
+          "automatické odosielanie",
+          "stretnutia s neznámymi ľuďmi"
+        ],
+        "phrases": [
+          "automaticky posielať poznámky zo stretnutí mimo zoznamu klientov",
+          "posielať poznámky zo stretnutí s novými ľuďmi bez kliknutia"
+        ]
+      },
+      "meetingNoteAppAppleNotes": {
+        "language": "sk",
+        "title": "Poznámky Apple",
+        "words": [
+          "Apple Notes",
+          "Poznámky na Macu"
+        ],
+        "phrases": [
+          "ukladať poznámky zo stretnutí do Poznámok Apple",
+          "vybrať priečinok pre poznámky zo stretnutí v Poznámkach Apple"
+        ]
+      },
+      "meetingNoteAppNotion": {
+        "language": "sk",
+        "title": "Notion",
+        "words": [],
+        "phrases": [
+          "prihlásiť sa do Notionu",
+          "posielať poznámky zo stretnutí do Notionu",
+          "vybrať stránku pre poznámky zo stretnutí v Notione"
+        ]
+      }
+    },
+    "sl": {
+      "meetingSendEveryoneElse": {
+        "language": "sl",
+        "title": "vsi drugi",
+        "words": [
+          "samodejno pošiljanje",
+          "sestanki zunaj seznama strank"
+        ],
+        "phrases": [
+          "pošlji zapiske z drugih sestankov brez klika",
+          "samodejno pošlji zapiske s sestankov z ljudmi, ki jih ni na seznamu strank",
+          "samodejno pošlji zapiske s sestankov z novimi ljudmi"
+        ]
+      },
+      "meetingNoteAppAppleNotes": {
+        "language": "sl",
+        "title": "Applovi Zapiski",
+        "words": [
+          "Apple Notes",
+          "Zapiski na Macu"
+        ],
+        "phrases": [
+          "shrani zapiske s sestanka v Apple Notes",
+          "izberi mapo v Applovih Zapiskih"
+        ]
+      },
+      "meetingNoteAppNotion": {
+        "language": "sl",
+        "title": "Notion",
+        "words": [],
+        "phrases": [
+          "prijava v Notion",
+          "pošlji zapiske s sestanka v Notion",
+          "izberi stran v Notionu za zapiske s sestankov"
+        ]
+      }
+    },
+    "sv": {
+      "meetingSendEveryoneElse": {
+        "language": "sv",
+        "title": "alla andra",
+        "words": [
+          "autosändning",
+          "övriga möten"
+        ],
+        "phrases": [
+          "skicka anteckningar från möten med nya personer automatiskt",
+          "skicka mötesanteckningar utan att klicka för möten med andra än mina kunder"
+        ]
+      },
+      "meetingNoteAppAppleNotes": {
+        "language": "sv",
+        "title": "Apples Anteckningar",
+        "words": [
+          "Apple Notes",
+          "Anteckningar på Mac"
+        ],
+        "phrases": [
+          "spara mötesanteckningar i Apples Anteckningar",
+          "välja mapp i Apples Anteckningar"
+        ]
+      },
+      "meetingNoteAppNotion": {
+        "language": "sv",
+        "title": "Notion",
+        "words": [],
+        "phrases": [
+          "logga in på Notion",
+          "skicka mötesanteckningar till Notion",
+          "välja Notion-sida för mötesanteckningar"
+        ]
+      }
+    },
+    "tr": {
+      "meetingSendEveryoneElse": {
+        "language": "tr",
+        "title": "diğer herkes",
+        "words": [
+          "otomatik gönderim"
+        ],
+        "phrases": [
+          "müşteri listemde olmayan kişilerle yaptığım toplantıların notlarını otomatik gönder",
+          "yeni tanıştığım kişilerle yaptığım toplantıların notlarını gönder düğmesine basmadan gönder"
+        ]
+      },
+      "meetingNoteAppAppleNotes": {
+        "language": "tr",
+        "title": "Apple Notlar",
+        "words": [
+          "Apple Notes",
+          "Notlar"
+        ],
+        "phrases": [
+          "toplantı notlarını Apple Notlar'a kaydet",
+          "toplantı notları için Apple Notlar'da klasör seç"
+        ]
+      },
+      "meetingNoteAppNotion": {
+        "language": "tr",
+        "title": "Notion",
+        "words": [],
+        "phrases": [
+          "toplantı notlarını Notion'a gönder",
+          "toplantı notları için Notion'da sayfa seç",
+          "Notion hesabıma giriş yap"
+        ]
+      }
+    },
+    "uk": {
+      "meetingSendEveryoneElse": {
+        "language": "uk",
+        "title": "усі інші",
+        "words": [
+          "автонадсилання нотаток",
+          "нові співрозмовники"
+        ],
+        "phrases": [
+          "автоматично надсилати нотатки з інших зустрічей",
+          "надсилати нотатки із зустрічей з новими людьми без натискання кнопки",
+          "автоматично надсилати нотатки із зустрічей з тими, кого немає в списку клієнтів"
+        ]
+      },
+      "meetingNoteAppAppleNotes": {
+        "language": "uk",
+        "title": "Нотатки Apple",
+        "words": [
+          "Apple Notes",
+          "Нотатки на Mac"
+        ],
+        "phrases": [
+          "зберігати нотатки із зустрічей у Нотатках Apple",
+          "вибрати папку в Нотатках Apple для нотаток із зустрічей"
+        ]
+      },
+      "meetingNoteAppNotion": {
+        "language": "uk",
+        "title": "Notion",
+        "words": [
+          "вхід у Notion",
+          "сторінка Notion"
+        ],
+        "phrases": [
+          "увійти в Notion",
+          "надсилати нотатки із зустрічей у Notion",
+          "вибрати сторінку в Notion для нотаток із зустрічей"
+        ]
+      }
+    },
+    "vi": {
+      "meetingSendEveryoneElse": {
+        "language": "vi",
+        "title": "những người còn lại",
+        "words": [
+          "tự động gửi"
+        ],
+        "phrases": [
+          "tự động gửi ghi chú cuộc họp với người mới",
+          "gửi ghi chú cuộc họp ngoài danh sách khách hàng mà không cần bấm gửi"
+        ]
+      },
+      "meetingNoteAppAppleNotes": {
+        "language": "vi",
+        "title": "Ghi chú của Apple",
+        "words": [
+          "Apple Notes",
+          "Ghi chú trên Mac"
+        ],
+        "phrases": [
+          "lưu ghi chú cuộc họp vào Ghi chú trên Mac",
+          "gửi bản tóm tắt cuộc họp sang Apple Notes",
+          "chọn thư mục lưu ghi chú cuộc họp trong Apple Notes"
+        ]
+      },
+      "meetingNoteAppNotion": {
+        "language": "vi",
+        "title": "Notion",
+        "words": [],
+        "phrases": [
+          "đăng nhập vào Notion",
+          "lưu ghi chú cuộc họp vào Notion",
+          "chọn trang Notion để lưu ghi chú cuộc họp"
+        ]
+      }
+    },
+    "zh": {
+      "meetingSendEveryoneElse": {
+        "language": "zh",
+        "title": "其他人",
+        "words": [
+          "自动发送",
+          "名单外会议"
+        ],
+        "phrases": [
+          "不用点发送就能自动发送其他会议的笔记",
+          "跟新认识的人开完会后自动发送会议笔记",
+          "自动发送客户名单外的会议笔记"
+        ]
+      },
+      "meetingNoteAppAppleNotes": {
+        "language": "zh",
+        "title": "Apple 备忘录",
+        "words": [
+          "备忘录",
+          "苹果备忘录",
+          "Mac 备忘录",
+          "Apple Notes"
+        ],
+        "phrases": [
+          "把会议笔记存到苹果备忘录",
+          "选个备忘录文件夹来存会议笔记"
+        ]
+      },
+      "meetingNoteAppNotion": {
+        "language": "zh",
+        "title": "Notion",
+        "words": [
+          "Notion 登录",
+          "Notion 页面"
+        ],
+        "phrases": [
+          "登录 Notion 账号",
+          "把会议笔记存到 Notion",
+          "选个 Notion 页面来存会议笔记"
+        ]
+      }
+    }
+  },
+  "edits": [
+    {
+      "language": "de",
+      "id": "meetingNoteAppAppleNotes",
+      "field": "words",
+      "value": [
+        "Apple Notizen",
+        "Apple Notes",
+        "macOS-Notizen"
+      ],
+      "why": "council: one more word"
+    },
+    {
+      "language": "de",
+      "id": "meetingNoteAppAppleNotes",
+      "field": "phrases",
+      "value": [
+        "Meetingnotizen in Apple Notizen speichern",
+        "Meetingzusammenfassung an Apple Notizen senden",
+        "Ordner in Apple Notizen auswählen"
+      ],
+      "why": "council: shorter"
+    }
+  ]
+}

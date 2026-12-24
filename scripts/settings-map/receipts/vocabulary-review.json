@@ -396,6 +396,16 @@
       "id": "meetingNoteAppObsidian",
       "review": "additions/meetingNoteAppObsidian.json",
       "reviewSHA256": "763d9074b66518eb7cc3ae27e21cac357a4cf6970823abb0c2ad167cb45238ed"
+    },
+    {
+      "id": "meetingSendEveryoneElse",
+      "review": "additions/meetingSendEveryoneElse.json",
+      "reviewSHA256": "01ae7931dbe03866ddf11282e30e73a35759ac66d16859e0b1eba89656f038c5"
+    },
+    {
+      "id": "meetingNoteAppAppleNotes",
+      "review": "additions/meetingNoteAppAppleNotes.json",
+      "reviewSHA256": "bf42e0bc3aaedd521730a53cdb0e9717b423e649363a8a56627f786598731a62"
     }
   ],
   "retiredIDs": [
@@ -496,8 +506,8 @@
     }
   ],
   "resource": {
-    "sha256": "b34a883419bf7a1762299bae765812e226a31a51eebb3dcc609625a2c452b1ae",
-    "bytes": 2039889
+    "sha256": "3202255a60f94420d6c8435958e58fb453dbbf6d0d976d0f0ad2ce0ca9dcf931",
+    "bytes": 2056703
   },
   "sources": [
     {
@@ -805,7 +815,7 @@
   "languages": [
     {
       "language": "ar",
-      "contentSHA256": "87d1cc4bf51af86bbcafebd1d9ac34b242a03f509cd6da5b9795800f152fb65b",
+      "contentSHA256": "2d0e1bf4d0986f3d85866191e27218fe5aec1d8593525b9f51b6c824d1fe66da",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -2697,13 +2707,53 @@
             "sha256": "d07934c656360a250560c71dfc9905b8ca2fd90b99d52a7f9a764c0aa7ab8ff8"
           },
           "disposition": "Adopted as returned by the review."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingSendEveryoneElse",
+          "issue": 5652,
+          "date": "2026-12-24",
+          "method": "Codex, one fresh isolated session for this language, the three rows together (accuracy, naturalness, collisions with the sibling EnviousMeet settings); first drafts by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/5652-everyone-else/drafts.json",
+            "sha256": "bb8467a1738894851cef765a569e75008288f3b61c38083716057585104e5d2d"
+          },
+          "prompt": {
+            "path": "additions/5652-everyone-else/review-driver.py.txt",
+            "sha256": "33f56743497775f60bdd8f6cde3993937b07f64993c1d7347e0b6cef47a8cf8e"
+          },
+          "output": {
+            "path": "additions/5652-everyone-else/reviews.json",
+            "sha256": "ee968aa148cfdadaed93659ec7c66498c6b70dd3108888423d8c9b5d6b5c81bb"
+          },
+          "disposition": "Adopted as returned by the review."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingNoteAppAppleNotes",
+          "issue": 5652,
+          "date": "2026-12-24",
+          "method": "Codex, one fresh isolated session for this language, the three rows together (accuracy, naturalness, collisions with the sibling EnviousMeet settings); first drafts by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/5652-apple-notes/drafts.json",
+            "sha256": "881c0869765a8411f14f62bf060bea95f5086722c721bfee554939ace186e511"
+          },
+          "prompt": {
+            "path": "additions/5652-apple-notes/review-driver.py.txt",
+            "sha256": "33f56743497775f60bdd8f6cde3993937b07f64993c1d7347e0b6cef47a8cf8e"
+          },
+          "output": {
+            "path": "additions/5652-apple-notes/reviews.json",
+            "sha256": "de81060ae6b48aa17354cd76437de3ced58ffeb3e348bf2ff894d7aca3b6ae9b"
+          },
+          "disposition": "Adopted as returned by the review."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "bg",
-      "contentSHA256": "0184cc90e782c284580b16661bfc2876de955e7a4fe2a7533e429d48c86cf1cb",
+      "contentSHA256": "75366cd7c097f736308d45b80f837e83a5a9d33f48dc0c2de06a3889f408cac2",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -4586,13 +4636,53 @@
             "sha256": "d07934c656360a250560c71dfc9905b8ca2fd90b99d52a7f9a764c0aa7ab8ff8"
           },
           "disposition": "Adopted as returned by the review."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingSendEveryoneElse",
+          "issue": 5652,
+          "date": "2026-12-24",
+          "method": "Codex, one fresh isolated session for this language, the three rows together (accuracy, naturalness, collisions with the sibling EnviousMeet settings); first drafts by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/5652-everyone-else/drafts.json",
+            "sha256": "bb8467a1738894851cef765a569e75008288f3b61c38083716057585104e5d2d"
+          },
+          "prompt": {
+            "path": "additions/5652-everyone-else/review-driver.py.txt",
+            "sha256": "33f56743497775f60bdd8f6cde3993937b07f64993c1d7347e0b6cef47a8cf8e"
+          },
+          "output": {
+            "path": "additions/5652-everyone-else/reviews.json",
+            "sha256": "ee968aa148cfdadaed93659ec7c66498c6b70dd3108888423d8c9b5d6b5c81bb"
+          },
+          "disposition": "Adopted as returned by the review."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingNoteAppAppleNotes",
+          "issue": 5652,
+          "date": "2026-12-24",
+          "method": "Codex, one fresh isolated session for this language, the three rows together (accuracy, naturalness, collisions with the sibling EnviousMeet settings); first drafts by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/5652-apple-notes/drafts.json",
+            "sha256": "881c0869765a8411f14f62bf060bea95f5086722c721bfee554939ace186e511"
+          },
+          "prompt": {
+            "path": "additions/5652-apple-notes/review-driver.py.txt",
+            "sha256": "33f56743497775f60bdd8f6cde3993937b07f64993c1d7347e0b6cef47a8cf8e"
+          },
+          "output": {
+            "path": "additions/5652-apple-notes/reviews.json",
+            "sha256": "de81060ae6b48aa17354cd76437de3ced58ffeb3e348bf2ff894d7aca3b6ae9b"
+          },
+          "disposition": "Adopted as returned by the review."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "cs",
-      "contentSHA256": "062c8a0ed450209331bf0a25a2772f60bb93ac0d1ebaaba750d0f60496c6c165",
+      "contentSHA256": "2207adc782941521ee8778d6f746aa4df280ca5598e7c10644c396982a607cce",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -6475,13 +6565,53 @@
             "sha256": "d07934c656360a250560c71dfc9905b8ca2fd90b99d52a7f9a764c0aa7ab8ff8"
           },
           "disposition": "Adopted as returned by the review."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingSendEveryoneElse",
+          "issue": 5652,
+          "date": "2026-12-24",
+          "method": "Codex, one fresh isolated session for this language, the three rows together (accuracy, naturalness, collisions with the sibling EnviousMeet settings); first drafts by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/5652-everyone-else/drafts.json",
+            "sha256": "bb8467a1738894851cef765a569e75008288f3b61c38083716057585104e5d2d"
+          },
+          "prompt": {
+            "path": "additions/5652-everyone-else/review-driver.py.txt",
+            "sha256": "33f56743497775f60bdd8f6cde3993937b07f64993c1d7347e0b6cef47a8cf8e"
+          },
+          "output": {
+            "path": "additions/5652-everyone-else/reviews.json",
+            "sha256": "ee968aa148cfdadaed93659ec7c66498c6b70dd3108888423d8c9b5d6b5c81bb"
+          },
+          "disposition": "Adopted as returned by the review."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingNoteAppAppleNotes",
+          "issue": 5652,
+          "date": "2026-12-24",
+          "method": "Codex, one fresh isolated session for this language, the three rows together (accuracy, naturalness, collisions with the sibling EnviousMeet settings); first drafts by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/5652-apple-notes/drafts.json",
+            "sha256": "881c0869765a8411f14f62bf060bea95f5086722c721bfee554939ace186e511"
+          },
+          "prompt": {
+            "path": "additions/5652-apple-notes/review-driver.py.txt",
+            "sha256": "33f56743497775f60bdd8f6cde3993937b07f64993c1d7347e0b6cef47a8cf8e"
+          },
+          "output": {
+            "path": "additions/5652-apple-notes/reviews.json",
+            "sha256": "de81060ae6b48aa17354cd76437de3ced58ffeb3e348bf2ff894d7aca3b6ae9b"
+          },
+          "disposition": "Adopted as returned by the review."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "da",
-      "contentSHA256": "949a109348d9728194ef9473ae305dcc8ac7f75fcaff47658c255aff0c39ba84",
+      "contentSHA256": "82793b276af329fb84309f4a03bc0b3b898d2a7b36021ede518c2ca7ac700d68",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -8364,13 +8494,53 @@
             "sha256": "d07934c656360a250560c71dfc9905b8ca2fd90b99d52a7f9a764c0aa7ab8ff8"
           },
           "disposition": "Adopted as returned by the review."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingSendEveryoneElse",
+          "issue": 5652,
+          "date": "2026-12-24",
+          "method": "Codex, one fresh isolated session for this language, the three rows together (accuracy, naturalness, collisions with the sibling EnviousMeet settings); first drafts by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/5652-everyone-else/drafts.json",
+            "sha256": "bb8467a1738894851cef765a569e75008288f3b61c38083716057585104e5d2d"
+          },
+          "prompt": {
+            "path": "additions/5652-everyone-else/review-driver.py.txt",
+            "sha256": "33f56743497775f60bdd8f6cde3993937b07f64993c1d7347e0b6cef47a8cf8e"
+          },
+          "output": {
+            "path": "additions/5652-everyone-else/reviews.json",
+            "sha256": "ee968aa148cfdadaed93659ec7c66498c6b70dd3108888423d8c9b5d6b5c81bb"
+          },
+          "disposition": "Adopted as returned by the review."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingNoteAppAppleNotes",
+          "issue": 5652,
+          "date": "2026-12-24",
+          "method": "Codex, one fresh isolated session for this language, the three rows together (accuracy, naturalness, collisions with the sibling EnviousMeet settings); first drafts by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/5652-apple-notes/drafts.json",
+            "sha256": "881c0869765a8411f14f62bf060bea95f5086722c721bfee554939ace186e511"
+          },
+          "prompt": {
+            "path": "additions/5652-apple-notes/review-driver.py.txt",
+            "sha256": "33f56743497775f60bdd8f6cde3993937b07f64993c1d7347e0b6cef47a8cf8e"
+          },
+          "output": {
+            "path": "additions/5652-apple-notes/reviews.json",
+            "sha256": "de81060ae6b48aa17354cd76437de3ced58ffeb3e348bf2ff894d7aca3b6ae9b"
+          },
+          "disposition": "Adopted as returned by the review."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "de",
-      "contentSHA256": "59cdd92d55dce7f54dfecf36ccad51e4bdaab6210cfef19f0dfa2014993fc1fd",
+      "contentSHA256": "731e1dc419cb0edf6439eb10df32ef3dff419301a69e1badc0a9fa7c0f88de66",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -10814,13 +10984,77 @@
             "sha256": "a4fd177029c5bdd89dc0ae0752f6dc1d81a05f409fb96136e66e971bcf35823b"
           },
           "disposition": "Adopted the German edits recorded in additions/5652-note-apps/reviews.json."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingSendEveryoneElse",
+          "issue": 5652,
+          "date": "2026-12-24",
+          "method": "Codex, one fresh isolated session for this language, the three rows together (accuracy, naturalness, collisions with the sibling EnviousMeet settings); first drafts by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/5652-everyone-else/drafts.json",
+            "sha256": "bb8467a1738894851cef765a569e75008288f3b61c38083716057585104e5d2d"
+          },
+          "prompt": {
+            "path": "additions/5652-everyone-else/review-driver.py.txt",
+            "sha256": "33f56743497775f60bdd8f6cde3993937b07f64993c1d7347e0b6cef47a8cf8e"
+          },
+          "output": {
+            "path": "additions/5652-everyone-else/reviews.json",
+            "sha256": "ee968aa148cfdadaed93659ec7c66498c6b70dd3108888423d8c9b5d6b5c81bb"
+          },
+          "disposition": "Adopted with the de edits named in additions/5652-everyone-else/reviews.json."
+        },
+        {
+          "kind": "german-council",
+          "id": "meetingSendEveryoneElse",
+          "issue": 5652,
+          "date": "2026-12-24",
+          "method": "GPT and Gemini reviewed the German words and phrases after the language check.",
+          "output": {
+            "path": "additions/5652-everyone-else/council-de.md",
+            "sha256": "05b9e733e199b3b5b548755d5a7150ee9fe1ab50284cc64c92c8601af8ccc615"
+          },
+          "disposition": "Adopted the German edits recorded in additions/5652-everyone-else/reviews.json."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingNoteAppAppleNotes",
+          "issue": 5652,
+          "date": "2026-12-24",
+          "method": "Codex, one fresh isolated session for this language, the three rows together (accuracy, naturalness, collisions with the sibling EnviousMeet settings); first drafts by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/5652-apple-notes/drafts.json",
+            "sha256": "881c0869765a8411f14f62bf060bea95f5086722c721bfee554939ace186e511"
+          },
+          "prompt": {
+            "path": "additions/5652-apple-notes/review-driver.py.txt",
+            "sha256": "33f56743497775f60bdd8f6cde3993937b07f64993c1d7347e0b6cef47a8cf8e"
+          },
+          "output": {
+            "path": "additions/5652-apple-notes/reviews.json",
+            "sha256": "de81060ae6b48aa17354cd76437de3ced58ffeb3e348bf2ff894d7aca3b6ae9b"
+          },
+          "disposition": "Adopted with the de edits named in additions/5652-apple-notes/reviews.json."
+        },
+        {
+          "kind": "german-council",
+          "id": "meetingNoteAppAppleNotes",
+          "issue": 5652,
+          "date": "2026-12-24",
+          "method": "GPT and Gemini reviewed the German words and phrases after the language check.",
+          "output": {
+            "path": "additions/5652-apple-notes/council-de.md",
+            "sha256": "05b9e733e199b3b5b548755d5a7150ee9fe1ab50284cc64c92c8601af8ccc615"
+          },
+          "disposition": "Adopted the German edits recorded in additions/5652-apple-notes/reviews.json."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "el",
-      "contentSHA256": "ff14d14a946358605abb3ba6e59d52e94ab5a71475821bf81ff9b15b1d57be39",
+      "contentSHA256": "e5bf6a6841fcfee2ba6848091e7eb4eee6edd447be28adb3c612cc36097708b6",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -12712,13 +12946,53 @@
             "sha256": "d07934c656360a250560c71dfc9905b8ca2fd90b99d52a7f9a764c0aa7ab8ff8"
           },
           "disposition": "Adopted as returned by the review."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingSendEveryoneElse",
+          "issue": 5652,
+          "date": "2026-12-24",
+          "method": "Codex, one fresh isolated session for this language, the three rows together (accuracy, naturalness, collisions with the sibling EnviousMeet settings); first drafts by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/5652-everyone-else/drafts.json",
+            "sha256": "bb8467a1738894851cef765a569e75008288f3b61c38083716057585104e5d2d"
+          },
+          "prompt": {
+            "path": "additions/5652-everyone-else/review-driver.py.txt",
+            "sha256": "33f56743497775f60bdd8f6cde3993937b07f64993c1d7347e0b6cef47a8cf8e"
+          },
+          "output": {
+            "path": "additions/5652-everyone-else/reviews.json",
+            "sha256": "ee968aa148cfdadaed93659ec7c66498c6b70dd3108888423d8c9b5d6b5c81bb"
+          },
+          "disposition": "Adopted as returned by the review."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingNoteAppAppleNotes",
+          "issue": 5652,
+          "date": "2026-12-24",
+          "method": "Codex, one fresh isolated session for this language, the three rows together (accuracy, naturalness, collisions with the sibling EnviousMeet settings); first drafts by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/5652-apple-notes/drafts.json",
+            "sha256": "881c0869765a8411f14f62bf060bea95f5086722c721bfee554939ace186e511"
+          },
+          "prompt": {
+            "path": "additions/5652-apple-notes/review-driver.py.txt",
+            "sha256": "33f56743497775f60bdd8f6cde3993937b07f64993c1d7347e0b6cef47a8cf8e"
+          },
+          "output": {
+            "path": "additions/5652-apple-notes/reviews.json",
+            "sha256": "de81060ae6b48aa17354cd76437de3ced58ffeb3e348bf2ff894d7aca3b6ae9b"
+          },
+          "disposition": "Adopted as returned by the review."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "en",
-      "contentSHA256": "6db32369378620f1eca56f94f490926d288db163d85c3cce3f1a4deecd89bc5a",
+      "contentSHA256": "00731e461dd63f4987b4d9ba6bdda9f21cc35611295688ea1cf37e691980148d",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -14635,13 +14909,53 @@
             "sha256": "d07934c656360a250560c71dfc9905b8ca2fd90b99d52a7f9a764c0aa7ab8ff8"
           },
           "disposition": "Adopted as returned by the review."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingSendEveryoneElse",
+          "issue": 5652,
+          "date": "2026-12-24",
+          "method": "Codex, one fresh isolated session for this language, the three rows together (accuracy, naturalness, collisions with the sibling EnviousMeet settings); first drafts by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/5652-everyone-else/drafts.json",
+            "sha256": "bb8467a1738894851cef765a569e75008288f3b61c38083716057585104e5d2d"
+          },
+          "prompt": {
+            "path": "additions/5652-everyone-else/review-driver.py.txt",
+            "sha256": "33f56743497775f60bdd8f6cde3993937b07f64993c1d7347e0b6cef47a8cf8e"
+          },
+          "output": {
+            "path": "additions/5652-everyone-else/reviews.json",
+            "sha256": "ee968aa148cfdadaed93659ec7c66498c6b70dd3108888423d8c9b5d6b5c81bb"
+          },
+          "disposition": "Adopted as returned by the review."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingNoteAppAppleNotes",
+          "issue": 5652,
+          "date": "2026-12-24",
+          "method": "Codex, one fresh isolated session for this language, the three rows together (accuracy, naturalness, collisions with the sibling EnviousMeet settings); first drafts by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/5652-apple-notes/drafts.json",
+            "sha256": "881c0869765a8411f14f62bf060bea95f5086722c721bfee554939ace186e511"
+          },
+          "prompt": {
+            "path": "additions/5652-apple-notes/review-driver.py.txt",
+            "sha256": "33f56743497775f60bdd8f6cde3993937b07f64993c1d7347e0b6cef47a8cf8e"
+          },
+          "output": {
+            "path": "additions/5652-apple-notes/reviews.json",
+            "sha256": "de81060ae6b48aa17354cd76437de3ced58ffeb3e348bf2ff894d7aca3b6ae9b"
+          },
+          "disposition": "Adopted as returned by the review."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "es",
-      "contentSHA256": "d7ab11eb94681a9fa88de7e2ca9392f4d8c87a999de9bc31d99f1ced3c095838",
+      "contentSHA256": "67a65ded114ea7ddae68fd43e3c8421854f52e56fbde1c339700d858b81f7312",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -16554,13 +16868,53 @@
             "sha256": "d07934c656360a250560c71dfc9905b8ca2fd90b99d52a7f9a764c0aa7ab8ff8"
           },
           "disposition": "Adopted as returned by the review."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingSendEveryoneElse",
+          "issue": 5652,
+          "date": "2026-12-24",
+          "method": "Codex, one fresh isolated session for this language, the three rows together (accuracy, naturalness, collisions with the sibling EnviousMeet settings); first drafts by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/5652-everyone-else/drafts.json",
+            "sha256": "bb8467a1738894851cef765a569e75008288f3b61c38083716057585104e5d2d"
+          },
+          "prompt": {
+            "path": "additions/5652-everyone-else/review-driver.py.txt",
+            "sha256": "33f56743497775f60bdd8f6cde3993937b07f64993c1d7347e0b6cef47a8cf8e"
+          },
+          "output": {
+            "path": "additions/5652-everyone-else/reviews.json",
+            "sha256": "ee968aa148cfdadaed93659ec7c66498c6b70dd3108888423d8c9b5d6b5c81bb"
+          },
+          "disposition": "Adopted as returned by the review."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingNoteAppAppleNotes",
+          "issue": 5652,
+          "date": "2026-12-24",
+          "method": "Codex, one fresh isolated session for this language, the three rows together (accuracy, naturalness, collisions with the sibling EnviousMeet settings); first drafts by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/5652-apple-notes/drafts.json",
+            "sha256": "881c0869765a8411f14f62bf060bea95f5086722c721bfee554939ace186e511"
+          },
+          "prompt": {
+            "path": "additions/5652-apple-notes/review-driver.py.txt",
+            "sha256": "33f56743497775f60bdd8f6cde3993937b07f64993c1d7347e0b6cef47a8cf8e"
+          },
+          "output": {
+            "path": "additions/5652-apple-notes/reviews.json",
+            "sha256": "de81060ae6b48aa17354cd76437de3ced58ffeb3e348bf2ff894d7aca3b6ae9b"
+          },
+          "disposition": "Adopted as returned by the review."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "et",
-      "contentSHA256": "6d6fe15271d28b177f43916af34a141d561e14d806fd15efde865ecf89ce9acc",
+      "contentSHA256": "7c4db845bdced588786badc9695f11a7a66bc0191ca7f492605eff95d5a42629",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -18443,13 +18797,53 @@
             "sha256": "d07934c656360a250560c71dfc9905b8ca2fd90b99d52a7f9a764c0aa7ab8ff8"
           },
           "disposition": "Adopted as returned by the review."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingSendEveryoneElse",
+          "issue": 5652,
+          "date": "2026-12-24",
+          "method": "Codex, one fresh isolated session for this language, the three rows together (accuracy, naturalness, collisions with the sibling EnviousMeet settings); first drafts by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/5652-everyone-else/drafts.json",
+            "sha256": "bb8467a1738894851cef765a569e75008288f3b61c38083716057585104e5d2d"
+          },
+          "prompt": {
+            "path": "additions/5652-everyone-else/review-driver.py.txt",
+            "sha256": "33f56743497775f60bdd8f6cde3993937b07f64993c1d7347e0b6cef47a8cf8e"
+          },
+          "output": {
+            "path": "additions/5652-everyone-else/reviews.json",
+            "sha256": "ee968aa148cfdadaed93659ec7c66498c6b70dd3108888423d8c9b5d6b5c81bb"
+          },
+          "disposition": "Adopted as returned by the review."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingNoteAppAppleNotes",
+          "issue": 5652,
+          "date": "2026-12-24",
+          "method": "Codex, one fresh isolated session for this language, the three rows together (accuracy, naturalness, collisions with the sibling EnviousMeet settings); first drafts by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/5652-apple-notes/drafts.json",
+            "sha256": "881c0869765a8411f14f62bf060bea95f5086722c721bfee554939ace186e511"
+          },
+          "prompt": {
+            "path": "additions/5652-apple-notes/review-driver.py.txt",
+            "sha256": "33f56743497775f60bdd8f6cde3993937b07f64993c1d7347e0b6cef47a8cf8e"
+          },
+          "output": {
+            "path": "additions/5652-apple-notes/reviews.json",
+            "sha256": "de81060ae6b48aa17354cd76437de3ced58ffeb3e348bf2ff894d7aca3b6ae9b"
+          },
+          "disposition": "Adopted as returned by the review."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "fi",
-      "contentSHA256": "02a8f5ffac6e53ddc00d5f800679455e05add7c2f12e309095f39bcb5b8c2f36",
+      "contentSHA256": "98e5ec39c881394404c1f969e07aa2c14a2a63f7db80e268f7c57ac19effa016",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -20332,13 +20726,53 @@
             "sha256": "d07934c656360a250560c71dfc9905b8ca2fd90b99d52a7f9a764c0aa7ab8ff8"
           },
           "disposition": "Adopted as returned by the review."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingSendEveryoneElse",
+          "issue": 5652,
+          "date": "2026-12-24",
+          "method": "Codex, one fresh isolated session for this language, the three rows together (accuracy, naturalness, collisions with the sibling EnviousMeet settings); first drafts by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/5652-everyone-else/drafts.json",
+            "sha256": "bb8467a1738894851cef765a569e75008288f3b61c38083716057585104e5d2d"
+          },
+          "prompt": {
+            "path": "additions/5652-everyone-else/review-driver.py.txt",
+            "sha256": "33f56743497775f60bdd8f6cde3993937b07f64993c1d7347e0b6cef47a8cf8e"
+          },
+          "output": {
+            "path": "additions/5652-everyone-else/reviews.json",
+            "sha256": "ee968aa148cfdadaed93659ec7c66498c6b70dd3108888423d8c9b5d6b5c81bb"
+          },
+          "disposition": "Adopted as returned by the review."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingNoteAppAppleNotes",
+          "issue": 5652,
+          "date": "2026-12-24",
+          "method": "Codex, one fresh isolated session for this language, the three rows together (accuracy, naturalness, collisions with the sibling EnviousMeet settings); first drafts by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/5652-apple-notes/drafts.json",
+            "sha256": "881c0869765a8411f14f62bf060bea95f5086722c721bfee554939ace186e511"
+          },
+          "prompt": {
+            "path": "additions/5652-apple-notes/review-driver.py.txt",
+            "sha256": "33f56743497775f60bdd8f6cde3993937b07f64993c1d7347e0b6cef47a8cf8e"
+          },
+          "output": {
+            "path": "additions/5652-apple-notes/reviews.json",
+            "sha256": "de81060ae6b48aa17354cd76437de3ced58ffeb3e348bf2ff894d7aca3b6ae9b"
+          },
+          "disposition": "Adopted as returned by the review."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "fr",
-      "contentSHA256": "4fead30500765e78dcb43445bf227c21b343604275fb07351fb18f65deabe0a5",
+      "contentSHA256": "61eb4f44e0933d45bafc63d1ec2dffda33d43ed4a31c6f158e831a814223ced1",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -22242,13 +22676,53 @@
             "sha256": "d07934c656360a250560c71dfc9905b8ca2fd90b99d52a7f9a764c0aa7ab8ff8"
           },
           "disposition": "Adopted as returned by the review."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingSendEveryoneElse",
+          "issue": 5652,
+          "date": "2026-12-24",
+          "method": "Codex, one fresh isolated session for this language, the three rows together (accuracy, naturalness, collisions with the sibling EnviousMeet settings); first drafts by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/5652-everyone-else/drafts.json",
+            "sha256": "bb8467a1738894851cef765a569e75008288f3b61c38083716057585104e5d2d"
+          },
+          "prompt": {
+            "path": "additions/5652-everyone-else/review-driver.py.txt",
+            "sha256": "33f56743497775f60bdd8f6cde3993937b07f64993c1d7347e0b6cef47a8cf8e"
+          },
+          "output": {
+            "path": "additions/5652-everyone-else/reviews.json",
+            "sha256": "ee968aa148cfdadaed93659ec7c66498c6b70dd3108888423d8c9b5d6b5c81bb"
+          },
+          "disposition": "Adopted as returned by the review."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingNoteAppAppleNotes",
+          "issue": 5652,
+          "date": "2026-12-24",
+          "method": "Codex, one fresh isolated session for this language, the three rows together (accuracy, naturalness, collisions with the sibling EnviousMeet settings); first drafts by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/5652-apple-notes/drafts.json",
+            "sha256": "881c0869765a8411f14f62bf060bea95f5086722c721bfee554939ace186e511"
+          },
+          "prompt": {
+            "path": "additions/5652-apple-notes/review-driver.py.txt",
+            "sha256": "33f56743497775f60bdd8f6cde3993937b07f64993c1d7347e0b6cef47a8cf8e"
+          },
+          "output": {
+            "path": "additions/5652-apple-notes/reviews.json",
+            "sha256": "de81060ae6b48aa17354cd76437de3ced58ffeb3e348bf2ff894d7aca3b6ae9b"
+          },
+          "disposition": "Adopted as returned by the review."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "hi",
-      "contentSHA256": "f7170c4f3b8ee8ae506bd67d564a0dfd096f09af9117ab5abdff08b5e784e5a7",
+      "contentSHA256": "cc798ff7d3d35951b17ec3de6df257970fc22a64834b816d73dd545bc2a58f26",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -24131,13 +24605,53 @@
             "sha256": "d07934c656360a250560c71dfc9905b8ca2fd90b99d52a7f9a764c0aa7ab8ff8"
           },
           "disposition": "Adopted as returned by the review."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingSendEveryoneElse",
+          "issue": 5652,
+          "date": "2026-12-24",
+          "method": "Codex, one fresh isolated session for this language, the three rows together (accuracy, naturalness, collisions with the sibling EnviousMeet settings); first drafts by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/5652-everyone-else/drafts.json",
+            "sha256": "bb8467a1738894851cef765a569e75008288f3b61c38083716057585104e5d2d"
+          },
+          "prompt": {
+            "path": "additions/5652-everyone-else/review-driver.py.txt",
+            "sha256": "33f56743497775f60bdd8f6cde3993937b07f64993c1d7347e0b6cef47a8cf8e"
+          },
+          "output": {
+            "path": "additions/5652-everyone-else/reviews.json",
+            "sha256": "ee968aa148cfdadaed93659ec7c66498c6b70dd3108888423d8c9b5d6b5c81bb"
+          },
+          "disposition": "Adopted as returned by the review."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingNoteAppAppleNotes",
+          "issue": 5652,
+          "date": "2026-12-24",
+          "method": "Codex, one fresh isolated session for this language, the three rows together (accuracy, naturalness, collisions with the sibling EnviousMeet settings); first drafts by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/5652-apple-notes/drafts.json",
+            "sha256": "881c0869765a8411f14f62bf060bea95f5086722c721bfee554939ace186e511"
+          },
+          "prompt": {
+            "path": "additions/5652-apple-notes/review-driver.py.txt",
+            "sha256": "33f56743497775f60bdd8f6cde3993937b07f64993c1d7347e0b6cef47a8cf8e"
+          },
+          "output": {
+            "path": "additions/5652-apple-notes/reviews.json",
+            "sha256": "de81060ae6b48aa17354cd76437de3ced58ffeb3e348bf2ff894d7aca3b6ae9b"
+          },
+          "disposition": "Adopted as returned by the review."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "hr",
-      "contentSHA256": "1f93835e8ef18688f77195dd8d87352cc0f652e93b0b622c517990bdd5af02fa",
+      "contentSHA256": "d48c2f64b137e0376b11a124dd64784dd1dca58325bc533be118fabd25a95a12",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -26020,13 +26534,53 @@
             "sha256": "d07934c656360a250560c71dfc9905b8ca2fd90b99d52a7f9a764c0aa7ab8ff8"
           },
           "disposition": "Adopted as returned by the review."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingSendEveryoneElse",
+          "issue": 5652,
+          "date": "2026-12-24",
+          "method": "Codex, one fresh isolated session for this language, the three rows together (accuracy, naturalness, collisions with the sibling EnviousMeet settings); first drafts by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/5652-everyone-else/drafts.json",
+            "sha256": "bb8467a1738894851cef765a569e75008288f3b61c38083716057585104e5d2d"
+          },
+          "prompt": {
+            "path": "additions/5652-everyone-else/review-driver.py.txt",
+            "sha256": "33f56743497775f60bdd8f6cde3993937b07f64993c1d7347e0b6cef47a8cf8e"
+          },
+          "output": {
+            "path": "additions/5652-everyone-else/reviews.json",
+            "sha256": "ee968aa148cfdadaed93659ec7c66498c6b70dd3108888423d8c9b5d6b5c81bb"
+          },
+          "disposition": "Adopted as returned by the review."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingNoteAppAppleNotes",
+          "issue": 5652,
+          "date": "2026-12-24",
+          "method": "Codex, one fresh isolated session for this language, the three rows together (accuracy, naturalness, collisions with the sibling EnviousMeet settings); first drafts by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/5652-apple-notes/drafts.json",
+            "sha256": "881c0869765a8411f14f62bf060bea95f5086722c721bfee554939ace186e511"
+          },
+          "prompt": {
+            "path": "additions/5652-apple-notes/review-driver.py.txt",
+            "sha256": "33f56743497775f60bdd8f6cde3993937b07f64993c1d7347e0b6cef47a8cf8e"
+          },
+          "output": {
+            "path": "additions/5652-apple-notes/reviews.json",
+            "sha256": "de81060ae6b48aa17354cd76437de3ced58ffeb3e348bf2ff894d7aca3b6ae9b"
+          },
+          "disposition": "Adopted as returned by the review."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "hu",
-      "contentSHA256": "12fdfeccbee0ec3febc564538221fdd844008956618d37bac8e41e3c5f663836",
+      "contentSHA256": "5470ec23e708970ebacf6db2d98009da984a928a8c3c07a09447593190323bb0",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -27909,13 +28463,53 @@
             "sha256": "d07934c656360a250560c71dfc9905b8ca2fd90b99d52a7f9a764c0aa7ab8ff8"
           },
           "disposition": "Adopted as returned by the review."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingSendEveryoneElse",
+          "issue": 5652,
+          "date": "2026-12-24",
+          "method": "Codex, one fresh isolated session for this language, the three rows together (accuracy, naturalness, collisions with the sibling EnviousMeet settings); first drafts by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/5652-everyone-else/drafts.json",
+            "sha256": "bb8467a1738894851cef765a569e75008288f3b61c38083716057585104e5d2d"
+          },
+          "prompt": {
+            "path": "additions/5652-everyone-else/review-driver.py.txt",
+            "sha256": "33f56743497775f60bdd8f6cde3993937b07f64993c1d7347e0b6cef47a8cf8e"
+          },
+          "output": {
+            "path": "additions/5652-everyone-else/reviews.json",
+            "sha256": "ee968aa148cfdadaed93659ec7c66498c6b70dd3108888423d8c9b5d6b5c81bb"
+          },
+          "disposition": "Adopted as returned by the review."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingNoteAppAppleNotes",
+          "issue": 5652,
+          "date": "2026-12-24",
+          "method": "Codex, one fresh isolated session for this language, the three rows together (accuracy, naturalness, collisions with the sibling EnviousMeet settings); first drafts by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/5652-apple-notes/drafts.json",
+            "sha256": "881c0869765a8411f14f62bf060bea95f5086722c721bfee554939ace186e511"
+          },
+          "prompt": {
+            "path": "additions/5652-apple-notes/review-driver.py.txt",
+            "sha256": "33f56743497775f60bdd8f6cde3993937b07f64993c1d7347e0b6cef47a8cf8e"
+          },
+          "output": {
+            "path": "additions/5652-apple-notes/reviews.json",
+            "sha256": "de81060ae6b48aa17354cd76437de3ced58ffeb3e348bf2ff894d7aca3b6ae9b"
+          },
+          "disposition": "Adopted as returned by the review."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "it",
-      "contentSHA256": "ff4fa0fc94f18d047db606b976ec8134820ba3c8fa522a39d53724765591dc20",
+      "contentSHA256": "6a128d975d9462eb001137dba05173fe3fcae5200d118b0c1d1d443ea22d75a1",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -29807,13 +30401,53 @@
             "sha256": "d07934c656360a250560c71dfc9905b8ca2fd90b99d52a7f9a764c0aa7ab8ff8"
           },
           "disposition": "Adopted as returned by the review."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingSendEveryoneElse",
+          "issue": 5652,
+          "date": "2026-12-24",
+          "method": "Codex, one fresh isolated session for this language, the three rows together (accuracy, naturalness, collisions with the sibling EnviousMeet settings); first drafts by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/5652-everyone-else/drafts.json",
+            "sha256": "bb8467a1738894851cef765a569e75008288f3b61c38083716057585104e5d2d"
+          },
+          "prompt": {
+            "path": "additions/5652-everyone-else/review-driver.py.txt",
+            "sha256": "33f56743497775f60bdd8f6cde3993937b07f64993c1d7347e0b6cef47a8cf8e"
+          },
+          "output": {
+            "path": "additions/5652-everyone-else/reviews.json",
+            "sha256": "ee968aa148cfdadaed93659ec7c66498c6b70dd3108888423d8c9b5d6b5c81bb"
+          },
+          "disposition": "Adopted as returned by the review."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingNoteAppAppleNotes",
+          "issue": 5652,
+          "date": "2026-12-24",
+          "method": "Codex, one fresh isolated session for this language, the three rows together (accuracy, naturalness, collisions with the sibling EnviousMeet settings); first drafts by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/5652-apple-notes/drafts.json",
+            "sha256": "881c0869765a8411f14f62bf060bea95f5086722c721bfee554939ace186e511"
+          },
+          "prompt": {
+            "path": "additions/5652-apple-notes/review-driver.py.txt",
+            "sha256": "33f56743497775f60bdd8f6cde3993937b07f64993c1d7347e0b6cef47a8cf8e"
+          },
+          "output": {
+            "path": "additions/5652-apple-notes/reviews.json",
+            "sha256": "de81060ae6b48aa17354cd76437de3ced58ffeb3e348bf2ff894d7aca3b6ae9b"
+          },
+          "disposition": "Adopted as returned by the review."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "ja",
-      "contentSHA256": "388185b128d3ee9d2bf070b61fa9fe3d91873b094ed9b638be265d2ae6e38fdd",
+      "contentSHA256": "cc826c5dce4e95618e23b396019233529d94f11c1e74b10d3849357f9abffb0c",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -31696,13 +32330,53 @@
             "sha256": "d07934c656360a250560c71dfc9905b8ca2fd90b99d52a7f9a764c0aa7ab8ff8"
           },
           "disposition": "Adopted as returned by the review."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingSendEveryoneElse",
+          "issue": 5652,
+          "date": "2026-12-24",
+          "method": "Codex, one fresh isolated session for this language, the three rows together (accuracy, naturalness, collisions with the sibling EnviousMeet settings); first drafts by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/5652-everyone-else/drafts.json",
+            "sha256": "bb8467a1738894851cef765a569e75008288f3b61c38083716057585104e5d2d"
+          },
+          "prompt": {
+            "path": "additions/5652-everyone-else/review-driver.py.txt",
+            "sha256": "33f56743497775f60bdd8f6cde3993937b07f64993c1d7347e0b6cef47a8cf8e"
+          },
+          "output": {
+            "path": "additions/5652-everyone-else/reviews.json",
+            "sha256": "ee968aa148cfdadaed93659ec7c66498c6b70dd3108888423d8c9b5d6b5c81bb"
+          },
+          "disposition": "Adopted as returned by the review."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingNoteAppAppleNotes",
+          "issue": 5652,
+          "date": "2026-12-24",
+          "method": "Codex, one fresh isolated session for this language, the three rows together (accuracy, naturalness, collisions with the sibling EnviousMeet settings); first drafts by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/5652-apple-notes/drafts.json",
+            "sha256": "881c0869765a8411f14f62bf060bea95f5086722c721bfee554939ace186e511"
+          },
+          "prompt": {
+            "path": "additions/5652-apple-notes/review-driver.py.txt",
+            "sha256": "33f56743497775f60bdd8f6cde3993937b07f64993c1d7347e0b6cef47a8cf8e"
+          },
+          "output": {
+            "path": "additions/5652-apple-notes/reviews.json",
+            "sha256": "de81060ae6b48aa17354cd76437de3ced58ffeb3e348bf2ff894d7aca3b6ae9b"
+          },
+          "disposition": "Adopted as returned by the review."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "ko",
-      "contentSHA256": "5255ccb2de1802762ddbbc480b9cfd2a706fc3b34e67ae6dff459dc70dead11f",
+      "contentSHA256": "93c86f65138e2722551a1cbf753a2e8f9e9c55f7dd425a74bc5e95c3640cf460",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -33585,13 +34259,53 @@
             "sha256": "d07934c656360a250560c71dfc9905b8ca2fd90b99d52a7f9a764c0aa7ab8ff8"
           },
           "disposition": "Adopted as returned by the review."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingSendEveryoneElse",
+          "issue": 5652,
+          "date": "2026-12-24",
+          "method": "Codex, one fresh isolated session for this language, the three rows together (accuracy, naturalness, collisions with the sibling EnviousMeet settings); first drafts by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/5652-everyone-else/drafts.json",
+            "sha256": "bb8467a1738894851cef765a569e75008288f3b61c38083716057585104e5d2d"
+          },
+          "prompt": {
+            "path": "additions/5652-everyone-else/review-driver.py.txt",
+            "sha256": "33f56743497775f60bdd8f6cde3993937b07f64993c1d7347e0b6cef47a8cf8e"
+          },
+          "output": {
+            "path": "additions/5652-everyone-else/reviews.json",
+            "sha256": "ee968aa148cfdadaed93659ec7c66498c6b70dd3108888423d8c9b5d6b5c81bb"
+          },
+          "disposition": "Adopted as returned by the review."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingNoteAppAppleNotes",
+          "issue": 5652,
+          "date": "2026-12-24",
+          "method": "Codex, one fresh isolated session for this language, the three rows together (accuracy, naturalness, collisions with the sibling EnviousMeet settings); first drafts by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/5652-apple-notes/drafts.json",
+            "sha256": "881c0869765a8411f14f62bf060bea95f5086722c721bfee554939ace186e511"
+          },
+          "prompt": {
+            "path": "additions/5652-apple-notes/review-driver.py.txt",
+            "sha256": "33f56743497775f60bdd8f6cde3993937b07f64993c1d7347e0b6cef47a8cf8e"
+          },
+          "output": {
+            "path": "additions/5652-apple-notes/reviews.json",
+            "sha256": "de81060ae6b48aa17354cd76437de3ced58ffeb3e348bf2ff894d7aca3b6ae9b"
+          },
+          "disposition": "Adopted as returned by the review."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "lt",
-      "contentSHA256": "031fdd9d09eed28055b578c1caab98ab93192b304cbbed316dc893aaf00d92b6",
+      "contentSHA256": "5bae0616145d3f0f39a59421b0885402f827704eb2d5d7b7d54e06f8c1ad589b",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -35483,13 +36197,53 @@
             "sha256": "d07934c656360a250560c71dfc9905b8ca2fd90b99d52a7f9a764c0aa7ab8ff8"
           },
           "disposition": "Adopted as returned by the review."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingSendEveryoneElse",
+          "issue": 5652,
+          "date": "2026-12-24",
+          "method": "Codex, one fresh isolated session for this language, the three rows together (accuracy, naturalness, collisions with the sibling EnviousMeet settings); first drafts by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/5652-everyone-else/drafts.json",
+            "sha256": "bb8467a1738894851cef765a569e75008288f3b61c38083716057585104e5d2d"
+          },
+          "prompt": {
+            "path": "additions/5652-everyone-else/review-driver.py.txt",
+            "sha256": "33f56743497775f60bdd8f6cde3993937b07f64993c1d7347e0b6cef47a8cf8e"
+          },
+          "output": {
+            "path": "additions/5652-everyone-else/reviews.json",
+            "sha256": "ee968aa148cfdadaed93659ec7c66498c6b70dd3108888423d8c9b5d6b5c81bb"
+          },
+          "disposition": "Adopted as returned by the review."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingNoteAppAppleNotes",
+          "issue": 5652,
+          "date": "2026-12-24",
+          "method": "Codex, one fresh isolated session for this language, the three rows together (accuracy, naturalness, collisions with the sibling EnviousMeet settings); first drafts by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/5652-apple-notes/drafts.json",
+            "sha256": "881c0869765a8411f14f62bf060bea95f5086722c721bfee554939ace186e511"
+          },
+          "prompt": {
+            "path": "additions/5652-apple-notes/review-driver.py.txt",
+            "sha256": "33f56743497775f60bdd8f6cde3993937b07f64993c1d7347e0b6cef47a8cf8e"
+          },
+          "output": {
+            "path": "additions/5652-apple-notes/reviews.json",
+            "sha256": "de81060ae6b48aa17354cd76437de3ced58ffeb3e348bf2ff894d7aca3b6ae9b"
+          },
+          "disposition": "Adopted as returned by the review."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "lv",
-      "contentSHA256": "f1759c86c3cddb0364320d56811234c6fa4da2cfff3a7eefa0c50c794c2887b3",
+      "contentSHA256": "6834a7a51e549e4f1964e5f9f278d620f7ac8327e23b80b14df87399fb7902cb",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -37372,13 +38126,53 @@
             "sha256": "d07934c656360a250560c71dfc9905b8ca2fd90b99d52a7f9a764c0aa7ab8ff8"
           },
           "disposition": "Adopted as returned by the review."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingSendEveryoneElse",
+          "issue": 5652,
+          "date": "2026-12-24",
+          "method": "Codex, one fresh isolated session for this language, the three rows together (accuracy, naturalness, collisions with the sibling EnviousMeet settings); first drafts by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/5652-everyone-else/drafts.json",
+            "sha256": "bb8467a1738894851cef765a569e75008288f3b61c38083716057585104e5d2d"
+          },
+          "prompt": {
+            "path": "additions/5652-everyone-else/review-driver.py.txt",
+            "sha256": "33f56743497775f60bdd8f6cde3993937b07f64993c1d7347e0b6cef47a8cf8e"
+          },
+          "output": {
+            "path": "additions/5652-everyone-else/reviews.json",
+            "sha256": "ee968aa148cfdadaed93659ec7c66498c6b70dd3108888423d8c9b5d6b5c81bb"
+          },
+          "disposition": "Adopted as returned by the review."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingNoteAppAppleNotes",
+          "issue": 5652,
+          "date": "2026-12-24",
+          "method": "Codex, one fresh isolated session for this language, the three rows together (accuracy, naturalness, collisions with the sibling EnviousMeet settings); first drafts by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/5652-apple-notes/drafts.json",
+            "sha256": "881c0869765a8411f14f62bf060bea95f5086722c721bfee554939ace186e511"
+          },
+          "prompt": {
+            "path": "additions/5652-apple-notes/review-driver.py.txt",
+            "sha256": "33f56743497775f60bdd8f6cde3993937b07f64993c1d7347e0b6cef47a8cf8e"
+          },
+          "output": {
+            "path": "additions/5652-apple-notes/reviews.json",
+            "sha256": "de81060ae6b48aa17354cd76437de3ced58ffeb3e348bf2ff894d7aca3b6ae9b"
+          },
+          "disposition": "Adopted as returned by the review."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "mt",
-      "contentSHA256": "61a7840ed5fff442df81faaeb0ec9ac9fbcebf4587b9bb0328b2ddb4e1c6f63b",
+      "contentSHA256": "da3d448dc448b1094c098026ceb3552a74bca031eabbc977bc21f8c1be27acc0",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -39270,13 +40064,53 @@
             "sha256": "d07934c656360a250560c71dfc9905b8ca2fd90b99d52a7f9a764c0aa7ab8ff8"
           },
           "disposition": "Adopted as returned by the review."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingSendEveryoneElse",
+          "issue": 5652,
+          "date": "2026-12-24",
+          "method": "Codex, one fresh isolated session for this language, the three rows together (accuracy, naturalness, collisions with the sibling EnviousMeet settings); first drafts by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/5652-everyone-else/drafts.json",
+            "sha256": "bb8467a1738894851cef765a569e75008288f3b61c38083716057585104e5d2d"
+          },
+          "prompt": {
+            "path": "additions/5652-everyone-else/review-driver.py.txt",
+            "sha256": "33f56743497775f60bdd8f6cde3993937b07f64993c1d7347e0b6cef47a8cf8e"
+          },
+          "output": {
+            "path": "additions/5652-everyone-else/reviews.json",
+            "sha256": "ee968aa148cfdadaed93659ec7c66498c6b70dd3108888423d8c9b5d6b5c81bb"
+          },
+          "disposition": "Adopted as returned by the review."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingNoteAppAppleNotes",
+          "issue": 5652,
+          "date": "2026-12-24",
+          "method": "Codex, one fresh isolated session for this language, the three rows together (accuracy, naturalness, collisions with the sibling EnviousMeet settings); first drafts by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/5652-apple-notes/drafts.json",
+            "sha256": "881c0869765a8411f14f62bf060bea95f5086722c721bfee554939ace186e511"
+          },
+          "prompt": {
+            "path": "additions/5652-apple-notes/review-driver.py.txt",
+            "sha256": "33f56743497775f60bdd8f6cde3993937b07f64993c1d7347e0b6cef47a8cf8e"
+          },
+          "output": {
+            "path": "additions/5652-apple-notes/reviews.json",
+            "sha256": "de81060ae6b48aa17354cd76437de3ced58ffeb3e348bf2ff894d7aca3b6ae9b"
+          },
+          "disposition": "Adopted as returned by the review."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "nl",
-      "contentSHA256": "c2712c839dea9318f9be868e0636a877872c179ccaf37b57f107e65d4f4b138a",
+      "contentSHA256": "a2bb05923c85825a44b16ad488c1d27690386ba813860aecb52fbca1abb88c3f",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -41159,13 +41993,53 @@
             "sha256": "d07934c656360a250560c71dfc9905b8ca2fd90b99d52a7f9a764c0aa7ab8ff8"
           },
           "disposition": "Adopted as returned by the review."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingSendEveryoneElse",
+          "issue": 5652,
+          "date": "2026-12-24",
+          "method": "Codex, one fresh isolated session for this language, the three rows together (accuracy, naturalness, collisions with the sibling EnviousMeet settings); first drafts by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/5652-everyone-else/drafts.json",
+            "sha256": "bb8467a1738894851cef765a569e75008288f3b61c38083716057585104e5d2d"
+          },
+          "prompt": {
+            "path": "additions/5652-everyone-else/review-driver.py.txt",
+            "sha256": "33f56743497775f60bdd8f6cde3993937b07f64993c1d7347e0b6cef47a8cf8e"
+          },
+          "output": {
+            "path": "additions/5652-everyone-else/reviews.json",
+            "sha256": "ee968aa148cfdadaed93659ec7c66498c6b70dd3108888423d8c9b5d6b5c81bb"
+          },
+          "disposition": "Adopted as returned by the review."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingNoteAppAppleNotes",
+          "issue": 5652,
+          "date": "2026-12-24",
+          "method": "Codex, one fresh isolated session for this language, the three rows together (accuracy, naturalness, collisions with the sibling EnviousMeet settings); first drafts by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/5652-apple-notes/drafts.json",
+            "sha256": "881c0869765a8411f14f62bf060bea95f5086722c721bfee554939ace186e511"
+          },
+          "prompt": {
+            "path": "additions/5652-apple-notes/review-driver.py.txt",
+            "sha256": "33f56743497775f60bdd8f6cde3993937b07f64993c1d7347e0b6cef47a8cf8e"
+          },
+          "output": {
+            "path": "additions/5652-apple-notes/reviews.json",
+            "sha256": "de81060ae6b48aa17354cd76437de3ced58ffeb3e348bf2ff894d7aca3b6ae9b"
+          },
+          "disposition": "Adopted as returned by the review."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "pl",
-      "contentSHA256": "fec08fd2423f6397b35f2f9dced1ff4bba7006599d4f6684acb848a6f6c51a48",
+      "contentSHA256": "2bcaabd41d1c0a3a57ca8d78204a5528b392915558abedb3b07ef1896e8b3453",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -43048,13 +43922,53 @@
             "sha256": "d07934c656360a250560c71dfc9905b8ca2fd90b99d52a7f9a764c0aa7ab8ff8"
           },
           "disposition": "Adopted as returned by the review."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingSendEveryoneElse",
+          "issue": 5652,
+          "date": "2026-12-24",
+          "method": "Codex, one fresh isolated session for this language, the three rows together (accuracy, naturalness, collisions with the sibling EnviousMeet settings); first drafts by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/5652-everyone-else/drafts.json",
+            "sha256": "bb8467a1738894851cef765a569e75008288f3b61c38083716057585104e5d2d"
+          },
+          "prompt": {
+            "path": "additions/5652-everyone-else/review-driver.py.txt",
+            "sha256": "33f56743497775f60bdd8f6cde3993937b07f64993c1d7347e0b6cef47a8cf8e"
+          },
+          "output": {
+            "path": "additions/5652-everyone-else/reviews.json",
+            "sha256": "ee968aa148cfdadaed93659ec7c66498c6b70dd3108888423d8c9b5d6b5c81bb"
+          },
+          "disposition": "Adopted as returned by the review."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingNoteAppAppleNotes",
+          "issue": 5652,
+          "date": "2026-12-24",
+          "method": "Codex, one fresh isolated session for this language, the three rows together (accuracy, naturalness, collisions with the sibling EnviousMeet settings); first drafts by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/5652-apple-notes/drafts.json",
+            "sha256": "881c0869765a8411f14f62bf060bea95f5086722c721bfee554939ace186e511"
+          },
+          "prompt": {
+            "path": "additions/5652-apple-notes/review-driver.py.txt",
+            "sha256": "33f56743497775f60bdd8f6cde3993937b07f64993c1d7347e0b6cef47a8cf8e"
+          },
+          "output": {
+            "path": "additions/5652-apple-notes/reviews.json",
+            "sha256": "de81060ae6b48aa17354cd76437de3ced58ffeb3e348bf2ff894d7aca3b6ae9b"
+          },
+          "disposition": "Adopted as returned by the review."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "pt",
-      "contentSHA256": "6960f47f7eb3a59263efc5c2f68e4178b925e4492db4d65b676b0d3025ab60df",
+      "contentSHA256": "e6f01556ea0f8f2d34fc1cc22c52fa3cfb763eb6427e3dab69a29c2ab08a1f5f",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -44945,13 +45859,53 @@
             "sha256": "d07934c656360a250560c71dfc9905b8ca2fd90b99d52a7f9a764c0aa7ab8ff8"
           },
           "disposition": "Adopted as returned by the review."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingSendEveryoneElse",
+          "issue": 5652,
+          "date": "2026-12-24",
+          "method": "Codex, one fresh isolated session for this language, the three rows together (accuracy, naturalness, collisions with the sibling EnviousMeet settings); first drafts by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/5652-everyone-else/drafts.json",
+            "sha256": "bb8467a1738894851cef765a569e75008288f3b61c38083716057585104e5d2d"
+          },
+          "prompt": {
+            "path": "additions/5652-everyone-else/review-driver.py.txt",
+            "sha256": "33f56743497775f60bdd8f6cde3993937b07f64993c1d7347e0b6cef47a8cf8e"
+          },
+          "output": {
+            "path": "additions/5652-everyone-else/reviews.json",
+            "sha256": "ee968aa148cfdadaed93659ec7c66498c6b70dd3108888423d8c9b5d6b5c81bb"
+          },
+          "disposition": "Adopted as returned by the review."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingNoteAppAppleNotes",
+          "issue": 5652,
+          "date": "2026-12-24",
+          "method": "Codex, one fresh isolated session for this language, the three rows together (accuracy, naturalness, collisions with the sibling EnviousMeet settings); first drafts by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/5652-apple-notes/drafts.json",
+            "sha256": "881c0869765a8411f14f62bf060bea95f5086722c721bfee554939ace186e511"
+          },
+          "prompt": {
+            "path": "additions/5652-apple-notes/review-driver.py.txt",
+            "sha256": "33f56743497775f60bdd8f6cde3993937b07f64993c1d7347e0b6cef47a8cf8e"
+          },
+          "output": {
+            "path": "additions/5652-apple-notes/reviews.json",
+            "sha256": "de81060ae6b48aa17354cd76437de3ced58ffeb3e348bf2ff894d7aca3b6ae9b"
+          },
+          "disposition": "Adopted as returned by the review."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "ro",
-      "contentSHA256": "e4560b38d72d105394b1dd8578ba56786096adba50e387445c9fce658d280e8a",
+      "contentSHA256": "8154d897f568506d553f39b9ffb98ad6ab6b325923d574104f0592832eafe607",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -46834,13 +47788,53 @@
             "sha256": "d07934c656360a250560c71dfc9905b8ca2fd90b99d52a7f9a764c0aa7ab8ff8"
           },
           "disposition": "Adopted as returned by the review."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingSendEveryoneElse",
+          "issue": 5652,
+          "date": "2026-12-24",
+          "method": "Codex, one fresh isolated session for this language, the three rows together (accuracy, naturalness, collisions with the sibling EnviousMeet settings); first drafts by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/5652-everyone-else/drafts.json",
+            "sha256": "bb8467a1738894851cef765a569e75008288f3b61c38083716057585104e5d2d"
+          },
+          "prompt": {
+            "path": "additions/5652-everyone-else/review-driver.py.txt",
+            "sha256": "33f56743497775f60bdd8f6cde3993937b07f64993c1d7347e0b6cef47a8cf8e"
+          },
+          "output": {
+            "path": "additions/5652-everyone-else/reviews.json",
+            "sha256": "ee968aa148cfdadaed93659ec7c66498c6b70dd3108888423d8c9b5d6b5c81bb"
+          },
+          "disposition": "Adopted as returned by the review."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingNoteAppAppleNotes",
+          "issue": 5652,
+          "date": "2026-12-24",
+          "method": "Codex, one fresh isolated session for this language, the three rows together (accuracy, naturalness, collisions with the sibling EnviousMeet settings); first drafts by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/5652-apple-notes/drafts.json",
+            "sha256": "881c0869765a8411f14f62bf060bea95f5086722c721bfee554939ace186e511"
+          },
+          "prompt": {
+            "path": "additions/5652-apple-notes/review-driver.py.txt",
+            "sha256": "33f56743497775f60bdd8f6cde3993937b07f64993c1d7347e0b6cef47a8cf8e"
+          },
+          "output": {
+            "path": "additions/5652-apple-notes/reviews.json",
+            "sha256": "de81060ae6b48aa17354cd76437de3ced58ffeb3e348bf2ff894d7aca3b6ae9b"
+          },
+          "disposition": "Adopted as returned by the review."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "ru",
-      "contentSHA256": "4eed7f02471f8e8bd577e168fbc6c59bc021a52c7b80a10b278348fc24c3426d",
+      "contentSHA256": "ca391bbded8738bb46e944b586b3eb5a1f4b8147e706711a68307fd1d0c9b101",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -48723,13 +49717,53 @@
             "sha256": "d07934c656360a250560c71dfc9905b8ca2fd90b99d52a7f9a764c0aa7ab8ff8"
           },
           "disposition": "Adopted as returned by the review."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingSendEveryoneElse",
+          "issue": 5652,
+          "date": "2026-12-24",
+          "method": "Codex, one fresh isolated session for this language, the three rows together (accuracy, naturalness, collisions with the sibling EnviousMeet settings); first drafts by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/5652-everyone-else/drafts.json",
+            "sha256": "bb8467a1738894851cef765a569e75008288f3b61c38083716057585104e5d2d"
+          },
+          "prompt": {
+            "path": "additions/5652-everyone-else/review-driver.py.txt",
+            "sha256": "33f56743497775f60bdd8f6cde3993937b07f64993c1d7347e0b6cef47a8cf8e"
+          },
+          "output": {
+            "path": "additions/5652-everyone-else/reviews.json",
+            "sha256": "ee968aa148cfdadaed93659ec7c66498c6b70dd3108888423d8c9b5d6b5c81bb"
+          },
+          "disposition": "Adopted as returned by the review."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingNoteAppAppleNotes",
+          "issue": 5652,
+          "date": "2026-12-24",
+          "method": "Codex, one fresh isolated session for this language, the three rows together (accuracy, naturalness, collisions with the sibling EnviousMeet settings); first drafts by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/5652-apple-notes/drafts.json",
+            "sha256": "881c0869765a8411f14f62bf060bea95f5086722c721bfee554939ace186e511"
+          },
+          "prompt": {
+            "path": "additions/5652-apple-notes/review-driver.py.txt",
+            "sha256": "33f56743497775f60bdd8f6cde3993937b07f64993c1d7347e0b6cef47a8cf8e"
+          },
+          "output": {
+            "path": "additions/5652-apple-notes/reviews.json",
+            "sha256": "de81060ae6b48aa17354cd76437de3ced58ffeb3e348bf2ff894d7aca3b6ae9b"
+          },
+          "disposition": "Adopted as returned by the review."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "sk",
-      "contentSHA256": "14a44e9f4734961a86bdc3ffe759117c0c42a40e55d1cd26fdc556928d9a5f23",
+      "contentSHA256": "a1a79477cf010d8351ddcee9778295ccf161cf31ab7c7c9883432823e7bf6c42",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -50612,13 +51646,53 @@
             "sha256": "d07934c656360a250560c71dfc9905b8ca2fd90b99d52a7f9a764c0aa7ab8ff8"
           },
           "disposition": "Adopted as returned by the review."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingSendEveryoneElse",
+          "issue": 5652,
+          "date": "2026-12-24",
+          "method": "Codex, one fresh isolated session for this language, the three rows together (accuracy, naturalness, collisions with the sibling EnviousMeet settings); first drafts by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/5652-everyone-else/drafts.json",
+            "sha256": "bb8467a1738894851cef765a569e75008288f3b61c38083716057585104e5d2d"
+          },
+          "prompt": {
+            "path": "additions/5652-everyone-else/review-driver.py.txt",
+            "sha256": "33f56743497775f60bdd8f6cde3993937b07f64993c1d7347e0b6cef47a8cf8e"
+          },
+          "output": {
+            "path": "additions/5652-everyone-else/reviews.json",
+            "sha256": "ee968aa148cfdadaed93659ec7c66498c6b70dd3108888423d8c9b5d6b5c81bb"
+          },
+          "disposition": "Adopted as returned by the review."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingNoteAppAppleNotes",
+          "issue": 5652,
+          "date": "2026-12-24",
+          "method": "Codex, one fresh isolated session for this language, the three rows together (accuracy, naturalness, collisions with the sibling EnviousMeet settings); first drafts by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/5652-apple-notes/drafts.json",
+            "sha256": "881c0869765a8411f14f62bf060bea95f5086722c721bfee554939ace186e511"
+          },
+          "prompt": {
+            "path": "additions/5652-apple-notes/review-driver.py.txt",
+            "sha256": "33f56743497775f60bdd8f6cde3993937b07f64993c1d7347e0b6cef47a8cf8e"
+          },
+          "output": {
+            "path": "additions/5652-apple-notes/reviews.json",
+            "sha256": "de81060ae6b48aa17354cd76437de3ced58ffeb3e348bf2ff894d7aca3b6ae9b"
+          },
+          "disposition": "Adopted as returned by the review."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "sl",
-      "contentSHA256": "d96a451778dacc33b4d79876d957c271c4ccd96c325afb5743143c401950dd65",
+      "contentSHA256": "5aa35e8dcf2e190fc463d40ec3ffe8e7cf0ab8c2e02d14e01b9c822af1980b11",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -52510,13 +53584,53 @@
             "sha256": "d07934c656360a250560c71dfc9905b8ca2fd90b99d52a7f9a764c0aa7ab8ff8"
           },
           "disposition": "Adopted as returned by the review."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingSendEveryoneElse",
+          "issue": 5652,
+          "date": "2026-12-24",
+          "method": "Codex, one fresh isolated session for this language, the three rows together (accuracy, naturalness, collisions with the sibling EnviousMeet settings); first drafts by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/5652-everyone-else/drafts.json",
+            "sha256": "bb8467a1738894851cef765a569e75008288f3b61c38083716057585104e5d2d"
+          },
+          "prompt": {
+            "path": "additions/5652-everyone-else/review-driver.py.txt",
+            "sha256": "33f56743497775f60bdd8f6cde3993937b07f64993c1d7347e0b6cef47a8cf8e"
+          },
+          "output": {
+            "path": "additions/5652-everyone-else/reviews.json",
+            "sha256": "ee968aa148cfdadaed93659ec7c66498c6b70dd3108888423d8c9b5d6b5c81bb"
+          },
+          "disposition": "Adopted as returned by the review."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingNoteAppAppleNotes",
+          "issue": 5652,
+          "date": "2026-12-24",
+          "method": "Codex, one fresh isolated session for this language, the three rows together (accuracy, naturalness, collisions with the sibling EnviousMeet settings); first drafts by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/5652-apple-notes/drafts.json",
+            "sha256": "881c0869765a8411f14f62bf060bea95f5086722c721bfee554939ace186e511"
+          },
+          "prompt": {
+            "path": "additions/5652-apple-notes/review-driver.py.txt",
+            "sha256": "33f56743497775f60bdd8f6cde3993937b07f64993c1d7347e0b6cef47a8cf8e"
+          },
+          "output": {
+            "path": "additions/5652-apple-notes/reviews.json",
+            "sha256": "de81060ae6b48aa17354cd76437de3ced58ffeb3e348bf2ff894d7aca3b6ae9b"
+          },
+          "disposition": "Adopted as returned by the review."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "sv",
-      "contentSHA256": "f445f632e3137ac76b9b0e1003a05c1a7af0bd2f6a914ebc668871317afeffcc",
+      "contentSHA256": "71e4a5320ae1bfaac06dedf0ddf1e8b9f5eab43666061ce1bf78ea4b060d8c4d",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -54399,13 +55513,53 @@
             "sha256": "d07934c656360a250560c71dfc9905b8ca2fd90b99d52a7f9a764c0aa7ab8ff8"
           },
           "disposition": "Adopted as returned by the review."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingSendEveryoneElse",
+          "issue": 5652,
+          "date": "2026-12-24",
+          "method": "Codex, one fresh isolated session for this language, the three rows together (accuracy, naturalness, collisions with the sibling EnviousMeet settings); first drafts by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/5652-everyone-else/drafts.json",
+            "sha256": "bb8467a1738894851cef765a569e75008288f3b61c38083716057585104e5d2d"
+          },
+          "prompt": {
+            "path": "additions/5652-everyone-else/review-driver.py.txt",
+            "sha256": "33f56743497775f60bdd8f6cde3993937b07f64993c1d7347e0b6cef47a8cf8e"
+          },
+          "output": {
+            "path": "additions/5652-everyone-else/reviews.json",
+            "sha256": "ee968aa148cfdadaed93659ec7c66498c6b70dd3108888423d8c9b5d6b5c81bb"
+          },
+          "disposition": "Adopted as returned by the review."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingNoteAppAppleNotes",
+          "issue": 5652,
+          "date": "2026-12-24",
+          "method": "Codex, one fresh isolated session for this language, the three rows together (accuracy, naturalness, collisions with the sibling EnviousMeet settings); first drafts by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/5652-apple-notes/drafts.json",
+            "sha256": "881c0869765a8411f14f62bf060bea95f5086722c721bfee554939ace186e511"
+          },
+          "prompt": {
+            "path": "additions/5652-apple-notes/review-driver.py.txt",
+            "sha256": "33f56743497775f60bdd8f6cde3993937b07f64993c1d7347e0b6cef47a8cf8e"
+          },
+          "output": {
+            "path": "additions/5652-apple-notes/reviews.json",
+            "sha256": "de81060ae6b48aa17354cd76437de3ced58ffeb3e348bf2ff894d7aca3b6ae9b"
+          },
+          "disposition": "Adopted as returned by the review."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "tr",
-      "contentSHA256": "c64e445964b12a40a6cf29f9a6a4c5b83a0bc1f64d7dacc90c9aa953be688b4c",
+      "contentSHA256": "afbd0c3dfeb06dda70ffc91bd61c56814afbfa1c4ad8f34deaf1c7599b48ab12",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -56288,13 +57442,53 @@
             "sha256": "d07934c656360a250560c71dfc9905b8ca2fd90b99d52a7f9a764c0aa7ab8ff8"
           },
           "disposition": "Adopted as returned by the review."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingSendEveryoneElse",
+          "issue": 5652,
+          "date": "2026-12-24",
+          "method": "Codex, one fresh isolated session for this language, the three rows together (accuracy, naturalness, collisions with the sibling EnviousMeet settings); first drafts by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/5652-everyone-else/drafts.json",
+            "sha256": "bb8467a1738894851cef765a569e75008288f3b61c38083716057585104e5d2d"
+          },
+          "prompt": {
+            "path": "additions/5652-everyone-else/review-driver.py.txt",
+            "sha256": "33f56743497775f60bdd8f6cde3993937b07f64993c1d7347e0b6cef47a8cf8e"
+          },
+          "output": {
+            "path": "additions/5652-everyone-else/reviews.json",
+            "sha256": "ee968aa148cfdadaed93659ec7c66498c6b70dd3108888423d8c9b5d6b5c81bb"
+          },
+          "disposition": "Adopted as returned by the review."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingNoteAppAppleNotes",
+          "issue": 5652,
+          "date": "2026-12-24",
+          "method": "Codex, one fresh isolated session for this language, the three rows together (accuracy, naturalness, collisions with the sibling EnviousMeet settings); first drafts by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/5652-apple-notes/drafts.json",
+            "sha256": "881c0869765a8411f14f62bf060bea95f5086722c721bfee554939ace186e511"
+          },
+          "prompt": {
+            "path": "additions/5652-apple-notes/review-driver.py.txt",
+            "sha256": "33f56743497775f60bdd8f6cde3993937b07f64993c1d7347e0b6cef47a8cf8e"
+          },
+          "output": {
+            "path": "additions/5652-apple-notes/reviews.json",
+            "sha256": "de81060ae6b48aa17354cd76437de3ced58ffeb3e348bf2ff894d7aca3b6ae9b"
+          },
+          "disposition": "Adopted as returned by the review."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "uk",
-      "contentSHA256": "6348a9fe3435fcf5aad899ed2208c4f047aaaebf44e1f797a1a39c83dac17e90",
+      "contentSHA256": "ca26cbdaf5a811e286d51b1cdcf1faf9b4b8848b21ad459137fc3c5bd1c98a5b",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -58186,13 +59380,53 @@
             "sha256": "d07934c656360a250560c71dfc9905b8ca2fd90b99d52a7f9a764c0aa7ab8ff8"
           },
           "disposition": "Adopted as returned by the review."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingSendEveryoneElse",
+          "issue": 5652,
+          "date": "2026-12-24",
+          "method": "Codex, one fresh isolated session for this language, the three rows together (accuracy, naturalness, collisions with the sibling EnviousMeet settings); first drafts by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/5652-everyone-else/drafts.json",
+            "sha256": "bb8467a1738894851cef765a569e75008288f3b61c38083716057585104e5d2d"
+          },
+          "prompt": {
+            "path": "additions/5652-everyone-else/review-driver.py.txt",
+            "sha256": "33f56743497775f60bdd8f6cde3993937b07f64993c1d7347e0b6cef47a8cf8e"
+          },
+          "output": {
+            "path": "additions/5652-everyone-else/reviews.json",
+            "sha256": "ee968aa148cfdadaed93659ec7c66498c6b70dd3108888423d8c9b5d6b5c81bb"
+          },
+          "disposition": "Adopted as returned by the review."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingNoteAppAppleNotes",
+          "issue": 5652,
+          "date": "2026-12-24",
+          "method": "Codex, one fresh isolated session for this language, the three rows together (accuracy, naturalness, collisions with the sibling EnviousMeet settings); first drafts by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/5652-apple-notes/drafts.json",
+            "sha256": "881c0869765a8411f14f62bf060bea95f5086722c721bfee554939ace186e511"
+          },
+          "prompt": {
+            "path": "additions/5652-apple-notes/review-driver.py.txt",
+            "sha256": "33f56743497775f60bdd8f6cde3993937b07f64993c1d7347e0b6cef47a8cf8e"
+          },
+          "output": {
+            "path": "additions/5652-apple-notes/reviews.json",
+            "sha256": "de81060ae6b48aa17354cd76437de3ced58ffeb3e348bf2ff894d7aca3b6ae9b"
+          },
+          "disposition": "Adopted as returned by the review."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "vi",
-      "contentSHA256": "d682a5c1b899f425caaf3804786b1e40d44509b547a185920ce94f7e21396c84",
+      "contentSHA256": "eab91ed4040aa4d8bfd9f72b466bf96cb2dde0a33bc9c2ddfeb19b1d411bd766",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -60075,13 +61309,53 @@
             "sha256": "d07934c656360a250560c71dfc9905b8ca2fd90b99d52a7f9a764c0aa7ab8ff8"
           },
           "disposition": "Adopted as returned by the review."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingSendEveryoneElse",
+          "issue": 5652,
+          "date": "2026-12-24",
+          "method": "Codex, one fresh isolated session for this language, the three rows together (accuracy, naturalness, collisions with the sibling EnviousMeet settings); first drafts by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/5652-everyone-else/drafts.json",
+            "sha256": "bb8467a1738894851cef765a569e75008288f3b61c38083716057585104e5d2d"
+          },
+          "prompt": {
+            "path": "additions/5652-everyone-else/review-driver.py.txt",
+            "sha256": "33f56743497775f60bdd8f6cde3993937b07f64993c1d7347e0b6cef47a8cf8e"
+          },
+          "output": {
+            "path": "additions/5652-everyone-else/reviews.json",
+            "sha256": "ee968aa148cfdadaed93659ec7c66498c6b70dd3108888423d8c9b5d6b5c81bb"
+          },
+          "disposition": "Adopted as returned by the review."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingNoteAppAppleNotes",
+          "issue": 5652,
+          "date": "2026-12-24",
+          "method": "Codex, one fresh isolated session for this language, the three rows together (accuracy, naturalness, collisions with the sibling EnviousMeet settings); first drafts by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/5652-apple-notes/drafts.json",
+            "sha256": "881c0869765a8411f14f62bf060bea95f5086722c721bfee554939ace186e511"
+          },
+          "prompt": {
+            "path": "additions/5652-apple-notes/review-driver.py.txt",
+            "sha256": "33f56743497775f60bdd8f6cde3993937b07f64993c1d7347e0b6cef47a8cf8e"
+          },
+          "output": {
+            "path": "additions/5652-apple-notes/reviews.json",
+            "sha256": "de81060ae6b48aa17354cd76437de3ced58ffeb3e348bf2ff894d7aca3b6ae9b"
+          },
+          "disposition": "Adopted as returned by the review."
         }
       ],
       "phraseExemptions": []
     },
     {
       "language": "zh",
-      "contentSHA256": "89751fb62593fae1fddb04c58e67a1955ffb8e9001a43de8f93ae6b1af057943",
+      "contentSHA256": "b04d8ace37b7f340dbaac6f92bdb92276de0a99306cf3cc9bb8d50ca96d5d18d",
       "reviews": [
         {
           "kind": "phase0-content",
@@ -61964,6 +63238,46 @@
             "sha256": "d07934c656360a250560c71dfc9905b8ca2fd90b99d52a7f9a764c0aa7ab8ff8"
           },
           "disposition": "Adopted as returned by the review."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingSendEveryoneElse",
+          "issue": 5652,
+          "date": "2026-12-24",
+          "method": "Codex, one fresh isolated session for this language, the three rows together (accuracy, naturalness, collisions with the sibling EnviousMeet settings); first drafts by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/5652-everyone-else/drafts.json",
+            "sha256": "bb8467a1738894851cef765a569e75008288f3b61c38083716057585104e5d2d"
+          },
+          "prompt": {
+            "path": "additions/5652-everyone-else/review-driver.py.txt",
+            "sha256": "33f56743497775f60bdd8f6cde3993937b07f64993c1d7347e0b6cef47a8cf8e"
+          },
+          "output": {
+            "path": "additions/5652-everyone-else/reviews.json",
+            "sha256": "ee968aa148cfdadaed93659ec7c66498c6b70dd3108888423d8c9b5d6b5c81bb"
+          },
+          "disposition": "Adopted as returned by the review."
+        },
+        {
+          "kind": "addition-content",
+          "id": "meetingNoteAppAppleNotes",
+          "issue": 5652,
+          "date": "2026-12-24",
+          "method": "Codex, one fresh isolated session for this language, the three rows together (accuracy, naturalness, collisions with the sibling EnviousMeet settings); first drafts by scripts/settings-map/draft-vocabulary.sh",
+          "draft": {
+            "path": "additions/5652-apple-notes/drafts.json",
+            "sha256": "881c0869765a8411f14f62bf060bea95f5086722c721bfee554939ace186e511"
+          },
+          "prompt": {
+            "path": "additions/5652-apple-notes/review-driver.py.txt",
+            "sha256": "33f56743497775f60bdd8f6cde3993937b07f64993c1d7347e0b6cef47a8cf8e"
+          },
+          "output": {
+            "path": "additions/5652-apple-notes/reviews.json",
+            "sha256": "de81060ae6b48aa17354cd76437de3ced58ffeb3e348bf2ff894d7aca3b6ae9b"
+          },
+          "disposition": "Adopted as returned by the review."
         }
       ],
       "phraseExemptions": []
@@ -62279,7 +63593,9 @@
     "yourWords.search": "e2edb884f10d397e3e04823d498a44c3c820f9115d7192febdf86633014248e0",
     "screenAwareness": "9ba3cc8bfc26f90680e483b4e4694294e232050e745a1ada2ee746fc78a6139f",
     "meetingNoteAppObsidian": "0504e7dd776123f7e7cdd27bc0fa4714d45d2869602200a2ac62a8065eb4d00e",
-    "meetings.tab.noteApps": "678e8cef5ccea8b46dbf22d74be05aad1169ec00558aeb9d690c0f4695a22a33"
+    "meetings.tab.noteApps": "678e8cef5ccea8b46dbf22d74be05aad1169ec00558aeb9d690c0f4695a22a33",
+    "meetingSendEveryoneElse": "4d8ee83a0d1c995e373d88ec9b03764b2b2fb88cffa459916c31e2b4ea002e2c",
+    "meetingNoteAppAppleNotes": "ca5e42c98ffaf98749731da96b2b17160111ee7fa2cb5e2e464f333a1f7fb09e"
   },
   "reviewedSourceNote": "Per searchable id, the SHA-256 of the English title and description its translations were reviewed against (reference/settings-map.json; SettingsSearchVocabularyTests.sourceFingerprint). First recorded 2026-10-07 at be0086b6 from the export the Phase 0 and council reviews covered. When a test names an id here, re-review that id's translated blocks, then record the hash the test prints. Limit: dynamic titles are bound by resolver name, not template wording."
 }

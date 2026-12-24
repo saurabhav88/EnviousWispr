@@ -5,6 +5,7 @@ import SwiftUI
 /// The setup window of every notes app (#5652): the title, the app's own sections around the
 /// parts to send, the sample note, an error and the buttons.
 struct NoteAppSetupLayout<Place: View, More: View>: View {
+  let app: NoteApp
   let title: LocalizedStringResource
   let turnOnTitle: LocalizedStringResource
   /// The app is on already, so the window changes it instead of turning it on.
@@ -45,7 +46,8 @@ struct NoteAppSetupLayout<Place: View, More: View>: View {
             LocalizedStringResource(
               "How a note will look", comment: "Note app setup: heading above the sample note."))
           NoteSampleCard(
-            title: NoteAppSetupModel.sampleTitle, date: NoteAppSetupModel.sampleDate, note: sample)
+            app: app, title: NoteAppSetupModel.sampleTitle, date: NoteAppSetupModel.sampleDate,
+            note: sample)
         }
         .frame(maxWidth: .infinity)
       }

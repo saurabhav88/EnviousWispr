@@ -1,0 +1,390 @@
+{
+  "meetingNoteAppAppleNotes": {
+    "id": "meetingNoteAppAppleNotes",
+    "blocks": [
+      {
+        "language": "ar",
+        "title": "ملاحظات Apple",
+        "words": [
+          "Apple Notes",
+          "ملاحظات Mac"
+        ],
+        "phrases": [
+          "حفظ ملاحظات الاجتماع في ملاحظات Apple",
+          "السماح بالوصول إلى ملاحظات Apple"
+        ]
+      },
+      {
+        "language": "bg",
+        "title": "Бележки на Apple",
+        "words": [
+          "Apple Notes",
+          "бележки на Mac"
+        ],
+        "phrases": [
+          "запис на бележките от срещата в Apple Notes",
+          "разрешение за достъп до Apple Notes"
+        ]
+      },
+      {
+        "language": "cs",
+        "title": "Poznámky Apple",
+        "words": [
+          "Apple Notes",
+          "poznámky na Macu"
+        ],
+        "phrases": [
+          "ukládat zápisy ze schůzek do Poznámek Apple",
+          "povolit přístup k Poznámkám Apple"
+        ]
+      },
+      {
+        "language": "da",
+        "title": "Apple Noter",
+        "words": [
+          "Apple Notes",
+          "Noter på Mac"
+        ],
+        "phrases": [
+          "gem mødereferater i Apple Noter",
+          "giv adgang til Apple Noter"
+        ]
+      },
+      {
+        "language": "de",
+        "words": [
+          "Apple Notes",
+          "Mac-Notizen"
+        ],
+        "phrases": [
+          "speichere Besprechungsnotizen in Apple Notizen",
+          "erlaube den Zugriff auf Apple Notizen"
+        ]
+      },
+      {
+        "language": "el",
+        "title": "Σημειώσεις Apple",
+        "words": [
+          "Apple Notes",
+          "σημειώσεις Mac"
+        ],
+        "phrases": [
+          "αποθήκευση σημειώσεων σύσκεψης στις Σημειώσεις Apple",
+          "άδεια πρόσβασης στις Σημειώσεις Apple"
+        ]
+      },
+      {
+        "language": "en",
+        "words": [
+          "Mac Notes",
+          "built-in Notes app"
+        ],
+        "phrases": [
+          "save meeting notes to Apple Notes",
+          "allow access to Apple Notes"
+        ]
+      },
+      {
+        "language": "es",
+        "words": [
+          "Apple Notes",
+          "Notas del Mac"
+        ],
+        "phrases": [
+          "guarda las notas de reuniones en Notas de Apple",
+          "permite el acceso a Notas de Apple"
+        ]
+      },
+      {
+        "language": "et",
+        "title": "Apple’i märkmed",
+        "words": [
+          "Apple Notes",
+          "Maci märkmed"
+        ],
+        "phrases": [
+          "salvesta koosoleku märkmed Apple’i märkmetesse",
+          "luba ligipääs Apple’i märkmetele"
+        ]
+      },
+      {
+        "language": "fi",
+        "title": "Applen Muistiinpanot",
+        "words": [
+          "Apple Notes",
+          "Macin muistiinpanot"
+        ],
+        "phrases": [
+          "tallenna kokousmuistiinpanot Applen Muistiinpanoihin",
+          "anna lupa käyttää Applen Muistiinpanoja"
+        ]
+      },
+      {
+        "language": "fr",
+        "words": [
+          "Notes sur Mac",
+          "Notes d’Apple"
+        ],
+        "phrases": [
+          "enregistrez vos notes de réunion dans Notes sur Mac",
+          "autorisez l’accès à Apple Notes"
+        ]
+      },
+      {
+        "language": "hi",
+        "title": "Apple नोट्स",
+        "words": [
+          "Apple Notes",
+          "Mac के नोट्स"
+        ],
+        "phrases": [
+          "मीटिंग के नोट्स Apple नोट्स में सेव करें",
+          "Apple नोट्स का ऐक्सेस दें"
+        ]
+      },
+      {
+        "language": "hr",
+        "title": "Apple Bilješke",
+        "words": [
+          "Apple Notes",
+          "bilješke na Macu"
+        ],
+        "phrases": [
+          "spremi bilješke sa sastanka u Apple Bilješke",
+          "dopusti pristup Apple Bilješkama"
+        ]
+      },
+      {
+        "language": "hu",
+        "title": "Apple Jegyzetek",
+        "words": [
+          "Apple Notes",
+          "Mac-jegyzetek"
+        ],
+        "phrases": [
+          "megbeszélés jegyzeteinek mentése az Apple Jegyzetekbe",
+          "hozzáférés engedélyezése az Apple Jegyzetekhez"
+        ]
+      },
+      {
+        "language": "it",
+        "title": "Note di Apple",
+        "words": [
+          "Apple Notes",
+          "Note del Mac"
+        ],
+        "phrases": [
+          "salva gli appunti delle riunioni in Note di Apple",
+          "consenti l’accesso a Note di Apple"
+        ]
+      },
+      {
+        "language": "ja",
+        "title": "Appleのメモ",
+        "words": [
+          "Apple Notes",
+          "Macのメモ",
+          "純正メモ"
+        ],
+        "phrases": [
+          "会議メモをMacのメモに保存",
+          "Appleのメモへのアクセスを許可"
+        ]
+      },
+      {
+        "language": "ko",
+        "title": "Apple 메모",
+        "words": [
+          "Apple Notes",
+          "맥 메모",
+          "기본 메모 앱"
+        ],
+        "phrases": [
+          "회의 메모를 Mac 메모 앱에 저장",
+          "Apple 메모 접근 허용"
+        ]
+      },
+      {
+        "language": "lt",
+        "title": "„Apple“ užrašai",
+        "words": [
+          "Apple Notes",
+          "„Mac“ užrašai"
+        ],
+        "phrases": [
+          "išsaugoti susitikimo užrašus „Apple“ užrašuose",
+          "leisti pasiekti „Apple“ užrašus"
+        ]
+      },
+      {
+        "language": "lv",
+        "title": "Apple piezīmes",
+        "words": [
+          "Apple Notes",
+          "Mac piezīmes"
+        ],
+        "phrases": [
+          "saglabāt sapulces pierakstus Apple piezīmēs",
+          "atļaut piekļuvi Apple piezīmēm"
+        ]
+      },
+      {
+        "language": "mt",
+        "title": "noti ta’ Apple",
+        "words": [
+          "Apple Notes",
+          "noti tal-Mac"
+        ],
+        "phrases": [
+          "issejvja n-noti tal-laqgħa f’Apple Notes",
+          "agħti aċċess għal Apple Notes"
+        ]
+      },
+      {
+        "language": "nl",
+        "title": "Apple Notities",
+        "words": [
+          "Apple Notes",
+          "Notities op de Mac"
+        ],
+        "phrases": [
+          "vergadernotities opslaan in Apple Notities",
+          "toegang geven tot Apple Notities"
+        ]
+      },
+      {
+        "language": "pl",
+        "title": "Notatki Apple",
+        "words": [
+          "Apple Notes",
+          "notatki na Macu"
+        ],
+        "phrases": [
+          "zapisuj notatki ze spotkań w Notatkach Apple",
+          "zezwól na dostęp do Notatek Apple"
+        ]
+      },
+      {
+        "language": "pt",
+        "title": "Notas da Apple",
+        "words": [
+          "Apple Notes",
+          "Notas do Mac"
+        ],
+        "phrases": [
+          "salvar notas de reuniões no app Notas da Apple",
+          "permitir acesso às Notas da Apple"
+        ]
+      },
+      {
+        "language": "ro",
+        "title": "Notițe Apple",
+        "words": [
+          "Apple Notes",
+          "notițe pe Mac"
+        ],
+        "phrases": [
+          "salvează notițele din ședințe în Apple Notes",
+          "permite accesul la Notițe Apple"
+        ]
+      },
+      {
+        "language": "ru",
+        "title": "Заметки Apple",
+        "words": [
+          "Apple Notes",
+          "заметки на Mac"
+        ],
+        "phrases": [
+          "сохранять заметки со встреч в Заметках Apple",
+          "разрешить доступ к Заметкам Apple"
+        ]
+      },
+      {
+        "language": "sk",
+        "title": "Poznámky Apple",
+        "words": [
+          "Apple Notes",
+          "poznámky na Macu"
+        ],
+        "phrases": [
+          "ukladať zápisy zo stretnutí do Poznámok Apple",
+          "povoliť prístup k Poznámkam Apple"
+        ]
+      },
+      {
+        "language": "sl",
+        "title": "Applovi zapiski",
+        "words": [
+          "Apple Notes",
+          "zapiski na Macu"
+        ],
+        "phrases": [
+          "shrani zapiske s sestanka v Apple Notes",
+          "dovoli dostop do Applovih zapiskov"
+        ]
+      },
+      {
+        "language": "sv",
+        "title": "Apples Anteckningar",
+        "words": [
+          "Apple Notes",
+          "Anteckningar på Mac"
+        ],
+        "phrases": [
+          "spara mötesanteckningar i Apples Anteckningar",
+          "ge åtkomst till Apples Anteckningar"
+        ]
+      },
+      {
+        "language": "tr",
+        "title": "Apple Notlar",
+        "words": [
+          "Apple Notes",
+          "Mac notları"
+        ],
+        "phrases": [
+          "toplantı notlarını Apple Notlar’a kaydet",
+          "Apple Notlar’a erişim izni ver"
+        ]
+      },
+      {
+        "language": "uk",
+        "title": "Нотатки Apple",
+        "words": [
+          "Apple Notes",
+          "нотатки на Mac"
+        ],
+        "phrases": [
+          "зберігати нотатки із зустрічей у Нотатках Apple",
+          "дозволити доступ до Нотаток Apple"
+        ]
+      },
+      {
+        "language": "vi",
+        "title": "Ghi chú của Apple",
+        "words": [
+          "Apple Notes",
+          "Ghi chú trên Mac"
+        ],
+        "phrases": [
+          "lưu ghi chú cuộc họp vào app Ghi chú trên Mac",
+          "cho phép truy cập Ghi chú của Apple"
+        ]
+      },
+      {
+        "language": "zh",
+        "title": "Apple备忘录",
+        "words": [
+          "Apple Notes",
+          "Mac备忘录",
+          "苹果备忘录"
+        ],
+        "phrases": [
+          "把会议笔记存到Mac备忘录",
+          "允许访问Apple备忘录"
+        ]
+      }
+    ]
+  }
+}
