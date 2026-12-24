@@ -1497,6 +1497,8 @@ public final class KernelDictationDriver: HeartPathTelemetryTarget {
         outcome.screenRead = nil
         outcome.emailLayoutApplied = nil
         outcome.screenFileNames = nil
+        outcome.screenNames = nil
+        outcome.screenNameCheck = nil
         outcome.caretCaptureRetried = nil
         outcome.caretCaptureRetryMs = nil
         // #1946: same hazard, eight more fields. These are written ONLY when the
@@ -1550,15 +1552,12 @@ public final class KernelDictationDriver: HeartPathTelemetryTarget {
         steps.llmPolish.preWarm()
         kernel.start(config: config, microphoneStartBudget: microphoneStartBudget)
         // #5556: after the start, so looking at the screen never delays the microphone.
-        context.screenReader?.begin(
-          context.targetApp.map {
+        beginScreenRead(
+          of: context.targetApp.map {
             ScreenReader.Target(
               pid: $0.processIdentifier, bundleID: $0.bundleIdentifier,
               isRemoteDesktop: SelectionAcquisition.isKeystrokeForwarding($0.bundleIdentifier))
-          },
-          // What it finds is part of AI polish: without it the app does not look at all.
-          enabled: config.screenAwareness && config.llmProvider != .none,
-          skippedApps: config.screenAwarenessSkippedApps)
+          }, for: config)
       case .live:
         bindStop(accepted: kernel.requestStop(), stopToken)
       case .arming:
@@ -2069,6 +2068,20 @@ public final class KernelDictationDriver: HeartPathTelemetryTarget {
     guard accepted, let stopToken, context.stopToken == nil else { return }
     context.stopToken = stopToken
     context.chordModifierClear?.gate?.bind(stopToken)
+  }
+
+  /// #5556: starts looking at the screen for a take with this setup. The task is the reader's.
+  @discardableResult
+  func beginScreenRead(
+    of target: ScreenReader.Target?, for config: DictationSessionConfig
+  ) -> Task<Void, Never>? {
+    context.screenReader?.begin(
+      target,
+      // What it finds is part of AI polish: without it the app does not look at all.
+      enabled: config.screenAwareness && config.llmProvider != .none,
+      skippedApps: config.screenAwarenessSkippedApps,
+      namesWanted: ScreenReader.canUseNames(config),
+      willReadNames: context.prepareScreenNameCheck)
   }
 
   /// #5556: the setting went off or an app was skipped; a take in progress stops using the screen.

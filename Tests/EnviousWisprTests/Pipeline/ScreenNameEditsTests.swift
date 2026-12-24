@@ -1,11 +1,12 @@
+import EnviousWisprCore
 import Foundation
 import Testing
 
 @testable import EnviousWisprPipeline
 @testable import EnviousWisprPostProcessing
 
-/// #5556 part 3: when this fails, a file name lands in the wrong place of the pasted text, or slow rules
-/// hold the paste.
+/// #5556 part 3: when this fails, a name lands in the wrong place of the pasted text, a name that the
+/// word check did not confirm is pasted, or a slow step holds the paste.
 @Suite("Screen spellings in the pasted text (#5556)", .tags(.productOutcome))
 struct ScreenNameEditsTests {
   private static func edits(_ said: String, _ names: [String: String]) -> ScreenNameEdits {
@@ -69,5 +70,99 @@ struct ScreenNameEditsTests {
     }
     #expect(edits?.count == 1 && edits?.text(in: said) == "Open SessionStore.swift.")
     #expect(edits?.changesLastWord == true)
+  }
+
+  // MARK: - People and files in one sentence
+
+  private struct Checker: LearnedWordChecking {
+    let armName = "test"
+    let scoresAreComparable = true
+    let answer: @Sendable ([LearnedWordCheckQuestion]) async throws -> [LearnedWordCheckDecision]
+
+    func decide(_ questions: [LearnedWordCheckQuestion]) async throws -> [LearnedWordCheckDecision] {
+      try await answer(questions)
+    }
+
+    /// The same answer to every question.
+    static func says(_ score: Double) -> Checker {
+      Checker { $0.map { .init(questionID: $0.id, approved: score > 0.5, score: score) } }
+    }
+  }
+
+  /// "Brian" is sure to be Bryan. Whether "Joakim" is Joaquin is a question. The second "Brian" belongs to
+  /// the file name, so only the file rules may change it.
+  private static let said = "Ask Brian and Joakim about Brian notes dot swift."
+  private static let sure = "Ask Bryan and Joakim about BryanNotes.swift."
+
+  private static func make(
+    _ checker: Checker?, within limit: Duration = .seconds(60),
+    words: ScreenNames.WordKnowledge = .sample, file: String? = "BryanNotes.swift"
+  ) async -> ScreenNameEdits? {
+    let window = ["Bryan Keller", "Joaquin Reyes"] + (file.map { [$0] } ?? [])
+    let files = ScreenFileNames(texts: window)
+    let names = ScreenSpelling(
+      items: window.map { ScreenItem(.text, $0) }, codingApp: false, words: words)
+    let fileRules: @Sendable () -> [ScreenNameEdits.Edit] = { files.edits(in: said) }
+    return await ScreenNameEdits.make(
+      for: said, within: limit, spelling: names, checker: checker,
+      fileRules: file == nil ? nil : fileRules)
+  }
+
+  @Test("Only a full set of answers decides a question, and what is sure changes without one")
+  func answersDecide() async throws {
+    struct Failure: Error {}
+    let cases: [(String, Checker?, ScreenNameEdits.Check, String)] = [
+      ("yes", .says(0.99), .answered, "Ask Bryan and Joaquin about BryanNotes.swift."),
+      ("no", .says(0.1), .answered, Self.sure),
+      ("late", Checker { _ in throw CancellationError() }, .late, Self.sure),
+      ("failed", Checker { _ in throw Failure() }, .unavailable, Self.sure),
+      ("no answer", Checker { _ in [] }, .unavailable, Self.sure),
+      (
+        "another id", Checker { $0.map { .init(questionID: $0.id + 1, approved: true, score: 0.99) } },
+        .unavailable, Self.sure
+      ),
+      ("no checker", nil, .unavailable, Self.sure),
+    ]
+    for (name, checker, check, shown) in cases {
+      let edits = try #require(await Self.make(checker), "\(name)")
+      #expect(edits.text(in: Self.said) == shown, "\(name)")
+      #expect(edits.check == check && edits.questionCount == 1, "\(name)")
+      #expect(edits.count == 1 && edits.nameCount == (shown == Self.sure ? 1 : 2), "\(name)")
+    }
+  }
+
+  @Test("A window with people and no file name changes the people")
+  func peopleOnly() async throws {
+    let edits = try #require(await Self.make(.says(0.99), file: nil))
+    #expect(edits.text(in: Self.said) == "Ask Bryan and Joaquin about Bryan notes dot swift.")
+    #expect(edits.count == nil && edits.nameCount == 3)
+  }
+
+  enum StuckStep: CaseIterable { case check, dictionary }
+
+  @Test("A check or a dictionary that hangs never holds the paste", arguments: StuckStep.allCases)
+  func neverWaitsForNames(_ stuck: StuckStep) async {
+    // Opened only after the answer. A paste that waits for the stuck step gets another `check` below.
+    let (check, dictionary) = (BoundedWait.Signal(), DispatchSemaphore(value: 0))
+    let known = ScreenNames.WordKnowledge.sample
+    let words = ScreenNames.WordKnowledge(
+      isOrdinary: known.isOrdinary, isKnownSpelling: known.isKnownSpelling,
+      nameWords: { text in
+        // It answered while the window was read, and hangs on the dictation.
+        if stuck == .dictionary, text == Self.said {
+          _ = dictionary.wait(timeout: .now() + 5)  // deadline-fallback: only when the paste waits for it
+        }
+        return known.nameWords(text)
+      }, placeWords: known.placeWords, isFamous: known.isFamous,
+      isOrdinaryPhrase: known.isOrdinaryPhrase)
+    let edits = await Self.make(
+      Checker { _ in
+        // deadline-fallback: only when the paste waits for it
+        try await BoundedWait.until(check, deadline: .seconds(5))
+        return []
+      }, within: .milliseconds(50), words: words, file: nil)
+    check.fire()
+    dictionary.signal()
+    #expect(edits?.check == .late)
   }
 }
