@@ -347,6 +347,7 @@ def main():
         (lib / "ensure-generated.sh").write_text(
             'ew_drop_stale_package_checkouts() { :; }\n'
             'ew_ensure_generated() { echo generate >> "$TRACE"; }\n')
+        (lib / "pinned-xcode.sh").write_text('ew_use_pinned_xcode() { echo pinned-xcode >> "$TRACE"; }\n')
         (lib / "launch-check.sh").write_text('ew_wait_for_launch() { echo launch-check >> "$TRACE"; return 1; }\n')
         (lib / "spm-seed.sh").write_text('ew_seed_on_exit() { :; }\new_seed_consume() { :; }\n'
                                          'ew_seed_resolve_or_unseed() { shift; "$@"; }\new_seed_publish() { :; }\n')
@@ -368,6 +369,8 @@ def main():
                [f"argv:build -project EnviousWispr.xcodeproj -scheme EnviousWispr-Dev -configuration Dev -derivedDataPath {dd} "
                 "-destination generic/platform=macOS -onlyUsePackageVersionsFromResolvedFile ARCHS=arm64 ONLY_ACTIVE_ARCH=YES "
                 "VALID_ARCHS=arm64"])
+        expect("12b the pinned Xcode is chosen before the first use of xcodebuild",
+               [l for l in t if l == "pinned-xcode" or l.startswith("argv:")][:1], ["pinned-xcode"])
         expect("13 a later failure (codesign) keeps exit 1; the compile's receipt stays; nothing was opened",
                (r.returncode, (dd / "ew-l10n-receipt.json").exists(), any(l.startswith("OPEN:") for l in t),
                 "lock:claim" in t), (1, True, False, True))
@@ -377,6 +380,20 @@ def main():
                            env=env_for(repo, STUB_RC=65, EW_DEV_APP_LABEL="test"), capture_output=True, text=True, timeout=120)
         expect("13b build-dev-app.sh: a failed compile exits 65 and leaves no receipt",
                (r.returncode, (dd / "ew-l10n-receipt.json").exists()), (65, False))
+
+        # 13d-13e. --with-tests compiles the test lane's scheme and runs nothing.
+        pathlib.Path(env_for(repo)["TRACE"]).unlink(missing_ok=True)
+        r = subprocess.run(["bash", str(repo / "scripts/build-dev-only.sh"), "--with-tests"], cwd=repo,
+                           env=env_for(repo), capture_output=True, text=True, timeout=120)
+        expect("13d build-dev-only.sh --with-tests: one compile of the test lane's scheme, with its receipt",
+               (r.returncode, [l for l in trace(repo) if l.startswith("argv:") and "-resolvePackageDependencies" not in l],
+                (dd / "ew-l10n-receipt.json").exists()),
+               (0, [f"argv:build-for-testing -project EnviousWispr.xcodeproj -scheme EnviousWispr -configuration Dev -derivedDataPath {dd} "
+                    "-destination platform=macOS,arch=arm64 -onlyUsePackageVersionsFromResolvedFile ARCHS=arm64 ONLY_ACTIVE_ARCH=YES "
+                    "VALID_ARCHS=arm64"], True))
+        r = subprocess.run(["bash", str(repo / "scripts/build-dev-only.sh"), "--tests"], cwd=repo,
+                           env=env_for(repo), capture_output=True, text=True, timeout=120)
+        expect("13e build-dev-only.sh refuses an unknown option", (r.returncode, "usage:" in r.stderr), (2, True))
 
         # 14. EW_SKIP_L10N_RECEIPT=1: still validates .derivedData/Dev and invalidates any old
         # receipt before building, then skips input-digest/publish and preserves build exit status.

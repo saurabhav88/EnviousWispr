@@ -205,7 +205,8 @@ struct TranscribeFileDoneLayoutTests {
     isWanted: Bool = true, hasSpeakers: Bool = true
   ) -> TranscribeFileVideoPlace {
     .on(
-      size, headerIsFixed: headerIsFixed, room: room, isWanted: isWanted, hasSpeakers: hasSpeakers)
+      size, headerIsFixed: headerIsFixed, room: room, isWanted: isWanted, hasSpeakers: hasSpeakers,
+      leastUnder: TranscribeFileVideoPlace.minimumTakeHeight)
   }
 
   @Test("without the speakers' card the column has room for the video in a lower window")
