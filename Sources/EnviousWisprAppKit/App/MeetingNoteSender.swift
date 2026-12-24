@@ -67,6 +67,8 @@ final class MeetingNoteSender {
       var removesForGood = false
       /// It did not go, and it is still asked for.
       var canCancel = false
+      /// It has started and can still happen, so nothing can be canceled: the line only closes.
+      var canClose = false
     }
 
     /// Why a note that has a rule waits for a click.
@@ -240,7 +242,7 @@ final class MeetingNoteSender {
       app: key.app, place: place?.displayName ?? "",
       action: request?.action ?? newlySaved[key] ?? (note.receipt == nil ? .create : nil),
       canChoosePlace: request?.action == .create, isOn: isOn(key.app),
-      canCancel: note.pending?.phase == .wanted)
+      canCancel: note.pending?.phase == .wanted, canClose: note.pending?.phase == .writing)
     if let action = sending[key] { return .sending(asking(about, action)) }
     // Nothing of ours is there, and the user turned the app off.
     if isOff(key.app), note.receipt == nil, note.pending?.phase != .writing { return nil }
@@ -894,6 +896,9 @@ final class MeetingNoteSender {
       await ask(key, attempt, isForGood ? .removeForGood : .remove)
     case .version: await ask(key, attempt, .replace)
     case .unknown(.unclear): await ask(key, attempt, isRemoval ? .removeUnseen : .replaceUnseen)
+    // The write that got no answer can still happen, for example on a slow disk.
+    case .unknown(let reason) where attempt.request.phase == .writing:
+      await markUnclear(key, attempt, reason)
     case .unknown(let reason): await fail(key, attempt, reason)
     case .missing where isRemoval: await land(key, attempt, nil)
     case .missing: await fail(key, attempt, .noteMissing)

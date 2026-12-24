@@ -466,7 +466,9 @@ enum MeetingSendCopy {
         title: title, text: words(failure, about, vaultName: vaultName),
         systemImage: "exclamationmark.triangle", tone: .error,
         buttons: buttons(failure, about)
-          + (about.canCancel ? [button(.cancel, about.app, .quiet)] : []))
+          + (about.canCancel ? [button(.cancel, about.app, .quiet)] : [])
+          + (about.canClose && failure != .unclear
+            ? [button(.closeUnclear, about.app, .close)] : []))
     }
     func question(
       title: String? = nil, _ text: String, _ buttons: [MeetingSendButton]
