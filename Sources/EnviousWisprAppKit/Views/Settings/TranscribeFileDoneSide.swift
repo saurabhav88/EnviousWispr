@@ -26,6 +26,15 @@ final class TranscribeFileDoneSound {
   var locateRequested = false
   /// What Locate original answered, until something plays.
   var locateAnswer: (text: String, isError: Bool)?
+  /// The silent picture that follows `player` (#5634); nil without a player.
+  private(set) var video: FileVideoFollower?
+  /// The picture runs only while both hold: the window can be seen, and the page has its place.
+  @ObservationIgnored var windowIsOnScreen = true { didSet { tellVideoWhetherSeen() } }
+  var hasVideoPlace = false { didSet { tellVideoWhetherSeen() } }
+  /// What the parts above the words of a narrow page do for the picture.
+  var videoSpare = TranscribeFileVideoSpare()
+  /// Whether the page shows the picture now.
+  var showsVideo: Bool { hasVideoPlace && video?.status == .showing }
 
   /// `playback` is replaceable so a test never opens a speaker.
   init(playback: ImportedRowPlayback = ImportedRowPlayback()) {
@@ -51,11 +60,32 @@ final class TranscribeFileDoneSound {
     if follow == .following, player?.state == .playing { follow = .suspended }
   }
 
+  /// One follower for each player: a new player, or none, lets go of the last one and its file.
+  func matchVideo() {
+    let player = player
+    guard video?.sound !== player else { return }
+    video?.drop()
+    video = nil
+    guard let player, let rowID, let source = playback.playableSource(for: rowID) else { return }
+    video = FileVideoFollower(
+      sound: player, url: source.url, isOnScreen: windowIsOnScreen && hasVideoPlace)
+  }
+
+  private func tellVideoWhetherSeen() { video?.isOnScreen = windowIsOnScreen && hasVideoPlace }
+
+  /// The page left: the player and its picture go. Named for the page, not "close": a close
+  /// call in this module counts as closing a window (`OverlayRetainedWindowTests`).
+  func pageLeft() {
+    playback.dropPlayer()
+    matchVideo()
+  }
+
   /// Another History row (another file), or none: nothing of the last one stays.
   func show(_ rowID: UUID?) {
     guard rowID != self.rowID else { return }
     self.rowID = rowID
     if let rowID { playback.discardPlaybackForAnotherRow(rowID) } else { playback.dropPlayer() }
+    matchVideo()
     follow = .following
     activeTurnID = nil
     hasPlayed = false
@@ -70,6 +100,7 @@ final class TranscribeFileDoneSound {
     arbiter: PlaybackArbiter?
   ) async {
     guard let rowID else { return }
+    defer { matchVideo() }
     guard let row = transcripts.currentRow(id: rowID) else {
       playback.dropPlayerForMissingRow(rowID, transcripts: transcripts)
       return
@@ -123,6 +154,7 @@ struct TranscribeFileDoneSoundScope<Content: View>: View {
   @Environment(TranscriptCoordinator.self) private var transcripts: TranscriptCoordinator?
   @Environment(MeetingCoordinator.self) private var meetings: MeetingCoordinator?
   @Environment(ImportedSources.self) private var sources: ImportedSources?
+  @Environment(MainWindowOnScreen.self) private var window: MainWindowOnScreen?
 
   private struct SourceKey: Equatable {
     let rowID: UUID?
@@ -164,7 +196,12 @@ struct TranscribeFileDoneSoundScope<Content: View>: View {
       .onChange(of: sound.player?.state) { _, state in
         if sound.playerMoved(to: state) { onFirstPlay() }
       }
-      .onDisappear { sound.playback.dropPlayer() }
+      // A player can also end by itself, when its file is deleted or can no longer be read.
+      .onChange(of: sound.player.map { ObjectIdentifier($0) }) { sound.matchVideo() }
+      .onChange(of: window?.isOnScreen ?? true, initial: true) { _, isOnScreen in
+        sound.windowIsOnScreen = isOnScreen
+      }
+      .onDisappear { sound.pageLeft() }
   }
 }
 
@@ -564,35 +601,228 @@ private struct TranscribeFileTakeRow: View {
   }
 }
 
+// MARK: - The column
+
+/// How much "Take it with you" says for itself.
+private enum TranscribeFileTakeForm {
+  /// Every file kind, and what each is for.
+  case full
+  /// Every file kind by its name, on a low page.
+  case names
+  /// Copy, Save as and Share, under a picture.
+  case short
+  /// The same three as the slim row has them, with no heading, in a low column.
+  case tight
+}
+
+/// What stands beside the document: the picture of a video that has one, "Take it with you" and
+/// "Who is talking". The picture and the card under it stay in place, and only the speakers scroll
+/// in the room that is left. With no picture both cards scroll as one.
+private struct TranscribeFileDoneColumn<Take: View, Speakers: View>: View {
+  let video: FileVideoFollower?
+  let hasSpeakers: Bool
+  @ViewBuilder let take: (TranscribeFileTakeForm) -> Take
+  @ViewBuilder let speakers: Speakers
+
+  var body: some View {
+    TranscribeFileVideoRoom(video: video, isColumn: true, hasSpeakers: hasSpeakers) {
+      height, place in
+      let showsVideo = place == .beside && video?.status == .showing
+      // Its own height, not the page's: a notice or one more line in the header takes from it.
+      let isLow = showsVideo || height < (hasSpeakers ? 520 : 310)
+      let gap = isLow ? DesignSpacing.xl : SettingsLayout.sectionSpacing
+      VStack(spacing: 0) {
+        if place == .beside, let video {
+          TranscribeFileVideoBox(video: video)
+            .id(ObjectIdentifier(video))
+            .padding(.bottom, showsVideo ? gap : 0)
+        }
+        if showsVideo {
+          pinnedTake(
+            in: TranscribeFileVideoPlace.roomForTake(inColumn: height, hasSpeakers: hasSpeakers)
+          )
+          .padding(.bottom, hasSpeakers ? gap : 0)
+        }
+        // One scroll view in every case, so a name being typed in it is never lost.
+        ScrollView {
+          VStack(spacing: gap) {
+            if !showsVideo { take(isLow ? .names : .full) }
+            if hasSpeakers { speakers }
+          }
+          .frame(minHeight: showsVideo ? nil : height, alignment: .top)
+        }
+        .scrollIndicators(isLow ? .automatic : .hidden)
+        .scrollBounceBehavior(.basedOnSize)
+      }
+    }
+  }
+
+  /// The card under the picture, never higher than `room`. Its last lines are the message about a
+  /// saved file: where even the smallest card has no room for them, they are reached by scrolling
+  /// inside the card's own place.
+  private func pinnedTake(in room: CGFloat) -> some View {
+    TranscribeFileHeightLimit(limit: room) {
+      ViewThatFits(in: .vertical) {
+        take(.short)
+        take(.tight)
+        ScrollView { take(.tight) }
+          .scrollBounceBehavior(.basedOnSize)
+      }
+    }
+  }
+}
+
+/// Offers its one child `limit` points of height, and is as high as the child makes itself.
+private struct TranscribeFileHeightLimit: Layout {
+  let limit: CGFloat
+
+  func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+    subviews.first?.sizeThatFits(offer(proposal.width)) ?? .zero
+  }
+
+  func placeSubviews(
+    in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()
+  ) {
+    subviews.first?.place(at: bounds.origin, proposal: offer(bounds.width))
+  }
+
+  private func offer(_ width: CGFloat?) -> ProposedViewSize {
+    ProposedViewSize(width: width, height: max(0, limit))
+  }
+}
+
+/// How Save as and Share stand in the short card: as wide as each other, always with their words.
+enum TranscribeFileShortButtons {
+  /// Beside each other.
+  case oneLine
+  /// Beside each other, longer words in two lines and with no symbol before them.
+  case twoLines
+  /// Under each other: words of Marked up that half a row cannot hold even so.
+  case stacked
+
+  /// `title` with its line break where the longer of the two lines is shortest.
+  static func inTwoLines(_ title: String) -> String {
+    let words = title.split(separator: " ")
+    let breaks = (1..<max(1, words.count)).map {
+      (words[..<$0].joined(separator: " "), words[$0...].joined(separator: " "))
+    }
+    return breaks.min { max($0.0.count, $0.1.count) < max($1.0.count, $1.1.count) }
+      .map { "\($0.0)\n\($0.1)" } ?? title
+  }
+}
+
+/// Puts its views beside each other, each as wide and as high as the largest one needs.
+private struct TranscribeFileEqualRow: Layout {
+  let spacing: CGFloat
+
+  func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+    let sizes = subviews.map { $0.sizeThatFits(.unspecified) }
+    let needed =
+      (sizes.map(\.width).max() ?? 0) * CGFloat(sizes.count) + spacing * CGFloat(sizes.count - 1)
+    return CGSize(
+      width: max(proposal.width ?? needed, needed), height: sizes.map(\.height).max() ?? 0)
+  }
+
+  func placeSubviews(
+    in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()
+  ) {
+    let step = (bounds.width + spacing) / CGFloat(max(1, subviews.count))
+    for (index, view) in subviews.enumerated() {
+      view.place(
+        at: CGPoint(x: bounds.minX + step * CGFloat(index), y: bounds.minY),
+        proposal: ProposedViewSize(width: step - spacing, height: bounds.height))
+    }
+  }
+}
+
 extension TranscribeFileView {
   // MARK: - Beside the document
 
-  /// "Take it with you" and "Who is talking", 300 points wide. It scrolls by itself, apart from
-  /// the document, on a page too low for both cards.
+  /// "Take it with you" and "Who is talking", 300 points wide, under the picture of a video. It
+  /// scrolls by itself, apart from the document, on a page too low for its cards.
   func doneSide(_ sound: TranscribeFileDoneSound) -> some View {
     let turns = coordinator.turns
     let speakers = TranscribeFileSpeaker.all(turns: turns, names: coordinator.speakerNames)
-    return GeometryReader { area in
-      // Its own height, not the page's: a notice or one more line in the header takes from it.
-      let isLow = area.size.height < (speakers.isEmpty ? 310 : 520)
-      ScrollView {
-        VStack(spacing: isLow ? DesignSpacing.xl : SettingsLayout.sectionSpacing) {
-          doneTakeCard(showsLines: !isLow)
-          if !speakers.isEmpty {
-            TranscribeFileSpeakersCard(
-              speakers: speakers,
-              isHearing: sound.player == nil ? nil : { sound.isHearing($0) },
-              onHear: { sound.hear($0, turns: turns ?? []) },
-              onRename: { id, name in await coordinator.renameSpeaker(id: id, name: name) },
-              onRenameCancelled: { coordinator.noteRenameCancelled() })
-          }
-        }
-        .frame(minHeight: area.size.height, alignment: .top)
+    return TranscribeFileDoneColumn(
+      video: sound.video, hasSpeakers: !speakers.isEmpty,
+      take: { doneTakeCard($0) },
+      speakers: {
+        TranscribeFileSpeakersCard(
+          speakers: speakers,
+          isHearing: sound.player == nil ? nil : { sound.isHearing($0) },
+          onHear: { sound.hear($0, turns: turns ?? []) },
+          onRename: { id, name in await coordinator.renameSpeaker(id: id, name: name) },
+          onRenameCancelled: { coordinator.noteRenameCancelled() })
       }
-      .scrollIndicators(isLow ? .automatic : .hidden)
-      .scrollBounceBehavior(.basedOnSize)
-    }
+    )
     .frame(width: 300)
+  }
+
+  @ViewBuilder
+  private func doneTakeCard(_ form: TranscribeFileTakeForm) -> some View {
+    switch form {
+    case .full: doneTakeCard(showsLines: true)
+    case .names: doneTakeCard(showsLines: false)
+    case .short: doneShortTakeCard(isTight: false)
+    case .tight: doneShortTakeCard(isTight: true)
+    }
+  }
+
+  /// Under a picture the file kinds go into the slim row's Save as menu, so that the picture,
+  /// this card and the speakers all have room.
+  private func doneShortTakeCard(isTight: Bool) -> some View {
+    let gap = isTight ? DesignSpacing.sm : DesignSpacing.md
+    return VStack(alignment: .leading, spacing: isTight ? DesignSpacing.sm : DesignSpacing.xl) {
+      doneTakeHead(isTight: isTight)
+      ViewThatFits(in: .horizontal) {
+        TranscribeFileEqualRow(spacing: gap) { doneShortButtons(.oneLine) }
+        TranscribeFileEqualRow(spacing: gap) { doneShortButtons(.twoLines) }
+        VStack(spacing: gap) { doneShortButtons(.stacked) }
+      }
+      if subtitleOffer.showsOriginalHint { doneSubtitleHint }
+      if let message = coordinator.saveMessage { doneSaveMessage(message) }
+    }
+    .padding(isTight ? DesignSpacing.md : DesignSpacing.xxl)
+    .modifier(TranscribeFileDoneCard())
+    .fixedSize(horizontal: false, vertical: true)
+  }
+
+  @ViewBuilder
+  private func doneShortButtons(_ buttons: TranscribeFileShortButtons) -> some View {
+    saveMenu(iconOnly: false, buttons)
+    shareLink {
+      doneWordsLabel(
+        coordinator.exportButtonLabels.share, systemImage: "square.and.arrow.up", buttons)
+    }
+  }
+
+  /// The card's name and Copy everything; in a low column Copy alone, as low as the slim row's.
+  private func doneTakeHead(isTight: Bool = false) -> some View {
+    let copy = copyPresentation
+    let size: EnviousButtonFace.Size = isTight ? .medium : .large
+    return VStack(alignment: .leading, spacing: SettingsLayout.rowPaddingH) {
+      if !isTight {
+        TranscribeFileDoneHeading(
+          title: String(
+            localized: "Take it with you",
+            comment:
+              "Transcribe a File, Done step: heading above Copy, Save and Share. Drawn in capitals."
+          ))
+      }
+      Button(action: copyEverything) {
+        EnviousButtonLabel(verbatim: copy.title, size: size, systemImage: copy.systemImage)
+          .frame(maxWidth: .infinity, minHeight: isTight ? nil : 28)
+      }
+      .settingsButton(
+        .filled, shape: .roundedRect, size: size, isEnabled: coordinator.hasDocument)
+    }
+  }
+
+  private var doneSubtitleHint: some View {
+    Text(verbatim: SubtitleUnavailableReason.cleanedTimingUnavailable.userFacingMessage)
+      .font(.stHelper)
+      .foregroundStyle(Color.stTextSecondary)
+      .fixedSize(horizontal: false, vertical: true)
   }
 
   /// Every way to hand the words over, with the rules the slim row has. While Marked up shows,
@@ -606,22 +836,7 @@ extension TranscribeFileView {
       marksUp ? labels.save : (showsLines ? words : nil)
     }
     return VStack(alignment: .leading, spacing: 0) {
-      VStack(alignment: .leading, spacing: SettingsLayout.rowPaddingH) {
-        TranscribeFileDoneHeading(
-          title: String(
-            localized: "Take it with you",
-            comment:
-              "Transcribe a File, Done step: heading above Copy, Save and Share. Drawn in capitals."
-          ))
-        let copy = copyPresentation
-        Button(action: copyEverything) {
-          EnviousButtonLabel(verbatim: copy.title, size: .large, systemImage: copy.systemImage)
-            .frame(maxWidth: .infinity, minHeight: 28)
-        }
-        .settingsButton(
-          .filled, shape: .roundedRect, size: .large, isEnabled: coordinator.hasDocument)
-      }
-      .padding(DesignSpacing.xxl)
+      doneTakeHead().padding(DesignSpacing.xxl)
       Group {
         Button {
           saveSubtitles(.srt, subtitles.capabilities)
@@ -653,10 +868,7 @@ extension TranscribeFileView {
       .buttonStyle(.plain)
       .disabled(!coordinator.hasDocument || !subtitles.capabilities.canExport)
       if subtitles.showsOriginalHint {
-        Text(verbatim: SubtitleUnavailableReason.cleanedTimingUnavailable.userFacingMessage)
-          .font(.stHelper)
-          .foregroundStyle(Color.stTextSecondary)
-          .fixedSize(horizontal: false, vertical: true)
+        doneSubtitleHint
           .padding(.horizontal, DesignSpacing.xxl)
           .padding(.bottom, DesignSpacing.md)
       }
@@ -847,15 +1059,41 @@ extension TranscribeFileView {
         doneIconLabel(
           "square.and.arrow.up", title: labels.share, enabled: coordinator.hasDocument)
       } else {
-        EnviousButtonLabel(
-          verbatim: labels.share, size: .medium, systemImage: "square.and.arrow.up"
-        )
-        .modifier(
-          EnviousButtonFace(
-            emphasis: .quiet, shape: .roundedRect, size: .medium,
-            paintsEnabled: coordinator.hasDocument))
+        doneWordsLabel(labels.share, systemImage: "square.and.arrow.up")
       }
     }
+  }
+
+  /// The face of Save as and of Share with their words: as wide as these on the slim row, and as
+  /// large as its place in the short card.
+  private func doneWordsLabel(
+    _ title: String, systemImage: String, opensMenu: Bool = false,
+    _ buttons: TranscribeFileShortButtons? = nil
+  ) -> some View {
+    let fills: CGFloat? = buttons == nil ? nil : .infinity
+    return Group {
+      if buttons == .twoLines {
+        HStack(spacing: DesignSpacing.xs) {
+          EnviousButtonLabel(
+            verbatim: TranscribeFileShortButtons.inTwoLines(title), size: .medium)
+          if opensMenu {
+            Image(systemName: "chevron.down").fontWeight(.semibold).imageScale(.small)
+              .accessibilityHidden(true)
+          }
+        }
+      } else {
+        EnviousButtonLabel(
+          verbatim: title, size: .medium, systemImage: buttons == .stacked ? nil : systemImage,
+          trailingSystemImage: opensMenu ? "chevron.down" : nil)
+      }
+    }
+    .multilineTextAlignment(.center)
+    .fixedSize(horizontal: buttons == .oneLine || buttons == .twoLines, vertical: buttons != nil)
+    .frame(maxWidth: fills, maxHeight: fills)
+    .modifier(
+      EnviousButtonFace(
+        emphasis: .quiet, shape: .roundedRect, size: .medium,
+        paintsEnabled: coordinator.hasDocument))
   }
 
   /// Play one speaker on a page with no room for "Who is talking". Absent, never dead, while
@@ -902,7 +1140,7 @@ extension TranscribeFileView {
     .help(title)
   }
 
-  private func saveMenu(iconOnly: Bool) -> some View {
+  private func saveMenu(iconOnly: Bool, _ buttons: TranscribeFileShortButtons? = nil) -> some View {
     let subtitles = subtitleOffer
     return Menu {
       Button(
@@ -941,23 +1179,15 @@ extension TranscribeFileView {
           "square.and.arrow.down", title: coordinator.exportButtonLabels.save, chevron: true,
           enabled: coordinator.hasDocument)
       } else {
-        EnviousButtonLabel(
-          verbatim: coordinator.exportButtonLabels.save,
-          size: .medium,
-          systemImage: "square.and.arrow.down",
-          trailingSystemImage: "chevron.down"
-        )
-        .modifier(
-          EnviousButtonFace(
-            emphasis: .quiet, shape: .roundedRect, size: .medium,
-            paintsEnabled: coordinator.hasDocument)
-        )
+        doneWordsLabel(
+          coordinator.exportButtonLabels.save, systemImage: "square.and.arrow.down",
+          opensMenu: true, buttons)
       }
     }
     .menuStyle(.button)
     .menuIndicator(.hidden)
     .buttonStyle(.plain)
-    .fixedSize()
+    .fixedSize(horizontal: buttons == nil, vertical: buttons == nil)
     .disabled(!coordinator.hasDocument)
     // The icon-only row has no visible words, so the control itself carries its name.
     .accessibilityLabel(coordinator.exportButtonLabels.save)
