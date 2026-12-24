@@ -168,6 +168,16 @@ final class NoteAppsModel {
 }
 
 extension NoteAppsSetup {
+  /// A page or a folder that is made again has a new address. What went to the old one goes there.
+  mutating func replace(_ gone: NotePlace, with made: NotePlace) {
+    if let meetings = self[gone.app]?.meetings, meetings.isSamePlace(as: gone) {
+      self[gone.app]?.meetings = made
+    }
+    for index in clients.indices where clients[index].place.isSamePlace(as: gone) {
+      clients[index].place = made
+    }
+  }
+
   /// There is one vault. Another one takes the folders of the same names, also those of clients.
   mutating func useVault(_ vault: ObsidianVault) {
     if let meetings = self[.obsidian]?.meetings {

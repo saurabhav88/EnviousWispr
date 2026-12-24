@@ -1238,6 +1238,22 @@ import Testing
       #expect(rig.onDisk?.receipt?.place.displayName == "Clients/Acme")
     }
 
+    @Test("a folder that is made again is the folder of its clients too, for their next notes")
+    func clientFollowsNewFolder() async throws {
+      let rig = try Rig()
+      let page = NotePlace.notion(pageID: "p", name: "Beta")
+      rig.setup.clients.append(.init(name: "Beta", domains: ["beta.example"], place: page))
+      rig.app.answers = [.refuses(.folderMissing)]
+      rig.send()
+      #expect(await rig.line() == "folderGone")
+      // In Notes and in Notion, a new folder of the same name has a new address.
+      rig.app.newFolder = Rig.elsewhere
+      rig.sender.createMissingFolder(rig.meeting, .obsidian)
+      #expect(await rig.line() == "saved")
+      #expect(rig.setup.clients.map(\.place) == [Rig.elsewhere, page])
+      #expect(rig.setup[.obsidian]?.meetings == Rig.elsewhere)
+    }
+
     // MARK: - The menu and leaving the page
 
     @Test("the menu knows what can be done now")
@@ -1360,6 +1376,7 @@ import Testing
       MeetingNoteSender(
         dependencies: .init(
           destinations: [.obsidian: destination ?? app], setup: { [self] in setup },
+          placeMadeAgain: { [self] in setup.replace($0, with: $1) },
           exists: { [self] _ in exists },
           source: { [self] _ in
             sourceReads += 1
