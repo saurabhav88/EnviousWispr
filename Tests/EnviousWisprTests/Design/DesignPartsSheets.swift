@@ -97,7 +97,7 @@ enum DesignPartsSheets {
     "NoteAppTickRow": "noteApps",
     "NoteAppFolderField": "noteApps",
     "NoteSampleCard": "noteApps",
-    "NoteAppSetupSheet": "noteApps",
+    "NoteAppSetupLayout": "noteApps",
     "NoteAppPlaceField": "noteApps",
     "NoteAppClientsSection": "noteApps",
     "NoteAppClientEditSheet": "noteApps",
@@ -704,7 +704,7 @@ enum DesignPartsSheets {
         DesignPartsSheets.label("MeetingSendPopover, with a known client and without one")
         popUp(parts.suggestion)
         popUp(.init())
-        DesignPartsSheets.label("NoteAppSetupSheet, at three quarters of its size")
+        DesignPartsSheets.label("NoteAppSetupLayout (Obsidian), at three quarters of its size")
         NoteAppSetupSheet(model: parts.setup)
           .sunlitSurfaceRoot()
           .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
