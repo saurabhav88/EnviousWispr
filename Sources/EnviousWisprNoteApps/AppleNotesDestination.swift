@@ -68,8 +68,8 @@ public protocol AppleNotesEvents: Sendable {
   func makeFolder(named name: String, accountID: String) async -> AppleNotesAnswer<String>
   func createNote(folderID: String, body: String) async -> AppleNotesAnswer<String>
   func state(noteID: String) async -> AppleNotesAnswer<AppleNotesState>
-  /// Whether the note has pictures, scans or files in it. New text deletes them.
-  func holdsFiles(noteID: String) async -> AppleNotesAnswer<Bool>
+  /// How many pictures, files, scans and tables the note has, or more: Notes can count one twice.
+  func embeddedItems(noteID: String) async -> AppleNotesAnswer<Int>
   func setBody(noteID: String, body: String) async -> AppleNotesAnswer<Void>
   func delete(noteID: String) async -> AppleNotesAnswer<Void>
   func show(noteID: String) async -> AppleNotesAnswer<Void>
@@ -151,16 +151,18 @@ public struct AppleNotesDestination: NoteDestination {
   public func update(
     _ receipt: NoteReceipt, with note: MeetingNote, keepOldCopy: Bool
   ) async -> NoteWrite {
+    let old: String
     switch await locate(receipt.noteID) {
-    // Our text has no image, so an image is the user's.
-    case .there(let state) where state.body.contains("<img"): return .nothingWritten(.holdsFiles)
-    case .there: break
+    case .there(let state): old = state.body
     case .missing: return .nothingWritten(.noteMissing)
     case .unknown(let reason): return .nothingWritten(reason)
     }
-    switch await events.holdsFiles(noteID: receipt.noteID) {
-    case .answered(false): break
-    case .answered(true): return .nothingWritten(.holdsFiles)
+    // New text deletes the user's pictures and files, and Notes cannot bring them back. Our text
+    // has none. A table is text that the user typed, and the user chose to replace that.
+    switch await events.embeddedItems(noteID: receipt.noteID) {
+    case .answered(let count):
+      let tables = old.components(separatedBy: "<table").count - 1
+      if count > tables || old.contains("<img") { return .nothingWritten(.holdsFiles) }
     case .refused(let code):
       return .nothingWritten(Self.failure(code, missing: .noteMissing, other: .unclear))
     case .noAnswer: return .nothingWritten(.unclear)

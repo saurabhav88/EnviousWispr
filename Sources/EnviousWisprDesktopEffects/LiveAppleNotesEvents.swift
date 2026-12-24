@@ -71,11 +71,15 @@ public struct LiveAppleNotesEvents: AppleNotesEvents {
     }
   }
 
-  public func holdsFiles(noteID: String) async -> AppleNotesAnswer<Bool> {
+  /// Notes does not count a PDF as an attachment and does not show it in the HTML (macOS 27). The
+  /// note's text has U+FFFC in the place of each item, a PDF too.
+  public func embeddedItems(noteID: String) async -> AppleNotesAnswer<Int> {
     await run {
-      try Self.send(
-        "core", "cnte", Self.object("note", id: noteID), [("kocl", Self.type("atts"))]
-      ).int32Value > 0
+      let note = Self.object("note", id: noteID)
+      let attachments = try Self.send("core", "cnte", note, [("kocl", Self.type("atts"))])
+      let text = try Self.string(of: "text", note)
+      return max(
+        Int(attachments.int32Value), text.unicodeScalars.count(where: { $0 == "\u{FFFC}" }))
     }
   }
 

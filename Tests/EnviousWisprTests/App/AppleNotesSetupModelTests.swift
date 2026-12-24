@@ -246,7 +246,7 @@ private final class FakeNotes: AppleNotesEvents {
 
   func createNote(folderID: String, body: String) async -> AppleNotesAnswer<String> { .noAnswer }
   func state(noteID: String) async -> AppleNotesAnswer<AppleNotesState> { .noAnswer }
-  func holdsFiles(noteID: String) async -> AppleNotesAnswer<Bool> { .noAnswer }
+  func embeddedItems(noteID: String) async -> AppleNotesAnswer<Int> { .noAnswer }
   func setBody(noteID: String, body: String) async -> AppleNotesAnswer<Void> { .noAnswer }
   func delete(noteID: String) async -> AppleNotesAnswer<Void> { .noAnswer }
   func show(noteID: String) async -> AppleNotesAnswer<Void> { .noAnswer }

@@ -148,6 +148,8 @@ struct NoteAppClientEditSheet: View {
               problem = nil
             })
         )
+        // Without its own element, the name would replace the names of the apps.
+        .accessibilityElement(children: .contain)
         .accessibilityLabel(Text(verbatim: MeetingSendCopy.appChoice))
         // The folder that is being made belongs to the app that is chosen now.
         .disabled(working)

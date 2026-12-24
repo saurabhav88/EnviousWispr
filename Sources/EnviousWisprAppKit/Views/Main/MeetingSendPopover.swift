@@ -188,6 +188,8 @@ struct MeetingSendPopover: View {
               problem = nil
             })
         )
+        // Without its own element, the name would replace the names of the apps.
+        .accessibilityElement(children: .contain)
         .accessibilityLabel(Text(verbatim: MeetingSendCopy.appChoice))
       }
       if let app {
