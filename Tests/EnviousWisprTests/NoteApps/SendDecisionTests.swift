@@ -134,6 +134,24 @@ struct SendDecisionTests {
       $0.setup = setup(extra: [rule("Other", "other.com", since: since)])
       $0.invitees = invitees(dana, Invitee(name: nil, address: "kim@other.com"))
     },
+    Row("e: own entry without address", .waits(.notConfirmed)) {
+      var mine = me
+      mine.address = nil
+      $0.invitees = [mine, dana]
+    },
+    Row("e: two clients, first listed switched on later", .waits(.moreThanOneCompany)) {
+      $0.setup = setup(client: now, extra: [rule("Other", "other.com", since: since)])
+      $0.invitees = invitees(dana, Invitee(name: nil, address: "kim@other.com"))
+    },
+    Row("e: two clients, last listed switched on later", .waits(.moreThanOneCompany)) {
+      $0.setup = setup(extra: [rule("Other", "other.com", since: now)])
+      $0.invitees = invitees(dana, Invitee(name: nil, address: "kim@other.com"))
+    },
+    Row("e: two clients, first listed uses an app that is off", .waits(.moreThanOneCompany)) {
+      let notion = NotePlace.notion(pageID: "p", name: "Other")
+      $0.setup.clients.insert(rule("Other", "other.com", since: since, place: notion), at: 0)
+      $0.invitees = invitees(dana, Invitee(name: nil, address: "kim@other.com"))
+    },
     Row("e: only the client declined", .waits(.notConfirmed)) {
       var declined = dana
       declined.declined = true
@@ -141,6 +159,10 @@ struct SendDecisionTests {
     },
     Row("f: nobody of the client in the call", .waits(.notConfirmed)) {
       $0.callNames = ["Me Myself", "Kim"]
+    },
+    Row("f: display name without case and accents", toClient) {
+      $0.invitees = invitees(Invitee(name: "Dana Lée", address: "dl@acme.com"))
+      $0.callNames = ["DANA LEE"]
     },
     Row("f: address words in any order", toClient) {
       $0.invitees = invitees(Invitee(name: nil, address: "dana.lee@acme.com"))

@@ -89,14 +89,21 @@ public enum SendDecision {
 
   public static func owed(_ facts: Facts) -> Decision {
     let invitees = facts.invitees ?? []
-    guard let rule = automaticRule(for: invitees, facts: facts) else {
-      return toMeetings(facts, invitees: invitees)
-    }
+    let rules = automaticRules(for: invitees, facts: facts)
+    guard !rules.isEmpty else { return toMeetings(facts, invitees: invitees) }
     // A meeting from before the client's switch was on waits, and does not go to Meetings.
-    guard let since = rule.automaticSince, facts.startedAt > since else { return .nothing }
+    let checked = rules.compactMap {
+      rule -> (rule: NoteAppsSetup.ClientRule, ready: Readiness)? in
+      guard let since = rule.automaticSince, facts.startedAt > since else { return nil }
+      return (rule, commonPart(facts, app: rule.place.app, since: since))
+    }
+    // Several rules are here only when the call proves no one of them, so the one whose app can
+    // say most speaks, whatever the order of the list.
+    guard let (rule, ready) = checked.max(by: { $0.ready.rank < $1.ready.rank }) else {
+      return .nothing
+    }
 
     let app = rule.place.app
-    let ready = commonPart(facts, app: app, since: since)
     let failure = proofFailure(facts, rule: rule, invitees: invitees)
     guard let failure else {
       switch ready {
@@ -116,10 +123,10 @@ public enum SendDecision {
     }
   }
 
-  /// The automatic rule of a client who was invited: the rule of the one company in the call
-  /// when there is one, else the first.
-  private static func automaticRule(for invitees: [ClientMatch.Invitee], facts: Facts)
-    -> NoteAppsSetup.ClientRule?
+  /// The automatic rules of the clients who were invited: only the rule of the one company in
+  /// the call when there is one.
+  private static func automaticRules(for invitees: [ClientMatch.Invitee], facts: Facts)
+    -> [NoteAppsSetup.ClientRule]
   {
     let invited = Set(invitees.filter { !$0.isSelf }.compactMap(\.domain))
     let rules = facts.setup.clients.filter {
@@ -129,9 +136,9 @@ public enum SendDecision {
     if outside.count == 1, let domain = outside.first,
       let rule = rules.first(where: { $0.domains.contains(domain) })
     {
-      return rule
+      return [rule]
     }
-    return rules.first
+    return rules
   }
 
   private static func toMeetings(_ facts: Facts, invitees: [ClientMatch.Invitee]) -> Decision {
@@ -151,6 +158,14 @@ public enum SendDecision {
   private enum Readiness {
     case ready(NoteParts)
     case stop(Decision)
+
+    var rank: Int {
+      switch self {
+      case .ready: 2
+      case .stop(.waits): 1
+      case .stop(.nothing), .stop(.owed): 0
+      }
+    }
   }
 
   /// Conditions a to c, for one app. Only an unfinished summary gives a reason, so age and
@@ -207,7 +222,7 @@ public enum SendDecision {
     if invitees.contains(where: { $0.isSelf && $0.declined }) { return .declined }
     guard let rivals = event.rivalEvents else { return .notConfirmed }
     if rivals != 0 { return .twoEvents }
-    if invitees.contains(where: { !$0.declined && !$0.isSelf && $0.domain == nil }) {
+    if invitees.contains(where: { !$0.declined && $0.domain == nil }) {
       return .notConfirmed
     }
     let own = ownDomains(facts)
