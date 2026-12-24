@@ -178,6 +178,32 @@ struct NoteAppClientsTests {
     #expect(both.place == place("Clients/Acme"))
   }
 
+  @Test("a client or everyone else can leave an app that is off, and can go back to it")
+  func appChoiceOwnAppOff() throws {
+    var value = setup(obsidianOn: false, notionOn: true)
+    value.clients = [acme(automatic: false)]
+    value.everyoneElse = .init(app: .obsidian, automaticSince: Date(timeIntervalSince1970: 1))
+    let noteApps = try model(value)
+    for subject in [NoteAppClientEditModel.Subject.client(value.clients[0].id), .everyoneElse] {
+      let edit = NoteAppClientEditModel(subject: subject, noteApps: noteApps)
+      #expect(edit.app == .obsidian)
+      #expect(edit.apps == [.obsidian, .notion])
+      edit.select(.notion)
+      #expect(edit.apps == [.obsidian, .notion])
+      #expect(edit.place == .notion(pageID: "p", name: "Notes"))
+      #expect(edit.save(place: .notion(pageID: "p", name: "Notes")))
+    }
+    #expect(noteApps.setup.clients[0].place.app == .notion)
+    #expect(noteApps.setup.everyoneElse?.app == .notion)
+
+    // With no other app on there is nothing to choose.
+    var alone = setup(obsidianOn: false)
+    alone.clients = value.clients
+    let edit = NoteAppClientEditModel(
+      subject: .client(alone.clients[0].id), noteApps: try model(alone))
+    #expect(edit.apps.isEmpty)
+  }
+
   @Test("Save is off for an empty name, and Remove changes nothing before the yes")
   func editClient() throws {
     var value = setup()

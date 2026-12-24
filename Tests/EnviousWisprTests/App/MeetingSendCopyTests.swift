@@ -45,6 +45,13 @@ struct MeetingSendCopyTests {
     ),
     (.askRemove(about()), " | You changed this note in Obsidian. Remove it anyway? | Remove!, Keep it"),
     (
+      .askRemove(
+        .init(
+          app: .appleNotes, place: "Meetings", action: .remove, canChoosePlace: false,
+          removesForGood: true)),
+      "You changed this note in Apple Notes. Remove it anyway? | You cannot get it back. | Remove!, Keep it"
+    ),
+    (
       .cannotSeeChanges(about(.appleNotes, action: .update)),
       " | Update replaces the note in Apple Notes, with any changes you made there. | Replace it!, Keep it"
     ),
@@ -102,6 +109,10 @@ struct MeetingSendCopyTests {
     ),
     (.noteLocked(about(.appleNotes)), " | This note is locked. | Try again"),
     (
+      .holdsFiles(about(.appleNotes, action: .update)),
+      "Not updated in Apple Notes. | This note holds pictures or files. Move them out of it, then try again. | Try again"
+    ),
+    (
       .tooLarge(about(.notion)),
       " | This note is too long for Notion with the transcript. | Send without transcript"
     ),
@@ -136,6 +147,8 @@ struct MeetingSendCopyTests {
     .blockedByAdmin: "Your Notion admin must allow EnviousWispr. | Try again",
     .placeReadOnly: "You cannot add notes to this Notion page. | Choose page…",
     .noteLocked: "This note is locked. | Try again",
+    .holdsFiles:
+      "This note holds pictures or files. Move them out of it, then try again. | Try again",
     .tooLarge: "This note is too long for Notion with the transcript. | Send without transcript",
     .appChanged: "Update EnviousWispr to send to Notion. | ",
     .typingNotSaved: "Your latest notes could not be saved, so we did not send this. | Try again",

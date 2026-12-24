@@ -516,6 +516,24 @@ import Testing
       #expect(rig.record == "stopped")
     }
 
+    @Test("the question before removing says when the note cannot come back; Remove removes")
+    func removeForGood() async throws {
+      let rig = try Rig()
+      try rig.put(.sent)
+      rig.app.editNote()
+      rig.app.hasNoTrash = true
+      rig.sender.undo(rig.meeting, .obsidian)
+      #expect(await rig.line() == "askRemove")
+      guard case .askRemove(let about)? = rig.sender.lines(for: rig.meeting).first else {
+        Issue.record("no question")
+        return
+      }
+      #expect(about.removesForGood)
+      rig.sender.confirmRemove(rig.meeting, .obsidian)
+      #expect(await rig.line() == nil)
+      #expect(rig.app.notes.isEmpty)
+    }
+
     /// An update or a removal whose answer never came.
     struct Unanswered: CustomTestStringConvertible {
       let event: Event
@@ -822,7 +840,8 @@ import Testing
       (.folderMissing, "folderGone"), (.permissionRefused, "permissionRefused"),
       (.signInNeeded, "signIn"), (.signInUnreadable, "signInUnreadable"),
       (.blockedByAdmin, "blockedByAdmin"), (.placeReadOnly, "placeReadOnly"),
-      (.noteLocked, "noteLocked"), (.tooLarge, "tooLarge"), (.appChanged, "appChanged"),
+      (.noteLocked, "noteLocked"), (.holdsFiles, "holdsFiles"), (.tooLarge, "tooLarge"),
+      (.appChanged, "appChanged"),
       (.writeFailed, "failed"),
     ]
 
@@ -1219,6 +1238,22 @@ import Testing
       #expect(rig.onDisk?.receipt?.place.displayName == "Clients/Acme")
     }
 
+    @Test("a folder that is made again is the folder of its clients too, for their next notes")
+    func clientFollowsNewFolder() async throws {
+      let rig = try Rig()
+      let page = NotePlace.notion(pageID: "p", name: "Beta")
+      rig.setup.clients.append(.init(name: "Beta", domains: ["beta.example"], place: page))
+      rig.app.answers = [.refuses(.folderMissing)]
+      rig.send()
+      #expect(await rig.line() == "folderGone")
+      // In Notes and in Notion, a new folder of the same name has a new address.
+      rig.app.newFolder = Rig.elsewhere
+      rig.sender.createMissingFolder(rig.meeting, .obsidian)
+      #expect(await rig.line() == "saved")
+      #expect(rig.setup.clients.map(\.place) == [Rig.elsewhere, page])
+      #expect(rig.setup[.obsidian]?.meetings == Rig.elsewhere)
+    }
+
     // MARK: - The menu and leaving the page
 
     @Test("the menu knows what can be done now")
@@ -1341,6 +1376,7 @@ import Testing
       MeetingNoteSender(
         dependencies: .init(
           destinations: [.obsidian: destination ?? app], setup: { [self] in setup },
+          placeMadeAgain: { [self] in setup.replace($0, with: $1) },
           exists: { [self] _ in exists },
           source: { [self] _ in
             sourceReads += 1
@@ -1503,6 +1539,7 @@ final class FakeNotesApp: NoteVersionPredicting {
   var findAnswer: NoteLookup?
   var versionAnswer: NoteVersion?
   var openingAnswer: NoteOpening?
+  var hasNoTrash = false
   /// Places that cannot be searched now.
   var unreachable: Set<NotePlace> = []
   /// What Create folder makes. Nil: the same place.
@@ -1592,6 +1629,8 @@ final class FakeNotesApp: NoteVersionPredicting {
         return .removed
       }, refused: { .notRemoved($0) }, noAnswer: .noAnswer)
   }
+
+  func removesForGood(_ receipt: NoteReceipt) async -> Bool { hasNoTrash }
 
   func opening(_ receipt: NoteReceipt) async -> NoteOpening {
     if let openingAnswer { return openingAnswer }

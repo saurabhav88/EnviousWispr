@@ -513,6 +513,7 @@
       case .blockedByAdmin: name = "blockedByAdmin"
       case .permissionRefused: name = "permissionRefused"
       case .noteLocked: name = "noteLocked"
+      case .holdsFiles: name = "holdsFiles"
       case .tooLarge: name = "tooLarge"
       case .appChanged: name = "appChanged"
       case .typingNotSaved: name = "typingNotSaved"
@@ -554,7 +555,7 @@
       case .obsidian(let vaultPath, _, let folder):
         return ["vaultPath": vaultPath, "folder": folder]
       case .notion(let pageID, let name): return ["pageID": pageID, "name": name]
-      case .appleNotes(let accountID, let folderID, let name):
+      case .appleNotes(let accountID, let folderID, let name, _):
         return ["accountID": accountID, "folderID": folderID, "name": name]
       }
     }

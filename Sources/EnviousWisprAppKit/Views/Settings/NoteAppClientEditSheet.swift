@@ -23,32 +23,37 @@ final class NoteAppClientEditModel: Identifiable {
 
   /// The saved client as the window opened it. Nil for "Everyone else".
   @ObservationIgnored let client: NoteAppsSetup.ClientRule?
+  /// The app that the window opened with.
+  @ObservationIgnored private let ownApp: NoteApp
   @ObservationIgnored private let noteApps: NoteAppsModel
 
   init(subject: Subject, noteApps: NoteAppsModel) {
     self.subject = subject
     self.noteApps = noteApps
     let setup = noteApps.setup
+    let first = setup.appsOn.first ?? .obsidian
     switch subject {
     case .client(let id):
       let client = setup.clients.first { $0.id == id }
       self.client = client
       name = client?.name ?? ""
       domains = client?.domains ?? []
-      app = client?.place.app ?? setup.appsOn.first ?? .obsidian
+      ownApp = client?.place.app ?? first
     case .everyoneElse:
       client = nil
       name = ""
       domains = []
-      app = setup.everyoneElse?.app ?? setup.appsOn.first ?? .obsidian
+      ownApp = setup.everyoneElse?.app ?? first
     }
+    app = ownApp
   }
 
-  /// What the app choice offers. Empty: there is no choice to show.
+  /// What the app choice offers: the apps that are on, and the one the window opened with, so
+  /// that a client can leave an app that is off. Empty: there is no choice to show.
   var apps: [NoteApp] {
     let on = noteApps.setup.appsOn
-    guard on.count > 1 else { return [] }
-    return on.contains(app) ? on : on + [app]
+    let offered = NoteApp.allCases.filter { on.contains($0) || $0 == ownApp }
+    return offered.count > 1 ? offered : []
   }
 
   /// The client's own folder in its own app, else the app's Meetings folder.
@@ -122,6 +127,8 @@ struct NoteAppClientEditSheet: View {
 
   private var isClient: Bool { model.subject != .everyoneElse }
 
+  private var place: NotePlace? { model.place.map(list.asListed) }
+
   var body: some View {
     VStack(alignment: .leading, spacing: 16) {
       header
@@ -141,9 +148,13 @@ struct NoteAppClientEditSheet: View {
               problem = nil
             })
         )
+        // Without its own element, the name would replace the names of the apps.
+        .accessibilityElement(children: .contain)
         .accessibilityLabel(Text(verbatim: MeetingSendCopy.appChoice))
+        // The folder that is being made belongs to the app that is chosen now.
+        .disabled(working)
       }
-      if let place = model.place {
+      if let place {
         NoteAppPlaceField(
           app: model.app, place: place, list: $list, chosen: $model.chosen, newName: $newName,
           problem: $problem, working: $working,
@@ -259,7 +270,7 @@ struct NoteAppClientEditSheet: View {
 
   /// Makes the folder first when one is asked for, as the send pop-up does.
   private func save() {
-    guard canSave, let place = model.place else { return }
+    guard canSave, let place else { return }
     var isNew = false
     if case .found(let places) = list { isNew = MeetingSendPopover.isNew(place, among: places) }
     let folder = MeetingSendPopover.folderToMake(named: newName, place: place, isNew: isNew)
@@ -295,7 +306,7 @@ struct NoteAppClientEditSheet: View {
     problem = MeetingSendCopy.placeWords(
       reason,
       .init(
-        app: model.app, place: model.place?.displayName ?? "", action: .create,
+        app: model.app, place: place?.displayName ?? "", action: .create,
         canChoosePlace: true),
       making: making)
   }

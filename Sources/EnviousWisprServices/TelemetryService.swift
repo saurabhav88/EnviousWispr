@@ -4861,6 +4861,7 @@ public final class TelemetryService {
     case .blockedByAdmin: "blocked_by_admin"
     case .placeReadOnly: "place_read_only"
     case .noteLocked: "note_locked"
+    case .holdsFiles: "holds_files"
     case .tooLarge: "too_large"
     case .appChanged: "app_changed"
     case .typingNotSaved: "typing_not_saved"

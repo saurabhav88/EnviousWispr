@@ -48,13 +48,15 @@ struct MeetingSendPopover: View {
     }
   }
 
-  private var place: NotePlace? {
-    if let chosen, chosen.app == app { return chosen }
+  private var start: MeetingSendSuggestion.Start? {
+    if let chosen, chosen.app == app { return .init(place: chosen) }
     switch popUp.mode {
-    case .send: return savedPlace.flatMap { suggestion().startPlace(meetings: $0, list: list) }
-    case .choosePlace: return savedPlace
+    case .send: return savedPlace.flatMap { suggestion().start(meetings: $0, list: list) }
+    case .choosePlace: return savedPlace.map { .init(place: list.asListed($0)) }
     }
   }
+
+  private var place: NotePlace? { start?.place }
 
   private var places: [NotePlace]? {
     if case .found(let places) = list { places } else { nil }
@@ -67,7 +69,9 @@ struct MeetingSendPopover: View {
 
   /// The folder or page is not there yet.
   static func isNew(_ place: NotePlace, among places: [NotePlace]) -> Bool {
-    guard case .obsidian(_, _, let folder) = place else { return !places.contains(place) }
+    guard case .obsidian(_, _, let folder) = place else {
+      return !places.contains { $0.isSamePlace(as: place) }
+    }
     return !folder.isEmpty
       && !places.contains { $0.displayName.caseInsensitiveCompare(folder) == .orderedSame }
   }
@@ -85,6 +89,13 @@ struct MeetingSendPopover: View {
         case .failure: .failed
         }
     }
+
+    /// `place` with the name that it has now. A page and a Notes folder keep their id when the
+    /// user gives them another name; a vault folder is its name.
+    func asListed(_ place: NotePlace) -> NotePlace {
+      guard case .found(let places) = self, place.app != .obsidian else { return place }
+      return places.first { $0.isSamePlace(as: place) } ?? place
+    }
   }
 
   /// Send waits for the folder list: without it we cannot tell that a folder must be made first.
@@ -96,11 +107,11 @@ struct MeetingSendPopover: View {
 
   /// `made` can be a folder that was there already; the list holds each one once.
   static func adding(_ made: NotePlace, to places: [NotePlace]) -> [NotePlace] {
-    places.contains(made) ? places : places + [made]
+    places.contains { $0.isSamePlace(as: made) } ? places : places + [made]
   }
 
-  /// The folder that must be made before the note can go: the one that is being named, else a
-  /// place that is not there yet.
+  /// The folder that must be made before the note can go: the one that is being named or that the
+  /// pop-up starts with, else a place that is not there yet.
   static func folderToMake(named typed: String?, place: NotePlace, isNew: Bool) -> String? {
     let typed = (typed ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
     if !typed.isEmpty { return typed }
@@ -140,11 +151,12 @@ struct MeetingSendPopover: View {
   }
 
   /// A vault's root has no folder name; it is shown with the vault's name.
-  nonisolated static func name(of place: NotePlace) -> String {
+  /// `places`: the list it is shown in, so that two folders of one name can be told apart.
+  nonisolated static func name(of place: NotePlace, among places: [NotePlace] = []) -> String {
     if case .obsidian(let path, _, let folder) = place, folder.isEmpty {
       return URL(filePath: path).lastPathComponent
     }
-    return place.displayName
+    return place.displayName(among: places)
   }
 
   var body: some View {
@@ -176,14 +188,17 @@ struct MeetingSendPopover: View {
               problem = nil
             })
         )
+        // Without its own element, the name would replace the names of the apps.
+        .accessibilityElement(children: .contain)
         .accessibilityLabel(Text(verbatim: MeetingSendCopy.appChoice))
       }
       if let app {
-        if let place {
+        if let start {
           NoteAppPlaceField(
-            app: app, place: place,
+            app: app, place: start.place, startsNew: start.newName,
             list: Binding(get: { lists[app] ?? .loading }, set: { lists[app] = $0 }),
-            chosen: $chosen, newName: naming(beside: place), problem: $problem, working: $working,
+            chosen: $chosen, newName: naming(beside: start.place), problem: $problem,
+            working: $working,
             makePlace: { await sender.makePlace(named: $0, beside: $1) },
             failed: { show($0, making: true) })
         } else if list == .loading {
@@ -270,7 +285,7 @@ struct MeetingSendPopover: View {
   }
 
   private var isNaming: Bool {
-    newName?.contains { !$0.isWhitespace } == true
+    (newName ?? start?.newName)?.contains { !$0.isWhitespace } == true
   }
 
   private var title: String {
@@ -287,7 +302,8 @@ struct MeetingSendPopover: View {
   private func confirm() {
     guard canSend, let app, let place else { return }
     let parts = noteApps.setup[app]?.parts
-    let folder = Self.folderToMake(named: newName, place: place, isNew: isNewFolder)
+    let folder = Self.folderToMake(
+      named: newName ?? start?.newName, place: place, isNew: isNewFolder)
     let shown = suggestion()
     let isTicked = asksForFuture && tickedFor == client?.domains
     working = true
@@ -309,7 +325,9 @@ struct MeetingSendPopover: View {
     guard let app else { return }
     problem = MeetingSendCopy.placeWords(
       reason,
-      .init(app: app, place: place?.displayName ?? "", action: .create, canChoosePlace: true),
+      .init(
+        app: app, place: start?.newName ?? place?.displayName ?? "", action: .create,
+        canChoosePlace: true),
       making: making)
   }
 }

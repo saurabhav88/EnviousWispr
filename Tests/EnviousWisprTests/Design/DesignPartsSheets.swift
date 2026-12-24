@@ -97,7 +97,7 @@ enum DesignPartsSheets {
     "NoteAppTickRow": "noteApps",
     "NoteAppFolderField": "noteApps",
     "NoteSampleCard": "noteApps",
-    "NoteAppSetupSheet": "noteApps",
+    "NoteAppSetupLayout": "noteApps",
     "NoteAppPlaceField": "noteApps",
     "NoteAppClientsSection": "noteApps",
     "NoteAppClientEditSheet": "noteApps",
@@ -691,12 +691,14 @@ enum DesignPartsSheets {
           .settingsButton(.quiet, isEnabled: true)
         }
         NoteAppFolderField(name: "No vault chosen", path: "") { EmptyView() }
-        DesignPartsSheets.label("NoteSampleCard")
-        NoteSampleCard(
-          title: NoteAppSetupModel.sampleTitle, date: NoteAppSetupModel.sampleDate,
-          note: NoteAppSetupModel.sample(parts: NoteParts())
-        )
-        .frame(height: 360)
+        DesignPartsSheets.label("NoteSampleCard, for Obsidian and for Apple Notes")
+        ForEach([NoteApp.obsidian, .appleNotes], id: \.self) { app in
+          NoteSampleCard(
+            app: app, title: NoteAppSetupModel.sampleTitle, date: NoteAppSetupModel.sampleDate,
+            note: NoteAppSetupModel.sample(parts: NoteParts())
+          )
+          .frame(height: 360)
+        }
         DesignPartsSheets.label("MeetingSendLine: saved, changed on both sides, vault gone")
         Self.line(.saved(Self.about(.create)))
         Self.line(.conflict(Self.about(.update)))
@@ -704,7 +706,7 @@ enum DesignPartsSheets {
         DesignPartsSheets.label("MeetingSendPopover, with a known client and without one")
         popUp(parts.suggestion)
         popUp(.init())
-        DesignPartsSheets.label("NoteAppSetupSheet, at three quarters of its size")
+        DesignPartsSheets.label("NoteAppSetupLayout (Obsidian), at three quarters of its size")
         NoteAppSetupSheet(model: parts.setup)
           .sunlitSurfaceRoot()
           .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))

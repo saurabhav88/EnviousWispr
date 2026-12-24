@@ -12,32 +12,41 @@ import Testing
 struct NoteAppsTabTests {
   init() { _ = NSApplication.shared }
 
-  private func setup(_ parts: NoteParts, isOn: Bool = true) -> NoteAppsSetup.AppSetup {
-    .init(
-      isOn: isOn, parts: parts,
-      meetings: .obsidian(vaultPath: "/Users/x/Documents/Work", bookmark: nil, folder: "Meetings"))
-  }
+  private static let vault = NotePlace.obsidian(
+    vaultPath: "/Users/x/Documents/Work", bookmark: nil, folder: "Meetings")
+  private static let folder = NotePlace.appleNotes(
+    accountID: "a", folderID: "f", name: "Meetings", account: "iCloud")
 
-  @Test("an app that is off keeps the usual line")
+  @Test("an app that is off, or that sends nothing, keeps the usual line")
   func off() {
-    #expect(NoteAppsCopy.onLine(setup(NoteParts(), isOn: false)) == nil)
+    for place in [Self.vault, Self.folder] {
+      #expect(NoteAppsCopy.onLine(.init(isOn: false, parts: NoteParts(), meetings: place)) == nil)
+      let nothing = NoteParts(summary: false, ownNotes: false, transcript: false)
+      #expect(NoteAppsCopy.onLine(.init(isOn: true, parts: nothing, meetings: place)) == nil)
+    }
     #expect(String(localized: NoteAppsCopy.obsidianShort) == "Choose the vault for your notes.")
+    #expect(String(localized: NoteAppsCopy.appleNotesShort) == "Your Mac asks for permission once.")
   }
 
   @Test(
-    "an app that is on names the vault and each set of parts",
+    "an app that is on names the vault or the folder, and each set of parts",
     arguments: [
-      (true, true, false, "Work vault. Sends the summary and your notes."),
-      (true, false, false, "Work vault. Sends the summary."),
-      (false, true, false, "Work vault. Sends your notes."),
-      (false, false, true, "Work vault. Sends the full transcript."),
-      (true, false, true, "Work vault. Sends the summary and the full transcript."),
-      (false, true, true, "Work vault. Sends your notes and the full transcript."),
-      (true, true, true, "Work vault. Sends the summary, your notes and the full transcript."),
+      (true, true, false, "Sends the summary and your notes."),
+      (true, false, false, "Sends the summary."),
+      (false, true, false, "Sends your notes."),
+      (false, false, true, "Sends the full transcript."),
+      (true, false, true, "Sends the summary and the full transcript."),
+      (false, true, true, "Sends your notes and the full transcript."),
+      (true, true, true, "Sends the summary, your notes and the full transcript."),
     ])
   func on(summary: Bool, ownNotes: Bool, transcript: Bool, line: String) {
     let parts = NoteParts(summary: summary, ownNotes: ownNotes, transcript: transcript)
-    #expect(NoteAppsCopy.onLine(setup(parts)) == line)
+    #expect(
+      NoteAppsCopy.onLine(.init(isOn: true, parts: parts, meetings: Self.vault))
+        == "Work vault. \(line)")
+    #expect(
+      NoteAppsCopy.onLine(.init(isOn: true, parts: parts, meetings: Self.folder))
+        == "Meetings folder. \(line)")
   }
 
   @Test("a damaged file and a newer file each show one sentence, a good file none")
@@ -49,9 +58,9 @@ struct NoteAppsTabTests {
     #expect(newer.contains("newer version"))
   }
 
-  @Test("only Obsidian has a row in this build")
+  @Test("Obsidian and Apple Notes have a row in this build")
   func rows() {
-    #expect(NoteAppsTab.apps == [.obsidian])
+    #expect(NoteAppsTab.apps == [.obsidian, .appleNotes])
   }
 
   /// Drafts for the languages whose catalog entry comes with a later change.

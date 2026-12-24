@@ -443,12 +443,12 @@ struct SettingsArrivalFocusTests {
       ],
       []
     ),
-    // #5652: the Note Apps tab; the Obsidian row's Set up button lands on the row.
+    // #5652: the Note Apps tab; the Set up button of each app lands on its row.
     (
       "meetings.noteApps",
       [
-        .meetingNoteAppObsidian, .meetingsTabGeneral, .meetingsTabModels, .meetingsTabSummaries,
-        .meetingsTabCallApps, .meetingsTabNoteApps, .meetingsTabPermissions,
+        .meetingNoteAppObsidian, .meetingNoteAppAppleNotes, .meetingsTabGeneral, .meetingsTabModels,
+        .meetingsTabSummaries, .meetingsTabCallApps, .meetingsTabNoteApps, .meetingsTabPermissions,
       ],
       // #5652: the render has no app on, so the Everyone else switch is greyed: an arrival
       // lands on its row, never on the switch or on Edit.

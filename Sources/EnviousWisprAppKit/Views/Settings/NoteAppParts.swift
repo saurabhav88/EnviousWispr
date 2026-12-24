@@ -67,7 +67,10 @@ struct NoteAppFolderField<Trailing: View>: View {
 /// and keeps the choices.
 struct NoteAppPlaceField: View {
   let app: NoteApp
+  /// As the list has it, with the name that it has now.
   let place: NotePlace
+  /// A new folder that is shown instead of `place`. It is made beside `place`.
+  var startsNew: String?
   @Binding var list: MeetingSendPopover.FolderList
   @Binding var chosen: NotePlace?
   /// Not nil while a new folder is being named.
@@ -84,6 +87,7 @@ struct NoteAppPlaceField: View {
   }
 
   private var isNewFolder: Bool {
+    if startsNew != nil { return true }
     guard let places else { return false }
     return MeetingSendPopover.isNew(place, among: places)
   }
@@ -101,7 +105,7 @@ struct NoteAppPlaceField: View {
         .font(.stRowLabel)
         .foregroundStyle(.stTextPrimary)
       NoteAppFolderField(
-        name: MeetingSendPopover.name(of: place),
+        name: startsNew ?? MeetingSendPopover.name(of: place, among: places ?? []),
         path: isNewFolder ? MeetingSendCopy.newFolderTag : ""
       ) { changeMenu }
     }
@@ -111,16 +115,18 @@ struct NoteAppPlaceField: View {
   private var changeMenu: some View {
     Menu {
       Picker(
-        selection: Binding(
-          get: { place },
+        selection: Binding<NotePlace?>(
+          get: { startsNew == nil ? place : nil },
           set: {
-            chosen = $0
+            guard let picked = $0 else { return }
+            chosen = picked
             newName = nil
             problem = nil
           })
       ) {
         ForEach(places ?? [], id: \.self) {
-          Text(verbatim: MeetingSendPopover.name(of: $0)).tag($0)
+          Text(verbatim: MeetingSendPopover.name(of: $0, among: places ?? []))
+            .tag(Optional($0))
         }
       } label: {
         Text(verbatim: MeetingSendCopy.change)
@@ -183,8 +189,10 @@ struct NoteAppPlaceField: View {
   }
 }
 
-/// A sample of the note, drawn from the same value that the real note is made from.
+/// A sample of the note, drawn from the same value that the real note is made from, and written the
+/// way its app gets it (`ObsidianNoteText`, `NotionNoteText`, `AppleNotesText`).
 struct NoteSampleCard: View {
+  let app: NoteApp
   let title: String
   let date: Date
   let note: MeetingNote?
@@ -196,7 +204,10 @@ struct NoteSampleCard: View {
           .font(.stRowTitle)
           .foregroundStyle(.stTextPrimary)
           .accessibilityAddTraits(.isHeader)
-        properties
+        switch app {
+        case .obsidian: properties
+        case .notion, .appleNotes: dayAndPeople
+        }
         ForEach(Array((note?.blocks ?? []).enumerated()), id: \.offset) { _, block in
           row(block)
         }
@@ -230,6 +241,16 @@ struct NoteSampleCard: View {
     }
   }
 
+  /// Two plain lines above the text.
+  @ViewBuilder
+  private var dayAndPeople: some View {
+    Text(verbatim: date.formatted(date: .long, time: .omitted))
+    if let people = note?.people {
+      Text(verbatim: "\(people.heading): \(people.names.joined(separator: ", "))")
+        .fixedSize(horizontal: false, vertical: true)
+    }
+  }
+
   @ViewBuilder
   private func row(_ block: MeetingNote.Block) -> some View {
     switch block {
@@ -247,8 +268,13 @@ struct NoteSampleCard: View {
       item(depth: depth, text: text) { Text(verbatim: "\(number).") }
     case .task(let depth, let done, let text):
       item(depth: depth, text: text) {
-        Image(systemName: done ? "checkmark.square" : "square")
-          .foregroundStyle(.stTextSecondary)
+        // Apple Notes takes no checklist from another app, so its tasks are a plain list.
+        if app == .appleNotes {
+          Text(verbatim: "\u{2022}")
+        } else {
+          Image(systemName: done ? "checkmark.square" : "square")
+            .foregroundStyle(.stTextSecondary)
+        }
       }
     }
   }

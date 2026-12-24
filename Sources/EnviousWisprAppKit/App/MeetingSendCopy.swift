@@ -325,6 +325,13 @@ enum MeetingSendCopy {
       }
     case .noteLocked:
       return String(localized: "This note is locked.", comment: "Meeting page: the note is locked.")
+    case .holdsFiles:
+      return String(
+        localized:
+          "This note holds pictures or files. Move them out of it, then try again.",
+        comment:
+          "Meeting page: a note in Apple Notes with the user's own pictures or files in it cannot be updated."
+      )
     case .tooLarge:
       return String(
         localized: "This note is too long for \(app) with the transcript.",
@@ -366,7 +373,7 @@ enum MeetingSendCopy {
   ) -> String {
     switch failure {
     case .unclear, .writeFailed, .recordNotSaved, .typingNotSaved, .noteMissing, .noteLocked,
-      .tooLarge:
+      .holdsFiles, .tooLarge:
       switch (about.app, making) {
       case (.notion, true):
         return String(
@@ -490,8 +497,8 @@ enum MeetingSendCopy {
       return [button(.signIn, app)]
     case .placeReadOnly:
       return about.canChoosePlace ? [button(.choosePlace, app)] : [again]
-    case .signInUnreadable, .blockedByAdmin, .noteLocked, .typingNotSaved, .writeFailed,
-      .recordNotSaved:
+    case .signInUnreadable, .blockedByAdmin, .noteLocked, .holdsFiles, .typingNotSaved,
+      .writeFailed, .recordNotSaved:
       return [again]
     case .tooLarge:
       return [button(.sendWithoutTranscript, app)]
@@ -571,11 +578,18 @@ enum MeetingSendCopy {
           comment: "Meeting page: the second line of the question."),
         [button(.keepTheirs, about.app), button(.replaceTheirs, about.app, .destructive)])
     case .askRemove:
+      let ask = String(
+        localized: "You changed this note in \(app). Remove it anyway?",
+        comment: "Meeting page: asks before removing an edited note. %@ is a notes app.")
+      let buttons = [button(.remove, about.app, .destructive), button(.keepNote, about.app)]
+      guard about.removesForGood else { return question(ask, buttons) }
       return question(
+        title: ask,
         String(
-          localized: "You changed this note in \(app). Remove it anyway?",
-          comment: "Meeting page: asks before removing an edited note. %@ is a notes app."),
-        [button(.remove, about.app, .destructive), button(.keepNote, about.app)])
+          localized: "You cannot get it back.",
+          comment:
+            "Meeting page: under the question before removing an edited note, when the notes app has no trash for it."
+        ), buttons)
     case .cannotSeeChanges:
       if about.action == .remove {
         return question(
@@ -655,6 +669,8 @@ enum MeetingSendCopy {
       return problem(.permissionRefused)
     case .noteLocked:
       return problem(.noteLocked)
+    case .holdsFiles:
+      return problem(.holdsFiles, title: notDone(about))
     case .tooLarge:
       return problem(.tooLarge)
     case .appChanged:

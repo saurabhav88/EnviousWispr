@@ -247,5 +247,12 @@ struct MeetingSendMenuTests {
     let list = [place(""), place("Meetings")]
     #expect(MeetingSendPopover.adding(place("Meetings"), to: list) == list)
     #expect(MeetingSendPopover.adding(place("Calls"), to: list) == list + [place("Calls")])
+    // A folder of Apple Notes is known by its id: a new name or a second account changes nothing.
+    let saved = NotePlace.appleNotes(accountID: "a", folderID: "1", name: "Meetings", account: nil)
+    let now = [
+      NotePlace.appleNotes(accountID: "a", folderID: "1", name: "Calls", account: "iCloud")
+    ]
+    #expect(!MeetingSendPopover.isNew(saved, among: now))
+    #expect(MeetingSendPopover.adding(saved, to: now) == now)
   }
 }

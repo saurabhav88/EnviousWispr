@@ -178,7 +178,7 @@ public enum SendDecision {
     // or the client's switch decides again.
     let asked = sent[everyone.app]?.pending
     let staysWithAClient =
-      asked?.place != place && facts.calendarUsable != false
+      facts.calendarUsable != false && asked?.place.isSamePlace(as: place) != true
       && facts.setup.clients.contains { $0.automaticSince != nil && $0.id == asked?.client }
     guard !staysWithAClient else { return .nothing }
     let ready = commonPart(facts, app: everyone.app, since: everyone.automaticSince)

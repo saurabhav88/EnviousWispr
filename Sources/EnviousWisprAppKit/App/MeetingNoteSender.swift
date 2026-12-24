@@ -21,6 +21,8 @@ final class MeetingNoteSender {
     var destinations: [NoteApp: any NoteDestination]
     /// The setup, or nil when its file cannot be used now.
     var setup: @MainActor () -> NoteAppsSetup?
+    /// Saves that a folder or a page of the setup was gone and is there again, at another address.
+    var placeMadeAgain: @MainActor (_ gone: NotePlace, _ made: NotePlace) -> Void = { _, _ in }
     /// False for a meeting that is gone or being deleted.
     var exists: @MainActor (UUID) -> Bool
     /// What the meeting page shows now. Nil: not known, or the meeting is still in work.
@@ -65,6 +67,8 @@ final class MeetingNoteSender {
       let canChoosePlace: Bool
       /// False: the app is off, so nothing new is sent to it.
       var isOn = true
+      /// The app has no trash for this note.
+      var removesForGood = false
       /// It did not go, and it is still asked for.
       var canCancel = false
       /// It has started and can still happen, so nothing can be canceled: the line only closes.
@@ -107,6 +111,8 @@ final class MeetingNoteSender {
     case blockedByAdmin(About)
     case permissionRefused(About)
     case noteLocked(About)
+    /// The note has the user's own pictures or files in it, which an update would delete.
+    case holdsFiles(About)
     case tooLarge(About)
     case appChanged(About)
     case typingNotSaved(About)
@@ -130,7 +136,7 @@ final class MeetingNoteSender {
   }
 
   private enum Question: Equatable {
-    case replace, remove, replaceUnseen, removeUnseen
+    case replace, remove, removeForGood, replaceUnseen, removeUnseen
     /// Names the place where Send again puts the note.
     case secondCopy(NotePlace)
   }
@@ -253,6 +259,10 @@ final class MeetingNoteSender {
     switch questions[key] {
     case .replace: return .conflict(about)
     case .remove: return .askRemove(about)
+    case .removeForGood:
+      var about = about
+      about.removesForGood = true
+      return .askRemove(about)
     case .replaceUnseen: return .cannotSeeChanges(asking(about, .update))
     case .removeUnseen: return .cannotSeeChanges(asking(about, .remove))
     case .secondCopy(let place):
@@ -315,6 +325,7 @@ final class MeetingNoteSender {
     case .blockedByAdmin: .blockedByAdmin(about)
     case .placeReadOnly: .placeReadOnly(about)
     case .noteLocked: .noteLocked(about)
+    case .holdsFiles: .holdsFiles(about)
     case .tooLarge: .tooLarge(about)
     case .appChanged: .appChanged(about)
     case .typingNotSaved: .typingNotSaved(about)
@@ -405,7 +416,7 @@ final class MeetingNoteSender {
 
   func confirmRemove(_ meetingID: UUID, _ app: NoteApp) {
     perform(meetingID, app) { sender, key in
-      guard sender.takeQuestion(key, .remove, .removeUnseen),
+      guard sender.takeQuestion(key, .remove, .removeForGood, .removeUnseen),
         let request = sender.removeRequest(key)
       else { return }
       await sender.start(key, request, confirmed: true)
@@ -413,7 +424,9 @@ final class MeetingNoteSender {
   }
 
   func keepNote(_ meetingID: UUID, _ app: NoteApp) {
-    perform(meetingID, app) { sender, key in _ = sender.takeQuestion(key, .remove, .removeUnseen) }
+    perform(meetingID, app) { sender, key in
+      _ = sender.takeQuestion(key, .remove, .removeForGood, .removeUnseen)
+    }
   }
 
   /// Stops a note that waits, and keeps it from going by itself later. A write that has started
@@ -520,7 +533,12 @@ final class MeetingNoteSender {
         let request = sender.requestToRepeat(key), request.action == .create
       else { return }
       switch await destination.makePlace(named: request.place.lastName, beside: request.place) {
-      case .success(let place): await sender.start(key, request, in: place)
+      case .success(let place):
+        // Else the next note of this client asks for the old one again.
+        if !place.isSamePlace(as: request.place) {
+          sender.deps.placeMadeAgain(request.place, place)
+        }
+        await sender.start(key, request, in: place)
       case .failure(let reason):
         await sender.change(key) { $0.problem = sender.problem(reason, after: $0.problem) }
       }
@@ -674,7 +692,7 @@ final class MeetingNoteSender {
     // The folder was the problem, and the rule names another one now.
     let isElsewhere =
       request.isFromRule && (reason == .folderMissing || reason == .placeReadOnly)
-      && entry(key).pending.map { $0.place != request.place } == true
+      && entry(key).pending.map { !$0.place.isSamePlace(as: request.place) } == true
     guard request.mayBeThere || isElsewhere || reason?.mayPassByItself != false else { return }
     if request.isFromRule {
       await deps.refreshRules()
@@ -800,7 +818,8 @@ final class MeetingNoteSender {
 
   /// A click, or a rule that still asks for the same note.
   private func mayWriteAgain(_ key: Key, _ request: PendingNote) -> Bool {
-    entry(key).stoppedAt == nil && (request.byClick || owed(key)?.place == request.place)
+    entry(key).stoppedAt == nil
+      && (request.byClick || owed(key)?.place.isSamePlace(as: request.place) == true)
   }
 
   /// Record, outside write, receipt, line, telemetry: always in this order.
@@ -823,9 +842,9 @@ final class MeetingNoteSender {
         // its own folder, and it is next.
         guard queuedSends[key] == nil else { return }
         // The content chosen now, not when this note began to wait for its turn.
-        guard let owed = owed(key, forWriting: true), owed.place == attempt.request.place else {
-          return
-        }
+        guard let owed = owed(key, forWriting: true),
+          owed.place.isSamePlace(as: attempt.request.place)
+        else { return }
         attempt.request.parts = owed.parts
       }
       guard let made = makeNote(key.meeting, attempt.request.parts) else {
@@ -936,7 +955,10 @@ final class MeetingNoteSender {
     case .version(let there) where there == afterUpdate:
       await land(
         key, attempt, WrittenNote(noteID: receipt.noteID, title: receipt.title, version: there))
-    case .version: await ask(key, attempt, isRemoval ? .remove : .replace)
+    case .version where isRemoval:
+      let isForGood = await destination.removesForGood(receipt)
+      await ask(key, attempt, isForGood ? .removeForGood : .remove)
+    case .version: await ask(key, attempt, .replace)
     case .unknown(.unclear): await ask(key, attempt, isRemoval ? .removeUnseen : .replaceUnseen)
     // The write that got no answer can still happen, for example on a slow disk.
     case .unknown(let reason) where attempt.request.phase == .writing:
@@ -1044,7 +1066,8 @@ final class MeetingNoteSender {
       MeetingNoteSentTelemetry(
         app: key.app, action: request.action, by: request.byClick ? .click : .automatic,
         outcome: outcome, reason: reason, parts: request.parts,
-        knownClient: deps.setup()?.clients.contains { $0.place == request.place } ?? false))
+        knownClient: deps.setup()?.clients.contains { $0.place.isSamePlace(as: request.place) }
+          ?? false))
   }
 
   /// A note that only waits sends no telemetry until it ends.
@@ -1341,8 +1364,8 @@ extension MeetingNoteSender.Line {
       .unclear(let about), .secondCopy(let about), .noteGone(let about), .folderGone(let about),
       .vaultGone(let about), .signIn(let about), .signInUnreadable(let about),
       .placeReadOnly(let about), .blockedByAdmin(let about), .permissionRefused(let about),
-      .noteLocked(let about), .tooLarge(let about), .appChanged(let about),
-      .typingNotSaved(let about), .failed(let about):
+      .noteLocked(let about), .holdsFiles(let about), .tooLarge(let about),
+      .appChanged(let about), .typingNotSaved(let about), .failed(let about):
       about
     }
   }
@@ -1392,8 +1415,8 @@ extension NoteSendFailure {
     case .offline, .serverUnavailable, .vaultMissing, .permissionRefused, .signInNeeded,
       .signInUnreadable, .appChanged, .unclear:
       true
-    case .folderMissing, .blockedByAdmin, .placeReadOnly, .noteLocked, .tooLarge, .typingNotSaved,
-      .writeFailed, .recordNotSaved, .noteMissing:
+    case .folderMissing, .blockedByAdmin, .placeReadOnly, .noteLocked, .holdsFiles, .tooLarge,
+      .typingNotSaved, .writeFailed, .recordNotSaved, .noteMissing:
       false
     }
   }

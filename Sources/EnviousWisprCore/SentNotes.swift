@@ -28,7 +28,8 @@ public enum NotePlace: Codable, Sendable, Equatable, Hashable {
   case obsidian(vaultPath: String, bookmark: Data?, folder: String)
   /// The page that gets the note as a child page.
   case notion(pageID: String, name: String)
-  case appleNotes(accountID: String, folderID: String, name: String)
+  /// `account` is the account's name, for a folder whose name another account has too.
+  case appleNotes(accountID: String, folderID: String, name: String, account: String?)
 
   public var app: NoteApp {
     switch self {
@@ -42,7 +43,28 @@ public enum NotePlace: Codable, Sendable, Equatable, Hashable {
   public var displayName: String {
     switch self {
     case .obsidian(_, _, let folder): folder
-    case .notion(_, let name), .appleNotes(_, _, let name): name
+    case .notion(_, let name), .appleNotes(_, _, let name, _): name
+    }
+  }
+
+  /// What the user reads in a list. A folder name that two accounts have says which account.
+  public func displayName(among places: [NotePlace]) -> String {
+    guard case .appleNotes(let accountID, _, let name, let account?) = self else {
+      return displayName
+    }
+    let isShared = places.contains {
+      guard case .appleNotes(let other, _, let otherName, _) = $0 else { return false }
+      return other != accountID && otherName.caseInsensitiveCompare(name) == .orderedSame
+    }
+    return isShared ? "\(name) (\(account))" : name
+  }
+
+  /// The same page or folder, also when it has a new name since. A vault's folder is its path.
+  public func isSamePlace(as other: NotePlace) -> Bool {
+    switch (self, other) {
+    case (.notion(let one, _), .notion(let two, _)): one == two
+    case (.appleNotes(_, let one, _, _), .appleNotes(_, let two, _, _)): one == two
+    default: self == other
     }
   }
 }
@@ -56,6 +78,8 @@ public enum NoteSendFailure: String, Codable, Sendable, Equatable, CaseIterable,
   case vaultMissing, folderMissing, permissionRefused, signInNeeded, signInUnreadable
   case blockedByAdmin, placeReadOnly, noteLocked, tooLarge, appChanged
   case typingNotSaved, writeFailed, recordNotSaved
+  /// The user put a picture or a file into the note, and replacing its text would delete it.
+  case holdsFiles
   /// The note that we sent is not in the other app any more.
   case noteMissing
   /// No answer came, and we could not find the note. It may be there.

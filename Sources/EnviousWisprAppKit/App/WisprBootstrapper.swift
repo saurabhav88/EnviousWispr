@@ -7,6 +7,7 @@ import EnviousWisprLivePreview
 import EnviousWisprLlamaEngine
 import EnviousWisprLocalPolish
 import EnviousWisprModelDelivery
+import EnviousWisprNoteApps
 import EnviousWisprPipeline
 import EnviousWisprServices
 import EnviousWisprStorage
@@ -40,6 +41,8 @@ package final class WisprBootstrapper {
   let settingsKeyMonitor: any SettingsKeyMonitoring
   /// #4611: History's click watcher, so clicking away from a rename field saves it.
   let historyClickMonitor: any HistoryClickMonitoring
+  /// #5652: for the Apple Notes setup window, where macOS may ask for the permission.
+  let appleNotesSetupEvents: any AppleNotesEvents
   /// #4528 D5: the Setup shortcut screen's window-scoped rehearsal listener.
   // periphery:ignore - lifetime: the bootstrapper's reference keeps the Setup shortcut listener alive
   let setupShortcutMonitor: any SetupShortcutMonitoring
@@ -282,6 +285,11 @@ package final class WisprBootstrapper {
     // #4611: History's click watcher. Required and non-defaulted for the same reason as
     // `scrollWheelMonitor`.
     historyClickMonitor: any HistoryClickMonitoring,
+    // #5652: Apple Notes for its setup window, which may make macOS ask for the permission, and
+    // for the sender, which never may. Required and non-defaulted for the same reason as
+    // `scrollWheelMonitor`.
+    appleNotesSetupEvents: any AppleNotesEvents,
+    appleNotesSendEvents: any AppleNotesEvents,
     // #4528 D5: the Setup shortcut rehearsal listener. Required and non-defaulted for the same
     // reason as `scrollWheelMonitor`.
     setupShortcutMonitor: any SetupShortcutMonitoring,
@@ -2776,6 +2784,7 @@ package final class WisprBootstrapper {
     self.updateCoordinatorHolder = updateCoordinatorHolder
     self.settingsKeyMonitor = settingsKeyMonitor
     self.historyClickMonitor = historyClickMonitor
+    self.appleNotesSetupEvents = appleNotesSetupEvents
     self.setupShortcutMonitor = setupShortcutMonitor
     self.historyScrollMonitor = historyScrollMonitor
     self.sparkleUpdateController = sparkleUpdateController
@@ -3602,6 +3611,8 @@ package final class WisprBootstrapper {
         bluetoothFormat.meetingChanged(meetingBox.coordinator?.isCapturing ?? true)
         meetingBox.callDetection?.meetingPhaseChanged()
       })
+    meetingInputs.noteDestinations[.appleNotes] = AppleNotesDestination(
+      events: appleNotesSendEvents)
     meetingInputs.liveWords = meetingLiveWords
     meetingInputs.neuralSpeakersAvailable = { [modelDelivery] in
       let live = await modelDelivery.admittedLiveSpeakerModelDirectory()
@@ -5188,6 +5199,7 @@ private struct AppHomesEnvironment: ViewModifier {
       .environment(\.pasteCompletionRegistry, b.pasteCompletionRegistry)
       .environment(\.historyScrollMonitor, b.historyScrollMonitor)
       .environment(\.historyClickMonitor, b.historyClickMonitor)
+      .environment(\.appleNotesSetupEvents, b.appleNotesSetupEvents)
       .environment(b.transcriptCoordinator)
       .environment(b.fileImportCoordinator)
       .environment(b.fileImportFinishedCard)

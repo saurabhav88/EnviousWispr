@@ -23,6 +23,12 @@ struct MeetingSendSuggestionTests {
     .notion(pageID: "id of \(name)", name: name)
   }
 
+  nonisolated static func notes(_ id: String, _ name: String) -> NotePlace {
+    .appleNotes(accountID: "a", folderID: id, name: name, account: "iCloud")
+  }
+
+  nonisolated static let notesFolder = notes("f", "Meetings")
+
   nonisolated static func rule(
     _ place: NotePlace, since: Date? = nil, name: String = "Acme"
   ) -> ClientMatch.Suggestion {
@@ -75,6 +81,8 @@ struct MeetingSendSuggestionTests {
     let list: MeetingSendPopover.FolderList
     /// The shown place. Nil: none yet, so Send waits.
     let shown: NotePlace?
+    /// The new page or Notes folder that is shown in its place.
+    var newName: String?
     /// The folder that Send must make first.
     var makes: String?
     var testDescription: String { name }
@@ -132,6 +140,23 @@ struct MeetingSendSuggestionTests {
     Start(
       name: "new client, a page of that name", who: newClient, meetings: page("Meetings"),
       list: .found([page("Meetings"), page("Acme")]), shown: page("Acme")),
+    Start(
+      name: "new client, no page of that name", who: newClient, meetings: page("Meetings"),
+      list: .found([page("Meetings")]), shown: page("Meetings"), newName: "Acme", makes: "Acme"),
+    Start(
+      name: "new client, the pages cannot be read", who: newClient, meetings: page("Meetings"),
+      list: .failed, shown: page("Meetings"), newName: "Acme"),
+    Start(
+      name: "interview, no Notes folder", who: .interview, meetings: notesFolder,
+      list: .found([notesFolder]), shown: notesFolder, newName: "Interviews",
+      makes: "Interviews"),
+    Start(
+      name: "rule of Apple Notes, its folder has a new name", who: rule(notes("c", "Old")),
+      meetings: notesFolder, list: .found([notesFolder, notes("c", "New")]),
+      shown: notes("c", "New")),
+    Start(
+      name: "unknown, Meetings has a new name", who: .meetings, meetings: notesFolder,
+      list: .found([notes("f", "Calls")]), shown: notes("f", "Calls")),
     Start(name: "interview, no list yet", who: .interview, list: .loading, shown: nil),
     Start(
       name: "interview, one folder", who: .interview,
@@ -148,16 +173,18 @@ struct MeetingSendSuggestionTests {
 
   @Test("each meeting starts with its own folder, and never with a wrong one", arguments: starts)
   func startPlace(_ row: Start) {
-    let place = MeetingSendSuggestion(who: row.who)
-      .startPlace(meetings: row.meetings, list: row.list)
+    let start = MeetingSendSuggestion(who: row.who).start(meetings: row.meetings, list: row.list)
+    let place = start?.place
     #expect(place == row.shown)
+    #expect(start?.newName == row.newName)
     #expect(
       MeetingSendPopover.canSend(place: place, list: row.list, working: false)
         == (row.list != .loading))
     guard let place, case .found(let places) = row.list else { return }
     #expect(
       MeetingSendPopover.folderToMake(
-        named: nil, place: place, isNew: MeetingSendPopover.isNew(place, among: places))
+        named: start?.newName, place: place,
+        isNew: MeetingSendPopover.isNew(place, among: places))
         == row.makes)
   }
 
@@ -183,6 +210,7 @@ struct MeetingSendSuggestionTests {
     (automatic, folder("Calls"), false, true),
     (automatic, folder("Clients/Acme"), true, true),
     (automatic, page("Acme"), false, true),
+    (rule(notes("c", "Old"), since: before), notes("c", "New"), false, false),
     (.interview, folder("Interviews"), false, false),
     (.meetings, folder("Meetings"), false, false),
   ]

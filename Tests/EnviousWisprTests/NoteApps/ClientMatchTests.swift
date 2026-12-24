@@ -93,9 +93,16 @@ struct ClientMatchTests {
     .obsidian(vaultPath: "/v", bookmark: nil, folder: folder)
   }
 
+  private static func page(_ id: String) -> NotePlace { .notion(pageID: id, name: "Acme") }
+
+  private static func notes(_ account: String) -> NotePlace {
+    .appleNotes(accountID: account, folderID: "in \(account)", name: "Acme", account: account)
+  }
+
   struct FolderRow: Sendable, CustomTestStringConvertible {
     let name: String
     let places: [NotePlace]
+    var meetings = vault("Meetings")
     let expected: ClientMatch.FolderChoice
     var testDescription: String { name }
   }
@@ -115,10 +122,23 @@ struct ClientMatchTests {
     FolderRow(
       name: "Notion page title", places: [.notion(pageID: "p", name: "acme")],
       expected: .existing(.notion(pageID: "p", name: "acme"))),
+    FolderRow(
+      name: "two Notion pages: the nearest one", places: [page("p1"), page("p2")],
+      meetings: page("m"), expected: .existing(page("p1"))),
+    FolderRow(
+      name: "Notes, two accounts: the one that Meetings is in", places: [notes("a"), notes("b")],
+      meetings: notes("b"), expected: .existing(notes("b"))),
+    FolderRow(
+      name: "Notes, two other accounts", places: [notes("a"), notes("b")], meetings: notes("c"),
+      expected: .new(name: "Acme")),
+    FolderRow(
+      name: "Notes, only in another account", places: [notes("a")], meetings: notes("b"),
+      expected: .existing(notes("a"))),
   ]
 
   @Test(arguments: folderRows)
   func folder(_ row: FolderRow) {
-    #expect(ClientMatch.folder(forClient: "Acme", in: row.places) == row.expected)
+    #expect(
+      ClientMatch.folder(forClient: "Acme", in: row.places, beside: row.meetings) == row.expected)
   }
 }
