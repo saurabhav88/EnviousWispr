@@ -325,15 +325,16 @@ struct MeetingSendCopyTests {
         MeetingSendCopy.appName(app), MeetingSendCopy.menuSend(app), MeetingSendCopy.sending(app),
         MeetingSendCopy.menuSent(app), MeetingSendCopy.menuRemove(app),
         MeetingSendCopy.popUpTitle([app]), MeetingSendCopy.placeLabel(app),
+        MeetingSendCopy.newPlaceTag(app), MeetingSendCopy.newPlaceItem(app),
+        MeetingSendCopy.newPlaceName(app),
       ]
     }
     texts += [
       MeetingSendCopy.menuSetUp(), MeetingSendCopy.menuSendSeveral(), MeetingSendCopy.open,
       MeetingSendCopy.update, MeetingSendCopy.updateTheApp,
       MeetingSendCopy.popUpTitle([.obsidian, .notion]), MeetingSendCopy.popUpUnknownClient,
-      MeetingSendCopy.appChoice, MeetingSendCopy.change, MeetingSendCopy.newFolderTag,
-      MeetingSendCopy.newFolderItem, MeetingSendCopy.newFolderName,
-      MeetingSendCopy.createFolderButton, MeetingSendCopy.chooseFolderTitle,
+      MeetingSendCopy.appChoice, MeetingSendCopy.change,
+      MeetingSendCopy.createPlaceButton, MeetingSendCopy.chooseFolderTitle,
       MeetingSendCopy.choosePageTitle, MeetingSendCopy.send, MeetingSendCopy.cancel,
       MeetingSendCopy.notAVault, MeetingSendCopy.vaultNotSaved,
       MeetingSendCopy.popUpInterview, MeetingSendCopy.popUpClient("Acme"),

@@ -108,7 +108,8 @@ struct NoteAppPlaceField: View {
         .foregroundStyle(.stTextPrimary)
       NoteAppFolderField(
         name: startsNew ?? MeetingSendPopover.name(of: place, among: places ?? []),
-        path: isNewFolder ? MeetingSendCopy.newFolderTag : ""
+        path: isNewFolder ? MeetingSendCopy.newPlaceTag(app) : "",
+        icon: app == .notion ? "doc.text" : "folder"
       ) { changeMenu }
     }
   }
@@ -136,7 +137,7 @@ struct NoteAppPlaceField: View {
       .pickerStyle(.inline)
       .labelsHidden()
       Divider()
-      Button(MeetingSendCopy.newFolderItem) {
+      Button(MeetingSendCopy.newPlaceItem(app)) {
         newName = ""
         problem = nil
         nameFocused = true
@@ -156,14 +157,14 @@ struct NoteAppPlaceField: View {
   private var newFolderRow: some View {
     HStack(spacing: DesignSpacing.md) {
       TextField(
-        MeetingSendCopy.newFolderName,
+        MeetingSendCopy.newPlaceName(app),
         text: Binding(get: { newName ?? "" }, set: { newName = $0 })
       )
       .settingsFieldChrome(focused: $nameFocused)
       .focused($nameFocused)
       .onSubmit(createFolder)
       Button(action: createFolder) {
-        EnviousButtonLabel(verbatim: MeetingSendCopy.createFolderButton)
+        EnviousButtonLabel(verbatim: MeetingSendCopy.createPlaceButton)
       }
       .settingsButton(.outlined, isEnabled: canCreate)
       .disabled(!canCreate)

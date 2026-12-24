@@ -189,19 +189,34 @@ enum MeetingSendCopy {
     String(localized: "Change…", comment: "Send pop-up: picks another folder or page.")
   }
 
-  static var newFolderTag: String {
-    String(localized: "New folder", comment: "Send pop-up: this folder does not exist yet.")
+  static func newPlaceTag(_ app: NoteApp) -> String {
+    switch app {
+    case .obsidian, .appleNotes:
+      String(localized: "New folder", comment: "Send pop-up: this folder does not exist yet.")
+    case .notion:
+      String(localized: "New page", comment: "Send pop-up: this Notion page does not exist yet.")
+    }
   }
 
-  static var newFolderItem: String {
-    String(localized: "New folder…", comment: "Send pop-up, folder list: makes a new folder.")
+  static func newPlaceItem(_ app: NoteApp) -> String {
+    switch app {
+    case .obsidian, .appleNotes:
+      String(localized: "New folder…", comment: "Send pop-up, folder list: makes a new folder.")
+    case .notion:
+      String(localized: "New page…", comment: "Send pop-up, page list: makes a new Notion page.")
+    }
   }
 
-  static var newFolderName: String {
-    String(localized: "Folder name", comment: "Send pop-up: the field for a new folder's name.")
+  static func newPlaceName(_ app: NoteApp) -> String {
+    switch app {
+    case .obsidian, .appleNotes:
+      String(localized: "Folder name", comment: "Send pop-up: the field for a new folder's name.")
+    case .notion:
+      String(localized: "Page name", comment: "Send pop-up: the field for a new page's name.")
+    }
   }
 
-  static var createFolderButton: String {
+  static var createPlaceButton: String {
     String(localized: "Create", comment: "Send pop-up: makes the new folder.")
   }
 

@@ -107894,6 +107894,75 @@
         }
       }
     },
+    "New page" : {
+      "comment" : "Send pop-up: this Notion page does not exist yet.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neue Seite"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Página nueva"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nouvelle page"
+          }
+        }
+      }
+    },
+    "New page…" : {
+      "comment" : "Send pop-up, page list: makes a new Notion page.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neue Seite…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Página nueva…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nouvelle page…"
+          }
+        }
+      }
+    },
+    "Page name" : {
+      "comment" : "Send pop-up: the field for a new page's name.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seitenname"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nombre de la página"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nom de la page"
+          }
+        }
+      }
+    },
     "People" : {
       "comment" : "Meeting note sent to a notes app: heading above the names of who was in the call.",
       "localizations" : {
