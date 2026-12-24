@@ -424,10 +424,10 @@ enum DictationSettingsCopy {
     static let screenAwarenessTitle = LocalizedStringResource(
       "Use what’s on screen", comment: "Clipboard settings: switch title.")
     static let screenAwarenessShort = LocalizedStringResource(
-      "Lays out emails. Spells file names as shown on screen.",
+      "Lays out emails. Spells names as shown on screen.",
       comment: "Clipboard settings: short line under Use what’s on screen.")
     static let screenAwarenessHelp = LocalizedStringResource(
-      "When you start a dictation, EnviousWispr checks the text box you are in and, in a browser, the address of the page. If it is an email, your greeting and sign-off go on their own lines. This works in English, German, French and Spanish. It also reads the visible text in the window. When you say a file name with its ending in English, such as “settings dot json”, it is spelled the way your screen shows it. Both need AI polish to be on. What it reads stays on your Mac and is deleted after each dictation. It takes no pictures of your screen.",
+      "When you start a dictation, EnviousWispr checks the text box you are in and, in a browser, the address of the page. If it is an email, your greeting and sign-off go on their own lines. This works in English, German, French and Spanish. It also reads the visible text in the window. When you dictate in English, it uses that text to spell the names of people, companies and products. A file name is spelled the way your screen shows it when you say its ending, such as “settings dot json”. All of this needs AI polish to be on. What it reads stays on your Mac and is deleted after each dictation. It takes no pictures of your screen.",
       comment: "Clipboard settings: explains Use what’s on screen.")
     static let skippedAppsTitle = LocalizedStringResource(
       "Apps to skip", comment: "Clipboard settings, Use what’s on screen: heading of the list of apps EnviousWispr never looks at.")
