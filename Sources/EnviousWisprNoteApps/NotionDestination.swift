@@ -1,0 +1,397 @@
+import EnviousWisprCore
+import Foundation
+
+/// Meeting notes as pages in Notion (#5652). `noteID` is the page's id.
+///
+/// A page lists its child pages at once, so a whole list without our note proves that the note
+/// is not there. Notion's own search finds a new page too late and is never used.
+public struct NotionDestination: NoteDestination {
+  public var app: NoteApp { .notion }
+
+  private let client: NotionMCPClient
+  private let limit: @Sendable () -> NotionTimeLimit
+  private let locale: Locale
+  private let timeZone: TimeZone
+
+  /// `appVersion`: Notion gets it with our name when we connect.
+  public init(session: NotionSession, http: @escaping NotionHTTP, appVersion: String) {
+    self.init(client: NotionMCPClient(http: http, session: session, appVersion: appVersion))
+  }
+
+  init(
+    client: NotionMCPClient, locale: Locale = .current, timeZone: TimeZone = .current,
+    limit: @escaping @Sendable () -> NotionTimeLimit = { NotionTimeLimit() }
+  ) {
+    self.client = client
+    self.locale = locale
+    self.timeZone = timeZone
+    self.limit = limit
+  }
+
+  /// Notion asked us to wait until then. Until then every call answers `serverUnavailable` and
+  /// sends nothing.
+  public func retryAfter() async -> Date? { await client.retryAfter }
+
+  // MARK: - NoteDestination
+
+  @concurrent
+  public func find(_ attempt: PendingNote) async -> NoteLookup {
+    guard case .notion(let parent, _) = attempt.place else { return .unknown(.folderMissing) }
+    let limit = limit()
+    let marker = NoteMarker.line(attempt.id)
+    let planned = NotionPage.comparable(attempt.title)
+    var found: [WrittenNote] = []
+    var sawCutPage = false
+    do throws(NotionFailure) {
+      let list = try await read(parent, within: limit)
+      // A page in the trash shows no children, which proves nothing.
+      guard !list.isInTrash else { return .unknown(.folderMissing) }
+      guard !list.isCut, let children = list.children else { return .unknown(.unclear) }
+      for child in children where NotionPage.comparable(child.title) == planned {
+        guard let page = try await readIfThere(child.id, within: limit) else { continue }
+        if page.isWhole(with: marker) {
+          found.append(WrittenNote(noteID: child.id, title: attempt.title, version: page.version))
+        } else if page.content.contains(marker) {
+          return .unknown(.unclear)
+        } else if page.isCut {
+          sawCutPage = true
+        }
+      }
+    } catch {
+      return .unknown(error == .missing ? .folderMissing : error.reason)
+    }
+    // Of two copies we cannot tell which one is ours.
+    guard found.count < 2 else { return .unknown(.unclear) }
+    if let note = found.first { return .found(note) }
+    return sawCutPage ? .unknown(.unclear) : .absent
+  }
+
+  /// The page gets the attempt's title, because `find` looks for that one.
+  @concurrent
+  public func create(_ note: MeetingNote, attempt: PendingNote) async -> NoteWrite {
+    guard case .notion(let parent, _) = attempt.place else {
+      return .nothingWritten(.folderMissing)
+    }
+    let limit = limit()
+    let body = NotionNoteText.text(
+      of: note, marker: attempt.id, locale: locale, timeZone: timeZone)
+    do throws(NotionFailure) {
+      let id = try await makePage(titled: attempt.title, body: body, under: parent, within: limit)
+      return await readBack(id, marker: attempt.id, title: attempt.title, within: limit)
+    } catch {
+      return Self.write(error, missing: .folderMissing)
+    }
+  }
+
+  @concurrent
+  public func version(of receipt: NoteReceipt) async -> NoteVersion {
+    do throws(NotionFailure) {
+      guard let page = try await readIfThere(receipt.noteID, within: limit()) else {
+        return .missing
+      }
+      return page.isCut ? .unknown(.unclear) : .version(page.version)
+    } catch {
+      return .unknown(error.reason)
+    }
+  }
+
+  /// Notion keeps the old text in the page's history, so `keepOldCopy` changes nothing.
+  @concurrent
+  public func update(
+    _ receipt: NoteReceipt, with note: MeetingNote, keepOldCopy: Bool
+  ) async -> NoteWrite {
+    let limit = limit()
+    let body = NotionNoteText.text(
+      of: note, marker: receipt.markerID, locale: locale, timeZone: timeZone)
+    do throws(NotionFailure) {
+      try await change(
+        receipt.noteID, ["command": "replace_content", "new_str": .text(body)], within: limit)
+    } catch {
+      // Notion never replaces the text of a page that holds other pages: they would be lost.
+      if error == .refused(.appChanged),
+        let page = try? await readIfThere(receipt.noteID, within: limit),
+        page.children?.isEmpty == false
+      {
+        return .nothingWritten(.writeFailed)
+      }
+      return Self.write(error, missing: .noteMissing)
+    }
+    var title = receipt.title
+    if note.title != title {
+      // The text is in the page already. A title that Notion did not take stays the old one in
+      // the receipt, so the next update sends it again.
+      do throws(NotionFailure) {
+        try await change(
+          receipt.noteID,
+          [
+            "command": "update_properties",
+            "properties": ["title": .text(NotionNoteText.escaped(note.title))],
+          ], within: limit)
+        title = note.title
+      } catch {}
+    }
+    return await readBack(receipt.noteID, marker: receipt.markerID, title: title, within: limit)
+  }
+
+  @concurrent
+  public func remove(_ receipt: NoteReceipt) async -> NoteRemoval {
+    do throws(NotionFailure) {
+      let reply: Deleted = try await client.call(
+        .deletePages, ["page_ids": [.text(receipt.noteID)], "user_confirmed": .flag(true)],
+        within: limit())
+      let isRemoved = reply.results.contains {
+        NotionPage.id(in: $0.id) == NotionPage.id(in: receipt.noteID)
+      }
+      return isRemoved ? .removed : .noAnswer
+    } catch {
+      switch error {
+      case .missing: return .missing
+      case .refused(let reason): return .notRemoved(reason)
+      case .noAnswer: return .noAnswer
+      }
+    }
+  }
+
+  /// Asks Notion nothing, so Open works without a sign-in.
+  public func opening(_ receipt: NoteReceipt) async -> NoteOpening {
+    guard let id = NotionPage.id(in: receipt.noteID),
+      let url = URL(string: "https://app.notion.com/p/" + id.filter { $0 != "-" })
+    else { return .missing }
+    return .open(url, orShow: nil)
+  }
+
+  /// The page itself, then the pages right under it. Notes are pages too, so to look deeper
+  /// would mean to read every note. A list that Notion cut is shown as far as it goes.
+  @concurrent
+  public func places(near place: NotePlace) async -> Result<[NotePlace], NoteSendFailure> {
+    guard case .notion(let root, _) = place else { return .failure(.folderMissing) }
+    do throws(NotionFailure) {
+      let page = try await read(root, within: limit())
+      guard !page.isInTrash else { return .failure(.folderMissing) }
+      let children = page.children ?? []
+      return .success([place] + children.map { .notion(pageID: $0.id, name: $0.title) })
+    } catch {
+      return .failure(error == .missing ? .folderMissing : error.reason)
+    }
+  }
+
+  /// A client's page goes under the page that the user chose, not beside it.
+  @concurrent
+  public func makePlace(
+    named name: String, beside place: NotePlace
+  ) async -> Result<NotePlace, NoteSendFailure> {
+    guard case .notion(let root, _) = place else { return .failure(.folderMissing) }
+    let title = name.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+    guard !title.isEmpty else { return .failure(.writeFailed) }
+    let limit = limit()
+    do throws(NotionFailure) {
+      let page = try await read(root, within: limit)
+      guard !page.isInTrash else { return .failure(.folderMissing) }
+      let there = page.children?.first {
+        $0.title.caseInsensitiveCompare(title) == .orderedSame
+      }
+      if let there { return .success(.notion(pageID: there.id, name: there.title)) }
+      // It may be in the part that we did not get, and then this would be a second one.
+      guard !page.isCut, page.children != nil else { return .failure(.unclear) }
+      let id = try await makePage(titled: title, body: nil, under: root, within: limit)
+      return .success(.notion(pageID: id, name: title))
+    } catch {
+      return .failure(error == .missing ? .folderMissing : error.reason)
+    }
+  }
+
+  // MARK: - Requests
+
+  private struct Created: Decodable, Sendable {
+    struct Page: Decodable, Sendable { let id: String }
+    let pages: [Page]
+  }
+
+  /// Notion can also answer that it will change the page later. That reply has no page id.
+  private struct Changed: Decodable, Sendable { let page_id: String }
+
+  private struct Deleted: Decodable, Sendable {
+    struct Page: Decodable, Sendable { let id: String }
+    let results: [Page]
+  }
+
+  private func makePage(
+    titled title: String, body: String?, under parent: String, within limit: NotionTimeLimit
+  ) async throws(NotionFailure) -> String {
+    var page: [String: NotionJSON] = ["properties": ["title": .text(title)]]
+    if let body { page["content"] = .text(body) }
+    let reply: Created = try await client.call(
+      .createPages,
+      ["parent": ["type": "page_id", "page_id": .text(parent)], "pages": [.object(page)]],
+      within: limit)
+    guard let id = reply.pages.first.flatMap({ NotionPage.id(in: $0.id) }) else {
+      throw .noAnswer(.unclear)
+    }
+    return id
+  }
+
+  private func change(
+    _ id: String, _ command: [String: NotionJSON], within limit: NotionTimeLimit
+  ) async throws(NotionFailure) {
+    let arguments = command.merging(["page_id": .text(id)]) { mine, _ in mine }
+    let _: Changed = try await client.call(.updatePage, .object(arguments), within: limit)
+  }
+
+  private func read(
+    _ id: String, within limit: NotionTimeLimit
+  ) async throws(NotionFailure) -> NotionPage {
+    let reply: NotionPage.Reply = try await client.call(
+      .fetch, ["id": .text(id)], within: limit)
+    guard let page = NotionPage(reply) else { throw .noAnswer(.appChanged) }
+    return page
+  }
+
+  /// Nil for a page that is gone or in the trash.
+  private func readIfThere(
+    _ id: String, within limit: NotionTimeLimit
+  ) async throws(NotionFailure) -> NotionPage? {
+    do throws(NotionFailure) {
+      let page = try await read(id, within: limit)
+      return page.isInTrash ? nil : page
+    } catch {
+      if error == .missing { return nil }
+      throw error
+    }
+  }
+
+  /// A note counts as written only when Notion shows it whole. Its version is the hash of that
+  /// text, because Notion writes our text in its own way.
+  private func readBack(
+    _ id: String, marker: UUID, title: String, within limit: NotionTimeLimit
+  ) async -> NoteWrite {
+    guard let page = try? await readIfThere(id, within: limit),
+      page.isWhole(with: NoteMarker.line(marker))
+    else { return .noAnswer }
+    return .written(WrittenNote(noteID: id, title: title, version: page.version))
+  }
+
+  private static func write(_ failure: NotionFailure, missing: NoteSendFailure) -> NoteWrite {
+    switch failure {
+    case .refused(let reason): .nothingWritten(reason)
+    case .missing: .nothingWritten(missing)
+    case .noAnswer: .noAnswer
+    }
+  }
+}
+
+/// One page as `notion-fetch` shows it.
+struct NotionPage: Sendable {
+  struct Child: Sendable, Equatable {
+    let id: String
+    let title: String
+  }
+
+  struct Reply: Decodable, Sendable {
+    let text: String
+    let truncated: Bool?
+    let unknown_block_count: Int?
+    let unknown_block_ids: [String]?
+  }
+
+  /// The text of the page and nothing around it, which holds the time of the request.
+  let content: String
+  let isInTrash: Bool
+  /// Notion left something out.
+  let isCut: Bool
+
+  /// Nil when the reply does not look like a page.
+  init?(_ reply: Reply) {
+    let text = reply.text
+    guard let open = text.range(of: "<page url=\""),
+      let tag = text[open.upperBound...].firstIndex(of: ">").map({ text[open.upperBound..<$0] })
+    else { return nil }
+    isInTrash = tag.split(separator: " ").contains("deleted")
+    isCut =
+      reply.truncated == true || (reply.unknown_block_count ?? 0) > 0
+      || reply.unknown_block_ids?.isEmpty == false
+
+    let start = text.range(of: "\n<content>\n", range: tag.endIndex..<text.endIndex)
+    let end = text.range(of: "\n</content>", options: .backwards)
+    if let start, let end {
+      // For no text at all, both share one line end.
+      content =
+        start.upperBound <= end.lowerBound
+        ? String(text[start.upperBound..<end.lowerBound]) : ""
+    } else if isCut || text[tag.endIndex...].contains("<blank-page>") {
+      content = ""
+    } else {
+      return nil
+    }
+  }
+
+  var version: String { MeetingDocumentHash.sha256(content) }
+
+  /// All of our note is there: its last line is our marker.
+  func isWhole(with marker: String) -> Bool {
+    let last = content.split(whereSeparator: \.isNewline).last { !$0.allSatisfy(\.isWhitespace) }
+    return !isCut && last?.trimmingCharacters(in: .whitespaces) == marker
+  }
+
+  /// The pages in this page, in its order. Nil when the list cannot be read to its end.
+  var children: [Child]? {
+    var result: [Child] = []
+    var rest = content[...]
+    while let open = rest.range(of: "<page url=\"") {
+      let after = rest[open.upperBound...]
+      // Text that only looks like a page has a backslash before it.
+      if rest[..<open.lowerBound].last == "\\" {
+        rest = after
+        continue
+      }
+      guard let urlEnd = after.firstIndex(of: "\""), let id = Self.id(in: after[..<urlEnd]),
+        let tagEnd = after[urlEnd...].firstIndex(of: ">"),
+        let close = after[tagEnd...].range(of: "</page>")
+      else { return nil }
+      let title = after[after.index(after: tagEnd)..<close.lowerBound]
+      result.append(Child(id: id, title: Self.shown(title)))
+      rest = after[close.upperBound...]
+    }
+    return result
+  }
+
+  // MARK: - Ids and titles
+
+  /// The page id in an id or an address, always written as Notion writes it.
+  static func id(in text: some StringProtocol) -> String? {
+    let path = text.prefix { $0 != "?" && $0 != "#" }
+    let digits = path.lowercased().filter { $0 != "-" }.suffix(32)
+    guard digits.count == 32, digits.allSatisfy({ $0.isASCII && $0.isHexDigit }) else {
+      return nil
+    }
+    var id = ""
+    for (index, digit) in digits.enumerated() {
+      if [8, 12, 16, 20].contains(index) { id += "-" }
+      id.append(digit)
+    }
+    return id
+  }
+
+  /// A title as the user sees it, without Notion's escapes.
+  private static func shown(_ markdown: Substring) -> String {
+    var result = ""
+    var isEscaped = false
+    for character in markdown {
+      if character == "\\", !isEscaped {
+        isEscaped = true
+      } else {
+        result.append(character)
+        isEscaped = false
+      }
+    }
+    for (name, mark) in [("&lt;", "<"), ("&gt;", ">"), ("&quot;", "\""), ("&amp;", "&")] {
+      result = result.replacingOccurrences(of: name, with: mark)
+    }
+    return result.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+  }
+
+  /// Only the letters and numbers of a title, because Notion may write its marks in another way.
+  /// Too many matches cost a read. A note is adopted by its marker alone.
+  static func comparable(_ title: String) -> String {
+    title.lowercased().filter { $0.isLetter || $0.isNumber }
+  }
+}
