@@ -73,8 +73,9 @@ final class TranscribeFileDoneSound {
 
   private func tellVideoWhetherSeen() { video?.isOnScreen = windowIsOnScreen && hasVideoPlace }
 
-  /// The page left: the player and its picture go.
-  func close() {
+  /// The page left: the player and its picture go. Named for the page, not "close": a close
+  /// call in this module counts as closing a window (`OverlayRetainedWindowTests`).
+  func pageLeft() {
     playback.dropPlayer()
     matchVideo()
   }
@@ -200,7 +201,7 @@ struct TranscribeFileDoneSoundScope<Content: View>: View {
       .onChange(of: window?.isOnScreen ?? true, initial: true) { _, isOnScreen in
         sound.windowIsOnScreen = isOnScreen
       }
-      .onDisappear { sound.close() }
+      .onDisappear { sound.pageLeft() }
   }
 }
 

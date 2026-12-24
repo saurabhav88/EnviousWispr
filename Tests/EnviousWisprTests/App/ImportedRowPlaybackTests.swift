@@ -254,7 +254,7 @@ struct ImportedRowPlaybackTests {
   func pictureGoes(_ leaving: Leaving) async throws {
     let (sound, video, _) = try await doneWithPicture(savedRow())
     switch leaving {
-    case .page: sound.close()
+    case .page: sound.pageLeft()
     case .anotherFile: sound.show(try await savedRow().id)
     case .noFile: sound.show(nil)
     }
@@ -279,7 +279,7 @@ struct ImportedRowPlaybackTests {
     #expect(!next.isOnScreen, "a new one knows it from the start")
     sound.windowIsOnScreen = true
     #expect(next.isOnScreen)
-    sound.close()
+    sound.pageLeft()
   }
 
   /// The page's two places for the picture, telling the sound about them as the page does.
@@ -332,7 +332,7 @@ struct ImportedRowPlaybackTests {
       }
       #expect(sound.video === video && video.status == .showing, "never a second one")
     }
-    sound.close()
+    sound.pageLeft()
   }
 
   @Test("the place that the picture has left does not size it")
@@ -360,7 +360,7 @@ struct ImportedRowPlaybackTests {
     #expect(moved !== video && moved.sound === sound.player)
     #expect(video.status == .none && video.picture.currentItem == nil)
     await MeetingCoordinatorTests.eventually("its first frame") { moved.status == .showing }
-    sound.close()
+    sound.pageLeft()
   }
 
   @Test("a document counts as heard once, when it first plays")
