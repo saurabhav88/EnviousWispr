@@ -15,6 +15,8 @@ struct SetupPermissionsScreen: View {
   let accessibilityLimited: Bool
   /// #4923: the limited repair restart was refused; the box adds the quit-and-reopen line.
   let limitedRelaunchRefused: Bool
+  /// #5647: the app is about to restart itself; the box says only that.
+  let limitedRestartPending: Bool
   /// The dictation key's name for the Accessibility card ("such as Right Option").
   let dictationKey: String
   let accessibilityPanel: SetupAccessibilityPanel?
@@ -30,7 +32,8 @@ struct SetupPermissionsScreen: View {
   init(
     microphone: SetupPermissions.Microphone, accessibilityAllowed: Bool,
     accessibilityResolved: Bool = true, accessibilityLimited: Bool = false,
-    limitedRelaunchRefused: Bool = false, dictationKey: String,
+    limitedRelaunchRefused: Bool = false, limitedRestartPending: Bool = false,
+    dictationKey: String,
     accessibilityPanel: SetupAccessibilityPanel? = nil,
     actions: SetupPermissionsActions, onContinue: @escaping () -> Void,
     onBack: @escaping () -> Void, waiting: SetupPermissions.Waiting = .init()
@@ -40,6 +43,7 @@ struct SetupPermissionsScreen: View {
     self.accessibilityResolved = accessibilityResolved
     self.accessibilityLimited = accessibilityLimited
     self.limitedRelaunchRefused = limitedRelaunchRefused
+    self.limitedRestartPending = limitedRestartPending
     self.dictationKey = dictationKey
     self.accessibilityPanel = accessibilityPanel
     self.actions = actions
@@ -229,7 +233,10 @@ struct SetupPermissionsScreen: View {
             .sunlitCard(.obSurface))
         )
         .accessibilityElement(children: .combine)
-        ChooseAppsRepairBox(host: .setup, restartRefused: limitedRelaunchRefused) {
+        ChooseAppsRepairBox(
+          host: .setup, restartRefused: limitedRelaunchRefused,
+          restartPending: limitedRestartPending
+        ) {
           SetupPermissionButton(
             title: "Open Settings", accessibilityName: "Open System Settings", waiting: false
           ) { actions.openAccessibilitySettings() }
@@ -279,7 +286,7 @@ struct SetupPermissionsScreen: View {
           VStack(alignment: .leading, spacing: DesignSpacing.xs) {
             reason("It hears your dictation key, such as \(dictationKey).")
             reason("It pastes your words into the app you are using.")
-            reason("It sees when you write an email, to lay it out for you.")
+            reason("It lays out emails and spells file names as your screen shows them.")
             reason("It stays on your Mac. Nothing you type is sent to us.")
           }
         }

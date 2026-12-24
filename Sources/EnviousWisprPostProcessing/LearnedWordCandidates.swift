@@ -72,6 +72,8 @@ public enum LearnedWordCandidates: Sendable {
   ) -> Bool {
     let text = spelling.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !text.isEmpty else { return false }
+    // Not asked: the clean-up owns this spelling (#5643).
+    if isRepairedLostSign(text, of: SavedEmailAddress(canonical)) { return true }
     let learned =
       learnedWords(from: vocabulary)
       + [LearnedWord(canonical: canonical, observedMisspellings: [text])]
@@ -82,6 +84,15 @@ public enum LearnedWordCandidates: Sendable {
     // spelling must not make it look settled.
     return search(for: text, learned: learned, maxSpots: .max, knownSpellings: known).questions
       .contains { $0.word == canonical && String($0.sentence[$0.range]) == text }
+  }
+
+  /// `lucia.verbena.com` for `lucia@verbena.com` (#5643): `lostAtSignAddresses` writes it, because
+  /// it checks that the text is not a website.
+  private static func isRepairedLostSign(
+    _ spelling: String, of address: SavedEmailAddress?
+  ) -> Bool {
+    address?.isWrittenWithoutSign(spelling) == true
+      && InverseTextNormalizer.canReadLostSign(spelling)
   }
 
   /// One question per place a misspelling the user has actually fixed before appears
@@ -177,11 +188,13 @@ public enum LearnedWordCandidates: Sendable {
       // ("Nando's" taught for "Nano"): that would write "Nando's's".
       let possessiveAllowed = EditAlignment.possessiveStem(entry.canonical) == nil
       let address = SavedEmailAddress(entry.canonical)
-      for observed in entry.observedMisspellings where observed.isEmpty == false {
+      for observed in entry.observedMisspellings
+      where !observed.isEmpty && !isRepairedLostSign(observed, of: address) {
         // #5620: an old address is also found in its other written forms ("@", " at "), and
         // is not searched when it reads as a different receiver rather than a mishearing.
         var spellings = [observed]
-        var isOldAddress = false
+        // Also one that lost its sign and that the clean-up cannot read.
+        var isOldAddress = address?.isWrittenWithoutSign(observed) == true
         if let address, let heard = SavedEmailAddress(observed) {
           let isMishearing = heard.looksLikeMishearing(of: address)
           // #5632: the engine writes a full name as separate words, never as the fixed address.
@@ -413,6 +426,10 @@ public enum LearnedWordCandidates: Sendable {
       InverseTextNormalizer.addressWordPairs[String($0)] != nil
     }
     if continuesMailbox(before: range.lowerBound, atWord: String(atWord ?? "at"), in: text) {
+      return true
+    }
+    // A web link: "https://juanperes.gmail.com".
+    if text[..<range.lowerBound].last == "/" || text[range.upperBound...].first == "/" {
       return true
     }
     // Where the engine wrote the "@" itself, the mailbox is whole. "Will John Smith at gmail.com

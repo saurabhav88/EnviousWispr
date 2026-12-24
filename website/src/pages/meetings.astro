@@ -14,8 +14,8 @@ import MeetDetails from '../components/meetings/MeetDetails.astro';
 import MeetCompare from '../components/meetings/MeetCompare.astro';
 import MeetFaq from '../components/meetings/MeetFaq.astro';
 const path = '/meetings/';
-const title = 'EnviousMeet: Free, Private AI Meeting Notes for Mac';
-const description = 'Premium meeting notes free on your Mac. EnviousMeet records calls with no bot, follows your mute, names speakers and writes summaries that can run offline.';
+const title = 'EnviousMeet: Free Mac Meeting Notes, No Bot in the Call';
+const description = 'Free, open source meeting notes for Mac. No bot joins the call. EnviousMeet records and transcribes your meetings on your Mac. Summaries can run offline.';
 const entry = entryFor(path);
 const ld = [webPage({ path, name: entry.name, description, updated: entry.updated }), breadcrumbs(path, entry.name)];
 // The FAQ answers shown on the page, as FAQPage JSON-LD (same source as MeetFaq.astro).

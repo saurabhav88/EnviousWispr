@@ -162,6 +162,7 @@ struct CheckerSelectionPathTests {
     var events: [String] = []
     var endpoint: LocalPolishEndpoint?
     func loadForTake() async { events.append("load") }
+    func memoryPauseMiss() async -> OutsideStopContext? { nil }
     func activeEndpoint() async -> LocalPolishEndpoint? { endpoint }
     func acquireLocalServerLease() async -> LocalPolishLeaseAdmission { .changing }
     func releaseLocalServerLease(_ lease: LocalPolishServerLease) async {}
@@ -191,11 +192,12 @@ struct CheckerSelectionPathTests {
   @Test("a live take loads once after its words, then picks the checker once; a short or too long one does not load")
   func liveTakeLoadsThenSelectsOnce() async throws {
     let spy = LoadSpy()
-    let runner = TextProcessingRunner(telemetry: .silent)
+    let runner = TextProcessingRunner(
+      telemetry: .silent, recordTakeMemory: { spy.events.append("memory \($0)") })
     _ = try await runner.run(
       rawText: spoken, evidence: .locked("en"), targetAppName: nil, steps: egOneSteps(spy),
       takeID: "take-load")
-    #expect(spy.events == ["load", "select", "ask"])
+    #expect(spy.events == ["memory take-load", "load", "select", "ask"])
     spy.events = []
     _ = try await runner.run(
       rawText: "Yes.", evidence: .locked("en"), targetAppName: nil, steps: egOneSteps(spy),

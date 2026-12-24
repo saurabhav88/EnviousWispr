@@ -231,7 +231,7 @@ extension InverseTextNormalizer {
 
   /// Without accents: a mailbox almost never has one ("josenunez@gmail.com"). Text that is not in
   /// Latin letters stays.
-  private static func plainLetters(_ mailbox: String, german: Bool) -> String {
+  static func plainLetters(_ mailbox: String, german: Bool) -> String {
     var text = mailbox.precomposedStringWithCanonicalMapping
     let umlauts = german ? [("ä", "ae"), ("ö", "oe"), ("ü", "ue")] : []
     for (letter, plain) in umlauts + [
@@ -252,7 +252,7 @@ extension InverseTextNormalizer {
     let endsSentence: Bool
   }
 
-  private static func wordBeforeName(_ ns: NSString, _ start: Int) -> WordBeforeName? {
+  static func wordBeforeName(_ ns: NSString, _ start: Int) -> WordBeforeName? {
     guard let range = word(ns, endingBefore: start) else { return nil }
     let text = ns.substring(with: range)
     let earlier = word(ns, endingBefore: range.location).map { ns.substring(with: $0) }

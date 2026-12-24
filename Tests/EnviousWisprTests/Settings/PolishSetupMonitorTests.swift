@@ -1620,7 +1620,7 @@ extension PolishSetupMonitorTests {
     #expect(unknown == generic)
     #expect(
       low
-        == "This dictation was pasted without AI polish. Your Mac was low on memory at the time. We'll try again automatically."
+        == "This dictation was pasted without AI polish. Your Mac was low on memory at the time. Closing some apps or choosing a lighter polish engine can help. We'll try again automatically."
     )
     #expect(PolishSetupSurfaceCopy.outsideStopTitle == "AI polish skipped")
   }

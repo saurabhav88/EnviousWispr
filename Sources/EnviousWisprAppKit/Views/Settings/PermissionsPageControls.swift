@@ -15,6 +15,9 @@ enum PermissionsPageControls {
     /// #4923: Choose Apps. The repair box replaces the badge and button; its one "Open Settings"
     /// button opens the same Accessibility pane and keeps this row's search identity.
     case chooseAppsRepair
+    /// #5647: the app is about to restart itself to finish the repair: the box says so, with no
+    /// steps and no button.
+    case restartPending
     /// #4923: the posting answer for this grant has not arrived: "Checking permissions…", never
     /// the badge, and no button.
     case checking
@@ -23,11 +26,13 @@ enum PermissionsPageControls {
   /// Stuck reads allowed, but the button stays so the repair is reachable (#4532 W1''). `access`
   /// is the committed classification (`resolvedAccessibilityAccess`); with the posting check off
   /// it never reads pending or limited, so the row behaves as before. #5625: a repair under
-  /// way keeps the box while access reads off or pending.
+  /// way keeps the box while access reads off or pending. #5647: a pending restart wins over all.
   static func accessibility(
     resolved: Bool?, access: PermissionsService.AccessibilityAccess?,
-    problem: PermissionsService.AccessibilityWarning?, repairUnderway: Bool = false
+    problem: PermissionsService.AccessibilityWarning?, repairUnderway: Bool = false,
+    restartPending: Bool = false
   ) -> Accessibility {
+    if restartPending { return .restartPending }
     if repairUnderway || problem == .limited || access == .limited { return .chooseAppsRepair }
     // Pending wins over stuck: an AX-only re-grant can restore trust while the listener still
     // reads stuck, before this grant's posting answer says whether it is Choose Apps.
@@ -124,7 +129,8 @@ enum PermissionsPageControls {
       resolved: permissions.resolvedAccessibilityGranted,
       access: permissions.resolvedAccessibilityAccess,
       problem: permissions.accessibilityProblem,
-      repairUnderway: permissions.accessibilityRepairUnderway)
+      repairUnderway: permissions.accessibilityRepairUnderway,
+      restartPending: permissions.limitedRestartPending)
   }
 
   @MainActor

@@ -423,6 +423,36 @@ struct LearnedWordCandidatesTests {
   }
 
   @Test(
+    "#5643: a fixed address is found where the engine lost its @, unless it can be a website",
+    arguments: [
+      ("Escribe a juanperes.gmail.com mañana", "juanperes", ["juanperes.gmail.com"]),
+      ("Scrivi a juanperes-gmail.com", "juanperes", ["juanperes-gmail.com"]),
+      ("Escribe a eva.juanperes.gmail.com", "juanperes", []),
+      ("Open support.gmail.com", "support", []),
+      ("Abre https://juanperes.gmail.com", "juanperes", []),
+    ])
+  func fixedAddressWithoutItsSign(text: String, old: String, asked: [String]) {
+    let learned = [
+      LearnedWord(canonical: "\(old)x@gmail.com", observedMisspellings: ["\(old)@gmail.com"])
+    ]
+    let questions = LearnedWordCandidates.questions(for: text, learned: learned)
+    #expect(Self.spots(text, questions) == asked.map { "\($0)->\(old)x@gmail.com" })
+  }
+
+  /// The clean-up writes that address, after it has checked that the text is not a website. It
+  /// cannot read a plus, so the check keeps that one, but not inside a web link.
+  @Test(
+    "#5643: a spelling that lost only its @ is not asked about when the clean-up can write it",
+    arguments: [("", "support", 0), ("", "ana+taller", 1), ("https://", "ana+taller", 0)])
+  func lostSignIsNotAsked(before: String, mailbox: String, asked: Int) {
+    let (word, spelling) = ("\(mailbox)@verbena.com", "\(mailbox).verbena.com")
+    let learned = [LearnedWord(canonical: word, observedMisspellings: [spelling])]
+    let text = "Open \(before)\(spelling)"
+    #expect(LearnedWordCandidates.questions(for: text, learned: learned).count == asked)
+    #expect(LearnedWordCandidates.checkerWouldAsk(about: spelling, for: word, in: []))
+  }
+
+  @Test(
     "#5632: a full name cut to its initial is found, also when the surname was misheard",
     arguments: [
       ("Write to Priya Shaw at northwind.com", "priyashaw", "pshah", true),

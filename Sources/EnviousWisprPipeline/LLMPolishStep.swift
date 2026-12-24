@@ -1461,6 +1461,15 @@ public final class LLMPolishStep: TextProcessingStep, PolishVocabularyConsumer {
       // #2649 (cloud review): the connectors share one transport and throw one
       // error; the ENGINE is this step's entry snapshot, stamped here so the
       // runner attributes the skip without a snapshot of its own (#1448).
+      // #5646: the take had a ready endpoint and ready clears the pause record, so an
+      // answer here means the app paused the server during this request: a miss, not a crash.
+      if reason == .crashed, let owner = inferenceLease?.runtime,
+        let miss = await owner.memoryPauseMiss()
+      {
+        setupObservation.outsideStopMiss = miss
+        setupObservation.outsideStopMissedAt = wallNow()
+        throw LLMError.localEngineSkipped(.notReady, provider)
+      }
       throw LLMError.localEngineSkipped(reason, provider)
     } catch {
       setupObservation.requestEndedAt = .now

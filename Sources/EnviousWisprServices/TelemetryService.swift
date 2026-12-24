@@ -422,6 +422,7 @@ public final class TelemetryService {
           repairRules: m.repairRules,
           screenRead: m.screenRead,
           emailLayoutApplied: m.emailLayoutApplied,
+          screenFileNames: m.screenFileNames,
           payloadKind: m.pastePayloadKind,
           axDeclineReason: m.axDeclineReason,
           axSettability: m.axSettability,
@@ -2195,7 +2196,8 @@ public final class TelemetryService {
         "vad_stage_reached", "vad_backend", "vad_input_route", "polish_language_hint",
         "polish_setup_problem", "asr_model", "asr_model_revision", "asr_model_variant",
         "outside_stop_engine", "outside_stop_memory_pressure", "outside_stop_polish_result",
-        "silent_mic_notice", "polish_intent", "fast_bluetooth_support", "fast_bluetooth_start",
+        "silent_mic_notice", "polish_intent", "memory_pressure", "fast_bluetooth_support",
+        "fast_bluetooth_start",
         "fast_bluetooth_return", "fast_bluetooth_kind", "fast_bluetooth_model",
       ] {
         if let value = props[key] as? String { stringProps[key] = value }
@@ -3761,6 +3763,8 @@ public final class TelemetryService {
     /// #5556: a `ScreenReader.Outcome` name and yes or no. Never an app, a site or a word.
     public let screenRead: String?
     public let emailLayoutApplied: Bool?
+    /// #5556: a count. Never a name, a word or an app.
+    public let screenFileNames: Int?
     public let payloadKind: String?
     /// #1332. Why the Tier 1 route declined, and the settability pair. Both
     /// omit-when-nil, so every prior shape is unchanged.
@@ -3791,6 +3795,7 @@ public final class TelemetryService {
       repairRules: String? = nil,
       screenRead: String? = nil,
       emailLayoutApplied: Bool? = nil,
+      screenFileNames: Int? = nil,
       payloadKind: String? = nil,
       axDeclineReason: String? = nil,
       axSettability: String? = nil,
@@ -3812,6 +3817,7 @@ public final class TelemetryService {
       self.repairRules = repairRules
       self.screenRead = screenRead
       self.emailLayoutApplied = emailLayoutApplied
+      self.screenFileNames = screenFileNames
       self.payloadKind = payloadKind
       self.axDeclineReason = axDeclineReason
       self.axSettability = axSettability
@@ -3839,6 +3845,7 @@ public final class TelemetryService {
       if let repairRules { out["repair_rules"] = repairRules }
       if let screenRead { out["screen_read"] = screenRead }
       if let emailLayoutApplied { out["email_layout_applied"] = emailLayoutApplied }
+      if let screenFileNames { out["screen_file_names_applied"] = screenFileNames }
       if let payloadKind { out["payload_kind"] = payloadKind }
       if let axDeclineReason { out["ax_decline_reason"] = axDeclineReason }
       if let axSettability { out["ax_settability"] = axSettability }
@@ -5895,6 +5902,8 @@ public final class TelemetryService {
     package enum SkipReason: String, Sendable, CaseIterable {
       case toggleOff = "toggle_off"
       case watchActive = "watch_active"
+      /// #5556: a file name in the paste was spelled as the window spells it.
+      case screenSpelling = "screen_spelling"
       case modelUnavailable = "model_unavailable"
       case destinationMismatch = "destination_mismatch"
       case secureField = "secure_field"
@@ -6208,6 +6217,15 @@ public final class TelemetryService {
   /// when the take has no open entry, so the caller keeps its counts for the next take.
   public func recordFastBluetooth(takeID: String, facts: FastBluetoothTerminalFacts) -> Bool {
     takeStages.update(takeID: takeID) { $0.fastBluetooth = facts }
+  }
+
+  // MARK: - Memory level (#5646)
+
+  /// Folds the memory level onto that take's `dictation.terminal` row (`memory_pressure`). Zero
+  /// new rows. A take with no open entry records nothing. Reader: #5646, whether a warning-level
+  /// message is worth it (share of warning takes, and their polish timeout rate).
+  package func recordTakeMemoryPressure(takeID: String, level: String) {
+    takeStages.update(takeID: takeID) { $0.memoryPressure = level }
   }
 
   // MARK: - EG-1 language naming (#3111)

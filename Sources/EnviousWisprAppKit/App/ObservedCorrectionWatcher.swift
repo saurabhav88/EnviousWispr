@@ -344,6 +344,13 @@ final class ObservedCorrectionWatcher: PasteCompletionObserver {
       Task { @MainActor [deps] in deps.telemetry.learnSkipped(reason: .toggleOff, takeID: event.takeID) }
       return
     }
+    // #5556: a change here can be the user putting back their own spelling of a name on screen.
+    guard !event.screenNamesApplied else {
+      Task { @MainActor [deps] in
+        deps.telemetry.learnSkipped(reason: .screenSpelling, takeID: event.takeID)
+      }
+      return
+    }
     guard !isWatching else {
       Task { @MainActor [deps] in deps.telemetry.learnSkipped(reason: .watchActive, takeID: event.takeID) }
       return

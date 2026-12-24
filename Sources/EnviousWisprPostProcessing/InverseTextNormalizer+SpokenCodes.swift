@@ -416,6 +416,8 @@ extension InverseTextNormalizer {
     t = joinedNeutralAddresses(t, german: german, savedAddresses: saved)
     t = Self.withoutKeptNameMarks(t)
     t = neutralURLSchemes(t)
+    // After the spoken links, which it would take the host from (#5643).
+    t = lostAtSignAddresses(t, english: false, german: german, savedAddresses: saved)
     t = neutralURLPaths(t)
     t = neutralWWWHosts(t)
     t = neutralLocalhostPorts(t)

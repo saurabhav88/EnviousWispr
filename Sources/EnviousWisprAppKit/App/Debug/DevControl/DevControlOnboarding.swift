@@ -153,14 +153,22 @@
         case "granted":
           fake.accessibility = true
           fake.accessibilityLimited = false
+          fake.accessibilityRestartPending = false
         case "limited":
           // #4923: a simulated Choose Apps grant; no prompt, pane or restart.
           fake.accessibility = true
           fake.accessibilityLimited = true
+          fake.accessibilityRestartPending = false
+        case "restarting":
+          // #5647: limited, with the app's own restart shown as on its way; nothing restarts.
+          fake.accessibility = true
+          fake.accessibilityLimited = true
+          fake.accessibilityRestartPending = true
         case "denied":
           fake.accessibility = false
           fake.accessibilityLimited = false
-        default: return .failure(.badArgs, "ax must be granted, limited or denied")
+          fake.accessibilityRestartPending = false
+        default: return .failure(.badArgs, "ax must be granted, limited, restarting or denied")
         }
       }
       guard args["mic"] != nil || args["ax"] != nil else {
@@ -493,9 +501,10 @@
           case nil: NSNull()
           @unknown default: "unknown"
           }
+        let limited = fake.accessibilityRestartPending ? "restarting" : "limited"
         out["permissions"] = [
           "mic": mic,
-          "ax": fake.accessibility.map { $0 ? (fake.accessibilityLimited ? "limited" : "granted") : "denied" }
+          "ax": fake.accessibility.map { $0 ? (fake.accessibilityLimited ? limited : "granted") : "denied" }
             ?? NSNull(),
         ]
       } else {

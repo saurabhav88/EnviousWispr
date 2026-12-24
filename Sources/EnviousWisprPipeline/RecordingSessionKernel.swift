@@ -970,7 +970,9 @@ final class RecordingSessionKernel {
   private(set) var takeReloadSucceeded = false
   /// #5622: the take's load, started at `.live`; `true` when the model serves.
   private var takeModelLoad: Task<Bool, Never>?
-  /// #5622: how long the stop waits for that load. 600 ticks = 60 s.
+  /// #5622: how long the stop waits for that load. 3,000 ticks = 5 minutes (#5645): some real
+  /// loads take more than 3 minutes, and giving up deletes the recording. Cancel ends the wait
+  /// at any time.
   private let takeModelWaitLimitTicks: Int
   /// #5626: a meeting, file import or recovery holds the speech engine now. The app sets it; the
   /// unload after a reload take with no text stands down then.
@@ -1089,7 +1091,7 @@ final class RecordingSessionKernel {
     // real store. Observation only — it never gates the heart path.
     transcriptionCheckpoint: @escaping @MainActor (TranscriptionCheckpointEvent) -> Void = { _ in },
     wedgeStallTicks: Int = 2,
-    takeModelWaitLimitTicks: Int = 600,
+    takeModelWaitLimitTicks: Int = 3_000,
     minimumRecordingTicks: Int = 5,
     deadAirAdvisoryMinimumTicks: Int = KernelFinalizationWiring.deadAirAdvisoryMinimumTicks,
     zombieZeroPeakTelemetry: @escaping @MainActor (ZeroPeakContext) -> Void = { _ in },

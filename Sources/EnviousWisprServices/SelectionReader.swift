@@ -585,7 +585,7 @@ public enum SelectionReader {
   /// round 2 (#2465).
   ///
   /// Pure and separate for the same reason `resolve` is: otherwise no test can reach any of it.
-  static func resolveSubrole(error: AXError, value: CFTypeRef?) -> SubroleOutcome {
+  package static func resolveSubrole(error: AXError, value: CFTypeRef?) -> SubroleOutcome {
     switch error {
     case .success:
       // `.success` with NO value is the same fact as `.noValue` from here: the element answered and

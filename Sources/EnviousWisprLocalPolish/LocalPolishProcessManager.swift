@@ -106,9 +106,12 @@ public actor LocalPolishProcessManager {
     /// server. The same take asking again gets it again; any other take, and
     /// any request without a take, gets nil.
     public let recoveryOutsideStop: Int?
+    /// #5646: the app's own critical-memory pause that leaves no endpoint, when that is why.
+    public let outstandingMemoryPause: Int?
 
     public static let unavailable = Availability(
-      endpoint: nil, outstandingOutsideStop: nil, recoveryOutsideStop: nil)
+      endpoint: nil, outstandingOutsideStop: nil, recoveryOutsideStop: nil,
+      outstandingMemoryPause: nil)
   }
 
   /// #3988: how an accepted termination is handled. Closed allowlist: only an
@@ -211,6 +214,10 @@ public actor LocalPolishProcessManager {
   /// `handleTermination`, cleared only by `transition(to: .ready)` and by the
   /// deliberate stops (`stop()`, memory-pressure pause).
   private var outsideStopGeneration: Int?
+  /// #5646: launch generation of the child the app paused for critical memory. Set only by
+  /// `pauseForMemoryPressure`, cleared only by `transition(to: .ready)` and `stop()`, so a take
+  /// that meets the comeback still starting inherits the cause.
+  private var memoryPauseGeneration: Int?
   var lifecycle: Lifecycle { Lifecycle(state: state, outsideStopGeneration: outsideStopGeneration) }
   /// Bumped on every transition (#3988), so each published lifecycle carries
   /// its place in emission order before any hop can reorder it.
@@ -339,6 +346,7 @@ public actor LocalPolishProcessManager {
       processObservation?.publish(.ready)
       recoveredOutsideStopGeneration = outsideStopGeneration
       outsideStopGeneration = nil
+      memoryPauseGeneration = nil
     case .stopped, .pausedForMemoryPressure, .failed, .stoppedOutside: break
     }
     revision += 1
@@ -373,7 +381,8 @@ public actor LocalPolishProcessManager {
     }
     return Availability(
       endpoint: endpoint, outstandingOutsideStop: endpoint == nil ? outsideStopGeneration : nil,
-      recoveryOutsideStop: recovery)
+      recoveryOutsideStop: recovery,
+      outstandingMemoryPause: endpoint == nil ? memoryPauseGeneration : nil)
   }
 
   // MARK: - Lifecycle
@@ -420,6 +429,7 @@ public actor LocalPolishProcessManager {
   public func stop() -> LocalPolishLifecycleEvent {
     launchGeneration += 1
     outsideStopGeneration = nil
+    memoryPauseGeneration = nil
     recoveredOutsideStopGeneration = nil
     owner = nil
     tearDownProcess()
@@ -937,6 +947,7 @@ public actor LocalPolishProcessManager {
     case .ready, .starting: break
     case .stopped, .pausedForMemoryPressure, .failed, .stoppedOutside: return
     }
+    memoryPauseGeneration = launchGeneration
     launchGeneration += 1
     outsideStopGeneration = nil
     recoveredOutsideStopGeneration = nil

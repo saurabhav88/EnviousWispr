@@ -44,6 +44,7 @@ extension SetupSession {
             accessibilityAllowed: { owners.permissions.resolvedAccessibilityGranted },
             accessibilityAccess: { owners.permissions.resolvedAccessibilityAccess },
             limitedRelaunchRefused: { owners.permissions.limitedRelaunchRefused },
+            limitedRestartPending: { owners.permissions.limitedRestartPending },
             repairUnderway: { owners.permissions.accessibilityRepairUnderway },
             dictationKey: {
               // The same spoken name the key screen reads for this binding.

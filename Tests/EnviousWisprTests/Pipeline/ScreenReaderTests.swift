@@ -3,6 +3,8 @@ import Foundation
 import Testing
 import os
 
+@testable import EnviousWisprPipeline
+@testable import EnviousWisprPostProcessing
 @testable import EnviousWisprServices
 
 /// #5556: when this fails, the app looks at a screen the user told it to leave alone, or an ordinary
@@ -144,6 +146,112 @@ struct ScreenReaderTests {
     #expect(!reader.isMailBody(Screen.box))
     // None when the take ended before the read had started.
     #expect(screen.requests.withLock { $0.count } <= 1, "the old read asks nothing more")
+  }
+
+  /// A window with file names in it. 101 is the text box, 110 the part around it, which also lists itself.
+  private static let window: [pid_t: (answers: [String: CFTypeRef], children: [pid_t])] = {
+    func at(_ y: CGFloat) -> CFTypeRef {
+      var point = CGPoint(x: 10, y: y)
+      return AXValueCreate(.cgPoint, &point)!
+    }
+    var size = CGSize(width: 100, height: 100)
+    let small: CFTypeRef = AXValueCreate(.cgSize, &size)!
+    size = CGSize(width: 800, height: 600)
+    let large: CFTypeRef = AXValueCreate(.cgSize, &size)!
+    let (group, root) = (AXUIElementCreateApplication(110), AXUIElementCreateApplication(120))
+    func text(_ value: String, y: CGFloat = 10) -> [String: CFTypeRef] {
+      [
+        kAXRoleAttribute: kAXStaticTextRole as CFString, kAXValueAttribute: value as CFString,
+        kAXPositionAttribute: at(y), kAXSizeAttribute: small,
+      ]
+    }
+    return [
+      101: (
+        [
+          kAXRoleAttribute: kAXTextAreaRole as CFString, kAXParentAttribute: group,
+          kAXWindowAttribute: root,
+        ], []
+      ),
+      110: ([kAXRoleAttribute: kAXGroupRole as CFString, kAXParentAttribute: root],
+        [101, 110, 111, 112, 113]),
+      111: (text("SessionStore.swift"), []),
+      112: (
+        text("SecretToken").merging([
+          kAXRoleAttribute: kAXTextFieldRole as CFString,
+          kAXSubroleAttribute: kAXSecureTextFieldSubrole as CFString,
+        ]) { $1 }, []
+      ),
+      113: (text("ScrolledAway", y: 5_000), []),
+      120: (
+        [
+          kAXRoleAttribute: kAXWindowRole as CFString, kAXTitleAttribute: "token_budget.swift" as CFString,
+          kAXPositionAttribute: at(0), kAXSizeAttribute: large,
+        ], [110]
+      ),
+    ]
+  }()
+
+  /// `screen` with that window around its text box. `onWindow` runs at the first question about it.
+  private static func withWindow(
+    _ screen: Screen, onWindow: @escaping @Sendable () -> Void = {}
+  ) -> ScreenReader.System {
+    nonisolated(unsafe) let window = Self.window
+    @Sendable func id(_ element: AXUIElement) -> pid_t {
+      var id: pid_t = 0
+      AXUIElementGetPid(element, &id)
+      return id
+    }
+    var system = screen.system
+    system.values = { element, names, _ in
+      if names == [kAXWindowAttribute] { onWindow() }
+      let id = id(element)
+      screen.requests.withLock { $0 += names.map { "\(id) \($0)" } }
+      return names.map { window[id]?.answers[$0] }
+    }
+    system.list = { element, _, part, _ in
+      Array((window[id(element)]?.children ?? []).dropFirst(part.lowerBound).prefix(part.count))
+        .map(AXUIElementCreateApplication)
+    }
+    return system
+  }
+
+  @Test(
+    "The file names come from what the window shows, and a password in it is never asked for",
+    arguments: ["com.microsoft.VSCode", "com.microsoft.Outlook", "com.google.Chrome"])
+  func readsTheNamesInTheWindow(app: String) async throws {
+    let screen = Screen()
+    let reader = ScreenReader(system: Self.withWindow(screen))
+    await reader.begin(Self.target(app), enabled: true, skippedApps: [])?.value
+
+    let names = try #require(reader.fileNames)
+    let requests = screen.requests.withLock { $0 }
+    #expect(requests.contains("111 \(kAXValueAttribute)"), "the control: this text is asked for")
+    for hidden in ["112", "113"] {
+      for text in [kAXValueAttribute, kAXTitleAttribute, kAXDescriptionAttribute] {
+        #expect(!requests.contains("\(hidden) \(text)"))
+      }
+    }
+    #expect(names.edits(in: "Open session store dot swift").map(\.shown) == ["SessionStore.swift"])
+    reader.settingsChanged(enabled: false, skippedApps: [])
+    #expect(reader.fileNames == nil && !reader.isBox(Screen.box))
+  }
+
+  @Test("The file names of an ended dictation never reach the next one")
+  func dropsLateNames() async {
+    let gate = DispatchSemaphore(value: 0)
+    let (asked, ask) = AsyncStream.makeStream(of: Void.self)
+    let reader = ScreenReader(
+      system: Self.withWindow(Screen()) {
+        ask.yield()
+        gate.wait()
+      })
+    let read = reader.begin(Self.target("com.microsoft.VSCode"), enabled: true, skippedApps: [])
+    for await _ in asked { break }
+    #expect(reader.outcome == .ready && reader.fileNames == nil)
+    reader.end()
+    gate.signal()
+    await read?.value
+    #expect(reader.fileNames == nil)
   }
 
   @Test("Turning the switch off or skipping the app also ends the dictation in progress")

@@ -993,14 +993,17 @@ public final class PermissionsService {
       /// #4923: with `accessibility: true`, simulates a Choose Apps grant (limited). Ignored
       /// unless `accessibility` is true.
       public var accessibilityLimited: Bool
+      /// #5647: with a simulated limited grant, pretends the limited restart is on its way.
+      public var accessibilityRestartPending: Bool
 
       public init(
         microphone: AVAuthorizationStatus? = nil, accessibility: Bool? = nil,
-        accessibilityLimited: Bool = false
+        accessibilityLimited: Bool = false, accessibilityRestartPending: Bool = false
       ) {
         self.microphone = microphone
         self.accessibility = accessibility
         self.accessibilityLimited = accessibilityLimited
+        self.accessibilityRestartPending = accessibilityRestartPending
       }
     }
 
@@ -1850,6 +1853,18 @@ public final class PermissionsService {
   /// #4923: this limited episode's restart was refused (nothing restarted). Cleared when the
   /// episode ends.
   public private(set) var limitedRelaunchRefused = false
+  /// #5647: a limited restart is admitted and still wanted (submitted, or waiting behind another
+  /// owner), so the repair box says the app restarts by itself. Read from the live request, never
+  /// from `limitedRestartID`, which stays set with no restart hook or after an invalidated owner.
+  public var limitedRestartPending: Bool {
+    #if DEBUG
+      if let simulated, let simAX = simulated.accessibility {
+        return simAX && simulated.accessibilityLimited && simulated.accessibilityRestartPending
+      }
+    #endif
+    if let owner = relaunchOwner, owner.request.kind == .limited, !owner.invalidated { return true }
+    return relaunchWaiting?.kind == .limited
+  }
   /// #4923: Accessibility went from limited to full (directly or through a re-add): the keyboard
   /// listener made under limited access is replaced once. Wired by AppKit.
   public var onAccessibilityLimitCleared: (() -> Void)?

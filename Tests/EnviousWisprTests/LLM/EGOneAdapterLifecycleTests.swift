@@ -567,6 +567,7 @@ struct EGOneAdapterLifecycleTests {
     let coordinator: LocalPolishServerCoordinator
     init(_ coordinator: LocalPolishServerCoordinator) { self.coordinator = coordinator }
     func loadForTake() async {}
+    func memoryPauseMiss() async -> OutsideStopContext? { nil }
     func activeEndpoint() async -> LocalPolishEndpoint? { await coordinator.endpoint(for: .egOne) }
     func acquireLocalServerLease() async -> LocalPolishLeaseAdmission {
       await coordinator.acquireLease(for: .egOne, purpose: .inference)
@@ -1379,6 +1380,57 @@ struct EGOneRecordingRecoveryTests {
     }
   }
 
+  /// Fails as a request whose server went away; with a coordinator, the app paused it.
+  private struct LostServerPolisher: TranscriptPolisher {
+    var pausing: LocalPolishServerCoordinator?
+    func polish(
+      text: String, instructions: PolishInstructions, config: LLMProviderConfig,
+      onToken: (@Sendable (String) -> Void)?
+    ) async throws -> LLMResult {
+      await pausing?.pauseForMemoryPressureForTesting()
+      throw LLMError.egOneSkipped(.crashed)
+    }
+  }
+
+  @Test("#5646: the take a memory pause interrupts, and one during the comeback, carry the pause")
+  func memoryPauseIsTheTakesMiss() async throws {
+    let rig = try await makeRig()
+    defer { rig.cleanup() }
+    rig.runtime.memoryPressureLevel = { .normal }
+    try await bringUp(rig)
+    let crashed = try await take(step(rig.runtime, polisher: LostServerPolisher()), id: "take-x")
+    #expect(crashed.polishTakeOutcome?.outsideStopMiss == nil, "a crash with no pause is no miss")
+
+    let interrupted = try await take(
+      step(rig.runtime, polisher: LostServerPolisher(pausing: rig.coordinator)), id: "take-i")
+    let miss = try #require(interrupted.polishTakeOutcome?.outsideStopMiss)
+    #expect(miss.cause == .pausedForMemory && miss.memoryPressure == .critical)
+    #expect(interrupted.polishTakeOutcome?.evidence == .localEngineNotReady)
+
+    // The comeback parked before ready: a take with no endpoint inherits the cause.
+    try Data().write(to: rig.fixture.root.appendingPathComponent("hold_ready"))
+    for _ in 0..<500 where await rig.coordinator.hasLease(for: .egOne) {
+      try await Task.sleep(for: .milliseconds(10))  // settle: the takes' deferred releases
+    }
+    let parked = rig.recorder.applied.count
+    let comeback = Task { await rig.runtime.loadForTake() }
+    _ = await rig.recorder.first(from: parked) { $0.state == .starting }
+    let waiting = try await take(step(rig.runtime), id: "take-w")
+    #expect(waiting.polishTakeOutcome?.outsideStopMiss == miss)
+
+    let mark = rig.recorder.applied.count
+    try Data().write(to: rig.fixture.root.appendingPathComponent("release_ready"))
+    await comeback.value
+    _ = await rig.recorder.first(from: mark, where: Self.isReady)
+    let attempt = await rig.runtime.beginPolishAttempt(takeID: nil)
+    if case .granted(let lease) = attempt.admission {
+      await rig.runtime.releaseLocalServerLease(lease)
+    }
+    #expect(attempt.missedOutsideStop == nil, "ready clears the pause")
+    #expect(await rig.runtime.memoryPauseMiss() == nil)
+    await rig.coordinator.transition(to: .idle(.egOne), intent: rig.coordinator.claimIntent())
+  }
+
   /// Forwards to the real runtime and announces each lease release, so a test
   /// can wait for the step's deferred release instead of guessing.
   @MainActor
@@ -1388,6 +1440,7 @@ struct EGOneRecordingRecoveryTests {
     private var waiter: CheckedContinuation<Void, Never>?
     init(_ runtime: LocalPolishRuntime) { self.runtime = runtime }
     func loadForTake() async { await runtime.loadForTake() }
+    func memoryPauseMiss() async -> OutsideStopContext? { await runtime.memoryPauseMiss() }
     func activeEndpoint() async -> LocalPolishEndpoint? { await runtime.activeEndpoint() }
     func acquireLocalServerLease() async -> LocalPolishLeaseAdmission {
       await runtime.acquireLocalServerLease()

@@ -52,6 +52,8 @@ public struct PasteCompletionEvent: Sendable {
   /// `dictation.completed` names the destination app). Nil for a paste built without
   /// a take (tests, and any delivery the kernel did not number).
   public let takeID: String?
+  /// #5556: the text holds a name as a window spelled it. Nothing is learned from such a paste.
+  package let screenNamesApplied: Bool
 
   public init(
     pastedText: String, destinationBundleID: String?, timestamp: Date = Date(),
@@ -64,7 +66,8 @@ public struct PasteCompletionEvent: Sendable {
 
   package init(
     pastedText: String, destinationBundleID: String?, timestamp: Date = Date(),
-    language: String? = nil, editCapture: (any PasteEditCapturing)?, takeID: String? = nil
+    language: String? = nil, editCapture: (any PasteEditCapturing)?, takeID: String? = nil,
+    screenNamesApplied: Bool = false
   ) {
     self.pastedText = pastedText
     self.destinationBundleID = destinationBundleID
@@ -72,6 +75,7 @@ public struct PasteCompletionEvent: Sendable {
     self.language = language
     self.editCapture = editCapture
     self.takeID = takeID
+    self.screenNamesApplied = screenNamesApplied
   }
 }
 
