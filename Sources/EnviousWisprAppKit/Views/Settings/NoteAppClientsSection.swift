@@ -67,15 +67,37 @@ enum NoteAppEveryoneElseSwitch: Equatable {
     default: .ask(appsOn)
     }
   }
+
+  /// Makes the vault's Meetings folder when it is not there, or the first note would have no
+  /// place. Nil: the switch is on. Else why it stays off.
+  @MainActor
+  static func turnOn(
+    _ app: NoteApp, in noteApps: NoteAppsModel, sender: (any MeetingSendPlacing)?
+  ) async -> String? {
+    if let meetings = noteApps.setup[app]?.meetings,
+      let folder = MeetingSendPopover.folderToMake(named: nil, place: meetings, isNew: true)
+    {
+      let made = await sender?.makePlace(named: folder, beside: meetings) ?? .failure(.writeFailed)
+      if case .failure(let reason) = made {
+        return MeetingSendCopy.placeWords(
+          reason,
+          .init(app: app, place: meetings.displayName, action: .create, canChoosePlace: true),
+          making: true)
+      }
+    }
+    return noteApps.turnOnEveryoneElse(app: app) ? nil : NoteAppsCopy.saveFailed
+  }
 }
 
 /// The Clients section of the Note Apps tab (#5652): one row per client and "Everyone else".
 struct NoteAppClientsSection: View {
   @Environment(NoteAppsModel.self) private var noteApps
+  @Environment(MeetingNoteSender.self) private var sender: MeetingNoteSender?
   @State private var editing: NoteAppClientEditModel?
   @State private var asking: [NoteApp] = []
-  /// A switch could not be saved, so it stays where it was.
-  @State private var saveFailed = false
+  /// Why a switch stays where it was.
+  @State private var problem: String?
+  @State private var isTurningOn = false
 
   /// By name, as the user reads them.
   static func sorted(
@@ -105,9 +127,9 @@ struct NoteAppClientsSection: View {
         }
         BrandedRow(showDivider: false) { everyoneElseRow }
       }
-      if saveFailed {
+      if let problem {
         InsetNotice(
-          verbatim: NoteAppsCopy.saveFailed, systemImage: "exclamationmark.triangle", tint: .stError
+          verbatim: problem, systemImage: "exclamationmark.triangle", tint: .stError
         ) { EmptyView() }
         .padding(.top, 8)
       }
@@ -117,12 +139,23 @@ struct NoteAppClientsSection: View {
       Text(NoteAppClientsCopy.whichApp), isPresented: isAsking, titleVisibility: .visible
     ) {
       ForEach(asking, id: \.self) { app in
-        Button(MeetingSendCopy.appName(app)) {
-          saveFailed = !noteApps.turnOnEveryoneElse(app: app)
-        }
+        Button(MeetingSendCopy.appName(app)) { turnOnEveryoneElse(app) }
       }
       Button(MeetingSendCopy.cancel, role: .cancel) {}
     }
+  }
+
+  private func turnOnEveryoneElse(_ app: NoteApp) {
+    guard !isTurningOn else { return }
+    isTurningOn = true
+    Task {
+      problem = await NoteAppEveryoneElseSwitch.turnOn(app, in: noteApps, sender: sender)
+      isTurningOn = false
+    }
+  }
+
+  private func say(ifNotSaved isSaved: Bool) {
+    problem = isSaved ? nil : NoteAppsCopy.saveFailed
   }
 
   private var isAsking: Binding<Bool> {
@@ -162,7 +195,7 @@ struct NoteAppClientsSection: View {
       editButton(row) {
         editing = NoteAppClientEditModel(subject: .client(client.id), noteApps: noteApps)
       }
-      automaticSwitch(row) { saveFailed = !noteApps.setAutomatic($0, client: client.id) }
+      automaticSwitch(row) { say(ifNotSaved: noteApps.setAutomatic($0, client: client.id)) }
     }
   }
 
@@ -180,12 +213,11 @@ struct NoteAppClientsSection: View {
         .settingsArrivalWithoutInheritedPlace()
         automaticSwitch(row) { isOn in
           guard isOn else {
-            saveFailed = !noteApps.turnOffEveryoneElse()
-            return
+            return say(ifNotSaved: noteApps.turnOffEveryoneElse())
           }
           switch NoteAppEveryoneElseSwitch.turningOn(appsOn: noteApps.setup.appsOn) {
           case .nothing: break
-          case .turnOn(let app): saveFailed = !noteApps.turnOnEveryoneElse(app: app)
+          case .turnOn(let app): turnOnEveryoneElse(app)
           case .ask(let apps): asking = apps
           }
         }

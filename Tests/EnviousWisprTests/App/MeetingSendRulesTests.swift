@@ -232,7 +232,8 @@ struct MeetingSendRulesTests {
     await world.readEverything()
     #expect(
       world.rules.suggestion(for: world.id) == .client(.existing(world.setup.clients[0])))
-    #expect(world.rules.people(for: world.id) == ["Dana Lee"])
+    #expect(world.rules.people(for: world.id, of: ["acme.com"]) == ["Dana Lee"])
+    #expect(world.rules.people(for: world.id, of: ["other.com"]).isEmpty)
   }
 }
 

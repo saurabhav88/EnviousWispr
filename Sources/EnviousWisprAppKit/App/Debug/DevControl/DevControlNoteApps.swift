@@ -164,7 +164,8 @@
       }
     }
 
-    /// `{everyoneElse: true, app}` or `{everyoneElse: false}`.
+    /// `{everyoneElse: true, app}` or `{everyoneElse: false}`. Unlike the switch in the tab it does
+    /// not make the Meetings folder.
     private func everyoneElseSet(_ args: [String: Any]) -> Result {
       guard Set(args.keys).isSubset(of: ["everyoneElse", "app"]) else {
         return .failure(.badArgs, "everyoneElse takes app only")

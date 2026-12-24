@@ -6,7 +6,7 @@ import Foundation
 /// for the client (#5652). It only starts the choice: the note goes when the user clicks Send.
 struct MeetingSendSuggestion: Equatable {
   var who = ClientMatch.Suggestion.meetings
-  /// The people of the invitation, for the sentence about a client.
+  /// The client's people in the invitation, for the sentence about a client.
   var people: [String] = []
 
   /// The one client that we know by its mail domain.
@@ -118,22 +118,18 @@ struct MeetingSendSuggestion: Equatable {
   func saveClient(goesByItself: Bool, place: NotePlace, in noteApps: NoteAppsModel) -> Bool {
     guard let client else { return true }
     // Read again: the setup can have changed while the folder was made.
-    let find = {
-      noteApps.setup.clients.first { !Set($0.domains).isDisjoint(with: client.domains) }
+    let rule = noteApps.setup.clients.first {
+      !Set($0.domains).isDisjoint(with: client.domains)
     }
-    let rule = find()
     if !goesByItself {
       // Only this note goes elsewhere.
       if rule?.automaticSince != nil { return true }
       // A client with its switch off would stop the notes that go to Meetings by themselves.
       if rule == nil, noteApps.setup.everyoneElse != nil { return true }
     }
-    guard
-      noteApps.addClient(
-        name: rule?.name ?? client.name, domains: rule?.domains ?? client.domains, place: place)
-    else { return false }
-    guard goesByItself, let saved = find(), saved.automaticSince == nil else { return true }
-    return noteApps.setAutomatic(true, client: saved.id)
+    return noteApps.addClient(
+      name: rule?.name ?? client.name, domains: rule?.domains ?? client.domains, place: place,
+      goesByItself: goesByItself)
   }
 }
 
@@ -143,6 +139,6 @@ extension MeetingSendSuggestion {
     self.init()
     guard let rules else { return }
     who = rules.suggestion(for: meetingID)
-    people = rules.people(for: meetingID)
+    people = client.map { rules.people(for: meetingID, of: $0.domains) } ?? []
   }
 }

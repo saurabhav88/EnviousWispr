@@ -171,10 +171,14 @@ final class MeetingSendRules {
         rules: deps.setup()?.clients ?? []))
   }
 
-  /// The people that the suggestion is about, as the invitation names them.
-  func people(for meetingID: UUID) -> [String] {
+  /// The people of a client with these mail domains, as the invitation names them. The user's
+  /// colleagues are not among them.
+  func people(for meetingID: UUID, of domains: [String]) -> [String] {
     MeetingParticipants.resolve(attendees: documents.context(meetingID)?.attendees ?? [])
-      .filter { !$0.isSelf && $0.status != .declined }
+      .filter { person in
+        !person.isSelf && person.status != .declined
+          && ClientMatch.Invitee(person).domain.map(domains.contains) == true
+      }
       .compactMap { $0.name ?? $0.email }
   }
 
