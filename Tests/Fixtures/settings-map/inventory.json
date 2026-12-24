@@ -2819,6 +2819,24 @@
    }
   },
   {
+   "id": "meetingSendEveryoneElse",
+   "kind": "setting",
+   "destination": {
+    "page": "meetings",
+    "tab": "noteApps"
+   },
+   "disposition": "mapped",
+   "parent": "meetings.tab.noteApps",
+   "target": "meetingSendEveryoneElse",
+   "fallbacks": [],
+   "dynamicTitle": false,
+   "seedParent": null,
+   "description": {
+    "kind": "static",
+    "english": "Goes to the Meetings folder when you click Send."
+   }
+  },
+  {
    "id": "transcribeFile.chooseFile",
    "kind": "action",
    "destination": {

@@ -17,7 +17,6 @@ struct MeetingSendPopover: View {
   @State private var problem: String?
   @State private var working = false
   @State private var sending: Task<Void, Never>?
-  @FocusState private var nameFocused: Bool
 
   private var apps: [NoteApp] {
     switch popUp.mode {
@@ -149,8 +148,13 @@ struct MeetingSendPopover: View {
         )
         .accessibilityLabel(Text(verbatim: MeetingSendCopy.appChoice))
       }
-      if let app, let place { placeRow(app, place) }
-      if newName != nil { newFolderRow }
+      if let app, let place {
+        NoteAppPlaceField(
+          app: app, place: place, list: $list, chosen: $chosen, newName: $newName,
+          problem: $problem, working: $working,
+          makePlace: { await sender.makePlace(named: $0, beside: $1) },
+          failed: { show($0, making: true) })
+      }
       if let problem {
         Text(verbatim: problem)
           .font(.stHelper)
@@ -194,89 +198,6 @@ struct MeetingSendPopover: View {
 
   private var canSend: Bool {
     Self.canSend(place: place, list: list, working: working)
-  }
-
-  private func placeRow(_ app: NoteApp, _ place: NotePlace) -> some View {
-    VStack(alignment: .leading, spacing: DesignSpacing.xs) {
-      Text(verbatim: MeetingSendCopy.placeLabel(app))
-        .font(.stRowLabel)
-        .foregroundStyle(.stTextPrimary)
-      NoteAppFolderField(
-        name: Self.name(of: place), path: isNewFolder ? MeetingSendCopy.newFolderTag : ""
-      ) { changeMenu(place) }
-    }
-  }
-
-  /// The Mac's own menu under a button, drawn as `SettingsMenuPicker` draws its button.
-  private func changeMenu(_ place: NotePlace) -> some View {
-    Menu {
-      Picker(
-        selection: Binding(
-          get: { place },
-          set: {
-            chosen = $0
-            problem = nil
-          })
-      ) {
-        ForEach(places ?? [], id: \.self) { Text(verbatim: Self.name(of: $0)).tag($0) }
-      } label: {
-        Text(verbatim: MeetingSendCopy.change)
-      }
-      .pickerStyle(.inline)
-      .labelsHidden()
-      Divider()
-      Button(MeetingSendCopy.newFolderItem) {
-        newName = ""
-        problem = nil
-        nameFocused = true
-      }
-    } label: {
-      EnviousButtonLabel(verbatim: MeetingSendCopy.change)
-        .modifier(
-          EnviousButtonFace(
-            emphasis: .quiet, shape: .roundedRect, size: .regular, paintsEnabled: true))
-    }
-    .menuStyle(.button)
-    .menuIndicator(.hidden)
-    .buttonStyle(.plain)
-    .fixedSize()
-  }
-
-  private var newFolderRow: some View {
-    HStack(spacing: DesignSpacing.md) {
-      TextField(
-        MeetingSendCopy.newFolderName,
-        text: Binding(get: { newName ?? "" }, set: { newName = $0 })
-      )
-      .settingsFieldChrome(focused: $nameFocused)
-      .focused($nameFocused)
-      .onSubmit(createFolder)
-      Button(action: createFolder) {
-        EnviousButtonLabel(verbatim: MeetingSendCopy.createFolderButton)
-      }
-      .settingsButton(.outlined, isEnabled: canCreate)
-      .disabled(!canCreate)
-    }
-  }
-
-  private var canCreate: Bool {
-    !working && !(newName ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-  }
-
-  private func createFolder() {
-    guard canCreate, let name = newName, let place else { return }
-    working = true
-    Task {
-      switch await sender.makePlace(named: name, beside: place) {
-      case .success(let made):
-        chosen = made
-        if let places { list = .found(Self.adding(made, to: places)) }
-        newName = nil
-        problem = nil
-      case .failure(let reason): show(reason, making: true)
-      }
-      working = false
-    }
   }
 
   private func confirm() {

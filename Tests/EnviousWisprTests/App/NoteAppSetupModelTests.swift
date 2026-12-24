@@ -5,6 +5,7 @@ import Testing
 @testable import EnviousWisprAppKit
 @testable import EnviousWisprCore
 @testable import EnviousWisprNoteApps
+@testable import EnviousWisprServices
 @testable import EnviousWisprStorage
 
 /// #5652: when these fail, the user turns Obsidian on for the wrong folder or with nothing to
@@ -55,6 +56,34 @@ struct NoteAppSetupModelTests {
   }
 
   private enum TestFailure: Error { case noPlace }
+
+  @Test("the calendar row follows the permission and shows the saved setting")
+  func calendarRow() {
+    #expect(
+      NoteAppSetupModel.calendarRow(.granted, usesCalendar: true) == .toggle(isOn: true))
+    #expect(
+      NoteAppSetupModel.calendarRow(.granted, usesCalendar: false) == .toggle(isOn: false))
+    #expect(NoteAppSetupModel.calendarRow(.notAsked, usesCalendar: true) == .allow)
+    #expect(NoteAppSetupModel.calendarRow(.denied, usesCalendar: true) == .openSettings)
+  }
+
+  @Test("Allow turns the setting on only after macOS said yes", arguments: [true, false])
+  func allow(answer: Bool) async throws {
+    let settings = SettingsManager(
+      defaults: try #require(TestDefaults.suite("ew.tests.5652.calendar.\(UUID().uuidString)")))
+    #expect(settings.meetingUseCalendarForNames == false)
+    let permissions = PermissionsService(
+      calendarReader: { answer ? .granted : .denied },
+      calendarRequester: { answer },
+      emitTelemetry: { _, _, _ in },
+      initialSnapshot: .init(calendarStatus: .notAsked),
+      selfHeal: nil,
+      flagStore: TestDefaults.permissionFlags())
+    await NoteAppSetupModel.setCalendar(true, settings: settings, permissions: permissions)
+    #expect(settings.meetingUseCalendarForNames == answer)
+    await NoteAppSetupModel.setCalendar(false, settings: settings, permissions: permissions)
+    #expect(settings.meetingUseCalendarForNames == false)
+  }
 
   @Test("one vault is found, shown, and turned on with a Meetings folder")
   func oneVault() throws {
