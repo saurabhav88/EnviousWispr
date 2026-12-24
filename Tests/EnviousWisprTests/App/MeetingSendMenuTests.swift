@@ -143,6 +143,96 @@ struct MeetingSendMenuTests {
     #expect(!MeetingSendPopover.canSend(place: place, list: failed, working: true))
   }
 
+  /// Records what the pop-up asks for.
+  private final class Asked: MeetingSendPlacing {
+    var log: [String] = []
+    var refuse: NoteSendFailure?
+    var closesMeanwhile = false
+
+    func makePlace(named name: String, beside place: NotePlace) async
+      -> Result<NotePlace, NoteSendFailure>
+    {
+      log.append("make \(name) beside \(place.displayName)")
+      if closesMeanwhile { withUnsafeCurrentTask { $0?.cancel() } }
+      if let refuse { return .failure(refuse) }
+      return .success(.obsidian(vaultPath: "/tmp/Work", bookmark: nil, folder: "Made/\(name)"))
+    }
+
+    func send(_ meetingID: UUID, app: NoteApp, place: NotePlace, parts: NoteParts) {
+      log.append("send \(app.rawValue) to \(place.displayName), transcript \(parts.transcript)")
+    }
+
+    func chooseAnotherPlace(_ meetingID: UUID, _ place: NotePlace) {
+      log.append("move to \(place.displayName)")
+    }
+  }
+
+  private static func confirm(
+    _ asked: Asked, mode: MeetingSendPopUp.Mode = .send([.obsidian]), typed: String? = nil,
+    isNew: Bool = false
+  ) async -> NoteSendFailure? {
+    let place = NotePlace.obsidian(vaultPath: "/tmp/Work", bookmark: nil, folder: "Clients/Acme")
+    return await Task {
+      await MeetingSendPopover.confirm(
+        MeetingSendPopUp(meetingID: UUID(), mode: mode), app: .obsidian, place: place,
+        parts: NoteParts(summary: true, ownNotes: true, transcript: true),
+        making: MeetingSendPopover.folderToMake(named: typed, place: place, isNew: isNew),
+        sender: asked)
+    }.value
+  }
+
+  @Test("Send makes a missing or just named folder first, and then sends into it")
+  func sendMakesTheFolder() async {
+    let there = Asked()
+    #expect(await Self.confirm(there) == nil)
+    #expect(there.log == ["send obsidian to Clients/Acme, transcript true"])
+
+    let missing = Asked()
+    #expect(await Self.confirm(missing, typed: "  ", isNew: true) == nil)
+    #expect(
+      missing.log == [
+        "make Acme beside Clients/Acme", "send obsidian to Made/Acme, transcript true",
+      ])
+
+    let named = Asked()
+    #expect(await Self.confirm(named, typed: " Calls ") == nil)
+    #expect(
+      named.log == [
+        "make Calls beside Clients/Acme", "send obsidian to Made/Calls, transcript true",
+      ])
+
+    let moved = Asked()
+    #expect(await Self.confirm(moved, mode: .choosePlace(.obsidian)) == nil)
+    #expect(moved.log == ["move to Clients/Acme"])
+  }
+
+  @Test("nothing is sent when the folder could not be made or the pop-up closed meanwhile")
+  func nothingIsSentWithoutTheFolder() async {
+    let refused = Asked()
+    refused.refuse = .placeReadOnly
+    #expect(await Self.confirm(refused, isNew: true) == .placeReadOnly)
+    #expect(refused.log == ["make Acme beside Clients/Acme"])
+
+    let closed = Asked()
+    closed.closesMeanwhile = true
+    #expect(await Self.confirm(closed, typed: "Calls") == nil)
+    #expect(closed.log == ["make Calls beside Clients/Acme"])
+  }
+
+  @Test("a folder problem never says that a note may have been saved")
+  func folderProblemsSpeakOfFolders() {
+    let about = MeetingNoteSender.Line.About(
+      app: .obsidian, place: "Meetings", action: .create, canChoosePlace: true)
+    #expect(
+      MeetingSendCopy.placeWords(.unclear, about, making: false)
+        == "We could not read your folders.")
+    #expect(
+      MeetingSendCopy.placeWords(.unclear, about, making: true) == "We could not make this folder.")
+    #expect(
+      MeetingSendCopy.placeWords(.vaultMissing, about, making: false)
+        == "We cannot find your vault.")
+  }
+
   @Test("Send waits for the folder list, and a folder that was there is not listed twice")
   func sendWaitsForTheList() {
     let place = { (folder: String) in

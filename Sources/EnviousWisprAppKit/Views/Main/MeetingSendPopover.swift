@@ -16,6 +16,7 @@ struct MeetingSendPopover: View {
   @State private var newName: String?
   @State private var problem: String?
   @State private var working = false
+  @State private var sending: Task<Void, Never>?
   @FocusState private var nameFocused: Bool
 
   private var apps: [NoteApp] {
@@ -80,6 +81,38 @@ struct MeetingSendPopover: View {
     places.contains(made) ? places : places + [made]
   }
 
+  /// The folder that must be made before the note can go: the one that is being named, else a
+  /// place that is not there yet.
+  static func folderToMake(named typed: String?, place: NotePlace, isNew: Bool) -> String? {
+    let typed = (typed ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+    if !typed.isEmpty { return typed }
+    guard isNew, case .obsidian(_, _, let folder) = place else { return nil }
+    return folder.split(separator: "/").last.map(String.init)
+  }
+
+  /// Makes the folder first when one is asked for, then hands the note over. Returns why the
+  /// folder could not be made; then, and when the pop-up closed meanwhile, nothing is sent.
+  static func confirm(
+    _ popUp: MeetingSendPopUp, app: NoteApp, place: NotePlace, parts: NoteParts?,
+    making folder: String?, sender: some MeetingSendPlacing
+  ) async -> NoteSendFailure? {
+    var target = place
+    if let folder {
+      switch await sender.makePlace(named: folder, beside: place) {
+      case .success(let made): target = made
+      case .failure(let reason): return reason
+      }
+      guard !Task.isCancelled else { return nil }
+    }
+    switch popUp.mode {
+    case .send:
+      if let parts { sender.send(popUp.meetingID, app: app, place: target, parts: parts) }
+    case .choosePlace:
+      sender.chooseAnotherPlace(popUp.meetingID, target)
+    }
+    return nil
+  }
+
   /// A vault's root has no folder name; it is shown with the vault's name.
   static func name(of place: NotePlace) -> String {
     if case .obsidian(let path, _, let folder) = place, folder.isEmpty {
@@ -135,7 +168,8 @@ struct MeetingSendPopover: View {
         }
         // While a folder is being named, Return belongs to the name field.
         .settingsButton(
-          .filled, isEnabled: canSend, shortcut: newName == nil ? .defaultAction : nil)
+          .filled, isEnabled: canSend, shortcut: newName == nil ? .defaultAction : nil
+        )
         .disabled(!canSend)
       }
     }
@@ -146,8 +180,9 @@ struct MeetingSendPopover: View {
       let found = await sender.places(near: start)
       guard !Task.isCancelled else { return }
       list = FolderList(found)
-      if case .failure(let reason) = found { show(reason) }
+      if case .failure(let reason) = found { show(reason, making: false) }
     }
+    .onDisappear { sending?.cancel() }
   }
 
   private var title: String {
@@ -258,7 +293,7 @@ struct MeetingSendPopover: View {
         if let places { list = .found(Self.adding(made, to: places)) }
         newName = nil
         problem = nil
-      case .failure(let reason): show(reason)
+      case .failure(let reason): show(reason, making: true)
       }
       working = false
     }
@@ -267,35 +302,37 @@ struct MeetingSendPopover: View {
   private func confirm() {
     guard canSend, let app, let place else { return }
     let parts = noteApps.setup[app]?.parts
-    let isNew = isNewFolder
+    let folder = Self.folderToMake(named: newName, place: place, isNew: isNewFolder)
     working = true
-    Task {
-      var target = place
-      if isNew, case .obsidian(_, _, let folder) = place,
-        let name = folder.split(separator: "/").last
-      {
-        switch await sender.makePlace(named: String(name), beside: place) {
-        case .success(let made): target = made
-        case .failure(let reason):
-          show(reason)
-          working = false
-          return
-        }
+    sending = Task {
+      let reason = await Self.confirm(
+        popUp, app: app, place: place, parts: parts, making: folder, sender: sender)
+      guard !Task.isCancelled else { return }
+      if let reason {
+        show(reason, making: true)
+        working = false
+      } else {
+        close()
       }
-      switch popUp.mode {
-      case .send:
-        if let parts { sender.send(popUp.meetingID, app: app, place: target, parts: parts) }
-      case .choosePlace:
-        sender.chooseAnotherPlace(popUp.meetingID, target)
-      }
-      close()
     }
   }
 
-  private func show(_ reason: NoteSendFailure) {
+  private func show(_ reason: NoteSendFailure, making: Bool) {
     guard let app else { return }
-    problem = MeetingSendCopy.words(
+    problem = MeetingSendCopy.placeWords(
       reason,
-      .init(app: app, place: place?.displayName ?? "", action: .create, canChoosePlace: true))
+      .init(app: app, place: place?.displayName ?? "", action: .create, canChoosePlace: true),
+      making: making)
   }
 }
+
+/// What the pop-up asks of `MeetingNoteSender`.
+@MainActor
+protocol MeetingSendPlacing {
+  func makePlace(named name: String, beside place: NotePlace) async
+    -> Result<NotePlace, NoteSendFailure>
+  func send(_ meetingID: UUID, app: NoteApp, place: NotePlace, parts: NoteParts)
+  func chooseAnotherPlace(_ meetingID: UUID, _ place: NotePlace)
+}
+
+extension MeetingNoteSender: MeetingSendPlacing {}

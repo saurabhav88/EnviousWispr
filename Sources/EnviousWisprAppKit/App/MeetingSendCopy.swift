@@ -124,7 +124,8 @@ enum MeetingSendCopy {
   static func placeLabel(_ app: NoteApp) -> String {
     switch app {
     case .obsidian, .appleNotes:
-      String(localized: "Folder", comment: "Send pop-up: where the note goes, in Obsidian or Notes.")
+      String(
+        localized: "Folder", comment: "Send pop-up: where the note goes, in Obsidian or Notes.")
     case .notion:
       String(localized: "Page", comment: "Send pop-up: the Notion page that gets the note.")
     }
@@ -155,7 +156,8 @@ enum MeetingSendCopy {
   }
 
   static var choosePageTitle: String {
-    String(localized: "Choose page", comment: "Pop-up title: picks another Notion page for the note.")
+    String(
+      localized: "Choose page", comment: "Pop-up title: picks another Notion page for the note.")
   }
 
   static var send: String {
@@ -228,7 +230,8 @@ enum MeetingSendCopy {
         localized: "We cannot find your vault.", comment: "Meeting page: the vault is gone.")
     case .folderMissing:
       if about.place.isEmpty {
-        return String(localized: "The folder is gone.", comment: "Meeting page: the folder is gone.")
+        return String(
+          localized: "The folder is gone.", comment: "Meeting page: the folder is gone.")
       }
       return String(
         localized: "The folder \(about.place) is gone.",
@@ -276,7 +279,8 @@ enum MeetingSendCopy {
     case .appChanged:
       return String(
         localized: "Update EnviousWispr to send to \(app).",
-        comment: "Meeting page: the notes app changed and needs a newer version. %@ is a notes app.")
+        comment: "Meeting page: the notes app changed and needs a newer version. %@ is a notes app."
+      )
     case .typingNotSaved:
       return String(
         localized: "Your latest notes could not be saved, so we did not send this.",
@@ -302,6 +306,38 @@ enum MeetingSendCopy {
     }
   }
 
+  /// Why the pop-up has no folder list or no new folder. No note was on its way, so no sentence
+  /// here speaks about one.
+  static func placeWords(
+    _ failure: NoteSendFailure, _ about: MeetingNoteSender.Line.About, making: Bool
+  ) -> String {
+    switch failure {
+    case .unclear, .writeFailed, .recordNotSaved, .typingNotSaved, .noteMissing, .noteLocked,
+      .tooLarge:
+      switch (about.app, making) {
+      case (.notion, true):
+        return String(
+          localized: "We could not make this page.",
+          comment: "Send pop-up: the new Notion page could not be made.")
+      case (.notion, false):
+        return String(
+          localized: "We could not read your pages.",
+          comment: "Send pop-up: the list of Notion pages could not be read.")
+      case (.obsidian, true), (.appleNotes, true):
+        return String(
+          localized: "We could not make this folder.",
+          comment: "Send pop-up: the new folder could not be made.")
+      case (.obsidian, false), (.appleNotes, false):
+        return String(
+          localized: "We could not read your folders.",
+          comment: "Send pop-up: the list of folders could not be read.")
+      }
+    case .offline, .serverUnavailable, .vaultMissing, .folderMissing, .permissionRefused,
+      .signInNeeded, .signInUnreadable, .blockedByAdmin, .placeReadOnly, .appChanged:
+      return words(failure, about)
+    }
+  }
+
   private static func notDone(_ about: MeetingNoteSender.Line.About) -> String {
     let app = appName(about.app)
     switch about.action {
@@ -310,7 +346,8 @@ enum MeetingSendCopy {
         localized: "Not sent to \(app).", comment: "Meeting page: first line. %@ is a notes app.")
     case .update:
       return String(
-        localized: "Not updated in \(app).", comment: "Meeting page: first line. %@ is a notes app.")
+        localized: "Not updated in \(app).", comment: "Meeting page: first line. %@ is a notes app."
+      )
     case .remove:
       return String(
         localized: "Not removed from \(app).",
