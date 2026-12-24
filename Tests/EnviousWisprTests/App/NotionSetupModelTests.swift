@@ -206,7 +206,7 @@ struct NotionSetupModelTests {
   func closedWhileWaiting() async throws {
     let model = await window(NoteAppsModel(store: store))
     _ = try await world.open { _ in model.opened() }
-    model.close()
+    model.stop()
     #expect(world.phase == .idle)
 
     // A sign-in from another window is not this one's.
@@ -259,7 +259,7 @@ struct NotionSetupModelTests {
     try await world.allow(try await world.open { _ in model.opened() })
     #expect(onDisk.appsOn.isEmpty)
     if closesAfterSignIn {
-      model.close()
+      model.stop()
       model = await window(noteApps)
       model.opened()
       model.showPages()
@@ -308,7 +308,7 @@ struct NotionSetupModelTests {
     let first = await window(noteApps)
     first.opened()
     await first.signOut()
-    first.close()
+    first.stop()
 
     let model = await window(noteApps)
     #expect(model.page?.place == Self.saved)
@@ -479,7 +479,7 @@ struct NotionSetupModelTests {
     pages.holds = true
     let click = Task { await model.choose(Self.projects) }
     await wait { !pages.made.isEmpty }
-    model.close()
+    model.stop()
     pages.answer("Projects")
     await click.value
     #expect(model.page == nil)

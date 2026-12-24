@@ -23,7 +23,7 @@ struct NotionSetupSheet: View {
       }
     }
     .task { model.opened() }
-    .onDisappear { model.close() }
+    .onDisappear { model.stop() }
   }
 
   private var setup: some View {

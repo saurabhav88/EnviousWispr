@@ -82,7 +82,7 @@ final class NotionSetupModel: Identifiable {
   @ObservationIgnored private var reading: Task<Void, Never>?
   @ObservationIgnored private var question = 0
   @ObservationIgnored private var isOpen = false
-  @ObservationIgnored private var isClosed = false
+  @ObservationIgnored private var isStopped = false
 
   /// Reads the sign-in first, so that the window never shows a wrong one.
   static func open(
@@ -114,7 +114,7 @@ final class NotionSetupModel: Identifiable {
 
   /// The window is on screen. For the first setup the browser opens at once.
   func opened() {
-    guard !isOpen, !isClosed else { return }
+    guard !isOpen, !isStopped else { return }
     isOpen = true
     follow()
     if signIn.isBusy {
@@ -125,8 +125,8 @@ final class NotionSetupModel: Identifiable {
   }
 
   /// Ends the wait for the browser. An answer that comes after this changes nothing here.
-  func close() {
-    isClosed = true
+  func stop() {
+    isStopped = true
     stopReading()
     signIn.cancel()
   }
@@ -169,7 +169,7 @@ final class NotionSetupModel: Identifiable {
     if last == .signIn { return startSignIn() }
     attempt = nil
     await readAccount()
-    if last == nil, saved == .signedOut, !signIn.isBusy, !isClosed { startSignIn() }
+    if last == nil, saved == .signedOut, !signIn.isBusy, !isStopped { startSignIn() }
   }
 
   /// The page belongs to the old workspace, so another one must be chosen before Turn on or Save.
@@ -204,7 +204,7 @@ final class NotionSetupModel: Identifiable {
       _ = signIn.phase
     } onChange: { [weak self] in
       Task { @MainActor [weak self] in
-        guard let self, !self.isClosed else { return }
+        guard let self, !self.isStopped else { return }
         self.follow()
         await self.signInChanged()
       }
@@ -270,7 +270,7 @@ final class NotionSetupModel: Identifiable {
   var canPickPage: Bool { isSignedIn && !signIn.isBusy }
 
   func showPages() {
-    guard !isPicking, !isClosed else { return }
+    guard !isPicking, !isStopped else { return }
     isPicking = true
     words = ""
     pages = nil
@@ -297,7 +297,7 @@ final class NotionSetupModel: Identifiable {
 
   /// Makes our page under this one. Only then Notion tells whether the user may write there.
   func choose(_ choice: NotionPageChoice) async {
-    guard isPicking, makingPageID == nil, !readOnlyPageIDs.contains(choice.id), !isClosed else {
+    guard isPicking, makingPageID == nil, !readOnlyPageIDs.contains(choice.id), !isStopped else {
       return
     }
     let wasReading = isReading
@@ -306,7 +306,7 @@ final class NotionSetupModel: Identifiable {
     pageProblem = nil
     let answer = await access.makeRoot(NoteAppSetupModel.meetingsFolderName, choice)
     makingPageID = nil
-    guard !isClosed else { return }
+    guard !isStopped else { return }
     switch answer {
     case .success(let place):
       page = Page(place: place, parent: choice.title)
@@ -327,7 +327,7 @@ final class NotionSetupModel: Identifiable {
 
   /// The new question replaces the one before it.
   private func read(afterTyping: Bool = false) {
-    guard isPicking, !isClosed else { return }
+    guard isPicking, !isStopped else { return }
     reading?.cancel()
     question += 1
     isReading = true
@@ -350,7 +350,7 @@ final class NotionSetupModel: Identifiable {
   private func take(
     _ answer: Result<[NotionPageChoice], NoteSendFailure>, to asked: Int
   ) async {
-    guard asked == question, isPicking, !isClosed else { return }
+    guard asked == question, isPicking, !isStopped else { return }
     isReading = false
     switch answer {
     case .success(let found):
