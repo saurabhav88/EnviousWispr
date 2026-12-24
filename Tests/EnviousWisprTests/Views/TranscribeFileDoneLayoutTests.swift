@@ -181,8 +181,8 @@ struct TranscribeFileDoneLayoutTests {
     arguments: [
       // The page of a 1440x840 window and of the window as it first opens, 1100x760.
       (width: 1198, height: 773, room: 600, wanted: .beside, unwanted: .beside),
-      (width: 858, height: 693, room: 340, wanted: .beside, unwanted: .beside),
-      (width: 858, height: 693, room: 339.5, wanted: .none, unwanted: .none),
+      (width: 858, height: 693, room: 360, wanted: .beside, unwanted: .beside),
+      (width: 858, height: 693, room: 359.5, wanted: .none, unwanted: .none),
       // 756x850: 150 points of words have to stay under the 166 of the picture.
       (width: 514, height: 783, room: 316, wanted: .above, unwanted: .hidden),
       (width: 514, height: 783, room: 315.5, wanted: .none, unwanted: .none),
@@ -233,7 +233,7 @@ struct TranscribeFileDoneLayoutTests {
     #expect(TranscribeFileShortButtons.inTwoLines(title) == lines)
   }
 
-  /// The pages of 1440x840, 1100x760 and 756x850 windows, and of one 550 high, whose column is
+  /// The pages of 1440x840, 1100x760 and 756x850 windows, and of one 570 high, whose column is
   /// hardly higher than the video needs. A look at Marked up must not take the video away; over the
   /// words only a notice may, which needs its room.
   /// Up to three seconds: a real video file, a finished run and the whole page, because no smaller
@@ -245,7 +245,7 @@ struct TranscribeFileDoneLayoutTests {
   func controlsStayOnThePage(hasNotice: Bool) async throws {
     let page = try await DonePage(hasNotice: hasNotice, name: Self.longName)
     defer { page.close() }
-    for (width, height) in [(1198.0, 773.0), (858, 693), (858, 483), (514, 783)] {
+    for (width, height) in [(1198.0, 773.0), (858, 693), (858, 503), (514, 783)] {
       page.window.setContentSize(CGSize(width: width, height: height))
       let isNarrow = width < 840
       for view in [FileImportCoordinator.DocumentView.cleaned, .markedUp, .cleaned] {
@@ -258,7 +258,7 @@ struct TranscribeFileDoneLayoutTests {
         // talking on a narrow page, and the video where the heading scrolls with the words.
         try await page.check(
           "\(width)x\(height) \(view)",
-          expecting: isNarrow && !hasNotice || height == 483 ? 11 : 10,
+          expecting: isNarrow && !hasNotice || height == 503 ? 11 : 10,
           video: !(isNarrow && hasNotice))
         if !isNarrow {
           let (save, share) = try page.saveAndShare()
@@ -269,11 +269,29 @@ struct TranscribeFileDoneLayoutTests {
     let lostItsPlace = page.toldPlaces.drop { !$0 }.contains(false)
     #expect(lostItsPlace == hasNotice, "from one place to the other the answer stays yes")
     for isWanted in hasNotice ? [] : [false, true] {
-      page.settings.transcribeFileShowsVideo = isWanted
+      try page.pressVideoLink()
       try await page.check("wanted \(isWanted)", expecting: 11, video: isWanted)
+      #expect(page.settings.transcribeFileShowsVideo == isWanted, "Hide and Show video")
       #expect(page.toldPlaces.last == isWanted)
     }
     #expect(page.videos.count == 1, "one picture through every size")
+  }
+
+  /// The controls outside the words and the column: on a wide page the player's five and the
+  /// footer's two, because the column of a sound file scrolls as one.
+  @MainActor
+  @Test("a file with only sound has no picture, no place for one and no Show video")
+  func soundFileHasNoVideo() async throws {
+    let page = try await DonePage(hasNotice: false, name: "memo.m4a")
+    defer { page.close() }
+    for (width, height, count) in [(1198.0, 773.0, 7), (858, 693, 7), (514, 783, 11)] {
+      page.window.setContentSize(CGSize(width: width, height: height))
+      for isWanted in [false, true] {
+        page.settings.transcribeFileShowsVideo = isWanted
+        try await page.check("\(width)x\(height) \(isWanted)", expecting: count, video: false)
+        #expect(!page.offersVideo && page.toldPlaces.last != true, "\(page.toldPlaces)")
+      }
+    }
   }
 
   /// A heading with this name takes one line more than the video leaves it, as every heading does
@@ -409,7 +427,10 @@ private final class DonePage {
   init(
     hasNotice: Bool, name: String = "call.mp4", size: CGSize = .zero, showsVideo: Bool = true
   ) async throws {
-    let file = try await FileVideoFixture.write(name)
+    let file =
+      name.hasSuffix(".m4a")
+      ? try await FileVideoFixture.write(name, .m4a, frames: 0)
+      : try await FileVideoFixture.write(name)
     let history = TranscriptCoordinator(
       store: TranscriptStore(directory: file.deletingLastPathComponent().appending(path: "history"))
     )
@@ -531,6 +552,29 @@ private final class DonePage {
   var offersVideo: Bool {
     guard let words else { return false }
     return controls.contains { abs($0.maxY - words.minY) < 1 && $0.height < 40 }
+  }
+
+  /// A click on Hide or Show video, through the window as a person's click goes: the lowest small
+  /// control over the words.
+  func pressVideoLink() throws {
+    let words = try #require(words)
+    let link = try #require(
+      controls.filter { $0.height < 40 && $0.maxY < words.minY + 1 }.max { $0.maxY < $1.maxY })
+    // SwiftUI takes a press only in a window that is on, so this one is, far off every screen.
+    window.setFrameOrigin(NSPoint(x: -20_000, y: -20_000))
+    window.orderFrontRegardless()
+    defer { window.orderOut(nil) }
+    host.layoutSubtreeIfNeeded()
+    window.displayIfNeeded()
+    for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+      let event = try #require(
+        NSEvent.mouseEvent(
+          with: type, location: host.convert(CGPoint(x: link.midX, y: link.midY), to: nil),
+          modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+          windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1,
+          pressure: 1))
+      window.sendEvent(event)
+    }
   }
 
   /// The two buttons under Copy, in the column beside the words.

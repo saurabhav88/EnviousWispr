@@ -296,7 +296,7 @@ struct ImportedRowPlaybackTests {
             video: sound.video, headerIsFixed: true, isWanted: .constant(isWanted),
             spare: .constant(.init())))
         if TranscribeFileView.doneShowsSide(pageWidth: page.width) {
-          TranscribeFileVideoRoom(isColumn: true) { _, place in
+          TranscribeFileVideoRoom(video: sound.video, isColumn: true) { _, place in
             if place == .beside, let video = sound.video { TranscribeFileVideoBox(video: video) }
           }
         }

@@ -17,8 +17,9 @@ enum TranscribeFileVideoPlace: Equatable {
   case hidden
   case none
 
-  /// The column's height with the picture, the short "Take it with you" and nothing more.
-  static let minimumColumnHeight: CGFloat = 340
+  /// The column's height with the picture, the short "Take it with you" in its longest language and
+  /// one speaker.
+  static let minimumColumnHeight: CGFloat = 360
   static let columnPictureHeight: CGFloat = 169
   static let heightAboveWords: CGFloat = 166
   static let minimumWordsHeight: CGFloat = 150
@@ -114,6 +115,8 @@ struct TranscribeFileHeightDifference: Layout {
 
 /// Measures one of the two places and hands its content the height and what stands there.
 struct TranscribeFileVideoRoom<Content: View>: View {
+  /// A file with no picture has no place for one.
+  let video: FileVideoFollower?
   let isColumn: Bool
   var headerIsFixed = true
   var isWanted = true
@@ -124,7 +127,9 @@ struct TranscribeFileVideoRoom<Content: View>: View {
 
   var body: some View {
     GeometryReader { area in
-      let isUsed = isColumn == TranscribeFileView.doneShowsSide(pageWidth: page.width)
+      let isUsed =
+        video.map { $0.status != .none } == true
+        && isColumn == TranscribeFileView.doneShowsSide(pageWidth: page.width)
       let place: TranscribeFileVideoPlace =
         isUsed
         ? .on(
@@ -150,7 +155,7 @@ struct TranscribeFileVideoAboveWords: ViewModifier {
 
   func body(content: Content) -> some View {
     TranscribeFileVideoRoom(
-      isColumn: false, headerIsFixed: headerIsFixed, isWanted: isWanted, spare: spare
+      video: video, isColumn: false, headerIsFixed: headerIsFixed, isWanted: isWanted, spare: spare
     ) { height, place in
       let isShown = place == .above && video?.status == .showing
       // Until its first frame it is here, clear, hidden or without a place too: only with a frame

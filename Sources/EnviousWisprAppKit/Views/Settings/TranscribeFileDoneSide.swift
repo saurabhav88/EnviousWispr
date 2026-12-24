@@ -624,13 +624,13 @@ private struct TranscribeFileDoneColumn<Take: View, Speakers: View>: View {
   @ViewBuilder let speakers: Speakers
 
   var body: some View {
-    TranscribeFileVideoRoom(isColumn: true) { height, place in
+    TranscribeFileVideoRoom(video: video, isColumn: true) { height, place in
       let showsVideo = place == .beside && video?.status == .showing
       // Its own height, not the page's: a notice or one more line in the header takes from it.
       let isLow = showsVideo || height < (hasSpeakers ? 520 : 310)
       let gap = isLow ? DesignSpacing.xl : SettingsLayout.sectionSpacing
       VStack(spacing: 0) {
-        if place == .beside, let video, video.status != .none {
+        if place == .beside, let video {
           TranscribeFileVideoBox(video: video)
             .id(ObjectIdentifier(video))
             .padding(.bottom, showsVideo ? gap : 0)
