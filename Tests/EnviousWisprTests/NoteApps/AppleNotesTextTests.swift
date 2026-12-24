@@ -16,6 +16,26 @@ struct AppleNotesTextTests {
       timeZone: TimeZone(secondsFromGMT: 0)!)
   }
 
+  @Test func linkCodeAndStrikethrough() {
+    let note = MeetingNote(
+      title: "T", date: Date(timeIntervalSince1970: 1_798_027_200), people: nil,
+      blocks: [
+        .paragraph(.markdown("[Plan](https://example.com/?a=1&b=2)")),
+        .paragraph(.markdown("`x < y`")),
+        .paragraph(.markdown("~~old~~")),
+      ])
+
+    #expect(
+      Self.html(note)
+        == [
+          "<h1>T</h1><div>December 23, 2026</div>",
+          "<div><a href=\"https://example.com/?a=1&amp;b=2\">Plan</a></div>",
+          "<div><tt>x &lt; y</tt></div>",
+          "<div><s>old</s></div>",
+          "<div><br></div><div>EnviousMeet 3F2A91C4</div>",
+        ].joined())
+  }
+
   @Test func aWholeNote() {
     let note = MeetingNote(
       title: "Acme <Q4> & \"Sam's\" 🎉", date: Date(timeIntervalSince1970: 1_798_027_200),

@@ -59,6 +59,47 @@ struct AppleNotesDestinationTests {
     #expect(await destination.find(attempt) == .unknown(.unclear))
   }
 
+  @Test("a change or a removal whose answer is lost is unanswered")
+  func lostAnswerOnUpdateAndRemove() async throws {
+    let (_, receipt) = try await sent()
+    notes.loseAnswers(true)
+
+    #expect(
+      await destination.update(receipt, with: note("New"), keepOldCopy: false) == .noAnswer)
+    #expect(await destination.remove(receipt) == .noAnswer)
+  }
+
+  @Test("a search does not take one of two notes with the same marker")
+  func twoWithTheMarker() async throws {
+    _ = try await sent()
+    _ = try await sent()
+
+    #expect(notes.count == 2)
+    #expect(await destination.find(attempt) == .unknown(.unclear))
+  }
+
+  @Test("a search does not take a note that is in Recently Deleted")
+  func foundOnlyDeleted() async throws {
+    _ = try await sent()
+    notes.edit("note 1") { $0.deleted = true }
+
+    #expect(await destination.find(attempt) == .unknown(.unclear))
+  }
+
+  @Test("a change of the date alone gives a new version")
+  func dateOnlyChange() async throws {
+    let (written, receipt) = try await sent()
+    notes.edit("note 1") { $0.modified = Date(timeIntervalSince1970: 60) }
+
+    let later = await destination.version(of: receipt)
+
+    guard case .version(let version) = later else {
+      Issue.record("\(later)")
+      return
+    }
+    #expect(version != written.version)
+  }
+
   @Test("an update keeps the id, also for a note that was moved")
   func updateMoved() async throws {
     let (written, receipt) = try await sent()
@@ -174,6 +215,7 @@ private final class FakeNotes: AppleNotesEvents {
   struct Note {
     var folderID: String
     var body: String
+    var modified = Date(timeIntervalSince1970: 0)
     var deleted = false
     var folderShowsIt = true
     var locked = false
@@ -208,6 +250,11 @@ private final class FakeNotes: AppleNotesEvents {
     return .answered(value)
   }
 
+  /// A write whose answer is lost has still taken effect.
+  private func answerToWrite() -> AppleNotesAnswer<Void> {
+    state.withLock { $0.lost } ? .noAnswer : answer(())
+  }
+
   func accounts() async -> AppleNotesAnswer<[AppleNotesAccount]> {
     answer([
       AppleNotesAccount(
@@ -237,20 +284,20 @@ private final class FakeNotes: AppleNotesEvents {
     guard let note = note(noteID) else { return .refused(code: -1728) }
     return answer(
       AppleNotesState(
-        body: note.locked ? "" : note.body, modified: Date(timeIntervalSince1970: 0),
+        body: note.locked ? "" : note.body, modified: note.modified,
         isInRecentlyDeleted: note.deleted && note.folderShowsIt, isLocked: note.locked))
   }
 
   func setBody(noteID: String, body: String) async -> AppleNotesAnswer<Void> {
     if note(noteID)?.deleted == true { return .refused(code: -10000) }
     edit(noteID) { $0.body = body }
-    return answer(())
+    return answerToWrite()
   }
 
   func delete(noteID: String) async -> AppleNotesAnswer<Void> {
-    let answered: AppleNotesAnswer<Void> = answer(())
-    if case .answered = answered { edit(noteID) { $0.deleted = true } }
-    return answered
+    if let code = state.withLock({ $0.refusal }) { return .refused(code: code) }
+    edit(noteID) { $0.deleted = true }
+    return answerToWrite()
   }
 
   func show(noteID: String) async -> AppleNotesAnswer<Void> { answer(()) }
