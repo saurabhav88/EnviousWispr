@@ -27,18 +27,20 @@ struct NoteAppTickRow: View {
   }
 }
 
-/// The folder a setup uses: a folder icon, its name, its path and one button to change it.
+/// The folder or page a setup uses: an icon, its name, its path and one button to change it.
 struct NoteAppFolderField<Trailing: View>: View {
   let name: String
   let path: String
+  var icon = "folder"
+  var nameFont = Font.stRowLabel
   @ViewBuilder let trailing: Trailing
 
   var body: some View {
     HStack(spacing: 10) {
-      SettingsRowIcon(systemName: "folder")
+      SettingsRowIcon(systemName: icon)
       VStack(alignment: .leading, spacing: 2) {
         Text(verbatim: name)
-          .font(.stRowLabel)
+          .font(nameFont)
           .foregroundStyle(.stTextPrimary)
           .fixedSize(horizontal: false, vertical: true)
         if !path.isEmpty {

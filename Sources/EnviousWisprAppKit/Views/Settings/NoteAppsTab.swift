@@ -6,16 +6,21 @@ import SwiftUI
 struct NoteAppsTab: View {
   @Environment(NoteAppsModel.self) private var noteApps
   @Environment(\.appleNotesSetupEvents) private var appleNotesEvents
+  @Environment(\.notionAccess) private var notion
   @State private var setup: Setup?
+  /// Nil until it is known.
+  @State private var notionStatus: NotionSessionStatus?
 
   /// The setup window that is open.
   private enum Setup: Identifiable {
     case obsidian(NoteAppSetupModel)
+    case notion(NotionSetupModel)
     case appleNotes(AppleNotesSetupModel)
 
     var id: ObjectIdentifier {
       switch self {
       case .obsidian(let model): ObjectIdentifier(model)
+      case .notion(let model): ObjectIdentifier(model)
       case .appleNotes(let model): ObjectIdentifier(model)
       }
     }
@@ -46,25 +51,26 @@ struct NoteAppsTab: View {
     .sheet(item: $setup) { setup in
       switch setup {
       case .obsidian(let model): NoteAppSetupSheet(model: model)
+      case .notion(let model): NotionSetupSheet(model: model)
       case .appleNotes(let model): AppleNotesSetupSheet(model: model)
       }
+    }
+    .task(id: notion?.signIn.phase) { await readNotionStatus() }
+    .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification))
+    { _ in
+      Task { await readNotionStatus() }
     }
   }
 
   /// The apps this build can send to.
-  static let apps: [NoteApp] = NoteApp.allCases.filter { app in
-    switch app {
-    case .obsidian, .appleNotes: true
-    case .notion: false
-    }
-  }
+  static let apps = NoteApp.allCases
 
   @ViewBuilder
   private func row(_ app: NoteApp) -> some View {
     switch app {
     case .obsidian: obsidianRow
+    case .notion: notionRow
     case .appleNotes: appleNotesRow
-    case .notion: EmptyView()
     }
   }
 
@@ -85,6 +91,48 @@ struct NoteAppsTab: View {
       }
     }
     .stateShortLine(app.flatMap(NoteAppsCopy.onLine))
+  }
+
+  private var notionRow: some View {
+    let app = noteApps.setup[.notion]
+    let row = NotionRowState(app: app, status: notionStatus, now: Date())
+    return SettingsRow(
+      map: .id(.meetingNoteAppNotion), icon: "doc.text", help: NoteAppsCopy.notionHelp
+    ) {
+      HStack(spacing: 10) {
+        if row.hasSetup {
+          control(
+            isOn: app?.isOn == true, setUpName: NoteAppsCopy.setUpNotion,
+            changeName: NoteAppsCopy.changeNotion
+          ) { openNotion(signsIn: false) }
+        }
+        if row.hasSignIn {
+          Button {
+            openNotion(signsIn: true)
+          } label: {
+            EnviousButtonLabel(NoteAppsCopy.signIn)
+          }
+          .settingsButton(isEnabled: noteApps.state != .readOnly)
+          .accessibilityLabel(Text(NoteAppsCopy.signInToNotion))
+        }
+      }
+    }
+    .stateShortLine(row.line)
+  }
+
+  /// `signsIn`: the browser opens at once, and the window shows the wait for it.
+  private func openNotion(signsIn: Bool) {
+    guard let notion else { return }
+    Task {
+      let model = await NotionSetupModel.open(noteApps: noteApps, access: notion, signsIn: signsIn)
+      // Another click meanwhile.
+      if setup == nil { setup = .notion(model) }
+    }
+  }
+
+  private func readNotionStatus() async {
+    guard let notion else { return }
+    notionStatus = await notion.status()
   }
 
   private var appleNotesRow: some View {
@@ -127,9 +175,44 @@ struct NoteAppsTab: View {
   }
 }
 
+/// The Notion row's line and buttons (#5652). An app that is on needs a sign-in that still works.
+struct NotionRowState: Equatable {
+  /// Nil: the usual line.
+  let line: String?
+  /// "On" with Change, or Set up.
+  var hasSetup = true
+  var hasSignIn = false
+
+  init(
+    app: NoteAppsSetup.AppSetup?, status: NotionSessionStatus?, now: Date,
+    locale: Locale = .autoupdatingCurrent, timeZone: TimeZone = .autoupdatingCurrent
+  ) {
+    guard let app, app.isOn else {
+      line = nil
+      return
+    }
+    let about = NotionSetupModel.about(place: "")
+    switch status {
+    case .ended, .signedOut:
+      line = MeetingSendCopy.words(.signInNeeded, about)
+      hasSetup = false
+      hasSignIn = true
+    case .unreadable:
+      line = MeetingSendCopy.words(.signInUnreadable, about)
+    case .signedIn(_, let since) where NotionSession.asksAgainSoon(since: since, now: now):
+      line = NoteAppsCopy.signInAgain(
+        by: NotionSession.signInEnds(since: since), locale: locale, timeZone: timeZone)
+      hasSignIn = true
+    case .signedIn, nil:
+      line = NoteAppsCopy.onLine(app)
+    }
+  }
+}
+
 /// The tab's words.
 enum NoteAppsCopy {
   static let obsidianName = "Obsidian"
+  static let notionName = "Notion"
   static let sendNotesTo = LocalizedStringResource(
     "Send notes to", comment: "Note Apps tab: heading above the notes apps.")
   static let obsidianShort = LocalizedStringResource(
@@ -138,6 +221,12 @@ enum NoteAppsCopy {
   static let obsidianHelp = LocalizedStringResource(
     "A meeting note is a file in your Obsidian vault. A vault is the folder where Obsidian keeps your notes.",
     comment: "Note Apps tab: help for the Obsidian row.")
+  static let notionShort = LocalizedStringResource(
+    "Sign in with your Notion account.",
+    comment: "Note Apps tab: the line under Notion before it is set up.")
+  static let notionHelp = LocalizedStringResource(
+    "A meeting note is a page in your Notion, under the page that you choose.",
+    comment: "Note Apps tab: help for the Notion row.")
   static let appleNotesName = LocalizedStringResource(
     "Apple Notes", comment: "Name of the Apple Notes app, in send texts.")
   static let appleNotesShort = LocalizedStringResource(
@@ -163,6 +252,14 @@ enum NoteAppsCopy {
     "Set up Obsidian", comment: "Note app setup: the title of the Obsidian setup window.")
   static let changeObsidian = LocalizedStringResource(
     "Change Obsidian", comment: "VoiceOver: the button that changes the Obsidian setup.")
+  static let setUpNotion = LocalizedStringResource(
+    "Set up Notion", comment: "Note app setup: the title of the Notion setup window.")
+  static let changeNotion = LocalizedStringResource(
+    "Change Notion", comment: "VoiceOver: the button that changes the Notion setup.")
+  static let signIn = LocalizedStringResource(
+    "Sign in", comment: "Note Apps tab, Notion row: button that signs in to Notion again.")
+  static let signInToNotion = LocalizedStringResource(
+    "Sign in to Notion", comment: "VoiceOver: the Sign in button of the Notion row.")
   static let setUpAppleNotes = LocalizedStringResource(
     "Set up Apple Notes", comment: "Note app setup: the title of the Apple Notes setup window.")
   static let changeAppleNotes = LocalizedStringResource(
@@ -182,6 +279,16 @@ enum NoteAppsCopy {
           "A newer version of EnviousWispr saved these settings, so you cannot change them here.",
         comment: "Note Apps tab: the settings file is from a newer version.")
     }
+  }
+
+  /// The Notion row's line in the last two weeks of a sign-in.
+  static func signInAgain(by end: Date, locale: Locale, timeZone: TimeZone) -> String {
+    let day = Date.FormatStyle(locale: locale, timeZone: timeZone).day().month(.wide)
+    return String(
+      localized: "Sign in again by \(end.formatted(day)).",
+      comment:
+        "Note Apps tab: the Notion row when the sign-in ends soon. The value is a day and a month, such as 12 March."
+    )
   }
 
   /// The row's line when the app is on: where notes go, then what is sent. Nil: the usual line.
@@ -204,8 +311,11 @@ enum NoteAppsCopy {
         comment:
           "Note Apps tab: the Apple Notes row when on, first sentence. The value is the folder's name."
       )
-    case .notion:
-      return nil
+    case .notion(_, let name):
+      return String(
+        localized: "\(name) page.",
+        comment:
+          "Note Apps tab: the Notion row when on, first sentence. The value is the page's name.")
     }
   }
 

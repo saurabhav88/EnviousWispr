@@ -56,9 +56,7 @@ struct NoteAppSetupLayout<Place: View, More: View>: View {
       }
       buttons
     }
-    .padding(20)
-    .frame(width: 720, height: 660)
-    .sunlitSheet()
+    .noteAppSetupWindow()
   }
 
   private var partsSection: some View {
@@ -121,6 +119,15 @@ struct NoteAppSetupLayout<Place: View, More: View>: View {
       }
       .settingsButton(.filled, isEnabled: canSave && !isWorking, shortcut: .defaultAction)
     }
+  }
+}
+
+extension View {
+  /// The size and the background of a setup window, and of a page that is shown in its place.
+  func noteAppSetupWindow() -> some View {
+    padding(20)
+      .frame(width: 720, height: 660)
+      .sunlitSheet()
   }
 }
 

@@ -23,6 +23,8 @@ final class NotionSignInCoordinator {
     var openURL: @MainActor (URL) -> Void = { NSWorkspace.shared.open($0) }
     /// Brings the window forward, on the page that started the sign-in, once it is done.
     var showSettings: @MainActor () -> Void
+    /// Runs after each sign-in, so that the notes that waited for it can go.
+    var signedIn: @MainActor () -> Void = {}
     var timeLimit: Duration = .seconds(600)
   }
 
@@ -197,7 +199,10 @@ final class NotionSignInCoordinator {
       await AppLogger.shared.log(
         "Notion sign-in: \(end.logWord)", level: .info, category: "Meetings")
     }
-    if case .signedIn = end { dependencies.showSettings() }
+    if case .signedIn = end {
+      dependencies.signedIn()
+      dependencies.showSettings()
+    }
   }
 }
 

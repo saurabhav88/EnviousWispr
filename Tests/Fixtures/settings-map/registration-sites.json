@@ -118,6 +118,7 @@
  "MeetingsView.swift | SettingsRow | exempt .statusLine",
  "NoteAppClientsSection.swift | SettingsRow | map .id(.meetingSendEveryoneElse)",
  "NoteAppsTab.swift | SettingsRow | map .id(.meetingNoteAppAppleNotes)",
+ "NoteAppsTab.swift | SettingsRow | map .id(.meetingNoteAppNotion)",
  "NoteAppsTab.swift | SettingsRow | map .id(.meetingNoteAppObsidian)",
  "OpenSourceLicensesView.swift | SettingsRow | map .id(.licenseGpl)",
  "OpenSourceLicensesView.swift | SettingsRow | map .id(.licenseNotices)",
