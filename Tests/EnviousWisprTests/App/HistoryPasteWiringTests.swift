@@ -151,7 +151,7 @@ struct HistoryPasteWiringTests {
 
 /// #5652: the meeting page's connections for sending a note, read as source. `MeetingSendMenuTests`
 /// and `MeetingSendLineTests` prove what the parts do; this proves the page uses them.
-@Suite("Meeting send page wiring (#5652)", .tags(.driftGuard, .localParallel))
+@Suite("Meeting send page wiring (#5652)", .tags(.driftGuard))
 struct MeetingSendPageWiringTests {
 
   /// Every call of a modifier or function with this name, as source with single spaces.

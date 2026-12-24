@@ -143,6 +143,12 @@ struct MeetingSendRulesTests {
     #expect(world.decide() == .nothing)
     #expect(!world.rules.isUndecided(world.id), "only the user can go on")
 
+    world.hold = nil
+    #expect(world.decide() == Self.goes(to: "Acme"))
+    #expect(await world.documents.setSummaryPending(world.id, false, missed: true))
+    #expect(world.decide() == .nothing, "Write again failed; the older summary does not go")
+    #expect(!world.rules.isUndecided(world.id))
+
     let withoutSummary = NoteParts(summary: false)
     world.setup[.obsidian]?.parts = withoutSummary
     #expect(world.decide() == Self.goes(to: "Acme", withoutSummary))
@@ -168,17 +174,26 @@ struct MeetingSendRulesTests {
 
   // MARK: - Cost
 
-  @Test("a meeting that no rule can send reads nothing", arguments: [true, false])
-  func readsNothing(_ isOld: Bool) async throws {
-    let world = try World(createdAt: Self.now - (isOld ? 7 : 1) * Self.day)
-    if !isOld {
+  enum NoRule: CaseIterable {
+    case tooOld, startedBeforeTheRules, rulesAreOff
+  }
+
+  @Test("a meeting that no rule can send reads nothing", arguments: NoRule.allCases)
+  func readsNothing(_ why: NoRule) async throws {
+    let world = try World(createdAt: Self.now - (why == .tooOld ? 7 : 1) * Self.day)
+    switch why {
+    case .tooOld: break
+    case .startedBeforeTheRules:
+      world.setup.clients[0].automaticSince = Self.now
+      world.setup.everyoneElse?.automaticSince = Self.now
+    case .rulesAreOff:
       world.setup.clients[0].automaticSince = nil
       world.setup.everyoneElse = nil
     }
-    #expect(world.rules.automaticMeetings() == (isOld ? [] : nil))
+    #expect(world.rules.automaticMeetings() == (why == .rulesAreOff ? nil : []))
     #expect(world.decide() == .nothing)
     #expect(!world.rules.isUndecided(world.id))
-    if !isOld { await world.rules.refreshCalendarAccess() }
+    if why == .rulesAreOff { await world.rules.refreshCalendarAccess() }
     await MeetingCoordinatorTests.drainMeetingFiles()
     #expect(world.reads.isEmpty)
     #expect(world.documents.loadState(world.id) == .notLoaded)
