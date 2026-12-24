@@ -25,7 +25,8 @@ public enum SendDecision {
     public var calendarUsable: Bool?
     /// The saved calendar event. Nil when the meeting has none.
     public var event: CalendarEventFact?
-    /// The saved invited people. Nil when the meeting has no calendar facts.
+    /// The saved invited people. Empty when the meeting has no calendar facts. Nil when they
+    /// could not be read.
     public var invitees: [ClientMatch.Invitee]?
     public var ownDomains: Set<String>
     /// The names the call showed. Nil when they could not be read.
@@ -88,10 +89,10 @@ public enum SendDecision {
   static let maximumAge: TimeInterval = 7 * 24 * 60 * 60
 
   public static func owed(_ facts: Facts) -> Decision {
-    let invitees = facts.invitees ?? []
+    // Without the invitees, a client whose switch is off cannot be ruled out.
+    guard let invitees = facts.invitees else { return .nothing }
     let rules = automaticRules(for: invitees, facts: facts)
-    guard !rules.isEmpty else { return toMeetings(facts, invitees: invitees) }
-    // A meeting from before the client's switch was on waits, and does not go to Meetings.
+    // A rule switched on after the meeting does not choose a send.
     let checked = rules.compactMap {
       rule -> (rule: NoteAppsSetup.ClientRule, ready: Readiness)? in
       guard let since = rule.automaticSince, facts.startedAt > since else { return nil }
@@ -100,7 +101,7 @@ public enum SendDecision {
     // Several rules are here only when the call proves no one of them, so the one whose app can
     // say most speaks, whatever the order of the list.
     guard let (rule, ready) = checked.max(by: { $0.ready.rank < $1.ready.rank }) else {
-      return .nothing
+      return toMeetings(facts, invitees: invitees, clientRules: rules)
     }
 
     let app = rule.place.app
@@ -116,7 +117,7 @@ public enum SendDecision {
     case .ready: clientDecision = .waits(failure)
     case .stop(let decision): clientDecision = decision
     }
-    let meetings = toMeetings(facts, invitees: invitees)
+    let meetings = toMeetings(facts, invitees: invitees, clientRules: rules)
     switch meetings {
     case .owed: return meetings
     case .waits, .nothing: return clientDecision
@@ -141,8 +142,15 @@ public enum SendDecision {
     return rules
   }
 
-  private static func toMeetings(_ facts: Facts, invitees: [ClientMatch.Invitee]) -> Decision {
+  /// `clientRules` are those of the invited clients. A note already sent or stopped in one of
+  /// their apps does not go out again to Meetings in another app.
+  private static func toMeetings(
+    _ facts: Facts, invitees: [ClientMatch.Invitee], clientRules: [NoteAppsSetup.ClientRule]
+  ) -> Decision {
     guard let everyone = facts.setup.everyoneElse else { return .nothing }
+    guard let sent = facts.sent,
+      !clientRules.contains(where: { isDone(sent[$0.place.app]) })
+    else { return .nothing }
     let invited = Set(invitees.filter { !$0.isSelf }.compactMap(\.domain))
     let manual = facts.setup.clients.contains {
       $0.automaticSince == nil && !invited.isDisjoint(with: $0.domains)
@@ -153,6 +161,11 @@ public enum SendDecision {
     case .ready(let parts): return .owed(Owed(app: everyone.app, place: place, parts: parts))
     case .stop(let decision): return decision
     }
+  }
+
+  /// Sent, or the user said not to send it by itself.
+  private static func isDone(_ note: SentNote?) -> Bool {
+    note?.receipt != nil || note?.stoppedAt != nil
   }
 
   private enum Readiness {
@@ -179,7 +192,7 @@ public enum SendDecision {
     // c
     guard !ClientMatch.isInterview(facts.shownTitle),
       facts.event.map({ ClientMatch.isInterview($0.title) }) != true,
-      let sent = facts.sent, sent[app]?.receipt == nil, sent[app]?.stoppedAt == nil
+      let sent = facts.sent, !isDone(sent[app])
     else { return nothing }
     // b
     let parts = setup.parts

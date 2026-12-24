@@ -73,11 +73,13 @@ struct SendDecisionTests {
     }
   }
 
-  private static func sent(_ change: (inout SentNote) -> Void) -> SentNotes {
+  private static func sent(
+    in app: NoteApp = .obsidian, _ change: (inout SentNote) -> Void
+  ) -> SentNotes {
     var note = SentNote()
     change(&note)
     var sent = SentNotes()
-    sent[.obsidian] = note
+    sent[app] = note
     return sent
   }
 
@@ -157,6 +159,17 @@ struct SendDecisionTests {
       declined.declined = true
       $0.invitees = invitees(declined)
     },
+    Row("e: the first listed company declined", toClient) {
+      let other = NotePlace.obsidian(vaultPath: "/v", bookmark: nil, folder: "Clients/Other")
+      $0.setup.clients.insert(rule("Other", "other.com", since: since, place: other), at: 0)
+      $0.invitees = invitees(
+        dana, Invitee(name: nil, address: "kim@other.com", declined: true))
+    },
+    Row("f: the name in the call is of a declined invitee", .waits(.notConfirmed)) {
+      var declined = dana
+      declined.declined = true
+      $0.invitees = invitees(declined, Invitee(name: "Sam Ortiz", address: "sam@acme.com"))
+    },
     Row("f: nobody of the client in the call", .waits(.notConfirmed)) {
       $0.callNames = ["Me Myself", "Kim"]
     },
@@ -208,7 +221,7 @@ struct SendDecisionTests {
     Row("event", .waits(.notConfirmed)) { $0.event = nil },
     Row("canceled flag", .waits(.notConfirmed)) { $0.event?.isCanceled = nil },
     Row("rival events", .waits(.notConfirmed)) { $0.event?.rivalEvents = nil },
-    Row("invitees", .nothing) { $0.invitees = nil },
+    Row("invitees unreadable", .nothing) { $0.invitees = nil },
     Row("own domains", .waits(.notConfirmed)) { $0.ownDomains = [] },
     Row("call names unreadable", .waits(.notConfirmed)) { $0.callNames = nil },
     Row("call names empty", .waits(.notConfirmed)) { $0.callNames = [] },
@@ -223,9 +236,18 @@ struct SendDecisionTests {
 
   private static func unknownMeeting(_ facts: inout Facts) {
     facts.setup = setup(everyoneElse: true)
-    facts.invitees = nil
+    facts.invitees = []
     facts.event = nil
     facts.callNames = nil
+  }
+
+  /// Acme's folder is in Notion, everyone else goes to Obsidian, and the calendar is off.
+  private static func notionClient(_ facts: inout Facts) {
+    let place = NotePlace.notion(pageID: "p", name: "Acme")
+    facts.setup = setup(everyoneElse: true)
+    facts.setup[.notion] = .init(isOn: true, parts: parts, meetings: place)
+    facts.setup.clients = [rule("Acme", "acme.com", since: since, place: place)]
+    facts.calendarUsable = false
   }
 
   static let meetings: [Row] = [
@@ -257,8 +279,24 @@ struct SendDecisionTests {
       $0.setup = setup(everyoneElse: true, extra: [rule("Other", "other.com", since: nil)])
       $0.invitees = invitees(dana, Invitee(name: nil, address: "kim@other.com"))
     },
-    Row("N1 on, meeting before the client's switch", .nothing) {
+    Row("N1 on, meeting before the client's switch", toMeetings) {
       $0.setup = setup(client: now, everyoneElse: true)
+    },
+    Row("N1 off, meeting before the client's switch", .nothing) {
+      $0.setup = setup(client: now)
+    },
+    Row("N1 on, invitees unreadable", .nothing) {
+      unknownMeeting(&$0)
+      $0.invitees = nil
+    },
+    Row("N1 on, client in another app, not sent", toMeetings) { notionClient(&$0) },
+    Row("N1 on, already sent in the client's app", .nothing) {
+      notionClient(&$0)
+      $0.sent = sent(in: .notion) { $0.receipt = receipt }
+    },
+    Row("N1 on, stopped in the client's app", .nothing) {
+      notionClient(&$0)
+      $0.sent = sent(in: .notion) { $0.stoppedAt = now }
     },
     Row("N1 on, client already sent", .nothing) {
       $0.setup = setup(everyoneElse: true)
