@@ -196,6 +196,7 @@ enum SettingsMapID: String, CaseIterable, Hashable, Sendable {
   case meetingCallDetection = "meetingCallDetection"
   case meetingCallApps = "meetingCallApps"
   case meetingNoteAppObsidian = "meetingNoteAppObsidian"
+  case meetingSendEveryoneElse = "meetingSendEveryoneElse"
   case enableAIPolish = "enableAIPolish"
   case aiPolishProvider = "aiPolishProvider"
   case aiPolishProviderEgOne = "aiPolishProvider.egOne"

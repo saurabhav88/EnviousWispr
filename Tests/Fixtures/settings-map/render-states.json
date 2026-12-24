@@ -1153,6 +1153,7 @@
   "exempt": {},
   "mapped": [
    "meetingNoteAppObsidian",
+   "meetingSendEveryoneElse",
    "meetings.tab.callApps",
    "meetings.tab.general",
    "meetings.tab.models",
