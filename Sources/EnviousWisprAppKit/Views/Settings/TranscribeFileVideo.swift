@@ -218,8 +218,9 @@ private struct TranscribeFileVideoLinkLabel: View {
 // MARK: - The box
 
 /// The picture of the file on show. The sound player's own controls drive it; a press on it is
-/// Play or Pause. In the column it is a card of its own; over the words, where it can be hidden,
-/// it is as wide as their card, with black at its sides.
+/// Play or Pause, and a Play sign in its middle says so while it stands still. In the column it is
+/// a card of its own; over the words, where it can be hidden, it is as wide as their card, with
+/// black at its sides.
 ///
 /// It is on the page before there is anything to show, clear, out of the way of the pointer and
 /// taking no room, so the video's layer has its place and size when the first frame comes.
@@ -259,7 +260,13 @@ struct TranscribeFileVideoBox<Picture: View>: View {
   private var playButton: some View {
     let action = HistoryTranscriptPresentation.playAction(for: state)
     return Button(action: onPress) {
-      Color.clear.contentShape(Rectangle())
+      Color.clear
+        .overlay {
+          if let symbol = HistoryTranscriptPresentation.stillPictureSymbol(for: state) {
+            playSign(symbol)
+          }
+        }
+        .contentShape(Rectangle())
     }
     .buttonStyle(.plain)
     .help(HistoryTranscriptPresentation.playLabel(action))
@@ -282,6 +289,16 @@ struct TranscribeFileVideoBox<Picture: View>: View {
           comment:
             "Transcribe a File, Done step, VoiceOver: state of the video. The other is Playing."
         ))
+  }
+
+  /// The player's own round Play button, larger.
+  private func playSign(_ symbol: String) -> some View {
+    Image(systemName: symbol)
+      .font(.stPageTitleShort)
+      .foregroundStyle(.white)
+      .frame(width: 44, height: 44)
+      .background(Color.stAccentSolid, in: Circle())
+      .accessibilityHidden(true)
   }
 
   /// On black in both appearances, so it takes the dark colors. A very wide picture reaches under
