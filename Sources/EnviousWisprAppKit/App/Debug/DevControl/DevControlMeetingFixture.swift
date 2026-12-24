@@ -17,14 +17,16 @@
       case storage
       case busy
       case engine
+      case facts
     }
 
     let audioURL: URL
     let transcriptURL: URL?
     let title: String?
+    let factsURL: URL?
 
     init(_ arguments: [String: Any]) throws {
-      guard Set(arguments.keys).isSubset(of: ["audio", "transcript", "title"]),
+      guard Set(arguments.keys).isSubset(of: ["audio", "transcript", "title", "facts"]),
         let audio = Self.absoluteFile(arguments["audio"])
       else { throw InputError.arguments }
       audioURL = audio
@@ -40,6 +42,126 @@
       } else {
         title = nil
       }
+      if let path = arguments["facts"] {
+        guard let facts = Self.absoluteFile(path) else { throw InputError.arguments }
+        factsURL = facts
+      } else {
+        factsURL = nil
+      }
+    }
+
+    /// Calendar and call facts from the facts file, so evidence can be tested without a real
+    /// calendar. A misspelled key is refused, never skipped.
+    struct Facts: Sendable {
+      struct Calendar: Sendable {
+        let title: String
+        let rivalEvents: Int?
+        let isCanceled: Bool?
+      }
+
+      let calendar: Calendar?
+      let attendees: [AttendeeFact]
+      let callParties: [CallPartyFact]
+
+      /// The event spans the recording.
+      func meetingFacts(for record: MeetingRecord, capturedAt: Date) -> [MeetingFact] {
+        let eventKit = MeetingFact.eventKitSource
+        var facts: [MeetingFact] = []
+        if let calendar {
+          let event = CalendarEventFact(
+            title: calendar.title, start: record.createdAt,
+            end: record.endedAt ?? record.createdAt, rivalEvents: calendar.rivalEvents,
+            isCanceled: calendar.isCanceled)
+          facts.append(event.fact(source: eventKit, capturedAt: capturedAt))
+        }
+        facts += attendees.map { $0.fact(source: eventKit, capturedAt: capturedAt) }
+        facts += callParties.map {
+          $0.fact(source: MeetingFact.googleVoicePageSource, capturedAt: capturedAt)
+        }
+        return facts
+      }
+    }
+
+    /// `{"calendar": {"title", "rivalEvents"?, "isCanceled"?}, "attendees": [{"name"?, "email"?,
+    /// "role"?, "status"?, "isSelf"?, "isOrganizer"?}], "callParties": [{"name"?, "number"?}]}`.
+    /// Nil: no facts file was given.
+    func facts() throws -> Facts? {
+      guard let factsURL else { return nil }
+      guard (try? factsURL.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true,
+        let data = try? Data(contentsOf: factsURL),
+        let root = try? JSONSerialization.jsonObject(with: data)
+      else { throw InputError.facts }
+      let file = try Self.object(root, keys: ["calendar", "attendees", "callParties"])
+
+      var calendar: Facts.Calendar?
+      if let value = file["calendar"] {
+        let event = try Self.object(value, keys: ["title", "rivalEvents", "isCanceled"])
+        guard let title: String = try Self.value(event, "title") else { throw InputError.facts }
+        var rivals: Int?
+        if let raw = event["rivalEvents"] {
+          guard let count = DevControlSettings.Codec.exactInteger(raw, Int.self), count >= 0
+          else { throw InputError.facts }
+          rivals = count
+        }
+        calendar = Facts.Calendar(
+          title: title, rivalEvents: rivals, isCanceled: try Self.flag(event, "isCanceled"))
+      }
+
+      let attendees = try Self.list(file["attendees"]).map { value -> AttendeeFact in
+        let person = try Self.object(
+          value, keys: ["name", "email", "role", "status", "isSelf", "isOrganizer"])
+        let name: String? = try Self.value(person, "name")
+        let email: String? = try Self.value(person, "email")
+        let roleName: String = try Self.value(person, "role") ?? "required"
+        let statusName: String = try Self.value(person, "status") ?? "accepted"
+        guard name != nil || email != nil,
+          let role = AttendeeFact.Role(rawValue: roleName),
+          let status = AttendeeFact.Status(rawValue: statusName)
+        else { throw InputError.facts }
+        return AttendeeFact(
+          name: name, email: email, role: role, status: status,
+          isSelf: try Self.flag(person, "isSelf") ?? false,
+          isOrganizer: try Self.flag(person, "isOrganizer") ?? false)
+      }
+
+      let parties = try Self.list(file["callParties"]).map { value -> CallPartyFact in
+        let party = try Self.object(value, keys: ["name", "number"])
+        guard
+          let fact = CallPartyFact(
+            name: try Self.value(party, "name"), number: try Self.value(party, "number"))
+        else { throw InputError.facts }
+        return fact
+      }
+
+      guard calendar != nil || !attendees.isEmpty || !parties.isEmpty else {
+        throw InputError.facts
+      }
+      return Facts(calendar: calendar, attendees: attendees, callParties: parties)
+    }
+
+    private static func object(_ value: Any, keys: Set<String>) throws -> [String: Any] {
+      guard let object = value as? [String: Any], Set(object.keys).isSubset(of: keys) else {
+        throw InputError.facts
+      }
+      return object
+    }
+
+    private static func list(_ value: Any?) throws -> [Any] {
+      guard let value else { return [] }
+      guard let list = value as? [Any] else { throw InputError.facts }
+      return list
+    }
+
+    private static func value<T>(_ object: [String: Any], _ key: String) throws -> T? {
+      guard let raw = object[key] else { return nil }
+      guard let value = raw as? T else { throw InputError.facts }
+      return value
+    }
+
+    private static func flag(_ object: [String: Any], _ key: String) throws -> Bool? {
+      guard let raw = object[key] else { return nil }
+      guard let value = DevControlSettings.Codec.bool(raw) else { throw InputError.facts }
+      return value
     }
 
     private static func absoluteFile(_ value: Any?) -> URL? {

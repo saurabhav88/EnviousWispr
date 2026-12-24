@@ -106,10 +106,17 @@
       #expect(Self.code(await unwired.live([:])) == "notWired")
       #expect(Self.code(await unwired.liveWordsStatus([:])) == "notWired")
       #expect(Self.code(await unwired.egOneSlots([:])) == "notWired")
+      #expect(Self.code(unwired.noteAppsGet([:])) == "notWired")
+      #expect(Self.code(unwired.noteAppsSet(["app": "obsidian", "on": false])) == "notWired")
+      #expect(Self.code(await unwired.send(["meetingID": id, "app": "obsidian"])) == "notWired")
+      #expect(Self.code(await unwired.sentGet(["meetingID": id])) == "notWired")
+      #expect(
+        Self.code(await unwired.sentAct(["meetingID": id, "app": "obsidian", "action": "undo"]))
+          == "notWired")
       let meetingCommands = DevControlDispatcher.Command.allCases.filter {
         $0.rawValue.hasPrefix("meeting.")
       }
-      #expect(meetingCommands.count == 17)
+      #expect(meetingCommands.count == 22)
     }
 
     @Test("malformed arguments are refused before any owner is called")
@@ -145,6 +152,7 @@
         ("meeting.summary.write", ["meetingID": id, "replace": "yes"]),
         ("meeting.live", ["meetingID": id]),
         ("meeting.liveWordsStatus", ["x": 1]),
+        ("meeting.import", ["meetingID": id, "audio": "/fixture.wav", "facts": "facts.json"]),
       ]
       for (name, args) in refusals {
         #expect(Self.code(await rig.call(name, args)) == "badArgs", "\(name) \(args)")
@@ -205,7 +213,7 @@
       }
     }
 
-    private static func writeFixtureWAV(to url: URL) throws {
+    static func writeFixtureWAV(to url: URL) throws {
       let format = try #require(AVAudioFormat(standardFormatWithSampleRate: 16_000, channels: 1))
       let buffer = try #require(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 3_200))
       buffer.frameLength = 3_200

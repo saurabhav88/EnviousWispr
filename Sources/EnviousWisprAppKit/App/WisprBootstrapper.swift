@@ -3440,7 +3440,8 @@ package final class WisprBootstrapper {
               transcripts: { [transcriptCoordinator] in transcriptCoordinator },
               egOneSlots: { [localPolishRuntimes] in
                 await localPolishRuntimes.egOne.observeServerSlotsForDebug()
-              })),
+              },
+              noteApps: { [meetingBox] in meetingBox.noteApps })),
           calls: DevControlCalls(
             sources: DevControlCalls.Sources(
               coordinator: { [meetingBox] in meetingBox.callDetection })),
@@ -3746,6 +3747,9 @@ package final class WisprBootstrapper {
       meetingCoordinator?.noteSender?.lookAtWaiting()
     }
     self.noteAppsModel = noteAppsModel
+    #if DEBUG
+      meetingBox.noteApps = noteAppsModel
+    #endif
     // #3147: one now-playing owner for meeting and dictation recordings: starting one pauses
     // the other, and every deletion stops that recording's players before its files go.
     let playbackArbiter = PlaybackArbiter()
@@ -5327,6 +5331,10 @@ final class MeetingCoordinatorBox {
   weak var startFlow: MeetingStartFlow?
   /// Call detection receives accepted-start observations and the DEBUG `call.simulate` command.
   weak var callDetection: CallDetectionCoordinator?
+  #if DEBUG
+    /// #5652: the DEBUG `meeting.noteApps` commands.
+    weak var noteApps: NoteAppsModel?
+  #endif
 
   /// #4069: whether "Turn off dictation during meetings" refuses a dictation start now: the
   /// switch is on and a meeting is starting, recording or stopping. No coordinator, no meeting.
