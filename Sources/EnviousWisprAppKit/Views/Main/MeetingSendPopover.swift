@@ -48,7 +48,9 @@ struct MeetingSendPopover: View {
 
   /// The folder or page is not there yet.
   static func isNew(_ place: NotePlace, among places: [NotePlace]) -> Bool {
-    guard case .obsidian(_, _, let folder) = place else { return !places.contains(place) }
+    guard case .obsidian(_, _, let folder) = place else {
+      return !places.contains { $0.isSamePlace(as: place) }
+    }
     return !folder.isEmpty
       && !places.contains { $0.displayName.caseInsensitiveCompare(folder) == .orderedSame }
   }
@@ -77,7 +79,7 @@ struct MeetingSendPopover: View {
 
   /// `made` can be a folder that was there already; the list holds each one once.
   static func adding(_ made: NotePlace, to places: [NotePlace]) -> [NotePlace] {
-    places.contains(made) ? places : places + [made]
+    places.contains { $0.isSamePlace(as: made) } ? places : places + [made]
   }
 
   /// The folder that must be made before the note can go: the one that is being named, else a
@@ -113,11 +115,12 @@ struct MeetingSendPopover: View {
   }
 
   /// A vault's root has no folder name; it is shown with the vault's name.
-  nonisolated static func name(of place: NotePlace) -> String {
+  /// `places`: the list it is shown in, so that two folders of one name can be told apart.
+  nonisolated static func name(of place: NotePlace, among places: [NotePlace] = []) -> String {
     if case .obsidian(let path, _, let folder) = place, folder.isEmpty {
       return URL(filePath: path).lastPathComponent
     }
-    return place.displayName
+    return place.displayName(among: places)
   }
 
   var body: some View {

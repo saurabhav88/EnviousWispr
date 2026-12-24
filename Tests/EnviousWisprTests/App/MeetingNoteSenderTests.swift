@@ -516,6 +516,24 @@ import Testing
       #expect(rig.record == "stopped")
     }
 
+    @Test("the question before removing says when the note cannot come back; Remove removes")
+    func removeForGood() async throws {
+      let rig = try Rig()
+      try rig.put(.sent)
+      rig.app.editNote()
+      rig.app.hasNoTrash = true
+      rig.sender.undo(rig.meeting, .obsidian)
+      #expect(await rig.line() == "askRemove")
+      guard case .askRemove(let about)? = rig.sender.lines(for: rig.meeting).first else {
+        Issue.record("no question")
+        return
+      }
+      #expect(about.removesForGood)
+      rig.sender.confirmRemove(rig.meeting, .obsidian)
+      #expect(await rig.line() == nil)
+      #expect(rig.app.notes.isEmpty)
+    }
+
     /// An update or a removal whose answer never came.
     struct Unanswered: CustomTestStringConvertible {
       let event: Event
@@ -1215,6 +1233,7 @@ final class FakeNotesApp: NoteVersionPredicting {
   var findAnswer: NoteLookup?
   var versionAnswer: NoteVersion?
   var openingAnswer: NoteOpening?
+  var hasNoTrash = false
   /// Places that cannot be searched now.
   var unreachable: Set<NotePlace> = []
   /// What Create folder makes. Nil: the same place.
@@ -1304,6 +1323,8 @@ final class FakeNotesApp: NoteVersionPredicting {
         return .removed
       }, refused: { .notRemoved($0) }, noAnswer: .noAnswer)
   }
+
+  func removesForGood(_ receipt: NoteReceipt) async -> Bool { hasNoTrash }
 
   func opening(_ receipt: NoteReceipt) async -> NoteOpening {
     if let openingAnswer { return openingAnswer }

@@ -101,7 +101,7 @@ struct NoteAppPlaceField: View {
         .font(.stRowLabel)
         .foregroundStyle(.stTextPrimary)
       NoteAppFolderField(
-        name: MeetingSendPopover.name(of: place),
+        name: MeetingSendPopover.name(of: place, among: places ?? []),
         path: isNewFolder ? MeetingSendCopy.newFolderTag : ""
       ) { changeMenu }
     }
@@ -112,7 +112,8 @@ struct NoteAppPlaceField: View {
     Menu {
       Picker(
         selection: Binding(
-          get: { place },
+          // The list has the folder's name as it is now; the saved one can be older.
+          get: { places?.first { $0.isSamePlace(as: place) } ?? place },
           set: {
             chosen = $0
             newName = nil
@@ -120,7 +121,7 @@ struct NoteAppPlaceField: View {
           })
       ) {
         ForEach(places ?? [], id: \.self) {
-          Text(verbatim: MeetingSendPopover.name(of: $0)).tag($0)
+          Text(verbatim: MeetingSendPopover.name(of: $0, among: places ?? [])).tag($0)
         }
       } label: {
         Text(verbatim: MeetingSendCopy.change)

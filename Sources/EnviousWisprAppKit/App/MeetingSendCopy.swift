@@ -514,11 +514,18 @@ enum MeetingSendCopy {
           comment: "Meeting page: the second line of the question."),
         [button(.keepTheirs, about.app), button(.replaceTheirs, about.app, .destructive)])
     case .askRemove:
+      let ask = String(
+        localized: "You changed this note in \(app). Remove it anyway?",
+        comment: "Meeting page: asks before removing an edited note. %@ is a notes app.")
+      let buttons = [button(.remove, about.app, .destructive), button(.keepNote, about.app)]
+      guard about.removesForGood else { return question(ask, buttons) }
       return question(
+        title: ask,
         String(
-          localized: "You changed this note in \(app). Remove it anyway?",
-          comment: "Meeting page: asks before removing an edited note. %@ is a notes app."),
-        [button(.remove, about.app, .destructive), button(.keepNote, about.app)])
+          localized: "You cannot get it back.",
+          comment:
+            "Meeting page: under the question before removing an edited note, when the notes app has no trash for it."
+        ), buttons)
     case .cannotSeeChanges:
       if about.action == .remove {
         return question(

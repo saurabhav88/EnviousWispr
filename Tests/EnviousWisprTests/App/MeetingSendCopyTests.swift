@@ -45,6 +45,13 @@ struct MeetingSendCopyTests {
     ),
     (.askRemove(about()), " | You changed this note in Obsidian. Remove it anyway? | Remove!, Keep it"),
     (
+      .askRemove(
+        .init(
+          app: .appleNotes, place: "Meetings", action: .remove, canChoosePlace: false,
+          removesForGood: true)),
+      "You changed this note in Apple Notes. Remove it anyway? | You cannot get it back. | Remove!, Keep it"
+    ),
+    (
       .cannotSeeChanges(about(.appleNotes, action: .update)),
       " | Update replaces the note in Apple Notes, with any changes you made there. | Replace it!, Keep it"
     ),

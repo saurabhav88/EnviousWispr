@@ -56,6 +56,8 @@ final class MeetingNoteSender {
       let canChoosePlace: Bool
       /// False: the app is off, so nothing new is sent to it.
       var isOn = true
+      /// The app has no trash for this note.
+      var removesForGood = false
     }
 
     /// Why a note for a known client waits for a click.
@@ -116,7 +118,7 @@ final class MeetingNoteSender {
   }
 
   private enum Question: Equatable {
-    case replace, remove, replaceUnseen, removeUnseen
+    case replace, remove, removeForGood, replaceUnseen, removeUnseen
     /// Names the place where Send again puts the note.
     case secondCopy(NotePlace)
   }
@@ -233,6 +235,10 @@ final class MeetingNoteSender {
     switch questions[key] {
     case .replace: return .conflict(about)
     case .remove: return .askRemove(about)
+    case .removeForGood:
+      var about = about
+      about.removesForGood = true
+      return .askRemove(about)
     case .replaceUnseen: return .cannotSeeChanges(asking(about, .update))
     case .removeUnseen: return .cannotSeeChanges(asking(about, .remove))
     case .secondCopy(let place):
@@ -336,7 +342,7 @@ final class MeetingNoteSender {
 
   func confirmRemove(_ meetingID: UUID, _ app: NoteApp) {
     perform(meetingID, app) { sender, key in
-      guard sender.takeQuestion(key, .remove, .removeUnseen),
+      guard sender.takeQuestion(key, .remove, .removeForGood, .removeUnseen),
         let request = sender.removeRequest(key)
       else { return }
       await sender.start(key, request, confirmed: true)
@@ -344,7 +350,9 @@ final class MeetingNoteSender {
   }
 
   func keepNote(_ meetingID: UUID, _ app: NoteApp) {
-    perform(meetingID, app) { sender, key in _ = sender.takeQuestion(key, .remove, .removeUnseen) }
+    perform(meetingID, app) { sender, key in
+      _ = sender.takeQuestion(key, .remove, .removeForGood, .removeUnseen)
+    }
   }
 
   /// Stops a note that waits, and keeps it from going by itself later. A write that has started
@@ -806,7 +814,10 @@ final class MeetingNoteSender {
     case .version(let there) where there == afterUpdate:
       await land(
         key, attempt, WrittenNote(noteID: receipt.noteID, title: receipt.title, version: there))
-    case .version: await ask(key, attempt, isRemoval ? .remove : .replace)
+    case .version where isRemoval:
+      let isForGood = await destination.removesForGood(receipt)
+      await ask(key, attempt, isForGood ? .removeForGood : .remove)
+    case .version: await ask(key, attempt, .replace)
     case .unknown(.unclear): await ask(key, attempt, isRemoval ? .removeUnseen : .replaceUnseen)
     case .unknown(let reason): await fail(key, attempt, reason)
     case .missing where isRemoval: await land(key, attempt, nil)
