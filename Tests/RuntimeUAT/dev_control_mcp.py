@@ -600,11 +600,20 @@ def build_server():
         return call("meeting", "note-apps", *(["--paths"] if paths else []))
 
     @server.tool()
+    def ew_meeting_note_app_places(app: Literal["obsidian", "notion", "appleNotes"],
+                                   paths: bool = False) -> CallToolResult:
+        """How many folders or pages a set up notes app offers; their names only with paths."""
+        args = option("--app", app) + (["--paths"] if paths else [])
+        return call("meeting", "note-app-places", *args)
+
+    @server.tool()
     def ew_meeting_note_apps_set(app: Literal["obsidian", "notion", "appleNotes"], on: bool,
                                  vault: str | None = None, folder: str | None = None,
                                  parts: list[Literal["summary", "ownNotes", "transcript"]]
                                  | None = None) -> CallToolResult:
-        """Turn a notes app on (vault: absolute Obsidian vault folder) or off."""
+        """Turn a notes app on or off. Obsidian on takes vault (absolute folder), folder
+        (relative path in it) and parts. Apple Notes and Notion are set up in their windows
+        first; on takes parts only."""
         args = (option("--app", app) + ["--on" if on else "--off"] + option("--vault", vault)
                 + option("--folder", folder)
                 + option("--parts", None if parts is None else ",".join(parts)))
@@ -614,7 +623,9 @@ def build_server():
     def ew_meeting_note_client_add(name: str, domains: list[str],
                                    app: Literal["obsidian", "notion", "appleNotes"],
                                    folder: str | None = None) -> CallToolResult:
-        """Save a client by its mail domains, with its switch off (folder: default Meetings)."""
+        """Save a client by its mail domains, with its switch off (folder: default Meetings;
+        for Obsidian a relative path, for Apple Notes and Notion a folder's or page's shown
+        name)."""
         args = option("--name", name)
         for domain in domains:
             args += option("--domain", domain)
@@ -645,7 +656,8 @@ def build_server():
                         folder: str | None = None,
                         parts: list[Literal["summary", "ownNotes", "transcript"]]
                         | None = None) -> CallToolResult:
-        """Send a meeting's note; changed says whether what the reply reads moved."""
+        """Send a meeting's note; changed says whether what the reply reads moved. folder: for
+        Obsidian a relative path, for Apple Notes and Notion a folder's or page's shown name."""
         args = (option("--app", app) + option("--folder", folder)
                 + option("--parts", None if parts is None else ",".join(parts)))
         return call("meeting", "send", *args, "--", id, mutation=True)

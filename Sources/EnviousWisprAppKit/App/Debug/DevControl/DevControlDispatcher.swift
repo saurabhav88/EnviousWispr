@@ -111,6 +111,7 @@
       /// #5652: notes apps, through the owners the page and the settings tab use.
       case meetingNoteAppsGet = "meeting.noteApps.get"
       case meetingNoteAppsSet = "meeting.noteApps.set"
+      case meetingNoteAppsPlaces = "meeting.noteApps.places"
       case meetingSend = "meeting.send"
       case meetingSentGet = "meeting.sent.get"
       case meetingSentAct = "meeting.sent.act"
@@ -501,6 +502,8 @@
         return meetings.noteAppsGet(args)
       case .meetingNoteAppsSet:
         return await meetings.noteAppsSet(args)
+      case .meetingNoteAppsPlaces:
+        return await meetings.noteAppsPlaces(args)
       case .meetingSend:
         return await meetings.send(args)
       case .meetingSentGet:

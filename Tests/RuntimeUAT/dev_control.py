@@ -339,8 +339,14 @@ and text. With no transcript, the local after-recording pass supplies the turns.
 --facts (absolute JSON file) saves calendar and call facts with it:
 {"calendar": {"title", "rivalEvents", "isCanceled"}, "attendees": [{"name", "email",
 "role", "status", "isSelf", "isOrganizer"}], "callParties": [{"name", "number"}]}.
-meeting note-apps reads the notes apps setup; note-apps-set turns Obsidian on (--vault, an
-absolute Obsidian vault folder) or off. note-client-add saves a client with its switch off;
+meeting note-apps reads the notes apps setup; note-apps-set turns an app on or off. Obsidian on
+takes --vault (an absolute Obsidian vault folder), --folder and --parts. Apple Notes and Notion
+are set up in their windows first, where macOS or Notion asks the user; on takes --parts only.
+--folder here, in send and in note-client-add is a relative path in the vault for Obsidian, and
+for Apple Notes and Notion the shown name of one folder or page that the app lists (none or two
+of that name are refused; no folder is made). meeting note-app-places --app counts the folders or
+pages an app offers, with --paths also their names. note-client-add saves a client with its
+switch off;
 note-client-switch and note-client-remove take the id that note-apps prints; note-everyone-else
 on|off is the switch for all other meetings. meeting send asks the sender to send a meeting's note
 (changed says whether anything moved); meeting sent reads menu state, lines, our record and what
@@ -636,6 +642,9 @@ def build_parser():
     meeting.add_parser("live-words-status")
     meeting.add_parser("eg1-slots")
     meeting.add_parser("note-apps").add_argument("--paths", action="store_true")
+    places = meeting.add_parser("note-app-places")
+    places.add_argument("--app", choices=NOTE_APPS, required=True)
+    places.add_argument("--paths", action="store_true")
     apps_set = meeting.add_parser("note-apps-set")
     apps_set.add_argument("--app", choices=NOTE_APPS, required=True)
     switch = apps_set.add_mutually_exclusive_group(required=True)
@@ -648,7 +657,7 @@ def build_parser():
     client_add.add_argument("--name", required=True)
     client_add.add_argument("--domain", action="append", required=True, help="repeat for several")
     client_add.add_argument("--app", choices=NOTE_APPS, required=True)
-    client_add.add_argument("--folder", help="default: the Meetings folder")
+    client_add.add_argument("--folder", help="default: the Meetings folder; see the usage text")
     client_switch = meeting.add_parser("note-client-switch")
     client_switch.add_argument("id")
     client_switch.add_argument("state", choices=ON_OFF)
@@ -920,6 +929,11 @@ def route(args):
         return "meeting.egOneSlots", {}, False
     if key == ("meeting", "note-apps"):
         return "meeting.noteApps.get", ({"paths": True} if args.paths else {}), False
+    if key == ("meeting", "note-app-places"):
+        wire = {"app": args.app}
+        if args.paths:
+            wire["paths"] = True
+        return "meeting.noteApps.places", wire, False
     if key == ("meeting", "note-apps-set"):
         wire = {"app": args.app, "on": args.on}
         if args.vault is not None:
