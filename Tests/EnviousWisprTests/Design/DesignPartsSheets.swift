@@ -98,6 +98,9 @@ enum DesignPartsSheets {
     "NoteAppFolderField": "noteApps",
     "NoteSampleCard": "noteApps",
     "NoteAppSetupSheet": "noteApps",
+    "NoteAppPlaceField": "noteApps",
+    "NoteAppClientsSection": "noteApps",
+    "NoteAppClientEditSheet": "noteApps",
   ]
 
   /// `filePage`: the real Set up page of Transcribe a File, which only the `filePages` sheet
@@ -697,9 +700,19 @@ enum DesignPartsSheets {
           .sunlitSurfaceRoot()
           .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
           .scaleEffect(0.75, anchor: .topLeading)
-          .frame(width: 540, height: 420, alignment: .topLeading)
+          .frame(width: 540, height: 495, alignment: .topLeading)
+        DesignPartsSheets.label("NoteAppClientsSection")
+        NoteAppClientsSection()
+        DesignPartsSheets.label("NoteAppClientEditSheet, with NoteAppPlaceField")
+        NoteAppClientEditSheet(
+          model: .init(subject: .client(parts.client.id), noteApps: parts.noteApps)
+        )
+        .sunlitSurfaceRoot()
+        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
       }
       .padding(16)
+      .environment(parts.noteApps).environment(parts.sender)
+      .environment(parts.settings).environment(parts.permissions)
     }
   }
 
@@ -710,6 +723,13 @@ enum DesignPartsSheets {
     let noteApps: NoteAppsModel
     let sender: MeetingNoteSender
     let setup: NoteAppSetupModel
+    let client: NoteAppsSetup.ClientRule
+    let settings = SettingsManager(
+      defaults: TestDefaults.suite("design-parts-\(UUID().uuidString)")!)
+    let permissions = PermissionsService(
+      calendarReader: { .granted }, emitTelemetry: { _, _, _ in },
+      initialSnapshot: .init(calendarStatus: .granted), selfHeal: nil,
+      flagStore: TestDefaults.permissionFlags())
 
     init() {
       let folder = TestTemporaryDirectory.url.appending(path: "NoteAppsSheet-\(UUID().uuidString)")
@@ -728,6 +748,13 @@ enum DesignPartsSheets {
         return model
       }
       let noteApps = model(vault: vault.path(percentEncoded: false), in: "PopUp")
+      let client = NoteAppsSetup.ClientRule(
+        name: "Acme", domains: ["acme.com"],
+        place: .obsidian(
+          vaultPath: vault.path(percentEncoded: false), bookmark: nil, folder: "Meetings"),
+        automaticSince: .now)
+      _ = noteApps.save { $0.clients = [client] }
+      self.client = client
       self.noteApps = noteApps
       sender = MeetingNoteSender(
         dependencies: .init(
