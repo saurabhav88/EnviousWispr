@@ -177,12 +177,14 @@ struct AppleNotesDestinationTests {
     #expect(notes.count == 1)
   }
 
-  @Test("a note with the user's picture or file in it is not changed", arguments: [true, false])
-  func holdsFiles(isListed: Bool) async throws {
+  @Test(
+    "a note with the user's picture or file in it is not changed",
+    arguments: [(1, ""), (0, "<img src=\"data:\">"), (2, "<table><tr><td>a</td></tr></table>")])
+  func holdsFiles(items: Int, html: String) async throws {
     let (_, receipt) = try await sent()
     notes.edit("note 1") {
-      $0.holdsFiles = isListed
-      if !isListed { $0.body += "<img src=\"data:\">" }
+      $0.embeddedItems = items
+      $0.body += html
     }
     let before = notes.note("note 1")?.body
 
@@ -190,6 +192,22 @@ struct AppleNotesDestinationTests {
       await destination.update(receipt, with: note("New"), keepOldCopy: true)
         == .nothingWritten(.holdsFiles))
     #expect(notes.note("note 1")?.body == before)
+  }
+
+  @Test("a table that the user typed is replaced, as the user's other text is")
+  func tableIsText() async throws {
+    let (_, receipt) = try await sent()
+    notes.edit("note 1") {
+      $0.embeddedItems = 1
+      $0.body += "<table><tr><td>a</td></tr></table>"
+    }
+
+    guard case .written = await destination.update(receipt, with: note("New"), keepOldCopy: true)
+    else {
+      Issue.record("not written")
+      return
+    }
+    #expect(notes.note("note 1")?.body.contains("<table") == false)
   }
 
   @Test("a locked note is not changed or removed, and can still be shown")
@@ -302,7 +320,7 @@ private final class FakeNotes: AppleNotesEvents {
     var deleted = false
     var binAnswer = AppleNotesInRecentlyDeleted.yes
     var locked = false
-    var holdsFiles = false
+    var embeddedItems = 0
   }
 
   private struct State {
@@ -374,8 +392,8 @@ private final class FakeNotes: AppleNotesEvents {
         isInRecentlyDeleted: note.deleted ? note.binAnswer : .no, isLocked: note.locked))
   }
 
-  func holdsFiles(noteID: String) async -> AppleNotesAnswer<Bool> {
-    answer(note(noteID)?.holdsFiles == true)
+  func embeddedItems(noteID: String) async -> AppleNotesAnswer<Int> {
+    answer(note(noteID)?.embeddedItems ?? 0)
   }
 
   func setBody(noteID: String, body: String) async -> AppleNotesAnswer<Void> {
