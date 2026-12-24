@@ -16,12 +16,16 @@ struct SendDecisionTests {
 
   private static let clientPlace = NotePlace.obsidian(
     vaultPath: "/v", bookmark: nil, folder: "Clients/Acme")
+  private static let newClientPlace = NotePlace.obsidian(
+    vaultPath: "/v", bookmark: nil, folder: "Clients/Acme Corp")
   private static let meetingsPlace = NotePlace.obsidian(
     vaultPath: "/v", bookmark: nil, folder: "Meetings")
   private static let parts = NoteParts()
 
+  private static let acme = UUID()
+
   private static let toClient = SendDecision.Decision.owed(
-    .init(app: .obsidian, place: clientPlace, parts: parts))
+    .init(app: .obsidian, place: clientPlace, parts: parts, client: acme))
   private static let toMeetings = SendDecision.Decision.owed(
     .init(app: .obsidian, place: meetingsPlace, parts: parts))
 
@@ -35,9 +39,10 @@ struct SendDecisionTests {
   private static let dana = Invitee(name: "Dana Lée", address: "dana.lee@acme.com")
 
   private static func rule(
-    _ name: String, _ domain: String, since: Date?, place: NotePlace = clientPlace
+    id: UUID = UUID(), _ name: String, _ domain: String, since: Date?,
+    place: NotePlace = clientPlace
   ) -> NoteAppsSetup.ClientRule {
-    .init(name: name, domains: [domain], place: place, automaticSince: since)
+    .init(id: id, name: name, domains: [domain], place: place, automaticSince: since)
   }
 
   private static func setup(
@@ -46,7 +51,7 @@ struct SendDecisionTests {
   ) -> NoteAppsSetup {
     var setup = NoteAppsSetup()
     setup[.obsidian] = .init(isOn: on, parts: parts, meetings: meetingsPlace)
-    setup.clients = [rule("Acme", "acme.com", since: client)] + extra
+    setup.clients = [rule(id: acme, "Acme", "acme.com", since: client)] + extra
     if everyoneElse { setup.everyoneElse = .init(app: .obsidian, automaticSince: since) }
     return setup
   }
@@ -99,8 +104,8 @@ struct SendDecisionTests {
 
   /// An automatic note that did not reach Acme's folder.
   private static let failedForClient = PendingNote(
-    phase: .wanted, action: .create, byClick: false, place: clientPlace, parts: parts,
-    title: "t", sourceHash: "h", at: now)
+    phase: .wanted, action: .create, byClick: false, client: acme, place: clientPlace,
+    parts: parts, title: "t", sourceHash: "h", at: now)
 
   private static func invitees(_ others: Invitee...) -> [Invitee] { [me] + others }
 
@@ -225,7 +230,7 @@ struct SendDecisionTests {
     Row(
       "no summary needed without that part",
       .owed(
-        .init(app: .obsidian, place: clientPlace, parts: NoteParts(summary: false)))
+        .init(app: .obsidian, place: clientPlace, parts: NoteParts(summary: false), client: acme))
     ) {
       $0.setup = setup(parts: NoteParts(summary: false))
       $0.summaryBeingWritten = nil
@@ -364,6 +369,15 @@ struct SendDecisionTests {
       $0.sent = sent { $0.pending = failedForClient }
       $0.callNames = nil
     },
+    Row(
+      "N1 on, failed for the client, then no proof and another folder: stays with the client",
+      waits(.notConfirmed, place: newClientPlace)
+    ) {
+      $0.setup = setup(everyoneElse: true)
+      $0.setup.clients[0].place = newClientPlace
+      $0.sent = sent { $0.pending = failedForClient }
+      $0.callNames = nil
+    },
     Row("N1 on, failed for the client, then calendar off", toMeetings) {
       $0.setup = setup(everyoneElse: true)
       $0.sent = sent { $0.pending = failedForClient }
@@ -397,29 +411,5 @@ struct SendDecisionTests {
     var facts = Self.facts()
     row.change(&facts)
     #expect(SendDecision.owed(facts) == row.expected)
-  }
-
-  @Test("a failed client note stays with its Notes folder when the folder gets a new name")
-  func renamedNotesFolder() {
-    func folder(_ id: String, _ name: String) -> NotePlace {
-      .appleNotes(accountID: "a", folderID: id, name: name, account: nil)
-    }
-    var setup = NoteAppsSetup()
-    setup[.appleNotes] = .init(isOn: true, parts: Self.parts, meetings: folder("m", "Meetings"))
-    setup.clients = [Self.rule("Acme", "acme.com", since: Self.since, place: folder("c", "New"))]
-    setup.everyoneElse = .init(app: .appleNotes, automaticSince: Self.since)
-    var facts = Self.facts()
-    facts.setup = setup
-    facts.sent = Self.sent(in: .appleNotes) {
-      $0.pending = PendingNote(
-        phase: .wanted, action: .create, byClick: false, place: folder("c", "Old"),
-        parts: Self.parts, title: "t", sourceHash: "h", at: Self.now)
-    }
-    facts.callNames = nil
-    #expect(
-      SendDecision.owed(facts)
-        == .waits(
-          .init(
-            reason: .notConfirmed, app: .appleNotes, place: folder("c", "New"), client: "Acme")))
   }
 }

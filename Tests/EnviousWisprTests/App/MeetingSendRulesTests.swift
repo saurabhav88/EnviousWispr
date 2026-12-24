@@ -20,8 +20,12 @@ struct MeetingSendRulesTests {
   }
 
   static func goes(to name: String, _ parts: NoteParts = NoteParts()) -> SendDecision.Decision {
-    .owed(.init(app: .obsidian, place: folder(name), parts: parts))
+    .owed(
+      .init(
+        app: .obsidian, place: folder(name), parts: parts, client: name == "Meetings" ? nil : acme))
   }
+
+  static let acme = UUID()
 
   /// The saved calendar facts of a call with Dana of Acme. Bo of another company declined.
   static func callFacts() -> [MeetingFact] {
@@ -321,8 +325,8 @@ private final class World {
       isOn: true, parts: NoteParts(), meetings: MeetingSendRulesTests.folder("Meetings"))
     setup.clients = [
       .init(
-        name: "Acme", domains: ["acme.com"], place: MeetingSendRulesTests.folder("Acme"),
-        automaticSince: since)
+        id: MeetingSendRulesTests.acme, name: "Acme", domains: ["acme.com"],
+        place: MeetingSendRulesTests.folder("Acme"), automaticSince: since)
     ]
     setup.everyoneElse = .init(app: .obsidian, automaticSince: since)
   }

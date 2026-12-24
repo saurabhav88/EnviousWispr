@@ -1003,6 +1003,23 @@ import Testing
       #expect(rig.onDisk?.receipt?.parts == NoteParts())
     }
 
+    @Test("a click while an automatic note is made ready takes its place", arguments: [1, 2])
+    func clickBeforeAutomaticWrite(_ look: Int) async throws {
+      let rig = try Rig()
+      try rig.put(.owed)
+      var looks = 0
+      rig.whileSavingTyping = { [unowned rig] in
+        looks += 1
+        guard looks == look else { return }
+        rig.sender.send(rig.meeting, app: .obsidian, place: Rig.elsewhere, parts: NoteParts())
+      }
+      rig.sender.contentReady(rig.meeting)
+      #expect(await rig.line() == "saved")
+      #expect(rig.onDisk?.receipt?.place == Rig.elsewhere)
+      #expect(rig.app.calls == ["create"])
+      #expect(rig.emitted.map(\.by) == [.click])
+    }
+
     @Test(
       "a note whose vault or folder is the problem goes to the new one that its client gets",
       arguments: [NoteSendFailure.vaultMissing, .folderMissing, .placeReadOnly])
