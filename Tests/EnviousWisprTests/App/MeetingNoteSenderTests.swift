@@ -892,6 +892,19 @@ import Testing
       #expect(rig.onDisk?.receipt?.place == Rig.elsewhere)
     }
 
+    @Test("saving the client just before Send does not send the refused note to its old folder")
+    func changeJustBeforeSend() async throws {
+      let rig = try Rig()
+      rig.app.answers = [.refuses(.vaultMissing)]
+      rig.send()
+      _ = await rig.line()
+      rig.sender.lookAtWaiting()
+      rig.sender.send(rig.meeting, app: .obsidian, place: Rig.elsewhere, parts: NoteParts())
+      #expect(await rig.line() == "saved")
+      #expect(rig.app.notes.map(\.place) == [Rig.elsewhere])
+      #expect(rig.app.calls == ["create", "create"])
+    }
+
     @Test("offline is tried again after 1, 5 and 30 minutes, then at the next change around us")
     func retries() async throws {
       let rig = try Rig()

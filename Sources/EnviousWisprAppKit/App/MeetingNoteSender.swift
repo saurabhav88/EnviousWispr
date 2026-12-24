@@ -181,6 +181,8 @@ final class MeetingNoteSender {
   @ObservationIgnored private var contents: [UUID: [NoteParts: Content]] = [:]
   @ObservationIgnored private var lastJob: [Key: Task<Void, Never>] = [:]
   @ObservationIgnored private var queuedLooks: Set<Key> = []
+  /// Clicks on Send whose turn has not come.
+  @ObservationIgnored private var queuedSends: [Key: Int] = [:]
   @ObservationIgnored private var loads: [UUID: Task<Void, Never>] = [:]
   /// The attempt that our file names. Another one there means that the file is not ours to change.
   @ObservationIgnored private var attemptOnDisk: [Key: UUID] = [:]
@@ -355,7 +357,7 @@ final class MeetingNoteSender {
   /// Takes the place of a request that did not go: nothing was written for it.
   func send(_ meetingID: UUID, app: NoteApp, place: NotePlace, parts: NoteParts) {
     guard place.app == app else { return }
-    perform(meetingID, app) { sender, key in
+    perform(meetingID, app, isSend: true) { sender, key in
       let note = sender.entry(key)
       guard note.pending?.phase != .writing, note.receipt == nil, sender.isOn(app),
         let request = sender.newRequest(key, place: place, parts: parts)
@@ -662,6 +664,9 @@ final class MeetingNoteSender {
     // The note is there and only our record is behind.
     if unrecorded[key] != nil, await change(key, { _ in }) != .yes { return }
     guard var request = asked(key) else { return }
+    // Send takes the place of a new note that did not go. That note must not go first, to the
+    // folder of before.
+    if queuedSends[key] != nil, request.action == .create, !request.mayBeThere { return }
     if isOff(key.app), !request.mayBeThere, request.action != .remove { return await drop(key) }
     if request.isFromRule, owed(key) == nil { return }
     let earlier = entry(key).problem
@@ -1266,16 +1271,20 @@ final class MeetingNoteSender {
 
   /// Runs `job` after everything asked before for the same meeting and app.
   private func perform(
-    _ meetingID: UUID, _ app: NoteApp,
+    _ meetingID: UUID, _ app: NoteApp, isSend: Bool = false,
     _ job: @escaping @MainActor (MeetingNoteSender, Key) async -> Void
   ) {
     let key = Key(meeting: meetingID, app: app)
+    if isSend { queuedSends[key, default: 0] += 1 }
     let id = UUID()
     let previous = lastJob[key]
     let task = Task { [weak self] in
       await previous?.value
       guard let self else { return }
       self.queuedLooks.remove(key)
+      if isSend, let left = self.queuedSends[key] {
+        self.queuedSends[key] = left > 1 ? left - 1 : nil
+      }
       if !Task.isCancelled, await self.isLoaded(meetingID) { await job(self, key) }
       self.jobs[key]?[id] = nil
       if self.jobs[key]?.isEmpty == true {

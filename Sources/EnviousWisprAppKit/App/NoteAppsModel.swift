@@ -63,23 +63,30 @@ final class NoteAppsModel {
   // MARK: - Clients
 
   /// Adds a client. A domain is in one client only, so when one of these is in a client already,
-  /// that client gets the name and the place. Its automatic sending stays as it was.
+  /// that client gets the name and the place. `goesByItself` turns its automatic sending on;
+  /// else that stays as it was.
   @discardableResult
-  func addClient(name: String, domains: [String], place: NotePlace) -> Bool {
+  func addClient(
+    name: String, domains: [String], place: NotePlace, goesByItself: Bool = false
+  ) -> Bool {
     var unique: [String] = []
     for domain in domains.map({ $0.lowercased() }) where !unique.contains(domain) {
       unique.append(domain)
     }
+    let since = goesByItself ? now() : nil
     return save { setup in
       let holds = { (client: NoteAppsSetup.ClientRule) in
         client.domains.contains(where: unique.contains)
       }
       guard let index = setup.clients.firstIndex(where: holds) else {
-        setup.clients.append(.init(name: name, domains: unique, place: place))
+        var client = NoteAppsSetup.ClientRule(name: name, domains: unique, place: place)
+        client.automaticSince = since
+        setup.clients.append(client)
         return
       }
       setup.clients[index].name = name
       setup.clients[index].place = place
+      if setup.clients[index].automaticSince == nil { setup.clients[index].automaticSince = since }
       for other in setup.clients.indices where other != index {
         setup.clients[other].domains.removeAll(where: unique.contains)
       }
