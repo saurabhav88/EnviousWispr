@@ -2041,6 +2041,29 @@
         }
       }
     },
+    "Turn on Apple Notes" : {
+      "comment" : "Apple Notes setup window: the button that turns Apple Notes on.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Notizen einschalten"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activar Notas de Apple"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activer Apple Notes"
+          }
+        }
+      }
+    },
     "Turn on Obsidian" : {
       "comment" : "Note app setup: the button that turns Obsidian on.",
       "localizations" : {
@@ -2590,6 +2613,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@ V%2$@"
+          }
+        }
+      }
+    },
+    "%@ account" : {
+      "comment" : "Apple Notes setup window: under the chosen folder. %@ is the account's name, such as iCloud.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Account „%@“"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cuenta “%@”"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compte %@"
+          }
+        }
+      }
+    },
+    "%@ account, new folder" : {
+      "comment" : "Apple Notes setup window: under a folder that will be made at Turn on. %@ is the account's name, such as iCloud.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Account „%@“, neuer Ordner"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cuenta “%@”, carpeta nueva"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compte %@, nouveau dossier"
           }
         }
       }
@@ -3299,6 +3368,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@ correcciones · p. ej., %2$@"
+          }
+        }
+      }
+    },
+    "%@ folder." : {
+      "comment" : "Note Apps tab: the Apple Notes row when on, first sentence. The value is the folder's name.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ordner „%@“."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carpeta “%@”."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dossier « %@ »."
           }
         }
       }
@@ -5465,6 +5557,29 @@
         }
       }
     },
+    "%@, new folder" : {
+      "comment" : "Apple Notes setup window, Change menu: a folder that will be made at Turn on. %@ is its name.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, neuer Ordner"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, carpeta nueva"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, nouveau dossier"
+          }
+        }
+      }
+    },
     "%@, not yet known" : {
       "comment" : "VoiceOver, Transcribe a File: a live count with no value yet. %@ is its label.",
       "localizations" : {
@@ -7556,6 +7671,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Une note de réunion est un fichier dans votre coffre Obsidian. Un coffre est le dossier où Obsidian conserve vos notes."
+          }
+        }
+      }
+    },
+    "A meeting note is a new note in the Notes app on this Mac, in the folder that you choose." : {
+      "comment" : "Note Apps tab: help for the Apple Notes row.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jede Meeting-Notiz wird als neue Notiz in der App „Notizen“ auf diesem Mac gespeichert, in dem Ordner, den du auswählst."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cada nota de reunión es una nota nueva en la app Notas de este Mac, en la carpeta que elijas."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chaque note de réunion est une nouvelle note dans l’app Notes de ce Mac, dans le dossier que vous choisissez."
           }
         }
       }
@@ -16452,6 +16590,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Modifier la retouche IA"
+          }
+        }
+      }
+    },
+    "Change Apple Notes" : {
+      "comment" : "VoiceOver: the button that changes the Apple Notes setup.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einrichtung von Apple Notizen ändern"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cambiar la configuración de Notas de Apple"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modifier la configuration d’Apple Notes"
           }
         }
       }
@@ -27328,6 +27489,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "El audio de las reuniones se conserva 90 días y después se elimina. La transcripción se mantiene. Una grabación que aún se está usando puede conservarse más tiempo."
+          }
+        }
+      }
+    },
+    "Change folder" : {
+      "comment" : "VoiceOver: the menu that changes which Apple Notes folder gets the notes.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ordner ändern"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cambiar carpeta"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Changer de dossier"
           }
         }
       }
@@ -40183,6 +40367,29 @@
         }
       }
     },
+    "Looking for your folders…" : {
+      "comment" : "Apple Notes setup window: the folder row while the Notes app is asked.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Ordner werden gesucht…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buscando tus carpetas…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recherche de vos dossiers…"
+          }
+        }
+      }
+    },
     "Loose" : {
       "localizations" : {
         "de" : {
@@ -41400,7 +41607,7 @@
       }
     },
     "Meetings" : {
-      "comment" : "App Settings, Recordings: picker title.\nHistory filter: meetings recorded with EnviousMeet, finished or still recording.\nNote app setup: the name of the folder that meeting notes go to in the vault. Saved once, at setup.",
+      "comment" : "App Settings, Recordings: picker title.\nHistory filter: meetings recorded with EnviousMeet, finished or still recording.\nNote app setup: the name of the folder that meeting notes go to, in the Obsidian vault or in Apple Notes. Saved once, at setup.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -46546,6 +46753,29 @@
         }
       }
     },
+    "Notes did not answer." : {
+      "comment" : "Apple Notes setup window: the Notes app gave no list of folders.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die App „Notizen“ hat nicht geantwortet."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La app Notas no respondió."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’app Notes n’a pas répondu."
+          }
+        }
+      }
+    },
     "Notes go straight from this Mac to the app you choose. Envious Labs never receives them." : {
       "comment" : "Note Apps tab: the last line.",
       "localizations" : {
@@ -46565,6 +46795,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Les notes vont directement de ce Mac à l’app que vous choisissez. Envious Labs ne les reçoit jamais."
+          }
+        }
+      }
+    },
+    "Notes in iCloud also go to your other devices." : {
+      "comment" : "Apple Notes setup window: under a folder of the iCloud account.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notizen in iCloud erscheinen auch auf deinen anderen Geräten."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las notas de iCloud también aparecen en tus otros dispositivos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les notes dans iCloud apparaissent aussi sur vos autres appareils."
           }
         }
       }
@@ -48621,7 +48874,7 @@
       }
     },
     "Open System Settings" : {
-      "comment" : "AI Polish, leave pop-up button. System Settings is the name of the macOS app.\nEnviousMeet: opens the macOS privacy setting for recording the Mac's sound.\nMeeting page button: opens the macOS setting that allows Notes.",
+      "comment" : "AI Polish, leave pop-up button. System Settings is the name of the macOS app.\nApple Notes setup window: button that opens the macOS setting that allows Notes.\nEnviousMeet: opens the macOS privacy setting for recording the Mac's sound.\nMeeting page button: opens the macOS setting that allows Notes.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -52648,6 +52901,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Pulsar para hablar"
+          }
+        }
+      }
+    },
+    "Put meeting notes in" : {
+      "comment" : "Apple Notes setup window: heading above the Notes folder that gets the notes.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meeting-Notizen speichern in"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guardar las notas de reuniones en"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enregistrer les notes de réunion dans"
           }
         }
       }
@@ -59699,6 +59975,29 @@
         }
       }
     },
+    "Sends the full transcript." : {
+      "comment" : "Note Apps tab: the row of an app that is on, second sentence.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sendet das vollständige Transkript."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Envía la transcripción completa."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Envoie la transcription complète."
+          }
+        }
+      }
+    },
     "Sends the meeting transcript, your notes and meeting details to Anthropic." : {
       "comment" : "EnviousMeet Summaries tab: the line under the Claude API key's name.",
       "localizations" : {
@@ -59764,6 +60063,144 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Envía la transcripción de la reunión, tus notas y los detalles de la reunión a OpenAI."
+          }
+        }
+      }
+    },
+    "Sends the summary and the full transcript." : {
+      "comment" : "Note Apps tab: the row of an app that is on, second sentence.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sendet die Zusammenfassung und das vollständige Transkript."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Envía el resumen y la transcripción completa."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Envoie le résumé et la transcription complète."
+          }
+        }
+      }
+    },
+    "Sends the summary and your notes." : {
+      "comment" : "Note Apps tab: the row of an app that is on, second sentence.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sendet die Zusammenfassung und deine Notizen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Envía el resumen y tus notas."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Envoie le résumé et vos notes."
+          }
+        }
+      }
+    },
+    "Sends the summary, your notes and the full transcript." : {
+      "comment" : "Note Apps tab: the row of an app that is on, second sentence.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sendet die Zusammenfassung, deine Notizen und das vollständige Transkript."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Envía el resumen, tus notas y la transcripción completa."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Envoie le résumé, vos notes et la transcription complète."
+          }
+        }
+      }
+    },
+    "Sends the summary." : {
+      "comment" : "Note Apps tab: the row of an app that is on, second sentence.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sendet die Zusammenfassung."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Envía el resumen."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Envoie le résumé."
+          }
+        }
+      }
+    },
+    "Sends your notes and the full transcript." : {
+      "comment" : "Note Apps tab: the row of an app that is on, second sentence.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sendet deine Notizen und das vollständige Transkript."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Envía tus notas y la transcripción completa."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Envoie vos notes et la transcription complète."
+          }
+        }
+      }
+    },
+    "Sends your notes." : {
+      "comment" : "Note Apps tab: the row of an app that is on, second sentence.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sendet deine Notizen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Envía tus notas."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Envoie vos notes."
           }
         }
       }
@@ -59855,6 +60292,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Configurar"
+          }
+        }
+      }
+    },
+    "Set up Apple Notes" : {
+      "comment" : "Note app setup: the title of the Apple Notes setup window.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Notizen einrichten"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Configurar Notas de Apple"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Configurer Apple Notes"
           }
         }
       }
@@ -72857,7 +73317,7 @@
       }
     },
     "Try again" : {
-      "comment" : "AI Polish: starts the ChatGPT sign-in again.\nHistory meeting: runs the failed deletion again.\nHistory meeting: saves the notes again.\nHistory, a meeting: reads the saved notes again.\nHistory, a meeting: saves the notes again.\nHistory, a meeting: saves the summary changes again.\nHistory: reloads History after it could not be read.\nLive Preview settings: pack retry.\nMeeting page button: does the send again.\nMeetings: saves the meeting's new name again.\nSetup Downloads: retry one card's step.\nTranscribe a File, Done step: button that retries speaker labelling.\nTranscribe a File, Set up: button that starts the same file again after a refusal.\nYour Words, Learn from: the self-learning dictionary row: button that retries loading the model.\nYour Words, Learn from: the self-learning dictionary row: retry the word check download.",
+      "comment" : "AI Polish: starts the ChatGPT sign-in again.\nApple Notes setup window: button that asks the Notes app for its folders again.\nHistory meeting: runs the failed deletion again.\nHistory meeting: saves the notes again.\nHistory, a meeting: reads the saved notes again.\nHistory, a meeting: saves the notes again.\nHistory, a meeting: saves the summary changes again.\nHistory: reloads History after it could not be read.\nLive Preview settings: pack retry.\nMeeting page button: does the send again.\nMeetings: saves the meeting's new name again.\nSetup Downloads: retry one card's step.\nTranscribe a File, Done step: button that retries speaker labelling.\nTranscribe a File, Set up: button that starts the same file again after a refusal.\nYour Words, Learn from: the self-learning dictionary row: button that retries loading the model.\nYour Words, Learn from: the self-learning dictionary row: retry the word check download.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -79987,6 +80447,29 @@
         }
       }
     },
+    "You cannot get it back." : {
+      "comment" : "Meeting page: under the question before removing an edited note, when the notes app has no trash for it.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du kannst sie nicht wiederherstellen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No podrás recuperarla."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vous ne pourrez pas la récupérer."
+          }
+        }
+      }
+    },
     "You changed this meeting after it was sent." : {
       "comment" : "Meeting page: the meeting differs from the sent note.",
       "localizations" : {
@@ -80586,6 +81069,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "En cualquier caso, la tecla Globo seguirá siendo tu atajo para dictar. Esto solo evita que macOS ejecute su propia acción al pulsarla."
+          }
+        }
+      }
+    },
+    "Your Mac asks for permission once." : {
+      "comment" : "Note Apps tab: the line under Apple Notes before it is set up.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Mac bittet dich einmal um Erlaubnis."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu Mac pide permiso una sola vez."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Votre Mac demande l’autorisation une seule fois."
           }
         }
       }
@@ -104682,163 +105188,25 @@
         }
       }
     },
-    "%@ vault. Sends the full transcript." : {
-      "comment" : "Note Apps tab: the Obsidian row when on. The value is the vault's name.",
+    "%@ vault." : {
+      "comment" : "Note Apps tab: the Obsidian row when on, first sentence. The value is the vault's name.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vault „%@“. Sendet das vollständige Transkript."
+            "value" : "Vault „%@“."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bóveda “%@”. Envía la transcripción completa."
+            "value" : "Bóveda “%@”."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Coffre « %@ ». Envoie la transcription complète."
-          }
-        }
-      }
-    },
-    "%@ vault. Sends the summary and the full transcript." : {
-      "comment" : "Note Apps tab: the Obsidian row when on. The value is the vault's name.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vault „%@“. Sendet die Zusammenfassung und das vollständige Transkript."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bóveda “%@”. Envía el resumen y la transcripción completa."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Coffre « %@ ». Envoie le résumé et la transcription complète."
-          }
-        }
-      }
-    },
-    "%@ vault. Sends the summary and your notes." : {
-      "comment" : "Note Apps tab: the Obsidian row when on. The value is the vault's name.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vault „%@“. Sendet die Zusammenfassung und deine Notizen."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bóveda “%@”. Envía el resumen y tus notas."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Coffre « %@ ». Envoie le résumé et vos notes."
-          }
-        }
-      }
-    },
-    "%@ vault. Sends the summary, your notes and the full transcript." : {
-      "comment" : "Note Apps tab: the Obsidian row when on. The value is the vault's name.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vault „%@“. Sendet die Zusammenfassung, deine Notizen und das vollständige Transkript."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bóveda “%@”. Envía el resumen, tus notas y la transcripción completa."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Coffre « %@ ». Envoie le résumé, vos notes et la transcription complète."
-          }
-        }
-      }
-    },
-    "%@ vault. Sends the summary." : {
-      "comment" : "Note Apps tab: the Obsidian row when on. The value is the vault's name.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vault „%@“. Sendet die Zusammenfassung."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bóveda “%@”. Envía el resumen."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Coffre « %@ ». Envoie le résumé."
-          }
-        }
-      }
-    },
-    "%@ vault. Sends your notes and the full transcript." : {
-      "comment" : "Note Apps tab: the Obsidian row when on. The value is the vault's name.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vault „%@“. Sendet deine Notizen und das vollständige Transkript."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bóveda “%@”. Envía tus notas y la transcripción completa."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Coffre « %@ ». Envoie vos notes et la transcription complète."
-          }
-        }
-      }
-    },
-    "%@ vault. Sends your notes." : {
-      "comment" : "Note Apps tab: the Obsidian row when on. The value is the vault's name.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vault „%@“. Sendet deine Notizen."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bóveda “%@”. Envía tus notas."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Coffre « %@ ». Envoie vos notes."
+            "value" : "Coffre « %@ »."
           }
         }
       }

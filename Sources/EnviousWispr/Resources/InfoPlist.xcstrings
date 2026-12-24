@@ -13,20 +13,20 @@
         },
         "de" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "EnviousWispr verwendet AppleScript, um deinen diktierten Text in die aktive App einzufügen, wenn das direkte Einfügen nicht möglich ist, um Musik oder Spotify während des Diktierens anzuhalten, wenn du diese Einstellung wählst, und um die Meeting-Notizen, die du an Apple Notizen sendest, zu sichern, zu aktualisieren oder zu entfernen."
+            "state" : "translated",
+            "value" : "EnviousWispr verwendet AppleScript, um deinen diktierten Text in die aktive App einzufügen, wenn das direkte Einfügen nicht möglich ist, um Musik oder Spotify während des Diktierens anzuhalten, wenn du diese Einstellung wählst, und um die Meeting-Notizen, die du an Apple Notizen sendest, zu speichern, zu aktualisieren oder zu entfernen."
           }
         },
         "fr" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "EnviousWispr utilise AppleScript pour coller votre texte dicté dans l’app active lorsque l’insertion directe n’est pas disponible, pour mettre en pause Musique ou Spotify pendant que vous dictez si vous choisissez ce réglage, et pour enregistrer, mettre à jour ou supprimer les notes de réunion que vous envoyez à Notes d’Apple."
+            "state" : "translated",
+            "value" : "EnviousWispr utilise AppleScript pour coller votre texte dicté dans l’app active lorsque l’insertion directe n’est pas disponible, pour mettre en pause Musique ou Spotify pendant que vous dictez si vous choisissez ce réglage, et pour enregistrer, mettre à jour ou supprimer les notes de réunion que vous envoyez vers Apple Notes."
           }
         },
         "es" : {
           "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "EnviousWispr usa AppleScript para pegar tu texto dictado en la app activa cuando no es posible insertarlo directamente, para pausar Música o Spotify mientras dictas si eliges ese ajuste, y para guardar, actualizar o eliminar las notas de reuniones que envías a Notas de Apple."
+            "state" : "translated",
+            "value" : "EnviousWispr usa AppleScript para pegar el texto que dictas en la app activa cuando no es posible insertarlo directamente, para pausar Música o Spotify mientras dictas si eliges ese ajuste, y para guardar, actualizar o eliminar las notas de reuniones que envías a Notas de Apple."
           }
         }
       }
