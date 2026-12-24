@@ -11,6 +11,8 @@ final class NoteAppSetupModel: Identifiable {
   /// The app is on already, so the sheet changes it instead of turning it on.
   let isChange: Bool
   private(set) var vault: URL?
+  /// The saved vault is not where it was, and not where its bookmark leads.
+  private(set) var vaultIsMissing = false
   /// The vaults Obsidian knows, the one in use first.
   private(set) var foundVaults: [URL]
   var parts: NoteParts
@@ -41,6 +43,7 @@ final class NoteAppSetupModel: Identifiable {
     } else {
       vault = foundVaults.first
     }
+    vaultIsMissing = vault.map { !list.isVault($0) } ?? false
   }
 
   var canSave: Bool { vault != nil && !parts.isEmpty }
@@ -64,6 +67,7 @@ final class NoteAppSetupModel: Identifiable {
 
   func select(_ url: URL) {
     vault = url
+    vaultIsMissing = false
     rejectedFolder = nil
     saveFailed = false
   }

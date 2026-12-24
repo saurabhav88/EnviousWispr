@@ -287,7 +287,7 @@ enum MeetingSendCopy {
         comment: "Meeting page: the user's typing could not be saved first.")
     case .writeFailed, .recordNotSaved:
       switch about.action {
-      case .create:
+      case .create, nil:
         return String(
           localized: "We could not write the note.",
           comment: "Meeting page: the note could not be written.")
@@ -338,9 +338,10 @@ enum MeetingSendCopy {
     }
   }
 
-  private static func notDone(_ about: MeetingNoteSender.Line.About) -> String {
+  private static func notDone(_ about: MeetingNoteSender.Line.About) -> String? {
     let app = appName(about.app)
     switch about.action {
+    case nil: return nil
     case .create:
       return String(
         localized: "Not sent to \(app).", comment: "Meeting page: first line. %@ is a notes app.")
@@ -444,7 +445,7 @@ enum MeetingSendCopy {
     case .appChanged:
       return []
     case .noteMissing:
-      return [button(.sendAgain, app)]
+      return about.isOn ? [button(.sendAgain, app)] : []
     }
   }
 
@@ -475,8 +476,14 @@ enum MeetingSendCopy {
 
     switch line {
     case .sending:
+      let text =
+        about.action == .remove
+        ? String(
+          localized: "Removing from \(app)…",
+          comment: "Meeting page: the sent note is being removed. %@ is a notes app.")
+        : sending(about.app)
       return MeetingSendLineContent(
-        text: sending(about.app), systemImage: "paperplane", tone: .accent, busy: true)
+        text: text, systemImage: "paperplane", tone: .accent, busy: true)
     case .saved:
       let text =
         about.place.isEmpty
@@ -487,7 +494,10 @@ enum MeetingSendCopy {
           comment: "Meeting page: the note was sent. First %@ is the folder, second the app.")
       return MeetingSendLineContent(
         text: text, systemImage: "checkmark.circle.fill", tone: .success,
-        buttons: [button(.open, about.app), button(.undo, about.app, .quiet)])
+        // Undo removes the note. After an update that is not what the word says.
+        buttons: about.action == .update
+          ? [button(.open, about.app)]
+          : [button(.open, about.app), button(.undo, about.app, .quiet)])
     case .changed:
       return MeetingSendLineContent(
         text: String(

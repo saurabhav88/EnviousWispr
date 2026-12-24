@@ -201,6 +201,22 @@ struct NoteAppSetupModelTests {
     #expect(noteApps.setup[.obsidian]?.parts.ownNotes == true)
   }
 
+  @Test("a saved vault that is gone stays shown and is called gone until another one is picked")
+  func missingVault() throws {
+    let work = try folder("Work")
+    let other = try folder("Other")
+    let noteApps = NoteAppsModel(store: store)
+    existing(vault: work, noteApps: noteApps)
+    #expect(!model(noteApps, try list([other, work])).vaultIsMissing)
+    try FileManager.default.removeItem(at: work)
+
+    let setup = model(noteApps, try list([other]))
+    #expect(setup.vault?.lastPathComponent == "Work")
+    #expect(setup.vaultIsMissing)
+    setup.select(other)
+    #expect(!setup.vaultIsMissing)
+  }
+
   @Test("another vault takes the Meetings folder and the client folders with it")
   func changeVault() throws {
     let work = try folder("Work")

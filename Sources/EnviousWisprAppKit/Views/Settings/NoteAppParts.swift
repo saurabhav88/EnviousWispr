@@ -115,6 +115,7 @@ struct NoteAppPlaceField: View {
           get: { place },
           set: {
             chosen = $0
+            newName = nil
             problem = nil
           })
       ) {
