@@ -865,6 +865,24 @@ import Testing
       #expect(rig.app.notes.count == 1)
     }
 
+    @Test("a sign-in to another workspace keeps a note that the user sent, and the way back sends it")
+    func otherWorkspaceAndBack() async throws {
+      let rig = try Rig()
+      rig.app.answers = [.refuses(.signInNeeded), .refuses(.otherWorkspace)]
+      rig.send()
+      #expect(await rig.line() == "signIn")
+      rig.setup[.obsidian]?.turnOffForOtherWorkspace()
+      rig.trigger?()
+      #expect(await rig.line() == "otherWorkspace")
+      #expect(rig.buttons == [.openSetup, .signIn, .cancel])
+      #expect(rig.sender.failures().count == 1)
+
+      rig.setup[.obsidian]?.isOn = true
+      rig.trigger?()
+      #expect(await rig.line() == "saved")
+      #expect(rig.app.notes.count == 1)
+    }
+
     @Test("a refused send can be canceled, and then it never goes by itself", arguments: problems)
     func cancelRefused(_ reason: NoteSendFailure, _ line: String) async throws {
       let rig = try Rig()

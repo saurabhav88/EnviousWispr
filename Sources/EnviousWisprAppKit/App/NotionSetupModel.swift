@@ -185,7 +185,7 @@ final class NotionSetupModel: Identifiable {
   /// the parts and the clients stay.
   func signOut() async {
     guard case .ready = account else { return }
-    if isChange {
+    if isChange || noteApps.setup[.notion]?.isInOtherWorkspace == true {
       guard keep({ $0[.notion]?.isOn = false }) else { return }
       isChange = false
     }
@@ -219,8 +219,12 @@ final class NotionSetupModel: Identifiable {
       attempt = nil
       saved = .ready(workspace: workspace.name)
       take(workspace)
-      // Another workspace turned the app off.
-      isChange = noteApps.setup[.notion]?.isOn == true
+      // Another workspace turned the app off, or the first one turned it on again.
+      let setup = noteApps.setup[.notion]
+      isChange = setup?.isOn == true
+      if page == nil, isChange, let mine = setup?.meetings, mine.workspaceID == workspace.id {
+        page = Page(place: mine, parent: nil)
+      }
       if page == nil { showPages() }
     case .idle, .notAllowed, .failed:
       await readAccount()

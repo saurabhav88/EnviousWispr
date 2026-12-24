@@ -286,6 +286,21 @@ struct NotionSetupModelTests {
     #expect(onDisk == before)
   }
 
+  @Test("back in the first workspace Notion is on again, but not after the user turned it off")
+  func firstWorkspaceAgain() {
+    let noteApps = turnedOn()
+    let before = onDisk
+    noteApps.signedInToNotion(workspaceID: "other")
+    #expect(onDisk.appsOn.isEmpty)
+    noteApps.signedInToNotion(workspaceID: "w")
+    #expect(onDisk == before)
+
+    noteApps.signedInToNotion(workspaceID: "other")
+    noteApps.save { $0[.notion]?.isOn = false }
+    noteApps.signedInToNotion(workspaceID: "w")
+    #expect(onDisk.appsOn.isEmpty)
+  }
+
   @Test("after Sign out and a sign-in to another workspace the old page is not offered")
   func signOutThenAnotherWorkspace() async throws {
     try await signIn()

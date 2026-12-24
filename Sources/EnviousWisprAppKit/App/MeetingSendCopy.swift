@@ -412,7 +412,9 @@ enum MeetingSendCopy {
     }
   }
 
+  /// Nil also when the write may have happened: then we do not know that it was not done.
   private static func notDone(_ about: MeetingNoteSender.Line.About) -> String? {
+    if about.canClose { return nil }
     let app = appName(about.app)
     switch about.action {
     case nil: return nil
@@ -518,7 +520,10 @@ enum MeetingSendCopy {
       return [button(.signIn, app)]
     case .otherWorkspace:
       guard about.canChoosePlace, !about.isRootPage else { return [button(.signIn, app)] }
-      return [button(.choosePlace, app), button(.signIn, app, .quiet)]
+      // While the app is off for its workspace, only the setup can choose a page.
+      return [
+        button(about.isOn ? .choosePlace : .openSetup, app), button(.signIn, app, .quiet),
+      ]
     case .placeReadOnly:
       guard about.canChoosePlace else { return [again] }
       return [button(about.isRootPage ? .openSetup : .choosePlace, app)]

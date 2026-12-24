@@ -54,12 +54,16 @@ final class NoteAppsModel {
   }
 
   /// The saved Notion page is in one workspace. After a sign-in to another one, Notion is off until
-  /// the user chooses a page there.
+  /// the user chooses a page there or signs in to the first one again.
   func signedInToNotion(workspaceID: String?) {
-    guard let app = setup[.notion], app.isOn, let saved = app.meetings.workspaceID, let workspaceID,
-      saved != workspaceID
-    else { return }
-    save { $0[.notion]?.isOn = false }
+    guard let app = setup[.notion], let saved = app.meetings.workspaceID, let workspaceID else {
+      return
+    }
+    if saved != workspaceID, app.isOn {
+      save { $0[.notion]?.turnOffForOtherWorkspace() }
+    } else if saved == workspaceID, app.isInOtherWorkspace == true {
+      save { $0[.notion]?.isOn = true }
+    }
   }
 
   /// Hides the line above the Meetings list until a newer failure.

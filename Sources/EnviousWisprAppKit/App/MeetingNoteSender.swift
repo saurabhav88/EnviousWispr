@@ -257,7 +257,11 @@ final class MeetingNoteSender {
       canCancel: note.pending?.phase == .wanted, canClose: note.pending?.phase == .writing)
     if let action = sending[key] { return .sending(asking(about, action)) }
     // Nothing of ours is there, and the user turned the app off.
-    if isOff(key.app), note.receipt == nil, note.pending?.phase != .writing { return nil }
+    if isOff(key.app), note.receipt == nil, note.pending?.phase != .writing,
+      !(isInOtherWorkspace(key.app) && note.problem?.reason == .otherWorkspace)
+    {
+      return nil
+    }
     switch questions[key] {
     case .replace: return .conflict(about)
     case .remove: return .askRemove(about)
@@ -346,8 +350,8 @@ final class MeetingNoteSender {
       guard !readOnly.contains(meetingID), deps.exists(meetingID) else { return [] }
       return NoteApp.allCases.compactMap { app in
         let key = Key(meeting: meetingID, app: app)
-        guard isOn(app), sending[key] == nil, let pending = record[app]?.pending,
-          pending.action == .create, let problem = record[app]?.problem
+        guard isOn(app) || isInOtherWorkspace(app), sending[key] == nil,
+          let pending = record[app]?.pending, pending.action == .create, let problem = record[app]?.problem
         else { return nil }
         let mayBeThere = pending.phase == .writing
         var at = problem.at
@@ -697,7 +701,12 @@ final class MeetingNoteSender {
     // Send takes the place of a new note that did not go. That note must not go first, to the
     // folder of before.
     if queuedSends[key] != nil, request.action == .create, !request.mayBeThere { return }
-    if isOff(key.app), !request.mayBeThere, request.action != .remove { return await drop(key) }
+    // After a sign-in to another workspace the note that the user sent stays, and Notion's answer
+    // says why it waits. A rule asks again by itself.
+    let staysForUser = isInOtherWorkspace(key.app) && !request.isFromRule
+    if isOff(key.app), !request.mayBeThere, request.action != .remove, !staysForUser {
+      return await drop(key)
+    }
     if request.isFromRule, owed(key) == nil { return }
     let earlier = entry(key).problem
     let reason = earlier?.reason
@@ -1211,6 +1220,10 @@ final class MeetingNoteSender {
 
   /// Known to be off. A setup that cannot be read says nothing.
   private func isOff(_ app: NoteApp) -> Bool { deps.setup() != nil && !isOn(app) }
+
+  private func isInOtherWorkspace(_ app: NoteApp) -> Bool {
+    deps.setup()?[app]?.isInOtherWorkspace == true
+  }
 
   private func takeQuestion(_ key: Key, _ expected: Question...) -> Bool {
     guard let question = questions[key], expected.contains(question) else { return false }

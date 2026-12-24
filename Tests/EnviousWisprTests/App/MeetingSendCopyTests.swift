@@ -18,6 +18,13 @@ struct MeetingSendCopyTests {
     Line.About(app: app, place: place, action: action, canChoosePlace: canChoosePlace, isOn: isOn)
   }
 
+  /// Its write may have happened.
+  nonisolated static var unconfirmed: Line.About {
+    var about = about(.notion)
+    about.canClose = true
+    return about
+  }
+
   /// The page that all our other Notion pages are in.
   nonisolated static var rootPage: Line.About {
     var root = about(.notion, place: "Meetings")
@@ -140,6 +147,10 @@ struct MeetingSendCopyTests {
     (
       .otherWorkspace(about(.notion, action: .remove, canChoosePlace: false)),
       "Not removed from Notion. | This note belongs to another Notion workspace. | Sign in"
+    ),
+    (
+      .otherWorkspace(unconfirmed),
+      " | This note belongs to another Notion workspace. | Choose page…, Sign in (quiet), Close (x)"
     ),
     (
       .vaultGone(about()),
