@@ -688,6 +688,7 @@ let project = Project(
       "EnviousWisprDesktopEffects",
       dependencies: [
         .target(name: "EnviousWisprAppKit"),
+        .target(name: "EnviousWisprNoteApps"),
         .target(name: "EnviousWisprServices"),
         // Same transitive-propagation reason as AppLive below.
         .package(product: "CTranscribe"),  // #3735: transcribe.cpp; Xcode does not propagate it transitively

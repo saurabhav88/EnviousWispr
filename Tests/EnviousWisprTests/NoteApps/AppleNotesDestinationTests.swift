@@ -1,0 +1,225 @@
+import EnviousWisprCore
+import Foundation
+import Testing
+import os
+
+@testable import EnviousWisprNoteApps
+
+@Suite("Meeting notes in Apple Notes (#5652)", .tags(.productOutcome))
+struct AppleNotesDestinationTests {
+  private let notes = FakeNotes()
+  private var destination: AppleNotesDestination { AppleNotesDestination(events: notes) }
+  private let attempt = PendingNote(
+    phase: .writing, action: .create, byClick: true,
+    place: .appleNotes(accountID: "a", folderID: "meetings", name: "Meetings"),
+    parts: NoteParts(), title: "Pricing", sourceHash: "h",
+    at: Date(timeIntervalSince1970: 0))
+
+  private func note(_ text: String = "Body") -> MeetingNote {
+    MeetingNote(
+      title: "Pricing", date: Date(timeIntervalSince1970: 0), people: nil,
+      blocks: [.paragraph(.plain(text))])
+  }
+
+  private func sent() async throws -> (WrittenNote, NoteReceipt) {
+    guard case .written(let written) = await destination.create(note(), attempt: attempt) else {
+      throw NoteSendFailure.writeFailed
+    }
+    let receipt = NoteReceipt(
+      markerID: attempt.id, noteID: written.noteID, place: attempt.place, title: written.title,
+      parts: attempt.parts, sourceHash: "h", theirVersion: written.version,
+      sentAt: Date(timeIntervalSince1970: 0))
+    return (written, receipt)
+  }
+
+  @Test("a new note has the version that Notes returns, and an outside edit changes it")
+  func createAndOutsideEdit() async throws {
+    let (written, receipt) = try await sent()
+
+    #expect(written.noteID == "note 1")
+    #expect(written.title == "Pricing")
+    #expect(await destination.version(of: receipt) == .version(written.version))
+    notes.edit("note 1") { $0.body += "typed in Notes" }
+    let edited = await destination.version(of: receipt)
+    #expect(edited != .version(written.version))
+  }
+
+  @Test("a lost answer is found by the marker, and a search never proves absence")
+  func lostAnswer() async throws {
+    notes.loseAnswers(true)
+    #expect(await destination.create(note(), attempt: attempt) == .noAnswer)
+    notes.loseAnswers(false)
+
+    guard case .found(let found) = await destination.find(attempt) else {
+      Issue.record("not found")
+      return
+    }
+    #expect(found.noteID == "note 1")
+    notes.edit("note 1") { $0.folderID = "elsewhere" }
+    #expect(await destination.find(attempt) == .unknown(.unclear))
+  }
+
+  @Test("an update keeps the id, also for a note that was moved")
+  func updateMoved() async throws {
+    let (written, receipt) = try await sent()
+    notes.edit("note 1") { $0.folderID = "elsewhere" }
+
+    let result = await destination.update(receipt, with: note("New"), keepOldCopy: false)
+
+    guard case .written(let updated) = result else {
+      Issue.record("\(result)")
+      return
+    }
+    #expect(updated.noteID == written.noteID)
+    #expect(updated.version != written.version)
+    #expect(notes.note("note 1")?.body.contains("New") == true)
+    #expect(notes.note("note 1")?.folderID == "elsewhere")
+    #expect(notes.count == 1)
+  }
+
+  @Test(
+    "a note in Recently Deleted is missing: nothing is written, erased or made again",
+    arguments: [true, false])
+  func recentlyDeleted(folderShowsIt: Bool) async throws {
+    let (_, receipt) = try await sent()
+    // When the folder does not show it, Notes still refuses the write.
+    notes.edit("note 1") {
+      $0.deleted = true
+      $0.folderShowsIt = folderShowsIt
+    }
+
+    #expect(
+      await destination.update(receipt, with: note("New"), keepOldCopy: false)
+        == .nothingWritten(.noteMissing))
+    if folderShowsIt {
+      #expect(await destination.version(of: receipt) == .missing)
+      #expect(await destination.remove(receipt) == .missing)
+    }
+    #expect(notes.count == 1)
+  }
+
+  @Test("remove deletes the note once, and then it is missing")
+  func remove() async throws {
+    let (_, receipt) = try await sent()
+
+    #expect(await destination.remove(receipt) == .removed)
+    #expect(await destination.remove(receipt) == .missing)
+  }
+
+  @Test("a refused permission is named, and nothing is written")
+  func permissionRefused() async throws {
+    let (_, receipt) = try await sent()
+    notes.refuseAll(-1743)
+
+    #expect(
+      await destination.create(note(), attempt: attempt) == .nothingWritten(.permissionRefused))
+    #expect(await destination.find(attempt) == .unknown(.permissionRefused))
+    #expect(await destination.version(of: receipt) == .unknown(.permissionRefused))
+    #expect(await destination.remove(receipt) == .notRemoved(.permissionRefused))
+    #expect(notes.count == 1)
+  }
+
+  @Test("a folder with the same name is used again, and Recently Deleted is not offered")
+  func places() async throws {
+    let meetings = NotePlace.appleNotes(accountID: "a", folderID: "meetings", name: "Meetings")
+
+    #expect(await destination.places(near: meetings) == .success([meetings]))
+    #expect(
+      await destination.makePlace(named: "meetings", beside: meetings) == .success(meetings))
+    #expect(
+      await destination.makePlace(named: "Acme", beside: meetings)
+        == .success(.appleNotes(accountID: "a", folderID: "made Acme", name: "Acme")))
+  }
+}
+
+private final class FakeNotes: AppleNotesEvents {
+  struct Note {
+    var folderID: String
+    var body: String
+    var deleted = false
+    var folderShowsIt = true
+  }
+
+  private struct State {
+    var notes: [String: Note] = [:]
+    var lost = false
+    var refusal: Int?
+  }
+
+  private let state = OSAllocatedUnfairLock(initialState: State())
+
+  var count: Int { state.withLock { $0.notes.count } }
+  func note(_ id: String) -> Note? { state.withLock { $0.notes[id] } }
+  func edit(_ id: String, _ change: @Sendable (inout Note) -> Void) {
+    state.withLock {
+      if var note = $0.notes[id] {
+        change(&note)
+        $0.notes[id] = note
+      }
+    }
+  }
+  func loseAnswers(_ lost: Bool) { state.withLock { $0.lost = lost } }
+  func refuseAll(_ code: Int) { state.withLock { $0.refusal = code } }
+
+  private func answer<Value: Sendable>(_ value: Value) -> AppleNotesAnswer<Value> {
+    if let code = state.withLock({ $0.refusal }) { return .refused(code: code) }
+    return .answered(value)
+  }
+
+  func accounts() async -> AppleNotesAnswer<[AppleNotesAccount]> {
+    answer([
+      AppleNotesAccount(
+        id: "a",
+        folders: [
+          AppleNotesFolder(id: "meetings", name: "Meetings"),
+          AppleNotesFolder(id: "bin", name: "Recently Deleted", isRecentlyDeleted: true),
+        ])
+    ])
+  }
+
+  func makeFolder(named name: String, accountID: String) async -> AppleNotesAnswer<String> {
+    answer("made \(name)")
+  }
+
+  func createNote(folderID: String, body: String) async -> AppleNotesAnswer<String> {
+    if let code = state.withLock({ $0.refusal }) { return .refused(code: code) }
+    return state.withLock {
+      let id = "note \($0.notes.count + 1)"
+      $0.notes[id] = Note(folderID: folderID, body: body)
+      return $0.lost ? .noAnswer : .answered(id)
+    }
+  }
+
+  func state(noteID: String) async -> AppleNotesAnswer<AppleNotesState> {
+    guard let note = note(noteID) else { return .refused(code: -1728) }
+    return answer(
+      AppleNotesState(
+        body: note.body, modified: Date(timeIntervalSince1970: 0),
+        isInRecentlyDeleted: note.deleted && note.folderShowsIt, isLocked: false))
+  }
+
+  func setBody(noteID: String, body: String) async -> AppleNotesAnswer<Void> {
+    if note(noteID)?.deleted == true { return .refused(code: -10000) }
+    edit(noteID) { $0.body = body }
+    return answer(())
+  }
+
+  func delete(noteID: String) async -> AppleNotesAnswer<Void> {
+    let answered: AppleNotesAnswer<Void> = answer(())
+    if case .answered = answered { edit(noteID) { $0.deleted = true } }
+    return answered
+  }
+
+  func show(noteID: String) async -> AppleNotesAnswer<Void> { answer(()) }
+
+  func notes(
+    inFolder folderID: String, endingWith line: String
+  ) async -> AppleNotesAnswer<[String]> {
+    answer(
+      state.withLock {
+        $0.notes.filter {
+          $0.value.folderID == folderID && $0.value.body.hasSuffix("\(line)</div>")
+        }.keys.sorted()
+      })
+  }
+}

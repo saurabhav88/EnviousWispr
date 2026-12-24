@@ -1,0 +1,279 @@
+import EnviousWisprCore
+import Foundation
+
+/// What Apple Notes answered to one request. `noAnswer` means the request may still take effect.
+public enum AppleNotesAnswer<Value: Sendable>: Sendable {
+  case answered(Value)
+  /// The Apple event error code. Nothing was changed.
+  case refused(code: Int)
+  case noAnswer
+}
+
+public struct AppleNotesAccount: Sendable, Equatable {
+  public let id: String
+  public let folders: [AppleNotesFolder]
+
+  public init(id: String, folders: [AppleNotesFolder]) {
+    self.id = id
+    self.folders = folders
+  }
+}
+
+public struct AppleNotesFolder: Sendable, Equatable {
+  public let id: String
+  public let name: String
+  public let isRecentlyDeleted: Bool
+
+  public init(id: String, name: String, isRecentlyDeleted: Bool = false) {
+    self.id = id
+    self.name = name
+    self.isRecentlyDeleted = isRecentlyDeleted
+  }
+}
+
+/// One note as Notes has it now.
+public struct AppleNotesState: Sendable, Equatable {
+  /// Notes' own HTML, never the text that we sent. Empty for a locked note.
+  public let body: String
+  public let modified: Date
+  /// A deleted note still answers by its id, so this is how we know that it is gone.
+  public let isInRecentlyDeleted: Bool
+  public let isLocked: Bool
+
+  public init(body: String, modified: Date, isInRecentlyDeleted: Bool, isLocked: Bool) {
+    self.body = body
+    self.modified = modified
+    self.isInRecentlyDeleted = isInRecentlyDeleted
+    self.isLocked = isLocked
+  }
+}
+
+/// The requests to Apple Notes. The live sender is in `EnviousWisprDesktopEffects`, so a unit
+/// test cannot reach the user's notes. The first account is the default one.
+public protocol AppleNotesEvents: Sendable {
+  func accounts() async -> AppleNotesAnswer<[AppleNotesAccount]>
+  func makeFolder(named name: String, accountID: String) async -> AppleNotesAnswer<String>
+  func createNote(folderID: String, body: String) async -> AppleNotesAnswer<String>
+  func state(noteID: String) async -> AppleNotesAnswer<AppleNotesState>
+  func setBody(noteID: String, body: String) async -> AppleNotesAnswer<Void>
+  func delete(noteID: String) async -> AppleNotesAnswer<Void>
+  func show(noteID: String) async -> AppleNotesAnswer<Void>
+  /// The notes in the folder whose visible text ends with `line`.
+  func notes(inFolder folderID: String, endingWith line: String) async -> AppleNotesAnswer<[String]>
+}
+
+/// Meeting notes in Apple Notes (#5652). `noteID` is the note's id in Notes.
+///
+/// Notes can finish a request after our time limit, so a search never proves that a note is not
+/// there.
+public struct AppleNotesDestination: NoteDestination {
+  public var app: NoteApp { .appleNotes }
+
+  private let events: any AppleNotesEvents
+  private let locale: Locale
+  private let timeZone: TimeZone
+
+  public init(events: any AppleNotesEvents) {
+    self.init(events: events, locale: .current, timeZone: .current)
+  }
+
+  init(events: any AppleNotesEvents, locale: Locale, timeZone: TimeZone) {
+    self.events = events
+    self.locale = locale
+    self.timeZone = timeZone
+  }
+
+  // The codes that Apple events and Notes answer with.
+  private static let notPermitted = -1743
+  private static let noSuchObject = -1728
+  /// Notes' refusal to change a note that is in Recently Deleted.
+  private static let cannotChange = -10000
+
+  public func find(_ attempt: PendingNote) async -> NoteLookup {
+    guard case .appleNotes(_, let folderID, _) = attempt.place else {
+      return .unknown(.folderMissing)
+    }
+    let ids: [String]
+    switch await events.notes(inFolder: folderID, endingWith: NoteMarker.line(attempt.id)) {
+    case .answered(let found): ids = found
+    case .refused(let code):
+      return .unknown(Self.failure(code, missing: .folderMissing, other: .unclear))
+    case .noAnswer: return .unknown(.unclear)
+    }
+    // None proves nothing, and of two we cannot tell which is ours.
+    guard ids.count == 1, let id = ids.first else { return .unknown(.unclear) }
+    switch await events.state(noteID: id) {
+    case .answered(let state):
+      guard !state.isInRecentlyDeleted else { return .unknown(.unclear) }
+      return .found(WrittenNote(noteID: id, title: attempt.title, version: Self.version(state)))
+    case .refused(let code):
+      return .unknown(Self.failure(code, missing: .unclear, other: .unclear))
+    case .noAnswer: return .unknown(.unclear)
+    }
+  }
+
+  public func create(_ note: MeetingNote, attempt: PendingNote) async -> NoteWrite {
+    guard case .appleNotes(_, let folderID, _) = attempt.place else {
+      return .nothingWritten(.folderMissing)
+    }
+    switch await events.createNote(folderID: folderID, body: html(note, attempt.id)) {
+    case .answered(let id): return await readBack(id, title: note.title)
+    case .refused(let code):
+      return .nothingWritten(Self.failure(code, missing: .folderMissing, other: .writeFailed))
+    case .noAnswer: return .noAnswer
+    }
+  }
+
+  public func version(of receipt: NoteReceipt) async -> NoteVersion {
+    switch await locate(receipt.noteID) {
+    case .there(let state): .version(Self.version(state))
+    case .missing: .missing
+    case .unknown(let reason): .unknown(reason)
+    }
+  }
+
+  /// Notes keeps no old copy, so `keepOldCopy` changes nothing.
+  public func update(
+    _ receipt: NoteReceipt, with note: MeetingNote, keepOldCopy: Bool
+  ) async -> NoteWrite {
+    switch await locate(receipt.noteID) {
+    case .there: break
+    case .missing: return .nothingWritten(.noteMissing)
+    case .unknown(let reason): return .nothingWritten(reason)
+    }
+    let body = html(note, receipt.markerID)
+    switch await events.setBody(noteID: receipt.noteID, body: body) {
+    case .answered: return await readBack(receipt.noteID, title: note.title)
+    case .refused(Self.cannotChange): return .nothingWritten(.noteMissing)
+    case .refused(let code):
+      return .nothingWritten(Self.failure(code, missing: .noteMissing, other: .writeFailed))
+    case .noAnswer: return .noAnswer
+    }
+  }
+
+  public func remove(_ receipt: NoteReceipt) async -> NoteRemoval {
+    // Deleting a note that is in Recently Deleted would erase it for good.
+    switch await locate(receipt.noteID) {
+    case .there: break
+    case .missing: return .missing
+    case .unknown(let reason): return .notRemoved(reason)
+    }
+    switch await events.delete(noteID: receipt.noteID) {
+    case .answered: return .removed
+    case .refused(Self.noSuchObject): return .missing
+    case .refused(let code):
+      return .notRemoved(Self.failure(code, missing: .noteMissing, other: .writeFailed))
+    case .noAnswer: return .noAnswer
+    }
+  }
+
+  public func opening(_ receipt: NoteReceipt) async -> NoteOpening {
+    switch await locate(receipt.noteID) {
+    // A locked note can be shown; Notes asks for its password.
+    case .there, .unknown(.noteLocked): break
+    case .missing: return .missing
+    case .unknown(let reason): return .failed(reason)
+    }
+    switch await events.show(noteID: receipt.noteID) {
+    case .answered: return .shown
+    case .refused(Self.noSuchObject): return .missing
+    case .refused(let code):
+      return .failed(Self.failure(code, missing: .noteMissing, other: .unclear))
+    case .noAnswer: return .failed(.unclear)
+    }
+  }
+
+  public func places(near place: NotePlace) async -> Result<[NotePlace], NoteSendFailure> {
+    await accounts().map { accounts in
+      accounts.flatMap { account in
+        account.folders.filter { !$0.isRecentlyDeleted }.map {
+          .appleNotes(accountID: account.id, folderID: $0.id, name: $0.name)
+        }
+      }
+    }
+  }
+
+  public func makePlace(
+    named name: String, beside place: NotePlace
+  ) async -> Result<NotePlace, NoteSendFailure> {
+    let clean = name.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+    guard !clean.isEmpty else { return .failure(.writeFailed) }
+    guard case .appleNotes(let accountID, _, _) = place else { return .failure(.folderMissing) }
+    let account: AppleNotesAccount
+    switch await accounts() {
+    case .success(let all):
+      guard let match = all.first(where: { $0.id == accountID }) else {
+        return .failure(.folderMissing)
+      }
+      account = match
+    case .failure(let reason): return .failure(reason)
+    }
+    let there = account.folders.first {
+      !$0.isRecentlyDeleted && $0.name.caseInsensitiveCompare(clean) == .orderedSame
+    }
+    if let there {
+      return .success(.appleNotes(accountID: accountID, folderID: there.id, name: there.name))
+    }
+    switch await events.makeFolder(named: clean, accountID: accountID) {
+    case .answered(let id):
+      return .success(.appleNotes(accountID: accountID, folderID: id, name: clean))
+    case .refused(let code):
+      return .failure(Self.failure(code, missing: .folderMissing, other: .writeFailed))
+    case .noAnswer: return .failure(.unclear)
+    }
+  }
+
+  // MARK: - Small things
+
+  private enum Location {
+    case there(AppleNotesState)
+    case missing
+    case unknown(NoteSendFailure)
+  }
+
+  /// A note that was moved to another folder is still there.
+  private func locate(_ noteID: String) async -> Location {
+    switch await events.state(noteID: noteID) {
+    case .answered(let state):
+      if state.isInRecentlyDeleted { return .missing }
+      return state.isLocked ? .unknown(.noteLocked) : .there(state)
+    case .refused(Self.noSuchObject): return .missing
+    case .refused(let code):
+      return .unknown(Self.failure(code, missing: .noteMissing, other: .unclear))
+    case .noAnswer: return .unknown(.unclear)
+    }
+  }
+
+  /// The note is written. If it cannot be read now, a later search finds it.
+  private func readBack(_ id: String, title: String) async -> NoteWrite {
+    guard case .answered(let state) = await events.state(noteID: id) else { return .noAnswer }
+    return .written(WrittenNote(noteID: id, title: title, version: Self.version(state)))
+  }
+
+  private func accounts() async -> Result<[AppleNotesAccount], NoteSendFailure> {
+    switch await events.accounts() {
+    case .answered(let accounts): .success(accounts)
+    case .refused(let code):
+      .failure(Self.failure(code, missing: .folderMissing, other: .unclear))
+    case .noAnswer: .failure(.unclear)
+    }
+  }
+
+  private func html(_ note: MeetingNote, _ marker: UUID) -> String {
+    AppleNotesText.html(of: note, marker: marker, locale: locale, timeZone: timeZone)
+  }
+
+  private static func failure(
+    _ code: Int, missing: NoteSendFailure, other: NoteSendFailure
+  ) -> NoteSendFailure {
+    switch code {
+    case notPermitted: .permissionRefused
+    case noSuchObject: missing
+    default: other
+    }
+  }
+
+  private static func version(_ state: AppleNotesState) -> String {
+    MeetingDocumentHash.sha256("\(state.modified.timeIntervalSinceReferenceDate)\n\(state.body)")
+  }
+}
