@@ -23,7 +23,7 @@ public enum NotionSessionStatus: Sendable, Equatable {
   /// Notion ended the sign-in.
   case ended(workspace: String)
   /// `since`: when the user allowed it. A refresh does not change it, and Notion ends the
-  /// sign-in some months after it.
+  /// sign-in at most 180 days after it.
   case signedIn(workspace: String, since: Date)
 }
 
@@ -111,6 +111,16 @@ public actor NotionSession {
   }
 
   // MARK: - Sign-in
+
+  /// The latest end of a sign-in that the user allowed at `since`. Notion can end it sooner.
+  public static func signInEnds(since: Date) -> Date {
+    since.addingTimeInterval(180 * 86_400)
+  }
+
+  /// True in the last 14 days before that end, and after it.
+  public static func asksAgainSoon(since: Date, now: Date) -> Bool {
+    now >= signInEnds(since: since).addingTimeInterval(-14 * 86_400)
+  }
 
   public func status() -> NotionSessionStatus {
     guard let record = unsaved ?? (try? load()) else { return .unreadable }

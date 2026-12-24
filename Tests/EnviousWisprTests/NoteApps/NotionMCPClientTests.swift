@@ -47,8 +47,10 @@ final class FakeNotion: Sendable {
     var faults: [String: [Fault]] = [:]
     var tools = [
       "notion-search", "notion-fetch", "notion-create-pages", "notion-update-page",
-      "notion-delete-pages",
+      "notion-delete-pages", "notion-list-pages",
     ]
+    /// The reply of a list by its source, and of the search as "search", each as JSON.
+    var pageLists: [String: String] = [:]
     var cutReplies = false
     /// In place of the text of every fetched page.
     var fetchText: String?
@@ -298,6 +300,12 @@ final class FakeNotion: Sendable {
           "results": [["id": id, "url": url, "title": page.title]],
           "note": "These items are in Trash.",
         ])
+
+      case "notion-list-pages", "notion-search":
+        let key = arguments["source"] as? String ?? "search"
+        let text = Data((state.pageLists[key] ?? #"{"results":[]}"#).utf8)
+        let reply = try? JSONSerialization.jsonObject(with: text) as? [String: Any]
+        return .success(reply ?? [:])
 
       default: return .failure(.init(text: "unexpected tool"))
       }

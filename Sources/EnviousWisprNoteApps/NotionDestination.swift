@@ -13,8 +13,8 @@ public struct NotionDestination: NoteDestination {
   /// Most plans allow 180 requests a minute, and a send right after this needs some of them.
   private static let mostPlaceReads = 150
 
-  private let client: NotionMCPClient
-  private let limit: @Sendable () -> NotionTimeLimit
+  let client: NotionMCPClient
+  let limit: @Sendable () -> NotionTimeLimit
   private let locale: Locale
   private let timeZone: TimeZone
   /// The ids of our notes that a search for places met, so that each one costs one read only.

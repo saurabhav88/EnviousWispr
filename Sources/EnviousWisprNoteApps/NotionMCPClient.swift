@@ -58,6 +58,8 @@ actor NotionMCPClient {
     case createPages = "notion-create-pages"
     case updatePage = "notion-update-page"
     case deletePages = "notion-delete-pages"
+    case listPages = "notion-list-pages"
+    case search = "notion-search"
   }
 
   /// Notion told us to wait until then. Nothing is sent before it.
