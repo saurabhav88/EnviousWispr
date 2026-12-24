@@ -127,6 +127,14 @@ package final class ScreenReader {
     self.system = system
   }
 
+  /// Whether `config`'s take may end in English, the only text that names are written into. A take that is
+  /// sure to end in another language needs none.
+  static func canUseNames(_ config: DictationSessionConfig) -> Bool {
+    let spoken = LanguageNormalizer.baseCode(config.lockedLanguageCode)
+    let written = LanguageNormalizer.baseCode(config.translationTarget?.rawValue)
+    return spoken == nil || spoken == "en" || written == "en"
+  }
+
   /// Starts this take's read. Call after the recording has started. The task ends when the read does;
   /// it is for tests, and nil when nothing was read. Delivery never waits for it.
   ///

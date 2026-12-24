@@ -1,4 +1,5 @@
 import ApplicationServices
+import EnviousWisprCore
 import Foundation
 import Testing
 import os
@@ -257,15 +258,27 @@ struct ScreenReaderTests {
     #expect(reader.fileNames != nil && reader.spelling == nil)
   }
 
-  @Test("A dictation that can use no name looks at the text box only")
-  func readsNoNamesInVain() async {
+  @Test(
+    "A dictation that is sure to end in another language looks at the text box only",
+    arguments: [
+      (nil, nil, true), ("en-GB", .german, true), ("de", .english, true), ("de", nil, false),
+      ("de", .hindi, false),
+    ] as [(String?, DictationTranslationTarget?, Bool)])
+  func readsNoNamesInVain(
+    spoken: String?, written: DictationTranslationTarget?, reads: Bool
+  ) async {
+    let config = DictationSessionConfig.testDefault(
+      languageMode: spoken.map { .locked($0) } ?? .auto, translationTarget: written)
     let screen = Screen()
     let reader = ScreenReader(system: Self.withWindow(screen))
     await reader.begin(
-      Self.target("com.microsoft.Outlook"), enabled: true, skippedApps: [], namesWanted: false,
-      willReadNames: screen.load)?.value
-    #expect(reader.isMailBody(Screen.box) && reader.fileNames == nil && reader.spelling == nil)
-    #expect(!screen.requests.withLock { $0 }.contains { $0 == "load" || $0.first?.isNumber == true })
+      Self.target("com.microsoft.Outlook"), enabled: true, skippedApps: [],
+      namesWanted: ScreenReader.canUseNames(config), willReadNames: screen.load)?.value
+    #expect(reader.isMailBody(Screen.box))
+    #expect((reader.fileNames != nil) == reads && (reader.spelling != nil) == reads)
+    let requests = screen.requests.withLock { $0 }
+    #expect(requests.contains("load") == reads)
+    #expect(requests.contains { $0.first?.isNumber == true } == reads, "a question about the window")
   }
 
   @Test("To, Cc and Bcc name the receivers in a mail, and nobody outside one")

@@ -93,16 +93,21 @@ struct ScreenNameEditsTests {
   /// the file name, so only the file rules may change it.
   private static let said = "Ask Brian and Joakim about Brian notes dot swift."
   private static let sure = "Ask Bryan and Joakim about BryanNotes.swift."
+  private static let limit = Duration.seconds(60)
 
   private static func make(
-    _ checker: Checker?, words: ScreenNames.WordKnowledge = .sample, within limit: Duration = .seconds(60)
+    _ checker: Checker?, words: ScreenNames.WordKnowledge = .sample,
+    file: String? = "BryanNotes.swift",
+    timer: @escaping BoundedWordCheck.Timer = BoundedWordCheck.realTime
   ) async -> ScreenNameEdits? {
-    let window = ["Bryan Keller", "Joaquin Reyes", "BryanNotes.swift"]
+    let window = ["Bryan Keller", "Joaquin Reyes"] + (file.map { [$0] } ?? [])
     let files = ScreenFileNames(texts: window)
     let names = ScreenSpelling(
       items: window.map { ScreenItem(.text, $0) }, codingApp: false, words: words)
+    let fileRules: @Sendable () -> [ScreenNameEdits.Edit] = { files.edits(in: said) }
     return await ScreenNameEdits.make(
-      for: said, within: limit, spelling: names, checker: checker, fileRules: { files.edits(in: said) })
+      for: said, within: limit, spelling: names, checker: checker, timer: timer,
+      fileRules: file == nil ? nil : fileRules)
   }
 
   @Test("Only a full set of answers decides a question, and what is sure changes without one")
@@ -128,22 +133,48 @@ struct ScreenNameEditsTests {
     }
   }
 
+  @Test("A window with people and no file name changes the people")
+  func peopleOnly() async throws {
+    let edits = try #require(await Self.make(.says(0.99), file: nil))
+    #expect(edits.text(in: Self.said) == "Ask Bryan and Joaquin about Bryan notes dot swift.")
+    #expect(edits.count == nil && edits.nameCount == 3)
+  }
+
+  /// A step that hangs, and a time limit that runs out only once it does. So no earlier step is ever
+  /// late, however busy the Mac is.
+  private struct StuckStep {
+    private let reached = BoundedWait.Signal()
+    private let gate = DispatchSemaphore(value: 0)
+
+    func hang() {
+      reached.fire()
+      // deadline-fallback: a paste that waits for this step fails the test and does not block it.
+      _ = gate.wait(timeout: .now() + 60)
+    }
+
+    @Sendable func timer(_ left: Duration) async {
+      #expect(left <= limit, "all steps share one limit")
+      try? await BoundedWait.until(reached, deadline: limit)
+    }
+
+    func release() { gate.signal() }
+  }
+
   @Test("A check or a dictionary that hangs never holds the paste")
   func neverWaitsForNames() async {
-    // Opened only after the answer: a wait for the stuck step would never end.
-    let (check, dictionary) = (DispatchSemaphore(value: 0), DispatchSemaphore(value: 0))
+    let (check, dictionary) = (StuckStep(), StuckStep())
     let stuckCheck = await Self.make(
       Checker { _ in
-        check.wait()
+        check.hang()
         return []
-      }, within: .milliseconds(500))
-    check.signal()
+      }, timer: check.timer)
+    check.release()
     #expect(stuckCheck?.check == .late && stuckCheck?.text(in: Self.said) == Self.sure)
 
     let known = ScreenNames.WordKnowledge.sample
     let hangs: @Sendable (String) -> Set<String> = { text in
       // It answered while the window was read, and hangs on the dictation.
-      if text == Self.said { dictionary.wait() }
+      if text == Self.said { dictionary.hang() }
       return known.nameWords(text)
     }
     let stuckWords = await Self.make(
@@ -152,8 +183,8 @@ struct ScreenNameEditsTests {
         isOrdinary: known.isOrdinary, isKnownSpelling: known.isKnownSpelling, nameWords: hangs,
         placeWords: known.placeWords, isFamous: known.isFamous,
         isOrdinaryPhrase: known.isOrdinaryPhrase),
-      within: .milliseconds(500))
-    dictionary.signal()
+      timer: dictionary.timer)
+    dictionary.release()
     #expect(
       stuckWords?.check == .late
         && stuckWords?.text(in: Self.said) == "Ask Brian and Joakim about BryanNotes.swift.")

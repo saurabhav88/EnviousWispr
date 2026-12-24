@@ -1551,10 +1551,7 @@ public final class KernelDictationDriver: HeartPathTelemetryTarget {
         // covers long-idle paths between recordings.
         steps.llmPolish.preWarm()
         kernel.start(config: config, microphoneStartBudget: microphoneStartBudget)
-        // #5556: after the start, so looking at the screen never delays the microphone. Names are
-        // written into English text only, so a take that is sure to end in another language needs none.
-        let spoken = LanguageNormalizer.baseCode(config.lockedLanguageCode)
-        let written = LanguageNormalizer.baseCode(config.translationTarget?.rawValue)
+        // #5556: after the start, so looking at the screen never delays the microphone.
         context.screenReader?.begin(
           context.targetApp.map {
             ScreenReader.Target(
@@ -1564,7 +1561,7 @@ public final class KernelDictationDriver: HeartPathTelemetryTarget {
           // What it finds is part of AI polish: without it the app does not look at all.
           enabled: config.screenAwareness && config.llmProvider != .none,
           skippedApps: config.screenAwarenessSkippedApps,
-          namesWanted: spoken == nil || spoken == "en" || written == "en",
+          namesWanted: ScreenReader.canUseNames(config),
           willReadNames: context.prepareScreenNameCheck)
       case .live:
         bindStop(accepted: kernel.requestStop(), stopToken)

@@ -70,17 +70,21 @@ struct ScreenNameEdits: Sendable {
   ///   - spelling: the names in the window, or nil when it showed none.
   ///   - saved: the words the user added. A name on screen never replaces one.
   ///   - checker: answers the questions about names that only sound alike. Nil: no such name changes.
+  ///   - timer: runs out for a step that is stuck. Only a test gives another one.
   ///   - fileRules: finds the file names, or nil when the window showed none.
   static func make(
     for text: String, within limit: Duration, spelling: ScreenSpelling? = nil,
     saved: [String] = [], checker: (any LearnedWordChecking)? = nil,
+    timer: @escaping BoundedWordCheck.Timer = BoundedWordCheck.realTime,
     fileRules: (@Sendable () -> [Edit])?
   ) async -> ScreenNameEdits? {
     let clock = ContinuousClock()
     let deadline = clock.now + limit
     var files: [Edit] = []
     if let fileRules {
-      guard let found = await BoundedWordCheck.first(within: limit, orLate: nil, { fileRules() })
+      guard
+        let found = await BoundedWordCheck.first(
+          within: limit, orLate: nil, timer: timer, { fileRules() })
       else { return nil }
       files = found
     }
@@ -89,12 +93,14 @@ struct ScreenNameEdits: Sendable {
     var check = Check.none
     if let spelling {
       let places = files.map(\.range)
-      let draft = await BoundedWordCheck.first(within: deadline - clock.now, orLate: nil) {
+      let draft = await BoundedWordCheck.first(
+        within: deadline - clock.now, orLate: nil, timer: timer
+      ) {
         spelling.draft(text, saved: saved, protected: places)
       }
       if let draft {
         let answers = await Self.answers(
-          to: draft.questions, from: checker, within: deadline - clock.now)
+          to: draft.questions, from: checker, within: deadline - clock.now, timer: timer)
         names = spelling.finish(draft, answers.decisions).map { ($0.range, $0.shown) }
         questionCount = draft.questions.count
         check = answers.check
@@ -115,11 +121,11 @@ struct ScreenNameEdits: Sendable {
   /// would put a name in the wrong place.
   private static func answers(
     to questions: [LearnedWordCheckQuestion], from checker: (any LearnedWordChecking)?,
-    within limit: Duration
+    within limit: Duration, timer: @escaping BoundedWordCheck.Timer
   ) async -> (decisions: [LearnedWordCheckDecision], check: Check) {
     guard !questions.isEmpty else { return ([], .none) }
     guard let checker else { return ([], .unavailable) }
-    switch await BoundedWordCheck.decide(checker, questions, within: limit) {
+    switch await BoundedWordCheck.decide(checker, questions, within: limit, timer: timer) {
     case .decided(let decisions):
       let isComplete = decisions.map(\.questionID).sorted() == questions.map(\.id).sorted()
       return isComplete ? (decisions, .answered) : ([], .unavailable)

@@ -1971,7 +1971,9 @@ import os
   }
 
   /// The finished read of a text box in a code editor with a file name and two people beside it.
-  private static func editorScreen(box: AXUIElement) async -> ScreenReader {
+  private static func editorScreen(
+    box: AXUIElement, file: String? = "SessionStore.swift"
+  ) async -> ScreenReader {
     nonisolated(unsafe) let focused = box
     var system = ScreenReader.System(
       isTrusted: { true }, isSecureInputOn: { false }, focusedElement: { _, _ in focused },
@@ -1981,7 +1983,7 @@ import os
     system.values = { _, names, _ in
       names.map {
         switch $0 {
-        case kAXDescriptionAttribute: "SessionStore.swift" as CFString
+        case kAXDescriptionAttribute: file as CFString?
         case kAXTitleAttribute: "Bryan Keller, Joaquin Reyes" as CFString
         default: nil
         }
@@ -2005,8 +2007,10 @@ import os
 
   /// #5556 part 3: when this fails, a name read off the screen is sent to the AI that polishes, is
   /// saved in History, is learned as the user's own word, or is missing from the pasted text.
-  @Test("A file name and a person's name on screen reach only the paste")
-  func screenNamesReachOnlyThePaste() async throws {
+  @Test(
+    "A file name and a person's name on screen reach only the paste, and people alone do too",
+    arguments: ["SessionStore.swift", nil])
+  func screenNamesReachOnlyThePaste(file: String?) async throws {
     let captured = DeliveryRequestBox()
     let saved = SavedTranscriptBox()
     let outcome = KernelFinalizationOutcome()
@@ -2016,7 +2020,7 @@ import os
       llmModel: "claude-haiku-4-5")
     let box = Self.stubCaretElement()
     context.targetElement = box
-    let reader = await Self.editorScreen(box: box)
+    let reader = await Self.editorScreen(box: box, file: file)
     context.screenReader = reader
     context.screenNameCheck = SureChecker()
     // A busy test Mac answers late, and that is not what this test is about.
@@ -2049,7 +2053,7 @@ import os
     _ = await wiring.deliver(processed, .ordinary)
 
     let request = try #require(captured.requests.first)
-    let pasted = "Ask Bryan and Joaquin to add a test for SessionStore.swift. "
+    let pasted = "Ask Bryan and Joaquin to add a test for \(file ?? "session store dot swift"). "
     #expect(request.allowedScreenTexts[.legacy] == pasted)
     #expect(request.legacyText == spoken + " ", "every copy that stays keeps the spoken spelling")
     #expect(request.allowedLayouts == nil, "names open no new way to paste")
@@ -2061,7 +2065,7 @@ import os
       #expect(prompts.allSatisfy { !$0.contains(shown) }, "\(shown)")
     }
     let metrics = outcome.transcript?.metrics
-    #expect(metrics?.screenFileNames == 1 && metrics?.screenNames == 2)
+    #expect(metrics?.screenFileNames == (file == nil ? nil : 1) && metrics?.screenNames == 2)
     #expect(metrics?.screenNameCheck == "answered")
     reader.settingsChanged(enabled: false, skippedApps: [])
     #expect(request.allowedScreenTexts.isEmpty, "a paste that still waits goes back to plain text")
