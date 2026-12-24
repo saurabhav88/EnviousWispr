@@ -423,6 +423,8 @@ public final class TelemetryService {
           screenRead: m.screenRead,
           emailLayoutApplied: m.emailLayoutApplied,
           screenFileNames: m.screenFileNames,
+          screenNames: m.screenNames,
+          screenNameCheck: m.screenNameCheck,
           payloadKind: m.pastePayloadKind,
           axDeclineReason: m.axDeclineReason,
           axSettability: m.axSettability,
@@ -3763,8 +3765,10 @@ public final class TelemetryService {
     /// #5556: a `ScreenReader.Outcome` name and yes or no. Never an app, a site or a word.
     public let screenRead: String?
     public let emailLayoutApplied: Bool?
-    /// #5556: a count. Never a name, a word or an app.
+    /// #5556: counts, and a `ScreenNameEdits.Check` name. Never a name, a word or an app.
     public let screenFileNames: Int?
+    public let screenNames: Int?
+    public let screenNameCheck: String?
     public let payloadKind: String?
     /// #1332. Why the Tier 1 route declined, and the settability pair. Both
     /// omit-when-nil, so every prior shape is unchanged.
@@ -3796,6 +3800,8 @@ public final class TelemetryService {
       screenRead: String? = nil,
       emailLayoutApplied: Bool? = nil,
       screenFileNames: Int? = nil,
+      screenNames: Int? = nil,
+      screenNameCheck: String? = nil,
       payloadKind: String? = nil,
       axDeclineReason: String? = nil,
       axSettability: String? = nil,
@@ -3818,6 +3824,8 @@ public final class TelemetryService {
       self.screenRead = screenRead
       self.emailLayoutApplied = emailLayoutApplied
       self.screenFileNames = screenFileNames
+      self.screenNames = screenNames
+      self.screenNameCheck = screenNameCheck
       self.payloadKind = payloadKind
       self.axDeclineReason = axDeclineReason
       self.axSettability = axSettability
@@ -3846,6 +3854,8 @@ public final class TelemetryService {
       if let screenRead { out["screen_read"] = screenRead }
       if let emailLayoutApplied { out["email_layout_applied"] = emailLayoutApplied }
       if let screenFileNames { out["screen_file_names_applied"] = screenFileNames }
+      if let screenNames { out["screen_names_applied"] = screenNames }
+      if let screenNameCheck { out["screen_name_check"] = screenNameCheck }
       if let payloadKind { out["payload_kind"] = payloadKind }
       if let axDeclineReason { out["ax_decline_reason"] = axDeclineReason }
       if let axSettability { out["ax_settability"] = axSettability }

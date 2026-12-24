@@ -8,6 +8,39 @@ import Foundation
 /// moves the compile out of the temporary directory under a caller-supplied
 /// content key and serves it on every later load.
 enum CompiledModelCache {
+  /// Load a model that ships in the app. Xcode's CoreML build rule compiles the app-target
+  /// `.mlpackage` into a `.mlmodelc` at BUILD time, so the normal path loads that directly (no
+  /// on-device compile). Defensive fallback: if only the source `.mlpackage` shipped (SwiftPM
+  /// builds and tests), compile it on-device once into `<caches>/EnviousWispr/<model name>/`,
+  /// keyed by the package's tree digest. Compiling per load left one ~86 MB
+  /// `OutputClassifier_<UUID>.mlmodelc` in the temporary directory each time.
+  static func bundledModel(
+    compiled: URL, package: URL, configuration: MLModelConfiguration
+  ) async throws -> MLModel {
+    let fm = FileManager.default
+    do {
+      if fm.fileExists(atPath: compiled.path) {
+        return try MLModel(contentsOf: compiled, configuration: configuration)
+      }
+      guard fm.fileExists(atPath: package.path) else {
+        throw OutputClassifierError.disabled(.missingFile)
+      }
+      let caches =
+        fm.urls(for: .cachesDirectory, in: .userDomainMask).first ?? fm.temporaryDirectory
+      let name = package.deletingPathExtension().lastPathComponent
+      return try await model(
+        package: package, key: try CoreMLCorrectionJudge.treeDigest(of: package),
+        cacheDirectory: caches.appendingPathComponent("EnviousWispr/\(name)", isDirectory: true),
+        configuration: configuration)
+    } catch let error as OutputClassifierError {
+      throw error
+    } catch is CancellationError {
+      throw CancellationError()
+    } catch {
+      throw OutputClassifierError.disabled(.modelLoadFailed)
+    }
+  }
+
   /// Load the compiled model from the cache, or compile the package into the
   /// cache first. Compile output lands in a temporary sibling and is moved
   /// into place atomically, so a crash mid-compile leaves no half cache.

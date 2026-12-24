@@ -5,7 +5,11 @@ import os
 
 /// The single runtime owner of seam-casing word knowledge, one language at a
 /// time: readiness, availability, the permanent timeout latch, and the only
-/// contact with `NSSpellChecker` and `NLTagger` in the app.
+/// contact with `NSSpellChecker` and `NLTagger` on the paste path.
+/// `ScreenWordKnowledge` (#5556) asks the same dictionary off that path;
+/// `SpellingGate` keeps the two apart. A decision that finds the dictionary
+/// busy with the screen refuses after `patience` and keeps the capital: a longer
+/// wait would run into the caller's deadline, whose latch is permanent.
 ///
 /// ## Why an owner at all
 ///
@@ -126,6 +130,10 @@ package enum SeamCasingOracleRuntime {
   }
 
   private static let state = OSAllocatedUnfairLock(initialState: State())
+
+  /// How long one question waits, in seconds, while the screen asks the
+  /// dictionary. A decision has two, and the caller gives the whole repair 100 ms.
+  private static let patience = 0.02
 
   // MARK: - Prewarm
 
@@ -298,23 +306,20 @@ package enum SeamCasingOracleRuntime {
           markUnavailableIfReady(.dictionaryUnavailable, base: base)
           return .unavailable(.dictionaryUnavailable)
         }
-        let ordinary = isOrdinary(
-          word,
-          sentinel: sentinel,
-          spelledCorrectly: { candidate in
-            checker.checkSpelling(
-              of: candidate, startingAt: 0, language: identifier, wrap: false,
-              inSpellDocumentWithTag: tag, wordCount: nil
-            ).location == NSNotFound
-          },
-          onServiceFailure: { markUnavailableIfReady(.dictionaryUnavailable, base: base) })
-        // A yes-to-everything service is an outage too, not a plain refusal.
-        if !ordinary, case .unavailable(let reason)? = currentUnavailableReason(base) {
-          return .unavailable(reason)
+        return verdict(base: base) {
+          isOrdinary(
+            word,
+            sentinel: sentinel,
+            spelledCorrectly: { candidate in
+              checker.checkSpelling(
+                of: candidate, startingAt: 0, language: identifier, wrap: false,
+                inSpellDocumentWithTag: tag, wordCount: nil
+              ).location == NSNotFound
+            },
+            onServiceFailure: { markUnavailableIfReady(.dictionaryUnavailable, base: base) })
         }
-        return ordinary ? .ordinary : .notOrdinary
       },
-      isLearnedWord: { NSSpellChecker.shared.hasLearnedWord($0) },
+      isLearnedWord: { word in isLearned { NSSpellChecker.shared.hasLearnedWord(word) } },
       isRecognizedName: { left, payload in
         let joined = left + payload
         // A fresh tagger per decision: the SDK forbids using one instance from
@@ -371,6 +376,30 @@ package enum SeamCasingOracleRuntime {
         return tag == .noun
       })
     return .ready(oracle)
+  }
+
+  /// The dictionary's answer to `isOrdinary`, or a refusal when the screen keeps the
+  /// dictionary busy.
+  ///
+  /// This and `isLearned` take their question as a closure, so a busy dictionary is
+  /// TESTABLE without a live spell service.
+  static func verdict(
+    base: String, _ isOrdinary: () -> Bool
+  ) -> SeamCasingOracle.DictionaryVerdict {
+    // Busy gives the same answer as while a preparation is inside the checker.
+    guard let ordinary = SpellingGate.ask(orAfter: patience, nil, { Optional(isOrdinary()) })
+    else { return .unavailable(.oracleWarming) }
+    // A yes-to-everything service is an outage too, not a plain refusal.
+    if !ordinary, case .unavailable(let reason)? = currentUnavailableReason(base) {
+      return .unavailable(reason)
+    }
+    return ordinary ? .ordinary : .notOrdinary
+  }
+
+  /// Did the user teach macOS this word? Busy counts as yes, the answer that keeps the
+  /// capital.
+  static func isLearned(_ hasLearned: () -> Bool) -> Bool {
+    SpellingGate.ask(orAfter: patience, true, hasLearned)
   }
 
   /// Is `word` ordinary, with a guard against the spell service failing open?

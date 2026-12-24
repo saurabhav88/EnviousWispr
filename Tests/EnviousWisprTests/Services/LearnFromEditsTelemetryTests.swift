@@ -25,13 +25,15 @@ import Testing
     }
 
     @MainActor
-    private static func capture(_ emit: () -> Void) -> EventBox {
+    private static func capture(
+      _ prefix: String = "custom_words.learn_", _ emit: () -> Void
+    ) -> EventBox {
       let box = EventBox()
       TelemetryService.shared.testEventHook = { @Sendable event in
-        if event.name.hasPrefix("custom_words.learn_") { box.append(event) }
+        if event.name.hasPrefix(prefix) { box.append(event) }
       }
       TelemetryService.shared.testRawPropertiesHook = { @Sendable name, props in
-        if name.hasPrefix("custom_words.learn_") { box.appendRaw(name, props) }
+        if name.hasPrefix(prefix) { box.appendRaw(name, props) }
       }
       defer {
         TelemetryService.shared.testEventHook = nil
@@ -198,6 +200,32 @@ import Testing
       // never the pair text or a pair key.
       let seen = try #require(box.rawValues.first { $0.0 == "custom_words.learn_blocked_seen" })
       #expect(seen.1.isEmpty)
+    }
+
+    /// #5556: beside the learn events, because a paste with a name of the screen teaches nothing.
+    @MainActor
+    @Test("the names on screen reach dictation.completed as counts and one closed value, or not at all")
+    func namesOnScreen() throws {
+      func completed(_ metrics: ExecutionMetrics) throws -> CapturedTelemetryEvent {
+        // What the paste did is only reported when there was one.
+        var metrics = metrics
+        metrics.pasteTier = "cgevent"
+        metrics.pasteLatencyMs = 1
+        var transcript = Transcript(text: "Ask Brian.")
+        transcript.metrics = metrics
+        let box = Self.capture("dictation.completed") {
+          TelemetryService.shared.reportDictationCompleted(
+            transcript: transcript, inputMode: "ptt", model: nil)
+        }
+        return try #require(box.values.first)
+      }
+      let some = try completed(
+        ExecutionMetrics(screenFileNames: 1, screenNames: 2, screenNameCheck: "answered"))
+      #expect(some.intProps["screen_file_names_applied"] == 1)
+      #expect(some.intProps["screen_names_applied"] == 2)
+      #expect(some.stringProps["screen_name_check"] == "answered")
+      let none = Self.keys(try completed(ExecutionMetrics()))
+      #expect(!none.contains { $0.hasPrefix("screen_") })
     }
   }
 

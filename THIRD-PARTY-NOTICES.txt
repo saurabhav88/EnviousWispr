@@ -5079,6 +5079,20 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 --------------------------------------------------------------------------------
+electra-small-discriminator by Google LLC (base of the model that checks names on screen, bundled in this disk image)
+  License: Apache-2.0
+  Source:  https://huggingface.co/google/electra-small-discriminator
+--------------------------------------------------------------------------------
+
+EnviousWispr bundles a small on-device model that checks whether a name on
+your screen is the name you said. Copyright 2020 The Google Research Authors.
+
+Changes (Apache-2.0 section 4(b)): Envious Labs fine-tuned the model for this
+question, added its own final layers, stored its weights in 8 bits and
+converted it to Core ML. Licensed under the Apache License, Version 2.0,
+reproduced in full in the Gemma tokenizer section above.
+
+--------------------------------------------------------------------------------
 Qwen3.5 by Alibaba Cloud (base of the EG-1 polish models and learned-word adapters, downloaded at runtime from Envious Labs)
   License: Apache-2.0
   Source:  https://huggingface.co/Qwen/Qwen3.5-4B (revision 851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a)
