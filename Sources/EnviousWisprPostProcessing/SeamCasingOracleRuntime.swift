@@ -306,7 +306,7 @@ package enum SeamCasingOracleRuntime {
           markUnavailableIfReady(.dictionaryUnavailable, base: base)
           return .unavailable(.dictionaryUnavailable)
         }
-        let answer: Bool? = SpellingGate.ask(orAfter: patience, nil) {
+        return verdict(base: base) {
           isOrdinary(
             word,
             sentinel: sentinel,
@@ -318,18 +318,8 @@ package enum SeamCasingOracleRuntime {
             },
             onServiceFailure: { markUnavailableIfReady(.dictionaryUnavailable, base: base) })
         }
-        // The same answer as while a preparation is inside the checker.
-        guard let ordinary = answer else { return .unavailable(.oracleWarming) }
-        // A yes-to-everything service is an outage too, not a plain refusal.
-        if !ordinary, case .unavailable(let reason)? = currentUnavailableReason(base) {
-          return .unavailable(reason)
-        }
-        return ordinary ? .ordinary : .notOrdinary
       },
-      // Busy counts as learned, the answer that keeps the capital.
-      isLearnedWord: { word in
-        SpellingGate.ask(orAfter: patience, true) { NSSpellChecker.shared.hasLearnedWord(word) }
-      },
+      isLearnedWord: { word in isLearned { NSSpellChecker.shared.hasLearnedWord(word) } },
       isRecognizedName: { left, payload in
         let joined = left + payload
         // A fresh tagger per decision: the SDK forbids using one instance from
@@ -386,6 +376,30 @@ package enum SeamCasingOracleRuntime {
         return tag == .noun
       })
     return .ready(oracle)
+  }
+
+  /// The dictionary's answer to `isOrdinary`, or a refusal when the screen keeps the
+  /// dictionary busy.
+  ///
+  /// This and `isLearned` take their question as a closure, so a busy dictionary is
+  /// TESTABLE without a live spell service.
+  static func verdict(
+    base: String, _ isOrdinary: () -> Bool
+  ) -> SeamCasingOracle.DictionaryVerdict {
+    // Busy gives the same answer as while a preparation is inside the checker.
+    guard let ordinary = SpellingGate.ask(orAfter: patience, nil, { Optional(isOrdinary()) })
+    else { return .unavailable(.oracleWarming) }
+    // A yes-to-everything service is an outage too, not a plain refusal.
+    if !ordinary, case .unavailable(let reason)? = currentUnavailableReason(base) {
+      return .unavailable(reason)
+    }
+    return ordinary ? .ordinary : .notOrdinary
+  }
+
+  /// Did the user teach macOS this word? Busy counts as yes, the answer that keeps the
+  /// capital.
+  static func isLearned(_ hasLearned: () -> Bool) -> Bool {
+    SpellingGate.ask(orAfter: patience, true, hasLearned)
   }
 
   /// Is `word` ordinary, with a guard against the spell service failing open?

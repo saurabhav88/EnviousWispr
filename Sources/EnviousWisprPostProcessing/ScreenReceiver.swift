@@ -53,6 +53,10 @@ struct ScreenReceiver: Sendable {
   private static let alikeForWritableName = 0.8
   /// The same for the people who wrote in a chat. They are a weaker sign than one receiver.
   private static let alikeForWriter = 0.75
+  /// The same for two or three words between two marks. Nothing else says that they are a name.
+  private static let alikeForPieces = 0.85
+  /// A match below `alike` also loses against another visible first name that fits this much less.
+  private static let marginForWeakMatch = 0.1
 
   /// Full names. Empty when the window does not say who the message goes to.
   private let names: [String]
@@ -265,7 +269,8 @@ struct ScreenReceiver: Sendable {
         return true
       }
       // A weak match also loses against a nearly as good other person.
-      let margin = score < Self.alike && ScreenGivenNames.contains(word) ? 0.1 : 0
+      let isWeak = score < Self.alike && ScreenGivenNames.contains(word)
+      let margin = isWeak ? Self.marginForWeakMatch : 0
       return ScreenNameSound.similarity(readings, ScreenNameSound.readings(word)) >= score - margin
     }
   }
@@ -330,7 +335,9 @@ struct ScreenReceiver: Sendable {
         (1...2).contains(end - start)
       else { continue }
       let heard = ScreenNameSound.readings(tokens[start...end].map(\.bare).joined())
-      if people.contains(where: { ScreenNameSound.similarity(heard, $0.readings) >= 0.85 }) {
+      if people.contains(where: {
+        ScreenNameSound.similarity(heard, $0.readings) >= alikeForPieces
+      }) {
         return start..<(end + 1)
       }
     }

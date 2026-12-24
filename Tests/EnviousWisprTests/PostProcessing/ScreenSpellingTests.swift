@@ -1,13 +1,17 @@
 import EnviousWisprCore
+import EnviousWisprServices
 import Foundation
 import Testing
 
+@testable import EnviousWisprPipeline
 @testable import EnviousWisprPostProcessing
 
 extension ScreenNames.WordKnowledge {
   /// A small dictionary, so these tests say the same on every Mac.
   static let sample: Self = {
-    let names: Set = ["Brian", "Daniela", "Danielle", "Gale", "Keller", "Neve", "Reyes"]
+    let names: Set = [
+      "Agnes", "Brian", "Daniela", "Danielle", "Gale", "Keller", "Naomi", "Neve", "Reyes",
+    ]
     let ordinary = Set(
       """
       about am and are ask at be can free gale hi i is lunch me my new on page run shoes so spoke \
@@ -37,6 +41,11 @@ struct ScreenSpellingTests {
     [.init(.title, "\(name) (DM) - Acme - Slack")]
   }
 
+  /// A chat of several people, with what two of them wrote.
+  private static func group(_ title: String, _ writers: String...) -> [ScreenItem] {
+    [.init(.title, title)] + writers.map { .init(.text, "\($0): the table is new") }
+  }
+
   /// The said text with these changes in it.
   private static func written(_ said: String, _ edits: [ScreenSpelling.Edit]) -> String {
     edits.reversed().reduce(into: said) { $0.replaceSubrange($1.range, with: $1.shown) }
@@ -53,6 +62,13 @@ struct ScreenSpellingTests {
     let cases: [(items: [ScreenItem], said: String, shown: String)] = [
       // The greeted name is the receiver, also when it only sounds a little alike.
       (Self.chat("Mehwish Keller"), "Hi Mavis, are you free?", "Hi Mehwish, are you free?"),
+      // Another real name was heard, but the engine cannot write the receiver's, and the two sound near.
+      (Self.chat("Anaïs Keller"), "Hi Agnes, are you free?", "Hi Anaïs, are you free?"),
+      // A group: its title is no person, so the people who wrote decide.
+      (
+        Self.group("Chat | Launch Team", "Wojciech Nowak", "Bryan Keller"),
+        "Hi Woytek, are you free?", "Hi Wojciech, are you free?"
+      ),
       // The same sound, anywhere in the text.
       (Self.text("Bryan Keller"), "Ask Brian about lunch.", "Ask Bryan about lunch."),
       (Self.text("The new HOKA shoes"), "My new Hoka shoes.", "My new HOKA shoes."),
@@ -90,6 +106,14 @@ struct ScreenSpellingTests {
       // Another real name is another person.
       (Self.chat("Danielle Reyes"), "Hi Daniela, are you free?", []),
       (Self.text("Danielle Reyes"), "I spoke with Daniela today.", []),
+      (Self.chat("Siobhan Reyes"), "Hi Sean, are you free?", []),
+      // Also when the engine cannot write the receiver's name, but the two do not sound near.
+      (Self.chat("Niamh Reyes"), "Hi Naomi, are you free?", []),
+      // Two people who wrote in the group fit.
+      (
+        Self.group("launch (Channel) - Acme - Slack", "Sean Keller", "Shaun Reyes"),
+        "Hi Shawn, are you free?", []
+      ),
       // "page 90" sounds like Paige, and a yes would delete the number.
       (Self.text("Paige Keller"), "I am on page 90, so ask me today.", []),
       // A normal word in small letters, and more than one of a visible thing.
@@ -134,6 +158,9 @@ struct ScreenSpellingTests {
       // Several words that together sound like the name.
       ("Zedify is new", "Ask Zed if I can run it.", "Zed if I", 0.55, true),
       ("Zedify is new", "Ask Zed if I can run it.", "Zed if I", 0.54, false),
+      // Another sound, but the other half of the full name was said.
+      ("Bryan Kessler", "Ask Bryan Keller about lunch.", "Keller", 0.55, true),
+      ("Bryan Kessler", "Ask Bryan Keller about lunch.", "Keller", 0.54, false),
     ]
     for item in cases {
       let spelling = Self.spelling(Self.text(item.shown))
@@ -190,6 +217,56 @@ struct ScreenSpellingTests {
       SpellingGate.ask(orAfter: 0, "went on") { "asked" }
     }
     #expect(answer == "went on")
+    let verdict = SpellingGate.ask(orAfter: 60, nil) {
+      SeamCasingOracleRuntime.verdict(base: "en") { true }
+    }
+    #expect(verdict == .unavailable(.oracleWarming))
+  }
+
+  /// Through the real deadline of the paste: a decision that runs into it turns seam casing off until the
+  /// next launch.
+  @MainActor
+  @Test("While the screen holds the dictionary, a paste keeps the capital and seam casing stays on")
+  func busyDictionaryAtThePaste() async throws {
+    try await withSeamCasingOracleExclusion {
+      SeamCasingOracleRuntime.installForTesting(
+        SeamCasingOracle(
+          unavailableReason: nil,
+          dictionaryVerdict: { _ in SeamCasingOracleRuntime.verdict(base: "en") { true } },
+          isLearnedWord: { _ in SeamCasingOracleRuntime.isLearned { false } },
+          isRecognizedName: { _, _ in false }, isNoun: { _ in false }))
+      func paste() async -> CursorInsertionRepair.PreparedPayloads {
+        await KernelFinalizationWiring.repairInsertion(
+          text: "Go home.",
+          caretContext: PasteService.CaretContext(
+            leftWindow: "I can't wait to", rightWindow: "", selectionLocation: 15,
+            selectionLength: 0, leftReachesDocumentStart: true),
+          snippetFired: false, lockedLanguageCode: "en", engineDetectsLanguage: false,
+          engineReportedLanguage: nil, protectedSpellings: [], seams: .live
+        ).payloads
+      }
+      // A free dictionary lowers the word, so below only the busy one can keep the capital.
+      #expect(await paste().repairedText?.contains("go home.") == true)
+
+      let done = DispatchSemaphore(value: 0)
+      let isBusy = await withCheckedContinuation { busy in
+        DispatchQueue.global().async {
+          let wasFree = SpellingGate.ask(orAfter: 5, false) {
+            busy.resume(returning: true)
+            // deadline-fallback: `done` is the signal; this bound only stops a defect hanging the suite
+            _ = done.wait(timeout: .now() + 5)
+            return true
+          }
+          if !wasFree { busy.resume(returning: false) }
+        }
+      }
+      try #require(isBusy)
+      let payloads = await paste()
+      done.signal()
+      #expect(payloads.repairedText?.contains("Go home.") == true)
+      #expect(payloads.candidateRules.contains(.caseSkipped(.learnedWord)))
+      #expect(SeamCasingOracleTests.probe().unavailableReason == nil)
+    }
   }
 
   @Test("The sounds that the word check gets")

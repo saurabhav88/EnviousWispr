@@ -500,6 +500,13 @@ package struct ScreenNames: Sendable {
     }
   }
 
+  /// Each half of a full name sounds at least this much like the visible half.
+  private static let alikeForHalf = 0.7
+  /// The two halves together: a weak half needs a nearly perfect other one.
+  private static let alikeForBothHalves = 1.7
+  /// Another visible full name this near to the best one fits too, so neither is taken.
+  private static let marginForFullName = 0.1
+
   /// "Isabel McLeod" for the visible "Isobel MacLeod". Both halves must fit.
   private func fullName(_ first: Piece, _ last: Piece) -> (first: String, last: String)? {
     guard !first.endsPhrase, !first.isPossessive,
@@ -515,16 +522,19 @@ package struct ScreenNames: Sendable {
     for one in names {
       guard let after = followers[one.plain] else { continue }
       let a = start.likeness(to: one)
-      guard a >= 0.7 else { continue }
+      guard a >= Self.alikeForHalf else { continue }
       for other in names where after.contains(other.plain) {
         let b = end.likeness(to: other)
-        if b >= 0.7, a + b >= 1.7 { found.append((a + b, one.shown, other.shown)) }
+        if b >= Self.alikeForHalf, a + b >= Self.alikeForBothHalves {
+          found.append((a + b, one.shown, other.shown))
+        }
       }
     }
     // Two visible full names fit.
     guard let best = found.max(by: { $0.score < $1.score }),
       !found.contains(where: {
-        $0.score >= best.score - 0.1 && ($0.first, $0.last) != (best.first, best.last)
+        $0.score >= best.score - Self.marginForFullName
+          && ($0.first, $0.last) != (best.first, best.last)
       })
     else { return nil }
     return (best.first, best.last)
@@ -537,6 +547,23 @@ package struct ScreenNames: Sendable {
   }
 
   // MARK: - One name
+
+  /// Another visible name this near to the best one fits too, so neither is taken.
+  private static let marginForName = 0.08
+  /// How much a word that the dictionary knows must sound like a visible name: it was probably said.
+  private static let alikeForKnownWord = 0.94
+  /// The same when the other half of the full name was said next to it.
+  private static let alikeForKnownWordInFullName = 0.91
+  /// How much a word that no dictionary knows must sound like a visible name.
+  private static let alikeForUnknownWord = 0.82
+  /// The same when the other half of the full name was said next to it: that half is the stronger sign.
+  private static let alikeForUnknownWordInFullName = 0.7
+  /// The same for several words: they may be ordinary speech.
+  private static let alikeForUnknownWords = 0.88
+  /// The same for a short visible name, which has few sounds to be sure about.
+  private static let alikeForShortName = 0.9
+  /// The most letters of a short name.
+  private static let shortName = 4
 
   /// The visible name for the words at `place`, which are `joined` together.
   private func name(
@@ -572,7 +599,9 @@ package struct ScreenNames: Sendable {
     guard let best = fits.first,
       let least = leastLikeness(isKnown: isKnown, best.name, tokens, place), best.score >= least,
       // Two visible names fit.
-      !fits.contains(where: { $0.name.plain != best.name.plain && $0.score >= best.score - 0.08 })
+      !fits.contains(where: {
+        $0.name.plain != best.name.plain && $0.score >= best.score - Self.marginForName
+      })
     else { return nil }
     return best.name.shown
   }
@@ -666,10 +695,12 @@ package struct ScreenNames: Sendable {
     let isBeside = isBeside(name, tokens, place)
     // "Mark Twain" is not the visible "Marc", "Linus Torvalds" is not "Thorvald".
     if isKnown || !isBeside, isInOtherFullName(tokens, place) { return nil }
-    if isBeside { return isKnown ? 0.91 : 0.7 }
-    if isKnown { return 0.94 }
-    // A short name has few sounds to be sure about.
-    return place.count > 1 ? 0.88 : name.plain.count <= 4 ? 0.9 : 0.82
+    if isBeside {
+      return isKnown ? Self.alikeForKnownWordInFullName : Self.alikeForUnknownWordInFullName
+    }
+    if isKnown { return Self.alikeForKnownWord }
+    if place.count > 1 { return Self.alikeForUnknownWords }
+    return name.plain.count <= Self.shortName ? Self.alikeForShortName : Self.alikeForUnknownWord
   }
 
   private func isFamous(_ tokens: [Piece], _ place: Range<Int>) -> Bool {
