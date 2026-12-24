@@ -1,13 +1,13 @@
 {
   "counts" : {
-    "nodes" : 339,
-    "searchable" : 310,
-    "vocabularyBlocks" : 9920
+    "nodes" : 340,
+    "searchable" : 311,
+    "vocabularyBlocks" : 9952
   },
   "fingerprints" : {
-    "mapSHA256" : "cefb6a6ba5f67accfa68f06b8e0e23fd9f3b273fe21d9cbfe40ba06dfdb5247f",
+    "mapSHA256" : "ca48d6e9b26a85abca35913c7cacc40305c3fcd57d5103fa66fd86248398aca2",
     "vocabularyCanonicalization" : "length-prefixed-v1",
-    "vocabularySHA256" : "b34a883419bf7a1762299bae765812e226a31a51eebb3dcc609625a2c452b1ae"
+    "vocabularySHA256" : "a9c11315212d07aa4e228253bd38ff370a2179a8a74f7f511edb3e299da695f7"
   },
   "interfaceLanguages" : [
     "en",
@@ -43714,6 +43714,402 @@
             "vault",
             "Obsidian 导出",
             "Markdown 笔记"
+          ]
+        }
+      }
+    },
+    {
+      "context" : [
+        "window.settings",
+        "page.meetings",
+        "meetings.tab.noteApps"
+      ],
+      "declaredIn" : "Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift",
+      "description" : {
+        "catalog" : "Sources/EnviousWispr/Resources/Localizable.xcstrings",
+        "de" : "Werden in den Ordner „Meetings“ gesendet, wenn du auf „Senden“ klickst.",
+        "en" : "Goes to the Meetings folder when you click Send.",
+        "es" : "Van a la carpeta “Reuniones” cuando haces clic en “Enviar”.",
+        "fr" : "Vont dans le dossier « Réunions » lorsque vous cliquez sur « Envoyer ».",
+        "key" : "Goes to the Meetings folder when you click Send.",
+        "source" : "resource",
+        "table" : "Localizable"
+      },
+      "destination" : {
+        "page" : "meetings",
+        "tab" : "noteApps"
+      },
+      "dictionaryTab" : null,
+      "fallbacks" : [
+
+      ],
+      "id" : "meetingSendEveryoneElse",
+      "kind" : "setting",
+      "parent" : "meetings.tab.noteApps",
+      "searchable" : true,
+      "structure" : "item",
+      "target" : "meetingSendEveryoneElse",
+      "title" : {
+        "catalog" : "Sources/EnviousWispr/Resources/Localizable.xcstrings",
+        "de" : "Alle anderen",
+        "en" : "Everyone else",
+        "es" : "Todos los demás",
+        "fr" : "Tous les autres",
+        "key" : "Everyone else",
+        "source" : "resource",
+        "table" : "Localizable"
+      },
+      "visibility" : "always",
+      "vocabulary" : {
+        "ar" : {
+          "phrases" : [
+            "إرسال ملاحظات الاجتماعات تلقائيًا لغير العملاء",
+            "إرسال ملاحظات اجتماعاتي مع أشخاص جدد تلقائيًا",
+            "إرسال ملاحظات الاجتماعات مع أشخاص خارج قائمة العملاء بدون ضغط زر"
+          ],
+          "title" : "الجميع غيرهم",
+          "words" : [
+            "الإرسال التلقائي",
+            "مجلد الاجتماعات"
+          ]
+        },
+        "bg" : {
+          "phrases" : [
+            "изпращай бележките от срещи с нови хора без да натискам нищо",
+            "автоматично изпращане на бележки от срещи с хора извън списъка с клиенти"
+          ],
+          "title" : "всички останали",
+          "words" : [
+            "автоматично изпращане",
+            "срещи с нови хора"
+          ]
+        },
+        "cs" : {
+          "phrases" : [
+            "automaticky posílat poznámky ze schůzek s novými lidmi",
+            "odesílat poznámky z ostatních schůzek bez kliknutí"
+          ],
+          "title" : "všichni ostatní",
+          "words" : [
+            "ostatní schůzky",
+            "automatické odesílání"
+          ]
+        },
+        "da" : {
+          "phrases" : [
+            "send mødenoter automatisk uden at trykke på send",
+            "send automatisk noter fra møder med nye eller ukendte deltagere"
+          ],
+          "title" : "alle andre",
+          "words" : [
+            "automatisk afsendelse"
+          ]
+        },
+        "de" : {
+          "phrases" : [
+            "Notizen für nicht gelistete Kunden automatisch senden",
+            "Meetingnotizen mit neuen oder unbekannten Kontakten automatisch senden",
+            "Notizen aus allen anderen Meetings automatisch senden"
+          ],
+          "words" : [
+            "automatisch senden",
+            "sonstige Meetings"
+          ]
+        },
+        "el" : {
+          "phrases" : [
+            "να στέλνονται χωρίς κλικ οι σημειώσεις από συναντήσεις εκτός λίστας πελατών",
+            "αυτόματη αποστολή σημειώσεων για συναντήσεις με άτομα που δεν ξέρω"
+          ],
+          "title" : "όλοι οι υπόλοιποι",
+          "words" : [
+            "αυτόματη αποστολή",
+            "εκτός λίστας πελατών"
+          ]
+        },
+        "en" : {
+          "phrases" : [
+            "send meeting notes automatically without clicking send",
+            "automatically send notes from meetings with new people",
+            "auto send meeting notes for people outside my client list"
+          ],
+          "words" : [
+            "auto send",
+            "non-client meetings"
+          ]
+        },
+        "es" : {
+          "phrases" : [
+            "enviar las notas de las demás reuniones sin pulsar enviar",
+            "enviar automáticamente las notas de reuniones con gente nueva",
+            "enviar automáticamente las notas de reuniones con empresas que no están en mi lista de clientes"
+          ],
+          "words" : [
+            "envío automático de notas"
+          ]
+        },
+        "et" : {
+          "phrases" : [
+            "saada koosolekumärkmed automaatselt",
+            "saada koosolekumärkmed ilma nuppu vajutamata",
+            "saada automaatselt ka uute inimestega peetud koosolekute märkmed"
+          ],
+          "title" : "kõik teised",
+          "words" : [
+            "automaatne saatmine"
+          ]
+        },
+        "fi" : {
+          "phrases" : [
+            "lähetä kokousmuistiinpanot automaattisesti ilman klikkausta",
+            "lähetä muistiinpanot myös tapaamisista uusien ihmisten kanssa",
+            "lähetä automaattisesti myös asiakaslistan ulkopuolisten kokousten muistiinpanot"
+          ],
+          "title" : "kaikki muut",
+          "words" : [
+            "automaattinen lähetys"
+          ]
+        },
+        "fr" : {
+          "phrases" : [
+            "envoyer automatiquement vos notes de réunion pour les personnes qui ne sont pas dans votre liste de clients",
+            "envoyer sans clic vos notes de réunion avec de nouveaux contacts",
+            "activer l’envoi automatique des notes des autres réunions"
+          ],
+          "words" : [
+            "envoi automatique",
+            "envoi sans clic",
+            "dossier Réunions"
+          ]
+        },
+        "hi" : {
+          "phrases" : [
+            "बाकी मीटिंग के नोट्स बिना क्लिक किए भेजें",
+            "नए लोगों के साथ हुई मीटिंग के नोट्स अपने आप भेजें"
+          ],
+          "title" : "बाकी सभी",
+          "words" : [
+            "ऑटो सेंड"
+          ]
+        },
+        "hr" : {
+          "phrases" : [
+            "automatski šalji bilješke sa sastanaka s novim ljudima",
+            "šalji bilješke s ostalih sastanaka bez klika",
+            "automatski šalji bilješke sa sastanaka s ljudima koji nisu na popisu klijenata"
+          ],
+          "title" : "svi ostali",
+          "words" : [
+            "automatsko slanje"
+          ]
+        },
+        "hu" : {
+          "phrases" : [
+            "a többi megbeszélés jegyzeteinek automatikus küldése",
+            "jegyzetek mentése új vagy ismeretlen résztvevőkkel tartott megbeszélések után",
+            "jegyzetek küldése kattintás nélkül a többi megbeszélés után"
+          ],
+          "title" : "mindenki más",
+          "words" : [
+            "automatikus küldés",
+            "többi megbeszélés"
+          ]
+        },
+        "it" : {
+          "phrases" : [
+            "inviare le note delle altre riunioni senza cliccare su invia",
+            "inviare automaticamente le note delle riunioni con persone che incontro per la prima volta"
+          ],
+          "title" : "tutti gli altri",
+          "words" : [
+            "invio automatico"
+          ]
+        },
+        "ja" : {
+          "phrases" : [
+            "初めて会う相手との会議メモを自動で送る",
+            "取引先リストにない相手との会議メモをクリックせずに送る"
+          ],
+          "title" : "その他の人",
+          "words" : [
+            "自動送信",
+            "未登録の相手"
+          ]
+        },
+        "ko" : {
+          "phrases" : [
+            "처음 만난 사람과의 회의 메모 자동으로 보내기",
+            "고객 목록에 없는 사람과의 회의 메모 자동 전송",
+            "클릭 없이 회의 메모 보내기"
+          ],
+          "title" : "그 외 모든 사람",
+          "words" : [
+            "자동 전송",
+            "자동 보내기"
+          ]
+        },
+        "lt" : {
+          "phrases" : [
+            "automatiškai siųsti susitikimų užrašus",
+            "siųsti susitikimų užrašus be paspaudimo",
+            "siųsti susitikimų su naujais žmonėmis užrašus"
+          ],
+          "title" : "visi kiti",
+          "words" : [
+            "automatinis siuntimas",
+            "kiti susitikimai"
+          ]
+        },
+        "lv" : {
+          "phrases" : [
+            "automātiski sūtīt sapulču piezīmes",
+            "nosūtīt sapulču piezīmes bez klikšķa",
+            "sūtīt piezīmes no sapulcēm ar jauniem cilvēkiem"
+          ],
+          "title" : "visi pārējie",
+          "words" : [
+            "automātiska nosūtīšana"
+          ]
+        },
+        "mt" : {
+          "phrases" : [
+            "ibgħat in-noti tal-laqgħat l-oħra awtomatikament",
+            "ibgħat in-noti tal-laqgħat ma’ nies li ma nafx mingħajr ma nagħfas xejn"
+          ],
+          "title" : "l-oħrajn kollha",
+          "words" : [
+            "bgħit awtomatiku",
+            "mingħajr klikk"
+          ]
+        },
+        "nl" : {
+          "phrases" : [
+            "vergadernotities automatisch versturen",
+            "vergadernotities versturen zonder te klikken",
+            "notities van vergaderingen met nieuwe mensen automatisch versturen"
+          ],
+          "title" : "alle anderen",
+          "words" : [
+            "automatisch verzenden"
+          ]
+        },
+        "pl" : {
+          "phrases" : [
+            "automatycznie wysyłaj notatki ze spotkań z nowymi osobami",
+            "wysyłaj notatki ze spotkań spoza listy klientów bez klikania"
+          ],
+          "title" : "wszyscy pozostali",
+          "words" : [
+            "automatyczna wysyłka"
+          ]
+        },
+        "pt" : {
+          "phrases" : [
+            "enviar automaticamente as notas das reuniões com pessoas novas",
+            "enviar sem clicar as notas das reuniões com quem não está na lista de clientes"
+          ],
+          "title" : "todos os outros",
+          "words" : [
+            "envio automático"
+          ]
+        },
+        "ro" : {
+          "phrases" : [
+            "trimite automat notițele de la întâlnirile cu persoane noi",
+            "trimite fără clic notițele de la întâlnirile cu firme care nu sunt în lista de clienți"
+          ],
+          "title" : "toți ceilalți",
+          "words" : [
+            "trimitere automată"
+          ]
+        },
+        "ru" : {
+          "phrases" : [
+            "автоматически отправлять заметки со встреч с новыми людьми",
+            "отправлять заметки с остальных встреч без нажатия кнопки"
+          ],
+          "title" : "все остальные",
+          "words" : [
+            "автоотправка заметок",
+            "встречи вне списка клиентов"
+          ]
+        },
+        "sk" : {
+          "phrases" : [
+            "automaticky posielať poznámky zo stretnutí mimo zoznamu klientov",
+            "posielať poznámky zo stretnutí s novými ľuďmi bez kliknutia"
+          ],
+          "title" : "všetci ostatní",
+          "words" : [
+            "automatické odosielanie",
+            "stretnutia s neznámymi ľuďmi"
+          ]
+        },
+        "sl" : {
+          "phrases" : [
+            "pošlji zapiske z drugih sestankov brez klika",
+            "samodejno pošlji zapiske s sestankov z ljudmi, ki jih ni na seznamu strank",
+            "samodejno pošlji zapiske s sestankov z novimi ljudmi"
+          ],
+          "title" : "vsi drugi",
+          "words" : [
+            "samodejno pošiljanje",
+            "sestanki zunaj seznama strank"
+          ]
+        },
+        "sv" : {
+          "phrases" : [
+            "skicka anteckningar från möten med nya personer automatiskt",
+            "skicka mötesanteckningar utan att klicka för möten med andra än mina kunder"
+          ],
+          "title" : "alla andra",
+          "words" : [
+            "autosändning",
+            "övriga möten"
+          ]
+        },
+        "tr" : {
+          "phrases" : [
+            "müşteri listemde olmayan kişilerle yaptığım toplantıların notlarını otomatik gönder",
+            "yeni tanıştığım kişilerle yaptığım toplantıların notlarını gönder düğmesine basmadan gönder"
+          ],
+          "title" : "diğer herkes",
+          "words" : [
+            "otomatik gönderim"
+          ]
+        },
+        "uk" : {
+          "phrases" : [
+            "автоматично надсилати нотатки з інших зустрічей",
+            "надсилати нотатки із зустрічей з новими людьми без натискання кнопки",
+            "автоматично надсилати нотатки із зустрічей з тими, кого немає в списку клієнтів"
+          ],
+          "title" : "усі інші",
+          "words" : [
+            "автонадсилання нотаток",
+            "нові співрозмовники"
+          ]
+        },
+        "vi" : {
+          "phrases" : [
+            "tự động gửi ghi chú cuộc họp với người mới",
+            "gửi ghi chú cuộc họp ngoài danh sách khách hàng mà không cần bấm gửi"
+          ],
+          "title" : "những người còn lại",
+          "words" : [
+            "tự động gửi"
+          ]
+        },
+        "zh" : {
+          "phrases" : [
+            "不用点发送就能自动发送其他会议的笔记",
+            "跟新认识的人开完会后自动发送会议笔记",
+            "自动发送客户名单外的会议笔记"
+          ],
+          "title" : "其他人",
+          "words" : [
+            "自动发送",
+            "名单外会议"
           ]
         }
       }

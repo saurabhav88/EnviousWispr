@@ -98,6 +98,9 @@ enum DesignPartsSheets {
     "NoteAppFolderField": "noteApps",
     "NoteSampleCard": "noteApps",
     "NoteAppSetupSheet": "noteApps",
+    "NoteAppPlaceField": "noteApps",
+    "NoteAppClientsSection": "noteApps",
+    "NoteAppClientEditSheet": "noteApps",
   ]
 
   /// `filePage`: the real Set up page of Transcribe a File, which only the `filePages` sheet
@@ -663,6 +666,15 @@ enum DesignPartsSheets {
         canCancel: canCancel)
     }
 
+    private func popUp(_ suggestion: MeetingSendSuggestion) -> some View {
+      MeetingSendPopover(
+        popUp: .init(meetingID: UUID(), mode: .send([.obsidian])), sender: parts.sender,
+        noteApps: parts.noteApps, suggestion: { suggestion }, close: {}
+      )
+      .sunlitSurfaceRoot()
+      .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+    }
+
     var body: some View {
       VStack(alignment: .leading, spacing: 16) {
         DesignPartsSheets.label("NoteAppTickRow, on and off")
@@ -689,36 +701,51 @@ enum DesignPartsSheets {
         Self.line(.saved(Self.about(.create)))
         Self.line(.conflict(Self.about(.update)))
         Self.line(.vaultGone(Self.about(.create, canCancel: true)))
-        DesignPartsSheets.label("MeetingSendPopover")
-        MeetingSendPopover(
-          popUp: .init(meetingID: UUID(), mode: .send([.obsidian])), sender: parts.sender,
-          noteApps: parts.noteApps, close: {}
-        )
-        .sunlitSurfaceRoot()
-        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        DesignPartsSheets.label("MeetingSendPopover, with a known client and without one")
+        popUp(parts.suggestion)
+        popUp(.init())
         DesignPartsSheets.label("NoteAppSetupSheet, at three quarters of its size")
         NoteAppSetupSheet(model: parts.setup)
           .sunlitSurfaceRoot()
           .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
           .scaleEffect(0.75, anchor: .topLeading)
-          .frame(width: 540, height: 420, alignment: .topLeading)
+          .frame(width: 540, height: 495, alignment: .topLeading)
+        DesignPartsSheets.label("NoteAppClientsSection")
+        NoteAppClientsSection()
+        DesignPartsSheets.label("NoteAppClientEditSheet, with NoteAppPlaceField")
+        NoteAppClientEditSheet(
+          model: .init(subject: .client(parts.client.id), noteApps: parts.noteApps)
+        )
+        .sunlitSurfaceRoot()
+        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
       }
       .padding(16)
+      .environment(parts.noteApps).environment(parts.sender)
+      .environment(parts.settings).environment(parts.permissions)
     }
   }
 
-  /// The state behind `NoteAppsSheet`. The pop-up reads an empty vault in the test folder; the
-  /// setup window has one with a fixed path, which is on no disk.
+  /// The state behind `NoteAppsSheet`. The pop-up reads a vault without notes in the test folder;
+  /// the setup window has one with a fixed path, which is on no disk.
   @MainActor
   struct NoteAppsParts {
     let noteApps: NoteAppsModel
     let sender: MeetingNoteSender
     let setup: NoteAppSetupModel
+    let client: NoteAppsSetup.ClientRule
+    /// The same client with its switch off, so the pop-up has its box.
+    let suggestion: MeetingSendSuggestion
+    let settings = SettingsManager(
+      defaults: TestDefaults.suite("design-parts-\(UUID().uuidString)")!)
+    let permissions = PermissionsService(
+      calendarReader: { .granted }, emitTelemetry: { _, _, _ in },
+      initialSnapshot: .init(calendarStatus: .granted), selfHeal: nil,
+      flagStore: TestDefaults.permissionFlags())
 
     init() {
       let folder = TestTemporaryDirectory.url.appending(path: "NoteAppsSheet-\(UUID().uuidString)")
       let vault = folder.appending(path: "Work", directoryHint: .isDirectory)
-      for name in [".obsidian", "Meetings"] {
+      for name in [".obsidian", "Meetings", "Clients/Acme"] {
         try? FileManager.default.createDirectory(
           at: vault.appending(path: name), withIntermediateDirectories: true)
       }
@@ -732,6 +759,22 @@ enum DesignPartsSheets {
         return model
       }
       let noteApps = model(vault: vault.path(percentEncoded: false), in: "PopUp")
+      let client = NoteAppsSetup.ClientRule(
+        name: "Acme", domains: ["acme.com"],
+        place: .obsidian(
+          vaultPath: vault.path(percentEncoded: false), bookmark: nil, folder: "Meetings"),
+        automaticSince: .now)
+      _ = noteApps.save { $0.clients = [client] }
+      self.client = client
+      suggestion = .init(
+        who: .client(
+          .existing(
+            .init(
+              name: "Acme", domains: ["acme.com"],
+              place: .obsidian(
+                vaultPath: vault.path(percentEncoded: false), bookmark: nil,
+                folder: "Clients/Acme")))),
+        people: ["Dana Lee", "Sam Ortiz"])
       self.noteApps = noteApps
       sender = MeetingNoteSender(
         dependencies: .init(

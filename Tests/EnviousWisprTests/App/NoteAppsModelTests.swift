@@ -55,6 +55,106 @@ struct NoteAppsModelTests {
     #expect(changes == 0)
   }
 
+  private final class Clock {
+    var date = Date(timeIntervalSince1970: 1_000)
+  }
+
+  private func place(_ folder: String) -> NotePlace {
+    .obsidian(vaultPath: "/v", bookmark: nil, folder: folder)
+  }
+
+  private func reloaded() -> NoteAppsSetup { NoteAppsModel(store: store).setup }
+
+  @Test("a client is added once per domain, and each change is there after a reload")
+  func addClient() throws {
+    let model = NoteAppsModel(store: store)
+    #expect(model.addClient(name: "Acme", domains: ["Acme.com"], place: place("Clients/Acme")))
+    #expect(model.addClient(name: "Beta", domains: ["beta.io"], place: place("Clients/Beta")))
+    #expect(reloaded().clients.map(\.name) == ["Acme", "Beta"])
+    #expect(reloaded().clients.first?.domains == ["acme.com"])
+
+    let id = try #require(model.setup.clients.first?.id)
+    #expect(
+      model.addClient(
+        name: "Acme Inc", domains: ["acme.com", "acme.de"], place: place("Clients/Inc")))
+    let clients = reloaded().clients
+    #expect(clients.count == 2)
+    #expect(clients.first?.id == id)
+    #expect(clients.first?.name == "Acme Inc")
+    #expect(clients.first?.domains == ["acme.com", "acme.de"])
+    #expect(clients.first?.place == place("Clients/Inc"))
+  }
+
+  @Test("off and on again gives a new date; a saved edit keeps the date and the domains")
+  func automaticDates() throws {
+    let clock = Clock()
+    let model = NoteAppsModel(store: store, now: { clock.date })
+    #expect(model.addClient(name: "Acme", domains: ["acme.com"], place: place("Clients/Acme")))
+    var client = try #require(model.setup.clients.first)
+    #expect(client.automaticSince == nil)
+    #expect(model.setAutomatic(true, client: client.id))
+    #expect(reloaded().clients.first?.automaticSince == Date(timeIntervalSince1970: 1_000))
+
+    client.name = "Acme Inc"
+    client.place = place("Other")
+    client.domains = []
+    #expect(model.saveClient(client))
+    let edited = try #require(reloaded().clients.first)
+    #expect(edited.name == "Acme Inc")
+    #expect(edited.place == place("Other"))
+    #expect(edited.domains == ["acme.com"])
+    #expect(edited.automaticSince == Date(timeIntervalSince1970: 1_000))
+
+    #expect(model.setAutomatic(false, client: client.id))
+    #expect(reloaded().clients.first?.automaticSince == nil)
+    clock.date = Date(timeIntervalSince1970: 2_000)
+    #expect(model.setAutomatic(true, client: client.id))
+    #expect(reloaded().clients.first?.automaticSince == Date(timeIntervalSince1970: 2_000))
+
+    #expect(model.removeClient(client.id))
+    #expect(reloaded().clients.isEmpty)
+    #expect(model.removeClient(client.id) == false)
+    #expect(model.saveClient(client) == false)
+  }
+
+  @Test("everyone else is turned on, moved with its folder, and turned off, on disk")
+  func everyoneElse() throws {
+    let clock = Clock()
+    let model = NoteAppsModel(store: store, now: { clock.date })
+    #expect(model.save { turnOn(&$0) })
+    #expect(model.turnOnEveryoneElse(app: .obsidian))
+    #expect(
+      reloaded().everyoneElse
+        == .init(app: .obsidian, automaticSince: Date(timeIntervalSince1970: 1_000)))
+    clock.date = Date(timeIntervalSince1970: 2_000)
+    #expect(model.saveEveryoneElse(app: .obsidian, meetings: place("Calls")))
+    #expect(reloaded()[.obsidian]?.meetings == place("Calls"))
+    #expect(reloaded().everyoneElse?.automaticSince == Date(timeIntervalSince1970: 1_000))
+    #expect(model.turnOffEveryoneElse())
+    #expect(reloaded().everyoneElse == nil)
+  }
+
+  @Test("closing the line above the Meetings list is on disk")
+  func closeFailureLine() {
+    let model = NoteAppsModel(store: store, now: { Date(timeIntervalSince1970: 1_000) })
+    #expect(model.closeFailureLine())
+    #expect(reloaded().failureLineClosedAt == Date(timeIntervalSince1970: 1_000))
+  }
+
+  @Test("a client change that cannot be saved changes nothing")
+  func failedClientSave() throws {
+    let model = NoteAppsModel(store: store)
+    #expect(model.addClient(name: "Acme", domains: ["acme.com"], place: place("Clients/Acme")))
+    let before = model.setup
+    let id = try #require(before.clients.first?.id)
+    try Data(#"{"formatVersion": 99}"#.utf8).write(to: file)
+    #expect(model.addClient(name: "B", domains: ["b.io"], place: place("B")) == false)
+    #expect(model.setAutomatic(true, client: id) == false)
+    #expect(model.removeClient(id) == false)
+    #expect(model.turnOnEveryoneElse(app: .obsidian) == false)
+    #expect(model.setup == before)
+  }
+
   @Test("another vault takes the folders of the old one; other apps keep their places")
   func anotherVault() throws {
     let folder = directory.appending(path: "New vault", directoryHint: .isDirectory)

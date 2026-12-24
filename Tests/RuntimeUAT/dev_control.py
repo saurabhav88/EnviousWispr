@@ -340,9 +340,12 @@ and text. With no transcript, the local after-recording pass supplies the turns.
 {"calendar": {"title", "rivalEvents", "isCanceled"}, "attendees": [{"name", "email",
 "role", "status", "isSelf", "isOrganizer"}], "callParties": [{"name", "number"}]}.
 meeting note-apps reads the notes apps setup; note-apps-set turns Obsidian on (--vault, an
-absolute Obsidian vault folder) or off. meeting send asks the sender to send a meeting's note
-(changed says whether anything moved); meeting sent reads menu state, lines and our record; meeting sent-act presses
-one button. Folders and note ids show only with --paths; no reply holds note text.
+absolute Obsidian vault folder) or off. note-client-add saves a client with its switch off;
+note-client-switch and note-client-remove take the id that note-apps prints; note-everyone-else
+on|off is the switch for all other meetings. meeting send asks the sender to send a meeting's note
+(changed says whether anything moved); meeting sent reads menu state, lines, our record and what
+the send pop-up suggests; meeting sent-act presses one button. Folders, note ids, client names and
+mail domains show only with --paths; no reply holds note text.
 --title names the fixture. meeting import-status ID reads an accepted import on the same launch.
 After relaunch, meeting get ID reads any saved meeting. Reuse the ID with --request-id
 to retry the same import without creating another meeting.
@@ -641,6 +644,18 @@ def build_parser():
     apps_set.add_argument("--vault")
     apps_set.add_argument("--folder")
     apps_set.add_argument("--parts", help="comma separated: " + ",".join(NOTE_PARTS))
+    client_add = meeting.add_parser("note-client-add")
+    client_add.add_argument("--name", required=True)
+    client_add.add_argument("--domain", action="append", required=True, help="repeat for several")
+    client_add.add_argument("--app", choices=NOTE_APPS, required=True)
+    client_add.add_argument("--folder", help="default: the Meetings folder")
+    client_switch = meeting.add_parser("note-client-switch")
+    client_switch.add_argument("id")
+    client_switch.add_argument("state", choices=ON_OFF)
+    meeting.add_parser("note-client-remove").add_argument("id")
+    everyone = meeting.add_parser("note-everyone-else")
+    everyone.add_argument("state", choices=ON_OFF)
+    everyone.add_argument("--app", choices=NOTE_APPS, help="with on: the app that gets the notes")
     send = meeting.add_parser("send")
     send.add_argument("id")
     send.add_argument("--app", choices=NOTE_APPS, required=True)
@@ -913,6 +928,23 @@ def route(args):
             wire["folder"] = args.folder
         if args.parts is not None:
             wire["parts"] = args.parts.split(",")
+        return "meeting.noteApps.set", wire, True
+    if key == ("meeting", "note-client-add"):
+        wire = {"client": "add", "name": args.name, "domains": args.domain, "app": args.app}
+        if args.folder is not None:
+            wire["folder"] = args.folder
+        return "meeting.noteApps.set", wire, True
+    if key == ("meeting", "note-client-switch"):
+        wire = {"client": "switch", "id": args.id, "on": args.state == "on"}
+        return "meeting.noteApps.set", wire, True
+    if key == ("meeting", "note-client-remove"):
+        return "meeting.noteApps.set", {"client": "remove", "id": args.id}, True
+    if key == ("meeting", "note-everyone-else"):
+        on = args.state == "on"
+        if on != (args.app is not None):
+            raise CliError("usage", "note-everyone-else takes --app with on, and only then",
+                           EXIT_USAGE)
+        wire = {"everyoneElse": True, "app": args.app} if on else {"everyoneElse": False}
         return "meeting.noteApps.set", wire, True
     if key == ("meeting", "send"):
         wire = {"meetingID": args.id, "app": args.app}

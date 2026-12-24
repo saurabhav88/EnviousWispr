@@ -18,6 +18,10 @@ public struct MeetingDocumentsManifest: Sendable, Equatable, Codable {
   /// its attempt ends, so a relaunch finishes a summary a quit interrupted. Nil and false mean
   /// none is owed. Optional, so a manifest written before this field decodes unchanged.
   public var summaryPending: Bool?
+  /// #5652: a summary that was asked for ended without one: it failed, or the meeting changed while
+  /// it was written. Cleared when a new one starts or is saved. A note that should hold the summary
+  /// then waits for the user, also after a relaunch.
+  public var summaryMissed: Bool?
   /// #4611: the meeting as it was (its current summary inputs) when the person dismissed the
   /// "summary may be out of date" notice. The notice stays hidden while the meeting still
   /// matches this, and shows again after any newer change. Cleared when a summary with other
@@ -26,12 +30,13 @@ public struct MeetingDocumentsManifest: Sendable, Equatable, Codable {
 
   public init(
     notes: Notes? = nil, summary: Summary? = nil, summaryPending: Bool? = nil,
-    summaryNoticeDismissed: SummaryInputs? = nil
+    summaryMissed: Bool? = nil, summaryNoticeDismissed: SummaryInputs? = nil
   ) {
     formatVersion = Self.currentFormatVersion
     self.notes = notes
     self.summary = summary
     self.summaryPending = summaryPending
+    self.summaryMissed = summaryMissed
     self.summaryNoticeDismissed = summaryNoticeDismissed
   }
 

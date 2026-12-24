@@ -33,6 +33,7 @@ struct MeetingSummaryOwnerTests {
     var execution: MeetingSummary.Execution = .hosted
     var physicalMemoryBytes: UInt64 = 16 * (1 << 30)
     var unavailable: MeetingSummaryProviders.Unavailable?
+    var isWaitingForDownload = false
     var window = MeetingSummary.Window(contextTokens: 128_000, outputReserveTokens: 1_500)
     /// #4353 D6: the cloud model list the owner reads, and each list `prepare` received.
     var cloudModelList: CloudModelList?
@@ -254,6 +255,7 @@ struct MeetingSummaryOwnerTests {
               waitForDeadline: waitForDeadline, admit: admit, complete: complete)
           },
           artifactRevision: { _ in world.artifactRevision },
+          isEGMWaitingForDownload: { world.isWaitingForDownload },
           physicalMemoryBytes: { world.physicalMemoryBytes }),
         documents: documents ?? self.documents, lane: lane)
     }
@@ -391,6 +393,57 @@ struct MeetingSummaryOwnerTests {
     #expect(rig.world.titles == ["Friday launch plan"])
     // #5652: the note is made after the title, so it never has the old one.
     #expect(rig.world.titlesAtContentReady == [1])
+  }
+
+  /// #5652: when this fails, a note for an app that gets no summary never goes, or a note goes
+  /// without the summary that the user asked for.
+  @Test("work that ends without a summary looks at the note again, and a failure still holds it")
+  func endWithoutSummary() async throws {
+    let rig = try Rig()
+    let id = try rig.readyMeeting()
+    #expect(rig.owner.noteHold(id) == nil)
+    rig.world.holdCalls = true
+    rig.world.callFailures = [LLMError.requestFailed("synthetic")]
+    _ = await Self.schedule(rig, id)
+    await Self.eventually("calling") { rig.world.callsWaiting == 1 }
+    #expect(rig.owner.noteHold(id) == .working)
+    #expect(rig.world.titlesAtContentReady.isEmpty)
+    rig.world.releaseCall()
+    await Self.eventually("ended") { rig.world.titlesAtContentReady.count == 1 }
+    #expect(rig.owner.noteHold(id) == .failed)
+
+    let compared = try rig.readyMeeting()
+    _ = try rig.store.saveSummary("Mine.", origin: .userEdited, inputs: nil, meeting: compared)
+    rig.world.holdCalls = false
+    rig.owner.startPreview(
+      compared,
+      with: HistoryPolishChoice(provider: .claude, model: "claude-test", sendsTextOffMac: true))
+    _ = try await rig.preview(compared)
+    #expect(rig.owner.noteHold(compared) == .working, "the user has not chosen yet")
+    rig.owner.discardPreview(compared)
+    #expect(rig.owner.noteHold(compared) == nil)
+    #expect(rig.world.titlesAtContentReady.count == 2)
+  }
+
+  /// #5652: when this fails, a note for an app that gets no summary does not go while the
+  /// summary's model is still downloading.
+  @Test("a summary that waits for its model stays owed, and the note is looked at again")
+  func modelStillDownloads() async throws {
+    let rig = try Rig()
+    let id = try rig.readyMeeting()
+    rig.world.provider = .egM
+    rig.world.unavailable = .notReady
+    rig.world.isWaitingForDownload = true
+    rig.world.holdPrepare = true
+    #expect(await Self.schedule(rig, id) == .scheduled)
+    await Self.eventually("preparing") { rig.world.preparing }
+    #expect(rig.owner.noteHold(id) == .working)
+    #expect(rig.world.titlesAtContentReady.isEmpty)
+    rig.world.releasePrepare()
+    await Self.eventually("looked at again") { rig.world.titlesAtContentReady.count == 1 }
+    #expect(rig.owner.noteHold(id) == nil)
+    #expect(try rig.manifest(id).summaryPending == true)
+    #expect(rig.world.finished.isEmpty)
   }
 
   @Test("#4012: an answer that is only a Title line keeps the summary saved before")
@@ -751,6 +804,13 @@ struct MeetingSummaryOwnerTests {
     #expect(rig.world.finished == [Self.row(.stale, .hosted)])
     #expect(rig.summaryOnDisk(id) == nil)
     #expect(try rig.manifest(id).summaryPending == nil)
+    #expect(try rig.manifest(id).summaryMissed == true, "the meeting's note waits for the user")
+
+    rig.world.duringCall = nil
+    rig.owner.writeAgain(id, replacing: nil)
+    await Self.eventually("written") { rig.world.finished.count == 2 }
+    #expect(rig.summaryOnDisk(id) != nil)
+    #expect(try rig.manifest(id).summaryMissed == nil)
   }
 
   static let acmeFacts = MeetingPromptFacts(
@@ -1420,6 +1480,7 @@ struct MeetingSummaryOwnerTests {
       #expect(rig.world.calls.isEmpty)
       #expect(rig.summaryOnDisk(id) == nil)
       #expect(try rig.manifest(id).summaryPending == nil)
+      #expect(try rig.manifest(id).summaryMissed == (noWords ? nil : true))
       #expect(rig.owner.activity[id] == nil)
     }
   }
@@ -1504,6 +1565,7 @@ struct MeetingSummaryOwnerTests {
       } else {
         #expect(rig.owner.activity[id] == .failed(expectedProblem))
       }
+      #expect(try rig.manifest(id).summaryMissed == true, "still known after a relaunch")
       #expect(
         rig.world.logs == [
           "meeting summary finished outcome=failed provider=hosted reason=\(reason.rawValue)"

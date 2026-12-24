@@ -1,6 +1,7 @@
 import Foundation
 import Observation
 import Testing
+import os
 
 @testable import EnviousWisprAppKit
 @testable import EnviousWisprCore
@@ -566,6 +567,38 @@ struct MeetingDocumentsOwnerTests {
     #expect(try String(contentsOf: url, encoding: .utf8) == "latest")
   }
 
+  /// #5652: when this fails, a note that goes by itself says that the user's notes could not be
+  /// saved, although the user only went on typing.
+  @Test("what is typed while a save runs is saved too; only a save that fails is a failure")
+  func flushTypingKeepsUp() async throws {
+    let harness = try Harness()
+    var record = MeetingRecord(engine: .parakeet, trackStatus: [.microphone: .captured])
+    record.state = .ready
+    try harness.store.create(record)
+    var typing = ["second", "third"]
+    var type: (@MainActor (String) -> Void)?
+    let documents = MeetingDocumentsOwner(
+      writer: MeetingFileWriter(store: harness.store, writeRecord: { try $0.save($1) }),
+      dependencies: .init(
+        debounce: {}, log: { _ in },
+        afterEditWrite: { if !typing.isEmpty { type?(typing.removeFirst()) } }))
+    type = { documents.setNotes(record.id, $0) }
+    try #require(await documents.load(record.id))
+
+    documents.setNotes(record.id, "first")
+    #expect(await documents.flushTyping(record.id))
+    #expect(Self.notesOnDisk(harness, record.id) == "third")
+
+    let folder = harness.store.notesURL(for: record.id).deletingLastPathComponent()
+    try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: folder.path)
+    defer {
+      try? FileManager.default.setAttributes(
+        [.posixPermissions: 0o700], ofItemAtPath: folder.path)
+    }
+    documents.setNotes(record.id, "fourth")
+    #expect(await documents.flushTyping(record.id) == false)
+  }
+
   @Test("unsaved notes hold a relaunch at once, and still after a failed save has drained")
   func relaunchWaitsAfterFailedSave() async throws {
     let harness = try Harness()
@@ -809,14 +842,48 @@ struct MeetingDocumentsOwnerTests {
     let absent = try Self.readyMeeting(harness)
     try #require(await documents.load(absent.id))
     #expect(documents.context(absent.id) == nil)
+    #expect(!documents.hasUnknownFacts(withFacts.id) && !documents.hasUnknownFacts(absent.id))
 
     let damaged = try Self.readyMeeting(harness)
     let damagedBytes = Data("{nope".utf8)
     try damagedBytes.write(to: harness.store.contextURL(for: damaged.id))
     try #require(await documents.load(damaged.id))
     #expect(documents.context(damaged.id) == nil)
+    #expect(documents.hasUnknownFacts(damaged.id), "not the same as nobody invited")
     #expect(try Data(contentsOf: harness.store.contextURL(for: damaged.id)) == damagedBytes)
     #expect(documents.context(withFacts.id)?.attendees.count == 1, "other meetings unaffected")
+  }
+
+  /// #5652: when this fails, a colleague counts as a client, or typing redraws the line.
+  @Test("the user's own mail domains come from every meeting read, and change only when they grow")
+  func ownDomains() async throws {
+    let harness = try Harness()
+    let documents = Self.factsOwner(harness)
+    func me(_ email: String) -> MeetingFact {
+      AttendeeFact(
+        name: "Me", email: email, role: .required, status: .accepted, isSelf: true,
+        isOrganizer: false
+      ).fact(source: MeetingFact.eventKitSource, capturedAt: Date(timeIntervalSince1970: 0))
+    }
+    let read = try Self.readyMeeting(harness)
+    try harness.store.appendFacts(
+      [me("me@OurCo.com"), Self.invitee("Ana", "ana@acme.com")], meeting: read.id)
+    try #require(await documents.load(read.id))
+    #expect(documents.ownDomains == ["ourco.com"])
+
+    let changed = OSAllocatedUnfairLock(initialState: false)
+    withObservationTracking {
+      _ = documents.ownDomains
+    } onChange: {
+      changed.withLock { $0 = true }
+    }
+    let recorded = try Self.readyMeeting(harness)
+    documents.setNotes(read.id, "typed")
+    #expect(await documents.recordFacts(recorded.id, [me("other@ourco.com")]))
+    #expect(changed.withLock { $0 } == false)
+    #expect(await documents.recordFacts(recorded.id, [me("me@second.org")]))
+    #expect(documents.ownDomains == ["ourco.com", "second.org"])
+    #expect(changed.withLock { $0 })
   }
 
   @Test("facts save before any read, keep unknown facts, and leave notes unread and untouched")
@@ -869,6 +936,7 @@ struct MeetingDocumentsOwnerTests {
     try Data("{nope".utf8).write(to: harness.store.contextURL(for: record.id))
     #expect(await documents.recordFacts(record.id, [Self.invitee("Dana Lee", "dana@acme.com")]) == false)
     #expect(documents.context(record.id) == nil)
+    #expect(documents.hasUnknownFacts(record.id))
     #expect(documents.invitedSearchTerms(record.id) == [])
     #expect(documents.hasPendingWork == false)
     #expect(logs.lines.contains { $0.hasPrefix("meeting facts save failed error=") })

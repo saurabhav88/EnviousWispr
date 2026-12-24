@@ -89,7 +89,7 @@ struct HistoryDiaryView<
               result: canSelect ? result : nil)
           }
           if tab == .meetings, isSelecting == false {
-            HistoryMeetingsBar()
+            HistoryMeetingsBar(coordinator: coordinator)
           }
           if listShowsUpdating {
             Label("Updating History…", systemImage: "clock.arrow.circlepath")
@@ -925,17 +925,27 @@ struct HistoryDestinationBar: View {
 }
 
 /// The Meetings tab's own notices under the filter row: the call sound explainer when it is due
-/// for a Start from History (it stands in for the Record button), and the count of meetings a
-/// newer version saved. Nil-sized when neither applies.
+/// for a Start from History (it stands in for the Record button), the notes that were not sent,
+/// and the count of meetings a newer version saved. Nil-sized when none applies.
 private struct HistoryMeetingsBar: View {
+  let coordinator: TranscriptCoordinator
   @Environment(MeetingCoordinator.self) private var meetings
   @Environment(MeetingStartFlow.self) private var startFlow
+  @Environment(MeetingNoteSender.self) private var noteSender: MeetingNoteSender?
+  @Environment(NoteAppsModel.self) private var noteApps: NoteAppsModel?
 
   var body: some View {
     let newerLine = HistoryDiaryLayout.newerFormatLine(meetings.newerFormatMeetings.count)
-    if startFlow.pendingExplainer == .history || newerLine != nil {
+    let failures = MeetingNoteFailureSummary(
+      noteSender?.failures() ?? [], closedAt: noteApps?.setup.failureLineClosedAt)
+    if startFlow.pendingExplainer == .history || failures != nil || newerLine != nil {
       VStack(alignment: .leading, spacing: 8) {
         if startFlow.pendingExplainer == .history { MeetingCallSoundExplainer() }
+        if let failures {
+          MeetingNoteFailureLine(
+            summary: failures, open: { coordinator.openHistoryMeeting($0) },
+            close: { noteApps?.closeFailureLine() })
+        }
         // Meetings a newer EnviousWispr saved stay on disk, untouched; this build cannot open
         // them, so they are counted here rather than listed (#3972 §4).
         if let newerLine {
@@ -947,6 +957,17 @@ private struct HistoryMeetingsBar: View {
       }
       .frame(maxWidth: .infinity, alignment: .leading)
     }
+  }
+}
+
+extension TranscriptCoordinator {
+  /// Opens a meeting's page from History's Meetings list.
+  fileprivate func openHistoryMeeting(_ meetingID: UUID) {
+    let id = HistoryItemID.meeting(meetingID)
+    let current = browser.requestedHistoryState(for: .meetings)
+    let state = HistoryDiaryLayout.opening(
+      id, in: current, isListed: browser.isListedMeeting(meetingID, under: current))
+    browser.setHistoryState(state, for: .meetings)
   }
 }
 
@@ -1024,11 +1045,7 @@ private struct HistoryMeetingRecordButton: View {
   }
 
   private func openMeeting(_ meetingID: UUID) {
-    let id = HistoryItemID.meeting(meetingID)
-    let current = coordinator.browser.requestedHistoryState(for: .meetings)
-    let state = HistoryDiaryLayout.opening(
-      id, in: current, isListed: coordinator.browser.isListedMeeting(meetingID, under: current))
-    coordinator.browser.setHistoryState(state, for: .meetings)
+    coordinator.openHistoryMeeting(meetingID)
   }
 }
 

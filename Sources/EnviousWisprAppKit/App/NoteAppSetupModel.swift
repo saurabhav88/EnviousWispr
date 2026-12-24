@@ -1,6 +1,7 @@
 import AppKit
 import EnviousWisprCore
 import EnviousWisprNoteApps
+import EnviousWisprServices
 import Foundation
 
 /// The Obsidian setup sheet's choices (#5652). Nothing is saved until Turn on or Save.
@@ -217,6 +218,39 @@ final class NoteAppSetupModel: Identifiable {
           .init(speaker: "Sam Ortiz", seconds: 12, text: second),
         ]),
       parts: parts, headings: .interface)
+  }
+
+  // MARK: - The calendar row
+
+  /// What the "Use my calendar" row draws.
+  enum CalendarRow: Equatable {
+    case toggle(isOn: Bool)
+    case allow
+    case openSettings
+    case unavailable
+  }
+
+  static let calendarTitle = LocalizedStringResource(
+    "Use my calendar", comment: "Note app setup: the switch that finds clients by the calendar.")
+
+  static func calendarRow(_ status: CalendarAccess.Status, usesCalendar: Bool) -> CalendarRow {
+    switch PermissionsPageControls.calendar(status) {
+    case .granted: .toggle(isOn: usesCalendar)
+    case .request: .allow
+    case .denied: .openSettings
+    case .unavailable: .unavailable
+    }
+  }
+
+  /// The EnviousMeet setting itself. Turning it on asks macOS, and a refusal leaves it off.
+  static func setCalendar(
+    _ isOn: Bool, settings: SettingsManager, permissions: PermissionsService
+  ) async {
+    guard isOn else {
+      settings.meetingUseCalendarForNames = false
+      return
+    }
+    await MeetingCalendarNames.turnOn(settings: settings, permissions: permissions)
   }
 
   static func openFolderPanel() async -> URL? {

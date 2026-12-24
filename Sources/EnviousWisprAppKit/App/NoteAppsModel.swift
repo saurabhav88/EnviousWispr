@@ -4,7 +4,7 @@ import EnviousWisprStorage
 import Foundation
 
 /// The notes apps setup as the app uses it (#5652): which apps are on, what they get, and which
-/// client goes where. The file is read at the first use, never at launch.
+/// client goes where. The file is read at the first use.
 @MainActor
 @Observable
 final class NoteAppsModel {
@@ -23,13 +23,15 @@ final class NoteAppsModel {
   @ObservationIgnored var onChange: @MainActor () -> Void = {}
 
   private let store: NoteAppsStore
+  @ObservationIgnored private let now: @MainActor () -> Date
   /// Not observed, so the first read may happen while a view is drawn. `revision` tells the
   /// views about later changes.
   @ObservationIgnored private var loaded: (setup: NoteAppsSetup, state: State)?
   private var revision = 0
 
-  init(store: NoteAppsStore) {
+  init(store: NoteAppsStore, now: @escaping @MainActor () -> Date = Date.init) {
     self.store = store
+    self.now = now
   }
 
   /// Saves a change, on disk first. False: nothing changed.
@@ -49,6 +51,105 @@ final class NoteAppsModel {
     revision += 1
     onChange()
     return true
+  }
+
+  /// Hides the line above the Meetings list until a newer failure.
+  @discardableResult
+  func closeFailureLine() -> Bool {
+    let closedAt = now()
+    return save { $0.failureLineClosedAt = closedAt }
+  }
+
+  // MARK: - Clients
+
+  /// Adds a client. A domain is in one client only, so when one of these is in a client already,
+  /// that client gets the name and the place. `goesByItself` turns its automatic sending on;
+  /// else that stays as it was.
+  @discardableResult
+  func addClient(
+    name: String, domains: [String], place: NotePlace, goesByItself: Bool = false
+  ) -> Bool {
+    var unique: [String] = []
+    for domain in domains.map({ $0.lowercased() }) where !unique.contains(domain) {
+      unique.append(domain)
+    }
+    let since = goesByItself ? now() : nil
+    return save { setup in
+      let holds = { (client: NoteAppsSetup.ClientRule) in
+        client.domains.contains(where: unique.contains)
+      }
+      guard let index = setup.clients.firstIndex(where: holds) else {
+        var client = NoteAppsSetup.ClientRule(name: name, domains: unique, place: place)
+        client.automaticSince = since
+        setup.clients.append(client)
+        return
+      }
+      setup.clients[index].name = name
+      setup.clients[index].place = place
+      if setup.clients[index].automaticSince == nil { setup.clients[index].automaticSince = since }
+      for other in setup.clients.indices where other != index {
+        setup.clients[other].domains.removeAll(where: unique.contains)
+      }
+      let kept = setup.clients[index].domains
+      setup.clients[index].domains = kept + unique.filter { !kept.contains($0) }
+    }
+  }
+
+  /// Saves an edited client. Its domains and its automatic sending stay as they are saved.
+  @discardableResult
+  func saveClient(_ client: NoteAppsSetup.ClientRule) -> Bool {
+    changeClient(client.id) {
+      $0.name = client.name
+      $0.place = client.place
+    }
+  }
+
+  /// Notes that were sent stay where they are.
+  @discardableResult
+  func removeClient(_ id: UUID) -> Bool {
+    guard setup.clients.contains(where: { $0.id == id }) else { return false }
+    return save { $0.clients.removeAll { $0.id == id } }
+  }
+
+  @discardableResult
+  func setAutomatic(_ isOn: Bool, client id: UUID) -> Bool {
+    let since = isOn ? now() : nil
+    return changeClient(id) { $0.automaticSince = since }
+  }
+
+  // MARK: - Everyone else
+
+  /// Every other meeting goes to this app's Meetings folder by itself.
+  @discardableResult
+  func turnOnEveryoneElse(app: NoteApp) -> Bool {
+    let since = now()
+    return save { $0.everyoneElse = .init(app: app, automaticSince: since) }
+  }
+
+  @discardableResult
+  func turnOffEveryoneElse() -> Bool {
+    save { $0.everyoneElse = nil }
+  }
+
+  /// Saves the Meetings folder of an app. Automatic sending, when on, moves to that app and
+  /// keeps its date.
+  @discardableResult
+  func saveEveryoneElse(app: NoteApp, meetings: NotePlace) -> Bool {
+    guard setup[app] != nil else { return false }
+    return save { setup in
+      setup[app]?.meetings = meetings
+      setup.everyoneElse?.app = app
+    }
+  }
+
+  private func changeClient(
+    _ id: UUID, _ change: (inout NoteAppsSetup.ClientRule) -> Void
+  ) -> Bool {
+    guard setup.clients.contains(where: { $0.id == id }) else { return false }
+    return save { setup in
+      guard let index = setup.clients.firstIndex(where: { $0.id == id }) else { return }
+      change(&setup.clients[index])
+    }
   }
 
   private var current: (setup: NoteAppsSetup, state: State) {

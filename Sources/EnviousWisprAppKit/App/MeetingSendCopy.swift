@@ -117,6 +117,59 @@ enum MeetingSendCopy {
       comment: "Send pop-up: the grey line under its title.")
   }
 
+  static var popUpInterview: String {
+    String(
+      localized: "The title has the word Interview.",
+      comment: "Send pop-up: the grey line under its title, why the Interviews folder is suggested."
+    )
+  }
+
+  static func popUpClient(_ client: String) -> String {
+    String(
+      localized: "\(client), from your calendar.",
+      comment: "Send pop-up: the grey line under its title. %@ is the client's company.")
+  }
+
+  static func popUpClient(_ client: String, people: String) -> String {
+    String(
+      localized: "\(client). \(people), from your calendar.",
+      comment:
+        "Send pop-up: the grey line under its title. First %@ is the client's company, then one to three invited people as a list, like Dana Lee and Sam Ortiz."
+    )
+  }
+
+  static func popUpClient(
+    _ client: String, first: String, second: String, more: Int
+  ) -> String {
+    String(
+      localized: "\(client). \(first), \(second) and \(more) more, from your calendar.",
+      comment:
+        "Send pop-up: the grey line under its title. The client's company, two invited people, and how many more were invited, always 2 or more."
+    )
+  }
+
+  static var interviewsFolder: String {
+    String(
+      localized: "Interviews",
+      comment: "Send pop-up: the name of the folder for the notes of job interviews.")
+  }
+
+  static func futureMeetings(_ client: String) -> LocalizedStringResource {
+    LocalizedStringResource(
+      "Send future meetings with \(client) here",
+      comment: "Send pop-up: the tick box under the folder. %@ is the client's company.")
+  }
+
+  static let futureMeetingsLine = LocalizedStringResource(
+    "They go by themselves when we can confirm who was in the call.",
+    comment: "Send pop-up: the grey line of the tick box about a client's future meetings.")
+
+  static var clientNotSaved: String {
+    String(
+      localized: "We could not save this choice.",
+      comment: "Send pop-up: the client could not be saved, so the note was not sent.")
+  }
+
   static var appChoice: String {
     String(localized: "Notes app", comment: "Send pop-up: VoiceOver name of the app choice.")
   }
@@ -549,11 +602,15 @@ enum MeetingSendCopy {
             label: String(localized: "Try now", comment: "Meeting page button: sends now.")),
           button(.cancel, about.app, .quiet),
         ])
-    case .notByItself(_, let client, let why):
+    case .notByItself(let about, let client, let why):
+      // A note for the vault itself has no folder to name.
+      let target = client ?? (about.place.isEmpty ? app : about.place)
       return MeetingSendLineContent(
         text: String(
-          localized: "Not sent to \(client) by itself: \(reason(why)).",
-          comment: "Meeting page: an automatic note did not go. First %@ is a client, second why."),
+          localized: "Not sent to \(target) by itself: \(reason(why)).",
+          comment:
+            "Meeting page: an automatic note did not go. First %@ is a client or folder, then why."
+        ),
         systemImage: "info.circle", tone: .accent)
     case .excerptsOnly:
       return MeetingSendLineContent(

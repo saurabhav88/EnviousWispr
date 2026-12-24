@@ -712,7 +712,7 @@ enum MeetingsCopy {
     "Uses the title of the calendar event at the time the meeting starts.",
     comment: "EnviousMeet page: the short line under Name meetings from my calendar.")
   static let calendarNamesHelp = LocalizedStringResource(
-    "When a meeting starts, EnviousMeet looks for the calendar event at that time and uses its title. If several events overlap, it prefers one with a meeting link or a place, and otherwise keeps the date as the name. Who was invited is saved with the meeting on your Mac and helps write its summary, so it goes to the summary provider you chose and never to Envious Labs. Turning this off stops reading your calendar; what a meeting already saved stays until you delete the meeting. Your calendar is read on your Mac and never changed. You can rename any meeting in History.",
+    "When a meeting starts, EnviousMeet looks for the calendar event at that time and uses its title. If several events overlap, it prefers one with a meeting link or a place, and otherwise keeps the date as the name. Who was invited is saved with the meeting on your Mac and helps write its summary, so it goes to the summary provider you chose and never to Envious Labs. If you send notes to a notes app, it also helps find the client's folder, and the names are in the note. Turning this off stops reading your calendar; what a meeting already saved stays until you delete the meeting. Your calendar is read on your Mac and never changed. You can rename any meeting in History.",
     comment: "EnviousMeet page: help for Name meetings from my calendar.")
   static let callDetectionTitle = LocalizedStringResource(
     "When a call starts",

@@ -723,6 +723,97 @@ import Testing
       #expect(rig.app.notes.isEmpty)
     }
 
+    // MARK: - By itself
+
+    @Test("a meeting that became ready while the app was closed goes at launch, and only once")
+    func readyWhileClosed() async throws {
+      let rig = try Rig()
+      try rig.put(.owed)
+      rig.automatic = [rig.meeting]
+      for _ in 0..<2 {
+        rig.sender = rig.makeSender()
+        await rig.sender.launch([rig.meeting])
+        await rig.sender.waitUntilIdle()
+        #expect(rig.record == "sent")
+      }
+      #expect(rig.app.calls == ["create"])
+    }
+
+    @Test("with a rule on, a change around us looks at its meetings also when no note waits")
+    func triggerWithoutWaitingNote() async throws {
+      let rig = try Rig()
+      await rig.sender.launch([rig.meeting])
+      #expect(rig.trigger == nil, "no rule: nothing to watch for")
+      rig.automatic = []
+      rig.sender.lookAtWaiting()
+      let trigger = try #require(rig.trigger)
+      try rig.put(.owed)
+      rig.automatic = [rig.meeting]
+      trigger()
+      await rig.sender.waitUntilIdle()
+      #expect(rig.record == "sent")
+    }
+
+    @Test(
+      "typed text is saved before an automatic note; a failed save sends nothing and says so",
+      arguments: [true, false])
+    func automaticSavesTyping(_ saves: Bool) async throws {
+      let rig = try Rig()
+      try rig.put(.owed)
+      rig.isTypingSaved = false
+      rig.typingSaves = saves
+      rig.sender.contentReady(rig.meeting)
+      #expect(await rig.line() == (saves ? "saved" : "typingNotSaved"))
+      #expect(rig.record == (saves ? "sent" : "wanted typingNotSaved"))
+      #expect(rig.app.calls == (saves ? ["create"] : []))
+      #expect(rig.emitted.map(\.reason) == [saves ? nil : .typingNotSaved])
+      guard !saves else { return }
+      rig.typingSaves = true
+      rig.sender.tryNow(rig.meeting, .obsidian)
+      #expect(await rig.line() == "saved")
+      #expect(rig.app.calls == ["create"])
+    }
+
+    @Test("typed text that cannot be saved is no failure of a note that no rule asks for any more")
+    func typingNotSavedAndNotOwed() async throws {
+      let rig = try Rig()
+      try rig.put(.owed)
+      rig.isTypingSaved = false
+      rig.typingSaves = false
+      rig.whileSavingTyping = { [unowned rig] in rig.owed = nil }
+      rig.sender.contentReady(rig.meeting)
+      #expect(await rig.line() == nil)
+      #expect(rig.record == "none")
+      #expect(rig.app.calls.isEmpty)
+      #expect(rig.emitted.isEmpty)
+    }
+
+    /// By hand from the plan's table of reasons.
+    nonisolated static let waits: [(SendDecision.Reason, MeetingNoteSender.Line.Reason?)] = [
+      (.summaryExcerpts, nil), (.summaryOutOfDate, .summaryOutOfDate), (.calendarOff, .calendarOff),
+      (.declined, .declined), (.twoEvents, .twoEvents), (.moreThanOneCompany, .severalCompanies),
+      (.notConfirmed, .notConfirmed),
+    ]
+
+    @Test(
+      "a note that a rule holds back says why, and names the client and the folder",
+      arguments: waits, ["Acme", nil])
+    func heldBack(
+      _ why: (SendDecision.Reason, MeetingNoteSender.Line.Reason?), client: String?
+    ) async throws {
+      let rig = try Rig()
+      rig.waiting = .init(reason: why.0, app: .obsidian, place: Rig.place, client: client)
+      rig.sender.contentReady(rig.meeting)
+      _ = await rig.line()
+      let about = MeetingNoteSender.Line.About(
+        app: .obsidian, place: "Clients/Acme", action: .create, canChoosePlace: true)
+      #expect(
+        rig.sender.lines(for: rig.meeting) == [
+          why.1.map { .notByItself(about, client: client, $0) } ?? .excerptsOnly(about)
+        ])
+      #expect(rig.record == "none")
+    }
+
     // MARK: - Problems
 
     /// The line for each reason, by hand from the plan's table.
@@ -801,6 +892,19 @@ import Testing
       #expect(rig.onDisk?.receipt?.place == Rig.elsewhere)
     }
 
+    @Test("saving the client just before Send does not send the refused note to its old folder")
+    func changeJustBeforeSend() async throws {
+      let rig = try Rig()
+      rig.app.answers = [.refuses(.vaultMissing)]
+      rig.send()
+      _ = await rig.line()
+      rig.sender.lookAtWaiting()
+      rig.sender.send(rig.meeting, app: .obsidian, place: Rig.elsewhere, parts: NoteParts())
+      #expect(await rig.line() == "saved")
+      #expect(rig.app.notes.map(\.place) == [Rig.elsewhere])
+      #expect(rig.app.calls == ["create", "create"])
+    }
+
     @Test("offline is tried again after 1, 5 and 30 minutes, then at the next change around us")
     func retries() async throws {
       let rig = try Rig()
@@ -842,6 +946,57 @@ import Testing
       #expect(await rig.line() == "saved")
       #expect(rig.onDisk?.receipt?.place == Rig.elsewhere)
       #expect(rig.emitted.map(\.by) == [.automatic, .click])
+    }
+
+    @Test("an automatic note that waited for its turn has the content that is chosen now")
+    func automaticHasTheContentChosenNow() async throws {
+      let rig = try Rig()
+      let before = NoteParts(transcript: true)
+      try rig.put(.owed)
+      rig.owed?.parts = before
+      var looks: [NoteParts?] = []
+      rig.whileSavingTyping = { [unowned rig] in
+        looks.append(rig.owed?.parts)
+        // The user turns the transcript off after the note was made ready, before it is written.
+        if looks.count == 2 { rig.owed?.parts = NoteParts() }
+      }
+      rig.sender.contentReady(rig.meeting)
+      #expect(await rig.line() == "saved")
+      #expect(looks == [before, before])
+      #expect(rig.onDisk?.receipt?.parts == NoteParts())
+    }
+
+    @Test("a click while an automatic note is made ready takes its place", arguments: [1, 2])
+    func clickBeforeAutomaticWrite(_ look: Int) async throws {
+      let rig = try Rig()
+      try rig.put(.owed)
+      var looks = 0
+      rig.whileSavingTyping = { [unowned rig] in
+        looks += 1
+        guard looks == look else { return }
+        rig.sender.send(rig.meeting, app: .obsidian, place: Rig.elsewhere, parts: NoteParts())
+      }
+      rig.sender.contentReady(rig.meeting)
+      #expect(await rig.line() == "saved")
+      #expect(rig.onDisk?.receipt?.place == Rig.elsewhere)
+      #expect(rig.app.calls == ["create"])
+      #expect(rig.emitted.map(\.by) == [.click])
+    }
+
+    @Test(
+      "a note whose vault or folder is the problem goes to the new one that its client gets",
+      arguments: [NoteSendFailure.vaultMissing, .folderMissing, .placeReadOnly])
+    func automaticFollowsTheClient(_ reason: NoteSendFailure) async throws {
+      let rig = try Rig()
+      try rig.put(.owed)
+      rig.app.answers = [.refuses(reason)]
+      rig.sender.contentReady(rig.meeting)
+      #expect(await rig.line() == Self.problems.first { $0.0 == reason }?.1)
+      rig.owed = rig.request(.wanted, byClick: false, in: Rig.elsewhere)
+      rig.trigger?()
+      #expect(await rig.line() == "saved")
+      #expect(rig.onDisk?.receipt?.place == Rig.elsewhere)
+      #expect(rig.app.notes.count == 1)
     }
 
     @Test("a failed automatic note is tried again at the next launch while its rule asks for it")
@@ -1143,9 +1298,16 @@ import Testing
       title: "Pricing", date: Date(timeIntervalSince1970: 1_798_000_000), summary: "We agreed.")
     @ObservationIgnored var sourceReads = 0
     var isToldToDraw = false
+    /// What a rule asks for, or why it waits.
     var owed: PendingNote?
+    var waiting: SendDecision.Waiting?
+    /// The meetings that a rule may send. Nil: no rule is on.
+    var automatic: [UUID]?
     var exists = true
     var typingSaves = true
+    /// False: a decision for writing finds typed text that is not saved.
+    var isTypingSaved = true
+    @ObservationIgnored var whileSavingTyping: (@MainActor () -> Void)?
     /// True: a retry's time passes at once. False: it never does.
     var sleeps = false
     var slept: [Duration] = []
@@ -1184,7 +1346,17 @@ import Testing
             sourceReads += 1
             return source
           },
-          flushTyping: { [self] _ in typingSaves }, owed: { [self] _ in owed },
+          flushTyping: { [self] _ in
+            whileSavingTyping?()
+            if typingSaves { isTypingSaved = true }
+            return typingSaves
+          },
+          decide: { [self] _, _, forWriting in
+            if let waiting { return .waits(waiting) }
+            guard let owed, isTypingSaved || !forWriting else { return .nothing }
+            return .owed(.init(app: owed.place.app, place: owed.place, parts: owed.parts))
+          },
+          automaticMeetings: { [self] in automatic },
           records: MeetingNoteRecords(
             writer: MeetingFileWriter(store: store, writeRecord: { try $0.save($1) })),
           show: { [self] url, _ in shown.append(url) }, showApp: { [self] in shownApps.append($0) },

@@ -12,9 +12,9 @@ Generated from the compiled Settings Map and the validated search vocabulary. Do
 
 The interface ships in English, German, Spanish and French. The other 28 languages (ar, bg, cs, da, el, et, fi, hi, hr, hu, it, ja, ko, lt, lv, mt, nl, pl, pt, ro, ru, sk, sl, sv, tr, uk, vi, zh) are search metadata only: words and titles people may type, matched against the same places. Titles below read English / German / Spanish / French.
 
-339 nodes, 310 searchable, 9920 vocabulary blocks.
+340 nodes, 311 searchable, 9952 vocabulary blocks.
 
-Fingerprints: mapSHA256 `cefb6a6ba5f67accfa68f06b8e0e23fd9f3b273fe21d9cbfe40ba06dfdb5247f`, vocabularyCanonicalization `length-prefixed-v1`, vocabularySHA256 `b34a883419bf7a1762299bae765812e226a31a51eebb3dcc609625a2c452b1ae`
+Fingerprints: mapSHA256 `ca48d6e9b26a85abca35913c7cacc40305c3fcd57d5103fa66fd86248398aca2`, vocabularyCanonicalization `length-prefixed-v1`, vocabularySHA256 `a9c11315212d07aa4e228253bd38ff370a2179a8a74f7f511edb3e299da695f7`
 
 ## Structure
 
@@ -344,6 +344,7 @@ Fingerprints: mapSHA256 `cefb6a6ba5f67accfa68f06b8e0e23fd9f3b273fe21d9cbfe40ba06
       - [Notice calls in / Anrufe erkennen in / Detectar llamadas en / Détecter les appels dans](#node-meetingCallApps) `meetingCallApps` (setting)
     - [Note Apps / Notiz-Apps / Apps de notas / Apps de notes](#node-meetings-tab-noteApps) `meetings.tab.noteApps` (feature)
       - [Obsidian](#node-meetingNoteAppObsidian) `meetingNoteAppObsidian` (setting)
+      - [Everyone else / Alle anderen / Todos los demás / Tous les autres](#node-meetingSendEveryoneElse) `meetingSendEveryoneElse` (setting)
     - [Permissions / Berechtigungen / Permisos / Autorisations](#node-meetings-tab-permissions) `meetings.tab.permissions` (feature)
   - [Snippets / Textbausteine / Fragmentos de texto / Extraits de texte](#node-page-snippets) `page.snippets` (page)
     - [Paste the text you type over and over, by voice / Füge Text, den du oft tippst, per Stimme ein / Pega con la voz el texto que escribes una y otra vez / Coller à la voix les textes que vous saisissez souvent](#node-snippets) `snippets` (feature)
@@ -3120,6 +3121,30 @@ Fingerprints: mapSHA256 `cefb6a6ba5f67accfa68f06b8e0e23fd9f3b273fe21d9cbfe40ba06
 | Search (de) | words: Obsidian, Obsidian-Vault, Vault, Markdown<br>phrases: Meetingnotizen in Obsidian speichern; Obsidian-Vault für Meetingnotizen auswählen; Meetingzusammenfassung als Markdown-Notiz an Obsidian senden |
 | Search (es) | words: Obsidian, bóveda de Obsidian, vault de Obsidian, Markdown<br>phrases: enviar las notas de mis reuniones a Obsidian; cómo elegir la bóveda de Obsidian; guardar los resúmenes de reuniones en Obsidian en formato Markdown |
 | Search (fr) | words: Obsidian, coffre Obsidian, vault Obsidian, Markdown<br>phrases: envoyer vos résumés de réunion dans Obsidian; choisir le coffre Obsidian pour vos notes de réunion; enregistrer vos notes de réunion en Markdown dans Obsidian |
+| Search (other 28 languages) | titles, words and phrases in [settings-map.json](settings-map.json) under this id |
+
+<a id="node-meetingSendEveryoneElse"></a>
+
+### Everyone else / Alle anderen / Todos los demás / Tous les autres (`meetingSendEveryoneElse`)
+
+| Field | Value |
+|---|---|
+| Structure | item |
+| Kind | setting |
+| Parent | [`meetings.tab.noteApps`](#node-meetings-tab-noteApps) |
+| Title source | catalog key `Everyone else` |
+| Description | Goes to the Meetings folder when you click Send. / Werden in den Ordner „Meetings“ gesendet, wenn du auf „Senden“ klickst. / Van a la carpeta “Reuniones” cuando haces clic en “Enviar”. / Vont dans le dossier « Réunions » lorsque vous cliquez sur « Envoyer ». |
+| Description source | catalog key `Goes to the Meetings folder when you click Send.` |
+| Destination | `meetings` › `noteApps` |
+| Dictionary tab | none |
+| Shown when | `always` |
+| Arrival target | [`meetingSendEveryoneElse`](#node-meetingSendEveryoneElse) |
+| Fallbacks, in order | none |
+| Declared in | [Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift](../Sources/EnviousWisprAppKit/Views/Settings/SettingsMap.swift) |
+| Search (en) | words: auto send, non-client meetings<br>phrases: send meeting notes automatically without clicking send; automatically send notes from meetings with new people; auto send meeting notes for people outside my client list |
+| Search (de) | words: automatisch senden, sonstige Meetings<br>phrases: Notizen für nicht gelistete Kunden automatisch senden; Meetingnotizen mit neuen oder unbekannten Kontakten automatisch senden; Notizen aus allen anderen Meetings automatisch senden |
+| Search (es) | words: envío automático de notas<br>phrases: enviar las notas de las demás reuniones sin pulsar enviar; enviar automáticamente las notas de reuniones con gente nueva; enviar automáticamente las notas de reuniones con empresas que no están en mi lista de clientes |
+| Search (fr) | words: envoi automatique, envoi sans clic, dossier Réunions<br>phrases: envoyer automatiquement vos notes de réunion pour les personnes qui ne sont pas dans votre liste de clients; envoyer sans clic vos notes de réunion avec de nouveaux contacts; activer l’envoi automatique des notes des autres réunions |
 | Search (other 28 languages) | titles, words and phrases in [settings-map.json](settings-map.json) under this id |
 
 <a id="node-enableAIPolish"></a>

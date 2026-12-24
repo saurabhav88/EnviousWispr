@@ -236,6 +236,9 @@ struct MeetingSendPageWiringTests {
     #expect(popOver.count == 1)
     #expect(popOver.first?.contains("MeetingSendPopover(") == true)
     #expect(popOver.first?.contains("close: { sendPopUp = nil }") == true)
+    #expect(
+      popOver.first?.contains(
+        "MeetingSendSuggestion(for: popUp.meetingID, from: meetings.sendRules)") == true)
     #expect(page.contains("meetingExists: meetings.record(id: meetingID)?.deletionRequested == false"))
   }
 }

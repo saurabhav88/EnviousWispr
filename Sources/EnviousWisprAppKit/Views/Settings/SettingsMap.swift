@@ -790,6 +790,13 @@ enum SettingsMap {
       description: .resource(NoteAppsCopy.obsidianShort),
       parent: .meetingsTabNoteApps, destination: .meetings(.noteApps), dictionaryTab: nil,
       visibility: .always, target: .meetingNoteAppObsidian, fallbacks: []),
+    // #5652: the row under the clients. Client rows are the user's data and have no node.
+    SettingsMapNode(
+      id: .meetingSendEveryoneElse, structure: .item, item: .setting,
+      title: .resource(NoteAppClientsCopy.everyoneElse),
+      description: .resource(NoteAppClientsCopy.everyoneElseOff),
+      parent: .meetingsTabNoteApps, destination: .meetings(.noteApps), dictionaryTab: nil,
+      visibility: .always, target: .meetingSendEveryoneElse, fallbacks: []),
     SettingsMapNode(
       id: .enableAIPolish, structure: .item, item: .setting,
       title: .resource(SettingsItemCopy.AIPolish.enable),

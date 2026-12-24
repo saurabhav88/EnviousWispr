@@ -729,6 +729,9 @@
   "mac-ctl-meeting-note-app-obsidian": [
    "meetingNoteAppObsidian"
   ],
+  "mac-ctl-meeting-send-everyone-else": [
+   "meetingSendEveryoneElse"
+  ],
   "mac-ctl-meeting-summary-engine": [
    "meetingSummaryEngine",
    "meetingSummaryEngine.appleIntelligence",
@@ -1088,6 +1091,11 @@
    "kind": "control",
    "parent": "mac-page-meetings",
    "label": "Obsidian [Note Apps tab]"
+  },
+  "mac-ctl-meeting-send-everyone-else": {
+   "kind": "control",
+   "parent": "mac-page-meetings",
+   "label": "Everyone else [Note Apps tab]"
   }
  }
 }

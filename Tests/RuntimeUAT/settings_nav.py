@@ -32,7 +32,9 @@ TABS = {
     ),
     "App Settings": ("Appearance", "Permissions", "Privacy", "Recordings", "Licenses"),
     # #4058: drawn only once EnviousMeet's setup is finished (see SETUP_GATED).
-    "EnviousMeet": ("General", "Transcription", "Summaries", "Call Apps", "Permissions"),
+    "EnviousMeet": (
+        "General", "Transcription", "Summaries", "Call Apps", "Note Apps", "Permissions",
+    ),
 }
 # Pages that show a setup instead of their tab strip until it is finished.
 SETUP_GATED = {"EnviousMeet"}

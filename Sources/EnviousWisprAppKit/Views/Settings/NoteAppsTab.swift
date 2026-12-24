@@ -19,6 +19,7 @@ struct NoteAppsTab: View {
             BrandedRow(showDivider: app != Self.apps.last) { row(app) }
           }
         }
+        NoteAppClientsSection()
         Text(NoteAppsCopy.privacy)
           .font(.stHelper)
           .foregroundStyle(.stTextSecondary)
@@ -94,6 +95,11 @@ enum NoteAppsCopy {
   static let privacy = LocalizedStringResource(
     "Notes go straight from this Mac to the app you choose. Envious Labs never receives them.",
     comment: "Note Apps tab: the last line.")
+  static var saveFailed: String {
+    String(
+      localized: "Your choice could not be saved. Try again.",
+      comment: "Note app setup: the settings file could not be written.")
+  }
   static let setUp = LocalizedStringResource(
     "noteApps.setUp", defaultValue: "Set up",
     comment: "Note Apps tab: button that opens an app's setup.")

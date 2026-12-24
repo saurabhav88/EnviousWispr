@@ -6,8 +6,8 @@
 
   /// #5652: the notes apps through the DEBUG control door. Setup goes through
   /// `NoteAppsModel.save` and every send through `MeetingNoteSender`, and each reply is read
-  /// back from them. No reply holds note text, a meeting title or a client name; folders and
-  /// note ids only with `paths: true`.
+  /// back from them. No reply holds note text or a meeting title; folders, note ids, client names
+  /// and mail domains only with `paths: true`.
   extension DevControlMeetings {
     /// What `meeting.sent.act` can ask, one per `MeetingNoteSender` call.
     enum NoteAction: String, CaseIterable {
@@ -21,7 +21,7 @@
 
     // MARK: - Setup
 
-    /// `{paths?}`: what is set up for each app.
+    /// `{paths?}`: what is set up for each app, the clients and everyone else.
     func noteAppsGet(_ args: [String: Any]) -> Result {
       guard Set(args.keys).isSubset(of: ["paths"]) else {
         return .failure(.badArgs, "meeting.noteApps.get takes paths only")
@@ -34,8 +34,11 @@
     }
 
     /// `{app, on: true, vault, folder?, parts?}` or `{app, on: false}`. Another vault takes the
-    /// client folders with it, as the setup sheet does. Turning off keeps the rest.
+    /// client folders with it, as the setup sheet does. Turning off keeps the rest. With `client`
+    /// or `everyoneElse` it changes only that.
     func noteAppsSet(_ args: [String: Any]) async -> Result {
+      if args["client"] != nil { return clientSet(args) }
+      if args["everyoneElse"] != nil { return everyoneElseSet(args) }
       guard Set(args.keys).isSubset(of: ["app", "on", "vault", "folder", "parts"]) else {
         return .failure(.badArgs, "meeting.noteApps.set takes app, on, vault, folder and parts")
       }
@@ -76,9 +79,7 @@
         }
       }
       guard let model = sources.noteApps?() else { return unwiredResult }
-      guard model.state != .readOnly else {
-        return .failure(.rejected, "a newer version saved the notes apps setup")
-      }
+      guard model.state != .readOnly else { return Self.setupReadOnly }
       let saved = model.save { [vault] setup in
         guard let vault else {
           setup[app]?.isOn = false
@@ -92,8 +93,110 @@
           isOn: true, parts: parts ?? before?.parts ?? NoteParts(),
           meetings: .folder(name ?? "Meetings", in: vault))
       }
-      guard saved else { return .failure(.storeFailed, "the notes apps setup was not saved") }
+      guard saved else { return Self.setupNotSaved }
       return .ok(Self.setupReply(model, paths: false))
+    }
+
+    /// `{client: "add", name, domains, app, folder?}`, `{client: "switch", id, on}` or
+    /// `{client: "remove", id}`. A new client starts with its switch off.
+    private func clientSet(_ args: [String: Any]) -> Result {
+      let keys: Set<String>
+      switch args["client"] as? String {
+      case "add": keys = ["client", "name", "domains", "app", "folder"]
+      case "switch": keys = ["client", "id", "on"]
+      case "remove": keys = ["client", "id"]
+      default: return .failure(.badArgs, "client must be add, switch or remove")
+      }
+      guard Set(args.keys).isSubset(of: keys) else {
+        return .failure(
+          .badArgs, "this client command takes \(keys.sorted().joined(separator: ", "))")
+      }
+      guard keys.contains("id") else { return clientAdd(args) }
+      guard let id = (args["id"] as? String).flatMap(UUID.init(uuidString:)) else {
+        return .failure(.badArgs, "id must be a client id")
+      }
+      let on = args["on"].flatMap(DevControlSettings.Codec.bool)
+      if keys.contains("on"), on == nil {
+        return .failure(.badArgs, "on must be a JSON boolean")
+      }
+      return changeSetup { model in
+        guard let client = model.setup.clients.first(where: { $0.id == id }) else {
+          return .failure(.notFound, "no client has that id")
+        }
+        guard let on else { return model.removeClient(id) ? nil : Self.setupNotSaved }
+        // A second "on" keeps the date of the first.
+        guard on != (client.automaticSince != nil) else { return nil }
+        return model.setAutomatic(on, client: id) ? nil : Self.setupNotSaved
+      }
+    }
+
+    private func clientAdd(_ args: [String: Any]) -> Result {
+      guard let app = Self.app(args["app"]) else {
+        return .failure(.badArgs, "app must be a NoteApp name")
+      }
+      guard let name = args["name"] as? String, name.contains(where: { !$0.isWhitespace }) else {
+        return .failure(.badArgs, "name must not be empty")
+      }
+      guard let domains = args["domains"] as? [String], !domains.isEmpty,
+        domains.allSatisfy(Self.isDomain)
+      else { return .failure(.badArgs, "domains must be a list of mail domains, at least one") }
+      var folder: String?
+      if let value = args["folder"] {
+        guard let name = value as? String, Self.isRelativeFolder(name) else {
+          return .failure(.badArgs, "folder must be a relative path inside the vault")
+        }
+        folder = name
+      }
+      guard Self.isBuilt(app) else { return Self.notBuilt }
+      return changeSetup { model in
+        guard let meetings = model.setup[app]?.meetings else {
+          return .failure(.rejected, "that app is not set up")
+        }
+        var place = meetings
+        if let folder {
+          guard let chosen = Self.place(folder, near: meetings) else {
+            return .failure(.rejected, "folder is for Obsidian only")
+          }
+          place = chosen
+        }
+        return model.addClient(name: name, domains: domains, place: place)
+          ? nil : Self.setupNotSaved
+      }
+    }
+
+    /// `{everyoneElse: true, app}` or `{everyoneElse: false}`. Unlike the switch in the tab it does
+    /// not make the Meetings folder.
+    private func everyoneElseSet(_ args: [String: Any]) -> Result {
+      guard Set(args.keys).isSubset(of: ["everyoneElse", "app"]) else {
+        return .failure(.badArgs, "everyoneElse takes app only")
+      }
+      guard let on = args["everyoneElse"].flatMap(DevControlSettings.Codec.bool) else {
+        return .failure(.badArgs, "everyoneElse must be a JSON boolean")
+      }
+      guard on else {
+        guard args["app"] == nil else {
+          return .failure(.badArgs, "everyoneElse: false takes no app")
+        }
+        return changeSetup { $0.turnOffEveryoneElse() ? nil : Self.setupNotSaved }
+      }
+      guard let app = Self.app(args["app"]) else {
+        return .failure(.badArgs, "app must be a NoteApp name")
+      }
+      guard Self.isBuilt(app) else { return Self.notBuilt }
+      return changeSetup { model in
+        guard model.setup[app]?.isOn == true else {
+          return .failure(.rejected, "that app is not on")
+        }
+        guard model.setup.everyoneElse?.app != app else { return nil }
+        return model.turnOnEveryoneElse(app: app) ? nil : Self.setupNotSaved
+      }
+    }
+
+    /// Runs one change of the setup; nil from `change` means that it is saved.
+    private func changeSetup(_ change: (NoteAppsModel) -> Result?) -> Result {
+      guard let model = sources.noteApps?() else { return unwiredResult }
+      guard model.state != .readOnly else { return Self.setupReadOnly }
+      return change(model) ?? .ok(Self.setupReply(model, paths: false))
     }
 
     // MARK: - Send and read
@@ -134,12 +237,10 @@
       }
       var place = setup.meetings
       if let folder {
-        switch place {
-        case .obsidian(let vaultPath, let bookmark, _):
-          place = .obsidian(vaultPath: vaultPath, bookmark: bookmark, folder: folder)
-        case .notion, .appleNotes:
+        guard let chosen = Self.place(folder, near: place) else {
           return .failure(.rejected, "folder is for Obsidian only")
         }
+        place = chosen
       }
       let reply = await asked(meetingID, app, owners, paths: false) {
         owners.sender.send(meetingID, app: app, place: place, parts: parts ?? setup.parts)
@@ -147,7 +248,8 @@
       return .ok(reply)
     }
 
-    /// `{meetingID, app?, paths?}`: the menu state, the lines and our record, per app.
+    /// `{meetingID, app?, paths?}`: the menu state, the lines and our record, per app, and what
+    /// the send pop-up suggests.
     func sentGet(_ args: [String: Any]) async -> Result {
       let meetingID: UUID
       switch Self.meetingID(args, allowed: ["meetingID", "app", "paths"]) {
@@ -168,7 +270,10 @@
       case .failure(let result): return result
       case .success(let owners):
         await settle(meetingID, owners)
-        return .ok(await sentReply(meetingID, apps, owners, paths: paths))
+        var reply = await sentReply(meetingID, apps, owners, paths: paths)
+        reply["suggestion"] = Self.encode(
+          MeetingSendSuggestion(for: meetingID, from: owners.coordinator.sendRules), paths: paths)
+        return .ok(reply)
       }
     }
 
@@ -336,7 +441,47 @@
         if paths { entry["meetings"] = chosen.map { encode($0.meetings) as Any } ?? NSNull() }
         apps[app.rawValue] = entry
       }
-      return ["state": state, "apps": apps, "clientCount": setup.clients.count]
+      return [
+        "state": state, "apps": apps, "clientCount": setup.clients.count,
+        "clients": setup.clients.map { encode($0, paths: paths) },
+        "everyoneElse": setup.everyoneElse?.app.rawValue as Any? ?? NSNull(),
+      ]
+    }
+
+    private static func encode(
+      _ client: NoteAppsSetup.ClientRule, paths: Bool
+    ) -> [String: Any] {
+      var entry: [String: Any] = [
+        "id": client.id.uuidString, "app": client.place.app.rawValue,
+        "automatic": client.automaticSince != nil,
+        "automaticSince": client.automaticSince?.timeIntervalSince1970 as Any? ?? NSNull(),
+      ]
+      if paths {
+        entry["name"] = client.name
+        entry["domains"] = client.domains
+        entry["place"] = encode(client.place)
+      }
+      return entry
+    }
+
+    private static func encode(
+      _ suggestion: MeetingSendSuggestion, paths: Bool
+    ) -> [String: Any] {
+      let kind: String
+      switch suggestion.who {
+      case .client: kind = "client"
+      case .interview: kind = "interview"
+      case .meetings: kind = "meetings"
+      }
+      var entry: [String: Any] = ["kind": kind]
+      if let client = suggestion.client {
+        entry["clientID"] = client.rule?.id.uuidString as Any? ?? NSNull()
+        if paths {
+          entry["name"] = client.name
+          entry["domains"] = client.domains
+        }
+      }
+      return entry
     }
 
     private static func line(_ line: MeetingNoteSender.Line, paths: Bool) -> [String: Any] {
@@ -430,6 +575,31 @@
 
     private static var notBuilt: Result {
       .failure(.rejected, "this build cannot send to that app")
+    }
+
+    private static var setupReadOnly: Result {
+      .failure(.rejected, "a newer version saved the notes apps setup")
+    }
+
+    private static var setupNotSaved: Result {
+      .failure(.storeFailed, "the notes apps setup was not saved")
+    }
+
+    /// Another folder of the same vault. Nil: this app has no folder paths.
+    private static func place(_ folder: String, near place: NotePlace) -> NotePlace? {
+      switch place {
+      case .obsidian(let vaultPath, let bookmark, _):
+        .obsidian(vaultPath: vaultPath, bookmark: bookmark, folder: folder)
+      case .notion, .appleNotes: nil
+      }
+    }
+
+    private static func isDomain(_ text: String) -> Bool {
+      let labels = text.split(separator: ".", omittingEmptySubsequences: false)
+      return labels.count > 1
+        && labels.allSatisfy { label in
+          !label.isEmpty && label.allSatisfy { $0.isLetter || $0.isNumber || $0 == "-" }
+        }
     }
 
     private static var badParts: Result {

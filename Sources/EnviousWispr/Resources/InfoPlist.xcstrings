@@ -68,25 +68,25 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "EnviousWispr reads the calendar event at the time a meeting starts to name the meeting and note who was invited. It never changes your calendar. What it saves stays with the meeting on your Mac."
+            "value" : "EnviousWispr reads the calendar event at the time a meeting starts to name the meeting, note who was invited and find the client's folder in your notes app. It never changes your calendar. What it saves stays on your Mac, unless you choose a cloud AI for summaries or send notes to another app."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "EnviousWispr liest den Kalendertermin zur Startzeit eines Meetings, um das Meeting zu benennen und festzuhalten, wer eingeladen war. Es ändert deinen Kalender nie. Was es speichert, bleibt beim Meeting auf deinem Mac."
+            "value" : "EnviousWispr liest den Kalendertermin zur Startzeit eines Meetings, um das Meeting zu benennen, festzuhalten, wer eingeladen war, und in deiner Notiz-App den Ordner des Kunden zu finden. Es ändert deinen Kalender nie. Was es speichert, bleibt auf deinem Mac, außer du wählst für Zusammenfassungen eine Cloud-KI oder sendest Notizen an eine andere App."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "EnviousWispr lit l’événement du calendrier au moment où une réunion commence pour nommer la réunion et noter les personnes invitées. Il ne modifie jamais votre calendrier. Les données enregistrées restent associées à la réunion sur votre Mac."
+            "value" : "EnviousWispr lit l’événement du calendrier qui correspond à l’heure de début d’une réunion pour nommer la réunion, enregistrer qui était invité et trouver le dossier du client dans votre app de notes. Il ne modifie jamais votre calendrier. Les données enregistrées restent sur votre Mac, sauf si vous choisissez une IA dans le cloud pour les résumés ou si vous envoyez des notes vers une autre app."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "EnviousWispr lee el evento del calendario cuando empieza una reunión para ponerle nombre y anotar quién estaba invitado. Nunca modifica tu calendario. Lo que guarda permanece con la reunión en tu Mac."
+            "value" : "Cuando empieza una reunión, EnviousWispr lee el evento del calendario que coincide con esa hora para ponerle nombre a la reunión, anotar quién estaba invitado y encontrar la carpeta del cliente en tu app de notas. Nunca modifica tu calendario. Lo que guarda permanece en tu Mac, a menos que elijas una IA en la nube para los resúmenes o envíes notas a otra app."
           }
         }
       }

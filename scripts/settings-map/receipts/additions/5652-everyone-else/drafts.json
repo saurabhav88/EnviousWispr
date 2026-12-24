@@ -1,0 +1,328 @@
+{
+  "meetingSendEveryoneElse": {
+    "id": "meetingSendEveryoneElse",
+    "blocks": [
+      {
+        "language": "ar",
+        "title": "جميع الآخرين",
+        "words": [
+          "مجلد الاجتماعات"
+        ],
+        "phrases": [
+          "أين تذهب ملاحظات الاجتماعات الأخرى عند الإرسال؟"
+        ]
+      },
+      {
+        "language": "bg",
+        "title": "всички останали",
+        "words": [
+          "папка за срещи"
+        ],
+        "phrases": [
+          "къде отиват бележките от другите срещи при изпращане"
+        ]
+      },
+      {
+        "language": "cs",
+        "title": "všichni ostatní",
+        "words": [
+          "složka schůzek"
+        ],
+        "phrases": [
+          "kam se odešlou poznámky z ostatních schůzek"
+        ]
+      },
+      {
+        "language": "da",
+        "title": "alle andre",
+        "words": [
+          "mødemappe"
+        ],
+        "phrases": [
+          "hvor havner noter fra andre møder, når jeg trykker send"
+        ]
+      },
+      {
+        "language": "de",
+        "words": [
+          "Meetings-Ordner",
+          "Besprechungsordner"
+        ],
+        "phrases": [
+          "wohin gehen Notizen aus anderen Meetings, wenn du auf Senden klickst"
+        ]
+      },
+      {
+        "language": "el",
+        "title": "όλοι οι υπόλοιποι",
+        "words": [
+          "φάκελος συσκέψεων"
+        ],
+        "phrases": [
+          "πού πάνε οι σημειώσεις από τις άλλες συσκέψεις όταν πατάω αποστολή"
+        ]
+      },
+      {
+        "language": "en",
+        "words": [
+          "meetings folder"
+        ],
+        "phrases": [
+          "where do notes from other meetings go when i click send",
+          "send other meeting notes to the meetings folder"
+        ]
+      },
+      {
+        "language": "es",
+        "words": [
+          "carpeta de reuniones"
+        ],
+        "phrases": [
+          "a dónde van las notas de las demás reuniones cuando pulsas enviar"
+        ]
+      },
+      {
+        "language": "et",
+        "title": "kõik teised",
+        "words": [
+          "koosolekute kaust"
+        ],
+        "phrases": [
+          "kuhu lähevad teiste koosolekute märkmed, kui vajutan saada"
+        ]
+      },
+      {
+        "language": "fi",
+        "title": "kaikki muut",
+        "words": [
+          "kokouskansio",
+          "palaverikansio"
+        ],
+        "phrases": [
+          "mihin muiden palaverien muistiinpanot menevät, kun painan lähetä"
+        ]
+      },
+      {
+        "language": "fr",
+        "words": [
+          "dossier réunions"
+        ],
+        "phrases": [
+          "où vont les notes des autres réunions quand vous cliquez sur envoyer"
+        ]
+      },
+      {
+        "language": "hi",
+        "title": "बाकी सभी",
+        "words": [
+          "मीटिंग फ़ोल्डर"
+        ],
+        "phrases": [
+          "भेजने पर बाकी मीटिंग के नोट्स किस फ़ोल्डर में जाते हैं"
+        ]
+      },
+      {
+        "language": "hr",
+        "title": "svi ostali",
+        "words": [
+          "mapa za sastanke"
+        ],
+        "phrases": [
+          "kamo idu bilješke s ostalih sastanaka kad kliknem pošalji"
+        ]
+      },
+      {
+        "language": "hu",
+        "title": "mindenki más",
+        "words": [
+          "értekezletek mappája"
+        ],
+        "phrases": [
+          "hová kerülnek a többi megbeszélés jegyzetei küldéskor"
+        ]
+      },
+      {
+        "language": "it",
+        "title": "tutti gli altri",
+        "words": [
+          "cartella riunioni"
+        ],
+        "phrases": [
+          "dove finiscono le note delle altre riunioni quando clicco su invia"
+        ]
+      },
+      {
+        "language": "ja",
+        "title": "その他の参加者",
+        "words": [
+          "会議フォルダ",
+          "ミーティングフォルダ"
+        ],
+        "phrases": [
+          "ほかの会議のメモは送信するとどこに入る"
+        ]
+      },
+      {
+        "language": "ko",
+        "title": "그 외 모든 사람",
+        "words": [
+          "회의 폴더",
+          "미팅 폴더"
+        ],
+        "phrases": [
+          "나머지 회의 메모를 보내면 어디에 들어가나요"
+        ]
+      },
+      {
+        "language": "lt",
+        "title": "visi kiti",
+        "words": [
+          "susitikimų aplankas"
+        ],
+        "phrases": [
+          "kur siunčiami kitų susitikimų užrašai"
+        ]
+      },
+      {
+        "language": "lv",
+        "title": "visi pārējie",
+        "words": [
+          "sapulču mape"
+        ],
+        "phrases": [
+          "kur nonāk pārējo sapulču piezīmes pēc nosūtīšanas"
+        ]
+      },
+      {
+        "language": "mt",
+        "title": "l-oħrajn kollha",
+        "words": [
+          "folder tal-laqgħat"
+        ],
+        "phrases": [
+          "fejn imorru n-noti tal-laqgħat l-oħra meta nagħfas ibgħat"
+        ]
+      },
+      {
+        "language": "nl",
+        "title": "alle anderen",
+        "words": [
+          "vergadermap"
+        ],
+        "phrases": [
+          "waar komen notities van andere vergaderingen terecht als ik op versturen klik"
+        ]
+      },
+      {
+        "language": "pl",
+        "title": "wszyscy pozostali",
+        "words": [
+          "folder spotkań"
+        ],
+        "phrases": [
+          "gdzie trafiają notatki z pozostałych spotkań po kliknięciu wyślij"
+        ]
+      },
+      {
+        "language": "pt",
+        "title": "todos os outros",
+        "words": [
+          "pasta de reuniões"
+        ],
+        "phrases": [
+          "para onde vão as notas das outras reuniões quando clico em enviar"
+        ]
+      },
+      {
+        "language": "ro",
+        "title": "toți ceilalți",
+        "words": [
+          "dosarul întâlnirilor"
+        ],
+        "phrases": [
+          "unde ajung notițele de la celelalte întâlniri când apăs pe trimite"
+        ]
+      },
+      {
+        "language": "ru",
+        "title": "все остальные",
+        "words": [
+          "папка встреч"
+        ],
+        "phrases": [
+          "куда попадают заметки с остальных встреч после отправки"
+        ]
+      },
+      {
+        "language": "sk",
+        "title": "všetci ostatní",
+        "words": [
+          "priečinok stretnutí"
+        ],
+        "phrases": [
+          "kam sa odošlú poznámky z ostatných stretnutí"
+        ]
+      },
+      {
+        "language": "sl",
+        "title": "vsi drugi",
+        "words": [
+          "mapa za sestanke"
+        ],
+        "phrases": [
+          "kam gredo zapiski z drugih sestankov, ko kliknem pošlji"
+        ]
+      },
+      {
+        "language": "sv",
+        "title": "alla andra",
+        "words": [
+          "mötesmapp"
+        ],
+        "phrases": [
+          "var hamnar anteckningar från andra möten när jag trycker på skicka"
+        ]
+      },
+      {
+        "language": "tr",
+        "title": "diğer herkes",
+        "words": [
+          "toplantılar klasörü"
+        ],
+        "phrases": [
+          "gönder'e basınca diğer toplantıların notları nereye gider"
+        ]
+      },
+      {
+        "language": "uk",
+        "title": "усі інші",
+        "words": [
+          "папка зустрічей"
+        ],
+        "phrases": [
+          "куди потрапляють нотатки з інших зустрічей після надсилання"
+        ]
+      },
+      {
+        "language": "vi",
+        "title": "tất cả những người khác",
+        "words": [
+          "thư mục cuộc họp"
+        ],
+        "phrases": [
+          "bấm gửi thì ghi chú các cuộc họp khác vào thư mục nào"
+        ]
+      },
+      {
+        "language": "zh",
+        "title": "其他所有人",
+        "words": [
+          "会议文件夹"
+        ],
+        "phrases": [
+          "点发送后其他会议的笔记去哪了"
+        ]
+      }
+    ]
+  }
+}
