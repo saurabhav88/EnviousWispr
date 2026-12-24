@@ -1,3 +1,4 @@
+import EnviousWisprCore
 import Foundation
 import Security
 
@@ -29,8 +30,8 @@ public struct ChatGPTJWKS: Sendable {
         let kid = entry["kid"] as? String, kid.isEmpty == false,
         entry["use"] == nil || entry["use"] as? String == "sig",
         entry["alg"] == nil || entry["alg"] as? String == "RS256",
-        let modulus = (entry["n"] as? String).flatMap({ ChatGPTBase64URL.decode($0) }),
-        let exponent = (entry["e"] as? String).flatMap({ ChatGPTBase64URL.decode($0) }),
+        let modulus = (entry["n"] as? String).flatMap({ Base64URL.decode($0) }),
+        let exponent = (entry["e"] as? String).flatMap({ Base64URL.decode($0) }),
         modulus.drop(while: { $0 == 0 }).count >= Self.minimumModulusBytes,
         exponent.contains(where: { $0 != 0 })
       else { continue }
@@ -99,7 +100,7 @@ public enum ChatGPTIDTokenVerifier {
     guard header["alg"] as? String == "RS256" else {
       throw ChatGPTIDTokenError.unsupportedAlgorithm
     }
-    guard let kid = header["kid"] as? String, let signature = ChatGPTBase64URL.decode(parts[2])
+    guard let kid = header["kid"] as? String, let signature = Base64URL.decode(parts[2])
     else { throw ChatGPTIDTokenError.malformed }
     guard let keyDER = keys.publicKeyDER(kid: kid) else {
       throw ChatGPTIDTokenError.unknownKey(kid)
@@ -125,7 +126,7 @@ public enum ChatGPTIDTokenVerifier {
   }
 
   private static func jsonObject(_ part: Substring) -> [String: Any]? {
-    guard let data = ChatGPTBase64URL.decode(part) else { return nil }
+    guard let data = Base64URL.decode(part) else { return nil }
     return (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
   }
 

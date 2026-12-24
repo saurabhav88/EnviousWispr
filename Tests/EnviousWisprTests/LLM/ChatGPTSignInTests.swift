@@ -1,3 +1,4 @@
+import EnviousWisprCore
 import Foundation
 import Testing
 
@@ -18,7 +19,7 @@ struct ChatGPTSignInTests {
 
   private static func attempt(_ kind: ChatGPTAttemptKind) -> ChatGPTAuthorizationAttempt {
     ChatGPTAuthorizationAttempt(
-      kind: kind, state: "state-1", nonce: "nonce-1", pkce: ChatGPTPKCE(verifier: rfcVerifier),
+      kind: kind, state: "state-1", nonce: "nonce-1", pkce: OAuthPKCE(verifier: rfcVerifier),
       redirectURI: redirectURI, hostID: "host-1")
   }
 
@@ -59,29 +60,6 @@ struct ChatGPTSignInTests {
 
   private static func items(_ fields: KeyValuePairs<String, String>) -> [URLQueryItem] {
     fields.map { URLQueryItem(name: $0.key, value: $0.value) }
-  }
-
-  // MARK: - PKCE and random values
-
-  @Test("PKCE challenge matches the RFC 7636 appendix B example")
-  func pkceMatchesRFCVector() {
-    #expect(ChatGPTPKCE(verifier: Self.rfcVerifier).challenge == Self.rfcChallenge)
-  }
-
-  @Test("each sign-in gets its own 43-character secret and random token")
-  func randomValuesDiffer() throws {
-    let first = try ChatGPTPKCE.make()
-    let second = try ChatGPTPKCE.make()
-    #expect(first.verifier.count == 43)
-    #expect(second.verifier.count == 43)
-    #expect(first.verifier != second.verifier)
-
-    let token = try chatGPTRandomToken()
-    #expect(token.count == 43)
-    let nextToken = try chatGPTRandomToken()
-    #expect(token != nextToken)
-    let allowed = Set("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_")
-    #expect(Set(token).isSubset(of: allowed))
   }
 
   // MARK: - Authorize page

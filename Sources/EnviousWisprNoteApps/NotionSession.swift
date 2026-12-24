@@ -85,7 +85,6 @@ public actor NotionSession {
 
   /// A request never starts with a token that ends on the way.
   private static let expiryMargin: TimeInterval = 60
-  private static let endpoint = URL(string: "https://mcp.notion.com/token")!
 
   private let store: NotionSessionStore
   private let http: NotionHTTP
@@ -147,7 +146,7 @@ public actor NotionSession {
     record.endedWorkspace = nil
     try save(record)
     guard let grant, let clientID = record.clientID else { return true }
-    let request = Self.form([
+    let request = NotionAuth.tokenRequest([
       ("token", grant.refreshToken.value), ("token_type_hint", "refresh_token"),
       ("client_id", clientID),
     ])
@@ -183,7 +182,7 @@ public actor NotionSession {
     _ grant: Grant, clientID: String
   ) async -> Result<NotionToken, NoteSendFailure> {
     defer { refreshing = nil }
-    let request = Self.form([
+    let request = NotionAuth.tokenRequest([
       ("grant_type", "refresh_token"), ("refresh_token", grant.refreshToken.value),
       ("client_id", clientID),
     ])
@@ -233,9 +232,8 @@ public actor NotionSession {
       return (try? JSONDecoder().decode(TokenReply.self, from: data)).map(Answer.tokens)
         ?? .lost(.serverUnavailable)
     case 400, 401:
-      let code = (try? JSONDecoder().decode(ErrorReply.self, from: data))?.error
       // Any other refusal keeps the tokens: it may be our fault and not the end of the sign-in.
-      return code == "invalid_grant" ? .ended : .failed(.signInNeeded)
+      return NotionAuth.errorCode(in: data) == "invalid_grant" ? .ended : .failed(.signInNeeded)
     default: return .failed(.serverUnavailable)
     }
   }
@@ -286,25 +284,5 @@ public actor NotionSession {
 
     /// An hour when Notion does not say.
     var lifetime: TimeInterval { expires_in ?? 3_600 }
-  }
-
-  private struct ErrorReply: Decodable { let error: String }
-
-  /// Everything outside RFC 3986's unreserved characters is escaped, "+" included.
-  private static func form(_ fields: [(String, String)]) -> URLRequest {
-    let unreserved = CharacterSet(
-      charactersIn: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-._~")
-    let body = fields.map { name, value in
-      "\(name)=\(value.addingPercentEncoding(withAllowedCharacters: unreserved) ?? "")"
-    }
-    var request = URLRequest(
-      url: endpoint, cachePolicy: .reloadIgnoringLocalCacheData,
-      timeoutInterval: NotionTimeLimit.seconds)
-    request.httpMethod = "POST"
-    request.httpShouldHandleCookies = false
-    request.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
-    request.setValue("application/json", forHTTPHeaderField: "Accept")
-    request.httpBody = Data(body.joined(separator: "&").utf8)
-    return request
   }
 }
