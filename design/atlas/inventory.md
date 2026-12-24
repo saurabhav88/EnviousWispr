@@ -222,7 +222,7 @@ Light pictures show Sunlit: a still lavender and peach sunlight picture behind t
 - **Parts:** `TranscribeFileStartPanel`, `TranscribeFileFloatingSheets`, `TranscribeFileFeatureCards`, `TranscribeFileFillLayout`.
 - **Motion:** the sheets and the cards move in soft loops. They are still in this picture, under Reduce Motion and while the window cannot be seen.
 - **Fixture state:** empty, no file chosen.
-- **Later steps:** Set up and Done are hand photos: `hand-transcribeFile-setup`, `hand-transcribeFile-done`.
+- **Later steps:** Set up and Done are hand photos: `hand-transcribeFile-setup`, `hand-transcribeFile-done`, and `hand-transcribeFile-done-video` for a video.
 
 # Recording pill
 
@@ -425,10 +425,17 @@ Taken from the running dev app because the photo test cannot set these screens u
 - **Footer band:** "Secure. Private. Local.", "Change the polish" and "↑ New transcription" (both quiet).
 - **Swift:** `Views/Settings/TranscribeFileDonePage.swift` and `Views/Settings/TranscribeFileDoneSide.swift`; Timestamps switch `timestampsSwitch`.
 
-### Refresh these two photos
+## hand-transcribeFile-done-video
+**Transcribe a File, Done, for a video.** The page card only, from the window at `1100 x 760 pt`, a few seconds into the sound and paused. Manual photo, refresh by hand (captured 2026-12-24 on a development build, #5634). Sample file: a made color picture with two computer voices, named `Atlas sample.mp4`.
+- **Right column, top to bottom:** the picture (`300 x 169 pt`; a press is Play or Pause, and while it stands still a `44 pt` Play sign is in its middle), then "TAKE IT WITH YOU" in its short form: "Copy everything" (filled) with "Save as..." (menu of the file kinds) and "Share..." under it, then "WHO IS TALKING", which scrolls in the room that is left.
+- **Transcript card:** as in the Done photo; the turn being heard has a tinted background.
+- **Half screen window (not in a photo):** the picture stands over the text on a black band `166 pt` high with "Hide" at its top right. Hidden, "Show video" stands in the row of the view switch. A window too low for the picture and every button has no video.
+- **Swift:** `Views/Settings/TranscribeFileVideo.swift`; the column in `Views/Settings/TranscribeFileDoneSide.swift`; what the picture shows, `App/FileVideoFollower.swift`.
+
+### Refresh these three photos
 Run with the dev-app lock held, on a dev build, and restore everything after.
 1. `defaults export` both `com.enviouswispr.app` and `com.enviouswispr.app.dev`.
-2. Make the sample in a private scratch folder outside the checkout (never commit it): `say -v Samantha -o atlas.aiff -- "This is a sample recording for the screen atlas. It shows the set up and done steps of Transcribe a File."`, then `afconvert -f m4af -d aac atlas.aiff "Atlas sample.m4a"`. Never play it.
+2. Make the sample in a private scratch folder outside the checkout (never commit it): `say -v Samantha -o atlas.aiff -- "This is a sample recording for the screen atlas. It shows the set up and done steps of Transcribe a File."`, then `afconvert -f m4af -d aac atlas.aiff "Atlas sample.m4a"`. Never play it. For the video photo join any picture with two `say` voices into `Atlas sample.mp4` and play it for a few seconds.
 3. Size the window to `1100 x 760 pt` through AX, open Transcribe a File, and hand the file to the app with `transcribe_file_backend(pid, path, choose_only=True)` (`Tests/RuntimeUAT/import_door.py`): it stops on Set up. Use a speech model that is already installed, and an already installed local EG-1 model or No AI polish. Never keep a cloud polisher the app remembers, and never download a model for the photos.
 4. Set `appearance` to `light`, then `dark`, through `Tests/RuntimeUAT/dev_control.py settings set appearance <value> --string`, and photograph each with `screencapture -x -o -l <window id>`. Press "Start transcription", wait for "Your transcript is ready", and photograph Done in both appearances.
 5. Crop to the page card, scale to 1x by dividing by the backing scale you observe (photo width in pixels over window width in points; 2 for these photos), convert to sRGB and keep only the IHDR, iCCP, pHYs, IDAT and IEND chunks.

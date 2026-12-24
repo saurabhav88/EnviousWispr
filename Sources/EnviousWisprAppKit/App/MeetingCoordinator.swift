@@ -576,6 +576,10 @@ final class MeetingCoordinator {
   /// #3147 PR4A (D5): checks the summary links History shows. Set by `MeetingWiring`; nil
   /// shows none.
   var summaryReferences: (any MeetingSummaryReferencing)?
+  /// #5652: sends meeting notes to the user's notes apps. Set by `MeetingWiring`; nil sends none.
+  var noteSender: MeetingNoteSender?
+  /// #5652: what was sent where, on the queue of all meeting files.
+  var noteRecords: MeetingNoteRecords { MeetingNoteRecords(writer: writer) }
 
   /// The final pass waits for a meeting summary call, not for dictation (R50).
   var passWaitsOnSummary: Bool {
@@ -885,7 +889,7 @@ final class MeetingCoordinator {
       || !deleting.isEmpty || !removingAudio.isEmpty
       || fileWorkInFlight > 0 || checkpointWrites.withLock { $0 } > 0
       || writer.pendingCount > 0 || documents.hasPendingWork
-      || (summaries?.hasWorkInFlight ?? false)
+      || (summaries?.hasWorkInFlight ?? false) || (noteSender?.hasWorkInFlight ?? false)
   }
 
   /// Live facts of the running pass for diagnostics (#3972 C6a, DEBUG dev control), or nil when
@@ -1132,6 +1136,7 @@ final class MeetingCoordinator {
     Task { [weak self] in
       for meetingID in loadedIDs { await self?.documents.load(meetingID) }
       await self?.summaries?.resumeOwed(readyMeetingIDs: ready)
+      await self?.noteSender?.launch(loadedIDs)
     }
     for loadedRecord in loaded {
       let meetingID = loadedRecord.id
@@ -2783,6 +2788,8 @@ final class MeetingCoordinator {
         // stays owed; the next launch publishes the row, then resumes the summary.
         summaries?.startOwed(meetingID)
       }
+    } else if published != nil {
+      noteSender?.contentReady(meetingID)
     }
 
     do {
@@ -3833,6 +3840,8 @@ final class MeetingCoordinator {
     documents.forget(meetingID)
     // Logical summary attempt and document work end before the folder is removed (#5027).
     await summaries?.cancelAndWait(meetingID)
+    // #5652: no note is written for it any more; one that was sent stays in the other app.
+    await noteSender?.cancelAndWait(meetingID)
     switch phase {
     case .recording(let id, _) where id == meetingID: await stop(reason: .user)
     case .starting where activeMeetingID == meetingID: await stop(reason: .user)

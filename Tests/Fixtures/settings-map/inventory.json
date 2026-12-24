@@ -2801,6 +2801,42 @@
    }
   },
   {
+   "id": "meetingNoteAppObsidian",
+   "kind": "setting",
+   "destination": {
+    "page": "meetings",
+    "tab": "noteApps"
+   },
+   "disposition": "mapped",
+   "parent": "meetings.tab.noteApps",
+   "target": "meetingNoteAppObsidian",
+   "fallbacks": [],
+   "dynamicTitle": false,
+   "seedParent": null,
+   "description": {
+    "kind": "static",
+    "english": "Choose the vault for your notes."
+   }
+  },
+  {
+   "id": "meetingSendEveryoneElse",
+   "kind": "setting",
+   "destination": {
+    "page": "meetings",
+    "tab": "noteApps"
+   },
+   "disposition": "mapped",
+   "parent": "meetings.tab.noteApps",
+   "target": "meetingSendEveryoneElse",
+   "fallbacks": [],
+   "dynamicTitle": false,
+   "seedParent": null,
+   "description": {
+    "kind": "static",
+    "english": "Goes to the Meetings folder when you click Send."
+   }
+  },
+  {
    "id": "transcribeFile.chooseFile",
    "kind": "action",
    "destination": {
@@ -5365,6 +5401,19 @@
    "disposition": "mapped",
    "parent": "page.meetings",
    "target": "meetings.tab.callApps",
+   "fallbacks": [],
+   "dynamicTitle": false
+  },
+  {
+   "id": "meetings.tab.noteApps",
+   "kind": "feature",
+   "destination": {
+    "page": "meetings",
+    "tab": "noteApps"
+   },
+   "disposition": "mapped",
+   "parent": "page.meetings",
+   "target": "meetings.tab.noteApps",
    "fallbacks": [],
    "dynamicTitle": false
   },

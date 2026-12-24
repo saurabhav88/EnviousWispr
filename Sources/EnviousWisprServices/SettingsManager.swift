@@ -109,6 +109,8 @@ public final class SettingsManager {
     /// #5268: the Dismiss button on the "Switching from another dictation app?" card, one flag per page.
     case switchingCardHiddenOnYourWords
     case switchingCardHiddenOnSnippets
+    /// #5634: the video above the words on Transcribe a File's Done page, in a narrow window.
+    case transcribeFileShowsVideo
     case fillerRemovalEnabled
     case emojiFormatterEnabled
     case spokenPunctuation
@@ -221,6 +223,7 @@ public final class SettingsManager {
     "smartInsertion", "escapeRecoveryEnabled", "stickyKeysModifierTap",
     "screenAwareness", "screenAwarenessSkippedApps",
     "wordCorrectionEnabled", "switchingCardHiddenYourWords", "switchingCardHiddenSnippets",
+    "transcribeFileShowsVideo",
     "fillerRemovalEnabled", "emojiFormatterEnabled", "spokenPunctuationEnabled",
     "spokenPunctuationStartWords", "spokenPunctuationEnglishPeriodWord", "casualModeEnabled",
     "crashRecoveryEnabled", "shareUsageMetrics", "sendCrashReports", "contactsSyncOnLaunchEnabled",
@@ -1833,6 +1836,15 @@ public final class SettingsManager {
     }
   }
 
+  /// #5634: whether the video stands above the words on Transcribe a File's Done page. Only a
+  /// window too narrow for the column beside the words has the choice; the column always shows it.
+  package var transcribeFileShowsVideo: Bool {
+    didSet {
+      defaults.set(transcribeFileShowsVideo, forKey: "transcribeFileShowsVideo")
+      onChange?(.transcribeFileShowsVideo)
+    }
+  }
+
   public var fillerRemovalEnabled: Bool {
     didSet {
       defaults.set(fillerRemovalEnabled, forKey: "fillerRemovalEnabled")
@@ -2827,6 +2839,9 @@ public final class SettingsManager {
     switchingCardHiddenOnSnippets =
       defaults.object(forKey: "switchingCardHiddenSnippets") as? Bool
       ?? SettingsDefaultValues.switchingCardHiddenOnSnippets
+    transcribeFileShowsVideo =
+      defaults.object(forKey: "transcribeFileShowsVideo") as? Bool
+      ?? SettingsDefaultValues.transcribeFileShowsVideo
     fillerRemovalEnabled =
       defaults.object(forKey: "fillerRemovalEnabled") as? Bool
       ?? SettingsDefaultValues.fillerRemovalEnabled

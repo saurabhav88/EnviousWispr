@@ -148,3 +148,94 @@ struct HistoryPasteWiringTests {
     }
   }
 }
+
+/// #5652: the meeting page's connections for sending a note, read as source. `MeetingSendMenuTests`
+/// and `MeetingSendLineTests` prove what the parts do; this proves the page uses them.
+@Suite("Meeting send page wiring (#5652)", .tags(.driftGuard, .localParallel))
+struct MeetingSendPageWiringTests {
+
+  /// Every call of a modifier or function with this name, as source with single spaces.
+  private final class Calls: SyntaxVisitor {
+    let name: String
+    var found: [String] = []
+
+    init(_ name: String) {
+      self.name = name
+      super.init(viewMode: .sourceAccurate)
+    }
+
+    override func visit(_ node: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
+      let member = node.calledExpression.as(MemberAccessExprSyntax.self)
+      if member?.declName.baseName.text == name {
+        // Only this modifier's own arguments, not the chain it is applied to.
+        let parts =
+          [node.arguments.trimmedDescription, node.trailingClosure?.trimmedDescription ?? ""]
+        found.append(MeetingSendPageWiringTests.flat(parts.joined(separator: " ")))
+      }
+      return .visitChildren
+    }
+  }
+
+  private static func flat(_ text: String) -> String {
+    text.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+  }
+
+  private static func page() throws -> (flat: String, tree: SourceFileSyntax) {
+    let url = RepoRoot.url.appending(
+      path: "Sources/EnviousWisprAppKit/Views/Main/HistoryMeetingAfterView.swift")
+    let prepared = try CachedSwiftParser.snapshot(at: url)
+    try #require(prepared.source.count > 200)
+    return (flat(prepared.source), prepared.tree)
+  }
+
+  private static func calls(_ name: String, in tree: SourceFileSyntax) -> [String] {
+    let visitor = Calls(name)
+    visitor.walk(tree)
+    return visitor.found
+  }
+
+  @Test("leaving the page or showing another meeting tells the sender and closes the pop-up")
+  func leavingThePage() throws {
+    let tree = try Self.page().tree
+    let gone = Self.calls("onDisappear", in: tree)
+      .filter { $0.contains("noteSender?.pageLeft(meetingID)") }
+    #expect(gone.count == 1)
+    #expect(gone.first?.contains("sendPopUp = nil") == true)
+    let changed = Self.calls("onChange", in: tree)
+      .filter { $0.contains("noteSender?.pageLeft(left)") }
+    #expect(changed.count == 1)
+    #expect(changed.first?.contains("of: meetingID") == true)
+    #expect(changed.first?.contains("left, _ in") == true)
+    #expect(changed.first?.contains("sendPopUp = nil") == true)
+  }
+
+  @Test("the send items lead the More menu and run the sender")
+  func moreMenu() throws {
+    let page = try Self.page().flat
+    #expect(page.contains("return MeetingSendMenu.menu(sendItems(), before: items)"))
+    #expect(page.contains("state: { noteSender.menuState(meetingID, $0) }"))
+    #expect(page.contains("send: { sendPopUp = MeetingSendPopUp(meetingID: meetingID, mode: .send($0)) }"))
+    #expect(page.contains("open: { noteSender.open(meetingID, $0) }"))
+    #expect(page.contains("update: { noteSender.update(meetingID, $0) }"))
+    #expect(page.contains("remove: { noteSender.undo(meetingID, $0) }"))
+    #expect(page.contains("private func openNoteApps() { navigation.request(.meetings(.noteApps))"))
+    #expect(page.contains("setUp: openNoteApps,"))
+  }
+
+  @Test("the header draws the sender's lines, and the More button holds the pop-up")
+  func linesAndPopUp() throws {
+    let (page, tree) = try Self.page()
+    #expect(page.contains("} below: { sendLines "))
+    #expect(page.contains("ForEach(noteSender.lines(for: meetingID), id: \\.about.app)"))
+    #expect(page.contains("openNoteApps: openNoteApps,"))
+    #expect(
+      page.contains("sendPopUp = MeetingSendPopUp(meetingID: meetingID, mode: .choosePlace(app))"))
+    #expect(page.contains("MeetingSendLine( meetingID: meetingID, line: line, sender: noteSender"))
+    let popOver = Self.calls("popover", in: tree)
+      .filter { $0.contains("isPresented: isSendPopUpShown") }
+    #expect(popOver.count == 1)
+    #expect(popOver.first?.contains("MeetingSendPopover(") == true)
+    #expect(popOver.first?.contains("close: { sendPopUp = nil }") == true)
+    #expect(page.contains("meetingExists: meetings.record(id: meetingID)?.deletionRequested == false"))
+  }
+}

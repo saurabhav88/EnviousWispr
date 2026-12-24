@@ -1524,7 +1524,8 @@ extension BrandedPanel where Footnote == EmptyView {
 /// recording notice so it reads as owned by its card, not floating beneath it.
 /// `actions` (#4611): optional buttons on a row under the text, inside the same box. `title`
 /// (#4611): an optional first line in the reading colour, with `text` under it. `busy` (#4611):
-/// a small spinner in place of the glyph, for work still running.
+/// a small spinner in place of the glyph, for work still running. `actionsBeside` (#5652): the
+/// buttons stand at the right of the text while text and buttons fit on one row, else under it.
 struct InsetNotice<Actions: View>: View {
   /// Resolved text. A literal goes to `text:`, which the catalog extracts by its type; text
   /// that is already translated goes to `verbatim:` (#3142).
@@ -1533,6 +1534,7 @@ struct InsetNotice<Actions: View>: View {
   var systemImage: String = "info.circle"
   var tint: Color = .stAccent
   var busy = false
+  private(set) var actionsBeside = false
   let actions: Actions
   /// Set only by `init(linkedMarkdown:onLink:)`: `text` is then Markdown holding one inline link,
   /// and activating the link calls this instead of opening the URL.
@@ -1540,43 +1542,35 @@ struct InsetNotice<Actions: View>: View {
 
   init(
     verbatim text: String, title: String? = nil, systemImage: String = "info.circle",
-    tint: Color = .stAccent, busy: Bool = false, @ViewBuilder actions: () -> Actions
+    tint: Color = .stAccent, busy: Bool = false, actionsBeside: Bool = false,
+    @ViewBuilder actions: () -> Actions
   ) {
     self.text = text
     self.title = title
     self.systemImage = systemImage
     self.tint = tint
     self.busy = busy
+    self.actionsBeside = actionsBeside
     self.actions = actions()
   }
 
   var body: some View {
-    HStack(alignment: .firstTextBaseline, spacing: 8) {
-      if busy {
-        ProgressView().controlSize(.small).accessibilityHidden(true)
-      } else {
-        Image(systemName: systemImage)
-          .font(.system(size: 14, weight: .medium))
-          .foregroundStyle(tint)
-          .accessibilityHidden(true)
-      }
-      VStack(alignment: .leading, spacing: 8) {
-        VStack(alignment: .leading, spacing: 2) {
-          if let title {
-            Text(title)
-              .font(.stHelper)
-              .foregroundStyle(.stTextPrimary)
-              .fixedSize(horizontal: false, vertical: true)
+    Group {
+      if actionsBeside, Actions.self != EmptyView.self {
+        ViewThatFits(in: .horizontal) {
+          HStack(spacing: 12) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+              glyph
+              words
+            }
+            Spacer(minLength: 0)
+            HStack(spacing: 8) { actions }.fixedSize()
           }
-          bodyText
+          stacked
         }
-        .accessibilityElement(children: .combine)
-        .modifier(NoticeLinkAccessibility(name: linkAccessibilityName, action: linkAction))
-        if Actions.self != EmptyView.self {
-          HStack(spacing: 8) { actions }
-        }
+      } else {
+        stacked
       }
-      Spacer(minLength: 0)
     }
     .padding(.horizontal, 12)
     .padding(.vertical, 10)
@@ -1585,6 +1579,44 @@ struct InsetNotice<Actions: View>: View {
     .overlay(
       RoundedRectangle(cornerRadius: 9).strokeBorder(Color.stDivider, lineWidth: 1)
     )
+  }
+
+  private var stacked: some View {
+    HStack(alignment: .firstTextBaseline, spacing: 8) {
+      glyph
+      VStack(alignment: .leading, spacing: 8) {
+        words
+        if Actions.self != EmptyView.self {
+          HStack(spacing: 8) { actions }
+        }
+      }
+      Spacer(minLength: 0)
+    }
+  }
+
+  @ViewBuilder private var glyph: some View {
+    if busy {
+      ProgressView().controlSize(.small).accessibilityHidden(true)
+    } else {
+      Image(systemName: systemImage)
+        .font(.system(size: 14, weight: .medium))
+        .foregroundStyle(tint)
+        .accessibilityHidden(true)
+    }
+  }
+
+  private var words: some View {
+    VStack(alignment: .leading, spacing: 2) {
+      if let title {
+        Text(title)
+          .font(.stHelper)
+          .foregroundStyle(.stTextPrimary)
+          .fixedSize(horizontal: false, vertical: true)
+      }
+      bodyText
+    }
+    .accessibilityElement(children: .combine)
+    .modifier(NoticeLinkAccessibility(name: linkAccessibilityName, action: linkAction))
   }
 }
 

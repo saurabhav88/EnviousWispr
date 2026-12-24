@@ -119,15 +119,18 @@ public struct SentNote: Codable, Sendable, Equatable {
   public var stoppedAt: Date?
   /// The last failure that still stands. Success clears it.
   public var problem: NoteProblem?
+  /// Keep it: the meeting's `sourceHash` whose changes the user does not want to send.
+  public var keptHash: String?
 
   public init(
     pending: PendingNote? = nil, receipt: NoteReceipt? = nil, stoppedAt: Date? = nil,
-    problem: NoteProblem? = nil
+    problem: NoteProblem? = nil, keptHash: String? = nil
   ) {
     self.pending = pending
     self.receipt = receipt
     self.stoppedAt = stoppedAt
     self.problem = problem
+    self.keptHash = keptHash
   }
 }
 
@@ -145,7 +148,7 @@ public struct NoteProblem: Codable, Sendable, Equatable {
 /// outside, so a crash or a lost answer is followed by a search and never by a second note.
 public struct PendingNote: Codable, Sendable, Equatable {
   public enum Phase: String, Codable, Sendable {
-    /// The user asked for it. Nothing is written outside yet.
+    /// The user asked for it, or an automatic note did not go. Nothing is written outside.
     case wanted
     /// The outside write may have happened.
     case writing
@@ -163,6 +166,9 @@ public struct PendingNote: Codable, Sendable, Equatable {
   /// The note's planned title, so a search after a crash looks for the same note.
   public var title: String
   public var sourceHash: String
+  /// The version of the new note as we write it, where that is known before the write. A note
+  /// that is found later with another version was changed there since.
+  public var plannedVersion: String?
   public let at: Date
 
   public init(

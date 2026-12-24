@@ -72,7 +72,7 @@
       .smartInsertion, .screenAwareness, .screenAwarenessSkippedApps,
       .escapeRecoveryEnabled, .stickyKeysModifierTap, .wordCorrectionEnabled,
       .switchingCardHiddenOnYourWords,
-      .switchingCardHiddenOnSnippets, .fillerRemovalEnabled,
+      .switchingCardHiddenOnSnippets, .transcribeFileShowsVideo, .fillerRemovalEnabled,
       .emojiFormatterEnabled, .spokenPunctuation, .casualModeEnabled, .crashRecoveryEnabled,
       .shareUsageMetrics, .sendCrashReports, .contactsSyncOnLaunchEnabled, .isDebugModeEnabled,
       .debugLogLevel, .whisperKitLanguage, .languageMode,
@@ -117,7 +117,7 @@
         .screenAwarenessSkippedApps, .escapeRecoveryEnabled,
         .stickyKeysModifierTap,
         .wordCorrectionEnabled, .switchingCardHiddenOnYourWords, .switchingCardHiddenOnSnippets,
-        .fillerRemovalEnabled, .emojiFormatterEnabled,
+        .transcribeFileShowsVideo, .fillerRemovalEnabled, .emojiFormatterEnabled,
         .casualModeEnabled, .shareUsageMetrics, .sendCrashReports, .contactsSyncOnLaunchEnabled,
         .isDebugModeEnabled, .debugLogLevel, .useStreamingASR,
         .livePreviewEnabled, .livePreviewEngine, .warmEnginePolicy, .appearance,
@@ -228,6 +228,7 @@
       case .wordCorrectionEnabled: return settings.wordCorrectionEnabled
       case .switchingCardHiddenOnYourWords: return settings.switchingCardHiddenOnYourWords
       case .switchingCardHiddenOnSnippets: return settings.switchingCardHiddenOnSnippets
+      case .transcribeFileShowsVideo: return settings.transcribeFileShowsVideo
       case .fillerRemovalEnabled: return settings.fillerRemovalEnabled
       case .emojiFormatterEnabled: return settings.emojiFormatterEnabled
       case .spokenPunctuation: return Codec.encode(settings.spokenPunctuation)
@@ -477,6 +478,8 @@
         return set(Codec.bool(value)) { settings.switchingCardHiddenOnYourWords = $0 }
       case .switchingCardHiddenOnSnippets:
         return set(Codec.bool(value)) { settings.switchingCardHiddenOnSnippets = $0 }
+      case .transcribeFileShowsVideo:
+        return set(Codec.bool(value)) { settings.transcribeFileShowsVideo = $0 }
       case .fillerRemovalEnabled:
         return set(Codec.bool(value)) { settings.fillerRemovalEnabled = $0 }
       case .emojiFormatterEnabled:
@@ -757,7 +760,7 @@
         .smartInsertion, .screenAwareness, .screenAwarenessSkippedApps,
         .escapeRecoveryEnabled, .stickyKeysModifierTap, .wordCorrectionEnabled,
         .switchingCardHiddenOnYourWords,
-        .switchingCardHiddenOnSnippets, .fillerRemovalEnabled,
+        .switchingCardHiddenOnSnippets, .transcribeFileShowsVideo, .fillerRemovalEnabled,
         .emojiFormatterEnabled, .casualModeEnabled, .crashRecoveryEnabled, .shareUsageMetrics,
         .sendCrashReports, .contactsSyncOnLaunchEnabled, .isDebugModeEnabled,
         .debugLogLevel, .whisperKitLanguage, .useStreamingASR,

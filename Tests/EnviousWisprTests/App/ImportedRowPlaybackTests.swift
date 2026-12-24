@@ -1,6 +1,7 @@
+import AVFoundation
 import EnviousWisprAppKitTestSupport
 import EnviousWisprCore
-import Foundation
+import SwiftUI
 import Testing
 
 @testable import EnviousWisprAppKit
@@ -87,6 +88,7 @@ struct ImportedRowPlaybackTests {
     player.play()
 
     #expect(playback.activePlayer(for: second.id) == nil)
+    #expect(playback.playableSource(for: second.id) == nil)
     playback.discardPlaybackForAnotherRow(second.id)
     #expect(player.state == .idle, "the first recording stops")
     await refresh(second)
@@ -110,12 +112,14 @@ struct ImportedRowPlaybackTests {
     let row = try await savedRow()
     await refresh(row)
     let before = try #require(playback.activePlayer(for: row.id))
+    #expect(playback.playableSource(for: row.id)?.url.path == "/tmp/talk.m4a")
     before.seek(toMs: 11_500)
     before.setPlaybackRate(1.5)
 
     originals.states[row.id] = .missing
     await refresh(row)
     #expect(playback.activePlayer(for: row.id) == nil)
+    #expect(playback.playableSource(for: row.id) == nil)
     #expect(playback.sourceState == .missing)
 
     place(row, at: "/tmp/archive/talk.m4a")
@@ -124,6 +128,9 @@ struct ImportedRowPlaybackTests {
     #expect(moved.positionMs == 11_500)
     #expect(moved.playbackRate == 1.5)
     #expect(moved.state == .idle, "a gap never starts playing by itself")
+    #expect(playback.playableSource(for: row.id)?.url.path == "/tmp/archive/talk.m4a")
+    moved.stopForDeletion()
+    #expect(playback.playableSource(for: row.id) == nil, "a player that ended has no picture")
 
     playback.dropPlayer()
     await refresh(row)
@@ -200,23 +207,160 @@ struct ImportedRowPlaybackTests {
     #expect(sound.locateAnswer == nil)
   }
 
+  // MARK: - Done's picture
+
+  private func open(_ row: Transcript, on sound: TranscribeFileDoneSound, attempt: UUID?) async {
+    await sound.openOriginal(
+      attempt: attempt, sources: originals, transcripts: transcripts, arbiter: arbiter)
+  }
+
+  /// Done showing the picture of `row`, whose original is a real small video.
+  private func doneWithPicture(_ row: Transcript) async throws -> (
+    sound: TranscribeFileDoneSound, video: FileVideoFollower, file: URL
+  ) {
+    let file = try await FileVideoFixture.write("call.mp4")
+    place(row, at: file.path)
+    let sound = TranscribeFileDoneSound(playback: playback)
+    sound.show(row.id)
+    await open(row, on: sound, attempt: row.importAttemptID)
+    let video = try #require(sound.video)
+    await MeetingCoordinatorTests.eventually("the first frame") { video.status == .showing }
+    return (sound, video, file)
+  }
+
   @Test("a transcript that another run has rewritten in History loses its player on Done")
   func rewrittenRow() async throws {
     let row = try await savedRow()
-    let sound = TranscribeFileDoneSound(playback: playback)
-    sound.show(row.id)
-    func open(_ attempt: UUID?) async {
-      await sound.openOriginal(
-        attempt: attempt, sources: originals, transcripts: transcripts, arbiter: arbiter)
-    }
-    await open(row.importAttemptID)
+    let (sound, video, _) = try await doneWithPicture(row)
     let player = try #require(sound.player)
     player.play()
+    #expect(video.sound === player)
+    await open(row, on: sound, attempt: row.importAttemptID)
+    #expect(sound.video === video, "one picture for each player")
 
-    await open(UUID())
+    await open(row, on: sound, attempt: UUID())
     #expect(player.state == .idle, "sound for other words stops")
     #expect(sound.player == nil)
+    #expect(sound.video == nil)
+    #expect(video.status == .none && video.picture.currentItem == nil, "its picture goes with it")
     #expect(sound.sourceLine == .removed, "nothing says that the file itself is broken")
+  }
+
+  enum Leaving: CaseIterable { case page, anotherFile, noFile }
+
+  @Test(
+    "the picture lets go of its file with the page and with the document",
+    arguments: Leaving.allCases)
+  func pictureGoes(_ leaving: Leaving) async throws {
+    let (sound, video, _) = try await doneWithPicture(savedRow())
+    switch leaving {
+    case .page: sound.pageLeft()
+    case .anotherFile: sound.show(try await savedRow().id)
+    case .noFile: sound.show(nil)
+    }
+    #expect(sound.video == nil)
+    #expect(video.status == .none && video.picture.currentItem == nil)
+  }
+
+  @Test("the picture may run only while the window can be seen and the page has a place for it")
+  func pictureIsSeen() async throws {
+    let row = try await savedRow()
+    let (sound, video, _) = try await doneWithPicture(row)
+    #expect(!video.isOnScreen, "the page has no place for it yet")
+    sound.hasVideoPlace = true
+    #expect(video.isOnScreen)
+    sound.windowIsOnScreen = false
+    #expect(!video.isOnScreen)
+
+    sound.show(nil)
+    sound.show(row.id)
+    await open(row, on: sound, attempt: row.importAttemptID)
+    let next = try #require(sound.video)
+    #expect(!next.isOnScreen, "a new one knows it from the start")
+    sound.windowIsOnScreen = true
+    #expect(next.isOnScreen)
+    sound.pageLeft()
+  }
+
+  /// The page's two places for the picture, telling the sound about them as the page does.
+  private struct Places: View {
+    let sound: TranscribeFileDoneSound
+    let page: TranscribeFilePageSize
+    let isWanted: Bool
+    let onTold: () -> Void
+
+    var body: some View {
+      HStack(spacing: 0) {
+        Color.clear.modifier(
+          TranscribeFileVideoAboveWords(
+            video: sound.video, headerIsFixed: true, isWanted: .constant(isWanted),
+            spare: .constant(.init())))
+        if TranscribeFileView.doneShowsSide(pageWidth: page.width) {
+          TranscribeFileVideoRoom(video: sound.video, isColumn: true) { _, place in
+            if place == .beside, let video = sound.video { TranscribeFileVideoBox(video: video) }
+          }
+        }
+      }
+      .environment(\.transcribeFilePageSize, page)
+      .onPreferenceChange(TranscribeFileVideoPlaceKey.self) {
+        sound.hasVideoPlace = $0
+        onTold()
+      }
+    }
+  }
+
+  @Test("one picture moves between the page's places, and rests while it is hidden or has no room")
+  func pictureMovesOnThePage() async throws {
+    let (sound, video, _) = try await doneWithPicture(savedRow())
+    let wide = TranscribeFilePageSize(width: 1_198, height: 773)
+    let half = TranscribeFilePageSize(width: 514, height: 783)
+    let small = TranscribeFilePageSize(width: 508, height: 333)
+    var told = 0
+    let host = NSHostingView(
+      rootView: Places(sound: sound, page: wide, isWanted: true) { told += 1 })
+    for (page, isWanted, hasPlace, timesTold) in [
+      (wide, true, true, 1), (half, true, true, 1), (wide, true, true, 1),
+      (half, false, false, 2), (half, true, true, 3), (small, true, false, 4),
+    ] {
+      host.rootView = Places(sound: sound, page: page, isWanted: isWanted) { told += 1 }
+      host.setFrameSize(CGSize(width: page.width, height: page.height))
+      host.layoutSubtreeIfNeeded()
+      #expect(sound.hasVideoPlace == hasPlace && video.isOnScreen == hasPlace, "\(page)")
+      #expect(told == timesTold, "\(page): from one place to the other the answer stays yes")
+      if hasPlace {
+        #expect(video.layer.frame.height == (page == half ? 166 : 169), "\(page)")
+      }
+      #expect(sound.video === video && video.status == .showing, "never a second one")
+    }
+    sound.pageLeft()
+  }
+
+  @Test("the place that the picture has left does not size it")
+  func leftPlace() {
+    let layer = AVPlayerLayer()
+    let left = TranscribeFileVideoLayerView(layer)
+    let taken = TranscribeFileVideoLayerView(layer)
+    for view in [taken, left] {
+      view.setFrameSize(CGSize(width: view === left ? 300 : 466, height: 166))
+      view.layoutSubtreeIfNeeded()
+    }
+    #expect(layer.superlayer === taken.layer && layer.frame == taken.bounds)
+  }
+
+  @Test("a file that is found at another place gets a new picture there")
+  func movedPicture() async throws {
+    let row = try await savedRow()
+    let (sound, video, file) = try await doneWithPicture(row)
+    let archived = file.deletingLastPathComponent().appendingPathComponent("archived.mp4")
+    try FileManager.default.moveItem(at: file, to: archived)
+    place(row, at: archived.path)
+    await open(row, on: sound, attempt: row.importAttemptID)
+
+    let moved = try #require(sound.video)
+    #expect(moved !== video && moved.sound === sound.player)
+    #expect(video.status == .none && video.picture.currentItem == nil)
+    await MeetingCoordinatorTests.eventually("its first frame") { moved.status == .showing }
+    sound.pageLeft()
   }
 
   @Test("a document counts as heard once, when it first plays")

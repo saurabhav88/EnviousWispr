@@ -1092,6 +1092,7 @@
    "meetings.tab.callApps",
    "meetings.tab.general",
    "meetings.tab.models",
+   "meetings.tab.noteApps",
    "meetings.tab.permissions",
    "meetings.tab.summaries"
   ]
@@ -1107,6 +1108,7 @@
    "meetings.tab.callApps",
    "meetings.tab.general",
    "meetings.tab.models",
+   "meetings.tab.noteApps",
    "meetings.tab.permissions",
    "meetings.tab.summaries"
   ]
@@ -1124,6 +1126,7 @@
    "meetings.tab.callApps",
    "meetings.tab.general",
    "meetings.tab.models",
+   "meetings.tab.noteApps",
    "meetings.tab.permissions",
    "meetings.tab.summaries"
   ]
@@ -1141,6 +1144,20 @@
    "meetings.tab.callApps",
    "meetings.tab.general",
    "meetings.tab.models",
+   "meetings.tab.noteApps",
+   "meetings.tab.permissions",
+   "meetings.tab.summaries"
+  ]
+ },
+ "meetings.noteApps": {
+  "exempt": {},
+  "mapped": [
+   "meetingNoteAppObsidian",
+   "meetingSendEveryoneElse",
+   "meetings.tab.callApps",
+   "meetings.tab.general",
+   "meetings.tab.models",
+   "meetings.tab.noteApps",
    "meetings.tab.permissions",
    "meetings.tab.summaries"
   ]
@@ -1153,6 +1170,7 @@
    "meetings.tab.callApps",
    "meetings.tab.general",
    "meetings.tab.models",
+   "meetings.tab.noteApps",
    "meetings.tab.permissions",
    "meetings.tab.summaries"
   ]
@@ -1168,6 +1186,7 @@
    "meetings.tab.callApps",
    "meetings.tab.general",
    "meetings.tab.models",
+   "meetings.tab.noteApps",
    "meetings.tab.permissions",
    "meetings.tab.summaries"
   ]
@@ -1183,6 +1202,7 @@
    "meetings.tab.callApps",
    "meetings.tab.general",
    "meetings.tab.models",
+   "meetings.tab.noteApps",
    "meetings.tab.permissions",
    "meetings.tab.summaries"
   ]
@@ -1198,6 +1218,7 @@
    "meetings.tab.callApps",
    "meetings.tab.general",
    "meetings.tab.models",
+   "meetings.tab.noteApps",
    "meetings.tab.permissions",
    "meetings.tab.summaries"
   ]
@@ -1213,6 +1234,7 @@
    "meetings.tab.callApps",
    "meetings.tab.general",
    "meetings.tab.models",
+   "meetings.tab.noteApps",
    "meetings.tab.permissions",
    "meetings.tab.summaries"
   ]
