@@ -94,8 +94,8 @@ import Testing
           "offline", "server_unavailable", "vault_missing", "folder_missing",
           "permission_refused", "sign_in_needed", "sign_in_unreadable", "blocked_by_admin",
           "place_read_only", "note_locked", "too_large", "app_changed", "typing_not_saved",
-          "write_failed", "record_not_saved", "other_workspace", "holds_pages", "note_missing",
-          "unclear",
+          "write_failed", "record_not_saved", "other_workspace", "holds_pages", "holds_files",
+          "note_missing", "unclear",
         ])
     }
 

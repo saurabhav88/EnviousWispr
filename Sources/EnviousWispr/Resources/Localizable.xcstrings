@@ -71814,6 +71814,29 @@
         }
       }
     },
+    "This note holds pictures or files. Move them out of it, then try again." : {
+      "comment" : "Meeting page: a note in Apple Notes with the user's own pictures or files in it cannot be updated.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Notiz enthält Bilder oder Dateien. Verschiebe sie aus der Notiz und versuche es dann erneut."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta nota contiene imágenes o archivos. Sácalos de la nota y vuelve a intentarlo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cette note contient des images ou des fichiers. Déplacez-les hors de cette note, puis réessayez."
+          }
+        }
+      }
+    },
     "This note is locked." : {
       "comment" : "Meeting page: the note is locked.",
       "localizations" : {

@@ -345,6 +345,13 @@ enum MeetingSendCopy {
       return String(
         localized: "This note holds other pages. Move them out of it, then try again.",
         comment: "Meeting page: a Notion note with the user's own pages in it cannot be updated.")
+    case .holdsFiles:
+      return String(
+        localized:
+          "This note holds pictures or files. Move them out of it, then try again.",
+        comment:
+          "Meeting page: a note in Apple Notes with the user's own pictures or files in it cannot be updated."
+      )
     case .tooLarge:
       return String(
         localized: "This note is too long for \(app) with the transcript.",
@@ -386,7 +393,7 @@ enum MeetingSendCopy {
   ) -> String {
     switch failure {
     case .unclear, .writeFailed, .recordNotSaved, .typingNotSaved, .noteMissing, .noteLocked,
-      .holdsPages, .tooLarge:
+      .holdsPages, .holdsFiles, .tooLarge:
       switch (about.app, making) {
       case (.notion, true):
         return String(
@@ -527,7 +534,7 @@ enum MeetingSendCopy {
     case .placeReadOnly:
       guard about.canChoosePlace else { return [again] }
       return [button(about.isRootPage ? .openSetup : .choosePlace, app)]
-    case .signInUnreadable, .blockedByAdmin, .noteLocked, .holdsPages, .typingNotSaved,
+    case .signInUnreadable, .blockedByAdmin, .noteLocked, .holdsPages, .holdsFiles, .typingNotSaved,
       .writeFailed, .recordNotSaved:
       return [again]
     case .tooLarge:
@@ -727,6 +734,8 @@ enum MeetingSendCopy {
       return problem(.holdsPages, title: notDone(about))
     case .otherWorkspace:
       return problem(.otherWorkspace, title: notDone(about))
+    case .holdsFiles:
+      return problem(.holdsFiles, title: notDone(about))
     case .tooLarge:
       return problem(.tooLarge)
     case .appChanged:

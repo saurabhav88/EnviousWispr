@@ -114,6 +114,8 @@ final class MeetingNoteSender {
     /// The note in Notion has the user's own pages in it, which an update would delete.
     case holdsPages(About)
     case otherWorkspace(About)
+    /// The note has the user's own pictures or files in it, which an update would delete.
+    case holdsFiles(About)
     case tooLarge(About)
     case appChanged(About)
     case typingNotSaved(About)
@@ -333,6 +335,7 @@ final class MeetingNoteSender {
     case .noteLocked: .noteLocked(about)
     case .holdsPages: .holdsPages(about)
     case .otherWorkspace: .otherWorkspace(about)
+    case .holdsFiles: .holdsFiles(about)
     case .tooLarge: .tooLarge(about)
     case .appChanged: .appChanged(about)
     case .typingNotSaved: .typingNotSaved(about)
@@ -1390,8 +1393,8 @@ extension MeetingNoteSender.Line {
       .unclear(let about), .secondCopy(let about), .noteGone(let about), .folderGone(let about),
       .vaultGone(let about), .signIn(let about), .signInUnreadable(let about),
       .placeReadOnly(let about), .blockedByAdmin(let about), .permissionRefused(let about),
-      .noteLocked(let about), .holdsPages(let about), .otherWorkspace(let about),
-      .tooLarge(let about),
+      .noteLocked(let about), .holdsPages(let about), .holdsFiles(let about),
+      .otherWorkspace(let about), .tooLarge(let about),
       .appChanged(let about), .typingNotSaved(let about), .failed(let about):
       about
     }
@@ -1442,7 +1445,8 @@ extension NoteSendFailure {
     case .offline, .serverUnavailable, .vaultMissing, .permissionRefused, .signInNeeded,
       .otherWorkspace, .signInUnreadable, .appChanged, .unclear:
       true
-    case .folderMissing, .blockedByAdmin, .placeReadOnly, .noteLocked, .holdsPages, .tooLarge,
+    case .folderMissing, .blockedByAdmin, .placeReadOnly, .noteLocked, .holdsPages, .holdsFiles,
+      .tooLarge,
       .typingNotSaved, .writeFailed, .recordNotSaved, .noteMissing:
       false
     }

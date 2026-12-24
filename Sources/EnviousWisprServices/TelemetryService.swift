@@ -4853,6 +4853,7 @@ public final class TelemetryService {
     case .noteLocked: "note_locked"
     case .otherWorkspace: "other_workspace"
     case .holdsPages: "holds_pages"
+    case .holdsFiles: "holds_files"
     case .tooLarge: "too_large"
     case .appChanged: "app_changed"
     case .typingNotSaved: "typing_not_saved"

@@ -173,6 +173,10 @@ struct MeetingSendCopyTests {
     ),
     (.noteLocked(about(.appleNotes)), " | This note is locked. | Try again"),
     (
+      .holdsFiles(about(.appleNotes, action: .update)),
+      "Not updated in Apple Notes. | This note holds pictures or files. Move them out of it, then try again. | Try again"
+    ),
+    (
       .tooLarge(about(.notion)),
       " | This note is too long for Notion with the transcript. | Send without transcript"
     ),
@@ -210,6 +214,8 @@ struct MeetingSendCopyTests {
     .holdsPages: "This note holds other pages. Move them out of it, then try again. | Try again",
     .otherWorkspace:
       "This note belongs to another Notion workspace. | Choose page…, Sign in (quiet)",
+    .holdsFiles:
+      "This note holds pictures or files. Move them out of it, then try again. | Try again",
     .tooLarge: "This note is too long for Notion with the transcript. | Send without transcript",
     .appChanged: "Update EnviousWispr to send to Notion. | ",
     .typingNotSaved: "Your latest notes could not be saved, so we did not send this. | Try again",

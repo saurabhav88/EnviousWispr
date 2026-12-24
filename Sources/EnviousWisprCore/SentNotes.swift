@@ -92,6 +92,8 @@ public enum NoteSendFailure: String, Codable, Sendable, Equatable, CaseIterable,
   case otherWorkspace
   /// The note has the user's own pages in it, and replacing its text would delete them.
   case holdsPages
+  /// The user put a picture or a file into the note, and replacing its text would delete it.
+  case holdsFiles
   /// The note that we sent is not in the other app any more.
   case noteMissing
   /// No answer came, and we could not find the note. It may be there.
