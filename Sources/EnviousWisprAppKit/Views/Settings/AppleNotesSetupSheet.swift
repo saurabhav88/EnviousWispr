@@ -26,7 +26,7 @@ struct AppleNotesSetupSheet: View {
       more: { EmptyView() }
     )
     .task { await model.load() }
-    .onDisappear { model.close() }
+    .onDisappear { model.stop() }
   }
 
   private var folderSection: some View {
