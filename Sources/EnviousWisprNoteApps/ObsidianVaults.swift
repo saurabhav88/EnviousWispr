@@ -71,6 +71,15 @@ public struct ObsidianVaults: Sendable {
     case noAnswer
   }
 
+  /// The vaults in Obsidian's own list that are there.
+  public struct Listed: Sendable {
+    /// An open one first, then the one used last.
+    public var vaults: [ObsidianVault] = []
+    /// One for each folder that did not answer in time. The Mac may be asking the user whether
+    /// the app may read it, so the answer can still come.
+    public var waiting: [Task<ObsidianVault?, Never>] = []
+  }
+
   private let listFile: URL
   private let timeLimit: Double
   private let vault: @Sendable (URL) -> ObsidianVault?
@@ -88,16 +97,32 @@ public struct ObsidianVaults: Sendable {
     self.vault = vault
   }
 
-  /// The vaults in Obsidian's own list that are there: an open one first, then the one used
-  /// last. A missing or damaged list gives none.
-  public func listed() async -> [ObsidianVault] {
+  /// A missing or damaged list gives none.
+  public func listed() async -> Listed {
     let folders = await read(orElse: []) { listedFolders() }
-    let looks = folders.map { folder in Task { await look(at: folder) } }
-    var vaults: [ObsidianVault] = []
-    for look in looks {
-      if case .vault(let vault) = await look.value { vaults.append(vault) }
+    let looks = folders.map { folder in Task { await answer(of: folder) } }
+    let seconds = timeLimit
+    let answers = looks.map { look in
+      Task {
+        await withOffActorOrderedDeadline(
+          seconds: seconds, operation: { await look.value }, onTimeout: {})
+      }
     }
-    return vaults
+    var listed = Listed()
+    for (look, answer) in zip(looks, answers) {
+      switch await answer.value {
+      case .some(let found): if let found { listed.vaults.append(found) }
+      case .none: listed.waiting.append(look)
+      }
+    }
+    return listed
+  }
+
+  /// Waits as long as the disk needs.
+  private func answer(of folder: URL) async -> ObsidianVault? {
+    await withCheckedContinuation { done in
+      DispatchQueue.global(qos: .userInitiated).async { done.resume(returning: vault(folder)) }
+    }
   }
 
   public func look(at folder: URL) async -> Look {
