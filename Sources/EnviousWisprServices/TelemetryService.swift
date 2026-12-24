@@ -4851,6 +4851,7 @@ public final class TelemetryService {
     case .blockedByAdmin: "blocked_by_admin"
     case .placeReadOnly: "place_read_only"
     case .noteLocked: "note_locked"
+    case .otherWorkspace: "other_workspace"
     case .holdsPages: "holds_pages"
     case .tooLarge: "too_large"
     case .appChanged: "app_changed"

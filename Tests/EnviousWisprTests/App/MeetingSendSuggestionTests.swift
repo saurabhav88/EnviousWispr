@@ -19,8 +19,8 @@ struct MeetingSendSuggestionTests {
     .obsidian(vaultPath: "/v", bookmark: nil, folder: name)
   }
 
-  nonisolated static func page(_ name: String) -> NotePlace {
-    .notion(pageID: "id of \(name)", name: name)
+  nonisolated static func page(_ name: String, in workspace: String? = nil) -> NotePlace {
+    .notion(pageID: "id of \(name)", name: name, workspaceID: workspace)
   }
 
   nonisolated static let notesFolder = NotePlace.appleNotes(
@@ -117,6 +117,11 @@ struct MeetingSendSuggestionTests {
       name: "a client name with a slash is one folder, not two",
       who: rule(page("x"), name: "A/B: C"), list: .found(there), shown: folder("Work/A-B- C"),
       makes: "A-B- C"),
+    Start(
+      name: "rule with a page in another Notion workspace", who: rule(page("Acme", in: "old")),
+      meetings: page("Meetings", in: "new"),
+      list: .found([page("Meetings", in: "new"), page("acme", in: "new")]),
+      shown: page("acme", in: "new")),
     Start(name: "new client, no list yet", who: newClient, list: .loading, shown: nil),
     Start(
       name: "new client, one folder", who: newClient, list: oneAcme,

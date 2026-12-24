@@ -92,7 +92,8 @@ struct NotionPagesTests {
     rig.notion.change { $0.tools.removeAll { $0 == "notion-list-pages" } }
     #expect(await rig.destination.pages(matching: nil) == .failure(.appChanged))
     let made = await rig.destination.makeRoot(named: "Meetings", under: Self.choice(1, "Clients"))
-    #expect(made == .success(.notion(pageID: FakeNotion.id(1_001), name: "Meetings")))
+    #expect(
+      made == .success(.notion(pageID: FakeNotion.id(1_001), name: "Meetings", workspaceID: "w")))
   }
 
   @Test("the page for the notes is made once, and a page that cannot be written to says so")
@@ -106,7 +107,8 @@ struct NotionPagesTests {
     #expect(rig.notion.children(of: page.id).isEmpty)
 
     let made = await rig.destination.makeRoot(named: "Meetings", under: page)
-    #expect(made == .success(.notion(pageID: FakeNotion.id(1_001), name: "Meetings")))
+    #expect(
+      made == .success(.notion(pageID: FakeNotion.id(1_001), name: "Meetings", workspaceID: "w")))
     #expect(await rig.destination.makeRoot(named: "Meetings", under: page) == made)
     #expect(rig.notion.children(of: page.id).map(\.title) == ["Meetings"])
   }
@@ -123,7 +125,7 @@ struct NotionPagesTests {
 
     #expect(
       await rig.destination.makeRoot(named: "Meetings", under: page)
-        == .success(.notion(pageID: FakeNotion.id(2), name: "meetings")))
+        == .success(.notion(pageID: FakeNotion.id(2), name: "meetings", workspaceID: "w")))
     let there = try #require(rig.notion.page(FakeNotion.id(2)))
     #expect(there.title == "meetings")
     #expect(there.text == "Old text")

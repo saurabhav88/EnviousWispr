@@ -24,7 +24,8 @@ struct NotionSetupModelTests {
   private static let projects = NotionPageChoice(id: FakeNotion.id(1), title: "Projects")
   private static let acme = NotionPageChoice(id: FakeNotion.id(2), title: "Acme")
   /// The page of a setup that is on already.
-  private static let saved = NotePlace.notion(pageID: FakeNotion.id(9), name: "Meetings")
+  private static let saved = NotePlace.notion(
+    pageID: FakeNotion.id(9), name: "Meetings", workspaceID: "w")
 
   init() { world = World(store: sessionStore) }
 
@@ -76,8 +77,7 @@ struct NotionSetupModelTests {
     let noteApps = NoteAppsModel(store: store)
     #expect(
       noteApps.save {
-        $0[.notion] = .init(
-          isOn: true, parts: NoteParts(), meetings: Self.saved, workspaceID: "w")
+        $0[.notion] = .init(isOn: true, parts: NoteParts(), meetings: Self.saved)
         $0.clients = [
           .init(
             id: UUID(), name: "Acme", domains: ["acme.com"],
@@ -124,7 +124,8 @@ struct NotionSetupModelTests {
     #expect(notion.children(of: Self.projects.id).isEmpty)
 
     await model.choose(Self.projects)
-    let place = NotePlace.notion(pageID: FakeNotion.id(1_001), name: "Meetings")
+    let place = NotePlace.notion(
+      pageID: FakeNotion.id(1_001), name: "Meetings", workspaceID: "space-1")
     #expect(model.isPicking == false)
     #expect(model.page == .init(place: place, parent: "Projects"))
     #expect(model.page.map(NotionSetupCopy.pageLine) == "Under Projects in your Notion")
@@ -137,7 +138,7 @@ struct NotionSetupModelTests {
       onDisk[.notion]
         == .init(
           isOn: true, parts: NoteParts(summary: true, ownNotes: true, transcript: true),
-          meetings: place, workspaceID: "space-1"))
+          meetings: place))
   }
 
   @Test("Turn on needs a page and one part, and a setup that cannot be saved says so")
@@ -273,7 +274,7 @@ struct NotionSetupModelTests {
     await model.choose(Self.projects)
     #expect(model.save())
     #expect(onDisk.appsOn == [.notion])
-    #expect(onDisk[.notion]?.workspaceID == "space-1")
+    #expect(onDisk[.notion]?.meetings == FakePages.meetings(under: Self.projects))
   }
 
   @Test("a new sign-in to the same workspace changes nothing")

@@ -840,7 +840,8 @@ import Testing
       (.folderMissing, "folderGone"), (.permissionRefused, "permissionRefused"),
       (.signInNeeded, "signIn"), (.signInUnreadable, "signInUnreadable"),
       (.blockedByAdmin, "blockedByAdmin"), (.placeReadOnly, "placeReadOnly"),
-      (.noteLocked, "noteLocked"), (.holdsPages, "holdsPages"), (.tooLarge, "tooLarge"),
+      (.noteLocked, "noteLocked"), (.holdsPages, "holdsPages"),
+      (.otherWorkspace, "otherWorkspace"), (.tooLarge, "tooLarge"),
       (.appChanged, "appChanged"), (.writeFailed, "failed"),
     ]
 

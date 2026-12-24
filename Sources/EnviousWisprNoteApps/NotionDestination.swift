@@ -39,14 +39,13 @@ public struct NotionDestination: NoteDestination {
 
   @concurrent
   public func find(_ attempt: PendingNote) async -> NoteLookup {
-    guard case .notion(let parent, _) = attempt.place else { return .unknown(.folderMissing) }
     let limit = limit()
     let marker = NoteMarker.line(attempt.id)
     let planned = NotionPage.comparable(attempt.title)
     var found: [WrittenNote] = []
     var sawCutPage = false
     do throws(NotionFailure) {
-      let list = try await read(parent, within: limit)
+      let list = try await read(try await pageID(of: attempt.place), within: limit)
       // A page in the trash shows no children, which proves nothing.
       guard !list.isInTrash else { return .unknown(.folderMissing) }
       guard !list.isCut, let children = list.children else { return .unknown(.unclear) }
@@ -72,13 +71,11 @@ public struct NotionDestination: NoteDestination {
   /// The page gets the attempt's title, because `find` looks for that one.
   @concurrent
   public func create(_ note: MeetingNote, attempt: PendingNote) async -> NoteWrite {
-    guard case .notion(let parent, _) = attempt.place else {
-      return .nothingWritten(.folderMissing)
-    }
     let limit = limit()
     let body = NotionNoteText.text(
       of: note, marker: attempt.id, locale: locale, timeZone: timeZone)
     do throws(NotionFailure) {
+      let parent = try await pageID(of: attempt.place)
       let id = try await makePage(titled: attempt.title, body: body, under: parent, within: limit)
       return await readBack(id, marker: attempt.id, title: attempt.title, within: limit)
     } catch {
@@ -89,6 +86,7 @@ public struct NotionDestination: NoteDestination {
   @concurrent
   public func version(of receipt: NoteReceipt) async -> NoteVersion {
     do throws(NotionFailure) {
+      _ = try await pageID(of: receipt.place)
       guard let page = try await readIfThere(receipt.noteID, within: limit()) else {
         return .missing
       }
@@ -109,6 +107,11 @@ public struct NotionDestination: NoteDestination {
   public func update(
     _ receipt: NoteReceipt, with note: MeetingNote, keepOldCopy: Bool
   ) async -> NoteWrite {
+    do throws(NotionFailure) {
+      _ = try await pageID(of: receipt.place)
+    } catch {
+      return .nothingWritten(error.reason)
+    }
     let limit = limit()
     let body = NotionNoteText.text(
       of: note, marker: receipt.markerID, locale: locale, timeZone: timeZone)
@@ -156,6 +159,7 @@ public struct NotionDestination: NoteDestination {
   @concurrent
   public func remove(_ receipt: NoteReceipt) async -> NoteRemoval {
     do throws(NotionFailure) {
+      _ = try await pageID(of: receipt.place)
       let reply: Deleted = try await client.call(
         .deletePages, ["page_ids": [.text(receipt.noteID)], "user_confirmed": .flag(true)],
         within: limit())
@@ -187,13 +191,14 @@ public struct NotionDestination: NoteDestination {
   /// we need and cannot read to its end on a page that Notion did not cut.
   @concurrent
   public func places(near place: NotePlace) async -> Result<[NotePlace], NoteSendFailure> {
-    guard case .notion(let root, _) = place else { return .failure(.folderMissing) }
     do throws(NotionFailure) {
       let limit = limit()
-      let page = try await read(root, within: limit)
+      let page = try await read(try await pageID(of: place), within: limit)
       guard !page.isInTrash else { return .failure(.folderMissing) }
       let pages = try await pages(under: page, within: limit)
-      return .success([place] + pages.map { .notion(pageID: $0.id, name: $0.title) })
+      let workspace = await client.workspaceID()
+      return .success(
+        [place] + pages.map { .notion(pageID: $0.id, name: $0.title, workspaceID: workspace) })
     } catch {
       return .failure(error == .missing ? .folderMissing : error.reason)
     }
@@ -250,11 +255,12 @@ public struct NotionDestination: NoteDestination {
   func findOrMake(
     named name: String, under place: NotePlace
   ) async -> Result<(place: NotePlace, isNew: Bool), NoteSendFailure> {
-    guard case .notion(let root, _) = place else { return .failure(.folderMissing) }
     let title = name.split(whereSeparator: \.isWhitespace).joined(separator: " ")
     guard !title.isEmpty else { return .failure(.writeFailed) }
     let limit = limit()
     do throws(NotionFailure) {
+      let root = try await pageID(of: place)
+      let workspace = await client.workspaceID()
       let page = try await read(root, within: limit)
       guard !page.isInTrash else { return .failure(.folderMissing) }
       // A new page's title may be stored with its escapes in view (see `makePage`).
@@ -267,18 +273,29 @@ public struct NotionDestination: NoteDestination {
         guard let there = try await readIfThere(child.id, within: limit), !there.isNote else {
           continue
         }
-        return .success((.notion(pageID: child.id, name: child.title), isNew: false))
+        return .success(
+          (.notion(pageID: child.id, name: child.title, workspaceID: workspace), isNew: false))
       }
       // It may be in the part that we did not get, and then this would be a second one.
       guard !page.isCut, page.children != nil else { return .failure(.unclear) }
       let id = try await makePage(titled: title, body: nil, under: root, within: limit)
-      return .success((.notion(pageID: id, name: title), isNew: true))
+      return .success((.notion(pageID: id, name: title, workspaceID: workspace), isNew: true))
     } catch {
       return .failure(error == .missing ? .folderMissing : error.reason)
     }
   }
 
   // MARK: - Requests
+
+  /// The page's id, when the sign-in is for the page's workspace. Notion says that a page of
+  /// another one is gone, and then a note that is still there would count as removed.
+  private func pageID(of place: NotePlace) async throws(NotionFailure) -> String {
+    guard case .notion(let id, _, let workspace) = place else { throw .missing }
+    if let workspace, let now = await client.workspaceID(), workspace != now {
+      throw .refused(.otherWorkspace)
+    }
+    return id
+  }
 
   private struct Created: Decodable, Sendable {
     struct Page: Decodable, Sendable { let id: String }

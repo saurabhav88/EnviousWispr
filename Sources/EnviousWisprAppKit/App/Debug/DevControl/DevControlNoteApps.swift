@@ -554,6 +554,7 @@
       case .permissionRefused: name = "permissionRefused"
       case .noteLocked: name = "noteLocked"
       case .holdsPages: name = "holdsPages"
+      case .otherWorkspace: name = "otherWorkspace"
       case .tooLarge: name = "tooLarge"
       case .appChanged: name = "appChanged"
       case .typingNotSaved: name = "typingNotSaved"
@@ -594,7 +595,7 @@
       switch place {
       case .obsidian(let vaultPath, _, let folder):
         return ["vaultPath": vaultPath, "folder": folder]
-      case .notion(let pageID, let name): return ["pageID": pageID, "name": name]
+      case .notion(let pageID, let name, _): return ["pageID": pageID, "name": name]
       case .appleNotes(let accountID, let folderID, let name, _):
         return ["accountID": accountID, "folderID": folderID, "name": name]
       }

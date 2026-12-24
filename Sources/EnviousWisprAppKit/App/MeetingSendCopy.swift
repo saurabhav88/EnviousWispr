@@ -335,6 +335,12 @@ enum MeetingSendCopy {
       }
     case .noteLocked:
       return String(localized: "This note is locked.", comment: "Meeting page: the note is locked.")
+    case .otherWorkspace:
+      return String(
+        localized: "This note belongs to another Notion workspace.",
+        comment:
+          "Meeting page: the note, or the page for it, is in a Notion workspace that the user is not signed in to now."
+      )
     case .holdsPages:
       return String(
         localized: "This note holds other pages. Move them out of it, then try again.",
@@ -400,7 +406,8 @@ enum MeetingSendCopy {
           comment: "Send pop-up: the list of folders could not be read.")
       }
     case .offline, .serverUnavailable, .vaultMissing, .folderMissing, .permissionRefused,
-      .signInNeeded, .signInUnreadable, .blockedByAdmin, .placeReadOnly, .appChanged:
+      .signInNeeded, .otherWorkspace, .signInUnreadable, .blockedByAdmin, .placeReadOnly,
+      .appChanged:
       return words(failure, about)
     }
   }
@@ -509,6 +516,9 @@ enum MeetingSendCopy {
       }
     case .signInNeeded:
       return [button(.signIn, app)]
+    case .otherWorkspace:
+      guard about.canChoosePlace, !about.isRootPage else { return [button(.signIn, app)] }
+      return [button(.choosePlace, app), button(.signIn, app, .quiet)]
     case .placeReadOnly:
       guard about.canChoosePlace else { return [again] }
       return [button(about.isRootPage ? .openSetup : .choosePlace, app)]
@@ -710,6 +720,8 @@ enum MeetingSendCopy {
       return problem(.noteLocked)
     case .holdsPages:
       return problem(.holdsPages, title: notDone(about))
+    case .otherWorkspace:
+      return problem(.otherWorkspace, title: notDone(about))
     case .tooLarge:
       return problem(.tooLarge)
     case .appChanged:

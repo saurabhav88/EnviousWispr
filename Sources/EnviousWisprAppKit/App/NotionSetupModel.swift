@@ -79,8 +79,6 @@ final class NotionSetupModel: Identifiable {
   @ObservationIgnored private let access: NotionAccess
   @ObservationIgnored private let signsIn: Bool
   @ObservationIgnored private let typingPause: @Sendable () async -> Void
-  /// The workspace that the page is in. Nil until we know it.
-  @ObservationIgnored private var workspaceID: String?
   @ObservationIgnored private var reading: Task<Void, Never>?
   @ObservationIgnored private var question = 0
   @ObservationIgnored private var isOpen = false
@@ -110,7 +108,6 @@ final class NotionSetupModel: Identifiable {
     isChange = existing?.isOn == true
     parts = existing?.parts ?? NoteParts()
     page = existing.map { Page(place: $0.meetings, parent: nil) }
-    workspaceID = existing?.workspaceID
     saved = Self.account(status)
     take(Self.workspace(status))
   }
@@ -181,7 +178,6 @@ final class NotionSetupModel: Identifiable {
     attempt = .signIn
     saved = .signedOut
     page = nil
-    workspaceID = nil
     signIn.useAnotherWorkspace()
   }
 
@@ -241,9 +237,8 @@ final class NotionSetupModel: Identifiable {
 
   /// In the browser the user can choose another workspace. A page is in one workspace only.
   private func take(_ workspace: NotionWorkspace?) {
-    guard let id = workspace?.id else { return }
-    if let workspaceID, workspaceID != id { page = nil }
-    workspaceID = id
+    guard let id = workspace?.id, let mine = page?.place.workspaceID, mine != id else { return }
+    page = nil
   }
 
   private static func account(_ status: NotionSessionStatus) -> Account {
@@ -394,8 +389,7 @@ final class NotionSetupModel: Identifiable {
   func save() -> Bool {
     guard canSave, let page else { return false }
     return keep {
-      $0[.notion] = .init(
-        isOn: true, parts: parts, meetings: page.place, workspaceID: workspaceID)
+      $0[.notion] = .init(isOn: true, parts: parts, meetings: page.place)
     }
   }
 

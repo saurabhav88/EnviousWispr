@@ -313,7 +313,7 @@ enum NoteAppsCopy {
         comment:
           "Note Apps tab: the Apple Notes row when on, first sentence. The value is the folder's name."
       )
-    case .notion(_, let name):
+    case .notion(_, let name, _):
       return String(
         localized: "\(name) page.",
         comment:

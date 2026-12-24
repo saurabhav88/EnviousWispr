@@ -111,7 +111,7 @@
         }
         #expect(
           model.save {
-            $0[app] = .init(isOn: true, parts: NoteParts(), meetings: meetings, workspaceID: "w")
+            $0[app] = .init(isOn: true, parts: NoteParts(), meetings: meetings)
           })
       }
 
@@ -583,7 +583,6 @@
       #expect(after.isOn)
       #expect(after.parts == NoteParts(summary: false, ownNotes: false, transcript: true))
       #expect(after.meetings == before.meetings)
-      #expect(after.workspaceID == before.workspaceID)
 
       for extra in [["vault": "/v"], ["folder": "Acme"]] {
         let refused = await set(["on": true].merging(extra) { $1 })

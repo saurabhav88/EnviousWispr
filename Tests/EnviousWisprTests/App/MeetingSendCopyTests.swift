@@ -138,6 +138,10 @@ struct MeetingSendCopyTests {
       "Not updated in Notion. | This note holds other pages. Move them out of it, then try again. | Try again"
     ),
     (
+      .otherWorkspace(about(.notion, action: .remove, canChoosePlace: false)),
+      "Not removed from Notion. | This note belongs to another Notion workspace. | Sign in"
+    ),
+    (
       .vaultGone(about()),
       "Not sent to Obsidian. | We cannot find your Work vault. | Choose vault…, Try again (quiet)"
     ),
@@ -193,6 +197,8 @@ struct MeetingSendCopyTests {
     .placeReadOnly: "You cannot add notes to this Notion page. | Choose page…",
     .noteLocked: "This note is locked. | Try again",
     .holdsPages: "This note holds other pages. Move them out of it, then try again. | Try again",
+    .otherWorkspace:
+      "This note belongs to another Notion workspace. | Choose page…, Sign in (quiet)",
     .tooLarge: "This note is too long for Notion with the transcript. | Send without transcript",
     .appChanged: "Update EnviousWispr to send to Notion. | ",
     .typingNotSaved: "Your latest notes could not be saved, so we did not send this. | Try again",

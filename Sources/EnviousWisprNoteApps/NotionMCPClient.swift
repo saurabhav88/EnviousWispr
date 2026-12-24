@@ -141,6 +141,11 @@ actor NotionMCPClient {
     }
   }
 
+  /// The workspace of the sign-in. Nil without one, and when Notion did not say it.
+  func workspaceID() async -> String? {
+    if case .signedIn(let workspace, _) = await session.status() { workspace.id } else { nil }
+  }
+
   private func token(
     within limit: NotionTimeLimit, replacing rejected: NotionToken? = nil
   ) async throws(NotionFailure) -> NotionToken {

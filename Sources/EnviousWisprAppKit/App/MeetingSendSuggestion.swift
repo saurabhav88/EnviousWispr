@@ -62,7 +62,11 @@ struct MeetingSendSuggestion: Equatable {
   /// The place that is shown until the user picks one. Nil: the folder list must come first.
   /// `meetings`: the plain Meetings place of the shown app.
   func start(meetings: NotePlace, list: MeetingSendPopover.FolderList) -> Start? {
-    if let place = client?.rule?.place, place.app == meetings.app { return Start(place: place) }
+    if let place = client?.rule?.place, place.app == meetings.app,
+      !place.isInOtherWorkspace(than: meetings)
+    {
+      return Start(place: place)
+    }
     let name: String
     switch who {
     case .meetings: return Start(place: meetings)

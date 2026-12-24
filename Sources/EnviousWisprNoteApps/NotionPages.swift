@@ -57,7 +57,7 @@ extension NotionDestination {
     named name: String, under page: NotionPageChoice
   ) async -> Result<NotePlace, NoteSendFailure> {
     let found = await findOrMake(named: name, under: .notion(pageID: page.id, name: page.title))
-    guard case .success((.notion(let id, let title), isNew: false)) = found else {
+    guard case .success((.notion(let id, let title, _), isNew: false)) = found else {
       return found.map(\.place)
     }
     do throws(NotionFailure) {

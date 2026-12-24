@@ -25,7 +25,12 @@ struct NotionDestinationTests {
   /// SHA-256 of `body`, worked out outside the app.
   private static let bodyHash = "e3b8e6f36ff5b7cf4ab956f0d8b249a60d37e2efc82a98327540af2a185e3274"
   private static let emptyHash = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-  private static let place = NotePlace.notion(pageID: parent, name: "Clients")
+  private static let place = page(1, "Clients")
+
+  /// A page in the workspace of `NotionRig`'s sign-in.
+  private static func page(_ number: Int, _ name: String) -> NotePlace {
+    .notion(pageID: FakeNotion.id(number), name: name, workspaceID: "w")
+  }
 
   private let attempt = PendingNote(
     id: UUID(uuidString: "3F2A91C4-0000-4000-8000-000000000001")!, phase: .writing, action: .create,
@@ -261,9 +266,9 @@ struct NotionDestinationTests {
     #expect(
       await rig.destination.places(near: Self.place)
         == .success([
-          Self.place, .notion(pageID: FakeNotion.id(2), name: "Acme"),
-          .notion(pageID: FakeNotion.id(3), name: "Old"),
-          .notion(pageID: FakeNotion.id(4), name: "Gamma"),
+          Self.place, Self.page(2, "Acme"),
+          Self.page(3, "Old"),
+          Self.page(4, "Gamma"),
         ]))
   }
 
@@ -470,6 +475,32 @@ struct NotionDestinationTests {
     #expect(await rig.destination.remove(receipt) == .noAnswer)
   }
 
+  @Test(
+    "signed in to another workspace, a note there is never called removed, and nothing is asked")
+  func otherWorkspace() async throws {
+    let rig = try await rig()
+    let receipt = try await sent(rig)
+    let asked = rig.notion.calls.count
+    try await rig.session.signIn(
+      clientID: "client-1",
+      tokenReply: Data(
+        NotionRig.tokens(2).replacing(#""workspace_id":"w""#, with: #""workspace_id":"v""#).utf8))
+
+    let destination = rig.destination
+    #expect(await destination.version(of: receipt) == .unknown(.otherWorkspace))
+    #expect(await destination.remove(receipt) == .notRemoved(.otherWorkspace))
+    #expect(
+      await destination.update(receipt, with: note(), keepOldCopy: false)
+        == .nothingWritten(.otherWorkspace))
+    #expect(
+      await destination.create(note(), attempt: attempt) == .nothingWritten(.otherWorkspace))
+    #expect(await destination.find(attempt) == .unknown(.otherWorkspace))
+    #expect(await destination.places(near: Self.place) == .failure(.otherWorkspace))
+    #expect(
+      await destination.makePlace(named: "Acme", beside: Self.place) == .failure(.otherWorkspace))
+    #expect(rig.notion.calls.count == asked)
+  }
+
   @Test("open leads to the page and asks Notion nothing")
   func opening() async throws {
     let rig = try await rig()
@@ -500,10 +531,10 @@ struct NotionDestinationTests {
     #expect(
       await rig.destination.places(near: Self.place)
         == .success([
-          Self.place, .notion(pageID: FakeNotion.id(2), name: "Acme [US] & Co"),
-          .notion(pageID: FakeNotion.id(3), name: "Beta"),
-          .notion(pageID: FakeNotion.id(4), name: "Old"),
-          .notion(pageID: FakeNotion.id(5), name: "Gamma"),
+          Self.place, Self.page(2, "Acme [US] & Co"),
+          Self.page(3, "Beta"),
+          Self.page(4, "Old"),
+          Self.page(5, "Gamma"),
         ]))
 
     rig.notion.edit(Self.parent) { $0.isInTrash = true }
@@ -550,7 +581,7 @@ struct NotionDestinationTests {
     slow.notion.add(3, "Beta", under: Self.parent)
     #expect(
       await slow.destination.places(near: Self.place)
-        == .success([Self.place, .notion(pageID: FakeNotion.id(2), name: "Acme")]))
+        == .success([Self.place, Self.page(2, "Acme")]))
     await end.open()
 
     let many = try await rig()
@@ -575,9 +606,9 @@ struct NotionDestinationTests {
       #expect(
         await rig.destination.places(near: Self.place)
           == .success([
-            Self.place, .notion(pageID: FakeNotion.id(2), name: "Acme"),
-            .notion(pageID: FakeNotion.id(3), name: "Old"),
-            .notion(pageID: FakeNotion.id(4), name: "Gamma"),
+            Self.place, Self.page(2, "Acme"),
+            Self.page(3, "Old"),
+            Self.page(4, "Gamma"),
           ]))
       #expect(rig.notion.toolCalls.count == calls)
     }
@@ -587,7 +618,7 @@ struct NotionDestinationTests {
   func makePlace() async throws {
     let rig = try await rig()
     let made = await rig.destination.makePlace(named: " Acme [US] ", beside: Self.place)
-    #expect(made == .success(.notion(pageID: FakeNotion.id(1_001), name: "Acme [US]")))
+    #expect(made == .success(Self.page(1_001, "Acme [US]")))
     #expect(await rig.destination.makePlace(named: "ACME [us]", beside: Self.place) == made)
     #expect(rig.notion.children(of: Self.parent).map(\.title) == [#"Acme \[US\]"#])
 
@@ -604,7 +635,7 @@ struct NotionDestinationTests {
     rig.notion.add(2, #"Acme \\\[US\\\]"#, under: Self.parent)
     #expect(
       await rig.destination.makePlace(named: "acme [US]", beside: Self.place)
-        == .success(.notion(pageID: FakeNotion.id(2), name: #"Acme \[US\]"#)))
+        == .success(Self.page(2, #"Acme \[US\]"#)))
     #expect(rig.notion.children(of: Self.parent).count == 1)
   }
 
@@ -619,7 +650,7 @@ struct NotionDestinationTests {
     #expect(rig.notion.children(of: Self.parent).count == 1)
 
     let made = await rig.destination.makePlace(named: "Acme", beside: Self.place)
-    #expect(made == .success(.notion(pageID: FakeNotion.id(1_002), name: "Acme")))
+    #expect(made == .success(Self.page(1_002, "Acme")))
     #expect(await rig.destination.makePlace(named: "Acme", beside: Self.place) == made)
   }
 }
