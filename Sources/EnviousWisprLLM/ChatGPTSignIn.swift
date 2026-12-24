@@ -1,6 +1,5 @@
-import CryptoKit
+import EnviousWisprCore
 import Foundation
-import Security
 
 /// #5394: the fixed facts of OpenAI's sign-in service and the requests we send to it, in one
 /// place so the browser step, the token store and the polish path cannot disagree about them.
@@ -155,33 +154,6 @@ public enum ChatGPTAuth {
 /// #5394: why a sign-in step could not complete. Carries no server text, so it is safe to log.
 public enum ChatGPTAuthError: Error, Sendable, Equatable {
   case malformedTokenResponse
-  /// The system random generator failed; a guessable secret must never be used instead.
-  case randomUnavailable
-}
-
-/// #5394: the one-time secret that ties the browser sign-in to this app, so another program
-/// that sees the returned code cannot use it.
-public struct ChatGPTPKCE: Sendable, Equatable {
-  public let verifier: String
-  public let challenge: String
-
-  public init(verifier: String) {
-    self.verifier = verifier
-    self.challenge = ChatGPTBase64URL.encode(Data(SHA256.hash(data: Data(verifier.utf8))))
-  }
-
-  public static func make() throws -> ChatGPTPKCE {
-    ChatGPTPKCE(verifier: try chatGPTRandomToken())
-  }
-}
-
-/// #5394: 32 random bytes as base64url text, for the attempt's state and nonce.
-public func chatGPTRandomToken() throws -> String {
-  var bytes = [UInt8](repeating: 0, count: 32)
-  guard SecRandomCopyBytes(kSecRandomDefault, bytes.count, &bytes) == errSecSuccess else {
-    throw ChatGPTAuthError.randomUnavailable
-  }
-  return ChatGPTBase64URL.encode(Data(bytes))
 }
 
 /// #5394: a first sign-in asks OpenAI to issue this Mac a client id; a later one reuses it.
@@ -196,12 +168,12 @@ public struct ChatGPTAuthorizationAttempt: Sendable, Equatable {
   public let kind: ChatGPTAttemptKind
   public let state: String
   public let nonce: String
-  public let pkce: ChatGPTPKCE
+  public let pkce: OAuthPKCE
   public let redirectURI: String
   public let hostID: String
 
   public init(
-    kind: ChatGPTAttemptKind, state: String, nonce: String, pkce: ChatGPTPKCE,
+    kind: ChatGPTAttemptKind, state: String, nonce: String, pkce: OAuthPKCE,
     redirectURI: String, hostID: String
   ) {
     self.kind = kind
@@ -301,24 +273,4 @@ public struct ChatGPTTokenSet: Sendable, Equatable {
 
   /// Whether the person allowed polishing to use their ChatGPT plan.
   public var planUseGranted: Bool { scopes.contains(ChatGPTAuth.planScope) }
-}
-
-/// #5394: base64url without padding (RFC 4648 section 5), the form PKCE, JWKS and ID tokens use.
-enum ChatGPTBase64URL {
-  static func encode(_ data: Data) -> String {
-    data.base64EncodedString()
-      .replacingOccurrences(of: "+", with: "-")
-      .replacingOccurrences(of: "/", with: "_")
-      .replacingOccurrences(of: "=", with: "")
-  }
-
-  /// Nil for anything outside the base64url alphabet, padding included.
-  static func decode(_ text: some StringProtocol) -> Data? {
-    guard text.contains(where: { "+/=".contains($0) }) == false else { return nil }
-    let standard = String(text)
-      .replacingOccurrences(of: "-", with: "+")
-      .replacingOccurrences(of: "_", with: "/")
-    let padding = String(repeating: "=", count: (4 - standard.utf8.count % 4) % 4)
-    return Data(base64Encoded: standard + padding)
-  }
 }

@@ -2064,6 +2064,29 @@
         }
       }
     },
+    "Turn on Notion" : {
+      "comment" : "Notion setup window: the button that turns Notion on.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notion einschalten"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activar Notion"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activer Notion"
+          }
+        }
+      }
+    },
     "Turn on Obsidian" : {
       "comment" : "Note app setup: the button that turns Obsidian on.",
       "localizations" : {
@@ -4585,6 +4608,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@ du seuil d’alerte de %2$@"
+          }
+        }
+      }
+    },
+    "%@ page." : {
+      "comment" : "Note Apps tab: the Notion row when on, first sentence. The value is the page's name.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seite „%@“."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Página “%@”."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Page « %@ »."
           }
         }
       }
@@ -7698,6 +7744,29 @@
         }
       }
     },
+    "A meeting note is a page in your Notion, under the page that you choose." : {
+      "comment" : "Note Apps tab: help for the Notion row.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jede Meeting-Notiz ist eine Seite in deinem Notion-Workspace, unter der Seite, die du auswählst."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cada nota de reunión es una página en tu espacio de trabajo de Notion, dentro de la página que elijas."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chaque note de réunion est une page de votre espace Notion, sous la page que vous choisissez."
+          }
+        }
+      }
+    },
     "A newer version of EnviousWispr saved these settings, so you cannot change them here." : {
       "comment" : "Note Apps tab: the settings file is from a newer version.",
       "localizations" : {
@@ -7717,6 +7786,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Une version plus récente d’EnviousWispr a enregistré ces réglages. Vous ne pouvez donc pas les modifier ici."
+          }
+        }
+      }
+    },
+    "A page in your Notion" : {
+      "comment" : "Notion setup window: the line under the name of the saved page.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine Seite in deinem Notion-Workspace"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una página en tu espacio de trabajo de Notion"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une page de votre espace Notion"
           }
         }
       }
@@ -16225,7 +16317,7 @@
       }
     },
     "Cancel" : {
-      "comment" : "AI Polish: stops waiting for the ChatGPT sign-in.\nApp Settings, Recordings: keeps the current keep period.\nEnviousMeet Live Preview language window: keeps the language instead of removing it.\nEnviousMeet: closes the call-sound explanation without recording.\nEnviousMeet: keeps the meeting as it is.\nHistory meeting: stops writing the new summary.\nHistory selection: keeps the selected items.\nLive Preview settings, Universal engine card: button. It stops the download.\nMeeting page, send: closes or stops without sending.\nSettings > AI Polish, local model row: button that stops the download.\nSpeech model list: closes a box without changes.\nTranscribe a File: button that leaves a choice page and keeps the earlier choice.\nYour Words, Learn from: the Reset learning memory confirmation: keeps the memory.\nYour Words, Learn from: the self-learning dictionary row: button that stops the download.",
+      "comment" : "AI Polish: stops waiting for the ChatGPT sign-in.\nApp Settings, Recordings: keeps the current keep period.\nEnviousMeet Live Preview language window: keeps the language instead of removing it.\nEnviousMeet: closes the call-sound explanation without recording.\nEnviousMeet: keeps the meeting as it is.\nHistory meeting: stops writing the new summary.\nHistory selection: keeps the selected items.\nLive Preview settings, Universal engine card: button. It stops the download.\nMeeting page, send: closes or stops without sending.\nNotion page list: button that goes back to the setup window.\nNotion setup window: button that stops waiting for the browser.\nSettings > AI Polish, local model row: button that stops the download.\nSpeech model list: closes a box without changes.\nTranscribe a File: button that leaves a choice page and keeps the earlier choice.\nYour Words, Learn from: the Reset learning memory confirmation: keeps the memory.\nYour Words, Learn from: the self-learning dictionary row: button that stops the download.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -16640,6 +16732,29 @@
         }
       }
     },
+    "Change Notion" : {
+      "comment" : "VoiceOver: the button that changes the Notion setup.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notion-Einrichtung ändern"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cambiar la configuración de Notion"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modifier la configuration de Notion"
+          }
+        }
+      }
+    },
     "Change Obsidian" : {
       "comment" : "VoiceOver: the button that changes the Obsidian setup.",
       "localizations" : {
@@ -16755,6 +16870,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Changer de fichier"
+          }
+        }
+      }
+    },
+    "Change page" : {
+      "comment" : "VoiceOver: the button that changes which Notion page gets the notes.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seite ändern"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cambiar página"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Changer de page"
           }
         }
       }
@@ -18427,6 +18565,52 @@
         }
       }
     },
+    "Choose a page you can add notes to." : {
+      "comment" : "Notion page list: above the list, after a click on a page that is read only.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wähle eine Seite, der du Notizen hinzufügen kannst."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elige una página a la que puedas añadir notas."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisissez une page à laquelle vous pouvez ajouter des notes."
+          }
+        }
+      }
+    },
+    "Choose a page…" : {
+      "comment" : "Notion setup window: button that shows the list of pages.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seite wählen…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elegir página…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisir une page…"
+          }
+        }
+      }
+    },
     "Choose a snippets file" : {
       "comment" : "Snippets import: the title of the file picker.",
       "localizations" : {
@@ -20042,7 +20226,8 @@
             "value" : "Borrar búsqueda"
           }
         }
-      }
+      },
+      "comment" : "VoiceOver and tooltip, Notion page list: the button that empties the search field."
     },
     "Clear search and filters" : {
       "comment" : "History: button on a finished search that finds nothing; clears its search and filters.",
@@ -23005,24 +23190,24 @@
       }
     },
     "Create it" : {
-      "comment" : "Meeting page button: makes the missing folder.",
+      "comment" : "Meeting page button: makes the missing folder or page.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ordner erstellen"
+            "value" : "Neu erstellen"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Crear la carpeta"
+            "value" : "Crearla"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Créer le dossier"
+            "value" : "Recréer"
           }
         }
       }
@@ -31460,6 +31645,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Estamos terminando de comprobar la clave anterior. Después podrás comprobar la de este proveedor."
+          }
+        }
+      }
+    },
+    "Finishing the sign-in…" : {
+      "comment" : "Notion setup window: the user allowed it in the browser, and we save the sign-in.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anmeldung wird abgeschlossen…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Terminando el inicio de sesión…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Finalisation de la connexion…"
           }
         }
       }
@@ -40390,6 +40598,29 @@
         }
       }
     },
+    "Looking for your pages…" : {
+      "comment" : "Notion page list: Notion is asked for the pages.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Seiten werden gesucht…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buscando tus páginas…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recherche de vos pages…"
+          }
+        }
+      }
+    },
     "Loose" : {
       "localizations" : {
         "de" : {
@@ -41441,6 +41672,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nombre de la reunión"
+          }
+        }
+      }
+    },
+    "Meeting notes go under this page in %@." : {
+      "comment" : "Notion page list: the line under the title. %@ is the Notion workspace.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meeting-Notizen werden im Workspace „%@“ unter dieser Seite gespeichert."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las notas de reuniones se guardan dentro de esta página, en “%@”."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les notes de réunion sont ajoutées sous cette page dans « %@ »."
           }
         }
       }
@@ -44830,6 +45084,52 @@
         }
       }
     },
+    "No page was found." : {
+      "comment" : "Notion page list: the list is empty.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine Seite gefunden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se encontró ninguna página."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucune page trouvée."
+          }
+        }
+      }
+    },
+    "No page yet" : {
+      "comment" : "Notion setup window: no Notion page is chosen yet.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noch keine Seite"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aún no has elegido una página"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucune page pour le moment"
+          }
+        }
+      }
+    },
     "No recording" : {
       "comment" : "History dictation card footer: this dictation has no saved recording.",
       "localizations" : {
@@ -47524,6 +47824,75 @@
         }
       }
     },
+    "Notion account" : {
+      "comment" : "Notion setup window: heading above the sign-in.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notion-Account"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cuenta de Notion"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compte Notion"
+          }
+        }
+      }
+    },
+    "Notion did not confirm that you signed out. You can remove EnviousWispr in the Notion settings, under Connections." : {
+      "comment" : "Notion setup window: the user is signed out on this Mac, and Notion gave no answer. Connections is a page in Notion's settings.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notion hat deine Abmeldung nicht bestätigt. Du kannst EnviousWispr in den Notion-Einstellungen unter „Verbindungen“ entfernen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notion no confirmó que hayas cerrado sesión. Puedes eliminar EnviousWispr en la configuración de Notion, en “Conexiones”."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notion n’a pas confirmé votre déconnexion. Vous pouvez retirer EnviousWispr dans les paramètres de Notion, sous « Connexions »."
+          }
+        }
+      }
+    },
+    "Notion stores these notes on its servers." : {
+      "comment" : "Notion setup window: the line under the page that gets the notes.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notion speichert diese Notizen auf seinen Servern."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notion guarda estas notas en sus servidores."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notion stocke ces notes sur ses serveurs."
+          }
+        }
+      }
+    },
     "OK" : {
       "comment" : "AI Polish, notice button.\nButton that closes a message.\nDismisses an alert.\nEnviousMeet: closes the Save error.\nHistory: closes the Paste message.\nHistory: closes the message about a failed action.\nHistory: dismisses the Locate original result.",
       "localizations" : {
@@ -49056,7 +49425,7 @@
       }
     },
     "Open browser again" : {
-      "comment" : "AI Polish: button that opens the ChatGPT sign-in page again.",
+      "comment" : "AI Polish: button that opens the ChatGPT sign-in page again.\nNotion setup window: button that opens Notion's sign-in page again.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -52906,7 +53275,7 @@
       }
     },
     "Put meeting notes in" : {
-      "comment" : "Apple Notes setup window: heading above the Notes folder that gets the notes.",
+      "comment" : "Apple Notes setup window: heading above the Notes folder that gets the notes.\nNotion setup window: heading above the Notion page that gets the notes.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -53565,7 +53934,7 @@
       }
     },
     "Ready" : {
-      "comment" : "AI Polish provider status chip.\nDictionary, Learn from: status word after a switch: it works now.\nEnviousMeet list: status of a meeting.\nSettings: the selected preview engine can run for the current language.\nTranscribe a File, AI polish page: the line under an engine's name.",
+      "comment" : "AI Polish provider status chip.\nDictionary, Learn from: status word after a switch: it works now.\nEnviousMeet list: status of a meeting.\nNotion setup window: the user is signed in to Notion.\nSettings: the selected preview engine can run for the current language.\nTranscribe a File, AI polish page: the line under an engine's name.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -58820,6 +59189,29 @@
         }
       }
     },
+    "Search your pages" : {
+      "comment" : "Notion page list: the search field.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Seiten durchsuchen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buscar en tus páginas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rechercher dans vos pages"
+          }
+        }
+      }
+    },
     "Search your words" : {
       "comment" : "Quick Add panel: the search field's placeholder.",
       "localizations" : {
@@ -60319,6 +60711,29 @@
         }
       }
     },
+    "Set up Notion" : {
+      "comment" : "Note app setup: the title of the Notion setup window.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notion einrichten"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Configurar Notion"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Configurer Notion"
+          }
+        }
+      }
+    },
     "Set up Obsidian" : {
       "comment" : "Note app setup: the title of the Obsidian setup window.",
       "localizations" : {
@@ -61584,7 +61999,7 @@
       }
     },
     "Sign in" : {
-      "comment" : "Meeting page button: signs in to the notes app.",
+      "comment" : "Meeting page button: signs in to the notes app.\nNote Apps tab, Notion row: button that signs in to Notion again.\nNotion setup window: button that opens Notion's sign-in page.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -61629,6 +62044,29 @@
         }
       }
     },
+    "Sign in again by %@." : {
+      "comment" : "Note Apps tab: the Notion row when the sign-in ends soon. The value is a day and a month, such as 12 March.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Melde dich bis zum %@ erneut an."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vuelve a iniciar sesión a más tardar el %@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reconnectez-vous au plus tard le %@."
+          }
+        }
+      }
+    },
     "Sign in to %@ again to send notes." : {
       "comment" : "Meeting page: the sign-in ended. %@ is a notes app.",
       "localizations" : {
@@ -61648,6 +62086,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Reconnectez-vous à %@ pour envoyer des notes."
+          }
+        }
+      }
+    },
+    "Sign in to Notion" : {
+      "comment" : "VoiceOver: the Sign in button of the Notion row.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bei Notion anmelden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Iniciar sesión en Notion"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se connecter à Notion"
           }
         }
       }
@@ -61836,8 +62297,31 @@
         }
       }
     },
+    "Sign in with your Notion account." : {
+      "comment" : "Note Apps tab: the line under Notion before it is set up.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Melde dich mit deinem Notion-Account an."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inicia sesión con tu cuenta de Notion."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connectez-vous avec votre compte Notion."
+          }
+        }
+      }
+    },
     "Sign out" : {
-      "comment" : "AI Polish: button that signs out of ChatGPT.",
+      "comment" : "AI Polish: button that signs out of ChatGPT.\nNotion setup window: button that signs out of Notion.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -69042,6 +69526,52 @@
         }
       }
     },
+    "The page %@ is gone." : {
+      "comment" : "Meeting page: the Notion page for the note is gone. %@ is the page.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Seite „%@“ ist nicht mehr da."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La página “%@” ya no existe."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La page « %@ » n’existe plus."
+          }
+        }
+      }
+    },
+    "The page is gone." : {
+      "comment" : "Meeting page: the Notion page is gone.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Seite ist nicht mehr da."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La página ya no existe."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La page n’existe plus."
+          }
+        }
+      }
+    },
     "The pill says: Copied. Press ⌘V to paste." : {
       "comment" : "Closing film caption quoting the pill's own words. ⌘V is the paste shortcut.",
       "localizations" : {
@@ -69452,6 +69982,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "El texto guardado ha cambiado."
+          }
+        }
+      }
+    },
+    "The sign-in did not finish." : {
+      "comment" : "Notion setup window: the sign-in ended without an answer.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Anmeldung wurde nicht abgeschlossen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El inicio de sesión no se ha completado."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La connexion n’a pas abouti."
           }
         }
       }
@@ -71211,6 +71764,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Este modelo necesita una versión más reciente de EnviousWispr."
+          }
+        }
+      }
+    },
+    "This note belongs to another Notion workspace." : {
+      "comment" : "Meeting page: the note, or the page for it, is in a Notion workspace that the user is not signed in to now.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Notiz gehört zu einem anderen Notion-Workspace."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta nota pertenece a otro espacio de trabajo de Notion."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cette note appartient à un autre espace de travail Notion."
+          }
+        }
+      }
+    },
+    "This note holds other pages. Move them out of it, then try again." : {
+      "comment" : "Meeting page: a Notion note with the user's own pages in it cannot be updated.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Notiz enthält andere Seiten. Verschiebe die Seiten aus der Notiz und versuche es dann erneut."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta nota contiene otras páginas. Sácalas de la nota y vuelve a intentarlo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cette note contient d’autres pages. Déplacez-les hors de cette note, puis réessayez."
           }
         }
       }
@@ -73340,7 +73939,7 @@
       }
     },
     "Try again" : {
-      "comment" : "AI Polish: starts the ChatGPT sign-in again.\nApple Notes setup window: button that asks the Notes app for its folders again.\nHistory meeting: runs the failed deletion again.\nHistory meeting: saves the notes again.\nHistory, a meeting: reads the saved notes again.\nHistory, a meeting: saves the notes again.\nHistory, a meeting: saves the summary changes again.\nHistory: reloads History after it could not be read.\nLive Preview settings: pack retry.\nMeeting page button: does the send again.\nMeetings: saves the meeting's new name again.\nSetup Downloads: retry one card's step.\nTranscribe a File, Done step: button that retries speaker labelling.\nTranscribe a File, Set up: button that starts the same file again after a refusal.\nYour Words, Learn from: the self-learning dictionary row: button that retries loading the model.\nYour Words, Learn from: the self-learning dictionary row: retry the word check download.",
+      "comment" : "AI Polish: starts the ChatGPT sign-in again.\nApple Notes setup window: button that asks the Notes app for its folders again.\nHistory meeting: runs the failed deletion again.\nHistory meeting: saves the notes again.\nHistory, a meeting: reads the saved notes again.\nHistory, a meeting: saves the notes again.\nHistory, a meeting: saves the summary changes again.\nHistory: reloads History after it could not be read.\nLive Preview settings: pack retry.\nMeeting page button: does the send again.\nMeetings: saves the meeting's new name again.\nNotion setup window: button that signs in again, or reads the pages again.\nSetup Downloads: retry one card's step.\nTranscribe a File, Done step: button that retries speaker labelling.\nTranscribe a File, Set up: button that starts the same file again after a refusal.\nYour Words, Learn from: the self-learning dictionary row: button that retries loading the model.\nYour Words, Learn from: the self-learning dictionary row: retry the word check download.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -74864,6 +75463,29 @@
         }
       }
     },
+    "Untitled" : {
+      "comment" : "Notion setup window: a page without a title.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ohne Titel"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin título"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sans titre"
+          }
+        }
+      }
+    },
     "Update" : {
       "comment" : "Meeting page, More menu: sends the new text to the note.",
       "localizations" : {
@@ -75539,6 +76161,29 @@
         }
       }
     },
+    "Choose a Notion page" : {
+      "comment" : "Notion page list: the title.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notion-Seite wählen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elegir una página de Notion"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisir une page Notion"
+          }
+        }
+      }
+    },
     "Choose a Universal language" : {
       "comment" : "EnviousMeet Live Preview language window (Apple): switches to Universal, which cannot keep the current language (Cantonese), and shows Universal's languages to choose one.",
       "localizations" : {
@@ -75650,6 +76295,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Usar Universal para la Vista previa en tiempo real y descargarlo"
+          }
+        }
+      }
+    },
+    "Use a different workspace" : {
+      "comment" : "Notion setup window: button that signs out and signs in to another Notion workspace.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anderen Workspace verwenden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usar otro espacio de trabajo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Utiliser un autre espace de travail"
           }
         }
       }
@@ -76750,6 +77418,29 @@
         }
       }
     },
+    "Waiting for Notion in your browser" : {
+      "comment" : "Notion setup window: the sign-in page is open in the browser.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Warten auf Notion in deinem Browser"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esperando a Notion en tu navegador"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En attente de la connexion à Notion dans votre navigateur"
+          }
+        }
+      }
+    },
     "Waiting for a compatible Bluetooth connection and an idle microphone." : {
       "comment" : "Current status while the Bluetooth connection is not prepared.",
       "localizations" : {
@@ -76928,6 +77619,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "En espera de transcripción"
+          }
+        }
+      }
+    },
+    "Waiting to remove this note from %@." : {
+      "comment" : "Meeting page: the notes app cannot be reached now, and the note is removed when it can. %@ is a notes app.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Entfernen dieser Notiz aus %@ steht noch aus."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pendiente de eliminar esta nota de %@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En attente de suppression de cette note dans %@."
           }
         }
       }
@@ -77541,6 +78255,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nous n’avons pas pu confirmer que cette note a été enregistrée. Vérifiez dans %@ avant de la renvoyer."
+          }
+        }
+      }
+    },
+    "We could not confirm the new page. Try again." : {
+      "comment" : "Notion page list: above the list, when Notion gave no answer after a click on a page.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wir konnten nicht bestätigen, ob die neue Seite erstellt wurde. Versuche es erneut."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No pudimos confirmar si se creó la nueva página. Inténtalo de nuevo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nous n’avons pas pu confirmer la création de la nouvelle page. Réessayez."
           }
         }
       }
@@ -80149,6 +80886,29 @@
         }
       }
     },
+    "You are not signed in to Notion." : {
+      "comment" : "Notion setup window: there is no sign-in. A Sign in button is beside it.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du bist nicht bei Notion angemeldet."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No has iniciado sesión en Notion."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vous n’êtes pas connecté à Notion."
+          }
+        }
+      }
+    },
     "You are responsible for telling people and getting their consent where the law requires it. Envious Labs is not responsible for recordings you make without consent." : {
       "comment" : "EnviousMeet consent text, paragraph 2.",
       "localizations" : {
@@ -80470,6 +81230,29 @@
         }
       }
     },
+    "You cannot add notes to this page" : {
+      "comment" : "Notion page list: the line under a page that the user may only read.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du kannst dieser Seite keine Notizen hinzufügen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No puedes añadir notas a esta página"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vous ne pouvez pas ajouter de notes à cette page"
+          }
+        }
+      }
+    },
     "You cannot get it back." : {
       "comment" : "Meeting page: under the question before removing an edited note, when the notes app has no trash for it.",
       "localizations" : {
@@ -80581,6 +81364,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Has eliminado esta transcripción del Historial, así que ya no está guardada allí. Cópiala o guárdala antes de salir."
+          }
+        }
+      }
+    },
+    "You did not allow EnviousWispr in Notion." : {
+      "comment" : "Notion setup window: the user said no on Notion's own page.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du hast EnviousWispr in Notion nicht zugelassen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No autorizaste a EnviousWispr en Notion."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vous n’avez pas autorisé EnviousWispr dans Notion."
           }
         }
       }
@@ -81138,6 +81944,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tu Mac se está quedando sin espacio. Libera espacio para grabar una reunión."
+          }
+        }
+      }
+    },
+    "Your Notion workspace" : {
+      "comment" : "Notion setup window: the line under the name of the Notion workspace.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Notion-Workspace"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu espacio de trabajo de Notion"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Votre espace de travail Notion"
           }
         }
       }
@@ -103755,6 +104584,29 @@
         }
       }
     },
+    "Under %@ in your Notion" : {
+      "comment" : "Notion setup window: the line under the name of the page that gets the notes. %@ is the page that the user chose; ours is under it.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unter „%@“ in deinem Notion-Workspace"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dentro de “%@” en tu espacio de trabajo de Notion"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sous « %@ » dans votre espace Notion"
+          }
+        }
+      }
+    },
     "Under a minute in total" : {
       "comment" : "Transcribe a File, Working step: heading, how long the whole run takes.",
       "localizations" : {
@@ -107038,6 +107890,75 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mes notes"
+          }
+        }
+      }
+    },
+    "New page" : {
+      "comment" : "Send pop-up: this Notion page does not exist yet.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neue Seite"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Página nueva"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nouvelle page"
+          }
+        }
+      }
+    },
+    "New page…" : {
+      "comment" : "Send pop-up, page list: makes a new Notion page.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neue Seite…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Página nueva…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nouvelle page…"
+          }
+        }
+      }
+    },
+    "Page name" : {
+      "comment" : "Send pop-up: the field for a new page's name.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seitenname"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nombre de la página"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nom de la page"
           }
         }
       }

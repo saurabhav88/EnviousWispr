@@ -13,7 +13,7 @@
 // `kSecUseDataProtectionKeychain` is the only reliable probe.
 //
 // Usage (interactive, founder-driven):
-//   swift scripts/uat/keychain-verify.swift                  # all three keys and the ChatGPT sign-in
+//   swift scripts/uat/keychain-verify.swift                  # all three keys and the saved sign-ins
 //   swift scripts/uat/keychain-verify.swift openai-api-key   # check just one
 //
 // Output is JSON for easy capture into .validation/runs/<id>/keychain-verify-*.json.
@@ -22,12 +22,16 @@ import Foundation
 import Security
 
 let productionService = "com.enviouswispr.app.api-keys"
-/// #5394: the saved ChatGPT sign-in is its own service. Presence only, like the keys.
-let sessionService = "com.enviouswispr.app.chatgpt-session"
+/// Each saved sign-in is a service of its own with the same account name: ChatGPT (#5394) and
+/// Notion (#5652). Presence only, like the keys.
+let sessionServices = [
+  "com.enviouswispr.app.chatgpt-session", "com.enviouswispr.app.notion-session",
+]
 let sessionAccount = "registrations"
 let defaultAccounts = ["openai-api-key", "gemini-api-key", "claude-api-key", sessionAccount]
 
 struct AccountResult: Encodable {
+  let service: String
   let account: String
   let dpBackend: String
   let legacyBackend: String
@@ -91,16 +95,18 @@ let accountsToCheck = args.isEmpty ? defaultAccounts : Array(args)
 
 var results: [AccountResult] = []
 for account in accountsToCheck {
-  let service = account == sessionAccount ? sessionService : productionService
-  let dpStatus = probe(service: service, account: account, dataProtection: true)
-  let legacyStatus = probe(service: service, account: account, dataProtection: false)
-  results.append(
-    AccountResult(
-      account: account,
-      dpBackend: statusString(dpStatus),
-      legacyBackend: statusString(legacyStatus),
-      interpretation: interpret(dpStatus: dpStatus, legacyStatus: legacyStatus)
-    ))
+  for service in account == sessionAccount ? sessionServices : [productionService] {
+    let dpStatus = probe(service: service, account: account, dataProtection: true)
+    let legacyStatus = probe(service: service, account: account, dataProtection: false)
+    results.append(
+      AccountResult(
+        service: service,
+        account: account,
+        dpBackend: statusString(dpStatus),
+        legacyBackend: statusString(legacyStatus),
+        interpretation: interpret(dpStatus: dpStatus, legacyStatus: legacyStatus)
+      ))
+  }
 }
 
 let output = Output(

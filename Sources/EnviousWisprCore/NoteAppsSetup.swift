@@ -30,7 +30,10 @@ public struct NoteAppsSetup: Codable, Sendable, Equatable {
   public var appsOn: [NoteApp] { NoteApp.allCases.filter { self[$0]?.isOn == true } }
 
   public struct AppSetup: Codable, Sendable, Equatable {
-    public var isOn: Bool
+    public var isOn: Bool { didSet { isInOtherWorkspace = nil } }
+    /// Set: a sign-in to another Notion workspace turned the app off, not the user. The notes that
+    /// the user sent before still wait.
+    public private(set) var isInOtherWorkspace: Bool?
     public var parts: NoteParts
     /// The plain Meetings folder: where a note goes when no client is known.
     public var meetings: NotePlace
@@ -39,6 +42,11 @@ public struct NoteAppsSetup: Codable, Sendable, Equatable {
       self.isOn = isOn
       self.parts = parts
       self.meetings = meetings
+    }
+
+    public mutating func turnOffForOtherWorkspace() {
+      isOn = false
+      isInOtherWorkspace = true
     }
   }
 

@@ -447,8 +447,9 @@ struct SettingsArrivalFocusTests {
     (
       "meetings.noteApps",
       [
-        .meetingNoteAppObsidian, .meetingNoteAppAppleNotes, .meetingsTabGeneral, .meetingsTabModels,
-        .meetingsTabSummaries, .meetingsTabCallApps, .meetingsTabNoteApps, .meetingsTabPermissions,
+        .meetingNoteAppObsidian, .meetingNoteAppNotion, .meetingNoteAppAppleNotes,
+        .meetingsTabGeneral, .meetingsTabModels, .meetingsTabSummaries, .meetingsTabCallApps,
+        .meetingsTabNoteApps, .meetingsTabPermissions,
       ],
       // #5652: the render has no app on, so the Everyone else switch is greyed: an arrival
       // lands on its row, never on the switch or on Edit.

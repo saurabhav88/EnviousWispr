@@ -731,7 +731,7 @@ struct HistoryMeetingAfterView: View {
       ForEach(noteSender.lines(for: meetingID), id: \.about.app) { line in
         MeetingSendLine(
           meetingID: meetingID, line: line, sender: noteSender, noteApps: noteApps,
-          openNoteApps: openNoteApps,
+          openNoteApps: openNoteApps, showWindow: { appWindowCoordinator.showWindow() },
           choosePlace: { app in
             sendPopUp = MeetingSendPopUp(meetingID: meetingID, mode: .choosePlace(app))
           }

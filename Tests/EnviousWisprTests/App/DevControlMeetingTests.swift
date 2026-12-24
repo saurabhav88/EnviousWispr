@@ -109,6 +109,7 @@
       #expect(Self.code(unwired.noteAppsGet([:])) == "notWired")
       #expect(
         Self.code(await unwired.noteAppsSet(["app": "obsidian", "on": false])) == "notWired")
+      #expect(Self.code(await unwired.noteAppsPlaces(["app": "notion"])) == "notWired")
       #expect(Self.code(await unwired.send(["meetingID": id, "app": "obsidian"])) == "notWired")
       #expect(Self.code(await unwired.sentGet(["meetingID": id])) == "notWired")
       #expect(
@@ -117,7 +118,7 @@
       let meetingCommands = DevControlDispatcher.Command.allCases.filter {
         $0.rawValue.hasPrefix("meeting.")
       }
-      #expect(meetingCommands.count == 22)
+      #expect(meetingCommands.count == 23)
     }
 
     @Test("malformed arguments are refused before any owner is called")

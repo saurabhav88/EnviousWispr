@@ -2819,6 +2819,24 @@
    }
   },
   {
+   "id": "meetingNoteAppNotion",
+   "kind": "setting",
+   "destination": {
+    "page": "meetings",
+    "tab": "noteApps"
+   },
+   "disposition": "mapped",
+   "parent": "meetings.tab.noteApps",
+   "target": "meetingNoteAppNotion",
+   "fallbacks": [],
+   "dynamicTitle": false,
+   "seedParent": null,
+   "description": {
+    "kind": "static",
+    "english": "Sign in with your Notion account."
+   }
+  },
+  {
    "id": "meetingNoteAppAppleNotes",
    "kind": "setting",
    "destination": {

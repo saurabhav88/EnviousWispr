@@ -729,6 +729,9 @@
   "mac-ctl-meeting-note-app-obsidian": [
    "meetingNoteAppObsidian"
   ],
+  "mac-ctl-meeting-note-app-notion": [
+   "meetingNoteAppNotion"
+  ],
   "mac-ctl-meeting-note-app-apple-notes": [
    "meetingNoteAppAppleNotes"
   ],
@@ -1104,6 +1107,11 @@
    "kind": "control",
    "parent": "mac-page-meetings",
    "label": "Apple Notes [Note Apps tab]"
+  },
+  "mac-ctl-meeting-note-app-notion": {
+   "kind": "control",
+   "parent": "mac-page-meetings",
+   "label": "Notion [Note Apps tab]"
   }
  }
 }

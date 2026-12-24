@@ -49,6 +49,7 @@ EXPECTED_TOOLS = {
     "ew_meeting_note_apps", "ew_meeting_note_apps_set", "ew_meeting_send", "ew_meeting_sent",
     "ew_meeting_sent_act", "ew_meeting_note_client_add", "ew_meeting_note_client_switch",
     "ew_meeting_note_client_remove", "ew_meeting_note_everyone_else",
+    "ew_meeting_note_app_places",
 }
 # A tool call and the door request the SHIPPED CLI makes from the argv the tool built.
 UUID = "5F1D7A3C-0000-4000-8000-000000000002"
@@ -98,6 +99,8 @@ DOOR_REQUESTS = (
     ("ew_meeting_import", {"audio": "/a.wav", "facts": "/f.json", "request_id": UUID},
      ("meeting.import", {"meetingID": UUID, "audio": "/a.wav", "facts": "/f.json"}, True)),
     ("ew_meeting_note_apps", {}, ("meeting.noteApps.get", {}, False)),
+    ("ew_meeting_note_app_places", {"app": "notion", "paths": True},
+     ("meeting.noteApps.places", {"app": "notion", "paths": True}, False)),
     ("ew_meeting_note_apps_set",
      {"app": "obsidian", "on": True, "vault": "/v", "folder": "-F", "parts": ["summary"]},
      ("meeting.noteApps.set",

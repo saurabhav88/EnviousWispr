@@ -6,8 +6,13 @@
 
   /// #5652: the notes apps through the DEBUG control door. Setup goes through
   /// `NoteAppsModel.save` and every send through `MeetingNoteSender`, and each reply is read
-  /// back from them. No reply holds note text or a meeting title; folders, note ids, client names
-  /// and mail domains only with `paths: true`.
+  /// back from them. No reply holds note text or a meeting title; folder and page names and ids,
+  /// note ids, client names and mail domains only with `paths: true`.
+  ///
+  /// Obsidian is set up here; Apple Notes and Notion are set up in their windows, where macOS or
+  /// Notion asks the user. The door never signs in, asks for a permission or makes a folder.
+  /// A `folder` is a relative path in the Obsidian vault, and for Apple Notes and Notion the shown
+  /// name of one folder or page that the app lists.
   extension DevControlMeetings {
     /// What `meeting.sent.act` can ask, one per `MeetingNoteSender` call.
     enum NoteAction: String, CaseIterable {
@@ -33,11 +38,12 @@
       return .ok(Self.setupReply(model, paths: paths))
     }
 
-    /// `{app, on: true, vault, folder?, parts?}` or `{app, on: false}`. Another vault takes the
-    /// client folders with it, as the setup sheet does. Turning off keeps the rest. With `client`
-    /// or `everyoneElse` it changes only that.
+    /// `{app: "obsidian", on: true, vault, folder?, parts?}`, `{app, on: true, parts?}` for an
+    /// Apple Notes or Notion that was set up in its window, or `{app, on: false}`. Another vault
+    /// takes the client folders with it, as the setup sheet does. Turning off keeps the rest. With
+    /// `client` or `everyoneElse` it changes only that.
     func noteAppsSet(_ args: [String: Any]) async -> Result {
-      if args["client"] != nil { return clientSet(args) }
+      if args["client"] != nil { return await clientSet(args) }
       if args["everyoneElse"] != nil { return everyoneElseSet(args) }
       guard Set(args.keys).isSubset(of: ["app", "on", "vault", "folder", "parts"]) else {
         return .failure(.badArgs, "meeting.noteApps.set takes app, on, vault, folder and parts")
@@ -52,15 +58,20 @@
       var folder: String?
       var parts: NoteParts?
       if on {
-        guard let path = args["vault"] as? String, path.hasPrefix("/") else {
-          return .failure(.badArgs, "vault must be an absolute folder path")
-        }
-        vaultFolder = URL(filePath: path, directoryHint: .isDirectory).standardizedFileURL
-        if let value = args["folder"] {
-          guard let name = value as? String, Self.isRelativeFolder(name) else {
-            return .failure(.badArgs, "folder must be a relative path inside the vault")
+        switch app {
+        case .obsidian:
+          guard let path = args["vault"] as? String, path.hasPrefix("/") else {
+            return .failure(.badArgs, "vault must be an absolute folder path")
           }
-          folder = name
+          vaultFolder = URL(filePath: path, directoryHint: .isDirectory).standardizedFileURL
+          if let value = args["folder"] {
+            guard let name = Self.folderText(value, for: app) else { return Self.badFolder(app) }
+            folder = name
+          }
+        case .notion, .appleNotes:
+          guard args["vault"] == nil, args["folder"] == nil else {
+            return .failure(.badArgs, "\(app.rawValue) takes parts only")
+          }
         }
         if let value = args["parts"] {
           guard let chosen = Self.parts(value) else { return Self.badParts }
@@ -69,7 +80,6 @@
       } else if args["vault"] != nil || args["folder"] != nil || args["parts"] != nil {
         return .failure(.badArgs, "on: false takes app only")
       }
-      guard Self.isBuilt(app) else { return Self.notBuilt }
       var vault: ObsidianVault?
       if let vaultFolder {
         switch await ObsidianVaults().look(at: vaultFolder) {
@@ -80,26 +90,66 @@
       }
       guard let model = sources.noteApps?() else { return unwiredResult }
       guard model.state != .readOnly else { return Self.setupReadOnly }
+      switch app {
+      case .obsidian: break
+      case .notion, .appleNotes:
+        guard !on || model.setup[app] != nil else {
+          return .failure(.rejected, "set up that app in its window first")
+        }
+      }
       let saved = model.save { [vault] setup in
-        guard let vault else {
+        guard on else {
           setup[app]?.isOn = false
           return
         }
-        let before = setup[app]
-        setup.useVault(vault)
-        var name = folder
-        if name == nil, case .obsidian(_, _, let current)? = before?.meetings { name = current }
-        setup[app] = .init(
-          isOn: true, parts: parts ?? before?.parts ?? NoteParts(),
-          meetings: .folder(name ?? "Meetings", in: vault))
+        // Only the vault of Obsidian gives a new Meetings folder.
+        if let vault {
+          let before = setup[app]
+          setup.useVault(vault)
+          var name = folder
+          if name == nil, case .obsidian(_, _, let current)? = before?.meetings { name = current }
+          let meetings = NotePlace.folder(name ?? "Meetings", in: vault)
+          if setup[app] == nil {
+            setup[app] = .init(isOn: true, parts: NoteParts(), meetings: meetings)
+          } else {
+            setup[app]?.meetings = meetings
+          }
+        }
+        setup[app]?.isOn = true
+        if let parts { setup[app]?.parts = parts }
       }
       guard saved else { return Self.setupNotSaved }
       return .ok(Self.setupReply(model, paths: false))
     }
 
+    /// `{app, paths?}`: how many folders or pages the app offers near its saved Meetings place,
+    /// with `paths: true` also their shown names.
+    func noteAppsPlaces(_ args: [String: Any]) async -> Result {
+      guard Set(args.keys).isSubset(of: ["app", "paths"]) else {
+        return .failure(.badArgs, "meeting.noteApps.places takes app and paths")
+      }
+      guard let app = Self.app(args["app"]) else {
+        return .failure(.badArgs, "app must be a NoteApp name")
+      }
+      guard let paths = Self.flag(args, "paths") else {
+        return .failure(.badArgs, "paths must be a JSON boolean")
+      }
+      guard let model = sources.noteApps?(), let sender = sources.coordinator()?.noteSender else {
+        return unwiredResult
+      }
+      guard let meetings = model.setup[app]?.meetings else { return Self.notSetUp }
+      switch await sender.places(near: meetings) {
+      case .failure(let reason): return .failure(.rejected, reason.rawValue)
+      case .success(let places):
+        var reply: [String: Any] = ["app": app.rawValue, "count": places.count]
+        if paths { reply["names"] = places.map { $0.displayName(among: places) } }
+        return .ok(reply)
+      }
+    }
+
     /// `{client: "add", name, domains, app, folder?}`, `{client: "switch", id, on}` or
     /// `{client: "remove", id}`. A new client starts with its switch off.
-    private func clientSet(_ args: [String: Any]) -> Result {
+    private func clientSet(_ args: [String: Any]) async -> Result {
       let keys: Set<String>
       switch args["client"] as? String {
       case "add": keys = ["client", "name", "domains", "app", "folder"]
@@ -111,7 +161,7 @@
         return .failure(
           .badArgs, "this client command takes \(keys.sorted().joined(separator: ", "))")
       }
-      guard keys.contains("id") else { return clientAdd(args) }
+      guard keys.contains("id") else { return await clientAdd(args) }
       guard let id = (args["id"] as? String).flatMap(UUID.init(uuidString:)) else {
         return .failure(.badArgs, "id must be a client id")
       }
@@ -130,7 +180,7 @@
       }
     }
 
-    private func clientAdd(_ args: [String: Any]) -> Result {
+    private func clientAdd(_ args: [String: Any]) async -> Result {
       guard let app = Self.app(args["app"]) else {
         return .failure(.badArgs, "app must be a NoteApp name")
       }
@@ -142,25 +192,22 @@
       else { return .failure(.badArgs, "domains must be a list of mail domains, at least one") }
       var folder: String?
       if let value = args["folder"] {
-        guard let name = value as? String, Self.isRelativeFolder(name) else {
-          return .failure(.badArgs, "folder must be a relative path inside the vault")
-        }
-        folder = name
+        guard let text = Self.folderText(value, for: app) else { return Self.badFolder(app) }
+        folder = text
       }
-      guard Self.isBuilt(app) else { return Self.notBuilt }
+      guard let model = sources.noteApps?() else { return unwiredResult }
+      guard model.state != .readOnly else { return Self.setupReadOnly }
+      guard let meetings = model.setup[app]?.meetings else { return Self.notSetUp }
+      var place = meetings
+      if let folder {
+        guard let sender = sources.coordinator()?.noteSender else { return unwiredResult }
+        switch await Self.place(folder, near: meetings, from: sender) {
+        case .failure(let result): return result
+        case .success(let chosen): place = chosen
+        }
+      }
       return changeSetup { model in
-        guard let meetings = model.setup[app]?.meetings else {
-          return .failure(.rejected, "that app is not set up")
-        }
-        var place = meetings
-        if let folder {
-          guard let chosen = Self.place(folder, near: meetings) else {
-            return .failure(.rejected, "folder is for Obsidian only")
-          }
-          place = chosen
-        }
-        return model.addClient(name: name, domains: domains, place: place)
-          ? nil : Self.setupNotSaved
+        model.addClient(name: name, domains: domains, place: place) ? nil : Self.setupNotSaved
       }
     }
 
@@ -182,7 +229,6 @@
       guard let app = Self.app(args["app"]) else {
         return .failure(.badArgs, "app must be a NoteApp name")
       }
-      guard Self.isBuilt(app) else { return Self.notBuilt }
       return changeSetup { model in
         guard model.setup[app]?.isOn == true else {
           return .failure(.rejected, "that app is not on")
@@ -214,10 +260,8 @@
       }
       var folder: String?
       if let value = args["folder"] {
-        guard let name = value as? String, Self.isRelativeFolder(name) else {
-          return .failure(.badArgs, "folder must be a relative path inside the vault")
-        }
-        folder = name
+        guard let text = Self.folderText(value, for: app) else { return Self.badFolder(app) }
+        folder = text
       }
       var parts: NoteParts?
       if let value = args["parts"] {
@@ -229,18 +273,15 @@
       case .failure(let result): return result
       case .success(let found): owners = found
       }
-      guard Self.isBuilt(app) else { return Self.notBuilt }
       guard let model = sources.noteApps?() else { return unwiredResult }
       await settle(meetingID, owners)
-      guard let setup = model.setup[app] else {
-        return .failure(.rejected, "that app is not set up")
-      }
+      guard let setup = model.setup[app] else { return Self.notSetUp }
       var place = setup.meetings
       if let folder {
-        guard let chosen = Self.place(folder, near: place) else {
-          return .failure(.rejected, "folder is for Obsidian only")
+        switch await Self.place(folder, near: place, from: owners.sender) {
+        case .failure(let result): return result
+        case .success(let chosen): place = chosen
         }
-        place = chosen
       }
       let reply = await asked(meetingID, app, owners, paths: false) {
         owners.sender.send(meetingID, app: app, place: place, parts: parts ?? setup.parts)
@@ -300,7 +341,6 @@
       case .failure(let result): return result
       case .success(let found): owners = found
       }
-      guard Self.isBuilt(app) else { return Self.notBuilt }
       await settle(meetingID, owners)
       let sender = owners.sender
       var reply = await asked(meetingID, app, owners, paths: paths) {
@@ -435,7 +475,7 @@
       for app in NoteApp.allCases {
         let chosen = setup[app]
         var entry: [String: Any] = [
-          "available": isBuilt(app), "setUp": chosen != nil, "on": chosen?.isOn ?? false,
+          "setUp": chosen != nil, "on": chosen?.isOn ?? false,
           "parts": chosen.map { names($0.parts) as Any } ?? NSNull(),
         ]
         if paths { entry["meetings"] = chosen.map { encode($0.meetings) as Any } ?? NSNull() }
@@ -513,6 +553,8 @@
       case .blockedByAdmin: name = "blockedByAdmin"
       case .permissionRefused: name = "permissionRefused"
       case .noteLocked: name = "noteLocked"
+      case .holdsPages: name = "holdsPages"
+      case .otherWorkspace: name = "otherWorkspace"
       case .holdsFiles: name = "holdsFiles"
       case .tooLarge: name = "tooLarge"
       case .appChanged: name = "appChanged"
@@ -554,7 +596,7 @@
       switch place {
       case .obsidian(let vaultPath, _, let folder):
         return ["vaultPath": vaultPath, "folder": folder]
-      case .notion(let pageID, let name): return ["pageID": pageID, "name": name]
+      case .notion(let pageID, let name, _): return ["pageID": pageID, "name": name]
       case .appleNotes(let accountID, let folderID, let name, _):
         return ["accountID": accountID, "folderID": folderID, "name": name]
       }
@@ -566,16 +608,8 @@
 
     // MARK: - Arguments
 
-    /// The apps this build can send to.
-    private static func isBuilt(_ app: NoteApp) -> Bool {
-      switch app {
-      case .obsidian: true
-      case .notion, .appleNotes: false
-      }
-    }
-
-    private static var notBuilt: Result {
-      .failure(.rejected, "this build cannot send to that app")
+    private static var notSetUp: Result {
+      .failure(.rejected, "that app is not set up")
     }
 
     private static var setupReadOnly: Result {
@@ -586,12 +620,52 @@
       .failure(.storeFailed, "the notes apps setup was not saved")
     }
 
-    /// Another folder of the same vault. Nil: this app has no folder paths.
-    private static func place(_ folder: String, near place: NotePlace) -> NotePlace? {
-      switch place {
+    private enum PlaceLookup {
+      case success(NotePlace)
+      case failure(Result)
+    }
+
+    /// The `folder` argument as `app` takes it. Nil: it is not one.
+    private static func folderText(_ value: Any, for app: NoteApp) -> String? {
+      guard let text = value as? String else { return nil }
+      switch app {
+      case .obsidian: return isRelativeFolder(text) ? text : nil
+      case .notion, .appleNotes: return text
+      }
+    }
+
+    private static func badFolder(_ app: NoteApp) -> Result {
+      switch app {
+      case .obsidian: .failure(.badArgs, "folder must be a relative path inside the vault")
+      case .notion, .appleNotes:
+        .failure(.badArgs, "folder must be the shown name of a folder or page")
+      }
+    }
+
+    /// Obsidian: another folder of the same vault. Apple Notes and Notion: the one folder or page
+    /// that the app lists under that shown name, never a choice between two.
+    private static func place(
+      _ folder: String, near meetings: NotePlace, from sender: MeetingNoteSender
+    ) async -> PlaceLookup {
+      switch meetings {
       case .obsidian(let vaultPath, let bookmark, _):
-        .obsidian(vaultPath: vaultPath, bookmark: bookmark, folder: folder)
-      case .notion, .appleNotes: nil
+        return .success(.obsidian(vaultPath: vaultPath, bookmark: bookmark, folder: folder))
+      case .notion, .appleNotes:
+        switch await sender.places(near: meetings) {
+        case .failure(let reason):
+          return .failure(.failure(.rejected, reason.rawValue))
+        case .success(let places):
+          let matches = places.filter {
+            $0.displayName == folder || $0.displayName(among: places) == folder
+          }
+          guard let first = matches.first else {
+            return .failure(.failure(.notFound, "no folder has that name"))
+          }
+          guard matches.count == 1 else {
+            return .failure(.failure(.rejected, "\(matches.count) folders have that name"))
+          }
+          return .success(first)
+        }
       }
     }
 

@@ -5,7 +5,8 @@ import Foundation
 enum MeetingSendAction: String, Hashable, CaseIterable {
   case open, undo, update, keepTheirs, replaceTheirs, remove, keepNote, tryNow, cancel
   case sendAgain, confirmSendAgain, closeUnclear, choosePlace, createFolder, chooseVault
-  case signIn, openSystemSettings, sendWithoutTranscript
+  case signIn, openBrowserAgain, cancelSignIn, openSetup, openSystemSettings
+  case sendWithoutTranscript
 }
 
 struct MeetingSendButton: Equatable {
@@ -188,19 +189,34 @@ enum MeetingSendCopy {
     String(localized: "Change…", comment: "Send pop-up: picks another folder or page.")
   }
 
-  static var newFolderTag: String {
-    String(localized: "New folder", comment: "Send pop-up: this folder does not exist yet.")
+  static func newPlaceTag(_ app: NoteApp) -> String {
+    switch app {
+    case .obsidian, .appleNotes:
+      String(localized: "New folder", comment: "Send pop-up: this folder does not exist yet.")
+    case .notion:
+      String(localized: "New page", comment: "Send pop-up: this Notion page does not exist yet.")
+    }
   }
 
-  static var newFolderItem: String {
-    String(localized: "New folder…", comment: "Send pop-up, folder list: makes a new folder.")
+  static func newPlaceItem(_ app: NoteApp) -> String {
+    switch app {
+    case .obsidian, .appleNotes:
+      String(localized: "New folder…", comment: "Send pop-up, folder list: makes a new folder.")
+    case .notion:
+      String(localized: "New page…", comment: "Send pop-up, page list: makes a new Notion page.")
+    }
   }
 
-  static var newFolderName: String {
-    String(localized: "Folder name", comment: "Send pop-up: the field for a new folder's name.")
+  static func newPlaceName(_ app: NoteApp) -> String {
+    switch app {
+    case .obsidian, .appleNotes:
+      String(localized: "Folder name", comment: "Send pop-up: the field for a new folder's name.")
+    case .notion:
+      String(localized: "Page name", comment: "Send pop-up: the field for a new page's name.")
+    }
   }
 
-  static var createFolderButton: String {
+  static var createPlaceButton: String {
     String(localized: "Create", comment: "Send pop-up: makes the new folder.")
   }
 
@@ -282,13 +298,22 @@ enum MeetingSendCopy {
       return String(
         localized: "We cannot find your vault.", comment: "Meeting page: the vault is gone.")
     case .folderMissing:
-      if about.place.isEmpty {
+      switch (about.app, about.place.isEmpty) {
+      case (.notion, true):
+        return String(
+          localized: "The page is gone.", comment: "Meeting page: the Notion page is gone.")
+      case (.notion, false):
+        return String(
+          localized: "The page \(about.place) is gone.",
+          comment: "Meeting page: the Notion page for the note is gone. %@ is the page.")
+      case (.obsidian, true), (.appleNotes, true):
         return String(
           localized: "The folder is gone.", comment: "Meeting page: the folder is gone.")
+      case (.obsidian, false), (.appleNotes, false):
+        return String(
+          localized: "The folder \(about.place) is gone.",
+          comment: "Meeting page: the folder for the note is gone. %@ is the folder.")
       }
-      return String(
-        localized: "The folder \(about.place) is gone.",
-        comment: "Meeting page: the folder for the note is gone. %@ is the folder.")
     case .permissionRefused:
       switch about.app {
       case .appleNotes:
@@ -325,6 +350,16 @@ enum MeetingSendCopy {
       }
     case .noteLocked:
       return String(localized: "This note is locked.", comment: "Meeting page: the note is locked.")
+    case .otherWorkspace:
+      return String(
+        localized: "This note belongs to another Notion workspace.",
+        comment:
+          "Meeting page: the note, or the page for it, is in a Notion workspace that the user is not signed in to now."
+      )
+    case .holdsPages:
+      return String(
+        localized: "This note holds other pages. Move them out of it, then try again.",
+        comment: "Meeting page: a Notion note with the user's own pages in it cannot be updated.")
     case .holdsFiles:
       return String(
         localized:
@@ -373,7 +408,7 @@ enum MeetingSendCopy {
   ) -> String {
     switch failure {
     case .unclear, .writeFailed, .recordNotSaved, .typingNotSaved, .noteMissing, .noteLocked,
-      .holdsFiles, .tooLarge:
+      .holdsPages, .holdsFiles, .tooLarge:
       switch (about.app, making) {
       case (.notion, true):
         return String(
@@ -393,12 +428,15 @@ enum MeetingSendCopy {
           comment: "Send pop-up: the list of folders could not be read.")
       }
     case .offline, .serverUnavailable, .vaultMissing, .folderMissing, .permissionRefused,
-      .signInNeeded, .signInUnreadable, .blockedByAdmin, .placeReadOnly, .appChanged:
+      .signInNeeded, .otherWorkspace, .signInUnreadable, .blockedByAdmin, .placeReadOnly,
+      .appChanged:
       return words(failure, about)
     }
   }
 
+  /// Nil also when the write may have happened: then we do not know that it was not done.
   private static func notDone(_ about: MeetingNoteSender.Line.About) -> String? {
+    if about.canClose { return nil }
     let app = appName(about.app)
     switch about.action {
     case nil: return nil
@@ -443,7 +481,7 @@ enum MeetingSendCopy {
         String(localized: "Send again", comment: "Meeting page button: sends the note again.")
       case .closeUnclear:
         String(localized: "Close", comment: "Meeting page: VoiceOver name of the line's close X.")
-      case .choosePlace:
+      case .choosePlace, .openSetup:
         switch app {
         case .notion:
           String(localized: "Choose page…", comment: "Meeting page button: picks another page.")
@@ -451,11 +489,16 @@ enum MeetingSendCopy {
           String(localized: "Choose folder…", comment: "Meeting page button: picks a folder.")
         }
       case .createFolder:
-        String(localized: "Create it", comment: "Meeting page button: makes the missing folder.")
+        String(
+          localized: "Create it", comment: "Meeting page button: makes the missing folder or page.")
       case .chooseVault:
         String(localized: "Choose vault…", comment: "Meeting page button: picks the vault folder.")
       case .signIn:
         String(localized: "Sign in", comment: "Meeting page button: signs in to the notes app.")
+      case .openBrowserAgain:
+        String(localized: NotionSetupCopy.openBrowserAgain)
+      case .cancelSignIn:
+        String(localized: NotionSetupCopy.cancelSignIn)
       case .openSystemSettings:
         String(
           localized: "Open System Settings",
@@ -486,8 +529,10 @@ enum MeetingSendCopy {
       return about.canChoosePlace
         ? [button(.chooseVault, app), button(.tryNow, app, .quiet)] : [again]
     case .folderMissing:
-      return about.canChoosePlace
-        ? [button(.choosePlace, app), button(.createFolder, app, .quiet)] : [again]
+      guard about.canChoosePlace else { return [again] }
+      return about.isRootPage
+        ? [button(.openSetup, app)]
+        : [button(.choosePlace, app), button(.createFolder, app, .quiet)]
     case .permissionRefused:
       switch app {
       case .appleNotes: return [button(.openSystemSettings, app)]
@@ -495,9 +540,16 @@ enum MeetingSendCopy {
       }
     case .signInNeeded:
       return [button(.signIn, app)]
+    case .otherWorkspace:
+      guard about.canChoosePlace, !about.isRootPage else { return [button(.signIn, app)] }
+      // While the app is off for its workspace, only the setup can choose a page.
+      return [
+        button(about.isOn ? .choosePlace : .openSetup, app), button(.signIn, app, .quiet),
+      ]
     case .placeReadOnly:
-      return about.canChoosePlace ? [button(.choosePlace, app)] : [again]
-    case .signInUnreadable, .blockedByAdmin, .noteLocked, .holdsFiles, .typingNotSaved,
+      guard about.canChoosePlace else { return [again] }
+      return [button(about.isRootPage ? .openSetup : .choosePlace, app)]
+    case .signInUnreadable, .blockedByAdmin, .noteLocked, .holdsPages, .holdsFiles, .typingNotSaved,
       .writeFailed, .recordNotSaved:
       return [again]
     case .tooLarge:
@@ -513,6 +565,24 @@ enum MeetingSendCopy {
     String(
       localized: "Open \(appName(app))",
       comment: "Meeting page button: opens the notes app to look. %@ is a notes app.")
+  }
+
+  /// A line that asks for a sign-in to Notion, while the user signs in. Nil: nobody does.
+  static func signingIn(_ phase: NotionSignInCoordinator.Phase) -> MeetingSendLineContent? {
+    switch phase {
+    case .waitingForBrowser:
+      return MeetingSendLineContent(
+        text: String(localized: NotionSetupCopy.waiting), systemImage: "person.2", tone: .accent,
+        busy: true,
+        buttons: [
+          button(.openBrowserAgain, .notion), button(.cancelSignIn, .notion, .quiet),
+        ])
+    case .finishing:
+      return MeetingSendLineContent(
+        text: String(localized: NotionSetupCopy.finishing), systemImage: "person.2", tone: .accent,
+        busy: true)
+    case .idle, .signedIn, .notAllowed, .failed: return nil
+    }
   }
 
   static func content(
@@ -606,9 +676,15 @@ enum MeetingSendCopy {
         [button(.replaceTheirs, about.app, .destructive), button(.keepTheirs, about.app)])
     case .waiting:
       return MeetingSendLineContent(
-        text: String(
-          localized: "Waiting to send to \(app). It goes when \(app) can be reached.",
-          comment: "Meeting page: the app cannot be reached now. Both %@ are the notes app."),
+        text: about.action == .remove
+          ? String(
+            localized: "Waiting to remove this note from \(app).",
+            comment:
+              "Meeting page: the notes app cannot be reached now, and the note is removed when it can. %@ is a notes app."
+          )
+          : String(
+            localized: "Waiting to send to \(app). It goes when \(app) can be reached.",
+            comment: "Meeting page: the app cannot be reached now. Both %@ are the notes app."),
         systemImage: "clock", tone: .warning,
         buttons: [
           MeetingSendButton(
@@ -669,6 +745,10 @@ enum MeetingSendCopy {
       return problem(.permissionRefused)
     case .noteLocked:
       return problem(.noteLocked)
+    case .holdsPages:
+      return problem(.holdsPages, title: notDone(about))
+    case .otherWorkspace:
+      return problem(.otherWorkspace, title: notDone(about))
     case .holdsFiles:
       return problem(.holdsFiles, title: notDone(about))
     case .tooLarge:

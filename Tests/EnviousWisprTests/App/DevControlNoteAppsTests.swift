@@ -21,6 +21,8 @@
     final class Door {
       let rig: DevControlMeetingTests.Rig
       let app = FakeNotesApp()
+      let notion = ListedNotesApp(.notion)
+      let appleNotes = ListedNotesApp(.appleNotes)
       let model: NoteAppsModel
       let folder = TestTemporaryDirectory.url.appending(path: "door-\(UUID().uuidString)")
       var source = MeetingNoteSource(
@@ -46,7 +48,8 @@
             noteApps: { [model] in model }))
         coordinator.noteSender = MeetingNoteSender(
           dependencies: .init(
-            destinations: [.obsidian: app], setup: { [model] in model.setup },
+            destinations: [.obsidian: app, .notion: notion, .appleNotes: appleNotes],
+            setup: { [model] in model.setup },
             exists: { coordinator.record(id: $0) != nil },
             source: { [unowned self] id in
               usesPageSource
@@ -93,6 +96,23 @@
       ) {
         await obsidian(
           "meeting.sent.act", ["meetingID": id, "app": "obsidian", "action": action])
+      }
+
+      /// What the window of Apple Notes or Notion saves.
+      func setUp(_ app: NoteApp) {
+        let meetings: NotePlace
+        switch app {
+        case .obsidian:
+          Issue.record("Obsidian is set up through the door")
+          return
+        case .notion: meetings = .notion(pageID: "root", name: "Home")
+        case .appleNotes:
+          meetings = .appleNotes(accountID: "a", folderID: "f0", name: "Notes", account: "iCloud")
+        }
+        #expect(
+          model.save {
+            $0[app] = .init(isOn: true, parts: NoteParts(), meetings: meetings)
+          })
       }
 
       /// The Obsidian lines' names, in the reply's entry.
@@ -502,7 +522,10 @@
         ("meeting.noteApps.set", ["app": "obsidian", "on": true, "vault": "relative"], "badArgs"),
         ("meeting.noteApps.set", ["app": "obsidian", "on": false, "parts": ["summary"]], "badArgs"),
         ("meeting.noteApps.set", ["app": "obsidian", "on": true, "vault": "/nowhere"], "badValue"),
-        ("meeting.noteApps.set", ["app": "notion", "on": false], "rejected"),
+        ("meeting.noteApps.set", ["app": "notion", "on": true], "rejected"),
+        ("meeting.noteApps.places", ["app": "notion"], "rejected"),
+        ("meeting.noteApps.places", ["app": "evernote"], "badArgs"),
+        ("meeting.noteApps.places", ["app": "notion", "paths": 1], "badArgs"),
         ("meeting.noteApps.set", ["client": "rename", "id": other], "badArgs"),
         ("meeting.noteApps.set", ["client": "remove", "id": other, "on": true], "badArgs"),
         ("meeting.noteApps.set", ["client": "remove", "id": "acme"], "badArgs"),
@@ -521,7 +544,6 @@
         ("meeting.noteApps.set", ["everyoneElse": true, "app": "appleNotes"], "rejected"),
         ("meeting.send", ["meetingID": id, "app": "evernote"], "badArgs"),
         ("meeting.send", ["meetingID": id, "app": "appleNotes"], "rejected"),
-        ("meeting.sent.act", ["meetingID": id, "app": "notion", "action": "undo"], "rejected"),
         ("meeting.send", ["meetingID": id, "app": "obsidian", "folder": "../x"], "badArgs"),
         ("meeting.send", ["meetingID": id, "app": "obsidian", "parts": [String]()], "badArgs"),
         ("meeting.send", ["meetingID": other, "app": "obsidian"], "notFound"),
@@ -537,6 +559,122 @@
       #expect(door.app.calls.isEmpty)
       #expect(door.model.setup.clients.isEmpty)
       #expect(door.model.setup.everyoneElse == nil)
+    }
+
+    @Test(
+      "Apple Notes and Notion are not set up by the door, and keep their setup when turned on",
+      arguments: [NoteApp.notion, NoteApp.appleNotes])
+    func windowApps(_ app: NoteApp) async throws {
+      let door = try Door()
+      func set(_ args: [String: Any]) async -> DevControlDispatcher.Result {
+        await door.rig.call(
+          "meeting.noteApps.set", ["app": app.rawValue].merging(args) { $1 })
+      }
+      let early = await set(["on": true])
+      #expect(DevControlMeetingTests.code(early) == "rejected")
+      #expect(door.model.setup[app] == nil)
+
+      door.setUp(app)
+      let before = try #require(door.model.setup[app])
+      #expect(DevControlMeetingTests.ok(await set(["on": false])) != nil)
+      #expect(door.model.setup[app]?.isOn == false)
+      #expect(DevControlMeetingTests.ok(await set(["on": true, "parts": ["transcript"]])) != nil)
+      let after = try #require(door.model.setup[app])
+      #expect(after.isOn)
+      #expect(after.parts == NoteParts(summary: false, ownNotes: false, transcript: true))
+      #expect(after.meetings == before.meetings)
+
+      for extra in [["vault": "/v"], ["folder": "Acme"]] {
+        let refused = await set(["on": true].merging(extra) { $1 })
+        #expect(DevControlMeetingTests.code(refused) == "badArgs")
+      }
+      #expect(door.model.setup[app] == after)
+    }
+
+    @Test("a Notion folder is found by its shown name, and names show only with paths")
+    func foldersByName() async throws {
+      let door = try Door()
+      door.setUp(.notion)
+      door.notion.listed = .success([
+        .notion(pageID: "p1", name: "Acme"), .notion(pageID: "p2", name: "Twin"),
+        .notion(pageID: "p3", name: "Twin"),
+      ])
+      let id = try await door.meeting()
+      func add(_ folder: String) async -> DevControlDispatcher.Result {
+        await door.rig.call(
+          "meeting.noteApps.set",
+          [
+            "client": "add", "name": "Client", "domains": ["client.example"], "app": "notion",
+            "folder": folder,
+          ])
+      }
+      func send(_ folder: String) async -> DevControlDispatcher.Result {
+        await door.rig.call(
+          "meeting.send", ["meetingID": id, "app": "notion", "folder": folder])
+      }
+
+      let quiet = await door.obsidian("meeting.noteApps.places", ["app": "notion"])
+      #expect(quiet.body["count"] as? Int == 3)
+      #expect(quiet.body["names"] == nil)
+      #expect(!quiet.text.contains("Acme"))
+      #expect(!quiet.text.contains("Twin"))
+      let named = await door.obsidian(
+        "meeting.noteApps.places", ["app": "notion", "paths": true])
+      #expect(named.body["names"] as? [String] == ["Acme", "Twin", "Twin"])
+
+      for result in [await add("Nobody"), await send("Nobody")] {
+        #expect(DevControlMeetingTests.code(result) == "notFound")
+      }
+      for result in [await add("Twin"), await send("Twin")] {
+        guard case .error(let code, let message) = result else {
+          Issue.record("two folders of one name were not refused")
+          continue
+        }
+        #expect(code == "rejected")
+        #expect(message == "2 folders have that name")
+      }
+      #expect(door.model.setup.clients.isEmpty)
+      #expect(door.notion.writes.calls.isEmpty)
+
+      #expect(DevControlMeetingTests.ok(await add("Acme")) != nil)
+      #expect(door.model.setup.clients.first?.place == .notion(pageID: "p1", name: "Acme"))
+      #expect(DevControlMeetingTests.ok(await send("Acme")) != nil)
+      #expect(door.notion.writes.notes.first?.place == .notion(pageID: "p1", name: "Acme"))
+
+      door.notion.listed = .failure(.signInNeeded)
+      for result in [
+        await add("Acme"), await send("Acme"),
+        await door.rig.call("meeting.noteApps.places", ["app": "notion"]),
+      ] {
+        guard case .error(let code, let message) = result else {
+          Issue.record("a failed list was not refused")
+          continue
+        }
+        #expect(code == "rejected")
+        #expect(message == NoteSendFailure.signInNeeded.rawValue)
+      }
+    }
+
+    @Test("an Apple Notes folder that two accounts have is chosen with its account")
+    func folderOfAnAccount() async throws {
+      let door = try Door()
+      door.setUp(.appleNotes)
+      let mine = NotePlace.appleNotes(
+        accountID: "a", folderID: "f1", name: "Acme", account: "iCloud")
+      door.appleNotes.listed = .success([
+        mine, .appleNotes(accountID: "b", folderID: "f2", name: "Acme", account: "Work"),
+      ])
+      func add(_ folder: String) async -> DevControlDispatcher.Result {
+        await door.rig.call(
+          "meeting.noteApps.set",
+          [
+            "client": "add", "name": "Client", "domains": ["client.example"],
+            "app": "appleNotes", "folder": folder,
+          ])
+      }
+      #expect(DevControlMeetingTests.code(await add("Acme")) == "rejected")
+      #expect(DevControlMeetingTests.ok(await add("Acme (iCloud)")) != nil)
+      #expect(door.model.setup.clients.first?.place == mine)
     }
 
     @Test("an imported meeting saves the facts file's calendar and call facts")
@@ -598,6 +736,45 @@
       }
       #expect(code == "badValue")
       #expect(door.rig.harness.coordinator.meetings.isEmpty)
+    }
+  }
+
+  /// A notes app with a list of folders; it writes as `FakeNotesApp` does.
+  @MainActor
+  final class ListedNotesApp: NoteDestination {
+    nonisolated let app: NoteApp
+    var listed: Result<[NotePlace], NoteSendFailure> = .success([])
+    let writes = FakeNotesApp()
+
+    init(_ app: NoteApp) { self.app = app }
+
+    func find(_ attempt: PendingNote) async -> NoteLookup { await writes.find(attempt) }
+
+    func create(_ note: MeetingNote, attempt: PendingNote) async -> NoteWrite {
+      await writes.create(note, attempt: attempt)
+    }
+
+    func version(of receipt: NoteReceipt) async -> NoteVersion {
+      await writes.version(of: receipt)
+    }
+
+    func update(
+      _ receipt: NoteReceipt, with note: MeetingNote, keepOldCopy: Bool
+    ) async -> NoteWrite {
+      await writes.update(receipt, with: note, keepOldCopy: keepOldCopy)
+    }
+
+    func remove(_ receipt: NoteReceipt) async -> NoteRemoval { await writes.remove(receipt) }
+
+    func opening(_ receipt: NoteReceipt) async -> NoteOpening { await writes.opening(receipt) }
+
+    func places(near place: NotePlace) async -> Result<[NotePlace], NoteSendFailure> { listed }
+
+    func makePlace(
+      named name: String, beside place: NotePlace
+    ) async -> Result<NotePlace, NoteSendFailure> {
+      Issue.record("the door makes no folder")
+      return .failure(.writeFailed)
     }
   }
 #endif

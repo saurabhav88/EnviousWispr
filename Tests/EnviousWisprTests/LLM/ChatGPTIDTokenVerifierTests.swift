@@ -1,3 +1,4 @@
+import EnviousWisprCore
 import Foundation
 import Security
 import Testing
@@ -172,7 +173,7 @@ struct ChatGPTIDTokenVerifierTests {
       }, now: { Self.now })
     func attempt(_ kind: ChatGPTAttemptKind) -> ChatGPTAuthorizationAttempt {
       ChatGPTAuthorizationAttempt(
-        kind: kind, state: "s", nonce: "nonce-1", pkce: ChatGPTPKCE(verifier: "v"),
+        kind: kind, state: "s", nonce: "nonce-1", pkce: OAuthPKCE(verifier: "v"),
         redirectURI: "http://127.0.0.1:1/auth/callback", hostID: "h")
     }
     let planUse = try await store.completeSignIn(

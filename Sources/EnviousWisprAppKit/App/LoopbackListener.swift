@@ -1,22 +1,45 @@
-import EnviousWisprLLM
 import Foundation
 import Network
 
-/// #5394: the address the browser returns to after the ChatGPT sign-in. Open only while one
-/// sign-in waits, only on this Mac (127.0.0.1), on a port macOS picks.
+/// The words of the browser page after a sign-in, the same for each service.
+enum LoopbackPageText {
+  static var finished: String {
+    String(
+      localized: "Go back to EnviousWispr to finish. You can close this tab.",
+      comment: "Browser page after the ChatGPT sign-in. EnviousWispr is the app's name; keep it.")
+  }
+  static var notFinished: String {
+    String(
+      localized: "Sign-in did not finish. Go back to EnviousWispr and try again.",
+      comment: "Browser page after the ChatGPT sign-in. EnviousWispr is the app's name; keep it.")
+  }
+}
+
+/// A callback is one short GET; anything longer is not ours.
+private let maxRequestBytes = 16_384
+
+/// The address the browser returns to after a sign-in. Open only while one sign-in waits, only on
+/// this Mac (127.0.0.1), on a port macOS picks.
 @MainActor
-final class ChatGPTLoopbackListener {
+final class LoopbackListener<Verdict: Sendable> {
   enum Failure: Error { case couldNotListen }
 
-  /// A callback is one short GET; anything longer is not ours.
-  private nonisolated static let maxRequestBytes = 16_384
-
-  private let queue = DispatchQueue(label: "com.enviouswispr.chatgpt-sign-in")
+  private let callbackPath: String
+  private let page: (Verdict) -> String?
+  private let queue: DispatchQueue
   private var listener: NWListener?
-  private var evaluate: (([URLQueryItem]) -> ChatGPTCallbackVerdict)?
-  private let verdicts = AsyncStream.makeStream(of: ChatGPTCallbackVerdict.self)
+  private var evaluate: (([URLQueryItem]) -> Verdict)?
+  private let verdicts = AsyncStream.makeStream(of: Verdict.self)
 
-  /// Starts listening and returns the address to give OpenAI as `redirect_uri`.
+  /// `page`: the words the browser shows after a verdict. Nil: the request is not the answer to
+  /// this sign-in, so it gets a 404 and the wait goes on.
+  init(callbackPath: String, queueLabel: String, page: @escaping (Verdict) -> String?) {
+    self.callbackPath = callbackPath
+    self.page = page
+    self.queue = DispatchQueue(label: queueLabel)
+  }
+
+  /// Starts listening and returns the address to give the service as `redirect_uri`.
   func start() async throws -> String {
     let parameters = NWParameters.tcp
     parameters.requiredLocalEndpoint = .hostPort(host: .ipv4(.loopback), port: .any)
@@ -33,7 +56,7 @@ final class ChatGPTLoopbackListener {
       switch state {
       case .ready:
         guard let port = listener.port else { throw Failure.couldNotListen }
-        return "http://127.0.0.1:\(port.rawValue)\(ChatGPTAuth.callbackPath)"
+        return "http://127.0.0.1:\(port.rawValue)\(callbackPath)"
       case .failed, .cancelled: throw Failure.couldNotListen
       case .setup, .waiting: continue
       @unknown default: continue
@@ -44,9 +67,7 @@ final class ChatGPTLoopbackListener {
 
   /// The first answer to THIS sign-in; requests that are not its answer are ignored. Nil when the
   /// listener was stopped or the waiting task was cancelled.
-  func answer(
-    evaluate: @escaping ([URLQueryItem]) -> ChatGPTCallbackVerdict
-  ) async -> ChatGPTCallbackVerdict? {
+  func answer(evaluate: @escaping ([URLQueryItem]) -> Verdict) async -> Verdict? {
     self.evaluate = evaluate
     for await verdict in verdicts.stream { return verdict }
     return nil
@@ -69,7 +90,7 @@ final class ChatGPTLoopbackListener {
       [weak self] data, _, isComplete, error in
       let received = far + (data ?? Data())
       Task { @MainActor in
-        guard let self, error == nil, received.count <= Self.maxRequestBytes else {
+        guard let self, error == nil, received.count <= maxRequestBytes else {
           connection.cancel()
           return
         }
@@ -87,25 +108,14 @@ final class ChatGPTLoopbackListener {
   private func respond(to request: String, on connection: NWConnection) {
     let line = request.prefix { $0 != "\r\n" }.split(separator: " ")
     guard line.count == 3, line[0] == "GET",
-      let target = URLComponents(string: String(line[1])), target.path == ChatGPTAuth.callbackPath,
-      let verdict = evaluate?(target.queryItems ?? []), verdict != .ignore
+      let target = URLComponents(string: String(line[1])), target.path == callbackPath,
+      let verdict = evaluate?(target.queryItems ?? []), let body = page(verdict)
     else {
       send(status: "404 Not Found", body: "", on: connection) {}
       return
     }
     // One answer per sign-in: a reload of the tab gets a 404.
     evaluate = nil
-    let body: String
-    switch verdict {
-    case .exchange:
-      body = String(
-        localized: "Go back to EnviousWispr to finish. You can close this tab.",
-        comment: "Browser page after the ChatGPT sign-in. EnviousWispr is the app's name; keep it.")
-    case .failed, .ignore:
-      body = String(
-        localized: "Sign-in did not finish. Go back to EnviousWispr and try again.",
-        comment: "Browser page after the ChatGPT sign-in. EnviousWispr is the app's name; keep it.")
-    }
     // The page goes out first: the verdict ends the wait, and the listener stops with it.
     send(status: "200 OK", body: body, on: connection) { [weak self] in
       self?.verdicts.continuation.yield(verdict)

@@ -138,11 +138,19 @@ final class ChatGPTSignInCoordinator {
     guard attempt == current else { return .cancelled }
     if case .reauthorize = attemptKind { kind = "reauth" }
 
-    let listener = ChatGPTLoopbackListener()
+    let listener = LoopbackListener<ChatGPTCallbackVerdict>(
+      callbackPath: ChatGPTAuth.callbackPath, queueLabel: "com.enviouswispr.chatgpt-sign-in"
+    ) { verdict in
+      switch verdict {
+      case .exchange: LoopbackPageText.finished
+      case .failed: LoopbackPageText.notFinished
+      case .ignore: nil
+      }
+    }
     defer { listener.stop() }
     guard let redirectURI = try? await listener.start(),
-      let state = try? chatGPTRandomToken(), let nonce = try? chatGPTRandomToken(),
-      let pkce = try? ChatGPTPKCE.make()
+      let state = try? oauthRandomToken(), let nonce = try? oauthRandomToken(),
+      let pkce = try? OAuthPKCE.make()
     else { return .notFinished }
     let request = ChatGPTAuthorizationAttempt(
       kind: attemptKind, state: state, nonce: nonce, pkce: pkce, redirectURI: redirectURI,

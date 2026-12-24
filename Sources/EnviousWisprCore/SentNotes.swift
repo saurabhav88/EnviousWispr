@@ -26,8 +26,8 @@ public enum NotePlace: Codable, Sendable, Equatable, Hashable {
   /// `folder` is relative to the vault, with `/` between its parts. Empty means the vault itself.
   /// `bookmark` finds a vault that moved.
   case obsidian(vaultPath: String, bookmark: Data?, folder: String)
-  /// The page that gets the note as a child page.
-  case notion(pageID: String, name: String)
+  /// The page that gets the note as a child page. `workspaceID` is nil when Notion did not say it.
+  case notion(pageID: String, name: String, workspaceID: String? = nil)
   /// `account` is the account's name, for a folder whose name another account has too.
   case appleNotes(accountID: String, folderID: String, name: String, account: String?)
 
@@ -43,7 +43,7 @@ public enum NotePlace: Codable, Sendable, Equatable, Hashable {
   public var displayName: String {
     switch self {
     case .obsidian(_, _, let folder): folder
-    case .notion(_, let name), .appleNotes(_, _, let name, _): name
+    case .notion(_, let name, _), .appleNotes(_, _, let name, _): name
     }
   }
 
@@ -62,10 +62,20 @@ public enum NotePlace: Codable, Sendable, Equatable, Hashable {
   /// The same page or folder, also when it has a new name since. A vault's folder is its path.
   public func isSamePlace(as other: NotePlace) -> Bool {
     switch (self, other) {
-    case (.notion(let one, _), .notion(let two, _)): one == two
+    case (.notion(let one, _, _), .notion(let two, _, _)): one == two
     case (.appleNotes(_, let one, _, _), .appleNotes(_, let two, _, _)): one == two
     default: self == other
     }
+  }
+
+  public var workspaceID: String? {
+    if case .notion(_, _, let id) = self { id } else { nil }
+  }
+
+  /// Both are pages in Notion, and one sign-in cannot reach the two.
+  public func isInOtherWorkspace(than other: NotePlace) -> Bool {
+    guard let mine = workspaceID, let theirs = other.workspaceID else { return false }
+    return mine != theirs
   }
 }
 
@@ -78,6 +88,10 @@ public enum NoteSendFailure: String, Codable, Sendable, Equatable, CaseIterable,
   case vaultMissing, folderMissing, permissionRefused, signInNeeded, signInUnreadable
   case blockedByAdmin, placeReadOnly, noteLocked, tooLarge, appChanged
   case typingNotSaved, writeFailed, recordNotSaved
+  /// The page or the note is in another Notion workspace than the sign-in.
+  case otherWorkspace
+  /// The note has the user's own pages in it, and replacing its text would delete them.
+  case holdsPages
   /// The user put a picture or a file into the note, and replacing its text would delete it.
   case holdsFiles
   /// The note that we sent is not in the other app any more.

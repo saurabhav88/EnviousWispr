@@ -11,32 +11,39 @@ protocol ChatGPTSessionStorage: Sendable {
   func write(_ data: Data) throws
 }
 
-/// Release builds: one Data Protection Keychain item of its own service. Dev builds: one
-/// owner-only file beside the dev API keys, never read by release.
-struct ChatGPTSystemSessionStorage: ChatGPTSessionStorage {
-  static let service = "com.enviouswispr.app.chatgpt-session"
-  static let account = "registrations"
-  static let fileKey = "chatgpt-session"
+/// One saved sign-in. Release builds: one Data Protection Keychain item of its own service. Dev
+/// builds: one owner-only file beside the dev API keys, never read by release.
+package struct SystemSessionStorage: ChatGPTSessionStorage {
+  let service: String
+  let account: String
+  let fileKey: String
 
-  func read() throws -> Data? {
+  static let chatGPT = SystemSessionStorage(
+    service: "com.enviouswispr.app.chatgpt-session", account: "registrations",
+    fileKey: "chatgpt-session")
+  /// #5652: the Notion sign-in, for meeting notes.
+  package static let notion = SystemSessionStorage(
+    service: "com.enviouswispr.app.notion-session", account: "registrations",
+    fileKey: "notion-session")
+
+  package func read() throws -> Data? {
     do {
       let value =
         KeychainManager.usesLegacyFilesForDefaultRuntime
-        ? try FileLegacyKeyStore().retrieve(key: Self.fileKey)
-        : try SecurityKeychainItemStore().retrieve(service: Self.service, account: Self.account)
+        ? try FileLegacyKeyStore().retrieve(key: fileKey)
+        : try SecurityKeychainItemStore().retrieve(service: service, account: account)
       return Data(value.utf8)
     } catch KeyStoreError.retrieveFailed(let status) where status == errSecItemNotFound {
       return nil
     }
   }
 
-  func write(_ data: Data) throws {
+  package func write(_ data: Data) throws {
     let value = String(decoding: data, as: UTF8.self)
     if KeychainManager.usesLegacyFilesForDefaultRuntime {
-      try FileLegacyKeyStore().store(key: Self.fileKey, value: value)
+      try FileLegacyKeyStore().store(key: fileKey, value: value)
     } else {
-      try SecurityKeychainItemStore().store(
-        service: Self.service, account: Self.account, value: value)
+      try SecurityKeychainItemStore().store(service: service, account: account, value: value)
     }
   }
 }
@@ -152,7 +159,7 @@ public actor ChatGPTSessionStore {
   private var observers: [UUID: AsyncStream<ChatGPTSessionStatus>.Continuation] = [:]
 
   public init() {
-    self.init(storage: ChatGPTSystemSessionStorage())
+    self.init(storage: SystemSessionStorage.chatGPT)
   }
 
   init(

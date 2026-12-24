@@ -18,6 +18,42 @@ struct MeetingSendCopyTests {
     Line.About(app: app, place: place, action: action, canChoosePlace: canChoosePlace, isOn: isOn)
   }
 
+  /// Its write may have happened.
+  nonisolated static var unconfirmed: Line.About {
+    var about = about(.notion)
+    about.canClose = true
+    return about
+  }
+
+  /// The page that all our other Notion pages are in.
+  nonisolated static var rootPage: Line.About {
+    var root = about(.notion, place: "Meetings")
+    root.isRootPage = true
+    return root
+  }
+
+  @Test("another page for the root page is chosen in the setup, any other one here")
+  func whereAPageIsChosen() {
+    for line in [Line.folderGone, Line.placeReadOnly] {
+      #expect(
+        MeetingSendCopy.content(for: line(Self.rootPage)).buttons.map(\.action) == [.openSetup])
+      #expect(
+        MeetingSendCopy.content(for: line(Self.about(.notion))).buttons.first?.action
+          == .choosePlace)
+    }
+  }
+
+  @Test("the line shows the sign-in while the browser is open")
+  func signingIn() throws {
+    let waiting = try #require(MeetingSendCopy.signingIn(.waitingForBrowser))
+    #expect(
+      Self.shown(waiting)
+        == " | Waiting for Notion in your browser | Open browser again, Cancel (quiet)")
+    #expect(waiting.buttons.map(\.action) == [.openBrowserAgain, .cancelSignIn])
+    #expect(MeetingSendCopy.signingIn(.finishing).map(Self.shown) == " | Finishing the sign-in… | ")
+    #expect(MeetingSendCopy.signingIn(.notAllowed) == nil)
+  }
+
   /// "title | text | buttons". After a button: "!" destructive, "(quiet)", "(x)" the close glyph.
   static func shown(_ content: MeetingSendLineContent) -> String {
     let buttons = content.buttons.map { button in
@@ -43,7 +79,10 @@ struct MeetingSendCopyTests {
       .conflict(about()),
       "The note in Obsidian has changes too. | Replacing it removes those changes. | Keep it, Replace it!"
     ),
-    (.askRemove(about()), " | You changed this note in Obsidian. Remove it anyway? | Remove!, Keep it"),
+    (
+      .askRemove(about()),
+      " | You changed this note in Obsidian. Remove it anyway? | Remove!, Keep it"
+    ),
     (
       .askRemove(
         .init(
@@ -62,6 +101,10 @@ struct MeetingSendCopyTests {
     (
       .waiting(about(.notion)),
       " | Waiting to send to Notion. It goes when Notion can be reached. | Try now, Cancel (quiet)"
+    ),
+    (
+      .waiting(about(.notion, action: .remove)),
+      " | Waiting to remove this note from Notion. | Try now, Cancel (quiet)"
     ),
     (
       .notByItself(about(), client: "Acme", .declined),
@@ -86,8 +129,29 @@ struct MeetingSendCopyTests {
     (.secondCopy(about()), " | Sending again may make a second copy. | Send again, Cancel (quiet)"),
     (.noteGone(about()), " | We cannot find this note in Obsidian. | Send again"),
     (.noteGone(about(isOn: false)), " | We cannot find this note in Obsidian. | "),
-    (.folderGone(about()), " | The folder Clients/Acme is gone. | Choose folder…, Create it (quiet)"),
+    (
+      .folderGone(about()),
+      " | The folder Clients/Acme is gone. | Choose folder…, Create it (quiet)"
+    ),
     (.folderGone(about(canChoosePlace: false)), " | The folder Clients/Acme is gone. | Try again"),
+    (
+      .folderGone(about(.notion, place: "")),
+      " | The page is gone. | Choose page…, Create it (quiet)"
+    ),
+    (.folderGone(rootPage), " | The page Meetings is gone. | Choose page…"),
+    (.placeReadOnly(rootPage), " | You cannot add notes to this Notion page. | Choose page…"),
+    (
+      .holdsPages(about(.notion, action: .update)),
+      "Not updated in Notion. | This note holds other pages. Move them out of it, then try again. | Try again"
+    ),
+    (
+      .otherWorkspace(about(.notion, action: .remove, canChoosePlace: false)),
+      "Not removed from Notion. | This note belongs to another Notion workspace. | Sign in"
+    ),
+    (
+      .otherWorkspace(unconfirmed),
+      " | This note belongs to another Notion workspace. | Choose page…, Sign in (quiet), Close (x)"
+    ),
     (
       .vaultGone(about()),
       "Not sent to Obsidian. | We cannot find your Work vault. | Choose vault…, Try again (quiet)"
@@ -140,13 +204,16 @@ struct MeetingSendCopyTests {
     .unclear:
       "We could not confirm that this note was saved. Look in Notion before you send it again. | Open Notion, Send again (quiet), Close (x)",
     .vaultMissing: "We cannot find your vault. | Choose vault…, Try again (quiet)",
-    .folderMissing: "The folder Clients/Acme is gone. | Choose page…, Create it (quiet)",
+    .folderMissing: "The page Clients/Acme is gone. | Choose page…, Create it (quiet)",
     .permissionRefused: "EnviousWispr may not use Notion. | Try again",
     .signInNeeded: "Sign in to Notion again to send notes. | Sign in",
     .signInUnreadable: "We cannot read your Notion sign-in right now. | Try again",
     .blockedByAdmin: "Your Notion admin must allow EnviousWispr. | Try again",
     .placeReadOnly: "You cannot add notes to this Notion page. | Choose page…",
     .noteLocked: "This note is locked. | Try again",
+    .holdsPages: "This note holds other pages. Move them out of it, then try again. | Try again",
+    .otherWorkspace:
+      "This note belongs to another Notion workspace. | Choose page…, Sign in (quiet)",
     .holdsFiles:
       "This note holds pictures or files. Move them out of it, then try again. | Try again",
     .tooLarge: "This note is too long for Notion with the transcript. | Send without transcript",
@@ -258,15 +325,16 @@ struct MeetingSendCopyTests {
         MeetingSendCopy.appName(app), MeetingSendCopy.menuSend(app), MeetingSendCopy.sending(app),
         MeetingSendCopy.menuSent(app), MeetingSendCopy.menuRemove(app),
         MeetingSendCopy.popUpTitle([app]), MeetingSendCopy.placeLabel(app),
+        MeetingSendCopy.newPlaceTag(app), MeetingSendCopy.newPlaceItem(app),
+        MeetingSendCopy.newPlaceName(app),
       ]
     }
     texts += [
       MeetingSendCopy.menuSetUp(), MeetingSendCopy.menuSendSeveral(), MeetingSendCopy.open,
       MeetingSendCopy.update, MeetingSendCopy.updateTheApp,
       MeetingSendCopy.popUpTitle([.obsidian, .notion]), MeetingSendCopy.popUpUnknownClient,
-      MeetingSendCopy.appChoice, MeetingSendCopy.change, MeetingSendCopy.newFolderTag,
-      MeetingSendCopy.newFolderItem, MeetingSendCopy.newFolderName,
-      MeetingSendCopy.createFolderButton, MeetingSendCopy.chooseFolderTitle,
+      MeetingSendCopy.appChoice, MeetingSendCopy.change,
+      MeetingSendCopy.createPlaceButton, MeetingSendCopy.chooseFolderTitle,
       MeetingSendCopy.choosePageTitle, MeetingSendCopy.send, MeetingSendCopy.cancel,
       MeetingSendCopy.notAVault, MeetingSendCopy.vaultNotSaved,
       MeetingSendCopy.popUpInterview, MeetingSendCopy.popUpClient("Acme"),

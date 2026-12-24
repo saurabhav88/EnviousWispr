@@ -82,6 +82,19 @@ struct ChatGPTSessionStoreTests {
     return store
   }
 
+  // Another name here signs everyone out with the next update.
+  @Test("each saved sign-in keeps its own name in the Keychain and in the dev folder")
+  func savedNames() {
+    let chatGPT = SystemSessionStorage.chatGPT
+    #expect(chatGPT.service == "com.enviouswispr.app.chatgpt-session")
+    #expect(chatGPT.account == "registrations")
+    #expect(chatGPT.fileKey == "chatgpt-session")
+    let notion = SystemSessionStorage.notion
+    #expect(notion.service == "com.enviouswispr.app.notion-session")
+    #expect(notion.account == "registrations")
+    #expect(notion.fileKey == "notion-session")
+  }
+
   private static let account = ChatGPTReturningAccount(
     sub: "user-1", clientID: "client-1", email: "person@example.com")
 
