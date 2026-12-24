@@ -1,7 +1,6 @@
 import CryptoKit
 import EnviousWisprCore
 import Foundation
-import os
 
 /// How a note reads as an Obsidian file: its text, its file name, and our marker in it.
 struct ObsidianNoteFormat: Sendable {
@@ -54,21 +53,11 @@ public struct ObsidianDestination: NoteVersionPredicting {
     self.timeLimit = timeLimit
   }
 
-  /// A disk that does not answer, such as a network disk that went away, can hold a call for
-  /// ever. Then the caller goes on with `late`. Work that did not start in time is left out.
+  /// A disk that does not answer says nothing about the vault, so `late` is never `.vaultMissing`.
   private func onDisk<T: Sendable>(
     orElse late: T, _ work: @escaping @Sendable () -> T
   ) async -> T {
-    let isLate = OSAllocatedUnfairLock(initialState: false)
-    let answer = await withOffActorOrderedDeadline(
-      seconds: timeLimit,
-      operation: {
-        await withCheckedContinuation { done in
-          queue.async { done.resume(returning: isLate.withLock { $0 } ? late : work()) }
-        }
-      },
-      onTimeout: { isLate.withLock { $0 = true } })
-    return answer ?? late
+    await EnviousWisprNoteApps.onDisk(queue, within: timeLimit, orElse: late, work)
   }
 
   /// The highest number in "Name 2".
@@ -80,7 +69,7 @@ public struct ObsidianDestination: NoteVersionPredicting {
   // MARK: - NoteDestination
 
   public func find(_ attempt: PendingNote) async -> NoteLookup {
-    await onDisk(orElse: .unknown(.vaultMissing)) { findNow(attempt) }
+    await onDisk(orElse: .unknown(.unclear)) { findNow(attempt) }
   }
 
   public func create(_ note: MeetingNote, attempt: PendingNote) async -> NoteWrite {
@@ -88,7 +77,7 @@ public struct ObsidianDestination: NoteVersionPredicting {
   }
 
   public func version(of receipt: NoteReceipt) async -> NoteVersion {
-    await onDisk(orElse: .unknown(.vaultMissing)) { versionNow(receipt) }
+    await onDisk(orElse: .unknown(.serverUnavailable)) { versionNow(receipt) }
   }
 
   public func update(
@@ -102,17 +91,17 @@ public struct ObsidianDestination: NoteVersionPredicting {
   }
 
   public func opening(_ receipt: NoteReceipt) async -> NoteOpening {
-    await onDisk(orElse: .failed(.vaultMissing)) { openingNow(receipt) }
+    await onDisk(orElse: .failed(.unclear)) { openingNow(receipt) }
   }
 
   public func places(near place: NotePlace) async -> Result<[NotePlace], NoteSendFailure> {
-    await onDisk(orElse: .failure(.vaultMissing)) { placesNow(near: place) }
+    await onDisk(orElse: .failure(.serverUnavailable)) { placesNow(near: place) }
   }
 
   public func makePlace(
     named name: String, beside place: NotePlace
   ) async -> Result<NotePlace, NoteSendFailure> {
-    await onDisk(orElse: .failure(.vaultMissing)) { makePlaceNow(named: name, beside: place) }
+    await onDisk(orElse: .failure(.serverUnavailable)) { makePlaceNow(named: name, beside: place) }
   }
 
   public func version(holding note: MeetingNote, marker: UUID) -> String {
@@ -128,7 +117,7 @@ public struct ObsidianDestination: NoteVersionPredicting {
 
   private func findNow(_ attempt: PendingNote) -> NoteLookup {
     guard case .obsidian(let vaultPath, let bookmark, let folder) = attempt.place,
-      let root = vaultRoot(vaultPath: vaultPath, bookmark: bookmark)
+      let root = ObsidianVault.folder(path: vaultPath, bookmark: bookmark)
     else { return .unknown(.vaultMissing) }
     // Only a vault that cannot be listed is unreadable as a whole. A single folder or note that
     // cannot be read keeps its own reason.
@@ -143,7 +132,7 @@ public struct ObsidianDestination: NoteVersionPredicting {
 
   private func createNow(_ note: MeetingNote, _ attempt: PendingNote) -> NoteWrite {
     guard case .obsidian(let vaultPath, let bookmark, let folder) = attempt.place,
-      let root = vaultRoot(vaultPath: vaultPath, bookmark: bookmark)
+      let root = ObsidianVault.folder(path: vaultPath, bookmark: bookmark)
     else { return .nothingWritten(.vaultMissing) }
     guard let target = Self.folderURL(folder, in: root), Self.isFolder(target) else {
       return .nothingWritten(.folderMissing)
@@ -240,7 +229,7 @@ public struct ObsidianDestination: NoteVersionPredicting {
 
   private func placesNow(near place: NotePlace) -> Result<[NotePlace], NoteSendFailure> {
     guard case .obsidian(let vaultPath, let bookmark, _) = place,
-      let root = vaultRoot(vaultPath: vaultPath, bookmark: bookmark)
+      let root = ObsidianVault.folder(path: vaultPath, bookmark: bookmark)
     else { return .failure(.vaultMissing) }
 
     var folders: [[String]] = []
@@ -275,7 +264,7 @@ public struct ObsidianDestination: NoteVersionPredicting {
     named name: String, beside place: NotePlace
   ) -> Result<NotePlace, NoteSendFailure> {
     guard case .obsidian(let vaultPath, let bookmark, let folder) = place,
-      let root = vaultRoot(vaultPath: vaultPath, bookmark: bookmark)
+      let root = ObsidianVault.folder(path: vaultPath, bookmark: bookmark)
     else { return .failure(.vaultMissing) }
 
     // A folder name cannot hold these, and a leading dot would hide it.
@@ -331,29 +320,10 @@ public struct ObsidianDestination: NoteVersionPredicting {
     case unknown(NoteSendFailure)
   }
 
-  /// The vault: where the bookmark leads (it follows a moved folder), else the stored path.
-  private func vaultRoot(vaultPath: String, bookmark: Data?) -> URL? {
-    let vaults = ObsidianVaults()
-    if let bookmark {
-      var stale = false
-      if let url = try? URL(
-        resolvingBookmarkData: bookmark, options: [.withoutUI, .withoutMounting],
-        relativeTo: nil, bookmarkDataIsStale: &stale),
-        // A vault that was thrown away is gone, although the bookmark still finds it.
-        !url.pathComponents.contains(".Trash"), !url.pathComponents.contains(".Trashes"),
-        vaults.isVault(url)
-      {
-        return url
-      }
-    }
-    let url = URL(filePath: vaultPath, directoryHint: .isDirectory)
-    return !vaultPath.isEmpty && vaults.isVault(url) ? url : nil
-  }
-
   /// The note of a receipt: at its stored path when the marker agrees, else wherever it is now.
   private func locate(_ receipt: NoteReceipt) -> Location {
     guard case .obsidian(let vaultPath, let bookmark, let folder) = receipt.place,
-      let root = vaultRoot(vaultPath: vaultPath, bookmark: bookmark)
+      let root = ObsidianVault.folder(path: vaultPath, bookmark: bookmark)
     else { return .unknown(.vaultMissing) }
 
     if Self.folderURL(receipt.noteID, in: root) != nil,

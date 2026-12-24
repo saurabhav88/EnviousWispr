@@ -63,7 +63,11 @@ struct NoteAppsTab: View {
           .foregroundStyle(.stSuccess)
         }
         Button {
-          setup = NoteAppSetupModel(noteApps: noteApps)
+          Task {
+            let model = await NoteAppSetupModel.open(noteApps: noteApps)
+            // A second click on a slow disk.
+            if setup == nil { setup = model }
+          }
         } label: {
           EnviousButtonLabel(isOn ? NoteAppsCopy.change : NoteAppsCopy.setUp)
         }

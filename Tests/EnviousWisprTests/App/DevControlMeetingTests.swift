@@ -107,7 +107,8 @@
       #expect(Self.code(await unwired.liveWordsStatus([:])) == "notWired")
       #expect(Self.code(await unwired.egOneSlots([:])) == "notWired")
       #expect(Self.code(unwired.noteAppsGet([:])) == "notWired")
-      #expect(Self.code(unwired.noteAppsSet(["app": "obsidian", "on": false])) == "notWired")
+      #expect(
+        Self.code(await unwired.noteAppsSet(["app": "obsidian", "on": false])) == "notWired")
       #expect(Self.code(await unwired.send(["meetingID": id, "app": "obsidian"])) == "notWired")
       #expect(Self.code(await unwired.sentGet(["meetingID": id])) == "notWired")
       #expect(

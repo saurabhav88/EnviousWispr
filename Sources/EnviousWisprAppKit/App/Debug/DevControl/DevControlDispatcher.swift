@@ -500,7 +500,7 @@
       case .meetingNoteAppsGet:
         return meetings.noteAppsGet(args)
       case .meetingNoteAppsSet:
-        return meetings.noteAppsSet(args)
+        return await meetings.noteAppsSet(args)
       case .meetingSend:
         return await meetings.send(args)
       case .meetingSentGet:

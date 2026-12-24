@@ -56,6 +56,8 @@ final class MeetingNoteSender {
       let canChoosePlace: Bool
       /// False: the app is off, so nothing new is sent to it.
       var isOn = true
+      /// It did not go, and it is still asked for.
+      var canCancel = false
     }
 
     /// Why a note for a known client waits for a click.
@@ -226,7 +228,8 @@ final class MeetingNoteSender {
     let about = Line.About(
       app: key.app, place: place?.displayName ?? "",
       action: request?.action ?? newlySaved[key] ?? (note.receipt == nil ? .create : nil),
-      canChoosePlace: request?.action == .create, isOn: isOn(key.app))
+      canChoosePlace: request?.action == .create, isOn: isOn(key.app),
+      canCancel: note.pending?.phase == .wanted)
     if let action = sending[key] { return .sending(asking(about, action)) }
     // Nothing of ours is there, and the user turned the app off.
     if isOff(key.app), note.receipt == nil, note.pending?.phase != .writing { return nil }
@@ -243,6 +246,8 @@ final class MeetingNoteSender {
     }
     if let reason = note.problem?.reason {
       if request?.isFromRule == true, owed(key) == nil { return .notSent(about, reason) }
+      // Nothing waits to go by itself.
+      if note.pending == nil, reason.retriesByItself { return .notSent(about, reason) }
       return line(for: reason, about, mayBeThere: note.pending?.phase == .writing)
     }
     if let pending = note.pending {
@@ -390,11 +395,27 @@ final class MeetingNoteSender {
       if let pending = note.pending {
         guard pending.phase == .writing else { return }
         await sender.start(key, pending.byUser(), isSendAgain: true)
-      } else if note.problem?.reason == .noteMissing, let receipt = note.receipt, sender.isOn(app),
-        let request = sender.newRequest(key, place: receipt.place, parts: receipt.parts)
-      {
-        await sender.start(key, request)
+      } else if note.problem?.reason == .noteMissing, sender.isOn(app) {
+        await sender.replaceMissing(key)
       }
+    }
+  }
+
+  /// The user can have put the note back since we saw that it is gone. Then there is no second one.
+  private func replaceMissing(_ key: Key) async {
+    await followVault(key)
+    guard let receipt = entry(key).receipt, let destination = deps.destinations[key.app] else {
+      return
+    }
+    switch await destination.version(of: receipt) {
+    case .missing:
+      guard let request = newRequest(key, place: receipt.place, parts: receipt.parts) else {
+        return
+      }
+      await start(key, request)
+    case .version, .unknown(.unclear): await openNote(key)
+    case .unknown(let reason):
+      await change(key) { $0.problem = NoteProblem(reason: reason, at: deps.now()) }
     }
   }
 

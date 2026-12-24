@@ -4,6 +4,7 @@ import Testing
 
 @testable import EnviousWisprAppKit
 @testable import EnviousWisprCore
+@testable import EnviousWisprNoteApps
 @testable import EnviousWisprStorage
 
 /// #5652: when these fail, a notes app looks set up although it was not saved, or a setup that
@@ -56,8 +57,10 @@ struct NoteAppsModelTests {
 
   @Test("another vault takes the folders of the old one; other apps keep their places")
   func anotherVault() throws {
-    let vault = directory.appending(path: "New vault", directoryHint: .isDirectory)
-    try FileManager.default.createDirectory(at: vault, withIntermediateDirectories: true)
+    let folder = directory.appending(path: "New vault", directoryHint: .isDirectory)
+    try FileManager.default.createDirectory(
+      at: folder.appending(path: ".obsidian"), withIntermediateDirectories: true)
+    let vault = try #require(ObsidianVault(at: folder))
     let page = NotePlace.notion(pageID: "p", name: "Notes")
     var setup = NoteAppsSetup()
     turnOn(&setup)

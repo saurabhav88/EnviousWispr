@@ -655,8 +655,12 @@ enum DesignPartsSheets {
       MeetingSendLineBody(content: MeetingSendCopy.content(for: line, vaultName: "Work")) { _ in }
     }
 
-    private static func about(_ action: PendingNote.Action?) -> MeetingNoteSender.Line.About {
-      .init(app: .obsidian, place: "Clients/Acme", action: action, canChoosePlace: true)
+    private static func about(
+      _ action: PendingNote.Action?, canCancel: Bool = false
+    ) -> MeetingNoteSender.Line.About {
+      .init(
+        app: .obsidian, place: "Clients/Acme", action: action, canChoosePlace: true,
+        canCancel: canCancel)
     }
 
     var body: some View {
@@ -684,7 +688,7 @@ enum DesignPartsSheets {
         DesignPartsSheets.label("MeetingSendLine: saved, changed on both sides, vault gone")
         Self.line(.saved(Self.about(.create)))
         Self.line(.conflict(Self.about(.update)))
-        Self.line(.vaultGone(Self.about(.create)))
+        Self.line(.vaultGone(Self.about(.create, canCancel: true)))
         DesignPartsSheets.label("MeetingSendPopover")
         MeetingSendPopover(
           popUp: .init(meetingID: UUID(), mode: .send([.obsidian])), sender: parts.sender,
@@ -737,9 +741,11 @@ enum DesignPartsSheets {
             writer: MeetingFileWriter(
               store: MeetingStore(root: folder), writeRecord: { try $0.save($1) })),
           show: { _, _ in }, showApp: { _ in }, watch: { _ in nil }, emit: { _ in }, log: { _ in }))
+      let shown = model(vault: "/Users/Shared/Documents/Work", in: "Setup")
+      let shownVault = shown.setup[.obsidian].flatMap { ObsidianVault(savedIn: $0.meetings) }
       setup = NoteAppSetupModel(
-        noteApps: model(vault: "/Users/Shared/Documents/Work", in: "Setup"),
-        list: ObsidianVaults(listFile: folder.appending(path: "none.json")), chooseFolder: { nil })
+        noteApps: shown, vaults: .init(found: [shownVault].compactMap(\.self), saved: shownVault),
+        chooseFolder: { nil })
     }
   }
 }
