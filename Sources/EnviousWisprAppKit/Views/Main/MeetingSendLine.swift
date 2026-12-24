@@ -27,6 +27,7 @@ struct MeetingSendLine: View {
           .fixedSize(horizontal: false, vertical: true)
       }
     }
+    .onChange(of: line) { vaultProblem = nil }
   }
 
   private var content: MeetingSendLineContent {
@@ -39,6 +40,7 @@ struct MeetingSendLine: View {
 
   private func perform(_ action: MeetingSendAction) {
     let app = line.about.app
+    vaultProblem = nil
     switch action {
     case .open: sender.open(meetingID, app)
     case .undo: sender.undo(meetingID, app)

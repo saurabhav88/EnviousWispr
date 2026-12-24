@@ -49,6 +49,16 @@ struct MeetingSendPopover: View {
       && !places.contains { $0.displayName.caseInsensitiveCompare(folder) == .orderedSame }
   }
 
+  /// Send waits for the folder list: without it we cannot tell that a folder must be made first.
+  static func canSend(place: NotePlace?, places: [NotePlace]?, working: Bool) -> Bool {
+    place != nil && places != nil && !working
+  }
+
+  /// `made` can be a folder that was there already; the list holds each one once.
+  static func adding(_ made: NotePlace, to places: [NotePlace]) -> [NotePlace] {
+    places.contains(made) ? places : places + [made]
+  }
+
   /// A vault's root has no folder name; it is shown with the vault's name.
   static func name(of place: NotePlace) -> String {
     if case .obsidian(let path, _, let folder) = place, folder.isEmpty {
@@ -102,7 +112,9 @@ struct MeetingSendPopover: View {
         Button(action: confirm) {
           EnviousButtonLabel(verbatim: MeetingSendCopy.send)
         }
-        .settingsButton(.filled, isEnabled: canSend, shortcut: .defaultAction)
+        // While a folder is being named, Return belongs to the name field.
+        .settingsButton(
+          .filled, isEnabled: canSend, shortcut: newName == nil ? .defaultAction : nil)
         .disabled(!canSend)
       }
     }
@@ -126,7 +138,9 @@ struct MeetingSendPopover: View {
     return MeetingSendCopy.popUpTitle(apps)
   }
 
-  private var canSend: Bool { place != nil && !working }
+  private var canSend: Bool {
+    Self.canSend(place: place, places: places, working: working)
+  }
 
   private func placeRow(_ app: NoteApp, _ place: NotePlace) -> some View {
     VStack(alignment: .leading, spacing: DesignSpacing.xs) {
@@ -222,7 +236,7 @@ struct MeetingSendPopover: View {
       switch await sender.makePlace(named: name, beside: place) {
       case .success(let made):
         chosen = made
-        places?.append(made)
+        places = places.map { Self.adding(made, to: $0) }
         newName = nil
         problem = nil
       case .failure(let reason): show(reason)

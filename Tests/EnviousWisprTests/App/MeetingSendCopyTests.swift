@@ -18,17 +18,24 @@ struct MeetingSendCopyTests {
     Line.About(app: app, place: place, action: action, canChoosePlace: canChoosePlace)
   }
 
-  /// "title | text | buttons". A destructive button ends in "!".
+  /// "title | text | buttons". After a button: "!" destructive, "(quiet)", "(x)" the close glyph.
   static func shown(_ content: MeetingSendLineContent) -> String {
-    let buttons = content.buttons.map { $0.label + ($0.style == .destructive ? "!" : "") }
+    let buttons = content.buttons.map { button in
+      switch button.style {
+      case .primary: button.label
+      case .quiet: button.label + " (quiet)"
+      case .destructive: button.label + "!"
+      case .close: button.label + " (x)"
+      }
+    }
     return [content.title ?? "", content.text, buttons.joined(separator: ", ")]
       .joined(separator: " | ")
   }
 
   nonisolated static let lines: [(Line, String)] = [
     (.sending(about(.notion)), " | Sending to Notion… | "),
-    (.saved(about()), " | Saved to Clients/Acme in Obsidian | Open, Undo"),
-    (.saved(about(place: "")), " | Saved to Obsidian | Open, Undo"),
+    (.saved(about()), " | Saved to Clients/Acme in Obsidian | Open, Undo (quiet)"),
+    (.saved(about(place: "")), " | Saved to Obsidian | Open, Undo (quiet)"),
     (.changed(about()), " | You changed this meeting after it was sent. | Update in Obsidian"),
     (
       .conflict(about()),
@@ -45,7 +52,7 @@ struct MeetingSendCopyTests {
     ),
     (
       .waiting(about(.notion)),
-      " | Waiting to send to Notion. It goes when Notion can be reached. | Try now, Cancel"
+      " | Waiting to send to Notion. It goes when Notion can be reached. | Try now, Cancel (quiet)"
     ),
     (
       .notByItself(about(), client: "Acme", .declined),
@@ -57,19 +64,19 @@ struct MeetingSendCopyTests {
     ),
     (
       .notSent(about(), .folderMissing),
-      "This note was not sent. | The folder Clients/Acme is gone. | Choose folder…, Create it"
+      "This note was not sent. | The folder Clients/Acme is gone. | Choose folder…, Create it (quiet)"
     ),
     (
       .unclear(about(.notion)),
-      " | We could not confirm that this note was saved. Look in Notion before you send it again. | Open Notion, Send again, Close"
+      " | We could not confirm that this note was saved. Look in Notion before you send it again. | Open Notion, Send again (quiet), Close (x)"
     ),
-    (.secondCopy(about()), " | Sending again may make a second copy. | Send again, Cancel"),
+    (.secondCopy(about()), " | Sending again may make a second copy. | Send again, Cancel (quiet)"),
     (.noteGone(about()), " | We cannot find this note in Obsidian. | Send again"),
-    (.folderGone(about()), " | The folder Clients/Acme is gone. | Choose folder…, Create it"),
+    (.folderGone(about()), " | The folder Clients/Acme is gone. | Choose folder…, Create it (quiet)"),
     (.folderGone(about(canChoosePlace: false)), " | The folder Clients/Acme is gone. | Try again"),
     (
       .vaultGone(about()),
-      "Not sent to Obsidian. | We cannot find your Work vault. | Choose vault…, Try again"
+      "Not sent to Obsidian. | We cannot find your Work vault. | Choose vault…, Try again (quiet)"
     ),
     (.signIn(about(.notion)), " | Sign in to Notion again to send notes. | Sign in"),
     (
@@ -104,16 +111,105 @@ struct MeetingSendCopyTests {
     #expect(Self.shown(content) == expected)
   }
 
-  @Test("every reason has words without a dash, and no line has two main buttons")
-  func everyReason() {
-    let lines =
-      Self.lines.map(\.0) + NoteSendFailure.allCases.map { .notSent(Self.about(.notion), $0) }
-    for line in lines {
-      let content = MeetingSendCopy.content(for: line)
-      #expect(!content.text.isEmpty)
-      #expect(content.buttons.filter { $0.style == .primary }.count <= 1, "\(content.text)")
-      let all = Self.shown(content)
-      #expect(!all.contains("\u{2013}") && !all.contains("\u{2014}"), "\(all)")
+  /// Every reason, as an automatic note that will not go by itself any more shows it.
+  nonisolated static let notSent: [NoteSendFailure: String] = [
+    .offline: "Notion could not be reached. | Try again",
+    .serverUnavailable: "Notion could not be reached. | Try again",
+    .unclear:
+      "We could not confirm that this note was saved. Look in Notion before you send it again. | Open Notion, Send again (quiet), Close (x)",
+    .vaultMissing: "We cannot find your vault. | Choose vault…, Try again (quiet)",
+    .folderMissing: "The folder Clients/Acme is gone. | Choose page…, Create it (quiet)",
+    .permissionRefused: "EnviousWispr may not use Notion. | Try again",
+    .signInNeeded: "Sign in to Notion again to send notes. | Sign in",
+    .signInUnreadable: "We cannot read your Notion sign-in right now. | Try again",
+    .blockedByAdmin: "Your Notion admin must allow EnviousWispr. | Try again",
+    .placeReadOnly: "You cannot add notes to this Notion page. | Choose page…",
+    .noteLocked: "This note is locked. | Try again",
+    .tooLarge: "This note is too long for Notion with the transcript. | Send without transcript",
+    .appChanged: "Update EnviousWispr to send to Notion. | ",
+    .typingNotSaved: "Your latest notes could not be saved, so we did not send this. | Try again",
+    .writeFailed: "We could not write the note. | Try again",
+    .recordNotSaved: "We could not write the note. | Try again",
+    .noteMissing: "We cannot find this note in Notion. | Send again",
+  ]
+
+  @Test("every reason has its words and buttons", arguments: NoteSendFailure.allCases)
+  func everyReason(_ failure: NoteSendFailure) throws {
+    let expected = try #require(Self.notSent[failure], "no expected words for \(failure)")
+    let content = MeetingSendCopy.content(for: .notSent(Self.about(.notion), failure))
+    #expect(Self.shown(content) == "This note was not sent. | " + expected)
+    #expect(content.buttons.filter { $0.style == .primary }.count <= 1)
+  }
+
+  @Test(
+    "a write that did not work says what is still true",
+    arguments: [NoteSendFailure.writeFailed, .recordNotSaved])
+  func writeSentences(_ failure: NoteSendFailure) {
+    let words = [PendingNote.Action.create, .update, .remove].map {
+      MeetingSendCopy.words(failure, Self.about(action: $0))
+    }
+    #expect(
+      words == [
+        "We could not write the note.", "The old note is still there.", "The note is still there.",
+      ])
+    #expect(
+      Self.shown(MeetingSendCopy.content(for: .failed(Self.about(action: .remove))))
+        == "Not removed from Obsidian. | The note is still there. | Try again")
+  }
+
+  @Test("where no other place can be chosen, only Try again is offered")
+  func noOtherPlace() {
+    let there = Self.about(canChoosePlace: false)
+    #expect(
+      Self.shown(MeetingSendCopy.content(for: .vaultGone(there)))
+        == "Not sent to Obsidian. | We cannot find your vault. | Try again")
+    #expect(
+      Self.shown(MeetingSendCopy.content(for: .placeReadOnly(there)))
+        == " | You cannot add notes to this folder. | Try again")
+  }
+
+  nonisolated static let reasons: [(Line.Reason, String)] = [
+    (.declined, "you declined this event"),
+    (.twoEvents, "two events were at the same time"),
+    (.severalCompanies, "more than one company was invited"),
+    (.notConfirmed, "we could not confirm who was in the call"),
+    (.summaryOutOfDate, "the summary is out of date"),
+    (.calendarOff, "calendar is off"),
+  ]
+
+  @Test("each reason for not going by itself is said in the plan's words", arguments: reasons)
+  func notByItself(_ reason: Line.Reason, _ words: String) {
+    let content = MeetingSendCopy.content(
+      for: .notByItself(Self.about(), client: "Acme", reason))
+    #expect(Self.shown(content) == " | Not sent to Acme by itself: \(words). | ")
+  }
+
+  @Test("no line, menu title or pop-up text has a long dash")
+  func noDashes() {
+    var texts = Self.lines.map { Self.shown(MeetingSendCopy.content(for: $0.0)) }
+    texts += NoteSendFailure.allCases.map {
+      Self.shown(MeetingSendCopy.content(for: .notSent(Self.about(.notion), $0)))
+    }
+    texts += Self.reasons.map { MeetingSendCopy.reason($0.0) }
+    for app in NoteApp.allCases {
+      texts += [
+        MeetingSendCopy.appName(app), MeetingSendCopy.menuSend(app), MeetingSendCopy.sending(app),
+        MeetingSendCopy.menuSent(app), MeetingSendCopy.menuRemove(app),
+        MeetingSendCopy.popUpTitle([app]), MeetingSendCopy.placeLabel(app),
+      ]
+    }
+    texts += [
+      MeetingSendCopy.menuSetUp(), MeetingSendCopy.menuSendSeveral(), MeetingSendCopy.open,
+      MeetingSendCopy.update, MeetingSendCopy.updateTheApp,
+      MeetingSendCopy.popUpTitle([.obsidian, .notion]), MeetingSendCopy.popUpUnknownClient,
+      MeetingSendCopy.appChoice, MeetingSendCopy.change, MeetingSendCopy.newFolderTag,
+      MeetingSendCopy.newFolderItem, MeetingSendCopy.newFolderName,
+      MeetingSendCopy.createFolderButton, MeetingSendCopy.chooseFolderTitle,
+      MeetingSendCopy.choosePageTitle, MeetingSendCopy.send, MeetingSendCopy.cancel,
+      MeetingSendCopy.notAVault, MeetingSendCopy.vaultNotSaved,
+    ]
+    for text in texts {
+      #expect(!text.contains("\u{2013}") && !text.contains("\u{2014}"), "\(text)")
     }
   }
 }

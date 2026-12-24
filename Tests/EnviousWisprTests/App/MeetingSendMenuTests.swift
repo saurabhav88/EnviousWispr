@@ -64,6 +64,43 @@ struct MeetingSendMenuTests {
     #expect(Self.items(row).map(Self.describe) == row.items)
   }
 
+  @Test("each item runs its own action with its own apps")
+  func itemsRunTheirActions() {
+    var ran: [String] = []
+    let actions = MeetingSendMenu.Actions(
+      setUp: { ran.append("setUp") },
+      send: { ran.append("send " + $0.map(\.rawValue).joined(separator: "+")) },
+      open: { ran.append("open " + $0.rawValue) },
+      update: { ran.append("update " + $0.rawValue) },
+      remove: { ran.append("remove " + $0.rawValue) })
+    func run(_ items: [HistoryMenuItem]) {
+      for item in items {
+        switch item.kind {
+        case .action(let action): action()
+        case .submenu(let children): run(children)
+        default: Issue.record("unexpected item \(item.id)")
+        }
+      }
+    }
+    let states: [NoteApp: MeetingNoteSender.MenuState] = [
+      .obsidian: .sent(canUpdate: true), .notion: .canSend, .appleNotes: .canSend,
+    ]
+    run(
+      MeetingSendMenu.items(
+        appsOn: NoteApp.allCases, state: { states[$0] ?? .notSetUp }, actions: actions))
+    #expect(
+      ran == ["open obsidian", "update obsidian", "remove obsidian", "send notion+appleNotes"])
+
+    // An app that cannot send now is not handed to the pop-up.
+    ran = []
+    run(
+      MeetingSendMenu.items(
+        appsOn: [.obsidian, .notion],
+        state: { $0 == .notion ? .canSend : .cannotSendNow }, actions: actions))
+    run(MeetingSendMenu.items(appsOn: [], state: { _ in .notSetUp }, actions: actions))
+    #expect(ran == ["send notion", "setUp"])
+  }
+
   @Test("send comes first, then a divider, then today's items as they were")
   func todaysItemsStay() {
     let today: [HistoryMenuItem] = [
@@ -94,5 +131,20 @@ struct MeetingSendMenuTests {
     #expect(!MeetingSendPopover.isNew(place("meetings"), among: [place("Meetings")]))
     #expect(!MeetingSendPopover.isNew(place(""), among: []))
     #expect(MeetingSendPopover.name(of: place("")) == "Work")
+  }
+
+  @Test("Send waits for the folder list, and a folder that was there is not listed twice")
+  func sendWaitsForTheList() {
+    let place = { (folder: String) in
+      NotePlace.obsidian(vaultPath: "/tmp/Work", bookmark: nil, folder: folder)
+    }
+    #expect(!MeetingSendPopover.canSend(place: place("Meetings"), places: nil, working: false))
+    #expect(MeetingSendPopover.canSend(place: place("Meetings"), places: [], working: false))
+    #expect(!MeetingSendPopover.canSend(place: place("Meetings"), places: [], working: true))
+    #expect(!MeetingSendPopover.canSend(place: nil, places: [], working: false))
+
+    let list = [place(""), place("Meetings")]
+    #expect(MeetingSendPopover.adding(place("Meetings"), to: list) == list)
+    #expect(MeetingSendPopover.adding(place("Calls"), to: list) == list + [place("Calls")])
   }
 }
