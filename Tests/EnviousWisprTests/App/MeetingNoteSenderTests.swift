@@ -666,6 +666,54 @@ import Testing
       #expect(rig.app.notes.count == 1)
     }
 
+    @Test(
+      "an update or a removal that can still happen has no Cancel, and its end is found later",
+      arguments: [Event.update, .undo],
+      [
+        (NoteSendFailure.serverUnavailable, "unclear"), (.signInNeeded, "signIn"),
+        (.vaultMissing, "vaultGone"),
+      ])
+    func startedChangeCannotBeCanceled(
+      _ event: Event, _ problem: (reason: NoteSendFailure, line: String)
+    ) async throws {
+      let rig = try Rig()
+      try rig.put(.changed)
+      rig.app.answers = [.madeNoAnswer]
+      rig.app.beforeWrite = { rig.app.versionAnswer = .unknown(problem.reason) }
+      if event == .update {
+        rig.sender.update(rig.meeting, .obsidian)
+      } else {
+        rig.sender.undo(rig.meeting, .obsidian)
+      }
+      #expect(await rig.line() == problem.line)
+      #expect(rig.record == "writing \(problem.reason.rawValue)")
+      #expect(!rig.buttons.contains(.cancel))
+      #expect(rig.buttons.filter { $0 == .closeUnclear }.count == 1)
+      rig.sender.cancel(rig.meeting, .obsidian)
+      #expect(await rig.line() == problem.line)
+
+      rig.app.versionAnswer = nil
+      rig.trigger?()
+      #expect(await rig.line() == (event == .update ? "saved" : nil))
+      #expect(rig.record == (event == .update ? "sent" : "stopped"))
+      #expect(rig.app.calls == [event == .update ? "update" : "remove"])
+    }
+
+    @Test("a started update can be closed when its vault never comes back")
+    func closeStartedUpdate() async throws {
+      let rig = try Rig()
+      try rig.put(.changed)
+      rig.app.answers = [.lostNoAnswer]
+      rig.app.beforeWrite = { rig.app.versionAnswer = .unknown(.vaultMissing) }
+      rig.sender.update(rig.meeting, .obsidian)
+      #expect(await rig.line() == "vaultGone")
+      rig.sender.closeUnclear(rig.meeting, .obsidian)
+      #expect(await rig.line() == "changed")
+      rig.trigger?()
+      await rig.sender.waitUntilIdle()
+      #expect(rig.app.calls == ["update"])
+    }
+
     @Test("an app that cannot show changes always asks before an update or a removal")
     func editsUnseen() async throws {
       let rig = try Rig()
