@@ -13,7 +13,7 @@ struct ObsidianDestinationTests {
   @Test("a new note is one file in the folder, and its version is the file's hash")
   func create() async throws {
     let vault = try Vault()
-    let attempt = vault.attempt(folder: "Clients")
+    let attempt = vault.attempt(folder: "Clients", id: Vault.fixedID)
 
     let written = try #require(await vault.destination.create(vault.note(), attempt: attempt).note)
 
@@ -21,9 +21,10 @@ struct ObsidianDestinationTests {
     #expect(written.title == "Pricing review")
     #expect(vault.text("Clients/Pricing review.md") == vault.expectedText("Body", id: attempt.id))
     #expect(vault.files("Clients") == ["Pricing review.md"])
+    #expect(written.version == Vault.bodyHash)
     #expect(
       await vault.destination.version(of: vault.receipt(attempt, written))
-        == .version(written.version))
+        == .version(Vault.bodyHash))
   }
 
   @Test("the user's own file with the planned name stays, and ours gets a number")
@@ -165,13 +166,12 @@ struct ObsidianDestinationTests {
   @Test("an edit made outside changes the version")
   func outsideEdit() async throws {
     let vault = try Vault()
-    let (attempt, written) = try await vault.sent(folder: "Clients")
+    let (attempt, written) = try await vault.sent(folder: "Clients", id: Vault.fixedID)
     try vault.write(written.noteID, vault.expectedText("Edited", id: attempt.id))
 
     let version = await vault.destination.version(of: vault.receipt(attempt, written))
 
-    #expect(version != .version(written.version))
-    #expect(version != .missing)
+    #expect(version == .version(Vault.editedHash))
   }
 
   @Test("remove sends the note to the Trash, and then it is missing")
@@ -219,6 +219,34 @@ struct ObsidianDestinationTests {
     #expect(
       await vault.destination.version(of: vault.receipt(attempt, written))
         == .version(written.version))
+  }
+
+  @Test(
+    "the user's file at our old path is left alone, and update and remove act on the moved note",
+    arguments: [nil, "99999999-8888-7777-6666-555555555555"])
+  func userFileAtOldPath(otherID: String?) async throws {
+    let vault = try Vault()
+    let (attempt, written) = try await vault.sent(folder: "Clients")
+    let receipt = vault.receipt(attempt, written)
+    let moved = "Archive/Old call.md"
+    try vault.move(written.noteID, to: moved)
+    let mine = otherID.map { "---\nid: \($0)\n---\nmine\n" } ?? "mine\n"
+    try vault.write(written.noteID, mine)
+
+    let updated = try #require(
+      await vault.destination.update(receipt, with: vault.note(body: "New"), keepOldCopy: false)
+        .note)
+
+    #expect(updated.noteID == moved)
+    #expect(updated.title == "Old call")
+    #expect(vault.text(moved) == vault.expectedText("New", id: attempt.id))
+    #expect(vault.data(written.noteID) == Data(mine.utf8))
+
+    #expect(await vault.destination.remove(receipt) == .removed)
+
+    #expect(vault.trashed.texts == [vault.expectedText("New", id: attempt.id)])
+    #expect(vault.files("Archive").isEmpty)
+    #expect(vault.data(written.noteID) == Data(mine.utf8))
   }
 
   @Test("of two notes with the same name only the one with our id is found")
@@ -519,15 +547,26 @@ private struct Vault {
     .obsidian(vaultPath: (vault ?? root).path, bookmark: bookmark, folder: folder)
   }
 
-  func attempt(vault: URL? = nil, folder: String, bookmark: Data? = nil) -> PendingNote {
+  /// The id of the file texts whose hashes are written out below.
+  static let fixedID = UUID(uuidString: "11111111-2222-3333-4444-555555555555")!
+  /// `shasum -a 256` of `expectedText("Body", id: fixedID)`.
+  static let bodyHash = "4bc7acc1058f5bd9a8cca6c2945ac84273ff9b0d20c454c3abe18b497beef71c"
+  /// The same for "Edited".
+  static let editedHash = "2137c8e348032b355a49ef39263074c7cfc6fa490dc8cc91f5351ac7731f71a6"
+
+  func attempt(
+    vault: URL? = nil, folder: String, bookmark: Data? = nil, id: UUID = UUID()
+  ) -> PendingNote {
     PendingNote(
-      phase: .writing, action: .create, byClick: true,
+      id: id, phase: .writing, action: .create, byClick: true,
       place: place(folder, vault: vault, bookmark: bookmark), parts: NoteParts(),
       title: "Pricing review", sourceHash: "source", at: Date(timeIntervalSince1970: 0))
   }
 
-  func sent(folder: String, bookmark: Data? = nil) async throws -> (PendingNote, WrittenNote) {
-    let attempt = attempt(folder: folder, bookmark: bookmark)
+  func sent(
+    folder: String, bookmark: Data? = nil, id: UUID = UUID()
+  ) async throws -> (PendingNote, WrittenNote) {
+    let attempt = attempt(folder: folder, bookmark: bookmark, id: id)
     let written = try #require(await destination.create(note(), attempt: attempt).note)
     return (attempt, written)
   }
@@ -541,6 +580,10 @@ private struct Vault {
 
   func text(_ path: String) -> String? {
     try? String(contentsOf: root.appendingPathComponent(path), encoding: .utf8)
+  }
+
+  func data(_ path: String) -> Data? {
+    try? Data(contentsOf: root.appendingPathComponent(path))
   }
 
   /// Everything in a folder of the vault, hidden files too.
