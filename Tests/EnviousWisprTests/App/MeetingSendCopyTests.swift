@@ -183,6 +183,18 @@ struct MeetingSendCopyTests {
     #expect(waiting == [.tryNow, .cancel])
   }
 
+  @Test("a write that can still happen closes with one X and has no Cancel")
+  func close() {
+    var started = Self.about(canChoosePlace: false)
+    started.canClose = true
+    #expect(
+      MeetingSendCopy.content(for: .vaultGone(started)).buttons.map(\.action)
+        == [.tryNow, .closeUnclear])
+    #expect(
+      MeetingSendCopy.content(for: .unclear(started)).buttons.map(\.action)
+        == [.open, .sendAgain, .closeUnclear])
+  }
+
   @Test("where no other place can be chosen, only Try again is offered")
   func noOtherPlace() {
     let there = Self.about(canChoosePlace: false)
