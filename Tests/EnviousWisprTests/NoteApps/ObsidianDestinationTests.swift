@@ -122,6 +122,46 @@ struct ObsidianDestinationTests {
     #expect(vault.files("Clients") == ["Pricing review.md"])
   }
 
+  @Test("when the replace itself fails, the old note stays whole and no temporary file")
+  func replaceFails() async throws {
+    let vault = try Vault()
+    let (attempt, written) = try await vault.sent(folder: "Clients")
+    let url = vault.root.appending(path: written.noteID)
+    let before = try Data(contentsOf: url)
+    // The folder stays writable, so the temporary file is written and only the rename fails.
+    try FileManager.default.setAttributes([.immutable: true], ofItemAtPath: url.path)
+    defer { try? FileManager.default.setAttributes([.immutable: false], ofItemAtPath: url.path) }
+
+    for keepOldCopy in [false, true] {
+      #expect(
+        await vault.destination.update(
+          vault.receipt(attempt, written), with: vault.note(body: "New"), keepOldCopy: keepOldCopy
+        ) == .nothingWritten(.permissionRefused))
+      #expect(try Data(contentsOf: url) == before)
+      #expect(vault.files("Clients") == ["Pricing review.md"])
+    }
+  }
+
+  @Test("when the Trash refuses, nothing is replaced or removed and no copy is left")
+  func trashFails() async throws {
+    let vault = try Vault()
+    let (attempt, written) = try await vault.sent(folder: "Clients")
+    let receipt = vault.receipt(attempt, written)
+    let url = vault.root.appending(path: written.noteID)
+    let before = try Data(contentsOf: url)
+    vault.trashed.refuse()
+
+    #expect(
+      await vault.destination.update(receipt, with: vault.note(body: "New"), keepOldCopy: true)
+        == .nothingWritten(.writeFailed))
+    #expect(try Data(contentsOf: url) == before)
+    #expect(vault.files("Clients") == ["Pricing review.md"])
+
+    #expect(await vault.destination.remove(receipt) == .notRemoved(.writeFailed))
+    #expect(try Data(contentsOf: url) == before)
+    #expect(vault.files("Clients") == ["Pricing review.md"])
+  }
+
   @Test("an edit made outside changes the version")
   func outsideEdit() async throws {
     let vault = try Vault()
@@ -214,6 +254,17 @@ struct ObsidianDestinationTests {
     #expect(await vault.destination.find(attempt).noteID == "Clients/Long.md")
   }
 
+  @Test("a note saved with a byte order mark and Windows line ends is still ours")
+  func byteOrderMarkAndWindowsLineEnds() async throws {
+    let vault = try Vault()
+    let attempt = vault.attempt(folder: "Clients")
+    let text = vault.expectedText("Body", id: attempt.id)
+      .replacingOccurrences(of: "\n", with: "\r\n")
+    try vault.write("Clients/Pricing review.md", "\u{FEFF}" + text)
+
+    #expect(await vault.destination.find(attempt).noteID == "Clients/Pricing review.md")
+  }
+
   @Test("two copies away from the planned name give no answer")
   func twoCopies() async throws {
     let vault = try Vault()
@@ -225,8 +276,8 @@ struct ObsidianDestinationTests {
     #expect(await vault.destination.find(attempt) == .unknown(.unclear))
   }
 
-  @Test("a folder that cannot be read means the note is not proven absent")
-  func unreadableFolder() async throws {
+  @Test("a folder or note that cannot be read means the note is not proven absent")
+  func unreadableFolderOrNote() async throws {
     let vault = try Vault()
     let folder = vault.root.appending(path: "Archive").path
     try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: folder)
@@ -236,7 +287,16 @@ struct ObsidianDestinationTests {
 
     #expect(
       await vault.destination.find(vault.attempt(folder: "Clients"))
-        == .unknown(.permissionRefused))
+        == .unknown(.vaultMissing))
+
+    try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: folder)
+    try vault.write("Archive/Locked.md", "text")
+    let note = vault.root.appending(path: "Archive/Locked.md").path
+    try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: note)
+
+    #expect(
+      await vault.destination.find(vault.attempt(folder: "Clients"))
+        == .unknown(.vaultMissing))
   }
 
   @Test("a vault that was moved is found by its bookmark")
@@ -251,6 +311,28 @@ struct ObsidianDestinationTests {
     #expect(
       await vault.destination.version(of: vault.receipt(attempt, written))
         == .version(written.version))
+  }
+
+  @Test("a bookmark that leads into the Trash is not followed", arguments: [".Trash", ".Trashes"])
+  func trashedVault(trashName: String) async throws {
+    let vault = try Vault()
+    let bookmark = try vault.root.bookmarkData()
+    let (attempt, written) = try await vault.sent(folder: "Clients", bookmark: bookmark)
+    // A folder of that name in the test's own temporary folder, not the real Trash.
+    let trash = vault.base.appending(path: trashName)
+    try FileManager.default.createDirectory(at: trash, withIntermediateDirectories: true)
+    try FileManager.default.moveItem(at: vault.root, to: trash.appending(path: "My vault"))
+    var stale = false
+    let led = try URL(resolvingBookmarkData: bookmark, bookmarkDataIsStale: &stale)
+    #expect(led.pathComponents.contains(trashName))
+
+    #expect(await vault.destination.find(attempt) == .unknown(.vaultMissing))
+    #expect(
+      await vault.destination.version(of: vault.receipt(attempt, written))
+        == .unknown(.vaultMissing))
+    #expect(
+      await vault.destination.create(vault.note(), attempt: attempt)
+        == .nothingWritten(.vaultMissing))
   }
 
   // MARK: - Opening and places
@@ -315,6 +397,20 @@ struct ObsidianDestinationTests {
     #expect(vault.files("") == [".obsidian", "Acme", "Archive", "Clients"])
   }
 
+  @Test("a new folder name cannot leave its parent or be hidden")
+  func makePlaceCleansTheName() async throws {
+    let vault = try Vault()
+
+    let made = try await vault.destination.makePlace(
+      named: " ..Acme/Q1:Sales ", beside: vault.place("Clients")
+    ).get()
+    let dots = await vault.destination.makePlace(named: "...", beside: vault.place("Clients"))
+
+    #expect(made.displayName == "Acme-Q1-Sales")
+    #expect(dots == .failure(.writeFailed))
+    #expect(vault.files("") == [".obsidian", "Acme-Q1-Sales", "Archive", "Clients"])
+  }
+
   // MARK: - Obsidian's vault list
 
   @Test("the open vault is first, then the newest, and only folders that are vaults")
@@ -360,14 +456,18 @@ private final class Trash: @unchecked Sendable {
   private var items: [String] = []
   private var watched: URL?
   private var seen: [String] = []
+  private var refusing = false
 
   var texts: [String] { lock.withLock { items } }
   /// The watched note as it was when each item arrived.
   var watchedTexts: [String] { lock.withLock { seen } }
 
   func watch(_ url: URL) { lock.withLock { watched = url } }
+  /// Every later item fails to reach the Trash.
+  func refuse() { lock.withLock { refusing = true } }
 
   func take(_ url: URL) throws {
+    if lock.withLock({ refusing }) { throw CocoaError(.fileWriteUnknown) }
     let text = try String(contentsOf: url, encoding: .utf8)
     try lock.withLock {
       if let watched { seen.append(try String(contentsOf: watched, encoding: .utf8)) }

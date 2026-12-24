@@ -59,7 +59,8 @@ public struct ObsidianDestination: NoteDestination {
     switch search(for: attempt.id, under: root, folder: folder) {
     case .one(let path): return found(path, in: root)
     case .none: return .absent
-    case .unknown(let reason): return .unknown(reason)
+    // Two copies are unclear. Anything that could not be read counts as an unreadable vault.
+    case .unknown(let reason): return .unknown(reason == .unclear ? .unclear : .vaultMissing)
     }
   }
 
@@ -378,7 +379,7 @@ public struct ObsidianDestination: NoteDestination {
           noteID: path, title: url.deletingPathExtension().lastPathComponent,
           version: Self.hash(try Data(contentsOf: url))))
     } catch {
-      return .unknown(Self.reason(for: error))
+      return .unknown(.vaultMissing)
     }
   }
 
