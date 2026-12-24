@@ -326,6 +326,12 @@ check_catalog() {
     echo "==> catalog: COULD NOT RUN (no Dev build in $ORIGIN; scripts/build-dev-app.sh makes one); CI's Release catalog check will check" >&2
     return 3
   fi
+  # The Dev build used the pinned Xcode; the digest names the Xcode it is read under.
+  if [ -f "$CHECK_TREE/scripts/lib/pinned-xcode.sh" ]; then
+    # shellcheck source=scripts/lib/pinned-xcode.sh
+    . "$CHECK_TREE/scripts/lib/pinned-xcode.sh"
+    ew_use_pinned_xcode
+  fi
   if run_bounded "$CATALOG_SECONDS" python3 "$helper" input-digest --repo "$CHECK_REPO" --commit "$CHECK_SHA" \
     --configuration Dev > "$WORK/catalog-digest.$tag" 2> "$WORK/catalog-digest-err.$tag"; then rc=0; else rc=$?; fi
   case "$rc" in
