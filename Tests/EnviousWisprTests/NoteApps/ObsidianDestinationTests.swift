@@ -1,0 +1,477 @@
+import EnviousWisprAppKitTestSupport
+import EnviousWisprCore
+import Foundation
+import Testing
+
+@testable import EnviousWisprNoteApps
+
+@Suite("Meeting notes in an Obsidian vault (#5652)", .tags(.productOutcome))
+struct ObsidianDestinationTests {
+
+  // MARK: - Writing
+
+  @Test("a new note is one file in the folder, and its version is the file's hash")
+  func create() async throws {
+    let vault = try Vault()
+    let attempt = vault.attempt(folder: "Clients")
+
+    let written = try #require(await vault.destination.create(vault.note(), attempt: attempt).note)
+
+    #expect(written.noteID == "Clients/Pricing review.md")
+    #expect(written.title == "Pricing review")
+    #expect(vault.text("Clients/Pricing review.md") == vault.expectedText("Body", id: attempt.id))
+    #expect(vault.files("Clients") == ["Pricing review.md"])
+    #expect(
+      await vault.destination.version(of: vault.receipt(attempt, written))
+        == .version(written.version))
+  }
+
+  @Test("the user's own file with the planned name stays, and ours gets a number")
+  func nameTaken() async throws {
+    let vault = try Vault()
+    try vault.write("Clients/Pricing review.md", "mine")
+
+    let written = try #require(
+      await vault.destination.create(vault.note(), attempt: vault.attempt(folder: "Clients")).note)
+
+    #expect(written.noteID == "Clients/Pricing review 2.md")
+    #expect(vault.text("Clients/Pricing review.md") == "mine")
+    #expect(vault.files("Clients") == ["Pricing review 2.md", "Pricing review.md"])
+  }
+
+  @Test("nothing is written and nothing is made when the vault or folder is not there")
+  func missingPlace() async throws {
+    let vault = try Vault()
+    let gone = vault.base.appending(path: "Gone")
+    let plain = vault.base.appending(path: "Plain")
+    try FileManager.default.createDirectory(at: plain, withIntermediateDirectories: true)
+
+    for root in [gone, plain] {
+      let attempt = vault.attempt(vault: root, folder: "")
+      #expect(
+        await vault.destination.create(vault.note(), attempt: attempt)
+          == .nothingWritten(.vaultMissing))
+      #expect(await vault.destination.find(attempt) == .unknown(.vaultMissing))
+    }
+    #expect(!FileManager.default.fileExists(atPath: gone.path))
+    #expect(try FileManager.default.contentsOfDirectory(atPath: plain.path).isEmpty)
+
+    #expect(
+      await vault.destination.create(vault.note(), attempt: vault.attempt(folder: "Nowhere"))
+        == .nothingWritten(.folderMissing))
+    #expect(!FileManager.default.fileExists(atPath: vault.root.appending(path: "Nowhere").path))
+  }
+
+  @Test("an update keeps the file name and the marker")
+  func update() async throws {
+    let vault = try Vault()
+    let (attempt, written) = try await vault.sent(folder: "Clients")
+
+    let updated = try #require(
+      await vault.destination.update(
+        vault.receipt(attempt, written), with: vault.note(title: "New title", body: "New"),
+        keepOldCopy: false
+      ).note)
+
+    #expect(updated.noteID == written.noteID)
+    #expect(updated.version != written.version)
+    #expect(
+      vault.text(written.noteID) == vault.expectedText("New", id: attempt.id, title: "New title"))
+    #expect(vault.files("Clients") == ["Pricing review.md"])
+    #expect(vault.trashed.texts.isEmpty)
+  }
+
+  @Test("replacing changes made in Obsidian puts the old text in the Trash before the write")
+  func keepOldCopy() async throws {
+    let vault = try Vault()
+    let (attempt, written) = try await vault.sent(folder: "Clients")
+    let edited = vault.expectedText("Edited by hand", id: attempt.id)
+    try vault.write(written.noteID, edited)
+    vault.trashed.watch(vault.root.appending(path: written.noteID))
+
+    let result = await vault.destination.update(
+      vault.receipt(attempt, written), with: vault.note(body: "New"), keepOldCopy: true)
+
+    #expect(result.note != nil)
+    #expect(vault.trashed.texts == [edited])
+    #expect(vault.trashed.watchedTexts == [edited])
+    #expect(vault.files("Clients") == ["Pricing review.md"])
+  }
+
+  @Test("a folder that cannot be written keeps the old note whole and no temporary file")
+  func readOnlyFolder() async throws {
+    let vault = try Vault()
+    let (attempt, written) = try await vault.sent(folder: "Clients")
+    let before = vault.text(written.noteID)
+    let folder = vault.root.appending(path: "Clients").path
+    try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: folder)
+    defer {
+      try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: folder)
+    }
+
+    for keepOldCopy in [false, true] {
+      #expect(
+        await vault.destination.update(
+          vault.receipt(attempt, written), with: vault.note(body: "New"), keepOldCopy: keepOldCopy
+        ) == .nothingWritten(.permissionRefused))
+    }
+    #expect(
+      await vault.destination.create(vault.note(), attempt: vault.attempt(folder: "Clients"))
+        == .nothingWritten(.permissionRefused))
+    #expect(vault.text(written.noteID) == before)
+    #expect(vault.files("Clients") == ["Pricing review.md"])
+  }
+
+  @Test("an edit made outside changes the version")
+  func outsideEdit() async throws {
+    let vault = try Vault()
+    let (attempt, written) = try await vault.sent(folder: "Clients")
+    try vault.write(written.noteID, vault.expectedText("Edited", id: attempt.id))
+
+    let version = await vault.destination.version(of: vault.receipt(attempt, written))
+
+    #expect(version != .version(written.version))
+    #expect(version != .missing)
+  }
+
+  @Test("remove sends the note to the Trash, and then it is missing")
+  func remove() async throws {
+    let vault = try Vault()
+    let (attempt, written) = try await vault.sent(folder: "Clients")
+    let receipt = vault.receipt(attempt, written)
+
+    #expect(await vault.destination.remove(receipt) == .removed)
+
+    #expect(vault.trashed.texts.count == 1)
+    #expect(vault.files("Clients").isEmpty)
+    #expect(await vault.destination.remove(receipt) == .missing)
+    #expect(await vault.destination.version(of: receipt) == .missing)
+    #expect(await vault.destination.opening(receipt) == .missing)
+    #expect(
+      await vault.destination.update(receipt, with: vault.note(), keepOldCopy: false)
+        == .nothingWritten(.noteMissing))
+  }
+
+  // MARK: - Finding
+
+  @Test("a create whose answer was lost is found, and an unsent one is absent")
+  func findAfterLostAnswer() async throws {
+    let vault = try Vault()
+    let (attempt, written) = try await vault.sent(folder: "Clients")
+
+    #expect(await vault.destination.find(attempt) == .found(written))
+    #expect(await vault.destination.find(vault.attempt(folder: "Clients")) == .absent)
+  }
+
+  @Test("a note that was renamed and moved in the vault is still ours")
+  func renamedAndMoved() async throws {
+    let vault = try Vault()
+    let (attempt, written) = try await vault.sent(folder: "Clients")
+    try vault.move(written.noteID, to: "Archive/2026/Old call.md")
+
+    let found = await vault.destination.find(attempt)
+
+    #expect(
+      found
+        == .found(
+          WrittenNote(
+            noteID: "Archive/2026/Old call.md", title: "Old call", version: written.version)))
+    #expect(
+      await vault.destination.version(of: vault.receipt(attempt, written))
+        == .version(written.version))
+  }
+
+  @Test("of two notes with the same name only the one with our id is found")
+  func otherID() async throws {
+    let vault = try Vault()
+    try vault.write("Clients/Pricing review.md", vault.expectedText("Other", id: UUID()))
+    let (attempt, written) = try await vault.sent(folder: "Clients")
+
+    #expect(written.noteID == "Clients/Pricing review 2.md")
+    #expect(await vault.destination.find(attempt) == .found(written))
+  }
+
+  @Test("an id in the body or in a hidden folder does not match")
+  func idOutsideFrontMatter() async throws {
+    let vault = try Vault()
+    let attempt = vault.attempt(folder: "Clients")
+    try vault.write("Clients/Pricing review.md", "# Notes\n\nid: \(attempt.id.uuidString)\n")
+    try vault.write(
+      "Clients/Other.md", "---\ndate: x\n---\nid: \(attempt.id.uuidString)\n---\n")
+    try vault.write(".trash/Old.md", vault.expectedText("Body", id: attempt.id))
+
+    #expect(await vault.destination.find(attempt) == .absent)
+  }
+
+  @Test("an id after a very long list of people is still found")
+  func longFrontMatter() async throws {
+    let vault = try Vault()
+    let attempt = vault.attempt(folder: "Clients")
+    let people = String(repeating: "  - Somebody With A Name\n", count: 400)
+    try vault.write(
+      "Clients/Long.md", "---\npeople:\n\(people)id: \(attempt.id.uuidString)\n---\n")
+
+    #expect(await vault.destination.find(attempt).noteID == "Clients/Long.md")
+  }
+
+  @Test("two copies away from the planned name give no answer")
+  func twoCopies() async throws {
+    let vault = try Vault()
+    let attempt = vault.attempt(folder: "Clients")
+    for name in ["Clients/One.md", "Clients/Two.md"] {
+      try vault.write(name, vault.expectedText("Body", id: attempt.id))
+    }
+
+    #expect(await vault.destination.find(attempt) == .unknown(.unclear))
+  }
+
+  @Test("a folder that cannot be read means the note is not proven absent")
+  func unreadableFolder() async throws {
+    let vault = try Vault()
+    let folder = vault.root.appending(path: "Archive").path
+    try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: folder)
+    defer {
+      try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: folder)
+    }
+
+    #expect(
+      await vault.destination.find(vault.attempt(folder: "Clients"))
+        == .unknown(.permissionRefused))
+  }
+
+  @Test("a vault that was moved is found by its bookmark")
+  func movedVault() async throws {
+    let vault = try Vault()
+    let bookmark = try vault.root.bookmarkData()
+    let (attempt, written) = try await vault.sent(folder: "Clients", bookmark: bookmark)
+    let moved = vault.base.appending(path: "Moved vault")
+    try FileManager.default.moveItem(at: vault.root, to: moved)
+
+    #expect(await vault.destination.find(attempt) == .found(written))
+    #expect(
+      await vault.destination.version(of: vault.receipt(attempt, written))
+        == .version(written.version))
+  }
+
+  // MARK: - Opening and places
+
+  @Test("the open address survives spaces, #, % and an emoji in the path")
+  func openAddress() async throws {
+    let vault = try Vault()
+    let folder = "Clients/A #1 50% 🚀"
+    try FileManager.default.createDirectory(
+      at: vault.root.appending(path: folder), withIntermediateDirectories: true)
+    let (attempt, written) = try await vault.sent(folder: folder)
+
+    let opening = await vault.destination.opening(vault.receipt(attempt, written))
+
+    guard case .open(let address, let file?) = opening else {
+      Issue.record("not an address: \(opening)")
+      return
+    }
+    #expect(address.scheme == "obsidian")
+    #expect(address.host() == "open")
+    #expect(address.fragment() == nil)
+    let query = try #require(address.query(percentEncoded: true))
+    #expect(query.hasPrefix("path=%2F"))
+    #expect(!query.contains(" ") && !query.contains("/") && !query.contains("#"))
+    #expect(query.contains("%20%231%2050%25%20%F0%9F%9A%80%2F"))
+    let decoded = try #require(String(query.dropFirst(5)).removingPercentEncoding)
+    #expect(decoded == file.path(percentEncoded: false))
+    #expect(decoded.hasSuffix("/\(folder)/Pricing review.md"))
+  }
+
+  @Test("the places are the vault and its visible folders, three levels deep")
+  func places() async throws {
+    let vault = try Vault()
+    for folder in ["Archive/b/c/d", ".trash/x", "Clients/.hidden"] {
+      try FileManager.default.createDirectory(
+        at: vault.root.appending(path: folder), withIntermediateDirectories: true)
+    }
+    try vault.write("Note.md", "a file, not a place")
+
+    let places = try await vault.destination.places(near: vault.place("Clients")).get()
+
+    #expect(places.map(\.displayName) == ["", "Archive", "Archive/b", "Archive/b/c", "Clients"])
+  }
+
+  @Test("a new folder goes beside the given one, and an existing one is used")
+  func makePlace() async throws {
+    let vault = try Vault()
+
+    let made = try await vault.destination.makePlace(
+      named: "Acme", beside: vault.place("Clients")
+    ).get()
+    let inside = try await vault.destination.makePlace(
+      named: "Globex", beside: vault.place("Clients/Meetings")
+    ).get()
+    let same = try await vault.destination.makePlace(
+      named: "clients", beside: vault.place("Archive")
+    ).get()
+
+    #expect(made.displayName == "Acme")
+    #expect(inside.displayName == "Clients/Globex")
+    #expect(same.displayName == "Clients")
+    #expect(vault.files("") == [".obsidian", "Acme", "Archive", "Clients"])
+  }
+
+  // MARK: - Obsidian's vault list
+
+  @Test("the open vault is first, then the newest, and only folders that are vaults")
+  func vaultOrder() throws {
+    let vault = try Vault()
+    var roots: [String] = []
+    for name in ["old", "new", "open"] {
+      let root = vault.base.appending(path: name)
+      try FileManager.default.createDirectory(
+        at: root.appending(path: ".obsidian"), withIntermediateDirectories: true)
+      roots.append(root.path)
+    }
+    let list = vault.base.appending(path: "obsidian.json")
+    let entries: [String: Any] = [
+      "a": ["path": roots[0], "ts": 1_000],
+      "b": ["path": roots[1], "ts": 3_000],
+      "c": ["path": roots[2], "ts": 2_000, "open": true],
+      "d": ["path": vault.base.appending(path: "gone").path, "ts": 9_000],
+    ]
+    try JSONSerialization.data(withJSONObject: ["vaults": entries]).write(to: list)
+
+    let found = ObsidianVaults(listFile: list).vaults()
+
+    #expect(found.map(\.lastPathComponent) == ["open", "new", "old"])
+  }
+
+  @Test("a missing or damaged vault list gives no vaults")
+  func damagedList() throws {
+    let vault = try Vault()
+    let list = vault.base.appending(path: "obsidian.json")
+    #expect(ObsidianVaults(listFile: list).vaults().isEmpty)
+
+    try Data("{\"vaults\":".utf8).write(to: list)
+    #expect(ObsidianVaults(listFile: list).vaults().isEmpty)
+  }
+}
+
+// MARK: - The temporary vault
+
+/// What the Trash step got. Nothing goes to the real Trash.
+private final class Trash: @unchecked Sendable {
+  private let lock = NSLock()
+  private var items: [String] = []
+  private var watched: URL?
+  private var seen: [String] = []
+
+  var texts: [String] { lock.withLock { items } }
+  /// The watched note as it was when each item arrived.
+  var watchedTexts: [String] { lock.withLock { seen } }
+
+  func watch(_ url: URL) { lock.withLock { watched = url } }
+
+  func take(_ url: URL) throws {
+    let text = try String(contentsOf: url, encoding: .utf8)
+    try lock.withLock {
+      if let watched { seen.append(try String(contentsOf: watched, encoding: .utf8)) }
+      items.append(text)
+    }
+    try FileManager.default.removeItem(at: url)
+  }
+}
+
+/// One vault per test, in its own temporary folder, with `Clients` and `Archive`.
+private struct Vault {
+  let base: URL
+  let root: URL
+  let trashed = Trash()
+  let destination: ObsidianDestination
+
+  init() throws {
+    base = TestTemporaryDirectory.url.appendingPathComponent("vault-\(UUID().uuidString)")
+    root = base.appendingPathComponent("My vault")
+    for folder in [".obsidian", "Clients", "Archive"] {
+      try FileManager.default.createDirectory(
+        at: root.appendingPathComponent(folder), withIntermediateDirectories: true)
+    }
+    let format = ObsidianNoteFormat(
+      text: { note, id, _ in
+        guard case .paragraph(.plain(let body)) = note.blocks.first else { return "" }
+        return "---\nid: \(id.uuidString)\n---\n# \(note.title)\n\(body)\n"
+      },
+      fileName: { note, _ in note.title },
+      marker: { text in
+        text.split(separator: "\n").first { $0.hasPrefix("id: ") }
+          .flatMap { UUID(uuidString: String($0.dropFirst(4))) }
+      })
+    destination = ObsidianDestination(
+      format: format, trash: { [trashed] in try trashed.take($0) })
+  }
+
+  func note(title: String = "Pricing review", body: String = "Body") -> MeetingNote {
+    MeetingNote(
+      title: title, date: Date(timeIntervalSince1970: 0), people: nil,
+      blocks: [.paragraph(.plain(body))])
+  }
+
+  func expectedText(_ body: String, id: UUID, title: String = "Pricing review") -> String {
+    "---\nid: \(id.uuidString)\n---\n# \(title)\n\(body)\n"
+  }
+
+  func place(_ folder: String, vault: URL? = nil, bookmark: Data? = nil) -> NotePlace {
+    .obsidian(vaultPath: (vault ?? root).path, bookmark: bookmark, folder: folder)
+  }
+
+  func attempt(vault: URL? = nil, folder: String, bookmark: Data? = nil) -> PendingNote {
+    PendingNote(
+      phase: .writing, action: .create, byClick: true,
+      place: place(folder, vault: vault, bookmark: bookmark), parts: NoteParts(),
+      title: "Pricing review", sourceHash: "source", at: Date(timeIntervalSince1970: 0))
+  }
+
+  func sent(folder: String, bookmark: Data? = nil) async throws -> (PendingNote, WrittenNote) {
+    let attempt = attempt(folder: folder, bookmark: bookmark)
+    let written = try #require(await destination.create(note(), attempt: attempt).note)
+    return (attempt, written)
+  }
+
+  func receipt(_ attempt: PendingNote, _ written: WrittenNote) -> NoteReceipt {
+    NoteReceipt(
+      markerID: attempt.id, noteID: written.noteID, place: attempt.place, title: written.title,
+      parts: attempt.parts, sourceHash: attempt.sourceHash, theirVersion: written.version,
+      sentAt: attempt.at)
+  }
+
+  func text(_ path: String) -> String? {
+    try? String(contentsOf: root.appendingPathComponent(path), encoding: .utf8)
+  }
+
+  /// Everything in a folder of the vault, hidden files too.
+  func files(_ folder: String) -> [String] {
+    let path = root.appendingPathComponent(folder).path
+    return ((try? FileManager.default.contentsOfDirectory(atPath: path)) ?? []).sorted()
+  }
+
+  func write(_ path: String, _ text: String) throws {
+    let url = root.appendingPathComponent(path)
+    try FileManager.default.createDirectory(
+      at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+    try Data(text.utf8).write(to: url)
+  }
+
+  func move(_ path: String, to newPath: String) throws {
+    let target = root.appendingPathComponent(newPath)
+    try FileManager.default.createDirectory(
+      at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
+    try FileManager.default.moveItem(at: root.appendingPathComponent(path), to: target)
+  }
+}
+
+extension NoteWrite {
+  fileprivate var note: WrittenNote? {
+    if case .written(let note) = self { note } else { nil }
+  }
+}
+
+extension NoteLookup {
+  fileprivate var noteID: String? {
+    if case .found(let note) = self { note.noteID } else { nil }
+  }
+}
