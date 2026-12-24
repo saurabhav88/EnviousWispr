@@ -49,13 +49,28 @@ extension NotionDestination {
     return .success(Self.unique(found))
   }
 
-  /// The page `name` directly under the chosen page, made when it is not there. This is also how
-  /// we learn that the chosen page can be written to: else the answer is `placeReadOnly`.
+  /// The page `name` directly under the chosen page, made when it is not there. The answer is
+  /// `placeReadOnly` when the user may not write there: Notion tells it only when we write. So a
+  /// page that was there gets its own title again, which changes nothing.
   @concurrent
   public func makeRoot(
     named name: String, under page: NotionPageChoice
   ) async -> Result<NotePlace, NoteSendFailure> {
-    await makePlace(named: name, beside: .notion(pageID: page.id, name: page.title))
+    let found = await findOrMake(named: name, under: .notion(pageID: page.id, name: page.title))
+    guard case .success((.notion(let id, let title), isNew: false)) = found else {
+      return found.map(\.place)
+    }
+    do throws(NotionFailure) {
+      try await change(
+        id,
+        [
+          "command": "update_properties",
+          "properties": ["title": .text(NotionNoteText.escaped(title))],
+        ], within: limit())
+      return found.map(\.place)
+    } catch {
+      return .failure(error == .missing ? .folderMissing : error.reason)
+    }
   }
 
   private func choices(

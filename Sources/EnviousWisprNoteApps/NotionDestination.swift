@@ -5,7 +5,7 @@ import os
 /// Meeting notes as pages in Notion (#5652). `noteID` is the page's id.
 ///
 /// A page lists its child pages at once, so a whole list without our note proves that the note
-/// is not there. Notion's own search finds a new page too late and is never used.
+/// is not there. Notion's own search finds a new page too late, so `find` never uses it.
 public struct NotionDestination: NoteDestination {
   public var app: NoteApp { .notion }
 
@@ -248,6 +248,12 @@ public struct NotionDestination: NoteDestination {
   public func makePlace(
     named name: String, beside place: NotePlace
   ) async -> Result<NotePlace, NoteSendFailure> {
+    await findOrMake(named: name, under: place).map(\.place)
+  }
+
+  func findOrMake(
+    named name: String, under place: NotePlace
+  ) async -> Result<(place: NotePlace, isNew: Bool), NoteSendFailure> {
     guard case .notion(let root, _) = place else { return .failure(.folderMissing) }
     let title = name.split(whereSeparator: \.isWhitespace).joined(separator: " ")
     guard !title.isEmpty else { return .failure(.writeFailed) }
@@ -265,12 +271,12 @@ public struct NotionDestination: NoteDestination {
         guard let there = try await readIfThere(child.id, within: limit), !there.isNote else {
           continue
         }
-        return .success(.notion(pageID: child.id, name: child.title))
+        return .success((.notion(pageID: child.id, name: child.title), isNew: false))
       }
       // It may be in the part that we did not get, and then this would be a second one.
       guard !page.isCut, page.children != nil else { return .failure(.unclear) }
       let id = try await makePage(titled: title, body: nil, under: root, within: limit)
-      return .success(.notion(pageID: id, name: title))
+      return .success((.notion(pageID: id, name: title), isNew: true))
     } catch {
       return .failure(error == .missing ? .folderMissing : error.reason)
     }
@@ -311,7 +317,7 @@ public struct NotionDestination: NoteDestination {
     return id
   }
 
-  private func change(
+  func change(
     _ id: String, _ command: [String: NotionJSON], within limit: NotionTimeLimit
   ) async throws(NotionFailure) {
     let arguments = command.merging(["page_id": .text(id)]) { mine, _ in mine }

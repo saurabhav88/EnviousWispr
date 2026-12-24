@@ -111,6 +111,25 @@ struct NotionPagesTests {
     #expect(rig.notion.children(of: page.id).map(\.title) == ["Meetings"])
   }
 
+  @Test("a page of that name that the user may only read is not taken")
+  func makeRootFindsReadOnly() async throws {
+    let rig = try await rig()
+    rig.notion.add(1, "Clients")
+    rig.notion.add(2, "meetings", "Old text", under: FakeNotion.id(1))
+    let page = Self.choice(1, "Clients")
+    rig.notion.fail("notion-update-page", .toolError(#"{"code":"restricted_resource"}"#))
+    #expect(
+      await rig.destination.makeRoot(named: "Meetings", under: page) == .failure(.placeReadOnly))
+
+    #expect(
+      await rig.destination.makeRoot(named: "Meetings", under: page)
+        == .success(.notion(pageID: FakeNotion.id(2), name: "meetings")))
+    let there = try #require(rig.notion.page(FakeNotion.id(2)))
+    #expect(there.title == "meetings")
+    #expect(there.text == "Old text")
+    #expect(!rig.notion.toolCalls.contains("notion-create-pages"))
+  }
+
   @Test(
     "the user is asked to sign in again in the last two weeks",
     arguments: [(165, false), (166, true), (180, true), (181, true)])

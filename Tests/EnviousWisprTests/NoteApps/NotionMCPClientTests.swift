@@ -49,7 +49,8 @@ final class FakeNotion: Sendable {
       "notion-search", "notion-fetch", "notion-create-pages", "notion-update-page",
       "notion-delete-pages", "notion-list-pages",
     ]
-    /// The reply of a list by its source, and of the search as "search", each as JSON.
+    /// The reply of a list by its source, and of the search as "search", each as JSON. Nobody has
+    /// seen a search reply with entries.
     var pageLists: [String: String] = [:]
     var cutReplies = false
     /// In place of the text of every fetched page.
