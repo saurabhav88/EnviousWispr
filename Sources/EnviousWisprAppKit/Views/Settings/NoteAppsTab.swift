@@ -91,7 +91,8 @@ enum NoteAppsCopy {
     "Notes go straight from this Mac to the app you choose. Envious Labs never receives them.",
     comment: "Note Apps tab: the last line.")
   static let setUp = LocalizedStringResource(
-    "Set up", comment: "Note Apps tab: button that opens an app's setup.")
+    "noteApps.setUp", defaultValue: "Set up",
+    comment: "Note Apps tab: button that opens an app's setup.")
   static let change = LocalizedStringResource(
     "Change", comment: "Note Apps tab: button that changes an app's setup.")
   static let setUpObsidian = LocalizedStringResource(
