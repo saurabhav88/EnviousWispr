@@ -1,0 +1,413 @@
+{
+  "id": "meetingNoteAppObsidian",
+  "blocks": {
+    "ar": {
+      "title": "Obsidian",
+      "words": [
+        "خزنة Obsidian",
+        "Markdown"
+      ],
+      "phrases": [
+        "اختيار خزنة Obsidian لملاحظات الاجتماعات",
+        "حفظ ملاحظات الاجتماعات في Obsidian بصيغة Markdown",
+        "إرسال ملخصات الاجتماعات إلى Obsidian"
+      ]
+    },
+    "bg": {
+      "title": "Obsidian",
+      "words": [
+        "хранилище на Obsidian",
+        "vault",
+        "Markdown"
+      ],
+      "phrases": [
+        "как да избера хранилище в Obsidian",
+        "как да запазвам бележките от срещите в Obsidian"
+      ]
+    },
+    "cs": {
+      "title": "Obsidian",
+      "words": [
+        "Obsidian",
+        "vault",
+        "Markdown"
+      ],
+      "phrases": [
+        "posílat poznámky ze schůzek do Obsidianu",
+        "vybrat trezor v Obsidianu",
+        "ukládat shrnutí schůzek do Obsidianu v Markdownu"
+      ]
+    },
+    "da": {
+      "title": "Obsidian",
+      "words": [
+        "Obsidian-vault",
+        "vault",
+        "Markdown"
+      ],
+      "phrases": [
+        "gem mødenoter i Obsidian",
+        "vælg en Obsidian-vault",
+        "send mødenoter til Obsidian som Markdown"
+      ]
+    },
+    "de": {
+      "words": [
+        "Obsidian",
+        "Obsidian-Vault",
+        "Vault",
+        "Markdown"
+      ],
+      "phrases": [
+        "Meetingnotizen in Obsidian speichern",
+        "Obsidian-Vault für Meetingnotizen auswählen",
+        "Meetingzusammenfassung als Markdown-Notiz an Obsidian senden"
+      ]
+    },
+    "el": {
+      "title": "Obsidian",
+      "words": [
+        "Obsidian",
+        "vault",
+        "επιλογή vault",
+        "Markdown"
+      ],
+      "phrases": [
+        "να αποθηκεύονται οι σημειώσεις των συναντήσεών μου στο Obsidian",
+        "πώς διαλέγω vault στο Obsidian για τις σημειώσεις μου",
+        "αποστολή σημειώσεων στο Obsidian σε μορφή Markdown"
+      ]
+    },
+    "en": {
+      "words": [
+        "Obsidian",
+        "vault",
+        "Obsidian vault",
+        "Markdown"
+      ],
+      "phrases": [
+        "save meeting notes to Obsidian",
+        "choose which Obsidian vault gets my meeting notes"
+      ]
+    },
+    "es": {
+      "words": [
+        "Obsidian",
+        "bóveda de Obsidian",
+        "vault de Obsidian",
+        "Markdown"
+      ],
+      "phrases": [
+        "enviar las notas de mis reuniones a Obsidian",
+        "cómo elegir la bóveda de Obsidian",
+        "guardar los resúmenes de reuniones en Obsidian en formato Markdown"
+      ]
+    },
+    "et": {
+      "title": "Obsidian",
+      "words": [
+        "Obsidiani hoidla",
+        "vault",
+        "Markdown"
+      ],
+      "phrases": [
+        "vali Obsidiani hoidla",
+        "saada koosolekumärkmed Obsidiani",
+        "salvesta koosoleku kokkuvõte Obsidiani Markdowni failina"
+      ]
+    },
+    "fi": {
+      "title": "Obsidian",
+      "words": [
+        "Obsidianin holvi",
+        "vault",
+        "Markdown"
+      ],
+      "phrases": [
+        "valitse Obsidianin holvi",
+        "tallenna kokousmuistiinpanot Obsidianiin",
+        "vie kokousyhteenveto Obsidianiin Markdown-muodossa"
+      ]
+    },
+    "fr": {
+      "words": [
+        "Obsidian",
+        "coffre Obsidian",
+        "vault Obsidian",
+        "Markdown"
+      ],
+      "phrases": [
+        "envoyer vos résumés de réunion dans Obsidian",
+        "choisir le coffre Obsidian pour vos notes de réunion",
+        "enregistrer vos notes de réunion en Markdown dans Obsidian"
+      ]
+    },
+    "hi": {
+      "title": "Obsidian",
+      "words": [
+        "Obsidian",
+        "वॉल्ट",
+        "vault",
+        "Markdown"
+      ],
+      "phrases": [
+        "मीटिंग के नोट्स के लिए Obsidian में वॉल्ट कैसे चुनें",
+        "मीटिंग का सारांश Obsidian में कैसे भेजें",
+        "मीटिंग के नोट्स Obsidian में Markdown में सेव करें"
+      ]
+    },
+    "hr": {
+      "title": "Obsidian",
+      "words": [
+        "Obsidian",
+        "vault",
+        "Markdown"
+      ],
+      "phrases": [
+        "spremi bilješke sa sastanka u Obsidian",
+        "odaberi trezor u Obsidianu"
+      ]
+    },
+    "hu": {
+      "title": "Obsidian",
+      "words": [
+        "Obsidian-tároló",
+        "vault",
+        "Markdown"
+      ],
+      "phrases": [
+        "Obsidian-tároló kiválasztása",
+        "megbeszélés jegyzeteinek mentése az Obsidianba",
+        "összefoglaló mentése az Obsidianba Markdown-formátumban"
+      ]
+    },
+    "it": {
+      "title": "Obsidian",
+      "words": [
+        "vault di Obsidian",
+        "note Markdown"
+      ],
+      "phrases": [
+        "salvare le note delle riunioni in Obsidian",
+        "scegliere il vault di Obsidian",
+        "esportare i riepiloghi in Obsidian come note Markdown"
+      ]
+    },
+    "ja": {
+      "title": "Obsidian",
+      "words": [
+        "保管庫",
+        "vault",
+        "Markdown"
+      ],
+      "phrases": [
+        "会議メモをObsidianに保存する",
+        "Obsidianの保管庫を選ぶ",
+        "Obsidianに送る内容を選ぶ"
+      ]
+    },
+    "ko": {
+      "title": "Obsidian",
+      "words": [
+        "옵시디언",
+        "볼트",
+        "vault",
+        "마크다운",
+        "markdown"
+      ],
+      "phrases": [
+        "옵시디언에 회의록 저장",
+        "옵시디언 볼트 선택",
+        "회의 요약을 옵시디언으로 보내기"
+      ]
+    },
+    "lt": {
+      "title": "Obsidian",
+      "words": [
+        "Obsidian saugykla",
+        "vault",
+        "Markdown"
+      ],
+      "phrases": [
+        "pasirinkti Obsidian saugyklą",
+        "siųsti susitikimų užrašus į Obsidian",
+        "išsaugoti susitikimo santrauką Obsidian Markdown formatu"
+      ]
+    },
+    "lv": {
+      "title": "Obsidian",
+      "words": [
+        "Obsidian krātuve",
+        "Obsidian vault",
+        "Markdown"
+      ],
+      "phrases": [
+        "izvēlēties Obsidian krātuvi",
+        "saglabāt sapulču piezīmes Obsidian krātuvē",
+        "nosūtīt sapulces kopsavilkumu uz Obsidian"
+      ]
+    },
+    "mt": {
+      "title": "Obsidian",
+      "words": [
+        "vault",
+        "vault ta’ Obsidian",
+        "Markdown"
+      ],
+      "phrases": [
+        "agħżel il-vault ta’ Obsidian",
+        "ibgħat in-noti tal-laqgħat f’Obsidian"
+      ]
+    },
+    "nl": {
+      "title": "Obsidian",
+      "words": [
+        "Obsidian-kluis",
+        "vault",
+        "Markdown"
+      ],
+      "phrases": [
+        "vergadernotities opslaan in Obsidian",
+        "Obsidian-vault kiezen",
+        "vergadersamenvatting als Markdown naar Obsidian sturen"
+      ]
+    },
+    "pl": {
+      "title": "Obsidian",
+      "words": [
+        "skarbiec Obsidiana",
+        "vault Obsidiana",
+        "Markdown"
+      ],
+      "phrases": [
+        "wyślij notatki ze spotkań do Obsidiana",
+        "wybierz skarbiec Obsidiana na notatki ze spotkań",
+        "zapisz podsumowanie spotkania w Obsidianie w formacie Markdown"
+      ]
+    },
+    "pt": {
+      "title": "Obsidian",
+      "words": [
+        "cofre do Obsidian",
+        "vault",
+        "Markdown"
+      ],
+      "phrases": [
+        "escolher o cofre do Obsidian",
+        "enviar notas de reuniões para o Obsidian",
+        "salvar resumos de reuniões no Obsidian"
+      ]
+    },
+    "ro": {
+      "title": "Obsidian",
+      "words": [
+        "vault Obsidian",
+        "seif Obsidian",
+        "Markdown"
+      ],
+      "phrases": [
+        "salvează notițele de la ședințe în Obsidian",
+        "cum aleg vault-ul din Obsidian"
+      ]
+    },
+    "ru": {
+      "title": "Obsidian",
+      "words": [
+        "хранилище Obsidian",
+        "Markdown",
+        "обсидиан"
+      ],
+      "phrases": [
+        "сохранять заметки со встреч в Obsidian",
+        "выбрать хранилище Obsidian",
+        "отправлять сводки встреч в Obsidian в формате Markdown"
+      ]
+    },
+    "sk": {
+      "title": "Obsidian",
+      "words": [
+        "trezor v Obsidiane",
+        "vault",
+        "Markdown"
+      ],
+      "phrases": [
+        "ukladať poznámky zo stretnutí do Obsidianu",
+        "vybrať trezor v Obsidiane"
+      ]
+    },
+    "sl": {
+      "title": "Obsidian",
+      "words": [
+        "shramba v Obsidianu",
+        "vault",
+        "Markdown"
+      ],
+      "phrases": [
+        "pošlji zapiske s sestanka v Obsidian",
+        "izberi shrambo v Obsidianu",
+        "shrani povzetek sestanka v Obsidian kot Markdown"
+      ]
+    },
+    "sv": {
+      "title": "Obsidian",
+      "words": [
+        "Obsidian-valv",
+        "vault",
+        "Markdown"
+      ],
+      "phrases": [
+        "spara mötesanteckningar i Obsidian",
+        "välja valv i Obsidian"
+      ]
+    },
+    "tr": {
+      "title": "Obsidian",
+      "words": [
+        "Obsidian kasası",
+        "vault",
+        "Markdown"
+      ],
+      "phrases": [
+        "toplantı notlarını Obsidian'a kaydet",
+        "Obsidian kasasını seç"
+      ]
+    },
+    "uk": {
+      "title": "Obsidian",
+      "words": [
+        "сховище Obsidian",
+        "Markdown"
+      ],
+      "phrases": [
+        "як зберігати нотатки із зустрічей в Obsidian",
+        "як вибрати сховище Obsidian для нотаток із зустрічей"
+      ]
+    },
+    "vi": {
+      "title": "Obsidian",
+      "words": [
+        "vault Obsidian",
+        "Markdown"
+      ],
+      "phrases": [
+        "chọn kho Obsidian",
+        "lưu ghi chú cuộc họp vào Obsidian",
+        "gửi bản tóm tắt cuộc họp sang Obsidian"
+      ]
+    },
+    "zh": {
+      "title": "Obsidian",
+      "words": [
+        "Obsidian 仓库",
+        "vault",
+        "Obsidian 导出",
+        "Markdown 笔记"
+      ],
+      "phrases": [
+        "怎么把会议笔记保存到 Obsidian",
+        "怎么选用来保存会议笔记的 Obsidian 仓库",
+        "把会议摘要以 Markdown 格式导出到 Obsidian"
+      ]
+    }
+  }
+}

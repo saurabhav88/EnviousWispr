@@ -723,6 +723,12 @@
   "mac-tab-meetings-summaries": [
    "meetings.tab.summaries"
   ],
+  "mac-tab-meetings-note-apps": [
+   "meetings.tab.noteApps"
+  ],
+  "mac-ctl-meeting-note-app-obsidian": [
+   "meetingNoteAppObsidian"
+  ],
   "mac-ctl-meeting-summary-engine": [
    "meetingSummaryEngine",
    "meetingSummaryEngine.appleIntelligence",
@@ -1072,6 +1078,16 @@
    "kind": "control",
    "parent": "mac-sec-mic-bluetooth",
    "label": "Fast Bluetooth Mode [per headset]"
+  },
+  "mac-tab-meetings-note-apps": {
+   "kind": "section",
+   "parent": "mac-page-meetings",
+   "label": "Note Apps [tab]"
+  },
+  "mac-ctl-meeting-note-app-obsidian": {
+   "kind": "control",
+   "parent": "mac-page-meetings",
+   "label": "Obsidian [Note Apps tab]"
   }
  }
 }
