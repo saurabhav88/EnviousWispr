@@ -12,7 +12,7 @@ final class NotionSignInCoordinator {
     case idle
     case waitingForBrowser
     case finishing
-    case signedIn(workspace: String)
+    case signedIn(NotionWorkspace)
     /// Notion's page answered no.
     case notAllowed
     /// `signInNeeded` stands for every sign-in that ended without an answer we can use.
@@ -23,6 +23,8 @@ final class NotionSignInCoordinator {
     var openURL: @MainActor (URL) -> Void = { NSWorkspace.shared.open($0) }
     /// Brings the window forward, on the page that started the sign-in, once it is done.
     var showSettings: @MainActor () -> Void
+    /// Runs after each sign-in, so that the notes that waited for it can go.
+    var signedIn: @MainActor (NotionWorkspace) -> Void = { _ in }
     var timeLimit: Duration = .seconds(600)
   }
 
@@ -171,7 +173,7 @@ final class NotionSignInCoordinator {
     newClientID = nil
     unknownClientID = nil
     guard case .signedIn(let workspace, _) = await session.status() else { throw .signInNeeded }
-    return .signedIn(workspace: workspace)
+    return .signedIn(workspace)
   }
 
   /// The registration of an earlier sign-in, or a new one when there is none that Notion knows.
@@ -197,7 +199,10 @@ final class NotionSignInCoordinator {
       await AppLogger.shared.log(
         "Notion sign-in: \(end.logWord)", level: .info, category: "Meetings")
     }
-    if case .signedIn = end { dependencies.showSettings() }
+    if case .signedIn(let workspace) = end {
+      dependencies.signedIn(workspace)
+      dependencies.showSettings()
+    }
   }
 }
 

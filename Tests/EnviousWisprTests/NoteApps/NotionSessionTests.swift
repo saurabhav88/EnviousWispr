@@ -116,7 +116,8 @@ struct NotionSessionTests {
     try result.get().secret.value
   }
 
-  private var signedInStatus: NotionSessionStatus { .signedIn(workspace: "Acme", since: Self.now) }
+  private static let acme = NotionWorkspace(id: "w", name: "Acme")
+  private var signedInStatus: NotionSessionStatus { .signedIn(Self.acme, since: Self.now) }
 
   // MARK: - Tokens
 
@@ -240,10 +241,10 @@ struct NotionSessionTests {
     #expect(await session.token() == .failure(.signInNeeded))
     #expect(await session.token() == .failure(.signInNeeded))
     #expect(server.bodies.count == 1)
-    #expect(await session.status() == .ended(workspace: "Acme"))
+    #expect(await session.status() == .ended(Self.acme))
 
     let next = relaunched(server, store: store)
-    #expect(await next.status() == .ended(workspace: "Acme"))
+    #expect(await next.status() == .ended(Self.acme))
     #expect(try await next.clientID() == "client-1")
   }
 

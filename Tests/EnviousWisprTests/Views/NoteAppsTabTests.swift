@@ -4,6 +4,7 @@ import SwiftUI
 import Testing
 
 @testable import EnviousWisprAppKit
+@testable import EnviousWisprNoteApps
 
 /// #5652: when these fail, the Note Apps tab says something else than what is set up, or a
 /// sixth tab is squeezed or cut off in a small window.
@@ -16,20 +17,22 @@ struct NoteAppsTabTests {
     vaultPath: "/Users/x/Documents/Work", bookmark: nil, folder: "Meetings")
   private static let folder = NotePlace.appleNotes(
     accountID: "a", folderID: "f", name: "Meetings", account: "iCloud")
+  private static let page = NotePlace.notion(pageID: "p", name: "Meetings")
 
   @Test("an app that is off, or that sends nothing, keeps the usual line")
   func off() {
-    for place in [Self.vault, Self.folder] {
+    for place in [Self.vault, Self.page, Self.folder] {
       #expect(NoteAppsCopy.onLine(.init(isOn: false, parts: NoteParts(), meetings: place)) == nil)
       let nothing = NoteParts(summary: false, ownNotes: false, transcript: false)
       #expect(NoteAppsCopy.onLine(.init(isOn: true, parts: nothing, meetings: place)) == nil)
     }
     #expect(String(localized: NoteAppsCopy.obsidianShort) == "Choose the vault for your notes.")
+    #expect(String(localized: NoteAppsCopy.notionShort) == "Sign in with your Notion account.")
     #expect(String(localized: NoteAppsCopy.appleNotesShort) == "Your Mac asks for permission once.")
   }
 
   @Test(
-    "an app that is on names the vault or the folder, and each set of parts",
+    "an app that is on names the vault, the page or the folder, and each set of parts",
     arguments: [
       (true, true, false, "Sends the summary and your notes."),
       (true, false, false, "Sends the summary."),
@@ -45,8 +48,65 @@ struct NoteAppsTabTests {
       NoteAppsCopy.onLine(.init(isOn: true, parts: parts, meetings: Self.vault))
         == "Work vault. \(line)")
     #expect(
+      NoteAppsCopy.onLine(.init(isOn: true, parts: parts, meetings: Self.page))
+        == "Meetings page. \(line)")
+    #expect(
       NoteAppsCopy.onLine(.init(isOn: true, parts: parts, meetings: Self.folder))
         == "Meetings folder. \(line)")
+  }
+
+  private static let signedInAt = Date(timeIntervalSince1970: 1_790_000_000)
+  private static let acme = NotionWorkspace(id: "w", name: "Acme")
+
+  private func notionRow(
+    isOn: Bool = true, _ status: NotionSessionStatus?, now: Date = Self.signedInAt,
+    locale: String = "en_GB"
+  ) throws -> NotionRowState {
+    NotionRowState(
+      app: .init(isOn: isOn, parts: NoteParts(), meetings: Self.page), status: status, now: now,
+      locale: Locale(identifier: locale), timeZone: try #require(TimeZone(identifier: "GMT")))
+  }
+
+  @Test("Notion without a sign-in that works offers Sign in, and does not say that it sends")
+  func notionSignInIsOver() throws {
+    for status in [NotionSessionStatus.ended(Self.acme), .signedOut] {
+      let row = try notionRow(status)
+      #expect(row.line == "Sign in to Notion again to send notes.")
+      #expect(row.hasSignIn)
+      #expect(row.showsOn == false)
+    }
+    let unreadable = try notionRow(.unreadable)
+    #expect(unreadable.line == "We cannot read your Notion sign-in right now.")
+    #expect(unreadable.showsOn)
+    #expect(unreadable.hasSignIn == false)
+  }
+
+  @Test("the Notion sign-in is asked for again in its last 14 days, with its last day")
+  func notionSignInEndsSoon() throws {
+    // 180 days after 21 September 2026.
+    let end = Self.signedInAt.addingTimeInterval(180 * 86_400)
+    let status = NotionSessionStatus.signedIn(Self.acme, since: Self.signedInAt)
+    let early = try notionRow(status, now: end.addingTimeInterval(-15 * 86_400))
+    #expect(early.line == "Meetings page. Sends the summary and your notes.")
+    #expect(early.showsOn)
+    #expect(early.hasSignIn == false)
+
+    let soon = end.addingTimeInterval(-14 * 86_400)
+    let row = try notionRow(status, now: soon)
+    #expect(row.line == "Sign in again by 20 March.")
+    #expect(row.showsOn)
+    #expect(row.hasSignIn)
+    #expect(try notionRow(status, now: soon, locale: "en_US").line == "Sign in again by March 20.")
+  }
+
+  @Test("Notion that is off, or whose sign-in is not read yet, asks for no sign-in")
+  func notionAsksForNothing() throws {
+    let off = try notionRow(isOn: false, .ended(Self.acme))
+    #expect(off.line == nil)
+    #expect(off.hasSignIn == false)
+    let unknown = try notionRow(nil)
+    #expect(unknown.line == "Meetings page. Sends the summary and your notes.")
+    #expect(unknown.hasSignIn == false)
   }
 
   @Test("a damaged file and a newer file each show one sentence, a good file none")
@@ -58,9 +118,9 @@ struct NoteAppsTabTests {
     #expect(newer.contains("newer version"))
   }
 
-  @Test("Obsidian and Apple Notes have a row in this build")
+  @Test("Notion has its row between Obsidian and Apple Notes")
   func rows() {
-    #expect(NoteAppsTab.apps == [.obsidian, .appleNotes])
+    #expect(NoteAppsTab.apps == [.obsidian, .notion, .appleNotes])
   }
 
   /// Drafts for the languages whose catalog entry comes with a later change.

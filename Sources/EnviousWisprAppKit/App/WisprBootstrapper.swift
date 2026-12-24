@@ -43,6 +43,8 @@ package final class WisprBootstrapper {
   let historyClickMonitor: any HistoryClickMonitoring
   /// #5652: for the Apple Notes setup window, where macOS may ask for the permission.
   let appleNotesSetupEvents: any AppleNotesEvents
+  /// #5652: the Notion sign-in and what the Note Apps tab asks Notion.
+  let notionAccess: NotionAccess
   /// #4528 D5: the Setup shortcut screen's window-scoped rehearsal listener.
   // periphery:ignore - lifetime: the bootstrapper's reference keeps the Setup shortcut listener alive
   let setupShortcutMonitor: any SetupShortcutMonitoring
@@ -3609,6 +3611,12 @@ package final class WisprBootstrapper {
       })
     meetingInputs.noteDestinations[.appleNotes] = AppleNotesDestination(
       events: appleNotesSendEvents)
+    // #5652: making these reads no Keychain and sends nothing. The first question does.
+    let notionHTTP: NotionHTTP = LiveNotionHTTP().send
+    let notionSession = NotionSession(store: .live, http: notionHTTP)
+    let notionDestination = NotionDestination(
+      session: notionSession, http: notionHTTP, appVersion: AppConstants.appVersion)
+    meetingInputs.noteDestinations[.notion] = notionDestination
     meetingInputs.liveWords = meetingLiveWords
     meetingInputs.neuralSpeakersAvailable = { [modelDelivery] in
       let live = await modelDelivery.admittedLiveSpeakerModelDirectory()
@@ -3758,6 +3766,19 @@ package final class WisprBootstrapper {
       meetingCoordinator?.noteSender?.lookAtWaiting()
     }
     self.noteAppsModel = noteAppsModel
+    self.notionAccess = NotionAccess(
+      signIn: NotionSignInCoordinator(
+        session: notionSession, http: notionHTTP,
+        dependencies: .init(
+          showSettings: { [weak navigationCoordinator, weak appWindowCoordinator] in
+            navigationCoordinator?.request(.meetings(.noteApps))
+            appWindowCoordinator?.showWindow()
+          },
+          signedIn: { [weak meetingCoordinator, weak noteAppsModel] workspace in
+            noteAppsModel?.signedInToNotion(workspaceID: workspace.id)
+            meetingCoordinator?.noteSender?.lookAtWaiting()
+          })),
+      session: notionSession, destination: notionDestination)
     #if DEBUG
       meetingBox.noteApps = noteAppsModel
     #endif
@@ -5196,6 +5217,7 @@ private struct AppHomesEnvironment: ViewModifier {
       .environment(\.historyScrollMonitor, b.historyScrollMonitor)
       .environment(\.historyClickMonitor, b.historyClickMonitor)
       .environment(\.appleNotesSetupEvents, b.appleNotesSetupEvents)
+      .environment(\.notionAccess, b.notionAccess)
       .environment(b.transcriptCoordinator)
       .environment(b.fileImportCoordinator)
       .environment(b.fileImportFinishedCard)
