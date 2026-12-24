@@ -130,10 +130,10 @@ public struct NotionDestination: NoteDestination {
       try await change(
         receipt.noteID, ["command": "replace_content", "new_str": .text(body)], within: limit)
     } catch {
-      // Notion never replaces the text of a page that holds other pages: they would be lost.
+      // Notion never replaces the text of a page that holds pages or databases: they would be lost.
       if error == .refused(.appChanged),
         let page = try? await readIfThere(receipt.noteID, within: limit),
-        page.children?.isEmpty == false
+        page.holdsPagesOrDatabases
       {
         return .nothingWritten(.writeFailed)
       }
@@ -405,6 +405,13 @@ struct NotionPage: Sendable {
       let line = line.trimmingCharacters(in: .whitespaces)
       let id = UUID(uuidString: "\(line.suffix(8))-0000-0000-0000-000000000000")
       return id.map(NoteMarker.line) == line
+    }
+  }
+
+  var holdsPagesOrDatabases: Bool {
+    ["<page url=\"", "<database url=\""].contains { tag in
+      // Text that only looks like one has a backslash before it.
+      content.ranges(of: tag).contains { content[..<$0.lowerBound].last != "\\" }
     }
   }
 

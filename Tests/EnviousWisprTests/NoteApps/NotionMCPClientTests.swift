@@ -13,6 +13,7 @@ final class FakeNotion: Sendable {
     var text = ""
     var parent: String?
     var isInTrash = false
+    var isDatabase = false
     /// Notion leaves a part of this page out of its reply.
     var isCut = false
   }
@@ -310,7 +311,8 @@ final class FakeNotion: Sendable {
   ) -> String {
     let url = "https://app.notion.com/p/\(hex(entry.id))"
     let children = pages.filter { $0.page.parent == entry.id && !$0.page.isInTrash }.map {
-      "<page url=\"https://app.notion.com/p/\(hex($0.id))\">\n\($0.page.title)\n</page>"
+      let tag = $0.page.isDatabase ? "database" : "page"
+      return "<\(tag) url=\"https://app.notion.com/p/\(hex($0.id))\">\n\($0.page.title)\n</\(tag)>"
     }
     let blocks = ([entry.page.text] + children).filter { !$0.isEmpty }.joined(separator: "\n\n")
     let content =

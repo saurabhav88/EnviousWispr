@@ -411,11 +411,12 @@ struct NotionDestinationTests {
     }
   }
 
-  @Test("a note that holds the user's own pages is not replaced")
-  func notePlusPages() async throws {
+  @Test("a note that holds the user's own page or table is not replaced", arguments: [false, true])
+  func notePlusPages(isDatabase: Bool) async throws {
     let rig = try await rig()
     let receipt = try await sent(rig)
     rig.notion.add(5, "My page", "mine", under: receipt.noteID)
+    rig.notion.edit(FakeNotion.id(5)) { $0.isDatabase = isDatabase }
     #expect(
       await rig.destination.update(receipt, with: note(decision: "Wait"), keepOldCopy: true)
         == .nothingWritten(.writeFailed))
