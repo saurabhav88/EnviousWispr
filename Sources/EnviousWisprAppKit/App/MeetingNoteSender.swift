@@ -671,7 +671,11 @@ final class MeetingNoteSender {
     if request.isFromRule, owed(key) == nil { return }
     let earlier = entry(key).problem
     let reason = earlier?.reason
-    guard request.mayBeThere || reason?.mayPassByItself != false else { return }
+    // The folder was the problem, and the rule names another one now.
+    let isElsewhere =
+      request.isFromRule && (reason == .folderMissing || reason == .placeReadOnly)
+      && entry(key).pending.map { $0.place != request.place } == true
+    guard request.mayBeThere || isElsewhere || reason?.mayPassByItself != false else { return }
     if request.isFromRule {
       await deps.refreshRules()
       let isTypingSaved = await deps.flushTyping(key.meeting)
@@ -814,9 +818,13 @@ final class MeetingNoteSender {
       guard await deps.flushTyping(key.meeting) else {
         return await fail(key, attempt, .typingNotSaved)
       }
-      guard
-        attempt.request.byClick || owed(key, forWriting: true)?.place == attempt.request.place
-      else { return }
+      if !attempt.request.byClick {
+        // The content chosen now, not when this note began to wait for its turn.
+        guard let owed = owed(key, forWriting: true), owed.place == attempt.request.place else {
+          return
+        }
+        attempt.request.parts = owed.parts
+      }
       guard let made = makeNote(key.meeting, attempt.request.parts) else {
         // No chosen part has text, so there is nothing to wait for.
         if deps.source(key.meeting) != nil { return await drop(key) }
