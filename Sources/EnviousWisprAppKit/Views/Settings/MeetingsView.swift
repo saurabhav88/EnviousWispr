@@ -85,6 +85,7 @@ struct MeetingsView: View {
     case .models: modelsTab
     case .summaries: MeetingSummariesTab(physicalMemoryBytes: physicalMemoryBytes)
     case .callApps: callAppsTab
+    case .noteApps: NoteAppsTab()
     case .permissions: permissionsTab
     }
   }

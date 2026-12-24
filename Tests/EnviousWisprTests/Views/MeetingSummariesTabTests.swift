@@ -15,7 +15,8 @@ import Testing
 struct MeetingSummariesTabTests {
   @Test("the Summaries tab sits between Models and Call Apps")
   func tabOrder() {
-    #expect(MeetingsTab.allCases == [.general, .models, .summaries, .callApps, .permissions])
+    #expect(
+      MeetingsTab.allCases == [.general, .models, .summaries, .callApps, .noteApps, .permissions])
     #expect(MeetingsTab.summaries.mapID == .meetingsTabSummaries)
     #expect(MeetingsTab.summaries.icon == "sparkles")
   }
