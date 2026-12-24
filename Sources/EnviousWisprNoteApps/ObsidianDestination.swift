@@ -1,6 +1,7 @@
 import CryptoKit
 import EnviousWisprCore
 import Foundation
+import os
 
 /// How a note reads as an Obsidian file: its text, its file name, and our marker in it.
 struct ObsidianNoteFormat: Sendable {
@@ -17,22 +18,25 @@ struct ObsidianNoteFormat: Sendable {
 }
 
 /// An adapter that knows the version of a note before it writes it. So the sender can tell its own
-/// update, whose answer was lost, from a change that somebody made there.
+/// write, whose answer was lost, from a change that somebody made there.
 public protocol NoteVersionPredicting: NoteDestination {
-  /// The version of the receipt's note once it holds `note`.
-  func version(of receipt: NoteReceipt, holding note: MeetingNote) -> String
+  /// The version of the note with this marker once it holds `note`.
+  func version(holding note: MeetingNote, marker: UUID) -> String
 }
 
 /// Meeting notes as files in an Obsidian vault (#5652). `noteID` is the note's path in the vault.
 ///
-/// We are the only writer of our own note and every write ends before the answer, so a search
-/// that read everything and found nothing proves that the note is not there.
+/// All disk work goes through one queue, so a search starts after every earlier write has ended.
+/// We are the only writer of our own note, so a search that read everything and found nothing
+/// proves that the note is not there.
 public struct ObsidianDestination: NoteVersionPredicting {
   public var app: NoteApp { .obsidian }
 
   private let format: ObsidianNoteFormat
   private let timeZone: TimeZone
   private let trash: @Sendable (URL) throws -> Void
+  private let timeLimit: Double
+  private let queue = DispatchQueue(label: "com.enviouswispr.obsidian", qos: .userInitiated)
 
   public init() { self.init(format: .obsidian) }
 
@@ -41,11 +45,30 @@ public struct ObsidianDestination: NoteVersionPredicting {
     timeZone: TimeZone = .current,
     trash: @escaping @Sendable (URL) throws -> Void = {
       try FileManager.default.trashItem(at: $0, resultingItemURL: nil)
-    }
+    },
+    timeLimit: Double = 30
   ) {
     self.format = format
     self.timeZone = timeZone
     self.trash = trash
+    self.timeLimit = timeLimit
+  }
+
+  /// A disk that does not answer, such as a network disk that went away, can hold a call for
+  /// ever. Then the caller goes on with `late`. Work that did not start in time is left out.
+  private func onDisk<T: Sendable>(
+    orElse late: T, _ work: @escaping @Sendable () -> T
+  ) async -> T {
+    let isLate = OSAllocatedUnfairLock(initialState: false)
+    let answer = await withOffActorOrderedDeadline(
+      seconds: timeLimit,
+      operation: {
+        await withCheckedContinuation { done in
+          queue.async { done.resume(returning: isLate.withLock { $0 } ? late : work()) }
+        }
+      },
+      onTimeout: { isLate.withLock { $0 = true } })
+    return answer ?? late
   }
 
   /// The highest number in "Name 2".
@@ -56,8 +79,54 @@ public struct ObsidianDestination: NoteVersionPredicting {
 
   // MARK: - NoteDestination
 
-  @concurrent
   public func find(_ attempt: PendingNote) async -> NoteLookup {
+    await onDisk(orElse: .unknown(.vaultMissing)) { findNow(attempt) }
+  }
+
+  public func create(_ note: MeetingNote, attempt: PendingNote) async -> NoteWrite {
+    await onDisk(orElse: .noAnswer) { createNow(note, attempt) }
+  }
+
+  public func version(of receipt: NoteReceipt) async -> NoteVersion {
+    await onDisk(orElse: .unknown(.vaultMissing)) { versionNow(receipt) }
+  }
+
+  public func update(
+    _ receipt: NoteReceipt, with note: MeetingNote, keepOldCopy: Bool
+  ) async -> NoteWrite {
+    await onDisk(orElse: .noAnswer) { updateNow(receipt, note, keepOldCopy: keepOldCopy) }
+  }
+
+  public func remove(_ receipt: NoteReceipt) async -> NoteRemoval {
+    await onDisk(orElse: .noAnswer) { removeNow(receipt) }
+  }
+
+  public func opening(_ receipt: NoteReceipt) async -> NoteOpening {
+    await onDisk(orElse: .failed(.vaultMissing)) { openingNow(receipt) }
+  }
+
+  public func places(near place: NotePlace) async -> Result<[NotePlace], NoteSendFailure> {
+    await onDisk(orElse: .failure(.vaultMissing)) { placesNow(near: place) }
+  }
+
+  public func makePlace(
+    named name: String, beside place: NotePlace
+  ) async -> Result<NotePlace, NoteSendFailure> {
+    await onDisk(orElse: .failure(.vaultMissing)) { makePlaceNow(named: name, beside: place) }
+  }
+
+  public func version(holding note: MeetingNote, marker: UUID) -> String {
+    Self.hash(file(note, marker))
+  }
+
+  /// The whole file of a note.
+  private func file(_ note: MeetingNote, _ marker: UUID) -> Data {
+    Data(format.text(note, marker, timeZone).utf8)
+  }
+
+  // MARK: - On the queue
+
+  private func findNow(_ attempt: PendingNote) -> NoteLookup {
     guard case .obsidian(let vaultPath, let bookmark, let folder) = attempt.place,
       let root = vaultRoot(vaultPath: vaultPath, bookmark: bookmark)
     else { return .unknown(.vaultMissing) }
@@ -65,14 +134,6 @@ public struct ObsidianDestination: NoteVersionPredicting {
     // cannot be read keeps its own reason.
     guard (try? Self.names(in: root)) != nil else { return .unknown(.vaultMissing) }
 
-    let planned = Self.numbered(attempt.title).compactMap { name -> String? in
-      Self.isFileName(name) ? Self.join(folder, name + ".md") : nil
-    }
-    for path in planned {
-      if case .marker(attempt.id) = read(root.appending(path: path)) {
-        return found(path, in: root)
-      }
-    }
     switch search(for: attempt.id, under: root, folder: folder) {
     case .one(let path): return found(path, in: root)
     case .none: return .absent
@@ -80,8 +141,7 @@ public struct ObsidianDestination: NoteVersionPredicting {
     }
   }
 
-  @concurrent
-  public func create(_ note: MeetingNote, attempt: PendingNote) async -> NoteWrite {
+  private func createNow(_ note: MeetingNote, _ attempt: PendingNote) -> NoteWrite {
     guard case .obsidian(let vaultPath, let bookmark, let folder) = attempt.place,
       let root = vaultRoot(vaultPath: vaultPath, bookmark: bookmark)
     else { return .nothingWritten(.vaultMissing) }
@@ -90,7 +150,7 @@ public struct ObsidianDestination: NoteVersionPredicting {
     }
     let name = format.fileName(note, timeZone)
     guard Self.isFileName(name) else { return .nothingWritten(.writeFailed) }
-    let data = Data(format.text(note, attempt.id, timeZone).utf8)
+    let data = file(note, attempt.id)
 
     do {
       let written = try placeNew(data, named: name, in: target)
@@ -99,12 +159,11 @@ public struct ObsidianDestination: NoteVersionPredicting {
           noteID: Self.join(folder, written + ".md"), title: written,
           version: Self.hash(data)))
     } catch {
-      return .nothingWritten(Self.reason(for: error))
+      return .nothingWritten(Self.reason(for: error, isNew: true))
     }
   }
 
-  @concurrent
-  public func version(of receipt: NoteReceipt) async -> NoteVersion {
+  private func versionNow(_ receipt: NoteReceipt) -> NoteVersion {
     switch locate(receipt) {
     case .at(let url, _):
       do {
@@ -117,10 +176,9 @@ public struct ObsidianDestination: NoteVersionPredicting {
     }
   }
 
-  @concurrent
-  public func update(
-    _ receipt: NoteReceipt, with note: MeetingNote, keepOldCopy: Bool
-  ) async -> NoteWrite {
+  private func updateNow(
+    _ receipt: NoteReceipt, _ note: MeetingNote, keepOldCopy: Bool
+  ) -> NoteWrite {
     let url: URL
     let path: String
     switch locate(receipt) {
@@ -130,11 +188,13 @@ public struct ObsidianDestination: NoteVersionPredicting {
     }
     let title = url.deletingPathExtension().lastPathComponent
     let folder = url.deletingLastPathComponent()
-    let data = updated(receipt, with: note)
+    let data = file(note, receipt.markerID)
 
     do {
-      if keepOldCopy {
-        try trashCopy(of: try Data(contentsOf: url), named: title, in: folder)
+      let old = try Data(contentsOf: url)
+      // Also a change that was made after the sender compared the versions.
+      if keepOldCopy || Self.hash(old) != receipt.theirVersion {
+        try trashCopy(of: old, named: title, in: folder)
       }
       let temporary = try writeTemporary(data, in: folder)
       // After a successful rename there is nothing left to remove.
@@ -143,37 +203,26 @@ public struct ObsidianDestination: NoteVersionPredicting {
         guard rename(Self.path(temporary), Self.path(target)) == 0 else { throw Self.posix(errno) }
       }
     } catch {
-      return .nothingWritten(Self.reason(for: error))
+      return .nothingWritten(Self.reason(for: error, isNew: false))
     }
     return .written(WrittenNote(noteID: path, title: title, version: Self.hash(data)))
   }
 
-  public func version(of receipt: NoteReceipt, holding note: MeetingNote) -> String {
-    Self.hash(updated(receipt, with: note))
-  }
-
-  /// The whole file after an update.
-  private func updated(_ receipt: NoteReceipt, with note: MeetingNote) -> Data {
-    Data(format.text(note, receipt.markerID, timeZone).utf8)
-  }
-
-  @concurrent
-  public func remove(_ receipt: NoteReceipt) async -> NoteRemoval {
+  private func removeNow(_ receipt: NoteReceipt) -> NoteRemoval {
     switch locate(receipt) {
     case .at(let url, _):
       do {
         try trash(url)
         return .removed
       } catch {
-        return .notRemoved(Self.reason(for: error))
+        return .notRemoved(Self.reason(for: error, isNew: false))
       }
     case .missing: return .missing
     case .unknown(let reason): return .notRemoved(reason)
     }
   }
 
-  @concurrent
-  public func opening(_ receipt: NoteReceipt) async -> NoteOpening {
+  private func openingNow(_ receipt: NoteReceipt) -> NoteOpening {
     switch locate(receipt) {
     case .at(let url, _):
       // Only unreserved characters stay, so `#`, `&`, `%` and `/` cannot change the address.
@@ -189,8 +238,7 @@ public struct ObsidianDestination: NoteVersionPredicting {
     }
   }
 
-  @concurrent
-  public func places(near place: NotePlace) async -> Result<[NotePlace], NoteSendFailure> {
+  private func placesNow(near place: NotePlace) -> Result<[NotePlace], NoteSendFailure> {
     guard case .obsidian(let vaultPath, let bookmark, _) = place,
       let root = vaultRoot(vaultPath: vaultPath, bookmark: bookmark)
     else { return .failure(.vaultMissing) }
@@ -223,10 +271,9 @@ public struct ObsidianDestination: NoteVersionPredicting {
       })
   }
 
-  @concurrent
-  public func makePlace(
+  private func makePlaceNow(
     named name: String, beside place: NotePlace
-  ) async -> Result<NotePlace, NoteSendFailure> {
+  ) -> Result<NotePlace, NoteSendFailure> {
     guard case .obsidian(let vaultPath, let bookmark, let folder) = place,
       let root = vaultRoot(vaultPath: vaultPath, bookmark: bookmark)
     else { return .failure(.vaultMissing) }
@@ -258,7 +305,7 @@ public struct ObsidianDestination: NoteVersionPredicting {
       try FileManager.default.createDirectory(
         at: parentURL.appending(path: clean), withIntermediateDirectories: false)
     } catch {
-      return .failure(Self.reason(for: error))
+      return .failure(Self.reason(for: error, isNew: true))
     }
     return result(clean)
   }
@@ -435,17 +482,40 @@ public struct ObsidianDestination: NoteVersionPredicting {
     let temporary = try writeTemporary(data, in: folder)
     defer { try? FileManager.default.removeItem(at: temporary) }
     for candidate in Self.numbered(name) {
-      var taken = false
+      var isOurs = false
       try Self.coordinate(folder.appending(path: candidate + ".md"), options: []) { target in
-        if renamex_np(Self.path(temporary), Self.path(target), UInt32(RENAME_EXCL)) != 0 {
-          let code = errno
-          guard code == EEXIST else { throw Self.posix(code) }
-          taken = true
-        }
+        isOurs = try Self.move(temporary, toFreeName: target)
       }
-      if !taken { return candidate }
+      if isOurs { return candidate }
     }
     throw Self.posix(EEXIST)
+  }
+
+  /// False: a file with that name is there.
+  private static func move(_ file: URL, toFreeName target: URL) throws -> Bool {
+    if renamex_np(path(file), path(target), UInt32(RENAME_EXCL)) == 0 { return true }
+    switch errno {
+    case EEXIST: return false
+    case ENOTSUP: return try takeNameAndMove(file, to: target)
+    case let code: throw posix(code)
+    }
+  }
+
+  /// exFAT and FAT disks cannot do both in one step. There an empty file takes the name first.
+  static func takeNameAndMove(_ file: URL, to target: URL) throws -> Bool {
+    let descriptor = open(path(target), O_WRONLY | O_CREAT | O_EXCL, 0o644)
+    guard descriptor >= 0 else {
+      let code = errno
+      if code == EEXIST { return false }
+      throw posix(code)
+    }
+    close(descriptor)
+    guard rename(path(file), path(target)) == 0 else {
+      let code = errno
+      unlink(path(target))
+      throw posix(code)
+    }
+    return true
   }
 
   /// Puts the old text in the Trash, as a file beside the note so that Put Back works.
@@ -530,9 +600,16 @@ public struct ObsidianDestination: NoteVersionPredicting {
       || (error.domain == NSPOSIXErrorDomain && error.code == Int(ENOENT))
   }
 
-  /// Why a write failed.
-  private static func reason(for error: any Error) -> NoteSendFailure {
-    isPermission(error) ? .permissionRefused : .writeFailed
+  /// Why a write failed. macOS refuses an app with EPERM; EACCES is a folder that takes no
+  /// changes. A note that is there was read just before, so for it both mean that it is locked.
+  private static func reason(for error: any Error, isNew: Bool) -> NoteSendFailure {
+    let error = error as NSError
+    let causes = [error] + error.underlyingErrors.map { $0 as NSError }
+    switch causes.first(where: { $0.domain == NSPOSIXErrorDomain }).map({ Int32($0.code) }) {
+    case EPERM: return isNew ? .permissionRefused : .noteLocked
+    case EACCES, EROFS: return isNew ? .placeReadOnly : .noteLocked
+    default: return .writeFailed
+    }
   }
 
   /// Why a read failed. Nothing was written, so it is never `.writeFailed`.

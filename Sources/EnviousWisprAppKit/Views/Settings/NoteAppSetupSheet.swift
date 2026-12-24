@@ -92,6 +92,11 @@ struct NoteAppSetupSheet: View {
         localized: "We did not find a vault. Choose the folder of your Obsidian vault.",
         comment: "Note app setup: Obsidian's list has no vault.")
     }
+    if model.vaultIsMissing {
+      return MeetingSendCopy.words(
+        .vaultMissing, .init(app: .obsidian, place: "", action: nil, canChoosePlace: false),
+        vaultName: model.vault?.lastPathComponent)
+    }
     guard model.vaultWasFound else { return nil }
     return String(
       localized: "We found this vault on your Mac.",
@@ -177,6 +182,14 @@ struct NoteAppSetupSheet: View {
           "Every word, with speaker names.",
           comment: "Note app setup: what the full transcript has."),
         isOn: $model.parts.transcript)
+      if model.parts.isEmpty {
+        Text(
+          "Choose at least one.",
+          comment: "Note app setup: no part of the note is ticked, so it cannot be saved."
+        )
+        .font(.stHelper)
+        .foregroundStyle(.stTextSecondary)
+      }
     }
   }
 

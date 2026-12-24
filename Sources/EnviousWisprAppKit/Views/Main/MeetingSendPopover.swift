@@ -140,6 +140,9 @@ struct MeetingSendPopover: View {
           selection: Binding(
             get: { app ?? .obsidian },
             set: {
+              // The picker assigns on every click. A click on the current app must keep the
+              // folder choice and the list.
+              guard $0 != app else { return }
               picked = $0
               chosen = nil
               list = .loading
@@ -215,6 +218,7 @@ struct MeetingSendPopover: View {
           get: { place },
           set: {
             chosen = $0
+            newName = nil
             problem = nil
           })
       ) {
