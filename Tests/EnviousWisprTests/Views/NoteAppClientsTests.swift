@@ -188,7 +188,7 @@ struct NoteAppClientsTests {
     edit.name = "  "
     #expect(edit.canSave == false)
     #expect(edit.save(place: place("Other")) == false)
-    edit.name = "Acme Inc"
+    edit.name = " Acme  Inc"
     #expect(edit.canSave)
 
     edit.isConfirmingRemove = true

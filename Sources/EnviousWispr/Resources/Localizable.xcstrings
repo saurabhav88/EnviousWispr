@@ -5875,6 +5875,12 @@
             }
           }
         },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld notes were not sent to %2$@."
+          }
+        },
         "es" : {
           "variations" : {
             "plural" : {
@@ -6727,6 +6733,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Se encontró 1 palabra nueva. Ya tienes %@."
+          }
+        }
+      }
+    },
+    "1 note was not sent to %@." : {
+      "comment" : "History, Meetings: the line above the list, for one note. %@ is a notes app.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 Notiz wurde nicht an %@ gesendet."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se envió 1 nota a %@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 note n’a pas été envoyée vers %@."
           }
         }
       }
@@ -76860,6 +76889,12 @@
             }
           }
         },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "We could not confirm %1$lld notes in %2$@."
+          }
+        },
         "es" : {
           "variations" : {
             "plural" : {
@@ -76977,6 +77012,29 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "We could not confirm 1 note in %@." : {
+      "comment" : "History, Meetings: the line above the list, for one note that may be there. %@ is a notes app.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wir konnten nicht feststellen, ob 1 Notiz in %@ gespeichert wurde."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No pudimos confirmar que 1 nota se haya guardado en %@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nous n’avons pas pu confirmer l’enregistrement de 1 note dans %@."
           }
         }
       }
