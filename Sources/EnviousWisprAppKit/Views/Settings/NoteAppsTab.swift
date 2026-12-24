@@ -48,7 +48,11 @@ struct NoteAppsTab: View {
       }
     }
     // On the tab, not on a row, so the sheet's controls do not take the row's search place.
-    .sheet(item: $setup) { setup in
+    .sheet(
+      item: $setup,
+      // The window can find out that the Notion sign-in has ended.
+      onDismiss: { Task { await readNotionStatus() } }
+    ) { setup in
       switch setup {
       case .obsidian(let model): NoteAppSetupSheet(model: model)
       case .notion(let model): NotionSetupSheet(model: model)
