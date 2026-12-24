@@ -487,7 +487,7 @@ struct NotionMCPClientTests {
     rig.notion.fail("notion-fetch", .status(429, retryAfter: "120"))
 
     #expect(await fetch(rig) == .failure(.refused(.serverUnavailable)))
-    #expect(await rig.destination.retryAfter() == NotionRig.now.addingTimeInterval(120))
+    #expect(await rig.client.retryAfter == NotionRig.now.addingTimeInterval(120))
     let sent = rig.notion.calls.count
     clock.withLock { $0 = NotionRig.now.addingTimeInterval(119) }
     #expect(await fetch(rig) == .failure(.refused(.serverUnavailable)))
@@ -506,7 +506,7 @@ struct NotionMCPClientTests {
     rig.notion.fail("notion-fetch", .rateLimited(seconds: seconds, structured: structured))
     #expect(await fetch(rig) == .failure(.refused(.serverUnavailable)))
     #expect(
-      await rig.destination.retryAfter()
+      await rig.client.retryAfter
         == seconds.map { NotionRig.now.addingTimeInterval(TimeInterval($0)) })
 
     let sent = rig.notion.calls.count

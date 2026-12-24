@@ -553,6 +553,7 @@
       case .blockedByAdmin: name = "blockedByAdmin"
       case .permissionRefused: name = "permissionRefused"
       case .noteLocked: name = "noteLocked"
+      case .holdsPages: name = "holdsPages"
       case .tooLarge: name = "tooLarge"
       case .appChanged: name = "appChanged"
       case .typingNotSaved: name = "typingNotSaved"

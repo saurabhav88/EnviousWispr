@@ -11,17 +11,24 @@ struct MeetingSendLine: View {
   let noteApps: NoteAppsModel?
   /// Opens the Note Apps settings.
   let openNoteApps: () -> Void
+  /// Brings this window forward again.
+  let showWindow: () -> Void
   let choosePlace: (NoteApp) -> Void
 
   @Environment(\.openURL) private var openURL
+  @Environment(\.notionAccess) private var notion
   /// Why the chosen vault was not taken.
   @State private var vaultProblem: String?
 
   var body: some View {
     VStack(alignment: .leading, spacing: DesignSpacing.xs) {
-      MeetingSendLineBody(content: content, perform: perform)
-      if let vaultProblem {
-        Text(verbatim: vaultProblem)
+      let content = self.content
+      let signIn =
+        content.buttons.contains { $0.action == .signIn } ? notion?.signIn.phase : nil
+      MeetingSendLineBody(
+        content: signIn.flatMap(MeetingSendCopy.signingIn) ?? content, perform: perform)
+      if let problem = vaultProblem ?? signIn.flatMap(NotionSetupCopy.problem) {
+        Text(verbatim: problem)
           .font(.stHelper)
           .foregroundStyle(.stError)
           .fixedSize(horizontal: false, vertical: true)
@@ -42,15 +49,36 @@ struct MeetingSendLine: View {
     vaultProblem = nil
     Self.perform(
       action, meetingID: meetingID, app: line.about.app, sender: sender,
-      choosePlace: choosePlace, chooseVault: chooseVault, openNoteApps: openNoteApps,
-      openURL: { openURL($0) })
+      others: .init(
+        signIn: startSignIn, openBrowserAgain: { notion?.signIn.openBrowserAgain() },
+        cancelSignIn: { notion?.signIn.cancel() }, choosePlace: choosePlace,
+        chooseVault: chooseVault, openNoteApps: openNoteApps, openURL: { openURL($0) }))
+  }
+
+  /// What a button does that the sender does not do.
+  struct Others {
+    let signIn: () -> Void
+    let openBrowserAgain: () -> Void
+    let cancelSignIn: () -> Void
+    let choosePlace: (NoteApp) -> Void
+    let chooseVault: () -> Void
+    let openNoteApps: () -> Void
+    let openURL: (URL) -> Void
+  }
+
+  /// Opens Notion in the browser, and comes back to this meeting.
+  private func startSignIn() {
+    guard let notion, let noteApps else { return openNoteApps() }
+    notion.signIn.start(showing: { [weak noteApps, openNoteApps, showWindow] in
+      // After a sign-in to another workspace Notion is off until a page there is chosen.
+      if noteApps?.setup.appsOn.contains(.notion) == true { showWindow() } else { openNoteApps() }
+    })
   }
 
   /// What each button of a line does.
   static func perform(
     _ action: MeetingSendAction, meetingID: UUID, app: NoteApp, sender: some MeetingSendActing,
-    choosePlace: (NoteApp) -> Void, chooseVault: () -> Void, openNoteApps: () -> Void,
-    openURL: (URL) -> Void
+    others: Others
   ) {
     switch action {
     case .open: sender.open(meetingID, app)
@@ -65,15 +93,18 @@ struct MeetingSendLine: View {
     case .sendAgain: sender.sendAgain(meetingID, app)
     case .confirmSendAgain: sender.confirmSendAgain(meetingID, app)
     case .closeUnclear: sender.closeUnclear(meetingID, app)
-    case .choosePlace: choosePlace(app)
+    case .choosePlace: others.choosePlace(app)
     case .createFolder: sender.createMissingFolder(meetingID, app)
-    case .chooseVault: chooseVault()
-    case .signIn: openNoteApps()
+    case .chooseVault: others.chooseVault()
+    case .signIn: others.signIn()
+    case .openBrowserAgain: others.openBrowserAgain()
+    case .cancelSignIn: others.cancelSignIn()
+    case .openSetup: others.openNoteApps()
     case .openSystemSettings:
       if let url = URL(
         string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Automation")
       {
-        openURL(url)
+        others.openURL(url)
       }
     case .sendWithoutTranscript: sender.sendWithoutTranscript(meetingID, app)
     }

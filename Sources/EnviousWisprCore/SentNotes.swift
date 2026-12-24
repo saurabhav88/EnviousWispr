@@ -78,6 +78,8 @@ public enum NoteSendFailure: String, Codable, Sendable, Equatable, CaseIterable,
   case vaultMissing, folderMissing, permissionRefused, signInNeeded, signInUnreadable
   case blockedByAdmin, placeReadOnly, noteLocked, tooLarge, appChanged
   case typingNotSaved, writeFailed, recordNotSaved
+  /// The note has the user's own pages in it, and replacing its text would delete them.
+  case holdsPages
   /// The note that we sent is not in the other app any more.
   case noteMissing
   /// No answer came, and we could not find the note. It may be there.

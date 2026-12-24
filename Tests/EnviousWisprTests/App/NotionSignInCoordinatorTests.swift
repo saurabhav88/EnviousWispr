@@ -219,6 +219,23 @@ struct NotionSignInCoordinatorTests {
     other.coordinator.cancel()
   }
 
+  @Test("a sign-in from a meeting goes back to that meeting, and the next one to the settings")
+  func comesBackToWhoAsked() async throws {
+    let world = World()
+    var meeting = 0
+    let page = try await world.open { $0.start(showing: { meeting += 1 }) }
+    try await world.allow(page)
+    #expect(meeting == 1)
+    #expect(world.shown == 0)
+    #expect(world.signedIn == 1)
+
+    let refused = try await world.open { $0.start(showing: { meeting += 1 }) }
+    try await world.refuse(refused)
+    try await world.allow(try await world.open())
+    #expect(meeting == 1)
+    #expect(world.shown == 1)
+  }
+
   @Test("No on Notion's page is said as such, and the next try needs no new registration")
   func notAllowed() async throws {
     let world = World()

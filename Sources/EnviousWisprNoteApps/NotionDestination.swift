@@ -35,10 +35,6 @@ public struct NotionDestination: NoteDestination {
     self.limit = limit
   }
 
-  /// Notion asked us to wait until then. Until then every call answers `serverUnavailable` and
-  /// sends nothing.
-  public func retryAfter() async -> Date? { await client.retryAfter }
-
   // MARK: - NoteDestination
 
   @concurrent
@@ -149,7 +145,7 @@ public struct NotionDestination: NoteDestination {
         let page = try? await readIfThere(receipt.noteID, within: limit),
         page.holdsPagesOrDatabases
       {
-        return .nothingWritten(.writeFailed)
+        return .nothingWritten(.holdsPages)
       }
       return Self.write(error, missing: .noteMissing)
     }

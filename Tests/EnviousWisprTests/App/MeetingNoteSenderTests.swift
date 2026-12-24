@@ -840,8 +840,8 @@ import Testing
       (.folderMissing, "folderGone"), (.permissionRefused, "permissionRefused"),
       (.signInNeeded, "signIn"), (.signInUnreadable, "signInUnreadable"),
       (.blockedByAdmin, "blockedByAdmin"), (.placeReadOnly, "placeReadOnly"),
-      (.noteLocked, "noteLocked"), (.tooLarge, "tooLarge"), (.appChanged, "appChanged"),
-      (.writeFailed, "failed"),
+      (.noteLocked, "noteLocked"), (.holdsPages, "holdsPages"), (.tooLarge, "tooLarge"),
+      (.appChanged, "appChanged"), (.writeFailed, "failed"),
     ]
 
     @Test("a refused send says why, is reported once, and Try now sends it", arguments: problems)
@@ -1047,6 +1047,52 @@ import Testing
       #expect(
         rig.onDisk?.receipt?.place == (button == .chooseFolder ? Rig.elsewhere : Rig.place))
       #expect(rig.emitted.last?.by == .click)
+    }
+
+    @Test("in Notion a missing page is made again in the root page, and never the root page itself")
+    func missingNotionPage() async throws {
+      let notion = try await NotionRig()
+      notion.notion.add(1, "Meetings")
+      notion.notion.add(2, "Acme", under: FakeNotion.id(1))
+      notion.notion.edit(FakeNotion.id(2)) { $0.isInTrash = true }
+      let root = NotePlace.notion(pageID: FakeNotion.id(1), name: "Meetings")
+      let rig = try Rig()
+      rig.setup[.notion] = .init(isOn: true, parts: NoteParts(), meetings: root)
+      rig.sender = rig.makeSender(notion.destination)
+      rig.sender.send(
+        rig.meeting, app: .notion, place: .notion(pageID: FakeNotion.id(2), name: "Acme"),
+        parts: NoteParts())
+      #expect(await rig.line() == "folderGone")
+      #expect(rig.sender.lines(for: rig.meeting).first?.about.isRootPage == false)
+
+      rig.sender.createMissingFolder(rig.meeting, .notion)
+      #expect(await rig.line() == "saved")
+      #expect(notion.notion.children(of: FakeNotion.id(1)).map(\.title) == ["Acme", "Acme"])
+      #expect(rig.sender.lines(for: rig.meeting).first?.about.place == "Acme")
+      let made = await rig.sender.makePlace(named: "meetings", beside: root)
+      #expect(made == .success(root))
+    }
+
+    @Test("when Notion's root page is gone, the line leads to the setup, and then to the new page")
+    func missingRootPage() async throws {
+      let notion = try await NotionRig()
+      notion.notion.add(1, "Meetings")
+      notion.notion.add(2, "Meetings")
+      notion.notion.edit(FakeNotion.id(1)) { $0.isInTrash = true }
+      let old = NotePlace.notion(pageID: FakeNotion.id(1), name: "Meetings")
+      let new = NotePlace.notion(pageID: FakeNotion.id(2), name: "Meetings")
+      let rig = try Rig()
+      rig.setup[.notion] = .init(isOn: true, parts: NoteParts(), meetings: old)
+      rig.sender = rig.makeSender(notion.destination)
+      rig.sender.send(rig.meeting, app: .notion, place: old, parts: NoteParts())
+      #expect(await rig.line() == "folderGone")
+      #expect(rig.sender.lines(for: rig.meeting).first?.about.isRootPage == true)
+
+      rig.setup[.notion]?.meetings = new
+      #expect(rig.sender.lines(for: rig.meeting).first?.about.isRootPage == false)
+      rig.sender.createMissingFolder(rig.meeting, .notion)
+      #expect(await rig.line() == "saved")
+      #expect(notion.notion.children(of: FakeNotion.id(2)).map(\.title) == ["Pricing"])
     }
 
     @Test("a note that is too large can go without its transcript")
@@ -1307,7 +1353,8 @@ import Testing
     func makeSender(_ destination: (any NoteDestination)? = nil) -> MeetingNoteSender {
       MeetingNoteSender(
         dependencies: .init(
-          destinations: [.obsidian: destination ?? app], setup: { [self] in setup },
+          destinations: [(destination ?? app).app: destination ?? app],
+          setup: { [self] in setup },
           exists: { [self] _ in exists },
           source: { [self] _ in
             sourceReads += 1
