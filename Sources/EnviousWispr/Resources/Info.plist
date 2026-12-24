@@ -47,7 +47,7 @@
 	<key>LSUIElement</key>
 	<true/>
 	<key>NSAppleEventsUsageDescription</key>
-	<string>EnviousWispr uses AppleScript to paste your dictated text into the active app when direct insertion is not available, and to pause Music or Spotify while you dictate if you choose that setting.</string>
+	<string>EnviousWispr uses AppleScript to paste your dictated text into the active app when direct insertion is not available, to pause Music or Spotify while you dictate if you choose that setting, and to save, update or remove the meeting notes that you send to Apple Notes.</string>
 	<key>NSAudioCaptureUsageDescription</key>
 	<string>EnviousWispr records the sound your Mac plays, such as the other people on a call, only while you record a meeting. The recording stays on your Mac.</string>
 	<key>NSCalendarsFullAccessUsageDescription</key>
