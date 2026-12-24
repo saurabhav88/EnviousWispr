@@ -724,10 +724,12 @@ enum MeetingWiring {
     else { return nil }
     var row: Transcript?
     switch record.state {
-    case .ready:
+    case .failed where record.committedTranscriptGeneration == nil: break
+    // After a failed "Transcribe again" the page still shows the earlier transcript.
+    case .ready, .failed:
       row = committedRow(transcriptCoordinator, of: record)
       guard row != nil else { return nil }
-    case .notesOnly, .failed: break
+    case .notesOnly: break
     case .recording, .stopping, .interrupted, .queued, .processing: return nil
     }
     let documents = coordinator.documents
