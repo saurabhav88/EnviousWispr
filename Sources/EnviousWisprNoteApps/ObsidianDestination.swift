@@ -188,8 +188,12 @@ public struct ObsidianDestination: NoteVersionPredicting {
       let temporary = try writeTemporary(data, in: folder)
       // After a successful rename there is nothing left to remove.
       defer { try? FileManager.default.removeItem(at: temporary) }
-      try Self.coordinate(url, options: .forReplacing) { target in
-        guard rename(Self.path(temporary), Self.path(target)) == 0 else { throw Self.posix(errno) }
+      let coordinator = NSFileCoordinator()
+      try Self.coordinate(url, options: .forReplacing, by: coordinator) { target in
+        try Self.replace(target, with: temporary) { last in
+          // Saved there after we read it.
+          if last != old { try trashCopy(of: last, named: title, in: folder, by: coordinator) }
+        }
       }
     } catch {
       return .nothingWritten(Self.reason(for: error, isNew: false))
@@ -448,12 +452,16 @@ public struct ObsidianDestination: NoteVersionPredicting {
   }
 
   /// Writes a new file and never replaces one. Returns the name it got, without the extension.
-  private func placeNew(_ data: Data, named name: String, in folder: URL) throws -> String {
+  private func placeNew(
+    _ data: Data, named name: String, in folder: URL,
+    by coordinator: NSFileCoordinator = NSFileCoordinator()
+  ) throws -> String {
     let temporary = try writeTemporary(data, in: folder)
     defer { try? FileManager.default.removeItem(at: temporary) }
     for candidate in Self.numbered(name) {
       var isOurs = false
-      try Self.coordinate(folder.appending(path: candidate + ".md"), options: []) { target in
+      let url = folder.appending(path: candidate + ".md")
+      try Self.coordinate(url, options: [], by: coordinator) { target in
         isOurs = try Self.move(temporary, toFreeName: target)
       }
       if isOurs { return candidate }
@@ -488,9 +496,37 @@ public struct ObsidianDestination: NoteVersionPredicting {
     return true
   }
 
+  /// Puts `file` in the place of `target`. `keep` gets the text that was there last, also when it
+  /// was saved a moment ago. When it throws, the old file stays.
+  private static func replace(
+    _ target: URL, with file: URL, keep: (Data) throws -> Void
+  ) throws {
+    guard renamex_np(path(file), path(target), UInt32(RENAME_SWAP)) == 0 else {
+      let code = errno
+      guard code == ENOTSUP else { throw posix(code) }
+      return try keepAndReplace(target, with: file, keep: keep)
+    }
+    do {
+      try keep(try Data(contentsOf: file))
+    } catch {
+      _ = renamex_np(path(file), path(target), UInt32(RENAME_SWAP))
+      throw error
+    }
+  }
+
+  /// exFAT and FAT disks cannot swap two files.
+  static func keepAndReplace(_ target: URL, with file: URL, keep: (Data) throws -> Void) throws {
+    try keep(try Data(contentsOf: target))
+    guard rename(path(file), path(target)) == 0 else { throw posix(errno) }
+  }
+
   /// Puts the old text in the Trash, as a file beside the note so that Put Back works.
-  private func trashCopy(of data: Data, named name: String, in folder: URL) throws {
-    let copy = folder.appending(path: try placeNew(data, named: name, in: folder) + ".md")
+  private func trashCopy(
+    of data: Data, named name: String, in folder: URL,
+    by coordinator: NSFileCoordinator = NSFileCoordinator()
+  ) throws {
+    let copy = folder.appending(
+      path: try placeNew(data, named: name, in: folder, by: coordinator) + ".md")
     do {
       try trash(copy)
     } catch {
@@ -499,12 +535,14 @@ public struct ObsidianDestination: NoteVersionPredicting {
     }
   }
 
+  /// A write inside another one needs the same coordinator, or it waits for the outer one forever.
   private static func coordinate(
-    _ url: URL, options: NSFileCoordinator.WritingOptions, _ write: (URL) throws -> Void
+    _ url: URL, options: NSFileCoordinator.WritingOptions,
+    by coordinator: NSFileCoordinator = NSFileCoordinator(), _ write: (URL) throws -> Void
   ) throws {
     var coordination: NSError?
     var result: Result<Void, any Error>?
-    NSFileCoordinator().coordinate(
+    coordinator.coordinate(
       writingItemAt: url, options: options, error: &coordination
     ) { granted in
       result = Result { try write(granted) }

@@ -101,8 +101,8 @@ final class MeetingSendRules {
 
   /// The meetings that a rule may still send. Nil: no rule sends anything by itself.
   func automaticMeetings() -> [UUID]? {
-    guard hasAutomaticRule else { return nil }
-    return deps.meetings().filter { $0.state == .ready && isYoung($0) }.map(\.id)
+    guard automaticSince != nil else { return nil }
+    return deps.meetings().filter { $0.state == .ready && mayGoByItself($0) }.map(\.id)
   }
 
   /// When this meeting gets too old to be sent by itself.
@@ -110,19 +110,23 @@ final class MeetingSendRules {
     deps.record(meetingID)?.createdAt.addingTimeInterval(SendDecision.maximumAge)
   }
 
-  private var hasAutomaticRule: Bool {
-    guard let setup = deps.setup() else { return false }
-    return setup.everyoneElse != nil || setup.clients.contains { $0.automaticSince != nil }
+  /// When the first of the rules was turned on. Nil: no rule sends anything by itself.
+  private var automaticSince: Date? {
+    guard let setup = deps.setup() else { return nil }
+    return (setup.clients.map(\.automaticSince) + [setup.everyoneElse?.automaticSince])
+      .compactMap(\.self).min()
   }
 
-  private func isYoung(_ record: MeetingRecord) -> Bool {
-    deps.now().timeIntervalSince(record.createdAt) < SendDecision.maximumAge
+  /// The meeting is not too old, and it started after a rule was turned on.
+  private func mayGoByItself(_ record: MeetingRecord) -> Bool {
+    guard let automaticSince else { return false }
+    return record.createdAt > automaticSince
+      && deps.now().timeIntervalSince(record.createdAt) < SendDecision.maximumAge
   }
 
   /// The page asks at every redraw, so nothing is read for a meeting that no rule can send.
   private func known(_ meetingID: UUID, sent: SentNotes, forWriting: Bool) -> Known {
-    guard hasAutomaticRule, let setup = deps.setup(), let record = deps.record(meetingID),
-      isYoung(record)
+    guard let setup = deps.setup(), let record = deps.record(meetingID), mayGoByItself(record)
     else { return .nothing }
     switch record.state {
     case .ready: break
@@ -149,7 +153,7 @@ final class MeetingSendRules {
         shownTitle: MeetingsPresentation.title(record), setup: setup, sent: sent,
         transcriptPublished: true, typingSaved: !forWriting || isTypingSaved,
         summaryBeingWritten: manifest?.summaryPending == true
-          || manifest?.summaryMissed == true && !hasSummary
+          || manifest?.summaryMissed == true
           || deps.summaryHold(meetingID) != nil,
         summaryOutOfDate: hasSummary && isOutOfDate(meetingID, forWriting: forWriting),
         summaryWriter: manifest?.summary?.writer, hasSummary: hasSummary,
@@ -266,7 +270,7 @@ final class MeetingSendRules {
 
   /// Nobody tells us when the access is taken away, so it is read again when a rule needs it.
   func refreshCalendarAccess() async {
-    guard hasAutomaticRule, deps.usesCalendar() else { return }
+    guard automaticSince != nil, deps.usesCalendar() else { return }
     await readCalendarAccess()
   }
 

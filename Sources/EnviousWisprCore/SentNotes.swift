@@ -162,7 +162,7 @@ public struct PendingNote: Codable, Sendable, Equatable {
   public let action: Action
   public let byClick: Bool
   public let place: NotePlace
-  public let parts: NoteParts
+  public var parts: NoteParts
   /// The note's planned title, so a search after a crash looks for the same note.
   public var title: String
   public var sourceHash: String

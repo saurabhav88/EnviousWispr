@@ -966,6 +966,40 @@ import Testing
       #expect(rig.emitted.map(\.by) == [.automatic, .click])
     }
 
+    @Test("an automatic note that waited for its turn has the content that is chosen now")
+    func automaticHasTheContentChosenNow() async throws {
+      let rig = try Rig()
+      let before = NoteParts(transcript: true)
+      try rig.put(.owed)
+      rig.owed?.parts = before
+      var looks: [NoteParts?] = []
+      rig.whileSavingTyping = { [unowned rig] in
+        looks.append(rig.owed?.parts)
+        // The user turns the transcript off after the note was made ready, before it is written.
+        if looks.count == 2 { rig.owed?.parts = NoteParts() }
+      }
+      rig.sender.contentReady(rig.meeting)
+      #expect(await rig.line() == "saved")
+      #expect(looks == [before, before])
+      #expect(rig.onDisk?.receipt?.parts == NoteParts())
+    }
+
+    @Test(
+      "a note whose vault or folder is the problem goes to the new one that its client gets",
+      arguments: [NoteSendFailure.vaultMissing, .folderMissing, .placeReadOnly])
+    func automaticFollowsTheClient(_ reason: NoteSendFailure) async throws {
+      let rig = try Rig()
+      try rig.put(.owed)
+      rig.app.answers = [.refuses(reason)]
+      rig.sender.contentReady(rig.meeting)
+      #expect(await rig.line() == Self.problems.first { $0.0 == reason }?.1)
+      rig.owed = rig.request(.wanted, byClick: false, in: Rig.elsewhere)
+      rig.trigger?()
+      #expect(await rig.line() == "saved")
+      #expect(rig.onDisk?.receipt?.place == Rig.elsewhere)
+      #expect(rig.app.notes.count == 1)
+    }
+
     @Test("a failed automatic note is tried again at the next launch while its rule asks for it")
     func automaticAtNextLaunch() async throws {
       let rig = try Rig()
