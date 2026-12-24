@@ -84,6 +84,10 @@ struct HistoryMeetingAfterView: View {
   @Environment(HistoryAudioExport.self) private var audioExport
   @Environment(SettingsManager.self) private var settings
   @Environment(ModelDeliveryHome.self) private var modelDelivery: ModelDeliveryHome?
+  /// #5652: sending the meeting's note. Both can be absent.
+  @Environment(MeetingNoteSender.self) private var noteSender: MeetingNoteSender?
+  @Environment(NoteAppsModel.self) private var noteApps: NoteAppsModel?
+  @State private var sendPopUp: MeetingSendPopUp?
   @State private var pagePlayer = MeetingPagePlayer()
   @State private var followState = MeetingFollowState()
   @State private var notesPane = MeetingNotesPaneState()
@@ -231,6 +235,8 @@ struct HistoryMeetingAfterView: View {
       }
     }
     .onDisappear {
+      noteSender?.pageLeft(meetingID)
+      sendPopUp = nil
       presentation += 1
       moreOpenSubtitleRefreshTask?.cancel()
       moreOpenSubtitleRefreshTask = nil
@@ -240,7 +246,9 @@ struct HistoryMeetingAfterView: View {
       meetings.summaries?.closePreview(meetingID)
       pagePlayer.drop()
     }
-    .onChange(of: meetingID) {
+    .onChange(of: meetingID) { left, _ in
+      noteSender?.pageLeft(left)
+      sendPopUp = nil
       // A reused view never carries one meeting's screen state into another.
       presentation += 1
       moreOpenSubtitleRefreshTask?.cancel()
@@ -683,6 +691,7 @@ struct HistoryMeetingAfterView: View {
     } switches: {
       EmptyView()
     } below: {
+      sendLines
       if let invited = MeetingsPresentation.invitedLine(meetings.documents.context(meetingID)) {
         Text(verbatim: invited)
           .font(.stHelper)
@@ -714,6 +723,52 @@ struct HistoryMeetingAfterView: View {
       summaryComparisonSheet
       noticeView
     }
+  }
+
+  /// #5652: one line per notes app, when there is something to say.
+  @ViewBuilder private var sendLines: some View {
+    if let noteSender {
+      ForEach(noteSender.lines(for: meetingID), id: \.about.app) { line in
+        MeetingSendLine(
+          meetingID: meetingID, line: line, sender: noteSender, noteApps: noteApps,
+          openNoteApps: openNoteApps,
+          choosePlace: { app in
+            sendPopUp = MeetingSendPopUp(meetingID: meetingID, mode: .choosePlace(app))
+          }
+        )
+        .id("\(meetingID)-\(line.about.app.rawValue)")
+      }
+    }
+  }
+
+  private func openNoteApps() {
+    navigation.request(.meetings(.general))
+    appWindowCoordinator.showWindow()
+  }
+
+  /// #5652: the send items of the More menu.
+  private func sendItems() -> [HistoryMenuItem] {
+    guard let noteSender, let noteApps else { return [] }
+    let meetingID = meetingID
+    return MeetingSendMenu.items(
+      appsOn: noteApps.state == .ready ? noteApps.setup.appsOn : [],
+      state: { noteSender.menuState(meetingID, $0) },
+      actions: .init(
+        setUp: openNoteApps,
+        send: { sendPopUp = MeetingSendPopUp(meetingID: meetingID, mode: .send($0)) },
+        open: { noteSender.open(meetingID, $0) },
+        update: { noteSender.update(meetingID, $0) },
+        remove: { noteSender.undo(meetingID, $0) }))
+  }
+
+  private var isSendPopUpShown: Binding<Bool> {
+    Binding(
+      get: {
+        sendPopUp?.isShown(
+          on: meetingID,
+          meetingExists: meetings.record(id: meetingID)?.deletionRequested == false) ?? false
+      },
+      set: { if !$0 { sendPopUp = nil } })
   }
 
   /// The facts row: date, what is still happening (when not ready), the length, speakers,
@@ -1014,6 +1069,14 @@ struct HistoryMeetingAfterView: View {
         refreshSubtitleCapabilitiesIfChangedOnMoreOpen(for: row)
       }
     }
+    .popover(isPresented: isSendPopUpShown, arrowEdge: .bottom) {
+      if let popUp = sendPopUp, let noteSender, let noteApps {
+        MeetingSendPopover(
+          popUp: popUp, sender: noteSender, noteApps: noteApps, close: { sendPopUp = nil }
+        )
+        .sunlitPopoverBackground()
+      }
+    }
   }
 
   /// The AI models that can write the summary again: the More menu's "Write summary again with"
@@ -1187,7 +1250,7 @@ struct HistoryMeetingAfterView: View {
           comment: "EnviousMeet: removes the meeting, its audio and its transcript."),
         systemImage: "trash", isEnabled: offered.delete && !commands.actionInFlight,
         isDestructive: true, kind: .action { commands.confirming = .deleteMeeting }))
-    return items
+    return MeetingSendMenu.menu(sendItems(), before: items)
   }
   private func beginSummaryPreview(_ choice: HistoryPolishChoice) {
     // #4719: a first summary is saved without a choice, so its progress and outcome must be in
