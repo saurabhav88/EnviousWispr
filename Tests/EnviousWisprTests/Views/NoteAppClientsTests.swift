@@ -190,12 +190,34 @@ struct NoteAppClientsTests {
     #expect(noteApps.setup.everyoneElse == nil)
   }
 
+  @Test("after removing a client, its meetings go by themselves only when everyone else's do")
+  func afterRemoving() throws {
+    var value = setup()
+    value.clients = [acme(automatic: true)]
+    let id = value.clients[0].id
+    #expect(
+      NoteAppClientEditModel(subject: .client(id), noteApps: try model(value)).placeAfterRemoving
+        == nil)
+    value.everyoneElse = .init(app: .obsidian, automaticSince: Date(timeIntervalSince1970: 1))
+    #expect(
+      NoteAppClientEditModel(subject: .client(id), noteApps: try model(value)).placeAfterRemoving
+        == place("Meetings"))
+    value[.obsidian]?.isOn = false
+    #expect(
+      NoteAppClientEditModel(subject: .client(id), noteApps: try model(value)).placeAfterRemoving
+        == nil)
+  }
+
   @Test("the question before removing names the client and the app")
   func removeWords() {
     #expect(NoteAppClientEditCopy.removeTitle("Acme") == "Remove Acme?")
     #expect(
-      NoteAppClientEditCopy.removeMessage("Acme", .obsidian)
+      NoteAppClientEditCopy.removeMessage("Acme", .obsidian, next: nil)
         == "Notes that you already sent stay in Obsidian. Future Acme meetings wait for your click."
+    )
+    #expect(
+      NoteAppClientEditCopy.removeMessage("Acme", .obsidian, next: place("Meetings"))
+        == "Notes that you already sent stay in Obsidian. Future Acme meetings go to Meetings in Obsidian by themselves."
     )
   }
 }

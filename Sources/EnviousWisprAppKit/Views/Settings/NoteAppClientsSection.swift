@@ -74,6 +74,8 @@ struct NoteAppClientsSection: View {
   @Environment(NoteAppsModel.self) private var noteApps
   @State private var editing: NoteAppClientEditModel?
   @State private var asking: [NoteApp] = []
+  /// A switch could not be saved, so it stays where it was.
+  @State private var saveFailed = false
 
   /// By name, as the user reads them.
   static func sorted(
@@ -103,13 +105,21 @@ struct NoteAppClientsSection: View {
         }
         BrandedRow(showDivider: false) { everyoneElseRow }
       }
+      if saveFailed {
+        InsetNotice(
+          verbatim: NoteAppsCopy.saveFailed, systemImage: "exclamationmark.triangle", tint: .stError
+        ) { EmptyView() }
+        .padding(.top, 8)
+      }
     }
     .sheet(item: $editing) { NoteAppClientEditSheet(model: $0) }
     .confirmationDialog(
       Text(NoteAppClientsCopy.whichApp), isPresented: isAsking, titleVisibility: .visible
     ) {
       ForEach(asking, id: \.self) { app in
-        Button(MeetingSendCopy.appName(app)) { noteApps.turnOnEveryoneElse(app: app) }
+        Button(MeetingSendCopy.appName(app)) {
+          saveFailed = !noteApps.turnOnEveryoneElse(app: app)
+        }
       }
       Button(MeetingSendCopy.cancel, role: .cancel) {}
     }
@@ -152,7 +162,7 @@ struct NoteAppClientsSection: View {
       editButton(row) {
         editing = NoteAppClientEditModel(subject: .client(client.id), noteApps: noteApps)
       }
-      automaticSwitch(row) { noteApps.setAutomatic($0, client: client.id) }
+      automaticSwitch(row) { saveFailed = !noteApps.setAutomatic($0, client: client.id) }
     }
   }
 
@@ -170,12 +180,12 @@ struct NoteAppClientsSection: View {
         .settingsArrivalWithoutInheritedPlace()
         automaticSwitch(row) { isOn in
           guard isOn else {
-            noteApps.turnOffEveryoneElse()
+            saveFailed = !noteApps.turnOffEveryoneElse()
             return
           }
           switch NoteAppEveryoneElseSwitch.turningOn(appsOn: noteApps.setup.appsOn) {
           case .nothing: break
-          case .turnOn(let app): noteApps.turnOnEveryoneElse(app: app)
+          case .turnOn(let app): saveFailed = !noteApps.turnOnEveryoneElse(app: app)
           case .ask(let apps): asking = apps
           }
         }

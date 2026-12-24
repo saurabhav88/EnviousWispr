@@ -87,6 +87,13 @@ final class NoteAppClientEditModel: Identifiable {
     return ok
   }
 
+  /// Where later meetings of a removed client go by themselves. Nil: they wait for a click.
+  var placeAfterRemoving: NotePlace? {
+    let setup = noteApps.setup
+    guard let app = setup.everyoneElse?.app, setup.appsOn.contains(app) else { return nil }
+    return setup[app]?.meetings
+  }
+
   /// The yes to "Remove Acme?".
   func remove() -> Bool {
     guard let client else { return false }
@@ -164,7 +171,9 @@ struct NoteAppClientEditSheet: View {
       Button(MeetingSendCopy.cancel, role: .cancel) {}
     } message: {
       if let client = model.client {
-        Text(verbatim: NoteAppClientEditCopy.removeMessage(client.name, client.place.app))
+        Text(
+          verbatim: NoteAppClientEditCopy.removeMessage(
+            client.name, client.place.app, next: model.placeAfterRemoving))
       }
     }
   }
@@ -310,8 +319,16 @@ enum NoteAppClientEditCopy {
       comment: "Client edit window: asked before a client is removed. %@ is the client's name.")
   }
 
-  static func removeMessage(_ client: String, _ app: NoteApp) -> String {
-    String(
+  static func removeMessage(_ client: String, _ app: NoteApp, next: NotePlace?) -> String {
+    if let next {
+      return String(
+        localized:
+          "Notes that you already sent stay in \(MeetingSendCopy.appName(app)). Future \(client) meetings go to \(MeetingSendPopover.name(of: next)) in \(MeetingSendCopy.appName(next.app)) by themselves.",
+        comment:
+          "Client edit window: under Remove Acme?, while Everyone else is sent automatically. A notes app, the client's name, then a folder and its notes app."
+      )
+    }
+    return String(
       localized:
         "Notes that you already sent stay in \(MeetingSendCopy.appName(app)). Future \(client) meetings wait for your click.",
       comment:
