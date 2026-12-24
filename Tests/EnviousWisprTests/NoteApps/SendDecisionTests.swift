@@ -191,6 +191,18 @@ struct SendDecisionTests {
         Invitee(name: "Dana Fox", address: "fox@ourco.com"))
       $0.callNames = ["Dana"]
     },
+    Row("f: first name shared, the colleague written last name first", .waits(.notConfirmed)) {
+      $0.invitees = invitees(
+        Invitee(name: "Dana", address: "dana@acme.com"),
+        Invitee(name: "Fox, Dana", address: "dfox@ourco.com"))
+      $0.callNames = ["Dana"]
+    },
+    Row("f: first name shared, only in the colleague's address", .waits(.notConfirmed)) {
+      $0.invitees = invitees(
+        Invitee(name: "Dana", address: "dana@acme.com"),
+        Invitee(name: nil, address: "fox.dana@ourco.com"))
+      $0.callNames = ["Dana"]
+    },
     Row("f: first name of one company only", toClient) {
       $0.invitees = invitees(Invitee(name: "Dana", address: "dana@acme.com"))
       $0.callNames = ["DANA"]

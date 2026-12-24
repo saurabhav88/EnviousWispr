@@ -258,7 +258,8 @@ public enum SendDecision {
   }
 
   /// Whether `callName` is an invitee of the company at `domain`, and cannot as well be someone
-  /// of another company. One first name that both companies have proves nothing.
+  /// of another company. One first name that both companies have proves nothing, wherever it
+  /// stands in the name: calendars also write "Fox, Dana".
   private static func proves(
     _ callName: String, domain: String, invitees: [ClientMatch.Invitee]
   ) -> Bool {
@@ -272,7 +273,7 @@ public enum SendDecision {
       if isNamed(words, $0) { return true }
       guard words.count == 1 else { return false }
       return [$0.name, localPart($0)].contains {
-        $0.map(ClientMatch.words)?.first == words[0]
+        $0.map(ClientMatch.words)?.contains(words[0]) == true
       }
     }
     return isClient && !isAlsoOther
