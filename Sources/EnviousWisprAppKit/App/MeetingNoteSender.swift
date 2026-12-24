@@ -21,6 +21,8 @@ final class MeetingNoteSender {
     var destinations: [NoteApp: any NoteDestination]
     /// The setup, or nil when its file cannot be used now.
     var setup: @MainActor () -> NoteAppsSetup?
+    /// Saves that a folder or a page of the setup was gone and is there again, at another address.
+    var placeMadeAgain: @MainActor (_ gone: NotePlace, _ made: NotePlace) -> Void = { _, _ in }
     /// False for a meeting that is gone or being deleted.
     var exists: @MainActor (UUID) -> Bool
     /// What the meeting page shows now. Nil: not known, or the meeting is still in work.
@@ -542,7 +544,12 @@ final class MeetingNoteSender {
     perform(meetingID, app) { sender, key in
       guard let request = sender.requestToRepeat(key), request.action == .create else { return }
       switch await sender.makePlace(named: request.place.lastName, beside: request.place) {
-      case .success(let place): await sender.start(key, request, in: place)
+      case .success(let place):
+        // Else the next note of this client asks for the old one again.
+        if !place.isSamePlace(as: request.place) {
+          sender.deps.placeMadeAgain(request.place, place)
+        }
+        await sender.start(key, request, in: place)
       case .failure(let reason):
         await sender.change(key) { $0.problem = sender.problem(reason, after: $0.problem) }
       }

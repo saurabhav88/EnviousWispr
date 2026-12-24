@@ -673,6 +673,9 @@ enum MeetingWiring {
         setup: { [noteApps = inputs.noteApps] in
           noteApps.state == .ready ? noteApps.setup : nil
         },
+        placeMadeAgain: { [noteApps = inputs.noteApps] gone, made in
+          noteApps.save { $0.replace(gone, with: made) }
+        },
         exists: { [weak coordinator] in keptRecord(coordinator, $0) != nil },
         source: {
           [weak coordinator, transcriptCoordinator = inputs.transcriptCoordinator] meetingID in
