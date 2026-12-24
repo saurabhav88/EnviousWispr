@@ -9,6 +9,11 @@ struct ObsidianNoteFormat: Sendable {
   let fileName: @Sendable (MeetingNote, TimeZone) -> String
   /// Given a note's front matter.
   let marker: @Sendable (String) -> UUID?
+
+  static let obsidian = ObsidianNoteFormat(
+    text: { ObsidianNoteText.text(of: $0, marker: $1, timeZone: $2) },
+    fileName: { ObsidianNoteText.fileName(for: $0, timeZone: $1) },
+    marker: { ObsidianNoteText.marker(in: $0) })
 }
 
 /// Meeting notes as files in an Obsidian vault (#5652). `noteID` is the note's path in the vault.
@@ -21,6 +26,8 @@ public struct ObsidianDestination: NoteDestination {
   private let format: ObsidianNoteFormat
   private let timeZone: TimeZone
   private let trash: @Sendable (URL) throws -> Void
+
+  public init() { self.init(format: .obsidian) }
 
   init(
     format: ObsidianNoteFormat,

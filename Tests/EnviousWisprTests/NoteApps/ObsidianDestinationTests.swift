@@ -27,6 +27,26 @@ struct ObsidianDestinationTests {
         == .version(Vault.bodyHash))
   }
 
+  @Test("with the real note text, our own note is written, found and read as unchanged")
+  func realText() async throws {
+    let vault = try Vault()
+    let destination = ObsidianDestination()
+    let note = MeetingNote(
+      title: "Pricing: #1 [draft]", date: Date(timeIntervalSince1970: 1_798_000_000),
+      people: MeetingNote.People(heading: "People", names: ["Dana Li"], wereInTheCall: true),
+      blocks: [.task(depth: 0, done: false, .plain("Send the quote"))])
+    let attempt = vault.attempt(folder: "Clients")
+
+    let written = try #require(await destination.create(note, attempt: attempt).note)
+
+    #expect(written.noteID.hasPrefix("Clients/2026-12-2"))
+    #expect(written.noteID.hasSuffix(" Pricing 1 draft.md"))
+    #expect(vault.text(written.noteID)?.contains("- [ ] Send the quote") == true)
+    #expect(await destination.find(attempt) == .found(written))
+    #expect(
+      await destination.version(of: vault.receipt(attempt, written)) == .version(written.version))
+  }
+
   @Test("the user's own file with the planned name stays, and ours gets a number")
   func nameTaken() async throws {
     let vault = try Vault()
