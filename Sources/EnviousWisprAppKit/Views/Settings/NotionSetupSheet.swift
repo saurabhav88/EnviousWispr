@@ -36,8 +36,7 @@ struct NotionSetupSheet: View {
       place: {
         accountSection
         pageSection
-      },
-      more: { EmptyView() })
+      })
   }
 
   // MARK: - The account

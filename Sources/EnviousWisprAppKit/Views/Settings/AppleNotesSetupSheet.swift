@@ -22,8 +22,7 @@ struct AppleNotesSetupSheet: View {
       canSave: model.canSave, isWorking: model.isWorking,
       turnOff: { if model.turnOff() { dismiss() } },
       save: { Task { if await model.save() { dismiss() } } },
-      place: { folderSection },
-      more: { EmptyView() }
+      place: { folderSection }
     )
     .task { await model.load() }
     .onDisappear { model.stop() }

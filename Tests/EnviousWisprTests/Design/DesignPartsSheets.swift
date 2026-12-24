@@ -711,7 +711,7 @@ enum DesignPartsSheets {
           .sunlitSurfaceRoot()
           .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
           .scaleEffect(0.75, anchor: .topLeading)
-          .frame(width: 540, height: 495, alignment: .topLeading)
+          .frame(width: 540, height: 525, alignment: .topLeading)
         DesignPartsSheets.label("NoteAppClientsSection")
         NoteAppClientsSection()
         DesignPartsSheets.label("NoteAppClientEditSheet, with NoteAppPlaceField")
