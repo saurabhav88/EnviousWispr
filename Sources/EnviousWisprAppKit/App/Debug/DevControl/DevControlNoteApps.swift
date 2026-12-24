@@ -369,7 +369,7 @@
       case .failed: name = "failed"
       }
       var body: [String: Any] = [
-        "name": name, "action": line.about.action.rawValue,
+        "name": name, "action": line.about.action?.rawValue ?? "none",
         "canChoosePlace": line.about.canChoosePlace,
       ]
       if let reason { body["reason"] = reason }

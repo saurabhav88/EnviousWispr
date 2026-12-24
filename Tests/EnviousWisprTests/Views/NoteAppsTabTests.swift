@@ -129,6 +129,5 @@ struct NoteAppsTabTests {
     }
     let rows = Set(box.frames.values.map { Int($0.minY.rounded()) })
     #expect(rows.count <= 3, "\(language): \(rows.count) rows")
-    print("NOTE-TABS \(language) width=\(width) rows=\(rows.count) frames=\(box.frames)")
   }
 }

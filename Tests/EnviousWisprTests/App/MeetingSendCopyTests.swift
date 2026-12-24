@@ -13,9 +13,9 @@ struct MeetingSendCopyTests {
 
   nonisolated static func about(
     _ app: NoteApp = .obsidian, place: String = "Clients/Acme",
-    action: PendingNote.Action = .create, canChoosePlace: Bool = true
+    action: PendingNote.Action? = .create, canChoosePlace: Bool = true, isOn: Bool = true
   ) -> Line.About {
-    Line.About(app: app, place: place, action: action, canChoosePlace: canChoosePlace)
+    Line.About(app: app, place: place, action: action, canChoosePlace: canChoosePlace, isOn: isOn)
   }
 
   /// "title | text | buttons". After a button: "!" destructive, "(quiet)", "(x)" the close glyph.
@@ -34,8 +34,10 @@ struct MeetingSendCopyTests {
 
   nonisolated static let lines: [(Line, String)] = [
     (.sending(about(.notion)), " | Sending to Notion… | "),
+    (.sending(about(.notion, action: .remove)), " | Removing from Notion… | "),
     (.saved(about()), " | Saved to Clients/Acme in Obsidian | Open, Undo (quiet)"),
     (.saved(about(place: "")), " | Saved to Obsidian | Open, Undo (quiet)"),
+    (.saved(about(action: .update)), " | Saved to Clients/Acme in Obsidian | Open"),
     (.changed(about()), " | You changed this meeting after it was sent. | Update in Obsidian"),
     (
       .conflict(about()),
@@ -72,11 +74,16 @@ struct MeetingSendCopyTests {
     ),
     (.secondCopy(about()), " | Sending again may make a second copy. | Send again, Cancel (quiet)"),
     (.noteGone(about()), " | We cannot find this note in Obsidian. | Send again"),
+    (.noteGone(about(isOn: false)), " | We cannot find this note in Obsidian. | "),
     (.folderGone(about()), " | The folder Clients/Acme is gone. | Choose folder…, Create it (quiet)"),
     (.folderGone(about(canChoosePlace: false)), " | The folder Clients/Acme is gone. | Try again"),
     (
       .vaultGone(about()),
       "Not sent to Obsidian. | We cannot find your Work vault. | Choose vault…, Try again (quiet)"
+    ),
+    (
+      .vaultGone(about(action: nil, canChoosePlace: false)),
+      " | We cannot find your Work vault. | Try again"
     ),
     (.signIn(about(.notion)), " | Sign in to Notion again to send notes. | Sign in"),
     (
