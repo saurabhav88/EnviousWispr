@@ -193,28 +193,9 @@ struct DesignAtlasSyncTests {
     #expect(hits.isEmpty, "raw colors in atlas.css part classes: \(hits)")
   }
 
-  struct Atlas: Decodable {
-    struct Picture: Decodable {
-      let id: String
-      let kind: String
-      let source: Source?
-      /// Hand photos only: the appearances that exist when not both (the menu bar menu follows
-      /// the macOS appearance, which a session cannot change).
-      let appearances: [String]?
-    }
-    struct Source: Decodable {
-      let page: String?
-      let manifest: String?
-      let setup: String?
-      let history: String?
-    }
-    let pictures: [Picture]
-  }
-
   @Test("every atlas picture exists in light and dark, has an inventory entry and a real source")
   func picturesAreComplete() throws {
-    let atlas = try JSONDecoder().decode(
-      Atlas.self, from: Data(contentsOf: Self.atlasURL.appending(path: "atlas.json")))
+    let atlas = try DesignAtlasRender.loadAtlas()
     #expect(!atlas.pictures.isEmpty, "atlas.json lists no pictures")
     #expect(Set(atlas.pictures.map(\.id)).count == atlas.pictures.count, "a picture id repeats")
     let inventory = try String(
@@ -280,8 +261,7 @@ struct DesignAtlasSyncTests {
   /// returns: each is a staged notice fixture and an atlas.json picture.
   @Test("every kind of pill notice the app draws has its atlas picture")
   func everyNoticeKindHasAPicture() throws {
-    let atlas = try JSONDecoder().decode(
-      Atlas.self, from: Data(contentsOf: Self.atlasURL.appending(path: "atlas.json")))
+    let atlas = try DesignAtlasRender.loadAtlas()
     let ids = Set(atlas.pictures.map(\.id))
     for (key, request) in DesignPageCaptures.notices {
       #expect(

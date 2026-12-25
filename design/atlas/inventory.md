@@ -34,7 +34,7 @@ Light pictures show Sunlit: a still lavender and peach sunlight picture behind t
 
 ## page-appSettings-appearance
 **App Settings > Appearance.** Sets the app's theme, interface language, Dock icon and menu bar update alert.
-- **Top to bottom:** two-row tab strip (Appearance, Permissions, Privacy, Recordings / Licenses; Appearance selected), APPEARANCE, UPDATES.
+- **Top to bottom:** two-row tab strip (Appearance, Permissions / Privacy, Recordings, Licenses; Appearance selected), APPEARANCE, UPDATES.
 - **Controls:** Theme: choice bar (System, Light, Dark; System selected). App language: dropdown (`SettingsMenuPicker`) "System default". Show app in Dock: switch (on). Update alert in menu bar: switch (on). Install updates automatically: switch (off).
 - **Buttons:** none besides the ? help buttons.
 - **Parts:** SettingsTabStrip, SettingsSectionHeading, BrandedSection, SettingsRow, SettingsRowIcon, SettingsInfoButton, BrandedSegmentedPicker, SettingsMenuPicker, BrandedToggleStyle.
@@ -443,7 +443,7 @@ Every step has the step strip at the top left (six bars: Language, Speech model,
 
 ## setup-gettingReady
 **Setup, Getting ready with the Skip ahead card (step strip 6 of 6).** Shown after the Key step while the models are not ready.
-- **Top to bottom:** the "Downloading models" pill at the top right, "Almost ready", "About 6 minutes left. Your first dictation starts the moment this finishes.", then four cards. No main button.
+- **Top to bottom:** the "Downloading models" pill at the top right, "Almost ready", "About 6 minutes left. Your first dictation starts the moment this finishes.", then four cards. The page scrolls: below the picture are the main button "Try your first dictation" (off until the models are ready) and the link "Close setup. Downloads continue in the menu bar."
 - **Cards:** SPEECH MODEL "Parakeet Ultra" (green check, "Ready to dictate"); AI POLISH "EG-1" (spinner ring, "34%", progress bar, "Downloading · 4.7 GB"); the Skip ahead card (accent border, "This download is taking longer than expected.", "Skip ahead" and "Keep waiting"), which shows when only the polish model is missing and the wait is longer than a minute (after "Keep waiting" one line replaces it, `OnboardingSkipOffer`); Microphone ("Allowed. Ready to hear you.").
 - **Swift:** `SetupGateScreen`; `SetupSkipAheadOffer` holds the card's facts.
 
@@ -454,12 +454,12 @@ Every step has the step strip at the top left (six bars: Language, Speech model,
 
 ## setup-film
 **Setup, closing film, scene 3 of 7 at its end.** The film plays by itself after the first dictation: ready, apps, land (this one), copied, learn, more, yours (`FilmScript.scenes`).
-- **Top to bottom:** the lips mark (no step strip), "Your words land where you started.", "EnviousWispr brings Mail back and pastes.", a drawn Mac desktop (`404 pt` wide: menu bar, a Mail message to "Priya" over a Slack window, an Option key cap "held", a dock with seven app icons), seven progress bars with "Pause", "Start using EnviousWispr" and "Watch again".
+- **Top to bottom:** the lips mark (no step strip), "Your words land where you started.", "EnviousWispr brings Mail back and pastes.", a drawn Mac desktop (`404 pt` wide: menu bar, a Mail message to "Priya" over a Slack window, an Option key cap "held", a dock with seven app icons), seven progress bars (a click on one jumps to its scene) with "Pause", "Start using EnviousWispr" and "Watch again".
 - **Swift:** `SetupFilmScreen` through `SetupFilmRoute`; scenes in `Views/Onboarding/Film/`.
 
 ## setup-filmEnd
 **Setup, closing film, last scene.** The film stops here.
-- **Top to bottom:** "You're all set.", one card with a drawn menu bar and a short line from the EnviousWispr icon ("Find EnviousWispr in your menu bar."), "Bring your words with you.", "Import your custom words from another dictation app.", "Wispr Flow · FluidVoice · Superwhisper · and more" and the line "Check out Dictionary → Import" on a lavender tile. Nothing in the film can be clicked. Then the seven full progress bars, "Start using EnviousWispr" and "Watch again".
+- **Top to bottom:** "You're all set.", one card with a drawn menu bar and a short line from the EnviousWispr icon ("Find EnviousWispr in your menu bar."), "Bring your words with you.", "Import your custom words from another dictation app.", "Wispr Flow · FluidVoice · Superwhisper · and more" and the line "Check out Dictionary → Import" on a lavender tile. Nothing on the card can be clicked. Then the seven full progress bars, still with "Pause", "Start using EnviousWispr" and "Watch again".
 - **Swift:** `SetupFilmScreen`.
 
 # History screens

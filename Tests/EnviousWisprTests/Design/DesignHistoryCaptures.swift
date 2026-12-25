@@ -21,8 +21,9 @@ import Testing
 /// **The data is made up.** People, file names and words are samples written for these pictures
 /// (`HistorySampleData`). No capture opens the real History: every store lives in a fresh folder
 /// under `TestTemporaryDirectory`, every setting in a `TestDefaults` suite, and both are removed
-/// when the capture ends. The recordings are silence encoded into that folder, so the players
-/// show a length; nothing plays, records, loads a model, or asks for a permission.
+/// when the capture ends. The dictations and files have silence encoded into that folder and the
+/// meetings only a declared length, so the players show a time; nothing plays, records, loads a
+/// model, or asks for a permission.
 ///
 /// **Dates.** The day headings read the system clock, which a test cannot set, so the samples are
 /// fixed instants in September 2025: over a year old, so a heading always shows its full date with
