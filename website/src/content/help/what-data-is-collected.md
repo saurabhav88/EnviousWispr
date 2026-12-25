@@ -100,7 +100,7 @@ The diary is kept whatever your two switches say, because it never leaves your M
 
 ## What does a feedback report send?
 
-If you use Send Feedback (the bug button next to Record in the app window) and choose to send your report, we receive the message you write. We receive your email address only if you add it, so we can reply. The report also carries your app and macOS versions. No recordings or History are attached.
+If you use Send Feedback (the bug button beside **Dictate** in the app window) and choose to send your report, we receive the message you write. We receive your email address only if you add it, so we can reply. The report also carries your app and macOS versions. No recordings or History are attached.
 
 Your two switches never decide whether a report is sent. How the random ID attaches depends on your switches and diagnostics choice:
 

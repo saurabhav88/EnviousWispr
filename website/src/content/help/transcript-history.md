@@ -6,7 +6,7 @@ section: "History"
 order: 1
 keywords: ["history", "past dictations", "transcripts", "speaker labels", "previous", "find an old dictation", "where did my text go", "recover", "lost text", "copy again", "log", "paste again", "paste last dictation", "copy last dictation", "history is empty", "paste last dictation greyed out", "cancelled dictation saved", "delete history", "meetings", "find a meeting", "search by invited person", "keep audio", "how long to keep recordings", "dictation audio retention"]
 related: ["transcribe-a-file", "transcribe-a-file-speaker-labels", "clipboard-preservation", "escape-recovery"]
-updated: 2026-12-21
+updated: 2026-12-25
 deflection: "can_resolve"
 ---
 History shows your saved dictations, file transcripts and meetings, so you can come back to them later. Click the EnviousWispr icon in your menu bar and choose **Open EnviousWispr**. The window opens on **History**.
@@ -66,10 +66,10 @@ Click **Open** on a meeting card to open the meeting. **Your notes** and **AI su
 
 ### Is a cancelled dictation saved?
 
-That depends on how you cancelled.
+That depends on how and when you cancelled.
 
-- **Cancelled with your keybind:** EnviousWispr saves it, since [Escape Recovery](/help/escape-recovery/) is on unless you switch it off. It stays in History for 24 hours with a countdown badge. Press **Keep** to save it permanently; the badge changes to **Kept**. Until you do, it stays out of search and out of your counts.
-- **Cancelled with the Cancel button beside Stop in the EnviousWispr window, or with Escape Recovery switched off:** nothing is saved.
+- **Cancelled with your cancel keybind (or a quick triple-press in Push to Talk) while recording:** When [Escape Recovery](/help/escape-recovery/) is on (the default) and the take has speech, EnviousWispr transcribes and saves it if saving succeeds. It stays in History for 24 hours with a countdown badge. Press **Keep** to save it permanently; the badge changes to **Kept**. Until you do, it stays out of search and out of your counts.
+- **Cancelled with Escape Recovery switched off, cancelled during startup, dismissed in the first second with an ordinary key (bare-modifier Push to Talk), or too short:** nothing is saved. The same applies if you press your cancel keybind a second time while transcription is still running.
 - **No speech found:** recordings where no speech was found are not saved.
 
 If saving fails because of a storage reason, EnviousWispr lets you know.
