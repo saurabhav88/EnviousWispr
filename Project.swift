@@ -822,6 +822,9 @@ let project = Project(
         // #5556: the small model that checks a name from the screen (`ScreenNameCheck`), on the
         // same route as the classifier. It reads with the classifier's tokenizer above.
         .folderReference(path: "Sources/EnviousWisprLLM/Resources/ScreenNameCheck.mlpackage"),
+        // #5556: the same for code names (`CodeNameCheck`). It reads with its own word pieces.
+        .folderReference(path: "Sources/EnviousWisprLLM/Resources/CodeNameCheck.mlpackage"),
+        .folderReference(path: "Sources/EnviousWisprLLM/Resources/CodeNameCheckWords"),
         // #1271: EG-1 native polish — the model manifest and the bundled
         // llama-server inference binary ride the APP target (Bundle.main,
         // Contents/Resources), same route as the classifier above. The

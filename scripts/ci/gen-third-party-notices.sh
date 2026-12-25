@@ -297,10 +297,10 @@ if [[ "$MODE" == "check" ]]; then
   # without it fails the release gate rather than shipping quietly.
   # #996 phase D: mmBERT-small's attribution is appended after the S1 section
   # (same reason), so the gate names it too; #3482 adds multilingual-e5-small's, #5556
-  # electra-small-discriminator's.
+  # electra-small-discriminator's and deberta-v3-xsmall's.
   # #4355 PR C: OpenMDW-1.1 requires its text and the notices of origin with the
   # speaker model, so the gate names the model, NVIDIA's origin and the agreement.
-  for needle in 'SLEEF by Naoki Shibata and contributors (functions ported into CTranscribe.framework)' 'Boost Software License - Version 1.0 - August 17th, 2003' 'https://github.com/shibatch/sleef' 'Qwen3.5 by Alibaba Cloud (base of the EG-1 polish models' 'z-lab/Qwen3.5-4B-DFlash' 'Moonlight556/Qwen3.5-0.8B-DFlash' 'Gemma 4 12B It by Google LLC (base of the EG-M meeting summary model' 'https://huggingface.co/google/gemma-4-12b-it' 'Unsloth' 'egm-12b-biz-dpo-v2-lora.gguf' 'S1-mini by Superwhisper' '"S1-mini" by "Superwhisper"' 'mmBERT-small by JHU CLSP' 'Copyright (c) 2026 JHU-CLSP' 'Gemma tokenizer by Google LLC' 'multilingual-e5-small by Microsoft Corporation' 'electra-small-discriminator by Google LLC' 'nvidia/Nemotron-3-Diarization by NVIDIA, OpenMDW-1.1' 'OpenMDW License Agreement, version 1.1'; do
+  for needle in 'SLEEF by Naoki Shibata and contributors (functions ported into CTranscribe.framework)' 'Boost Software License - Version 1.0 - August 17th, 2003' 'https://github.com/shibatch/sleef' 'Qwen3.5 by Alibaba Cloud (base of the EG-1 polish models' 'z-lab/Qwen3.5-4B-DFlash' 'Moonlight556/Qwen3.5-0.8B-DFlash' 'Gemma 4 12B It by Google LLC (base of the EG-M meeting summary model' 'https://huggingface.co/google/gemma-4-12b-it' 'Unsloth' 'egm-12b-biz-dpo-v2-lora.gguf' 'S1-mini by Superwhisper' '"S1-mini" by "Superwhisper"' 'mmBERT-small by JHU CLSP' 'Copyright (c) 2026 JHU-CLSP' 'Gemma tokenizer by Google LLC' 'multilingual-e5-small by Microsoft Corporation' 'electra-small-discriminator by Google LLC' 'deberta-v3-xsmall by Microsoft Corporation' 'nvidia/Nemotron-3-Diarization by NVIDIA, OpenMDW-1.1' 'OpenMDW License Agreement, version 1.1'; do
     if ! grep -qF "$needle" "$NOTICES"; then
       echo "error: THIRD-PARTY-NOTICES.txt is missing '$needle' — regenerate it (scripts/ci/gen-third-party-notices.sh > THIRD-PARTY-NOTICES.txt)." >&2
       stale=1
@@ -638,6 +638,25 @@ printf 'Changes (Apache-2.0 section 4(b)): Envious Labs fine-tuned the model for
 printf 'question, added its own final layers, stored its weights in 8 bits and\n'
 printf 'converted it to Core ML. Licensed under the Apache License, Version 2.0,\n'
 printf 'reproduced in full in the Gemma tokenizer section above.\n'
+
+# #5556: the small model that checks a code name from the screen. Envious Labs fine-tuned it from
+# deberta-v3-xsmall (Microsoft; MIT). The model card declares `mit`, and the project
+# (https://github.com/microsoft/DeBERTa) carries the MIT text with the same copyright line as
+# multilingual-e5-small above, where the text is printed in full.
+printf '\n'
+printf -- '--------------------------------------------------------------------------------\n'
+printf 'deberta-v3-xsmall by Microsoft Corporation (base of the model that checks code names on screen and its word pieces, bundled in this disk image)\n'
+printf '  License: MIT\n'
+printf '  Source:  https://huggingface.co/microsoft/deberta-v3-xsmall\n'
+printf -- '--------------------------------------------------------------------------------\n\n'
+printf 'EnviousWispr bundles a small on-device model that checks whether a code name\n'
+printf 'on your screen is the name you said. Envious Labs fine-tuned it from\n'
+printf 'deberta-v3-xsmall, added its own final layers, kept 32,000 of its word\n'
+printf 'pieces, stored its weights in 8 bits and converted it to Core ML.\n\n'
+printf 'The MIT License (MIT)\n\n'
+printf 'Copyright (c) Microsoft Corporation\n\n'
+printf 'The permission notice is the one printed in full in the multilingual-e5-small\n'
+printf 'section above.\n'
 
 # #4473 BEGIN: the EG-1 family on the EnviousDecode engine (EG-1, EG-1 Mini, EG-1 Micro).
 # Envious Labs trained these models, but each polish model is a fine-tune of a Qwen3.5 base
