@@ -20,6 +20,8 @@ from ApplicationServices import (
     kAXValueTypeCGSize,
 )
 
+from instance_guard import running_enviouswispr_instances
+
 
 # ---------------------------------------------------------------------------
 # Process helpers
@@ -27,6 +29,9 @@ from ApplicationServices import (
 
 def find_app_pid(app_name):
     """Return the PID (int) of a running process by exact name, or None."""
+    if app_name == "EnviousWispr":
+        # By executable path: the iPhone app in a simulator has the same process name.
+        return next((int(pid) for pid in running_enviouswispr_instances()), None)
     try:
         out = subprocess.check_output(
             ["pgrep", "-x", app_name], text=True

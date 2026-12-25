@@ -17,15 +17,8 @@
 
 ## Pre-Merge Checklist
 
-### Build Verification
-- [ ] Dev build passes locally (`scripts/build-dev-app.sh`, Xcode/Tuist engine)
-- [ ] Full local validation passed once before merge (`scripts/xcode-test.sh` with no filter: the Debug suite plus the three eval packages). Interim pushes do not need it. Filtered runs (`--filter`) are for development only. GitHub runs the fixed Release-configuration critical bundle. The full Debug suite remains local; no cloud job runs the full suite.
-- [ ] CI `build-check` status is green
-
-### Behavioral Testing (Local UAT)
-- [ ] App rebuilt and relaunched (`/wispr-rebuild-and-relaunch`)
-- [ ] Smart UAT tests generated and passed for this change
-- [ ] Manual smoke test of core dictation flow (record -> transcribe -> paste)
+### Phase 3 Evidence
+- [ ] Record the Phase 3 evidence for this lane as `.claude/knowledge/phase3-validation.md` FACT: lane-obligations asks, and one sentence for each skipped step.
 
 ### Code Quality
 - [ ] Commits follow conventional commit format (`type(scope): message`)
@@ -35,7 +28,6 @@
 ### Polish Eval (if touches `Sources/EnviousWisprLLM/`, `CustomWordsManager.swift`, or `scripts/eval/`)
 - [ ] Swift → Python sync done: if Swift polish logic changed (prompts, vocab defaults, analyzer thresholds), `scripts/eval/acceptance_gate.py` mirror updated in this same PR
 - [ ] If this PR ships a new polish capability: new labeled cases added to `scripts/eval/corpus/ci_corpus.jsonl`
-- [ ] Baseline re-captured if polish behavior changed: `python3 scripts/eval/acceptance_gate.py --mode baseline --polish-model gpt-4o-mini --reason "..."`
 - [ ] If baseline is bumped: PR body includes `BASELINE-BUMP: <one-line reason>` + founder approved
 
 ### Release Housekeeping (if targeting a release)

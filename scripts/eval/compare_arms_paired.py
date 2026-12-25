@@ -69,7 +69,7 @@ def exact_two_sided_binomial(b: int, c: int) -> float:
         return 1.0
     k = min(b, c)
     tail = sum(comb(n, i) for i in range(0, k + 1))
-    return min(1.0, 2.0 * tail / (2 ** n))
+    return min(1.0, (2 * tail) / (1 << n))  # integers until the division: a float overflows past n = 1023
 
 
 def main() -> int:

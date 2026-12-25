@@ -163,6 +163,10 @@ def run_guard_cases():
             f"  {me} /Users/x/EW/build/EnviousWispr Local.app"
             f"/Contents/MacOS/EnviousWispr"], 1, True),
         ("no instance at all", ["  999 /usr/bin/vim"], 0, False),
+        # `pgrep -x EnviousWispr` lists this one first; the Mac app must win.
+        ("the iPhone app in a simulator is not an instance", [
+            "  110 /Users/x/Library/Developer/CoreSimulator/Devices/A/data/Containers/Bundle/Application/B"
+            "/EnviousWispr.app/EnviousWispr"] + ONE, 1, True),
         # A worktree or parent directory may legally contain " - ". An earlier
         # version recovered the executable by splitting `command` on the first
         # `" -"`, which truncates this to `/Users/x/EW` and drops the instance -

@@ -273,6 +273,8 @@ member_judge_contracts() {
   # asserts its own exact test count, because the runner it borrows from
   # exits 0 when it discovers zero tests.
   python3 scripts/eval/behavior_judge_test.py
+  # Grade reuse and the staged stop rule: a wrong key would copy a wrong grade.
+  python3 scripts/eval/judge_memory_test.py
 }
 
 # #3524 PR 3: the String Catalog receipt helper (fingerprints, schema, publication, the changed-input
@@ -453,6 +455,7 @@ member_worker_tests() {
 
 RUNNER_LOGS=""
 ACTIVE_PIDS=""
+FAILED_NAMES_FILE="" # where a real run also writes the failed names (main sets it)
 
 # A member's whole process tree is stopped by stop_tree (scripts/ci/process-tree.sh,
 # shared with the pre-push hook).
@@ -581,7 +584,11 @@ run_since() {
   if wait "$!"; then rc=0; else rc=$?; fi
   ACTIVE_PIDS=""
   trap - INT TERM
-  [ "$rc" -eq 0 ] || { echo "==> fast-checks: FAIL (the runner's own --self-test exited $rc)"; return 1; }
+  if [ "$rc" -ne 0 ]; then
+    [ -z "$FAILED_NAMES_FILE" ] || echo "fast-checks --self-test" > "$FAILED_NAMES_FILE"
+    echo "==> fast-checks: FAIL (the runner's own --self-test exited $rc)"
+    return 1
+  fi
   run_all "$ci" "$tree"
 }
 
@@ -606,7 +613,7 @@ runner_fault() { # prints the FAIL line, removes the logs, returns 1
 # docs/audits/2026-10-07-ci-failure-audit/, gitignored).
 run_all() { # run_all <ci> <tree> [all|app]
   local ci="$1" tree="$2" scope="${3:-all}" record name tools home reads fn failed=0 skipped=0 out i n child_rc
-  local pids_by_index="" output_ok=1
+  local pids_by_index="" output_ok=1 failed_names=""
   have_tool pgrep || { runner_fault "missing runner tool: pgrep"; return 1; }
   RUNNER_LOGS="$(mktemp -d)" || { RUNNER_LOGS=""; runner_fault "cannot create a log directory"; return 1; }
   trap on_interrupt INT TERM
@@ -647,13 +654,16 @@ run_all() { # run_all <ci> <tree> [all|app]
       *"==> $name: FAIL"*) failed=$((failed + 1)) ;;
       *) failed=$((failed + 1)); out="==> $name: FAIL (runner fault: exit $child_rc, last line: ${out:-none})" ;;
     esac
+    case "$out" in "==> $name: FAIL"*) failed_names="$failed_names $name" ;; esac
     # The outcome line again, outside the group, so a folded CI log still shows it.
     echo "$out" || output_ok=0
   done
   trap - INT TERM
   rm -rf "$RUNNER_LOGS" || { runner_fault "cannot remove $RUNNER_LOGS"; return 1; }
   RUNNER_LOGS=""
-  echo "==> fast-checks: $i members, $failed failed, $skipped skipped" || output_ok=0
+  # pr-check.yml matches the passing line to its end, so only a failing one grows.
+  echo "==> fast-checks: $i members, $failed failed, $skipped skipped${failed_names:+; failed:$failed_names}" || output_ok=0
+  [ -z "$FAILED_NAMES_FILE" ] || [ -z "$failed_names" ] || printf 'fast-checks:%s\n' "$failed_names" > "$FAILED_NAMES_FILE"
   # A verdict nobody could read is not a pass.
   [ "$output_ok" -eq 1 ] || return 1
   [ "$failed" -eq 0 ]
@@ -762,7 +772,7 @@ PYFIXTURE
     check "selected tree supplies its own helper receipt" "$(cat "$selected/selected-helper" 2>/dev/null)" "helper-from-selected-tree"
     touch "$selected/fail-selected-control"
     out="$("$BASH" "$selected_copy" --tree "$selected" 2>&1)"; rc=$?
-    check "selected-tree nonzero fixture fails the named member and aggregate" "$rc|$(printf '%s' "$out" | grep -c '^==> seed-cleanup-contracts: FAIL (exit 23')|$(printf '%s' "$out" | tail -1)" "1|2|==> fast-checks: 1 members, 1 failed, 0 skipped"
+    check "selected-tree nonzero fixture fails the named member and aggregate" "$rc|$(printf '%s' "$out" | grep -c '^==> seed-cleanup-contracts: FAIL (exit 23')|$(printf '%s' "$out" | tail -1)" "1|2|==> fast-checks: 1 members, 1 failed, 0 skipped; failed: seed-cleanup-contracts"
     check "failing control also executes fixture and helper exactly once" "$(wc -l < "$selected/selected-fixture" | tr -d ' ')|$(wc -l < "$selected/selected-helper" | tr -d ' ')" "2|2"
   fi
 
@@ -779,10 +789,14 @@ PYFIXTURE
 
   # --- aggregation
   MEMBERS=("p|bash|build-check|tool" "q|bash|build-check|tool")
-  member_p() { return 0; }
+  member_p() { return "${STUB_P_RC:-0}"; }
   member_q() { return 3; }
   out="$(run_all 0 "$tmp" 2>/dev/null)"; rc=$?
-  check "one failing member fails the run" "$rc|$(printf '%s' "$out" | tail -1)" "1|==> fast-checks: 2 members, 1 failed, 0 skipped"
+  check "one failing member fails the run and is named last" "$rc|$(printf '%s' "$out" | tail -1)" "1|==> fast-checks: 2 members, 1 failed, 0 skipped; failed: q"
+  out="$(STUB_P_RC=1; FAILED_NAMES_FILE="$tmp/names"; run_all 0 "$tmp" 2>/dev/null)"; rc=$?
+  check "two failing members are both named, on the last line and in the names file" \
+    "$rc|$(printf '%s' "$out" | tail -1)|$(cat "$tmp/names" 2> /dev/null)" \
+    "1|==> fast-checks: 2 members, 2 failed, 0 skipped; failed: p q|fast-checks: p q"
 
   # --- runner faults (log directory)
   out="$( mktemp() { return 1; }; run_all 0 "$tmp" 2>/dev/null )"; rc=$?
@@ -981,6 +995,9 @@ main() {
     list) selected_members "$ci" | cut -d'|' -f1 ;;
     run)
       [ -n "$tree" ] && [ -d "$tree" ] || { echo "fast-checks: no such tree: '${tree}' (could not resolve this checkout?)" >&2; exit 2; }
+      # Kept in this process only: a member that runs this script must not write the caller's file.
+      FAILED_NAMES_FILE="${EW_FAILED_CHECKS_FILE:-}"
+      unset EW_FAILED_CHECKS_FILE
       if [ -n "$since" ]; then run_since "$ci" "$tree" "$since"; else run_all "$ci" "$tree"; fi
       ;;
   esac
