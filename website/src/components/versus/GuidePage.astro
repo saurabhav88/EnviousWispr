@@ -20,7 +20,6 @@ const [day, night] = await Promise.all([dawn, dusk].map((src) => getImage({ src,
 const { data: d } = Astro.props;
 const phone = d.platform === 'android';
 const ours = phone ? oursAndroid : oursMac;
-const ourCompare = d.ourCompare ?? (phone ? 'gboard-voice-typing' : 'wisprflow');
 const files = import.meta.glob('../../data/versus/*.js', { eager: true });
 const cols = [['price', 'Price'], ['privacy', 'Your audio'], ['polish', 'AI polish'], ['devices', 'Works on']];
 const picks = d.picks.map((p) => {
@@ -35,7 +34,7 @@ const picks = d.picks.map((p) => {
   });
   const shown = round(p.show);
   if (!shown || ((!mine || phone) && !shown.visual)) throw new Error(`guide: ${p.slug} has no "${p.show}" picture`);
-  return { ...p, mine, cells, name: mine ? 'EnviousWispr' : app.rival.name, mark: mine ? '/favicon.svg' : app.rival.mark, visual: shown.visual, href: `/compare/${mine ? ourCompare : p.slug}/` };
+  return { ...p, mine, cells, name: mine ? 'EnviousWispr' : app.rival.name, mark: mine ? '/favicon.svg' : app.rival.mark, visual: shown.visual, href: mine ? null : `/compare/${p.slug}/` };
 });
 if (/[–—]/.test(JSON.stringify(d))) throw new Error('guide: a long dash in the words');
 ---

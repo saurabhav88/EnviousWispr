@@ -1,8 +1,9 @@
 // Content for /compare/best-offline-voice-to-text-android/. Table cells and pictures come from each app's
 // own file in src/data/versus/ (and ours-android.js for EnviousWispr), which names the source and check date.
+import { androidPaired } from '../../cleanup-test.js';
+
 export default {
   platform: 'android',
-  ourCompare: 'gboard-voice-typing',
   h1: ['Best offline voice to text for Android:', 'pick by what you need.'],
   lead: 'Four offline Android dictation apps compared side by side on price, privacy, AI cleanup, and keyboard compatibility so you can pick the one that fits your phone and workflow.',
   tableTitle: 'Four Android dictation apps at a glance',
@@ -25,7 +26,7 @@ export default {
       show: 'editing',
       short: 'Free, MIT-licensed offline dictation on Android 7.0+ with a text-selection Rewrite action.',
       head: 'You want to rewrite selected text or use an older phone.',
-      text: 'OpenWispr runs Whisper and its Qwen3-0.6B OpenWispr Cleanup model on your phone with zero in-app analytics. It also adds a Rewrite option to Android’s text-selection toolbar and runs on Android 7.0 and later.',
+      text: 'OpenWispr runs Whisper and its Qwen3-0.6B OpenWispr Cleanup model on your phone with zero in-app analytics. In supported apps, you can open the text-selection menu and choose the OpenWispr action (editable fields replace the selection; read-only selections copy to your clipboard). It also runs on Android 7.0 and later.',
       catch: 'Its macOS app is a self-signed beta, and its Qwen3-0.6B cleanup model is not on our public cleanup benchmark.',
     },
     {
@@ -35,7 +36,7 @@ export default {
       show: 'setup',
       short: 'Offline transcription on Android 7.0+ via F-Droid or Play, built for FUTO Keyboard and HeliBoard.',
       head: 'You already use FUTO Keyboard, HeliBoard, or FlorisBoard.',
-      text: 'FUTO Voice Input integrates straight into compatible third-party keyboards through Android’s voice IME without needing Accessibility access. It distributes via Google Play, F-Droid, and standalone APK.',
+      text: 'FUTO Voice Input integrates straight into compatible third-party keyboards through Android’s voice IME without needing Accessibility access (FUTO Keyboard users turn on Disable built-in voice input in its settings to use the standalone app). It distributes via Google Play, F-Droid, and standalone APK.',
       catch: 'Explicitly incompatible with Gboard and Samsung Keyboard, has no AI polishing, uses a non-commercial source-available license, and prompts for a $7+ one-time payment.',
     },
     {
@@ -52,7 +53,7 @@ export default {
   faqs: [
     { q: 'What is the best offline voice-to-text app for Android?', a: 'For polished writing beside your existing keyboard with zero subscription, choose EnviousWispr. For Android 7 to 12 or rewriting selected text, look at OpenWispr. If you use HeliBoard or FUTO Keyboard and want F-Droid, look at FUTO Voice Input.' },
     { q: 'Which offline Android dictation app works with Gboard and Samsung Keyboard?', a: 'EnviousWispr and OpenWispr both float beside your screen so you keep Gboard, Samsung Keyboard, or any keyboard you prefer. FUTO Voice Input is explicitly incompatible with both Gboard and Samsung Keyboard.' },
-    { q: 'Do offline Android dictation apps include AI cleanup?', a: 'EnviousWispr includes EG-1 Micro (92.4% on our public Mac cleanup test; 91% English and 69% across 10 other languages in our paired Android test) and S1-mini on your phone. OpenWispr includes Qwen3-0.6B cleanup. FUTO Voice Input is transcription-only with no AI polish.' },
+    { q: 'Do offline Android dictation apps include AI cleanup?', a: `EnviousWispr includes EG-1 Micro (92.4% on our public Mac cleanup test; ${androidPaired.englishPct}% English and ${androidPaired.otherLangsPct}% across ${androidPaired.otherLangsCount} other languages in our paired Android test) and S1-mini on your phone. OpenWispr includes Qwen3-0.6B cleanup. FUTO Voice Input is transcription-only with no AI polish.` },
     { q: 'Does EnviousWispr for Android upload my voice?', a: 'No. Speech recognition and local AI polish run on your phone. Text leaves only if you choose Cloud polish under your own API key. See [privacy on Android](/help/android-privacy/).' },
     { q: 'What phone specs does EnviousWispr for Android need?', a: 'Android 13 or later, 64-bit ARM, at least 6 GB of memory, and about 1.2 GB of free storage for the initial models. See [supported Android phones](/help/android-phone-requirements/).' },
   ],
