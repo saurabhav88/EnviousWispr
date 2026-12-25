@@ -49,7 +49,7 @@ class Judge:
         for c in json.loads(user.split("\n", 1)[1]):
             self.sent.append(c["id"])
             if c["id"] in self.junk:
-                items.append({"id": c["id"], "note": "no grade here"})
+                items.append({"id": c["id"], "severity": "S0"})  # no verdict: scored as a fail
                 continue
             bad = "bad" in c.get("candidate_output", "")  # old-system payloads differ
             # The send number differs between the two looks, so a mixed-up pass shows in per_case.
@@ -126,6 +126,8 @@ def stop_rule() -> None:
     check("the last look is WINNER or NOT PROVEN, never TOO CLOSE",
           jm.look(*arms(100, 0, 0), final=True)["verdict"] == "NOT PROVEN"
           and jm.look(*arms(100, 9, 0), final=True)["verdict"] == "WINNER")
+    check("a large set with many split cases still gets a verdict",
+          jm.look(*arms(1200, 600, 600), final=True)["verdict"] == "NOT PROVEN")
     check("looks are 100, 200, 400, 800, then all",
           [jm.stage_sizes(n) for n in (80, 100, 150, 1000)]
           == [[80], [100], [100, 150], [100, 200, 400, 800, 1000]])

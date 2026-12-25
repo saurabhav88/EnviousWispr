@@ -456,7 +456,7 @@ def take_inputs(recipe_id, recipe, sentence, audio):
 
 
 def passed_take(run_dir, recipe_id, sentence, clip, head):
-    """(file, time, engines) of the newest saved pass of these inputs on this commit, or None."""
+    """(file, time, details) of the newest saved pass of these inputs on this commit, or None."""
     best = None
     for path in glob.glob(os.path.join(glob.escape(run_dir), "take-*.json")):
         try:
@@ -465,8 +465,9 @@ def passed_take(run_dir, recipe_id, sentence, clip, head):
             same = (take["recipe"], take["sentence"], take["audio_clip"], take["head_sha"]) == (
                 recipe_id, sentence, clip, head)
             if same and take["exit_code"] == 0 and take["build_matches_head"] is True:
-                engines = f"speech {take.get('speech_engine')}, polish {take.get('polish_setting')}"
-                found = (str(take["ran_at"]), path, engines)
+                details = (f"expected {take.get('expected_token')!r}, speech {take.get('speech_engine')}, "
+                           f"polish {take.get('polish_setting')}")
+                found = (str(take["ran_at"]), path, details)
                 best = max(best, found) if best else found
         # An unreadable or older-shaped file is not evidence of a pass.
         except (OSError, ValueError, KeyError, TypeError):
@@ -647,8 +648,7 @@ def cmd_run(args):
             sentence, clip = take_inputs(args.recipe, recipe, args.sentence, args.audio)
             earlier = passed_take(run_dir, args.recipe, sentence, clip, full_head)
             if earlier:
-                print(f"Already passed on this code: {earlier[0]}, {earlier[1]} ({earlier[2]}). "
-                      "Run again only if you have a new question, such as another engine.")
+                print(f"Earlier passed take on this commit: {earlier[0]}, {earlier[1]} ({earlier[2]}).")
 
     # Script-backed recipe (#996 learn-from-edits): the script owns its cases,
     # verdicts, restore and receipt files; the front door only resolves the run
@@ -1119,7 +1119,7 @@ def _self_test():
         sentence, clip = take_inputs("quality", {"function": "record_tts"}, None, None)
         good = {"recipe": "quality", "sentence": sentence, "audio_clip": clip, "head_sha": "abc",
                 "exit_code": 0, "build_matches_head": True, "ran_at": "2026-01-01T00:00:00+00:00",
-                "speech_engine": "parakeet"}
+                "speech_engine": "parakeet", "expected_token": "fox"}
         check("no saved take -> no earlier pass", passed_take(temp, "quality", sentence, clip, "abc") is None)
         one, latest = write_take(temp, "quality", good)
         two, _ = write_take(temp, "quality", dict(good, exit_code=1, ran_at="2026-01-02T00:00:00+00:00"))
@@ -1129,7 +1129,7 @@ def _self_test():
               one != two and os.path.isfile(one) and os.path.isfile(two) and newest["exit_code"] == 1)
         check("earlier pass: found for the same recipe, sentence, clip and commit",
               passed_take(temp, "quality", sentence, clip, "abc")
-              == (one, good["ran_at"], "speech parakeet, polish None"))
+              == (one, good["ran_at"], "expected 'fox', speech parakeet, polish None"))
         for name, key in (("recipe", ("ptt", sentence, clip, "abc")), ("sentence", ("quality", "other", clip, "abc")),
                           ("clip", ("quality", sentence, "/other.wav", "abc")),
                           ("commit", ("quality", sentence, clip, "def"))):

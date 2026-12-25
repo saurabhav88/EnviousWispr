@@ -88,7 +88,7 @@ def readable(item) -> bool:
     """coerce_new_score turns junk into major_fail; storing that would keep the junk forever."""
     try:
         bj.coerce_new_score(item, False)
-        return item.get("verdict") in bj.NEW_VERDICTS or item.get("severity") in bj.NEW_SEVERITIES
+        return item.get("verdict") in bj.NEW_VERDICTS
     except (AttributeError, TypeError, ValueError):
         return False
 
