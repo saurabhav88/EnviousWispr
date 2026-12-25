@@ -38,9 +38,12 @@ SETTINGS_MAP = REPO / "reference/settings-map.json"
 APP = "Sources/EnviousWisprAppKit"
 CATALOG = Path.home() / ".claude/knowledge/enviouswispr/catalog.db"
 
-DECL = re.compile(r"^(?P<ind>\s*)(?:@\w+(?:\([^)]*\))?\s+)*(?:(?:public|private|fileprivate|internal|final|nonisolated)\s+)*"
+DECL = re.compile(r"^(?P<ind>\s*)(?:@\w+(?:\([^)]*\))?\s+)*(?:(?:public|package|private|fileprivate|internal|final|nonisolated)\s+)*"
                   r"(?P<kind>struct|class|enum)\s+(?P<name>\w+)(?P<rest>.*)$")
-DRAWS = re.compile(r"\b(View|ViewModifier|\w*ButtonStyle|\w*ToggleStyle|\w*MenuStyle|NSViewRepresentable|NSViewControllerRepresentable)\b")
+# What makes a type part of the look: it draws, styles or arranges something on screen.
+DRAWS = re.compile(r"\b(View|ViewModifier|Layout|(?:Insettable)?Shape|ShapeStyle|(?:Primitive)?ButtonStyle"
+                   r"|(?:Toggle|Menu|Label|TextField|Picker|ProgressView|GroupBox|DisclosureGroup)Style"
+                   r"|NSView(?:Controller)?Representable|NSView|NSTextView|NSWindow|NSPanel)\b")
 # A type name that is being made: `Name(`, `Name {` or `Name<T>(`. A constant (`Name.height`) is not.
 MAKES = re.compile(r"\b([A-Z]\w+)(?:<[^>\n]*>)?\s*[({]")
 COMMENT_ARGUMENT = re.compile(r'comment:\s*(?:StaticString\()?"(?:[^"\\\n]|\\.)*"(?:\s*\+\s*"(?:[^"\\\n]|\\.)*")*')
@@ -102,9 +105,8 @@ class Code:
             except FileNotFoundError:
                 continue  # listed by git, deleted in the working tree
             self.text[path] = text
-            if "View" not in text and "Style" not in text and "Representable" not in text:
-                continue
-            self._declare(path, text.split("\n"))
+            if DRAWS.search(text):
+                self._declare(path, text.split("\n"))
         if not self.views:
             raise OwnerError(f"{APP}: no Swift view found")
         self.by_file: dict[str, list[dict]] = {}
@@ -740,7 +742,24 @@ def lookup(e: Everything, phrase: str) -> list[str]:
         return out
     if key in settings:
         return setting_card(e, settings[key])
-    return search(e, phrase)
+    return code_card(e, bare) or search(e, phrase)
+
+
+def code_card(e: Everything, name: str) -> list[str]:
+    """An exact name in the app's code that draws nothing itself, such as a view's helper or its numbers."""
+    where = e.code.declaration(name) if re.search(r"[a-z0-9][A-Z]", name) else None  # one plain word is a search
+    if not where:
+        return []
+    path, line = where.rsplit(":", 1)
+    note = e.code._note(e.code.text[path].split("\n"), int(line) - 1)
+    _, owner, _ = e.code.enclosing(path, int(line))
+    out = [f"CODE {name}  {where}" + (f"  in {owner}" if owner and owner != name else "")]
+    if note:
+        out.append("  " + clip(note, 360))
+    users = [v["name"] for v in e.code.views.values() if v["name"] != name and re.search(rf"\b{re.escape(name)}\b", uncommented(e.code.body(v)))]
+    if users:
+        out.append("USED BY: " + ", ".join(f"{u} ({place(e, u)})" for u in users[:10]) + (f" and {len(users) - 10} more" if len(users) > 10 else ""))
+    return out
 
 
 def front_page(e: Everything) -> list[str]:
@@ -806,7 +825,7 @@ def self_test(e: Everything) -> list[str]:
     for query, wanted in cards.items():
         expect(f"card {query} shows {wanted}", any(wanted in line for line in lookup(e, query)))
     expect("a search finds a picture by its title", any(shot["id"] in line for line in lookup(e, f"find {shot['title']}")))
-    expect("nonsense finds nothing", lookup(e, "zzqxv") == [])
+    expect("nonsense finds nothing", lookup(e, "zzqxv") == [] and lookup(e, "zzqxvQxzzv") == [])
     page = Code.__new__(Code)
     page.text = {"Labels.swift": 'enum Labels {\n  static func save(\n    all: Bool\n  ) -> String {\n    all ? "Save every word" : "Save"\n  }\n}\n',
                  "Page.swift": '// Save every word: a comment, never the answer\nstruct Page: View {\n  var title: String { Labels.save(all: true) }\n'
@@ -814,6 +833,13 @@ def self_test(e: Everything) -> list[str]:
     page.pieces = [piece for path, text in page.text.items() for piece in page._pieces(path, text)]
     expect("a page's piece is read", [(p["name"], p["line"], p["view"], p["note"]) for p in page.pieces] == [("row", 5, "Page", "The row.")])
     expect("on-screen words lead to the piece that draws them", page.drawn_words("save every word") == ["Page.swift:9 in row of Page, through title < save"])
+    kinds = Code.__new__(Code)
+    kinds.views = {}
+    kinds._declare("Kinds.swift", [line for kind in ("View", "Layout", "Shape", "ShapeStyle", "ButtonStyle", "NSViewRepresentable", "Sendable")
+                                   for line in (f"package struct A{kind}: {kind} {{", "}")])
+    expect("everything that draws or arranges is a part of the look", list(kinds.views) == ["AView", "ALayout", "AShape", "AShapeStyle", "AButtonStyle", "ANSViewRepresentable"])
+    piece = next(p for p in e.code.pieces if re.search("[a-z][A-Z]", p["name"]) and p["name"] not in e.code.views)
+    expect(f"an exact name in the code is answered with its place ({piece['name']})", any(line.startswith(f"CODE {piece['name']}  ") for line in lookup(e, piece["name"])))
     kept, shot["view"] = shot.get("view"), "NoSuchViewAnywhere"
     expect("a renamed view fails the check", any("NoSuchViewAnywhere" in p for p in check(e)))
     expect("a renamed view is reported on the card", any("BROKEN LINK" in line for line in picture_lines(e, shot, 10)))
