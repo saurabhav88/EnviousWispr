@@ -1042,6 +1042,8 @@ enum HistoryCopy {
 struct HistoryPaneCopyButton: View {
   let spoken: String
   let isEnabled: Bool
+  /// False where the row has no room for the word: the icon alone.
+  var showsWord = true
   var feedback: Binding<Date?>? = nil
   let text: () -> String?
   @State private var localCopiedAt: Date?
@@ -1055,18 +1057,23 @@ struct HistoryPaneCopyButton: View {
     Button {
       HistoryCopy.press(text(), copiedAt: copiedAt)
     } label: {
-      ZStack {
-        EnviousButtonLabel(
-          LocalizedStringResource("Copy", comment: "History meeting: a pane's Copy button."),
-          size: .medium, systemImage: "doc.on.doc"
-        )
-        .opacity(copied ? 0 : 1)
-        EnviousButtonLabel(
-          LocalizedStringResource(
-            "Copied", comment: "History meeting: a pane's Copy button, just after copying."),
-          size: .medium, systemImage: "checkmark"
-        )
-        .opacity(copied ? 1 : 0)
+      if showsWord {
+        ZStack {
+          EnviousButtonLabel(
+            LocalizedStringResource("Copy", comment: "History meeting: a pane's Copy button."),
+            size: .medium, systemImage: "doc.on.doc"
+          )
+          .opacity(copied ? 0 : 1)
+          EnviousButtonLabel(
+            LocalizedStringResource(
+              "Copied", comment: "History meeting: a pane's Copy button, just after copying."),
+            size: .medium, systemImage: "checkmark"
+          )
+          .opacity(copied ? 1 : 0)
+        }
+      } else {
+        Image(systemName: copied ? "checkmark" : "doc.on.doc")
+          .frame(width: 16, height: 16)
       }
     }
     .settingsButton(.quiet, size: .medium, isEnabled: isEnabled)

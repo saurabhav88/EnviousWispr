@@ -1676,7 +1676,8 @@ extension HistoryMeetingAfterView {
     }
   }
 
-  /// #4611 D1: one row: Your notes | AI summary, then Edit and Copy for the tab shown. D6: while
+  /// #4611 D1: one row: Your notes | AI summary, then Edit and Copy for the tab shown; the row
+  /// never makes the pane wider (`MeetingPaneHeaderLayout`). D6: while
   /// the summary is edited, a full-width row under it carries the save status and Done editing.
   fileprivate func leftHeader(snapshot: MeetingNotesSnapshot) -> some View {
     let summaryBusy =
@@ -1690,7 +1691,7 @@ extension HistoryMeetingAfterView {
         }
       }()
     return VStack(alignment: .leading, spacing: DesignSpacing.sm) {
-      HStack(alignment: .center, spacing: DesignSpacing.md) {
+      MeetingPaneHeaderLayout(spacing: DesignSpacing.md, lineSpacing: DesignSpacing.sm) {
         BrandedSegmentedPicker(
           options: [
             (
@@ -1735,9 +1736,11 @@ extension HistoryMeetingAfterView {
           Text(
             "Notes or summary",
             comment: "History meeting: chooses between the user's notes and the AI summary."))
-        Spacer(minLength: 0)
         if !(notesPane.leftPane == .summary && summaryEdit.editingSummary) {
-          paneActions(snapshot: snapshot)
+          ViewThatFits(in: .horizontal) {
+            paneActions(snapshot: snapshot, copyShowsWord: true)
+            paneActions(snapshot: snapshot, copyShowsWord: false)
+          }
         }
       }
       if notesPane.leftPane == .summary, summaryEdit.editingSummary {
@@ -1766,9 +1769,12 @@ extension HistoryMeetingAfterView {
   }
 
   /// Edit (or Done editing) and Copy for the tab shown. Visible words stay short ("Edit",
-  /// "Copy"); the spoken name and tooltip say what each acts on.
+  /// "Copy"); the spoken name and tooltip say what each acts on. Where the row is too narrow for
+  /// both words, Copy shows its icon alone.
   @ViewBuilder
-  fileprivate func paneActions(snapshot: MeetingNotesSnapshot) -> some View {
+  fileprivate func paneActions(
+    snapshot: MeetingNotesSnapshot, copyShowsWord: Bool
+  ) -> some View {
     switch notesPane.leftPane {
     case .notes:
       let editing = notesPane.editingNotes ?? (openedDuringRecording == meetingID)
@@ -1791,7 +1797,9 @@ extension HistoryMeetingAfterView {
               localized: "Edit notes", comment: "History meeting: makes the notes editable.")
           ) { notesPane.editingNotes = true }
         }
-        paneCopyButton(.notes, isEnabled: hasNotes) { meetings.documents.notes(meetingID) }
+        paneCopyButton(.notes, isEnabled: hasNotes, showsWord: copyShowsWord) {
+          meetings.documents.notes(meetingID)
+        }
       }
       .fixedSize()
     case .summary:
@@ -1804,7 +1812,9 @@ extension HistoryMeetingAfterView {
               localized: "Edit summary", comment: "History meeting: makes the summary editable.")
           ) { summaryEdit.editingSummary = true }
         }
-        paneCopyButton(.summary, isEnabled: hasSummary) { meetings.documents.summary(meetingID) }
+        paneCopyButton(.summary, isEnabled: hasSummary, showsWord: copyShowsWord) {
+          meetings.documents.summary(meetingID)
+        }
       }
       .fixedSize()
     }
@@ -1843,7 +1853,7 @@ extension HistoryMeetingAfterView {
   /// shows Copied for 2 s at the same width and says so to VoiceOver. One Copied for the page:
   /// copying another pane clears the previous pane's.
   fileprivate func paneCopyButton(
-    _ kind: PaneCopy, isEnabled: Bool, text: @escaping () -> String?
+    _ kind: PaneCopy, isEnabled: Bool, showsWord: Bool = true, text: @escaping () -> String?
   ) -> some View {
     let feedback = Binding<Date?>(
       get: { copiedPane == kind ? copiedPaneAt : nil },
@@ -1855,7 +1865,9 @@ extension HistoryMeetingAfterView {
           copiedPane = nil
         }
       })
-    return HistoryPaneCopyButton(spoken: kind.spoken, isEnabled: isEnabled, feedback: feedback) {
+    return HistoryPaneCopyButton(
+      spoken: kind.spoken, isEnabled: isEnabled, showsWord: showsWord, feedback: feedback
+    ) {
       text().flatMap { $0.isEmpty ? nil : $0 }
     }
   }
