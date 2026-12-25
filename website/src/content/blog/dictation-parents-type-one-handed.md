@@ -45,7 +45,7 @@ Audio stays on your phone, local **S1-mini** polish runs offline, optional cloud
 
 ## What happens to room noise and your words
 
-In **Push to Talk**, EnviousWispr stops listening the moment you lift your finger, and your voice audio never leaves your Mac or phone. Local recordings stay on your Mac in **History** until you delete them, and you can stop saving new ones under **App Settings > Recordings** with **Save new dictation audio** ([History](/help/transcript-history/)).
+In **Push to Talk**, EnviousWispr stops listening the moment you lift your finger, and your voice audio never leaves your Mac or phone. Local recordings stay in **History** on your Mac until your configured retention period expires, storage cleanup removes unkept audio, or you delete them, and you can turn off **Save new dictation audio** under **App Settings > Recordings** to stop saving new takes ([History](/help/transcript-history/)).
 
 Under **AI Polish**, turning **Enable AI Polish** off runs basic cleanup with no AI step, and on-Mac options (**EG-1**, **S1-mini**, downloaded **Ollama** models, or **Apple Intelligence** on macOS 26+) keep your text on your Mac too. Choosing a cloud polisher (hosted Ollama, OpenAI via ChatGPT plan or API key, Gemini, or Claude) sends your text straight to that provider while your audio stays on your device ([Privacy Overview](/help/privacy-overview/), [AI Polish and Cloud Data](/help/ai-polish-and-cloud-data/)).
 

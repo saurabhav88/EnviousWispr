@@ -21,7 +21,7 @@ faqs:
   - question: "Does EnviousMeet follow my mute button?"
     answer: "Yes, when it can confirm you are muted. With Accessibility permission on, it leaves your microphone out while the Zoom app, Microsoft Teams app, or Google Meet in Chrome or Safari shows you muted. If it cannot read your mute button, it keeps recording your voice."
   - question: "How does EnviousMeet label speakers in a meeting?"
-    answer: "During a call with live words, call sound, and the Speaker labels download ready, your microphone shows as You and callers move into Speaker 1, Speaker 2, or supported app names. Finished transcripts label callers with numbered labels, supported names, or Call when voices overlap."
+    answer: "During a call with live words, call sound, and the Speaker labels download ready, your microphone shows as You and callers move into Speaker 1, Speaker 2, or supported app names. Finished transcripts label callers with numbered labels, supported names, or Call whenever callers' voices cannot be separated."
   - question: "Do I need consent before recording a meeting?"
     answer: "Yes. Recording laws vary by place, and many jurisdictions require everyone on a call or in a room to agree before you record. You are responsible for telling people and getting consent where the law requires it."
 ---
@@ -68,7 +68,7 @@ Summary engines live under **EnviousMeet > Summaries**, separate from dictation'
 | **EG-M** | On your Mac | Built on Gemma 4 12B base weights under Apache 2.0 with the Envious Labs EG-M LoRA adapter. Needs 16 GB+ memory and runs in its own helper, so **EG-1** and **S1-mini** dictation polish keep running. History shows progress stages and falls back to **Highlights** quoted from the transcript if a full summary can't finish. |
 | **Apple Intelligence** | On your Mac | Free on macOS 26+ when turned on in System Settings; long calls summarize in parts when needed. |
 | **Ollama (downloaded)** | On your Mac | Free and local with downloaded models; needs Ollama 0.12.6 or later. |
-| **Ollama (hosted)** | Ollama's servers | Sends summary text off your Mac under your Ollama sign-in; also needs Ollama 0.12.6 or later and may need a paid plan. |
+| **Ollama (hosted)** | Ollama's servers | Sends the meeting transcript, your notes, and meeting details off your Mac under your Ollama sign-in to write the summary; also needs Ollama 0.12.6 or later and may need a paid plan. |
 | **OpenAI, Gemini, or Claude** | Provider servers | Opt-in cloud summaries straight from your Mac. OpenAI works with an eligible ChatGPT Plus or Pro sign-in (no API key needed; counts toward ChatGPT usage) or your own API key; Gemini and Claude use your API key, and all three require a chosen model ([ChatGPT plan guide](/help/using-your-chatgpt-plan-for-ai-polish/)). |
 
 If you choose a cloud summary engine, audio still stays on your Mac, and requests go straight from your Mac to that provider, never through Envious Labs. Each cloud request can send the transcript, your notes, optional **About you** details, start time, recorded length, call app, and (when matched to a calendar event) the event title, scheduled length, and invited people's names or email details; if **Your name** is blank, it can still include your name from the calendar invite or your macOS account. See [AI Polish and Cloud Data](/help/ai-polish-and-cloud-data/) and [Privacy Overview](/help/privacy-overview/) for the full data and telemetry breakdown.

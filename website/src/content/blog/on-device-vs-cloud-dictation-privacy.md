@@ -70,7 +70,7 @@ OpenAI and Gemini receive `"store": false` to ask for no server-side history ret
 | **Audio leaves Mac** | Yes | No | No |
 | **Transcript text** | Vendor servers | On your Mac | Straight to chosen provider |
 | **Recording retention** | Vendor policy | Temporary backup deletion requested; playback clips in **History** by default | Temporary backup deletion requested; playback clips in **History** by default |
-| **Offline use** | None | Full after downloads | Local transcription, basic cleanup, and paste; cloud polish needs Wi-Fi |
+| **Offline use** | None | Full after downloads | Local transcription, basic cleanup, and paste; cloud polish needs an internet connection |
 | **Speed** | Network dependent | Sub-second transcription for short dictations; polish scales with length | Sub-second transcription for short dictations; polish adds network time |
 | **Cost** | Subscription | Free | Free app; you pay provider |
 
