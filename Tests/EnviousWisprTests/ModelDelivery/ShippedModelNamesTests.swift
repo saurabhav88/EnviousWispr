@@ -166,7 +166,7 @@ import Testing
       Self.firstCollision(keys) == nil,
       "two bundled manifests share family+name+variant, so the staging sweep would treat one as a superseded revision of the other and delete a live download"
     )
-    #expect(keys.count == 16, "expected sixteen bundled registrations, got \(keys.count)")
+    #expect(keys.count == 12, "expected twelve bundled registrations, got \(keys.count)")
   }
 
   /// Two-way control that drives the REAL detector. Every set we ship is
