@@ -49,14 +49,15 @@ brew install --cask enviouswispr
 Or download [EnviousWispr.dmg](https://enviouswispr.com/download?source=github_readme&utm_source=github&utm_medium=referral&utm_campaign=enviouswispr-evergreen-readme), drag to Applications, grant **Microphone** and **Accessibility** permissions (plus **Automation** on paste fallback), set a keybind, and start talking.
 
 - **Meetings:** click **EnviousMeet** in the sidebar for setup, then start from the menu bar or let it offer when a call begins.
-- **AI polish:** optional on-device or cloud cleanup on the **AI Polish** page ([How it works](#how-it-works), [Privacy](#privacy)).
-- **Also on Android:** free on-device speech recognition with optional on-device or BYOK cloud AI polish on Google Play ([EnviousWispr for Android](https://enviouswispr.com/android/), Android 13+, 64-bit ARM, 6 GB+ memory; source at [EnviousWispr-Android](https://github.com/Envious-Labs-LLC/EnviousWispr-Android)).
+- **AI polish:** built-in on-device cleanup with **EG-1** (our custom dictation-cleanup models), **Apple Intelligence**, or local **Ollama**, or bring your own **OpenAI**, **Gemini**, or **Claude** key ([How it works](#how-it-works), [Privacy](#privacy)).
+- **Also on Android:** free on-device dictation with **Parakeet Ultra**, **Cohere Small**, **EG-1 Micro** AI polish, **Self-Learning Dictionary**, and **Snippets** right alongside the keyboard you already use on [Google Play](https://play.google.com/store/apps/details?id=com.envi.wispr) ([EnviousWispr for Android](https://enviouswispr.com/android/), Android 13+, 64-bit ARM, 6 GB+ memory; source at [EnviousWispr-Android](https://github.com/Envious-Labs-LLC/EnviousWispr-Android)).
+- **Windows & iPhone (pre-release):** active development in [enviouswispr-windows](https://github.com/Envious-Labs-LLC/enviouswispr-windows) (Windows 11) and [EnviousWispr-iOS](https://github.com/Envious-Labs-LLC/EnviousWispr-iOS) (early Simulator-tested iPhone keyboard; not yet on the App Store).
 
 ## Proof & Benchmarks
 
-- **Independent 7-app review ([Mostly Mac on YouTube](https://www.youtube.com/watch?v=tkV_A_6HFRQ&t=385s)):** Testing seven Mac dictation apps with identical passages on an M2 MacBook Pro, Mostly Mac ranked EnviousWispr **joint #1 overall at 8.5/10** (10/10 value, 8/10 accuracy, 7/10 features), tied with FluidVoice and ahead of paid WisprFlow (7.5/10 overall; 9/10 accuracy), and found it was the only app to get dictated app names right. *(Reviewer's results, not ours.)*
+- **Independent 7-app review ([Mostly Mac on YouTube](https://www.youtube.com/watch?v=tkV_A_6HFRQ&t=385s)):** Testing seven Mac dictation apps with identical passages on an M2 MacBook Pro, Mostly Mac ranked EnviousWispr **joint #1 overall at 8.5/10** (10/10 value, 8/10 accuracy, 7/10 features), tied with FluidVoice and ahead of paid WisprFlow (7.5/10 overall; 9/10 accuracy), and found it was the only app to get dictated app names right.
 - **Press & creator picks:** Recommended as *"the best dictation app, period"* in [SlashGear's roundup of 14 free Mac apps](https://www.slashgear.com/2307518/free-apps-add-helpful-features-to-mac/), featured first in Arthur Brs's *[15 Mac Apps I Can't Live Without](https://www.youtube.com/watch?v=NiPDCmpLn-k&t=34s)*, and covered in German Apple press ([ifun.de](https://www.ifun.de/enviouswispr-kostenlose-mac-app-bringt-lokale-diktate-mit-ki-korrektur-283196/), [Apfeltalk](https://www.apfeltalk.de/magazin/ki/enviouswispr-kostenlose-wispr-flow-alternative-fuer-lokale-diktate-auf-dem-mac/)).
-- **On-device EG-1 benchmark ([`scripts/eval/`](scripts/eval/)):** On our own 1,890-case dictation-cleanup benchmark (not an independent review), on-device **EG-1** passed **93.7%**, ahead of GPT-5.4-mini (83.8%) and Gemini 3.5 Flash (92.6%) under the same judge. The eval harness and prompts are public; personal dictation cases stay private.
+- **Public dictation-cleanup benchmark ([Interactive results](https://enviouswispr.com/benchmarks/) | [Open-grader benchmark repo](https://github.com/saurabhav88/dictation-cleanup-benchmark)):** On 1,462 English dictations, our custom on-device models lead the board: **EG-1 (96.8%)** and **EG-1 Mini (95.6%)** beat FluidVoice (92.7% / 91.2%), Superwhisper (86.8%), OpenWhispr (85.0%), VoiceInk (81.3%), Hex (78.6%), and Spokenly (76.9%), while **EG-1 Micro (92.4%)** also outperformed Fluid 1.1 Splash, Superwhisper, OpenWhispr, VoiceInk, Hex, and Spokenly. The benchmark also reports a separate test of 2,666 dictations in 10 other languages.
 - **Open-source app, free custom model:** The app (dictation and EnviousMeet) is **open source under [GPLv3](LICENSE)**, while **EG-1** is our own free on-device model downloaded separately under the [EG-1 Community Model License](EG-1-MODEL-LICENSE.txt) (see [License](#license) for full terms).
 
 ## Two Tools, One App
@@ -64,7 +65,7 @@ Or download [EnviousWispr.dmg](https://enviouswispr.com/download?source=github_r
 | | **Dictation** | **EnviousMeet** (Beta) |
 |---|---|---|
 | **What it does** | Speak via keybind; clean text lands in your active app | Records calls and in-room meetings with speaker transcript, notes, and AI summary |
-| **Where it runs** | On-device transcription; optional local or cloud polish ([Privacy](#privacy)) | On-device capture, transcript, and speaker labels; optional local or cloud summary |
+| **Where it runs** | On-device transcription and local EG-1 AI polish (or BYOK cloud polish; [Privacy](#privacy)) | On-device capture, transcript, and speaker labels; local EG-M or BYOK cloud summary |
 | **Vs. cloud apps** | Sub-second transcription, offline with local models, no subscription, local audio | No bot joins your call, local audio, offline with local models |
 
 ## EnviousMeet
@@ -85,14 +86,14 @@ Recording laws vary; get participant consent where required. Guide: [Record a Me
 ## How it works
 
 ```
-Press keybind --> Record --> Transcribe --> Clean up --> Polish (optional) --> Paste
-    ~0ms           live      ~400-800ms     instant         ~200-500ms        instant
+Press keybind --> Record --> Transcribe --> Clean up --> AI Polish --> Paste
+    ~0ms           live      ~400-800ms     instant      ~200-500ms   instant
 ```
 
 1. **Trigger anywhere:** push-to-talk, toggle, or hands-free lock (double-press), with optional Silero VAD auto-stop and silence trimming before batch transcription.
 2. **Transcribe on-device:** Parakeet Ultra (fastest, 25 European languages), Cohere Large or Cohere Small (14 languages), or Whisper (99+ languages, with automatic language detection).
 3. **Clean up locally:** expands spoken snippets, applies custom words, removes filler words, converts spoken emoji, and formats English numbers, dates, and times using your cleanup settings, even when AI polish is off.
-4. **Polish (optional):** resolves mid-sentence self-corrections and false starts, fixes grammar and punctuation, and formats spoken lists in your spoken language while treating dictation as text rather than commands; output checks can reject empty, repetitive, or unusually long results and fall back to the last successful cleaned text.
+4. **Polish with AI:** resolves mid-sentence self-corrections and false starts, fixes grammar and punctuation, and formats spoken lists in your spoken language while treating dictation as text rather than commands; output checks can reject empty, repetitive, or unusually long results and fall back to the last successful cleaned text.
 5. **Paste reliably:** multi-step paste fallback into your active app, or clipboard copy.
 
 ### Speech recognition engines (100% on-device)
@@ -104,11 +105,11 @@ Press keybind --> Record --> Transcribe --> Clean up --> Polish (optional) --> P
 | **Cohere Small** | Smallest download | 14 languages | ~386 MB | Apple GPU (`transcribe.cpp` Metal) |
 | **Whisper** (Whisper Large v3 Turbo) | Broadest language coverage and automatic language detection | 99+ languages | ~0.9 GB | Apple GPU (`transcribe.cpp` Metal) |
 
-### Optional AI polish engines
+### AI polish engines
 
 | Polish engine | What it is | Where it runs | Extra download |
 |---|---|---|---|
-| **EG-1** (recommended) | Custom dictation-cleanup model (EG-1, Mini, Micro) | On-device, macOS 14+ | 805 MB to 4.7 GB |
+| **EG-1** (recommended) | Our custom dictation-cleanup models (EG-1, Mini, Micro) | On-device, macOS 14+ | 805 MB to 4.7 GB |
 | **S1-mini** by Superwhisper | Compact open cleanup model with Tone/Structure/Context | On-device, macOS 14+ | ~484 MB |
 | **Apple Intelligence** | Built-in Foundation Models | On-device, macOS 26+ | none |
 | **Ollama** | Downloaded local model or hosted Ollama model | On-device or Ollama's servers | varies (local); none (hosted) |
