@@ -6,7 +6,7 @@ section: "AI Polish Issues"
 order: 5
 keywords: ["ollama not working", "ollama error", "cant connect to ollama", "ollama failed", "local ai broken", "ollama isn't signed in", "ollama signin", "ollama timeout", "ollama not running", "polish skipped ollama"]
 related: ["using-ollama-for-fully-offline-ai-polish"]
-updated: 2026-12-21
+updated: 2026-12-25
 deflection: "can_resolve"
 ---
 When Ollama polish fails to tidy up your dictation, the cause is nearly always that the Ollama app is not running. Work through this checklist in order. Your dictation still arrives while you fix it.
@@ -32,9 +32,9 @@ Some hosted models need a paid Ollama plan. If the model you selected needs a pl
 
 EnviousWispr waits fifteen seconds for the AI step. A large model on a busy Mac can take longer.
 
-1. Open **AI Polish**.
-2. Pick a model labelled **Recommended**. There are three: `qwen2.5:3b`, `qwen3:0.6b` and `qwen2.5:7b`.
-3. For a timeout specifically, try `qwen3:0.6b` first. It is the smallest by a wide margin and still scored well in our tests.
+1. **Open AI Polish.** Select **Ollama** in the **AI Polish** tab.
+2. **Pick a Recommended model.** Choose one of the three models labelled **Recommended**: `qwen2.5:3b`, `qwen3:0.6b`, or `qwen2.5:7b`.
+3. **Try `qwen3:0.6b` for timeouts.** It is the smallest Recommended model by a wide margin and still scored well in our tests.
 
 Do not choose by size alone. Several of the smallest models EnviousWispr offers produced no acceptable result in our tests, so a smaller download can mean much worse cleanup without reliably fixing a timeout. No **Recommended** model can promise to finish inside fifteen seconds on every Mac or for every dictation. A long dictation on a busy Mac may still run out of time.
 

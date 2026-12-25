@@ -5,7 +5,7 @@ category: "getting-started"
 section: "Basics"
 order: 2
 keywords: ["requirements", "supported macs", "will it run", "intel", "apple silicon", "m1", "m2", "m3", "m4", "macos version", "sonoma", "sequoia", "compatible", "does it work on my mac", "old mac", "disk space", "how much space", "download size", "storage", "8 GB", "memory"]
-updated: 2026-12-20
+updated: 2026-12-25
 deflection: "can_resolve"
 ---
 EnviousWispr is a free dictation app for macOS. It runs on any Mac with Apple Silicon (M1 or later) running macOS 14 Sonoma or later. Intel Macs are not supported. The separate [Android app](/android/) needs Android 13 or later on a 64-bit phone with at least 6 GB of memory.
@@ -14,33 +14,47 @@ EnviousWispr is a free dictation app for macOS. It runs on any Mac with Apple Si
 
 You need three things:
 
-- **A Mac with Apple Silicon.** That means an M1, M2, M3, M4, or newer chip. To check yours, open the Apple menu and choose About This Mac. If the chip line starts with Apple, your Mac meets this requirement.
-- **macOS 14 Sonoma or later.** The same About This Mac window shows your macOS version.
-- **A microphone.** The built-in microphone on your Mac works well. You can also use external microphones, AirPods, and Bluetooth headsets.
+- **A Mac with Apple Silicon.** That means an M1, M2, M3, M4, or newer chip. Open the Apple menu and choose **About This Mac**. If the **Chip** line starts with Apple, your Mac meets this requirement.
+- **macOS 14 Sonoma or later.** The same **About This Mac** window shows your macOS version.
+- **A microphone.** The built-in microphone on your Mac works well, and you can also use external microphones, AirPods, and Bluetooth headsets.
 
 ### How much disk space does EnviousWispr need?
 
-The application file is small. During setup it downloads the speech model you choose, and Setup recommends one for your language and your Mac. The four speech models are Cohere Small (386 MB), Parakeet Ultra (632 MB), Whisper (886 MB) and Cohere Large (1.4 GB). You can add or remove models later: see [Model Downloads and Management](/help/model-downloads-and-management/).
+The application file is small. During setup it downloads the speech model you choose, and Setup recommends one for your language and your Mac.
 
-On a Mac with an M1-family chip, or with less than 16 GB of memory, Setup suggests Cohere Small where it would otherwise suggest Cohere Large. When Cohere Large knows your language and can be chosen, it is marked **Slower on this Mac**, and you can still use it.
+| Speech model | Download size | Languages | Notes |
+|---|---|---|---|
+| **Cohere Small** | 386 MB | 14 | Suggested during setup on M1-family Macs or Macs with under 16 GB of memory |
+| **Parakeet Ultra** | 632 MB | 25 European | Fast on-device transcription |
+| **Whisper** | 886 MB | 99+ | Broadest language support |
+| **Cohere Large** | 1.4 GB | 14 | Marked **Slower on this Mac** on M1-family or under-16 GB Macs, still selectable |
+
+You can add or remove speech models later under **Dictation Settings** > **Engine**. See [Model Downloads and Management](/help/model-downloads-and-management/).
 
 After setup, EnviousWispr can download two more small models for the [Self-Learning Dictionary](/help/self-learning-dictionary/):
 
 - **A model that spots your corrections**, about 320 MB. EnviousWispr normally downloads it once first-run setup and your speech model have finished.
-- **Envious Word Check**, about 500 MB. EnviousWispr downloads it only while **Enable Dictionary** is on and a polish choice you use has no word check of its own. That is Apple Intelligence, a cloud provider, Ollama, or no polish, for dictation or for Transcribe a File. EG-1 and S1-mini bring their own.
+- **Envious Word Check**, about 500 MB. EnviousWispr downloads it only while **Enable Dictionary** and **Fix words it learned** are on and a polish choice you use has no word check of its own. That applies to Apple Intelligence, a cloud provider, Ollama, or no polish, for dictation or for **Transcribe a File**. EG-1 and S1-mini bring their own word checks.
 
-The optional AI polish models are extra. To free up space by removing models you no longer need, see [model downloads and management](/help/model-downloads-and-management/).
+The optional AI polish models are extra. To free up space by removing models you no longer need, see [Model Downloads and Management](/help/model-downloads-and-management/).
 
 ### What does AI polish need?
 
-AI polish is an optional feature that removes filler words and corrects grammar. Dictation works without it, so these requirements only apply if you turn it on. Each polish option asks for something different:
+AI polish is an optional feature that removes filler words and corrects grammar. Dictation works without it, so these requirements only apply if you turn it on.
 
-- **Apple Intelligence** requires macOS 26 or later, running on a Mac model that supports Apple Intelligence.
-- **EG-1**, the model built by Envious Labs, comes in three sizes, each a one-time download: **EG-1** is 4.7 GB (around 10.4 GB of free disk space while it installs), **EG-1 Mini** is 2.1 GB (around 4.6 GB) and **EG-1 Micro** is 805 MB (around 1.8 GB). All three run on macOS 14 or later, the same as the app. The AI Polish page marks the size that suits your Mac's memory as **Best for this Mac**; on a Mac with 8 GB of memory that is EG-1 Micro, or EG-1 Mini if you set a fixed language other than English.
-- **S1-mini**, the small model made by Superwhisper, requires a one-time 484 MB download and around 1 GB of free disk space while it installs. It runs on macOS 14 or later too, is the smallest download of the built-in on-device models, and is at its best in English.
-- **Ollama** running on your Mac requires enough free memory to load the model you choose. Ollama also offers models hosted on its own servers, which need an internet connection instead.
-- **OpenAI** requires an internet connection and either a ChatGPT Plus or Pro plan or your own OpenAI API key.
-- **Gemini or Claude** require an internet connection and your own API key from that provider.
+| AI polish option | Where it runs | Download / space needed | OS, memory, and account requirements |
+|---|---|---|---|
+| **Apple Intelligence** | On your Mac | Built into macOS | macOS 26 or later on a Mac model that supports Apple Intelligence |
+| **EG-1** | On your Mac | 4.7 GB (~10.4 GB free while installing) | macOS 14 or later, Apple Silicon |
+| **EG-1 Mini** | On your Mac | 2.1 GB (~4.6 GB free while installing) | macOS 14 or later, Apple Silicon |
+| **EG-1 Micro** | On your Mac | 805 MB (~1.8 GB free while installing) | macOS 14 or later, Apple Silicon (**Best for this Mac** at 8 GB in English) |
+| **S1-mini** | On your Mac | 484 MB (~1 GB free while installing) | macOS 14 or later, Apple Silicon (smallest built-in download; best in English) |
+| **Ollama (local)** | On your Mac | Depends on the model you pull | Ollama installed and enough free memory for your chosen model |
+| **Ollama (hosted)** | Ollama servers | No local model download | Ollama installed, Ollama account sign-in, and an internet connection |
+| **OpenAI** | Cloud | None | Internet connection plus a ChatGPT Plus or Pro plan or your own OpenAI API key |
+| **Gemini or Claude** | Cloud | None | Internet connection plus your own API key from that provider |
+
+For **EG-1**, the **AI Polish** page marks the size that suits your Mac's memory as **Best for this Mac**. On a Mac with 8 GB of memory that is **EG-1 Micro**, or **EG-1 Mini** if you set a fixed language other than English.
 
 ### What do EnviousMeet meeting summaries need?
 

@@ -6,10 +6,12 @@ section: "AI Polish Issues"
 order: 6
 keywords: ["apple intelligence missing", "apple intelligence greyed out", "cant use apple intelligence", "not available", "unavailable", "why cant i pick apple", "polish does nothing", "macos 15 apple intelligence"]
 related: ["apple-intelligence-setup", "system-requirements"]
-updated: 2026-12-21
+updated: 2026-12-25
 deflection: "can_resolve"
 ---
-Apple Intelligence polish needs macOS 26 or later, on a Mac that supports Apple Intelligence. Dictation keeps working normally when it is unavailable. If Apple Intelligence is your polish engine and your Mac runs a version earlier than macOS 26, the AI step is skipped and you get your cleaned-up text without AI polish. After a dictation, EnviousWispr can show a card with the next step: **System Settings** on macOS 26 when Apple Intelligence is turned off, or picking another model in **AI Polish**. To keep AI polish, choose EG-1 or another option.
+Apple Intelligence polish needs macOS 26 or later on a Mac that supports Apple Intelligence. Dictation keeps working normally when it is unavailable: EnviousWispr skips the AI step and gives you cleaned-up text without AI polish.
+
+After a dictation, EnviousWispr can show a card with the next step: opening **System Settings** on macOS 26 when Apple Intelligence is turned off, or picking another model in **AI Polish**. To keep AI polish on your Mac, choose EG-1 or another option.
 
 ### How do I find out why Apple Intelligence is unavailable?
 
@@ -24,4 +26,4 @@ Open **AI Polish** and select **Apple Intelligence**. EnviousWispr shows the sta
 
 ### What can I use instead of Apple Intelligence?
 
-Pick EG-1, S1-mini, or an Ollama model you downloaded to polish your dictation text on your Mac. Or connect OpenAI, with your ChatGPT plan or an API key, or Gemini or Claude with your own API key. Those send your text to that company. Compare them in [_Choosing an AI Provider_](/help/choosing-an-ai-provider-none-apple-intelligence-ollama-openai-gemini/).
+Pick EG-1, S1-mini, or an Ollama model you downloaded to polish your dictation text on your Mac. Or connect OpenAI, with your ChatGPT plan or an API key, or Gemini or Claude with your own API key. Those send your text to that company. Compare them in [Choosing an AI Provider](/help/choosing-an-ai-provider-none-apple-intelligence-ollama-openai-gemini/).

@@ -6,32 +6,41 @@ section: "Basics"
 order: 5
 keywords: ["permissions", "permission", "allow", "access", "microphone access", "accessibility", "privacy settings", "system settings", "grant", "it is asking for permission", "blocked", "denied", "request access"]
 related: ["accessibility-permission-not-working", "paste-not-working"]
-updated: 2026-12-21
+updated: 2026-12-25
 deflection: "can_resolve"
 ---
-EnviousWispr listens to your microphone and types into other apps, so macOS asks you to grant it permissions first. Microphone is required. Accessibility is needed for a modifier key used on its own as a keybind, such as the default Right Option or Globe, and for pasting. Automation is needed only in rare cases. Setup asks for Microphone and Accessibility before the practice dictation at the end, so most people grant both there.
+EnviousWispr needs Microphone permission to record your voice and Accessibility permission to hear a single-modifier keybind and paste finished text into other apps. Automation is a rare fallback that macOS asks for only when standard pasting fails.
 
-The **Permissions** tab of **App Settings** always shows the current status of each one. The **Privacy** tab beside it has the switches for usage data and crash reports. Those are EnviousWispr settings, not macOS permissions. See [_What Data Is Collected_](/help/what-data-is-collected/).
+| Permission | Required? | What it does | Where to check it |
+|---|---|---|---|
+| **Microphone** | Required | Lets EnviousWispr hear your voice when you dictate | **App Settings** > **Permissions** |
+| **Accessibility** | Needed for single-modifier keybinds and auto-paste | Recognizes keys like Right Option or Globe on their own, and pastes text at your cursor | **App Settings** > **Permissions** |
+| **Automation (System Events)** | Optional backup | Fallback paste method when normal pasting fails inside a specific app | **System Settings** > **Privacy & Security** > **Automation** |
+
+Setup asks for **Microphone** and **Accessibility** before the practice dictation at the end, so most people grant both there. The **Permissions** tab of **App Settings** always shows the current status of each permission. The **Privacy** tab beside it holds switches for usage metrics and crash reports, which are EnviousWispr settings rather than macOS permissions. See [What Data Is Collected](/help/what-data-is-collected/).
 
 ### EnviousWispr can't hear me: allow the microphone
 
-This permission lets EnviousWispr hear your voice while you dictate. Setup asks for it. If you skipped the prompt, ask again from EnviousWispr:
+Microphone permission lets EnviousWispr hear your voice while you dictate. If you skipped the prompt during Setup, grant access from EnviousWispr:
 
-1. Open **App Settings** > **Permissions**.
-2. Under **Microphone**, click **Request Access**. If you already said no, this button opens System Settings for you.
-3. In **System Settings** > **Privacy & Security** > **Microphone**, switch EnviousWispr on.
+1. **Open Permissions.** Go to **App Settings** > **Permissions** inside EnviousWispr.
+2. **Request Microphone access.** Under **Microphone**, click **Request Access**. If you said no earlier, this button opens System Settings for you.
+3. **Turn EnviousWispr on in System Settings.** In **System Settings** > **Privacy & Security** > **Microphone**, switch EnviousWispr on.
 
-During Setup, the **Microphone** row does the same: if you said no earlier, its button reads **Open Settings** and opens that page. If access still shows as off after you switch it on, quit and reopen EnviousWispr.
+During Setup, the **Microphone** row works the same way: if you said no earlier, its button reads **Open Settings** and opens that page. If access still shows as off after you switch it on, quit and reopen EnviousWispr.
 
-You will know it worked when you hold your keybind and the meter on the recording bar moves as you speak. If it still stays flat, see [_Empty or Missing Transcription_](/help/empty-or-missing-transcription/).
+You will know it worked when you hold your keybind and the meter on the recording pill moves as you speak. If it still stays flat, see [Empty or Missing Transcription](/help/empty-or-missing-transcription/).
 
 ### My keybind does nothing, or text is not pasting: allow Accessibility
 
-This permission lets EnviousWispr recognize a modifier key used on its own as your keybind. It also lets EnviousWispr place finished text directly into the app you are using. In Setup, allow the microphone first, then click **Open Settings** under **Accessibility** (**Open again** if shown). After Setup, open **App Settings** > **Permissions** and check the **Accessibility** row. [_Accessibility Permission Not Working_](/help/accessibility-permission-not-working/) has steps for your macOS version and each state of that row.
+Accessibility permission lets EnviousWispr recognize a modifier key used on its own as your keybind, such as the default Right Option or Globe, and place finished text directly into the app you are using.
+
+1. **Open Accessibility settings.** In Setup, allow the microphone first, then click **Open Settings** under **Accessibility** (or **Open again** if shown). After Setup, open **App Settings** > **Permissions** and check the **Accessibility** row.
+2. **Follow the steps for your macOS version.** [Accessibility Permission Not Working](/help/accessibility-permission-not-working/) has the exact steps for your macOS version and each state of the **Accessibility** row.
 
 You will know it worked when your keybind starts a recording and your next dictation lands in the text box on its own.
 
-Without this permission, a modifier key used on its own as a keybind, such as Right Option or Globe, does not respond. Other supported keybinds still start dictation, and EnviousWispr copies your text to the clipboard instead and tells you it has done so; you paste it yourself with Cmd+V. If the switch is on but nothing pastes, see [_Accessibility Permission Not Working_](/help/accessibility-permission-not-working/).
+Without this permission, a modifier key used on its own as a keybind, such as Right Option or Globe, does not respond. Other supported key combinations still start dictation, and EnviousWispr copies your text to the clipboard instead and tells you it has done so; press Cmd+V to paste it yourself. If the switch is on in System Settings but nothing pastes, see [Accessibility Permission Not Working](/help/accessibility-permission-not-working/).
 
 ### macOS asks if EnviousWispr can control System Events
 

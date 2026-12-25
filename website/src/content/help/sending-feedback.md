@@ -6,7 +6,7 @@ section: "Getting Help"
 order: 9
 keywords: ["send feedback", "feedback", "report a bug", "bug report", "bug button", "ladybug", "feature request", "contact", "support", "reply", "suggestion", "include diagnostics", "diagnostics", "help check", "send greyed out", "send button disabled", "couldn't send", "solved don't send"]
 related: ["what-data-is-collected", "source-code-and-contributing", "app-crashes-or-asr-engine-crashes", "privacy-overview"]
-updated: 2026-11-05
+updated: 2026-12-25
 deflection: "never_intervene"
 ---
 You can send bugs and ideas from inside EnviousWispr. The form can suggest help articles before you choose whether to send your report to the team.
@@ -14,7 +14,7 @@ You can send bugs and ideas from inside EnviousWispr. The form can suggest help 
 ## How do I send feedback?
 
 1. **Open the EnviousWispr window.** Click the EnviousWispr icon in the menu bar and choose **Open EnviousWispr**, or click EnviousWispr in the Dock.
-2. **Click the bug button.** It sits at the top right of the window, beside **Record**. A small **Send feedback** form opens.
+2. **Click the bug button.** It sits at the top right of the window, beside **Dictate**. A small **Send feedback** form opens.
 3. **Write what happened.** Describe what you saw, or what you would like EnviousWispr to do. The more specific, the better: which app you were dictating into, what you said, and what came out. A message can be up to 4,000 characters.
 4. **Add your email if you want a reply.** The email field is optional. Leave it empty and your message is still sent, but we cannot write back.
 5. **Choose whether to include diagnostics.** Tick **Include diagnostics** to attach a short record of your recent dictations, which helps us find the problem.
@@ -44,7 +44,7 @@ Solved marks, **Solved, don't send** and **All solved, don't send** need Apple I
 
 ## What does Include diagnostics send?
 
-The **Include diagnostics** box attaches one file to your report. It holds a record of up to 20 of your most recent dictations kept on your Mac, such as which engine ran, how long each step took and whether the paste worked. When the app has it, the file also holds a random ID that links the report to your earlier usage data. When the file holds that ID, the report also carries it as a label, so we can find that data. It never contains your audio or the words you dictated.
+The **Include diagnostics** box attaches one file to your report. It holds a record of up to 20 of your most recent dictations kept on your Mac, such as which engine ran, how long each step took and whether the paste worked. When the app has it, the file also holds a random ID that links the report to your earlier usage data, and the report carries that ID as a label so we can find that data. It never contains your audio or the words you dictated.
 
 - **It follows your usage setting.** The box starts ticked when **Share usage metrics** is on and unticked when it is off. It never remembers your last choice, so each report is your decision.
 - **You can read it first.** With the box ticked, click **Preview diagnostics** to see the whole file exactly as it will be sent.
@@ -82,11 +82,15 @@ If the form says **Some saved feedback could not be sent. It remains on this Mac
 
 ## What do you receive when I send feedback?
 
-If you choose to send your report, we receive the message you write, your email address only if you add it, and your app and macOS versions. If you ticked **Include diagnostics**, we also receive the diagnostics file. Your report never includes your recordings or your History.
+If you choose to send your report, we receive the message you write, your email address only if you add it, and your app and macOS versions. If you ticked **Include diagnostics**, we also receive the diagnostics file. Your report never includes your recordings or your **History**.
 
-The report also carries the result of the help check as labels: which help pages and sections matched, which parts you marked solved, how the check ended, and the versions of the app, the help content and the help check. These labels never contain your own words. With usage metrics on when you send, and when the app has the random ID that links the report to your usage data, the report carries that ID as a label, even if you do not include diagnostics. Whenever an included diagnostics file contains that ID, the report also carries it as a label, even with usage metrics off. With usage metrics off and no diagnostics included, no such ID is sent. The crash-report switch never changes what a report contains.
+The report also carries help-check labels (never your own words) and links to usage data only under these conditions:
 
-To look for help before you send, recent versions send the text of your message (never your email address or diagnostics) through our website to TypeSafe, an AI service that works on our behalf. This happens when you click **Send**, before you decide whether to send the report. It applies even if the help solves everything and no report is sent. We do not store that text in this step, and TypeSafe does not use your message to train its models.
+- **Help-check labels:** which help pages and sections matched, which parts you marked solved, how the check ended, and the versions of the app, the help content, and the help check.
+- **Usage-data link ID:** included as a label when **Share usage metrics** is on at send time (if the app has one), or whenever an attached diagnostics file contains that ID, even with usage metrics off.
+- **No usage-data ID:** when usage metrics are off and no diagnostics are included, no such ID is sent. The **Send crash reports** switch never changes what a report contains.
+
+To look for help before you send, recent versions send the text of your message (never your email address or diagnostics) through our website to TypeSafe, an AI service that works on our behalf. This happens when you click **Send**, before you decide whether to send the report, even if the help solves everything and no report is sent. We do not store that text in this step, and TypeSafe does not use your message to train its models.
 
 See [What Data Is Collected](/help/what-data-is-collected/) for the full picture.
 

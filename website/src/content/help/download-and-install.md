@@ -7,7 +7,7 @@ order: 3
 keywords: ["install", "download", "setup", "get started", "dmg", "first time", "where do i get it", "installation", "macOS warning", "cannot be opened", "security warning", "dock icon"]
 related: ["system-requirements", "granting-permissions-microphone-accessibility-and-automation", "your-first-dictation"]
 seeAlso: "getting-started-enviouswispr-under-2-minutes"
-updated: 2026-10-12
+updated: 2026-12-25
 deflection: "can_resolve"
 ---
 EnviousWispr is a free, open-source dictation app for macOS. To install it, download the disk image from [enviouswispr.com](https://enviouswispr.com), drag EnviousWispr into your Applications folder, and open it. It takes about two minutes. There is no account to create and no subscription to start.
@@ -27,12 +27,17 @@ macOS may show a security warning because you downloaded the app from the intern
 
 ### What setup asks you to do
 
-The first time you open EnviousWispr, it walks you through setup in this order:
+The first time you open EnviousWispr, Setup starts on the **Welcome** screen. Click **Set up dictation**, and EnviousWispr walks you through setup in this order:
 
-1. It downloads the speech model and sets up on-device AI polish.
-2. It asks for the two permissions it needs, Microphone and Accessibility. See [Granting Permissions](/help/granting-permissions-microphone-accessibility-and-automation/).
-3. On the **Ready to Wispr!** screen, you can change the keybind you hold while dictating. The default is Right Option.
-4. A practice box lets you try your first dictation before you leave setup. You can skip it and try dictation in a real app instead.
+1. **Language.** On **Which language will you dictate in?**, choose your spoken language or keep **Detect automatically**.
+2. **Speech model.** Setup recommends a speech model for your language and Mac, or click **Compare speech models** to pick **Parakeet Ultra**, **Cohere Large**, **Cohere Small**, or **Whisper**.
+3. **AI polish.** Setup introduces AI polish and recommends an on-device model (such as **EG-1**, **EG-1 Mini**, or **EG-1 Micro**), or click **See all** to pick another on-device option (**Apple Intelligence** on macOS 26 or later, **S1-mini**, or **Ollama**), a cloud provider (**OpenAI**, **Gemini**, or **Claude**), or **Skip AI polish**.
+4. **Downloads.** EnviousWispr starts downloading your speech model and any on-device AI polish model you chose. Click **Continue setup**; downloads keep running while you finish the remaining steps.
+5. **Permissions.** Grant **Microphone** and **Accessibility** access so EnviousWispr can hear your voice, recognize a single modifier key, and paste text. See [Granting Permissions](/help/granting-permissions-microphone-accessibility-and-automation/).
+6. **Choose your dictation key.** Keep the default **Right Option** key or click the key card to press a different key or shortcut. Click **Try your first dictation** to go on.
+7. **Almost ready.** Setup waits briefly for the speech engine to warm up and any AI polish download to finish. When it is ready, it opens the practice step.
+8. **Try your first dictation.** Dictate the sample sentence in the practice box, or click **Skip practice** to test dictation in another app later.
+9. **Quick tips film.** Setup finishes with a short animated walkthrough using the speech model, AI polish, and key you chose. Watch it or skip ahead to open the app.
 
 ### Setup says the download is taking longer than expected
 

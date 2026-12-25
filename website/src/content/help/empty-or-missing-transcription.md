@@ -6,7 +6,7 @@ section: "Transcription Issues"
 order: 3
 keywords: ["nothing happens", "no text", "empty", "microphone not working", "mic not working", "not hearing me", "no output", "blank", "nothing appears", "not transcribing", "not working at all", "silent", "no sound", "meter is flat", "cant hear me", "not hearing anything", "isn't sending sound", "microphone silent"]
 related: ["choosing-your-microphone", "granting-permissions-microphone-accessibility-and-automation"]
-updated: 2026-11-05
+updated: 2026-12-25
 deflection: "show_but_always_send"
 ---
 A brief press without speech can end quietly with nothing pasted. If you spoke and no text appeared, open **History** first. If your dictation is there, use [Paste Not Working?](/help/paste-not-working/) to get it back. If no transcript was created, work through the microphone and model checks below.
@@ -19,7 +19,7 @@ Watch the recording pill on screen while you talk. Its meter moves with your voi
 
 macOS requires explicit permission for an app to use your microphone. Open **System Settings** > **Privacy & Security** > **Microphone**. EnviousWispr should be in the list with its switch on.
 
-If EnviousWispr is not in the list, macOS has not been asked yet. Open **App Settings** > **Permissions** in EnviousWispr and click **Request Access** under **Microphone**. macOS then asks you to allow access. See [_Granting Permissions_](/help/granting-permissions-microphone-accessibility-and-automation/).
+If EnviousWispr is not in the list, macOS has not been asked yet. Open **App Settings** > **Permissions** in EnviousWispr and click **Request Access** under **Microphone**. macOS then asks you to allow access. See [Granting Permissions](/help/granting-permissions-microphone-accessibility-and-automation/).
 
 ### Check for a hardware mute
 
@@ -27,11 +27,16 @@ A physical mute switch stops your voice reaching the app even when everything el
 
 ### The pill says your microphone isn’t sending sound
 
-Some microphones stay connected but send only digital silence: no sound at all, not even room noise. A mute switch or a Bluetooth headset that has not woken up can cause it. When **Warn when the microphone is silent** is on (it is on unless you switched it off), the pill shows **We’re not hearing anything from your microphone.** after 5 seconds of digital silence in the middle of a dictation, or after 6 seconds when the microphone has been silent since you started. After 15 seconds it shows a stronger notice: **Your microphone isn’t sending sound. Stop and check it in Settings.**
+Some microphones stay connected but send only digital silence: no sound at all, not even room noise. A mute switch or a Bluetooth headset that has not woken up can cause it.
+
+When **Warn when the microphone is silent** is on (the default), the recording pill shows two stages of notice:
+
+- **After 5 seconds of silence mid-dictation, or 6 seconds from the start:** the pill shows **We’re not hearing anything from your microphone.**
+- **After 15 seconds of silence:** the pill shows **Your microphone isn’t sending sound. Stop and check it in Settings.**
 
 The recording keeps going, so what you said before the silence is kept. Words you say while the microphone is silent are not captured. When sound comes back, the notice goes away by itself.
 
-If you see it, check the mute switch, the cable or the Bluetooth connection, and the microphone picked on the **Microphone** tab of **Dictation Settings**.
+If you see this notice, check the mute switch, the cable or the Bluetooth connection, and the microphone selected on the **Microphone** tab of **Dictation Settings**.
 
 This notice is for a microphone that still looks connected but sends silence; a microphone that is switched off can look like that too. When EnviousWispr detects that the microphone was disconnected, or a recording starts without receiving any audio at all, the recording can end, and the pill tells you what happened instead.
 
@@ -43,7 +48,7 @@ EnviousWispr needs to listen to the device you are actually speaking into. Open 
 
 If your Mac's default input is a virtual or aggregate device, **Auto** uses an available real microphone instead, because the virtual input may not carry your voice. A virtual device is still used when it is the only input on your Mac. If you deliberately route your microphone through one, choose it explicitly in the picker.
 
-If you record through an audio interface with more than one input, such as a Focusrite Scarlett, also check the **Mic is on** control next to the device picker. EnviousWispr listens to Input 1 unless you pick another, and a microphone plugged into Input 2 records silence until you do. See [_Choosing Your Microphone_](/help/choosing-your-microphone/).
+If you record through an audio interface with more than one input, such as a Focusrite Scarlett, also check the **Mic is on** control next to the device picker. EnviousWispr listens to Input 1 unless you pick another, and a microphone plugged into Input 2 records silence until you do. See [Choosing Your Microphone](/help/choosing-your-microphone/).
 
 ### Wait for the speech model to finish downloading
 
